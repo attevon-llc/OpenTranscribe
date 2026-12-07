@@ -52,6 +52,10 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   `test_masked_media_decision.py`.
 - `rescan_coordination.py` — the hand-off between a segment edit and the worker's full re-scan:
   the row-locked status re-read, the conditional terminal write, the debounced re-queue.
+- `egress_policy.py` — the policy for text bound for an LLM provider, one implementation for both
+  egress planes: `egress_style` (forces `label`; `blur` wraps the ORIGINAL text, `first_letter` shows
+  a character) and `for_remote_llm` (the remote-LLM PII floor, below). `resolve_llm_masking` and
+  `chat/redactor` both call them; neither re-derives either rule.
 - `export_policy.py` — **who** an export is masked for, **whether** it may be produced yet
   (`export_masking_is_pending`), and the policy digest that keys a cached burned-in render
   (`export_policy_fingerprint`). Its module docstring is the argument, not a summary — read it
@@ -114,9 +118,24 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   that could drift. `build_summary_export` itself never touches redaction; it must always be
   handed the already-masked dict.
 - **Redact-before-LLM is centralized in `llm_guard.py`.** Every path that ships transcript text
-  to a provider resolves its config through `resolve_llm_masking(db, media_file)` — summarization,
-  speaker identification and topic extraction (chat has its own, see below). Do not call
-  `resolve_effective_config` directly from a new LLM path; see the gotcha below for why.
+  to a provider resolves its config through `resolve_llm_masking(db, media_file, egress=...)` —
+  summarization, speaker identification and topic extraction (chat has its own, see below). Do not
+  call `resolve_effective_config` directly from a new LLM path; see the gotcha below for why.
+- **The remote-LLM PII floor (v0.10.0 decision D1).** SystemSettings `redaction.mask_pii_for_remote_llm`
+  (coded default ON, `DEFAULT_REDACTION_MASK_PII_FOR_REMOTE_LLM`, admin Settings -> Redaction Policy, no
+  env var) is carried on `EffectiveRedactionConfig.mask_pii_for_remote_llm`. For a REMOTE provider,
+  `egress_policy.for_remote_llm` masks PII whatever the owner chose (`enabled`, `redact_before_llm`,
+  `pii` category + detector, default entities, only ever added). A local model is untouched; locality is
+  `is_local_provider` and nothing else (it fails closed, and it is never edited for a new provider).
+  Batch: phase 1 calls `planned_llm_egress(db, user_id)` (DB-only, same resolution as the factory) and
+  passes it as `egress`; phase 2 calls `ensure_prepared_for(egress, service.config, file_id=)` before
+  sending, which raises a RETRYABLE `RedactionNotReadyError` when text masked for a local model (or none)
+  would reach a remote one (connection switched mid-task, or a per-task resolver that disagrees). A
+  never-scanned file defers and `defer_for_redaction` dispatches the scan, so a redaction-off user's first
+  remote summary waits for a PII scan. Chat: `chat/masking._egress_kwargs` sends `remote_llm=True`, and
+  `redactor._gather` floors the REQUESTER's policy before the per-file union (the recurrence leg too).
+  No LLM at all (#403 D6) is not remote. Tests: `tests/unit/test_remote_llm_masking_floor.py`,
+  `test_chat_remote_llm_floor.py`, `test_llm_guard_egress_style.py`.
 - Reveal via `?redact=false` → `cfg.reveal_categories(...)` in `api/endpoints/files/redaction_gate.py`
   (`_resolve_redaction_for_request`) and `files/subtitles.py`; both audited as
   `transcript.view_unredacted` through the single `reveal_audit.audit_unredacted_reveal` (the export
@@ -333,6 +352,10 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
     and happens on every uncached query, so here a profanity-only user must not call it at
     all. That is the one deliberate divergence from `redaction_is_in_use`'s reasoning, which
     stays correct for the start-up probe: it fires for any redacting deployment.
+- **The `llm` detector is LOCAL-ONLY** (v0.10.0 §6.4): it sends unmasked text to find PII, so on a
+  provider `is_local_provider` calls remote it makes no call, logs `llm_detector_skipped_remote`, counts
+  `redaction_llm_detector_skipped_total{reason="remote_provider"}` and reports `llm` in `failures` (a
+  coverage gap, never a clean scan). Pinned by `tests/unit/test_llm_redaction_detector_local_only.py`.
 - PII is detected and cached but **not** in `DEFAULT_REDACTION_CATEGORIES` (too aggressive on
   conversation); `ORGANIZATION` is excluded from default entities (spaCy over-tags acronyms).
 - Profanity and PII are **English-only** (`REDACTION_*_LANGUAGES`); unsupported languages come

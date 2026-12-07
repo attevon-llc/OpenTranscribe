@@ -4258,6 +4258,8 @@
   "settings.redactionPolicy.forceMaskAudioHelp": "Chaque utilisateur entend les passages expurgés coupés ou remplacés par un signal sonore lorsqu'il lit ou télécharge un enregistrement. La lecture attend que la copie expurgée soit prête.",
   "settings.redactionPolicy.forceRedactBeforeLlm": "Imposer le masquage avant chaque fournisseur LLM (y compris auto-hébergé)",
   "settings.redactionPolicy.forceRedactBeforeLlmHelp": "Supprime toujours les PII avant d'envoyer le texte de la transcription à un LLM — y compris un modèle vLLM ou Ollama auto-hébergé qui ne quitte jamais ce déploiement. Désactivé par défaut, un modèle local reçoit la transcription non masquée puisque rien ne quitte la machine ; l'activer la masque pour tous les fournisseurs, y compris locaux.",
+  "settings.redactionPolicy.maskPiiForRemoteLlm": "Masquer les données personnelles avant les fournisseurs de LLM distants",
+  "settings.redactionPolicy.maskPiiForRemoteLlmHelp": "Activé par défaut. Le texte envoyé à un fournisseur de LLM dans le cloud ou à tout autre fournisseur distant voit ses données personnelles (noms, numéros de téléphone, adresses e-mail, etc.) masquées pour tous les utilisateurs, y compris ceux qui ont désactivé l'expurgation du contenu. Un modèle exécuté sur ce déploiement n'est pas concerné. Le premier résumé IA d'un fichier destiné à un fournisseur distant attend la fin de son analyse des données personnelles.",
   "settings.redactionPolicy.save": "Enregistrer la politique",
   "settings.redactionPolicy.saved": "Politique de masquage enregistrée",
   "settings.redactionPolicy.reindex": "Réanalyser tous les fichiers",

@@ -37,8 +37,10 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Literal
 from urllib.parse import urlparse
 
 from sqlalchemy.orm import Session
@@ -48,6 +50,8 @@ from app.core.redaction_config import EffectiveRedactionConfig
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.coverage import describe_gap
 from app.services.redaction.coverage import uncovered_detectors
+from app.services.redaction.egress_policy import egress_style
+from app.services.redaction.egress_policy import for_remote_llm
 
 if TYPE_CHECKING:
     from app.models.media import MediaFile
@@ -65,6 +69,11 @@ _LOCAL_HOSTED_PROVIDERS = frozenset({"vllm", "ollama"})
 
 #: Hostnames that name "this machine" without needing a DNS round trip.
 _LOCAL_HOSTNAMES = frozenset({"localhost", "localhost.localdomain"})
+
+#: Where the transcript a batch task prepares is going: a model on this deployment, a
+#: remote provider, or nowhere (no LLM is configured). Plain data, so phase 1 of a task can
+#: hand it to phase 2 across the session boundary.
+LLMEgress = Literal["local", "remote", "none"]
 
 
 class RedactionNotReadyError(Exception):
@@ -97,16 +106,29 @@ class RedactionNotReadyError(Exception):
         self.never_started = never_started
 
 
-def resolve_llm_masking(db: Session, media_file: MediaFile) -> EffectiveRedactionConfig | None:
+def resolve_llm_masking(
+    db: Session, media_file: MediaFile, *, egress: LLMEgress
+) -> EffectiveRedactionConfig | None:
     """Decide how to mask a file's transcript before it goes to an LLM provider.
+
+    A REMOTE provider gets the remote-LLM floor (``egress_policy.for_remote_llm``, decision
+    D1): PII is masked even when the owner's own redaction is off, unless an admin switched
+    ``redaction.mask_pii_for_remote_llm`` off. A local model, or no model at all, gets the
+    owner's policy unchanged. Any ``egress`` value other than ``"local"`` or ``"none"``
+    reads as remote.
 
     Args:
         db: Database session.
         media_file: The ``MediaFile`` whose transcript is being sent.
+        egress: Where the text is going, from :func:`planned_llm_egress`. Phase 2 must
+            check the provider it actually built against it with
+            :func:`ensure_prepared_for` before sending.
 
     Returns:
         The config to pass to the transcript builders, or ``None`` when the
-        owner's policy does not require pre-LLM masking (send text as-is).
+        owner's policy does not require pre-LLM masking (send text as-is). Its
+        ``style`` is always ``label`` (``egress_policy.egress_style``): a revealing
+        display style such as ``blur`` would put the original text in the prompt.
 
     Raises:
         RedactionNotReadyError: Masking is required but cached spans are missing,
@@ -119,6 +141,8 @@ def resolve_llm_masking(db: Session, media_file: MediaFile) -> EffectiveRedactio
     cfg = resolve_effective_config(
         db, int(media_file.user_id), organization_id=getattr(media_file, "organization_id", None)
     )
+    if egress not in ("local", "none"):
+        cfg = for_remote_llm(cfg)
     if not (cfg.enabled and cfg.redact_before_llm):
         return None
 
@@ -129,7 +153,8 @@ def resolve_llm_masking(db: Session, media_file: MediaFile) -> EffectiveRedactio
         # caller has every reason to believe masked it.
         gap = uncovered_detectors(media_file, cfg)
         if not gap:
-            return cfg
+            # ``style`` is the owner's DISPLAY choice; ``blur`` wraps the original text.
+            return egress_style(cfg)
         # NOT retryable, for the same reason ``detect_and_store`` records unavailability
         # as a skip rather than a failure: re-running the scan does not install the
         # missing dependency, so deferring would only burn ten attempts and arrive at
@@ -164,6 +189,64 @@ def resolve_llm_masking(db: Session, media_file: MediaFile) -> EffectiveRedactio
         retryable=True,
         file_id=int(media_file.id),
         never_started=status is None,
+    )
+
+
+def planned_llm_egress(db: Session, user_id: int) -> LLMEgress:
+    """Where this user's LLM features would send text, decided on the caller's session.
+
+    DB-only: the same resolution ``LLMService.create_from_user_settings`` makes (the user's
+    active configuration, else the system provider), read through
+    ``LLMService.describe_for_user``, then classified by :func:`is_local_provider`. A user
+    with no usable configuration is ``"none"``.
+
+    The service phase 2 builds is resolved again, later, so the two can differ (the person
+    switched connections in between). :func:`ensure_prepared_for` is what makes that safe.
+    """
+    from app.services.llm_service import LLMService
+
+    described = LLMService.describe_for_user(db, user_id)
+    if described is None:
+        return "none"
+    provider, _model, base_url = described
+    return egress_of(SimpleNamespace(provider=provider, base_url=base_url))
+
+
+def egress_of(llm_config: object | None) -> LLMEgress:
+    """Classify an LLM configuration: ``None`` (no model) is ``"none"``, else local or remote."""
+    if llm_config is None:
+        return "none"
+    return "local" if is_local_provider(llm_config) else "remote"
+
+
+def ensure_prepared_for(egress: object, llm_config: object, *, file_id: int) -> None:
+    """Refuse to send text prepared for a local model (or none) to a remote provider.
+
+    Phase 1 of a batch task masks for :func:`planned_llm_egress`; phase 2 builds the
+    service it sends with. If the connection changed in between, from local to remote, the
+    text in hand lacks the remote-LLM floor. Re-preparing is the remedy, so this raises a
+    RETRYABLE :class:`RedactionNotReadyError` that ``defer_for_redaction`` turns into a
+    retry, and the next attempt plans for the provider that is really there.
+
+    Args:
+        egress: What phase 1 prepared for. Anything but ``"remote"`` (including a missing
+            value) counts as not prepared for a remote provider.
+        llm_config: The ``LLMConfig`` of the service about to be called.
+        file_id: The file whose transcript is in hand.
+
+    Raises:
+        RedactionNotReadyError: The provider is remote and the text was not prepared for one.
+    """
+    if egress == "remote" or is_local_provider(llm_config):
+        return
+    logger.warning(
+        "File %s was prepared for %s egress but its LLM is remote; re-preparing it", file_id, egress
+    )
+    raise RedactionNotReadyError(
+        f"The transcript of file {file_id} was masked for {egress} egress, but the LLM "
+        "provider to be called is remote; re-preparing it before sending",
+        retryable=True,
+        file_id=file_id,
     )
 
 

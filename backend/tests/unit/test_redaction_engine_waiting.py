@@ -183,7 +183,7 @@ def test_guard_waits_while_the_scan_is_pending_rather_than_refusing(
             RedactionService.detect_and_store(db_session, media.id)
         db_session.refresh(media)
         with pytest.raises(llm_guard.RedactionNotReadyError) as refused:
-            llm_guard.resolve_llm_masking(db_session, media)
+            llm_guard.resolve_llm_masking(db_session, media, egress="local")
 
     assert refused.value.retryable is True
 

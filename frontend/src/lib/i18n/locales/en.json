@@ -4201,6 +4201,8 @@
   "settings.redactionPolicy.forceMaskAudioHelp": "Every user hears redacted passages muted or replaced by a tone when they play or download a recording. Playback waits until the redacted copy is ready.",
   "settings.redactionPolicy.forceRedactBeforeLlm": "Mandate masking before every LLM provider (including self-hosted)",
   "settings.redactionPolicy.forceRedactBeforeLlmHelp": "Always strip PII before sending transcript text to an LLM — including a self-hosted vLLM or Ollama model that never leaves this deployment. Off by default, a local model receives the unmasked transcript because nothing leaves the machine; turning this on masks it for every provider, local included.",
+  "settings.redactionPolicy.maskPiiForRemoteLlm": "Mask personal information before remote LLM providers",
+  "settings.redactionPolicy.maskPiiForRemoteLlmHelp": "On by default. Text sent to a cloud or other remote LLM provider has personal information (names, phone numbers, e-mail addresses and similar) masked for every user, even users who turned content redaction off. A model running on this deployment is not affected. A file's first AI summary for a remote provider waits until its PII scan finishes.",
   "settings.redactionPolicy.save": "Save policy",
   "settings.redactionPolicy.saved": "Redaction policy saved",
   "settings.redactionPolicy.reindex": "Re-scan all files",

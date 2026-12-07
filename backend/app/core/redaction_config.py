@@ -31,6 +31,10 @@ class EffectiveRedactionConfig:
     # ignored and masking applied regardless of where the model runs — the
     # admin is mandating masked text for every provider, not only external ones.
     redact_before_llm_locked: bool = False
+    # The remote-LLM floor (admin ``redaction.mask_pii_for_remote_llm``). Read only by
+    # ``redaction.egress_policy.for_remote_llm``, which applies it to text bound for a
+    # provider ``llm_guard.is_local_provider`` judges remote. Never changes what a person sees.
+    mask_pii_for_remote_llm: bool = redaction_defaults.DEFAULT_REDACTION_MASK_PII_FOR_REMOTE_LLM
     export_redacted: bool = redaction_defaults.DEFAULT_REDACTION_DEFAULT_EXPORT_REDACTED
     export_locked: bool = False  # admin mandates censored exports
     # Audio masking (#1196 phase 2): serve the recording with the masked passages muted or

@@ -612,7 +612,9 @@ def test_the_prompt_the_llm_receives_follows_the_provider(monkeypatch, config, e
 
     monkeypatch.setattr(sid, "_run_llm_identification", fake_run)
 
-    sid._generate_predictions(1, 1, "t", [], [], "TITLE: Interview", "en", gender_context=BLOCK)
+    sid._generate_predictions(
+        1, 1, "t", [], [], "TITLE: Interview", "en", gender_context=BLOCK, llm_egress="remote"
+    )
 
     assert ("voice: female 92%" in sent["context"]) is expect_gender
     assert sent["context"].startswith("TITLE: Interview")

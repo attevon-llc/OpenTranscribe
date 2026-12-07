@@ -64,14 +64,15 @@ class _StubbedService(LLMService):
         return self.body if self.body is not None else _body()
 
 
-def _service(body: Any = None, side_effect: Exception | None = None) -> LLMService:
+def _service(
+    body: Any = None,
+    side_effect: Exception | None = None,
+    *,
+    provider: LLMProvider = LLMProvider.OPENAI,
+    base_url: str = "https://api.example.invalid/v1",
+) -> LLMService:
     svc = _StubbedService(
-        LLMConfig(
-            provider=LLMProvider.OPENAI,
-            model="gpt-test",
-            api_key="k",
-            base_url="https://api.example.invalid/v1",
-        )
+        LLMConfig(provider=provider, model="gpt-test", api_key="k", base_url=base_url)
     )
     svc.body = body
     svc.side_effect = side_effect
@@ -187,7 +188,7 @@ def _rows(db_session, mf: MediaFile, event_type: str) -> list[UsageEvent]:
     return list(query.all())
 
 
-def _assert_one_row(db_session, mf, event_type, *, prompt=120, completion=30):
+def _assert_one_row(db_session, mf, event_type, *, prompt=120, completion=30, provider="openai"):
     rows = _rows(db_session, mf, event_type)
     assert len(rows) == 1
     row = rows[0]
@@ -199,7 +200,7 @@ def _assert_one_row(db_session, mf, event_type, *, prompt=120, completion=30):
     assert meta["prompt_tokens"] == prompt
     assert meta["completion_tokens"] == completion
     assert meta["model"] == "gpt-test"
-    assert meta["provider"] == "openai"
+    assert meta["provider"] == provider
     assert meta["tokens_estimated"] is False
     assert row.idempotency_key == f"llm:{meta['stage']}:{mf.id}:{RUN_ID}"
     return row
@@ -218,6 +219,7 @@ def _summary_inputs(mf: MediaFile) -> dict[str, Any]:
         "output_language": "en",
         "organization_context": "",
         "source_fingerprint": "fp",
+        "llm_egress": "remote",
     }
 
 
@@ -263,6 +265,7 @@ def _run_speaker(mf: MediaFile, svc: LLMService):
             "SPEAKER_00: I am Alice",
             [{"speaker": "SPEAKER_00", "text": "I am Alice"}],
             [],
+            llm_egress="remote",
         )
 
 
@@ -308,7 +311,7 @@ def _run_topics(mf: MediaFile, svc: LLMService):
         ),
         patch.object(te, "_record_task_start"),
         patch.object(te, "announce_started"),
-        patch.object(te, "_resolve_masking", return_value=None),
+        patch.object(te, "_resolve_masking", return_value=(None, "remote")),
         patch.object(te, "send_topic_extraction_notification"),
         patch.object(te, "_mark_task_status"),
         patch("app.services.post_processing_status.resolve_file", return_value=None),
@@ -351,8 +354,12 @@ def test_redaction_llm_detector_records_one_row(db_session, org_file):
         )
     )
     db_session.commit()
-    _run_redaction_detector(db_session, org_file, _service(_body(content="[]")))
-    row = _assert_one_row(db_session, org_file, "redaction.tokens")
+    # The LLM detector is local-only (v0.10.0 §6.4): a remote model is never sent the text.
+    local = _service(
+        _body(content="[]"), provider=LLMProvider.CUSTOM, base_url="http://127.0.0.1:8000/v1"
+    )
+    _run_redaction_detector(db_session, org_file, local)
+    row = _assert_one_row(db_session, org_file, "redaction.tokens", provider="custom")
     assert row.event_type == "redaction.tokens"
 
 

@@ -134,6 +134,7 @@ def test_get_policy_admin_shape(client, super_admin_token_headers):
         "force_custom_words",
         "force_export_redacted",
         "force_redact_before_llm",
+        "mask_pii_for_remote_llm",
         "pii_use_gliner",
     ):
         assert key in data
@@ -210,3 +211,42 @@ def test_force_redact_before_llm_surfaces_as_locked(
     )
     defaults = client.get(f"{_USER}/defaults", headers=user_token_headers).json()
     assert defaults["redact_before_llm_locked"] is True
+
+
+# ---------------------------------------------------------------------------
+# The remote-LLM PII floor (v0.10.0 decision D1)
+# ---------------------------------------------------------------------------
+
+
+def test_the_remote_llm_floor_is_on_when_never_set(client, super_admin_token_headers, db_session):
+    from app.models.system_settings import SystemSettings
+
+    db_session.query(SystemSettings).filter(
+        SystemSettings.key == "redaction.mask_pii_for_remote_llm"
+    ).delete()
+    db_session.commit()
+
+    data = client.get(_ADMIN, headers=super_admin_token_headers).json()
+    assert data["mask_pii_for_remote_llm"] is True
+
+
+def test_an_admin_can_switch_the_remote_llm_floor_off_and_the_policy_follows(
+    client, super_admin_token_headers, normal_user, db_session
+):
+    from app.services.redaction.config import resolve_effective_config
+
+    resp = client.post(
+        f"{_ADMIN}/update",
+        json={"mask_pii_for_remote_llm": False},
+        headers=super_admin_token_headers,
+    )
+    assert resp.status_code == status.HTTP_200_OK
+    assert resp.json()["mask_pii_for_remote_llm"] is False
+    assert resolve_effective_config(db_session, normal_user.id).mask_pii_for_remote_llm is False
+
+    client.post(
+        f"{_ADMIN}/update",
+        json={"mask_pii_for_remote_llm": True},
+        headers=super_admin_token_headers,
+    )
+    assert resolve_effective_config(db_session, normal_user.id).mask_pii_for_remote_llm is True

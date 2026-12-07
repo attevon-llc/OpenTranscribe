@@ -4201,6 +4201,8 @@
   "settings.redactionPolicy.forceMaskAudioHelp": "Alle Nutzer hören geschwärzte Stellen stummgeschaltet oder durch einen Ton ersetzt, wenn sie eine Aufnahme abspielen oder herunterladen. Die Wiedergabe wartet, bis die geschwärzte Kopie fertig ist.",
   "settings.redactionPolicy.forceRedactBeforeLlm": "Maskierung vor jedem LLM-Anbieter vorschreiben (auch selbst gehostet)",
   "settings.redactionPolicy.forceRedactBeforeLlmHelp": "Personenbezogene Daten immer entfernen, bevor Transkripttext an ein LLM gesendet wird — auch an ein selbst gehostetes vLLM- oder Ollama-Modell, das diese Installation nie verlässt. Standardmäßig aus: Ein lokales Modell erhält das unmaskierte Transkript, weil nichts den Rechner verlässt; ist diese Option aktiv, wird es für jeden Anbieter maskiert, auch für lokale.",
+  "settings.redactionPolicy.maskPiiForRemoteLlm": "Personenbezogene Daten vor externen LLM-Anbietern maskieren",
+  "settings.redactionPolicy.maskPiiForRemoteLlmHelp": "Standardmäßig aktiviert. Text, der an einen Cloud- oder anderen externen LLM-Anbieter gesendet wird, wird für alle Benutzer um personenbezogene Daten (Namen, Telefonnummern, E-Mail-Adressen und Ähnliches) bereinigt, auch für Benutzer, die die Inhaltsschwärzung ausgeschaltet haben. Ein Modell, das in dieser Installation läuft, ist nicht betroffen. Die erste KI-Zusammenfassung einer Datei für einen externen Anbieter wartet, bis ihre PII-Prüfung abgeschlossen ist.",
   "settings.redactionPolicy.save": "Richtlinie speichern",
   "settings.redactionPolicy.saved": "Schwärzungsrichtlinie gespeichert",
   "settings.redactionPolicy.reindex": "Alle Dateien erneut prüfen",

@@ -4,6 +4,14 @@ Off by default (not in DEFAULT_REDACTION_DETECTORS). When enabled, sends a chunk
 the transcript to the user's LLM with a strict-JSON prompt asking for PII / toxic /
 profane phrases, then resolves each returned phrase back to char offsets. Time-boxed
 and tolerant — a provider failure returns ``[]`` and never blocks the pipeline.
+
+**LOCAL-ONLY (v0.10.0 plan §6.4).** This detector exists to FIND the PII, so it has to
+send the transcript unmasked. A remote provider would receive exactly what redaction is
+meant to keep in, so when ``llm_guard.is_local_provider`` says the owner's LLM is not on
+this deployment (it fails closed) the detector makes no call at all: it logs the reason
+``llm_detector_skipped_remote``, counts ``redaction_llm_detector_skipped_total``, and
+reports itself in ``failures`` like any detector that did not examine the text, so the
+scan records a coverage gap rather than a clean result.
 """
 
 from __future__ import annotations
@@ -15,7 +23,9 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.metrics import count_llm_detector_skipped
 from app.services.llm_budget import LLMBudgetExceededError
+from app.services.redaction.llm_guard import is_local_provider
 from app.services.redaction.spans import RedactionSpan
 from app.services.redaction.spans import build_word_offsets
 from app.services.redaction.spans import map_char_span_to_words
@@ -49,7 +59,8 @@ def detect_with_llm(
 ) -> dict[int, list[RedactionSpan]]:
     """Run LLM detection over segments. Returns {segment_index: [spans]}.
 
-    Best-effort: returns ``{}`` if no LLM is configured or anything fails — the pipeline must
+    Best-effort: returns ``{}`` if no LLM is configured, the LLM is not local (see the module
+    docstring), or anything fails — the pipeline must
     not block on an opt-in detector. The one exception is a database error while reading the
     provider settings: it propagates, because a gap recorded now would outlive the outage.
 
@@ -87,6 +98,17 @@ def detect_with_llm(
     if service is None:
         logger.info("LLM redaction detector: no LLM configured for user %s", user_id)
         _report(failures)
+        return {}
+    if not is_local_provider(service.config):
+        logger.warning(
+            "LLM redaction detector skipped for user %s (reason=llm_detector_skipped_remote): "
+            "it sends unmasked transcript text, so it runs only on a local model",
+            user_id,
+        )
+        count_llm_detector_skipped("remote_provider")
+        _report(failures)
+        with contextlib.suppress(Exception):
+            service.close()
         return {}
 
     results: dict[int, list[RedactionSpan]] = {}

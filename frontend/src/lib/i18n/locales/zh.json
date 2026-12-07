@@ -4144,6 +4144,8 @@
   "settings.redactionPolicy.forceMaskAudioHelp": "所有用户在播放或下载录音时，涂黑的片段都会被静音或替换为提示音。播放会等待涂黑副本准备完成。",
   "settings.redactionPolicy.forceRedactBeforeLlm": "强制在发送给每个 LLM 提供商前遮盖（包括自托管）",
   "settings.redactionPolicy.forceRedactBeforeLlmHelp": "向 LLM 发送转录文本前始终去除 PII——包括永远不会离开本部署的自托管 vLLM 或 Ollama 模型。默认关闭，本地模型会收到未遮盖的转录文本，因为数据不会离开本机；开启后，所有提供商（包括本地模型）都会收到已遮盖的文本。",
+  "settings.redactionPolicy.maskPiiForRemoteLlm": "发送给远程 LLM 提供商前遮盖个人信息",
+  "settings.redactionPolicy.maskPiiForRemoteLlmHelp": "默认开启。发送给云端或其他远程 LLM 提供商的文本，会为所有用户遮盖个人信息（姓名、电话号码、电子邮件地址等），即使用户关闭了内容脱敏也是如此。在本部署上运行的模型不受影响。文件发往远程提供商的首个 AI 摘要会等待其个人信息扫描完成。",
   "settings.redactionPolicy.save": "保存策略",
   "settings.redactionPolicy.saved": "遮蔽策略已保存",
   "settings.redactionPolicy.reindex": "重新扫描所有文件",

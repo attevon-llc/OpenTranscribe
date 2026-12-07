@@ -4258,6 +4258,8 @@
   "settings.redactionPolicy.forceMaskAudioHelp": "Tutti gli utenti sentono i passaggi oscurati silenziati o sostituiti da un tono quando riproducono o scaricano una registrazione. La riproduzione attende che la copia oscurata sia pronta.",
   "settings.redactionPolicy.forceRedactBeforeLlm": "Imponi il mascheramento prima di ogni provider LLM (incluso self-hosted)",
   "settings.redactionPolicy.forceRedactBeforeLlmHelp": "Rimuovi sempre le PII prima di inviare il testo della trascrizione a un LLM — incluso un modello vLLM o Ollama self-hosted che non lascia mai questa installazione. Disattivato per impostazione predefinita: un modello locale riceve la trascrizione non mascherata perché nulla lascia la macchina; attivando questa opzione viene mascherata per ogni provider, incluso quello locale.",
+  "settings.redactionPolicy.maskPiiForRemoteLlm": "Oscura i dati personali prima dei provider LLM remoti",
+  "settings.redactionPolicy.maskPiiForRemoteLlmHelp": "Attivo per impostazione predefinita. Nel testo inviato a un provider LLM cloud o comunque remoto i dati personali (nomi, numeri di telefono, indirizzi e-mail e simili) vengono oscurati per tutti gli utenti, anche per chi ha disattivato la redazione dei contenuti. Un modello eseguito su questa installazione non è interessato. Il primo riepilogo IA di un file per un provider remoto attende il completamento della relativa analisi dei dati personali.",
   "settings.redactionPolicy.save": "Salva policy",
   "settings.redactionPolicy.saved": "Policy di redazione salvata",
   "settings.redactionPolicy.reindex": "Rianalizza tutti i file",

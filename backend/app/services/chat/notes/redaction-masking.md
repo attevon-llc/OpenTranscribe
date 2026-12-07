@@ -107,9 +107,24 @@ was accurate before this landed and became a trap after: an admin who read "exte
 providers" and left the floor off, believing their own vLLM was covered by the exemption
 alone, would be right — but the string no longer explained that ticking the floor closes
 that exemption too. The i18n text (`settings.redactionPolicy.forceRedactBeforeLlm{,Help}`)
-now says the floor covers every provider **including** self-hosted ones; the Python-side
-audit description in `api/endpoints/redaction_settings.py` still needs the matching edit —
-it lives outside this package.
+now says the floor covers every provider **including** self-hosted ones, and so does the
+audit description in `api/endpoints/redaction_settings.py` (v0.10.0).
+
+### The remote-LLM PII floor (v0.10.0 decision D1) — BUILT
+
+The exemption above answers "local: skip masking". D1 answers the other half: a REMOTE turn
+used to be masked only when the policy said `enabled and redact_before_llm`, and redaction is
+off by default, so a default user's excerpts reached a hosted provider with their PII in clear.
+`masking._egress_kwargs(llm)` now sends exactly one of `unmask_for_local=True` (local),
+`remote_llm=True` (an LLM that `is_local_provider` does not call local, so unknown is remote)
+or nothing (no LLM at all, the #403 D6 tiers, where nothing egresses). With `remote_llm`,
+`redactor._gather` applies `redaction/egress_policy.for_remote_llm` to the REQUESTER's policy
+before the per-file strictest-wins union; the union ORs `enabled`, `redact_before_llm` and the
+categories, so every file in the turn is masked for PII whatever its owner chose. The
+recurrence leg takes the same flag (`fanout._run_plan_fanout` -> `answer_recurrence`). An admin
+can switch it off: SystemSettings `redaction.mask_pii_for_remote_llm` (default on). Pinned by
+`tests/unit/test_chat_remote_llm_floor.py` (real masker, real outgoing text) and the kwargs
+assertions in `test_chat_redactor_provider_locality.py`.
 
 ### Output redaction: masking what the model WRITES (`output_redactor.py`)
 

@@ -25,6 +25,7 @@ from app.services.chat.fanout import _render_recurrence
 from app.services.chat.fanout import _run_plan_fanout
 from app.services.chat.masking import _build_digest_mask_kwargs
 from app.services.chat.masking import _build_mask_kwargs
+from app.services.chat.masking import _egress_kwargs
 from app.services.chat.planning_steps import _maybe_rewrite
 from app.services.chat.planning_steps import _resolve_plan
 from app.services.chat.planning_steps import _resolve_speaker_focus
@@ -272,8 +273,12 @@ def _retrieve_or_fanout(
     assistant_message_uuid: str,
     meta: dict[str, Any],
     recorder: TraceRecorder | None = None,
+    remote_llm: bool = False,
 ) -> tuple[RetrievalResult, AggregationResult | None, RecurrenceResult | None]:
     """Phases 2+3 of `_prepare_context`: dispatch to the fan-out or the serial pipeline.
+
+    `remote_llm` reaches the recurrence leg, whose masked items go into the prompt: a
+    remote provider gets the remote-LLM PII floor there too (decision D1).
 
     #403: a validated, non-empty plan replaces the serial
     counted-then-retrieve pipeline with a parallel leg fan-out. Gated so the
@@ -335,6 +340,7 @@ def _retrieve_or_fanout(
         assistant_message_uuid=assistant_message_uuid,
         meta=meta,
         recorder=recorder,
+        remote_llm=remote_llm,
     )
     meta.setdefault("timings_ms", {})["fanout"] = int((time.monotonic() - fanout_started) * 1000)
     return result, counted, recurrence_result
@@ -627,6 +633,7 @@ def _prepare_context(
         assistant_message_uuid=assistant_message_uuid,
         meta=meta,
         recorder=recorder,
+        remote_llm=bool(_egress_kwargs(llm).get("remote_llm")),
     )
 
     _drop_quarantined(

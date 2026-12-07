@@ -4144,6 +4144,8 @@
   "settings.redactionPolicy.forceMaskAudioHelp": "録音を再生またはダウンロードするすべてのユーザーに対し、黒塗りの箇所が無音またはトーンに置き換えられます。黒塗り済みのコピーが準備できるまで再生は待機します。",
   "settings.redactionPolicy.forceRedactBeforeLlm": "すべてのLLMプロバイダー（セルフホストを含む）への送信前のマスクを必須にする",
   "settings.redactionPolicy.forceRedactBeforeLlmHelp": "文字起こしテキストを LLM に送信する前に、常に PII を除去します。このデプロイの外に出ることのないセルフホストの vLLM や Ollama モデルも含みます。既定ではオフで、ローカルモデルはデータがマシンの外に出ないため、マスクされていない文字起こしを受け取ります。オンにすると、ローカルを含むすべてのプロバイダーに対してマスクされます。",
+  "settings.redactionPolicy.maskPiiForRemoteLlm": "リモートの LLM プロバイダーに送る前に個人情報をマスクする",
+  "settings.redactionPolicy.maskPiiForRemoteLlmHelp": "既定で有効です。クラウドなどリモートの LLM プロバイダーに送信するテキストでは、コンテンツマスキングをオフにしているユーザーも含め、すべてのユーザーについて個人情報（氏名、電話番号、メールアドレスなど）がマスクされます。このデプロイメント上で動作するモデルには影響しません。リモートプロバイダー向けのファイルの最初の AI 要約は、そのファイルの個人情報スキャンが完了するまで待機します。",
   "settings.redactionPolicy.save": "ポリシーを保存",
   "settings.redactionPolicy.saved": "マスキングポリシーを保存しました",
   "settings.redactionPolicy.reindex": "すべてのファイルを再スキャン",

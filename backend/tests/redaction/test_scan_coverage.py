@@ -187,7 +187,7 @@ def _egress(db_session, media, segment) -> tuple[RedactionNotReadyError | None, 
     string the provider would have received, so a failing assertion can print it.
     """
     try:
-        cfg = resolve_llm_masking(db_session, media)
+        cfg = resolve_llm_masking(db_session, media, egress="local")
     except RedactionNotReadyError as exc:
         return exc, None
     return None, build_full_transcript([segment], cfg)

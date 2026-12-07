@@ -64,7 +64,7 @@ this one: everything :func:`mask_chunks`/:func:`mask_digests` return is placed
 directly into an LLM prompt and sent to a provider, which is neither. Both public
 maskers force the style to ``label`` at the one seam where masked text is
 actually produced (:func:`_mask_inline`, :func:`_mask_from_spans` — see
-:func:`_egress_style` beside them) rather than trusting ``cfg.style`` through
+``redaction/egress_policy.egress_style``) rather than trusting ``cfg.style`` through
 unchanged, so a chunk masked via the cached-span path and one that fell back to
 inline detection get the same treatment and a future third masking path added
 here inherits it for free.
@@ -73,8 +73,6 @@ here inherits it for free.
 from __future__ import annotations
 
 import contextlib
-import copy
-import dataclasses
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -91,6 +89,7 @@ from app.services.chat.redactor_chunk_plans import _gather_chunk_plans
 from app.services.chat.redactor_chunk_plans import _SegmentSpans
 from app.services.chat.redactor_digest_plans import _DigestPlan
 from app.services.chat.redactor_digest_plans import _gather_digest_plans
+from app.services.redaction.egress_policy import egress_style
 from app.services.search.chunk_retrieval import ChunkHit
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
@@ -183,6 +182,7 @@ def _gather(
     chunks: list[ChunkHit] | None = None,
     digests: list[ChunkHit] | None = None,
     unmask_for_local: bool = False,
+    remote_llm: bool = False,
 ) -> _MaskingInputs:
     """Open ONE short session, read everything, close it.
 
@@ -220,13 +220,23 @@ def _gather(
             that must not happen for a fully-exempted turn at all — see
             `test_local_provider_skips_masking_when_the_policy_would_otherwise_apply`,
             which asserts zero `db.query()` calls for exactly this case.
+        remote_llm: True when the turn's LLM is REMOTE (``chat/masking.py`` sets it
+            when an LLM is present and ``is_local_provider`` says no). The requester's
+            policy then gets the remote-LLM PII floor (``egress_policy.for_remote_llm``,
+            decision D1) BEFORE the per-file union, and the union ORs ``enabled``,
+            ``redact_before_llm`` and the categories, so every file in the turn is
+            masked for PII whatever either side chose, unless an admin switched
+            ``redaction.mask_pii_for_remote_llm`` off.
     """
     from app.services.redaction.config import resolve_effective_config
+    from app.services.redaction.egress_policy import for_remote_llm
 
     with session_factory() as db:
         requester_cfg = resolve_effective_config(db, user_id, organization_id=organization_id)
         if unmask_for_local and not requester_cfg.redact_before_llm_locked:
             return _MaskingInputs(cfg=requester_cfg, applies=False)
+        if remote_llm:
+            requester_cfg = for_remote_llm(requester_cfg)
 
         inputs = _MaskingInputs(cfg=requester_cfg, applies=True)
         if chunks is not None:
@@ -234,54 +244,6 @@ def _gather(
         if digests is not None:
             inputs.digests = _gather_digest_plans(db, digests, user_id, requester_cfg)
         return inputs
-
-
-def _egress_style(cfg: Any) -> Any:
-    """Force a non-revealing masking style for provider-bound text.
-
-    Called at the two places this module actually produces masked text
-    (:func:`_mask_inline`, :func:`_mask_from_spans`) — never sprinkled at each
-    caller, so a new masking path added later inherits this for free instead of
-    reintroducing the bug this function fixes.
-
-    ``blur`` is the confirmed leak: ``spans.py::placeholder`` embeds the
-    ORIGINAL text inside the emitted ``<span>`` markup so the UI can blur it via
-    CSS and reveal it on hover for an authorized viewer. Sent to an LLM
-    provider, that markup is not blurred at all — it's the plaintext, with tags
-    around it.
-
-    ``first_letter`` is forced too, deliberately, even though it is a smaller
-    leak: it exists to let a *display* reader recognize which entity was there
-    (``J*** ****``) without full disclosure, which is a display-only
-    justification that does not apply to a provider — there is no reader on the
-    other end who benefits from a recognizable fragment, only a smaller version
-    of the same disclosure. A short secret (a 4-digit PIN, a short name) can be
-    fully identified from one revealed character plus context.
-
-    ``asterisks`` reveals no original characters — only a span's length — so it
-    is arguably already egress-safe. It is forced to ``label`` anyway, for
-    consistency with the one existing precedent for this exact problem,
-    ``redaction/summary_redaction.py::resolve_summary_leaf_policy``, which forces
-    every non-``label`` style for a rendered-prose egress-adjacent surface
-    without carving out an exception for it either. Consistency here means a
-    reviewer checking one call site never has to re-derive which styles are
-    safe from first principles.
-
-    Fails closed by construction: this must be forced HERE, in the module that
-    actually builds provider-bound text, rather than trusted from ``cfg`` — a
-    caller passing a reveal-style config through unchanged is exactly how the
-    bug this function fixes shipped (``cfg`` flows in from the requester's own
-    stored preference, unvalidated, at every call site above).
-    """
-    if getattr(cfg, "style", "label") == "label":
-        return cfg
-    if dataclasses.is_dataclass(cfg) and not isinstance(cfg, type):
-        return dataclasses.replace(cfg, style="label")
-    # Defensive fallback for a duck-typed config (e.g. a test double) that is
-    # not a real dataclass instance — copy rather than mutate the caller's cfg.
-    clone = copy.copy(cfg)
-    clone.style = "label"
-    return clone
 
 
 def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
@@ -322,7 +284,7 @@ def _mask_inline(text: str, cfg: EffectiveRedactionConfig) -> str:
         if blocking:
             raise RuntimeError(f"detectors unavailable for enabled categories: {sorted(blocking)}")
         masked, _applied = RedactionService.mask_segment(
-            text, spans, None, _egress_style(cfg), set()
+            text, spans, None, egress_style(cfg), set()
         )
         return masked
     except Exception:  # per-chunk fail-closed boundary: detectors raise arbitrary library errors
@@ -336,7 +298,7 @@ def _mask_from_spans(segments: list[_SegmentSpans], cfg: EffectiveRedactionConfi
     from app.services.redaction.service import RedactionService
 
     parts = []
-    egress_cfg = _egress_style(cfg)
+    egress_cfg = egress_style(cfg)
     for segment in segments:
         if not segment.text:
             continue
@@ -386,6 +348,7 @@ def mask_chunks(
     organization_id: int | None = None,
     unmask_for_local: bool = False,
     expand_short_chunks: bool = False,
+    remote_llm: bool = False,
 ) -> list[MaskedChunk]:
     """Apply the STRICTEST-WINS redact-before-LLM policy to retrieved chunks.
 
@@ -424,6 +387,8 @@ def mask_chunks(
             (the REQUESTER's ``cfg.redact_before_llm_locked`` — see ``_gather``
             for why the requester alone is the right and sufficient read here),
             in which case the force floor wins and masking still applies.
+        remote_llm: True when the turn's LLM is remote: the remote-LLM PII floor
+            applies (see ``_gather``).
         expand_short_chunks: Issue #523, ``chat.context_expansion_enabled``.
             Widens any chunk under
             :data:`~app.services.chat.context_expansion.SHORT_CHUNK_WORD_THRESHOLD`
@@ -456,6 +421,7 @@ def mask_chunks(
             organization_id=organization_id,
             chunks=chunks,
             unmask_for_local=unmask_for_local,
+            remote_llm=remote_llm,
         )
     except Exception:  # fail-closed boundary: any failure to resolve policy withholds the text
         logger.exception("Could not resolve redaction config; masking all chunk content")
@@ -494,6 +460,7 @@ def mask_digests(
     *,
     organization_id: int | None = None,
     unmask_for_local: bool = False,
+    remote_llm: bool = False,
 ) -> list[MaskedChunk]:
     """Re-mask digest sections **through their provenance**, failing closed per sentence.
 
@@ -528,6 +495,7 @@ def mask_digests(
         unmask_for_local: Same rule as :func:`mask_chunks` — skip masking for a
             local LLM unless the admin force floor (the REQUESTER's
             ``cfg.redact_before_llm_locked``) overrides the exemption.
+        remote_llm: Same rule as :func:`mask_chunks` — the remote-LLM PII floor.
 
     Returns:
         Masked digests. A section whose provenance cannot be resolved comes back
@@ -542,6 +510,7 @@ def mask_digests(
             organization_id=organization_id,
             digests=digests,
             unmask_for_local=unmask_for_local,
+            remote_llm=remote_llm,
         )
     except Exception:  # fail-closed boundary: any failure to resolve policy withholds the text
         logger.exception("Could not resolve redaction config; withholding all digest content")

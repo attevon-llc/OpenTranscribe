@@ -135,6 +135,14 @@
 
         <div class="setting-row" style="margin-top: var(--space-3);">
           <div class="toggle-label">
+            <Toggle id="redactionpolicysettings-toggle-8" checked={policy.mask_pii_for_remote_llm} onchange={(v) => { if (policy) policy.mask_pii_for_remote_llm = v; }} />
+            <label class="toggle-text" for="redactionpolicysettings-toggle-8">{$t('settings.redactionPolicy.maskPiiForRemoteLlm')}</label>
+          </div>
+        </div>
+        <p class="field-desc">{$t('settings.redactionPolicy.maskPiiForRemoteLlmHelp')}</p>
+
+        <div class="setting-row" style="margin-top: var(--space-3);">
+          <div class="toggle-label">
             <Toggle id="redactionpolicysettings-toggle-7" checked={policy.force_mask_audio} onchange={(v) => { if (policy) policy.force_mask_audio = v; }} />
             <label class="toggle-text" for="redactionpolicysettings-toggle-7">{$t('settings.redactionPolicy.forceMaskAudio')}</label>
           </div>

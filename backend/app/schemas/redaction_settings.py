@@ -103,6 +103,9 @@ class RedactionPolicy(BaseModel):
     force_export_redacted: bool = False
     force_redact_before_llm: bool = False
     force_mask_audio: bool = False
+    # Decision D1 (v0.10.0): mask PII in text sent to a REMOTE LLM provider whatever each
+    # user's own redaction settings say. On by default; a local model is never affected.
+    mask_pii_for_remote_llm: bool = redaction_defaults.DEFAULT_REDACTION_MASK_PII_FOR_REMOTE_LLM
     # Enhanced name detection (GLiNER) — higher accuracy, much slower. Off = fast spaCy NER.
     pii_use_gliner: bool = False
 
@@ -119,4 +122,5 @@ class RedactionPolicyUpdate(BaseModel):
     force_export_redacted: bool | None = None
     force_redact_before_llm: bool | None = None
     force_mask_audio: bool | None = None
+    mask_pii_for_remote_llm: bool | None = None
     pii_use_gliner: bool | None = None

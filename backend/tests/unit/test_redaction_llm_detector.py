@@ -34,6 +34,7 @@ Following the characterization-test convention of ``tests/unit/test_chunking_ser
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -54,6 +55,8 @@ class _FakeLLMService:
     """Stand-in for ``LLMService`` that returns a canned response or raises on demand."""
 
     def __init__(self, content: str = "[]", *, raise_on_chat: bool = False) -> None:
+        # A LOCAL model: the detector is local-only (``test_llm_redaction_detector_local_only``).
+        self.config = SimpleNamespace(provider="custom", base_url="http://127.0.0.1:8000/v1")
         self._content = content
         self._raise_on_chat = raise_on_chat
         self.closed = False

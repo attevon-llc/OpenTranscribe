@@ -36,8 +36,24 @@ pub enum Source {
     },
 }
 
+/// Prints the URLs only: the signing key and the session cookie are credentials.
+impl std::fmt::Debug for Source {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Local { ws_url, .. } => f
+                .debug_struct("Local")
+                .field("ws_url", ws_url)
+                .finish_non_exhaustive(),
+            Self::Api { api_url, .. } => f
+                .debug_struct("Api")
+                .field("api_url", api_url)
+                .finish_non_exhaustive(),
+        }
+    }
+}
+
 /// How sessions get their URL and token.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct Minter {
     /// The source.
     pub source: Source,
@@ -98,6 +114,7 @@ pub trait LineSink: Send {
 }
 
 /// The `ot-live-run/v1` file of [`crate::report`]: the header first, the end line last.
+#[derive(Debug)]
 pub struct RunLog<W: std::io::Write + Send> {
     recorder: Recorder<W>,
 }

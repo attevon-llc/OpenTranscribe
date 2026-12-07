@@ -103,6 +103,16 @@ enum Held {
 /// An aligner in use: a model of the registry is not evicted while one is held.
 pub struct HeldAligner(Held);
 
+impl std::fmt::Debug for HeldAligner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let held = match self.0 {
+            Held::Fixed(_) => "fixed",
+            Held::Registry(_) => "registry",
+        };
+        f.debug_tuple("HeldAligner").field(&held).finish()
+    }
+}
+
 impl HeldAligner {
     /// The aligner.
     ///

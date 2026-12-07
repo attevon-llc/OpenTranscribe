@@ -69,6 +69,15 @@ pub struct WhisperDecoder {
     locked: Mutex<HashMap<String, String>>,
 }
 
+impl std::fmt::Debug for WhisperDecoder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WhisperDecoder")
+            .field("model", &self.model)
+            .field("max_batch", &self.max_batch)
+            .finish_non_exhaustive()
+    }
+}
+
 impl WhisperDecoder {
     /// Wraps `backend`; `identifier` is the same model's language identification and
     /// `max_batch` the most windows one `decode` takes (the family's `live_open_max_batch`);

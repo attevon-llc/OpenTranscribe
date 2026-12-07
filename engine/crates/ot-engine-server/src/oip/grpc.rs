@@ -24,6 +24,12 @@ pub struct OipService {
     shared: Arc<Shared>,
 }
 
+impl std::fmt::Debug for OipService {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OipService").finish_non_exhaustive()
+    }
+}
+
 impl OipService {
     /// The service over `shared`.
     #[must_use]

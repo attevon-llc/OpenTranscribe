@@ -180,6 +180,7 @@ impl Finished {
 }
 
 /// A running child.
+#[derive(Debug)]
 pub struct Running {
     /// The child's stdout (empty for a file output).
     pub stdout: ChildStdout,
@@ -247,6 +248,12 @@ pub struct Exit {
     _cancel: DropGuard,
 }
 
+impl std::fmt::Debug for Exit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Exit").finish_non_exhaustive()
+    }
+}
+
 impl Future for Exit {
     type Output = Finished;
 
@@ -265,6 +272,16 @@ pub struct Runner {
     metrics: Arc<dyn DecodeMetrics>,
     slots: Arc<Semaphore>,
     unreaped: Arc<AtomicUsize>,
+}
+
+impl std::fmt::Debug for Runner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Runner")
+            .field("settings", &self.settings)
+            .field("free_slots", &self.slots.available_permits())
+            .field("unreaped", &self.unreaped)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Runner {

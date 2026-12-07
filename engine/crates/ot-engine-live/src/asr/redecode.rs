@@ -201,6 +201,15 @@ pub struct RedecodeEngine {
     worker: Mutex<Option<JoinHandle<()>>>,
 }
 
+impl std::fmt::Debug for RedecodeEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RedecodeEngine")
+            .field("cfg", &self.cfg)
+            .field("languages", &self.languages)
+            .finish_non_exhaustive()
+    }
+}
+
 impl RedecodeEngine {
     /// Starts the worker thread.
     ///

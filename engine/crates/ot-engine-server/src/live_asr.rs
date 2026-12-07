@@ -40,6 +40,12 @@ pub struct LiveAsrSource {
     pub vad: Arc<VadPool>,
 }
 
+impl std::fmt::Debug for LiveAsrSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveAsrSource").finish_non_exhaustive()
+    }
+}
+
 /// What building the engines reads from the rest of the server.
 #[derive(Clone, Copy)]
 pub struct LiveAsrDeps<'a> {
@@ -47,6 +53,14 @@ pub struct LiveAsrDeps<'a> {
     pub admission: &'a Admission,
     /// The recognisers that are loaded.
     pub sources: &'a [LiveAsrSource],
+}
+
+impl std::fmt::Debug for LiveAsrDeps<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveAsrDeps")
+            .field("sources", &self.sources.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// One engine per loaded family that has live slots; a family that cannot start is left out,

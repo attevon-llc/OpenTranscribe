@@ -64,6 +64,16 @@ ALGORITHM_LIST_ALLOWED: dict[str, str] = {
         "an algorithm set we do not choose. Routing it through signing_algorithm() "
         "would be a category error. Permanent exemption, not a follow-up."
     ),
+    "services/live/tokens.py": (
+        "Not this decision either. The live session token is a different credential: an Ed25519 "
+        "JWS (typ ot-live+jwt) minted by the API and verified OFFLINE by the Rust engine with the "
+        "public half. The algorithm is fixed by that contract (RFC 8037 / RFC 8725 sections 3.1 "
+        "and 3.11), not by JWT_ALGORITHM or FIPS mode; signing_algorithm() returns the HMAC "
+        "algorithm of the session cookies and would sign it with a shared secret the engine "
+        "must not hold, and accepted_algorithms() would widen verification to HMAC against a "
+        "public key (algorithm confusion). The decode and encode each name the one constant "
+        "ALGORITHM. Permanent exemption, not a follow-up."
+    ),
 }
 
 

@@ -6708,5 +6708,21 @@
   "engineRoles.state.unavailable": "Nicht verfügbar",
   "engineRoles.state.starting": "Startet",
   "engineRoles.state.draining": "Wird beendet",
-  "engineRoles.state.faulted": "Gestört"
+  "engineRoles.state.faulted": "Gestört",
+  "live.speaker.chipAsking": "Stimmabgleich wartet auf Bestätigung",
+  "live.captions.open": "Untertitelansicht",
+  "live.captions.exit": "Untertitel schließen",
+  "live.captions.label": "Live-Untertitel",
+  "live.captions.smaller": "Kleinerer Text",
+  "live.captions.larger": "Größerer Text",
+  "live.busy.slotsHint": "Alle Live-Plätze sind belegt. Versuche es gleich noch einmal oder nimm jetzt auf und transkribiere danach.",
+  "live.busy.vramTitle": "Der Server hat keine freie Kapazität für eine weitere Live-Sitzung.",
+  "live.busy.vramHint": "Der Grafikspeicher ist voll. Versuche es später erneut oder nimm jetzt auf und lade die Aufnahme für ein normales Transkript hoch.",
+  "live.busy.modelLoadingTitle": "Das Live-Transkriptionsmodell wird noch geladen.",
+  "live.busy.modelLoadingHint": "Das dauert meist weniger als eine Minute. Versuche es gleich noch einmal.",
+  "live.identity.nameThis": "Diesen Sprecher benennen",
+  "live.identity.namePlaceholder": "Sprecherprofile durchsuchen…",
+  "live.identity.nameLabel": "Name für {{speaker}}",
+  "live.identity.applied": "Sprechernamen in der Datei gespeichert.",
+  "live.identity.applyFailed": "Einige Sprechernamen konnten nicht gespeichert werden. Benenne sie auf der Dateiseite um."
 }

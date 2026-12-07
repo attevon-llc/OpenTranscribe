@@ -6799,5 +6799,21 @@
   "engineRoles.state.unavailable": "Indisponible",
   "engineRoles.state.starting": "Démarrage",
   "engineRoles.state.draining": "Arrêt en cours",
-  "engineRoles.state.faulted": "En défaut"
+  "engineRoles.state.faulted": "En défaut",
+  "live.speaker.chipAsking": "Correspondance vocale à confirmer",
+  "live.captions.open": "Vue des sous-titres",
+  "live.captions.exit": "Quitter les sous-titres",
+  "live.captions.label": "Sous-titres en direct",
+  "live.captions.smaller": "Texte plus petit",
+  "live.captions.larger": "Texte plus grand",
+  "live.busy.slotsHint": "D'autres personnes occupent toutes les places en direct. Réessayez dans un instant, ou enregistrez maintenant et transcrivez ensuite.",
+  "live.busy.vramTitle": "Le serveur n'a plus de capacité libre pour une autre session en direct.",
+  "live.busy.vramHint": "Sa mémoire graphique est pleine. Réessayez plus tard, ou enregistrez maintenant et importez l'enregistrement pour une transcription normale.",
+  "live.busy.modelLoadingTitle": "Le modèle de transcription en direct est encore en cours de chargement.",
+  "live.busy.modelLoadingHint": "Cela prend généralement moins d'une minute. Réessayez dans un instant.",
+  "live.identity.nameThis": "Nommer ce locuteur",
+  "live.identity.namePlaceholder": "Rechercher des profils de locuteurs…",
+  "live.identity.nameLabel": "Nom pour {{speaker}}",
+  "live.identity.applied": "Noms des locuteurs enregistrés dans le fichier.",
+  "live.identity.applyFailed": "Certains noms de locuteurs n'ont pas pu être enregistrés. Renommez-les sur la page du fichier."
 }

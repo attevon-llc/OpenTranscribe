@@ -31,6 +31,7 @@
     stop: void;
     togglefollow: void;
     togglereadaloud: void;
+    opencaptions: void;
   }>();
 
   let startedAt = 0;
@@ -85,6 +86,11 @@
   </span>
 
   <span class="actions">
+    {#if !afterSession}
+      <Button size="sm" variant="ghost" on:click={() => dispatch('opencaptions')} data-testid="live-captions-open">
+        {$t('live.captions.open')}
+      </Button>
+    {/if}
     <Button size="sm" variant="ghost" on:click={() => dispatch('togglefollow')} data-testid="live-follow-toggle">
       {following ? $t('live.status.pause') : $t('live.status.resume')}
     </Button>

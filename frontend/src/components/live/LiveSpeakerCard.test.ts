@@ -72,4 +72,69 @@ describe('LiveSpeakerCard', () => {
     });
     expect(screen.queryByTestId('live-identity-prompt')).toBeNull();
   });
+
+  describe('Name this speaker', () => {
+    const bare: SpeakerChip = { speaker: 2, firstHeard: 0, identity: null, suggestion: null };
+    const profiles = [
+      { uuid: 'p-1', name: 'Ada Lovelace' },
+      { uuid: 'p-2', name: 'Grace Hopper' },
+    ];
+    const open = async (extra: Record<string, unknown> = {}) => {
+      const name = vi.fn();
+      render(LiveSpeakerCard, {
+        props: { chip: bare, display: generic, profiles, ...extra },
+        events: { name: (e: CustomEvent) => name(e.detail) },
+      });
+      await fireEvent.click(screen.getByTestId('live-name-speaker-open'));
+      return name;
+    };
+
+    it('offers the action on a speaker nobody has named', () => {
+      render(LiveSpeakerCard, { props: { chip: bare, display: generic, profiles } });
+      expect(screen.getByRole('button', { name: 'Name this speaker' })).toBeInTheDocument();
+    });
+
+    it('is gone once the user confirmed who it is', () => {
+      const chip: SpeakerChip = {
+        speaker: 2,
+        firstHeard: 0,
+        identity: { profileUuid: 'p-1', confidence: 0.9, confirmed: true },
+        suggestion: null,
+      };
+      render(LiveSpeakerCard, { props: { chip, display: generic, profiles } });
+      expect(screen.queryByTestId('live-name-speaker-open')).toBeNull();
+    });
+
+    it('stays available next to a suggestion, which it does not apply', () => {
+      render(LiveSpeakerCard, {
+        props: { chip: suggested, display: generic, candidateName: 'Ada Lovelace', profiles },
+      });
+      expect(screen.getByTestId('live-name-speaker-open')).toBeInTheDocument();
+      expect(screen.getByTestId('live-identity-prompt')).toBeInTheDocument();
+    });
+
+    it('opens a focused profile search named for the speaker', async () => {
+      await open();
+      expect(screen.getByRole('group', { name: 'Name for Speaker 2' })).toBeInTheDocument();
+      expect(screen.getByRole('combobox')).toHaveFocus();
+    });
+
+    it('reports the profile the user picked, and only then', async () => {
+      const name = await open();
+      await fireEvent.input(screen.getByRole('combobox'), { target: { value: 'hop' } });
+      const option = await screen.findByRole('option', { name: 'Grace Hopper' });
+      expect(screen.queryByRole('option', { name: 'Ada Lovelace' })).toBeNull();
+      expect(name).not.toHaveBeenCalled();
+      await fireEvent.click(option);
+      expect(name).toHaveBeenCalledWith({ speaker: 2, profileUuid: 'p-2' });
+      expect(screen.queryByRole('combobox')).toBeNull();
+    });
+
+    it('cancels without reporting anything', async () => {
+      const name = await open();
+      await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(name).not.toHaveBeenCalled();
+      expect(screen.getByTestId('live-name-speaker-open')).toBeInTheDocument();
+    });
+  });
 });

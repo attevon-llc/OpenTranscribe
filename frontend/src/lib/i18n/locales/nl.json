@@ -6708,5 +6708,21 @@
   "engineRoles.state.unavailable": "Niet beschikbaar",
   "engineRoles.state.starting": "Starten",
   "engineRoles.state.draining": "Afsluiten",
-  "engineRoles.state.faulted": "Defect"
+  "engineRoles.state.faulted": "Defect",
+  "live.speaker.chipAsking": "Stemovereenkomst wacht op bevestiging",
+  "live.captions.open": "Ondertitelweergave",
+  "live.captions.exit": "Ondertitels sluiten",
+  "live.captions.label": "Live-ondertitels",
+  "live.captions.smaller": "Kleinere tekst",
+  "live.captions.larger": "Grotere tekst",
+  "live.busy.slotsHint": "Anderen gebruiken alle live-plaatsen. Probeer het zo opnieuw, of neem nu op en transcribeer daarna.",
+  "live.busy.vramTitle": "De server heeft geen vrije capaciteit voor nog een live-sessie.",
+  "live.busy.vramHint": "Het grafische geheugen is vol. Probeer het later opnieuw, of neem nu op en upload de opname voor een gewoon transcript.",
+  "live.busy.modelLoadingTitle": "Het live-transcriptiemodel wordt nog geladen.",
+  "live.busy.modelLoadingHint": "Dit duurt meestal minder dan een minuut. Probeer het zo opnieuw.",
+  "live.identity.nameThis": "Geef deze spreker een naam",
+  "live.identity.namePlaceholder": "Sprekersprofielen zoeken…",
+  "live.identity.nameLabel": "Naam voor {{speaker}}",
+  "live.identity.applied": "Sprekersnamen in het bestand opgeslagen.",
+  "live.identity.applyFailed": "Sommige sprekersnamen konden niet worden opgeslagen. Hernoem ze op de bestandspagina."
 }

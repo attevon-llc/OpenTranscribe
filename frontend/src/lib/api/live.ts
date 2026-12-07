@@ -3,60 +3,24 @@
  * session, list the engines the selector offers. Audio never goes through here; it goes over the
  * WebSocket at `ws_url` (see `$lib/live/wsClient`).
  *
- * The wire types mirror `backend/app/schemas/live.py`. They are written here only until the
- * lane that adds those routes to `backend/openapi.json` is merged; then they become aliases of
- * `components['schemas']['LiveSessionCreate' | 'LiveSessionCreated' | ...]` like every other
- * client in this folder, and `api-types-current` keeps them honest.
+ * The wire types are aliases of the generated OpenAPI schemas, so `api-types-current` keeps them
+ * honest like every other client in this folder.
  */
 import axios from 'axios';
 import axiosInstance from '$lib/axios';
+import type { components } from '$lib/api/generated/openapi';
 
-export type LiveEngineName = 'nvidia_streaming' | 'parakeet' | 'whisper';
-export type LiveEngineChoice = 'auto' | LiveEngineName;
-export type VoiceprintConsent = 'granted' | 'declined' | 'unset';
+type Schemas = components['schemas'];
 
-export interface LiveSessionCreate {
-  title?: string | null;
-  /** `auto` or a language code. */
-  language: string;
-  engine: LiveEngineChoice;
-  voiceprint_consent: VoiceprintConsent;
-  collection_uuids?: string[];
-}
-
-export interface LiveTokenResponse {
-  token: string;
-  token_expires_at: string;
-}
-
-export interface LiveSessionCreated extends LiveTokenResponse {
-  session_uuid: string;
-  file_uuid: string;
-  /** Same-origin path of the engine's socket: `/engine/<engine_id>/v1/live`. */
-  ws_url: string;
-  subprotocol: 'ot-live.v1';
-  engine_id: string;
-  engines_available: LiveEngineName[];
-  identity_display: 'name_unconfirmed' | 'suggestion_only';
-  captions: 'live' | 'after_session';
-  max_duration_s: number;
-}
-
-export interface LiveSessionStatus {
-  state: 'minted' | 'open' | 'ending' | 'ended' | 'abandoned' | 'recovered';
-  end_reason: string | null;
-  file_uuid: string;
-  duration_s: number | null;
-}
-
-export interface LiveEngineInfo {
-  engine: LiveEngineName;
-  installed: boolean;
-  licence_accepted: boolean;
-  languages: string[];
-  latency_class: 'low' | 'medium' | 'high';
-  capacity_free: number;
-}
+export type LiveSessionCreate = Schemas['LiveSessionCreate'];
+export type LiveTokenResponse = Schemas['LiveTokenResponse'];
+/** `ws_url` is the same-origin path of the engine's socket: `/engine/<engine_id>/v1/live`. */
+export type LiveSessionCreated = Schemas['LiveSessionCreated'];
+export type LiveSessionStatus = Schemas['LiveSessionStatus'];
+export type LiveEngineInfo = Schemas['LiveEngineInfo'];
+export type LiveEngineName = LiveEngineInfo['engine'];
+export type LiveEngineChoice = LiveSessionCreate['engine'];
+export type VoiceprintConsent = LiveSessionCreate['voiceprint_consent'];
 
 /** Why a live call was refused, in the terms the page needs to show. */
 export interface LiveApiFailure {
@@ -110,11 +74,5 @@ export class LiveApi {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     return response.data;
-  }
-
-  /** `status` of the file a live session saved; `completed` once the batch refinement is done. */
-  static async fileStatus(fileUuid: string): Promise<string> {
-    const response = await axiosInstance.get(`/files/${fileUuid}`);
-    return response.data.status;
   }
 }

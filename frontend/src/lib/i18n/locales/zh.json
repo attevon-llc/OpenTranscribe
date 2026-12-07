@@ -6617,5 +6617,21 @@
   "engineRoles.state.unavailable": "不可用",
   "engineRoles.state.starting": "启动中",
   "engineRoles.state.draining": "正在停止",
-  "engineRoles.state.faulted": "故障"
+  "engineRoles.state.faulted": "故障",
+  "live.speaker.chipAsking": "声音匹配等待确认",
+  "live.captions.open": "字幕视图",
+  "live.captions.exit": "退出字幕",
+  "live.captions.label": "实时字幕",
+  "live.captions.smaller": "较小文字",
+  "live.captions.larger": "较大文字",
+  "live.busy.slotsHint": "其他人占用了所有实时名额。请稍后重试，或现在录音、稍后转写。",
+  "live.busy.vramTitle": "服务器没有空闲容量来处理另一个实时会话。",
+  "live.busy.vramHint": "显存已满。请稍后重试，或现在录音并上传录音以获得常规转写。",
+  "live.busy.modelLoadingTitle": "实时转写模型仍在加载。",
+  "live.busy.modelLoadingHint": "通常不到一分钟。请稍后重试。",
+  "live.identity.nameThis": "为此说话人命名",
+  "live.identity.namePlaceholder": "搜索说话人档案…",
+  "live.identity.nameLabel": "{{speaker}} 的名称",
+  "live.identity.applied": "说话人名称已保存到文件。",
+  "live.identity.applyFailed": "部分说话人名称未能保存。请在文件页面中重命名。"
 }

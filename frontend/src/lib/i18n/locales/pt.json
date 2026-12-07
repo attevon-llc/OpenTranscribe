@@ -6799,5 +6799,21 @@
   "engineRoles.state.unavailable": "Indisponível",
   "engineRoles.state.starting": "Iniciando",
   "engineRoles.state.draining": "Encerrando",
-  "engineRoles.state.faulted": "Com falha"
+  "engineRoles.state.faulted": "Com falha",
+  "live.speaker.chipAsking": "Correspondência de voz por confirmar",
+  "live.captions.open": "Vista de legendas",
+  "live.captions.exit": "Sair das legendas",
+  "live.captions.label": "Legendas ao vivo",
+  "live.captions.smaller": "Texto menor",
+  "live.captions.larger": "Texto maior",
+  "live.busy.slotsHint": "Outras pessoas estão a usar todas as vagas em direto. Tente novamente daqui a pouco, ou grave agora e transcreva depois.",
+  "live.busy.vramTitle": "O servidor não tem capacidade livre para outra sessão em direto.",
+  "live.busy.vramHint": "A memória gráfica está cheia. Tente mais tarde, ou grave agora e carregue a gravação para obter uma transcrição normal.",
+  "live.busy.modelLoadingTitle": "O modelo de transcrição em direto ainda está a carregar.",
+  "live.busy.modelLoadingHint": "Costuma demorar menos de um minuto. Tente novamente daqui a pouco.",
+  "live.identity.nameThis": "Nomear este falante",
+  "live.identity.namePlaceholder": "Pesquisar perfis de falantes…",
+  "live.identity.nameLabel": "Nome para {{speaker}}",
+  "live.identity.applied": "Nomes dos falantes guardados no ficheiro.",
+  "live.identity.applyFailed": "Não foi possível guardar alguns nomes de falantes. Mude-os na página do ficheiro."
 }

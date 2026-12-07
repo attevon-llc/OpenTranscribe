@@ -6799,5 +6799,21 @@
   "engineRoles.state.unavailable": "No disponible",
   "engineRoles.state.starting": "Iniciando",
   "engineRoles.state.draining": "Deteniéndose",
-  "engineRoles.state.faulted": "Averiado"
+  "engineRoles.state.faulted": "Averiado",
+  "live.speaker.chipAsking": "Coincidencia de voz pendiente de confirmar",
+  "live.captions.open": "Vista de subtítulos",
+  "live.captions.exit": "Salir de los subtítulos",
+  "live.captions.label": "Subtítulos en directo",
+  "live.captions.smaller": "Texto más pequeño",
+  "live.captions.larger": "Texto más grande",
+  "live.busy.slotsHint": "Otras personas están usando todas las plazas en directo. Inténtalo de nuevo en un momento, o graba ahora y transcribe después.",
+  "live.busy.vramTitle": "El servidor no tiene capacidad libre para otra sesión en directo.",
+  "live.busy.vramHint": "Su memoria gráfica está llena. Inténtalo más tarde, o graba ahora y sube la grabación para obtener una transcripción normal.",
+  "live.busy.modelLoadingTitle": "El modelo de transcripción en directo aún se está cargando.",
+  "live.busy.modelLoadingHint": "Suele tardar menos de un minuto. Inténtalo de nuevo en un momento.",
+  "live.identity.nameThis": "Nombrar a este hablante",
+  "live.identity.namePlaceholder": "Buscar perfiles de hablantes…",
+  "live.identity.nameLabel": "Nombre para {{speaker}}",
+  "live.identity.applied": "Nombres de hablantes guardados en el archivo.",
+  "live.identity.applyFailed": "No se pudieron guardar algunos nombres de hablantes. Cámbialos en la página del archivo."
 }

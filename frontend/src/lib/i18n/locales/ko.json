@@ -6617,5 +6617,21 @@
   "engineRoles.state.unavailable": "사용할 수 없음",
   "engineRoles.state.starting": "시작 중",
   "engineRoles.state.draining": "종료 중",
-  "engineRoles.state.faulted": "오류 상태"
+  "engineRoles.state.faulted": "오류 상태",
+  "live.speaker.chipAsking": "확인을 기다리는 음성 일치",
+  "live.captions.open": "자막 보기",
+  "live.captions.exit": "자막 닫기",
+  "live.captions.label": "실시간 자막",
+  "live.captions.smaller": "글자 작게",
+  "live.captions.larger": "글자 크게",
+  "live.busy.slotsHint": "다른 사용자가 모든 실시간 슬롯을 사용 중입니다. 잠시 후 다시 시도하거나, 지금 녹음하고 나중에 전사하세요.",
+  "live.busy.vramTitle": "서버에 다른 실시간 세션을 처리할 여유 용량이 없습니다.",
+  "live.busy.vramHint": "그래픽 메모리가 가득 찼습니다. 나중에 다시 시도하거나, 지금 녹음한 뒤 업로드하여 일반 전사본을 받으세요.",
+  "live.busy.modelLoadingTitle": "실시간 전사 모델을 아직 불러오는 중입니다.",
+  "live.busy.modelLoadingHint": "보통 1분 이내에 끝납니다. 잠시 후 다시 시도하세요.",
+  "live.identity.nameThis": "이 화자 이름 지정",
+  "live.identity.namePlaceholder": "화자 프로필 검색…",
+  "live.identity.nameLabel": "{{speaker}}의 이름",
+  "live.identity.applied": "화자 이름을 파일에 저장했습니다.",
+  "live.identity.applyFailed": "일부 화자 이름을 저장하지 못했습니다. 파일 페이지에서 이름을 바꾸세요."
 }

@@ -22,6 +22,7 @@
   import LiveStatusBar from '$components/live/LiveStatusBar.svelte';
   import LiveTranscript from '$components/live/LiveTranscript.svelte';
   import { LiveApi } from '$lib/api/live';
+  import { liveIdentityWriter } from '$lib/api/liveSpeakers';
   import { listProfiles } from '$lib/api/speakerClusters';
   import { downloadBackup } from '$lib/live/backupDownload';
   import {
@@ -34,11 +35,17 @@
   } from '$lib/live/sessionController';
   import { describeSpeaker, speakingNow, talkTimes, type SpeakerDisplay } from '$lib/live/speakerDisplay';
   import { failureCopy } from '$lib/live/failureCopy';
+  import { applyPendingIdentities } from '$lib/live/applyIdentities';
+  import { fileStatusSignal, isRefinementComplete } from '$lib/live/refinement';
   import { buildTurnBlocks, type TurnBlock } from '$lib/live/turnBlocks';
   import { createAnnouncer, type Announcer } from '$lib/transcriptCore/announcer';
   import type { FollowScroll } from '$lib/transcriptCore/followScroll';
   import { dispatchLive, liveSession } from '$stores/liveSession';
+  import { toastStore } from '$stores/toast';
+  import { websocketStore } from '$stores/websocket';
 
+  /** Tries to write the confirmed names while the draft is saved and the batch pass runs. */
+  const MAX_IDENTITY_ATTEMPTS = 6;
   const RUNNING = ['connecting', 'live', 'recording_only', 'ending'];
   const NO_SPACE_LANGUAGES = new Set(['ja', 'zh', 'ko', 'th']);
 
@@ -52,17 +59,25 @@
   let spoken = { key: '', length: 0 };
   const announcedSuggestions = new Set<number>();
   let blocks: TurnBlock[] = [];
+  // The stage is loaded on first use: most sessions never open it.
+  let CaptionStage: typeof import('$components/live/LiveCaptionStage.svelte').default | null = null;
+  let captionsOpen = false;
   let frameHandle = 0;
+  let identityAttempts = 0;
+  let applyingIdentities = false;
+  let identityFailureShown = false;
   let names = new Map<string, string>();
   let namesRequested = false;
+  // Settles once the profile names are in `names`: a confirmed identity is written by name.
+  let namesReady: Promise<void> = Promise.resolve();
   let leaving: { url: URL } | null = null;
   let uploading = false;
   let uploadFailed = false;
-  let refineTimer: ReturnType<typeof setInterval> | null = null;
 
   $: state = $liveSession;
   $: phase = state.phase;
   $: running = RUNNING.includes(phase);
+  $: if (!running) captionsOpen = false;
   $: afterSession = state.ready?.captions === 'after_session' || state.session?.captions === 'after_session';
   $: joiner = NO_SPACE_LANGUAGES.has(lastRequest?.language ?? '') ? '' : ' ';
   $: chips = Object.values(state.transcript.speakers);
@@ -73,7 +88,8 @@
   $: talk = talkTimes(state.transcript.turns);
   $: failure = state.failure;
   $: showRecover = phase === 'error' && failure !== null && failureCopy(failure).offersBackup;
-  $: if (!namesRequested && chips.some((c) => c.identity || c.suggestion)) void loadNames();
+  $: if ((running || state.pendingIdentities.length > 0) && !namesRequested) loadNames();
+  $: profiles = [...names].map(([uuid, name]) => ({ uuid, name }));
   // Rebuild the blocks at most once per animation frame, however many events arrived.
   $: scheduleBlocks(state);
 
@@ -128,13 +144,51 @@
     });
   }
 
-  async function loadNames() {
-    namesRequested = true;
+  // The draft is saved when the session hands off, so its speaker rows may not exist yet: a
+  // choice without a row stays pending and the next change of the file's status tries again.
+  async function applyIdentities(fileUuid: string) {
+    applyingIdentities = true;
+    identityAttempts += 1;
     try {
-      names = new Map((await listProfiles()).map((p) => [p.uuid, p.name]));
+      await namesReady;
+      const result = await applyPendingIdentities(
+        liveIdentityWriter,
+        fileUuid,
+        state.pendingIdentities,
+        names
+      );
+      if (result.applied.length > 0) {
+        dispatchLive({ type: 'identities_applied', applied: result.applied });
+        toastStore.success($t('live.identity.applied'));
+      }
+      if (result.failed.length > 0 && !identityFailureShown) {
+        identityFailureShown = true;
+        toastStore.error($t('live.identity.applyFailed'));
+      }
     } catch {
-      names = new Map();
+      // The file's speakers could not be listed yet; the next status change tries again.
+    } finally {
+      applyingIdentities = false;
     }
+  }
+
+  function onHandoff(current: typeof phase, fileUuid: string, _fileSignal: string) {
+    const handedOff = current === 'refining' || current === 'ended';
+    if (!handedOff || !fileUuid || applyingIdentities) return;
+    if (state.pendingIdentities.length === 0 || identityAttempts >= MAX_IDENTITY_ATTEMPTS) return;
+    void applyIdentities(fileUuid);
+  }
+
+  function loadNames() {
+    namesRequested = true;
+    namesReady = listProfiles().then(
+      (list) => {
+        names = new Map(list.map((p) => [p.uuid, p.name]));
+      },
+      () => {
+        names = new Map();
+      }
+    );
   }
 
   function begin(event: CustomEvent<StartLiveRequest>) {
@@ -142,6 +196,8 @@
     blocks = [];
     namesRequested = false;
     announcedMinutes = false;
+    identityAttempts = 0;
+    identityFailureShown = false;
     announcedRelabels = 0;
     announcedSuggestions.clear();
     void startLive(event.detail);
@@ -176,6 +232,11 @@
 
   function saveBackup() {
     if (state.backup) downloadBackup(state.backup, 'live-session-backup.webm');
+  }
+
+  async function openCaptions() {
+    CaptionStage ??= (await import('$components/live/LiveCaptionStage.svelte')).default;
+    captionsOpen = true;
   }
 
   function toggleFollow() {
@@ -213,19 +274,20 @@
   $: announceSuggestions(chips, names);
   $: if (readAloud) speakNewLines(blocks);
 
-  // After Stop the batch pass refines the transcript; mark it done when the file completes.
-  $: if (phase === 'refining' && state.ended && refineTimer === null) {
-    const uuid = state.ended.fileUuid;
-    refineTimer = setInterval(async () => {
-      try {
-        if ((await LiveApi.fileStatus(uuid)) === 'completed') dispatchLive({ type: 'refined' });
-      } catch {
-        // The next tick asks again.
-      }
-    }, 5000);
-  } else if (phase !== 'refining' && refineTimer !== null) {
-    clearInterval(refineTimer);
-    refineTimer = null;
+  $: onHandoff(
+    phase,
+    state.ended?.fileUuid ?? '',
+    fileStatusSignal($websocketStore.notifications, state.ended?.fileUuid ?? '')
+  );
+
+  // After Stop the batch pass refines the transcript; the file's own status notifications say
+  // when it is done, so nothing is polled.
+  $: if (
+    phase === 'refining' &&
+    state.ended &&
+    isRefinementComplete($websocketStore.notifications, state.ended.fileUuid)
+  ) {
+    dispatchLive({ type: 'refined' });
   }
 
   onMount(() => {
@@ -235,7 +297,6 @@
   onDestroy(() => {
     announcer?.destroy();
     if (frameHandle) cancelAnimationFrame(frameHandle);
-    if (refineTimer !== null) clearInterval(refineTimer);
     void resetLive();
   });
 </script>
@@ -263,6 +324,7 @@
         {readAloud}
         on:stop={() => void stopLive()}
         on:togglefollow={toggleFollow}
+        on:opencaptions={() => void openCaptions()}
         on:togglereadaloud={() => {
           readAloud = !readAloud;
           spoken = { key: blocks.filter((b) => b.settled).at(-1)?.key ?? '', length: blocks.filter((b) => b.settled).at(-1)?.committed.length ?? 0 };
@@ -315,8 +377,21 @@
         {generic}
         on:confirm={(e) => confirmSpeaker(e.detail.speaker, e.detail.profileUuid)}
         on:dismiss={(e) => dismissSpeakerSuggestion(e.detail.speaker, e.detail.profileUuid)}
+        on:name={(e) => confirmSpeaker(e.detail.speaker, e.detail.profileUuid)}
+        {profiles}
       />
     </div>
+  {/if}
+
+  {#if captionsOpen && CaptionStage}
+    <svelte:component
+      this={CaptionStage}
+      {blocks}
+      {displays}
+      {generic}
+      {joiner}
+      on:close={() => (captionsOpen = false)}
+    />
   {/if}
 
   {#if showRecover}

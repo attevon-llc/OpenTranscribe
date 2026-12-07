@@ -6799,5 +6799,21 @@
   "engineRoles.state.unavailable": "Non disponibile",
   "engineRoles.state.starting": "Avvio",
   "engineRoles.state.draining": "In chiusura",
-  "engineRoles.state.faulted": "Guasto"
+  "engineRoles.state.faulted": "Guasto",
+  "live.speaker.chipAsking": "Corrispondenza vocale da confermare",
+  "live.captions.open": "Vista sottotitoli",
+  "live.captions.exit": "Esci dai sottotitoli",
+  "live.captions.label": "Sottotitoli in diretta",
+  "live.captions.smaller": "Testo più piccolo",
+  "live.captions.larger": "Testo più grande",
+  "live.busy.slotsHint": "Altre persone stanno usando tutti i posti in diretta. Riprova tra poco, oppure registra ora e trascrivi dopo.",
+  "live.busy.vramTitle": "Il server non ha capacità libera per un'altra sessione in diretta.",
+  "live.busy.vramHint": "La sua memoria grafica è piena. Riprova più tardi, oppure registra ora e carica la registrazione per una trascrizione normale.",
+  "live.busy.modelLoadingTitle": "Il modello di trascrizione in diretta è ancora in caricamento.",
+  "live.busy.modelLoadingHint": "Di solito richiede meno di un minuto. Riprova tra poco.",
+  "live.identity.nameThis": "Assegna un nome a questo parlante",
+  "live.identity.namePlaceholder": "Cerca profili dei parlanti…",
+  "live.identity.nameLabel": "Nome per {{speaker}}",
+  "live.identity.applied": "Nomi dei parlanti salvati nel file.",
+  "live.identity.applyFailed": "Non è stato possibile salvare alcuni nomi dei parlanti. Rinominali dalla pagina del file."
 }

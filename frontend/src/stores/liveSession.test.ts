@@ -381,4 +381,19 @@ describe('identity choices', () => {
     );
     expect(state.pendingIdentities).toEqual([{ speaker: 1, profileUuid: 'p-1' }]);
   });
+
+  it('drops a pending choice once it has been written to the file, and only that one', () => {
+    const state = play(
+      [
+        serverFrame({ type: 'speaker', speaker: 1, first_heard: 0 }),
+        serverFrame({ type: 'speaker', speaker: 2, first_heard: 0 }),
+        { type: 'identity_confirmed', speaker: 1, profileUuid: 'p-1' },
+        { type: 'identity_confirmed', speaker: 2, profileUuid: 'p-2' },
+        { type: 'identities_applied', applied: [{ speaker: 1, profileUuid: 'p-1' }] },
+      ],
+      live()
+    );
+    expect(state.pendingIdentities).toEqual([{ speaker: 2, profileUuid: 'p-2' }]);
+    expect(state.transcript.speakers[1]?.identity?.confirmed).toBe(true);
+  });
 });

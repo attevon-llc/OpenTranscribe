@@ -6708,5 +6708,21 @@
   "engineRoles.state.unavailable": "Unavailable",
   "engineRoles.state.starting": "Starting",
   "engineRoles.state.draining": "Draining",
-  "engineRoles.state.faulted": "Faulted"
+  "engineRoles.state.faulted": "Faulted",
+  "live.speaker.chipAsking": "Voice match waiting to be confirmed",
+  "live.captions.open": "Captions view",
+  "live.captions.exit": "Exit captions",
+  "live.captions.label": "Live captions",
+  "live.captions.smaller": "Smaller text",
+  "live.captions.larger": "Larger text",
+  "live.busy.slotsHint": "Other people are using every live slot. Try again shortly, or record now and transcribe after.",
+  "live.busy.vramTitle": "The server has no free capacity for another live session.",
+  "live.busy.vramHint": "Its graphics memory is full. Try again later, or record now and upload the recording for a normal transcript.",
+  "live.busy.modelLoadingTitle": "The live transcription model is still loading.",
+  "live.busy.modelLoadingHint": "This usually takes under a minute. Try again shortly.",
+  "live.identity.nameThis": "Name this speaker",
+  "live.identity.namePlaceholder": "Search speaker profiles…",
+  "live.identity.nameLabel": "Name for {{speaker}}",
+  "live.identity.applied": "Speaker names saved to the file.",
+  "live.identity.applyFailed": "Some speaker names could not be saved. Rename them on the file page."
 }

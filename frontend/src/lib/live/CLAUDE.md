@@ -16,7 +16,11 @@ The browser side of `/v1/live` (plan `docs/design/v080_opt_wave4_plan.md` §3.4 
   whether an engine identity may show as an "unconfirmed" name).
 - `sessionController.ts` — microphone first (the token lives 60 s), then the session API, then the socket; owns
   teardown. State is in `$stores/liveSession` (pure reducer). `liveAvailability` (store) hides the entry points.
+- `refinement.ts` — `isRefinementComplete(notifications, fileUuid)`: the batch pass after Stop is done when the file's
+  `transcription_status` notification says completed (the realtime socket the app already holds; nothing is polled).
+- `applyIdentities.ts` — `applyPendingIdentities(writer, fileUuid, pending, names)`: a confirmed `(speaker, profile)` pair
+  renames the file's `SPEAKER_NN` row (the draft's label, `backend/app/services/live/draft.py`); no row yet means
+  "still pending", a refused write means "failed". `refinement.fileStatusSignal` says when to try again.
 - `engineChoices.ts`, `failureCopy.ts`, `speakerDisplay.ts` — what the selector, the notices and the badges show.
 
-`$lib/api/live.ts` mirrors `backend/app/schemas/live.py` by hand until the live routes are in `backend/openapi.json`;
-then it becomes aliases of the generated types like every other client.
+`$lib/api/live.ts` aliases the generated OpenAPI types (`LiveSessionCreated` and the rest), like every other client.

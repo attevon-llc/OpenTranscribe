@@ -55,10 +55,10 @@ export interface FileNotificationContext {
 
 type Ctx = FileNotificationContext;
 
-const COMPLETED_STATUSES = new Set(['completed', 'success', 'complete', 'finished']);
+export const COMPLETED_STATUSES = new Set(['completed', 'success', 'complete', 'finished']);
 
 // Progressive notifications set the status at the root level; others nest it under `data`.
-function statusOf(n: Notification): string | undefined {
+export function statusOf(n: Notification): string | undefined {
   return n.status || n.data?.status;
 }
 

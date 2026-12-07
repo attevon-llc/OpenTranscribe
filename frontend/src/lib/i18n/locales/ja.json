@@ -6617,5 +6617,21 @@
   "engineRoles.state.unavailable": "利用不可",
   "engineRoles.state.starting": "起動中",
   "engineRoles.state.draining": "停止処理中",
-  "engineRoles.state.faulted": "障害"
+  "engineRoles.state.faulted": "障害",
+  "live.speaker.chipAsking": "確認待ちの声の一致",
+  "live.captions.open": "字幕表示",
+  "live.captions.exit": "字幕表示を閉じる",
+  "live.captions.label": "ライブ字幕",
+  "live.captions.smaller": "文字を小さく",
+  "live.captions.larger": "文字を大きく",
+  "live.busy.slotsHint": "他の人がすべてのライブ枠を使用中です。しばらくしてからもう一度お試しいただくか、今すぐ録音して後で文字起こしできます。",
+  "live.busy.vramTitle": "サーバーに、もう1つのライブセッションを処理する空き容量がありません。",
+  "live.busy.vramHint": "グラフィックスメモリが一杯です。後でもう一度お試しいただくか、今すぐ録音して、通常の文字起こしのために録音をアップロードしてください。",
+  "live.busy.modelLoadingTitle": "ライブ文字起こしモデルはまだ読み込み中です。",
+  "live.busy.modelLoadingHint": "通常は1分もかかりません。しばらくしてからもう一度お試しください。",
+  "live.identity.nameThis": "この話者に名前を付ける",
+  "live.identity.namePlaceholder": "話者プロファイルを検索…",
+  "live.identity.nameLabel": "{{speaker}} の名前",
+  "live.identity.applied": "話者名をファイルに保存しました。",
+  "live.identity.applyFailed": "一部の話者名を保存できませんでした。ファイルのページで名前を変更してください。"
 }

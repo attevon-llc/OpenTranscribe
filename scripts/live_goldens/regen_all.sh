@@ -13,7 +13,7 @@ here=$repo/scripts/live_goldens
 export CUDA_VISIBLE_DEVICES='' PYTHONHASHSEED=0 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 "$py" "$here/fetch_refs.py"
-for gen in vad_iter endpoint_rules la2 diart voiceprint; do
+for gen in vad_iter endpoint_rules la2 diart diart_many voiceprint; do
     "$py" "$here/gen_$gen.py" "$@"
 done
 if [[ ${1:-} == --check ]]; then

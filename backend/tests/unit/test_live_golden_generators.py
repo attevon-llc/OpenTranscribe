@@ -47,7 +47,7 @@ def _run(generator: str, refs_dir: Path, out: Path) -> subprocess.CompletedProce
 
 @pytest.mark.parametrize(
     "generator",
-    ["gen_vad_iter.py", "gen_endpoint_rules.py", "gen_la2.py"],
+    ["gen_vad_iter.py", "gen_endpoint_rules.py", "gen_la2.py", "gen_diart.py", "gen_diart_many.py"],
 )
 def test_a_missing_reference_stops_the_generator_before_it_writes(generator, tmp_path):
     out = tmp_path / "out"

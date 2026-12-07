@@ -40,6 +40,7 @@ GOLDENS = [
     (f'{VAD_FIXTURES}/endpoint_rules.json', 'gen_endpoint_rules.py'),
     (f'{LIVE_FIXTURES}/diart/clustering.json', 'gen_diart.py'),
     (f'{LIVE_FIXTURES}/diart/aggregation.json', 'gen_diart.py'),
+    (f'{LIVE_FIXTURES}/diart/clustering_many.json', 'gen_diart_many.py'),
     (f'{LIVE_FIXTURES}/voiceprint/voiceprint.json', 'gen_voiceprint.py'),
 ]
 

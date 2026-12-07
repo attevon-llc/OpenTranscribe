@@ -136,6 +136,33 @@
    "command": "CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/live_goldens/gen_diart.py"
   },
   {
+   "path": "engine/crates/ot-engine-live/tests/fixtures/diart/clustering_many.json",
+   "sha256": "153ef82c324a12cfa7bbc448eceb593f2abbca0d0f2deb84105bce4d8561fa9b",
+   "generator": "scripts/live_goldens/gen_diart_many.py",
+   "generator_sha256": "f5d5fdec52027bb69c67c1a9e6571b6a4761d2193d124590732b6ab7d660458b",
+   "header_generator_sha256": "f5d5fdec52027bb69c67c1a9e6571b6a4761d2193d124590732b6ab7d660458b",
+   "references": {
+    "diart": "392d53a1b0cd67701ecc20b683bb10614df2f7fc"
+   },
+   "versions": {
+    "python": "3.12",
+    "numpy": "2.4.6",
+    "scipy": "1.18.1",
+    "torch": "2.11.0",
+    "pyannote.core": "6.1.0"
+   },
+   "seeds": {
+    "base": 20261406
+   },
+   "inputs": [
+    {
+     "path": "scripts/live_goldens/gen_diart.py",
+     "sha256": "1e6fedf2336c601c7275da7b29ade8853128b5de0b63e1f392f5b168e4050d2e"
+    }
+   ],
+   "command": "CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/live_goldens/gen_diart_many.py"
+  },
+  {
    "path": "engine/crates/ot-engine-live/tests/fixtures/voiceprint/voiceprint.json",
    "sha256": "8c3d460eb9766d5a026a38c7ce6e8d827573f67fe61786b9150c201604956d63",
    "generator": "scripts/live_goldens/gen_voiceprint.py",

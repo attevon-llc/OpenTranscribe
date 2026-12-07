@@ -42,7 +42,7 @@ run=(docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEB
     -v "$scratch/venv:/venv:ro" \
     -v "$repo/scripts/live_goldens:/work/scripts/live_goldens:ro" \
     -v "$refs_dir:/refs:ro" -v "$out_dir:/out" "$image" bash -euo pipefail -c '
-        for gen in vad_iter diart; do
+        for gen in vad_iter diart diart_many; do
             /venv/bin/python /work/scripts/live_goldens/gen_$gen.py --refs-dir /refs --out /out/$gen
         done
     '
@@ -50,4 +50,5 @@ run=(docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEB
 diff -u "$repo/engine/crates/ot-engine-vad/tests/fixtures/live/vad_iter.json" "$out_dir/vad_iter/vad_iter.json"
 diff -u "$repo/engine/crates/ot-engine-live/tests/fixtures/diart/clustering.json" "$out_dir/diart/clustering.json"
 diff -u "$repo/engine/crates/ot-engine-live/tests/fixtures/diart/aggregation.json" "$out_dir/diart/aggregation.json"
+diff -u "$repo/engine/crates/ot-engine-live/tests/fixtures/diart/clustering_many.json" "$out_dir/diart_many/clustering_many.json"
 echo "torch goldens reproduced in a clean container"

@@ -52,7 +52,10 @@ def _seg(db, mf, start, end, text, speaker=None, words=None) -> None:
 
 
 def _w(*tokens):
-    return [{"word": t, "start": i * 0.5, "end": i * 0.5 + 0.4} for i, t in enumerate(tokens)]
+    return [
+        {"word": t, "start": i * 0.5, "end": i * 0.5 + 0.4, "score": 0.25 * (i + 1)}
+        for i, t in enumerate(tokens)
+    ]
 
 
 def _segments(client, headers, mf, **params):
@@ -66,7 +69,7 @@ def test_include_words_returns_offsets_and_null_after_edit(
     _seg(db_session, mf, 0, 2, "Hello world", words=_w("Hello", "world"))
     _seg(db_session, mf, 2, 4, "edited text here", words=_w("original", "text"))
     segs = _segments(client, user_token_headers, mf, include="words").json()["transcript_segments"]
-    assert segs[0]["words"] == [[0.0, 0.4, 0, 5], [0.5, 0.9, 6, 11]]
+    assert segs[0]["words"] == [[0.0, 0.4, 0, 5, 0.25], [0.5, 0.9, 6, 11, 0.5]]
     assert segs[1]["words"] is None
 
 

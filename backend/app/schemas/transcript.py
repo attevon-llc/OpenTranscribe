@@ -75,13 +75,14 @@ class TranscriptSegmentWithWords(TranscriptSegment):
     """A segment plus its word timings, served by ``segments?include=words``.
 
     Attributes:
-        words: ``[start_s, end_s, char_start, char_end]`` per word, the character range
-            indexing ``text`` exactly as returned (after redaction). Null when not asked for,
-            or when the stored words cannot be located in the text (for example after an
+        words: ``[start_s, end_s, char_start, char_end, score]`` per word, the character
+            range indexing ``text`` exactly as returned (after redaction) and ``score`` the
+            recogniser's confidence (0 to 1, null when none was stored). Null when not asked
+            for, or when the stored words cannot be located in the text (for example after an
             edit).
     """
 
-    words: list[tuple[float, float, int, int]] | None = None
+    words: list[tuple[float, float, int, int, float | None]] | None = None
 
 
 class GroupedTranscriptSegment(BaseModel):

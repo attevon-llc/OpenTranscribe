@@ -67,6 +67,13 @@ services:
       POSTGRES_PASSWORD: ""
       MIGRATION_DATABASE_URL: ""
 
+  internal-rpc:
+    environment:
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
+      POSTGRES_PASSWORD: ""
+      MIGRATION_DATABASE_URL: ""
+
   celery-embedding-worker:
     environment:
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-}

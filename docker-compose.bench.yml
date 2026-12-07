@@ -119,6 +119,11 @@ services:
     container_name: otbench-celery-nlp-worker
     pull_policy: never
 
+  internal-rpc:
+    image: opentranscribe-backend:bench
+    container_name: otbench-internal-rpc
+    pull_policy: never
+
   celery-embedding-worker:
     image: opentranscribe-backend:bench
     container_name: otbench-celery-embedding-worker

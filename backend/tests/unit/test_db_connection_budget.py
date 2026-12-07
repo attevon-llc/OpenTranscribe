@@ -102,6 +102,10 @@ def budget_rows(compose: dict[str, Any]) -> list[tuple[str, int, int]]:
             per_process, workers = _api_rows(service)
             rows.append((name, per_process, workers))
             continue
+        if name == "internal-rpc":
+            # One process; its handlers run on a bounded thread pool over this pool.
+            rows.append((name, int(env["DB_POOL_SIZE"]) + int(env["DB_MAX_OVERFLOW"]), 1))
+            continue
         if "celery" not in command or (" worker" not in command and " beat" not in command):
             continue
         assert "DB_POOL_SIZE" in env and "DB_MAX_OVERFLOW" in env, (

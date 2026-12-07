@@ -335,5 +335,6 @@ def test_no_only_restarts_the_full_list_unchanged(harness_prelude, tmp_path):
     assert argvs[0].endswith(
         " backend celery-worker celery-download-worker celery-cpu-worker celery-redaction"
         " celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat flower"
+        " internal-rpc"
     )
     assert argvs[1].endswith(" celery-worker-gpu-scaled")

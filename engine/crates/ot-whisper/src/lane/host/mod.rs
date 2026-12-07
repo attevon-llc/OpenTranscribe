@@ -3,8 +3,9 @@
 //! (LN-B4) will do on them.
 //!
 //! It is the oracle the CUDA lane is compared with (determinism across `G` and refill orders,
-//! plan section 3.2) and it lets every lane test run on a CPU. Arithmetic is the host model's
-//! FP32; the search decisions are LN-C3's ([`crate::reference::search`]), applied to the
+//! plan section 3.2) and it lets every lane test run on a CPU. Arithmetic is the stepper's: the
+//! host model's FP32 ([`ModelStepper`]) or the CPU backend's ([`crate::cpu::CpuStepper`]), which
+//! serves CPU-only hosts on this same lane; the search decisions are LN-C3's ([`crate::reference::search`]), applied to the
 //! history table instead of token vectors.
 //!
 //! - [`stepper`]: one row's decoder step with history-indexed self-attention.
@@ -13,7 +14,7 @@
 pub mod search;
 pub mod stepper;
 
-pub use stepper::{EncodeMemo, ModelStepper, RowStepper};
+pub use stepper::{EncodeMemo, ModelStepper, RowOut, RowStep, RowStepper};
 
 use super::LaneError;
 use super::admit::LaneRules;
@@ -217,17 +218,13 @@ impl<S: RowStepper> HostLane<S> {
     fn step_once(&mut self, span: usize) -> Result<(), LaneError> {
         let a = &mut self.arrays;
         let (w, t) = (a.shape.width, a.shape.positions);
-        let mut logits: Vec<Option<Vec<f32>>> = vec![None; span * w];
-        for (r, out) in logits.iter_mut().enumerate() {
+        // Every active row's slot, token and position, its history entry written first.
+        let mut active = Vec::new();
+        for r in 0..span * w {
             if a.flags[r] & flag::ACTIVE == 0 || a.flags[r] & flag::DONE != 0 {
                 continue;
             }
             let slot = usize::try_from(a.xslot[r / w]).unwrap_or(usize::MAX);
-            let window = self
-                .slots
-                .get(slot)
-                .and_then(Option::as_ref)
-                .ok_or_else(|| LaneError::Device(format!("row {r} reads an empty slot")))?;
             let p = usize::try_from(a.pos[r]).unwrap_or(usize::MAX);
             if p >= t {
                 return Err(LaneError::Device(format!("row {r} is past its positions")));
@@ -235,14 +232,32 @@ impl<S: RowStepper> HostLane<S> {
             let token = u32::try_from(a.tok[r * t + p])
                 .map_err(|_| LaneError::Device(format!("row {r} has no token at {p}")))?;
             a.hist[r * t + p] = i32::try_from(r).unwrap_or(-1);
-            let hist = &a.hist[r * t..=r * t + p];
-            *out = Some(if a.flags[r] & flag::CAPTURE == 0 {
-                self.stepper.step(window, r, token, hist)?
-            } else {
-                let (row_logits, cross) = self.stepper.step_capture(window, r, token, hist)?;
-                capture_position(&mut self.capture, (r, p, a.shape.frames), &cross)?;
-                row_logits
-            });
+            active.push((r, slot, token, p));
+        }
+        let steps = active
+            .iter()
+            .map(|&(r, slot, token, p)| {
+                let window = self
+                    .slots
+                    .get(slot)
+                    .and_then(Option::as_ref)
+                    .ok_or_else(|| LaneError::Device(format!("row {r} reads an empty slot")))?;
+                Ok(RowStep {
+                    window,
+                    row: r,
+                    token,
+                    hist: &a.hist[r * t..=r * t + p],
+                    capture: a.flags[r] & flag::CAPTURE != 0,
+                })
+            })
+            .collect::<Result<Vec<_>, LaneError>>()?;
+        let outs = self.stepper.step_rows(&steps)?;
+        let mut logits: Vec<Option<Vec<f32>>> = vec![None; span * w];
+        for (&(r, _, _, p), out) in active.iter().zip(outs) {
+            if let Some(cross) = &out.cross {
+                capture_position(&mut self.capture, (r, p, a.shape.frames), cross)?;
+            }
+            logits[r] = Some(out.logits);
         }
         for (r, row_logits) in logits.iter().enumerate() {
             if a.flags[r] & flag::FORCED != 0

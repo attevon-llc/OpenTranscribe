@@ -30,6 +30,10 @@ services:
   minio:
     pull_policy: never
 
+  # The engine's live-archive user (same image as minio, already in the package).
+  minio-init:
+    pull_policy: never
+
   redis:
     pull_policy: never
 

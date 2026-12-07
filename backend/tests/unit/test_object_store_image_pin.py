@@ -39,9 +39,15 @@ def _compose_files() -> list[Path]:
     return sorted(REPO_ROOT.glob("docker-compose*.yml"))
 
 
-def _minio_service_image() -> str:
+def _minio_block() -> str:
+    """The minio service's lines, up to the next service (comments included, which YAML drops)."""
     compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    block = compose.split("  minio:\n", 1)[1].split("\n  redis:", 1)[0]
+    after = compose.split("\n  minio:\n", 1)[1]
+    return re.split(r"^  [a-z][a-z0-9-]*:$", after, maxsplit=1, flags=re.MULTILINE)[0]
+
+
+def _minio_service_image() -> str:
+    block = _minio_block()
     images = re.findall(r"^\s*image:\s*(\S+)", block, re.MULTILINE)
     assert len(images) == 1, f"expected exactly one image in the minio service, got {images}"
     return str(images[0])
@@ -98,8 +104,7 @@ def test_documented_mirror_reference_has_the_same_digest():
     A mirror with a different digest would be a different image silently swapped in at switch
     time; the registry-level copy in the docs preserves the digest, so any difference is an error.
     """
-    compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    block = compose.split("  minio:\n", 1)[1].split("\n  redis:", 1)[0]
+    block = _minio_block()
     mirrors = re.findall(r"^\s*#\s*image:\s*(docker\.io/davidamacey/silo:\S+)", block, re.MULTILINE)
     assert len(mirrors) == 1, f"expected exactly one documented mirror line, got {mirrors}"
 

@@ -19,6 +19,21 @@ tooling (`scripts/paper_benchmark.py`, PT-1..PT-7) is proven on a small selectio
 with no timing claim and no window booked. The schedule of §11.0 is unchanged; only its start
 moves.
 
+**Status 2026-12-07 (lane PAPER, `v080/paper` from `integration/v080-w9` at `8314ed28f`).**
+- Owner answers to §14: O-1 as recommended (image `fba117751168` / revision `14b9d1aec`, stack from
+  `b4df535d1`); O-2 yes, full AMI test + ICSI s8; O-3 13 exclusive one-hour windows; O-6 freeze at the
+  first green wave; O-7 `nvidia-ml-py` as a dev dependency, yes; O-9 Parakeet as an optional fourth arm;
+  O-10 word-derived DER references primary. O-4, O-5, O-8 open.
+- Built: PT-1 (`scripts/paper_benchmark.py`, `scripts/paper_bench/`), PT-2 (`bench_identity.py`
+  extended identity), PT-3 (sampler through `nvidia-smi`; `nvidia-ml-py` not added yet), PT-4 options
+  `--normalizer whisper` and `--ref-turns words` (no tcpWER), PT-5 for the compressed run only
+  (`paper_tonight_ami8`, `paper_tonight_icsi4`, `paper_timing_t3`; no `paper_timing_t8`), PT-6 draft,
+  PT-7 skeleton and `build.sh` (no `references.bib`, no docs-site page).
+- Not started: no freeze tag (Wave 9 red), no leg run, no window booked.
+- The paper draft now describes v0.8.0 as built; the procedure, the blockers (B-1..B-7) and the gaps
+  (G-1..G-9) are in `docs/whitepaper/RUNBOOK.md`; decisions still needed before T-1 are in
+  `docs/whitepaper/preregistration.md` "Open items before T-1".
+
 Sources read for this plan (read them again before changing it):
 `docs/design/v080_optimization_plan.md` (§1, §8.2 gates, §9 Wave 5),
 `docs/design/v080_quantization_plan.md` (precision table, §1.1 Whisper GPU split),

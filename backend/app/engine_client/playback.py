@@ -57,6 +57,8 @@ class SessionSpec:
     route: str
     audio_stream_index: int | None
     max_height: int
+    #: ``cpu`` or ``auto`` (NVENC when the engine has a free hardware session).
+    video_encoder: str = "cpu"
 
     def body(self) -> dict[str, object]:
         """The JSON body of the registration."""
@@ -66,7 +68,7 @@ class SessionSpec:
             "route": self.route,
             "audio_stream_index": self.audio_stream_index,
             "max_height": self.max_height,
-            "video_encoder": "cpu",
+            "video_encoder": self.video_encoder,
         }
 
 

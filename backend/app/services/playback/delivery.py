@@ -33,6 +33,8 @@ logger = logging.getLogger(__name__)
 
 #: ``Delivery.playback`` values (the player's ``PlaybackMode``).
 ORIGINAL = "original"
+#: The original's picture, re-wrapped (and its sound re-encoded) as HLS: nothing is lost.
+REMUXED = "remuxed"
 TRANSCODED = "transcoded"
 CONVERTED = "converted"
 AUDIO_ONLY = "audio_only"
@@ -99,7 +101,18 @@ def _forced_route(profile: dict[str, Any], settings: PlaybackSettings) -> Playba
     return PlaybackRoute.DIRECT
 
 
+def _demoted_route(route: PlaybackRoute, settings: PlaybackSettings) -> PlaybackRoute:
+    """The route for a client that cannot decode a copied picture: re-encode it, if allowed."""
+    if route is not PlaybackRoute.HLS_COPY:
+        return route
+    return (
+        PlaybackRoute.HLS_VIDEO if settings.video_transcode == "auto" else PlaybackRoute.HLS_AUDIO
+    )
+
+
 def _playback_label(route: PlaybackRoute, profile: dict[str, Any]) -> str:
+    if route is PlaybackRoute.HLS_COPY:
+        return REMUXED
     if route is PlaybackRoute.HLS_VIDEO:
         return TRANSCODED
     return AUDIO_ONLY if profile.get("vcodec") else CONVERTED
@@ -150,6 +163,9 @@ def resolve_delivery(
     route = effective_route(profile, settings.video_transcode)
     if forced and route is PlaybackRoute.DIRECT and profile:
         route = _forced_route(profile, settings)
+    elif reason in (PlaybackReason.CLIENT_CODEC, PlaybackReason.MEDIA_ERROR):
+        # The client cannot decode the copied picture of its session (or it failed): transcode.
+        route = _demoted_route(route, settings)
     if route is PlaybackRoute.DIRECT or not profile:
         return _original(media_file, profile, ORIGINAL, ttl_seconds)
 
@@ -165,6 +181,7 @@ def resolve_delivery(
             route=route,
             audio_stream_index=media_file.audio_stream_index,
             max_height=settings.max_height,
+            video_encoder=settings.video_encoder,
             duration=profile.get("duration"),
             ttl_seconds=ttl_seconds,
         )
@@ -176,6 +193,6 @@ def resolve_delivery(
         content_type=HLS_CONTENT_TYPE,
         playback=_playback_label(route, profile),
         delivery="hls",
-        mime=None,
+        mime=profile.get("copy_mime") if route is PlaybackRoute.HLS_COPY else None,
         expires_in=ttl_seconds,
     )

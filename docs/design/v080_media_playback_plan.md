@@ -66,6 +66,34 @@ default track.
 sound, including the "picture, no sound" combinations. Route 2 is the CPU optimisation (lane PB-COPY,
 follow-up). It needs a keyframe index so the up-front playlist matches the copied GOPs.
 
+### 1.1.1 Route 2 as built (lane PB-X, `hls_copy`)
+
+`ot-engine-playback` copies the picture (`-c:v copy`, `-tag:v hvc1` for HEVC) and encodes only the
+audio, so a segment ends where the source has a keyframe instead of at `n·seg`:
+
+- **Keyframe scan** (`keyframes.rs`, `argv::scan_args`), once per file and in the same sandboxed ffmpeg
+  child: the video packets are remuxed to fragmented MP4 with `frag_keyframe`, and each fragment's `tfdt`
+  is a keyframe time. Demux only, no decode. A segment starts at the first keyframe at least
+  `playback.segment_s` after the previous boundary. This replaces the planned `ffprobe -show_packets`: the
+  boundaries come out on the timeline the copy jobs write, so the splitter agrees with the plan by
+  construction, and the child stays the one ffmpeg binary the runner starts. A source that cannot be copied
+  (codec, a failed scan, keyframes more than `playback.copy_max_segment_s` apart) is **transcoded under the
+  same session** (`hls_video`, its own cache key): the viewer sees no failure.
+- **Timeline** (measured with ffmpeg 8.1.4 on MP4, Matroska, MPEG-TS and an MPEG-TS that starts at 10 s):
+  demuxers disagree on where `-ss` lands (Matroska one keyframe early; a TS `-ss` is relative to the
+  container start time) and on what ffmpeg rebases. Copy jobs therefore run with `-copyts`,
+  `-seek_timestamp 1` (`-ss` is the source's own time), `-avoid_negative_ts disabled`, seek 10 ms before
+  the keyframe, and the splitter drops fragments before the job's first segment and moves every fragment
+  onto the plan's timeline (`tfdt - first keyframe + 1 s`, an in-place `tfdt` rewrite through mp4-atom, the
+  box keeps its size). `tests/copy_invariant.rs` restarts a job at every segment of an irregular-GOP source
+  in all four containers and checks start times, sync samples, init equality and a clean decode of the
+  spliced stream; without `-seek_timestamp` the TS cases fail.
+- **Backend:** `classify` returns `hls_copy` for H.264/HEVC/VP9/AV1 pictures that are not `direct`
+  (container or sound is the problem), under both `playback.video_transcode` values: copying is not an
+  encode. The profile stores `copy_mime` (`video/mp4; codecs="<picture>, mp4a.40.2"`); the session
+  response carries it as `mime`, and a client whose `MediaSource.isTypeSupported(mime)` is false asks again
+  with `client_codec` and gets `hls_video` (`hls_audio` with transcoding off).
+
 ### 1.2 Where the decision is made
 
 - **Server, at preprocess:** `services/playback/decision.py` (moved from `services/playback_rendition.py`:

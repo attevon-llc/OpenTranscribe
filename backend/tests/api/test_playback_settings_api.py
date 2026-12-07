@@ -20,7 +20,11 @@ def test_an_admin_reads_the_coded_defaults(client, admin_token_headers):
     response = client.get(_URL, headers=admin_token_headers)
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"video_transcode": "auto", "max_height": 720}
+    assert response.json() == {
+        "video_transcode": "auto",
+        "max_height": 720,
+        "video_encoder": "auto",
+    }
 
 
 def test_a_partial_update_changes_only_what_it_names_and_persists(
@@ -29,8 +33,8 @@ def test_a_partial_update_changes_only_what_it_names_and_persists(
     first = client.put(_URL, json={"max_height": 480}, headers=admin_token_headers)
     second = client.put(_URL, json={"video_transcode": "off"}, headers=admin_token_headers)
 
-    assert first.json() == {"video_transcode": "auto", "max_height": 480}
-    assert second.json() == {"video_transcode": "off", "max_height": 480}
+    assert first.json() == {"video_transcode": "auto", "max_height": 480, "video_encoder": "auto"}
+    assert second.json() == {"video_transcode": "off", "max_height": 480, "video_encoder": "auto"}
     stored = playback_settings.get_settings(db_session)
     assert (stored.video_transcode, stored.max_height) == ("off", 480)
     assert client.get(_URL, headers=admin_token_headers).json() == second.json()
@@ -38,7 +42,13 @@ def test_a_partial_update_changes_only_what_it_names_and_persists(
 
 @pytest.mark.parametrize(
     "body",
-    [{"max_height": 360}, {"max_height": "720p"}, {"video_transcode": "always"}, {"max_height": 0}],
+    [
+        {"max_height": 360},
+        {"max_height": "720p"},
+        {"video_transcode": "always"},
+        {"max_height": 0},
+        {"video_encoder": "gpu"},
+    ],
 )
 def test_a_value_outside_the_allowed_set_is_a_422_and_changes_nothing(
     client, admin_token_headers, body
@@ -49,6 +59,7 @@ def test_a_value_outside_the_allowed_set_is_a_422_and_changes_nothing(
     assert client.get(_URL, headers=admin_token_headers).json() == {
         "video_transcode": "auto",
         "max_height": 720,
+        "video_encoder": "auto",
     }
 
 
@@ -71,3 +82,15 @@ def test_the_service_refuses_a_value_the_schema_would_have_refused(db_session):
         playback_settings.update_settings(db_session, max_height=360)
     with pytest.raises(ValueError, match="video_transcode"):
         playback_settings.update_settings(db_session, video_transcode="always")
+
+
+def test_the_encoder_choice_persists_and_a_stored_junk_value_reads_as_auto(
+    client, admin_token_headers, db_session
+):
+    saved = client.put(_URL, json={"video_encoder": "cpu"}, headers=admin_token_headers)
+    assert saved.json()["video_encoder"] == "cpu"
+    assert playback_settings.get_settings(db_session).video_encoder == "cpu"
+
+    system_settings_service.set_setting(db_session, playback_settings.KEY_VIDEO_ENCODER, "nvidia")
+    db_session.commit()
+    assert playback_settings.get_settings(db_session).video_encoder == "auto"

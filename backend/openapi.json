@@ -14939,6 +14939,7 @@
           "playback": {
             "enum": [
               "original",
+              "remuxed",
               "transcoded",
               "converted",
               "audio_only",
@@ -14974,6 +14975,14 @@
             "title": "Max Height",
             "type": "integer"
           },
+          "video_encoder": {
+            "enum": [
+              "auto",
+              "cpu"
+            ],
+            "title": "Video Encoder",
+            "type": "string"
+          },
           "video_transcode": {
             "enum": [
               "auto",
@@ -14985,7 +14994,8 @@
         },
         "required": [
           "video_transcode",
-          "max_height"
+          "max_height",
+          "video_encoder"
         ],
         "title": "PlaybackSettingsResponse",
         "type": "object"
@@ -15008,6 +15018,21 @@
               }
             ],
             "title": "Max Height"
+          },
+          "video_encoder": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "cpu"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Encoder"
           },
           "video_transcode": {
             "anyOf": [

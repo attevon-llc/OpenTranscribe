@@ -22,7 +22,9 @@ def get_playback_settings(
     """Read how undecodable media plays (admin only)."""
     current = playback_settings.get_settings(db)
     return PlaybackSettingsResponse(
-        video_transcode=current.video_transcode, max_height=current.max_height
+        video_transcode=current.video_transcode,
+        max_height=current.max_height,
+        video_encoder=current.video_encoder,
     )
 
 
@@ -34,8 +36,13 @@ def update_playback_settings(
 ) -> PlaybackSettingsResponse:
     """Change how undecodable media plays; an omitted field keeps its value (admin only)."""
     saved = playback_settings.update_settings(
-        db, video_transcode=update.video_transcode, max_height=update.max_height
+        db,
+        video_transcode=update.video_transcode,
+        max_height=update.max_height,
+        video_encoder=update.video_encoder,
     )
     return PlaybackSettingsResponse(
-        video_transcode=saved.video_transcode, max_height=saved.max_height
+        video_transcode=saved.video_transcode,
+        max_height=saved.max_height,
+        video_encoder=saved.video_encoder,
     )

@@ -20,6 +20,7 @@ _V = ["-f", "lavfi", "-i", "testsrc=size=64x48:rate=10:duration=0.6", *_A]
 _H264 = ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
 
 DIRECT = "direct"
+HLS_COPY = "hls_copy"
 HLS_VIDEO = "hls_video"
 HLS_AUDIO = "hls_audio"
 
@@ -45,27 +46,28 @@ FIXTURES: dict[str, tuple[list[str], str, str]] = {
     "adpcm.wav": ([*_A, "-c:a", "adpcm_ms"], "audio/wav", HLS_AUDIO),
     "a.ac3": ([*_A, "-c:a", "ac3"], "audio/ac3", HLS_AUDIO),
     "a.mp2": ([*_A, "-c:a", "mp2"], "audio/mpeg", HLS_AUDIO),
-    # --- video whose picture no browser shows: transcoded (picture and sound)
+    # --- video whose picture no browser shows (or whose container none opens, with a picture they
+    # decode): the picture is copied when its codec allows (hls_copy), else transcoded (hls_video)
     "v.avi": ([*_V, "-c:v", "mpeg4", "-c:a", "libmp3lame"], "video/x-msvideo", HLS_VIDEO),
     "v.wmv": ([*_V, "-c:v", "wmv2", "-c:a", "wmav2"], "video/x-ms-wmv", HLS_VIDEO),
     "v.mpg": ([*_V, "-c:v", "mpeg2video", "-c:a", "mp2"], "video/mpeg", HLS_VIDEO),
-    "v.ts": ([*_V, *_H264, "-c:a", "aac"], "video/mp2t", HLS_VIDEO),
-    "v.flv": ([*_V, *_H264, "-c:a", "aac"], "video/x-flv", HLS_VIDEO),
+    "v.ts": ([*_V, *_H264, "-c:a", "aac"], "video/mp2t", HLS_COPY),
+    "v.flv": ([*_V, *_H264, "-c:a", "aac"], "video/x-flv", HLS_COPY),
     # MPEG-4 Part 2 inside MP4: both browsers play the sound with a black picture.
     "mpeg4.mp4": ([*_V, "-c:v", "mpeg4", "-c:a", "aac"], "video/mp4", HLS_VIDEO),
     # H.264 in 3GP plays in Chromium; Firefox refuses the container.
-    "v.3gp": ([*_V, *_H264, "-c:a", "aac"], "video/3gpp", HLS_VIDEO),
+    "v.3gp": ([*_V, *_H264, "-c:a", "aac"], "video/3gpp", HLS_COPY),
     "prores.mov": (
         [*_V, "-c:v", "prores_ks", "-c:a", "pcm_s16le"],
         "video/quicktime",
         HLS_VIDEO,
     ),
-    # --- picture plays, sound does not: "picture, no sound" until route 2/3 re-encodes the sound
-    "ac3.mkv": ([*_V, *_H264, "-c:a", "ac3"], "video/x-matroska", HLS_VIDEO),
-    "flac.mkv": ([*_V, *_H264, "-c:a", "flac"], "video/x-matroska", HLS_VIDEO),
-    "mp3.mkv": ([*_V, *_H264, "-c:a", "libmp3lame"], "video/x-matroska", HLS_VIDEO),
-    "pcm.mov": ([*_V, *_H264, "-c:a", "pcm_s16le"], "video/quicktime", HLS_VIDEO),
-    "alac.mov": ([*_V, *_H264, "-c:a", "alac"], "video/quicktime", HLS_VIDEO),
+    # --- picture plays, sound does not: the picture is copied and the sound re-encoded
+    "ac3.mkv": ([*_V, *_H264, "-c:a", "ac3"], "video/x-matroska", HLS_COPY),
+    "flac.mkv": ([*_V, *_H264, "-c:a", "flac"], "video/x-matroska", HLS_COPY),
+    "mp3.mkv": ([*_V, *_H264, "-c:a", "libmp3lame"], "video/x-matroska", HLS_COPY),
+    "pcm.mov": ([*_V, *_H264, "-c:a", "pcm_s16le"], "video/quicktime", HLS_COPY),
+    "alac.mov": ([*_V, *_H264, "-c:a", "alac"], "video/quicktime", HLS_COPY),
 }
 
 #: Needs ``libtheora``, which the shipped ffmpeg may lack; the test skips the row when absent.

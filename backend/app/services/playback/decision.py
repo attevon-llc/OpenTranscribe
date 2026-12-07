@@ -2,10 +2,13 @@
 
 Every upload format is accepted and transcribed, but some originals do not play in Firefox or
 Chromium (issue #1044's matrix, extended by issue #1055). The server decides, once per file at
-preprocess, which of three routes plays it, and stores the answer as
+preprocess, which of four routes plays it, and stores the answer as
 ``media_file.playback_profile`` (``docs/design/v080_media_playback_plan.md`` section 1):
 
 * ``direct``: the original plays as uploaded (presigned URL, as always).
+* ``hls_copy``: an on-demand HLS stream by the engine that keeps the original's picture packets
+  (H.264, HEVC, VP9, AV1) and re-encodes only the sound to AAC. It is the answer when the picture
+  decodes in a browser and only the container or the sound does not.
 * ``hls_video``: an on-demand HLS transcode (H.264 / AAC) by the engine.
 * ``hls_audio``: an on-demand HLS audio-only stream by the engine.
 
@@ -39,6 +42,7 @@ class PlaybackRoute(enum.StrEnum):
     """How a file reaches the player."""
 
     DIRECT = "direct"
+    HLS_COPY = "hls_copy"
     HLS_VIDEO = "hls_video"
     HLS_AUDIO = "hls_audio"
 
@@ -84,6 +88,10 @@ _PLAYABLE_VIDEO_CONTAINERS = frozenset({_ISO_BMFF, _MATROSKA})
 #: without hardware decode get an HLS session through the client's ``canPlayType`` check
 #: of ``mime`` (plan section 1.2).
 _PLAYABLE_VIDEO_CODECS = frozenset({"h264", "vp8", "vp9", "av1", "hevc"})
+
+#: Video codecs the engine can copy into fragmented MP4 for HLS (VP8 has no MP4 sample entry).
+#: A browser that cannot decode one asks for a transcode instead (``client_codec``).
+_COPYABLE_VIDEO_CODECS = frozenset({"h264", "vp9", "av1", "hevc"})
 
 
 @dataclass(frozen=True)
@@ -144,11 +152,12 @@ def classify(
     """Decide how a probed original plays in both browsers. Pure.
 
     A file with a real video stream is judged on its picture and its sound. When both play it
-    is ``direct``. Otherwise it is ``hls_video`` (picture and sound re-encoded, which also covers
-    a picture that plays with sound that does not: AC-3 in MKV, PCM or ALAC in MOV, FLAC in MKV).
-    With ``video_transcode = "off"`` nothing is re-encoded for video: an undecodable picture
-    plays as ``hls_audio`` (its sound only), and a playable picture keeps its original even
-    when its sound does not play (the pre-HLS behaviour).
+    is ``direct``. Otherwise, when its picture codec is one the engine can copy (H.264, HEVC, VP9,
+    AV1) it is ``hls_copy``: the picture packets are kept and only the sound is re-encoded, which
+    covers a container no browser opens (AVI, TS, FLV, 3GP) and a picture that plays with sound
+    that does not (AC-3 in MKV, PCM or ALAC in MOV, FLAC in MKV). Any other picture is
+    ``hls_video`` (picture and sound re-encoded). With ``video_transcode = "off"`` nothing is
+    re-encoded for video: such a picture plays as ``hls_audio`` (its sound only).
 
     A file with no video stream (cover art does not count) is judged as audio, whatever its
     declared type says: ``direct`` when its codec plays, ``hls_audio`` otherwise.
@@ -165,6 +174,8 @@ def classify(
         sound_ok = not has_audio or _audio_plays(probe)
         if picture_ok and sound_ok and not non_first_track:
             return PlaybackRoute.DIRECT
+        if probe.video_codec in _COPYABLE_VIDEO_CODECS:
+            return PlaybackRoute.HLS_COPY
         if video_transcode == "off":
             if has_audio and (not picture_ok or non_first_track):
                 return PlaybackRoute.HLS_AUDIO
@@ -294,6 +305,27 @@ def codecs_mime(probe: MediaProbe) -> str | None:
     return f'{container}; codecs="{", ".join(parts)}"'
 
 
+#: The AAC-LC the engine always writes for a copy rendition's sound (RFC 6381).
+_COPY_AUDIO_CODEC = "mp4a.40.2"
+
+
+def copy_mime(probe: MediaProbe) -> str | None:
+    """The type of what an ``hls_copy`` session streams: the original's picture, AAC sound, in MP4.
+
+    The client asks ``MediaSource.isTypeSupported`` of it before loading the session, because the
+    picture is not re-encoded: a browser without that decoder needs the transcode instead.
+    ``None`` when the picture's codec string cannot be built exactly (the client then trusts the
+    server). Pure.
+    """
+    if probe.video_codec not in _COPYABLE_VIDEO_CODECS:
+        return None
+    video = _video_codec_string(probe)
+    if video is None:
+        return None
+    parts = [video, _COPY_AUDIO_CODEC] if probe.audio_codec else [video]
+    return f'video/mp4; codecs="{", ".join(parts)}"'
+
+
 def build_profile(probe: MediaProbe, audio_stream_index: int | None = None) -> dict[str, Any]:
     """The ``media_file.playback_profile`` document for a probed original. Pure.
 
@@ -306,6 +338,7 @@ def build_profile(probe: MediaProbe, audio_stream_index: int | None = None) -> d
         "route": classify(probe, audio_stream_index, "auto").value,
         "route_no_video": classify(probe, audio_stream_index, "off").value,
         "mime": codecs_mime(probe),
+        "copy_mime": copy_mime(probe),
         "family": probe.family,
         "vcodec": probe.video_codec,
         "acodec": probe.audio_codec,

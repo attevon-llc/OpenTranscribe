@@ -168,7 +168,7 @@ tasks should stay thin and call in here.
 - **Browser playback** — `playback/` (plan `docs/design/v080_media_playback_plan.md`). Some originals do
   not play in Firefox or Chromium (AIFF, WMA, ALAC, AC-3 audio; AVI/WMV/MPEG/TS/FLV/3GP/ProRes video; a video
   whose sound does not play). Nothing is stored for them: `decision.py` (measured tables, run on real ffprobe
-  output) picks `direct | hls_video | hls_audio` at preprocess into `media_file.playback_profile`;
+  output) picks `direct | hls_copy | hls_video | hls_audio` (copy keeps the picture, re-encodes the sound) into `media_file.playback_profile`;
   `delivery.resolve_delivery` turns profile, settings and the engine's `playback.v1` feature into what the
   player loads (`/stream-url`, `POST /files/{uuid}/playback-session`, the speaker preview). HLS sessions live
   on the engine (`engine_client/playback.py`); `api/endpoints/files/playback.py` proxies them behind an HMAC

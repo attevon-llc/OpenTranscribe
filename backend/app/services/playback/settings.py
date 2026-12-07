@@ -1,8 +1,10 @@
-"""The two playback settings, DB-backed in ``SystemSettings`` (no restart, no ``.env`` var).
+"""The playback settings, DB-backed in ``SystemSettings`` (no restart, no ``.env`` var).
 
 ``playback.video_transcode``: ``auto`` re-encodes a video the browser cannot decode; ``off`` plays
-its sound only. ``playback.max_height``: the tallest transcoded picture. Resource bounds (cache
-size, sessions, threads) are deployment facts and live in the engine's TOML, not here.
+its sound only. ``playback.max_height``: the tallest transcoded picture. ``playback.video_encoder``:
+``auto`` encodes on the card's NVENC while one is free, ``cpu`` never does. Resource bounds (cache
+size, sessions, threads, NVENC sessions) are deployment facts and live in the engine's TOML, not
+here.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from app.services.scheduled_job_settings import session_scope
 
 KEY_VIDEO_TRANSCODE = "playback.video_transcode"
 KEY_MAX_HEIGHT = "playback.max_height"
+KEY_VIDEO_ENCODER = "playback.video_encoder"
 
 
 @dataclass(frozen=True)
@@ -28,6 +31,7 @@ class PlaybackSettings:
 
     video_transcode: VideoTranscode
     max_height: int
+    video_encoder: str
 
 
 def _video_transcode(raw: str | None) -> VideoTranscode:
@@ -35,6 +39,15 @@ def _video_transcode(raw: str | None) -> VideoTranscode:
     if value in constants.PLAYBACK_VIDEO_TRANSCODE_MODES:
         return cast(VideoTranscode, value)
     return cast(VideoTranscode, constants.DEFAULT_PLAYBACK_VIDEO_TRANSCODE)
+
+
+def _video_encoder(raw: str | None) -> str:
+    value = (raw or "").strip().lower()
+    return (
+        value
+        if value in constants.PLAYBACK_VIDEO_ENCODERS
+        else constants.DEFAULT_PLAYBACK_VIDEO_ENCODER
+    )
 
 
 def _max_height(vals: dict[str, str | None]) -> int:
@@ -49,20 +62,28 @@ def _max_height(vals: dict[str, str | None]) -> int:
 def get_settings(db: Session | None = None) -> PlaybackSettings:
     """The playback settings (one SELECT); an unrecognised stored value reads as the default."""
     with session_scope(db) as s:
-        vals = system_settings_service.get_settings_map(s, [KEY_VIDEO_TRANSCODE, KEY_MAX_HEIGHT])
+        vals = system_settings_service.get_settings_map(
+            s, [KEY_VIDEO_TRANSCODE, KEY_MAX_HEIGHT, KEY_VIDEO_ENCODER]
+        )
     return PlaybackSettings(
         video_transcode=_video_transcode(vals.get(KEY_VIDEO_TRANSCODE)),
         max_height=_max_height(vals),
+        video_encoder=_video_encoder(vals.get(KEY_VIDEO_ENCODER)),
     )
 
 
 def update_settings(
-    db: Session, *, video_transcode: str | None = None, max_height: int | None = None
+    db: Session,
+    *,
+    video_transcode: str | None = None,
+    max_height: int | None = None,
+    video_encoder: str | None = None,
 ) -> PlaybackSettings:
     """Persist the given settings and return the effective set.
 
     Raises:
-        ValueError: A value is not one of ``PLAYBACK_VIDEO_TRANSCODE_MODES`` / ``PLAYBACK_MAX_HEIGHTS``.
+        ValueError: A value is not one of ``PLAYBACK_VIDEO_TRANSCODE_MODES`` /
+            ``PLAYBACK_MAX_HEIGHTS`` / ``PLAYBACK_VIDEO_ENCODERS``.
     """
     if video_transcode is not None:
         if video_transcode not in constants.PLAYBACK_VIDEO_TRANSCODE_MODES:
@@ -80,5 +101,14 @@ def update_settings(
             raise ValueError(f"max_height must be one of {constants.PLAYBACK_MAX_HEIGHTS}")
         system_settings_service.set_setting(
             db, KEY_MAX_HEIGHT, max_height, "Tallest transcoded playback picture, in pixels"
+        )
+    if video_encoder is not None:
+        if video_encoder not in constants.PLAYBACK_VIDEO_ENCODERS:
+            raise ValueError(f"video_encoder must be one of {constants.PLAYBACK_VIDEO_ENCODERS}")
+        system_settings_service.set_setting(
+            db,
+            KEY_VIDEO_ENCODER,
+            video_encoder,
+            "Playback video encoder: auto (NVENC while a hardware session is free) or cpu",
         )
     return get_settings(db)

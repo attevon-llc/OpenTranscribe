@@ -20162,7 +20162,7 @@ export interface components {
              * Playback
              * @enum {string}
              */
-            playback: "original" | "transcoded" | "converted" | "audio_only" | "unavailable";
+            playback: "original" | "remuxed" | "transcoded" | "converted" | "audio_only" | "unavailable";
             /** Url */
             url: string;
         };
@@ -20177,6 +20177,11 @@ export interface components {
              */
             max_height: 480 | 720 | 1080;
             /**
+             * Video Encoder
+             * @enum {string}
+             */
+            video_encoder: "auto" | "cpu";
+            /**
              * Video Transcode
              * @enum {string}
              */
@@ -20189,6 +20194,8 @@ export interface components {
         PlaybackSettingsUpdate: {
             /** Max Height */
             max_height?: (480 | 720 | 1080) | null;
+            /** Video Encoder */
+            video_encoder?: ("auto" | "cpu") | null;
             /** Video Transcode */
             video_transcode?: ("auto" | "off") | null;
         };

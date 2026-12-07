@@ -17,6 +17,7 @@ import pytest
 from app.services.playback import decision as d
 from tests.fixtures.playback_matrix import FIXTURES
 from tests.fixtures.playback_matrix import HLS_AUDIO
+from tests.fixtures.playback_matrix import HLS_COPY
 from tests.fixtures.playback_matrix import HLS_VIDEO
 from tests.fixtures.playback_matrix import OPTIONAL_FIXTURES
 
@@ -67,21 +68,22 @@ def test_theora_is_transcoded_when_the_encoder_exists(media):
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
-        # An undecodable picture with video transcoding off keeps only its sound.
+        # A picture the engine cannot copy and no browser decodes keeps only its sound.
         ("v.avi", HLS_AUDIO),
-        ("v.ts", HLS_AUDIO),
-        ("v.3gp", HLS_AUDIO),
         ("prores.mov", HLS_AUDIO),
-        # A playable picture keeps its original even though its sound does not play (as before).
-        ("ac3.mkv", "direct"),
-        ("alac.mov", "direct"),
+        # A picture that is copied (not re-encoded) costs no encode, so it is not turned off:
+        # its container or sound is fixed, its picture kept.
+        ("v.ts", HLS_COPY),
+        ("v.3gp", HLS_COPY),
+        ("ac3.mkv", HLS_COPY),
+        ("alac.mov", HLS_COPY),
         # Audio does not depend on the video setting.
         ("a.aiff", HLS_AUDIO),
         ("a.mp3", "direct"),
         ("v.mp4", "direct"),
     ],
 )
-def test_video_transcode_off_never_reencodes_a_picture(media, name, expected):
+def test_video_transcode_off_never_encodes_a_picture(media, name, expected):
     assert d.classify(_probe(media[name]), video_transcode="off").value == expected
 
 
@@ -89,9 +91,9 @@ def test_a_non_first_audio_track_always_leaves_direct(media):
     audio = _probe(media["a.mp3"])
     video = _probe(media["v.mp4"])
     assert d.classify(audio, audio_stream_index=1) is d.PlaybackRoute.HLS_AUDIO
-    assert d.classify(video, audio_stream_index=1) is d.PlaybackRoute.HLS_VIDEO
+    assert d.classify(video, audio_stream_index=1) is d.PlaybackRoute.HLS_COPY
     assert (
-        d.classify(video, audio_stream_index=1, video_transcode="off") is d.PlaybackRoute.HLS_AUDIO
+        d.classify(video, audio_stream_index=1, video_transcode="off") is d.PlaybackRoute.HLS_COPY
     )
     # Track 0 is the default track a browser plays, so it changes nothing.
     assert d.classify(video, audio_stream_index=0) is d.PlaybackRoute.DIRECT
@@ -223,3 +225,52 @@ def test_the_admin_setting_picks_the_route_without_a_reprobe(media):
 def test_a_missing_or_broken_profile_plays_direct(profile):
     assert d.effective_route(profile, "auto") is d.PlaybackRoute.DIRECT
     assert d.effective_route(profile, "off") is d.PlaybackRoute.DIRECT
+
+
+# --------------------------------------------------------------------------- the copy route
+
+
+@pytest.mark.parametrize(
+    ("codec", "expected"),
+    [
+        ("h264", d.PlaybackRoute.HLS_COPY),
+        ("hevc", d.PlaybackRoute.HLS_COPY),
+        ("vp9", d.PlaybackRoute.HLS_COPY),
+        ("av1", d.PlaybackRoute.HLS_COPY),
+        # VP8 has no MP4 sample entry; MPEG-4 Part 2, WMV and ProRes are decoded by no browser.
+        ("vp8", d.PlaybackRoute.HLS_VIDEO),
+        ("mpeg4", d.PlaybackRoute.HLS_VIDEO),
+        ("prores", d.PlaybackRoute.HLS_VIDEO),
+    ],
+)
+def test_only_a_picture_the_engine_can_copy_takes_the_copy_route(codec, expected):
+    probe = d.MediaProbe(
+        formats=frozenset({"avi"}), audio_codec="mp3", video_codec=codec, major_brand=None
+    )
+    assert d.classify(probe) is expected
+
+
+def test_the_copy_type_names_the_original_picture_and_aac_in_mp4():
+    probe = d.MediaProbe(
+        formats=frozenset({"matroska", "webm"}),
+        audio_codec="ac3",
+        video_codec="h264",
+        video_profile="High",
+        video_level=31,
+    )
+    assert d.classify(probe) is d.PlaybackRoute.HLS_COPY
+    assert d.copy_mime(probe) == 'video/mp4; codecs="avc1.64001F, mp4a.40.2"'
+    assert d.build_profile(probe)["copy_mime"] == d.copy_mime(probe)
+
+
+def test_there_is_no_copy_type_without_a_copyable_picture_or_an_exact_codec_string():
+    assert (
+        d.copy_mime(
+            d.MediaProbe(formats=frozenset({"avi"}), audio_codec="mp3", video_codec="mpeg4")
+        )
+        is None
+    )
+    unknown_level = d.MediaProbe(
+        formats=frozenset({"avi"}), audio_codec="mp3", video_codec="h264", video_profile="High"
+    )
+    assert d.copy_mime(unknown_level) is None

@@ -139,6 +139,11 @@ DEFAULT_PLAYBACK_VIDEO_TRANSCODE = "auto"
 #: The tallest transcoded picture, in pixels (a taller source is scaled down, never up).
 PLAYBACK_MAX_HEIGHTS = (480, 720, 1080)
 DEFAULT_PLAYBACK_MAX_HEIGHT = 720
+#: ``playback.video_encoder``: ``auto`` uses the card's hardware encoder (NVENC) while one is free,
+#: and libx264 otherwise; ``cpu`` never touches the GPU. A copied picture (``hls_copy``) needs
+#: neither.
+PLAYBACK_VIDEO_ENCODERS = ("auto", "cpu")
+DEFAULT_PLAYBACK_VIDEO_ENCODER = "auto"
 #: Segment length the engine cuts (``[playback] segment_seconds``, default 6). The backend only uses
 #: it to bound a ``seg/<n>`` request before forwarding; the engine's own count is exact.
 PLAYBACK_SEGMENT_SECONDS = 6

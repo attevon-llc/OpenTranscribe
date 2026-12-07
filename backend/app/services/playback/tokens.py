@@ -49,6 +49,9 @@ class PlaybackToken:
     expires_at: int
     #: Upper bound on valid segment numbers (the engine's own count is exact).
     segment_count: int
+    #: ``playback.video_encoder`` when the session opened: a session the engine lost is
+    #: registered again with the same choice.
+    video_encoder: str = "cpu"
 
 
 def _key() -> bytes:
@@ -81,6 +84,7 @@ def issue(token: PlaybackToken) -> str:
             "h": token.max_height,
             "e": token.expires_at,
             "n": token.segment_count,
+            "d": token.video_encoder,
         },
         separators=(",", ":"),
     ).encode()
@@ -111,6 +115,7 @@ def verify(raw: str, *, now: float | None = None) -> PlaybackToken | None:
             max_height=int(data["h"]),
             expires_at=int(data["e"]),
             segment_count=int(data["n"]),
+            video_encoder=str(data.get("d") or "cpu"),
         )
     except (ValueError, KeyError, TypeError):
         return None

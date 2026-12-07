@@ -162,7 +162,7 @@ class MediaFile(OwnerSinceMixin, Base):
     # under the default ``on_demand`` mode, where the engine transcodes a viewer's request.
     # Deleted and quarantine-tagged together with the original when set.
     playback_path: Mapped[str | None] = mapped_column(String, nullable=True)
-    # How a browser plays the original: ``{"v": 1, "route": direct|hls_video|hls_audio, ...}``
+    # How a browser plays the original: ``{"v": 1, "route": direct|hls_copy|hls_video|hls_audio, ...}``
     # (``services/playback/decision.build_profile``). NULL = not probed yet, read as direct.
     playback_profile: Mapped[dict[str, Any] | None] = mapped_column(
         JSONB(none_as_null=True), nullable=True

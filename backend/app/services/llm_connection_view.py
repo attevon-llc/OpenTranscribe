@@ -20,8 +20,6 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from decimal import Decimal
-from types import SimpleNamespace
-from typing import Literal
 
 from sqlalchemy.orm import Session
 
@@ -31,18 +29,11 @@ from app.services.llm_connection_health import ConnectionHealth
 from app.services.llm_connection_health import health_of
 from app.services.llm_connection_usage_queries import usage_groups_by_config
 from app.services.llm_task_queries import tasks_using_configs
-from app.services.redaction.llm_guard import is_local_provider
-
-Egress = Literal["local", "remote"]
+from app.services.redaction.llm_guard import ConnectionEgress
+from app.services.redaction.llm_guard import egress_of
 
 #: The window the card reports (plan section 7.3).
 USAGE_WINDOW = timedelta(days=30)
-
-
-def egress_of(provider: str | None, base_url: str | None) -> Egress:
-    """``local`` when the model runs on this deployment (``is_local_provider``), else ``remote``."""
-    config = SimpleNamespace(provider=provider, base_url=base_url)
-    return "local" if is_local_provider(config) else "remote"
 
 
 def _as_float(value: Decimal | None) -> float | None:
@@ -53,7 +44,7 @@ def _as_float(value: Decimal | None) -> float | None:
 class ConnectionView:
     """The derived facts of one stored connection, for one viewer."""
 
-    egress: Egress
+    egress: ConnectionEgress
     health: ConnectionHealth
     tasks: tuple[str, ...]
     tokens_30d: int
@@ -93,7 +84,7 @@ def build_views(
         cost[group.config_id] = None if priced is None or known is None else known + priced
     return {
         int(c.id): ConnectionView(
-            egress=egress_of(c.provider, c.base_url),
+            egress=egress_of(c),
             health=health_of(c.last_used_at, c.last_error_at, c.last_error_code),
             tasks=tuple(tasks.get(int(c.id), ())),
             tokens_30d=tokens.get(int(c.id), 0),

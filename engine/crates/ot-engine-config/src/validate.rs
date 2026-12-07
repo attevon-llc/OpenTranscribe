@@ -100,7 +100,6 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     k.at_least_one("pipeline.edges.diar_post", e.diar_post.into());
     let d = &c.decode;
     k.resolved_range("decode.concurrency", &d.concurrency, 1, 256);
-    k.at_least_one("decode.read_ahead_mib", d.read_ahead_mib);
     k.at_least_one("decode.read_chunk_mib", d.read_chunk_mib);
     k.range(
         "decode.first_audio_timeout_s",
@@ -116,6 +115,12 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
         );
     }
     k.range("decode.address_space_mib", d.address_space_mib, 64, 1 << 20);
+    k.range(
+        "decode.input_spool_max_mib",
+        d.input_spool_max_mib,
+        1,
+        1 << 30,
+    );
     k.at_least_one("scratch.spool_max_bytes", c.scratch.spool_max_bytes);
     let s = &c.server;
     k.bind("server.http_bind", &s.http_bind);

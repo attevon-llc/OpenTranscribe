@@ -1,4 +1,4 @@
-//! Fetch and decode end to end, against the fake child and an in-memory object store.
+//! Fetch and decode end to end, through the sandboxed ffmpeg child and an in-memory object store.
 
 #![expect(clippy::unwrap_used, reason = "tests assert by panicking")]
 
@@ -24,7 +24,7 @@ use ot_engine_core::AudioSeconds;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use common::{Recorder, decoder};
+use common::{Recorder, decoder, make, tone};
 
 #[derive(Default)]
 struct Counting {
@@ -82,9 +82,10 @@ struct Env {
     recorder: Arc<Recorder>,
     scratch: tempfile::TempDir,
     _spool: tempfile::TempDir,
+    _work: tempfile::TempDir,
 }
 
-async fn env(child_args: &[&str], object: Option<Vec<u8>>) -> Env {
+async fn env(object: Option<Vec<u8>>) -> Env {
     let scratch = tempfile::tempdir().unwrap();
     let spool_tmp = tempfile::tempdir().unwrap();
     let store = Arc::new(InMemory::new());
@@ -117,7 +118,8 @@ async fn env(child_args: &[&str], object: Option<Vec<u8>>) -> Env {
         1 << 30,
         Duration::from_secs(2),
     );
-    let decoder: Arc<dyn Decoder> = Arc::new(decoder(child_args, &recorder));
+    let work = tempfile::tempdir().unwrap();
+    let decoder: Arc<dyn Decoder> = Arc::new(decoder(work.path(), &recorder));
     let ingest = Ingest::new(cfg, decoder, spool, metrics.clone());
     Env {
         ingest,
@@ -125,6 +127,7 @@ async fn env(child_args: &[&str], object: Option<Vec<u8>>) -> Env {
         recorder,
         scratch,
         _spool: spool_tmp,
+        _work: work,
     }
 }
 
@@ -143,25 +146,55 @@ fn params(format: PcmFormat) -> DecodeParams {
     }
 }
 
+/// 12.5 s of a tone as a canonical 16 kHz mono s16 WAV: the decode must reproduce its samples.
+fn wav_12_5s() -> Vec<u8> {
+    make(
+        "tone.wav",
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=440:d=12.5:r=16000",
+            "-ac",
+            "1",
+            "-c:a",
+            "pcm_s16le",
+        ],
+    )
+}
+
 #[tokio::test]
 async fn an_object_is_fetched_decoded_into_the_spool_and_measured() {
-    let bytes: Vec<u8> = (0..200_000).map(|i| (i % 251) as u8).collect();
-    let env = env(&["ok"], Some(bytes.clone())).await;
+    let bytes = wav_12_5s();
+    let size = bytes.len() as u64;
+    let env = env(Some(bytes.clone())).await;
     let job = job();
     let fetched = env.ingest.fetch(&object(), &job.handle).await.unwrap();
-    assert_eq!(fetched.size(), 200_000);
+    assert_eq!(fetched.size(), size);
     let decoded = env
         .ingest
-        .decode(fetched, params(PcmFormat::F32), &job.handle)
+        .decode(
+            fetched,
+            DecodeParams {
+                declared_duration: Some(AudioSeconds(12.5)),
+                ..params(PcmFormat::F32)
+            },
+            &job.handle,
+        )
         .await
         .unwrap();
 
     assert_eq!(decoded.spool.len_samples(), 200_000);
+    let expected: Vec<i16> = hound::WavReader::new(std::io::Cursor::new(bytes))
+        .unwrap()
+        .samples::<i16>()
+        .map(Result::unwrap)
+        .collect();
     let mut head = [0f32; 3];
     decoded.spool.read_f32(250..253, &mut head).unwrap();
-    let expect: Vec<f32> = bytes[250..253]
+    let expect: Vec<f32> = expected[250..253]
         .iter()
-        .map(|&b| f32::from(b) * 100.0 / 32768.0)
+        .map(|&s| f32::from(s) / 32768.0)
         .collect();
     assert_eq!(head.to_vec(), expect);
     assert_eq!(
@@ -172,8 +205,13 @@ async fn an_object_is_fetched_decoded_into_the_spool_and_measured() {
             .collect::<Vec<_>>(),
         [500, 1000, 2000]
     );
-    assert_eq!(decoded.facts.object_bytes, 200_000);
-    assert!(decoded.facts.bytes_read >= 200_000, "{:?}", decoded.facts);
+    assert_eq!(decoded.facts.object_bytes, size);
+    // Read once, front to back, plus the box-header probe (`ffmpeg::input::needs_seeking`).
+    assert!(
+        (size..=size + 64).contains(&decoded.facts.bytes_read),
+        "{:?}",
+        decoded.facts
+    );
 
     // admission is told the real duration, last
     let corrected = job.corrected.lock().unwrap().clone();
@@ -186,12 +224,12 @@ async fn an_object_is_fetched_decoded_into_the_spool_and_measured() {
     assert_eq!(env.metrics.first_audio.load(Ordering::SeqCst), 1);
     assert_eq!(
         *env.metrics.container.lock().unwrap(),
-        Some(ContainerKind::Mp4)
+        Some(ContainerKind::Wav)
     );
     assert_eq!(*env.metrics.pcm_bytes.lock().unwrap(), 800_000);
     assert_eq!(
         *env.metrics.read_object.lock().unwrap(),
-        (decoded.facts.bytes_read, 200_000)
+        (decoded.facts.bytes_read, size)
     );
     drop(decoded);
     assert_eq!(*env.metrics.pcm_bytes.lock().unwrap(), 0);
@@ -199,7 +237,10 @@ async fn an_object_is_fetched_decoded_into_the_spool_and_measured() {
 
 #[tokio::test]
 async fn first_audio_metric_is_emitted_once_per_job() {
-    let env = env(&["synthetic", "5"], Some(vec![1; 10])).await;
+    let mut a = tone(5);
+    a.extend(["-c:a".to_owned(), "flac".to_owned()]);
+    let a: Vec<&str> = a.iter().map(String::as_str).collect();
+    let env = env(Some(make("tone.flac", &a))).await;
     let job = job();
     let fetched = env.ingest.fetch(&object(), &job.handle).await.unwrap();
     env.ingest
@@ -211,8 +252,7 @@ async fn first_audio_metric_is_emitted_once_per_job() {
 
 #[tokio::test]
 async fn a_canonical_scratch_wav_is_adopted_without_starting_a_child() {
-    // The decoder here would fail every job: if the child were started the decode would error.
-    let env = env(&["fail", "internal"], None).await;
+    let env = env(None).await;
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../backend/tests/fixtures/media/sample_short.wav");
     std::fs::copy(&fixture, env.scratch.path().join("in.wav")).unwrap();
@@ -234,11 +274,15 @@ async fn a_canonical_scratch_wav_is_adopted_without_starting_a_child() {
     let mut got = vec![0i16; expected.len()];
     decoded.spool.read_s16(0..160_000, &mut got).unwrap();
     assert_eq!(got, expected);
+    assert!(
+        env.recorder.reaped.lock().unwrap().is_empty(),
+        "no child was started"
+    );
 }
 
 #[tokio::test]
 async fn a_scratch_path_outside_the_root_and_a_missing_object_are_refused() {
-    let env = env(&["ok"], None).await;
+    let env = env(None).await;
     let job = job();
     let outside = SourceSpec::ScratchPath("/etc/passwd".into());
     let err = env.ingest.fetch(&outside, &job.handle).await.err();
@@ -261,7 +305,10 @@ async fn a_scratch_path_outside_the_root_and_a_missing_object_are_refused() {
 
 #[tokio::test]
 async fn cancelling_the_job_ends_the_decode_and_the_child() {
-    let env = env(&["stream-forever"], Some(vec![1; 100])).await;
+    let mut a = tone(600);
+    a.extend(["-c:a".to_owned(), "flac".to_owned()]);
+    let a: Vec<&str> = a.iter().map(String::as_str).collect();
+    let env = env(Some(make("long.flac", &a))).await;
     let job = job();
     let fetched = env.ingest.fetch(&object(), &job.handle).await.unwrap();
     let cancel = job.cancel.clone();
@@ -289,15 +336,14 @@ async fn cancelling_the_job_ends_the_decode_and_the_child() {
         1,
         "the child was reaped"
     );
-    assert!(
-        env.recorder.terminated.lock().unwrap().is_empty(),
-        "closing the channel was enough"
-    );
 }
 
 #[tokio::test]
 async fn a_child_failure_surfaces_as_the_decode_error() {
-    let env = env(&["fail", "corrupt"], Some(vec![1; 100])).await;
+    let noise: Vec<u8> = (0..512u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8)
+        .collect();
+    let env = env(Some(noise)).await;
     let job = job();
     let fetched = env.ingest.fetch(&object(), &job.handle).await.unwrap();
     let err = env

@@ -7,7 +7,6 @@ from typing import Any
 import requests
 
 from app.services.minio_service import upload_file
-from app.services.thumbnail import generate_and_upload_thumbnail
 from app.utils.url_validation import pinned_requests_session
 from app.utils.url_validation import resolve_pinned_target
 
@@ -151,37 +150,24 @@ def _get_thumbnail_with_fallback(
     media_info: dict[str, Any],
     user_id: int,
     media_file_id: int,
-    video_path: str,
-    *,
-    defer_fallback_generation: bool = False,
-    storage_path: str | None = None,
+    storage_path: str,
 ) -> str | None:
-    """Get the source-supplied thumbnail (cheap HTTP GET) or defer generation.
+    """Get the source-supplied thumbnail (cheap HTTP GET) or queue the engine's frame thumbnail.
 
-    The source thumbnail pull is always attempted inline because it's a
-    single ~60 KB request to the upstream CDN — faster than spinning up
-    a Celery task round-trip. The FFmpeg-frame-extraction fallback (3-8 s
-    of subprocess time) is the expensive path; ``defer_fallback_generation``
-    lets the caller ship it to the thumbnail-generation queue instead of
-    blocking the download worker.
+    The source thumbnail pull is attempted inline because it's a single ~60 KB request to the
+    upstream CDN, faster than a Celery round trip. When it fails, ``generate_thumbnail_task``
+    is queued: the engine draws a frame from the stored object (``Media.Thumbnail``), so the
+    download worker never decodes video.
 
     Args:
         media_info: yt-dlp metadata dict (contains ``thumbnail`` URL if any).
         user_id: Owner user ID.
         media_file_id: Media file integer ID.
-        video_path: Local path to the downloaded video (used only when the
-            fallback path is taken — either inline or for the async task).
-        defer_fallback_generation: When True, dispatch
-            ``generate_thumbnail_task`` asynchronously instead of running
-            FFmpeg inline. Keeps the URL ingest worker free for the next
-            download (Phase 2 PR #9).
-        storage_path: Required when ``defer_fallback_generation`` is True
-            so the async task knows which MinIO object to decode frames
-            from.
+        storage_path: The stored object the task draws the frame from.
 
     Returns:
-        Thumbnail storage path when the source-supplied thumbnail succeeded,
-        or None when the fallback generation was deferred (or both failed).
+        Thumbnail storage path when the source-supplied thumbnail succeeded, or None when the
+        frame thumbnail was queued (or could not be).
     """
     try:
         thumbnail_path = _download_media_thumbnail_sync(media_info, user_id, media_file_id)
@@ -189,39 +175,22 @@ def _get_thumbnail_with_fallback(
             logger.debug(f"Successfully downloaded media thumbnail: {thumbnail_path}")
             return thumbnail_path
         logger.warning("Failed to download media thumbnail, will generate from video")
-    except Exception as e:  # falls through to the fallback path below
+    except Exception as e:  # falls through to the queued thumbnail below
         logger.exception(f"Error downloading media thumbnail: {e}")
 
-    # Fallback path — either defer to Celery or run inline.
-    if defer_fallback_generation and storage_path:
-        try:
-            from app.tasks.thumbnail import generate_thumbnail_task
-
-            generate_thumbnail_task.delay(
-                file_id=media_file_id,
-                user_id=user_id,
-                storage_path=storage_path,
-            )
-            logger.info(
-                f"Dispatched async thumbnail generation for media_file {media_file_id} "
-                f"(fallback for URL ingest; object={storage_path})"
-            )
-            return None
-        except Exception as dispatch_err:  # falls back to inline generation
-            logger.warning(
-                f"Async thumbnail dispatch failed for {media_file_id}, "
-                f"falling back to inline generation: {dispatch_err}",
-                exc_info=True,
-            )
-
-    # Inline fallback — keeps legacy behavior for callers that opt out.
     try:
-        return generate_and_upload_thumbnail(
+        from app.tasks.thumbnail import generate_thumbnail_task
+
+        generate_thumbnail_task.delay(
+            file_id=media_file_id,
             user_id=user_id,
-            media_file_id=media_file_id,
-            video_path=video_path,
-            timestamp=5.0,
+            storage_path=storage_path,
         )
-    except Exception as fallback_error:  # no thumbnail is not fatal to the ingest
-        logger.exception(f"Fallback thumbnail generation also failed: {fallback_error}")
-        return None
+        logger.info(
+            f"Queued the engine thumbnail for media_file {media_file_id} (object={storage_path})"
+        )
+    except Exception as dispatch_err:  # no thumbnail is not fatal to the ingest
+        logger.warning(
+            f"Thumbnail dispatch failed for {media_file_id}: {dispatch_err}", exc_info=True
+        )
+    return None

@@ -4,10 +4,13 @@ DEFECT THIS CATCHES: AIFF, WMA, ALAC and AVI uploads transcribed fine but never 
 The player sat at 00:00, because Firefox and Chromium cannot decode them (issue #1044's
 matrix). Nothing produced a playable copy. The only ffmpeg transcodes were download-only.
 
-Every fixture is a real file that ffmpeg generates at test time (WebM is remuxed from a\ncommitted fixture: the shipped ffmpeg has no VP9 encoder, see ``tests/fixtures/ffmpeg_encoders.py``). The playability rules are
-exercised against ffprobe's real output, not hand-written dicts. Object storage is an
-in-memory fake, and Postgres is the real savepoint session. The encode itself is real
-ffmpeg, and the stored rendition is re-probed to check it is AAC/M4A.
+Every fixture is a real file that ffmpeg generates at test time (WebM is remuxed from a\ncommitted fixture: the shipped ffmpeg has no VP9 encoder, see ``tests/fixtures/ffmpeg_encoders.py``). Since v0.8.0 the
+probe and the encode run in the engine (``Media.Probe``, ``Media.Render``; DR-4). Here a
+reference engine (:class:`ReferenceMediaEngine`) answers them from the real files with ffprobe
+and v0.7.0's encode command, so the playability rules are still exercised against real probe
+output, not hand-written dicts; that the engine's own probe names containers and codecs as
+ffprobe does is ``engine/crates/ot-engine-audio/tests/ffmpeg_media.rs``. Object storage is an
+in-memory fake, and Postgres is the real savepoint session.
 
 Which formats play was measured with Playwright Firefox and Chromium. A file counts as
 playable only if both browsers played it, with sound (and, for video, with a picture).
@@ -27,10 +30,14 @@ from typing import BinaryIO
 import pytest
 from fastapi import status
 
+from app.engine_client import media as engine_media
+from app.engine_client._gen import engine_pb2 as pb
 from app.models.media import MediaFile
 from app.services import playback_rendition as pr
 from app.services.playback_rendition import PlaybackNeed
 from tests.fixtures import ffmpeg_encoders as enc
+from tests.fixtures.fake_media_engine import FakeMediaEngine
+from tests.fixtures.fake_media_engine import install_fake_media_engine
 from tests.unit._plan_contexts import plan_context
 
 pytestmark = pytest.mark.skipif(
@@ -110,9 +117,7 @@ def media(tmp_path_factory) -> dict[str, Path]:
     return paths
 
 
-def _probe_json(data: bytes, tmp_path: Path) -> dict:
-    path = tmp_path / "probe.bin"
-    path.write_bytes(data)
+def _ffprobe(path: Path) -> dict:
     result = subprocess.run(
         ["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams"]
         + [str(path)],
@@ -122,6 +127,83 @@ def _probe_json(data: bytes, tmp_path: Path) -> dict:
     )
     parsed: dict = json.loads(result.stdout)
     return parsed
+
+
+_KINDS = {
+    "audio": pb.MEDIA_STREAM_KIND_AUDIO,
+    "video": pb.MEDIA_STREAM_KIND_VIDEO,
+    "subtitle": pb.MEDIA_STREAM_KIND_SUBTITLE,
+}
+
+
+def _reply_from_ffprobe(data: dict) -> pb.ProbeResponse:
+    """The engine's probe answer for ffprobe's facts (cover art is no video stream)."""
+    fmt = data.get("format") or {}
+    reply = pb.ProbeResponse(format_name=str(fmt.get("format_name") or ""))
+    brand = (fmt.get("tags") or {}).get("major_brand")
+    if brand:
+        reply.major_brand = str(brand)
+    if fmt.get("duration"):
+        reply.duration_s = float(fmt["duration"])
+    for stream in data.get("streams") or []:
+        kind = _KINDS.get(str(stream.get("codec_type")), pb.MEDIA_STREAM_KIND_UNSPECIFIED)
+        if (stream.get("disposition") or {}).get("attached_pic"):
+            kind = pb.MEDIA_STREAM_KIND_UNSPECIFIED
+        item = reply.streams.add(kind=kind, codec=str(stream.get("codec_name") or ""))
+        if stream.get("sample_rate"):
+            item.sample_rate = int(stream["sample_rate"])
+        if stream.get("channels"):
+            item.channels = int(stream["channels"])
+    return reply
+
+
+class ReferenceMediaEngine(FakeMediaEngine):
+    """``Media.Probe`` and ``Media.Render`` answered from the real file the URL names.
+
+    The probe is ffprobe's; the rendition is v0.7.0's encode command, which the engine's
+    recipe reproduces (``ffmpeg/args.rs``). URLs are ``fake://<object name>`` into the store.
+    """
+
+    def __init__(self, store: FakeStore, work: Path) -> None:
+        super().__init__()
+        self.store = store
+        self.work = work
+
+    def _local(self, url: str) -> Path:
+        name = url.removeprefix("fake://")
+        path = self.work / f"src-{uuid.uuid4().hex}{Path(name).suffix}"
+        path.write_bytes(self.store.objects[name][0])
+        return path
+
+    def media_probe(self, request, *, timeout_s):
+        self.requests.append(request)
+        return _reply_from_ffprobe(_ffprobe(self._local(request.source.presigned_url)))
+
+    def media_render(self, request, *, timeout_s):
+        self.requests.append(request)
+        source = self._local(request.source.presigned_url)
+        probe = _ffprobe(source)
+        audio: dict = next((x for x in probe["streams"] if x.get("codec_type") == "audio"), {})
+        out = self.work / f"r-{uuid.uuid4().hex}.m4a"
+        cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(source)]
+        cmd += ["-map", f"0:a:{request.audio_stream_index}?", "-vn", "-sn", "-dn"]
+        cmd += ["-c:a", "aac", "-aac_coder", "fast", "-b:a", f"{request.bitrate_kbps}k"]
+        if int(audio.get("channels") or 0) > 2:
+            cmd += ["-ac", "2"]
+        if int(audio.get("sample_rate") or 0) > 48000:
+            cmd += ["-ar", "48000"]
+        subprocess.run([*cmd, "-movflags", "+faststart", "-f", "ipod", str(out)], check=True)
+        self.rendition = out.read_bytes()
+        self.requests.pop()
+        return super().media_render(request, timeout_s=timeout_s)
+
+
+def _probe_bytes(data: bytes, tmp_path: Path) -> pr.MediaProbe:
+    path = tmp_path / "probe.bin"
+    path.write_bytes(data)
+    return pr.media_probe_from_engine(
+        engine_media.probed_media(_reply_from_ffprobe(_ffprobe(path)))
+    )
 
 
 class FakeStore:
@@ -153,7 +235,7 @@ class FakeStore:
 
 
 @pytest.fixture
-def store(monkeypatch) -> FakeStore:
+def store(monkeypatch, tmp_path) -> FakeStore:
     from app.services import minio_service
 
     fake = FakeStore()
@@ -170,6 +252,8 @@ def store(monkeypatch) -> FakeStore:
     monkeypatch.setattr(
         "app.services.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
     )
+    monkeypatch.setattr(minio_service, "get_file_url", lambda name, **_kw: f"fake://{name}")
+    install_fake_media_engine(monkeypatch, ReferenceMediaEngine(fake, tmp_path))
     return fake
 
 
@@ -243,12 +327,13 @@ def _stream_url(client, headers, file_uuid, monkeypatch) -> tuple[dict, list]:
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))
-def test_measured_playability_matrix(media, name):
+def test_measured_playability_matrix(media, store, name):
     """Each real file is classified the way both browsers were measured to treat it."""
-    assert pr.classify_playback(pr.probe_media(str(media[name]))) is FIXTURES[name][2]
+    store.objects[name] = (media[name].read_bytes(), FIXTURES[name][1])
+    assert pr.classify_playback(pr.probe_media(f"fake://{name}")) is FIXTURES[name][2]
 
 
-def test_cover_art_does_not_turn_audio_into_video(media, tmp_path):
+def test_cover_art_does_not_turn_audio_into_video(media, store, tmp_path):
     """An MP3 with embedded cover art has a video stream to ffprobe. It is still audio."""
     cover = tmp_path / "cover.png"
     subprocess.run(
@@ -265,13 +350,14 @@ def test_cover_art_does_not_turn_audio_into_video(media, tmp_path):
         check=True,
         timeout=30,
     )
-    probe = pr.probe_media(str(tagged))
+    store.objects["with_cover.mp3"] = (tagged.read_bytes(), "audio/mpeg")
+    probe = pr.probe_media("fake://with_cover.mp3")
 
     assert probe.video_codec is None
     assert pr.classify_playback(probe) is PlaybackNeed.NONE
 
 
-def test_a_surround_hi_res_original_becomes_a_stereo_48k_rendition(tmp_path):
+def test_a_surround_hi_res_original_becomes_a_stereo_48k_rendition(store, tmp_path):
     source = tmp_path / "surround.aiff"
     subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi"]
@@ -282,9 +368,11 @@ def test_a_surround_hi_res_original_becomes_a_stereo_48k_rendition(tmp_path):
     )
     output = tmp_path / "out.m4a"
 
-    pr.encode_audio_rendition(str(source), str(output), pr.probe_media(str(source)))
+    store.objects["surround.aiff"] = (source.read_bytes(), "audio/x-aiff")
+    url = "fake://surround.aiff"
+    pr.encode_audio_rendition(url, str(output), pr.probe_media(url))
 
-    rendition = pr.probe_media(str(output))
+    rendition = _probe_bytes(output.read_bytes(), tmp_path)
     assert (rendition.audio_codec, rendition.channels, rendition.sample_rate) == ("aac", 2, 48000)
 
 
@@ -347,7 +435,7 @@ def test_aiff_upload_gets_a_rendition_that_stream_url_serves(
     assert row.playback_path == pr.rendition_object_name(original)
     data, stored_type = store.objects[row.playback_path]
     assert stored_type == "audio/mp4"
-    probed = pr.parse_ffprobe(_probe_json(data, tmp_path))
+    probed = _probe_bytes(data, tmp_path)
     assert probed.audio_codec == "aac" and pr.classify_playback(probed) is PlaybackNeed.NONE
     assert original in store.objects, "the original must stay, it is the download"
 
@@ -366,7 +454,9 @@ def test_playable_originals_cost_nothing(
     from app.tasks.transcription import preprocess
 
     row = _row(db_session, normal_user, name, store, media)
-    preprocess._dispatch_playback_rendition_if_needed(int(row.id), str(row.uuid), str(media[name]))
+    preprocess._dispatch_playback_rendition_if_needed(
+        int(row.id), str(row.uuid), str(row.storage_path)
+    )
     assert queued == []
 
     before = set(store.objects)
@@ -383,7 +473,9 @@ def test_unplayable_originals_queue_a_rendition(
     from app.tasks.transcription import preprocess
 
     row = _row(db_session, normal_user, name, store, media)
-    preprocess._dispatch_playback_rendition_if_needed(int(row.id), str(row.uuid), str(media[name]))
+    preprocess._dispatch_playback_rendition_if_needed(
+        int(row.id), str(row.uuid), str(row.storage_path)
+    )
     assert queued == [{"file_uuid": str(row.uuid)}]
 
 
@@ -399,7 +491,7 @@ def test_a_file_that_already_has_a_rendition_is_not_encoded_again(
     objects = dict(store.objects)
 
     preprocess._dispatch_playback_rendition_if_needed(
-        int(row.id), str(row.uuid), str(media["a.aiff"])
+        int(row.id), str(row.uuid), str(row.storage_path)
     )
     assert queued == []
     assert create_playback_rendition_task.run(file_uuid=str(row.uuid)) == {"status": "exists"}

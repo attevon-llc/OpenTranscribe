@@ -21,8 +21,6 @@ DEFAULT_FILE_NAME = "unnamed_file"
 # Thumbnail settings (WebP optimized, preserves aspect ratio)
 THUMBNAIL_MAX_DIMENSION = 1280  # Longest edge - Full HD for crisp display on any screen
 THUMBNAIL_QUALITY_WEBP = 75  # WebP quality (replaces JPEG 85)
-THUMBNAIL_QUALITY_JPEG = 70  # JPEG fallback quality
-THUMBNAIL_FORMAT: Final = "webp"  # Primary format
 # Frame choice: seek a fraction into the media, then let ffmpeg's ``thumbnail`` filter pick the
 # most representative non-black frame out of a bounded, evenly sampled batch.
 THUMBNAIL_DEFAULT_SEEK_SECONDS = 1.0  # Unknown duration and very short clips
@@ -31,6 +29,8 @@ THUMBNAIL_MAX_SEEK_SECONDS = 30.0  # Never seek deeper than this, however long t
 THUMBNAIL_SAMPLE_FPS = 2  # Candidate frames per second of media
 THUMBNAIL_CANDIDATE_FRAMES = 20  # Batch size handed to the ``thumbnail`` filter (10 s window)
 THUMBNAIL_BLACK_PERCENT = 98  # A frame at least this % black is not a candidate (blackframe)
+# The engine draws the thumbnail (Media.Thumbnail); a slow source read fails it, not the upload.
+THUMBNAIL_ENGINE_TIMEOUT_S = 120.0
 
 # Speaker matching confidence thresholds
 SPEAKER_CONFIDENCE_HIGH = 0.75  # Auto-accept (green)

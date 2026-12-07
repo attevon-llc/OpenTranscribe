@@ -36,6 +36,9 @@ _REQUESTS = (
     pb.NerRequest.DESCRIPTOR,
     pb.DetectPiiRequest.DESCRIPTOR,
     pb.SentencesRequest.DESCRIPTOR,
+    pb.ProbeRequest.DESCRIPTOR,
+    pb.ThumbnailRequest.DESCRIPTOR,
+    pb.RenderRequest.DESCRIPTOR,
 )
 
 

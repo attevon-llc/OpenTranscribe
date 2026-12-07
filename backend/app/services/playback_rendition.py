@@ -28,14 +28,12 @@ stuck at 00:00.
 from __future__ import annotations
 
 import enum
-import json
 import logging
-import os
-import subprocess
 from dataclasses import dataclass
 
-from app.core.env import env_int
-from app.utils.audio_stream import audio_map_args
+from app.engine_client import media as engine_media
+from app.engine_client.errors import EngineError
+from app.utils.audio_stream import effective_audio_index
 from app.utils.media_types import normalize_media_content_type
 
 logger = logging.getLogger(__name__)
@@ -44,11 +42,14 @@ logger = logging.getLogger(__name__)
 #: all play it, which Opus-in-Ogg cannot claim for older Safari.
 RENDITION_CONTENT_TYPE = "audio/mp4"
 RENDITION_SUFFIX = ".playback.m4a"
-RENDITION_AUDIO_BITRATE = "128k"
+RENDITION_AUDIO_BITRATE_KBPS = 128
 
 PROBE_TIMEOUT_SECONDS = 120
-#: Encode timeout floor. The measured cost is ~1 minute of CPU per hour of audio
-#: (see ``encode_audio_rendition``), so the budget is scaled by duration on top of this.
+#: Lifetime of the presigned URL the engine reads the original by: the probe and the whole
+#: encode of a long file must fit in it (the engine reads to the end while encoding).
+RENDITION_SOURCE_URL_EXPIRE_SECONDS = 6 * 3600
+#: Encode timeout floor. The measured cost is ~1 minute of CPU per hour of audio (the
+#: engine's ``-aac_coder fast``), so the budget is scaled by duration on top of this.
 ENCODE_TIMEOUT_FLOOR_SECONDS = 600
 
 
@@ -194,85 +195,40 @@ def classify_playback(probe: MediaProbe, audio_stream_index: int | None = None) 
     return PlaybackNeed.CONVERT_AUDIO
 
 
-def _int_or_none(value: object) -> int | None:
-    if not isinstance(value, int | float | str):
-        return None
-    try:
-        return int(value)
-    except ValueError:
-        return None
+def media_probe_from_engine(probed: engine_media.ProbedMedia) -> MediaProbe:
+    """Build a :class:`MediaProbe` from the engine's probe. Pure.
 
-
-def _float_or_none(value: object) -> float | None:
-    if not isinstance(value, int | float | str):
-        return None
-    try:
-        return float(value)
-    except ValueError:
-        return None
-
-
-def parse_ffprobe(data: dict) -> MediaProbe:
-    """Build a :class:`MediaProbe` from ``ffprobe -show_format -show_streams`` JSON. Pure.
-
-    An attached picture (the cover art in an MP3, M4A or FLAC) is a video stream as far as
-    ffprobe is concerned. It is skipped, so the file is judged as the audio it is.
+    Cover art (an MP3, M4A or FLAC picture) is not a video stream in the engine's answer, so
+    the file is judged as the audio it is.
     """
-    fmt = data.get("format") or {}
-    formats = frozenset(
-        part.strip().lower() for part in str(fmt.get("format_name") or "").split(",") if part
-    )
-    audio = None
-    video = None
-    for stream in data.get("streams") or []:
-        kind = stream.get("codec_type")
-        if kind == "audio" and audio is None:
-            audio = stream
-        elif kind == "video" and video is None:
-            if (stream.get("disposition") or {}).get("attached_pic"):
-                continue
-            video = stream
-    tags = {str(k).lower(): v for k, v in (fmt.get("tags") or {}).items()}
+    audio = next((s for s in probed.streams if s.kind == "audio"), None)
+    video = next((s for s in probed.streams if s.kind == "video"), None)
     return MediaProbe(
-        formats=formats,
-        audio_codec=(
-            str(audio["codec_name"]).lower() if audio and audio.get("codec_name") else None
+        formats=frozenset(
+            part.strip().lower() for part in probed.format_name.split(",") if part.strip()
         ),
-        video_codec=(
-            str(video["codec_name"]).lower() if video and video.get("codec_name") else None
-        ),
-        major_brand=str(tags["major_brand"]) if tags.get("major_brand") else None,
-        channels=_int_or_none(audio.get("channels")) if audio else None,
-        sample_rate=_int_or_none(audio.get("sample_rate")) if audio else None,
-        duration=_float_or_none(fmt.get("duration")),
+        audio_codec=audio.codec.lower() if audio and audio.codec else None,
+        video_codec=video.codec.lower() if video and video.codec else None,
+        major_brand=probed.major_brand,
+        channels=audio.channels if audio else None,
+        sample_rate=audio.sample_rate if audio else None,
+        duration=probed.duration,
     )
 
 
-def probe_media(source: str) -> MediaProbe:
-    """Run ffprobe on a local path or URL.
+def probe_media(presigned_url: str) -> MediaProbe:
+    """Probe the original behind ``presigned_url`` in the engine (``Media.Probe``).
 
     Raises:
-        RuntimeError: ffprobe failed or timed out.
+        RuntimeError: The engine could not probe it (no engine, or the file is unreadable).
     """
-    cmd = [
-        "ffprobe",
-        "-v",
-        "error",
-        "-print_format",
-        "json",
-        "-show_format",
-        "-show_streams",
-        source,
-    ]
     try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell  # nosec B603
-            cmd, capture_output=True, timeout=PROBE_TIMEOUT_SECONDS, check=False
+        probed = engine_media.probe(
+            engine_media.presigned_source(presigned_url), timeout_s=PROBE_TIMEOUT_SECONDS
         )
-    except subprocess.TimeoutExpired as e:
-        raise RuntimeError("ffprobe timed out") from e
-    if result.returncode != 0:
-        raise RuntimeError(f"ffprobe failed: {result.stderr.decode(errors='replace')[:500]}")
-    return parse_ffprobe(json.loads(result.stdout or b"{}"))
+    except EngineError as e:
+        raise RuntimeError(f"probe failed: {e}") from e
+    return media_probe_from_engine(probed)
 
 
 def rendition_object_name(storage_path: str) -> str:
@@ -285,76 +241,34 @@ def rendition_object_name(storage_path: str) -> str:
     return f"{storage_path}{RENDITION_SUFFIX}"
 
 
-def build_encode_command(
-    source: str,
-    output_path: str,
-    probe: MediaProbe,
-    audio_stream_index: int | None = None,
-) -> list[str]:
-    """The ffmpeg argv for an AAC/M4A rendition of one audio track (default: the first). Pure.
-
-    ``-aac_coder fast``: measured on a 60-minute 44.1 kHz stereo AIFF in the backend
-    image, the default two-loop coder took 157 s and the fast coder 56 s, both at the
-    same bitrate. At 128 kb/s the audible difference does not matter for reviewing a
-    transcript.
-    """
-    cmd = [
-        "ffmpeg",
-        "-nostdin",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-y",
-        "-i",
-        source,
-        *audio_map_args(audio_stream_index),
-        "-vn",
-        "-sn",
-        "-dn",
-        "-c:a",
-        "aac",
-        "-aac_coder",
-        "fast",
-        "-b:a",
-        RENDITION_AUDIO_BITRATE,
-    ]
-    # A review copy needs neither surround nor hi-res: 128 kb/s spread over six channels
-    # sounds worse than stereo, and rates above 48 kHz only cost bytes.
-    if probe.channels is not None and probe.channels > 2:
-        cmd += ["-ac", "2"]
-    if probe.sample_rate is not None and probe.sample_rate > 48000:
-        cmd += ["-ar", "48000"]
-    threads = env_int("FFMPEG_THREADS", 0, minimum=0)
-    if threads > 0:
-        cmd += ["-threads", str(threads)]
-    cmd += ["-movflags", "+faststart", output_path]
-    return cmd
-
-
 def encode_audio_rendition(
-    source: str,
+    presigned_url: str,
     output_path: str,
     probe: MediaProbe,
     audio_stream_index: int | None = None,
 ) -> None:
-    """Encode the rendition to ``output_path``.
+    """Have the engine encode the rendition of one audio track (``Media.Render``) to a file.
+
+    The engine runs v0.7.0's command: AAC, ``-aac_coder fast`` (measured on a 60-minute
+    44.1 kHz stereo AIFF: 56 s against 157 s for the default coder at the same bitrate),
+    stereo above two channels, 48 kHz above 48 kHz, ``+faststart``.
 
     Raises:
-        RuntimeError: ffmpeg failed, timed out, or wrote nothing.
+        RuntimeError: The engine failed, timed out, or wrote nothing.
     """
     timeout = ENCODE_TIMEOUT_FLOOR_SECONDS + int((probe.duration or 0) * 0.25)
-    cmd = build_encode_command(source, output_path, probe, audio_stream_index)
     try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell  # nosec B603
-            cmd, capture_output=True, timeout=timeout, check=False
-        )
-    except subprocess.TimeoutExpired as e:
-        raise RuntimeError(f"rendition encode timed out after {timeout}s") from e
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"rendition encode failed: {result.stderr.decode(errors='replace')[:500]}"
-        )
-    if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
+        with open(output_path, "wb") as out:
+            written = engine_media.render_rendition(
+                engine_media.presigned_source(presigned_url),
+                out,
+                audio_stream_index=effective_audio_index(audio_stream_index),
+                bitrate_kbps=RENDITION_AUDIO_BITRATE_KBPS,
+                timeout_s=timeout,
+            )
+    except EngineError as e:
+        raise RuntimeError(f"rendition encode failed: {e}") from e
+    if written == 0:
         raise RuntimeError("rendition encode produced no output")
 
 

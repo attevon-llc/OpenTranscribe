@@ -1,7 +1,7 @@
 //! The decoder interface the engine codes against.
 //!
 //! A decoder turns a [`MediaSource`] into 16 kHz mono s16 blocks. The one implementation is the
-//! sandboxed child ([`crate::session::ChildDecoder`]); stages and tests see only this trait.
+//! sandboxed ffmpeg child ([`crate::ffmpeg::decode::FfmpegDecoder`]); stages and tests see only this trait.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -54,24 +54,6 @@ impl ContainerKind {
             Self::Other => "other",
         }
     }
-
-    pub(crate) const fn code(self) -> u8 {
-        self as u8
-    }
-
-    pub(crate) const fn from_code(code: u8) -> Option<Self> {
-        Some(match code {
-            0 => Self::Mp4,
-            1 => Self::Matroska,
-            2 => Self::Ogg,
-            3 => Self::Mp3,
-            4 => Self::Flac,
-            5 => Self::Wav,
-            6 => Self::Aac,
-            7 => Self::Other,
-            _ => return None,
-        })
-    }
 }
 
 /// A decoder the child opened. A video codec here is a bug in the child, and a test asserts it
@@ -94,26 +76,6 @@ pub enum CodecKind {
     OtherAudio,
     /// A video, subtitle or data decoder.
     NotAudio,
-}
-
-impl CodecKind {
-    pub(crate) const fn code(self) -> u8 {
-        self as u8
-    }
-
-    pub(crate) const fn from_code(code: u8) -> Option<Self> {
-        Some(match code {
-            0 => Self::Aac,
-            1 => Self::Mp3,
-            2 => Self::Opus,
-            3 => Self::Vorbis,
-            4 => Self::Flac,
-            5 => Self::Pcm,
-            6 => Self::OtherAudio,
-            7 => Self::NotAudio,
-            _ => return None,
-        })
-    }
 }
 
 /// What the child found before it decoded anything.
@@ -226,17 +188,5 @@ mod tests {
             180
         );
         assert_eq!(secs(f64::MAX, 20.0), u32::MAX);
-    }
-
-    #[test]
-    fn wire_codes_round_trip() {
-        for code in 0..8 {
-            assert_eq!(
-                ContainerKind::from_code(code).map(ContainerKind::code),
-                Some(code)
-            );
-            assert_eq!(CodecKind::from_code(code).map(CodecKind::code), Some(code));
-        }
-        assert!(ContainerKind::from_code(8).is_none() && CodecKind::from_code(8).is_none());
     }
 }

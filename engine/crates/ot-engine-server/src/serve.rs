@@ -142,6 +142,7 @@ pub async fn bind(
         not_ready,
         jobs: _,
         card: _,
+        media: _,
     } = components;
     let mut served = vec!["admin.capacity", "jobs.forget"];
     if job_pipeline.is_some() {

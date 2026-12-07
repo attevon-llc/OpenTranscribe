@@ -29,19 +29,41 @@ struct Env {
     fetch: FetchStage,
     decode: DecodeStage,
     admission: Admission,
-    _dirs: (tempfile::TempDir, tempfile::TempDir),
+    size: usize,
+    _dirs: (tempfile::TempDir, tempfile::TempDir, tempfile::TempDir),
 }
 
-async fn env(child_args: &[&str]) -> Env {
+/// 7.5 s of a tone as 16 kHz mono WAV, or a container that does not parse.
+async fn env(valid: bool) -> Env {
     let scratch = tempfile::tempdir().unwrap();
     let spool_dir = tempfile::tempdir().unwrap();
     let store = Arc::new(InMemory::new());
-    let bytes: Vec<u8> = (0..120_000).map(|i| (i % 251) as u8).collect();
+    let bytes = if valid {
+        common::make(
+            "tone.wav",
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=f=440:d=7.5:r=16000",
+                "-ac",
+                "1",
+                "-c:a",
+                "pcm_s16le",
+            ],
+        )
+    } else {
+        (0..512u32)
+            .map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8)
+            .collect()
+    };
+    let size = bytes.len();
     store
         .put(&ObjectPath::from("a.mp4"), PutPayload::from(bytes))
         .await
         .unwrap();
     let recorder = Arc::new(common::Recorder::default());
+    let work = tempfile::tempdir().unwrap();
     let cfg = IngestConfig {
         scratch_root: scratch.path().to_path_buf(),
         ssrf: Arc::new(SsrfPolicy::default()),
@@ -65,7 +87,7 @@ async fn env(child_args: &[&str]) -> Env {
     );
     let ingest = Arc::new(Ingest::new(
         cfg,
-        Arc::new(common::decoder(child_args, &recorder)),
+        Arc::new(common::decoder(work.path(), &recorder)),
         spool,
         Arc::new(NoMetrics),
     ));
@@ -84,7 +106,8 @@ async fn env(child_args: &[&str]) -> Env {
         fetch: FetchStage::new(Arc::clone(&ingest)),
         decode: DecodeStage::new(ingest),
         admission,
-        _dirs: (scratch, spool_dir),
+        size,
+        _dirs: (scratch, spool_dir, work),
     }
 }
 
@@ -125,7 +148,7 @@ fn input() -> FetchInput {
 
 #[tokio::test]
 async fn the_stages_decode_record_timings_and_correct_the_admission_charge() {
-    let env = env(&["ok"]).await;
+    let env = env(true).await;
     let (ctx, _cancel) = ctx(&env);
     assert_eq!(
         env.admission.snapshot().inflight_audio_s,
@@ -140,8 +163,8 @@ async fn the_stages_decode_record_timings_and_correct_the_admission_charge() {
     let timings = ctx.meter.snapshot();
     let stages: Vec<StageName> = timings.seconds.iter().map(|(s, _)| *s).collect();
     assert_eq!(stages, [StageName::Fetch, StageName::Decode]);
-    assert_eq!(timings.decode.object_bytes, 120_000);
-    assert!(timings.decode.bytes_read >= 120_000 && timings.decode.first_audio_s > 0.0);
+    assert_eq!(timings.decode.object_bytes, env.size as u64);
+    assert!(timings.decode.bytes_read >= env.size as u64 && timings.decode.first_audio_s > 0.0);
     let charged = env.admission.snapshot().inflight_audio_s;
     assert!(
         (charged - 7.5).abs() < 1e-9,
@@ -151,7 +174,7 @@ async fn the_stages_decode_record_timings_and_correct_the_admission_charge() {
 
 #[tokio::test]
 async fn failures_reach_the_client_with_the_status_the_stage_chose() {
-    let env = env(&["fail", "corrupt"]).await;
+    let env = env(false).await;
     let (ctx, _cancel) = ctx(&env);
     let fetched = env.fetch.run(&ctx, input()).await.unwrap();
     let err = env.decode.run(&ctx, fetched).await.err().unwrap();

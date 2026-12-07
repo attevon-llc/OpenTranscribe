@@ -64,6 +64,8 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/files/{file_uuid}/info": "bypass",
     "GET /api/files/{file_uuid}/post-processing": "bypass",
     "GET /api/files/{file_uuid}/segments": "bypass",
+    "GET /api/files/{file_uuid}/speaker-timeline": "bypass",
+    "GET /api/files/{file_uuid}/stage-timings": "bypass",
     "GET /api/files/{file_uuid}/status-detail": "bypass",
     "GET /api/files/{file_uuid}/stream-url": "bypass",
     "GET /api/files/{file_uuid}/subtitles/validate": "bypass",

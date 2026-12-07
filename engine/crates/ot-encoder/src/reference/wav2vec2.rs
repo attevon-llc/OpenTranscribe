@@ -24,9 +24,7 @@
 //! the layer norm and GELU. Arithmetic is `f64` inside, rounded to `f32` where PyTorch stores a
 //! tensor.
 
-use ot_nn::reference::conv::{
-    ChannelNorm, Conv1d, GroupedConv, grouped_f32, groupnorm_time_f32, im2col1d,
-};
+use ot_nn::reference::conv::{ChannelNorm, Conv1d, GroupedConv, groupnorm_time_f32, im2col1d};
 
 use crate::audio::{AudioBatch, AudioDims, normalize};
 use crate::backend::{AudioBackend, Output};
@@ -35,9 +33,10 @@ use crate::head::Head;
 use crate::heads::{HeadWeights, classify};
 use crate::layout::w2v;
 use crate::manifest::Manifest;
+use crate::math::Math;
 use crate::reference::Stages;
-use crate::reference::bert::{Layer, Linear, post_ln_block};
-use crate::reference::ops::{add_inplace, gelu_erf, layer_norm_eps, linear};
+use crate::reference::bert::{Layer, Linear, Rows, post_ln_block};
+use crate::reference::ops::add_inplace;
 use crate::weights::{TensorSource, WeightsError};
 
 /// `nn.GroupNorm`'s default epsilon, which `Wav2Vec2GroupNormConvLayer` keeps (it does not pass
@@ -47,6 +46,7 @@ pub const GROUP_NORM_EPS: f32 = 1e-5;
 /// The whole model in `f32` host memory.
 #[derive(Debug, Clone)]
 pub struct HostWav2vec2 {
+    math: Math,
     manifest: Manifest,
     audio: AudioDims,
     conv: Vec<Vec<f32>>,
@@ -61,13 +61,22 @@ pub struct HostWav2vec2 {
 }
 
 impl HostWav2vec2 {
-    /// Reads every tensor of `src` into `f32`.
+    /// Reads every tensor of `src` into `f32`; the arithmetic is the oracle's.
     ///
     /// # Errors
     ///
     /// [`WeightsError::Mismatch`] for a model that is not a wav2vec2 classifier, or a tensor
     /// that cannot be read.
     pub fn new(src: &dyn TensorSource) -> Result<Self, WeightsError> {
+        Self::with_math(src, Math::Exact)
+    }
+
+    /// [`Self::new`] on the arithmetic `math`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`].
+    pub fn with_math(src: &dyn TensorSource, math: Math) -> Result<Self, WeightsError> {
         let manifest = src.manifest().clone();
         let audio = manifest
             .audio
@@ -85,6 +94,7 @@ impl HostWav2vec2 {
             ));
         };
         Ok(Self {
+            math,
             conv: (0..audio.conv.len())
                 .map(|i| get(&w2v::conv_w(i)))
                 .collect::<Result<_, _>>()?,
@@ -105,7 +115,12 @@ impl HostWav2vec2 {
 
     /// The feature encoder and projection of one clip: `[frames][d]`. Records `conv<k>` and
     /// `proj` under `prefix` when `stages` is given.
-    fn front(&self, clip: &[f32], mut stages: Option<&mut Stages>, prefix: &str) -> Vec<f32> {
+    fn front(
+        &self,
+        clip: &[f32],
+        mut stages: Option<&mut Stages>,
+        prefix: &str,
+    ) -> Result<Vec<f32>, EncoderError> {
         let mut h = if self.audio.normalize {
             normalize(clip)
         } else {
@@ -122,7 +137,9 @@ impl HostWav2vec2 {
                 stride: layer.stride,
                 pad: 0,
             };
-            let mut y = linear(&im2col1d(&h, shape), layer.kernel * c_in, w, None);
+            let mut y = self
+                .math
+                .linear(&im2col1d(&h, shape), layer.kernel * c_in, w, None)?;
             frames = shape.frames_out();
             if k == 0 {
                 let norm = ChannelNorm {
@@ -133,23 +150,32 @@ impl HostWav2vec2 {
                 };
                 y = groupnorm_time_f32(&y, &self.conv_norm.0, &self.conv_norm.1, norm);
             }
-            y.iter_mut().for_each(|v| *v = gelu_erf(*v));
+            self.math.gelu(&mut y);
             record(&mut stages, prefix, &format!("conv{k}"), &y);
             (h, c_in) = (y, layer.channels);
         }
         let eps = self.manifest.dims.layer_norm_eps;
-        let normed = layer_norm_eps(&h, c_in, &self.proj_ln.0, &self.proj_ln.1, eps);
-        let x = linear(&normed, c_in, &self.proj.0, Some(&self.proj.1));
+        let normed = self
+            .math
+            .layer_norm(&h, c_in, (&self.proj_ln.0, &self.proj_ln.1), eps)?;
+        let x = self
+            .math
+            .linear(&normed, c_in, &self.proj.0, Some(&self.proj.1))?;
         record(&mut stages, prefix, "proj", &x);
-        x
+        Ok(x)
     }
 
     /// The encoder's last hidden state of one clip, `[frames][d]`, recording `enc_in` and
     /// `layer<k>` too.
-    fn hidden(&self, clip: &[f32], mut stages: Option<&mut Stages>, prefix: &str) -> Vec<f32> {
+    fn hidden(
+        &self,
+        clip: &[f32],
+        mut stages: Option<&mut Stages>,
+        prefix: &str,
+    ) -> Result<Vec<f32>, EncoderError> {
         let dims = &self.manifest.dims;
         let d = dims.hidden_size;
-        let mut x = self.front(clip, stages.as_deref_mut(), prefix);
+        let mut x = self.front(clip, stages.as_deref_mut(), prefix)?;
         let frames = x.len() / d;
         let shape = GroupedConv {
             batch: 1,
@@ -159,31 +185,41 @@ impl HostWav2vec2 {
             k: self.audio.pos_conv_kernel,
             pad: self.audio.pos_conv_kernel / 2,
         };
-        let mut pos = grouped_f32(&x, &self.pos.0, &self.pos.1, shape);
-        pos.iter_mut().for_each(|v| *v = gelu_erf(*v));
+        let mut pos = self
+            .math
+            .grouped_conv(&x, (&self.pos.0, &self.pos.1), shape)?;
+        self.math.gelu(&mut pos);
         add_inplace(&mut x, &pos);
-        x = layer_norm_eps(&x, d, &self.enc_ln.0, &self.enc_ln.1, dims.layer_norm_eps);
+        x = self
+            .math
+            .layer_norm(&x, d, (&self.enc_ln.0, &self.enc_ln.1), dims.layer_norm_eps)?;
         record(&mut stages, prefix, "enc_in", &x);
+        let rows = Rows {
+            seq: frames,
+            lens: &[frames],
+        };
         for (k, layer) in self.layers.iter().enumerate() {
-            post_ln_block(layer, &mut x, frames, frames, dims);
+            post_ln_block(&self.math, layer, &mut x, rows, dims)?;
             record(&mut stages, prefix, &format!("layer{k}"), &x);
         }
-        x
+        Ok(x)
     }
 
     /// The head over one clip's hidden state: `projector` per frame, then the mean over frames
     /// (`hidden_states.mean(dim=1)` without an attention mask), `[proj]`.
-    fn pooled(&self, hidden: &[f32]) -> Vec<f32> {
+    fn pooled(&self, hidden: &[f32]) -> Result<Vec<f32>, EncoderError> {
         let d = self.manifest.dims.hidden_size;
-        let projected = linear(hidden, d, &self.projector.0, Some(&self.projector.1));
+        let projected = self
+            .math
+            .linear(hidden, d, &self.projector.0, Some(&self.projector.1))?;
         let width = self.projector.1.len();
         let frames = (projected.len() / width.max(1)).max(1) as f64;
-        (0..width)
+        Ok((0..width)
             .map(|c| {
                 let sum: f64 = projected.chunks_exact(width).map(|t| f64::from(t[c])).sum();
                 (sum / frames) as f32
             })
-            .collect()
+            .collect())
     }
 
     /// The forward pass and the head over every clip, recording `stages` (names `c<i>.<stage>`)
@@ -207,16 +243,16 @@ impl HostWav2vec2 {
         let mut logits = Vec::with_capacity(batch.rows() * labels.len());
         for row in 0..batch.rows() {
             let prefix = format!("c{row}");
-            let hidden = self.hidden(batch.clip(row), stages.as_deref_mut(), &prefix);
-            let pooled = self.pooled(&hidden);
+            let hidden = self.hidden(batch.clip(row), stages.as_deref_mut(), &prefix)?;
+            let pooled = self.pooled(&hidden)?;
             record(&mut stages, &prefix, "pooled", &pooled);
             let width = pooled.len();
-            logits.extend(linear(
+            logits.extend(self.math.linear(
                 &pooled,
                 width,
                 &self.classifier.0,
                 Some(&self.classifier.1),
-            ));
+            )?);
         }
         let scores = classify::activate(&logits, labels.len(), *activation);
         Ok(Output::Scores {

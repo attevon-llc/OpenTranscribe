@@ -35,6 +35,7 @@ members = [
   "crates/ot-pii",
   "crates/ot-engine-text",
   "crates/ot-cluster",
+  "crates/ot-cpu",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -48,7 +49,7 @@ rust-version = "1.96"
 # D18: AGPL-3.0-or-later everywhere except kernels/, upstream/ and the ot-ptx-*,
 # ot-whisper-ptx-* and ot-nn-ptx-* crates, which
 # say Apache-2.0 in their own manifest; so do ot-whisper and ot-whisper-bench (DN-2, provisional)
-# and ot-nn, ot-encoder and ot-encoder-bench (FD-6).
+# and ot-nn, ot-cpu, ot-encoder and ot-encoder-bench (FD-6).
 license = "AGPL-3.0-or-later"
 publish = false
 repository = "https://github.com/attevon-llc/OpenTranscribe"
@@ -169,6 +170,9 @@ base64 = "=0.22.1"
 # https://docs.rs/matrixmultiply/0.3.11/matrixmultiply/
 rmpv = "=1.3.1"
 ndarray = { version = "=0.17.2", default-features = false, features = ["std"] }
+# ot-cpu: the CPU backends' thread pool (already in the tree through gemm, which candle-core, a
+# speakrs dependency, brings). https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPoolBuilder.html
+rayon = "=1.12.0"
 # RC-2: complete linkage for the cross-file speaker clustering (ot-cluster): the same crate speakrs
 # brings in for its own AHC, so the lock file gains no new package. Nearest-neighbour chain, O(n^2).
 # Docs: https://docs.rs/kodama/0.3.0/kodama/fn.linkage.html ; https://docs.rs/kodama/0.3.0/kodama/struct.Dendrogram.html
@@ -220,6 +224,7 @@ ot-pii = { path = "crates/ot-pii" }
 ot-engine-assemble = { path = "crates/ot-engine-assemble" }
 ot-engine-text = { path = "crates/ot-engine-text" }
 ot-cluster = { path = "crates/ot-cluster" }
+ot-cpu = { path = "crates/ot-cpu" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
@@ -283,7 +288,11 @@ opt-level = 3
 [profile.dev.package.ot-nn]
 opt-level = 3
 
-# The same for ot-encoder: its CPU tests run toxic-bert (12 layers, 768 wide) on the host reference.
+# The same for ot-cpu (its tests multiply real matrices) and ot-encoder: its CPU tests run
+# toxic-bert (12 layers, 768 wide) on the host reference.
+[profile.dev.package.ot-cpu]
+opt-level = 3
+
 [profile.dev.package.ot-encoder]
 opt-level = 3
 

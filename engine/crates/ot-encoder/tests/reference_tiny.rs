@@ -1,5 +1,7 @@
-//! The FP32 host reference against `transformers` 5.10.4 and sentence-transformers 5.7.0 FP32
-//! on seven seeded tiny models (`scripts/encoder_oracle/tiny_bert.py`), layer by layer.
+//! The FP32 host reference **and the native CPU backend** against `transformers` 5.10.4 and
+//! sentence-transformers 5.7.0 FP32 on seven seeded tiny models
+//! (`scripts/encoder_oracle/tiny_bert.py`), layer by layer. Each test runs both: the reference
+//! to the bounds below, the CPU backend (`f32` products, RF-E6) to [`CPU_REL_L2`].
 //!
 //! The models are exported in FP32 by the real exporter, so these tests check the layout (fused
 //! QKV, head renames) as well as the arithmetic. Every layer's output and the embedding must
@@ -11,7 +13,7 @@
 mod common;
 
 use common::{TINY, TestResult, export_tiny, options, tiny_batch, tiny_dir};
-use ot_encoder::Output;
+use ot_encoder::cpu::Cpu;
 use ot_encoder::export::{describe_encoder, export_encoder};
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::parity::row_cosines;
@@ -19,6 +21,7 @@ use ot_encoder::reference::Stages;
 use ot_encoder::reference::bert::HostEncoder;
 use ot_encoder::runner::{Programs, footprint};
 use ot_encoder::weights::TensorSource;
+use ot_encoder::{EncoderBackend, Output, TokenBatch};
 use ot_whisper::parity::compare_f32;
 use ot_whisper::st::MappedSafetensors;
 
@@ -26,18 +29,46 @@ use ot_whisper::st::MappedSafetensors;
 /// error gives order one: a post-LN applied before the residual measured 0.91 to 1.06 at layer 0,
 /// RoBERTa positions without the `pad + 1` offset 0.64 to 0.74 at the embeddings.
 const REL_L2: f64 = 1e-6;
+/// The CPU backend's per-stage bound: `f32` accumulation instead of `f64`, so two orders over
+/// the reference's, still far under the order-one errors a logic fault gives (RF-E6, plan
+/// section 3.4: the FP32 mode's old 1e-5 bar).
+const CPU_REL_L2: f64 = 1e-5;
 /// Logits and scores: absolute difference.
 const LOGIT_ABS: f64 = 1e-5;
 
-fn check(model: &str, stage: &str, ours: &[f32], want: &[f32]) -> TestResult {
+/// Which arithmetic a run is on.
+#[derive(Clone, Copy)]
+struct Run<'a> {
+    cpu: Option<&'a Cpu>,
+}
+
+impl Run<'_> {
+    fn bound(self) -> f64 {
+        if self.cpu.is_some() {
+            CPU_REL_L2
+        } else {
+            REL_L2
+        }
+    }
+
+    fn label(self) -> &'static str {
+        if self.cpu.is_some() { "cpu" } else { "ref" }
+    }
+}
+
+fn check(model: &str, run: Run<'_>, stage: &str, (ours, want): (&[f32], &[f32])) -> TestResult {
     let agreement = compare_f32(ours, want)?;
+    let bound = run.bound();
     eprintln!(
-        "{model:>15} {stage:>9}: rel_l2 {:.3e}, max_abs {:.3e}",
-        agreement.rel_l2, agreement.max_abs
+        "{model:>15} {} {stage:>9}: rel_l2 {:.3e}, max_abs {:.3e}",
+        run.label(),
+        agreement.rel_l2,
+        agreement.max_abs
     );
-    if agreement.rel_l2 > REL_L2 {
+    if agreement.rel_l2 > bound {
         return Err(format!(
-            "{model} {stage}: relative L2 {:.3e} > {REL_L2:e}",
+            "{model} {} {stage}: relative L2 {:.3e} > {bound:e}",
+            run.label(),
             agreement.rel_l2
         )
         .into());
@@ -58,9 +89,19 @@ fn check_abs(model: &str, what: &str, ours: &[f32], want: &[f32]) -> TestResult 
     Ok(())
 }
 
+/// `name` on the reference and on the CPU backend (a pool of three threads).
 fn check_model(name: &str) -> TestResult {
+    let cpu = Cpu::with_threads(3)?;
+    check_run(name, Run { cpu: None })?;
+    check_run(name, Run { cpu: Some(&cpu) })
+}
+
+fn check_run(name: &str, run: Run<'_>) -> TestResult {
     let exported = export_tiny(name)?;
-    let host = HostEncoder::new(&exported)?;
+    let host = match run.cpu {
+        Some(cpu) => cpu.encoder(&exported)?,
+        None => HostEncoder::new(&exported)?,
+    };
     let batch = tiny_batch(name)?;
     let oracle = MappedSafetensors::open(&tiny_dir(name).join("oracle/activations.safetensors"))?;
     let mut stages = Stages::new();
@@ -71,7 +112,7 @@ fn check_model(name: &str) -> TestResult {
         "{name}: one stage per layer plus the embeddings"
     );
     for (stage, ours) in &stages {
-        check(name, stage, ours, &oracle.f32(stage)?.1)?;
+        check(name, run, stage, (ours, &oracle.f32(stage)?.1))?;
     }
     match output {
         Output::Scores { logits, scores, .. } => {
@@ -88,7 +129,7 @@ fn check_model(name: &str) -> TestResult {
         Output::Tokens { .. } => return Err(format!("{name}: no tiny BERT is a backbone").into()),
         Output::Embeddings { dim, values } => {
             let want = oracle.f32("embedding")?.1;
-            check(name, "embedding", &values, &want)?;
+            check(name, run, "embedding", (&values, &want))?;
             for (r, cosine) in row_cosines(&values, &want, dim)?.into_iter().enumerate() {
                 assert!(cosine >= 0.999_999_9, "{name} row {r}: cosine {cosine}");
             }
@@ -130,6 +171,51 @@ fn distilbert_classifier_matches_transformers_at_every_layer() -> TestResult {
 #[test]
 fn distilbert_dense_tanh_embedding_matches_sentence_transformers() -> TestResult {
     check_model("distilbert-st")
+}
+
+/// One row of a model's output: a classifier's logits and scores, or an embedding.
+fn row_of(output: &Output, r: usize) -> Option<Vec<f32>> {
+    match output {
+        Output::Scores {
+            labels,
+            logits,
+            scores,
+        } => {
+            let n = labels.len();
+            Some([&logits[r * n..(r + 1) * n], &scores[r * n..(r + 1) * n]].concat())
+        }
+        Output::Embeddings { dim, values } => Some(values[r * dim..(r + 1) * dim].to_vec()),
+        Output::Tokens { .. } => None,
+    }
+}
+
+/// The guarantee the dynamic batcher relies on (owner rule: solo and concurrent output are
+/// bit-identical): on the CPU backend a row's output is the same bits whether it runs alone or
+/// among the oracle's other rows, on any pool.
+#[test]
+fn a_cpu_row_is_the_same_bits_alone_and_in_a_batch() -> TestResult {
+    for threads in [1, 4] {
+        let cpu = Cpu::with_threads(threads)?;
+        for name in TINY {
+            let exported = export_tiny(name)?;
+            let host = cpu.encoder(&exported)?;
+            let batch = tiny_batch(name)?;
+            let together = host.run(&batch)?;
+            let pad = exported.manifest().dims.pad_token_id;
+            for r in 0..batch.rows() {
+                let len = batch.lengths()[r];
+                let ids = vec![batch.row_ids(r)[..len].to_vec()];
+                let types = batch.row_types(r).map(|t| vec![t[..len].to_vec()]);
+                let alone = host.run(&TokenBatch::from_rows(&ids, types.as_deref(), pad)?)?;
+                assert_eq!(
+                    row_of(&alone, 0),
+                    row_of(&together, r),
+                    "{name} row {r} on {threads} threads"
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 #[test]

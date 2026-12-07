@@ -24,6 +24,8 @@ half.workspace = true
 # emulation of the device pass and the FP32 wav2vec2 reference run the references (im2col, group
 # norm, grouped convolution), the CUDA paths launch the kernels; one implementation of each.
 ot-nn.workspace = true
+# The CPU backend (RF-E6, FD-3): f32 products on one maintained GEMM and the budgeted thread pool.
+ot-cpu.workspace = true
 # Reused, not copied (plan section 3.3): the mapped safetensors reader (`st`), the manifest's
 # provenance and tensor types, the operation references (`reference::ops`) and the parity
 # metrics. Its `kernels` features stay off.

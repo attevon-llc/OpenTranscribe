@@ -37,6 +37,9 @@ pub enum EncoderError {
     /// The device refused a call, a kernel area is not built for it, or the driver failed.
     #[error("device: {0}")]
     Device(String),
+    /// The CPU backend refused an operation or its thread pool did not start.
+    #[error("cpu: {0}")]
+    Cpu(#[from] ot_cpu::CpuError),
     /// Weights that cannot be read.
     #[error(transparent)]
     Weights(#[from] WeightsError),

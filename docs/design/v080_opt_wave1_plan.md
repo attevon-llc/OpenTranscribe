@@ -209,6 +209,9 @@ engine/
                         arena); no engine crate
                         (docs/design/v080_rust_full_pipeline_plan.md §3.3)      (RF-E1; RF-E2..E6)
     ot-encoder-bench    its export, reference, stages and run binary            (RF-E1, RF-E2)
+    ot-cpu              CPU compute layer: f32 GEMM (matrixmultiply through ndarray) and the
+                        thread pool sized by the [cpu] budget; knows no model; CUDA-banned
+                        (full-pipeline plan RF-E6, FD-3)                          (RF-E6)
     ot-spacy-nn         spaCy en_core_web_sm thinc layers, tagger, parser and NER
                         transition systems on the CPU; no internal deps, no CUDA (RF-S2)
     ot-spacy            spaCy en_core_web_sm 3.8.0 on the CPU: package reader, string ids,
@@ -252,7 +255,10 @@ engine/
   reference primitives) and its own kernel artifact crates `ot-nn-ptx-sm75|sm80` only.
 - `ot-encoder` depends on `ot-whisper` (its `st` mapping, `parity` metrics and
   `reference::ops`; plan RF-E1) and `ot-nn` (the kernels it runs on and their host references;
-  RF-E2 for the BERT family, RF-E5 for wav2vec2) only; `ot-encoder-bench` depends on `ot-encoder`.
+  RF-E2 for the BERT family, RF-E5 for wav2vec2) and `ot-cpu` (the CPU backend, RF-E6) only;
+  `ot-encoder-bench` depends on `ot-encoder`.
+- `ot-cpu` depends on no internal crate and names no CUDA crate (`CUDA_BANNED_CRATES`);
+  the CPU backends run on it (RF-E6 for `ot-encoder`, and the CPU Whisper path).
 - `ot-spacy-nn` depends on no internal crate and names no CUDA crate (cudarc, cudakit): the spaCy
   models run on the CPU (v0.8.0 full Rust pipeline plan, sections 3.1 and 3.3).
 - `ot-spacy` depends on no internal crate (it gains `ot-spacy-nn` in RF-S3) and on no CUDA crate

@@ -5,10 +5,11 @@
 use ot_nn::reference::lstm::{LstmShape, Weights, bilstm};
 
 use super::bert::HostEncoder;
-use super::ops::{dot, linear, sigmoid};
+use super::ops::sigmoid;
 use crate::error::EncoderError;
 use crate::layout::span;
 use crate::manifest::Manifest;
+use crate::math::Math;
 use crate::span::{SpanBackend, SpanBatch, SpanScores, span_head};
 use crate::weights::{TensorSource, WeightsError};
 use crate::{EncoderBackend, TokenBatch};
@@ -33,9 +34,9 @@ impl Mlp {
     }
 
     /// `w1 · relu(w0 · x + b0) + b1` over rows of `inputs`.
-    fn apply(&self, x: &[f32], inputs: usize) -> Vec<f32> {
-        let hidden = relu(linear(x, inputs, &self.w0, Some(&self.b0)));
-        linear(&hidden, self.b0.len(), &self.w1, Some(&self.b1))
+    fn apply(&self, math: &Math, x: &[f32], inputs: usize) -> Result<Vec<f32>, EncoderError> {
+        let hidden = relu(math.linear(x, inputs, &self.w0, Some(&self.b0))?);
+        math.linear(&hidden, self.b0.len(), &self.w1, Some(&self.b1))
     }
 }
 
@@ -75,12 +76,21 @@ pub struct HostSpan {
 }
 
 impl HostSpan {
-    /// Reads the backbone and the span head of `src`.
+    /// Reads the backbone and the span head of `src`; the arithmetic is the oracle's.
     ///
     /// # Errors
     ///
     /// [`WeightsError`] for a tensor that cannot be read, or a manifest without a span head.
     pub fn new(src: &dyn TensorSource) -> Result<Self, WeightsError> {
+        Self::with_math(src, Math::Exact)
+    }
+
+    /// [`Self::new`] on the arithmetic `math`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`].
+    pub fn with_math(src: &dyn TensorSource, math: Math) -> Result<Self, WeightsError> {
         let (max_width, class_token) =
             span_head(src.manifest()).map_err(|e| WeightsError::Mismatch(e.to_string()))?;
         let d = src.manifest().dims.hidden_size;
@@ -105,12 +115,13 @@ impl HostSpan {
             out_w0: [halves(false), halves(true)],
             prompt: Mlp::read(src, span::PROMPT)?,
             out,
-            encoder: HostEncoder::new(src)?,
+            encoder: HostEncoder::with_math(src, math)?,
         })
     }
 
     /// The scores of one row from its last hidden state `x` (`[seq][d]`).
-    fn row(&self, batch: &SpanBatch, r: usize, x: &[f32]) -> SpanScores {
+    fn row(&self, batch: &SpanBatch, r: usize, x: &[f32]) -> Result<SpanScores, EncoderError> {
+        let math = self.encoder.math();
         let d = self.encoder.manifest().dims.hidden_size;
         let k_max = self.max_width;
         let row_words = batch.words().get(r).map_or(&[][..], Vec::as_slice);
@@ -127,7 +138,7 @@ impl HostSpan {
             .flat_map(|&t| x[t * d..(t + 1) * d].iter().copied())
             .collect();
         let classes = labels.len() / d.max(1);
-        let prompts = self.prompt.apply(&labels, d);
+        let prompts = self.prompt.apply(math, &labels, d)?;
 
         let shape = LstmShape {
             batch: 1,
@@ -143,28 +154,46 @@ impl HostSpan {
             lstm_weights(&self.lstm[0]),
             lstm_weights(&self.lstm[1]),
         );
-        let start = linear(&relu(self.start.apply(&h, d)), d, &self.out_w0[0], None);
-        let end = linear(&relu(self.end.apply(&h, d)), d, &self.out_w0[1], None);
+        let start = math.linear(
+            &relu(self.start.apply(math, &h, d)?),
+            d,
+            &self.out_w0[0],
+            None,
+        )?;
+        let end = math.linear(
+            &relu(self.end.apply(math, &h, d)?),
+            d,
+            &self.out_w0[1],
+            None,
+        )?;
         let wide = self.out.b0.len();
+        // Every span `(s, k)` of the sentence as one row, so the head's two products are one
+        // matrix each instead of one per span.
+        let spans: Vec<(usize, usize)> = (0..n)
+            .flat_map(|s| (0..k_max.min(n - s)).map(move |k| (s, k)))
+            .collect();
+        let mut hidden = Vec::with_capacity(spans.len() * wide);
+        for &(s, k) in &spans {
+            let e = s + k;
+            hidden.extend(
+                (0..wide)
+                    .map(|j| (start[s * wide + j] + end[e * wide + j] + self.out.b0[j]).max(0.0)),
+            );
+        }
+        let rep = math.linear(&hidden, wide, &self.out.w1, Some(&self.out.b1))?;
+        let scores = math.linear(&rep, d, &prompts, None)?;
         let mut probs = vec![0.0f32; n * k_max * classes];
-        for s in 0..n {
-            for k in 0..k_max.min(n - s) {
-                let e = s + k;
-                let hidden: Vec<f32> = (0..wide)
-                    .map(|j| (start[s * wide + j] + end[e * wide + j] + self.out.b0[j]).max(0.0))
-                    .collect();
-                let rep = linear(&hidden, wide, &self.out.w1, Some(&self.out.b1));
-                for (c, p) in prompts.chunks_exact(d).enumerate() {
-                    probs[(s * k_max + k) * classes + c] = sigmoid(dot(&rep, p) as f32);
-                }
+        for (&(s, k), row) in spans.iter().zip(scores.chunks_exact(classes.max(1))) {
+            for (c, score) in row.iter().enumerate() {
+                probs[(s * k_max + k) * classes + c] = sigmoid(*score);
             }
         }
-        SpanScores {
+        Ok(SpanScores {
             words: n,
             max_width: k_max,
             classes,
             probs,
-        }
+        })
     }
 }
 
@@ -177,8 +206,8 @@ impl SpanBackend for HostSpan {
         let tokens: &TokenBatch = batch.tokens();
         let hidden = self.encoder.hidden(tokens, None)?;
         let row = tokens.seq() * self.encoder.manifest().dims.hidden_size;
-        Ok((0..tokens.rows())
+        (0..tokens.rows())
             .map(|r| self.row(batch, r, &hidden[r * row..(r + 1) * row]))
-            .collect())
+            .collect()
     }
 }

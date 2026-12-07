@@ -206,7 +206,10 @@ class LLMHealthMixin(LLMHost):
                 try:
                     data = response.json()
                     if "data" in data:
-                        model_ids = [model.get("id") for model in data["data"]]
+                        model_ids = [
+                            spec(self.config.provider).callable_model_id(str(model.get("id") or ""))
+                            for model in data["data"]
+                        ]
                         if self.config.model in model_ids:
                             logger.info(f"Model {self.config.model} found in available models")
                             return True

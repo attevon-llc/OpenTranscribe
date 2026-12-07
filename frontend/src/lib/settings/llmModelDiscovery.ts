@@ -76,7 +76,8 @@ export async function discoverOpenAIModels(
       LLMSettingsApi.getOpenAICompatibleModels(
         form.baseUrl,
         form.apiKey?.trim() || undefined,
-        editing?.uuid // edit mode: the backend uses the stored key
+        editing?.uuid, // edit mode: the backend uses the stored key
+        form.provider?.provider // the vendor's own models URL and id spelling
       ),
     'llm.modelsLoadFailed'
   );

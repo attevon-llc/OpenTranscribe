@@ -8027,6 +8027,8 @@ export interface paths {
          *
          *     Supports: OpenAI, vLLM, OpenRouter, and other OpenAI-compatible providers.
          *     If config_id is provided and no api_key, will use the stored API key from that config.
+         *     ``provider`` selects the vendor's own models URL and id spelling from the registry (Gemini's
+         *     root is ``/v1beta/openai/``, not ``/v1``); without it the base URL is completed with ``/v1``.
          *
          *     Rate-limited (issue #676): fetches a caller-supplied ``base_url`` server-side —
          *     see ``get_llm_outbound_rate_limit``.
@@ -17802,7 +17804,7 @@ export interface components {
          * @description Supported LLM providers
          * @enum {string}
          */
-        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "custom" | "claude";
+        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "gemini" | "custom" | "claude";
         /**
          * LLMSettingsStatus
          * @description Status information about user's LLM settings
@@ -37832,6 +37834,7 @@ export interface operations {
                 base_url: string;
                 api_key?: string | null;
                 config_id?: string | null;
+                provider?: string | null;
             };
             header?: never;
             path?: never;

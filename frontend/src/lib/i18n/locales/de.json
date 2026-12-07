@@ -912,6 +912,8 @@
   "llm.provider.claude": "Claude (Anthropic)",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Benutzerdefinierter Anbieter",
+  "llm.provider.gemini": "Google Gemini",
+  "llm.note.gemini.paidKey": "Verwenden Sie einen kostenpflichtigen Schlüssel aus einem Google-Cloud-Projekt mit aktivierter Abrechnung. In der kostenlosen Stufe darf Google Ihre Prompts zur Verbesserung seiner Produkte nutzen und Prüfer dürfen sie lesen. Senden Sie vertrauliche Aufnahmen daher nicht über einen kostenlosen Schlüssel.",
   "llm.provider.groq": "Groq",
   "llm.note.groq.retention": "Groq speichert Ihre Prompts und Antworten standardmäßig nicht, protokolliert sie aber unter Umständen bis zu 30 Tage lang, um Zuverlässigkeitsprobleme oder Missbrauch zu untersuchen. Aktivieren Sie „Zero Data Retention“ in den Data Controls von Groq, um das zu verhindern.",
   "llm.provider.ollama": "Ollama",

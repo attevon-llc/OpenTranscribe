@@ -868,6 +868,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Aangepaste provider",
+  "llm.provider.gemini": "Google Gemini",
+  "llm.note.gemini.paidKey": "Gebruik een betaalde sleutel van een Google Cloud-project met facturering ingeschakeld. In de gratis laag mag Google uw prompts gebruiken om zijn producten te verbeteren en mogen beoordelaars ze lezen. Stuur dus geen vertrouwelijke opnames via een gratis sleutel.",
   "llm.provider.groq": "Groq",
   "llm.note.groq.retention": "Groq bewaart uw prompts en antwoorden standaard niet, maar kan ze tot 30 dagen loggen om betrouwbaarheidsproblemen of misbruik te onderzoeken. Zet Zero Data Retention aan in de Data Controls van Groq om dat te voorkomen.",
   "settings.statistics.title": "Systeemstatistieken",

@@ -328,6 +328,9 @@ class LLMProvider(enum.StrEnum):
     BEDROCK = "bedrock"
     #: Groq's OpenAI-compatible API (https://console.groq.com/docs/openai).
     GROQ = "groq"
+    #: Google Gemini API through its OpenAI-compatible layer
+    #: (https://aistudio.google.com/docs/openai).
+    GEMINI = "gemini"
     CUSTOM = "custom"
     # Legacy - kept for backward compatibility with existing database records
     CLAUDE = "claude"  # Deprecated: use ANTHROPIC instead

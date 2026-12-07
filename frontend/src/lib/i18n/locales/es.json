@@ -944,6 +944,8 @@
   "llm.provider.claude": "Claude (Anthropic)",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Proveedor personalizado",
+  "llm.provider.gemini": "Google Gemini",
+  "llm.note.gemini.paidKey": "Use una clave de pago de un proyecto de Google Cloud con la facturación activada. En el nivel gratuito Google puede usar sus prompts para mejorar sus productos y revisores humanos pueden leerlos, así que no envíe grabaciones confidenciales con una clave gratuita.",
   "llm.provider.groq": "Groq",
   "llm.note.groq.retention": "Groq no conserva sus prompts ni sus respuestas de forma predeterminada, pero puede registrarlos hasta 30 días para investigar problemas de fiabilidad o abusos. Active Zero Data Retention en los Data Controls de Groq para evitarlo.",
   "llm.provider.ollama": "Ollama",

@@ -868,6 +868,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Custom Provider",
+  "llm.provider.gemini": "Google Gemini",
+  "llm.note.gemini.paidKey": "Use a paid key from a Google Cloud project with billing enabled. On the free tier Google may use your prompts to improve its products and reviewers may read them, so do not send confidential recordings through a free key.",
   "llm.provider.groq": "Groq",
   "llm.note.groq.retention": "Groq does not keep your prompts or answers by default, but it may log them for up to 30 days to investigate reliability problems or abuse. Turn on Zero Data Retention in your Groq Data Controls to stop that.",
   "settings.statistics.title": "System Statistics",

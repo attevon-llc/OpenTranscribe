@@ -101,6 +101,17 @@
     "supports_custom_url": true
    },
    {
+    "default_base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "default_model": "gemini-3.8-flash",
+    "description": "Google Gemini through the Gemini API's OpenAI-compatible endpoint. Use a paid key: the free tier lets Google train on your prompts.",
+    "max_context_length": 1048576,
+    "provider": "gemini",
+    "requires_api_key": true,
+    "suggested_models": [],
+    "suggested_regions": [],
+    "supports_custom_url": true
+   },
+   {
     "default_base_url": null,
     "default_model": "",
     "description": "Any OpenAI-compatible endpoint not covered above \u2014 point it at a self-hosted or third-party server by base URL and model name.",
@@ -120,6 +131,7 @@
    "openrouter",
    "bedrock",
    "groq",
+   "gemini",
    "custom"
   ]
  },
@@ -598,6 +610,108 @@
    "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
   ],
   "custom|v1|key|validate_dialled": [
+   "https://llm.example.test/v1/models"
+  ],
+  "gemini|none|blank|health": false,
+  "gemini|none|blank|health_dialled": [
+   "https://generativelanguage.googleapis.com/v1beta/openai/models"
+  ],
+  "gemini|none|blank|probe_url": "https://generativelanguage.googleapis.com/v1beta/openai/models",
+  "gemini|none|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "gemini|none|blank|raw_dialled": [
+   "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+  ],
+  "gemini|none|blank|validate": [
+   false,
+   "An API key is required for gemini. Add one in Settings before testing the connection."
+  ],
+  "gemini|none|blank|validate_dialled": [],
+  "gemini|none|key|health": false,
+  "gemini|none|key|health_dialled": [
+   "https://generativelanguage.googleapis.com/v1beta/openai/models"
+  ],
+  "gemini|none|key|probe_url": "https://generativelanguage.googleapis.com/v1beta/openai/models",
+  "gemini|none|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "gemini|none|key|raw_dialled": [
+   "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+  ],
+  "gemini|none|key|validate": [
+   false,
+   "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
+  ],
+  "gemini|none|key|validate_dialled": [
+   "https://generativelanguage.googleapis.com/v1beta/openai/models"
+  ],
+  "gemini|ollama_native|blank|health": false,
+  "gemini|ollama_native|blank|health_dialled": [
+   "http://ollama.example.test:11434/models"
+  ],
+  "gemini|ollama_native|blank|probe_url": "http://ollama.example.test:11434/models",
+  "gemini|ollama_native|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "gemini|ollama_native|blank|raw_dialled": [
+   "http://ollama.example.test:11434/chat/completions"
+  ],
+  "gemini|ollama_native|blank|validate": [
+   false,
+   "An API key is required for gemini. Add one in Settings before testing the connection."
+  ],
+  "gemini|ollama_native|blank|validate_dialled": [],
+  "gemini|ollama_native|key|health": false,
+  "gemini|ollama_native|key|health_dialled": [
+   "http://ollama.example.test:11434/models"
+  ],
+  "gemini|ollama_native|key|probe_url": "http://ollama.example.test:11434/models",
+  "gemini|ollama_native|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "gemini|ollama_native|key|raw_dialled": [
+   "http://ollama.example.test:11434/chat/completions"
+  ],
+  "gemini|ollama_native|key|validate": [
+   false,
+   "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
+  ],
+  "gemini|ollama_native|key|validate_dialled": [
+   "http://ollama.example.test:11434/models"
+  ],
+  "gemini|v1|blank|health": false,
+  "gemini|v1|blank|health_dialled": [
+   "https://llm.example.test/v1/models"
+  ],
+  "gemini|v1|blank|probe_url": "https://llm.example.test/v1/models",
+  "gemini|v1|blank|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "gemini|v1|blank|raw_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
+  "gemini|v1|blank|validate": [
+   false,
+   "An API key is required for gemini. Add one in Settings before testing the connection."
+  ],
+  "gemini|v1|blank|validate_dialled": [],
+  "gemini|v1|key|health": false,
+  "gemini|v1|key|health_dialled": [
+   "https://llm.example.test/v1/models"
+  ],
+  "gemini|v1|key|probe_url": "https://llm.example.test/v1/models",
+  "gemini|v1|key|raw": {
+   "raised": "LLMEndpointBlockedError"
+  },
+  "gemini|v1|key|raw_dialled": [
+   "https://llm.example.test/v1/chat/completions"
+  ],
+  "gemini|v1|key|validate": [
+   false,
+   "Connection failed: the endpoint must be a publicly reachable http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a self-hosted endpoint on a private network."
+  ],
+  "gemini|v1|key|validate_dialled": [
    "https://llm.example.test/v1/models"
   ],
   "groq|none|blank|health": false,
@@ -1129,6 +1243,17 @@
   ],
   "complete|custom|provider_config": null,
   "complete|custom|system_provider": null,
+  "complete|gemini|provider_config": [
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
+  "complete|gemini|system_provider": [
+   "gemini",
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
   "complete|groq|provider_config": [
    "env-groq-model",
    "env-groq-key",
@@ -1200,6 +1325,10 @@
    null,
    null
   ],
+  "credentials_from_row|gemini|no_key": [
+   null,
+   null
+  ],
   "credentials_from_row|groq|no_key": [
    null,
    null
@@ -1237,6 +1366,8 @@
   "no_keys|claude|system_provider": null,
   "no_keys|custom|provider_config": null,
   "no_keys|custom|system_provider": null,
+  "no_keys|gemini|provider_config": null,
+  "no_keys|gemini|system_provider": null,
   "no_keys|groq|provider_config": null,
   "no_keys|groq|system_provider": null,
   "no_keys|ollama|provider_config": [
@@ -1282,6 +1413,8 @@
   "no_models|claude|system_provider": null,
   "no_models|custom|provider_config": null,
   "no_models|custom|system_provider": null,
+  "no_models|gemini|provider_config": null,
+  "no_models|gemini|system_provider": null,
   "no_models|groq|provider_config": null,
   "no_models|groq|system_provider": null,
   "no_models|ollama|provider_config": null,
@@ -1327,6 +1460,17 @@
   ],
   "no_referer|custom|provider_config": null,
   "no_referer|custom|system_provider": null,
+  "no_referer|gemini|provider_config": [
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
+  "no_referer|gemini|system_provider": [
+   "gemini",
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
   "no_referer|groq|provider_config": [
    "env-groq-model",
    "env-groq-key",
@@ -1408,6 +1552,17 @@
   ],
   "no_region|custom|provider_config": null,
   "no_region|custom|system_provider": null,
+  "no_region|gemini|provider_config": [
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
+  "no_region|gemini|system_provider": [
+   "gemini",
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
   "no_region|groq|provider_config": [
    "env-groq-model",
    "env-groq-key",
@@ -1498,6 +1653,17 @@
   ],
   "placeholder_vllm_url|custom|provider_config": null,
   "placeholder_vllm_url|custom|system_provider": null,
+  "placeholder_vllm_url|gemini|provider_config": [
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
+  "placeholder_vllm_url|gemini|system_provider": [
+   "gemini",
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
   "placeholder_vllm_url|groq|provider_config": [
    "env-groq-model",
    "env-groq-key",
@@ -1579,6 +1745,17 @@
   ],
   "placeholder_vllm|custom|provider_config": null,
   "placeholder_vllm|custom|system_provider": null,
+  "placeholder_vllm|gemini|provider_config": [
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
+  "placeholder_vllm|gemini|system_provider": [
+   "gemini",
+   "env-gemini-model",
+   "env-gemini-key",
+   "https://gemini.example.test/v1beta/openai/"
+  ],
   "placeholder_vllm|groq|provider_config": [
    "env-groq-model",
    "env-groq-key",
@@ -1707,6 +1884,26 @@
    "Content-Type": "application/json"
   },
   "custom|none|referer=True": {
+   "Content-Type": "application/json"
+  },
+  "gemini|blank|referer=False": {
+   "Content-Type": "application/json"
+  },
+  "gemini|blank|referer=True": {
+   "Content-Type": "application/json"
+  },
+  "gemini|key|referer=False": {
+   "Authorization": "Bearer <key>",
+   "Content-Type": "application/json"
+  },
+  "gemini|key|referer=True": {
+   "Authorization": "Bearer <key>",
+   "Content-Type": "application/json"
+  },
+  "gemini|none|referer=False": {
+   "Content-Type": "application/json"
+  },
+  "gemini|none|referer=True": {
    "Content-Type": "application/json"
   },
   "groq|blank|referer=False": {
@@ -5090,6 +5287,873 @@
   ],
   "custom|o3-mini|thinking_off|stream_options": null,
   "custom|parser": "OpenAISSEParser",
+  "gemini|claude-3-5-sonnet|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-3-5-sonnet|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-3-5-sonnet|default|stream_options": null,
+  "gemini|claude-3-5-sonnet|is_reasoning": false,
+  "gemini|claude-3-5-sonnet|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-3-5-sonnet|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-3-5-sonnet|ollama_format|stream_options": null,
+  "gemini|claude-3-5-sonnet|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-3-5-sonnet|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-3-5-sonnet|penalties|stream_options": null,
+  "gemini|claude-3-5-sonnet|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-3-5-sonnet|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-3-5-sonnet|prefill_json|stream_options": null,
+  "gemini|claude-3-5-sonnet|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "gemini|claude-3-5-sonnet|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "gemini|claude-3-5-sonnet|sampling|stream_options": null,
+  "gemini|claude-3-5-sonnet|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-3-5-sonnet|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-3-5-sonnet|thinking_control|stream_options": null,
+  "gemini|claude-3-5-sonnet|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-3-5-sonnet",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-3-5-sonnet|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-3-5-sonnet|thinking_off|stream_options": null,
+  "gemini|claude-haiku-4-5|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-haiku-4-5|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-haiku-4-5|default|stream_options": null,
+  "gemini|claude-haiku-4-5|is_reasoning": false,
+  "gemini|claude-haiku-4-5|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-haiku-4-5|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-haiku-4-5|ollama_format|stream_options": null,
+  "gemini|claude-haiku-4-5|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-haiku-4-5|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-haiku-4-5|penalties|stream_options": null,
+  "gemini|claude-haiku-4-5|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-haiku-4-5|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-haiku-4-5|prefill_json|stream_options": null,
+  "gemini|claude-haiku-4-5|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "gemini|claude-haiku-4-5|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "gemini|claude-haiku-4-5|sampling|stream_options": null,
+  "gemini|claude-haiku-4-5|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-haiku-4-5|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-haiku-4-5|thinking_control|stream_options": null,
+  "gemini|claude-haiku-4-5|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "claude-haiku-4-5",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|claude-haiku-4-5|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|claude-haiku-4-5|thinking_off|stream_options": null,
+  "gemini|extract|claude_shape": {
+   "raised": "LLMResponseError"
+  },
+  "gemini|extract|ollama_shape": {
+   "raised": "LLMResponseError"
+  },
+  "gemini|extract|openai_shape": [
+   "oa",
+   7,
+   "stop"
+  ],
+  "gemini|golden-model|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|golden-model|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|golden-model|default|stream_options": null,
+  "gemini|golden-model|is_reasoning": false,
+  "gemini|golden-model|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|golden-model|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|golden-model|ollama_format|stream_options": null,
+  "gemini|golden-model|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|golden-model|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|golden-model|penalties|stream_options": null,
+  "gemini|golden-model|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|golden-model|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|golden-model|prefill_json|stream_options": null,
+  "gemini|golden-model|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "gemini|golden-model|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "gemini|golden-model|sampling|stream_options": null,
+  "gemini|golden-model|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|golden-model|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|golden-model|thinking_control|stream_options": null,
+  "gemini|golden-model|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "golden-model",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|golden-model|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|golden-model|thinking_off|stream_options": null,
+  "gemini|gpt-5-mini|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|gpt-5-mini|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|gpt-5-mini|default|stream_options": null,
+  "gemini|gpt-5-mini|is_reasoning": false,
+  "gemini|gpt-5-mini|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|gpt-5-mini|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|gpt-5-mini|ollama_format|stream_options": null,
+  "gemini|gpt-5-mini|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|gpt-5-mini|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|gpt-5-mini|penalties|stream_options": null,
+  "gemini|gpt-5-mini|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|gpt-5-mini|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|gpt-5-mini|prefill_json|stream_options": null,
+  "gemini|gpt-5-mini|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "gemini|gpt-5-mini|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "gemini|gpt-5-mini|sampling|stream_options": null,
+  "gemini|gpt-5-mini|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|gpt-5-mini|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|gpt-5-mini|thinking_control|stream_options": null,
+  "gemini|gpt-5-mini|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "gpt-5-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|gpt-5-mini|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|gpt-5-mini|thinking_off|stream_options": null,
+  "gemini|o3-mini|default": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|o3-mini|default|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|o3-mini|default|stream_options": null,
+  "gemini|o3-mini|is_reasoning": false,
+  "gemini|o3-mini|ollama_format": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|o3-mini|ollama_format|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|o3-mini|ollama_format|stream_options": null,
+  "gemini|o3-mini|penalties": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|o3-mini|penalties|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|o3-mini|penalties|stream_options": null,
+  "gemini|o3-mini|prefill_json": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|o3-mini|prefill_json|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|o3-mini|prefill_json|stream_options": null,
+  "gemini|o3-mini|sampling": {
+   "max_tokens": 5,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.2,
+   "top_p": 0.5
+  },
+  "gemini|o3-mini|sampling|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature",
+   "top_p"
+  ],
+  "gemini|o3-mini|sampling|stream_options": null,
+  "gemini|o3-mini|thinking_control": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|o3-mini|thinking_control|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|o3-mini|thinking_control|stream_options": null,
+  "gemini|o3-mini|thinking_off": {
+   "max_tokens": 4000,
+   "messages": [
+    {
+     "content": "sys",
+     "role": "system"
+    },
+    {
+     "content": "hello",
+     "role": "user"
+    }
+   ],
+   "model": "o3-mini",
+   "stream": false,
+   "temperature": 0.3
+  },
+  "gemini|o3-mini|thinking_off|stream": [
+   "max_tokens",
+   "messages",
+   "model",
+   "stream",
+   "temperature"
+  ],
+  "gemini|o3-mini|thinking_off|stream_options": null,
+  "gemini|parser": "OpenAISSEParser",
   "groq|claude-3-5-sonnet|default": {
    "max_tokens": 4000,
    "messages": [
@@ -10080,6 +11144,9 @@
   "custom|claude-haiku-4-5": null,
   "custom|claude-haiku-4-5-20251001": null,
   "custom|gpt-4o-mini": null,
+  "gemini|claude-haiku-4-5": null,
+  "gemini|claude-haiku-4-5-20251001": null,
+  "gemini|gpt-4o-mini": null,
   "groq|claude-haiku-4-5": null,
   "groq|claude-haiku-4-5-20251001": null,
   "groq|gpt-4o-mini": null,
@@ -10110,6 +11177,7 @@
   "openrouter",
   "bedrock",
   "groq",
+  "gemini",
   "custom",
   "claude"
  ],
@@ -10135,6 +11203,12 @@
   "custom|False|has_api_key": false,
   "custom|True|has_api_key": true,
   "custom|aws_public": [
+   null,
+   false
+  ],
+  "gemini|False|has_api_key": false,
+  "gemini|True|has_api_key": true,
+  "gemini|aws_public": [
    null,
    false
   ],
@@ -10210,6 +11284,19 @@
    ]
   },
   "custom": {
+   "count": 2,
+   "kwargs": [
+    [
+     "temperature",
+     0.1
+    ]
+   ],
+   "tail": [
+    "user",
+    "<documents>\n<documen"
+   ]
+  },
+  "gemini": {
    "count": 2,
    "kwargs": [
     [
@@ -10318,6 +11405,13 @@
     "root": true,
     "v1": true
    },
+   "gemini": {
+    "none": true,
+    "ollama_native": true,
+    "padded": true,
+    "root": true,
+    "v1": true
+   },
    "groq": {
     "none": true,
     "ollama_native": true,
@@ -10360,6 +11454,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": null,
+    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     "groq": "https://api.groq.com/openai/v1/chat/completions",
     "ollama": "http://localhost:11434/api/chat",
     "openai": "https://api.openai.com/v1/chat/completions",
@@ -10371,6 +11466,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": "http://ollama.example.test:11434/v1/chat/completions",
+    "gemini": "http://ollama.example.test:11434/chat/completions",
     "groq": "http://ollama.example.test:11434/v1/chat/completions",
     "ollama": "http://ollama.example.test:11434/api/chat",
     "openai": "http://ollama.example.test:11434/v1/chat/completions",
@@ -10382,6 +11478,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": "https://llm.example.test/v1/chat/completions",
+    "gemini": "https://llm.example.test/v1/chat/completions",
     "groq": "https://llm.example.test/v1/chat/completions",
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
@@ -10393,6 +11490,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": "https://llm.example.test/v1/chat/completions",
+    "gemini": "https://llm.example.test/chat/completions",
     "groq": "https://llm.example.test/v1/chat/completions",
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",
@@ -10404,6 +11502,7 @@
     "bedrock": "boto3 bedrock-runtime",
     "claude": "https://api.anthropic.com/v1/messages",
     "custom": "https://llm.example.test/v1/chat/completions",
+    "gemini": "https://llm.example.test/v1/chat/completions",
     "groq": "https://llm.example.test/v1/chat/completions",
     "ollama": "https://llm.example.test/api/chat",
     "openai": "https://llm.example.test/v1/chat/completions",

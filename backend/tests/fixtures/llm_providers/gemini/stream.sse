@@ -1,0 +1,7 @@
+data: {"id":"chatcmpl-replay","object":"chat.completion.chunk","created":1767225600,"model":"gemini-3.8-flash","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-replay","object":"chat.completion.chunk","created":1767225600,"model":"gemini-3.8-flash","choices":[{"index":0,"delta":{"content":"Hello "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-replay","object":"chat.completion.chunk","created":1767225600,"model":"gemini-3.8-flash","choices":[{"index":0,"delta":{"content":"from the replay."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-replay","object":"chat.completion.chunk","created":1767225600,"model":"gemini-3.8-flash","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}

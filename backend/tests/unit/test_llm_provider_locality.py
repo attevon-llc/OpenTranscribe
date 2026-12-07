@@ -454,7 +454,7 @@ def test_pinned_address_classification(provider: str, address: str, expected: bo
 #: Added with the provider registry (plan section 6.1, R3): one entry per new provider. A
 #: vendor's confidential-computing or data-residency claim never makes it local; reachability
 #: does, and only for vllm, ollama and custom.
-V0100_HOSTED_PROVIDERS = ["groq"]
+V0100_HOSTED_PROVIDERS = ["groq", "gemini"]
 
 
 @pytest.mark.parametrize("provider", V0100_HOSTED_PROVIDERS)

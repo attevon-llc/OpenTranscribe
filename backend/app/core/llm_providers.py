@@ -134,6 +134,15 @@ def openai_chat_url(base_url: str) -> str:
     return f"{clean_url}/v1/chat/completions"
 
 
+def append_chat_completions(base_url: str) -> str:
+    """``<base>/chat/completions``: the base already carries its own version path.
+
+    For vendors whose OpenAI-compatible root is not ``.../v1`` (Gemini's
+    ``/v1beta/openai/``), where :func:`openai_chat_url` would insert a wrong ``/v1``.
+    """
+    return f"{base_url.strip().rstrip('/')}/chat/completions"
+
+
 def ollama_chat_url(base_url: str) -> str:
     """Ollama's native ``<base>/api/chat``; a trailing ``/v1`` (its OpenAI layer) is dropped."""
     clean_url = base_url.strip().rstrip("/")
@@ -202,6 +211,9 @@ class ProviderSpec:
     #: Top-level payload keys the vendor answers with a 400. The payload builder never sets
     #: one, and ``_prepare_payload`` drops any a future shared change adds.
     rejected_params: frozenset[str] = frozenset()
+    #: Prefix the vendor's models list puts on every id but its chat endpoint does not take
+    #: (Gemini lists ``models/gemini-3.8-flash`` and is called with ``gemini-3.8-flash``).
+    listed_model_prefix: str = ""
     #: ``None`` = not offered in the catalog (a legacy alias kept for stored rows).
     catalog: CatalogEntry | None = None
     #: Prices are looked up in the first-party Anthropic table (``chat/pricing.py``).
@@ -212,6 +224,22 @@ class ProviderSpec:
         if base_url and self.url_builder is not None:
             return self.url_builder(base_url)
         return self.default_chat_url
+
+    def models_url(self, base_url: str | None) -> str | None:
+        """The OpenAI-style models list beside the chat endpoint, or ``None`` if none exists."""
+        chat = self.chat_url(base_url)
+        suffix = "/chat/completions"
+        if self.discovery is LLMModelDiscovery.OPENAI_MODELS and chat and chat.endswith(suffix):
+            return f"{chat[: -len(suffix)]}/models"
+        return None
+
+    def callable_model_id(self, listed_id: str) -> str:
+        """A model id as the chat endpoint takes it, given the id the models list showed."""
+        return (
+            listed_id.removeprefix(self.listed_model_prefix)
+            if self.listed_model_prefix
+            else listed_id
+        )
 
     def auth_headers(self, api_key: str | None) -> dict[str, str]:
         """The auth (and attribution) headers for ``api_key``; none for a blank key."""
@@ -415,6 +443,40 @@ _SPECS: tuple[ProviderSpec, ...] = (
             description="Groq - fast hosted open-weight models over an OpenAI-compatible API",
             base_url_hint=LLMBaseUrlHint.CLOUD,
             note_keys=("llm.note.groq.retention",),
+        ),
+    ),
+    ProviderSpec(
+        provider=LLMProvider.GEMINI,
+        default_chat_url="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        url_builder=append_chat_completions,
+        auth=AuthScheme.BEARER,
+        credential=LLMCredentialKind.API_KEY,
+        requires_api_key=True,
+        stream_dialect=StreamDialect.OPENAI_SSE,
+        # An official sample sends stream_options, but no page promises the usage chunk; off
+        # until one live call shows it (plan section 8.2, 16.6).
+        accepts_stream_usage_option=False,
+        discovery=LLMModelDiscovery.OPENAI_MODELS,
+        models_probe=ModelsProbe.LIST,
+        connection_test=ConnectionTest.MODELS_PROBE,
+        supports_custom_url=True,
+        env_prefix="GEMINI",
+        # The compatibility page documents no penalty or logprobs support, and AI Studio has
+        # answered 400 to them; never sent, dropped if a shared change ever adds one.
+        rejected_params=frozenset({"logprobs", "frequency_penalty", "presence_penalty"}),
+        listed_model_prefix="models/",
+        catalog=CatalogEntry(
+            # Stable on https://aistudio.google.com/docs/models; Gemini 4 carries no stability
+            # badge there. 1M-token context for the Gemini 4 and 3.x Flash families.
+            default_model="gemini-3.8-flash",
+            default_base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+            max_context_length=1048576,
+            description=(
+                "Google Gemini through the Gemini API's OpenAI-compatible endpoint. "
+                "Use a paid key: the free tier lets Google train on your prompts."
+            ),
+            base_url_hint=LLMBaseUrlHint.CLOUD,
+            note_keys=("llm.note.gemini.paidKey",),
         ),
     ),
     ProviderSpec(

@@ -9067,6 +9067,7 @@
           "openrouter",
           "bedrock",
           "groq",
+          "gemini",
           "custom",
           "claude"
         ],
@@ -48521,7 +48522,7 @@
     },
     "/api/llm-settings/openai-compatible/models": {
       "get": {
-        "description": "Get available models from an OpenAI-compatible API endpoint.\n\nSupports: OpenAI, vLLM, OpenRouter, and other OpenAI-compatible providers.\nIf config_id is provided and no api_key, will use the stored API key from that config.\n\nRate-limited (issue #676): fetches a caller-supplied ``base_url`` server-side —\nsee ``get_llm_outbound_rate_limit``.",
+        "description": "Get available models from an OpenAI-compatible API endpoint.\n\nSupports: OpenAI, vLLM, OpenRouter, and other OpenAI-compatible providers.\nIf config_id is provided and no api_key, will use the stored API key from that config.\n``provider`` selects the vendor's own models URL and id spelling from the registry (Gemini's\nroot is ``/v1beta/openai/``, not ``/v1``); without it the base URL is completed with ``/v1``.\n\nRate-limited (issue #676): fetches a caller-supplied ``base_url`` server-side —\nsee ``get_llm_outbound_rate_limit``.",
         "operationId": "get_openai_compatible_models_api_llm_settings_openai_compatible_models_get",
         "parameters": [
           {
@@ -48563,6 +48564,22 @@
                 }
               ],
               "title": "Config Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
             }
           }
         ],

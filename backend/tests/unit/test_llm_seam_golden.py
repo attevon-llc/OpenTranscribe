@@ -27,7 +27,7 @@ environment-fallback rows do not read the host's settings). The reason is that t
 this suite's statement of "what every provider's seams do", and a provider the snapshot does
 not cover is one nobody reviewed. The extension is checked mechanically when it is made: every
 row the previous fixture held must be byte-identical in the new one, so the new provider can
-add rows but cannot move an existing provider's behaviour. Providers added so far: groq.
+add rows but cannot move an existing provider's behaviour. Providers added so far: groq, gemini.
 """
 
 from __future__ import annotations
@@ -84,6 +84,9 @@ ENV = {
     "OPENROUTER_BASE_URL": "https://openrouter.example.test/api/v1",
     "GROQ_MODEL_NAME": "env-groq-model",
     "GROQ_API_KEY": "env-groq-key",
+    "GEMINI_MODEL_NAME": "env-gemini-model",
+    "GEMINI_API_KEY": "env-gemini-key",
+    "GEMINI_BASE_URL": "https://gemini.example.test/v1beta/openai/",
     "GROQ_BASE_URL": "https://groq.example.test/openai/v1",
     "BEDROCK_MODEL_NAME": "env-bedrock-model",
     "BEDROCK_REGION": "us-east-1",

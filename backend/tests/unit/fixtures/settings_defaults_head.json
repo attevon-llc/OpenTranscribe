@@ -324,6 +324,18 @@
    "annotation": "<class 'str'>",
    "default": "'http://localhost:5173'"
   },
+  "GEMINI_API_KEY": {
+   "annotation": "<class 'str'>",
+   "default": "''"
+  },
+  "GEMINI_BASE_URL": {
+   "annotation": "<class 'str'>",
+   "default": "'https://generativelanguage.googleapis.com/v1beta/openai/'"
+  },
+  "GEMINI_MODEL_NAME": {
+   "annotation": "<class 'str'>",
+   "default": "'gemini-3.8-flash'"
+  },
   "GLADIA_API_KEY": {
    "annotation": "<class 'str'>",
    "default": "''"

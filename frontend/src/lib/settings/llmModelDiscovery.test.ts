@@ -62,7 +62,13 @@ describe('discoverOpenAIModels', () => {
       { uuid: 'c1', hasApiKey: true }
     );
     expect(r).toEqual([{ id: 'm' }]);
-    expect(api.getOpenAICompatibleModels).toHaveBeenCalledWith('u', undefined, 'c1');
+    expect(api.getOpenAICompatibleModels).toHaveBeenCalledWith('u', undefined, 'c1', undefined);
+    await discoverOpenAIModels(
+      mk(),
+      { baseUrl: 'u', apiKey: 'k', provider: { ...needsKey, provider: 'gemini' } },
+      null
+    );
+    expect(api.getOpenAICompatibleModels).toHaveBeenLastCalledWith('u', 'k', undefined, 'gemini');
   });
 });
 

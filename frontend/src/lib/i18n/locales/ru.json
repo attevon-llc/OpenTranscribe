@@ -870,6 +870,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Другой провайдер",
+  "llm.provider.gemini": "Google Gemini",
+  "llm.note.gemini.paidKey": "Используйте платный ключ из проекта Google Cloud с включённой оплатой. В бесплатном тарифе Google может использовать ваши запросы для улучшения своих продуктов, а рецензенты могут их читать, поэтому не отправляйте конфиденциальные записи через бесплатный ключ.",
   "llm.provider.groq": "Groq",
   "llm.note.groq.retention": "По умолчанию Groq не хранит ваши запросы и ответы, но может записывать их в журнал до 30 дней для расследования проблем с надёжностью или злоупотреблений. Чтобы этого избежать, включите Zero Data Retention в разделе Data Controls Groq.",
   "settings.statistics.title": "Статистика системы",

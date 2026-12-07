@@ -838,6 +838,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "カスタムプロバイダー",
+  "llm.provider.gemini": "Google Gemini",
+  "llm.note.gemini.paidKey": "請求が有効な Google Cloud プロジェクトの有料キーを使用してください。無料枠では、Google がプロンプトを製品改善に利用することがあり、レビュアーが内容を読むこともあります。機密性の高い録音は無料キーで送信しないでください。",
   "llm.provider.groq": "Groq",
   "llm.note.groq.retention": "Groq は既定ではプロンプトや回答を保存しませんが、信頼性の問題や不正利用を調査するために最大 30 日間ログを記録することがあります。これを止めるには、Groq の Data Controls で Zero Data Retention を有効にしてください。",
   "settings.statistics.title": "システム統計",

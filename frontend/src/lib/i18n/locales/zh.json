@@ -838,6 +838,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "自定义提供商",
+  "llm.provider.gemini": "Google Gemini",
+  "llm.note.gemini.paidKey": "请使用已启用结算的 Google Cloud 项目中的付费密钥。免费层级中，Google 可能会使用您的提示词改进其产品，审核人员也可能阅读这些内容，因此请勿通过免费密钥发送机密录音。",
   "llm.provider.groq": "Groq",
   "llm.note.groq.retention": "Groq 默认不会保留您的提示词和回答，但可能为排查可靠性问题或滥用行为而将其记录最多 30 天。要避免这种情况，请在 Groq 的 Data Controls 中开启 Zero Data Retention。",
   "settings.statistics.title": "系统统计",

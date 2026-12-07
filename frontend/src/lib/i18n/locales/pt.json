@@ -840,6 +840,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "Provedor personalizado",
+  "llm.provider.gemini": "Google Gemini",
+  "llm.note.gemini.paidKey": "Use uma chave paga de um projeto Google Cloud com a faturação ativa. No nível gratuito a Google pode usar os seus prompts para melhorar os seus produtos e revisores podem lê-los, por isso não envie gravações confidenciais com uma chave gratuita.",
   "llm.provider.groq": "Groq",
   "llm.note.groq.retention": "A Groq não guarda os seus prompts nem as respostas por predefinição, mas pode registá-los até 30 dias para investigar problemas de fiabilidade ou abusos. Ative o Zero Data Retention nos Data Controls da Groq para evitar isso.",
   "settings.statistics.title": "Estatísticas do Sistema",

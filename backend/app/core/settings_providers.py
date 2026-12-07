@@ -75,6 +75,15 @@ class ProviderSettings(BaseSettings):
     GROQ_BASE_URL: str = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
     GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
 
+    # Google Gemini API, OpenAI-compatible layer (https://aistudio.google.com/docs/openai).
+    # Use a PAID (Cloud Billing) key: unpaid-tier content may be used to improve Google's
+    # products and read by reviewers (https://aistudio.google.com/docs/terms).
+    GEMINI_MODEL_NAME: str = os.getenv("GEMINI_MODEL_NAME", "gemini-3.8-flash")
+    GEMINI_BASE_URL: str = os.getenv(
+        "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
+    )
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+
     # ===== Amazon Bedrock =====
     # AWS-native LLM access via the Converse API. There is deliberately NO API-key
     # setting: boto3 resolves credentials through the standard chain (instance role,

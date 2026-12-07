@@ -872,6 +872,8 @@
   "llm.provider.openrouter": "OpenRouter",
   "llm.provider.bedrock": "AWS Bedrock",
   "llm.provider.custom": "مزوّد مخصص",
+  "llm.provider.gemini": "Google Gemini",
+  "llm.note.gemini.paidKey": "استخدم مفتاحًا مدفوعًا من مشروع Google Cloud مفعّل فيه الفوترة. في الطبقة المجانية قد تستخدم Google طلباتك لتحسين منتجاتها وقد يقرأها مراجعون، لذا لا ترسل تسجيلات سرية عبر مفتاح مجاني.",
   "llm.provider.groq": "Groq",
   "llm.note.groq.retention": "لا تحتفظ Groq بالطلبات والإجابات افتراضيًا، لكنها قد تسجّلها لمدة تصل إلى 30 يومًا للتحقيق في مشكلات الموثوقية أو إساءة الاستخدام. فعّل Zero Data Retention في Data Controls لدى Groq لمنع ذلك.",
   "settings.statistics.title": "إحصائيات النظام",

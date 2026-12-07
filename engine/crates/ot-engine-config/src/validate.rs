@@ -339,6 +339,12 @@ fn playback(k: &mut Checker<'_>, c: &EngineConfig) {
         p.session_idle_s.max(1),
         1 << 32,
     );
+    k.range(
+        "playback.cache_min_free_gib",
+        p.cache_min_free_gib,
+        0,
+        1 << 20,
+    );
     k.range("playback.manifest_wait_s", p.manifest_wait_s, 1, 9);
     k.range("playback.segment_wait_s", p.segment_wait_s, 1, 9);
     k.range("playback.max_box_mib", p.max_box_mib, 1, 1024);

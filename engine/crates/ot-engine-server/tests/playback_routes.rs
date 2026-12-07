@@ -37,6 +37,10 @@ impl MediaBackend for Fake {
         Ok(6)
     }
 
+    fn free_bytes(&self, _: &Path) -> std::io::Result<u64> {
+        Ok(u64::MAX)
+    }
+
     async fn probe(&self, _: &Path) -> Result<Probe, BackendError> {
         Ok(Probe {
             duration_s: 11.0,
@@ -205,10 +209,9 @@ async fn a_full_engine_answers_busy_with_retry_after() {
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(headers[header::RETRY_AFTER], "2");
-    assert_eq!(
-        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["code"],
-        "playback_busy"
-    );
+    let body = serde_json::from_slice::<serde_json::Value>(&body).unwrap();
+    assert_eq!(body["code"], "playback_busy");
+    assert_eq!(body["reason"], "sessions", "what is taken");
 }
 
 #[tokio::test]

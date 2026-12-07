@@ -8,7 +8,7 @@
 )]
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ use ot_engine_audio::ffmpeg::args::{PlaybackPipeline, PlaybackSpec};
 use ot_engine_playback::backend::{BackendError, ChildOutput, JobLimits, MediaBackend, Probe};
 use ot_engine_playback::cache::FileKey;
 use ot_engine_playback::rendition::{EncoderPolicy, Rendition, Route};
-use ot_engine_playback::service::{OpenRequest, Playback, PlaybackError, SessionState};
+use ot_engine_playback::service::{BusyReason, OpenRequest, Playback, PlaybackError, SessionState};
 use ot_engine_playback::settings::PlaybackSettings;
 use tokio::io::AsyncWriteExt as _;
 
@@ -30,6 +30,8 @@ const THIRD: &str = "0b9e9c1c-6f3e-4c43-9a43-5b1f8d1d0a03";
 /// A child that writes the fixture into a 4 KiB pipe; `written` is how far it got.
 #[derive(Default)]
 struct Fake {
+    /// The cache's disk is below the free-space floor.
+    disk_full: AtomicBool,
     starts: AtomicUsize,
     written: Arc<AtomicU64>,
     alive: Arc<AtomicUsize>,
@@ -52,6 +54,14 @@ impl MediaBackend for Fake {
         assert!(max > 0);
         tokio::fs::write(dest, b"source").await.unwrap();
         Ok(6)
+    }
+
+    fn free_bytes(&self, _: &Path) -> std::io::Result<u64> {
+        Ok(if self.disk_full.load(Ordering::SeqCst) {
+            (1 << 30) - 1
+        } else {
+            u64::MAX
+        })
     }
 
     async fn probe(&self, _: &Path) -> Result<Probe, BackendError> {
@@ -98,6 +108,7 @@ fn settings(dir: &Path) -> PlaybackSettings {
     PlaybackSettings {
         cache_dir: dir.to_owned(),
         cache_max_bytes: 1 << 30,
+        cache_min_free_bytes: 1 << 30,
         cache_idle_ttl: Duration::from_secs(3600),
         sweep_interval: Duration::from_secs(60),
         source_max_bytes: 1 << 30,
@@ -245,10 +256,31 @@ async fn sessions_past_max_sessions_jobs_are_busy() {
     assert_eq!(pb.status().jobs, 2);
     assert_eq!(
         pb.open("s3", request(THIRD, "http://src")),
-        Err(PlaybackError::Busy)
+        Err(PlaybackError::Busy(BusyReason::Sessions))
     );
     pb.close("s1");
     assert!(pb.open("s3", request(THIRD, "http://src")).is_ok());
+}
+
+#[tokio::test]
+async fn a_cache_disk_below_its_floor_refuses_new_sessions_and_jobs() {
+    let dir = tempfile::tempdir().unwrap();
+    let (pb, fake) = service(dir.path()).await;
+    pb.open("s1", request(FILE, "http://src")).unwrap();
+    fake.disk_full.store(true, Ordering::SeqCst);
+    assert_eq!(
+        pb.open("s2", request(OTHER, "http://src")),
+        Err(PlaybackError::Busy(BusyReason::Disk))
+    );
+    assert_eq!(
+        pb.segment("s1", 0).await,
+        Err(PlaybackError::Busy(BusyReason::Disk)),
+        "no job starts either"
+    );
+    assert_eq!(fake.starts.load(Ordering::SeqCst), 0);
+    fake.disk_full.store(false, Ordering::SeqCst);
+    pb.segment("s1", 0).await.unwrap();
+    assert!(pb.open("s2", request(OTHER, "http://src")).is_ok());
 }
 
 #[tokio::test]

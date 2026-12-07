@@ -10,6 +10,9 @@ pub struct PlaybackSettings {
     pub cache_dir: PathBuf,
     /// Largest total size of the cache, bytes.
     pub cache_max_bytes: u64,
+    /// New sessions and jobs are refused (`playback_busy`, reason `disk`) while the cache's file
+    /// system has less free space than this, bytes; 0 turns the check off.
+    pub cache_min_free_bytes: u64,
     /// A file directory with no request for this long is evicted.
     pub cache_idle_ttl: Duration,
     /// How often the sweeper runs.

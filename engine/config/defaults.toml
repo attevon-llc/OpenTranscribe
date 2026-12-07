@@ -352,6 +352,9 @@ cpu_threads = 4
 cache_dir = "/scratch/playback"
 # Largest total size of the cache, GiB; the sweeper evicts least recently used files above 90 %.
 cache_max_gib = 20
+# New sessions and jobs answer playback_busy (reason "disk") while the cache's file system has
+# less free space than this, GiB: a segment that cannot be written fails mid-stream. 0 = no floor.
+cache_min_free_gib = 2
 # A file with no playback request for this long is evicted (s).
 cache_idle_ttl_s = 3600
 # Largest source spooled for playback, MiB; a larger one is refused (playback_too_large).

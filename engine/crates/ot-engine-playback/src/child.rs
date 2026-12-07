@@ -145,6 +145,11 @@ impl MediaBackend for ChildBackend {
         Ok(size)
     }
 
+    fn free_bytes(&self, dir: &Path) -> std::io::Result<u64> {
+        let st = rustix::fs::statvfs(dir)?;
+        Ok(st.f_bavail.saturating_mul(st.f_frsize))
+    }
+
     async fn probe(&self, source: &Path) -> Result<Probe, BackendError> {
         self.learn_caps().await;
         let info = probe_file(&self.runner, source, PROBE_LIMITS)

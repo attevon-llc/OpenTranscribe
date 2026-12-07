@@ -48,6 +48,9 @@ pub struct PlaybackConfig {
     pub cache_dir: String,
     /// Largest total size of the cache, GiB.
     pub cache_max_gib: u64,
+    /// New playback work is refused while the cache's file system has less free space, GiB
+    /// (0: no floor).
+    pub cache_min_free_gib: u64,
     /// A file with no request for this long is evicted, seconds.
     pub cache_idle_ttl_s: u64,
     /// Largest source spooled, MiB.

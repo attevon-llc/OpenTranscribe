@@ -4,7 +4,7 @@
 //!
 //! | Route | Answer |
 //! |---|---|
-//! | `PUT /v1/playback/sessions/{sid}` | `202 {state, segment_count?}`; `503 playback_busy` |
+//! | `PUT /v1/playback/sessions/{sid}` | `202 {state, segment_count?}`; `503 {code: playback_busy, reason}` |
 //! | `GET /v1/playback/sessions/{sid}/main.m3u8` | the VOD playlist; `503` + `Retry-After` while preparing |
 //! | `GET /v1/playback/sessions/{sid}/init.mp4` | the init segment |
 //! | `GET /v1/playback/sessions/{sid}/seg/{n}.m4s` | a segment, `Range` honoured (206) |
@@ -55,6 +55,7 @@ pub fn settings(c: &PlaybackConfig) -> PlaybackSettings {
     PlaybackSettings {
         cache_dir: PathBuf::from(&c.cache_dir),
         cache_max_bytes: c.cache_max_gib.saturating_mul(1 << 30),
+        cache_min_free_bytes: c.cache_min_free_gib.saturating_mul(1 << 30),
         cache_idle_ttl: Duration::from_secs(c.cache_idle_ttl_s),
         sweep_interval: SWEEP_INTERVAL,
         source_max_bytes: c.source_max_mib.saturating_mul(MIB),
@@ -114,7 +115,11 @@ struct OpenBody {
 }
 
 fn code(status: StatusCode, code: &'static str) -> Response {
-    let mut r = (status, Json(serde_json::json!({ "code": code }))).into_response();
+    with_body(status, serde_json::json!({ "code": code }))
+}
+
+fn with_body(status: StatusCode, body: serde_json::Value) -> Response {
+    let mut r = (status, Json(body)).into_response();
     if status == StatusCode::SERVICE_UNAVAILABLE {
         r.headers_mut()
             .insert(header::RETRY_AFTER, HeaderValue::from_static("2"));
@@ -125,7 +130,11 @@ fn code(status: StatusCode, code: &'static str) -> Response {
 fn error(e: &PlaybackError) -> Response {
     match e {
         PlaybackError::NotFound => code(StatusCode::NOT_FOUND, "not_found"),
-        PlaybackError::Busy => code(StatusCode::SERVICE_UNAVAILABLE, "playback_busy"),
+        // The backend reads `code`; `reason` says what is taken (sessions, disk, encoder).
+        PlaybackError::Busy(reason) => with_body(
+            StatusCode::SERVICE_UNAVAILABLE,
+            serde_json::json!({ "code": "playback_busy", "reason": reason.as_str() }),
+        ),
         PlaybackError::NotReady => code(StatusCode::SERVICE_UNAVAILABLE, "playback_preparing"),
         PlaybackError::TooLarge => code(StatusCode::PAYLOAD_TOO_LARGE, "playback_too_large"),
         PlaybackError::Failed(why) => {

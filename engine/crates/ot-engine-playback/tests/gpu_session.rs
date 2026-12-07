@@ -24,7 +24,7 @@ use ot_engine_playback::backend::{
 };
 use ot_engine_playback::cache::FileKey;
 use ot_engine_playback::rendition::{EncoderPolicy, Rendition, Route};
-use ot_engine_playback::service::{OpenRequest, Playback, PlaybackError};
+use ot_engine_playback::service::{BusyReason, OpenRequest, Playback, PlaybackError};
 use ot_engine_playback::settings::PlaybackSettings;
 use tokio::io::AsyncWriteExt as _;
 
@@ -44,6 +44,10 @@ impl MediaBackend for Fake {
     async fn fetch(&self, _: &str, dest: &Path, _: u64) -> Result<u64, BackendError> {
         tokio::fs::write(dest, b"source").await.unwrap();
         Ok(6)
+    }
+
+    fn free_bytes(&self, _: &Path) -> std::io::Result<u64> {
+        Ok(u64::MAX)
     }
 
     async fn probe(&self, _: &Path) -> Result<Probe, BackendError> {
@@ -92,6 +96,7 @@ fn settings(dir: &Path) -> PlaybackSettings {
     PlaybackSettings {
         cache_dir: dir.to_owned(),
         cache_max_bytes: 1 << 30,
+        cache_min_free_bytes: 1 << 30,
         cache_idle_ttl: Duration::from_secs(3600),
         sweep_interval: Duration::from_secs(60),
         source_max_bytes: 1 << 30,
@@ -219,7 +224,10 @@ async fn the_lease_goes_with_the_idle_job_and_a_session_never_switches_pipeline(
     // Someone else took the encoder: this session waits (busy) instead of writing x264 segments
     // under an init the player already has.
     fake.leases.refuse_encode(Some(Refusal::NvencSessions));
-    assert_eq!(pb.segment("s1", 4).await, Err(PlaybackError::Busy));
+    assert_eq!(
+        pb.segment("s1", 4).await,
+        Err(PlaybackError::Busy(BusyReason::Encoder))
+    );
     assert_eq!(
         fake.leases.held(),
         (0, 0),

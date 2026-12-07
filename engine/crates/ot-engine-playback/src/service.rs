@@ -29,15 +29,38 @@ use crate::rules::{Action, decide};
 use crate::settings::PlaybackSettings;
 use crate::splitter::SplitLimits;
 
+/// What made a request busy (the `reason` of a `playback_busy` answer).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BusyReason {
+    /// Every job slot is taken, or the table is full of sessions with running jobs.
+    Sessions,
+    /// The cache's file system has less free space than `cache_min_free_gib`.
+    Disk,
+    /// The session's pipeline needs a card lease (NVENC session or VRAM) that is not free.
+    Encoder,
+}
+
+impl BusyReason {
+    /// The wire and metric name.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Sessions => "sessions",
+            Self::Disk => "disk",
+            Self::Encoder => "encoder",
+        }
+    }
+}
+
 /// Why a request was not served.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PlaybackError {
     /// Unknown session, a segment out of range, or a failed rendition (all a 404).
     #[error("not found")]
     NotFound,
-    /// Every job slot is taken (`playback_busy`).
-    #[error("playback is busy")]
-    Busy,
+    /// Something the request needs is taken (`playback_busy`).
+    #[error("playback is busy: {}", .0.as_str())]
+    Busy(BusyReason),
     /// Not ready within the wait (`Retry-After`).
     #[error("not ready yet")]
     NotReady,
@@ -212,8 +235,9 @@ impl Playback {
     /// Registers session `sid` (idempotent) and starts preparing its file.
     ///
     /// # Errors
-    /// [`PlaybackError::Busy`] when the table is full of sessions with running jobs, or every job
-    /// slot is taken by other sessions; [`PlaybackError::NotFound`] for a `sid` of another file.
+    /// [`PlaybackError::Busy`] when the table is full of sessions with running jobs, every job
+    /// slot is taken by other sessions, or the cache's disk is below its free-space floor;
+    /// [`PlaybackError::NotFound`] for a `sid` of another file.
     pub fn open(
         self: &Arc<Self>,
         sid: &str,
@@ -229,8 +253,9 @@ impl Playback {
             } else {
                 let jobs = table.sessions.values().filter(|s| s.job.is_some()).count();
                 if jobs >= self.settings.max_sessions {
-                    return Err(PlaybackError::Busy);
+                    return Err(PlaybackError::Busy(BusyReason::Sessions));
                 }
+                self.check_disk()?;
                 if table.sessions.len() >= self.settings.max_registered() {
                     evict_lru_idle(&mut table, &self.cache)?;
                 }
@@ -392,6 +417,30 @@ impl Playback {
             ));
         }
         Ok(Some(plan))
+    }
+
+    /// Refuses new work while the cache's file system is below `cache_min_free_bytes`: segments
+    /// would fail to write mid-stream. An unreadable free space counts as too little.
+    fn check_disk(&self) -> Result<(), PlaybackError> {
+        let floor = self.settings.cache_min_free_bytes;
+        if floor == 0 {
+            return Ok(());
+        }
+        match self.backend.free_bytes(&self.settings.cache_dir) {
+            Ok(free) if free >= floor => Ok(()),
+            Ok(free) => {
+                tracing::warn!(
+                    free,
+                    floor,
+                    "playback: the cache disk is below its free-space floor"
+                );
+                Err(PlaybackError::Busy(BusyReason::Disk))
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "playback: the cache disk's free space is unknown");
+                Err(PlaybackError::Busy(BusyReason::Disk))
+            }
+        }
     }
 
     fn job_limits(&self, remaining_s: f64) -> JobLimits {
@@ -583,13 +632,14 @@ impl Playback {
                 return Ok(());
             }
             if s.job.is_none() && running >= self.settings.max_sessions {
-                return Err(PlaybackError::Busy);
+                return Err(PlaybackError::Busy(BusyReason::Sessions));
             }
+            self.check_disk()?;
             // The session's pipeline is fixed (it wrote the cached init), so a session that
             // gave its lease back while idle waits for one instead of switching.
             if s.lease.is_none() {
                 s.lease = reacquire(s.rendition.pipeline, self.backend.gpu())
-                    .map_err(|_| PlaybackError::Busy)?;
+                    .map_err(|_| PlaybackError::Busy(BusyReason::Encoder))?;
             }
             // End the old child before the new one starts.
             s.job = None;
@@ -694,7 +744,7 @@ impl Playback {
                     done: 0,
                     total: plan.count(),
                 }),
-                Err(PlaybackError::Busy) => Ok(RenderStatus::Waiting),
+                Err(PlaybackError::Busy(_)) => Ok(RenderStatus::Waiting),
                 Err(e) => Ok(RenderStatus::Failed(e.to_string())),
             },
             Some(p) => Ok(match p.ended {
@@ -807,7 +857,7 @@ fn evict_lru_idle(table: &mut Table, cache: &Cache) -> Result<(), PlaybackError>
         .filter(|(_, s)| s.job.is_none())
         .min_by_key(|(_, s)| s.last_request)
         .map(|(sid, _)| sid.clone())
-        .ok_or(PlaybackError::Busy)?;
+        .ok_or(PlaybackError::Busy(BusyReason::Sessions))?;
     if let Some(s) = table.sessions.remove(&victim) {
         cache.unpin(&s.file);
     }

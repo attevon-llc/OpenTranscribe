@@ -207,6 +207,13 @@ pub trait MediaBackend: Send + Sync + 'static {
     /// caller removes it).
     async fn fetch(&self, url: &str, dest: &Path, max_bytes: u64) -> Result<u64, BackendError>;
 
+    /// Free space of the file system holding `dir`, bytes (what an unprivileged writer may
+    /// still use). A single `statvfs` call, cheap enough for the request path.
+    ///
+    /// # Errors
+    /// The I/O error of the call.
+    fn free_bytes(&self, dir: &Path) -> std::io::Result<u64>;
+
     /// Probes a spooled source.
     ///
     /// # Errors

@@ -135,6 +135,10 @@ impl MediaBackend for Fake {
         Ok(6)
     }
 
+    fn free_bytes(&self, _: &Path) -> std::io::Result<u64> {
+        Ok(u64::MAX)
+    }
+
     async fn probe(&self, _: &Path) -> Result<Probe, BackendError> {
         Ok(Probe {
             duration_s: 11.0,
@@ -169,6 +173,7 @@ fn settings(dir: &Path, copy_max_segment_s: u32) -> PlaybackSettings {
     PlaybackSettings {
         cache_dir: dir.to_owned(),
         cache_max_bytes: 1 << 30,
+        cache_min_free_bytes: 1 << 30,
         cache_idle_ttl: Duration::from_secs(3600),
         sweep_interval: Duration::from_secs(60),
         source_max_bytes: 1 << 30,

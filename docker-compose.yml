@@ -59,7 +59,8 @@ services:
     # docs-site/docs/developer-guide/object-store-decision.md.
     # Mirror (same digest, our own Docker Hub namespace; the owner pushes it, see
     # docs-site/docs/operations/object-storage.md "Image mirror"). Switch to this line once the
-    # mirror exists, so an upstream deletion can no longer break a fresh install:
+    # mirror exists (and on minio-init below, which must run the same image), so an upstream
+    # deletion can no longer break a fresh install:
     #   image: docker.io/davidamacey/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
     image: docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
     restart: always
@@ -100,6 +101,76 @@ services:
       # Grace for first-boot bucket/IAM reconciliation on a large bind-mounted
       # data dir (the real media volume can be hundreds of GB).
       start_period: 60s
+
+  # One-shot, every start: the engine's own MinIO user for the live-session archive, so the engine
+  # never holds the root credential. The user may only write (and abort its own unfinished upload
+  # of) objects under live/ in the media bucket: the `ot_engine_archive_policy` config below,
+  # nothing else (no read, no list, no delete). Its secret is generated here once per deployment
+  # into the `engine_archive_credentials` volume (0600, owned by the engine's uid:gid) and re-set
+  # on the user every start, so a restored or rebuilt MinIO heals itself; the engine reads it as a
+  # file. The root credential exists only in this container, from the same .env MinIO reads.
+  # mc commands, all idempotent on this image (re-running create/add/attach succeeds unchanged):
+  # https://docs.min.io/enterprise/aistor-object-store/reference/cli/admin/mc-admin-user/mc-admin-user-add/
+  # https://docs.min.io/enterprise/aistor-object-store/reference/cli/admin/mc-admin-policy/mc-admin-policy-attach/
+  minio-init:
+    # The minio service's image (it ships mc): nothing extra to pull or package offline.
+    image: docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7
+    restart: "no"
+    env_file:
+      - path: .env
+        required: false
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    # Root, for the volume's root-owned mount point; only the capabilities to hand the files to
+    # the engine's uid (CHOWN, FOWNER) and to re-read them once they are its (DAC_OVERRIDE).
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+    tmpfs:
+      - /tmp:size=8m,noexec,nosuid,nodev
+    environment:
+      - MC_CONFIG_DIR=/tmp/mc
+      - OT_MINIO_URL=http://minio:9000
+      - OT_ARCHIVE_USER=ot-engine-archive
+      - OT_ARCHIVE_POLICY_NAME=ot-engine-live-archive
+      - OT_ARCHIVE_POLICY=/ot_engine_archive_policy.json
+      - OT_ARCHIVE_CRED_DIR=/run/ot-engine-archive
+      - OT_ENGINE_UID_GID=${CONTAINER_UID_GID:-1000:999}
+    configs:
+      - source: ot_engine_archive_policy
+        target: /ot_engine_archive_policy.json
+    volumes:
+      - engine_archive_credentials:/run/ot-engine-archive
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        umask 077
+        secret="$$OT_ARCHIVE_CRED_DIR/secret_key"
+        access="$$OT_ARCHIVE_CRED_DIR/access_key"
+        if [ ! -s "$$secret" ]; then
+          head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > "$$secret.new"
+          mv "$$secret.new" "$$secret"
+        fi
+        printf '%s' "$$OT_ARCHIVE_USER" > "$$access"
+        chown "$$OT_ENGINE_UID_GID" "$$access" "$$secret"
+        chmod 0600 "$$access" "$$secret"
+        mc alias set ot "$$OT_MINIO_URL" "$${MINIO_ROOT_USER:-minioadmin}" "$${MINIO_ROOT_PASSWORD:-minioadmin}" >/dev/null
+        mc admin policy create ot "$$OT_ARCHIVE_POLICY_NAME" "$$OT_ARCHIVE_POLICY" >/dev/null
+        mc admin user add ot "$$OT_ARCHIVE_USER" "$$(cat "$$secret")" >/dev/null
+        mc admin policy attach ot "$$OT_ARCHIVE_POLICY_NAME" --user "$$OT_ARCHIVE_USER" >/dev/null
+        echo "minio-init: $$OT_ARCHIVE_USER holds $$OT_ARCHIVE_POLICY_NAME"
+    healthcheck:
+      disable: true
+    depends_on:
+      minio:
+        condition: service_healthy
 
   redis:
     container_name: opentranscribe-redis
@@ -1160,7 +1231,17 @@ services:
       # /api/ws check reuses, so the two never drift. Empty when unset; the page's own origin
       # (nginx or the Vite proxy, any port) is always allowed and needs no entry.
       - OT_ENGINE__LIVE__ALLOWED_ORIGINS=${CORS_ORIGINS:-}
+      # Each live session's audio goes to live/<file uuid>/audio.wav in the bucket the API reads
+      # media from (MEDIA_BUCKET_NAME, the backend's own default), so finalise finds it there.
+      # The engine signs as the scoped user minio-init creates (write under live/ only), with the
+      # credentials read from files on the read-only volume below: never MinIO's root, never an
+      # environment value.
+      - OT_ENGINE__LIVE__ARCHIVE__ENDPOINT=http://minio:9000
+      - OT_ENGINE__LIVE__ARCHIVE__BUCKET=${MEDIA_BUCKET_NAME:-opentranscribe}
+      - OT_ENGINE__LIVE__ARCHIVE__ACCESS_KEY_FILE=/run/ot-engine-archive/access_key
+      - OT_ENGINE__LIVE__ARCHIVE__SECRET_KEY_FILE=/run/ot-engine-archive/secret_key
     volumes:
+      - engine_archive_credentials:/run/ot-engine-archive:ro
       # The workers' handoff WAVs, at the identical absolute path they write them at. Read-only:
       # the engine has no reason to write or unlink a worker's in-flight file.
       - pipeline_scratch:/scratch/opentranscribe:ro
@@ -1174,6 +1255,10 @@ services:
       - ${OT_LIVE_PUBLIC_KEYS_DIR:-./secrets/live-keys}:/run/live-keys:ro
     secrets:
       - ot_engine_internal_secret
+    # The engine reads its archive credentials once, at start: they must exist first.
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
     healthcheck:
       # The process is serving. Readiness (models verified and loaded) is /readyz:
       # `./opentr.sh engine healthcheck --ready`.
@@ -1339,6 +1424,31 @@ volumes:
   # Disk-backed, bounded by playback.cache_max_gib, emptied at engine start; a --fresh project
   # gets its own.
   playback_cache:
+  # The engine's live-archive MinIO credentials (access_key, secret_key), written by minio-init
+  # (0600, the engine's uid:gid) and mounted read-only into the engine. Per deployment: a --fresh
+  # project gets its own. Deleting it is harmless: the next start generates a new secret and
+  # re-sets the user.
+  engine_archive_credentials:
+
+# The live-archive user's whole permission set (minio-init attaches it). s3:PutObject covers
+# CreateMultipartUpload, UploadPart and CompleteMultipartUpload; s3:AbortMultipartUpload lets the
+# engine discard a revoked session's upload (engine/crates/ot-engine-live/src/persist.rs).
+# https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html#mpuAndPermissions
+# https://docs.min.io/enterprise/aistor-object-store/administration/iam/access/
+# The prefix is backend/app/services/live/archive_keys.py's ARCHIVE_ROOT.
+configs:
+  ot_engine_archive_policy:
+    content: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
+            "Resource": ["arn:aws:s3:::${MEDIA_BUCKET_NAME:-opentranscribe}/live/*"]
+          }
+        ]
+      }
 
 secrets:
   # The engine's internal secret (see the ot-engine service). A --fresh deployment points

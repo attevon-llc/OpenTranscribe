@@ -6,7 +6,9 @@
 //!   service; the signing is the compact serialisation of RFC 7515 section 7.1 over
 //!   `ed25519-dalek`, and the engine's verifier is the one that decides what is valid.
 //! - `api`: a token minted by the application (`POST /api/live/sessions`), for runs through the
-//!   whole product. The caller supplies the `Cookie` header of a logged-in test user.
+//!   whole product. The caller supplies the `Cookie` header of a logged-in test user; the backend's
+//!   CSRF middleware (double-submit cookie) also needs that cookie's `csrf_token` echoed in an
+//!   `X-CSRF-Token` header, as the SPA does, so it is sent from the same string.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -102,6 +104,19 @@ pub struct ApiSession {
     pub token: String,
 }
 
+/// Name of the double-submit cookie (`backend/app/core/cookie_names.py`).
+const CSRF_COOKIE: &str = "csrf_token";
+
+/// The value of the `csrf_token` entry of a `Cookie` header value, if present and non-empty.
+#[must_use]
+pub fn csrf_token(cookie: &str) -> Option<&str> {
+    cookie
+        .split(';')
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find(|(name, value)| *name == CSRF_COOKIE && !value.is_empty())
+        .map(|(_, value)| value)
+}
+
 /// Opens a live session through the application's API.
 ///
 /// # Errors
@@ -114,12 +129,18 @@ pub async fn mint_api(
     engine: &str,
 ) -> Result<ApiSession, MintError> {
     let body = json!({"language": language, "engine": engine, "voiceprint_consent": "declined"});
+    let csrf = csrf_token(cookie).ok_or_else(|| {
+        MintError::Api(format!(
+            "the cookie has no {CSRF_COOKIE} entry: the API refuses a cookie-authenticated POST without it"
+        ))
+    })?;
     let response = reqwest::Client::new()
         .post(format!(
             "{}/api/live/sessions",
             api_url.trim_end_matches('/')
         ))
         .header("Cookie", cookie)
+        .header("X-CSRF-Token", csrf)
         .timeout(std::time::Duration::from_secs(10))
         .json(&body)
         .send()
@@ -199,5 +220,59 @@ mod tests {
         let b = mint_local(&key(), "s", "e", "en", 1);
         assert_ne!(a, b);
         assert_eq!(kid(&key()).len(), 16);
+    }
+
+    #[test]
+    fn csrf_token_is_read_from_the_cookie_header() {
+        assert_eq!(csrf_token("access_token=a; csrf_token=xyz"), Some("xyz"));
+        assert_eq!(csrf_token("access_token=a"), None);
+        assert_eq!(csrf_token("csrf_token="), None);
+        assert_eq!(csrf_token("x_csrf_token=n"), None);
+    }
+
+    /// A stand-in for `CSRFMiddleware`: 403 unless `X-CSRF-Token` equals the cookie's token.
+    async fn fake_sessions(headers: axum::http::HeaderMap) -> (axum::http::StatusCode, String) {
+        let cookie = headers
+            .get("cookie")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        let header = headers.get("x-csrf-token").and_then(|v| v.to_str().ok());
+        if csrf_token(cookie).is_none() || csrf_token(cookie) != header {
+            return (
+                axum::http::StatusCode::FORBIDDEN,
+                r#"{"detail":"CSRF token missing or invalid"}"#.into(),
+            );
+        }
+        (
+            axum::http::StatusCode::CREATED,
+            r#"{"ws_url":"ws://e/v1/live","token":"t"}"#.into(),
+        )
+    }
+
+    async fn serve() -> String {
+        let app =
+            axum::Router::new().route("/api/live/sessions", axum::routing::post(fake_sessions));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        format!("http://{addr}")
+    }
+
+    #[tokio::test]
+    async fn mint_api_echoes_the_csrf_cookie_in_the_header() {
+        let url = serve().await;
+        let session = mint_api(&url, "access_token=a; csrf_token=xyz", "en", "parakeet")
+            .await
+            .unwrap();
+        assert_eq!(session.token, "t");
+    }
+
+    #[tokio::test]
+    async fn mint_api_names_the_missing_csrf_cookie_instead_of_a_bare_403() {
+        let url = serve().await;
+        let err = mint_api(&url, "access_token=a", "en", "parakeet")
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("csrf_token"));
     }
 }

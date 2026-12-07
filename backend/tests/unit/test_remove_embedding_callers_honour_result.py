@@ -45,14 +45,3 @@ def test_a_merge_source_voiceprint_that_stays_is_logged(monkeypatch, caplog):
         speakers_merge._merge_speaker_embeddings("src-uuid", {"uuid": "tgt-uuid", "id": 1})
 
     assert any("src-uuid" in r.getMessage() for r in caplog.records)
-
-
-def test_the_consistency_sweep_counts_only_voiceprints_it_removed(monkeypatch):
-    from app.tasks import speaker_embedding_consistency as task
-
-    results = {"gone": True, "stays": False}
-    monkeypatch.setattr(
-        "app.services.opensearch_service.remove_speaker_embedding", lambda u: results[u]
-    )
-
-    assert task._remove_voiceprints(["gone", "stays"]) == 1

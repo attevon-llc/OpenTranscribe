@@ -135,7 +135,6 @@ def test_identical_content_at_two_paths_in_one_source_is_deduped(db_session, nor
         str(audio),
         filename="board-meeting-COPY.wav",
         row=row,
-        size=audio.stat().st_size,
     )
 
     assert result.status == "skipped_duplicate"
@@ -173,7 +172,6 @@ def test_identical_content_in_a_different_source_still_reports_other_source(
         str(audio),
         filename="board-meeting.wav",
         row=row,
-        size=audio.stat().st_size,
     )
 
     assert result.status == "skipped_duplicate"
@@ -218,7 +216,6 @@ def test_a_non_imported_sibling_row_does_not_block_the_import(db_session, normal
             str(audio),
             filename="second-attempt.wav",
             row=row,
-            size=audio.stat().st_size,
         )
 
     # Positive assertions, not `!= "skipped_duplicate"`: reaching the finalize IS the

@@ -125,7 +125,29 @@ fn redis_client(cfg: &LiveConfig) -> Result<redis::Client, String> {
     redis::Client::open(info).map_err(|e| e.to_string())
 }
 
+/// The feature advertising live sessions on `kind`.
+const fn feature(kind: LiveEngineKind) -> &'static str {
+    match kind {
+        LiveEngineKind::NvidiaStreaming => "live.nvidia_streaming",
+        LiveEngineKind::Parakeet => "live.parakeet",
+        LiveEngineKind::Whisper => "live.whisper",
+    }
+}
+
 impl LiveMount {
+    /// The `live.<kind>` features to advertise: a kind with slots and a loaded ASR engine. The
+    /// API offers only these, so it never mints a token for a kind this engine cannot serve.
+    pub(crate) fn features(&self) -> Vec<&'static str> {
+        self.svc
+            .parts
+            .asr
+            .iter()
+            .map(|a| a.kind())
+            .filter(|k| self.svc.slots.capacity(*k) > 0)
+            .map(feature)
+            .collect()
+    }
+
     /// Runs the background work until `stop`: the revocation subscriber, key reloads every
     /// 60 s and on SIGHUP, and the idle-slot sweep.
     pub(crate) fn spawn_background(&self, tasks: &TaskTracker, stop: &CancellationToken) {
@@ -234,6 +256,16 @@ impl LiveControl for TonicLiveControl {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_live_feature_is_in_the_contract() {
+        for kind in LiveEngineKind::ALL {
+            assert!(
+                ot_engine_proto::FEATURES.contains(&feature(kind)),
+                "{kind:?}"
+            );
+        }
+    }
 
     #[test]
     fn only_a_refusal_ends_the_session() {

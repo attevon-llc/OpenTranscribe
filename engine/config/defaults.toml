@@ -343,8 +343,9 @@ cpu_threads = 4
 # user-facing switches (live.enabled, per-user cap, engine choice) are DB-backed settings on the
 # API; these are the engine's infrastructure. Every slot count 0 means no live route at all.
 # This engine's routable name: the `eng` claim of its live tokens and the <engine> of the
-# same-origin proxy path /engine/<engine>/v1/live (a-z, 0-9, -). The compose service name.
-engine_name = "engine"
+# same-origin proxy path /engine/<engine>/v1/live (a-z, 0-9, -): the engine's host name on the
+# compose network, which the API reads from DIAR_NATIVE_URL and nginx resolves.
+engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
 # told `busy`). The GPU profiles set their measured capacity (G0 rows S6 and S6b).
 max_streams = 0
@@ -358,7 +359,7 @@ ring_s = 30
 # Origins allowed to open a live socket; the SPA's own origin. Exact match.
 allowed_origins = ["http://localhost:5173"]
 # The API's Ed25519 public keys, one <kid>.pub.pem each, mounted read-only (scripts/lib/live_keys.sh).
-keys_dir = "/run/secrets/live-keys"
+keys_dir = "/run/live-keys"
 # The API's internal LiveControl endpoint (internal network only).
 control_url = "http://internal-rpc:8720"
 # Redis: single-use token ids (SET NX EX) and the live_control revocation channel.

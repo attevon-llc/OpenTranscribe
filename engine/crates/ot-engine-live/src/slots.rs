@@ -179,6 +179,12 @@ impl<K: Ord + Copy> SlotTable<K> {
         swept
     }
 
+    /// Slots configured for `kind`.
+    #[must_use]
+    pub fn capacity(&self, kind: K) -> u32 {
+        self.lock().capacity.get(&kind).copied().unwrap_or(0)
+    }
+
     /// Free slots of `kind`.
     #[must_use]
     pub fn free(&self, kind: K) -> u32 {

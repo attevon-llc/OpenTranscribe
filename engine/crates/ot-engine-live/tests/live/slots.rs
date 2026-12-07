@@ -16,6 +16,7 @@ fn capacity_n_admits_n_and_the_next_is_busy_at_once() {
         (t.free(Parakeet), t.free(Whisper), t.free_total()),
         (0, 1, 1)
     );
+    assert_eq!((t.capacity(Parakeet), t.capacity(Whisper)), (2, 1));
     let in_use = t.subscribe_in_use();
     assert_eq!(*in_use.borrow(), 2);
     drop(a);

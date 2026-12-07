@@ -150,6 +150,9 @@ pub async fn bind(
         served.push("result.chunked");
     }
     served.extend(features);
+    if let Some(m) = &live {
+        served.extend(m.features());
+    }
     let jobs = job_pipeline.map(|pipeline| {
         JobRegistry::start(
             settings.registry.clone(),

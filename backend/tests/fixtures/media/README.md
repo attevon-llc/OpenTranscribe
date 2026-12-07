@@ -7,7 +7,7 @@ are **deliberately not committed** (93 MB total, see below).
 
 | File | Size | What it is |
 |---|---|---|
-| `sample_short.wav` | 313 KB | 10.0 s, mono, 16 kHz, 16-bit PCM. The exact format the ASR path expects after `app/transcription/audio.py` preprocessing, so it can be fed straight to a transcriber or an upload endpoint. |
+| `sample_short.wav` | 313 KB | 10.0 s, mono, 16 kHz, 16-bit PCM. The exact format the ASR path expects after the engine's audio ingest (`engine/crates/ot-engine-audio`), so it can be fed straight to a transcriber or an upload endpoint. |
 | `sample_short.mp4` | 46 KB | 5.0 s, 320×180, 15 fps, H.264 CRF 32 + 32 kbps mono AAC, `+faststart`. For upload / streaming / thumbnail / metadata-extraction tests that need a *video* container. |
 | `fox_speech.wav` | 93 KB | 3.0 s, mono, 16 kHz, 16-bit PCM of a synthetic voice saying "the quick brown fox jumps over the lazy dog". `backend/scripts/e2e_watch_sources.py` imports it through a watch folder and asserts those words come back from real ASR. |
 | `vp9_opus.webm` | 5 KB | 0.6 s, 64×48, 10 fps VP9 + 48 kHz mono Opus (FFmpeg `testsrc` + a 440 Hz sine). The WebM case of the playback and content-type matrices remuxes it with `-c copy`: the shipped ffmpeg has no VP8/VP9/AV1 encoder (`backend/docker/ffmpeg.sh` links only what the app uses), so it cannot be generated at test time. See `tests/fixtures/ffmpeg_encoders.py`. |
@@ -21,7 +21,7 @@ Total: ~470 KB.
 
 Verified by `rg -l "sample_short|sample_transcript" backend scripts`: among others
 `backend/tests/integration/test_lite_mode_mocked_providers.py`,
-`backend/tests/integration/test_speaker_embedding_cpu.py`, `backend/tests/api/test_dedup_sharing_tenancy.py`,
+`backend/tests/api/test_dedup_sharing_tenancy.py`,
 `scripts/release-tests/test-lite-mode.sh`, `scripts/gpu-scale-smoke.sh` and `scripts/mock-asr-server.py`
 (the mock cloud ASR reshapes `sample_transcript.json`).
 

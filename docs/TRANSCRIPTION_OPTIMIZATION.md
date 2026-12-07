@@ -1,5 +1,7 @@
 # Transcription Pipeline Optimization
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 ## Architecture Overview
 
 OpenTranscribe uses a custom transcription pipeline (`backend/app/transcription/`) that bypasses WhisperX for the default path, using faster-whisper's `BatchedInferencePipeline` with native word timestamps + PyAnnote v4 diarization directly.
@@ -238,7 +240,7 @@ The breakthrough was discovering that faster-whisper 1.2.1's `BatchedInferencePi
 
 The transcription pipeline produces both coarse VAD-chunked segments AND fine-grained subsegments for the same time ranges due to batched inference chunking.
 
-The dedup module (`backend/app/utils/segment_dedup.py`) handles this:
+The dedup module (`segment_dedup.py`) handles this:
 1. NLTK punkt sentence splitting (replicates what alignment implicitly provided)
 2. Containment detection — removes coarse "parent" segments covered by finer children
 3. Exact text duplicate removal
@@ -249,7 +251,7 @@ Performance: <0.2s for 3000+ segments (vectorized numpy). Quality: 99.5% match t
 ### Fast Speaker Assignment
 
 The original WhisperX `assign_word_speakers()` used O(n) linear scan per word. Our replacement
-(`backend/app/transcription/speaker_assigner.py`, formerly `backend/app/utils/fast_speaker_assignment.py`
+(`backend/app/transcription/speaker_assigner.py`, formerly `fast_speaker_assignment.py`
 — an interval-tree version measured below; since replaced with a fully vectorized numpy
 implementation) computes speaker assignment via numpy broadcasting instead of a per-word loop.
 
@@ -260,7 +262,7 @@ implementation) computes speaker assignment via numpy broadcasting instead of a 
 
 ### Warm Model Caching
 
-The `ModelManager` singleton (`backend/app/transcription/model_manager.py`) keeps models loaded between Celery tasks. Since the GPU worker has concurrency=1, only one task runs at a time — safe for singleton model state.
+The `ModelManager` singleton (`model_manager.py`) keeps models loaded between Celery tasks. Since the GPU worker has concurrency=1, only one task runs at a time — safe for singleton model state.
 
 | Scenario | Model Loading Overhead |
 |----------|----------------------|
@@ -316,12 +318,12 @@ These parameters affect transcription speed. Relevant for both native and whispe
 
 | File | Purpose |
 |------|---------|
-| `backend/app/transcription/pipeline.py` | Main orchestrator |
-| `backend/app/transcription/transcriber.py` | BatchedInferencePipeline + word_timestamps |
-| `backend/app/transcription/diarizer.py` | PyAnnote v4 direct |
-| `backend/app/transcription/model_manager.py` | Warm model caching singleton |
+| `pipeline.py` | Main orchestrator |
+| `transcriber.py` | BatchedInferencePipeline + word_timestamps |
+| `diarizer.py` | PyAnnote v4 direct |
+| `model_manager.py` | Warm model caching singleton |
 | `backend/app/transcription/config.py` | Configuration from env + hardware |
-| `backend/app/transcription/audio.py` | Audio loading (decode_audio) |
+| `audio.py` | Audio loading (decode_audio) |
 | `backend/app/transcription/speaker_assigner.py` | Vectorized numpy speaker assignment |
 
 ### Shared Utilities
@@ -329,9 +331,9 @@ These parameters affect transcription speed. Relevant for both native and whispe
 | File | Purpose |
 |------|---------|
 | `backend/app/transcription/speaker_assigner.py` | Vectorized numpy speaker assignment (~13x faster) |
-| `backend/app/utils/segment_dedup.py` | Vectorized segment dedup + sentence splitting |
-| `backend/app/utils/hardware_detection.py` | GPU detection, batch_size, compute_type |
-| `backend/app/utils/vram_profiler.py` | Per-step VRAM and timing profiler |
+| `segment_dedup.py` | Vectorized segment dedup + sentence splitting |
+| `hardware_detection.py` | GPU detection, batch_size, compute_type |
+| `vram_profiler.py` | Per-step VRAM and timing profiler |
 
 ### WhisperX Fallback (Legacy, Removed)
 
@@ -339,10 +341,10 @@ The following files were part of the legacy WhisperX fallback pipeline and have 
 
 | File | Purpose | Status |
 |------|---------|--------|
-| `backend/app/tasks/transcription/whisperx_service.py` | Legacy WhisperX pipeline | Removed |
-| `backend/app/utils/pyannote_compat.py` | PyAnnote v4 monkey-patching for WhisperX | Removed |
-| `backend/app/utils/batched_alignment.py` | Batched wav2vec2 alignment | Removed |
-| `backend/app/tasks/transcription/parallel_pipeline.py` | Parallel alignment+diarization | Removed |
+| `whisperx_service.py` | Legacy WhisperX pipeline | Removed |
+| `pyannote_compat.py` | PyAnnote v4 monkey-patching for WhisperX | Removed |
+| `batched_alignment.py` | Batched wav2vec2 alignment | Removed |
+| `parallel_pipeline.py` | Parallel alignment+diarization | Removed |
 
 ### Benchmarking Tools
 

@@ -1,5 +1,7 @@
 # Whisper Timestamp Drift Research & OpenTranscribe Pipeline Defense
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 ## Executive Summary
 
 This document analyzes the well-documented timestamp drift problem in OpenAI Whisper's long-form transcription, evaluates the concerns raised in the WhisperX research paper (arXiv:2303.00747), and demonstrates how OpenTranscribe's native pipeline **mitigates every identified issue** while achieving 2-3x faster processing than the WhisperX-recommended approach — without sacrificing speaker assignment accuracy.
@@ -317,19 +319,19 @@ All benchmarks: Joe Rogan Experience #2404 (3.3 hours, 11,893s), NVIDIA RTX A600
 **Status**: IMPLEMENTED
 **Description**: faster-whisper returns a `probability` field for each word (the decoder's confidence). Words with very low probability (<0.3) often have unreliable cross-attention DTW timestamps. Rather than trusting these, OpenTranscribe interpolates their timestamps from the nearest high-confidence neighbors, distributing time evenly across low-confidence runs.
 **Implementation**: `_interpolate_low_confidence_words()` in `transcriber.py` runs after word extraction and monotonicity validation. Identifies runs of consecutive low-confidence words, anchors to reliable neighbor timestamps, and distributes time evenly.
-**Files**: `backend/app/transcription/transcriber.py`
+**Files**: `transcriber.py`
 
 #### 2. Silero VAD Parameter Tuning
 **Status**: IMPLEMENTED
 **Description**: Silero VAD parameters are now fully user-configurable via the Settings UI (Settings → Transcription → Accuracy & Cleanup → Voice activity detection). Users can tune `threshold`, `min_silence_duration_ms`, `min_speech_duration_ms`, and `speech_pad_ms` for specific audio types (noisy recordings, fast dialogue, lecture-style monologues).
 **Implementation**: Parameters stored per-user in the `user_setting` table, loaded at transcription time, passed through `TranscriptionConfig` to `BatchedInferencePipeline.transcribe()`. Environment variables provide system-wide defaults.
-**Files**: `backend/app/transcription/config.py`, `backend/app/transcription/transcriber.py`, `backend/app/api/endpoints/user_settings.py`, `frontend/src/components/settings/TranscriptionAccuracySettings.svelte`
+**Files**: `backend/app/transcription/config.py`, `transcriber.py`, `backend/app/api/endpoints/user_settings.py`, `frontend/src/components/settings/TranscriptionAccuracySettings.svelte`
 
 #### 3. Timestamp Sanity Validation
 **Status**: IMPLEMENTED
 **Description**: Word timestamps are validated for monotonicity (each word starts at or after the previous word ends), segment boundary containment (no word exceeds its segment), minimum duration (10ms floor), and maximum plausible duration (5s cap for a single word). This runs in the transcriber immediately after word extraction, before any downstream processing.
 **Implementation**: `_validate_word_timestamps()` in `transcriber.py` enforces all invariants in a single in-place pass over each segment's words.
-**Files**: `backend/app/transcription/transcriber.py`
+**Files**: `transcriber.py`
 
 ### Medium Priority
 
@@ -347,7 +349,7 @@ All benchmarks: Joe Rogan Experience #2404 (3.3 hours, 11,893s), NVIDIA RTX A600
 **Status**: Hardware-detected only
 **Description**: Current batch size is set once based on GPU VRAM. For very long audio (3+ hours), dynamically adjusting batch size based on segment count and available memory could optimize throughput.
 **Implementation**: Monitor VRAM during transcription and adjust mid-pipeline if possible.
-**Files**: `backend/app/utils/hardware_detection.py`, `backend/app/transcription/transcriber.py`
+**Files**: `hardware_detection.py`, `transcriber.py`
 
 ### Low Priority
 
@@ -414,14 +416,14 @@ Final transcript: segments with text, start, end, speaker, words[{word, start, e
 
 | File | Role in Drift Mitigation |
 |------|--------------------------|
-| `backend/app/transcription/transcriber.py` | Batched inference with `word_timestamps=True` and `vad_filter=True` — eliminates sequential drift. Includes word timestamp validation (monotonicity, duration caps) and low-confidence interpolation. |
-| `backend/app/transcription/audio.py` | `decode_audio()` — converts all formats to raw PCM, eliminating encoding drift |
-| `backend/app/transcription/diarizer.py` | PyAnnote v4 direct — independent speaker timeline, no dependency on Whisper timestamps |
-| `backend/app/transcription/pipeline.py` | Orchestrates pipeline — sequential VRAM mode releases transcriber before diarizer |
+| `transcriber.py` | Batched inference with `word_timestamps=True` and `vad_filter=True` — eliminates sequential drift. Includes word timestamp validation (monotonicity, duration caps) and low-confidence interpolation. |
+| `audio.py` | `decode_audio()` — converts all formats to raw PCM, eliminating encoding drift |
+| `diarizer.py` | PyAnnote v4 direct — independent speaker timeline, no dependency on Whisper timestamps |
+| `pipeline.py` | Orchestrates pipeline — sequential VRAM mode releases transcriber before diarizer |
 | `backend/app/transcription/config.py` | Configuration with hardware-detected defaults and user-configurable VAD/accuracy params |
 | `backend/app/transcription/speaker_assigner.py` | Delegates to WhisperX 3.8.1's `assign_word_speakers()` for pandas vectorized speaker assignment |
-| `backend/app/transcription/model_manager.py` | Warm model caching — eliminates repeated model loading overhead |
-| `backend/app/utils/segment_dedup.py` | Sentence splitting + dedup — replaces what wav2vec2 alignment provided |
+| `model_manager.py` | Warm model caching — eliminates repeated model loading overhead |
+| `segment_dedup.py` | Sentence splitting + dedup — replaces what wav2vec2 alignment provided |
 
 ---
 

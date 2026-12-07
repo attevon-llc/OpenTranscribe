@@ -1,5 +1,7 @@
 # PyAnnote ONNX Pre-Conversion Guide
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 ## Overview
 
 PyAnnote models are converted to ONNX format **once and cached** for production use. There is **zero runtime conversion overhead** — models are loaded directly from disk.
@@ -16,7 +18,7 @@ pipeline._setup_onnx_cpu(quantize=True)     # Exports + quantizes
 ✅ **Do this** (pre-cached):
 ```python
 # Fast: uses cached models
-python scripts/preconvert-onnx-models.py  # Run ONCE (~30s)
+python preconvert-onnx-models.py  # Run ONCE (~30s)
 # ... then always uses cached models (~100ms load)
 ```
 
@@ -30,13 +32,13 @@ pip install onnx onnxruntime
 ### 2. Run Pre-Conversion (One-Time)
 ```bash
 # Convert and cache models in default location (./models)
-python scripts/preconvert-onnx-models.py
+python preconvert-onnx-models.py
 
 # Or specify custom cache directory
-python scripts/preconvert-onnx-models.py --cache-dir /path/to/models
+python preconvert-onnx-models.py --cache-dir /path/to/models
 
 # Skip INT8 quantization (if disk space is critical)
-python scripts/preconvert-onnx-models.py --no-quantize
+python preconvert-onnx-models.py --no-quantize
 ```
 
 **Output**:
@@ -105,12 +107,12 @@ The benchmark script automatically detects cached models:
 
 ```bash
 # Uses cached ONNX models (fast)
-python scripts/benchmark-pyannote-direct.py --variant optimized_cpu
+python benchmark-pyannote-direct.py --variant optimized_cpu
 
 # Error if models not pre-converted:
 # FileNotFoundError: ONNX models not found in ./models/onnx.
 # Please pre-convert models once using:
-#   python scripts/preconvert-onnx-models.py --cache-dir ./models
+#   python preconvert-onnx-models.py --cache-dir ./models
 ```
 
 ## Deployment
@@ -119,7 +121,7 @@ python scripts/benchmark-pyannote-direct.py --variant optimized_cpu
 
 ```bash
 # Run once after cloning repo
-python scripts/preconvert-onnx-models.py
+python preconvert-onnx-models.py
 
 # Verify
 ls -lh models/onnx/
@@ -136,7 +138,7 @@ Add to your Dockerfile or setup script:
 RUN pip install onnx onnxruntime
 
 # Pre-convert models (one-time, baked into image)
-RUN python scripts/preconvert-onnx-models.py
+RUN python preconvert-onnx-models.py
 
 # Models are now cached in the image
 ```
@@ -145,7 +147,7 @@ Or in GitHub Actions:
 
 ```yaml
 - name: Pre-convert ONNX models
-  run: python scripts/preconvert-onnx-models.py
+  run: python preconvert-onnx-models.py
 ```
 
 ### Hosting Pre-Built Models
@@ -179,17 +181,17 @@ export MODEL_CACHE_DIR=./models
 
 # Custom location
 export MODEL_CACHE_DIR=/var/cache/opentranscribe/models
-python scripts/preconvert-onnx-models.py --cache-dir $MODEL_CACHE_DIR
+python preconvert-onnx-models.py --cache-dir $MODEL_CACHE_DIR
 ```
 
 ### Quantization Options
 
 ```bash
 # Enable INT8 quantization (recommended, 73% smaller)
-python scripts/preconvert-onnx-models.py --quantize
+python preconvert-onnx-models.py --quantize
 
 # Disable quantization (if disk space unlimited)
-python scripts/preconvert-onnx-models.py --no-quantize
+python preconvert-onnx-models.py --no-quantize
 ```
 
 ## Performance
@@ -221,7 +223,7 @@ FileNotFoundError: ONNX models not found in ./models/onnx.
 
 **Solution**: Run pre-conversion once:
 ```bash
-python scripts/preconvert-onnx-models.py
+python preconvert-onnx-models.py
 ```
 
 ### "onnxruntime not installed"
@@ -245,7 +247,7 @@ AssertionError: Expected shape (1, 21, 1501), got (1, 21, 1500)
 
 **Solution**: Re-run pre-conversion:
 ```bash
-python scripts/preconvert-onnx-models.py
+python preconvert-onnx-models.py
 ```
 
 ## Architecture Decision
@@ -261,16 +263,16 @@ Pre-conversion is **production-ready**: models are deterministic, cached, and ze
 
 ## Related Files
 
-- `scripts/preconvert-onnx-models.py` — Pre-conversion script
+- `preconvert-onnx-models.py` — Pre-conversion script
 - `/mnt/nvm/repos/pyannote-audio-fork/src/pyannote/audio/pipelines/speaker_diarization.py` — Updated `_setup_onnx_cpu()` (loads cached only)
-- `scripts/benchmark-pyannote-direct.py` — Benchmark script (uses cached models)
+- `benchmark-pyannote-direct.py` — Benchmark script (uses cached models)
 - `docs/GPU_OPTIMIZATION_RESULTS.md` — Full optimization results
 
 ## Next Steps
 
 1. **Run pre-conversion** (one-time):
    ```bash
-   python scripts/preconvert-onnx-models.py
+   python preconvert-onnx-models.py
    ```
 
 2. **Verify cached models**:

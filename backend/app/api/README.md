@@ -196,7 +196,7 @@ Also `GET /user-settings/transcription/system-defaults`, `/download/system-defau
 
 ### ASR, LLM and Prompts
 ```
-/asr-settings                      # Provider configs, set-active/clear-active, /providers, /local-model/{active,set,restart}, /local-models
+/asr-settings                      # Provider configs, set-active/clear-active, /providers, /local-model/{active,set}, /local-models
 /admin/asr-providers               # Cloud ASR provider policy (super_admin)
 /admin/local-models                # Local Whisper model library (super_admin)
 /llm-settings, /llm                # Per-user LLM configuration, provider status, connection test

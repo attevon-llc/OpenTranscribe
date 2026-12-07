@@ -70,7 +70,7 @@ On the local GPU path, the pipeline loads models sequentially to minimize peak V
 5. Run diarization
 6. Release diarization model
 
-Loading one model at a time keeps the transcription and diarization working sets from peaking together; the measured diarization peaks are in the patch table below, and the GPU admission budget (`backend/app/transcription/vram_budget.py`) decides how many GPU stages may run at once. The `ModelManager` singleton caches loaded models between Celery tasks (since the GPU worker has `concurrency=1`), saving ~15 seconds of model loading overhead per file.
+Loading one model at a time keeps the transcription and diarization working sets from peaking together; the measured diarization peaks are in the patch table below, and the engine's admission budget (`engine/crates/ot-engine-core/src/admission.rs`, sized per GPU in `engine/config/profiles/`) decides how much audio may be in flight at once. The engine keeps its models resident between jobs, so no per-file model loading is paid.
 
 ## 273x Faster Speaker Assignment (Upstream WhisperX PR)
 
@@ -166,12 +166,12 @@ Combined testing of Patches 1 and 2 on an RTX A6000 (the VRAM figures are device
 
 **Result Accuracy**: Speaker counts identical in all cases. Small segment count differences (2 of 5 files) are due to PyAnnote's inherent non-determinism in VBx clustering, not the patches.
 
-The batch-size settings are in `backend/app/transcription/diarizer.py` (`_configure_embedding_batch_size`, `_configure_segmentation_batch_size`).
+The patches and their batch-size settings belong to the v0.7.x Python pyannote path, which v0.8.0 replaced with the Rust diarizer (`engine/crates/ot-engine-diar`).
 Further ideas such as pinned-memory transfers and DataLoader prefetching are not implemented.
 
 ## Warm Model Caching
 
-The `ModelManager` singleton (`backend/app/transcription/model_manager.py`) keeps AI models loaded in GPU memory between Celery tasks. Since the GPU worker runs with `concurrency=1`, only one task uses the GPU at a time -- safe for singleton model state.
+The engine process keeps AI models loaded in GPU memory between jobs (it replaced the v0.7.x Python `ModelManager` singleton), so only the first job after a start pays the load.
 
 | Scenario | Model Loading Overhead (2,500 files) |
 |----------|--------------------------------------|
@@ -182,14 +182,13 @@ For batch imports, this saves approximately 10 hours of idle GPU time spent load
 
 ## Hardware Auto-Detection
 
-OpenTranscribe automatically detects GPU capabilities and configures optimal settings via `backend/app/utils/hardware_detection.py`:
+The engine selects its settings from the GPU profile in `engine/config/profiles/` (kernel tier, VRAM budget, headroom) on top of `engine/config/defaults.toml`:
 
 | Parameter | How It Is Set |
 |-----------|---------------|
-| `batch_size` | Based on GPU VRAM (8-32 range) |
-| `compute_type` | Based on CUDA compute capability |
-| `beam_size` | Default 5 (configurable) |
-| `segmentation_batch_size` | Based on VRAM (8-32 range) |
+| Kernel tier | Based on CUDA compute capability (`sm75` to `sm120`) |
+| VRAM budget and headroom | Per-GPU profile |
+| Batch classes | Per-model `batching` tables in `defaults.toml` |
 
 No manual tuning required for most deployments. See the [Performance Tuning](../operations/performance-tuning.md) guide for manual overrides.
 

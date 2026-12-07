@@ -1,5 +1,7 @@
 # GPU Pipeline Optimization Plan
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 **Discovered:** 2026-04-26 during upload-speed A/B benchmark
 **Updated:** 2026-04-26 — expanded after pipeline architecture review
 **Status:** Documented — not yet implemented
@@ -255,9 +257,9 @@ savings, model by model — the same question Phase A answered for diarization.
 
 ### Agent-Runnable Diagnostic Script
 
-**Create:** `backend/app/scripts/whisper_batch_diag.py`
+**Create:** `whisper_batch_diag.py`
 
-Modeled after `backend/app/scripts/diarization_diag.py`.
+Modeled after `diarization_diag.py`.
 
 **Run inside the celery-worker container:**
 ```bash
@@ -407,8 +409,8 @@ def _resolve_batch_size_for_model(model_name: str, available_vram_mb: int) -> in
 
 | File | Change |
 |------|--------|
-| `backend/app/scripts/whisper_batch_diag.py` | NEW — diagnostic script (see above) |
-| `backend/app/utils/hardware_detection.py:119` | Update `_get_optimal_batch_size()` with validated VRAM budgets |
+| `whisper_batch_diag.py` | NEW — diagnostic script (see above) |
+| `hardware_detection.py:119` | Update `_get_optimal_batch_size()` with validated VRAM budgets |
 | `backend/app/transcription/config.py:80` | Rename env var from `BATCH_SIZE` to `WHISPER_BATCH_SIZE` (keep `BATCH_SIZE` alias for back-compat) |
 | `backend/app/core/config.py:414` | Add `WHISPER_BATCH_SIZE` field alongside existing `BATCH_SIZE` |
 | `.env.example` | Add `WHISPER_BATCH_SIZE=auto` with GPU-target comments |

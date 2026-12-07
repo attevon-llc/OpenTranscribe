@@ -1,5 +1,7 @@
 # PyAnnote Optimization Project -- Completion Summary
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 ## Status
 - **GPU Optimization (CUDA)**: COMPLETE (1.28x speedup, 66% VRAM reduction)
 - **MPS Optimization (Apple Silicon)**: COMPLETE (1.17x speedup, native FFT)
@@ -120,10 +122,10 @@ VBx agglomerative clustering is CPU-bound and scales with speaker count. For the
 ### Benchmark & Documentation
 | File | Purpose |
 |------|---------|
-| `scripts/benchmark-diarization.py` | 5-file CUDA benchmark suite |
-| `scripts/benchmark-pyannote-mps.py` | MPS benchmark script |
-| `scripts/benchmark-thorough.py` | Multi-run statistical benchmark with RAM/GPU tracking |
-| `scripts/profile-mps-ops.py` | MPS operation cost profiler |
+| `benchmark-diarization.py` | 5-file CUDA benchmark suite |
+| `benchmark-pyannote-mps.py` | MPS benchmark script |
+| `benchmark-thorough.py` | Multi-run statistical benchmark with RAM/GPU tracking |
+| `profile-mps-ops.py` | MPS operation cost profiler |
 | `docs/upstream-patches/PR_DRAFT.md` | Full upstream PR draft with all benchmarks |
 | `docs/upstream-patches/README.md` | Patch application guide |
 | `docs/GPU_OPTIMIZATION_RESULTS.md` | Detailed CUDA findings |

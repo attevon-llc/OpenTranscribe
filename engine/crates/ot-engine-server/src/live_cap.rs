@@ -71,3 +71,63 @@ impl SessionAdmission for CardCap {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use ot_engine_config::{LoadInputs, MapEnv};
+    use ot_engine_gpu::fake::FakeProbe;
+    use ot_engine_gpu::{EvictingGovernor, VramBudget};
+
+    use super::*;
+
+    const GIB: u64 = 1024 * MIB;
+
+    /// The shipped `[live]` section with one slot of each kind.
+    fn live(stream_vram_mb: u64) -> LiveConfig {
+        let mut live = ot_engine_config::load(&LoadInputs {
+            operator_file: None,
+            env: &MapEnv::default(),
+            gpu: None,
+        })
+        .unwrap()
+        .config
+        .live;
+        live.max_streams = 1;
+        live.max_redecode_sessions.parakeet = 1;
+        live.max_redecode_sessions.whisper = 1;
+        live.stream_vram_mb = stream_vram_mb;
+        live
+    }
+
+    /// A governor with `usable_mb` of budget (no headroom) over a card with room to spare.
+    fn governor(usable_mb: u64) -> Arc<dyn Governor> {
+        let budget = VramBudget {
+            vram_budget_mb: usable_mb,
+            headroom_mb: 0,
+            reserved_external_mb: 0,
+            pcm_arena_mb: 0,
+        };
+        let probe = Arc::new(FakeProbe::new(64 * GIB, 64 * GIB));
+        Arc::new(EvictingGovernor::new(budget, probe).unwrap())
+    }
+
+    #[test]
+    fn the_cap_is_the_sum_of_the_slots_of_every_engine_kind_and_says_why_it_refuses() {
+        let cap = CardCap::new(&live(15), &governor(1_000));
+        let held: Vec<_> = (0..3).map(|_| cap.admit().unwrap()).collect();
+        assert!(matches!(cap.admit(), Err(BusyReason::LiveSlots)));
+        drop(held);
+        assert!(
+            cap.admit().is_ok(),
+            "a session that ended gave its slot back"
+        );
+    }
+
+    #[test]
+    fn a_session_the_card_cannot_hold_is_refused_for_its_memory() {
+        // Three slots, but the budget holds one session of 40 MiB.
+        let cap = CardCap::new(&live(40), &governor(50));
+        let _first = cap.admit().unwrap();
+        assert!(matches!(cap.admit(), Err(BusyReason::Vram)));
+    }
+}

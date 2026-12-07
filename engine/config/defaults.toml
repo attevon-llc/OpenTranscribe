@@ -604,7 +604,8 @@ redis_password_file = ""
 [live.archive]
 # The S3-compatible store each session's audio is archived in, as live/<file_uuid>/audio.wav.
 # Empty endpoint: no archive (fail closed). SessionEnded then reports none and the browser's
-# backup is the only copy.
+# backup is the only copy. The shipped compose sets the four keys below from minio-init's scoped
+# user (write under live/ only), its credentials read from files.
 endpoint = ""
 # Bucket name.
 bucket = ""

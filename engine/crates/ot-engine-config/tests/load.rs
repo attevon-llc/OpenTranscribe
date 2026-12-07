@@ -119,6 +119,30 @@ fn env_override_parses_nested_keys() {
     assert_eq!(c.decode.allowed_hosts, ["a.example"]);
 }
 
+/// The shipped compose turns the live archive on with these variables, credentials as file paths
+/// (the minio-init volume), never as values: they load and validate on every profile.
+#[test]
+fn the_live_archive_is_configured_from_the_environment_with_credential_files() {
+    let env = MapEnv::new([
+        ("OT_ENGINE__LIVE__ARCHIVE__ENDPOINT", "http://minio:9000"),
+        ("OT_ENGINE__LIVE__ARCHIVE__BUCKET", "opentranscribe"),
+        (
+            "OT_ENGINE__LIVE__ARCHIVE__ACCESS_KEY_FILE",
+            "/run/ot-engine-archive/access_key",
+        ),
+        (
+            "OT_ENGINE__LIVE__ARCHIVE__SECRET_KEY_FILE",
+            "/run/ot-engine-archive/secret_key",
+        ),
+    ]);
+    let archive = load_with(None, &env).unwrap().config.live.archive;
+    assert!(archive.enabled());
+    assert_eq!(archive.bucket, "opentranscribe");
+    assert_eq!(archive.access_key_file, "/run/ot-engine-archive/access_key");
+    assert_eq!(archive.secret_key_file, "/run/ot-engine-archive/secret_key");
+    assert!(archive.allow_http, "the in-network MinIO is plain http");
+}
+
 #[test]
 fn private_networks_are_refused_unless_the_deployment_allows_them() {
     let refused = load_with(None, &MapEnv::default()).unwrap().config;

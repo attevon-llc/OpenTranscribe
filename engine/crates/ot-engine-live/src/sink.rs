@@ -69,7 +69,8 @@ impl EventSink {
     }
 
     /// [`Self::emit`] with an explicit wall time (tests).
-    pub fn emit_at(&self, event: ServerEvent, at: SessionTime, now: Instant) -> Emitted {
+    /// A `final` leaves with the speakers of its settled words (`segments::SegmentLog::label`).
+    pub fn emit_at(&self, mut event: ServerEvent, at: SessionTime, now: Instant) -> Emitted {
         let mut q = self.lock();
         if q.closed {
             return Emitted::Closed;
@@ -86,6 +87,7 @@ impl EventSink {
         if let ServerEvent::Final { words, .. } = &event {
             q.final_words += words.len() as u64;
         }
+        q.log.label(&mut event);
         q.log.record(&event);
         let seq = q.next_seq;
         q.next_seq += 1;
@@ -123,11 +125,18 @@ impl EventSink {
         (q.over_since, q.frames.len() >= HARD_LIMIT)
     }
 
-    /// The finished segments no checkpoint carried yet; they are in flight until
-    /// [`Self::ack_checkpoint`] (`segments::SegmentLog::take_checkpoint`).
+    /// The finished segments no checkpoint carried yet, at session time `now`; they are in
+    /// flight until [`Self::ack_checkpoint`] (`segments::SegmentLog::take_checkpoint`).
     #[must_use]
-    pub fn take_checkpoint(&self) -> Vec<FinalSegment> {
-        self.lock().log.take_checkpoint()
+    pub fn take_checkpoint(&self, now: SessionTime) -> Vec<FinalSegment> {
+        self.lock().log.take_checkpoint(now.seconds())
+    }
+
+    /// The session's diarizer has settled its turns up to session second `t`
+    /// (`f64::INFINITY` once it has finished): words that end by then get their speakers. A
+    /// diarizer reports `0.0` when it opens, so words wait for it from the start.
+    pub fn diarized_to(&self, t: f64) {
+        self.lock().log.diarized_to(t);
     }
 
     /// The API stored the checkpoint in flight.

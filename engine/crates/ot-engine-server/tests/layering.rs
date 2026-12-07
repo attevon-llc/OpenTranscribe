@@ -31,12 +31,16 @@ const CUDA_PREFIXES: [&str; 2] = ["cudarc", "cudakit"];
 /// clustering from ot-diart, which is pure (no model, no engine crate) and has the live crate as
 /// its one consumer; the models stay behind the live crate's `LiveDiarModels` trait, which the
 /// server implements over the speakrs runner, so the live crate still names no GPU crate.
+/// L4-WS: a live word gets its speaker by the batch assembly's overlap rule (plan section 9.3,
+/// "no second assignment rule"), so the live crate uses ot-engine-assemble, which is pure (no
+/// engine crate, no I/O).
 const LIVE_DEPS: &[&str] = &[
     "ot-engine-core",
     "ot-engine-asr",
     "ot-engine-audio",
     "ot-engine-vad",
     "ot-diart",
+    "ot-engine-assemble",
 ];
 
 /// workspace crate -> the workspace crates it may depend on. `None` means "any" (the binary).

@@ -3051,6 +3051,7 @@ dependencies = [
  "object_store",
  "ot-diart",
  "ot-engine-asr",
+ "ot-engine-assemble",
  "ot-engine-audio",
  "ot-engine-core",
  "ot-engine-gpu",

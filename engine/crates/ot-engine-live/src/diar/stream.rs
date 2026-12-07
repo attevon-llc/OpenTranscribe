@@ -71,6 +71,9 @@ pub(super) struct Stream {
     ring: Arc<PcmRing>,
     /// The next window to run.
     next: u64,
+    /// End of the newest region diart answered for, diarizer seconds: its output up to here
+    /// never changes (consecutive ticks tile the time axis).
+    settled: f64,
 }
 
 impl Stream {
@@ -82,6 +85,7 @@ impl Stream {
             labels: Labeller::new(),
             ring,
             next: 0,
+            settled: 0.0,
         }
     }
 
@@ -126,6 +130,7 @@ impl Stream {
         self.next = k + 1;
         let start = seconds(k * self.geometry.step);
         let tick = self.diart.step(start, seg, emb)?;
+        self.settled = self.settled.max(tick.region.end);
         Ok(self.events(&tick))
     }
 
@@ -150,6 +155,11 @@ impl Stream {
                 .checked_sub(1)
                 .map_or(0, |k| self.geometry.end_of(k)),
         )
+    }
+
+    /// Session seconds up to which the turns sent are final.
+    pub(super) fn settled(&self) -> f64 {
+        (self.settled - self.geometry.lead_s()).max(0.0)
     }
 
     /// Every numbered speaker's running centroid, for the voiceprint matcher.

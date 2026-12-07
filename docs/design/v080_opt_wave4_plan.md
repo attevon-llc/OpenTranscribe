@@ -240,7 +240,7 @@ session) and `t` (session seconds at emission).
 |---|---|---|
 | `ready` | `session_uuid, engine, engine_reason, model, tick_ms, commit_policy: "streaming"\|"local_agreement_2"\|"none", latency_class: "low"\|"medium"\|"high", voiceprints: "ready"\|"loading"\|"off", identity_display, captions, limits{max_s,max_frame_ms,send_buffer_ms}` | sent once after `start` |
 | `partial` | `utt, rev, text, words[{w,start,end,conf}]` | the unstable tail of utterance `utt`; replaces the previous `partial` of that `utt` |
-| `final` | `utt, idx, words[{w,start,end,conf}], speaker: n\|null, eou: bool` | committed words, appended at word index `idx`. **Immutable** |
+| `final` | `utt, idx, words[{w,start,end,conf,speaker?}], speaker: n\|null, eou: bool` | committed words, appended at word index `idx`. **Immutable**. A word the diarizer has already settled carries `speaker` (the turn it overlaps most, by `ot-engine-assemble`); `speaker` of the `final` is set when every word has one. Later words omit it and take their speaker from the `turn` events (L4-WS) |
 | `turn` | `start, end, speaker, provisional: bool` | who spoke when; the client assigns speakers to words by time overlap |
 | `speaker` | `speaker, first_heard` | a new generic speaker number (the client renders "Speaker n" in its locale) |
 | `speaker_relabel` | `from, to, reason: "consolidation"\|"merge"` | the only way a number changes |

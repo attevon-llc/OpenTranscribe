@@ -1042,6 +1042,15 @@
           "type": "number",
           "format": "double"
         },
+        "speaker": {
+          "description": "Generic speaker number, on a `final` word whose time the diarizer has settled (the turn\nit overlaps most, the batch assembly's rule); absent otherwise, and then the client takes\nthe word's speaker from the `turn` events.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "start": {
           "description": "Start, session seconds.",
           "type": "number",

@@ -10,6 +10,7 @@ fn word() -> Word {
         start: 0.5,
         end: 0.75,
         conf: 0.9,
+        speaker: None,
     }
 }
 

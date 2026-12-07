@@ -542,6 +542,7 @@ mod tests {
                         start: 0.0,
                         end: 0.5,
                         conf: 0.5,
+                        speaker: None,
                     }],
                 },
                 FinalSegment {

@@ -305,6 +305,7 @@ fn wire(w: &TimedWord) -> Word {
         start: w.start,
         end: w.end,
         conf: w.conf,
+        speaker: None,
     }
 }
 

@@ -238,7 +238,9 @@ def decode_live_token(token: str, key: LiveSigningKey | None = None) -> LiveToke
     return LiveTokenClaims.from_payload(decoded.claims)
 
 
-def verify_live_token_for_control(db: Session, token: str, engine_id: str) -> LiveTokenClaims:
+def verify_live_token_for_control(
+    db: Session, token: str, engine_id: str, states: tuple[str, ...] = CONTROL_STATES
+) -> LiveTokenClaims:
     """What a ``LiveControl`` call must prove (plan section 3.3, "Presenting the token").
 
     Checks the signature, ``aud`` and ``typ``, that ``sid`` names a session in state ``minted``,
@@ -250,6 +252,8 @@ def verify_live_token_for_control(db: Session, token: str, engine_id: str) -> Li
         db: A session for the one state lookup.
         token: The compact JWS the engine received from the browser.
         engine_id: The caller's engine id.
+        states: The session states that count as alive; a call that is idempotent after the
+            session ended (``SessionEnded``) adds ``ended``.
 
     Raises:
         LiveTokenError: Any check failed. Callers answer one status for all of them.
@@ -257,7 +261,7 @@ def verify_live_token_for_control(db: Session, token: str, engine_id: str) -> Li
     claims = decode_live_token(token)
     if claims.eng != engine_id:
         raise LiveTokenError("live token rejected")
-    row = session_queries.get_session_by_uuid_in_states(db, claims.sid, CONTROL_STATES)
+    row = session_queries.get_session_by_uuid_in_states(db, claims.sid, states)
     if row is None or row.engine_id != engine_id:
         raise LiveTokenError("live token rejected")
     return claims

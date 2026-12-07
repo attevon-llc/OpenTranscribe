@@ -823,7 +823,7 @@ describe('per-file transcription choices from the upload wizard', () => {
       [new File(['a'], 'a.mp3'), new File(['b'], 'b.mp3')],
       undefined,
       undefined,
-      { whisperModel: 'base', skipSummary: true, minSpeakers: 2 }
+      { whisperModel: 'base', skipSummary: true }
     );
     await vi.waitFor(() =>
       expect(ids.every((id) => uploadService.getUpload(id)?.status === 'completed')).toBe(true)
@@ -834,7 +834,7 @@ describe('per-file transcription choices from the upload wizard', () => {
     for (const call of prepares) expect(call[1]).toMatchObject({ whisper_model: 'base' });
     const completes = mockAxiosInstance.post.mock.calls.filter((c) => c[0] === '/files/complete');
     for (const call of completes) {
-      expect(call[1]).toMatchObject({ skip_summary: true, min_speakers: 2 });
+      expect(call[1]).toMatchObject({ skip_summary: true });
     }
   });
 
@@ -847,15 +847,15 @@ describe('per-file transcription choices from the upload wizard', () => {
       'extracted.opus',
       extractedAudioMetadata(),
       90,
-      { whisperModel: 'base', skipSummary: true, numSpeakers: 3 }
+      { whisperModel: 'base', skipSummary: true }
     );
     await vi.waitFor(() => expect(uploadService.getUpload(id)?.status).toBe('completed'));
 
     expect(lastCall('/files/prepare')).toMatchObject({ whisper_model: 'base' });
-    expect(lastCall('/files/complete')).toMatchObject({ skip_summary: true, num_speakers: 3 });
+    expect(lastCall('/files/complete')).toMatchObject({ skip_summary: true });
   });
 
-  it('keeps the speaker range on the extracted-audio legacy fallback, as headers (#1201)', async () => {
+  it('keeps the choices on the extracted-audio legacy fallback, as headers (#1201)', async () => {
     // Prepare succeeds, the presigned PUT fails, so the body goes through POST /files. The
     // main-file fallback always sent these headers; the extracted-audio one dropped them.
     mockAxiosInstance.post.mockResolvedValueOnce(prepared()).mockResolvedValueOnce({ data: {} });
@@ -866,42 +866,37 @@ describe('per-file transcription choices from the upload wizard', () => {
       'extracted.opus',
       extractedAudioMetadata(),
       90,
-      { whisperModel: 'base', skipSummary: true, minSpeakers: 2, maxSpeakers: 6, numSpeakers: 4 }
+      { whisperModel: 'base', skipSummary: true }
     );
     await vi.waitFor(() => expect(uploadService.getUpload(id)?.status).toBe('completed'));
 
     const legacy = mockAxiosInstance.post.mock.calls.find((c) => c[0] === '/files');
     expect(legacy?.[2]?.headers).toMatchObject({
       'X-File-ID': 'file-uuid-1',
-      'X-Min-Speakers': '2',
-      'X-Max-Speakers': '6',
-      'X-Num-Speakers': '4',
       'X-Skip-Summary': 'true',
     });
+    expect(Object.keys(legacy?.[2]?.headers ?? {}).filter((k) => /speakers/i.test(k))).toEqual([]);
   });
 
-  it('sends the speaker range and model for a recording on /files/complete and /files/prepare (#1201)', async () => {
+  it('sends the model for a recording on /files/complete and /files/prepare and no speaker-count key (#1201)', async () => {
     mockAxiosInstance.post.mockResolvedValueOnce(prepared());
     mockAxiosDefault.put.mockResolvedValueOnce({ headers: { etag: '"x"' } });
 
     const id = uploadService.addUpload('recording', new Blob(['a']), 'rec.webm', {
-      minSpeakers: 3,
-      maxSpeakers: 5,
       whisperModel: 'base',
     });
     await vi.waitFor(() => expect(uploadService.getUpload(id)?.status).toBe('completed'));
 
     expect(lastCall('/files/prepare')).toMatchObject({ whisper_model: 'base' });
-    expect(lastCall('/files/complete')).toMatchObject({ min_speakers: 3, max_speakers: 5 });
+    for (const path of ['/files/prepare', '/files/complete']) {
+      expect(Object.keys(lastCall(path)).filter((k) => /speakers/i.test(k))).toEqual([]);
+    }
   });
 
-  it('sends the speaker range and model when importing a URL (#1201)', async () => {
+  it('sends the model and no speaker-count key when importing a URL (#1201)', async () => {
     mockAxiosInstance.post.mockResolvedValueOnce({ data: { uuid: 'url-file' } });
 
     const id = uploadService.addUpload('url', 'https://example.com/v', undefined, {
-      minSpeakers: 3,
-      maxSpeakers: 5,
-      numSpeakers: null,
       whisperModel: 'base',
       skipSummary: true,
     });
@@ -909,12 +904,12 @@ describe('per-file transcription choices from the upload wizard', () => {
 
     expect(lastCall('/files/process-url')).toMatchObject({
       url: 'https://example.com/v',
-      min_speakers: 3,
-      max_speakers: 5,
       whisper_model: 'base',
       skip_summary: true,
     });
-    expect(lastCall('/files/process-url').num_speakers).toBeUndefined();
+    expect(Object.keys(lastCall('/files/process-url')).filter((k) => /speakers/i.test(k))).toEqual(
+      []
+    );
   });
 
   it('keeps the summary opt-out on the legacy multipart fallback, as a header', async () => {

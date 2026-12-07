@@ -30,7 +30,6 @@ const provider = (id: string, extra: Record<string, unknown> = {}) => ({
   name: id,
   requires_api_key: id !== 'local',
   supports_diarization: false,
-  speaker_count_hints: [],
   timestamp_granularity: 'none',
   status: 'tested',
   models: [{ id: `${id}-m`, name: `${id}-m`, display_name: `${id}-m` }],

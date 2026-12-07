@@ -19,7 +19,7 @@ export interface ChangeMessage {
 
 // Standing facts about the engine or the deployment, true before and after any provider
 // change; reporting them on every switch would be noise.
-const STANDING: ReadonlySet<string> = new Set(['speaker_hints_ignored', 'source_locked']);
+const STANDING: ReadonlySet<string> = new Set(['source_locked']);
 
 const ORDER: Record<PipelineSeverity, number> = { error: 0, warning: 1, info: 2 };
 

@@ -90,10 +90,6 @@
     gap: var(--space-4);
   }
 
-  .tx-form .speaker-range-row {
-    flex-direction: column;
-  }
-
   .tx-form .button-row {
     flex-direction: column;
   }

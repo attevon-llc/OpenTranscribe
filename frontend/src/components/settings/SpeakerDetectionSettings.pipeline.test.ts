@@ -47,9 +47,6 @@ import { capabilities, resetCapabilities } from '$stores/capabilities';
 import { fullLocalView, liteCloudView } from '$lib/settings/pipelineViewFixtures';
 
 const SETTINGS = {
-  min_speakers: 1,
-  max_speakers: 20,
-  speaker_prompt_behavior: 'always_prompt',
   diarization_source: 'provider',
   diarization_asr_config_uuid: null,
 };
@@ -59,7 +56,6 @@ const PROVIDERS = [
     id: 'deepgram',
     display_name: 'Deepgram',
     supports_diarization: true,
-    speaker_count_hints: [],
     timestamp_granularity: 'word',
     models: [{ id: 'nova-3', display_name: 'Nova 3' }],
   },
@@ -67,7 +63,6 @@ const PROVIDERS = [
     id: 'openai',
     display_name: 'OpenAI',
     supports_diarization: false,
-    speaker_count_hints: [],
     timestamp_granularity: 'none',
     models: [{ id: 'gpt-4o-transcribe', display_name: 'gpt-4o-transcribe' }],
   },
@@ -83,8 +78,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS });
   api.getTranscriptionSystemDefaults.mockResolvedValue({
-    min_speakers: 1,
-    max_speakers: 20,
     diarization_source_default: 'provider',
   });
   api.updateTranscriptionSettings.mockImplementation(async (u) => ({ ...SETTINGS, ...u }));
@@ -104,7 +97,7 @@ afterEach(() => resetCapabilities());
 
 async function renderLoaded() {
   const result = render(SpeakerDetectionSettings);
-  await waitFor(() => expect(result.container.querySelector('#speaker-behavior')).not.toBeNull());
+  await waitFor(() => expect(result.container.querySelector('#diarization-source')).not.toBeNull());
   // The pipeline view and the saved configs load beside the settings.
   await waitFor(() => expect(pipelineApi.getPipelineView).toHaveBeenCalled());
   return result;
@@ -261,29 +254,5 @@ describe('the pipeline view stays in step with the form', () => {
     const { container } = await renderLoaded();
     expect(sourceSelect(container)).not.toBeNull();
     expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it('says the engine ignores the speaker range when the plan reports it', async () => {
-    const { container } = await renderLoaded();
-    await fireEvent.change(container.querySelector('#speaker-behavior') as HTMLSelectElement, {
-      target: { value: 'use_custom' },
-    });
-    await waitFor(() =>
-      expect(container.querySelector('[data-testid="hints-ignored-note"]')?.textContent).toContain(
-        'settings.pipeline.issue.speaker_hints_ignored'
-      )
-    );
-  });
-
-  it('says nothing about the range when the engine uses it', async () => {
-    const view = fullLocalView({ issues: [] });
-    view.steps[1] = { ...view.steps[1], speaker_hints: ['min', 'max'] };
-    pipelineApi.getPipelineView.mockResolvedValue(view);
-    const { container } = await renderLoaded();
-    await fireEvent.change(container.querySelector('#speaker-behavior') as HTMLSelectElement, {
-      target: { value: 'use_custom' },
-    });
-    expect(container.querySelector('#min-speakers')).not.toBeNull();
-    expect(container.querySelector('[data-testid="hints-ignored-note"]')).toBeNull();
   });
 });

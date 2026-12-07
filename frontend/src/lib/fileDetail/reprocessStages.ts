@@ -8,11 +8,6 @@
  */
 import type { Translate } from '$lib/i18n';
 import { audioTrackBodyField, type AudioStream } from '$lib/fileDetail/audioTracks';
-import {
-  speakerSubmitRange,
-  type TranscriptionSettings,
-  type TranscriptionSystemDefaults,
-} from '$lib/api/transcriptionSettings';
 
 export interface StageDefinition {
   id: string;
@@ -170,17 +165,9 @@ export function selectableStageIds(stages: StageDefinition[]): string[] {
   return stages.filter((s) => !s.disabled && s.id !== 'rediarize').map((s) => s.id);
 }
 
-/**
- * The speaker range applies to a re-diarize whichever provider transcribed the file, but to a
- * transcription re-run only with the local engine: a cloud ASR provider returns its own speakers.
- */
-export function showsSpeakerSettings(selected: Set<string>, isCloudASR: boolean): boolean {
-  return selected.has('rediarize') || (selected.has('transcription') && !isCloudASR);
-}
-
-/** The settings step carries the speaker range and the model choice. */
-export function requiresSettingsStep(selected: Set<string>, showSpeakerSettings: boolean): boolean {
-  return showSpeakerSettings || selected.has('transcription');
+/** The settings step carries the model choice, the audio track and the language. */
+export function requiresSettingsStep(selected: Set<string>): boolean {
+  return selected.has('transcription') || selected.has('rediarize');
 }
 
 export function wizardStepLabels(withSettingsStep: boolean): string[] {
@@ -189,28 +176,8 @@ export function wizardStepLabels(withSettingsStep: boolean): string[] {
     : ['reprocess.stepStages', 'reprocess.stepReview'];
 }
 
-/** A minimum above the maximum can never be satisfied. */
-export function speakerRangeConflict(min: number | null, max: number | null): boolean {
-  return min !== null && max !== null && min > max;
-}
-
-export function isReprocessValid(
-  selected: Set<string>,
-  showSpeakerSettings: boolean,
-  min: number | null,
-  max: number | null
-): boolean {
-  return selected.size > 0 && (!showSpeakerSettings || !speakerRangeConflict(min, max));
-}
-
 export interface ReprocessRequestInput {
   stages: string[];
-  showSpeakerSettings: boolean;
-  settings: TranscriptionSettings | null;
-  systemDefaults: TranscriptionSystemDefaults | null;
-  minSpeakers: number | null;
-  maxSpeakers: number | null;
-  numSpeakers: number | null;
   /** The per-file Whisper model, honoured only where the deployment lets users choose. */
   model: string | null;
   modelChoiceEnabled: boolean;
@@ -224,18 +191,6 @@ export interface ReprocessRequestInput {
 /** The request body shared by the single-file and bulk endpoints. */
 export function buildReprocessBody(input: ReprocessRequestInput): Record<string, unknown> {
   const body: Record<string, unknown> = { stages: input.stages };
-
-  if (input.showSpeakerSettings) {
-    const range = speakerSubmitRange(
-      input.settings,
-      input.systemDefaults,
-      { minSpeakers: input.minSpeakers, maxSpeakers: input.maxSpeakers },
-      input.numSpeakers
-    );
-    if (range.minSpeakers !== null) body.min_speakers = range.minSpeakers;
-    if (range.maxSpeakers !== null) body.max_speakers = range.maxSpeakers;
-    if (input.numSpeakers !== null) body.num_speakers = input.numSpeakers;
-  }
 
   if (input.model && input.modelChoiceEnabled) {
     body.whisper_model = input.model;

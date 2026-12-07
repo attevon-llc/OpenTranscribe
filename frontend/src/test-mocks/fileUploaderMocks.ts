@@ -35,26 +35,6 @@ export const asrActiveModelMock = (activeModel = 'large-v3-turbo') => ({
 /** An account with no tags yet. */
 export const tagsApiMock = () => ({ listTags: vi.fn().mockResolvedValue([]) });
 
-/** What `getTranscriptionSystemDefaults` returns: a plain two-language deployment. */
-export const TRANSCRIPTION_SYSTEM_DEFAULTS = {
-  min_speakers: 1,
-  max_speakers: 20,
-  garbage_cleanup_enabled: true,
-  garbage_cleanup_threshold: 50,
-  valid_speaker_prompt_behaviors: ['always_prompt', 'use_defaults', 'use_custom'],
-  available_source_languages: { auto: 'Auto-detect', en: 'English' },
-  available_llm_output_languages: { en: 'English' },
-  common_languages: ['auto', 'en'],
-  vad_threshold: 0.5,
-  vad_min_silence_ms: 2000,
-  vad_min_speech_ms: 250,
-  vad_speech_pad_ms: 400,
-  hallucination_silence_threshold: null,
-  repetition_penalty: 1.0,
-  diarization_source_default: 'provider',
-  valid_diarization_sources: ['provider', 'local', 'pyannote', 'off'],
-};
-
 /** Hands `files` to the wizard's file input as if the user had picked them. */
 export async function selectFiles(container: HTMLElement, files: File[]) {
   await waitFor(() => expect(container.querySelector('input[type="file"]')).not.toBeNull());

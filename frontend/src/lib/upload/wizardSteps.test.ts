@@ -7,6 +7,7 @@ import {
   withExtractionStep,
   withoutExtractionStep,
   type TranscriptionChoices,
+  visibleSteps,
 } from './wizardSteps';
 
 const video = (mb: number) => {
@@ -44,32 +45,42 @@ describe('wizard steps', () => {
     expect(shouldOfferExtraction(video(150), null)).toBe(true);
   });
 
-  it('drops speaker values the server would discard and gates consent', () => {
+  it('has no speaker-range step: the speakers step only collects consent', () => {
+    expect(defaultSteps().map((s) => s.id)).toEqual([
+      'media',
+      'tags',
+      'collections',
+      'model',
+      'speakers',
+      'review',
+    ]);
+  });
+
+  it('shows the speakers step only when speakers apply and voiceprints are on', () => {
+    const ids = (speakersApply: boolean, voiceprintsOn: boolean) =>
+      visibleSteps(defaultSteps(), { speakersApply, voiceprintsOn }).map((s) => s.id);
+    expect(ids(true, true)).toContain('speakers');
+    expect(ids(true, false)).not.toContain('speakers');
+    expect(ids(false, true)).not.toContain('speakers');
+    expect(ids(true, true)).toHaveLength(defaultSteps().length);
+  });
+
+  it('builds params with exactly the transcription keys and gates consent', () => {
     const base: TranscriptionChoices = {
-      speakerCountApplies: false,
-      transcriptionSettings: null,
-      transcriptionSystemDefaults: null,
-      minSpeakers: 2,
-      maxSpeakers: 4,
-      numSpeakers: 3,
+      speakersApply: false,
       selectedWhisperModel: 'tiny',
       skipSummary: true,
       voiceprintConsent: true,
       voiceprintsOn: true,
     };
-    expect(buildTranscriptionParams(base)).toEqual({
-      minSpeakers: null,
-      maxSpeakers: null,
-      numSpeakers: null,
-      whisperModel: 'tiny',
-      skipSummary: true,
-      voiceprintConsent: null,
-    });
-    const applies = buildTranscriptionParams({ ...base, speakerCountApplies: true });
-    expect(applies.numSpeakers).toBe(3);
-    expect(applies.voiceprintConsent).toBe('granted');
+    const off = buildTranscriptionParams(base);
+    expect(Object.keys(off).sort()).toEqual(['skipSummary', 'voiceprintConsent', 'whisperModel']);
+    expect(off).toEqual({ whisperModel: 'tiny', skipSummary: true, voiceprintConsent: null });
+    expect(buildTranscriptionParams({ ...base, speakersApply: true }).voiceprintConsent).toBe(
+      'granted'
+    );
     expect(
-      buildTranscriptionParams({ ...base, speakerCountApplies: true, voiceprintsOn: false })
+      buildTranscriptionParams({ ...base, speakersApply: true, voiceprintsOn: false })
         .voiceprintConsent
     ).toBeNull();
   });

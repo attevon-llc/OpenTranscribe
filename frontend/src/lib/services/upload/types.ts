@@ -18,9 +18,6 @@ type UploadStatus =
  * none (a recording, a watch import) sends none, and the server applies its defaults.
  */
 export interface UploadTranscriptionParams {
-  minSpeakers?: number | null;
-  maxSpeakers?: number | null;
-  numSpeakers?: number | null;
   /** `null` = the deployment's default model; sent only when the user picked one. */
   whisperModel?: string | null;
   skipSummary?: boolean;
@@ -65,10 +62,6 @@ export interface UploadItem {
   // Extraction metadata (for extracted-audio type)
   extractionMetadata?: ExtractedAudioMetadata;
   compressionRatio?: number; // Percentage for display (0-100)
-  // Speaker diarization parameters
-  minSpeakers?: number | null;
-  maxSpeakers?: number | null;
-  numSpeakers?: number | null;
   // Per-file transcription choices made in the upload wizard
   whisperModel?: string | null;
   skipSummary?: boolean;

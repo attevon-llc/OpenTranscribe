@@ -18,8 +18,6 @@ export type ASRProvider =
   | 'openai_compatible'
   | 'pyannote';
 
-/** Which speaker-count hints (min, max, exact) a provider actually passes to its vendor. */
-export type SpeakerCountHint = 'min' | 'max' | 'num';
 /** How finely the model times its text; speakers can only be assigned to timed text. */
 export type TimestampGranularity = 'word' | 'segment' | 'none';
 
@@ -55,8 +53,6 @@ interface ASRModelInfo {
   /** Present for local Whisper models — e.g. 'multilingual' or 'english' */
   language_support?: string;
   /** Present only where the model differs from its provider entry. */
-  speaker_count_hints?: SpeakerCountHint[];
-  /** Present only where the model differs from its provider entry. */
   timestamp_granularity?: TimestampGranularity;
   /** Local Whisper models: the VRAM estimate behind the English `description`. */
   vram_hint_gb?: number;
@@ -82,7 +78,6 @@ export interface ASRProviderInfo {
   /** supports_custom_url from the backend catalog */
   supports_base_url: boolean;
   supports_diarization: boolean;
-  speaker_count_hints: SpeakerCountHint[];
   timestamp_granularity: TimestampGranularity;
   supports_vocabulary: boolean;
   supports_translation: boolean;
@@ -189,7 +184,6 @@ export interface ASRModelCapabilities {
   language_support: string;
   languages: number | null;
   supports_diarization?: boolean;
-  speaker_count_hints?: SpeakerCountHint[];
   timestamp_granularity?: TimestampGranularity;
 }
 
@@ -244,7 +238,6 @@ interface RawASRModel {
   languages?: number;
   downloaded?: boolean;
   language_support?: string;
-  speaker_count_hints?: SpeakerCountHint[];
   timestamp_granularity?: TimestampGranularity;
   vram_hint_gb?: number;
   family?: LocalModelFamily;
@@ -269,7 +262,6 @@ interface RawASRProvider {
   supports_custom_url?: boolean;
   supports_base_url?: boolean;
   supports_diarization?: boolean;
-  speaker_count_hints?: SpeakerCountHint[];
   timestamp_granularity?: TimestampGranularity;
   supports_vocabulary?: boolean;
   supports_translation?: boolean;
@@ -302,7 +294,6 @@ function normalizeModel(m: RawASRModel): ASRProviderInfo['models'][number] {
     languages: m.languages,
     downloaded: m.downloaded,
     language_support: m.language_support,
-    speaker_count_hints: m.speaker_count_hints,
     timestamp_granularity: m.timestamp_granularity,
     vram_hint_gb: m.vram_hint_gb,
     family: m.family,
@@ -321,7 +312,6 @@ type ProviderCapabilities = Pick<
   | 'supports_region'
   | 'supports_base_url'
   | 'supports_diarization'
-  | 'speaker_count_hints'
   | 'timestamp_granularity'
   | 'supports_vocabulary'
   | 'supports_translation'
@@ -353,7 +343,6 @@ function providerCapabilities(p: RawASRProvider): ProviderCapabilities {
     supports_region: p.requires_region ?? p.supports_region ?? false,
     supports_base_url: p.supports_custom_url ?? p.supports_base_url ?? false,
     supports_diarization: p.supports_diarization ?? false,
-    speaker_count_hints: p.speaker_count_hints ?? [],
     // A catalog without the field cannot be assumed to time its text.
     timestamp_granularity: p.timestamp_granularity ?? 'none',
     supports_vocabulary: p.supports_vocabulary ?? false,

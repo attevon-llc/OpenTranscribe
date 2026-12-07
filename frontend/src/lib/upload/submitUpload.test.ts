@@ -67,16 +67,22 @@ describe('buildUrlPayload', () => {
       { quality: 'best' },
       { collectionIds: ['c'], tagNames: undefined },
       true,
-      { minSpeakers: 0, maxSpeakers: null, numSpeakers: undefined, whisperModel: 'tiny' }
+      { whisperModel: 'tiny', skipSummary: true }
     );
     expect(p).toEqual({
       url: 'https://x.test/v',
       quality: 'best',
       collection_ids: ['c'],
       skip_summary: true,
-      min_speakers: 0,
       whisper_model: 'tiny',
     });
+    expect(Object.keys(p).sort()).toEqual([
+      'collection_ids',
+      'quality',
+      'skip_summary',
+      'url',
+      'whisper_model',
+    ]);
   });
 });
 

@@ -141,9 +141,6 @@
                   />
                 </div>
               {/if}
-              {#if step.hintsKey}
-                <p class="hint-line" data-testid="pipeline-hints">{$t(step.hintsKey)}</p>
-              {/if}
             {/if}
 
             {#if step.issues.length > 0}
@@ -336,8 +333,7 @@
     color: var(--text-color);
   }
 
-  .step-purpose,
-  .hint-line {
+  .step-purpose {
     margin: 0;
     font-size: var(--font-size-sm);
     color: var(--text-secondary);

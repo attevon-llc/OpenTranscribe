@@ -79,9 +79,6 @@ export function buildUrlPayload(
   if (organize.collectionIds) payload.collection_ids = organize.collectionIds;
   if (organize.tagNames) payload.tag_names = organize.tagNames;
   if (skipSummary) payload.skip_summary = true;
-  if (params.minSpeakers != null) payload.min_speakers = params.minSpeakers;
-  if (params.maxSpeakers != null) payload.max_speakers = params.maxSpeakers;
-  if (params.numSpeakers != null) payload.num_speakers = params.numSpeakers;
   if (params.whisperModel) payload.whisper_model = params.whisperModel;
   return payload;
 }

@@ -8,7 +8,6 @@
 import { TIMING_KEYS } from './pipelineKeys';
 import type {
   ASRProviderInfo,
-  SpeakerCountHint,
   TimestampGranularity,
   UserASRSettingsResponse,
 } from '$lib/api/asrSettings';
@@ -16,7 +15,6 @@ import type {
 export interface ModelCapability {
   returnsSpeakers: boolean;
   timing: TimestampGranularity;
-  speakerHints: SpeakerCountHint[];
 }
 
 /** Null when the catalog does not list the provider. */
@@ -31,7 +29,6 @@ export function modelCapability(
   return {
     returnsSpeakers: model?.supports_diarization ?? provider.supports_diarization,
     timing: model?.timestamp_granularity ?? provider.timestamp_granularity,
-    speakerHints: model?.speaker_count_hints ?? provider.speaker_count_hints,
   };
 }
 

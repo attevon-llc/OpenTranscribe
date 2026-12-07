@@ -26,12 +26,11 @@ the three media-source panels (file / URL / record) and the wizard steps of the 
   re-add an inline name input. Tags still has a create-by-name row (a tag has no form modal).
   The manager UIs (`TagManagerModal`, `CollectionsPanel`) are not pickers and keep their own search
   bars; they were brought to the same style tokens, not onto this component.
-- `UploadStepSpeakers.svelte` — min/max/num speaker inputs; clamps to ≥1 and flags `min > max`.
-  **The parent drops this step (and sends no range) when speaker detection is off in the user's
-  settings or the Fast model is chosen** — the server discards the range in both cases — so the
-  Model step now comes BEFORE Speakers. Prefill and the "blank means system range under _use
-  system defaults_" rule live in `$lib/api/transcriptionSettings` (`speakerPrefill`,
-  `speakerSubmitRange`), shared with `SelectiveReprocessModal`.
+- `UploadStepSpeakers.svelte` — only the voice-identification consent checkbox; speakers are always
+  detected automatically, so there is no count or range input anywhere in the wizard.
+  **The parent drops this step (and sends no consent) when speaker detection is off in the user's
+  settings, the Fast model is chosen, or voiceprints are off for the caller**, so the Model step comes
+  BEFORE Speakers.
 - `UploadStepModel.svelte`, `UploadStepReview.svelte` — model/summary toggles and final summary. The model
   choice is `$components/PerFileModelSelect.svelte` (shared with the reprocess dialog): each option names what
   will really run (the user's saved cloud provider, else this server's model; no Fast option on lite) and
@@ -57,8 +56,7 @@ addRecording` → `$lib/services/uploadService`; the progress UI is `UploadManag
 
 - **E2E-guarded selectors owned here** (`backend/tests/e2e/test_upload.py`): `#drop-zone` (and
   `#drop-zone input[type=file]`), `.selected-file`, `.file-name`, `.file-remove` in
-  `MediaFilePanel`; `#media-url` in `MediaUrlPanel`; `#min-speakers` / `#max-speakers` in
-  `UploadStepSpeakers`. The same suite guards the parent's `.uploader-container`,
+  `MediaFilePanel`; `#media-url` in `MediaUrlPanel`. The same suite guards the parent's `.uploader-container`,
   `.step-indicator`, `.tab-navigation .tab-button`, `.message.error-msg`, and
   `.nav-btn.nav-next` / `.nav-submit` / `.nav-review-defaults`.
 - **The forward button names its destination.** On the step directly before Review it reads

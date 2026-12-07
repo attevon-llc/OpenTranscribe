@@ -337,13 +337,13 @@ describe('action delegation to uploadService', () => {
     const file = new File(['x'], 'a.mp3');
     mockUploadService.addUpload.mockReturnValue('new-id');
 
-    const id = uploadsStore.addFile(file, { minSpeakers: 1 }, ['col-1'], ['tag-1']);
+    const id = uploadsStore.addFile(file, { whisperModel: 'tiny' }, ['col-1'], ['tag-1']);
 
     expect(mockUploadService.addUpload).toHaveBeenCalledWith(
       'file',
       file,
       undefined,
-      { minSpeakers: 1 },
+      { whisperModel: 'tiny' },
       ['col-1'],
       ['tag-1']
     );
@@ -354,7 +354,7 @@ describe('action delegation to uploadService', () => {
     const { uploadsStore } = await loadStore();
     const blob = new Blob(['x']);
     mockUploadService.addUpload.mockReturnValue('rec-id');
-    const params = { minSpeakers: 3, maxSpeakers: 5, whisperModel: 'base', skipSummary: true };
+    const params = { whisperModel: 'base', skipSummary: true };
 
     const id = uploadsStore.addRecording(blob, 'rec.webm', ['col-1'], ['tag-1'], params);
 
@@ -372,7 +372,7 @@ describe('action delegation to uploadService', () => {
   it('addUrl hands the transcription params to the queue (#1201)', async () => {
     const { uploadsStore } = await loadStore();
     mockUploadService.addUpload.mockReturnValue('url-id');
-    const params = { minSpeakers: 2, numSpeakers: null };
+    const params = { whisperModel: 'base' };
 
     const id = uploadsStore.addUrl('https://example.com/v', undefined, undefined, params);
 

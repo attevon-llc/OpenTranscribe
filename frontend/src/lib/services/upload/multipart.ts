@@ -59,9 +59,6 @@ export async function runMultipart(
       parts,
       client_put_start_ms: clientPutStartMs,
       client_put_end_ms: clientPutEndMs,
-      min_speakers: upload.minSpeakers ?? null,
-      max_speakers: upload.maxSpeakers ?? null,
-      num_speakers: upload.numSpeakers ?? null,
       skip_summary: upload.skipSummary || undefined,
     },
     // Assembling hundreds of parts is more than the 60 s default allows for.

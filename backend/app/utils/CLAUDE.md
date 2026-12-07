@@ -114,8 +114,8 @@ so keep heavy imports lazy.
   Read the rule below before adding any `cuda:N` / `get_device_properties(N)` call anywhere.
 - `text_preprocessing.py` — **topics/collections extraction ONLY**; never use it for
   summarization or speaker ID (it strips the grammar those need).
-- `segment_dedup.py`, `segment_postprocess.py`, `diarization_metrics.py`
-  — pipeline math; see `backend/app/transcription/CLAUDE.md`. Speaker turns reach text through
+- `segment_dedup.py`, `segment_postprocess.py`, `rttm.py`
+  — pipeline math (`rttm.py` writes RTTM lines; the accuracy scorers are `tests/diarization_scoring.py`); see `backend/app/transcription/CLAUDE.md`. Speaker turns reach text through
   ONE merge, `transcription/speaker_assigner.assign_speakers` (word or segment granularity);
   the cloud-only midpoint merge `diarization_merge.py` was deleted in #1226.
 - `benchmark_timing.py` — instrumentation gated on `ENABLE_BENCHMARK_TIMING`, so production pays

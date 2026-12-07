@@ -3,8 +3,8 @@
 GPU-free, network-free. Covers:
 
 * ``nlp_to_rttm.parse_nlp`` — header skipping, timed + ``--no-timing`` parsing.
-* ``diarization_metrics.assign_words_from_turns`` — midpoint lookup correctness.
-* ``diarization_metrics.words_to_rttm`` — same-speaker run collapsing.
+* ``diarization_scoring.assign_words_from_turns`` — midpoint lookup correctness.
+* ``app.utils.rttm.words_to_rttm`` — same-speaker run collapsing.
 * ``make_seam_labels`` — ``emit`` → ``turns_from_seam_labels`` round-trip.
 
 The script modules live in ``backend/scripts`` (not a package), so that directory is added
@@ -23,9 +23,9 @@ if str(_SCRIPTS_DIR) not in sys.path:
 import make_seam_labels
 import nlp_to_rttm
 
-from app.utils.diarization_metrics import assign_words_from_turns
-from app.utils.diarization_metrics import read_rttm
-from app.utils.diarization_metrics import words_to_rttm
+from app.utils.rttm import words_to_rttm
+from tests.diarization_scoring import assign_words_from_turns
+from tests.diarization_scoring import read_rttm
 
 # Tiny inline Earnings-21-style .nlp fixture: header + 5 tokens, two speakers.
 # Layout: token|speaker|ts|endTs|punctuation|case|tags

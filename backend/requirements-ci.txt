@@ -106,7 +106,7 @@ requests==2.34.2
 # See requirements.txt for why — LLM summary JSON repair (llm_service.py)
 json-repair==0.64.9
 
-# Diarization metrics (cpWER) — exercised by tests/unit/test_diarization_metrics.py
+# Diarization metrics (cpWER) — exercised by tests/unit/test_diarization_scoring.py
 meeteval==0.4.3
 
 # Content redaction: nothing since v0.8.0 (RF-R1); the detectors' models run in the engine.

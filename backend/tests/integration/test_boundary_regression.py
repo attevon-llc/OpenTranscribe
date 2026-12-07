@@ -82,12 +82,12 @@ def _score(
     segments: list[dict[str, Any]], ref_words: list[dict[str, Any]], tmp_dir: Path
 ) -> dict[str, Any]:
     """WSER + island count + collar-0 DER for one variant against parallel ref words."""
-    from app.utils.diarization_metrics import count_bleed_islands
-    from app.utils.diarization_metrics import flatten_words
-    from app.utils.diarization_metrics import map_hyp_to_ref
-    from app.utils.diarization_metrics import words_to_rttm
-    from app.utils.diarization_metrics import wser
+    from app.utils.rttm import words_to_rttm
     from scripts.der_metric import der
+    from tests.diarization_scoring import count_bleed_islands
+    from tests.diarization_scoring import flatten_words
+    from tests.diarization_scoring import map_hyp_to_ref
+    from tests.diarization_scoring import wser
 
     hyp_words = flatten_words(segments)
     assert len(hyp_words) == len(ref_words), (
@@ -106,7 +106,7 @@ def _collar0_der(
     der: Any, words_to_rttm: Any, ref_words: list, hyp_words: list, tmp_dir: Path
 ) -> float | None:
     """Collar-0 DER from word-derived RTTM turns. None if pyannote.metrics absent."""
-    from app.utils.diarization_metrics import read_rttm
+    from tests.diarization_scoring import read_rttm
 
     def _turns(words: list[dict[str, Any]]) -> list[tuple]:
         text = words_to_rttm(words, uri="fixture")

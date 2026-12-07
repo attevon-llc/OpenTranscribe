@@ -27,7 +27,7 @@ every token carries ``start=end=None`` for WSER-by-position scoring.
 Outputs
 -------
 * ``reference.rttm`` — consecutive same-speaker tokens collapsed into ``SPEAKER`` lines
-  via :func:`app.utils.diarization_metrics.words_to_rttm` (skipped when no timing exists).
+  via :func:`app.utils.rttm.words_to_rttm` (skipped when no timing exists).
 * ``reference.words.json`` — ``[{"start": float|None, "end": float|None, "word": str,
   "speaker": str}, ...]`` in token order.
 
@@ -45,7 +45,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from app.utils.diarization_metrics import words_to_rttm
+from app.utils.rttm import words_to_rttm
 
 logger = logging.getLogger("nlp_to_rttm")
 

@@ -56,7 +56,7 @@ Two post-processing stages fix speaker mislabeling at turn boundaries. **Setting
   reassigns by voiceprint cosine. The engine runs it; its keys ride on the job
   (`boundary_acoustic_recheck_enabled`, `boundary_acoustic_cosine_margin`, `boundary_acoustic_max_word_dur`).
 - Settings API: `app/api/endpoints/engine_settings.py`. Metrics (WSER, islands, cpWER):
-  `app/utils/diarization_metrics.py`; DER lives in `backend/scripts/der_metric.py`. Benchmark:
+  `tests/diarization_scoring.py`; DER lives in `backend/scripts/der_metric.py`. Benchmark:
   `backend/scripts/benchmark_boundary.py`. GPU-free regression:
   `backend/tests/integration/test_boundary_regression.py` (fixtures: `backend/tests/fixtures/boundary/`).
 

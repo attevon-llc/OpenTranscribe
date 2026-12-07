@@ -2,7 +2,7 @@
 
 Dev tooling only: ``pyannote.metrics`` is a development dependency and no module under
 ``backend/app`` imports it (the engine is the only model runtime). The word-level metrics
-(WSER, cpWER, islands) stay in ``app.utils.diarization_metrics``.
+(WSER, cpWER, islands) stay in ``tests.diarization_scoring``.
 """
 
 from __future__ import annotations

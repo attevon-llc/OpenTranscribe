@@ -1,4 +1,9 @@
-"""Diarization-boundary accuracy metrics (issue #193).
+"""Diarization-boundary accuracy metrics (issue #193), for benchmarks and tests.
+
+Lives under ``tests/`` because nothing in ``backend/app`` scores itself: its dependencies
+(scipy for the optimal speaker mapping, meeteval for cpWER) are dev tooling pinned in
+``requirements-dev.txt`` (``test_scoring_deps_stay_out_of_app.py``). Writing an RTTM from
+words is app code and lives in ``app.utils.rttm``.
 
 Headline metric is WSER (Word Speaker Error Rate): because Whisper words+timings are
 held fixed across reference and hypothesis, every word has an identity, so the metric
@@ -6,9 +11,8 @@ is exact, alignment-free, and has no collar — a 1-3 word boundary bleed is cou
 exactly 1-3 word errors. cpWER (meeteval) is a cross-check; DER (pyannote.metrics, dev only)
 lives in ``backend/scripts/der_metric.py``.
 
-The optional dependency (meeteval) is lazily imported inside
-the functions that need them, so this module stays importable in non-GPU contexts and in
-fast unit tests. numpy + scipy are the only module-level deps.
+meeteval is lazily imported inside ``cpwer``, so the module stays importable without it.
+numpy + scipy are the only module-level deps.
 """
 
 from __future__ import annotations
@@ -81,36 +85,6 @@ def assign_words_from_turns(
         hits = np.nonzero((t_starts <= mid) & (mid < t_ends))[0]
         out.append({**w, "speaker": t_spk[int(hits[0])] if len(hits) else None})
     return out
-
-
-def words_to_rttm(words: list[dict[str, Any]], uri: str = "file") -> str:
-    """Collapse consecutive same-speaker words into RTTM ``SPEAKER`` lines."""
-    lines: list[str] = []
-    run_start: float | None = None
-    run_end: float | None = None
-    run_spk: Any = None
-    for w in words:
-        spk = w.get("speaker")
-        raw_start = w.get("start")
-        if spk is None or raw_start is None:
-            continue
-        start = float(raw_start)
-        raw_end = w.get("end")
-        end = float(raw_end) if raw_end is not None else start
-        if spk == run_spk and run_end is not None and start - run_end <= 0.5:
-            run_end = max(run_end, end)
-        else:
-            if run_spk is not None and run_start is not None and run_end is not None:
-                lines.append(_rttm_line(uri, run_start, run_end, run_spk))
-            run_spk, run_start, run_end = spk, start, end
-    if run_spk is not None and run_start is not None and run_end is not None:
-        lines.append(_rttm_line(uri, run_start, run_end, run_spk))
-    return "\n".join(lines) + ("\n" if lines else "")
-
-
-def _rttm_line(uri: str, start: float, end: float, speaker: Any) -> str:
-    dur = max(0.0, end - start)
-    return f"SPEAKER {uri} 1 {start:.3f} {dur:.3f} <NA> <NA> {speaker} <NA> <NA>"
 
 
 def read_rttm(path: str) -> list[tuple[float, float, str]]:

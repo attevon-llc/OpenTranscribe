@@ -30,3 +30,13 @@ pytest-timeout==2.4.0
 # test image installs neither playwright nor CI's list, so without it `--base-url` does not exist
 # there and the second test of that file dies with "unrecognized arguments". Same pin as CI.
 pytest-base-url==2.1.0
+
+# The accuracy scorers (tests/diarization_scoring.py): cpWER through meeteval, and the optimal
+# speaker mapping of WSER through scipy.optimize.linear_sum_assignment (scipy docs:
+# https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html).
+# Used by benchmarks and tests only, so they are test tooling: the production image carries
+# neither (tests/unit/test_scoring_deps_stay_out_of_app.py). cython and scipy are meeteval's own
+# requirements, pinned here like every transitive package (issue #492).
+meeteval==0.4.3
+cython==3.3.1  # via meeteval
+scipy==1.18.1  # via meeteval; imported by tests/diarization_scoring.py

@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from app.utils import diarization_metrics
+from tests import diarization_scoring
 
 
 def test_cpwer_names_the_missing_meeteval_dependency(monkeypatch):
@@ -14,4 +14,4 @@ def test_cpwer_names_the_missing_meeteval_dependency(monkeypatch):
     monkeypatch.setitem(sys.modules, "meeteval.wer", None)
 
     with pytest.raises(ImportError, match="meeteval is required for cpWER"):
-        diarization_metrics.cpwer([], [])
+        diarization_scoring.cpwer([], [])

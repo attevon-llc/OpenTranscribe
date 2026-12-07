@@ -109,7 +109,7 @@ impl SessionCore {
     pub fn poll(&mut self, speech: SpeechPoll, now: SessionTime) -> Step {
         match (speech.started_at, speech.ended_at) {
             // The open utterance ended, then another began.
-            (Some(start), Some(end)) if end.0 < start.0 => {
+            (Some(start), Some(end)) if end.0 <= start.0 => {
                 self.end_current(end.0.min(now.0));
                 self.begin(start);
             }
@@ -473,5 +473,23 @@ mod tests {
         assert_eq!(texts(&step.events), ["final:one:eou"]);
         let second = c.poll(SpeechPoll::default(), SessionTime(4 * S + 1)).window;
         assert_eq!(second.map(|w| w.utt), Some(2));
+    }
+
+    #[test]
+    fn an_utterance_cut_while_speech_goes_on_ends_and_the_next_one_begins_there() {
+        let mut c = core();
+        let w1 = c.poll(started(0), SessionTime(S)).window.expect("window");
+        c.apply(&w1, Some(&hyp(&[("one", 0.0, 0.5)], &[0.5])));
+        // Rule 3 of the endpointer: the end and the new start are the same sample.
+        let cut = SpeechPoll {
+            started_at: Some(SessionTime(2 * S)),
+            ended_at: Some(SessionTime(2 * S)),
+        };
+        let last = c.poll(cut, SessionTime(2 * S)).window.expect("endpoint");
+        assert!(last.endpoint && last.utt == 1);
+        let step = c.apply(&last, Some(&hyp(&[("one", 0.0, 0.5)], &[0.5])));
+        assert_eq!(texts(&step.events), ["final:one:eou"]);
+        let next = c.poll(SpeechPoll::default(), SessionTime(3 * S + 1)).window;
+        assert_eq!(next.map(|w| w.utt), Some(2), "the new utterance was begun");
     }
 }

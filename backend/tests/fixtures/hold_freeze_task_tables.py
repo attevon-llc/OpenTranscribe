@@ -255,6 +255,7 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/watch_source_tasks.py::scan_all",
             "tasks/watch_source_tasks.py::scan_single",
             "tasks/watch_source_tasks.py::stitch_and_import",
+            "tasks/transcript_import_task.py::ingest_transcript_task",
         )
     },
     **{

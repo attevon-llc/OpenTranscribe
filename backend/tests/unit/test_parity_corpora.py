@@ -102,15 +102,15 @@ def test_thresholds_file_is_well_formed():
     for key, rule in thresholds["metrics"].items():
         assert rule["family"] in _gate_families()
         # The native Whisper groups are `wn.<set>.<mode>.<metric>`, family whisper (gated with
-        # parity_gate.py --key-prefix), the VAD-source rows `sx2.<row>.<metric>`, also family
-        # whisper, the per-model rows `mp.<target>.<metric>` and the voiceprint
-        # gender head rows `sx1.<row>`, both family model, the voiceprint-space rows
+        # parity_gate.py --key-prefix), the VAD-source rows `sx2.<row>.<metric>` and the
+        # INT8 rows `qz.whisper_i8.<metric>`, also family whisper, the per-model rows
+        # `mp.<target>.<metric>` and the voiceprint gender head rows `sx1.<row>`, both family model, the voiceprint-space rows
         # `sx3.<row>.<metric>` and `sx4.<row>.<metric>`, family voiceprint (the vendor-turn rows E-5
         # and E-6 are family diar), and the speaker-bank rows `bank.<set>.<metric>`, family diar;
         # every other rule is keyed `<family>.<metric>`.
         assert (
             key.startswith(rule["family"] + ".")
-            or (rule["family"] == "whisper" and key.startswith(("wn.", "sx2.")))
+            or (rule["family"] == "whisper" and key.startswith(("wn.", "sx2.", "qz.")))
             or (rule["family"] == "model" and key.startswith(("mp.", "sx1.")))
             or (rule["family"] == "voiceprint" and key.startswith(("sx3.", "sx4.")))
             or (rule["family"] == "diar" and key.startswith(("bank.", "sx4.")))

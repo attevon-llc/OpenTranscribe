@@ -49,7 +49,8 @@ enum Command {
         /// Output directory for manifest.json and weights.safetensors
         #[arg(long)]
         out: PathBuf,
-        /// Storage type: f16 for serving, f32 for the oracle mode
+        /// Storage type: f16 for serving, f32 for the oracle mode, i8 for the W8A8 encoder
+        /// (quantization plan section 5.2)
         #[arg(long, value_enum, default_value_t = Dtype::F16)]
         dtype: Dtype,
         /// SPDX licence id of the weights, e.g. MIT for openai/whisper-*
@@ -255,6 +256,7 @@ enum Padding {
 enum Dtype {
     F16,
     F32,
+    I8,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -297,6 +299,7 @@ fn run(cli: Cli) -> Result<(), BenchError> {
                 dtype: match dtype {
                     Dtype::F16 => WeightDtype::F16,
                     Dtype::F32 => WeightDtype::F32,
+                    Dtype::I8 => WeightDtype::I8,
                 },
                 repository,
                 revision,

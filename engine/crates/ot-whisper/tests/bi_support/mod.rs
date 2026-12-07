@@ -24,8 +24,14 @@ const MODEL_ENV: &str = "OT_WHISPER_TURBO_DIR";
 /// the `ot-wn-file-windows/v1` that `oracle_real_faster_whisper.py hyp` writes).
 const WINDOWS_ENV: &str = "OT_WHISPER_WINDOWS_DIR";
 
+/// The environment variable naming turbo's INT8 export (`export-whisper --dtype i8`).
+#[cfg(feature = "int8")]
+const MODEL_I8_ENV: &str = "OT_WHISPER_TURBO_I8_DIR";
+
 /// Where the main checkout keeps them, relative to the repository root.
 const MODEL_AT: &str = ".claude/tmp/wn-models/turbo";
+#[cfg(feature = "int8")]
+const MODEL_I8_AT: &str = ".claude/tmp/wn-models/turbo-i8";
 const WINDOWS_AT: &str =
     "benchmark/results/v080/baseline3/ln-cuda-07d2ce29f-beam5/fw/windows/IS1009a";
 
@@ -182,6 +188,12 @@ impl Report {
 /// The exported turbo model.
 pub(crate) fn turbo() -> ProbeResult<ModelWeights> {
     Ok(ModelWeights::open(&find(MODEL_ENV, MODEL_AT)?)?)
+}
+
+/// Turbo's INT8 export, verified.
+#[cfg(feature = "int8")]
+pub(crate) fn turbo_i8() -> ProbeResult<ModelWeights> {
+    Ok(ModelWeights::open(&find(MODEL_I8_ENV, MODEL_I8_AT)?)?)
 }
 
 #[derive(Deserialize)]

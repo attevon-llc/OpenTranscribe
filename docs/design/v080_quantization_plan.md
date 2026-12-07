@@ -1,6 +1,6 @@
 # v0.8.0: model precision and quantization (lane QZ)
 
-Status: **plan plus the measured cheap wins; QZ-W step 1 done, go (§5.7)** (2026-12-06, branch `v080/qz-quantization`, cut
+Status: **plan plus the measured cheap wins; QZ-W: INT8 encoder accurate and batch-invariant but not faster end to end, default stays f16 (§5.8)** (2026-12-06, branch `v080/qz-quantization`, cut
 from `release/v0.8.0` at `748d2d78e`). Owner request: run the engine's models in FP16 or INT8
 where that buys speed with very small accuracy loss, with basic testing, and keep owner decision
 OD-1 (a window's result is bit-identical solo and concurrent, contract BI-1 of
@@ -408,6 +408,47 @@ without `--locked`, and restore `engine/Cargo.lock` before any commit). Order:
    to `i8` in a separate commit with the numbers in its body.
 
 Model/effort: opus/high for steps 0-1 and the kernel design, sonnet/medium for export and config.
+
+### 5.8 QZ-W3: GPU results on GPU 1 (2026-12-07, branch `v080/qz-w-int8-encoder`)
+
+Everything built against the patched cudakit (`--features kernels,int8`); `engine/Cargo.lock`
+restored after each build. Model: `ot-whisper-bench export-whisper --dtype i8` of
+`openai/whisper-large-v3-turbo` at `41f01f3fe` (990 MB against 1618 MB FP16).
+
+| Check (§5.5) | Result |
+|---|---|
+| 1. Kernel leg, `kernels_gpu` | pass; `wenc_q8_rows` (two cases) and `wenc_q8_dequant` bit-equal to the host emulation (0 differing of 3.8 M, 15.4 M and 1.9 M elements) |
+| 4. OD-1, `batch_invariance_gpu` with `int8` | 8 of 8 tests, 0 differing: INT8 products vs host emulation and across batches of 1, 2, 5, 8 (136 comparisons), INT8 encoder pass (24), plus the FP16 probes (products 2 x 8680, kernels 323, mel 62, encoder 24, lanes 128) |
+| 2. Accuracy, baseline-3 (3 files, 19 350 reference words, beam 5, the same windows for both exports) | pooled WER 10.031 % FP16, 9.959 % INT8 (**-0.072 pp**); per file ES2004a 26.78 -> 26.74 %, IS1009a 27.34 -> 27.19 %, karpathy_full 4.732 -> 4.664 %. Word-start median 0.04 s and p90 0.14 s both ways; starts within 100 ms +0.010 pp, within 200 ms -0.04 pp. Bar: WER Delta <= +0.1 pp per file and pooled, median <= +10 ms, p90 <= +20 ms, within-200 ms >= -1 pp: **pass**, with margin. |
+| Token identity FP16 vs INT8 | 137 of 215 windows (64 %) decode to the same tokens; the others differ in a few tokens and net out to fewer errors, not more. Not a gate (OD-1 is solo against concurrent, not INT8 against FP16) |
+
+Gate rows `qz.whisper_i8.*` (`parity_thresholds.json`, deltas from `scripts/vad_source/regions.py
+compare` of the two run directories, `parity_gate.py --family whisper --key-prefix
+qz.whisper_i8.`): pooled WER <= +0.001, worst file <= +0.001, word-start median <= +0.010 s,
+start-within-100 ms >= -0.01; the bounds are the plan's bars (§5.5) and the measured values sit
+well inside them. The p90 and `identity` rows of §5.5 are not rows: the scorer's compare output
+has no p90, and the identity bar is the `batch_invariance_gpu` int8 probes, which assert.
+
+**Speed (§5.5 item 5): fails.** GPU kernel time falls, whole-file wall time rises.
+
+| Measure (turbo, beam 5, IS1009a, nsys, 24 windows) | FP16 | INT8 |
+|---|---|---|
+| total kernel time | 2.327 s | 1.950 s (-16 %) |
+| encoder GEMM side (FP16: the two cutlass/xmma encoder GEMM kernels; INT8: IMMA + `wenc_q8_dequant` + `wenc_q8_rows`) | 0.713 s (29.7 ms per window) | 0.420 s (17.5 ms per window) |
+
+| Whole-file wall, the 3 baseline-3 files on identical windows, exclusive lock, GPU 1 | FP16 | INT8 |
+|---|---|---|
+| run 1 / run 2, total of the 3 files | 148.2 s / 145.9 s (RTF 0.0252 / 0.0248) | 168.4 s / 158.7 s (RTF 0.0286 / 0.0270) |
+| karpathy_full, ES2004a, IS1009a (mean of 2) | 109.0, 21.5, 16.6 s | 122.1, 23.5, 18.0 s |
+
+Whole-file RTF is **11 % worse** with INT8 although the GPU does less work: wall time on these files
+is 7 to 8 times the kernel time, so the encoder's saved ~12 ms per window is below what the host side
+adds. The INT8 path launches more kernels (11 268 `cuLaunchKernel` against 8 004 on IS1009a,
+129 ms against 68 ms of API time) but that does not account for +10 % of wall. The cause was not
+found; the next step is a host-side trace of the INT8 lane (per-product allocation of the INT32
+scratch, the plan lookups for the I8 keys, stream synchronisation around the quantize pass), not more
+accuracy work. Default stays **f16**; the `i8` setting stays opt-in and unprovisioned (the server CLI
+`models export-whisper` has no `--dtype`, so a deployment cannot yet produce the export).
 
 ## 6. Other follow-ups
 

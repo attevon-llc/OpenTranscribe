@@ -7,7 +7,9 @@
 //! the fused QKV, `wattn_enc_flash_f16`, the output projection, `wenc_add_layernorm` into the MLP
 //! norm, fc1, GELU, fc2, and `wenc_add_layernorm` into the next layer's norm (the last one is the
 //! encoder's final norm). Each decoder layer's fused cross K/V product of the output is then
-//! packed into the windows' slots by `wenc_xkv_pack`.
+//! packed into the windows' slots by `wenc_xkv_pack`. On an INT8 export the layer products (QKV,
+//! output, fc1, fc2) are W8A8 ([`DeviceModel::linear_w8a8`], quantization plan section 5.2);
+//! the convolutions and the cross K/V stay FP16.
 //!
 //! The scratch is four buffers reused across the pass (mimizuku `model.rs:545-625` keeps the same
 //! few): `wide` holds im2col operands, the QKV and the MLP's hidden layer, `mid` conv1's output,
@@ -15,7 +17,7 @@
 //! The pass runs eagerly; its launches are long, so a graph would save little (plan section 2.5
 //! puts a turbo window at about 70 ms), and layer segments (WN-12) are a later step.
 
-use cudakit::cudarc::driver::{CudaSlice, CudaView};
+use cudakit::cudarc::driver::{CudaSlice, CudaView, CudaViewMut};
 use cudakit::element_count;
 
 use super::DeviceError;
@@ -35,6 +37,41 @@ use crate::xkv::XkvLayout;
 
 /// Warps per block of the fused attention (mimizuku's 4: 46,080 bytes of shared memory).
 const ATTN_WARPS: usize = 4;
+
+/// Windows an INT8 product of the encoder takes at once: a batch runs in chunks of whole
+/// windows, so the INT32 sums need a quarter of a gigabyte less than a whole batch of eight
+/// (fc1: 8 · 1,500 · 5,120 · 4 bytes). Rows are independent in a W8A8 product, so the chunks
+/// change no bit of the output.
+pub const INT8_CHUNK_WINDOWS: usize = 4;
+
+/// Element counts `[q, sx, acc]` of the INT8 scratch of an encoder of `batch` windows: the INT8
+/// activations of the widest input, a scale per row, the INT32 sums of the widest output, for
+/// [`INT8_CHUNK_WINDOWS`] windows at most.
+///
+/// It is not in the lane's footprint (`cuda::footprint`), which counts the weights as FP16: an
+/// INT8 export's weights are smaller than that by more than the scratch of two encoders (the
+/// decode and the detection lane), which `the_int8_scratch_fits_inside_what_int8_weights_save`
+/// keeps true.
+///
+/// # Errors
+///
+/// cudakit's `DimensionOverflow` when a size overflows.
+pub fn int8_scratch_lens(dims: &Dims, batch: usize) -> Result<[usize; 3], cudakit::Error> {
+    let rows = batch.clamp(1, INT8_CHUNK_WINDOWS) * dims.max_source_positions;
+    let (d, ffn) = (dims.d_model, dims.encoder_ffn_dim);
+    Ok([
+        element_count("encoder int8 activations", &[rows, d.max(ffn)])?,
+        rows,
+        element_count("encoder int8 sums", &[rows, (3 * d).max(ffn)])?,
+    ])
+}
+
+/// The INT8 scratch an encoder holds: `Some` on a model with INT8 weights.
+#[cfg(feature = "int8")]
+type Int8Buffers = Option<super::gemm::Int8Scratch>;
+/// Without the `int8` feature an encoder holds none (an INT8 export does not load).
+#[cfg(not(feature = "int8"))]
+type Int8Buffers = ();
 
 /// Element counts of the encoder scratch for `batch` windows: `[mel, wide, mid, x]` (`dx` is
 /// the size of `x`).
@@ -99,6 +136,7 @@ pub struct DeviceEncoder {
     dx: CudaSlice<u16>,
     slots: CudaSlice<i32>,
     front: Option<DeviceInput>,
+    int8: Int8Buffers,
 }
 
 /// One layer's `(weight, bias)` of encoder layer `layer`.
@@ -122,6 +160,54 @@ fn biased<'a>(pair: &'a (CudaView<'a, u16>, CudaView<'a, u16>)) -> Layer<'a> {
     }
 }
 
+/// Encoder layer `layer`'s product `name` (`qkv`, `out`, `fc1`, `fc2`) of `x` into `y` over
+/// `rows` rows: W8A8 in chunks of whole windows when the model stores the weight as INT8, the
+/// FP16 product otherwise.
+#[cfg_attr(
+    not(feature = "int8"),
+    expect(
+        unused_variables,
+        reason = "the INT8 scratch and window length are read only by the int8 feature's path"
+    )
+)]
+fn product(
+    model: &DeviceModel<'_>,
+    int8: &mut Int8Buffers,
+    (rows, positions): (usize, usize),
+    (layer, name): (usize, &str),
+    (x, y): (&CudaView<'_, u16>, &mut CudaViewMut<'_, u16>),
+) -> Result<(), DeviceError> {
+    #[cfg(feature = "int8")]
+    if let Some(w) = model
+        .weights()
+        .int8(&layout::enc(layer, &format!("{name}.w")))
+    {
+        let scratch = int8
+            .as_mut()
+            .ok_or_else(|| DeviceError::Shape("an INT8 weight without INT8 scratch".into()))?;
+        let b = model.weights().enc(layer, &format!("{name}.b"))?;
+        let (inputs, outputs) = (x.len() / rows.max(1), y.len() / rows.max(1));
+        let chunk = (scratch.rows() / positions).max(1) * positions;
+        let (q, sw) = (w.q.as_view(), w.scale.as_view());
+        let int8_layer = super::gemm::Int8Layer {
+            w: &q,
+            sw: &sw,
+            b: &b,
+        };
+        let mut start = 0;
+        while start < rows {
+            let n = chunk.min(rows - start);
+            let xs = x.slice(start * inputs..(start + n) * inputs);
+            let mut ys = y.slice_mut(start * outputs..(start + n) * outputs);
+            model.linear_w8a8((Site::Encoder, n), (&xs, &mut ys), int8_layer, scratch)?;
+            start += n;
+        }
+        return Ok(());
+    }
+    let pair = enc_layer(model, layer, name)?;
+    model.linear((Site::Encoder, rows), x, biased(&pair), y)
+}
+
 impl DeviceEncoder {
     /// Loads the attention kernel and allocates the scratch of `max_batch` windows of `model`.
     ///
@@ -133,6 +219,21 @@ impl DeviceEncoder {
         let stream = runtime.stream();
         let max_batch = max_batch.max(1);
         let [mel, wide, mid, x] = scratch_lens(&model.dims(), max_batch)?;
+        #[cfg(feature = "int8")]
+        let int8 = if model.weights().has_int8() {
+            let dims = model.dims();
+            let [q, rows, acc] = int8_scratch_lens(&dims, max_batch)?;
+            Some(super::gemm::Int8Scratch::new(
+                stream,
+                rows,
+                q / rows,
+                acc / rows,
+            )?)
+        } else {
+            None
+        };
+        #[cfg(not(feature = "int8"))]
+        let int8 = ();
         Ok(Self {
             attn: EncoderAttention::load(runtime, ATTN_WARPS)?,
             max_batch,
@@ -143,6 +244,7 @@ impl DeviceEncoder {
             dx: stream.alloc_zeros(x)?,
             slots: stream.alloc_zeros(max_batch)?,
             front: None,
+            int8,
         })
     }
 
@@ -321,13 +423,14 @@ impl DeviceEncoder {
         let mut x = self.x.slice_mut(..rows * d);
         let mut dx = self.dx.slice_mut(..rows * d);
 
+        let at = (rows, positions);
         let mut qkv = self.wide.slice_mut(..rows * 3 * d);
-        let qkv_w = enc_layer(model, layer, "qkv")?;
-        model.linear(
-            (Site::Encoder, rows),
-            &dx.as_view(),
-            biased(&qkv_w),
-            &mut qkv,
+        product(
+            model,
+            &mut self.int8,
+            at,
+            (layer, "qkv"),
+            (&dx.as_view(), &mut qkv),
         )?;
         let mut att = self.mid.slice_mut(..rows * d);
         let shape = EncAttention {
@@ -336,26 +439,31 @@ impl DeviceEncoder {
             d,
         };
         self.attn.launch(stream, &qkv.as_view(), &mut att, shape)?;
-        let out = enc_layer(model, layer, "out")?;
-        model.linear((Site::Encoder, rows), &att.as_view(), biased(&out), &mut dx)?;
+        product(
+            model,
+            &mut self.int8,
+            at,
+            (layer, "out"),
+            (&att.as_view(), &mut dx),
+        )?;
         let ln = enc_layer(model, layer, "mlp_ln")?;
         glue.add_layernorm(stream, &mut x, &mut dx, norm(&ln))?;
 
         let mut hidden = self.wide.slice_mut(..rows * dims.encoder_ffn_dim);
-        let fc1 = enc_layer(model, layer, "fc1")?;
-        model.linear(
-            (Site::Encoder, rows),
-            &dx.as_view(),
-            biased(&fc1),
-            &mut hidden,
+        product(
+            model,
+            &mut self.int8,
+            at,
+            (layer, "fc1"),
+            (&dx.as_view(), &mut hidden),
         )?;
         gelu.launch(stream, &mut hidden)?;
-        let fc2 = enc_layer(model, layer, "fc2")?;
-        model.linear(
-            (Site::Encoder, rows),
-            &hidden.as_view(),
-            biased(&fc2),
-            &mut dx,
+        product(
+            model,
+            &mut self.int8,
+            at,
+            (layer, "fc2"),
+            (&hidden.as_view(), &mut dx),
         )?;
         let ln = if layer + 1 < dims.encoder_layers {
             enc_layer(model, layer + 1, "attn_ln")?
@@ -403,12 +511,29 @@ impl DeviceEncoder {
 
 #[cfg(test)]
 mod tests {
-    use super::scratch_lens;
+    use super::{int8_scratch_lens, scratch_lens};
+    use crate::layout;
     use crate::manifest::Dims;
 
     #[test]
-    fn the_turbo_scratch_of_eight_windows_is_about_a_quarter_gigabyte() {
-        let turbo = Dims {
+    fn the_int8_scratch_fits_inside_what_int8_weights_save() {
+        let turbo = turbo();
+        let [q, sx, acc] = int8_scratch_lens(&turbo, 8).unwrap();
+        // Four windows of fc2's input, scales, and fc1's INT32 sums.
+        assert_eq!((q, sx, acc), (6000 * 5120, 6000, 6000 * 5120));
+        let scratch = q + 4 * sx + 4 * acc;
+        let int8_weights: usize = layout::tensor_shapes(&turbo)
+            .into_iter()
+            .filter(|(name, _)| layout::int8_products(&turbo).contains(name))
+            .map(|(_, shape)| shape.iter().product::<usize>())
+            .sum();
+        // FP16 counts 2 bytes a weight, INT8 stores 1 plus a 4-byte scale per output row.
+        let saved = int8_weights - 4 * 32 * (3 * 1280 + 1280 + 5120 + 1280);
+        assert!(2 * scratch < saved, "{scratch} x 2 >= {saved}");
+    }
+
+    fn turbo() -> Dims {
+        Dims {
             num_mel_bins: 128,
             max_source_positions: 1500,
             max_target_positions: 448,
@@ -420,7 +545,12 @@ mod tests {
             encoder_ffn_dim: 5120,
             decoder_ffn_dim: 5120,
             vocab_size: 51866,
-        };
+        }
+    }
+
+    #[test]
+    fn the_turbo_scratch_of_eight_windows_is_about_a_quarter_gigabyte() {
+        let turbo = turbo();
         let [mel, wide, mid, x] = scratch_lens(&turbo, 8).unwrap();
         assert_eq!(mel, 8 * 128 * 3000);
         // The MLP's hidden layer is the widest; conv1's output the largest of the middle ones.

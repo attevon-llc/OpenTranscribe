@@ -85,6 +85,7 @@ pub fn build(
         let dtype = match pool.placement().dtype() {
             ot_encoder::manifest::WeightDtype::F16 => "float16",
             ot_encoder::manifest::WeightDtype::F32 => "float32",
+            ot_encoder::manifest::WeightDtype::I8 => "int8",
         };
         let made = pool.add(spec).map_err(|e| e.to_string()).and_then(|m| {
             EncoderRole::new(m, &spec.dir, dtype).map_err(|e| format!("{}: {e}", spec.set))

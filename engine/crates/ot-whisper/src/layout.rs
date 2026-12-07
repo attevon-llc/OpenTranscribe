@@ -15,7 +15,9 @@
 //!   so `wenc_im2col1/2` write the three taps of a frame as three contiguous runs of channels and
 //!   the convolution is one GEMM against `[frames, 3 * c_in]`.
 
-use crate::manifest::Dims;
+use safetensors::Dtype;
+
+use crate::manifest::{Dims, WeightDtype};
 
 /// Names of the per-layer tensors under `enc.<i>.` (encoder) or `dec.<i>.` (decoder).
 pub mod part {
@@ -155,6 +157,47 @@ pub fn tensor_shapes(dims: &Dims) -> Vec<(String, Vec<usize>)> {
     }
     out.push((DEC_LN_W.into(), vec![d]));
     out.push((DEC_LN_B.into(), vec![d]));
+    out
+}
+
+/// The weights an INT8 export stores as INT8: every encoder layer's fused QKV, output
+/// projection, fc1 and fc2 (quantization plan section 5.2). The convolutions, the decoder and
+/// the cross K/V projection stay FP16.
+#[must_use]
+pub fn int8_products(dims: &Dims) -> Vec<String> {
+    (0..dims.encoder_layers)
+        .flat_map(|layer| {
+            [part::QKV_W, part::OUT_W, part::FC1_W, part::FC2_W].map(|p| enc(layer, p))
+        })
+        .collect()
+}
+
+/// The per-output-row FP32 scale stored beside the INT8 weight `weight` (`enc.0.fc1.w` →
+/// `enc.0.fc1.qscale`).
+#[must_use]
+pub fn qscale(weight: &str) -> String {
+    format!("{}.qscale", weight.strip_suffix(".w").unwrap_or(weight))
+}
+
+/// Every tensor an export of storage type `dtype` holds, with its shape and stored type: the
+/// [`tensor_shapes`] in that type, except in an INT8 export, where each of the
+/// [`int8_products`] is `I8` and is followed by its [`qscale`], `F32` `[outputs]`.
+#[must_use]
+pub fn stored_tensors(dims: &Dims, dtype: WeightDtype) -> Vec<(String, Vec<usize>, Dtype)> {
+    let int8 = int8_products(dims);
+    let mut out = Vec::new();
+    for (name, shape) in tensor_shapes(dims) {
+        match dtype {
+            WeightDtype::F32 => out.push((name, shape, Dtype::F32)),
+            WeightDtype::F16 => out.push((name, shape, Dtype::F16)),
+            WeightDtype::I8 if int8.contains(&name) => {
+                let scale = (qscale(&name), vec![shape[0]], Dtype::F32);
+                out.push((name, shape, Dtype::I8));
+                out.push(scale);
+            }
+            WeightDtype::I8 => out.push((name, shape, Dtype::F16)),
+        }
+    }
     out
 }
 

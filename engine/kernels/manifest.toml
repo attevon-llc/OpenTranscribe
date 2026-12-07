@@ -30,6 +30,8 @@ entry_points = [
   "wenc_add_layernorm",
   "wenc_fill_bias",
   "wenc_xkv_pack",
+  "wenc_q8_rows",
+  "wenc_q8_dequant",
 ]
 
 [[area]]

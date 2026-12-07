@@ -131,6 +131,62 @@ fn fp16_export_rounds_each_value_to_nearest_even() -> TestResult {
 }
 
 #[test]
+fn int8_export_quantizes_the_encoder_products_per_row_and_is_deterministic() -> TestResult {
+    let (out, manifest) = export(WeightDtype::I8)?;
+    let (again, _) = export(WeightDtype::I8)?;
+    assert_eq!(manifest.dtype, WeightDtype::I8);
+    assert_eq!(
+        std::fs::read(out.path().join(WEIGHTS_FILE))?,
+        std::fs::read(again.path().join(WEIGHTS_FILE))?,
+        "the same snapshot exports to the same bytes"
+    );
+    let ours = MappedSafetensors::open(&out.path().join(WEIGHTS_FILE))?;
+    let hf = MappedSafetensors::open(&synth().join("model.safetensors"))?;
+    let parsed = ours.tensors()?;
+    let fc1 = parsed.tensor("enc.1.fc1.w")?;
+    assert_eq!(fc1.dtype(), safetensors::Dtype::I8);
+    let q: Vec<i8> = fc1.data().iter().map(|b| i8::from_le_bytes([*b])).collect();
+    let (_, scale) = ours.f32("enc.1.fc1.qscale")?;
+    let (_, src) = hf.f32("model.encoder.layers.1.fc1.weight")?;
+    let cols = src.len() / scale.len();
+    for (r, row) in src.chunks_exact(cols).enumerate() {
+        let absmax = row.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        assert_eq!(scale[r].to_bits(), (absmax / 127.0).to_bits(), "row {r}");
+        for (c, v) in row.iter().enumerate() {
+            let want = (v * (127.0 / absmax))
+                .round_ties_even()
+                .clamp(-127.0, 127.0);
+            assert_eq!(f32::from(q[r * cols + c]), want, "row {r} column {c}");
+        }
+    }
+    assert!(q.contains(&127) || q.contains(&-127));
+    // Only the encoder's layer products are INT8; the rest stays FP16.
+    for name in [
+        "enc.conv1.w",
+        "enc.0.attn_ln.w",
+        "enc.0.qkv.b",
+        "dec.0.fc1.w",
+        "dec.0.xkv.w",
+    ] {
+        assert_eq!(
+            parsed.tensor(name)?.dtype(),
+            safetensors::Dtype::F16,
+            "{name}"
+        );
+    }
+    for name in ["enc.0.qkv.w", "enc.0.out.w", "enc.0.fc2.w"] {
+        assert_eq!(
+            parsed.tensor(name)?.dtype(),
+            safetensors::Dtype::I8,
+            "{name}"
+        );
+    }
+    let loaded = ModelWeights::open(out.path())?;
+    assert_eq!(loaded.manifest().dtype, WeightDtype::I8);
+    Ok(())
+}
+
+#[test]
 fn alignment_heads_come_from_generation_config() -> TestResult {
     let model = tempfile::tempdir()?;
     for file in ["config.json", "tokenizer.json", "model.safetensors"] {

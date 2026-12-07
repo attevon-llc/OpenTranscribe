@@ -14,6 +14,9 @@
 
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
 
+/// The INT8 activation quantize and dequantize around the W8A8 encoder products (QZ-W).
+pub mod q8;
+
 use crate::common::{MAX_WARPS, block_sum, pair_of, word_of};
 
 unsafe extern "C" {

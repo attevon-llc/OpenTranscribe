@@ -149,6 +149,7 @@ fn verify(manifest: &Manifest, file: &MappedSafetensors) -> Result<String, Weigh
     let dtype = match manifest.dtype {
         WeightDtype::F16 => Dtype::F16,
         WeightDtype::F32 => Dtype::F32,
+        WeightDtype::I8 => return mismatch("an encoder export is never INT8".into()),
     };
     for (name, shape) in &expected {
         let entry = manifest

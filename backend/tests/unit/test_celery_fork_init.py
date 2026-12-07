@@ -24,7 +24,6 @@ import time
 import types
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 import yaml
@@ -34,8 +33,6 @@ from app.core import celery_worker_lifecycle as lifecycle_module
 from app.core.celery import celery_app
 from app.core.celery_worker_lifecycle import init_worker_process
 from app.core.celery_worker_lifecycle import preload_models
-from app.core.celery_worker_lifecycle import publish_hf_token_to_environment
-from app.core.config import settings
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -55,91 +52,10 @@ def _clean_hf_env(monkeypatch):
     """Start every test from a known HuggingFace environment."""
     monkeypatch.delenv("HF_TOKEN", raising=False)
     monkeypatch.delenv("HUGGING_FACE_HUB_TOKEN", raising=False)
-    monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", None)
-    from app.services import huggingface_token
-
-    monkeypatch.setattr(huggingface_token, "_published_by_us", False)
-
-
-@pytest.mark.unit
-class TestPublishHfTokenToEnvironment:
-    def test_exports_the_configured_token_as_hf_token(self, monkeypatch):
-        monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", "hf_configured_value")
-
-        assert publish_hf_token_to_environment() is True
-
-        import os
-
-        assert os.environ["HF_TOKEN"] == "hf_configured_value"
-
-    def test_is_a_noop_when_no_token_is_configured(self):
-        import os
-
-        assert publish_hf_token_to_environment() is False
-        assert "HF_TOKEN" not in os.environ
-
-    def test_does_not_override_an_operator_supplied_hf_token(self, monkeypatch):
-        monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", "hf_from_dotenv")
-        monkeypatch.setenv("HF_TOKEN", "hf_set_by_operator")
-
-        assert publish_hf_token_to_environment() is False
-
-        import os
-
-        assert os.environ["HF_TOKEN"] == "hf_set_by_operator"
-
-    def test_does_not_override_the_legacy_hub_token_variable(self, monkeypatch):
-        """``huggingface_hub`` reads ``HUGGING_FACE_HUB_TOKEN`` when ``HF_TOKEN`` is unset.
-
-        Writing ``HF_TOKEN`` anyway would silently take precedence over it and swap which
-        credential gated downloads authenticate with.
-        """
-        monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", "hf_from_dotenv")
-        monkeypatch.setenv("HUGGING_FACE_HUB_TOKEN", "hf_legacy_operator_value")
-
-        assert publish_hf_token_to_environment() is False
-
-        import os
-
-        assert "HF_TOKEN" not in os.environ
-
-    def test_makes_the_token_resolvable_by_huggingface_hub_itself(self, monkeypatch):
-        """The point of the export, asserted against the library rather than the variable.
-
-        ``get_token()`` is what every un-parameterised Hub call resolves through; if it
-        cannot see the token, exporting it achieved nothing.
-        """
-        huggingface_hub = pytest.importorskip("huggingface_hub")
-        monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", "hf_resolvable_value")
-
-        publish_hf_token_to_environment()
-
-        assert huggingface_hub.get_token() == "hf_resolvable_value"
 
 
 @pytest.mark.unit
 class TestForkInitializerDoesNoNetworkIo:
-    def test_does_not_call_huggingface_login(self, monkeypatch):
-        """THE regression. ``login()`` -> ``_login()`` -> ``whoami()`` is a blocking HTTPS
-        call with no timeout, issued once per forked child against a hard kill timer.
-        """
-        huggingface_hub = pytest.importorskip("huggingface_hub")
-        monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", "hf_configured_value")
-        login = MagicMock(name="huggingface_hub.login")
-        monkeypatch.setattr(huggingface_hub, "login", login)
-
-        init_worker_process()
-
-        assert login.call_count == 0, (
-            "init_worker_process called huggingface_hub.login(); that is an un-timed "
-            "network round trip inside a forked child (issue #631)"
-        )
-        # ...and the state the call used to produce is produced anyway, so "not called"
-        # means "replaced", not "dropped".
-        import os
-
-        assert os.environ["HF_TOKEN"] == "hf_configured_value"
-
     def test_a_stalled_hub_call_cannot_stall_the_fork_initializer(self, monkeypatch):
         """The incident's actual shape: not an error, a *duration*.
 
@@ -154,7 +70,6 @@ class TestForkInitializerDoesNoNetworkIo:
         of this test did exactly that and passed against the unfixed code.
         """
         hf_api = pytest.importorskip("huggingface_hub.hf_api")
-        monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", "hf_configured_value")
         stall_seconds = PROC_ALIVE_TIMEOUT + 2.0
         monkeypatch.setattr(hf_api, "whoami", lambda *a, **k: time.sleep(stall_seconds))
 
@@ -168,15 +83,6 @@ class TestForkInitializerDoesNoNetworkIo:
             f"worker_proc_alive_timeout, whose floor is {PROC_ALIVE_TIMEOUT}s"
         )
 
-    def test_publishes_the_token_so_the_removed_login_loses_nothing(self, monkeypatch):
-        monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", "hf_configured_value")
-
-        init_worker_process()
-
-        import os
-
-        assert os.environ["HF_TOKEN"] == "hf_configured_value"
-
     def test_logs_the_fork_lifecycle_so_a_stuck_child_is_visible_in_the_logs(
         self, monkeypatch, caplog
     ):
@@ -185,7 +91,6 @@ class TestForkInitializerDoesNoNetworkIo:
         Issue #631 had to be reconstructed after the fact from ``asynpool``'s SIGKILL
         lines alone, which say a child died but not what it was doing.
         """
-        monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", "hf_configured_value")
 
         with caplog.at_level(logging.INFO, logger="app.core.celery_worker_lifecycle"):
             init_worker_process()
@@ -378,7 +283,6 @@ class TestForkedChildLeavesParentConnectionsAlone:
             assert pool.checkedin() == 1, "the parent must hold a pooled connection"
 
             monkeypatch.setattr(db_base, "engine", parent_engine)
-            monkeypatch.setattr(lifecycle_module, "publish_hf_token_to_environment", lambda: False)
 
             child = os.fork()
             if child == 0:  # runs in the forked child

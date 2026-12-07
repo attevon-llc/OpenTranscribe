@@ -11,14 +11,12 @@ import logging
 from unittest.mock import MagicMock
 
 import pytest
-import requests
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.services import ai_insights_companion
 from app.services import analytics_service
 from app.services import embedding_mode_service
-from app.services import huggingface_token
 from app.services import media_source_resolution
 from app.services import migration_lock_service
 
@@ -92,24 +90,6 @@ def test_media_source_db_failure_is_logged_not_silently_empty(monkeypatch, caplo
     with caplog.at_level(logging.WARNING, logger=media_source_resolution.logger.name):
         assert resolver._get_db_sources() == []
     assert _traceback_records(caplog, media_source_resolution.logger.name)
-
-
-def test_hf_token_check_reports_unreachable_without_logging_the_exception_text(monkeypatch, caplog):
-    secret_url = "https://hub.example/api/whoami-v2?token=hf_SECRET"
-    monkeypatch.setattr(
-        requests, "get", MagicMock(side_effect=requests.ConnectionError(secret_url))
-    )
-    with caplog.at_level(logging.WARNING, logger=huggingface_token.logger.name):
-        result = huggingface_token.check_token("hf_x")
-    assert result == huggingface_token.TEST_UNREACHABLE
-    assert "hf_SECRET" not in caplog.text
-    assert "ConnectionError" in caplog.text
-
-
-def test_hf_token_check_does_not_swallow_a_bug(monkeypatch):
-    monkeypatch.setattr(requests, "get", MagicMock(side_effect=AttributeError("bug")))
-    with pytest.raises(AttributeError):
-        huggingface_token.check_token("hf_x")
 
 
 def test_analytics_compute_failure_returns_none_with_traceback(caplog):

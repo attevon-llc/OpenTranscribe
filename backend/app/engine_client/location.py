@@ -12,12 +12,10 @@ from typing import Final
 
 from app.core.env import env_str
 
-URL_ENV: Final = "OT_ENGINE_URL"
-
 #: The engine's listener inside the compose network.
 DEFAULT_URL: Final = "http://ot-engine:8710"
 
 
 def engine_base_url() -> str:
     """The engine's base URL, without a trailing slash."""
-    return env_str(URL_ENV, DEFAULT_URL).strip().rstrip("/")
+    return env_str("OT_ENGINE_URL", DEFAULT_URL).strip().rstrip("/")

@@ -12,7 +12,6 @@ from .endpoints import admin_audit_integrity
 from .endpoints import admin_audit_logs
 from .endpoints import admin_email_readiness
 from .endpoints import admin_group_mappings
-from .endpoints import admin_hf_token
 from .endpoints import admin_holds
 from .endpoints import admin_identity
 from .endpoints import admin_llm_budget
@@ -505,12 +504,6 @@ include_router_with_consistency(
 # Opt-in anonymous usage report (issue #1019, super_admin). Under /admin, so a support grant
 # is refused by prefix.
 include_router_with_consistency(admin_telemetry.router, prefix="/admin/telemetry", tags=["admin"])
-include_router_with_consistency(
-    admin_hf_token.router,
-    prefix="/admin/hf-token",
-    tags=["admin"],
-    capability="engine.settings",
-)
 include_router_with_consistency(
     local_models.router,
     prefix="/admin/local-models",

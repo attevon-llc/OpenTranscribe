@@ -1,8 +1,7 @@
 """Celery task: download one catalog Whisper model into the shared Hugging Face cache (#1246).
 
 Runs on the ``download`` queue (network-bound, mounts the cache read-write, no GPU). The task
-body does the work that may not run in a fork hook: it reads the saved Hugging Face token,
-touches Redis and the network. The download itself is a supervised child process, see
+body does the work that may not run in a fork hook: it touches Redis and the network. The download itself is a supervised child process, see
 ``services/local_models/supervisor.py``; this module only wires it to Celery and the
 administrator's WebSocket.
 
@@ -53,14 +52,8 @@ def download_local_model_task(self: Any, model_id: str, user_id: int) -> dict:
         store.release(task_id)
         return {"model_id": model_id, "status": "failed"}
 
-    from app.services.huggingface_token import get_hf_token
-
-    token = get_hf_token()
-
     def notify(payload: dict) -> None:
         send_ws_event(user_id, NOTIFICATION_TYPE_LOCAL_MODEL_DOWNLOAD, payload)
 
-    status = run_download(
-        entry, task_id=task_id, user_id=user_id, store=store, token=token, notify=notify
-    )
+    status = run_download(entry, task_id=task_id, user_id=user_id, store=store, notify=notify)
     return {"model_id": entry.id, "status": status}

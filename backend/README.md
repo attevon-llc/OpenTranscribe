@@ -416,9 +416,6 @@ MINIO_PORT=9000
 MINIO_ROOT_USER=...
 MINIO_ROOT_PASSWORD=...
 
-# AI/ML (optional fallback; can also be set in the admin UI)
-HUGGINGFACE_TOKEN=...
-
 # Search
 OPENSEARCH_HOST=opensearch
 OPENSEARCH_PORT=9200

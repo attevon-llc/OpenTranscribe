@@ -34,7 +34,7 @@ Where the engine backend is active, the model choice on upload and reprocess lis
 3. Watch the progress bar. You can leave the page; progress also arrives as a live update to the admin who started the download.
 4. **Cancel download** stops the download and removes only that model's unfinished files; a partly downloaded model offers **Resume download**.
 
-Only one download runs at a time across the whole deployment. A download interrupted by a restart is reported as failed, and you can start it again. All listed models are public, so no Hugging Face token is needed. If you have saved one under **Speaker Engine**, it is used.
+Only one download runs at a time across the whole deployment. A download interrupted by a restart is reported as failed, and you can start it again. All listed models are public, so no Hugging Face token is needed or used.
 
 Errors are shown as fixed messages: authentication failed, repository not found, Hugging Face unreachable, disk full, cache not writable, downloads disabled (offline deployment), timed out, or failed.
 

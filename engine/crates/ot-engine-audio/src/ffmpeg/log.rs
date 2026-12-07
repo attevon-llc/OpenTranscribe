@@ -135,9 +135,11 @@ impl LogParser {
                     && self.header.major_brand.is_none()
                     && trimmed.starts_with("major_brand") =>
             {
+                // Only the padding after the colon goes: a brand is four characters and
+                // ffprobe reports `M4A ` with its trailing space.
                 self.header.major_brand = trimmed
-                    .split_once(':')
-                    .map(|(_, v)| v.trim().to_owned())
+                    .split_once(": ")
+                    .map(|(_, v)| v.to_owned())
                     .filter(|v| !v.is_empty());
             }
             Section::Input if trimmed.starts_with("Stream #0:") => {

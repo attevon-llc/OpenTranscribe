@@ -469,13 +469,32 @@ def _preprocess_audio(
 ) -> str:
     """Download audio file and convert to WAV. Returns the downloaded original's path.
 
-    With ``extract_audio=False`` (the engine decodes the original) there is no conversion.
+    With ``extract_audio=False`` (the engine decodes the original) there is no conversion and no
+    download: the engine reads the object itself, and the metadata pass reads it by presigned
+    URL (U-6). Returns that URL then, or the local copy if no URL could be minted.
     """
     from app.services.minio_service import download_file_to_path
+    from app.services.minio_service import get_internal_presigned_url
 
     send_progress_notification(
         user_id, file_id, 0.08, "Processing audio file", stage=TranscriptionStage.PREPARE
     )
+    if not extract_audio:
+        try:
+            presigned_url = get_internal_presigned_url(storage_path, expires=3600)
+        except _STORAGE_ERRORS:
+            logger.warning("Could not mint presigned URL, will download", exc_info=True)
+        else:
+            _extract_metadata_best_effort(
+                storage_path,
+                file_ext,
+                temp_dir,
+                file_id,
+                content_type,
+                presigned_url=presigned_url,
+                task_id=task_id,
+            )
+            return presigned_url
     temp_input_path = os.path.join(temp_dir, f"input{file_ext}")
     with benchmark_timing.stage(task_id, "media_download"):
         download_file_to_path(storage_path, temp_input_path)

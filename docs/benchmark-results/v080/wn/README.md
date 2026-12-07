@@ -77,3 +77,23 @@ All timed rows are on GPU 1 (RTX 3080 Ti, 12 GB, sm_86), or on GPU 2 (RTX A6000,
 `nvidia-smi` shows it idle. GPU 0 is never used. Oracle pins are the baseline's
 (`backend/requirements-ci.txt`: CTranslate2 4.8.4, faster-whisper 1.2.1, transformers 5.10.4, torch
 2.11.0); a test fails if they drift. Each leg's JSON records the commit it ran at.
+
+## Solo against concurrent identity (contract BI-1), measured end to end
+
+`solo-vs-concurrent-identity.json`: baseline-3 through `ot-engine serve` (`engine_baseline3.py`'s
+identity, the `JobResult` segments compared byte for byte), GPU 1, 2026-12-06.
+
+| Build | ES2004a | IS1009a | karpathy_full |
+|---|---|---|---|
+| `v080/rf-al-alignment-flag` (base 748d2d78e, before the WL-B merge b088f2572), two runs | differs: 2 words moved 20 ms, token probabilities in the third decimal | differs: text, 1129 words moved | identical |
+| `integration/v080-w9` 00653a264, three runs (one of the AMI pair alone) | identical | identical | identical |
+
+The RF-AL finding (its alignment-off legs differed, `docs/benchmark-results/v080/rf-al/README.md`
+on that branch) came from its base: it predates WL-B, so every Whisper product still took
+cuBLASLt's heuristic algorithm per row count, and a window's logits depended on how many rows its
+batch had (cuBLAS "Results reproducibility", <https://docs.nvidia.com/cuda/cublas/index.html>).
+Its alignment-on pair being identical was the timing of that run, not alignment.
+`engine/crates/ot-engine-asr/tests/native_concurrency_gpu.rs` keeps the property at the backend:
+a job alone and beside two other jobs, with the one-page DevicePcm arena forcing some windows onto
+the host-featurised path; it fails on 748d2d78e (token probabilities differ in the last bits) and
+passes on 00653a264.

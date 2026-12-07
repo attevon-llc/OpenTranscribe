@@ -1,0 +1,188 @@
+{
+ "schema": "ot-bitid-identity/v1",
+ "what": "engine_baseline3.py identity: each baseline-3 file run alone, then together, through `ot-engine serve` (release, --features cuda-rtx30) on GPU 1 (RTX 3080 Ti); identical = the JobResult segments are byte-equal",
+ "host": "sharing mode, load average 40 to 60, nice 19 on cores 32-47; walls are not throughput numbers",
+ "runs": [
+  {
+   "commit": "748d2d78e + RF-AL",
+   "note": "RF-AL off leg: before the WL-B merge b088f2572 (per-row-count cuBLASLt plans)",
+   "identity": {
+    "ES2004a": {
+     "identical": false,
+     "text_identical": true,
+     "words": 2020,
+     "words_moved": 2,
+     "max_start_shift_s": 0.01999999999998181
+    },
+    "IS1009a": {
+     "identical": false,
+     "text_identical": false,
+     "words": 1560,
+     "words_moved": 1129,
+     "max_start_shift_s": 10.699999999999989
+    },
+    "karpathy_full": {
+     "identical": true,
+     "text_identical": true,
+     "words": 14977,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    }
+   },
+   "solo_walls_s": {
+    "karpathy_full": 40.4,
+    "ES2004a": 10.5,
+    "IS1009a": 6.0
+   },
+   "concurrent_walls_s": {
+    "IS1009a": 16.1,
+    "ES2004a": 17.1,
+    "karpathy_full": 42.6
+   },
+   "peak_vram_mib": 5858
+  },
+  {
+   "commit": "748d2d78e + RF-AL",
+   "note": "RF-AL off2 leg, same build",
+   "identity": {
+    "ES2004a": {
+     "identical": false,
+     "text_identical": true,
+     "words": 2020,
+     "words_moved": 2,
+     "max_start_shift_s": 0.01999999999998181
+    },
+    "IS1009a": {
+     "identical": false,
+     "text_identical": false,
+     "words": 1560,
+     "words_moved": 1129,
+     "max_start_shift_s": 10.699999999999989
+    },
+    "karpathy_full": {
+     "identical": true,
+     "text_identical": true,
+     "words": 14977,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    }
+   },
+   "solo_walls_s": {
+    "karpathy_full": 48.5,
+    "ES2004a": 6.2,
+    "IS1009a": 5.7
+   },
+   "concurrent_walls_s": {
+    "IS1009a": 16.4,
+    "ES2004a": 17.6,
+    "karpathy_full": 51.7
+   },
+   "peak_vram_mib": 5858
+  },
+  {
+   "commit": "00653a264",
+   "note": "integration/v080-w9, ES2004a and IS1009a only",
+   "identity": {
+    "ES2004a": {
+     "identical": true,
+     "text_identical": true,
+     "words": 2020,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    },
+    "IS1009a": {
+     "identical": true,
+     "text_identical": true,
+     "words": 1563,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    }
+   },
+   "solo_walls_s": {
+    "ES2004a": 55.4,
+    "IS1009a": 46.4
+   },
+   "concurrent_walls_s": {
+    "IS1009a": 40.5,
+    "ES2004a": 45.7
+   },
+   "peak_vram_mib": 5956
+  },
+  {
+   "commit": "00653a264",
+   "note": "integration/v080-w9, all three",
+   "identity": {
+    "ES2004a": {
+     "identical": true,
+     "text_identical": true,
+     "words": 2020,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    },
+    "IS1009a": {
+     "identical": true,
+     "text_identical": true,
+     "words": 1563,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    },
+    "karpathy_full": {
+     "identical": true,
+     "text_identical": true,
+     "words": 14971,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    }
+   },
+   "solo_walls_s": {
+    "karpathy_full": 62.8,
+    "ES2004a": 38.1,
+    "IS1009a": 41.0
+   },
+   "concurrent_walls_s": {
+    "IS1009a": 91.1,
+    "ES2004a": 99.8,
+    "karpathy_full": 201.1
+   },
+   "peak_vram_mib": 6054
+  },
+  {
+   "commit": "00653a264",
+   "note": "integration/v080-w9, all three, repeat",
+   "identity": {
+    "ES2004a": {
+     "identical": true,
+     "text_identical": true,
+     "words": 2020,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    },
+    "IS1009a": {
+     "identical": true,
+     "text_identical": true,
+     "words": 1563,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    },
+    "karpathy_full": {
+     "identical": true,
+     "text_identical": true,
+     "words": 14971,
+     "words_moved": 0,
+     "max_start_shift_s": 0.0
+    }
+   },
+   "solo_walls_s": {
+    "karpathy_full": 116.1,
+    "ES2004a": 50.8,
+    "IS1009a": 79.8
+   },
+   "concurrent_walls_s": {
+    "ES2004a": 69.1,
+    "IS1009a": 77.6,
+    "karpathy_full": 372.9
+   },
+   "peak_vram_mib": 6054
+  }
+ ]
+}

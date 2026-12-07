@@ -67,6 +67,12 @@ required-features = ["test-fakes"]
 name = "native_registry_gpu"
 required-features = ["native-kernels"]
 
+# The real-card leg of solo against concurrent identity (owner rule: bit-identical output,
+# contract BI-1): it needs the embedded CUDA kernels too.
+[[test]]
+name = "native_concurrency_gpu"
+required-features = ["native-kernels"]
+
 # Backend features (Wave 2 plan section 2.2), all off by default; the server forwards them.
 [features]
 # Everything of the Parakeet path except scriptrs: the slice rotation, the runner and the

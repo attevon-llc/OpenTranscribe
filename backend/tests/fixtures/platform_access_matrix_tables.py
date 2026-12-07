@@ -410,6 +410,9 @@ REVEAL_WIDENER_SITES: dict[str, str] = {
     "api/endpoints/files/media_delivery.py::download_stream": (
         "owner-only reveal in multi mode, admin reveal only in single mode; masked audio download: same rule as the detail view through masked_media_delivery.masked_download_for, and export_locked removes every reveal"
     ),
+    "api/endpoints/files/media_delivery.py::_download_variant": (
+        "owner-only reveal in multi mode, admin reveal only in single mode; burned-in export: the masked-audio fingerprint asks no reveal (reveal_requested=False) and takes the grant and admin-reveal flags from the request's bypass, so a render over the masked sound is never handed to a reader who hears the original"
+    ),
     "api/endpoints/files/media_delivery.py::prepare_download": (
         "owner-only reveal in multi mode, admin reveal only in single mode; masked audio download: same rule as the detail view through masked_media_delivery.masked_download_for, and export_locked removes every reveal"
     ),

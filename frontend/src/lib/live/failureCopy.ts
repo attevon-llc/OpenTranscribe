@@ -21,8 +21,8 @@ const KEYS: Record<LiveFailure['kind'], Omit<FailureCopy, 'offersBackup'>> = {
   refused: { titleKey: 'live.error.refused', hintKey: null },
   session_cap: { titleKey: 'live.error.sessionCap', hintKey: null },
   engine_not_offered: { titleKey: 'live.error.engineNotOffered', hintKey: null },
-  no_slot: { titleKey: 'live.busy.title', hintKey: null },
-  busy: { titleKey: 'live.busy.title', hintKey: null },
+  no_slot: { titleKey: 'live.busy.title', hintKey: 'live.busy.slotsHint' },
+  busy: { titleKey: 'live.busy.title', hintKey: 'live.busy.slotsHint' },
   engine_error: { titleKey: 'live.error.engine', hintKey: null },
   socket_lost: { titleKey: 'live.recover.title', hintKey: null },
   token_invalid: { titleKey: 'live.error.tokenInvalid', hintKey: null },
@@ -31,6 +31,20 @@ const KEYS: Record<LiveFailure['kind'], Omit<FailureCopy, 'offersBackup'>> = {
   client_lost: { titleKey: 'live.recover.title', hintKey: null },
   protocol: { titleKey: 'live.error.protocol', hintKey: null },
   unknown: { titleKey: 'live.error.unknown', hintKey: null },
+};
+
+/**
+ * A refused session says what is full: the engine's `busy` event names the reason
+ * (`live_slots`: the session limit; `vram`: the card's memory budget; `model_loading`: not warm
+ * yet), and each has its own plain sentence and next step.
+ */
+const BUSY_REASONS: Record<
+  Extract<LiveFailure, { kind: 'busy' }>['reason'],
+  Omit<FailureCopy, 'offersBackup'>
+> = {
+  live_slots: { titleKey: 'live.busy.title', hintKey: 'live.busy.slotsHint' },
+  vram: { titleKey: 'live.busy.vramTitle', hintKey: 'live.busy.vramHint' },
+  model_loading: { titleKey: 'live.busy.modelLoadingTitle', hintKey: 'live.busy.modelLoadingHint' },
 };
 
 /** Failures after which the audio already captured is worth keeping. */
@@ -44,6 +58,7 @@ const KEEPS_BACKUP: ReadonlySet<LiveFailure['kind']> = new Set([
 ]);
 
 export function failureCopy(failure: LiveFailure): FailureCopy {
+  if (failure.kind === 'busy') return { ...BUSY_REASONS[failure.reason], offersBackup: false };
   return { ...KEYS[failure.kind], offersBackup: KEEPS_BACKUP.has(failure.kind) };
 }
 

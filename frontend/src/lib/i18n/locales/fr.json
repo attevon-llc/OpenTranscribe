@@ -6720,5 +6720,10 @@
   "live.captions.exit": "Quitter les sous-titres",
   "live.captions.label": "Sous-titres en direct",
   "live.captions.smaller": "Texte plus petit",
-  "live.captions.larger": "Texte plus grand"
+  "live.captions.larger": "Texte plus grand",
+  "live.busy.slotsHint": "D'autres personnes occupent toutes les places en direct. Réessayez dans un instant, ou enregistrez maintenant et transcrivez ensuite.",
+  "live.busy.vramTitle": "Le serveur n'a plus de capacité libre pour une autre session en direct.",
+  "live.busy.vramHint": "Sa mémoire graphique est pleine. Réessayez plus tard, ou enregistrez maintenant et importez l'enregistrement pour une transcription normale.",
+  "live.busy.modelLoadingTitle": "Le modèle de transcription en direct est encore en cours de chargement.",
+  "live.busy.modelLoadingHint": "Cela prend généralement moins d'une minute. Réessayez dans un instant."
 }

@@ -6993,5 +6993,10 @@
   "live.captions.exit": "إغلاق التسميات التوضيحية",
   "live.captions.label": "التسميات التوضيحية المباشرة",
   "live.captions.smaller": "نص أصغر",
-  "live.captions.larger": "نص أكبر"
+  "live.captions.larger": "نص أكبر",
+  "live.busy.slotsHint": "يستخدم آخرون جميع الفتحات المباشرة. حاول مرة أخرى بعد قليل، أو سجّل الآن وانسخ الصوت لاحقاً.",
+  "live.busy.vramTitle": "لا تتوفر لدى الخادم سعة حرة لجلسة مباشرة أخرى.",
+  "live.busy.vramHint": "ذاكرة الرسوميات ممتلئة. حاول لاحقاً، أو سجّل الآن وارفع التسجيل للحصول على نص عادي.",
+  "live.busy.modelLoadingTitle": "لا يزال نموذج النسخ المباشر قيد التحميل.",
+  "live.busy.modelLoadingHint": "يستغرق هذا عادةً أقل من دقيقة. حاول مرة أخرى بعد قليل."
 }

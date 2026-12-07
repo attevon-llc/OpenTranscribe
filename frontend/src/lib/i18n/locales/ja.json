@@ -6538,5 +6538,10 @@
   "live.captions.exit": "字幕表示を閉じる",
   "live.captions.label": "ライブ字幕",
   "live.captions.smaller": "文字を小さく",
-  "live.captions.larger": "文字を大きく"
+  "live.captions.larger": "文字を大きく",
+  "live.busy.slotsHint": "他の人がすべてのライブ枠を使用中です。しばらくしてからもう一度お試しいただくか、今すぐ録音して後で文字起こしできます。",
+  "live.busy.vramTitle": "サーバーに、もう1つのライブセッションを処理する空き容量がありません。",
+  "live.busy.vramHint": "グラフィックスメモリが一杯です。後でもう一度お試しいただくか、今すぐ録音して、通常の文字起こしのために録音をアップロードしてください。",
+  "live.busy.modelLoadingTitle": "ライブ文字起こしモデルはまだ読み込み中です。",
+  "live.busy.modelLoadingHint": "通常は1分もかかりません。しばらくしてからもう一度お試しください。"
 }

@@ -345,8 +345,19 @@ install_files() {
 # the operator types `accept`; unattended, only OT_ACCEPT_LICENCES=<licence id>@<12 hex> counts.
 accept_engine_licences() {
     local image="${OT_ENGINE_IMAGE:-}" name token state tty=() flag=()
-    [ -n "$image" ] ||
-        image="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep 'opentranscribe-engine:' | head -n1)"
+    if [ -z "$image" ]; then
+        # The first local engine image. Read from a process substitution, not `| grep | head`:
+        # under pipefail a reader that leaves early can SIGPIPE its producer (see scripts/CLAUDE.md).
+        local candidate
+        while IFS= read -r candidate; do
+            case "$candidate" in
+                *opentranscribe-engine:*)
+                    image="$candidate"
+                    break
+                    ;;
+            esac
+        done < <(docker images --format '{{.Repository}}:{{.Tag}}')
+    fi
     [ -n "$image" ] || return 0
     local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
         -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")

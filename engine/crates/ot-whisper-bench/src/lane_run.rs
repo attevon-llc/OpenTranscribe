@@ -23,6 +23,9 @@ use ot_whisper::search::{DecodeError, DecodeOptions};
 /// The name reports give the host reference device.
 pub(crate) const HOST_DEVICE: &str = "host-fp32";
 
+/// The name reports give the native CPU backend: FP32 on `ot-cpu` (lane CPU-W).
+pub(crate) const CPU_DEVICE: &str = "cpu-fp32";
+
 /// The name reports give the CUDA lane device: FP16 storage, FP32 accumulation (WN-2).
 pub(crate) const CUDA_DEVICE: &str = "cuda-fp16";
 

@@ -3,7 +3,7 @@
 //! `ot-whisper`'s fixtures; the shipped manifest's turbo set is checked against the engine
 //! config. No GPU, no network.
 
-#![cfg(feature = "native-whisper")]
+#![cfg(feature = "whisper-cpu")]
 #![expect(
     clippy::unwrap_used,
     reason = "test helpers; a failed unwrap is a failed test"

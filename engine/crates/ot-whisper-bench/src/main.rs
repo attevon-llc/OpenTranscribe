@@ -16,6 +16,7 @@ mod mel;
 mod products;
 mod transcribe;
 
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -192,9 +193,12 @@ struct TranscribeCli {
     #[arg(long)]
     limit_windows: Option<usize>,
     /// cuda: the lane on the GPU (set CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES,
-    /// never 0); host: the FP32 host reference
-    #[arg(long, value_enum, default_value_t = LaneDevice::Cuda)]
-    device: LaneDevice,
+    /// never 0); cpu: the native CPU backend; host: the FP32 host reference
+    #[arg(long, value_enum, default_value_t = TranscribeDevice::Cuda)]
+    device: TranscribeDevice,
+    /// cpu: threads of the CPU backend's pool
+    #[arg(long, default_value_t = NonZeroUsize::MIN)]
+    threads: NonZeroUsize,
     /// Log-mel on the device (the `wmel` kernels) instead of the f64 host reference; cuda only
     #[arg(long)]
     device_mel: bool,
@@ -228,8 +232,11 @@ impl TranscribeCli {
             steps_per_check: self.steps_per_check,
             limit_windows: self.limit_windows,
             device: match self.device {
-                LaneDevice::Cuda => transcribe::Device::Cuda,
-                LaneDevice::Host => transcribe::Device::Host,
+                TranscribeDevice::Cuda => transcribe::Device::Cuda,
+                TranscribeDevice::Cpu => transcribe::Device::Cpu {
+                    threads: self.threads,
+                },
+                TranscribeDevice::Host => transcribe::Device::Host,
             },
             device_mel: self.device_mel,
             device_pcm: self.device_pcm,
@@ -243,6 +250,13 @@ impl TranscribeCli {
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum LaneDevice {
     Cuda,
+    Host,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum TranscribeDevice {
+    Cuda,
+    Cpu,
     Host,
 }
 

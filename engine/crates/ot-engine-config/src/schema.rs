@@ -526,7 +526,8 @@ pub struct NativeWhisperConfig {
 pub enum NativeDevice {
     /// The CUDA lane on the engine's card (FP16 weights, the GPU baseline's arithmetic).
     Cuda,
-    /// The FP32 host reference: exact and slow, for checks on a machine without a card.
+    /// The native CPU backend (lane CPU-W) on the `[cpu]` budget's threads: hosts without a
+    /// card and the CPU-only image.
     Cpu,
 }
 

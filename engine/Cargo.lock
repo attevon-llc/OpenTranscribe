@@ -2880,6 +2880,7 @@ dependencies = [
  "libm",
  "libz-sys",
  "memmap2",
+ "ot-cpu",
  "ot-engine-core",
  "ot-engine-gpu",
  "ot-whisper-ptx-sm75",

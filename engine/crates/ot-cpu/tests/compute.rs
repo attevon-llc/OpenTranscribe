@@ -248,3 +248,35 @@ proptest! {
         prop_assert_eq!(&solo[..], &y[r * outputs..(r + 1) * outputs]);
     }
 }
+
+#[test]
+fn a_decoder_step_split_by_columns_is_the_same_bits_as_on_one_thread() -> Result<(), CpuError> {
+    // A few rows against a wide weight (a decoder step's logits): too few rows to split by rows,
+    // so the pool splits the outputs. Every row, at every row count and pool size, must be the
+    // bits one thread gives it alone, with and without a bias.
+    let (inputs, outputs, max_rows) = (96, 2051, 9);
+    // One row runs inline, nine are split by columns: both paths are compared.
+    assert!(inputs * outputs < INLINE_MACS && max_rows * inputs * outputs > INLINE_MACS);
+    let (x, w, b) = (
+        values(max_rows * inputs, 9),
+        values(outputs * inputs, 10),
+        values(outputs, 11),
+    );
+    let one = Compute::new(1)?;
+    for bias in [None, Some(&b[..])] {
+        let alone: Vec<Vec<f32>> = x
+            .chunks_exact(inputs)
+            .map(|row| one.linear(row, inputs, &w, bias))
+            .collect::<Result<_, _>>()?;
+        for threads in [2, 3, 8] {
+            let pool = Compute::new(threads)?;
+            for rows in 1..=max_rows {
+                let y = pool.linear(&x[..rows * inputs], inputs, &w, bias)?;
+                for (r, got) in y.chunks_exact(outputs).enumerate() {
+                    assert_eq!(got, &alone[r][..], "row {r} of {rows} at {threads} threads");
+                }
+            }
+        }
+    }
+    Ok(())
+}

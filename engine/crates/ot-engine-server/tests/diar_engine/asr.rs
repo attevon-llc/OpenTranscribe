@@ -4,7 +4,7 @@
 //! ingest of `backend/tests/fixtures/media/sample_short.wav`. The synthetic model's words are not
 //! language; what is checked is the routing, the result and its provenance.
 
-#![cfg(feature = "native-whisper")]
+#![cfg(feature = "whisper-cpu")]
 #![expect(
     clippy::expect_used,
     clippy::panic,

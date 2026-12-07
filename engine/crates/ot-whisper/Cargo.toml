@@ -28,6 +28,9 @@ libm.workspace = true
 # zlib a host or image happens to ship.
 libz-sys.workspace = true
 memmap2.workspace = true
+# The CPU backend's products and thread pool (src/cpu/, docs/design/v080_cpu_whisper_plan.md):
+# the engine's one CPU GEMM (matrixmultiply's sgemm through ndarray) and its [cpu]-budget pool.
+ot-cpu.workspace = true
 safetensors.workspace = true
 serde.workspace = true
 serde_json.workspace = true

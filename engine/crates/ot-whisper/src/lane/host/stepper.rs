@@ -61,6 +61,59 @@ pub trait RowStepper {
             "this stepper does not capture cross-attention".into(),
         ))
     }
+
+    /// One step of every row in `rows`, results in order: what the lane calls once per step.
+    /// The default steps the rows one at a time through [`Self::step`] and
+    /// [`Self::step_capture`]; a stepper that batches rows into one product overrides it, and
+    /// must give each row the result it would get alone.
+    ///
+    /// # Errors
+    ///
+    /// The first row's error, as [`Self::step`].
+    fn step_rows(&mut self, rows: &[RowStep<'_, Self::Window>]) -> Result<Vec<RowOut>, LaneError> {
+        rows.iter()
+            .map(|r| {
+                Ok(if r.capture {
+                    let (logits, cross) = self.step_capture(r.window, r.row, r.token, r.hist)?;
+                    RowOut {
+                        logits,
+                        cross: Some(cross),
+                    }
+                } else {
+                    RowOut {
+                        logits: self.step(r.window, r.row, r.token, r.hist)?,
+                        cross: None,
+                    }
+                })
+            })
+            .collect()
+    }
+}
+
+/// One row of a step: the arguments of [`RowStepper::step`], and whether its cross-attention is
+/// captured.
+#[derive(Debug)]
+pub struct RowStep<'a, W> {
+    /// The row's window.
+    pub window: &'a W,
+    /// The lane row.
+    pub row: usize,
+    /// The token fed at the row's position.
+    pub token: u32,
+    /// The rows holding positions `0..=pos` (`hist[pos] == row`).
+    pub hist: &'a [i32],
+    /// Whether the cross-attention probabilities are returned.
+    pub capture: bool,
+}
+
+/// What one row's step gives back.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RowOut {
+    /// Logits over the vocabulary.
+    pub logits: Vec<f32>,
+    /// For a captured row, each decoder layer's cross-attention probabilities,
+    /// `[layers][heads × frames]`.
+    pub cross: Option<Vec<Vec<f32>>>,
 }
 
 /// Encoder outputs by the sha256 of their features, shared by host lanes that decode the same

@@ -38,7 +38,7 @@ pub(crate) enum ModelsCommand {
     /// Re-hash a model's pulled native checkpoint (set `<model>-native`) against the manifest
     /// and convert it into the native runtime's layout
     /// (`<models root>/whisper-native/<model>/<revision>/`).
-    #[cfg(feature = "native-whisper")]
+    #[cfg(feature = "whisper-cpu")]
     ExportWhisper(ExportArgs),
 }
 
@@ -57,7 +57,7 @@ pub(crate) struct SetArgs {
 }
 
 /// Arguments of `models export-whisper`.
-#[cfg(feature = "native-whisper")]
+#[cfg(feature = "whisper-cpu")]
 #[derive(Debug, Args)]
 pub(crate) struct ExportArgs {
     /// The model's engine id.
@@ -114,7 +114,7 @@ pub(crate) fn run(command: &ModelsCommand, out: &mut dyn Write) -> ExitCode {
         ModelsCommand::Lock(a) => lock_set(a, out),
         ModelsCommand::Status(a) => return status(a, out),
         ModelsCommand::List(a) => list(a, out),
-        #[cfg(feature = "native-whisper")]
+        #[cfg(feature = "whisper-cpu")]
         ModelsCommand::ExportWhisper(a) => export_set(a, out),
     };
     match result {
@@ -211,7 +211,7 @@ fn lock_set(args: &LockArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
     Ok(())
 }
 
-#[cfg(feature = "native-whisper")]
+#[cfg(feature = "whisper-cpu")]
 fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
     let text = match &args.manifest {
         Some(path) => std::fs::read_to_string(path)

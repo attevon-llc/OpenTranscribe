@@ -211,8 +211,9 @@ backend = "native"
 # The exported model, `ot-engine models export-whisper --set whisper-large-v3-turbo` writes it:
 # <models root>/whisper-native/<engine id>/<revision of the Hugging Face snapshot>.
 dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
-# "cuda" (the engine's card) or "cpu" (the FP32 host reference: exact and many times slower
-# than real time, for checks on a machine without a card).
+# "cuda" (the engine's card) or "cpu" (the native CPU backend: the same model graph on the
+# engine's CPU threads, cpu.<profile>.cores_share of the cores; what a host without a card and the
+# CPU-only image run, set in the operator file).
 device = "cuda"
 # "f16" (every tensor FP16) or "i8" (the encoder's linear layers INT8 W8A8, CUDA only; `dir` must
 # hold an `export-whisper --dtype i8` export, which the engine checks at load).

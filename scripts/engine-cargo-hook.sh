@@ -35,7 +35,8 @@
 #
 #   cuda-rtx30,cpu   the default image
 #   cuda             the portable CUDA image
-#   cpu              the CPU-only image: speakrs on the CPU, no native Whisper
+#   cpu              the CPU-only image: speakrs on the CPU, native Whisper on the CPU backend
+#                    (`whisper-cpu`), no CUDA kernels
 #
 # Only the `kernels` code is also run by `test` (two crates, on a host with no card); the image
 # legs are compiled and linted, since running speakrs needs models.

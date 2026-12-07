@@ -213,7 +213,7 @@ impl NativeWhisper {
         )?);
         let arithmetic = match config.device {
             NativeDevice::Cuda { .. } => Arithmetic::F16,
-            NativeDevice::Host => Arithmetic::F32,
+            NativeDevice::Cpu { .. } | NativeDevice::Host => Arithmetic::F32,
         };
         let m = text.manifest();
         let special = m.special_tokens().map_err(missing)?;
@@ -230,8 +230,8 @@ impl NativeWhisper {
             vocabulary_boost: true,
             timestamp_grid_ms: descriptor.timestamp_grid_ms,
             max_window_s: 30.0,
-            cpu: config.device == NativeDevice::Host,
-            cuda: config.device != NativeDevice::Host,
+            cpu: !matches!(config.device, NativeDevice::Cuda { .. }),
+            cuda: matches!(config.device, NativeDevice::Cuda { .. }),
         };
         let feed = Arc::new(Feed::default());
         let setup = device::Setup {

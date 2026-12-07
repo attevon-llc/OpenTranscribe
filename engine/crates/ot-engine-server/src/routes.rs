@@ -31,6 +31,9 @@ pub struct RouteCtx<'a> {
     pub readiness: &'a Readiness,
     /// The transfer meter for every copy site.
     pub transfer: TransferMeter,
+    /// The internal secret, for routes that require it whatever
+    /// `auth.compat_routes_require_secret` says (playback).
+    pub secret: &'a crate::secret::Secret,
 }
 
 /// What the registrations contribute.
@@ -77,8 +80,9 @@ pub struct Components {
 /// The engine's registrations, each only when `server.roles` serves its part: the media child
 /// whenever a part that reads recordings is served (L1-D); speakrs diarization, `Embed` and the
 /// compatible routes (L1-E); native Whisper speech recognition and its alignment models (LN-D);
-/// the `Text` service by role (RF-T1); and last the `MediaService` RPCs, which share the
-/// alignment models. A part that is not served loads no model, so it neither holds VRAM nor
+/// the `Text` service by role (RF-T1); the `MediaService` RPCs, which share the alignment
+/// models; and last on-demand HLS playback (PB-E), which leases the card an earlier
+/// registration opened. A part that is not served loads no model, so it neither holds VRAM nor
 /// keeps `/readyz` at 503.
 ///
 /// # Errors
@@ -103,6 +107,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
     }
     if diarization || asr {
         crate::media::register_service(ctx, components)?;
+        crate::playback::register(ctx, components);
     }
     Ok(())
 }

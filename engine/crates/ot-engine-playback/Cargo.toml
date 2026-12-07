@@ -1,0 +1,26 @@
+[package]
+name = "ot-engine-playback"
+description = "On-demand HLS playback: sessions, a fragmented-MP4 segmenter, the playlist and a bounded segment cache over the sandboxed media child."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+ot-engine-audio.workspace = true
+async-trait.workspace = true
+m3u8-rs.workspace = true
+mp4-atom.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "rt", "sync", "time", "macros"] }
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "rt", "rt-multi-thread", "sync", "time", "macros", "process", "test-util"] }
+
+[lints]
+workspace = true

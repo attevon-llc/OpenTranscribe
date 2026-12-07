@@ -129,6 +129,7 @@ pub async fn bind(
         admission: &admission,
         readiness: &readiness,
         transfer: TransferMeter::new(Arc::clone(&metrics)),
+        secret: &secret,
     };
     register(&ctx, &mut components).map_err(ServeError::Register)?;
     crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;

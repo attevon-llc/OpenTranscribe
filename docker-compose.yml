@@ -1321,6 +1321,9 @@ services:
       # the engine has no reason to write or unlink a worker's in-flight file.
       - pipeline_scratch:/scratch/opentranscribe:ro
       - engine_spool:/var/lib/ot-engine/spool
+      # On-demand HLS playback cache (`[playback] cache_dir`): spooled sources and transcoded
+      # segments, capped by playback.cache_max_gib and wiped at every engine start.
+      - playback_cache:/scratch/playback
       - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine
       # NLTK's punkt_tab models, which `Text.Sentences` (search chunking) reads from
       # `text.punkt_dir`. Read-only: the engine only loads them. The download-models `nltk`
@@ -1493,6 +1496,10 @@ volumes:
   # The engine's decoded PCM spool (scratch.spool_dir). A named volume so it is disk-backed,
   # bounded by scratch.spool_max_bytes, and re-pinned into a --fresh project for free.
   engine_spool:
+  # The engine's on-demand playback cache (docs/design/v080_media_playback_plan.md section 4).
+  # Disk-backed, bounded by playback.cache_max_gib, emptied at engine start; a --fresh project
+  # gets its own.
+  playback_cache:
 
 secrets:
   # The engine's internal secret (see the ot-engine service). A --fresh deployment points

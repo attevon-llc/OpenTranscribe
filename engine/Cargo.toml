@@ -35,6 +35,7 @@ members = [
   "crates/ot-pii",
   "crates/ot-engine-text",
   "crates/ot-cluster",
+  "crates/ot-engine-playback",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -195,6 +196,19 @@ idna = "=1.1.0"
 # Docs: https://docs.rs/regex-syntax/0.8.12/regex_syntax/fn.parse.html ;
 # https://docs.rs/regex-syntax/0.8.12/regex_syntax/hir/struct.ClassUnicode.html
 regex-syntax = "=0.8.12"
+# PB-E: on-demand HLS playback (docs/design/v080_media_playback_plan.md section 3). The VOD media
+# playlist is written with m3u8-rs. Its default `parser` feature stays on: 6.0.1 does not build
+# without it (`playlist.rs` imports `QuotedOrUnquoted` from the parser module), and the nom 7 it
+# brings is already in the tree. The
+# fragmented-MP4 stream of the media child is cut into segments with mp4-atom's box decoders.
+# Docs: https://docs.rs/m3u8-rs/6.0.1/m3u8_rs/struct.MediaPlaylist.html ;
+# https://docs.rs/mp4-atom/0.17.1/mp4_atom/struct.Header.html ;
+# https://docs.rs/mp4-atom/0.17.1/mp4_atom/struct.Moof.html
+m3u8-rs = "=6.0.1"
+mp4-atom = "=0.17.1"
+# The media types ServeFile answers with (already in the tree through tower-http).
+# Docs: https://docs.rs/mime/0.3.18/mime/struct.Mime.html
+mime = "=0.3.18"
 
 ot-engine-proto = { path = "crates/ot-engine-proto" }
 ot-engine-config = { path = "crates/ot-engine-config" }
@@ -221,6 +235,7 @@ ot-engine-assemble = { path = "crates/ot-engine-assemble" }
 ot-engine-align = { path = "crates/ot-engine-align" }
 ot-engine-text = { path = "crates/ot-engine-text" }
 ot-cluster = { path = "crates/ot-cluster" }
+ot-engine-playback = { path = "crates/ot-engine-playback" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

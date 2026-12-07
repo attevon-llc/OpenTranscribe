@@ -61,6 +61,31 @@ pub struct SpanSpec {
     pub duration_s: f64,
 }
 
+/// Where every playback run's timeline starts: `tfdt` of playlist position `x` is `x + 1 s`
+/// ([`Recipe::playback`]).
+pub const PLAYBACK_TIMELINE_ORIGIN_S: u64 = 1;
+
+/// Bumped whenever [`Recipe::playback`] changes, so a playback cache key never names the bytes of
+/// another command line.
+pub const PLAYBACK_RECIPE_VERSION: u32 = 1;
+
+/// One on-demand HLS playback job (docs/design/v080_media_playback_plan.md section 3.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlaybackSpec {
+    /// H.264 + AAC (`true`) or AAC only.
+    pub video: bool,
+    /// Audio track (`-map 0:a:N?`).
+    pub audio_stream: u32,
+    /// Largest output height, lines (never upscaled).
+    pub max_height: u32,
+    /// Length of one HLS segment, seconds.
+    pub segment_seconds: u32,
+    /// The segment the job starts at (input seek `start_segment x segment_seconds`).
+    pub start_segment: u32,
+    /// Decoder and encoder threads.
+    pub threads: u32,
+}
+
 /// What to run, without the input and output locations (the runner supplies those).
 #[derive(Debug, Clone)]
 pub struct Recipe {
@@ -204,6 +229,120 @@ impl Recipe {
         }
     }
 
+    /// One playback job: a single fragmented-MP4 stream on stdout, which the playback service
+    /// cuts into HLS segments by fragment start time.
+    ///
+    /// A seek restarts the job with input `-ss T`, `T = start_segment x seg`. ffmpeg's accurate
+    /// input seek makes the first output frame the one at `T`, and the encoder sees timestamps
+    /// from 0, so libx264's `-force_key_frames expr:gte(t,n_forced*seg)` with `-sc_threshold 0`
+    /// (Jellyfin's `GetHlsVideoKeyFrameArguments`) puts keyframes at `T + k x seg`.
+    ///
+    /// Every run then shares one timeline, `tfdt = ORIGIN + playlist position` (measured with the
+    /// pinned ffmpeg 8.1.4 by ot-engine-playback's `tests/invariant.rs`). `-output_ts_offset T`
+    /// alone does not do it: the mp4 muxer rebases every fragmented track to 0. Together:
+    /// - `+frag_discont` (Jellyfin's `-hls_segment_options movflags=+frag_discont`), so the muxer
+    ///   writes each track's first `tfdt` from its packets;
+    /// - `-avoid_negative_ts disabled`, so the run is not shifted to start at 0;
+    /// - `-output_ts_offset ORIGIN + T` with [`PLAYBACK_TIMELINE_ORIGIN_S`]: AAC priming puts the
+    ///   first audio packet 1024 samples before the first frame, a negative `tfdt` in a run from
+    ///   0 otherwise. Players place fragments relative to the first one they load (hls.js
+    ///   `initPTS`), so the origin is invisible to them.
+    ///
+    /// Jellyfin's `-copyts` variant was not taken: the encoder then sees `t` from `T` and
+    /// `force_key_frames` keys every frame until `n_forced` catches up.
+    ///
+    /// Video fragments are one GOP (`frag_keyframe`). Audio-only fragments are cut by time at
+    /// 80 ms (4 AAC frames): a segment boundary falls on the first fragment after it, so where a
+    /// run from 0 meets a restarted run the hole is at most one fragment, under hls.js's default
+    /// `maxBufferHole` of 0.1 s. `skip_trailer`: no `mfra` index, whose offsets mean nothing once
+    /// the stream is cut.
+    ///
+    /// Docs: <https://ffmpeg.org/ffmpeg.html> (`-ss`, `-output_ts_offset`, `-avoid_negative_ts`,
+    /// `-force_key_frames`, `-fps_mode`), <https://ffmpeg.org/ffmpeg-formats.html#mov_002c-mp4_002c-ismv>.
+    pub fn playback(spec: &PlaybackSpec) -> Self {
+        let start = u64::from(spec.start_segment) * u64::from(spec.segment_seconds);
+        let threads = spec.threads.max(1).to_string();
+        let mut input_options = strings(&["-threads", &threads]);
+        if start > 0 {
+            input_options.extend(strings(&["-ss", &start.to_string()]));
+        }
+        let audio_map = format!("0:a:{}?", spec.audio_stream);
+        let mut out = Vec::new();
+        if spec.video {
+            let scale = format!(
+                "scale=-2:'min({},ih)':flags=bicubic",
+                spec.max_height.max(2)
+            );
+            let keyframes = format!("expr:gte(t,n_forced*{})", spec.segment_seconds);
+            out.extend(strings(&["-map", "0:v:0", "-map", &audio_map]));
+            out.extend(strings(&[
+                "-sn",
+                "-dn",
+                "-map_metadata",
+                "-1",
+                "-map_chapters",
+                "-1",
+            ]));
+            out.extend(strings(&[
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+            ]));
+            out.extend(strings(&[
+                "-profile:v",
+                "high",
+                "-level:v",
+                "4.1",
+                "-pix_fmt",
+                "yuv420p",
+            ]));
+            out.extend(strings(&["-vf", &scale, "-fps_mode", "cfr"]));
+            out.extend(strings(&[
+                "-force_key_frames",
+                &keyframes,
+                "-sc_threshold",
+                "0",
+            ]));
+        } else {
+            out.extend(strings(&["-vn", "-map", &audio_map]));
+            out.extend(strings(&[
+                "-sn",
+                "-dn",
+                "-map_metadata",
+                "-1",
+                "-map_chapters",
+                "-1",
+            ]));
+        }
+        out.extend(strings(&["-threads", &threads]));
+        out.extend(strings(&[
+            "-c:a",
+            "aac",
+            "-aac_coder",
+            "fast",
+            "-b:a",
+            "128k",
+        ]));
+        out.extend(strings(&["-ac", "2", "-ar", "48000"]));
+        let offset = (start + PLAYBACK_TIMELINE_ORIGIN_S).to_string();
+        out.extend(strings(&[
+            "-avoid_negative_ts",
+            "disabled",
+            "-output_ts_offset",
+            &offset,
+        ]));
+        let movflags = if spec.video {
+            "+frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont"
+        } else {
+            out.extend(strings(&["-frag_duration", "80000"]));
+            "+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont"
+        };
+        out.extend(strings(&["-f", "mp4", "-movflags", movflags]));
+        Self {
+            input_options,
+            output_options: out,
+            output: OutputKind::Stdout,
+        }
+    }
+
     /// The output kind.
     pub fn output(&self) -> OutputKind {
         self.output
@@ -310,5 +449,49 @@ mod tests {
         assert!(line.windows(2).any(|w| w == ["-q:v", "75"]));
         let plain = Recipe::thumbnail(&spec, false).command_line(None, None);
         assert!(!format!("{plain:?}").contains("blackframe"));
+    }
+
+    fn playback_line(video: bool, start_segment: u32) -> String {
+        let spec = PlaybackSpec {
+            video,
+            audio_stream: u32::from(video),
+            max_height: 720,
+            segment_seconds: 6,
+            start_segment,
+            threads: 2,
+        };
+        Recipe::playback(&spec)
+            .command_line(Some(Path::new("/c/source")), None)
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    #[test]
+    fn the_playback_video_line_is_the_plan_s_with_the_measured_seek_flags() {
+        assert_eq!(
+            playback_line(true, 5),
+            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2 -ss 30 \
+-i /c/source -map 0:v:0 -map 0:a:1? -sn -dn -map_metadata -1 -map_chapters -1 \
+-c:v libx264 -preset veryfast -crf 23 -profile:v high -level:v 4.1 -pix_fmt yuv420p \
+-vf scale=-2:'min(720,ih)':flags=bicubic -fps_mode cfr \
+-force_key_frames expr:gte(t,n_forced*6) -sc_threshold 0 -threads 2 \
+-c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
+-avoid_negative_ts disabled -output_ts_offset 31 \
+-f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
+        );
+    }
+
+    #[test]
+    fn the_playback_audio_line_has_short_fragments_and_no_seek_at_zero() {
+        assert_eq!(
+            playback_line(false, 0),
+            "-hide_banner -nostdin -nostats -loglevel info -threads 1 -threads 2 \
+-i /c/source -vn -map 0:a:0? -sn -dn -map_metadata -1 -map_chapters -1 -threads 2 \
+-c:a aac -aac_coder fast -b:a 128k -ac 2 -ar 48000 \
+-avoid_negative_ts disabled -output_ts_offset 1 -frag_duration 80000 \
+-f mp4 -movflags +empty_moov+default_base_moof+skip_sidx+skip_trailer+frag_discont pipe:1"
+        );
     }
 }

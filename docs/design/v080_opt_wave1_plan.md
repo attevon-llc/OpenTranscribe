@@ -224,6 +224,9 @@ engine/
                         tokenizers, backend traits; the encoders, spaCy and Presidio
                         ports behind them (docs/design/v080_rust_full_pipeline_plan.md
                         §3.3, §3.4)                                      (RF-T1, RF-T2)
+    ot-engine-playback  on-demand HLS playback: sessions, fMP4 segmenter, VOD playlist,
+                        bounded segment cache; jobs on ot-engine-audio's ffmpeg runner;
+                        depends on ot-engine-audio (docs/design/v080_media_playback_plan.md §3) (PB-E)
   kernels/              standalone workspace, pinned nightly, Apache-2.0     (L1-G)
   xtask/                kernels build/check, proto gen, upstream check, licences
   upstream/             UPSTREAM_PRS.md, pins.toml, patches/<crate>/NNNN-*.patch (L1-I, L1-J)

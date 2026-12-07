@@ -22,6 +22,7 @@ pub mod media;
 pub mod models;
 pub mod oip;
 pub mod parakeet;
+pub mod playback;
 pub mod routes;
 pub mod secret;
 pub mod selftest;

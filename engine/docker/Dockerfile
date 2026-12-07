@@ -165,6 +165,8 @@ COPY --from=build /out/ot-engine /usr/local/bin/ot-engine
 # owner when it is first created; without it the volume is root-owned and the non-root engine
 # cannot write it (docker-compose.engine.yml).
 RUN install -d -o 1000 -g 999 -m 0700 /var/lib/ot-engine/spool
+# The playback cache (playback.cache_dir, the `playback_cache` volume): the same reason.
+RUN install -d -o 1000 -g 999 -m 0700 /scratch/playback
 
 # Which local clone, branch and commit replaced a crate's committed patches ("" = every patched
 # crate from crates.io plus engine/upstream/patches, as engine/upstream/pins.toml lists them).

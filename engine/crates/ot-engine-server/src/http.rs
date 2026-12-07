@@ -47,6 +47,7 @@ use tower_http::timeout::TimeoutLayer;
 
 pub mod compat;
 pub mod openai;
+pub mod playback;
 
 use crate::secret::{AUTHORIZATION, Secret};
 use crate::state::Shared;
@@ -177,7 +178,11 @@ async fn metrics(State(s): State<Arc<Shared>>) -> Response {
 }
 
 /// Refuses a request whose `authorization` header is not `Bearer <secret>` (401).
-async fn require_secret(State(secret): State<Secret>, request: Request, next: Next) -> Response {
+pub(crate) async fn require_secret(
+    State(secret): State<Secret>,
+    request: Request,
+    next: Next,
+) -> Response {
     let header = request.headers().get(AUTHORIZATION).map(|v| v.as_bytes());
     if secret.accepts(header) {
         next.run(request).await

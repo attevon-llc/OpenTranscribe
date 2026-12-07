@@ -109,7 +109,10 @@ struct OpenBody {
     file_uuid: String,
     source_url: String,
     route: String,
-    audio_stream_index: u32,
+    /// The track the viewer chose (`-map 0:a:N?`); `null` or absent is the first, as the backend's
+    /// `media_file.audio_stream_index` NULL means for every upload that never chose one.
+    #[serde(default)]
+    audio_stream_index: Option<u32>,
     max_height: u32,
     video_encoder: String,
 }
@@ -181,7 +184,7 @@ fn open_session(pb: &Arc<Playback>, sid: &str, body: OpenBody, render: bool) -> 
         source_url: body.source_url,
         rendition: Rendition {
             route,
-            audio_stream: body.audio_stream_index,
+            audio_stream: body.audio_stream_index.unwrap_or(0),
             max_height: body.max_height,
             pipeline: PlaybackPipeline::Cpu,
         },

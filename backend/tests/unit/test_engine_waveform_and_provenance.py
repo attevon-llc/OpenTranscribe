@@ -12,7 +12,7 @@ from app.services.file_provenance import transcription_facts
 from app.tasks.transcription import core
 from app.tasks.transcription import engine_save
 from app.tasks.transcription import engine_task
-from app.tasks.transcription import waveform_generator
+from app.tasks.transcription import waveform_peaks
 from app.transcription.engine.config import EngineConfig
 from tests.unit._plan_contexts import plan_context
 
@@ -32,7 +32,7 @@ def _peaks(small: int = 500, medium: int = 1000, large: int = 2000) -> dict:
 
 
 def test_the_engine_peaks_become_the_stored_waveform_shape():
-    stored = waveform_generator.stored_waveform_from_peaks(_peaks())
+    stored = waveform_peaks.stored_waveform_from_peaks(_peaks())
     assert stored is not None
     assert set(stored) == {"waveform_500", "waveform_1000", "waveform_2000"}
     entry = stored["waveform_500"]
@@ -42,10 +42,10 @@ def test_the_engine_peaks_become_the_stored_waveform_shape():
 
 
 def test_a_resolution_of_the_wrong_length_is_not_stored_and_none_means_no_waveform():
-    stored = waveform_generator.stored_waveform_from_peaks(_peaks(small=499))
+    stored = waveform_peaks.stored_waveform_from_peaks(_peaks(small=499))
     assert stored is not None and "waveform_500" not in stored
-    assert waveform_generator.stored_waveform_from_peaks({}) is None
-    assert waveform_generator.stored_waveform_from_peaks(_peaks(499, 999, 1999)) is None
+    assert waveform_peaks.stored_waveform_from_peaks({}) is None
+    assert waveform_peaks.stored_waveform_from_peaks(_peaks(499, 999, 1999)) is None
 
 
 def _payload(waveform):

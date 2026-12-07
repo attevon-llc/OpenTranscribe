@@ -1,4 +1,8 @@
-"""Every audio decode path must read the SAME track of a multi-track file (issue #1263).
+"""Every audio decode path left in Python must read the SAME track of a multi-track file (#1263).
+
+The engine decodes, renders and draws a track by the index it is sent (``ot-engine-audio`` tests
+``ffmpeg_decode.rs`` and ``ffmpeg_media.rs``); what remains here are the paths that still build
+ffmpeg arguments in Python.
 
 Track 0 is a mono 440 Hz sine, track 1 a stereo 880 Hz sine. With no ``-map`` ffmpeg picks the
 stream with the most channels (track 1), while PyAV/faster-whisper reads the first stream
@@ -117,36 +121,6 @@ def test_transcription_loader_reads_first_track(two_track):
     assert _dominant_hz(load_audio(two_track)) == pytest.approx(440, abs=5)
 
 
-def test_segment_and_production_loaders_read_first_track(two_track):
-    from app.services.audio_segment_utils import extract_audio_segment_np
-    from app.transcription.audio import load_audio
-
-    seg = extract_audio_segment_np(two_track, 0.0, 2.0, SR)
-    assert seg is not None
-    assert _dominant_hz(seg) == pytest.approx(440, abs=5)
-    assert _dominant_hz(load_audio(two_track)) == pytest.approx(440, abs=5)
-
-
-def test_wav_preparation_reads_first_track(two_track, tmp_path):
-    from app.tasks.transcription.audio_processor import convert_audio_format
-    from app.tasks.transcription.audio_processor import extract_audio_from_video
-    from app.transcription.audio import load_audio
-
-    for fn in (extract_audio_from_video, convert_audio_format):
-        out = str(tmp_path / f"{fn.__name__}.wav")
-        fn(two_track, out)
-        assert _dominant_hz(load_audio(out)) == pytest.approx(440, abs=5)
-
-
-def test_waveform_generator_reads_first_track(two_track):
-    from app.tasks.transcription.waveform_generator import WaveformGenerator
-
-    gen = WaveformGenerator()
-    raw = gen._extract_raw_audio(two_track, 3.0)
-    assert raw is not None
-    assert _dominant_hz(raw, gen.WAVEFORM_SAMPLE_RATE) == pytest.approx(440, abs=5)
-
-
 def test_audio_extraction_command_reads_first_track(two_track, tmp_path):
     from app.services.audio_extraction import _build_audio_extract_command
 
@@ -172,10 +146,7 @@ def test_pyav_default_index_matches_helper():
 
 GUARDED = [
     "transcription/audio.py",
-    "tasks/transcription/audio_processor.py",
-    "tasks/transcription/waveform_generator.py",
     "services/playback_rendition.py",
-    "services/audio_segment_utils.py",
     "services/audio_extraction.py",
 ]
 _SELECTORS = {"audio_map_args", "AUDIO_MAP_SPEC", "audio_map_spec"}
@@ -190,16 +161,8 @@ def unselected_ffmpeg_functions(source: str) -> list[str]:
         # Own body only: a nested def is judged on its own.
         nodes = [n for stmt in fn.body for n in ast.walk(stmt)]
         uses_ffmpeg = any(
-            (
-                isinstance(n, ast.List)
-                and any(isinstance(e, ast.Constant) and e.value == "-i" for e in n.elts)
-            )
-            or (
-                isinstance(n, ast.Attribute)
-                and n.attr == "input"
-                and isinstance(n.value, ast.Name)
-                and n.value.id == "ffmpeg"
-            )
+            isinstance(n, ast.List)
+            and any(isinstance(e, ast.Constant) and e.value == "-i" for e in n.elts)
             for n in nodes
         )
         uses_selector = any(
@@ -215,15 +178,11 @@ def unselected_ffmpeg_functions(source: str) -> list[str]:
 def test_guard_must_fire_on_unselected_call():
     src = 'def f(p):\n    return ["ffmpeg", "-i", p, "-f", "f32le", "-"]\n'
     assert unselected_ffmpeg_functions(src) == ["f"]
-    py = "import ffmpeg\ndef g(p, o):\n    ffmpeg.input(p).output(o).run()\n"
-    assert unselected_ffmpeg_functions(py) == ["g"]
 
 
 def test_guard_must_stay_clean_with_selector():
     src = 'def f(p):\n    return ["ffmpeg", "-i", p, *audio_map_args(), "-"]\n'
     assert unselected_ffmpeg_functions(src) == []
-    py = "import ffmpeg\ndef g(p, o):\n    ffmpeg.input(p).output(o, map=AUDIO_MAP_SPEC).run()\n"
-    assert unselected_ffmpeg_functions(py) == []
 
 
 @pytest.mark.parametrize("rel", GUARDED)

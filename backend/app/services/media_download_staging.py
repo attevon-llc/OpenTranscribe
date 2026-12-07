@@ -8,6 +8,7 @@ file moves. ``apply_download_to_media_file`` is the short write phase that follo
 from __future__ import annotations
 
 import logging
+import mimetypes
 import os
 import shutil
 import tempfile
@@ -101,7 +102,7 @@ class MediaStagingMixin:
             quality: DownloadOptions = ...,
         ) -> DownloadedMedia: ...
 
-        def _extract_technical_metadata(self, file_path: str) -> dict[str, Any]: ...
+        def _extract_technical_metadata(self, storage_path: str) -> dict[str, Any]: ...
 
         def _prepare_media_metadata(self, url: str, info: dict[str, Any]) -> dict[str, Any]: ...
 
@@ -155,20 +156,24 @@ class MediaStagingMixin:
             report(65, "Video downloaded, processing metadata...")
 
             size = os.stat(downloaded.file_path).st_size
-            technical = self._extract_technical_metadata(downloaded.file_path)
 
             report(75, "Uploading to storage...")
             storage_path = (
                 f"media/{request.user_id}/{uuid.uuid4()}{Path(downloaded.file_path).suffix}"
             )
+            content_type = mimetypes.guess_type(downloaded.file_path)[0] or "video/mp4"
             imohash = _imohash_of(downloaded.file_path, size, request.url, stage)
             with stage("minio_put"), open(downloaded.file_path, "rb") as source:
                 upload_file_tuned(
                     file_content=source,
                     file_size=size,
                     object_name=storage_path,
-                    content_type=technical.get("content_type", "video/mp4"),
+                    content_type=content_type,
                 )
+            technical = {
+                "content_type": content_type,
+                **self._extract_technical_metadata(storage_path),
+            }
 
             report(85, "Processing thumbnails...")
             # A thumbnail URL from the source is fetched inline (one small GET); the costly

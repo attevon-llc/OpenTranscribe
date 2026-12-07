@@ -46,8 +46,7 @@ nothing.
 - The sidecar client is split by concern. `diarizer_native.py` holds `NativeSpeakerDiarizer` and
   `post_json`; `diar_sidecar_status.py` holds the TTL-cached probes (`sidecar_ready`,
   `sidecar_healthy`, `sidecar_status`), `describe_diarizer_status`, `DiarSidecarUnavailableError`
-  and `diarizer_require_sidecar`; the reuse-WAV containment check is `utils/scratch_volume.is_on_scratch_volume` (boundary
-  `scratch_volume.SCRATCH_ROOT_REAL`).
+  and `diarizer_require_sidecar`.
   The client calls the probes as attributes of `diar_sidecar_status`, so one patch on that module
   covers both the client path and the manager/admin path.
 - `ModelManager._build_diarizer` constructs `NativeSpeakerDiarizer` (`diarizer_native.py`) for

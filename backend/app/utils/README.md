@@ -35,9 +35,7 @@ utils/
 │   ├── file_retry.py           # Delete-safety checks and the retry reset
 │   ├── task_lock.py            # Redis lock to stop periodic tasks overlapping (with_task_lock)
 │   ├── boot_once.py            # Run a startup step once across replicas
-│   ├── cpu_budget.py           # CPU quota of this process (container quota, not host cores)
 │   ├── scratch_volume.py       # Shared scratch volume for cross-worker artifact handoff
-│   ├── temp_file_utils.py      # Temporary file handling for audio/media tasks
 │   └── websocket_notify.py     # Publish WebSocket events over Redis (send_ws_event / send_ws_event_for_file)
 ├── Transcripts and speakers
 │   ├── transcript_builders.py  # Shared transcript text building (masking-aware)

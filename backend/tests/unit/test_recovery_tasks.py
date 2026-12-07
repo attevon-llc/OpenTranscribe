@@ -585,15 +585,23 @@ def test_tier_a_corrects_from_metadata_with_no_minio_call(monkeypatch, db_sessio
     assert mf.duration_source == "container"
 
 
+def _probed(duration: float):
+    """What the engine's probe answers for a file whose container declares ``duration``."""
+    from app.engine_client import media as engine_media
+    from app.engine_client._gen import engine_pb2 as pb
+
+    return engine_media.probed_media(pb.ProbeResponse(format_name="wav", duration_s=duration))
+
+
 def test_tier_b_probes_minio_when_metadata_has_no_duration(monkeypatch, db_session, normal_user):
-    """No usable metadata Duration -> the MinIO object is re-probed directly with ffprobe."""
+    """No usable metadata Duration -> the MinIO object is re-probed in the engine."""
     import app.services.minio_service as minio_service
-    import app.tasks.transcription.metadata_extractor as metadata_extractor
+    import app.tasks.transcription.probe_metadata as probe_metadata
 
     monkeypatch.setattr(
         minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
     )
-    monkeypatch.setattr(metadata_extractor, "probe_media_duration", lambda url, timeout=15: 358.19)
+    monkeypatch.setattr(probe_metadata, "probe_source", lambda url: _probed(358.19))
     _patch_session_scope_to_test_db(monkeypatch, db_session)
 
     mf = _corrupted_file(db_session, normal_user.id, metadata_important={}, stored_duration=347.24)
@@ -612,12 +620,12 @@ def test_unrecoverable_leaves_duration_untouched_and_labels_it_transcript_extent
 ):
     """When neither tier produces a duration, the row is labelled honestly, not silently skipped."""
     import app.services.minio_service as minio_service
-    import app.tasks.transcription.metadata_extractor as metadata_extractor
+    import app.tasks.transcription.probe_metadata as probe_metadata
 
     monkeypatch.setattr(
         minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
     )
-    monkeypatch.setattr(metadata_extractor, "probe_media_duration", lambda url, timeout=15: None)
+    monkeypatch.setattr(probe_metadata, "probe_source", lambda url: None)
     _patch_session_scope_to_test_db(monkeypatch, db_session)
 
     mf = _corrupted_file(db_session, normal_user.id, metadata_important={}, stored_duration=30.0)

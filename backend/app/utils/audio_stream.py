@@ -13,9 +13,45 @@ Rule: analyse the FIRST audio stream of the file, in container order. Three reas
   file with no audio still fails with the existing "does not contain any stream" message
   that callers classify as a no-audio-track error.
 
-Every ffmpeg call that decodes audio must splice in :func:`audio_map_args` (or pass
-:data:`AUDIO_MAP_SPEC` as ffmpeg-python's ``map=``); a structural test enforces it.
+Every ffmpeg call that decodes audio must splice in :func:`audio_map_args`; a structural test
+enforces it.
 """
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from collections.abc import Mapping
+from typing import Protocol
+
+
+class ProbedStream(Protocol):
+    """What this module reads of a probed stream (``engine_client.media.ProbedStream`` has it)."""
+
+    @property
+    def kind(self) -> str:
+        """The stream type: ``audio``, ``video`` or ``subtitle``."""
+        ...
+
+    @property
+    def codec(self) -> str:
+        """The codec name."""
+        ...
+
+    @property
+    def channels(self) -> int | None:
+        """The channel count of an audio stream."""
+        ...
+
+    @property
+    def is_default(self) -> bool:
+        """Whether the muxer flagged this the default stream."""
+        ...
+
+    @property
+    def tags(self) -> Mapping[str, str]:
+        """The stream's tags as ffprobe printed them."""
+        ...
+
 
 AUDIO_STREAM_INDEX = 0
 AUDIO_MAP_SPEC = f"0:a:{AUDIO_STREAM_INDEX}?"
@@ -45,7 +81,7 @@ def audio_map_args(index: int | None = None) -> list[str]:
     return ["-map", audio_map_spec(index)]
 
 
-def _stream_language(tags: dict[str, object]) -> str | None:
+def _stream_language(tags: Mapping[str, object]) -> str | None:
     for key in _LANGUAGE_TAGS:
         value = str(tags.get(key) or "").strip().lower()
         if value:
@@ -53,8 +89,8 @@ def _stream_language(tags: dict[str, object]) -> str | None:
     return None
 
 
-def audio_streams_from_ffprobe(data: dict) -> list[dict]:
-    """Describe every audio stream in ``ffprobe -show_streams`` JSON. Pure.
+def audio_streams_from_probe(streams: Iterable[ProbedStream]) -> list[dict]:
+    """Describe every audio stream of a probed container. Pure.
 
     ``index`` is the ordinal among audio streams, i.e. the N in ``-map 0:a:N``, not
     ffprobe's container-wide stream index (which also counts video and data streams).
@@ -62,23 +98,19 @@ def audio_streams_from_ffprobe(data: dict) -> list[dict]:
     ``None`` when the muxer left it unset or ``und``.
     """
     out: list[dict] = []
-    for stream in data.get("streams") or []:
-        if stream.get("codec_type") != "audio":
+    for stream in streams:
+        if stream.kind != "audio":
             continue
-        tags = {str(k): v for k, v in (stream.get("tags") or {}).items()}
+        tags = {str(k): v for k, v in stream.tags.items()}
         title = str(tags.get("title") or tags.get("TITLE") or "").strip() or None
-        try:
-            channels = int(stream["channels"]) if stream.get("channels") is not None else None
-        except (TypeError, ValueError):
-            channels = None
         out.append(
             {
                 "index": len(out),
-                "codec": stream.get("codec_name"),
-                "channels": channels,
+                "codec": stream.codec or None,
+                "channels": stream.channels,
                 "language": _stream_language(tags),
                 "title": title,
-                "default": bool((stream.get("disposition") or {}).get("default")),
+                "default": stream.is_default,
             }
         )
     return out

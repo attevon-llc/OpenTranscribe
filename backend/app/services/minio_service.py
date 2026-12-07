@@ -224,11 +224,6 @@ def download_file(object_name: str) -> tuple[io.BytesIO, int, str]:
         raise storage_failure("downloading a file", e) from e
 
 
-def download_file_to_path(object_name: str, file_path: str) -> None:
-    """Download a file from MinIO directly to a local path (no memory copy)."""
-    minio_client.fget_object(settings.MEDIA_BUCKET_NAME, object_name, file_path)
-
-
 def get_file_url(object_name: str, expires: int = 0, content_type: str | None = None) -> str:
     """
     Get a browser-reachable presigned URL for a file in object storage.

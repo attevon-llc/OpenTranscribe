@@ -21,10 +21,7 @@ def test_prepare_audio_returns_scratch_path_with_no_cleanup_dir(tmp_path, monkey
     assert scratch_dest is not None
 
     audio_path, temp_dir = rediarize_task._prepare_audio(
-        storage_path="s3://irrelevant",
-        content_type="audio/wav",
-        filename="irrelevant.wav",
-        file_uuid=file_uuid,
+        storage_path="s3://irrelevant", file_uuid=file_uuid
     )
 
     assert audio_path == str(scratch_dest)

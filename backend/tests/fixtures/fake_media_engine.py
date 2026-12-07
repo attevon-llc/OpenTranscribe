@@ -1,8 +1,8 @@
 """A fake engine ``Media`` service: the client surface of ``engine_client.media``, no ffmpeg.
 
-Thumbnails, playback renditions and probes run in the engine's sandboxed ffmpeg child (DR-4);
-the backend reaches them through ``app.engine_client.media``, which asks the process's
-``EngineClient`` for capacity and the three calls. :class:`FakeMediaEngine` answers that same
+Probes, thumbnails, playback renditions, WAVs, stitches and waveforms run in the engine's
+sandboxed ffmpeg child (DR-4); the backend reaches them through ``app.engine_client.media``,
+which asks the process's ``EngineClient`` for capacity and the calls. :class:`FakeMediaEngine` answers that same
 surface, so a test still exercises the real request building, digest check and reply mapping in
 ``engine_client.media`` and the real callers. It is a test fixture only; production code has no
 fake path.
@@ -30,23 +30,32 @@ FAKE_WEBP = b"RIFF\x1a\x00\x00\x00WEBPVP8 fake-frame"
 
 @dataclass
 class FakeMediaEngine:
-    """Scripted answers of ``Media.Probe``, ``Media.Thumbnail`` and ``Media.Render``.
+    """Scripted answers of the ``Media`` service.
 
     Attributes:
         features: What ``capacity`` advertises.
         probe_reply: What ``Probe`` answers.
         webp: What ``Thumbnail`` answers (empty: the media has no frame).
-        rendition: The bytes ``Render`` streams.
+        rendition: The bytes ``Render`` and ``Stitch`` stream.
+        waveform_reply: What ``Waveform`` answers.
         failure: Raised by every media call when set (an engine refusal).
         requests: Every request, in order.
     """
 
     features: set[str] = field(
-        default_factory=lambda: {"media.probe", "media.thumbnail", "media.rendition"}
+        default_factory=lambda: {
+            "media.probe",
+            "media.thumbnail",
+            "media.rendition",
+            "media.wav",
+            "media.stitch",
+            "media.waveform",
+        }
     )
     probe_reply: pb.ProbeResponse = field(default_factory=pb.ProbeResponse)
     webp: bytes = FAKE_WEBP
     rendition: bytes = b"\x00\x00\x00\x20ftypM4A fake rendition bytes"
+    waveform_reply: pb.WaveformResponse = field(default_factory=pb.WaveformResponse)
     failure: errors.EngineError | None = None
     requests: list[object] = field(default_factory=list)
 
@@ -68,19 +77,34 @@ class FakeMediaEngine:
         self._record(request)
         return pb.ThumbnailResponse(webp=self.webp)
 
+    def media_waveform(
+        self, request: pb.WaveformRequest, *, timeout_s: float
+    ) -> pb.WaveformResponse:
+        self._record(request)
+        return self.waveform_reply
+
+    def media_stitch(
+        self, request: pb.StitchRequest, *, timeout_s: float
+    ) -> Iterator[pb.StitchResponse]:
+        self._record(request)
+        return self._chunks(pb.StitchResponse)
+
     def media_render(
         self, request: pb.RenderRequest, *, timeout_s: float
     ) -> Iterator[pb.RenderResponse]:
         self._record(request)
+        return self._chunks(pb.RenderResponse)
+
+    def _chunks[Chunk: pb.RenderResponse | pb.StitchResponse](
+        self, chunk: type[Chunk]
+    ) -> Iterator[Chunk]:
         data = self.rendition
         half = len(data) // 2
         return iter(
             [
-                pb.RenderResponse(data=data[:half]),
-                pb.RenderResponse(data=data[half:]),
-                pb.RenderResponse(
-                    last=True, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()
-                ),
+                chunk(data=data[:half]),
+                chunk(data=data[half:]),
+                chunk(last=True, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()),
             ]
         )
 

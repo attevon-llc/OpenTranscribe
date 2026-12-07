@@ -17,7 +17,7 @@ Samba test share. Seed data: `bash scripts/setup-watch-source-test-data.sh ./wat
 - `local_client.py` / `s3_client.py` / `smb_client.py` — the three backends.
 - `processing.py` — `import_single_file` (materialize + delegate) and `ingest_prepared_file`
   (validate → fingerprint → dedup → MinIO → `MediaFile` → collections/tags → dispatch).
-- `multipart.py` — `parse_part` / `detect_groups` / `stitch_files` (ffmpeg concat).
+- `multipart.py` — `parse_part` / `detect_groups` / `stitch_files` (engine `Media.Stitch`).
 - `folder_browser.py` — backs the UI local-folder picker.
 - `fs_events/` — the **watchdog layer** (issue #294) that makes `watch.fs_events_enabled` real:
   `supervisor.py` (reconciling watcher, runs in **celery-beat** via Celery's `beat_init`),
@@ -125,11 +125,14 @@ Samba test share. Seed data: `bash scripts/setup-watch-source-test-data.sh ./wat
 - Terminal `WatchSourceFile` statuses (`imported`, `skipped_*`, `stitched_part`) permanently exclude
   that `remote_path`. Fixing a rejected file in place will NOT re-import it.
 - `delete_after_import` applies to `local` only; remote originals are never deleted.
-  `LocalWatchClient.download_file` is a no-op returning the size (read in place) — which is why
-  `stitch_and_import`'s temp reaper only unlinks paths under `watch_temp_dir`.
+  `LocalWatchClient.download_file` is a no-op returning the size (read in place).
 - Multipart: a lone `_P###` part imports standalone; a group spanning more than
   `multipart_time_window_hours` splits back to standalone; an **incomplete** group still stitches
-  once `multipart_wait_scans` elapse. ffmpeg stream-copies only when ffprobe signatures match,
-  else it re-encodes to H.264/AAC.
+  once `multipart_wait_scans` elapse. The stitch is an engine `Media.Stitch`: the engine reads the
+  parts only from the shared scratch volume, so `stitch_and_import` stages every part (local ones
+  copied, remote ones downloaded) in the `stitch/` scratch namespace and removes them afterwards;
+  it stream-copies only when the first video and audio streams match, else it re-encodes to
+  H.264/AAC. The tenant ceiling (`TransferBudget.check_declared` on the summed sizes) and
+  `download_file(max_bytes=)` stay on the Python side.
 - `organization_id` is copied from the `watch_source` row (captured at creation), never inferred
   from the owner's memberships — keep it that way (issue #262c).

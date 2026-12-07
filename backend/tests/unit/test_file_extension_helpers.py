@@ -11,40 +11,39 @@ import pytest
 from app.api.endpoints.files.media_delivery import _audio_passthrough
 from app.models.media import MediaFile
 from app.services.storage_recovery_service import content_type_for
-from app.tasks.transcription.audio_processor import get_audio_file_extension
 from app.utils.file_validation import validate_magic_bytes
 from app.utils.media_types import file_extension
 
 pytestmark = pytest.mark.unit
 
-#: name -> (media_types.file_extension, audio_processor's splitext).
+#: name -> `media_types.file_extension`.
 #:
 #: `file_extension` replaced three helpers (D11). It IS `file_validation._extension`.
 #: `files._audio_source_extension` returned the same text without the dot (its caller now
 #: compares ".mp3"/".wav"), and "trailing." gave "" there. Path-like names differed:
 #: "dir.v2/song" gave "v2/song" and "x.y\\z" "y\\z"; `storage_recovery._object_extension`
 #: gave ".y\\z" for "x.y\\z" (it split on "/" only). None of those moved a caller's decision
-#: (the tests below). splitext stays separate: it keeps case and calls ".mp3" extensionless.
+#: (the tests below).
 TABLE = {
-    "song.mp3": (".mp3", ".mp3"),
-    "Song.MP3": (".mp3", ".MP3"),
-    "archive.tar.gz": (".gz", ".gz"),
-    "noext": ("", ""),
-    ".mp3": (".mp3", ""),
-    "trailing.": (".", "."),
-    "": ("", ""),
-    "a.b.c.WAV": (".wav", ".WAV"),
-    "dir.v2/song": ("", ""),
-    "user_1/file.mp3": (".mp3", ".mp3"),
-    "C:\\Users\\x\\clip.WAV": (".wav", ".WAV"),
-    "x.y\\z": ("", ".y\\z"),
-    "folder/.hidden": (".hidden", ""),
+    "song.mp3": ".mp3",
+    "Song.MP3": ".mp3",
+    "archive.tar.gz": ".gz",
+    "noext": "",
+    ".mp3": ".mp3",
+    "trailing.": ".",
+    "": "",
+    "a.b.c.WAV": ".wav",
+    "dir.v2/song": "",
+    "user_1/file.mp3": ".mp3",
+    "C:\\Users\\x\\clip.WAV": ".wav",
+    "x.y\\z": "",
+    "folder/.hidden": ".hidden",
 }
 
 
 @pytest.mark.parametrize("name", list(TABLE))
-def test_each_helper_on_the_shared_table(name):
-    assert (file_extension(name), get_audio_file_extension("", name)) == TABLE[name]
+def test_the_helper_on_the_shared_table(name):
+    assert file_extension(name) == TABLE[name]
 
 
 def test_no_name_has_no_extension():

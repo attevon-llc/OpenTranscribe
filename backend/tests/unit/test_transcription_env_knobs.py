@@ -8,7 +8,6 @@ import pytest
 from app.core import env
 from app.services import minio_service
 from app.services.media_source_resolution import MediaSourceResolver
-from app.tasks.transcription.audio_processor import _ffmpeg_threads
 
 
 def _set(monkeypatch: pytest.MonkeyPatch, name: str, value: str | None) -> None:
@@ -16,24 +15,6 @@ def _set(monkeypatch: pytest.MonkeyPatch, name: str, value: str | None) -> None:
         monkeypatch.delenv(name, raising=False)
     else:
         monkeypatch.setenv(name, value)
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(("value", "expected"), [(None, 0), ("3", 3), ("0", 0), ("weird", 0)])
-def test_ffmpeg_threads(monkeypatch, value, expected):
-    _set(monkeypatch, "FFMPEG_THREADS", value)
-    assert _ffmpeg_threads() == expected
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(("value", "divisor"), [(None, 8), ("4", 4), ("junk", 8), ("0", 1)])
-def test_ffmpeg_threads_auto_divides_by_cpu_worker_concurrency(monkeypatch, value, divisor):
-    from app.tasks.transcription import audio_processor
-
-    monkeypatch.setattr(audio_processor, "effective_cpu_count", lambda: 64)
-    _set(monkeypatch, "FFMPEG_THREADS", "auto")
-    _set(monkeypatch, "CPU_WORKER_CONCURRENCY", value)
-    assert _ffmpeg_threads() == 64 // divisor
 
 
 @pytest.mark.unit

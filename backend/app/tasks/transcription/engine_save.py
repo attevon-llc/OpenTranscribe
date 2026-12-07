@@ -30,7 +30,7 @@ from .context import plan_of
 from .context import requeue_after_abort
 from .pipelines import finalize_raw_inference
 from .run_ownership import superseded_or_none as _superseded_or_none
-from .waveform_generator import stored_waveform_from_peaks
+from .waveform_peaks import stored_waveform_from_peaks
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +117,4 @@ def _store_waveform(ctx: TranscriptionContext, peaks: dict | None) -> None:
 def _dispatch_waveform_fallback(ctx: TranscriptionContext) -> None:
     from app.tasks.waveform import generate_waveform_task
 
-    generate_waveform_task.delay(
-        file_id=ctx.file_id, file_uuid=ctx.file_uuid, task_id=ctx.task_id, prefer_temp_audio=False
-    )
+    generate_waveform_task.delay(file_id=ctx.file_id, file_uuid=ctx.file_uuid, task_id=ctx.task_id)

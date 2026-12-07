@@ -1,26 +1,20 @@
-"""Tests for ``app.services.audio_segment_utils`` — pure segment-math helpers plus the
-two real ffmpeg subprocess wrappers.
+"""Tests for ``app.services.audio_segment_utils`` — pure segment-math helpers — and the loader.
 
 The merge/select/group functions are pure (no I/O), so they get exact-value assertions on
-hand-computed boundary cases rather than mocks. ``extract_audio_segment_np`` shells out to ffmpeg and
-``transcription.audio.load_audio`` decodes through faster-whisper's PyAV; ffmpeg is present on this host (and inside the
-CI image), so those are exercised against tiny real WAV fixtures generated with the stdlib
-``wave`` module — that proves the actual subprocess plumbing (seek flags, sample-rate
-conversion, byte layout) rather than a mocked stand-in for it.
+hand-computed boundary cases rather than mocks. ``transcription.audio.load_audio`` decodes
+through faster-whisper's PyAV, so it is exercised against tiny real WAV fixtures generated with
+the stdlib ``wave`` module.
 """
 
 from __future__ import annotations
 
-import subprocess
 import wave
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
 
-from app.services.audio_segment_utils import extract_audio_segment_np
 from app.services.audio_segment_utils import group_segments_by_speaker
 from app.services.audio_segment_utils import merge_adjacent_segments
 from app.services.audio_segment_utils import select_top_segments
@@ -188,39 +182,6 @@ class TestGroupSegmentsBySpeaker:
         result = group_segments_by_speaker(segments, {"SPEAKER_00": 5})
         assert result != {}
         assert result[5][0]["start"] == 1.0
-
-
-# ---------------------------------------------------------------------------
-# extract_audio_segment_np — real ffmpeg subprocess
-# ---------------------------------------------------------------------------
-
-
-class TestExtractAudioSegmentNp:
-    def test_non_positive_duration_returns_none_without_invoking_ffmpeg(self, monkeypatch):
-        mock_run = MagicMock()
-        monkeypatch.setattr(subprocess, "run", mock_run)
-
-        assert extract_audio_segment_np("irrelevant.wav", start=0.0, duration=0.0) is None
-        assert extract_audio_segment_np("irrelevant.wav", start=0.0, duration=-1.0) is None
-        mock_run.assert_not_called()
-
-    def test_extracts_expected_sample_count_from_real_wav(self, tmp_path):
-        wav_path = tmp_path / "tone.wav"
-        _write_wav(wav_path, duration_s=3.0, sample_rate=16000)
-
-        result = extract_audio_segment_np(str(wav_path), start=1.0, duration=1.0, target_sr=8000)
-
-        assert result is not None
-        assert result.dtype == np.float32
-        # ffmpeg's exact frame count can drift by a handful of samples; the math (1s @ 8kHz)
-        # must land within a small tolerance, not just "some array came back".
-        assert abs(len(result) - 8000) <= 80
-        assert np.all(np.abs(result) <= 1.0)
-
-    def test_missing_source_file_returns_none(self, tmp_path):
-        missing = tmp_path / "does_not_exist.wav"
-        result = extract_audio_segment_np(str(missing), start=0.0, duration=1.0)
-        assert result is None
 
 
 # ---------------------------------------------------------------------------

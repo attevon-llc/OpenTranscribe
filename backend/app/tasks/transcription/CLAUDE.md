@@ -2,7 +2,7 @@
 
 Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifetime rule and queue wiring stay in `backend/app/tasks/CLAUDE.md`; engine detail: `backend/app/transcription/CLAUDE.md`.
 
-- `transcription/` — the 3-stage chain: `preprocess.py` (CPU: download, ffmpeg, MinIO temp)
+- `transcription/` — the 3-stage chain: `preprocess.py` (CPU: engine probe and WAV render, MinIO temp; no ffmpeg or exiftool in Python: `probe_metadata.py` maps `Media.Probe`, `waveform_peaks.py` stores the engine's peaks)
   → `core.py` / `cpu_task.py` (transcription + inline speakers + DB save) → `postprocess.py`
   (CPU: voiceprints, indexing, downstream dispatch). `dispatch.py` orchestrates the chain and
   routes `transcription.gpu_transcribe` / `cpu_transcribe` **at call time** — that's why

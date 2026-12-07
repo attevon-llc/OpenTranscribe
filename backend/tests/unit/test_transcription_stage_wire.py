@@ -54,10 +54,10 @@ _EXPECTED_CALL_SITES: dict[tuple[str, str, str], str] = {
     ): "PREPARE",
     (
         "tasks/transcription/preprocess.py",
-        "_preprocess_video",
+        "_preprocess_media",
         "Extracting audio from video",
     ): "PREPARE",
-    ("tasks/transcription/preprocess.py", "_preprocess_audio", "Processing audio file"): (
+    ("tasks/transcription/preprocess.py", "_preprocess_media", "Processing audio file"): (
         "PREPARE"
     ),
     # CPU / cloud transcription (the engine chain below reports its own frames)

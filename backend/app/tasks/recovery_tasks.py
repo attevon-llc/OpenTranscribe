@@ -241,9 +241,10 @@ def _tier_a_container_duration(metadata_important: dict[str, Any]) -> float | No
 
 
 def _tier_b_probe_duration(storage_path: str) -> float | None:
-    """Re-probe the MinIO object directly with ffprobe. Network I/O — no DB session."""
+    """Re-probe the MinIO object in the engine. Network I/O — no DB session."""
     from app.services.minio_service import get_internal_presigned_url
-    from app.tasks.transcription.metadata_extractor import probe_media_duration
+    from app.tasks.transcription.probe_metadata import container_duration
+    from app.tasks.transcription.probe_metadata import probe_source
 
     try:
         url = get_internal_presigned_url(storage_path, expires=3600)
@@ -252,7 +253,8 @@ def _tier_b_probe_duration(storage_path: str) -> float | None:
             "media_duration_backfill: could not mint presigned URL: %s", e, exc_info=True
         )
         return None
-    return probe_media_duration(url)
+    probed = probe_source(url)
+    return None if probed is None else container_duration(probed)
 
 
 def _read_duration_candidates(user_id: int | None) -> list[_DurationCandidate]:
@@ -346,7 +348,7 @@ def media_duration_backfill(self: Any, user_id: int | None = None, dry_run: bool
     Tier A: ``metadata_important['Duration']`` still holds the container value (a pure
             dict read, no I/O). Sets ``duration_source='container'``.
     Tier B: no usable metadata Duration. Re-probes the MinIO object directly via
-            ``probe_media_duration()``. Sets ``duration_source='container'``.
+            ``probe_metadata.container_duration()``. Sets ``duration_source='container'``.
     Neither: leaves ``duration`` untouched and sets ``duration_source='transcript_extent'``
             so the row is honestly labelled and is not re-selected on the next run.
 

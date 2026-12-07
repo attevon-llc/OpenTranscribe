@@ -1,7 +1,7 @@
-"""``engine_client.media``: the backend's only way to probe, thumbnail and render media.
+"""``engine_client.media``: the backend's only way to probe, thumbnail, render, stitch and draw media.
 
 Against the fake ``Media`` service (``fixtures/fake_media_engine.py``): the reply mapping, the
-rendition's size-and-digest check, and the refusal when no engine serves the feature. The real
+size-and-digest check of every file stream, and the refusal when no engine serves the feature. The real
 child is proven by the engine's own tests (``ot-engine-audio/tests/ffmpeg_media.rs``).
 """
 
@@ -45,6 +45,105 @@ def test_a_probe_maps_streams_and_keeps_absent_values_absent(fake_media_engine):
     assert fake_media_engine.requests[0].source.presigned_url == SOURCE.presigned_url
 
 
+def test_a_probe_carries_the_tags_dimensions_and_rates_ffprobe_printed(fake_media_engine):
+    fake_media_engine.probe_reply = pb.ProbeResponse(
+        format_name="mov,mp4,m4a,3gp,3g2,mj2",
+        format_long_name="QuickTime / MOV",
+        duration_s=10.02,
+        bit_rate=1_500_000,
+        tags={"creation_time": "2023-12-25T14:30:45Z", "title": "Weekly sync"},
+        streams=[
+            pb.MediaStream(
+                kind=pb.MEDIA_STREAM_KIND_VIDEO,
+                index=0,
+                codec="h264",
+                width=1920,
+                height=1080,
+                frame_rate=29.97,
+                frame_count=300,
+                is_default=True,
+            ),
+            pb.MediaStream(
+                kind=pb.MEDIA_STREAM_KIND_AUDIO,
+                index=1,
+                codec="aac",
+                sample_rate=48000,
+                channels=2,
+                bits_per_sample=16,
+                tags={"language": "por"},
+            ),
+        ],
+    )
+
+    probed = media.probe(SOURCE, timeout_s=5)
+
+    assert probed.format_long_name == "QuickTime / MOV" and probed.bit_rate == 1_500_000
+    assert probed.tags["title"] == "Weekly sync"
+    video, audio = probed.streams
+    assert (video.width, video.height, video.frame_rate, video.frame_count) == (
+        1920,
+        1080,
+        29.97,
+        300,
+    )
+    assert video.is_default and not audio.is_default
+    assert (audio.bits_per_sample, dict(audio.tags), audio.index) == (16, {"language": "por"}, 1)
+    assert probed.first("audio") is audio and probed.first("subtitle") is None
+
+
+def test_a_wav_is_a_render_of_its_own_kind_and_its_digest_is_checked(fake_media_engine):
+    out = io.BytesIO()
+
+    written = media.render_wav(SOURCE, out, audio_stream_index=2, timeout_s=5)
+
+    assert written == len(fake_media_engine.rendition)
+    request = fake_media_engine.requests[0]
+    assert (request.kind, request.audio_stream_index) == (pb.RENDER_KIND_WAV_16K_MONO, 2)
+    assert request.bitrate_kbps == 0
+
+
+def test_a_stitch_sends_the_parts_in_order_as_scratch_sources(fake_media_engine):
+    out = io.BytesIO()
+
+    media.stitch(
+        ["/scratch/opentranscribe/a.mp4", "/scratch/opentranscribe/b.mp4"],
+        out,
+        extension="mp4",
+        timeout_s=5,
+    )
+
+    request = fake_media_engine.requests[0]
+    assert [p.scratch_path for p in request.parts] == [
+        "/scratch/opentranscribe/a.mp4",
+        "/scratch/opentranscribe/b.mp4",
+    ]
+    assert request.extension == "mp4"
+    assert out.getvalue() == fake_media_engine.rendition
+
+
+def test_a_waveform_is_keyed_by_its_name_and_carries_the_stored_shape(fake_media_engine):
+    fake_media_engine.waveform_reply = pb.WaveformResponse(
+        audio_duration_s=12.5,
+        waveform={
+            "small": pb.WaveformResolution(
+                data=[0, 255, 7], samples=3, duration=12.5, sample_rate=22050
+            )
+        },
+    )
+
+    drawn = media.waveform(SOURCE, audio_stream_index=None, timeout_s=5)
+
+    assert drawn.duration == 12.5
+    assert drawn.peaks["small"] == {
+        "data": [0, 255, 7],
+        "samples": 3,
+        "duration": 12.5,
+        "sample_rate": 22050,
+    }
+    request = fake_media_engine.requests[0]
+    assert not request.HasField("audio_stream_index")
+
+
 def test_a_rendition_is_written_and_its_digest_checked(fake_media_engine):
     out = io.BytesIO()
 
@@ -56,6 +155,7 @@ def test_a_rendition_is_written_and_its_digest_checked(fake_media_engine):
     assert out.getvalue() == fake_media_engine.rendition
     request = fake_media_engine.requests[0]
     assert (request.audio_stream_index, request.bitrate_kbps) == (1, 128)
+    assert request.kind == pb.RENDER_KIND_PLAYBACK_AAC
 
 
 def test_a_rendition_that_does_not_match_its_digest_is_refused(fake_media_engine, monkeypatch):

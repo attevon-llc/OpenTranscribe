@@ -213,9 +213,6 @@ class FakeStore:
         self.objects: dict[str, tuple[bytes, str]] = {}
         self.tags: list[tuple[str, bool]] = []
 
-    def download_file_to_path(self, object_name: str, file_path: str) -> None:
-        Path(file_path).write_bytes(self.objects[object_name][0])
-
     def upload_file(
         self, file_content: BinaryIO, file_size: int, object_name: str, content_type: str
     ) -> str:
@@ -240,7 +237,6 @@ def store(monkeypatch, tmp_path) -> FakeStore:
 
     fake = FakeStore()
     for name in (
-        "download_file_to_path",
         "upload_file",
         "delete_file",
         "write_object_quarantine_tag",

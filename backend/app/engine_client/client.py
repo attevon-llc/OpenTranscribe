@@ -350,7 +350,25 @@ class EngineClient:
         call = stub.Render(request, timeout=timeout_s, metadata=self._metadata())
         return self._chunks(call)
 
-    def _chunks(self, call: Iterator[pb.RenderResponse]) -> Iterator[pb.RenderResponse]:
+    def media_stitch(
+        self, request: pb.StitchRequest, *, timeout_s: float
+    ) -> Iterator[pb.StitchResponse]:
+        """A ``Media.Stitch`` stream, checked and consumed as ``media_render``."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        call = stub.Stitch(request, timeout=timeout_s, metadata=self._metadata())
+        return self._chunks(call)
+
+    def media_waveform(
+        self, request: pb.WaveformRequest, *, timeout_s: float
+    ) -> pb.WaveformResponse:
+        """One ``Media.Waveform`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        reply: pb.WaveformResponse = self._unary(stub.Waveform, request, timeout_s)
+        return reply
+
+    def _chunks[Chunk: pb.RenderResponse | pb.StitchResponse](
+        self, call: Iterator[Chunk]
+    ) -> Iterator[Chunk]:
         try:
             yield from call
         except grpc.RpcError as exc:
@@ -365,7 +383,9 @@ class EngineClient:
         | pb.SentencesRequest
         | pb.ProbeRequest
         | pb.ThumbnailRequest
-        | pb.RenderRequest,
+        | pb.RenderRequest
+        | pb.StitchRequest
+        | pb.WaveformRequest,
     ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
         try:

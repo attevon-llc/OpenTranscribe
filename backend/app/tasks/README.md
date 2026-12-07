@@ -19,7 +19,7 @@ API Request → Task Dispatch → Celery Worker → AI Processing → Database U
 - **Celery** with a **Redis** broker; **Flower** for monitoring (http://localhost:5175/flower)
 - **WhisperX / faster-whisper** for transcription and **diar-native / PyAnnote** for diarization (engine code in `app/transcription/`)
 - **Multi-provider LLMs** for summarization, topics and speaker suggestions (`app/services/llm_service.py`)
-- **FFmpeg / ffprobe / ExifTool** for media processing
+- **FFmpeg / ffprobe** for media processing, run by the engine's sandboxed child
 
 ## Task Structure
 
@@ -93,15 +93,15 @@ Enrichment (speaker embeddings, indexing, summarization, topics, facts, redactio
 | `finalize.py`, `downstream.py` | Critical-path persistence (segments, speakers, DB) and post-transcription dispatch |
 | `cpu_task.py`, `diarize_task.py`, `cloud_asr.py` | Alternative stage 2 implementations |
 | `pipelines.py`, `context.py` | Local engine pipelines and configuration; shared task context and failure handlers |
-| `audio_processor.py` | `prepare_audio_for_transcription`, `extract_audio_from_video`, `convert_audio_format` |
-| `metadata_extractor.py` | `extract_media_metadata` (ExifTool), `get_important_metadata`, `update_media_file_metadata`, ffprobe fallbacks |
+| `audio_processor.py` | `write_wav` (the engine's `Media.Render` WAV) |
+| `metadata_extractor.py` | `get_important_metadata`, `update_media_file_metadata`; `probe_metadata.py` maps the engine's `Media.Probe` onto those fields |
 | `speaker_processor.py` | Speaker label normalization, speaker row creation, overlap marking, sidecar gender |
 | `embeddings.py` | Speaker-embedding extraction/matching in the pipeline |
 | `storage.py` | `save_transcript_segments`, `update_media_file_transcription_status` |
 | `notifications.py` | WebSocket notifications (`send_progress_notification`, `send_completion_notification`, `send_error_notification`, ...) |
 | `requested_options.py`, `user_settings.py` | Per-file request options and per-user transcription preferences |
 | `run_ownership.py`, `cancellation.py` | Stand down superseded runs; user-cancel handling |
-| `hooks.py`, `waveform_generator.py` | Cloud-edition seam hooks; waveform generation |
+| `hooks.py`, `waveform_peaks.py` | Cloud-edition seam hooks; the engine's waveform peaks as the stored shape |
 
 ### Key behaviours
 - **Admin-pinned model**: the local Whisper model comes from the `SystemSettings` key `asr.local_model`, falling back to `WHISPER_MODEL`. GPU workers preload models at startup (`worker_ready`) when `PRELOAD_GPU_MODELS=true`.
@@ -224,7 +224,7 @@ Failure handlers classify the error once (`ErrorCategorizationService.classify_f
 
 - **Never hold a database session across slow work** (MinIO, ffmpeg, model loads, LLM or HTTP calls). Read in a short `session_scope`, return plain data, do the slow work with no session open, then write in a short session. `scripts/audit-session-lifetime.py` enforces this and is part of the commit gate. Details and worked example: `app/tasks/CLAUDE.md`.
 - **GPU memory**: models load per worker; do not import a model-loading module into a task that runs on the wrong queue.
-- **Temporary files**: use `tempfile.TemporaryDirectory()` or the shared scratch volume helpers (`utils/scratch_volume.py`, `utils/temp_file_utils.py`).
+- **Temporary files**: use `tempfile.TemporaryDirectory()` or the shared scratch volume helpers (`utils/scratch_volume.py`).
 
 ## 🧪 Testing Tasks
 

@@ -138,6 +138,7 @@ search_embedding_request_seconds: Histogram
 search_embedding_errors_total: Counter
 search_semantic_fallback_total: Counter
 search_semantic_highlight_skipped_total: Counter
+redaction_llm_detector_skipped_total: Counter
 search_query_vector_cache_total: Counter
 search_embedding_parity_ok: Gauge
 search_embedding_parity_min_cosine: Gauge
@@ -190,6 +191,7 @@ def _register() -> None:
     global search_embedding_errors_total
     global search_semantic_fallback_total
     global search_semantic_highlight_skipped_total
+    global redaction_llm_detector_skipped_total
     global search_query_vector_cache_total
     global search_embedding_parity_ok
     global search_embedding_parity_min_cosine
@@ -504,6 +506,13 @@ def _register() -> None:
         "embedding provider), by reason.",
         ["reason"],
     )
+    redaction_llm_detector_skipped_total = Counter(
+        "redaction_llm_detector_skipped_total",
+        "Redaction scans in which the opt-in LLM detector did not run, by reason. "
+        "remote_provider: the owner's LLM is not local, and that detector sends raw "
+        "transcript text, so it is local-only (v0.10.0 plan 6.4).",
+        ["reason"],
+    )
     search_query_vector_cache_total = Counter(
         "search_query_vector_cache_total",
         "Query-vector lookups of the per-process cache (pagination and chat legs reuse a "
@@ -550,6 +559,11 @@ def count_semantic_fallback(reason: str) -> None:
 def count_semantic_highlight_skipped(reason: str) -> None:
     """Count a result page shown without semantic passage marks."""
     search_semantic_highlight_skipped_total.labels(reason=reason).inc()
+
+
+def count_llm_detector_skipped(reason: str) -> None:
+    """Count a redaction scan whose LLM detector was skipped (``reason``: remote_provider)."""
+    redaction_llm_detector_skipped_total.labels(reason=reason).inc()
 
 
 def count_query_vector_cache(hit: bool) -> None:

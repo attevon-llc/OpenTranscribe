@@ -13,6 +13,10 @@ idempotent — safe to call more than once.
 - In both modes a :class:`RequestIdFilter` injects ``request_id`` onto EVERY
   record (read from the audit ContextVar) so all lines — not just access
   logs — are correlatable across the HTTP→Celery boundary.
+- :class:`PlaybackTokenPathFilter` sits on the ``uvicorn.access`` LOGGER, not the root
+  handler: uvicorn logs requests through its own handler with ``propagate=False``, and a
+  logger's filters run for every record logged to it whatever handler emits it (Python
+  ``logging`` docs, "Filter Objects").
 """
 
 import logging
@@ -27,6 +31,14 @@ OBS_HANDLER_NAME = "opentranscribe.obs"
 
 _JSON_FMT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 _TEXT_FMT = "%(asctime)s %(levelname)s:%(name)s:[%(request_id)s] %(message)s"
+
+#: What the token segment of an HLS playback URL is logged as. nginx's ``ot_api`` log format
+#: writes the same placeholder (``nginx/``, ``frontend/nginx*.conf``).
+REDACTED_PATH_SEGMENT = "[redacted]"
+#: The token segment of ``/api/files/{uuid}/hls/{token}/...`` (``services/playback/tokens.py``).
+_HLS_TOKEN_SEGMENT = re.compile(r"(/files/[^/?#\s]+/hls/)[^/?#\s]+")
+#: uvicorn's request logger (uvicorn ``config.LOGGING_CONFIG``).
+UVICORN_ACCESS_LOGGER = "uvicorn.access"
 
 _configured = False
 
@@ -56,6 +68,41 @@ class ServiceTokenRedactionFilter(logging.Filter):
                 record.msg = masked
                 record.args = None
         return True
+
+
+def redact_playback_token(text: str) -> str:
+    """``text`` with the token segment of every HLS playback path replaced."""
+    if "/hls/" not in text:
+        return text
+    return _HLS_TOKEN_SEGMENT.sub(rf"\g<1>{REDACTED_PATH_SEGMENT}", text)
+
+
+class PlaybackTokenPathFilter(logging.Filter):
+    """Replace the HLS playback token in a request path before the record is emitted.
+
+    The token is a bearer credential until it expires (``MEDIA_URL_EXPIRE_SECONDS``), so it must
+    not sit in a log anyone can read. uvicorn's access record carries the path as one of five
+    positional ``args`` that its ``AccessFormatter`` unpacks, so each string argument is
+    rewritten in place and the tuple keeps its shape.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Rewrite the record's message and string arguments; never drop the record."""
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                redact_playback_token(arg) if isinstance(arg, str) else arg for arg in record.args
+            )
+        if isinstance(record.msg, str):
+            record.msg = redact_playback_token(record.msg)
+        return True
+
+
+def _install_access_log_filter() -> None:
+    """Put one :class:`PlaybackTokenPathFilter` on ``uvicorn.access`` (idempotent)."""
+    access = logging.getLogger(UVICORN_ACCESS_LOGGER)
+    for existing in [f for f in access.filters if isinstance(f, PlaybackTokenPathFilter)]:
+        access.removeFilter(existing)
+    access.addFilter(PlaybackTokenPathFilter())
 
 
 def _build_handler() -> logging.Handler:
@@ -97,5 +144,6 @@ def configure_logging() -> None:
     handler = _build_handler()
     handler.set_name(OBS_HANDLER_NAME)
     root.addHandler(handler)
+    _install_access_log_filter()
 
     _configured = True

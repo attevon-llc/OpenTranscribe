@@ -307,11 +307,11 @@ def test_declared_granularity_matches_the_parsed_result(provider, model, tmp_pat
 
 
 def test_local_whisper_is_word_timed():
-    """faster-whisper runs with word_timestamps=True (transcriber.py)."""
+    """The engine request always asks for word times (request_builder.py)."""
     from pathlib import Path
 
     source = (
-        Path(__file__).resolve().parents[2] / "app" / "transcription" / "transcriber.py"
+        Path(__file__).resolve().parents[2] / "app" / "engine_client" / "request_builder.py"
     ).read_text()
     assert "word_timestamps=True" in source
     assert (

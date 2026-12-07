@@ -189,15 +189,7 @@ _V3_V4_EMBEDDING_REASON = (
     "'Endpoints'); test_not_yet_verified_entries_are_real_routes then fails until this entry goes."
 )
 
-_TASK_ASSIGNMENT_REASON = (
-    "v0.10.0 L-TASK: the per-task assignment API ships before its UI, which is lane L-UI's "
-    "(docs/design/v0100_plan.md section 9.4, `LLMTaskAssignments.svelte`). Strict xfail, so the "
-    "entry is deleted when frontend/src/lib/api/llmTaskAssignments.ts calls it."
-)
-
 _NOT_YET_VERIFIED: dict[str, str] = {
-    "/api/llm-settings/task-assignments": _TASK_ASSIGNMENT_REASON,
-    "/api/llm-settings/task-assignments/{task}": _TASK_ASSIGNMENT_REASON,
     # --- voiceprint upgrade (v0.8.0 Wave E): LE-C2's lib/api/voiceprintUpgrade.ts now calls
     # the status, pause/resume/stop/throttle, banner and review-queue routes, so their entries
     # are gone. The CSV export is an href (UPGRADE_EXPORT_URLS), which this scanner cannot see.

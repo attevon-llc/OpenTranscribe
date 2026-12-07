@@ -56,6 +56,13 @@ EXTERNALLY_CONSUMED: set[str] = {
     # ``self.FIPS_VERSION`` and every caller (auth/mfa.py, token_service, security.py) reads that
     # property, never ``settings.FIPS_VERSION`` itself, which is what this scanner follows.
     "FIPS_VERSION",
+    # Vertex AI project: genuinely read, but by name at runtime. ``Settings`` resolves it from
+    # VERTEX_PROJECT_ID or, failing that, the GCP-runtime variable GOOGLE_CLOUD_PROJECT
+    # (``Settings.__init__`` in app/core/config.py), and the catalogue's ``env_setting`` option
+    # reads it as ``getattr(settings, f.env_setting)`` (app/core/llm_providers.py), never as a
+    # literal ``settings.VERTEX_PROJECT_ID`` this scanner follows.
+    "GOOGLE_CLOUD_PROJECT",
+    "VERTEX_PROJECT_ID",
     # ---------------------------------------------------------------------------
     # The next 14 ARE genuinely read in production, but only via
     # auth_config_keys.ENV_TO_CONFIG_MAPPING (app/services/auth_config_keys.py):

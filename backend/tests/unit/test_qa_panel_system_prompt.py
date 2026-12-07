@@ -131,73 +131,37 @@ def test_the_prompt_is_seeded_as_a_selectable_system_default() -> None:
 def test_its_content_type_is_accepted_by_the_api() -> None:
     """A seeded prompt whose content_type the API rejects is unreachable.
 
-    ``/prompts/by-content-type`` validates against an allowlist and 400s otherwise, so
-    seeding without adding the type would put the prompt in the database where nothing
-    could list it.
+    ``/prompts/by-content-type`` 400s on a type outside the selectable set, so a seeded type
+    missing from it would sit in the database where nothing could list it.
     """
-    source = (
-        __import__("pathlib")
-        .Path(__import__("app.api.endpoints.prompts", fromlist=["prompts"]).__file__)
-        .read_text(encoding="utf-8")
-    )
+    from app.core.prompt_content_types import SELECTABLE_CONTENT_TYPES
 
-    assert '"qa_panel"' in source, (
-        "qa_panel is seeded but not in the endpoint's valid_types allowlist, so listing "
-        "prompts for that content type returns 400 and the prompt is unreachable"
-    )
-    # speaker_identification is deliberately NOT user-selectable — it drives an internal
-    # pipeline step. Assert the distinction so it is a decision, not an oversight.
-    assert '"speaker_identification"' not in source.split("valid_types")[1][:200]
+    assert "qa_panel" in SELECTABLE_CONTENT_TYPES
+    # speaker_identification is deliberately NOT user-selectable: it drives an internal
+    # pipeline step. Asserting it makes the distinction a decision, not an oversight.
+    assert "speaker_identification" not in SELECTABLE_CONTENT_TYPES
 
 
-def test_the_three_content_type_allowlists_do_not_contradict_each_other() -> None:
-    """A content type is validated in THREE places and nothing compared them.
+def test_every_seeded_content_type_passes_both_validators_and_the_browse_route() -> None:
+    """A content type is checked by the create and update schemas and the browse route.
 
-    Adding `qa_panel` to the seed and the endpoint left the two Pydantic validators
-    rejecting it, so `GET /prompts` 500'd with a ValidationError on a row the
-    application itself had seeded — 8 tests went red on a prompt nobody could create
-    through the API.
-
-    The three lists were **already** inconsistent before that: the validators accept
-    `speaker_identification` and the endpoint does not. That asymmetry is deliberate
-    (it is an internal pipeline prompt, not a summarization style a user picks), so
-    this asserts the *seeded* types are accepted everywhere rather than demanding the
-    three be identical.
+    Adding `qa_panel` to the seed and the endpoint once left the two Pydantic validators
+    rejecting it, so `GET /prompts` 500'd with a ValidationError on a row the application
+    itself had seeded. They now read one definition (``core.prompt_content_types``); this holds
+    the seeded types to each of the three, so a seed with a type none of them knows fails here.
     """
-    import pathlib as _pathlib
-    import re
+    from app.core.prompt_content_types import INTERNAL_CONTENT_TYPES
+    from app.core.prompt_content_types import SELECTABLE_CONTENT_TYPES
+    from app.core.prompt_seeds import SYSTEM_PROMPT_SEEDS
+    from app.schemas.prompt import SummaryPromptCreate
+    from app.schemas.prompt import SummaryPromptUpdate
 
-    from app.initial_data import _ensure_system_prompts  # noqa: F401 - import guard
-
-    root = _pathlib.Path(__file__).resolve().parents[2] / "app"
-    schema_src = (root / "schemas" / "prompt.py").read_text(encoding="utf-8")
-    endpoint_src = (root / "api" / "endpoints" / "prompts.py").read_text(encoding="utf-8")
-    seed_src = (root.parent / "app" / "initial_data.py").read_text(encoding="utf-8")
-
-    seeded = set(re.findall(r'"content_type":\s*"([a-z_]+)"', seed_src))
-    assert seeded, "could not parse seeded content types from initial_data.py"
-
-    validator_blocks = schema_src.count("content_type must be one of")
-    assert validator_blocks == 2, (
-        f"expected 2 validator allowlists in schemas/prompt.py, found {validator_blocks} — "
-        "if one was added or removed, this guard needs updating with it"
-    )
-
-    # Every seeded type must pass BOTH validators, or the API 500s reading its own data.
+    seeded = {seed.content_type for seed in SYSTEM_PROMPT_SEEDS}
+    assert seeded, "no seeded prompts"
     for content_type in sorted(seeded):
-        assert schema_src.count(f'"{content_type}"') >= 2, (
-            f"'{content_type}' is seeded as a system prompt but is missing from one of the "
-            "two content_type validators in schemas/prompt.py — GET /prompts will raise "
-            "ValidationError on a row the app seeded itself"
-        )
-
-    # And every USER-SELECTABLE seeded type must also pass the endpoint filter.
-    internal_only = {"speaker_identification"}
-    for content_type in sorted(seeded - internal_only):
-        assert f'"{content_type}"' in endpoint_src, (
-            f"'{content_type}' is seeded and user-selectable but not in the endpoint's "
-            "valid_types, so listing prompts of that type returns 400"
-        )
+        SummaryPromptCreate(name="n", prompt_text="p", content_type=content_type)
+        SummaryPromptUpdate(content_type=content_type)
+        assert content_type in SELECTABLE_CONTENT_TYPES | INTERNAL_CONTENT_TYPES
 
 
 @pytest.mark.parametrize("locale", ["en", "de", "es", "fr", "ja", "pt", "ru", "zh"])

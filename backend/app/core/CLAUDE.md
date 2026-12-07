@@ -53,6 +53,7 @@ should import `app.api` or `app.services` at module scope.
   fails on it. Locality is NOT a field (`redaction.llm_guard.is_local_provider` is the authority).
   The env-reading runtime functions live with their module; import from the home, never via
   `constants`.
+- `prompt_content_types.py`, `prompt_seeds.py`, `note_template_prompts.py` — note templates (#562): the one definition of the legal `SummaryPrompt.content_type` values (`SELECTABLE_` / `INTERNAL_` / `ALLOWED_CONTENT_TYPES`), the registry of system prompts `initial_data` seeds (`SYSTEM_PROMPT_SEEDS`), and the four curated template texts. Add a type or a seed there, never as another literal set; detail in `services/notes/note-templates.md`.
 - `celery.py` — `celery_app` and its config; queues/routes in `celery_routing.py`, beat in `celery_beat.py`, fork-init/preload hooks in `celery_worker_lifecycle.py`. Patches
   `torch.load(weights_only=False)` *before* any ML import; the whole ML block is skipped when
   `SKIP_CELERY=true` (test startup, **and** `scripts/celery_pool_healthcheck.py`, which is a

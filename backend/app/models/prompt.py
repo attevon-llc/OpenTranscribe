@@ -93,7 +93,7 @@ class SummaryPrompt(OwnerSinceMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     content_type: Mapped[str | None] = mapped_column(
         String(50), nullable=True, index=True
-    )  # 'meeting', 'interview', 'podcast', 'documentary', 'general', 'qa_panel'
+    )  # one of core.prompt_content_types.ALLOWED_CONTENT_TYPES
 
     # Note templates (#562). NULL = a user-authored prompt: the model's JSON is stored as it
     # came. A value marks a curated prompt that promises the summary envelope

@@ -25,3 +25,11 @@ def test_the_engine_reaches_redis_with_the_stack_password() -> None:
     url = _engine_env().get("OT_ENGINE__LIVE__REDIS_URL", "")
     # The same shape the Celery broker URL uses: the password only when REDIS_PASSWORD is set.
     assert url == "redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0"
+
+
+def test_the_engine_allows_the_cross_origin_pages_the_api_allows() -> None:
+    """One list of cross-origin pages, not two that drift: the engine's live socket takes the API's
+    `CORS_ORIGINS` (the list `/api/ws` reuses for the same check), and nothing when it is unset.
+    The page's own origin needs no entry on either side; a hard-coded dev port would serve only one
+    development setup."""
+    assert _engine_env().get("OT_ENGINE__LIVE__ALLOWED_ORIGINS") == "${CORS_ORIGINS:-}"

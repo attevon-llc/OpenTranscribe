@@ -106,7 +106,7 @@ fn origin_allowed(headers: &HeaderMap, allowed: &[String]) -> bool {
     let Some(origin) = text(header::ORIGIN) else {
         return false;
     };
-    if allowed.iter().any(|a| a == origin) {
+    if allowed.iter().any(|a| a.eq_ignore_ascii_case(origin)) {
         return true;
     }
     let Some(host) = text(header::HOST) else {

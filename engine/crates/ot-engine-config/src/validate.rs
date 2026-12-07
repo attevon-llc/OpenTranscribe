@@ -303,13 +303,6 @@ fn live(k: &mut Checker<'_>, l: &LiveConfig) {
             "only a-z, 0-9 and - (the proxy path)",
         );
     }
-    if l.allowed_origins.is_empty() {
-        k.fail(
-            "live.allowed_origins",
-            "[]",
-            "no browser could open a live socket",
-        );
-    }
 }
 
 fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {

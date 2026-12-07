@@ -574,8 +574,12 @@ max_session_idle_ms = 30000
 # Seconds of audio in each session's PCM ring; a consumer further behind skips the oldest span
 # for ASR and diarization only (the archive keeps every sample).
 ring_s = 30
-# Origins allowed to open a live socket; the SPA's own origin. Exact match.
-allowed_origins = ["http://localhost:5173"]
+# Further origins allowed to open a live socket, besides the page's own (always allowed: the
+# Origin whose host is the Host nginx or the Vite proxy forwards, so any same-origin deployment,
+# on any port, needs nothing here). Compared like the API's /api/ws check: case and a trailing /
+# ignored, never a wildcard. The shipped compose sets it from the API's CORS_ORIGINS
+# (comma-separated or a JSON list), the one list of cross-origin pages a deployment keeps.
+allowed_origins = []
 # The API's Ed25519 public keys, one <kid>.pub.pem each, mounted read-only (scripts/lib/live_keys.sh).
 keys_dir = "/run/live-keys"
 # The API's internal LiveControl endpoint (internal network only).

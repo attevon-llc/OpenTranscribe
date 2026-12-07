@@ -26,7 +26,10 @@ pub struct LiveConfig {
     pub max_session_idle_ms: u64,
     /// Seconds of audio each session's PCM ring holds.
     pub ring_s: u32,
-    /// `Origin` values allowed to open a live socket (exact match).
+    /// `Origin` values allowed to open a live socket besides the page's own, lower-cased and
+    /// without a trailing `/`. Read from a list or from the API's `CORS_ORIGINS` text
+    /// (comma-separated or a JSON list, quoted or not), which the shipped compose passes.
+    #[serde(deserialize_with = "origins")]
     pub allowed_origins: Vec<String>,
     /// Directory of the API's Ed25519 public keys, one `<kid>.pub.pem` each.
     pub keys_dir: String,
@@ -46,6 +49,40 @@ pub struct LiveConfig {
     pub voiceprint: LiveVoiceprintConfig,
     /// Online diarization of live sessions.
     pub diar: LiveDiarConfig,
+}
+
+/// `live.allowed_origins` as a list, or as the text the API's `CORS_ORIGINS` holds: an empty value
+/// (unset), one origin, a comma-separated list, or a JSON list, the last also after a shell has
+/// stripped its quotes (`opentr.sh` sources `.env`). Each origin is compared the way the API's
+/// `/api/ws` check compares it: case-insensitively, a trailing `/` ignored.
+fn origins<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Form {
+        List(Vec<String>),
+        Text(String),
+    }
+    let items = match Form::deserialize(d)? {
+        Form::List(list) => list,
+        Form::Text(text) => {
+            let inner = text.trim();
+            let inner = inner
+                .strip_prefix('[')
+                .and_then(|i| i.strip_suffix(']'))
+                .unwrap_or(inner);
+            inner.split(',').map(str::to_owned).collect()
+        }
+    };
+    Ok(items
+        .iter()
+        .map(|o| {
+            o.trim()
+                .trim_matches(|c| c == '"' || c == '\'')
+                .trim_end_matches('/')
+                .to_ascii_lowercase()
+        })
+        .filter(|o| !o.is_empty())
+        .collect())
 }
 
 /// Online diarization of live sessions (L4-C): diart's method on the loaded speakrs models

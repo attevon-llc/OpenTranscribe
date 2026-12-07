@@ -2109,6 +2109,20 @@
         "title": "Body_login_for_access_token_api_auth_token_post",
         "type": "object"
       },
+      "Body_recover_session_api_live_sessions__session_uuid__recover_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_recover_session_api_live_sessions__session_uuid__recover_post",
+        "type": "object"
+      },
       "Body_start_rebuild_api_search_rebuild_post": {
         "properties": {
           "model_name": {
@@ -9438,6 +9452,48 @@
         "title": "LegalDocumentSummary",
         "type": "object"
       },
+      "LicenceAcceptanceRequest": {
+        "description": "Accept the current licence of one catalog model (the admin acknowledges its version).",
+        "properties": {
+          "licence_version": {
+            "description": "The version the administrator was shown; refused when it is no longer current.",
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Licence Version",
+            "type": "string"
+          },
+          "model_id": {
+            "maxLength": 100,
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "licence_version"
+        ],
+        "title": "LicenceAcceptanceRequest",
+        "type": "object"
+      },
+      "LicenceAcceptanceResponse": {
+        "description": "The acceptance is on record.",
+        "properties": {
+          "licence_version": {
+            "title": "Licence Version",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "licence_version"
+        ],
+        "title": "LicenceAcceptanceResponse",
+        "type": "object"
+      },
       "LinkExternalIdentityRequest": {
         "description": "Deliberately link an existing account to an external identity (P1.3).\n\nThe operator remedy referenced by ``auth/account_linking.py``: when a source\ncannot assert ``email_verified`` (Authentik hardcodes it false for every\naccount) or an address simply collides, the automatic email-match link is\nrefused and the login fails rather than guessing. This is the explicit\nalternative — an administrator sets the provider's own identifier on the\naccount, so the *next* login matches by that identifier first and never\nreaches the email-match branch at all.\n\nApplying this to a ``local``-password account also converts its ``auth_type``\nto ``provider`` and revokes its sessions (issue #912) — see the endpoint's\ndocstring for why, and for the one case (an already-external ``auth_type``)\nwhere that conversion deliberately does not happen.",
         "properties": {
@@ -9507,6 +9563,269 @@
           "name"
         ],
         "title": "LinkedCollection",
+        "type": "object"
+      },
+      "LiveEngineInfo": {
+        "description": "One row of the engine selector.",
+        "properties": {
+          "capacity_free": {
+            "title": "Capacity Free",
+            "type": "integer"
+          },
+          "engine": {
+            "enum": [
+              "nvidia_streaming",
+              "parakeet",
+              "whisper"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "installed": {
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "latency_class": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Latency Class",
+            "type": "string"
+          },
+          "licence_accepted": {
+            "title": "Licence Accepted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "engine",
+          "installed",
+          "licence_accepted",
+          "languages",
+          "latency_class",
+          "capacity_free"
+        ],
+        "title": "LiveEngineInfo",
+        "type": "object"
+      },
+      "LiveSessionCreate": {
+        "description": "Start a live session.",
+        "properties": {
+          "collection_uuids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Collection Uuids",
+            "type": "array"
+          },
+          "engine": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "nvidia_streaming",
+              "parakeet",
+              "whisper"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "language": {
+            "default": "auto",
+            "pattern": "^(auto|[a-z]{2,3})$",
+            "title": "Language",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "voiceprint_consent": {
+            "default": "unset",
+            "enum": [
+              "granted",
+              "declined",
+              "unset"
+            ],
+            "title": "Voiceprint Consent",
+            "type": "string"
+          }
+        },
+        "title": "LiveSessionCreate",
+        "type": "object"
+      },
+      "LiveSessionCreated": {
+        "description": "Everything the browser needs to open the socket and render the session.",
+        "properties": {
+          "captions": {
+            "enum": [
+              "live",
+              "after_session"
+            ],
+            "title": "Captions",
+            "type": "string"
+          },
+          "engine_id": {
+            "title": "Engine Id",
+            "type": "string"
+          },
+          "engines_available": {
+            "items": {
+              "enum": [
+                "nvidia_streaming",
+                "parakeet",
+                "whisper"
+              ],
+              "type": "string"
+            },
+            "title": "Engines Available",
+            "type": "array"
+          },
+          "file_uuid": {
+            "format": "uuid",
+            "title": "File Uuid",
+            "type": "string"
+          },
+          "identity_display": {
+            "enum": [
+              "name_unconfirmed",
+              "suggestion_only"
+            ],
+            "title": "Identity Display",
+            "type": "string"
+          },
+          "max_duration_s": {
+            "title": "Max Duration S",
+            "type": "integer"
+          },
+          "session_uuid": {
+            "format": "uuid",
+            "title": "Session Uuid",
+            "type": "string"
+          },
+          "subprotocol": {
+            "const": "ot-live.v1",
+            "default": "ot-live.v1",
+            "title": "Subprotocol",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "token_expires_at": {
+            "format": "date-time",
+            "title": "Token Expires At",
+            "type": "string"
+          },
+          "ws_url": {
+            "title": "Ws Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "token_expires_at",
+          "session_uuid",
+          "file_uuid",
+          "ws_url",
+          "engine_id",
+          "engines_available",
+          "identity_display",
+          "captions",
+          "max_duration_s"
+        ],
+        "title": "LiveSessionCreated",
+        "type": "object"
+      },
+      "LiveSessionStatus": {
+        "description": "Where a session stands.",
+        "properties": {
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "file_uuid": {
+            "format": "uuid",
+            "title": "File Uuid",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "minted",
+              "open",
+              "ending",
+              "ended",
+              "abandoned",
+              "recovered"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "end_reason",
+          "file_uuid",
+          "duration_s"
+        ],
+        "title": "LiveSessionStatus",
+        "type": "object"
+      },
+      "LiveTokenResponse": {
+        "description": "A live token and when it stops being accepted for a new connection.",
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "token_expires_at": {
+            "format": "date-time",
+            "title": "Token Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "token_expires_at"
+        ],
+        "title": "LiveTokenResponse",
         "type": "object"
       },
       "LocalEndpointStatus": {
@@ -9608,10 +9927,20 @@
             },
             "title": "Models",
             "type": "array"
+          },
+          "profile": {
+            "description": "The deployment's catalog profile; the list holds only models it offers.",
+            "enum": [
+              "self_hosted",
+              "hosted"
+            ],
+            "title": "Profile",
+            "type": "string"
           }
         },
         "required": [
           "models",
+          "profile",
           "free_bytes",
           "cache_writable",
           "active_model"
@@ -9622,6 +9951,19 @@
       "LocalModelDownloadRequest": {
         "description": "Start downloading one catalog model.",
         "properties": {
+          "acknowledged_licence_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for a restricted (non-commercial) model: its licence id, echoed back to show the administrator was shown the licence.",
+            "title": "Acknowledged Licence Id"
+          },
           "model_id": {
             "maxLength": 100,
             "title": "Model Id",
@@ -9712,6 +10054,10 @@
             "title": "Approx Bytes",
             "type": "integer"
           },
+          "commercial_use": {
+            "title": "Commercial Use",
+            "type": "boolean"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -9755,9 +10101,35 @@
             "title": "Language Support",
             "type": "string"
           },
+          "licence_acceptance_required": {
+            "description": "The operator must accept the licence before the model is offered or loaded.",
+            "title": "Licence Acceptance Required",
+            "type": "boolean"
+          },
+          "licence_accepted": {
+            "description": "The current licence version has an acceptance on record (true when none is required).",
+            "title": "Licence Accepted",
+            "type": "boolean"
+          },
           "licence_id": {
             "title": "Licence Id",
             "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "licence_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sha256 of the licence file the acceptance must name.",
+            "title": "Licence Version"
           },
           "partial": {
             "description": "A download was interrupted and left partial files.",
@@ -9768,9 +10140,22 @@
             "title": "Present Bytes",
             "type": "integer"
           },
+          "recommended_for": {
+            "description": "The tasks this model is the recommended pick for.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended For",
+            "type": "array"
+          },
           "repo_id": {
             "title": "Repo Id",
             "type": "string"
+          },
+          "restricted": {
+            "description": "Non-commercial weights: the download needs the licence acknowledged.",
+            "title": "Restricted",
+            "type": "boolean"
           },
           "supports_translation": {
             "title": "Supports Translation",
@@ -9799,6 +10184,12 @@
           "language_count",
           "timestamp_grid_ms",
           "licence_id",
+          "licence_url",
+          "commercial_use",
+          "restricted",
+          "recommended_for",
+          "licence_acceptance_required",
+          "licence_accepted",
           "downloaded",
           "partial",
           "present_bytes",
@@ -32656,6 +33047,53 @@
         ]
       }
     },
+    "/api/admin/local-models/licence-acceptances": {
+      "post": {
+        "description": "Record that this administrator accepted the model's current licence version.\n\nThe line goes into the engine's own record file first (the engine reads that file, so this is\nwhat makes the model loadable), then into the database. The body must carry the version the\nadministrator was shown: a licence that changed in between is refused, never accepted blind.",
+        "operationId": "accept_model_licence_api_admin_local_models_licence_acceptances_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenceAcceptanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceAcceptanceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Accept Model Licence",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/locked-accounts": {
       "get": {
         "description": "List locked accounts (issue #570), cursor-paginated over the lockout store.\n\nA **read**, and deliberately not audited per request -- the write below\n(the reset) is. ``admin`` tier, matching the existing lock/unlock pair\n(J-A2): a reset whose target an admin cannot see would be worse than a\nlisting a super_admin-only tier would otherwise require.",
@@ -32910,7 +33348,7 @@
     },
     "/api/admin/playback/pre-render": {
       "post": {
-        "description": "Queue a stored render of every existing video that needs one (admin only).\n\nThe pass runs in the background at maintenance priority and is safe to run again: a file with a\nstored render is skipped.",
+        "description": "Queue a stored render of every existing video that needs one (admin only).\n\nThe pass runs in the background at maintenance priority and is safe to run again: a file whose\nstored render was made for the current settings is skipped; one made for another height or\nroute is rendered again.",
         "operationId": "start_pre_render_backfill_api_admin_playback_pre_render_post",
         "responses": {
           "202": {
@@ -34356,7 +34794,7 @@
         ]
       },
       "put": {
-        "description": "Change how undecodable media plays; an omitted field keeps its value (admin only).",
+        "description": "Change how undecodable media plays; an omitted field keeps its value (admin only).\n\nUnder ``pre_render``, a change that makes stored renders stale (height, transcode) queues\ntheir re-render.",
         "operationId": "update_playback_settings_api_admin_settings_playback_put",
         "requestBody": {
           "content": {
@@ -44785,7 +45223,7 @@
     },
     "/api/files/{file_uuid}/prepare-download": {
       "post": {
-        "description": "Prepare a media download.\n\nReturns one of:\n- ``{\"status\": \"ready\", \"url\": <presigned>, \"filename\": <name>}`` — passthrough or\n  cache hit; the browser downloads straight from object storage.\n- ``{\"status\": \"processing\", \"file_id\": <uuid>}`` — ffmpeg work was queued on the\n  download worker; the client opens the SSE stream (``download-stream``) to receive\n  progress and the final presigned URL.\n\nA reader whose redaction policy masks audio is handed the masked copy (AAC in M4A or MP4)\nwhatever recording mode they chose; the burned-in subtitle export is 409 for them.",
+        "description": "Prepare a media download.\n\nReturns one of:\n- ``{\"status\": \"ready\", \"url\": <presigned>, \"filename\": <name>}`` — passthrough or\n  cache hit; the browser downloads straight from object storage.\n- ``{\"status\": \"processing\", \"file_id\": <uuid>}`` — ffmpeg work was queued on the\n  download worker; the client opens the SSE stream (``download-stream``) to receive\n  progress and the final presigned URL.\n\nA reader whose redaction policy masks audio is handed the masked copy (AAC in M4A or MP4)\nwhatever recording mode they chose; their burned-in subtitle export is rendered over it.",
         "operationId": "prepare_download_api_files__file_uuid__prepare_download_post",
         "parameters": [
           {
@@ -47142,6 +47580,241 @@
         "summary": "Get Legal Document",
         "tags": [
           "legal"
+        ]
+      }
+    },
+    "/api/live/engines": {
+      "get": {
+        "description": "The engine selector's catalog: what is installed, how fast, how many slots are free.",
+        "operationId": "list_engines_api_live_engines_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LiveEngineInfo"
+                  },
+                  "title": "Response List Engines Api Live Engines Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Engines",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/live/sessions": {
+      "post": {
+        "description": "Start a live session and return the token and address of the engine's socket.",
+        "operationId": "create_session_api_live_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveSessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveSessionCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Session",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/live/sessions/{session_uuid}": {
+      "get": {
+        "description": "Where the caller's session stands.",
+        "operationId": "get_session_api_live_sessions__session_uuid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveSessionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Session",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/live/sessions/{session_uuid}/recover": {
+      "post": {
+        "description": "End a session the engine could not finish, with the browser's backup recording.\n\nThe backup is stored as the file's recording, the engine's archive is discarded, and the\nbatch pass starts. 404 for a session that is not the caller's, 409 when it has nothing to\nrecover (not opened yet) or already has its own recording.",
+        "operationId": "recover_session_api_live_sessions__session_uuid__recover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_recover_session_api_live_sessions__session_uuid__recover_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveSessionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Recover Session",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/live/sessions/{session_uuid}/token": {
+      "post": {
+        "description": "A fresh token for a session that has not opened yet.",
+        "operationId": "reissue_token_api_live_sessions__session_uuid__token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reissue Token",
+        "tags": [
+          "live"
         ]
       }
     },

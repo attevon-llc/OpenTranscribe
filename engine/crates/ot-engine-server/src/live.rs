@@ -1,0 +1,570 @@
+//! Live sessions on this engine (Wave 4 plan §4.3): the `/v1/live` route, the parts sessions
+//! are built from, the `LiveControl` client, and the background work (revocations, key reload,
+//! idle-slot sweep).
+//!
+//! The route is mounted only when `[live]` configures a slot. A key directory that cannot be
+//! read leaves live off with an error in the log; batch serving is unaffected. The route is not
+//! behind the internal secret: the browser reaches it through the same-origin proxy and is
+//! authenticated by its live token.
+//!
+//! Docs: <https://docs.rs/tonic/0.14.9/tonic/transport/struct.Endpoint.html> (`connect_lazy`,
+//! `connect_timeout`, `timeout`), <https://docs.rs/redis/1.8.4/redis/struct.Client.html>,
+//! <https://docs.rs/tokio/1.54.1/tokio/signal/unix/fn.signal.html> (SIGHUP).
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use async_trait::async_trait;
+use ot_engine_audio::source::{S3Config, s3_store};
+use ot_engine_config::{EngineConfig, LiveConfig};
+use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_live::auth::{JtiStore, KeySet, RedisJtiStore};
+use ot_engine_live::control::{
+    CHECKPOINT_RETRY, Checkpoint, ControlError, LiveControl, SessionEnd,
+};
+use ot_engine_live::parts::{IdentityMatcher, LiveDiarizer, LiveParts};
+use ot_engine_live::persist::LiveArchive;
+use ot_engine_live::protocol::LiveEngineKind;
+use ot_engine_live::revoke::{self, Revocations};
+use ot_engine_live::segments::FinalSegment;
+use ot_engine_live::service::{LiveService, LiveSettings};
+use ot_engine_live::slots::SlotTable;
+use ot_engine_live::voiceprint::source::ModelPin;
+use ot_engine_live::voiceprint::sync::IndexSync;
+use ot_engine_proto::v1 as pb;
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
+use tonic::transport::{Channel, Endpoint};
+
+use ot_engine_gpu::Governor;
+use ot_engine_live::service::SessionAdmission;
+
+use crate::gpu_glue::CardLedger;
+use crate::live_asr::LiveAsrDeps;
+use crate::live_cap::CardCap;
+use crate::secret::Secret;
+
+/// How often the key directory is re-read (also on SIGHUP).
+const KEY_RELOAD: Duration = Duration::from_secs(60);
+/// How often idle slots are swept and the slot gauges refreshed.
+const SWEEP: Duration = Duration::from_secs(1);
+/// Bound on one Redis call at the handshake.
+const REDIS_TIMEOUT: Duration = Duration::from_secs(2);
+/// Bound on connecting to the API's `LiveControl`.
+const CONTROL_CONNECT: Duration = Duration::from_secs(2);
+
+/// The speaker parts: the online diarizer ([`crate::live_diar`]) and the voiceprint matcher.
+/// Both exist only while the diarization models are loaded.
+struct Speakers {
+    diar: Option<Arc<dyn LiveDiarizer>>,
+    ident: Option<Arc<dyn IdentityMatcher>>,
+}
+
+/// The parts this engine builds sessions from. Each Wave 4 lane adds its part here: the ASR
+/// engines (L4-B1, L4-B2 in [`crate::live_asr`]), the diarizer (L4-C), the matcher (L4-G). The
+/// archive is mounted only when `[live.archive]` names a store; without one, or when the store
+/// cannot be built, sessions run with no archive and `SessionEnded` says so.
+fn parts(config: &EngineConfig, asr: LiveAsrDeps<'_>, speakers: Speakers) -> LiveParts {
+    LiveParts {
+        asr: crate::live_asr::engines(config, asr),
+        diar: speakers.diar,
+        ident: speakers.ident,
+        archive: archive(&config.live),
+    }
+}
+
+fn archive(cfg: &LiveConfig) -> Option<Arc<dyn ot_engine_live::parts::Archive>> {
+    let a = &cfg.archive;
+    if !a.enabled() {
+        return None;
+    }
+    let s3 = S3Config {
+        endpoint: a.endpoint.clone(),
+        bucket: a.bucket.clone(),
+        region: a.region.clone(),
+        access_key_file: a.access_key_file.clone().into(),
+        secret_key_file: a.secret_key_file.clone().into(),
+        allow_http: a.allow_http,
+        connect_timeout: CONTROL_CONNECT,
+        request_timeout: Duration::from_secs(a.request_timeout_s),
+        max_retries: a.max_retries as usize,
+    };
+    match s3_store(&s3) {
+        Ok(store) => Some(Arc::new(LiveArchive::new(store))),
+        Err(e) => {
+            tracing::error!(error = %e, "live archive is off: the store cannot be built");
+            None
+        }
+    }
+}
+
+/// Live, when configured: the service and its router.
+pub(crate) struct LiveMount {
+    pub(crate) svc: Arc<LiveService>,
+    pub(crate) router: axum::Router,
+    redis: redis::Client,
+    cap: Option<Arc<CardCap>>,
+    /// Keeps the voiceprint indexes true to the API; `None` when no diarization model is loaded
+    /// (without its embedding space there is nothing to match against).
+    voiceprints: Option<Arc<IndexSync>>,
+}
+
+/// What a live mount reads from the rest of the server.
+pub(crate) struct LiveDeps<'a> {
+    /// The card and its VRAM governor, when the engine has one.
+    pub(crate) card: Option<&'a CardLedger>,
+    /// Where every live window's job is admitted.
+    pub(crate) admission: &'a ot_engine_core::Admission,
+    /// The loaded recognisers the ASR engines re-decode on.
+    pub(crate) sources: &'a [crate::live_asr::LiveAsrSource],
+    /// The `jti` store a registration supplied ([`crate::routes::Components::live_jti`]); `None`
+    /// is Redis at `live.redis_url`.
+    pub(crate) jti: Option<Arc<dyn JtiStore>>,
+    /// The embedding space the loaded diarization model embeds speakers in; `None` leaves live
+    /// sessions without speaker identification.
+    pub(crate) speaker_model: Option<ModelPin>,
+    /// The runner of the loaded diarization models; `None` leaves live sessions without
+    /// speakers (and so without speaker identification).
+    pub(crate) diar_runner: Option<ot_engine_diar::RunnerHandle>,
+}
+
+/// Builds the live service from `[live]`; `None` when no slot is configured or it cannot start.
+pub(crate) fn mount(
+    config: &EngineConfig,
+    metrics: &Arc<EngineMetrics>,
+    secret: &Secret,
+    deps: LiveDeps<'_>,
+) -> Option<LiveMount> {
+    if !config.live.enabled() {
+        return None;
+    }
+    match build(config, metrics, secret, deps) {
+        Ok(m) => Some(m),
+        Err(e) => {
+            tracing::error!(error = %e, "live sessions are off");
+            None
+        }
+    }
+}
+
+fn build(
+    config: &EngineConfig,
+    metrics: &Arc<EngineMetrics>,
+    secret: &Secret,
+    deps: LiveDeps<'_>,
+) -> Result<LiveMount, String> {
+    let LiveDeps {
+        card,
+        admission,
+        sources,
+        jti,
+        speaker_model,
+        diar_runner,
+    } = deps;
+    let asr = LiveAsrDeps { admission, sources };
+    let cfg = &config.live;
+    let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
+    let redis = redis_client(cfg)?;
+    let control = Arc::new(TonicLiveControl::new(&cfg.control_url, secret)?);
+    let voiceprints = speaker_model
+        .and_then(|model| crate::live_voiceprint::mount(&control, &cfg.voiceprint, model, metrics));
+    let idle = Duration::from_millis(cfg.max_session_idle_ms);
+    let slots = SlotTable::new(
+        [
+            (LiveEngineKind::NvidiaStreaming, cfg.max_streams),
+            (LiveEngineKind::Parakeet, cfg.max_redecode_sessions.parakeet),
+            (LiveEngineKind::Whisper, cfg.max_redecode_sessions.whisper),
+        ],
+        idle,
+    );
+    let cap = card.map(|c| {
+        let governor: Arc<dyn Governor> = c.governor.clone();
+        Arc::new(CardCap::new(cfg, &governor))
+    });
+    let svc = Arc::new(LiveService {
+        settings: LiveSettings::new(
+            &cfg.engine_name,
+            cfg.allowed_origins.clone(),
+            cfg.ring_s,
+            idle,
+        ),
+        keys: Arc::new(keys),
+        jti: jti.unwrap_or_else(|| Arc::new(RedisJtiStore::new(redis.clone(), REDIS_TIMEOUT))),
+        slots,
+        admission: cap
+            .as_ref()
+            .map(|c| Arc::clone(c) as Arc<dyn SessionAdmission>),
+        parts: parts(
+            config,
+            asr,
+            Speakers {
+                diar: diar_runner.and_then(|runner| {
+                    crate::live_diar::diarizer(&cfg.diar, runner, admission, metrics)
+                }),
+                ident: voiceprints.as_ref().map(|(_, matcher)| Arc::clone(matcher)),
+            },
+        ),
+        control: control as Arc<dyn LiveControl>,
+        revocations: Revocations::default(),
+        metrics: Arc::clone(metrics),
+        shutdown: CancellationToken::new(),
+    });
+    svc.publish_slots();
+    Ok(LiveMount {
+        router: ot_engine_live::ws::router(Arc::clone(&svc)),
+        svc,
+        redis,
+        cap,
+        voiceprints: voiceprints.map(|(sync, _)| sync),
+    })
+}
+
+fn redis_client(cfg: &LiveConfig) -> Result<redis::Client, String> {
+    let mut info = redis::IntoConnectionInfo::into_connection_info(cfg.redis_url.as_str())
+        .map_err(|e| format!("live.redis_url: {e}"))?;
+    if !cfg.redis_password_file.is_empty() {
+        let pw = std::fs::read_to_string(&cfg.redis_password_file)
+            .map_err(|e| format!("live.redis_password_file: {e}"))?;
+        let settings = info.redis_settings().clone().set_password(pw.trim());
+        info = info.set_redis_settings(settings);
+    }
+    redis::Client::open(info).map_err(|e| e.to_string())
+}
+
+/// The feature advertising live sessions on `kind`.
+const fn feature(kind: LiveEngineKind) -> &'static str {
+    match kind {
+        LiveEngineKind::NvidiaStreaming => "live.nvidia_streaming",
+        LiveEngineKind::Parakeet => "live.parakeet",
+        LiveEngineKind::Whisper => "live.whisper",
+    }
+}
+
+impl LiveMount {
+    /// The `live.<kind>` features to advertise: a kind with slots and a loaded ASR engine. The
+    /// API offers only these, so it never mints a token for a kind this engine cannot serve.
+    pub(crate) fn features(&self) -> Vec<&'static str> {
+        self.svc
+            .parts
+            .asr
+            .iter()
+            .map(|a| a.kind())
+            .filter(|k| self.svc.slots.capacity(*k) > 0)
+            .map(feature)
+            .collect()
+    }
+
+    /// Runs the background work until `stop`: the revocation subscriber, key reloads every
+    /// 60 s and on SIGHUP, and the idle-slot sweep.
+    pub(crate) fn spawn_background(&self, tasks: &TaskTracker, stop: &CancellationToken) {
+        tasks.spawn(revoke::listen(
+            self.redis.clone(),
+            self.svc.revocations.clone(),
+            stop.clone(),
+        ));
+        if let Some(sync) = &self.voiceprints {
+            tasks.spawn(Arc::clone(sync).run(self.redis.clone(), stop.clone()));
+        }
+        tasks.spawn(reload_keys(Arc::clone(&self.svc), stop.clone()));
+        if let Some(cap) = &self.cap {
+            cap.spawn_gate(tasks, stop);
+        }
+        tasks.spawn(sweep(Arc::clone(&self.svc), stop.clone()));
+    }
+}
+
+async fn reload_keys(svc: Arc<LiveService>, stop: CancellationToken) {
+    let mut hup = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::hangup()).ok();
+    let mut tick = tokio::time::interval(KEY_RELOAD);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        let hangup = async {
+            match hup.as_mut() {
+                Some(s) => drop(s.recv().await),
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            () = stop.cancelled() => return,
+            _ = tick.tick() => {}
+            () = hangup => {}
+        }
+        match svc.keys.reload() {
+            Ok(n) => tracing::debug!(keys = n, "live keys reloaded"),
+            Err(e) => tracing::warn!(error = %e, "live keys not reloaded; the previous set stays"),
+        }
+    }
+}
+
+async fn sweep(svc: Arc<LiveService>, stop: CancellationToken) {
+    let mut tick = tokio::time::interval(SWEEP);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            () = stop.cancelled() => return,
+            _ = tick.tick() => {}
+        }
+        for sid in svc.slots.sweep_idle(Instant::now()) {
+            tracing::info!(%sid, "idle live slot swept");
+        }
+        svc.publish_slots();
+    }
+}
+
+/// `LiveControl` over gRPC to the API, with the internal secret on every call.
+pub(crate) struct TonicLiveControl {
+    client: pb::live_control_service_client::LiveControlServiceClient<Channel>,
+    authorization: tonic::metadata::MetadataValue<tonic::metadata::Ascii>,
+}
+
+impl TonicLiveControl {
+    pub(crate) fn new(url: &str, secret: &Secret) -> Result<Self, String> {
+        let channel = Endpoint::from_shared(url.to_owned())
+            .map_err(|e| format!("live.control_url: {e}"))?
+            .connect_timeout(CONTROL_CONNECT)
+            .connect_lazy();
+        let authorization = tonic::metadata::MetadataValue::try_from(secret.header_value())
+            .map_err(|_| "the internal secret is not a valid header value".to_owned())?;
+        Ok(Self {
+            client: pb::live_control_service_client::LiveControlServiceClient::new(channel),
+            authorization,
+        })
+    }
+
+    /// A handle to the shared channel.
+    pub(crate) fn client(
+        &self,
+    ) -> pb::live_control_service_client::LiveControlServiceClient<Channel> {
+        self.client.clone()
+    }
+
+    pub(crate) fn request<T>(&self, body: T) -> tonic::Request<T> {
+        let mut req = tonic::Request::new(body);
+        req.metadata_mut()
+            .insert("authorization", self.authorization.clone());
+        req
+    }
+}
+
+/// A refusal ends the session; anything else may be retried.
+fn control_error(status: &tonic::Status) -> ControlError {
+    match status.code() {
+        tonic::Code::PermissionDenied | tonic::Code::NotFound | tonic::Code::Unauthenticated => {
+            ControlError::Refused(status.message().to_owned())
+        }
+        _ => ControlError::Unavailable(status.to_string()),
+    }
+}
+
+#[async_trait]
+impl LiveControl for TonicLiveControl {
+    async fn heartbeat(&self, session_token: &str, duration_s: f64) -> Result<(), ControlError> {
+        let req = self.request(pb::HeartbeatRequest {
+            session_token: session_token.to_owned(),
+            duration_s,
+        });
+        self.client
+            .clone()
+            .heartbeat(req)
+            .await
+            .map(|_| ())
+            .map_err(|s| control_error(&s))
+    }
+
+    async fn checkpoint(
+        &self,
+        session_token: &str,
+        checkpoint: &Checkpoint,
+    ) -> Result<(), ControlError> {
+        let mut req = self.request(checkpoint_to_pb(session_token, checkpoint));
+        // The API stops working on an attempt the engine has given up on (the `grpc-timeout`
+        // header): https://docs.rs/tonic/0.14.9/tonic/struct.Request.html#method.set_timeout
+        req.set_timeout(CHECKPOINT_RETRY.timeout);
+        self.client
+            .clone()
+            .checkpoint(req)
+            .await
+            .map(|_| ())
+            .map_err(|s| control_error(&s))
+    }
+
+    async fn session_ended(
+        &self,
+        session_token: &str,
+        ended: &SessionEnd,
+    ) -> Result<(), ControlError> {
+        let req = self.request(ended_to_pb(session_token, ended));
+        self.client
+            .clone()
+            .session_ended(req)
+            .await
+            .map(|_| ())
+            .map_err(|s| control_error(&s))
+    }
+}
+
+fn segment_to_pb(s: &FinalSegment) -> pb::LiveSegment {
+    pb::LiveSegment {
+        segment: Some(pb::Segment {
+            text: s.text.clone(),
+            start_s: s.start,
+            end_s: s.end,
+            words: s
+                .words
+                .iter()
+                .map(|w| pb::Word {
+                    word: w.w.clone(),
+                    start_s: w.start,
+                    end_s: w.end,
+                    probability: f64::from(w.conf),
+                })
+                .collect(),
+        }),
+        speaker: s.speaker,
+    }
+}
+
+fn checkpoint_to_pb(token: &str, c: &Checkpoint) -> pb::CheckpointRequest {
+    pb::CheckpointRequest {
+        session_token: token.to_owned(),
+        seq: c.seq,
+        duration_s: c.duration_s,
+        live_segments: c.segments.iter().map(segment_to_pb).collect(),
+        archive: None,
+    }
+}
+
+fn ended_to_pb(token: &str, e: &SessionEnd) -> pb::SessionEndedRequest {
+    pb::SessionEndedRequest {
+        session_token: token.to_owned(),
+        reason: e.reason.as_str().to_owned(),
+        duration_s: e.duration_s,
+        object_key: e.archive.object_key.clone(),
+        bytes: e.archive.bytes,
+        sha256: e.archive.sha256.clone(),
+        archive_complete: e.archive.complete,
+        tail_live_segments: e.tail.iter().map(segment_to_pb).collect(),
+        provenance: Some(pb::Provenance {
+            asr_provider: e.asr_provider.clone(),
+            asr_model: e.asr_model.clone(),
+            engine_version: e.engine_version.clone(),
+            ..pb::Provenance::default()
+        }),
+        pins: Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_live_feature_is_in_the_contract() {
+        for kind in LiveEngineKind::ALL {
+            assert!(
+                ot_engine_proto::FEATURES.contains(&feature(kind)),
+                "{kind:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_refusal_ends_the_session() {
+        let refused = [
+            tonic::Code::PermissionDenied,
+            tonic::Code::NotFound,
+            tonic::Code::Unauthenticated,
+        ];
+        for code in refused {
+            assert!(matches!(
+                control_error(&tonic::Status::new(code, "x")),
+                ControlError::Refused(_)
+            ));
+        }
+        for code in [
+            tonic::Code::Unavailable,
+            tonic::Code::DeadlineExceeded,
+            tonic::Code::Internal,
+        ] {
+            assert!(matches!(
+                control_error(&tonic::Status::new(code, "x")),
+                ControlError::Unavailable(_)
+            ));
+        }
+    }
+
+    #[test]
+    fn a_checkpoint_message_carries_its_seq_and_segments_and_no_archive_state() {
+        let c = Checkpoint {
+            seq: 4,
+            duration_s: 90.0,
+            segments: vec![FinalSegment {
+                text: "hi".into(),
+                start: 0.0,
+                end: 0.5,
+                speaker: Some(2),
+                words: Vec::new(),
+            }],
+        };
+        let req = checkpoint_to_pb("tok", &c);
+        assert_eq!((req.session_token.as_str(), req.seq), ("tok", 4));
+        assert!((req.duration_s - 90.0).abs() < f64::EPSILON);
+        assert_eq!(req.live_segments.len(), 1);
+        assert_eq!(req.live_segments[0].speaker, Some(2));
+        assert!(
+            req.archive.is_none(),
+            "the bucket, not the checkpoint, holds the upload"
+        );
+    }
+
+    #[test]
+    fn the_end_message_carries_the_tail_speaker_and_archive() {
+        use ot_engine_live::parts::ArchiveOutcome;
+        use ot_engine_live::protocol::{EndReason, Word};
+        let end = SessionEnd {
+            reason: EndReason::ClientStop,
+            duration_s: 2.5,
+            archive: ArchiveOutcome {
+                object_key: "live/f/audio.wav".into(),
+                bytes: 99,
+                sha256: "ab".into(),
+                complete: true,
+            },
+            tail: vec![
+                FinalSegment {
+                    text: "hi".into(),
+                    start: 0.0,
+                    end: 0.5,
+                    speaker: Some(2),
+                    words: vec![Word {
+                        w: "hi".into(),
+                        start: 0.0,
+                        end: 0.5,
+                        conf: 0.5,
+                        speaker: None,
+                    }],
+                },
+                FinalSegment {
+                    text: "yo".into(),
+                    start: 1.0,
+                    end: 1.5,
+                    speaker: None,
+                    words: Vec::new(),
+                },
+            ],
+            asr_provider: "ot-engine/live".into(),
+            asr_model: "m".into(),
+            engine_version: "0.8.0".into(),
+        };
+        let req = ended_to_pb("tok", &end);
+        assert_eq!(
+            (req.reason.as_str(), req.object_key.as_str(), req.bytes),
+            ("client_stop", "live/f/audio.wav", 99)
+        );
+        assert!(req.archive_complete);
+        assert_eq!(req.tail_live_segments[0].speaker, Some(2));
+        assert_eq!(req.tail_live_segments[1].speaker, None);
+        assert_eq!(req.provenance.unwrap().asr_model, "m");
+    }
+}

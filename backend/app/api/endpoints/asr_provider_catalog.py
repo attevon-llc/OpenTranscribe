@@ -19,6 +19,7 @@ from app.schemas.asr_settings import ASRModelCapabilities
 from app.services import asr_provider_policy
 from app.services.asr_config_queries import find_shared_asr_config_in_tenant
 from app.services.asr_config_queries import list_own_asr_configs
+from app.services.local_models import catalog_profile
 from app.services.request_context import RequestContext
 
 router = APIRouter()
@@ -70,6 +71,15 @@ def get_providers(
     providers = asr_provider_policy.visible_providers(
         list(catalog.values()), current_user.role, asr_provider_policy.load_policy(db)
     )
+
+    # The profile decides which local models exist for this deployment at all.
+    offered_ids = {m.id for m in catalog_profile.offered_models(db)}
+    providers = [
+        {**p, "models": [m for m in p["models"] if m["id"] in offered_ids]}
+        if p.get("id") == "local"
+        else p
+        for p in providers
+    ]
 
     # Annotate local models with download availability
     try:

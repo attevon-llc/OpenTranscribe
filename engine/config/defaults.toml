@@ -551,3 +551,164 @@ address_space_mib = 3072
 gpu_address_space_mib = 16384
 # Niceness of a playback child (0 to 19): background work next to live transcription.
 nice = 10
+[live]
+# Live sessions (Wave 4 plan, docs/design/v080_opt_wave4_plan.md sections 3.9 and 4.3). The
+# user-facing switches (live.enabled, per-user cap, engine choice) are DB-backed settings on the
+# API; these are the engine's infrastructure. Every slot count 0 means no live route at all.
+# This engine's routable name: the `eng` claim of its live tokens and the <engine> of the
+# same-origin proxy path /engine/<engine>/v1/live (a-z, 0-9, -): the engine's host name on the
+# compose network, which the API reads from OT_ENGINE_URL and nginx resolves.
+engine_name = "ot-engine"
+# Sequence slots (one per session for its whole life, no queue: a session that finds none is
+# told `busy`). The GPU profiles set their measured capacity (G0 rows S6 and S6b).
+max_streams = 0
+# Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
+# session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
+# streaming state at FP16, S10 in docs/design/v080_live_prior_art_plan.md); S7 re-measures it.
+stream_vram_mb = 15
+# Re-decode sessions per engine (Parakeet, Whisper).
+max_redecode_sessions = { parakeet = 0, whisper = 0 }
+# No audio from the socket for this long ends the session `idle` and frees its slot.
+max_session_idle_ms = 30000
+# Seconds of audio in each session's PCM ring; a consumer further behind skips the oldest span
+# for ASR and diarization only (the archive keeps every sample).
+ring_s = 30
+# Origins allowed to open a live socket; the SPA's own origin. Exact match.
+allowed_origins = ["http://localhost:5173"]
+# The API's Ed25519 public keys, one <kid>.pub.pem each, mounted read-only (scripts/lib/live_keys.sh).
+keys_dir = "/run/live-keys"
+# The API's internal LiveControl endpoint (internal network only).
+control_url = "http://internal-rpc:8720"
+# Redis: single-use token ids (SET NX EX) and the live_control revocation channel.
+redis_url = "redis://redis:6379/0"
+# File holding the Redis password ("" for none).
+redis_password_file = ""
+
+[live.archive]
+# The S3-compatible store each session's audio is archived in, as live/<file_uuid>/audio.wav.
+# Empty endpoint: no archive (fail closed). SessionEnded then reports none and the browser's
+# backup is the only copy.
+endpoint = ""
+# Bucket name.
+bucket = ""
+# Region; MinIO accepts any value.
+region = "us-east-1"
+# File holding the access key id (credentials are read from files, never the environment).
+access_key_file = ""
+# File holding the secret access key.
+secret_key_file = ""
+# Plain http (the in-network MinIO).
+allow_http = true
+# One request, including a part body, seconds.
+request_timeout_s = 60
+# Retries object_store makes per request.
+max_retries = 3
+
+[live.redecode]
+# The re-decode engines (Parakeet, Whisper) re-decode the audio since the last trim every hop and
+# commit what two consecutive answers agree on (LocalAgreement-2, whisper_streaming,
+# arXiv:2307.14743). These are that reference's constants.
+# New audio between two windows of a session, ms (the reference's min-chunk-size).
+hop_ms = 1000
+# Audio before the voice activity's speech start that a window includes, seconds.
+preroll_s = 0.3
+# The audio buffer is trimmed at a segment end once it is longer than this, seconds.
+trim_buffer_s = 15.0
+# The prompt is the newest committed text before the buffer, up to this many characters (the
+# reference counts characters). Whisper only; Parakeet takes no prompt.
+prompt_chars = 200
+# How committed words are compared: "exact" (the reference) or "folded" (case and surrounding
+# punctuation ignored). Change only with a measurement.
+compare = "exact"
+# A session on language "auto" locks the language its first window identified only once the window
+# holds this many seconds of speech; earlier windows are identified again and nothing is locked.
+# No reference gives a figure: Whisper identifies on the first 30 s, whisper_streaming takes the
+# language as an argument. This is a floor under the 2-3 s below which an identification is not
+# trusted; the T6 measurement (docs/design/v080_live_prior_art_plan.md) sets it.
+language_lock_voiced_s = 3.0
+# A window's job is failed, and its decoder stops waiting, this long after it was queued, ms. A
+# newer window replaces a late partial; this only bounds a stuck model call.
+window_deadline_ms = 10000
+
+[live.voiceprint]
+# The live voiceprint matcher (backend/app/internal_rpc/CLAUDE.md, the voiceprint contract): the
+# owners' voiceprint indexes it holds in host memory, and how its calls to the API are bounded.
+# Memory all held indexes may use together, MiB; least recently used indexes without a session
+# are evicted past it (a 256-dim f32 row is 1 KiB, so 512 MiB is about half a million profiles).
+index_memory_mb = 512
+# Indexes held at once.
+max_indexes = 256
+# Deletions remembered while an index loads (a load that saw more is repeated).
+delete_log = 8192
+# Profiles one index may hold; a larger scope runs without voiceprints.
+max_profiles_per_index = 250000
+# Every index with a session is re-validated this often, seconds (pub/sub is at most once).
+revalidate_s = 60
+# Longest wait for the next chunk of a centroid stream, ms.
+chunk_timeout_ms = 10000
+
+[live.voiceprint.call]
+# ValidateIndexVersion and a one-profile fetch.
+# Bound on each attempt, ms.
+timeout_ms = 2000
+# Attempts in total.
+attempts = 3
+# Wait before the second attempt, ms; doubled after each later one.
+backoff_ms = 100
+
+[live.voiceprint.load]
+# A whole-scope load (GetProfileCentroids streaming every row).
+# Bound on each attempt, ms.
+timeout_ms = 60000
+# Attempts in total.
+attempts = 3
+# Wait before the second attempt, ms; doubled after each later one.
+backoff_ms = 500
+
+[live.diar]
+# Online diarization of live sessions: diart's method (constrained incremental clustering, Hamming
+# delayed aggregation, binarise; docs/design/v080_live_prior_art_plan.md section 2.5) on the
+# loaded speakrs segmentation and embedding models. Active only while those models are loaded.
+# Wall time between two ticks, ms. Every tick runs one segmentation call and one embedding call
+# for every session's due windows.
+tick_ms = 500
+# Audio between two windows of a session, ms (diart step 0.5 s).
+step_ms = 500
+# How far behind a window's end the region it answers for lies, ms (diart latency; plan C-3).
+latency_ms = 1000
+# diart's AMI thresholds (its README), the starting point plan C-6 names; re-tune on AMI dev
+# (M4 rows T8/T9), never on test.
+# Peak activation that makes a local speaker active (diart tau_active).
+tau_active = 0.507
+# Mean activation over a window that lets a speaker create or update a centre (diart rho_update).
+rho_update = 0.006
+# Cosine distance at or past which a speaker is not matched to a centre (diart delta_new).
+delta_new = 1.057
+# A cap on speakers per session; 0 is no cap: diarization finds any number of speakers.
+max_speakers = 0
+# Windows one session may run in one tick when it fell behind (catch-up, in order).
+max_windows_per_tick = 4
+# Bound on each model call of a tick, ms; a call past it is cancelled and retried next tick.
+call_deadline_ms = 2000
+
+[live.endpoint]
+# Speech start and end are Silero's VADIterator; an utterance's end is sherpa-onnx's three endpoint
+# rules (docs/design/v080_live_prior_art_plan.md section 2.2).
+# Probabilities at or above this start speech.
+threshold = 0.5
+# While in speech, probabilities below this count as silence (Silero: threshold - 0.15).
+neg_threshold = 0.35
+# Padding put before a speech start and after an end, ms.
+speech_pad_ms = 30
+# Rule 1: trailing silence that ends an utterance even if nothing was decoded, seconds.
+rule1_silence_s = 2.4
+# Rule 3: the longest an utterance may grow, seconds. The only backstop on a long utterance.
+rule3_max_utterance_s = 20.0
+# Audio kept before a speech start while outside speech, seconds.
+preroll_s = 1.0
+
+[live.endpoint.redecode]
+# Silence that ends speech for the re-decode engines, ms.
+min_silence_ms = 600
+# Rule 2: trailing silence that ends an utterance after something was decoded, seconds.
+rule2_silence_s = 0.6

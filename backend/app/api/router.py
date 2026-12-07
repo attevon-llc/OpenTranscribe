@@ -47,6 +47,7 @@ from .endpoints import first_run_wizard
 from .endpoints import groups
 from .endpoints import legal
 from .endpoints import legal_processing_gate
+from .endpoints import live
 from .endpoints import llm_settings
 from .endpoints import llm_status
 from .endpoints import local_models
@@ -594,6 +595,9 @@ include_router_with_consistency(
 include_router_with_consistency(
     voiceprint_upgrade.router, prefix="/voiceprint-upgrade", tags=["voiceprint-upgrade"]
 )
+# Live transcription (v0.8.0, issue #69): session start and token minting. Audio never passes
+# through the API; the browser talks to the engine. A support grant never starts a recording.
+include_router_with_consistency(live.router, prefix="/live", tags=["live"])
 include_router_with_consistency(
     speaker_reviews.router,
     prefix="/speaker-reviews",

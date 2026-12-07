@@ -3,18 +3,21 @@
 //! `pull` is the only subcommand that opens a network connection; it runs from the model-download
 //! step in a one-shot container. The others read and write files. Exit codes: 0 done, 1 the work failed (a
 //! download, a mismatch, a state that is not `verified`), 2 bad input (a manifest that does not
-//! parse, an unknown set).
+//! parse, an unknown set), 3 a set whose licence is not accepted.
 
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Args, Subcommand};
 use ot_engine_server::models::ModelsError;
+use ot_engine_server::models::acceptance::{self, Method};
 use ot_engine_server::models::convert;
 use ot_engine_server::models::manifest::Manifest;
 use ot_engine_server::models::provision::{self, State};
 use ot_engine_server::models::pull::{self, DEFAULT_ENDPOINT, PullOptions};
+
+use crate::licence_cli;
 
 /// The models root inside the engine containers.
 const DEFAULT_ROOT: &str = "/models/engine";
@@ -22,8 +25,12 @@ const DEFAULT_ROOT: &str = "/models/engine";
 /// The `models` subcommands.
 #[derive(Debug, Subcommand)]
 pub(crate) enum ModelsCommand {
-    /// Download a set at its pinned revision into the models directory.
-    Pull(SetArgs),
+    /// Record the acceptance of a set's licence (showing it first) without downloading the rest
+    /// of the set: for a set that arrived by another route, such as an offline package.
+    Accept(PullArgs),
+    /// Download a set at its pinned revision into the models directory. A set whose manifest
+    /// entry names a licence is downloaded only after its acceptance is on record.
+    Pull(PullArgs),
     /// Make the files a set derives from its pulled ones (a pickle to safetensors), only as the
     /// manifest's pinned bytes.
     Convert(SetArgs),
@@ -56,6 +63,27 @@ pub(crate) struct SetArgs {
     manifest: Option<PathBuf>,
 }
 
+/// Arguments of `models pull`.
+#[derive(Debug, Args)]
+pub(crate) struct PullArgs {
+    #[command(flatten)]
+    set: SetArgs,
+    /// Accept the set's licence without a prompt: `<licence id>@<first 12 hex of the version>`
+    /// as `models list --gated` prints it. A script names the exact version it accepts.
+    #[arg(long)]
+    accept_licence: Option<String>,
+    /// What the record says about how a typed acceptance was given.
+    #[arg(long, value_enum, default_value = "download-script")]
+    method: MethodArg,
+}
+
+/// `--method`: the recorded `method` of a typed acceptance.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+enum MethodArg {
+    SetupScript,
+    DownloadScript,
+}
+
 /// Arguments of `models export-whisper`.
 #[cfg(feature = "whisper-cpu")]
 #[derive(Debug, Args)]
@@ -77,6 +105,14 @@ pub(crate) struct ListArgs {
     /// Read this manifest instead of the one compiled into the binary.
     #[arg(long)]
     manifest: Option<PathBuf>,
+    /// Print the sets that need a licence accepted, not the ones that do not: `name`, the
+    /// `--accept-licence` token, `accepted` or `pending`, and `present` or `absent` (whether the
+    /// licence file is already on disk), tab-separated.
+    #[arg(long)]
+    gated: bool,
+    /// The models root, where acceptances are recorded (only `--gated` reads it).
+    #[arg(long, default_value = DEFAULT_ROOT)]
+    models_dir: PathBuf,
 }
 
 /// Arguments of `models lock`.
@@ -101,6 +137,7 @@ fn fail(err: &ModelsError) -> ExitCode {
     let _ = writeln!(std::io::stderr(), "{err}");
     ExitCode::from(match err {
         ModelsError::Manifest(_) | ModelsError::UnknownSet(_) => 2,
+        ModelsError::LicenceNotAccepted { .. } => 3,
         _ => 1,
     })
 }
@@ -109,6 +146,7 @@ fn fail(err: &ModelsError) -> ExitCode {
 pub(crate) fn run(command: &ModelsCommand, out: &mut dyn Write) -> ExitCode {
     let result = match command {
         ModelsCommand::Pull(a) => pull_set(a, out),
+        ModelsCommand::Accept(a) => accept_set(a, out),
         ModelsCommand::Convert(a) => convert_set(a, out),
         ModelsCommand::Verify(a) => verify_set(a, out),
         ModelsCommand::Lock(a) => lock_set(a, out),
@@ -127,13 +165,66 @@ fn load(args: &SetArgs) -> Result<Manifest, ModelsError> {
     Manifest::parse(&manifest_text(args)?)
 }
 
-fn pull_set(args: &SetArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
-    let manifest = load(args)?;
-    let set = manifest.set(&args.set)?;
+/// Options and runtime shared by `pull` and `accept`, with the licence step already done.
+fn accepted_runtime(
+    pull_args: &PullArgs,
+    manifest: &Manifest,
+    out: &mut dyn Write,
+) -> Result<(tokio::runtime::Runtime, PullOptions), ModelsError> {
+    let args = &pull_args.set;
     let options = PullOptions {
         endpoint: std::env::var("HF_ENDPOINT").unwrap_or_else(|_| DEFAULT_ENDPOINT.to_owned()),
         token: std::env::var("HF_TOKEN").ok().filter(|t| !t.is_empty()),
     };
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| ModelsError::io("starting the runtime", e))?;
+    let stdin = std::io::stdin();
+    let consent = licence_cli::Consent {
+        flag: pull_args.accept_licence.as_deref(),
+        typed_method: match pull_args.method {
+            MethodArg::SetupScript => Method::SetupScript,
+            MethodArg::DownloadScript => Method::DownloadScript,
+        },
+        interactive: stdin.is_terminal() && std::io::stdout().is_terminal(),
+    };
+    let target = licence_cli::Target {
+        root: &args.models_dir,
+        manifest,
+        name: &args.set,
+    };
+    licence_cli::ensure(
+        &target,
+        &mut || {
+            rt.block_on(pull::pull_licence(
+                &args.models_dir,
+                manifest,
+                &args.set,
+                &options,
+            ))
+            .map(|_| ())
+        },
+        &consent,
+        &mut stdin.lock(),
+        out,
+    )?;
+    Ok((rt, options))
+}
+
+fn accept_set(pull_args: &PullArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
+    let manifest = load(&pull_args.set)?;
+    if manifest.set(&pull_args.set.set)?.acceptance.is_none() {
+        let _ = writeln!(out, "set `{}` has no licence to accept", pull_args.set.set);
+        return Ok(());
+    }
+    accepted_runtime(pull_args, &manifest, out).map(|_| ())
+}
+
+fn pull_set(pull_args: &PullArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
+    let args = &pull_args.set;
+    let manifest = load(args)?;
+    let set = manifest.set(&args.set)?;
     let _ = writeln!(
         out,
         "pulling set `{}`: {} at {} (licence {}{})",
@@ -143,10 +234,7 @@ fn pull_set(args: &SetArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
         set.license,
         if set.gated { ", gated" } else { ", ungated" }
     );
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|e| ModelsError::io("starting the runtime", e))?;
+    let (rt, options) = accepted_runtime(pull_args, &manifest, out)?;
     let pulled = rt.block_on(pull::pull(&args.models_dir, &manifest, &args.set, &options))?;
     let _ = writeln!(
         out,
@@ -231,8 +319,29 @@ fn list(args: &ListArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
             .map_err(|e| ModelsError::io(format!("reading {}", path.display()), e))?,
         None => ot_engine_server::models::manifest::EMBEDDED.to_owned(),
     };
-    for name in Manifest::parse(&text)?.sets.keys() {
-        let _ = writeln!(out, "{name}");
+    for (name, set) in &Manifest::parse(&text)?.sets {
+        match (args.gated, set.acceptance_token()) {
+            (true, Some(token)) => {
+                let state = if acceptance::is_accepted(&args.models_dir, name, set) {
+                    "accepted"
+                } else {
+                    "pending"
+                };
+                let present = if set
+                    .licence_path(&args.models_dir)
+                    .is_some_and(|p| p.is_file())
+                {
+                    "present"
+                } else {
+                    "absent"
+                };
+                let _ = writeln!(out, "{name}\t{token}\t{state}\t{present}");
+            }
+            (false, None) => {
+                let _ = writeln!(out, "{name}");
+            }
+            _ => {}
+        }
     }
     Ok(())
 }

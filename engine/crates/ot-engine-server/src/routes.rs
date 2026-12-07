@@ -77,6 +77,18 @@ pub struct Components {
     pub media: Option<Arc<crate::ingest::audio::AudioIngest>>,
     /// The configured roles and the registry models that serve them (per-role health).
     pub roles: crate::role_health::RoleSet,
+    /// The loaded recognisers live sessions re-decode on, one per model family.
+    pub live_asr: Vec<crate::live_asr::LiveAsrSource>,
+    /// The single-use `jti` store of live tokens. `None` (every production registration) is
+    /// Redis at `live.redis_url`; the in-process server tests supply an in-memory one, since no
+    /// Redis runs there.
+    pub live_jti: Option<Arc<dyn ot_engine_live::auth::JtiStore>>,
+    /// The embedding space the loaded diarization model embeds speakers in, set when it is
+    /// loaded. Live speaker identification needs it: it refuses voiceprints of another model.
+    pub speaker_model: Option<ot_engine_live::voiceprint::source::ModelPin>,
+    /// The runner of the loaded diarization models, set with `speaker_model`: live sessions'
+    /// online diarization submits its segmentation and embedding calls to it.
+    pub live_diar: Option<ot_engine_diar::RunnerHandle>,
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: the media child

@@ -23,6 +23,9 @@ services:
   celery-nlp-worker:
     pull_policy: never
 
+  internal-rpc:
+    pull_policy: never
+
   celery-embedding-worker:
     pull_policy: never
 

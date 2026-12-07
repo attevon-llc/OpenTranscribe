@@ -134,4 +134,19 @@ WHITELIST = (
     # [framework-dispatch] The fake GLiNER model of scripts/pii_oracle/gliner_fake.py: Presidio's
     # GLiNERRecognizer calls self.gliner.predict_entities by name, never this module.
     _.predict_entities,
+    # [framework-dispatch] The scripted stand-ins of scripts/live_goldens/: the reference code under test
+    # calls ts_words and segments_end_ts (whisper_streaming's ASRBase) and reset_states (silero's model
+    # contract) by name, so no caller of ours exists to find.
+    _.ts_words,
+    _.segments_end_ts,
+    _.reset_states,
+    # [framework-dispatch] grpc.aio calls these by name: the generated LiveControlServiceServicer
+    # routes each RPC to the method of the same name, and the server invokes the interceptor.
+    _.Heartbeat,
+    _.SessionEnded,
+    _.GetProfileCentroids,
+    _.ValidateIndexVersion,
+    _.intercept_service,
+    # [extension-seam] Called by whoever ends a live session administratively (plan 3.3); the engine closes the socket with 4004 on its `live_control` message. Delete this entry when the caller lands.
+    _.publish_live_session_revocation,
 )

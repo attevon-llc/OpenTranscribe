@@ -152,6 +152,8 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     ),
     # W33-W35 recover / retry.
     _r("files/management.py::recover_file"): (_r("files/management.py::recover_file"),),
+    # A live session's recovery attaches the browser's backup and starts the batch pass.
+    _r("live.py::recover_session"): (_r("live.py::_store_backup"),),
     _r("tasks_file_repair.py::retry_file_processing"): (
         _r("tasks_file_repair.py::retry_file_processing"),
     ),
@@ -392,6 +394,7 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "llm_status.py::test_llm_connection",
             "local_models.py::start_local_model_download",
             "local_models.py::cancel_local_model_download",
+            "local_models.py::accept_model_licence",
             "media_mirror_settings.py::update_mirror_settings",
             "media_mirror_settings.py::test_mirror_s3_connection",
             "media_mirror_settings.py::run_mirror_now",
@@ -576,6 +579,9 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "files/multipart.py::sign_upload_parts",
             "files/prepare_upload.py::prepare_upload",
             "files/url_processing.py::process_media_url",
+            # A live session creates its own new recording; a fresh token touches no file.
+            "live.py::create_session",
+            "live.py::reissue_token",
         )
     },
     **{

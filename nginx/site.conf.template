@@ -5,6 +5,21 @@
 # Derived by docker-compose.nginx.yml: NGINX_HTTPS_REDIRECT_SUFFIX (empty when the host
 # HTTPS port is 443, otherwise ":<port>" so the redirect lands on the published port).
 
+# Access log of the live socket (issue #69). The browser sends its token in the
+# Sec-WebSocket-Protocol request header (`ot-live.token.<JWS>`), so this format names the fields
+# it logs and never that header ($http_sec_websocket_protocol). The request line carries no token.
+log_format ot_live_ws '$remote_addr [$time_local] "$request" $status $body_bytes_sent '
+                      '"$http_origin" "$http_user_agent"';
+
+# The engines a browser may reach through /engine/<name>/v1/live: the engine's host name on the
+# compose network (OT_ENGINE_URL, the name the API puts in the token), and nothing else. Without
+# this list any client could make nginx connect to any compose host on the engine port. An unlisted
+# name gets an empty upstream and the location answers 404. Add a line per extra engine host.
+map $eng $live_upstream {
+    default "";
+    ot-engine ot-engine:8710;
+}
+
 # HTTP server - redirect all traffic to HTTPS
 server {
     listen 80 default_server;
@@ -104,6 +119,32 @@ server {
 
         # SPA routing - let frontend handle 404s for client-side routes
         proxy_intercept_errors off;
+    }
+
+    # Live transcription socket (issue #69): /engine/<engine id>/v1/live reaches that engine's own
+    # WebSocket, so audio never passes through the API and no engine port is published. The engine id
+    # is the engine's host name on the compose network, resolved per request through a variable and
+    # Docker's resolver (an engine that is absent answers 502 on this path only; nginx.org
+    # ngx_http_proxy_module, proxy_pass). The engine verifies the token and the Origin itself, so
+    # Origin is forwarded as the browser sent it. proxy_read_timeout is above any live session's
+    # maximum duration (the user's recording limit, at most 8 h = 28800 s).
+    location ~ ^/engine/(?<eng>[a-z0-9-]+)/v1/live$ {
+        if ($live_upstream = "") {
+            return 404;
+        }
+        proxy_pass http://$live_upstream/v1/live;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $http_host;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30000s;
+        proxy_send_timeout 30000s;
+        proxy_buffering off;
+        access_log /var/log/nginx/access.log ot_live_ws;
     }
 
     # Backend WebSocket endpoint (real-time notifications)

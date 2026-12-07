@@ -91,15 +91,16 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     detect(empty)
     # Eleven table-name questions (user_mfa, organization, ...) are answered from the table
     # list the runner already holds, so they are not catalog calls. v473-v478 each added
-    # one constraint marker probe (data_safety.py), and v479 two (its review table's CHECK
-    # and speaker_profile.voice_state's), all asked of every schema. v482 adds one (the
-    # playback profile CHECK), v483 two (its dropped columns) plus its saved-settings row where
-    # user_setting exists, and v484 one (media_file's asr_task CHECK): a head schema answers five
-    # more, an empty one four. v486 asks whether the CPU-Whisper column is still there, and the
-    # stored Hugging Face token only where system_settings exists: two more for a head schema,
-    # one more for an empty one.
-    assert len(head.calls) == 128
-    assert len(empty.calls) == 112
+    # one constraint marker probe (data_safety.py), v479 two (its review table's CHECK
+    # and speaker_profile.voice_state's), v480 one (its table's last CHECK) and v481 one (the
+    # licence acceptance CHECK), all asked of every schema. v482 adds one (the playback profile
+    # CHECK), v483 two (its dropped columns) plus its saved-settings row where user_setting
+    # exists, and v484 one (media_file's asr_task CHECK): a head schema answers five more, an
+    # empty one four. v486 asks whether the CPU-Whisper column is still there, and the stored
+    # Hugging Face token only where system_settings exists: two more for a head schema, one more
+    # for an empty one.
+    assert len(head.calls) == 130
+    assert len(empty.calls) == 114
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

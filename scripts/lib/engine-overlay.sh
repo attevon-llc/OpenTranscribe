@@ -21,6 +21,10 @@
 # shellcheck disable=SC2034  # read by opentr.sh's --fresh dispatch, which sources this file
 FRESH_ENGINE_SERVICES=(ot-engine)
 
+# The live-session token key pair (issue #69): created next to the internal secret below.
+# shellcheck source=scripts/lib/live_keys.sh
+source "$(dirname "${BASH_SOURCE[0]}")/live_keys.sh"
+
 ENGINE_SERVICE="ot-engine"
 ENGINE_DEFAULT_SECRET="./secrets/ot_engine_internal_secret"
 # The chain `./opentr.sh engine` uses for the default deployment: the same dev files `start dev`
@@ -96,6 +100,13 @@ engine_configure() {
   local secret="${OT_ENGINE_SECRET_FILE:-$ENGINE_DEFAULT_SECRET}"
   local models="${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}"
   export OT_ENGINE_SECRET_FILE="$secret"
+  # The live token key pair lives beside the secret (so a --fresh deployment gets its own): the
+  # private key mounts into the backend, the public directory into the engine (docker-compose.yml).
+  local live_key="${OT_LIVE_KEY_FILE:-$(dirname "$secret")/$LIVE_KEY_FILE_NAME}"
+  export OT_LIVE_KEY_FILE="$live_key"
+  local live_public_dir
+  live_public_dir="$(dirname "$live_key")/$LIVE_PUBLIC_DIR_NAME"
+  export OT_LIVE_PUBLIC_KEYS_DIR="$live_public_dir"
   [ -z "${ENGINE_RESERVED_EXTERNAL_MB:-}" ] || export OT_ENGINE__GPU__RESERVED_EXTERNAL_MB="$ENGINE_RESERVED_EXTERNAL_MB"
   if [ "${DOCKER_RUNTIME:-}" = "nvidia" ] && [ -f docker-compose.engine-gpu.yml ]; then
     engine_check_gpu "$ENGINE_GPU_DEVICE_ID"
@@ -111,6 +122,7 @@ engine_configure() {
   fi
   if [ -z "${DRY_RUN_FLAG:-}" ]; then
     engine_ensure_secret "$secret"
+    live_keys_ensure "$live_key" >/dev/null || exit 1
     engine_prepare_models_dir "$models"
     engine_warn_unprovisioned "$models"
   fi
@@ -133,7 +145,7 @@ engine_warn_unprovisioned() {
 # Usage: engine_prepare_models_dir <dir>
 engine_prepare_models_dir() {
   local dir="$1"
-  mkdir -p "$dir/tune" "$dir/cuda-cache"
+  mkdir -p "$dir/tune" "$dir/cuda-cache" "$dir/licences"
   if [ -n "${FRESH_NAME:-}" ] && [ ! -e "$dir/tune/speakrs.json" ] \
      && [ -f "${MODEL_CACHE_DIR:-./models}/engine/tune/speakrs.json" ]; then
     cp "${MODEL_CACHE_DIR:-./models}/engine/tune/speakrs.json" "$dir/tune/speakrs.json"

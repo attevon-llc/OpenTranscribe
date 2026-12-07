@@ -157,6 +157,21 @@ pub fn job_ctx_for(
     fairness: FairnessKey,
     cancel: CancellationToken,
 ) -> Result<(JobCtx, Permit), ot_engine_core::Rejection> {
+    job_ctx_until(id, class, fairness, cancel, Duration::from_secs(3600))
+}
+
+/// As [`job_ctx_for`], with a job whose deadline is `deadline` from now.
+///
+/// # Errors
+///
+/// As [`job_ctx`].
+pub fn job_ctx_until(
+    id: u128,
+    class: Class,
+    fairness: FairnessKey,
+    cancel: CancellationToken,
+    deadline: Duration,
+) -> Result<(JobCtx, Permit), ot_engine_core::Rejection> {
     let readiness = Readiness::new();
     readiness.set_ready();
     let admission = Admission::new(
@@ -174,11 +189,11 @@ pub fn job_ctx_for(
         class,
         fairness,
         declared_duration: Some(AudioSeconds(1.0)),
-        deadline: Duration::from_secs(3600),
+        deadline,
         device_bytes: 0,
     };
     let permit = admission.try_admit(&spec)?;
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(3600);
+    let deadline = tokio::time::Instant::now() + deadline;
     let (ctx, _progress) = JobCtx::new(&spec, &permit, cancel, deadline);
     Ok((ctx, permit))
 }

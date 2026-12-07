@@ -143,7 +143,7 @@ files. W4's 320 ms (streaming) and 600 ms (re-decode) lie inside the range above
 
 **CHANGE.**
 
-- V-1. New module `ot-engine-live/src/endpoint/` owned by **L4-V**, shared by every engine.
+- V-1. New module `endpoint/` owned by **L4-V**, shared by every engine. It lives in `ot-engine-vad/src/endpoint/` (built), not in `ot-engine-live`: it is pure logic over the probability stream the VAD crate already owns, it needs nothing of the session plumbing, and `ot-engine-live` depends on `ot-engine-vad` either way.
   `vad_iter.rs` is a faithful port of `VADIterator` over our probability stream. `rules.rs` is a
   faithful port of sherpa's three rules, with trailing silence taken from the VAD iterator.
   W4's `asr/endpoint.rs` (L4-B2) and the inline VAD timer in `asr/streaming.rs` (L4-B1) are
@@ -269,7 +269,7 @@ incremental clustering, aggregate the permuted windows, binarise. At the pin:
 
 | Part | Reference behaviour |
 |---|---|
-| Defaults | `duration` 5 s, `step` 0.5, `latency` = `step` (range `step`..`duration`), `tau_active` 0.6, `rho_update` 0.3, `delta_new` 1.0, `gamma` 3, `beta` 10, `max_speakers` 20. Tuned sets in the README, e.g. AMI 0.507 / 0.006 / 1.057. |
+| Defaults | `duration` 5 s, `step` 0.5, `latency` = `step` (range `step`..`duration`), `tau_active` 0.6, `rho_update` 0.3, `delta_new` 1.0, `gamma` 3, `beta` 10, `max_speakers` 20 (diart's cap; ours is off by default, see C-2). Tuned sets in the README, e.g. AMI 0.507 / 0.006 / 1.057. |
 | Active, long | A local speaker is **active** if its max activation in the window ≥ `tau_active`, **long** if its **mean activation over the whole window** ≥ `rho_update`. |
 | First window | Every active speaker becomes a centre. |
 | Assignment | Cosine distance local × centre; inactive rows and columns masked; pairs with distance ≥ `delta_new` masked; `scipy.optimize.linear_sum_assignment` on the matrix with a 1e10 sentinel. |
@@ -305,7 +305,7 @@ call per tick, an assignment crate instead of a hand-written Hungarian.
   fallback (W4 says nothing about a short, far speaker: it must go to the nearest free centre and
   not update it); (b) `rho_update` keeps diart's meaning, mean activation over the window. W4's
   "≥ 1.0 s of speech" for a new speaker is expressed as `rho_update = 1.0 / window_s` and tuned,
-  not as a second rule; (c) `max_speakers = 20` in `[live.diar]`; (d) the first window creates a
+  not as a second rule; (c) **no speaker cap by default** (owner rule: diarization finds any number of speakers): `ot-diart`'s `max_speakers` is `Option<usize>`, `None` grows the centre table on demand, and `[live.diar] max_speakers` is an optional key whose absence means unbounded (`Some(20)` reproduces diart); (d) the first window creates a
   centre for every active speaker.
 - C-3. **`aggregate.rs` is a port of `DelayedAggregation` (Hamming) and `Binarize`.** W4's
   "frame decisions aggregated over overlapping windows with a 1.0 s look-back" becomes
@@ -315,14 +315,35 @@ call per tick, an assignment crate instead of a hand-written Hungarian.
   centroids and voiceprints share one space. The parity fixtures therefore start **after** the
   embedding step: given segmentation and embeddings, our assignments equal diart's.
 - C-5. Assignment crate: `pathfinding` 4.17.0 `kuhn_munkres_min` [S19] on costs scaled to
-  integers, with diart's sentinel for masked pairs. Step 0 confirms its rows ≤ columns
-  requirement against `max_speakers`.
+  integers, with diart's sentinel for masked pairs. The solver needs rows ≤ columns: the
+  cost matrix always has at least as many columns as local speakers (`count + locals` with
+  no cap; `cap >= locals` is enforced when a cap is set).
 - C-6. Starting thresholds are diart's AMI row (0.507 / 0.006 / 1.057), re-tuned on AMI dev
   because both the window (10 s, not 5 s) and the embedding model differ. `delta_new` is the one
   to watch.
 
 **Do not hand-roll.** Clustering, aggregation, binarisation (port S7, parity-tested). The
 assignment solver (crate). The models (speakrs). No new consolidation scheme in the first build.
+
+**As built (L4-C1B, 2026-12-07).** `ot-engine-live/src/diar/` runs the loop; the server feeds it
+from the speakrs runner (`ot-engine-server/src/live_diar.rs`), behind the live crate's
+`LiveDiarModels` trait, so the live crate still names no GPU crate.
+
+- Window = the segmentation model's own (10 s, `SegmentationModel::window_samples`), not a key.
+  diart only answers once it holds a full window; here the stream is the session's audio after
+  `window - step` seconds of silence, so the first window ends 0.5 s into the session and the
+  loop is otherwise diart's (window `k` starts at `k * step` in diarizer time).
+- Audio the ring no longer holds is read as silence, so windows always tile the stream. A session
+  that falls behind runs up to `max_windows_per_tick` windows per tick, in order.
+- One runner unit per call per tick: speakrs 0.8.1 has no public multi-recording window batch,
+  so inside the unit each window is one `SegmentationModel::run`; the masked embeddings are one
+  `EmbeddingModel::embed_batch`. The 7-class powerset is decoded by a stated table
+  (`PowersetMapping` is exported only under speakrs' private `_metrics` feature).
+- Embeddings are L2-normalised before clustering (diart's embedding block does the same).
+- Keys in `[live.diar]`: `tick_ms`, `step_ms`, `latency_ms`, the three thresholds (C-6 values),
+  `max_speakers` (0 = no cap), `max_windows_per_tick`, `call_deadline_ms`.
+- Still to measure (wave): T8/T9 DER and label latency on real audio, the threshold sweep on AMI
+  dev, and the tick time with real models on GPU 1.
 
 ### 2.6 Live speaker ID against the voiceprint index (L4-H2, L4-G1; L4-G2 deferred)
 
@@ -449,9 +470,9 @@ send).
 **Rule.** An algorithm we re-implement in Rust is done only when all of this holds:
 
 1. The reference file, repository, commit and the file's sha256 are recorded in
-   `scripts/parity/live/refs.toml`, and the port's module doc names them and the licence
+   `scripts/live_goldens/refs.toml`, and the port's module doc names them and the licence
    (attribution added to `engine/THIRD_PARTY_LICENSES.md`).
-2. A committed generator under `scripts/parity/live/` runs the **unmodified reference code** on
+2. A committed generator under `scripts/live_goldens/` runs the **unmodified reference code** on
    scripted inputs and writes golden files to `engine/crates/ot-engine-live/tests/fixtures/`.
    Each golden's header carries the reference commit and the generator's own sha256.
 3. A Rust test loads every golden and compares within the stated tolerance.
@@ -469,7 +490,7 @@ plain Python run with the shared backend venv.
 | P1 | LocalAgreement-2, trimming, prompt (`asr/agreement.rs`, part of `redecode.rs`) | S1 `whisper_online.py` `HypothesisBuffer` and `OnlineASRProcessor`, `6da90b44b7e5`, driven through a scripted `ASRBase` fake (the module's `librosa` import is stubbed; no model runs) | Hypothesis sequences with times: the paper's Figure 1 case, 20 seeded edit sequences (insert, delete, substitute, time jitter), 3 sequences recorded from the spike on real audio → per update: committed words, tentative tail, `buffer_time_offset`, prompt | Words, their order and the update at which each is committed: exact. Times: 1e-6 s. Prompt: equal string. |
 | P2 | Silero stream iterator (`endpoint/vad_iter.rs`) | S12 `utils_vad.py` `VADIterator`, `446da2ad95fc`, with a stub model that returns scripted probabilities | Probability sequences (clean turn, short dip, long pause, speech at sample 0, back-to-back turns) → start and end sample indices | Exact. |
 | P3 | Endpoint rules (`endpoint/rules.rs`) | S5 `endpoint.h` / `endpoint.cc`, `f9313978dfe3` | A table of (decoded-something, trailing silence, utterance length) → fired rule, transcribed from the source with its defaults 2.4 / 1.2 / 20 | Exact. No generator: the predicate is three comparisons; the table cites the source lines. |
-| P4 | Incremental clustering (`diar/cluster.rs`) | S7 `blocks/clustering.py` + `mapping.py`, `392d53a1b0cd` | Seeded sequences of (segmentation frames × 3 local speakers, 256-d embeddings): 2, 4 and 7 speakers, overlap, a short unseen speaker, more speakers than `max_speakers` → per step: local → global map, active centres, centre matrix | Maps and active sets: exact (inputs avoid tied costs). Centres: 1e-5. |
+| P4 | Incremental clustering (`diar/cluster.rs`) | S7 `blocks/clustering.py` + `mapping.py`, `392d53a1b0cd` | Seeded sequences of (segmentation frames × 3 local speakers, 256-d embeddings): 2, 4 and 7 speakers, overlap, a short unseen speaker, more speakers than a set `max_speakers`, and 40+ speakers with no cap → per step: local → global map, active centres, centre matrix | Maps and active sets: exact (inputs avoid tied costs). Centres: 1e-5. |
 | P5 | Delayed aggregation and binarise (`diar/aggregate.rs`) | S7 `blocks/aggregation.py` (`DelayedAggregation`, Hamming) and diart's `Binarize` block (the lane records its file in `refs.toml`) | Permuted window sequences at latency 0.5, 1.0 and 2.0 s → aggregated scores and segments | Scores 1e-5; segment edges within one frame. |
 | P6 | Streaming token use (`asr/streaming.rs`; a use, not a port) | S10 scriptrs `examples/stream_bench.rs` at the pinned tag | Three files, lookahead 1, FP32 → token ids and times | Exact. Wave run (GPU). |
 | P7 | Live identity scoring (`voiceprint/matcher.rs`, host `TopK`) | The batch matcher (`backend/app/services/speaker_matching/`) in raw cosine | A fixed profile set and queries → top-2 ids and scores | Ids exact; scores 1e-4. |
@@ -489,8 +510,8 @@ a stack or a database is a wave run.
 |---|---|---|---|---|---|---|
 | L4-A | In flight. Add T-1, T-2 to §3.4 | — | sonnet / high | `ot-engine-live/src/{protocol,ws,session}.rs` | idle end without a keep-alive message | T1, T2 |
 | L4-F | In flight. Add F-1, F-3, F-4 | L4-A schema | sonnet / high | `frontend/src/lib/live/{pcmFramer,capture,wsClient,transcriptModel}.ts` | framer at quanta 64 / 256 / varying; `idx` mismatch and `seq` gap stop live text and keep recording | X4 |
-| **L4-P** | Reference pins, generators, goldens P1–P5, P7 | — | sonnet / medium | `scripts/parity/live/{refs.toml,gen_la2_goldens.py,gen_vad_iter_goldens.py,gen_diart_goldens.py}`, `engine/crates/ot-engine-live/tests/fixtures/{la2,vad_iter,diart}/` | generator refuses a reference file whose sha256 differs from `refs.toml` | the diart generator container (coordinator) |
-| **L4-V** | `VADIterator` port, endpoint rules, pre-roll | L4-A, L4-P (P2) | sonnet / medium | `ot-engine-live/src/endpoint/{mod,vad_iter,rules}.rs`; `[live.endpoint]` in `ot-engine-config` | P2 and P3 goldens; red by setting `neg_threshold = threshold`; rule 2 never fires before a decoded word | — |
+| **L4-P** | Reference pins, generators, goldens P1–P5, P7 | — | sonnet / medium | `scripts/live_goldens/{refs.toml,gen_la2.py,gen_vad_iter.py,gen_endpoint_rules.py,gen_diart.py,gen_voiceprint.py,manifest.py}`, fixtures in `ot-engine-live/tests/fixtures/{la2,diart,voiceprint}/` and `ot-engine-vad/tests/fixtures/live/` (built: reproducibility, manifest and second checks in `scripts/live_goldens/GOLDENS.md`) | generator refuses a reference file whose sha256 differs from `refs.toml` | the diart generator container (coordinator) |
+| **L4-V** | `VADIterator` port, endpoint rules, pre-roll | L4-A, L4-P (P2) | sonnet / medium | `ot-engine-vad/src/endpoint/{mod,config,endpointer,vad_iter,rules}.rs`; `[live.endpoint]` in `ot-engine-config` once L4-A's `[live]` section is merged | P2 and P3 goldens; red by setting `neg_threshold = threshold`; rule 2 never fires before a decoded word | — |
 | **L4-B2a** | LocalAgreement-2, Oldest batching, Parakeet re-decode, `resolve_auto` | L4-A, L4-V, L4-P (P1) | sonnet / high | `ot-engine-live/src/asr/{agreement,oldest,redecode,parakeet}.rs`, `asr/mod.rs` table | P1 goldens (red: slack 0.1 → 0.2); proptest "committed is append-only" (red: commit the newest hypothesis); trim only inside committed text; no decode during VAD silence; W4 §8.4's `OldestFormer` and `resolve_auto` tests | T5 (1, 4 sessions), T7 |
 | **L4-C1** | diart port: online loop, clustering, aggregation, labels | L4-A, L4-P (P4, P5) | sonnet / high | `ot-engine-live/src/diar/{mod,online,cluster,aggregate,labels}.rs` | P4, P5 goldens (red: update centres from short speakers); unmatched short speaker maps to the nearest free centre and leaves it unchanged; numbers follow first appearance and are never reused; one segmentation and one embedding call per tick for N sessions | T8, T9, threshold sweep on AMI dev |
 | **L4-H1** | `internal-rpc` service, auth interceptor, `Heartbeat` | L4-A | sonnet / medium | `backend/app/internal_rpc/{__init__,server,auth,live_control}.py`, compose service | a call without the internal secret or with a token for another engine is refused | — |

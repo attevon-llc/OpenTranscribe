@@ -49,6 +49,8 @@ REQUIRED_CREDITS = {
     "segmentation-3.0 (MIT)": r"segmentation-3\.0",
     "WeSpeaker ResNet34 (CC-BY-4.0)": r"wespeaker resnet34",
     "community-1 PLDA (CC-BY-4.0)": r"community-1 plda",
+    # The Parakeet weights are CC-BY-4.0 (model catalog licence_id): attribution is the condition.
+    "NVIDIA Parakeet TDT (CC-BY-4.0)": r"parakeet-tdt-0\.6b",
 }
 
 

@@ -48,6 +48,7 @@ from app.services.collection_queries import share_to_group_exists
 from app.services.collection_queries import share_to_user_exists
 from app.services.group_queries import count_members
 from app.services.group_queries import get_membership
+from app.services.live import voiceprint_events
 from app.services.permission_service import PermissionService
 from app.services.request_context import RequestContext
 from app.services.uuid_helpers import get_by_uuid
@@ -292,6 +293,9 @@ def create_collection_share(
     assert reloaded_share is not None  # just committed above
     share = reloaded_share
 
+    # A share widens the profiles its recipients may match a live voice against.
+    voiceprint_events.publish_scope_changed(user_uuid=str(current_user.uuid))
+
     # Reindex OpenSearch accessible_user_ids for files in this collection
     file_ids = collection_member_file_ids(db, collection.id)
     if file_ids:
@@ -436,6 +440,9 @@ def delete_collection_share(
 
     db.delete(share)
     db.commit()
+
+    # A revoked share narrows the profiles its recipients may match a live voice against.
+    voiceprint_events.publish_scope_changed(user_uuid=str(current_user.uuid))
 
     # Reindex OpenSearch accessible_user_ids for files in this collection
     file_ids = collection_member_file_ids(db, collection.id)

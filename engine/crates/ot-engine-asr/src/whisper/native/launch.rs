@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use ot_engine_gpu::batcher::BatcherCore;
-use ot_engine_gpu::runner::{Gate, ModelRunner};
+use ot_engine_gpu::runner::ModelRunner;
 use ot_engine_gpu::{ClassCap, ModelId, ModelRegistry, ModelSpec, Residency, SystemClock};
 
 use super::device::{self, Setup, WhisperDevice};
@@ -49,11 +49,16 @@ pub(super) fn launch<D: Device>(
         Residence::Registry { registry, id } => Some((registry.clone(), id.clone())),
         Residence::Fixed => None,
     };
+    // The card's live gate caps this model's batches while a live session is open; a model
+    // outside any registry has no card to share and runs ungated.
+    let gate = registry
+        .as_ref()
+        .map_or_else(Arc::default, |(registry, _)| registry.live_gate());
     let mut proxy = Proxy::new(residence, Arc::clone(&link), room);
     let runner = match ModelRunner::spawn_continuous(
         id,
         BatcherCore::new(config.batcher.clone(), ClassCap::default()),
-        Arc::new(Gate::default()),
+        gate,
         Arc::new(SystemClock),
         move |driver| driver.drive(&mut proxy),
     ) {

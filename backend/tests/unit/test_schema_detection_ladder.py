@@ -525,6 +525,11 @@ _MODERN_CHAIN: list[Step] = [
             ("constraint", "ck_speaker_profile_voice_state"),
         },
     ),
+    step("v480_add_live_sessions", markers={("constraint", "ck_live_session_values")}),
+    step(
+        "v481_add_model_licence_acceptance",
+        markers={("constraint", "ck_model_licence_acceptance_by")},
+    ),
     step(
         "v482_add_media_playback_profile",
         markers={("constraint", "ck_media_file_playback_profile_object")},
@@ -645,8 +650,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 83
-    assert len(pinned) == 127
+    assert len(_MODERN_CHAIN) == 85
+    assert len(pinned) == 129
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -751,8 +756,9 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_search_index_run_move_source", None, False),  # v477
         ("has_constraint", "ck_pipeline_stage_record_values", None, False),  # v478
         ("has_constraint", "ck_speaker_identity_review_resolution", None, False),  # v479
-        # v479's second marker, the last probe
-        ("has_constraint", "ck_speaker_profile_voice_state", None, False),
+        ("has_constraint", "ck_speaker_profile_voice_state", None, False),  # v479, second marker
+        ("has_constraint", "ck_live_session_values", None, False),  # v480
+        ("has_constraint", "ck_model_licence_acceptance_by", None, False),  # v481
         ("has_constraint", "ck_media_file_playback_profile_object", None, False),  # v482
         ("has_column", "media_file", "requested_min_speakers"),  # v483
         ("has_column", "watch_source", "min_speakers"),

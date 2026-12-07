@@ -24,6 +24,13 @@ const entry = (over: Partial<LocalModelEntry> = {}): LocalModelEntry => ({
   language_count: 99,
   timestamp_grid_ms: 20,
   licence_id: 'MIT',
+  licence_url: 'https://example.com/licence',
+  commercial_use: true,
+  restricted: false,
+  recommended_for: [],
+  licence_acceptance_required: false,
+  licence_accepted: true,
+  licence_version: null,
   downloaded: false,
   partial: false,
   present_bytes: 0,
@@ -212,5 +219,64 @@ describe('formatModelBytes', () => {
 
   it('formats with the active locale', () => {
     expect(formatModelBytes(3_100_000_000, 'de')).toMatch(/^3,1\s?GB$/);
+  });
+});
+
+describe('rowView and a licence that needs accepting (D15)', () => {
+  const gated = (over: Partial<LocalModelEntry> = {}) =>
+    entry({
+      licence_acceptance_required: true,
+      licence_accepted: false,
+      licence_version: 'a'.repeat(64),
+      ...over,
+    });
+
+  it('offers Review licence, not Download, until the licence is accepted', () => {
+    const view = rowView(gated(), null);
+    expect(view.showReviewLicence).toBe(true);
+    expect(view.showDownload).toBe(false);
+  });
+
+  it('offers Download once accepted, and nothing to review', () => {
+    const view = rowView(gated({ licence_accepted: true }), null);
+    expect(view.showReviewLicence).toBe(false);
+    expect(view.showDownload).toBe(true);
+  });
+
+  it('never asks to review a licence for a model that needs none', () => {
+    expect(rowView(entry(), null).showReviewLicence).toBe(false);
+  });
+
+  it('knows the two refusal codes the server sends', () => {
+    expect(errorKeyFor('licence_not_accepted')).toBe(
+      'settings.localModels.error.licence_not_accepted'
+    );
+    expect(errorKeyFor('licence_version_changed')).toBe(
+      'settings.localModels.error.licence_version_changed'
+    );
+  });
+});
+
+describe('rowView and a restricted (non-commercial) model (D4)', () => {
+  const restricted = (over: Partial<LocalModelEntry> = {}) =>
+    entry({ commercial_use: false, restricted: true, licence_id: 'CC-BY-NC-4.0', ...over });
+
+  it('still offers Download, but asks for the licence to be acknowledged first', () => {
+    const view = rowView(restricted(), null);
+    expect(view.showDownload).toBe(true);
+    expect(view.acknowledgeBeforeDownload).toBe(true);
+  });
+
+  it('does not ask for an acknowledgement for a commercially usable model', () => {
+    expect(rowView(entry(), null).acknowledgeBeforeDownload).toBe(false);
+  });
+
+  it('knows the two refusal codes of the profile and the acknowledgement', () => {
+    expect(errorKeyFor('licence_not_acknowledged')).toBe(
+      'settings.localModels.error.licence_not_acknowledged'
+    );
+    expect(errorKeyFor('model_not_offered_in_profile')).toBe(
+      'settings.localModels.error.model_not_offered_in_profile'
+    );
   });
 });

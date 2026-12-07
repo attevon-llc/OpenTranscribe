@@ -1380,3 +1380,169 @@ class CodePointRange(_message.Message):
     start: int
     end: int
     def __init__(self, start: _Optional[int] = ..., end: _Optional[int] = ...) -> None: ...
+
+class HeartbeatRequest(_message.Message):
+    __slots__ = ("session_token", "duration_s")
+    SESSION_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    DURATION_S_FIELD_NUMBER: _ClassVar[int]
+    session_token: str
+    duration_s: float
+    def __init__(self, session_token: _Optional[str] = ..., duration_s: _Optional[float] = ...) -> None: ...
+
+class HeartbeatResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class GetProfileCentroidsRequest(_message.Message):
+    __slots__ = ("session_token", "profile_uuids")
+    SESSION_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_UUIDS_FIELD_NUMBER: _ClassVar[int]
+    session_token: str
+    profile_uuids: _containers.RepeatedScalarFieldContainer[bytes]
+    def __init__(self, session_token: _Optional[str] = ..., profile_uuids: _Optional[_Iterable[bytes]] = ...) -> None: ...
+
+class GetProfileCentroidsResponse(_message.Message):
+    __slots__ = ("scope_key", "scope_version", "embedding_model", "model_revision", "math", "bands", "rows", "not_visible", "last")
+    SCOPE_KEY_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    EMBEDDING_MODEL_FIELD_NUMBER: _ClassVar[int]
+    MODEL_REVISION_FIELD_NUMBER: _ClassVar[int]
+    MATH_FIELD_NUMBER: _ClassVar[int]
+    BANDS_FIELD_NUMBER: _ClassVar[int]
+    ROWS_FIELD_NUMBER: _ClassVar[int]
+    NOT_VISIBLE_FIELD_NUMBER: _ClassVar[int]
+    LAST_FIELD_NUMBER: _ClassVar[int]
+    scope_key: str
+    scope_version: bytes
+    embedding_model: str
+    model_revision: str
+    math: str
+    bands: LiveBands
+    rows: _containers.RepeatedCompositeFieldContainer[ProfileRow]
+    not_visible: _containers.RepeatedScalarFieldContainer[bytes]
+    last: bool
+    def __init__(self, scope_key: _Optional[str] = ..., scope_version: _Optional[bytes] = ..., embedding_model: _Optional[str] = ..., model_revision: _Optional[str] = ..., math: _Optional[str] = ..., bands: _Optional[_Union[LiveBands, _Mapping]] = ..., rows: _Optional[_Iterable[_Union[ProfileRow, _Mapping]]] = ..., not_visible: _Optional[_Iterable[bytes]] = ..., last: _Optional[bool] = ...) -> None: ...
+
+class ProfileRow(_message.Message):
+    __slots__ = ("profile_uuid", "version", "vector_f32le")
+    PROFILE_UUID_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    VECTOR_F32LE_FIELD_NUMBER: _ClassVar[int]
+    profile_uuid: bytes
+    version: int
+    vector_f32le: bytes
+    def __init__(self, profile_uuid: _Optional[bytes] = ..., version: _Optional[int] = ..., vector_f32le: _Optional[bytes] = ...) -> None: ...
+
+class LiveBands(_message.Message):
+    __slots__ = ("high", "medium", "margin", "hysteresis", "hold_ticks", "min_evidence_s")
+    HIGH_FIELD_NUMBER: _ClassVar[int]
+    MEDIUM_FIELD_NUMBER: _ClassVar[int]
+    MARGIN_FIELD_NUMBER: _ClassVar[int]
+    HYSTERESIS_FIELD_NUMBER: _ClassVar[int]
+    HOLD_TICKS_FIELD_NUMBER: _ClassVar[int]
+    MIN_EVIDENCE_S_FIELD_NUMBER: _ClassVar[int]
+    high: float
+    medium: float
+    margin: float
+    hysteresis: float
+    hold_ticks: int
+    min_evidence_s: float
+    def __init__(self, high: _Optional[float] = ..., medium: _Optional[float] = ..., margin: _Optional[float] = ..., hysteresis: _Optional[float] = ..., hold_ticks: _Optional[int] = ..., min_evidence_s: _Optional[float] = ...) -> None: ...
+
+class ValidateIndexVersionRequest(_message.Message):
+    __slots__ = ("session_token", "scope_version")
+    SESSION_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    session_token: str
+    scope_version: bytes
+    def __init__(self, session_token: _Optional[str] = ..., scope_version: _Optional[bytes] = ...) -> None: ...
+
+class ValidateIndexVersionResponse(_message.Message):
+    __slots__ = ("current", "voiceprints_allowed")
+    CURRENT_FIELD_NUMBER: _ClassVar[int]
+    VOICEPRINTS_ALLOWED_FIELD_NUMBER: _ClassVar[int]
+    current: bool
+    voiceprints_allowed: bool
+    def __init__(self, current: _Optional[bool] = ..., voiceprints_allowed: _Optional[bool] = ...) -> None: ...
+
+class CheckpointRequest(_message.Message):
+    __slots__ = ("session_token", "seq", "duration_s", "live_segments", "archive")
+    SESSION_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    SEQ_FIELD_NUMBER: _ClassVar[int]
+    DURATION_S_FIELD_NUMBER: _ClassVar[int]
+    LIVE_SEGMENTS_FIELD_NUMBER: _ClassVar[int]
+    ARCHIVE_FIELD_NUMBER: _ClassVar[int]
+    session_token: str
+    seq: int
+    duration_s: float
+    live_segments: _containers.RepeatedCompositeFieldContainer[LiveSegment]
+    archive: LiveArchive
+    def __init__(self, session_token: _Optional[str] = ..., seq: _Optional[int] = ..., duration_s: _Optional[float] = ..., live_segments: _Optional[_Iterable[_Union[LiveSegment, _Mapping]]] = ..., archive: _Optional[_Union[LiveArchive, _Mapping]] = ...) -> None: ...
+
+class CheckpointResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class LiveSegment(_message.Message):
+    __slots__ = ("segment", "speaker")
+    SEGMENT_FIELD_NUMBER: _ClassVar[int]
+    SPEAKER_FIELD_NUMBER: _ClassVar[int]
+    segment: Segment
+    speaker: int
+    def __init__(self, segment: _Optional[_Union[Segment, _Mapping]] = ..., speaker: _Optional[int] = ...) -> None: ...
+
+class LiveArchive(_message.Message):
+    __slots__ = ("object_key", "upload_id", "parts")
+    OBJECT_KEY_FIELD_NUMBER: _ClassVar[int]
+    UPLOAD_ID_FIELD_NUMBER: _ClassVar[int]
+    PARTS_FIELD_NUMBER: _ClassVar[int]
+    object_key: str
+    upload_id: str
+    parts: _containers.RepeatedCompositeFieldContainer[ArchivePart]
+    def __init__(self, object_key: _Optional[str] = ..., upload_id: _Optional[str] = ..., parts: _Optional[_Iterable[_Union[ArchivePart, _Mapping]]] = ...) -> None: ...
+
+class ArchivePart(_message.Message):
+    __slots__ = ("number", "etag", "bytes")
+    NUMBER_FIELD_NUMBER: _ClassVar[int]
+    ETAG_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    number: int
+    etag: str
+    bytes: int
+    def __init__(self, number: _Optional[int] = ..., etag: _Optional[str] = ..., bytes: _Optional[int] = ...) -> None: ...
+
+class SessionEndedRequest(_message.Message):
+    __slots__ = ("session_token", "reason", "duration_s", "object_key", "bytes", "sha256", "archive_complete", "tail_live_segments", "provenance", "pins")
+    SESSION_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    DURATION_S_FIELD_NUMBER: _ClassVar[int]
+    OBJECT_KEY_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    ARCHIVE_COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    TAIL_LIVE_SEGMENTS_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    PINS_FIELD_NUMBER: _ClassVar[int]
+    session_token: str
+    reason: str
+    duration_s: float
+    object_key: str
+    bytes: int
+    sha256: str
+    archive_complete: bool
+    tail_live_segments: _containers.RepeatedCompositeFieldContainer[LiveSegment]
+    provenance: Provenance
+    pins: _containers.RepeatedCompositeFieldContainer[LivePin]
+    def __init__(self, session_token: _Optional[str] = ..., reason: _Optional[str] = ..., duration_s: _Optional[float] = ..., object_key: _Optional[str] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ..., archive_complete: _Optional[bool] = ..., tail_live_segments: _Optional[_Iterable[_Union[LiveSegment, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., pins: _Optional[_Iterable[_Union[LivePin, _Mapping]]] = ...) -> None: ...
+
+class SessionEndedResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class LivePin(_message.Message):
+    __slots__ = ("speaker", "profile_uuid")
+    SPEAKER_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_UUID_FIELD_NUMBER: _ClassVar[int]
+    speaker: int
+    profile_uuid: bytes
+    def __init__(self, speaker: _Optional[int] = ..., profile_uuid: _Optional[bytes] = ...) -> None: ...

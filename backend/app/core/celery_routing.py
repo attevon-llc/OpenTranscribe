@@ -179,6 +179,8 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "system.health_check": {"queue": CeleryQueues.UTILITY},
     "system.reclaim_lost_tasks": {"queue": CeleryQueues.UTILITY},
     "system.reclaim_orphaned_deliveries": {"queue": CeleryQueues.UTILITY},
+    "live.sweep_sessions": {"queue": CeleryQueues.UTILITY},
+    "live.sweep_orphan_archives": {"queue": CeleryQueues.UTILITY},
     "cleanup_expired_files": {"queue": CeleryQueues.UTILITY},
     "files.purge_trash": {"queue": CeleryQueues.UTILITY},
     "files.purge_trash_now": {"queue": CeleryQueues.UTILITY},

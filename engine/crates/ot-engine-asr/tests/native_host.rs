@@ -192,6 +192,22 @@ fn detection_answers_one_of_the_models_languages() -> Res {
     Ok(())
 }
 
+/// A detection whose job was cancelled (a live window that gave up at its deadline) is not
+/// queued: the card never runs work nobody waits for.
+#[test]
+fn a_detection_for_a_cancelled_job_is_refused_before_queueing() -> Res {
+    let dir = model()?;
+    let whisper = backend(dir.path())?;
+    let (pcm, chunks) = audio()?;
+    let cancel = CancellationToken::new();
+    let (ctx, _permit) = job_ctx(cancel.clone())?;
+    cancel.cancel();
+    let found = whisper.detect(&ctx, PcmSource::Host(&*pcm), &windows(&chunks, 1));
+    assert!(matches!(found, Err(AsrError::Cancelled)), "{found:?}");
+    whisper.shutdown(Duration::from_secs(30))?;
+    Ok(())
+}
+
 #[test]
 fn what_the_backend_cannot_serve_is_refused_before_queueing() -> Res {
     let dir = model()?;

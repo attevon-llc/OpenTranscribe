@@ -1247,6 +1247,29 @@ _create_engine_secret() {
     ( umask 077; head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > secrets/ot_engine_internal_secret )
 }
 
+# The live-session token key pair (issue #69): a private PEM for the API container and the public half
+# for the engine, created once and never printed. Same algorithm as scripts/lib/live_keys.sh, which this
+# standalone script cannot source (backend/tests/unit/test_live_keys_script.py runs all copies). Missing
+# openssl only leaves live transcription unavailable; every other service starts.
+_create_live_keys() {
+    local key="${OT_LIVE_KEY_FILE:-./secrets/ot_live_token_key}" dir kid
+    dir="$(dirname "$key")"
+    export OT_LIVE_KEY_FILE="$key" OT_LIVE_PUBLIC_KEYS_DIR="$dir/live-keys"
+    command -v openssl >/dev/null 2>&1 || {
+        echo "openssl not found: live transcription stays unavailable (no live token key)"
+        return 0
+    }
+    mkdir -p "$dir/live-keys"
+    if [ ! -s "$key" ]; then
+        ( umask 077; openssl genpkey -algorithm ed25519 -out "$key" ) || return 0
+        chmod 600 "$key"
+    fi
+    kid="$(openssl pkey -in "$key" -pubout -outform DER | openssl dgst -sha256 -r)"
+    kid="${kid:0:16}"
+    [ -s "$dir/live-keys/$kid.pub.pem" ] || openssl pkey -in "$key" -pubout -out "$dir/live-keys/$kid.pub.pem"
+    chmod 644 "$dir/live-keys/$kid.pub.pem"
+}
+
 # Create .env from template and write all auto-generated credentials immediately.
 # Called only on a fresh install (no existing .env).
 _create_initial_env() {
@@ -1402,6 +1425,7 @@ configure_environment() {
 
     # Fresh install or re-run: `docker compose up` fails without the engine secret file.
     _create_engine_secret
+    _create_live_keys
 
     # Prompt functions self-guard: each reads .env and skips if already set
     select_whisper_model
@@ -2009,6 +2033,11 @@ print_model_download_summary() {
     echo "Configuration summary:"
     echo "  • Hardware: $DETECTED_DEVICE ($COMPUTE_TYPE precision)"
     echo ""
+    echo "Models published under their own licence (for example the NVIDIA streaming model for"
+    echo "live transcription) are optional. After the base download you are asked whether to"
+    echo "install each one; its licence is shown and you must type 'accept'. The acceptance is"
+    echo "recorded under models/engine/licences/."
+    echo ""
 }
 
 # Create models/ with the ownership the non-root containers need and warn when it is not writable.
@@ -2019,7 +2048,7 @@ prepare_model_cache_dirs() {
     # Create main directory and subdirectories. The compose files bind-mount every one of them,
     # so each source must exist and be owned correctly before `docker compose up` (dockerd would
     # create it root-owned).
-    mkdir -p models/huggingface models/nltk_data models/opensearch-synonyms models/password-blocklist models/engine
+    mkdir -p models/huggingface models/nltk_data models/opensearch-synonyms models/password-blocklist models/engine models/engine/licences
 
     # Set ownership to prevent permission issues in non-root containers
     # Container runs as UID 1000, so we need to ensure host directories are accessible
@@ -2132,6 +2161,8 @@ download_ai_models() {
 
     print_info "Starting model download..."
     echo ""
+    # Recorded with each licence acceptance the download step takes (plan D15).
+    export OT_LICENCE_METHOD=setup_script
 
     prepare_model_cache_dirs
 
@@ -2559,6 +2590,10 @@ Environment variables:
                             pre-set variables (see the script header)
   OPENTRANSCRIBE_VERSION    Same as --version
   OPENTRANSCRIBE_BRANCH     Same as --branch
+
+Models under their own licence are never installed unattended. To install one later, run
+scripts/download-models.sh with OT_ENGINE_OPTIONAL_SETS=<set> and
+OT_ACCEPT_LICENCES=<licence id>@<12 hex> (printed by `ot-engine models list --gated`).
 EOF
 }
 

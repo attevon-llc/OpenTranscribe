@@ -11,7 +11,7 @@
 use std::sync::Arc;
 
 use ot_engine_gpu::Lease;
-use speakrs::inference::{EmbeddingModel, SegmentationModel};
+use speakrs::inference::{EmbeddingModel, MaskedEmbeddingInput, SegmentationModel};
 use speakrs::pipeline::{
     BatchInput, DiarizationPipeline, DiarizationResult, InferenceArtifacts, PipelineConfig,
     PipelineError, PldaTransform, post_inference,
@@ -19,6 +19,7 @@ use speakrs::pipeline::{
 
 use crate::backend::{DiarBackend, DiarCapabilities, Finisher};
 use crate::error::DiarError;
+use crate::live::{LocalActivity, MaskedItem, decode_powerset};
 use crate::result::{RawCentroid, RawDiarization, RawTurn, map_result};
 use crate::types::{DiarInput, DiarOptions, DiarTimings, Diarization, EMBEDDING_DIM, Vector};
 
@@ -165,6 +166,74 @@ impl DiarBackend for SpeakrsBackend {
                         slice.len()
                     ))
                 })
+            })
+            .collect()
+    }
+
+    /// speakrs 0.8.1 has no public call that segments windows of different recordings in one
+    /// batch (`run_windows` is private), so each window is one `SegmentationModel::run` of exactly
+    /// one window; the batching across sessions happens at the runner: one unit per tick.
+    fn segment(&mut self, windows: &[&[f32]]) -> Vec<Result<LocalActivity, DiarError>> {
+        windows
+            .iter()
+            .map(|w| {
+                let logits = self
+                    .seg
+                    .run(w)
+                    .map_err(|e| classify(&PipelineError::from(e)))?;
+                let [one] = logits.as_slice() else {
+                    return Err(DiarError::Inference(format!(
+                        "segmentation of one window returned {} windows",
+                        logits.len()
+                    )));
+                };
+                let values = one.as_slice().ok_or_else(|| {
+                    DiarError::Inference("the segmentation output is not contiguous".into())
+                })?;
+                decode_powerset(values)
+            })
+            .collect()
+    }
+
+    /// `EmbeddingModel::embed_batch` over `MaskedEmbeddingInput`s: the masked path batch
+    /// diarization and enrolment use, with the overlap-cleaned mask preferred when it keeps
+    /// enough frames (speakrs' own `select_mask`).
+    fn embed_masked(
+        &mut self,
+        windows: &[&[f32]],
+        items: &[MaskedItem],
+    ) -> Vec<Result<Vector, DiarError>> {
+        let inputs: Option<Vec<MaskedEmbeddingInput<'_>>> = items
+            .iter()
+            .map(|i| {
+                windows.get(i.window).map(|audio| MaskedEmbeddingInput {
+                    audio,
+                    mask: &i.mask,
+                    clean_mask: Some(&i.clean_mask),
+                })
+            })
+            .collect();
+        let Some(inputs) = inputs else {
+            let e = DiarError::InvalidInput("a masked item names no window".into());
+            return items.iter().map(|_| Err(e.clone())).collect();
+        };
+        let rows = match self.emb.embed_batch(&inputs) {
+            Ok(rows) => rows,
+            Err(e) => {
+                let e = classify(&PipelineError::from(e));
+                return items.iter().map(|_| Err(e.clone())).collect();
+            }
+        };
+        rows.rows()
+            .into_iter()
+            .map(|row| {
+                row.as_slice()
+                    .and_then(|s| <Vector>::try_from(s).ok())
+                    .ok_or_else(|| {
+                        DiarError::Inference(format!(
+                            "a masked embedding is not {EMBEDDING_DIM} contiguous values"
+                        ))
+                    })
             })
             .collect()
     }

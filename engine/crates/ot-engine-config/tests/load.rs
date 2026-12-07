@@ -52,6 +52,18 @@ fn the_cpu_profile_runs_the_text_encoders_on_the_cpu() {
 }
 
 #[test]
+fn the_live_defaults_are_the_references_constants() {
+    let live = load_with(None, &MapEnv::default()).unwrap().config.live;
+    assert_eq!(live.redecode.hop_ms, 1000);
+    assert!((live.redecode.preroll_s - 0.3).abs() < f64::EPSILON);
+    assert!((live.redecode.trim_buffer_s - 15.0).abs() < f64::EPSILON);
+    assert_eq!(live.redecode.prompt_chars, 200);
+    assert!((live.endpoint.threshold - 0.5).abs() < f64::EPSILON);
+    assert!((live.endpoint.neg_threshold - 0.35).abs() < f64::EPSILON);
+    assert_eq!(live.endpoint.redecode.min_silence_ms, 600);
+}
+
+#[test]
 fn unknown_key_is_rejected_at_the_top_level() {
     let f = operator("surprise = 1\n");
     let err = load_with(Some(&f), &MapEnv::default()).unwrap_err();

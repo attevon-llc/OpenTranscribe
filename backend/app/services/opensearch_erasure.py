@@ -19,6 +19,8 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 from typing import Any
 
+from app.services.live import voiceprint_events
+
 if TYPE_CHECKING:
     from opensearchpy import OpenSearch
 
@@ -149,6 +151,8 @@ def _erase_profile_docs(profile_uuids: list[str], fail: Callable[[str, object], 
     """
     doc_ids = [f"profile_{u}" for u in profile_uuids]
     _erase_speaker_family_docs(doc_ids, "profiles", "profile embedding", fail)
+    # Engines hold voiceprints in memory: tell them to drop these now, whatever survived.
+    voiceprint_events.publish_profile_deletes(profile_uuids)
 
 
 def _erase_cluster_docs(cluster_uuids: list[str], fail: Callable[[str, object], None]) -> None:

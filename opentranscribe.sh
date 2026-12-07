@@ -272,7 +272,7 @@ fix_model_cache_permissions() {
     # exist, so creating them is what lets the repair reach them.
     mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/nltk_data" \
         "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/password-blocklist" \
-        "$MODEL_CACHE_DIR/engine" 2>/dev/null
+        "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/engine/licences" 2>/dev/null
 
     # Check ownership of parent AND all subdirectories — a subdirectory can be
     # root-owned even when the parent is correctly owned by UID 1000 (e.g. dockerd
@@ -474,6 +474,29 @@ force_cpu_mode_requested() {
 
 # ===== engine secret =====
 
+# The live-session token key pair (issue #69): a private PEM for the API container and the public half
+# for the engine, created once and never printed. Same algorithm as scripts/lib/live_keys.sh, which this
+# standalone script cannot source (backend/tests/unit/test_live_keys_script.py runs all copies). Missing
+# openssl only leaves live transcription unavailable; every other service starts.
+ensure_live_keys() {
+    local key="${OT_LIVE_KEY_FILE:-./secrets/ot_live_token_key}" dir kid
+    dir="$(dirname "$key")"
+    export OT_LIVE_KEY_FILE="$key" OT_LIVE_PUBLIC_KEYS_DIR="$dir/live-keys"
+    command -v openssl >/dev/null 2>&1 || {
+        echo "openssl not found: live transcription stays unavailable (no live token key)"
+        return 0
+    }
+    mkdir -p "$dir/live-keys"
+    if [ ! -s "$key" ]; then
+        ( umask 077; openssl genpkey -algorithm ed25519 -out "$key" ) || return 0
+        chmod 600 "$key"
+    fi
+    kid="$(openssl pkey -in "$key" -pubout -outform DER | openssl dgst -sha256 -r)"
+    kid="${kid:0:16}"
+    [ -s "$dir/live-keys/$kid.pub.pem" ] || openssl pkey -in "$key" -pubout -out "$dir/live-keys/$kid.pub.pem"
+    chmod 644 "$dir/live-keys/$kid.pub.pem"
+}
+
 # The engine's internal secret is a FILE (the compose secret ot_engine_internal_secret):
 # 32 random bytes as hex, mode 0600, created only when missing, never printed, never an env
 # value. `docker compose up` fails when the file is absent, so every function below that runs
@@ -481,6 +504,7 @@ force_cpu_mode_requested() {
 # which a standalone install does not have.
 ensure_engine_secret() {
     local file="${OT_ENGINE_SECRET_FILE:-./secrets/ot_engine_internal_secret}"
+    ensure_live_keys
     [ -s "$file" ] && return 0
     mkdir -p "$(dirname "$file")"
     ( umask 077; head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > "$file" )

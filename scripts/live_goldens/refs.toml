@@ -1,0 +1,55 @@
+# Reference implementations the live engine ports are proven against (plan:
+# docs/design/v080_live_prior_art_plan.md section 3, "Port-with-parity rule").
+#
+# Each reference is pinned at a full commit and every file a generator loads is pinned by sha256.
+# `fetch_refs.py` downloads them into the git-ignored `.claude/tmp/live-refs/<id>/` and checks the
+# hashes; a generator refuses a file whose hash differs (`refs.py`, RefError). The reference
+# sources are never committed and never edited: the generators import them as they are.
+#
+# Bump a pin only by changing `commit` and every hash together, re-running the generators and
+# committing the regenerated goldens in the same change.
+
+schema = "ot-live-refs/v1"
+
+[ref.whisper_streaming]
+repo = "ufal/whisper_streaming"
+commit = "6da90b44b7e50d79695e68166d2a2c7609c75abb"
+licence = "MIT"
+used_by = ["P1 LocalAgreement-2"]
+
+[ref.whisper_streaming.files]
+"whisper_online.py" = "f0a7bd26bff879cf1e2ee4589bd88c38275c678d8773a47563ceb0e7d970b850"
+
+[ref.silero_vad]
+repo = "snakers4/silero-vad"
+commit = "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4"
+licence = "MIT"
+used_by = ["P2 VADIterator"]
+
+[ref.silero_vad.files]
+"src/silero_vad/utils_vad.py" = "bc924159a5db3797350848d3b4ecf0b85823a934420bcb55bdd2c1414daa22a7"
+
+[ref.sherpa_onnx]
+repo = "k2-fsa/sherpa-onnx"
+commit = "f9313978dfe31778941f8b14d64903dfb03b8cd0"
+licence = "Apache-2.0"
+used_by = ["P3 endpoint rules (a table transcribed from the source; no generator runs C++)"]
+
+[ref.sherpa_onnx.files]
+"sherpa-onnx/csrc/endpoint.h" = "4fd9b7e3d239f4c239ca27cc189dcbb2c667df34ace51c19fb612485b48c6572"
+"sherpa-onnx/csrc/endpoint.cc" = "ea3858509c1188f52dc97210716ee60b3f770144acf8ea7ee9baf87008a1aa74"
+
+[ref.diart]
+repo = "juanmc2005/diart"
+commit = "392d53a1b0cd67701ecc20b683bb10614df2f7fc"
+licence = "MIT"
+used_by = ["P4 incremental clustering", "P5 delayed aggregation and binarise"]
+
+[ref.diart.files]
+"src/diart/blocks/clustering.py" = "2085497f45230e6f9712958911323d7e01edda8467ddfe8d0f47571362f58a5a"
+"src/diart/mapping.py" = "74a984a56bfc372c24f80339185722a48e3de73da5f6ed9d7cb1f84783eef636"
+"src/diart/blocks/aggregation.py" = "30619a51ba40418376e47355f563501ed0a0fe5ef74146ff3182073e5c4ef87c"
+"src/diart/blocks/utils.py" = "bb6c3b51c6d86baf85c192b33cfd0a3a90cce79a55790281d94013156388abe8"
+"src/diart/features.py" = "cf692163a599623508a83f24292ebf3df739c91cb8baa369316d197f07557053"
+# The pipeline loop (buffers, aggregation, binarise) the P5 driver mirrors; read, never imported.
+"src/diart/blocks/diarization.py" = "4fb36f9d70a34c2ef51c4f21515308f79b66935c86512dfac17c6945d80bc8b6"

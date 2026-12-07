@@ -78,6 +78,8 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/groups/{group_uuid}": "caller",
     "GET /api/legal/acknowledgments": "caller",
     "GET /api/legal/documents": "caller",
+    "GET /api/live/engines": "caller",
+    "GET /api/live/sessions/{session_uuid}": "caller",
     "GET /api/llm-settings": "caller",
     "GET /api/llm-settings/config/{config_uuid}": "caller",
     "GET /api/llm-settings/config/{config_uuid}/context-window": "caller",

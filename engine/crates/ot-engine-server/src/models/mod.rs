@@ -1,6 +1,8 @@
 //! Pinned model provisioning (plan D2): the manifest of repositories, revisions and hashes, the
 //! one download path, and the marker the serving process reads at start.
 //!
+//! - [`acceptance`]: the licence a set's manifest entry asks the operator to accept, and the log
+//!   that records it.
 //! - [`manifest`]: `engine/models/manifest.toml`, compiled in, parsed strictly.
 //! - [`pull`]: `ot-engine models pull`, the only code of the engine that touches the network. It
 //!   runs from the model-download step in a one-shot container, never in the serving container.
@@ -11,6 +13,7 @@
 //! - [`provision`]: `verify` (re-hash, write `engine-provision.json`) and [`provision::evaluate`],
 //!   the cheap read the serving process does at start.
 
+pub mod acceptance;
 pub mod convert;
 #[cfg(feature = "whisper-cpu")]
 pub mod export;
@@ -54,6 +57,21 @@ pub enum ModelsError {
         /// The set.
         set: String,
     },
+    /// The set's licence has no acceptance on record for the version the manifest pins.
+    #[error(
+        "set `{set}` needs its licence accepted ({licence}, {url}); run `ot-engine models pull \
+         --set {set} --accept-licence {token}` after reading it"
+    )]
+    LicenceNotAccepted {
+        /// The set.
+        set: String,
+        /// The licence id.
+        licence: String,
+        /// Where the licence is published.
+        url: String,
+        /// The value `--accept-licence` takes for the current version.
+        token: String,
+    },
     /// A download failed.
     #[error("download of {url}: {message}")]
     Download {
@@ -93,6 +111,20 @@ impl ModelsError {
             context: context.into(),
             source,
         }
+    }
+}
+
+impl ModelsError {
+    /// [`ModelsError::LicenceNotAccepted`] for `set`, which must carry an `acceptance` table.
+    #[must_use]
+    pub fn not_accepted(name: &str, set: &manifest::ModelSet) -> Option<Self> {
+        let a = set.acceptance.as_ref()?;
+        Some(Self::LicenceNotAccepted {
+            set: name.to_owned(),
+            licence: a.licence_id.clone(),
+            url: a.url.clone(),
+            token: set.acceptance_token()?,
+        })
     }
 }
 

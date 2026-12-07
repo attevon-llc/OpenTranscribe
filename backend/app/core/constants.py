@@ -638,6 +638,10 @@ ASR_CLOUD_PROVIDERS_FOR_USERS_KEY = "asr.cloud_providers_for_users"
 #: ``SystemSettings`` key: ``"true"``/``"false"``. Whether a plain user may save a cloud
 #: provider configuration (and key) of their own. Absent means true.
 ASR_USERS_OWN_KEYS_KEY = "asr.users_may_add_own_keys"
+#: ``SystemSettings`` key: ``self_hosted`` (every compatible local model) or ``hosted``
+#: (commercially usable models only). Absent means ``self_hosted``; the cloud edition is always
+#: ``hosted`` whatever is stored (``services/local_models/catalog_profile``).
+ASR_MODEL_CATALOG_PROFILE_KEY = "asr.model_catalog_profile"
 
 # --- DOCX / PDF transcript export (issue #1278) ------------------------------------------
 # Safety bounds, not tuning: a document export that exceeds one of them is refused, so none of
@@ -859,6 +863,11 @@ SEARCH_SYNONYMS_SETTING_KEY = "search.synonyms"
 # with OpenSearch through the ``opensearch-synonyms`` model-cache bind mount, which OpenSearch
 # sees as ``config/analysis``. A fixed path: an admin never supplies a file name.
 SEARCH_SYNONYMS_DIR = "/search-synonyms"
+
+# The engine's licence record directory (``<models>/engine/licences``), mounted read-write into the
+# API container: the setup scripts append to it, the admin UI appends to it, the startup import
+# reads it (services/local_models/licence_acceptance.py).
+MODEL_LICENCES_DIR = "/model-licences"
 SEARCH_SYNONYMS_FILE_NAME = "ot_synonyms.txt"
 # Bounds on what an admin may save. Each is enforced twice: by the request schema (422 before
 # the body is read into memory) and by ``synonym_rules.validate_rules``.
@@ -927,3 +936,37 @@ VOICEPRINT_UPGRADE_QUALITY_FLOOR_KEY = "voiceprint_upgrade.quality_floor"
 VOICEPRINT_UPGRADE_QUALITY_FLOOR = 0.35
 VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD_KEY = "voiceprint_upgrade.outlier_threshold"
 VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD = 0.45
+
+# Live transcription (v0.8.0, issue #69; plan docs/design/v080_opt_wave4_plan.md section 3.9).
+# DB-backed SystemSettings edited in the admin UI with no restart. The engine's infrastructure
+# knobs (`max_streams`, `keys_dir`, ...) are in its own TOML, not here.
+LIVE_ENABLED_KEY = "live.enabled"
+DEFAULT_LIVE_ENABLED = True
+LIVE_MAX_SESSIONS_PER_USER_KEY = "live.max_sessions_per_user"
+DEFAULT_LIVE_MAX_SESSIONS_PER_USER = 1
+#: ``auto`` or one engine of ``models.live_session.ENGINES``; used when a request says ``auto``.
+LIVE_DEFAULT_ENGINE_KEY = "live.default_engine"
+DEFAULT_LIVE_DEFAULT_ENGINE = "auto"
+#: ``follow_batch`` | ``suggestion_only``. Restrict-only: it can only weaken what batch allows.
+#: The default is ``suggestion_only`` (H-2 of ``docs/design/v080_live_prior_art_plan.md``): a name
+#: shown on a band nobody has measured on live windows is the failure D17 exists to prevent. An
+#: administrator raises it to ``follow_batch`` once HIGH-band precision >= 0.95 is measured (T11).
+LIVE_IDENTITY_DISPLAY_KEY = "live.identity_display"
+DEFAULT_LIVE_IDENTITY_DISPLAY = "suggestion_only"
+# The live match bands are the batch bands (SPEAKER_CONFIDENCE_*) shifted by an offset, in RAW
+# cosine, sent to the engine per session (it keeps no threshold of its own). The offsets and the
+# matcher parameters are uncalibrated starting values: spike S10 has no result, so they are zero
+# and the numbers below are the plan's (hold_ticks) or a conservative guess (the rest) until T11.
+LIVE_SPEAKER_BAND_HIGH_OFFSET = 0.0
+LIVE_SPEAKER_BAND_MEDIUM_OFFSET = 0.0
+#: HIGH needs this much margin over the second best profile.
+LIVE_SPEAKER_BAND_MARGIN = 0.05
+#: A shown identity is withdrawn only below its band minus this.
+LIVE_SPEAKER_BAND_HYSTERESIS = 0.05
+#: Consecutive diarization ticks the same top profile must hold before it is shown.
+LIVE_SPEAKER_BAND_HOLD_TICKS = 3
+#: Clean speech of one speaker needed before a match is considered.
+LIVE_SPEAKER_BAND_MIN_EVIDENCE_S = 3.0
+#: Seconds without a heartbeat before the sweeper finalises an open session.
+LIVE_ABANDON_AFTER_S_KEY = "live.abandon_after_s"
+DEFAULT_LIVE_ABANDON_AFTER_S = 120

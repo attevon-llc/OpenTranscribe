@@ -98,6 +98,13 @@ services:
     pull_policy: always
     # No volumes needed - NLP worker doesn't need model cache
 
+  internal-rpc:
+    image: ${BACKEND_IMAGE:-davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod  # Production build
+    pull_policy: always
+
   celery-embedding-worker:
     image: ${BACKEND_IMAGE:-davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}}
     build:

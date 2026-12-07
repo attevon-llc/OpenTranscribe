@@ -44,6 +44,23 @@ class LocalModelEntry(BaseModel):
     language_count: int = Field(description="How many languages the model transcribes.")
     timestamp_grid_ms: int = Field(description="Resolution of the model's word times.")
     licence_id: str
+    licence_url: str
+    commercial_use: bool
+    restricted: bool = Field(
+        description="Non-commercial weights: the download needs the licence acknowledged."
+    )
+    recommended_for: list[str] = Field(
+        description="The tasks this model is the recommended pick for."
+    )
+    licence_acceptance_required: bool = Field(
+        description="The operator must accept the licence before the model is offered or loaded."
+    )
+    licence_accepted: bool = Field(
+        description="The current licence version has an acceptance on record (true when none is required)."
+    )
+    licence_version: str | None = Field(
+        default=None, description="sha256 of the licence file the acceptance must name."
+    )
     downloaded: bool
     partial: bool = Field(description="A download was interrupted and left partial files.")
     present_bytes: int
@@ -54,6 +71,9 @@ class LocalModelCatalogResponse(BaseModel):
     """The catalog, the download in flight (if any) and the cache's free space."""
 
     models: list[LocalModelEntry]
+    profile: Literal["self_hosted", "hosted"] = Field(
+        description="The deployment's catalog profile; the list holds only models it offers."
+    )
     download: LocalModelDownloadState | None = None
     free_bytes: int
     cache_writable: bool
@@ -64,3 +84,27 @@ class LocalModelDownloadRequest(BaseModel):
     """Start downloading one catalog model."""
 
     model_id: str = Field(max_length=100)
+    acknowledged_licence_id: str | None = Field(
+        default=None,
+        max_length=100,
+        description="Required for a restricted (non-commercial) model: its licence id, echoed "
+        "back to show the administrator was shown the licence.",
+    )
+
+
+class LicenceAcceptanceRequest(BaseModel):
+    """Accept the current licence of one catalog model (the admin acknowledges its version)."""
+
+    model_id: str = Field(max_length=100)
+    licence_version: str = Field(
+        min_length=64,
+        max_length=64,
+        description="The version the administrator was shown; refused when it is no longer current.",
+    )
+
+
+class LicenceAcceptanceResponse(BaseModel):
+    """The acceptance is on record."""
+
+    model_id: str
+    licence_version: str

@@ -13,6 +13,7 @@ use ot_engine_gpu::VramProbe;
 
 use crate::backend::{DiarBackend, DiarCapabilities, Finisher};
 use crate::error::DiarError;
+use crate::live::{LocalActivity, MaskedItem};
 use crate::types::{DiarInput, Vector};
 
 /// A taking above the lease by more than this share is worth a warning; less is inside the
@@ -122,6 +123,22 @@ impl<B: DiarBackend> DiarBackend for LeaseWatch<B> {
 
     fn embed(&mut self, windows: &[&[f32]]) -> Vec<Result<Vector, DiarError>> {
         let out = self.inner.embed(windows);
+        self.observe();
+        out
+    }
+
+    fn segment(&mut self, windows: &[&[f32]]) -> Vec<Result<LocalActivity, DiarError>> {
+        let out = self.inner.segment(windows);
+        self.observe();
+        out
+    }
+
+    fn embed_masked(
+        &mut self,
+        windows: &[&[f32]],
+        items: &[MaskedItem],
+    ) -> Vec<Result<Vector, DiarError>> {
+        let out = self.inner.embed_masked(windows, items);
         self.observe();
         out
     }

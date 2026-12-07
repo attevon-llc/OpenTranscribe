@@ -115,6 +115,17 @@ def object_prefixes(scope: ErasureScope, captured: Captured) -> list[str]:
     return list(dict.fromkeys(captured.file_dirs))
 
 
+def live_archive_prefixes(captured: Captured) -> list[str]:
+    """``live/<file uuid>/`` of each erased file: where the live engine writes its archive.
+
+    It is outside ``user_<uid>/file_<fid>/`` (the engine has no user or file id), so neither the
+    per-file directories nor the account prefix reach it. A held file is not in ``file_uuids``.
+    """
+    from app.services.live.archive_keys import archive_prefix
+
+    return [archive_prefix(u) for u in captured.file_uuids]
+
+
 def avatar_prefixes(scope: ErasureScope, captured: Captured) -> list[str]:
     """``avatars/<uid>/`` for an account erasure when no surviving profile's avatar is under it.
 
@@ -176,6 +187,6 @@ def multipart_targets(
     it selects.
     """
     whole: list[tuple[str, Callable[[str], bool] | None]] = [
-        (p, None) for p in object_prefixes(scope, captured)
+        (p, None) for p in (*object_prefixes(scope, captured), *live_archive_prefixes(captured))
     ]
     return whole + [(s.prefix, s.selects) for s in residue_sweeps(scope, captured)]

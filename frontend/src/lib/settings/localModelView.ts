@@ -6,8 +6,10 @@
  * server's text.
  */
 import type {
+  CatalogProfile,
   LanguageSupport,
   ModelFamily,
+  RecommendedTask,
   LocalModelDownloadState,
   LocalModelEntry,
 } from '$lib/api/localModels';
@@ -32,6 +34,10 @@ export const LOCAL_MODEL_ERROR_CODES = [
   'model_download_unavailable',
   'gpu_worker_not_found',
   'local_asr_unavailable',
+  'licence_not_accepted',
+  'licence_version_changed',
+  'licence_not_acknowledged',
+  'model_not_offered_in_profile',
 ] as const;
 
 const FALLBACK_CODE = 'download_failed';
@@ -98,12 +104,31 @@ export const FAMILY_KEYS: Record<ModelFamily, string> = {
   parakeet: 'settings.localModels.family.parakeet',
 };
 
+/** Literal keys (no key is built from a variable: `keyMaps.test.ts`). */
+export const RECOMMENDED_KEYS: Record<RecommendedTask, string> = {
+  speed: 'settings.localModels.recommended.speed',
+  multilingual: 'settings.localModels.recommended.multilingual',
+  translation: 'settings.localModels.recommended.translation',
+  light_gpu: 'settings.localModels.recommended.light_gpu',
+  cpu: 'settings.localModels.recommended.cpu',
+};
+
+/** Literal keys (no key is built from a variable: `keyMaps.test.ts`). */
+export const PROFILE_KEYS: Record<CatalogProfile, string> = {
+  self_hosted: 'settings.localModels.profile.self_hosted',
+  hosted: 'settings.localModels.profile.hosted',
+};
+
 export interface RowView {
   status: RowStatus;
   /** 0-100 while downloading with a known size, else null (indeterminate bar). */
   percent: number | null;
   inFlight: boolean;
   showDownload: boolean;
+  /** Non-commercial weights: Download asks for the licence to be acknowledged first. */
+  acknowledgeBeforeDownload: boolean;
+  /** The licence is not accepted yet: the row offers "Review licence" instead of Download. */
+  showReviewLicence: boolean;
   downloadDisabled: boolean;
   showCancel: boolean;
   showActivate: boolean;
@@ -116,6 +141,15 @@ function restingStatus(entry: LocalModelEntry): RowStatus {
   if (entry.is_active) return 'active';
   if (entry.downloaded) return 'downloaded';
   return entry.partial ? 'partial' : 'notDownloaded';
+}
+
+/** Whether the licence must be accepted first, and what the row then offers instead of Download. */
+function licenceGate(entry: LocalModelEntry, inFlight: boolean) {
+  const needs = entry.licence_acceptance_required && !entry.licence_accepted;
+  return {
+    showDownload: !entry.downloaded && !inFlight && !needs,
+    showReviewLicence: needs && !entry.downloaded,
+  };
 }
 
 export function rowView(
@@ -132,7 +166,8 @@ export function rowView(
     status: inFlight ? (download!.status as RowStatus) : restingStatus(entry),
     percent: inFlight ? download!.percent ?? null : null,
     inFlight,
-    showDownload: !entry.downloaded && !inFlight,
+    ...licenceGate(entry, inFlight),
+    acknowledgeBeforeDownload: entry.restricted,
     downloadDisabled: anyActive || !cacheWritable,
     showCancel: inFlight,
     // Only a Whisper model can be the Python worker's pinned model; Parakeet is the engine's.

@@ -127,6 +127,16 @@ export default defineConfig(({ mode }) => {
           changeOrigin: false,
           rewrite: (path) => path,
         },
+        // Live transcription socket (issue #69): `/engine/<engine id>/v1/live` is the engine's own
+        // WebSocket, as in nginx. The dev stack runs one engine, so the id is dropped and every
+        // such path goes to it. Same Host/Origin rules as `/api/ws`: the engine checks the
+        // browser's real Origin against its allow-list, so neither is rewritten.
+        '/engine': {
+          target: 'http://ot-engine:8710',
+          ws: true,
+          changeOrigin: false,
+          rewrite: (path) => path.replace(/^\/engine\/[a-z0-9-]+/, ''),
+        },
         // MinIO proxy for presigned URLs (secure media streaming)
         // Use VITE_MINIO_URL env var for remote dev (e.g., Mac -> Linux server)
         // Default: http://minio:9000 (Docker internal, works when frontend runs in Docker)

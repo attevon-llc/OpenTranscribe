@@ -1,0 +1,60 @@
+[package]
+name = "ot-engine-live"
+description = "Live sessions: the /v1/live wire protocol, live token check, sequence slots, the PCM ring and the session loop, and the seams the live ASR, diarization, voiceprint and archive parts plug into."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ot-diart.workspace = true
+ot-engine-assemble.workspace = true
+ot-engine-asr.workspace = true
+ot-engine-audio.workspace = true
+ot-engine-core.workspace = true
+ot-engine-vad.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+axum = { workspace = true, features = ["tokio", "http1", "ws", "query"] }
+futures-util = { workspace = true, features = ["sink"] }
+jsonwebtoken.workspace = true
+ndarray.workspace = true
+object_store.workspace = true
+redis.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+uuid.workspace = true
+base64 = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
+
+[features]
+# `testing`: live-token keys from fixed seeds and an in-memory `jti` store, for the tests of this
+# crate and of the server.
+test-support = ["dep:base64", "dep:ed25519-dalek"]
+
+[dev-dependencies]
+# Turns on `test-support` for this crate's own tests (Cargo unifies a package's dev-dependency
+# features into its test builds), as ot-engine-gpu does.
+ot-engine-live = { path = ".", features = ["test-support"] }
+ot-engine-asr = { workspace = true, features = ["test-fakes"] }
+# The oracle the host selection of the voiceprint index is tested against (a dev-dependency: the
+# layering map does not let this crate depend on ot-engine-gpu).
+ot-engine-gpu.workspace = true
+ot-engine-vad = { workspace = true, features = ["test-fakes"] }
+base64.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time", "test-util", "net"] }
+tokio-tungstenite.workspace = true
+uuid = { workspace = true, features = ["v4"] }

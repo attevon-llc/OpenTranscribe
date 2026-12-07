@@ -236,6 +236,7 @@ pub fn load(
         // speakrs' segmentation runs its primary batch of 32 windows (`PRIMARY_BATCH_SIZE`,
         // src/inference/segmentation.rs in 0.8.1); M1 checks the resulting estimate with nsys.
         batch_windows: 32,
+        window_samples: seg.window_samples(),
     };
     let config = PipelineConfig::for_mode(mode);
     let mut backend = SpeakrsBackend {

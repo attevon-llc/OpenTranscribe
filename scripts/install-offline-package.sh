@@ -338,6 +338,33 @@ install_files() {
     print_success "Files installed"
 }
 
+# A set the package bundles under its own licence (a manifest entry with an [acceptance] table,
+# plan D15) is not loadable until THIS host's operator accepted the licence: the package builder's
+# acceptance is never carried over (build-offline-package.sh drops models/engine/licences/). The
+# engine image shows the licence from the bundled file, so this needs no network. On a terminal
+# the operator types `accept`; unattended, only OT_ACCEPT_LICENCES=<licence id>@<12 hex> counts.
+accept_engine_licences() {
+    local image="${OT_ENGINE_IMAGE:-}" name token state tty=() flag=()
+    [ -n "$image" ] ||
+        image="$(docker images --format '{{.Repository}}:{{.Tag}}' | grep 'opentranscribe-engine:' | head -n1)"
+    [ -n "$image" ] || return 0
+    local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
+        -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")
+    [ -t 0 ] && [ -t 1 ] && tty=(-it)
+    while IFS=$'\t' read -r name token state present; do
+        [ "$state" = pending ] && [ "$present" = present ] || continue
+        flag=()
+        [[ ",${OT_ACCEPT_LICENCES:-}," == *",$token,"* ]] && flag=(--accept-licence "$token")
+        if "${run[@]}" ${tty[@]+"${tty[@]}"} "$image" models accept --set "$name" --method setup-script \
+            ${flag[@]+"${flag[@]}"}; then
+            print_info "Recorded the licence acceptance for engine set $name"
+        else
+            print_warning "Engine set $name stays unavailable: its licence was not accepted."
+            print_warning "Accept later: docker run --rm -it -v <install dir>/models/engine:/models/engine $image models accept --set $name"
+        fi
+    done < <("${run[@]}" "$image" models list --gated)
+}
+
 install_models() {
     print_header "Installing AI Models"
 
@@ -377,6 +404,8 @@ install_models() {
         print_warning "This package carries no verified engine models (models/engine/engine-provision.json)."
         print_warning "The engine will NOT become ready and no media can be processed until they are added."
     fi
+
+    accept_engine_licences
 
     if [ -d "$model_dir/password-blocklist" ]; then
         print_info "Copying breached-password list..."

@@ -53,6 +53,8 @@ from app.engine_client.request_builder import build_job_request
 from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
+from app.services.local_models.catalog_profile import require_offered
+from app.services.local_models.licence_acceptance import require_accepted
 from app.services.transcription_defaults import get_deployment_verbatim_fillers
 from app.transcription.boundary_resolver import BoundarySmoothingConfig
 from app.transcription.engine.audio_loader import cleanup_shared_volume_wav
@@ -107,6 +109,11 @@ def _job_inputs(
         owner_uuid = str(db.query(User.uuid).filter(User.id == ctx.user_id).scalar())
         verbatim_fillers = get_deployment_verbatim_fillers(db)
         smoothing = BoundarySmoothingConfig.from_db_env(db)
+        model_name = preprocess_context.get("whisper_model") or snapshot.get("model_name")
+        chosen = local_asr_catalog.find(model_name) if model_name else None
+        if chosen is not None:
+            require_offered(chosen, db)
+            require_accepted(db, chosen)
         return EngineJobInputs(
             job_id=ctx.task_id,
             file_ref=ctx.file_uuid,
@@ -115,9 +122,7 @@ def _job_inputs(
             key=str(media.storage_path),
             snapshot=snapshot,
             family=route.family,
-            model=engine_model_id(
-                route.family, preprocess_context.get("whisper_model") or snapshot.get("model_name")
-            ),
+            model=engine_model_id(route.family, model_name),
             allow_reroute=not route.explicit_model,
             audio_stream_index=media.audio_stream_index,
             declared_duration_s=float(media.duration) if media.duration else None,

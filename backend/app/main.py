@@ -60,6 +60,7 @@ from app.middleware.upload_limit import UploadBodyLimitMiddleware
 from app.services.hold_guard import HoldRefusedError
 from app.startup.maintenance import _apply_derived_cache_policy
 from app.startup.maintenance import _clear_stale_task_state
+from app.startup.maintenance import _import_model_licence_acceptances
 from app.startup.maintenance import _run_availability_reconcile
 from app.startup.maintenance import _run_imohash_recompute
 from app.startup.maintenance import _run_one_time_embedding_normalization
@@ -240,6 +241,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     imohash_recompute_task = asyncio.create_task(_run_imohash_recompute())
     tag_tenant_repair = asyncio.create_task(_run_tag_tenant_repair())
     voiceprint_upgrade_detect = asyncio.create_task(_run_voiceprint_upgrade_detect())
+    licence_import = asyncio.create_task(run_in_threadpool(_import_model_licence_acceptances))
 
     yield
 
@@ -261,6 +263,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
         imohash_recompute_task,
         tag_tenant_repair,
         voiceprint_upgrade_detect,
+        licence_import,
     ]:
         if not task.done():
             task.cancel()

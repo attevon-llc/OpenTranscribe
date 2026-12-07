@@ -56,6 +56,20 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   whose repo is complete in the hub cache: 400 `unknown_local_model` / 400 `local_model_not_pinnable`
   (Parakeet is served by the engine, not the Python worker) / 409 `local_model_not_downloaded`.
   A model already configured outside the catalog keeps loading; it just cannot be newly selected.
+- **Licence, recommendation and profile (L2-L).** Each entry also carries `commercial_use`,
+  `licence_id`/`licence_url` and `recommended_for` (tasks `speed`, `multilingual`, `translation`,
+  `light_gpu`, `cpu`; exactly one pick per task, never a restricted model: the dataclass refuses
+  both at construction). `offered_models(profile)` is the one filter: `self_hosted` offers
+  everything, `hosted` only commercially usable models with word times. The profile is
+  `services/local_models/catalog_profile.py` (cloud edition = hosted; else `asr.model_catalog_profile`,
+  default `self_hosted`, an unreadable value fails closed to hosted). Every surface that lists,
+  downloads, selects or runs a model calls `offered_models`/`require_offered` (403
+  `model_not_offered_in_profile`); `test_offered_models_call_sites.py` fails when one stops. A
+  restricted model's download also needs `acknowledged_licence_id` (400 `licence_not_acknowledged`,
+  `licence_acknowledgement.py`); a manifest-pinned licence needs the recorded acceptance
+  (`licence_acceptance.require_accepted`, 409 `licence_not_accepted`). The docs licence table is
+  generated (`scripts/generate-pipeline-docs.py`). Not done: the engine registry's own refusal
+  under the hosted profile (`[catalog] profile` in the engine TOML).
 - **The engine's descriptors are generated from the catalog**: `scripts/generate-engine-model-catalog.py
   --write` writes `engine/config/models.gen.json` (schema `ot-engine-models/v1`); the
   `engine-model-catalog-drift` hook runs `--check`, which also fails when a catalog `repo_id` or

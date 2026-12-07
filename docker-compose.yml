@@ -295,6 +295,11 @@ services:
       # `./opentranscribe.sh download-models password-blocklist`. Read-only: only the
       # downloader writes it. Absent or empty is fine - the check is then skipped.
       - ${MODEL_CACHE_DIR:-./models}/password-blocklist:/app/models/password-blocklist:ro
+      # The engine's model-licence acceptance record (D15): the setup scripts append to it, the
+      # admin UI appends to it (POST /admin/local-models/licence-acceptances), the startup import
+      # reads it. Only this directory of the engine's models root, read-write. It is created by
+      # the setup and download scripts (a missing source would be created root-owned by Docker).
+      - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}/licences:/model-licences
       # Shared scratch for cross-worker preprocessed-WAV handoff
       - pipeline_scratch:/scratch/opentranscribe
       # DATA_DIR (issue #870): the GDPR erasure journal
@@ -322,11 +327,14 @@ services:
       - "${BACKEND_BIND_HOST:-127.0.0.1}:${BACKEND_PORT:-5174}:8080"
     secrets:
       - ot_engine_internal_secret
+      - ot_live_token_key
     environment:
       # The engine (ot-engine below), the only processing path: its URL and the internal
       # secret file. engine_client.client.engine_registered() reads the secret path.
       - OT_ENGINE_URL=http://ot-engine:8710
       - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+      # The private key that signs live-session tokens. API only: no worker and no engine mounts it.
+      - OT_LIVE_TOKEN_KEY_FILE=/run/secrets/ot_live_token_key
       # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
       # per-switch evidence). A self-hosted install must not report to anyone on its own.
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
@@ -1029,6 +1037,57 @@ services:
       redis:
         condition: service_healthy
 
+  # The engine's control calls into the API during a live session (issue #69): Heartbeat and
+  # SessionEnded over gRPC, port 8720, on the compose network only (no `ports:`, nothing outside
+  # the stack can reach it). The backend image, its own process, so a slow database never sits in
+  # the API's request path. Every call needs the internal secret and a live token the API signed
+  # (backend/app/internal_rpc/CLAUDE.md). It holds the live token key to verify tokens offline.
+  internal-rpc:
+    restart: always
+    env_file:
+      - path: .env
+        required: false
+    security_opt:
+      - no-new-privileges:true
+    command: python -m app.internal_rpc
+    secrets:
+      - ot_engine_internal_secret
+      - ot_live_token_key
+    environment:
+      - OT_ENGINE_URL=http://ot-engine:8710
+      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
+      - OT_LIVE_TOKEN_KEY_FILE=/run/secrets/ot_live_token_key
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - MINIO_HOST=minio
+      - MINIO_PORT=9000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - OPENSEARCH_HOST=opensearch
+      - OPENSEARCH_PORT=9200
+      - TEMP_DIR=/app/temp
+      # One pooled connection per database thread (server.DB_THREADS), so a call never waits for
+      # a connection; tests/unit/test_db_connection_budget.py counts it against max_connections.
+      - DB_POOL_SIZE=4
+      - DB_MAX_OVERFLOW=0
+      - PYANNOTE_METRICS_ENABLED=${PYANNOTE_METRICS_ENABLED:-false}
+      - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
+      - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
+    healthcheck:
+      # The gRPC port accepts a connection. (A gRPC health service needs grpcio-health-checking,
+      # which is not a pinned dependency; a TCP connect is what the engine's own client needs.)
+      test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 8720), 3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
   # The v0.8.0 Rust engine: the ONLY media and ML processing path (owner decision 2026-12-06).
   # Every default stack runs it; there is no flag to turn it off and no Python fallback. A stack
   # whose engine is missing or not ready fails its jobs visibly.
@@ -1092,6 +1151,9 @@ services:
       - OT_ENGINE__CPU__PROFILE=${OT_ENGINE_CPU_PROFILE:-server}
       - OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true
       - OT_ENGINE__DECODE__ALLOWED_HOSTS=["minio:9000"]
+      # Live sessions burn each token id and hear revocations on the stack's Redis, which has a
+      # password whenever REDIS_PASSWORD is set; the same URL shape as CELERY_BROKER_URL.
+      - OT_ENGINE__LIVE__REDIS_URL=redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
     volumes:
       # The workers' handoff WAVs, at the identical absolute path they write them at. Read-only:
       # the engine has no reason to write or unlink a worker's in-flight file.
@@ -1101,6 +1163,9 @@ services:
       # segments, capped by playback.cache_max_gib and wiped at every engine start.
       - playback_cache:/scratch/playback
       - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine
+      # The PUBLIC halves of the live token key (<kid>.pub.pem), read-only: the engine verifies a
+      # live token offline and re-reads the directory every 60 s. The private key is never here.
+      - ${OT_LIVE_PUBLIC_KEYS_DIR:-./secrets/live-keys}:/run/live-keys:ro
     secrets:
       - ot_engine_internal_secret
     healthcheck:
@@ -1274,6 +1339,11 @@ secrets:
   # OT_ENGINE_SECRET_FILE at its own copy under .fresh/<name>/engine/.
   ot_engine_internal_secret:
     file: ${OT_ENGINE_SECRET_FILE:-./secrets/ot_engine_internal_secret}
+  # The live-session token's private key (scripts/lib/live_keys.sh creates it beside the engine
+  # secret and exports OT_LIVE_KEY_FILE). A launcher that does not create it mounts /dev/null: the
+  # key then fails to load and live sessions answer 503, everything else starts.
+  ot_live_token_key:
+    file: ${OT_LIVE_KEY_FILE:-/dev/null}
 
 networks:
   default:

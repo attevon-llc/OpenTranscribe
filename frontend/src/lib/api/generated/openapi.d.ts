@@ -1513,6 +1513,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/local-models/licence-acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Model Licence
+         * @description Record that this administrator accepted the model's current licence version.
+         *
+         *     The line goes into the engine's own record file first (the engine reads that file, so this is
+         *     what makes the model loadable), then into the database. The body must carry the version the
+         *     administrator was shown: a licence that changed in between is refused, never accepted blind.
+         */
+        post: operations["accept_model_licence_api_admin_local_models_licence_acceptances_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/locked-accounts": {
         parameters: {
             query?: never;
@@ -1628,8 +1652,9 @@ export interface paths {
          * Start Pre Render Backfill
          * @description Queue a stored render of every existing video that needs one (admin only).
          *
-         *     The pass runs in the background at maintenance priority and is safe to run again: a file with a
-         *     stored render is skipped.
+         *     The pass runs in the background at maintenance priority and is safe to run again: a file whose
+         *     stored render was made for the current settings is skipped; one made for another height or
+         *     route is rendered again.
          */
         post: operations["start_pre_render_backfill_api_admin_playback_pre_render_post"];
         delete?: never;
@@ -2184,6 +2209,9 @@ export interface paths {
         /**
          * Update Playback Settings
          * @description Change how undecodable media plays; an omitted field keeps its value (admin only).
+         *
+         *     Under ``pre_render``, a change that makes stored renders stale (height, transcode) queues
+         *     their re-render.
          */
         put: operations["update_playback_settings_api_admin_settings_playback_put"];
         post?: never;
@@ -6765,7 +6793,7 @@ export interface paths {
          *       progress and the final presigned URL.
          *
          *     A reader whose redaction policy masks audio is handed the masked copy (AAC in M4A or MP4)
-         *     whatever recording mode they chose; the burned-in subtitle export is 409 for them.
+         *     whatever recording mode they chose; their burned-in subtitle export is rendered over it.
          */
         post: operations["prepare_download_api_files__file_uuid__prepare_download_post"];
         delete?: never;
@@ -7583,6 +7611,110 @@ export interface paths {
         get: operations["get_legal_document_api_legal_documents__key__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/engines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Engines
+         * @description The engine selector's catalog: what is installed, how fast, how many slots are free.
+         */
+        get: operations["list_engines_api_live_engines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Session
+         * @description Start a live session and return the token and address of the engine's socket.
+         */
+        post: operations["create_session_api_live_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/sessions/{session_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Session
+         * @description Where the caller's session stands.
+         */
+        get: operations["get_session_api_live_sessions__session_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/sessions/{session_uuid}/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recover Session
+         * @description End a session the engine could not finish, with the browser's backup recording.
+         *
+         *     The backup is stored as the file's recording, the engine's archive is discarded, and the
+         *     batch pass starts. 404 for a session that is not the caller's, 409 when it has nothing to
+         *     recover (not opened yet) or already has its own recording.
+         */
+        post: operations["recover_session_api_live_sessions__session_uuid__recover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live/sessions/{session_uuid}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reissue Token
+         * @description A fresh token for a session that has not opened yet.
+         */
+        post: operations["reissue_token_api_live_sessions__session_uuid__token_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14575,6 +14707,11 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** Body_recover_session_api_live_sessions__session_uuid__recover_post */
+        Body_recover_session_api_live_sessions__session_uuid__recover_post: {
+            /** File */
+            file: string;
+        };
         /** Body_start_rebuild_api_search_rebuild_post */
         Body_start_rebuild_api_search_rebuild_post: {
             /** Model Name */
@@ -17835,6 +17972,29 @@ export interface components {
             version: string;
         };
         /**
+         * LicenceAcceptanceRequest
+         * @description Accept the current licence of one catalog model (the admin acknowledges its version).
+         */
+        LicenceAcceptanceRequest: {
+            /**
+             * Licence Version
+             * @description The version the administrator was shown; refused when it is no longer current.
+             */
+            licence_version: string;
+            /** Model Id */
+            model_id: string;
+        };
+        /**
+         * LicenceAcceptanceResponse
+         * @description The acceptance is on record.
+         */
+        LicenceAcceptanceResponse: {
+            /** Licence Version */
+            licence_version: string;
+            /** Model Id */
+            model_id: string;
+        };
+        /**
          * LinkExternalIdentityRequest
          * @description Deliberately link an existing account to an external identity (P1.3).
          *
@@ -17896,6 +18056,137 @@ export interface components {
             uuid: string;
         };
         /**
+         * LiveEngineInfo
+         * @description One row of the engine selector.
+         */
+        LiveEngineInfo: {
+            /** Capacity Free */
+            capacity_free: number;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "nvidia_streaming" | "parakeet" | "whisper";
+            /** Installed */
+            installed: boolean;
+            /** Languages */
+            languages: string[];
+            /**
+             * Latency Class
+             * @enum {string}
+             */
+            latency_class: "low" | "medium" | "high";
+            /** Licence Accepted */
+            licence_accepted: boolean;
+        };
+        /**
+         * LiveSessionCreate
+         * @description Start a live session.
+         */
+        LiveSessionCreate: {
+            /** Collection Uuids */
+            collection_uuids?: string[];
+            /**
+             * Engine
+             * @default auto
+             * @enum {string}
+             */
+            engine: "auto" | "nvidia_streaming" | "parakeet" | "whisper";
+            /**
+             * Language
+             * @default auto
+             */
+            language: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * Voiceprint Consent
+             * @default unset
+             * @enum {string}
+             */
+            voiceprint_consent: "granted" | "declined" | "unset";
+        };
+        /**
+         * LiveSessionCreated
+         * @description Everything the browser needs to open the socket and render the session.
+         */
+        LiveSessionCreated: {
+            /**
+             * Captions
+             * @enum {string}
+             */
+            captions: "live" | "after_session";
+            /** Engine Id */
+            engine_id: string;
+            /** Engines Available */
+            engines_available: ("nvidia_streaming" | "parakeet" | "whisper")[];
+            /**
+             * File Uuid
+             * Format: uuid
+             */
+            file_uuid: string;
+            /**
+             * Identity Display
+             * @enum {string}
+             */
+            identity_display: "name_unconfirmed" | "suggestion_only";
+            /** Max Duration S */
+            max_duration_s: number;
+            /**
+             * Session Uuid
+             * Format: uuid
+             */
+            session_uuid: string;
+            /**
+             * Subprotocol
+             * @default ot-live.v1
+             * @constant
+             */
+            subprotocol: "ot-live.v1";
+            /** Token */
+            token: string;
+            /**
+             * Token Expires At
+             * Format: date-time
+             */
+            token_expires_at: string;
+            /** Ws Url */
+            ws_url: string;
+        };
+        /**
+         * LiveSessionStatus
+         * @description Where a session stands.
+         */
+        LiveSessionStatus: {
+            /** Duration S */
+            duration_s: number | null;
+            /** End Reason */
+            end_reason: string | null;
+            /**
+             * File Uuid
+             * Format: uuid
+             */
+            file_uuid: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "minted" | "open" | "ending" | "ended" | "abandoned" | "recovered";
+        };
+        /**
+         * LiveTokenResponse
+         * @description A live token and when it stops being accepted for a new connection.
+         */
+        LiveTokenResponse: {
+            /** Token */
+            token: string;
+            /**
+             * Token Expires At
+             * Format: date-time
+             */
+            token_expires_at: string;
+        };
+        /**
          * LocalEndpointStatus
          * @description One row of the fixed local-endpoint discovery table (issue #644).
          *
@@ -17947,12 +18238,23 @@ export interface components {
             free_bytes: number;
             /** Models */
             models: components["schemas"]["LocalModelEntry"][];
+            /**
+             * Profile
+             * @description The deployment's catalog profile; the list holds only models it offers.
+             * @enum {string}
+             */
+            profile: "self_hosted" | "hosted";
         };
         /**
          * LocalModelDownloadRequest
          * @description Start downloading one catalog model.
          */
         LocalModelDownloadRequest: {
+            /**
+             * Acknowledged Licence Id
+             * @description Required for a restricted (non-commercial) model: its licence id, echoed back to show the administrator was shown the licence.
+             */
+            acknowledged_licence_id?: string | null;
             /** Model Id */
             model_id: string;
         };
@@ -17992,6 +18294,8 @@ export interface components {
         LocalModelEntry: {
             /** Approx Bytes */
             approx_bytes: number;
+            /** Commercial Use */
+            commercial_use: boolean;
             /** Display Name */
             display_name: string;
             /** Downloaded */
@@ -18020,8 +18324,25 @@ export interface components {
              * @enum {string}
              */
             language_support: "multilingual" | "english_only" | "english_optimized";
+            /**
+             * Licence Acceptance Required
+             * @description The operator must accept the licence before the model is offered or loaded.
+             */
+            licence_acceptance_required: boolean;
+            /**
+             * Licence Accepted
+             * @description The current licence version has an acceptance on record (true when none is required).
+             */
+            licence_accepted: boolean;
             /** Licence Id */
             licence_id: string;
+            /** Licence Url */
+            licence_url: string;
+            /**
+             * Licence Version
+             * @description sha256 of the licence file the acceptance must name.
+             */
+            licence_version?: string | null;
             /**
              * Partial
              * @description A download was interrupted and left partial files.
@@ -18029,8 +18350,18 @@ export interface components {
             partial: boolean;
             /** Present Bytes */
             present_bytes: number;
+            /**
+             * Recommended For
+             * @description The tasks this model is the recommended pick for.
+             */
+            recommended_for: string[];
             /** Repo Id */
             repo_id: string;
+            /**
+             * Restricted
+             * @description Non-commercial weights: the download needs the licence acknowledged.
+             */
+            restricted: boolean;
             /** Supports Translation */
             supports_translation: boolean;
             /**
@@ -28188,6 +28519,39 @@ export interface operations {
             };
         };
     };
+    accept_model_licence_api_admin_local_models_licence_acceptances_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenceAcceptanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenceAcceptanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     admin_list_locked_accounts_api_admin_locked_accounts_get: {
         parameters: {
             query?: {
@@ -36851,6 +37215,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LegalDocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_engines_api_live_engines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveEngineInfo"][];
+                };
+            };
+        };
+    };
+    create_session_api_live_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSessionCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_api_live_sessions__session_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSessionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recover_session_api_live_sessions__session_uuid__recover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_recover_session_api_live_sessions__session_uuid__recover_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSessionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reissue_token_api_live_sessions__session_uuid__token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveTokenResponse"];
                 };
             };
             /** @description Validation Error */

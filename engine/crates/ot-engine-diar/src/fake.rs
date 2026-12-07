@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use crate::backend::{DiarBackend, DiarCapabilities, Finisher};
 use crate::error::DiarError;
+use crate::live::{LOCAL_SPEAKERS, LocalActivity, MaskedItem};
 use crate::result::{RawCentroid, RawDiarization, RawTurn, map_result};
 use crate::types::{
     DiarInput, DiarOptions, DiarTimings, Diarization, EMBEDDING_DIM, SpeakerLabel, Vector,
@@ -22,6 +23,10 @@ pub struct FakeLog {
     pub infer_calls: Mutex<Vec<Vec<String>>>,
     /// `embed` calls, with the window count of each call.
     pub embed_calls: Mutex<Vec<usize>>,
+    /// `segment` calls, with the window count of each call.
+    pub segment_calls: Mutex<Vec<usize>>,
+    /// `embed_masked` calls, with the item count of each call.
+    pub masked_calls: Mutex<Vec<usize>>,
     /// Everything that happened, in order: `infer:<ids>`, `embed:<windows>`,
     /// `finish_start:<id>`, `finish_end:<id>`.
     pub events: Mutex<Vec<String>>,
@@ -55,6 +60,52 @@ impl FakeLog {
     pub fn embeds(&self) -> Vec<usize> {
         lock(&self.embed_calls).clone()
     }
+
+    /// The `segment` call sizes so far.
+    #[must_use]
+    pub fn segments(&self) -> Vec<usize> {
+        lock(&self.segment_calls).clone()
+    }
+
+    /// The `embed_masked` call sizes so far.
+    #[must_use]
+    pub fn masked(&self) -> Vec<usize> {
+        lock(&self.masked_calls).clone()
+    }
+}
+
+/// Frames of one fake segmentation window (segmentation-3.0's count for 10 s).
+pub const FAKE_FRAMES: usize = 589;
+
+/// The fake's voice code: a sample of `voice(k)` belongs to local speaker `k - 1` (1..=3) and 0
+/// is silence, so a test scripts who speaks when through the audio itself.
+#[must_use]
+pub fn voice(k: u8) -> f32 {
+    f32::from(k) * 0.1
+}
+
+/// The voice a sample carries (0 for silence or anything else).
+fn voice_of(sample: f32) -> usize {
+    let k = (sample * 10.0).round();
+    if (1.0..=LOCAL_SPEAKERS as f32).contains(&k) {
+        k as usize
+    } else {
+        0
+    }
+}
+
+/// The voice that holds most samples of frame `f` of `window` (0 when silent).
+fn frame_voice(window: &[f32], f: usize) -> usize {
+    let len = window.len();
+    let span = &window[f * len / FAKE_FRAMES..(f + 1) * len / FAKE_FRAMES];
+    let mut counts = [0_usize; LOCAL_SPEAKERS + 1];
+    for &x in span {
+        counts[voice_of(x)] += 1;
+    }
+    (1..=LOCAL_SPEAKERS)
+        .max_by_key(|&k| (counts[k], std::cmp::Reverse(k)))
+        .filter(|&k| counts[k] > 0)
+        .unwrap_or(0)
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -110,6 +161,7 @@ impl FakeBackend {
                 min_embed_samples: 400,
                 step_samples: 16_000,
                 batch_windows: 32,
+                window_samples: 160_000,
             },
             script,
             log,
@@ -175,6 +227,53 @@ impl DiarBackend for FakeBackend {
                 let mut v = [0.0_f32; EMBEDDING_DIM];
                 let axis = (w.first().copied().unwrap_or(0.0).abs() as usize) % EMBEDDING_DIM;
                 v[axis] = 1.0;
+                Ok(v)
+            })
+            .collect()
+    }
+
+    /// Frame `f` is active for the voice most of its samples carry.
+    fn segment(&mut self, windows: &[&[f32]]) -> Vec<Result<LocalActivity, DiarError>> {
+        self.log.event(format!("segment:{}", windows.len()));
+        lock(&self.log.segment_calls).push(windows.len());
+        windows
+            .iter()
+            .map(|w| {
+                let mut values = vec![0.0; FAKE_FRAMES * LOCAL_SPEAKERS];
+                for f in 0..FAKE_FRAMES {
+                    let k = frame_voice(w, f);
+                    if k > 0 {
+                        values[f * LOCAL_SPEAKERS + k - 1] = 1.0;
+                    }
+                }
+                LocalActivity::new(FAKE_FRAMES, LOCAL_SPEAKERS, values)
+            })
+            .collect()
+    }
+
+    /// The embedding of voice `k` is the unit vector on axis `k`, whatever the mask covers.
+    fn embed_masked(
+        &mut self,
+        windows: &[&[f32]],
+        items: &[MaskedItem],
+    ) -> Vec<Result<Vector, DiarError>> {
+        self.log.event(format!("embed_masked:{}", items.len()));
+        lock(&self.log.masked_calls).push(items.len());
+        items
+            .iter()
+            .map(|item| {
+                let w = windows
+                    .get(item.window)
+                    .ok_or_else(|| DiarError::InvalidInput("no such window".into()))?;
+                let mut weight = [0.0_f32; LOCAL_SPEAKERS + 1];
+                for (f, m) in item.mask.iter().enumerate() {
+                    weight[frame_voice(w, f)] += m;
+                }
+                let k = (1..=LOCAL_SPEAKERS)
+                    .max_by(|&a, &b| weight[a].total_cmp(&weight[b]))
+                    .unwrap_or(1);
+                let mut v = [0.0_f32; EMBEDDING_DIM];
+                v[k] = 1.0;
                 Ok(v)
             })
             .collect()

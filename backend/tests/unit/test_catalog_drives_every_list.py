@@ -10,10 +10,20 @@ from __future__ import annotations
 from typing import Any
 from typing import cast
 
+import pytest
+
 from app.api.endpoints import local_models
 from app.core import local_asr_catalog as catalog
 from app.schemas.processing_request import VALID_LOCAL_ASR_MODELS
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
+
+
+@pytest.fixture(autouse=True)
+def _self_hosted_profile(monkeypatch):
+    """The profile is read from the database; these tests are about the model rules."""
+    from app.services.local_models import catalog_profile
+
+    monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "self_hosted")
 
 
 def test_the_catalog_lists_both_families():
@@ -54,7 +64,6 @@ def test_the_model_library_lists_the_catalog_ids(monkeypatch, hf_cache):
 
 
 def test_a_parakeet_model_cannot_be_the_pinned_python_worker_model():
-    import pytest
     from fastapi import HTTPException
 
     from app.api.endpoints import asr_local_model

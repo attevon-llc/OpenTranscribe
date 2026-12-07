@@ -38,6 +38,22 @@ CC-BY-4.0 requires attribution, not open-sourcing of code that merely uses the m
 does not otherwise affect the AGPL-3.0 license under which OpenTranscribe's own source
 code is distributed.
 
+Third-party model attribution: speech recognition (CC-BY-4.0, MIT)
+--------------------------------------------------------------------
+
+The local transcription models an administrator can download are listed with their licences in
+the Local Transcription Models documentation page, generated from the model catalog.
+
+- NVIDIA Parakeet TDT 0.6B v2 and v3 (parakeet-tdt-0.6b-v2, parakeet-tdt-0.6b-v3), Copyright
+  NVIDIA Corporation, released under the Creative Commons Attribution 4.0 International
+  license (CC-BY-4.0): https://creativecommons.org/licenses/by/4.0/
+  (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3). The files OpenTranscribe downloads are
+  the safetensors builds published at avencera/parakeet-tdt-0.6b-v3-cuda and -v2-cuda.
+- OpenAI Whisper weights (tiny to large-v3 and the turbo build), MIT license.
+- CrisperWhisper (nyrahealth/faster_CrisperWhisper) is CC-BY-NC-4.0, non-commercial use only. It is
+  never bundled: an administrator of a self-hosted deployment may download it after
+  acknowledging the licence, and a hosted deployment does not offer it.
+
 Third-party software attribution (Apache-2.0)
 -----------------------------------------------
 
@@ -69,6 +85,40 @@ Third-party software attribution (Apache-2.0)
   the Apache License, Version 2.0 (text above). Changes: weights read from the ONNX file with
   `prost` instead of scriptrs' safetensors format, no `unsafe` AVX path, single-threaded encoder.
   The Silero VAD model itself (https://github.com/snakers4/silero-vad) is MIT-licensed.
+
+- Silero VAD `VADIterator` — https://github.com/snakers4/silero-vad (`src/silero_vad/utils_vad.py`,
+  commit 446da2ad95fc). The engine's shared endpointer
+  (`engine/crates/ot-engine-vad/src/endpoint/vad_iter.rs`) is a port of it, Copyright (c)
+  2020-present Silero Team, MIT license. No changes to the algorithm; it reads probabilities the
+  engine already computed instead of calling a model.
+
+- sherpa-onnx endpoint rules — https://github.com/k2-fsa/sherpa-onnx (`sherpa-onnx/csrc/endpoint.cc`
+  and `endpoint.h`, commit f9313978dfe3). The engine's endpoint rules
+  (`engine/crates/ot-engine-vad/src/endpoint/rules.rs`) are a port of them, Copyright 2022
+  Pingfeng Luo, 2022-2023 Xiaomi Corporation, licensed under the Apache License, Version 2.0
+  (text above). Changes: thresholds are parameters, and "contains non-silence" is supplied by the
+  caller instead of derived from decoder blank frames.
+
+- diart — https://github.com/juanmc2005/diart. The engine's online speaker diarization
+  (`engine/crates/ot-diart/`) is a port of diart's `blocks/clustering.py`, `mapping.py`,
+  `blocks/aggregation.py`, `blocks/utils.py` (`Binarize`) and the loop of `blocks/diarization.py`
+  at commit 392d53a1b0cd67701ecc20b683bb10614df2f7fc, Copyright (c) 2021 Universite Paris-Saclay,
+  Copyright (c) 2021 CNRS, licensed under the MIT License:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+  and associated documentation files (the "Software"), to deal in the Software without
+  restriction, including without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions: The above copyright notice
+  and this permission notice shall be included in all copies or substantial portions of the
+  Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+  INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+  PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR
+  ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+  ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE. Changes: Rust, integer assignment costs instead of scipy's float solver, only the
+  Hamming strategy; the deviations are listed in the crate's module documentation. The
+  segmentation and embedding models are not diart's (speakrs').
 
 Models loaded by the native engine (`opentranscribe-engine`)
 -----------------------------------------------------------

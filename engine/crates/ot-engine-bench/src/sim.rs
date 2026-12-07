@@ -1,0 +1,240 @@
+//! Playing a plan: one task per session, paced by [`crate::client`], every line they log handed
+//! to the sinks (the `ot-live-run/v1` file, the lag histograms of the load generator).
+//!
+//! `ot-live-sim run` and `ot-engine-bench load run` both play sessions through [`play_plan`];
+//! neither has a pacer or a session loop of its own.
+
+use std::time::Duration;
+
+use tokio::sync::mpsc;
+
+use crate::client::{Audio, Config, RunClock, run_session};
+use crate::mint;
+use crate::report::{Line, Recorder, SCHEMA};
+use crate::schedule::{Plan, SessionPlan};
+
+/// The log queue: a slow sink slows the writer task, not the pacers (they `send` and a full
+/// queue only delays the one task that is behind).
+const LOG_QUEUE: usize = 8192;
+
+/// Where a session's URL and token come from.
+#[derive(Clone)]
+pub enum Source {
+    /// A token signed with a test key, for the engine at `ws_url`.
+    Local {
+        /// The signing key (the engine holds the public half).
+        key: ed25519_dalek::SigningKey,
+        /// `ws://host:port/v1/live` of the engine.
+        ws_url: String,
+    },
+    /// A session opened through the application's API.
+    Api {
+        /// Application URL.
+        api_url: String,
+        /// The `Cookie` header value of a logged-in test user.
+        cookie: String,
+    },
+}
+
+/// How sessions get their URL and token.
+#[derive(Clone)]
+pub struct Minter {
+    /// The source.
+    pub source: Source,
+    /// Language requested.
+    pub language: String,
+}
+
+impl Minter {
+    /// `(ws url, token)` for one session.
+    ///
+    /// # Errors
+    ///
+    /// A message when the API refuses or cannot be reached.
+    pub async fn mint(&self, s: &SessionPlan) -> Result<(String, String), String> {
+        match &self.source {
+            Source::Local { key, ws_url } => {
+                let sid = format!("sim-{}", s.index);
+                let token =
+                    mint::mint_local(key, &sid, &s.engine, &self.language, mint::now_unix_s());
+                Ok((ws_url.clone(), token))
+            }
+            Source::Api { api_url, cookie } => {
+                let made = mint::mint_api(api_url, cookie, &self.language, &s.engine)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                Ok((made.ws_url, made.token))
+            }
+        }
+    }
+}
+
+/// What a run plays and how.
+#[derive(Debug, Clone, Copy)]
+pub struct Options {
+    /// Frame length, milliseconds.
+    pub frame_ms: u32,
+    /// Play only this many seconds of each session (smoke runs, bounded load runs).
+    pub max_seconds: Option<f64>,
+}
+
+/// Receives every line the sessions log, in arrival order, on one task.
+pub trait LineSink: Send {
+    /// One line.
+    ///
+    /// # Errors
+    ///
+    /// A sink that cannot take lines any more; the writer stops feeding it.
+    fn accept(&mut self, line: &Line) -> std::io::Result<()>;
+
+    /// Called once after the last line, with the run's end time (µs since its zero).
+    ///
+    /// # Errors
+    ///
+    /// The sink's I/O error.
+    fn finish(&mut self, _end_us: u64) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The `ot-live-run/v1` file of [`crate::report`]: the header first, the end line last.
+pub struct RunLog<W: std::io::Write + Send> {
+    recorder: Recorder<W>,
+}
+
+impl RunLog<std::io::BufWriter<std::fs::File>> {
+    /// Creates `path` and writes the run header for `plan`.
+    ///
+    /// # Errors
+    ///
+    /// A message naming the file that could not be created or written.
+    pub fn create(path: &std::path::Path, plan: &Plan, clock: RunClock) -> Result<Self, String> {
+        let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut recorder = Recorder::new(std::io::BufWriter::new(file));
+        recorder
+            .write(&Line::Run {
+                schema: SCHEMA,
+                started_unix_us: clock.started_unix_us,
+                plan: serde_json::to_value(plan).map_err(|e| e.to_string())?,
+            })
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(Self { recorder })
+    }
+}
+
+impl<W: std::io::Write + Send> LineSink for RunLog<W> {
+    fn accept(&mut self, line: &Line) -> std::io::Result<()> {
+        self.recorder.write(line)
+    }
+
+    fn finish(&mut self, end_us: u64) -> std::io::Result<()> {
+        self.recorder.write(&Line::End { us: end_us })?;
+        self.recorder.flush()
+    }
+}
+
+async fn session(
+    s: SessionPlan,
+    minter: Minter,
+    run: (RunClock, mpsc::Sender<Line>),
+    opts: Options,
+) -> Result<(), String> {
+    tokio::time::sleep(Duration::from_secs_f64(s.start_delay_s)).await;
+    let audio =
+        Audio::from_wav(&s.audio, s.audio_offset_s, opts.max_seconds).map_err(|e| e.to_string())?;
+    let (ws_url, token) = minter.mint(&s).await?;
+    let cfg = Config {
+        session: s.index,
+        ws_url,
+        token,
+        language: minter.language,
+        engine: s.engine,
+        frame_ms: opts.frame_ms,
+    };
+    run_session(&cfg, &audio, run.0, run.1)
+        .await
+        .map(|_| ())
+        .map_err(|e| format!("session {}: {e}", s.index))
+}
+
+/// What went wrong in a run.
+#[derive(Debug, Default, PartialEq, Eq, thiserror::Error)]
+#[error("{}", self.message())]
+pub struct PlayError {
+    /// One message per session that failed.
+    pub sessions: Vec<String>,
+    /// One message per sink that broke.
+    pub sinks: Vec<String>,
+}
+
+impl PlayError {
+    fn message(&self) -> String {
+        let mut parts = Vec::new();
+        if !self.sessions.is_empty() {
+            parts.push(format!(
+                "{} session(s) failed: {}",
+                self.sessions.len(),
+                self.sessions.join("; ")
+            ));
+        }
+        parts.extend(self.sinks.iter().cloned());
+        parts.join("; ")
+    }
+}
+
+/// Plays every session of `plan` in real time. Every line goes to every sink; a sink that fails
+/// is dropped, the others keep their lines.
+///
+/// # Errors
+///
+/// [`PlayError`] naming the sessions that failed and the sinks that broke, after all of them
+/// finished.
+pub async fn play_plan(
+    plan: Plan,
+    minter: &Minter,
+    opts: Options,
+    clock: RunClock,
+    mut sinks: Vec<Box<dyn LineSink>>,
+) -> Result<(), PlayError> {
+    let (tx, mut rx) = mpsc::channel::<Line>(LOG_QUEUE);
+    let writer = tokio::task::spawn_blocking(move || {
+        let mut errors = Vec::new();
+        while let Some(line) = rx.blocking_recv() {
+            sinks.retain_mut(|sink| match sink.accept(&line) {
+                Ok(()) => true,
+                Err(e) => {
+                    errors.push(format!("log: {e}"));
+                    false
+                }
+            });
+        }
+        for sink in &mut sinks {
+            if let Err(e) = sink.finish(clock.us()) {
+                errors.push(format!("log: {e}"));
+            }
+        }
+        errors
+    });
+    let mut sessions = tokio::task::JoinSet::new();
+    for s in plan.sessions {
+        sessions.spawn(session(s, minter.clone(), (clock, tx.clone()), opts));
+    }
+    drop(tx);
+    let mut error = PlayError::default();
+    while let Some(done) = sessions.join_next().await {
+        match done {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => error.sessions.push(e),
+            Err(e) => error.sessions.push(e.to_string()),
+        }
+    }
+    match writer.await {
+        Ok(errors) => error.sinks = errors,
+        Err(e) => error.sinks.push(e.to_string()),
+    }
+    if error == PlayError::default() {
+        Ok(())
+    } else {
+        Err(error)
+    }
+}

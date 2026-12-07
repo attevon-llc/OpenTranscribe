@@ -194,6 +194,10 @@ engine/
     ot-engine-align     word timing by wav2vec2 CTC forced alignment: chunks, targets,
                         the torchaudio Viterbi port, the aligner over ot-encoder
                         (docs/design/v080_alignment_flag_plan.md)            (RF-AL)
+    ot-engine-live      live sessions: /v1/live protocol and schema, live token,
+                        sequence slots, PCM ring, session loop, the seams the
+                        live ASR, diarization, voiceprint and archive parts
+                        plug into (docs/design/v080_opt_wave4_plan.md §3.7)  (W4 L4-A)
     ot-engine-server    binary `ot-engine`: tonic services, axum routes,
                         auth, health, CLI                                    (L1-C; L1-E, L1-K add)
     ot-ptx-sm75 / -sm80 / -sm120   generated kernel artifact crates          (L1-G)
@@ -215,6 +219,11 @@ engine/
     ot-cpu              CPU compute layer: f32 GEMM (matrixmultiply through ndarray) and the
                         thread pool sized by the [cpu] budget; knows no model; CUDA-banned
                         (full-pipeline plan RF-E6, FD-3)                          (RF-E6)
+    ot-engine-bench     the load harness: paced simulated /v1/live streams, the run log,
+                        scripted fake servers (live and batch); the load generator
+                        (`load`: batch over gRPC plus live, seeded, latency report);
+                        the profile tuner (`tune`) and its cell runner (`cell`);
+                        depends only on ot-engine-config and ot-engine-proto    (L4-J, L5-A, L5-D)
     ot-spacy-nn         spaCy en_core_web_sm thinc layers, tagger, parser and NER
                         transition systems on the CPU; no internal deps, no CUDA (RF-S2)
     ot-spacy            spaCy en_core_web_sm 3.8.0 on the CPU: package reader, string ids,
@@ -253,6 +262,13 @@ engine/
   and, behind its `native` feature, on `ot-whisper` (the engine adapter, LN-D).
   `ot-engine-assemble` depends on no internal crate (Wave 2 plan §2.2).
   `ot-engine-align` depends on `ot-encoder` only (the CTC model's host and CUDA paths; RF-AL).
+- `ot-engine-live` depends on `ot-engine-core` (the live metric families), on `ot-engine-asr`
+  (the `AsrBackend` trait the re-decode adapters submit live windows through; no backend
+  feature), on `ot-engine-audio` (`PcmRead`), on `ot-engine-vad` (the shared endpointer), on
+  `ot-diart` (online clustering, pure) and on `ot-engine-assemble` (the batch overlap rule that
+  gives a live word its speaker) only: the server turns `[live]` into its settings, and the
+  engine → API `LiveControl` calls are a trait there, implemented over the generated client in
+  `ot-engine-server` (Wave 4 plan §4.3). `tests/layering.rs` (`LIVE_DEPS`) holds the edges.
 - Only `ot-engine-server` depends on `ot-engine-proto` and wires concrete types together.
 - `ot-whisper` depends on no internal crate except its own kernel artifact crates
   `ot-whisper-ptx-sm75|sm80`; the engine adapter lives in `ot-engine-asr` (WN-10, WN-11).

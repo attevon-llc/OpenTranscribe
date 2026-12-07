@@ -64,6 +64,11 @@ pub const FEATURES: &[&str] = &[
     "jobs.external_transcript",
     "jobs.forget",
     "jobs.gender",
+    // A live ASR engine kind this engine can open sessions on (slots configured and the engine
+    // loaded); the API offers only advertised kinds.
+    "live.nvidia_streaming",
+    "live.parakeet",
+    "live.whisper",
     "media.align",
     "media.audio_export",
     "media.probe",

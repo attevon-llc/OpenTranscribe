@@ -31,6 +31,8 @@ from app.core.config import settings
 from app.db.base import get_db
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
 from app.services.local_models import cache as local_model_cache
+from app.services.local_models import catalog_profile
+from app.services.local_models import licence_acceptance
 from app.services.system_setting_queries import find_system_setting
 from app.utils.client_ip import known_client_ip
 from app.utils.lite_mode import refuse_on_lite
@@ -140,6 +142,8 @@ def set_active_local_model(
                 "message": "This model is not in the list of supported local models.",
             },
         )
+    catalog_profile.require_offered(entry, db)
+    licence_acceptance.require_accepted(db, entry)
     # Only a Whisper model can be the active local model; Parakeet is chosen by ASR family.
     if entry.family != "whisper":
         raise HTTPException(

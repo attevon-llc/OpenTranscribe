@@ -2,6 +2,8 @@
 //! accepts them without blocking, and hands results back on a bounded [`WindowSink`].
 
 use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+use std::time::Instant;
 
 use ot_engine_audio::spool::PcmRead;
 use ot_engine_core::JobCtx;
@@ -95,6 +97,46 @@ impl WindowStream {
     pub fn blocking_recv(&mut self) -> Option<WindowOutcome> {
         self.rx.blocking_recv()
     }
+
+    /// As [`blocking_recv`](Self::blocking_recv), but gives up at `deadline`.
+    ///
+    /// A backend that never answers (a stuck model call) would otherwise hold the calling thread
+    /// for good. The wait is `Receiver::poll_recv` driven by a waker that unparks this thread,
+    /// the pattern `std::task::Wake` documents for a minimal executor, so it needs no runtime.
+    ///
+    /// # Errors
+    ///
+    /// [`DeadlineElapsed`] when nothing arrived by `deadline` and the channel is still open.
+    pub fn blocking_recv_until(
+        &mut self,
+        deadline: Instant,
+    ) -> Result<Option<WindowOutcome>, DeadlineElapsed> {
+        let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
+        let mut cx = Context::from_waker(&waker);
+        loop {
+            if let Poll::Ready(outcome) = self.rx.poll_recv(&mut cx) {
+                return Ok(outcome);
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(DeadlineElapsed);
+            }
+            std::thread::park_timeout(left);
+        }
+    }
+}
+
+/// [`WindowStream::blocking_recv_until`] reached its deadline with the channel still open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("no window outcome before the deadline")]
+pub struct DeadlineElapsed;
+
+struct Unpark(std::thread::Thread);
+
+impl Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
 }
 
 /// Windows to run and where their results go: one `submit` call's work.
@@ -181,9 +223,14 @@ pub trait WindowPlanner: Send {
 pub trait LanguageIdentifier: Send + Sync {
     /// Scores for each probe, in descending probability.
     ///
+    /// The call blocks, so it must return by `ctx.deadline` (with an error when the model has
+    /// not answered by then), and work for a cancelled `ctx` is not started: a live window's
+    /// identification relies on both, as a decode relies on its stream's deadline.
+    ///
     /// # Errors
     ///
-    /// As [`AsrBackend::submit`], and [`AsrError::Backend`] when the model call fails.
+    /// As [`AsrBackend::submit`] ([`AsrError::Cancelled`] for a cancelled job), and
+    /// [`AsrError::Backend`] when the model call fails or does not answer by the deadline.
     fn detect(
         &self,
         ctx: &JobCtx,

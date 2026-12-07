@@ -47,6 +47,11 @@ authority. See `backend/app/db/CLAUDE.md`.
   Written in one batch by `services/pipeline_stage_record_service` from the Redis buffer
   `core/stage_records`; the waterfall is `pipeline_timing_queries.stage_waterfall_page`
   (keyset on `(started_at, id)`). The realtime factor is computed in the query, never stored.
+- `model_licence_acceptance.py` — `ModelLicenceAcceptance` (v481, D15): one imported line of the
+  engine's `<models>/engine/licences/acceptances.jsonl`. Which models need acceptance and which
+  licence version is current is the manifest's (`[sets.<name>.acceptance]`); SQL only in
+  `services/local_models/licence_acceptance_queries.py`. `accepted_by_user_uuid` is a surrogate id
+  with no FK: deleting an account must not delete the evidence of a licence acceptance.
 - `voiceprint_upgrade.py` — `VoiceprintUpgradeRun`, `VoiceprintUpgradeItem`, `SpeakerIdentityReview`
   (`v479`, Wave E): the durable state of the v3/v4 to community-1 voiceprint upgrade. At most one
   open run (partial unique index). Every statement over them is in
@@ -54,6 +59,10 @@ authority. See `backend/app/db/CLAUDE.md`.
   are `services/voiceprint_upgrade/vocab.py`. `confidence` and `quality` are **raw cosine**.
   `SpeakerProfile.voice_state` (`ok` | `needs_sample`) is written only by
   `profile_embedding_service.update_profile_embedding`.
+- `live_session.py` — `LiveSession`, `LiveSessionCheckpoint` (`v480`, issue #69): one row per live
+  transcription session, one `media_file` per session (`media_file.live`). `state` is the lifecycle
+  of `docs/design/v080_opt_wave4_plan.md` 3.1 (`STATES`; the row, not the token's `exp`, says whether
+  a session is alive). All SQL is `services/live/session_queries.py`.
 - `organization.py`, `usage_event.py` — cloud-edition seam tables; empty in self-host.
   Authorization reads `OrganizationMembership`, never the token's org claim alone.
 - `chat.py` — `ChatProject`, `ChatConversation`, `ChatMessage`. `ChatConversation.project_id`

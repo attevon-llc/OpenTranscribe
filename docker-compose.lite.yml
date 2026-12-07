@@ -61,6 +61,11 @@ services:
     environment:
       - DEPLOYMENT_MODE=lite
 
+  internal-rpc:
+    image: ${BACKEND_LITE_IMAGE:-davidamacey/opentranscribe-backend-lite:${OT_IMAGE_TAG:-latest}}
+    environment:
+      - DEPLOYMENT_MODE=lite
+
   celery-embedding-worker:
     image: ${BACKEND_LITE_IMAGE:-davidamacey/opentranscribe-backend-lite:${OT_IMAGE_TAG:-latest}}
     environment:

@@ -321,3 +321,51 @@ fn a_whisper_model_that_no_budget_can_hold_is_refused_when_the_request_is_read()
     assert!(whisper.submitted().is_empty());
     Ok(())
 }
+
+/// Live sessions re-decode on the models batch jobs run on: installing a recogniser gives the
+/// live part its Whisper model and its default Parakeet model, each under its own family, so a
+/// Parakeet session has a decoder to start.
+#[test]
+fn installing_a_recogniser_gives_live_sessions_whisper_and_the_default_parakeet() -> Res {
+    let rig = rig(&[("en", 0.9)])?;
+    let mut components = crate::routes::Components::default();
+    crate::asr::install(
+        &mut components,
+        crate::asr::AsrWiring {
+            recogniser: Arc::new(rig.recogniser),
+            model: "whisper-large-v3-turbo@test".into(),
+            ingest: None,
+            sizes: crate::diar::PipelineSizes {
+                head: 1,
+                decode_diar: 1,
+                diar_post: 1,
+                diar_workers: 1,
+                embed_workers: 1,
+                ingest_workers: 1,
+            },
+            align: crate::align::Alignment::default(),
+        },
+    );
+    let live: Vec<(ot_engine_asr::Family, String)> = components
+        .live_asr
+        .iter()
+        .map(|s| {
+            let d = s.backend.descriptor();
+            (d.family, d.engine_id.clone())
+        })
+        .collect();
+    assert_eq!(
+        live,
+        [
+            (
+                ot_engine_asr::Family::Whisper,
+                "whisper-large-v3-turbo".to_owned()
+            ),
+            (
+                ot_engine_asr::Family::Parakeet,
+                "parakeet-tdt-0_6b-v3".to_owned()
+            ),
+        ]
+    );
+    Ok(())
+}

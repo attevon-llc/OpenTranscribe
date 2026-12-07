@@ -22,18 +22,18 @@ is added ``NOT VALID`` and validated, which on an all-NULL column scans once and
 cursor, which the primary key serves, so no index is added.
 
 Revision ID: v482_add_media_playback_profile
-Revises: v479_add_voiceprint_upgrade
+Revises: v481_add_model_licence_acceptance
 Create Date: 2026-12-06
 
-Numbering: chained after v479 on a lane (v480 and v481 belong to the live-sessions and
-model-licence lanes); the coordinator re-chains it at merge (``backend/alembic/CLAUDE.md``).
+Numbering: written after v479 on a lane and re-chained after v481 (live sessions, then model
+licence acceptance) when the live track merged.
 """
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "v482_add_media_playback_profile"
-down_revision = "v479_add_voiceprint_upgrade"
+down_revision = "v481_add_model_licence_acceptance"
 branch_labels = None
 depends_on = None
 

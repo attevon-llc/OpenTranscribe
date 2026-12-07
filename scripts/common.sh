@@ -300,7 +300,7 @@ fix_model_cache_permissions() {
   # dockerd creates it **root-owned**, and the container user (appuser) then cannot write it.
   # The ownership loop below only repairs directories that exist, so creating them is what
   # lets the repair reach them.
-  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
+  mkdir -p "$MODEL_CACHE_DIR/huggingface" "$MODEL_CACHE_DIR/nltk_data" "$MODEL_CACHE_DIR/opensearch-synonyms" "$MODEL_CACHE_DIR/engine" "$MODEL_CACHE_DIR/engine/licences" "$MODEL_CACHE_DIR/password-blocklist" 2>/dev/null
 
   # Check ownership of parent AND all subdirectories (subdirs may be root-owned
   # even if the parent is correctly owned by UID 1000)

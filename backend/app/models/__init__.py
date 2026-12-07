@@ -28,6 +28,8 @@ from .hidden_media import UserHiddenMedia
 from .invitation import EmailVerificationToken
 from .invitation import UserInvitation
 from .legal_acceptance import LegalAcceptance
+from .live_session import LiveSession
+from .live_session import LiveSessionCheckpoint
 from .llm_token_budget import LLMTokenBudget
 from .media import Analytics
 from .media import Comment
@@ -35,6 +37,7 @@ from .media import FileStatus
 from .media import MediaFile
 from .media import Task
 from .media import TranscriptSegment
+from .model_licence_acceptance import ModelLicenceAcceptance
 from .organization import Organization
 from .organization import OrganizationMembership
 from .organization_policy import OrganizationPolicy
@@ -141,7 +144,10 @@ __all__ = [
     "UploadBatch",
     "FilePipelineTiming",
     "PipelineStageRecord",
+    "LiveSession",
+    "LiveSessionCheckpoint",
     "VoiceprintUpgradeRun",
+    "ModelLicenceAcceptance",
     "VoiceprintUpgradeItem",
     "SpeakerIdentityReview",
     "FileFacts",

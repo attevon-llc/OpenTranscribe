@@ -12,6 +12,7 @@ pub mod class;
 pub mod dag;
 pub mod error;
 pub mod job;
+pub mod live_metrics;
 mod metric_labels;
 pub mod metrics;
 pub mod queue;

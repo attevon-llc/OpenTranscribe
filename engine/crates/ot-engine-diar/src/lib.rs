@@ -19,6 +19,7 @@ pub mod gender;
 pub mod gender_model;
 pub mod h2d;
 pub mod lease_watch;
+pub mod live;
 #[cfg(feature = "backend")]
 pub mod load;
 pub mod result;
@@ -31,6 +32,7 @@ pub mod types;
 pub use backend::{DiarBackend, DiarCapabilities, Finisher, HostPcm};
 pub use error::DiarError;
 pub use gender::{GenderClassifier, GenderError, GenderPolicy, SpeakerGender};
+pub use live::{LocalActivity, MaskedItem};
 pub use runner::{DiarRequest, Runner, RunnerConfig, RunnerHandle};
 pub use stage::{
     DiarDone, DiarJob, DiarizationStage, EmbedDone, EmbedItemResult, EmbedItemSpec, EmbedJob,

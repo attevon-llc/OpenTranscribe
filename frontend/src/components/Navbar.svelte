@@ -30,6 +30,7 @@
 
   // Import i18n
   import { t } from '$stores/locale';
+  import { liveAvailable, loadLiveAvailability } from '$stores/liveAvailability';
   import { prefetchSpeakersData } from '$lib/prefetch';
 
   // Capability gating (chat surface)
@@ -125,6 +126,7 @@
   $: currentPath = $pageStore.url.pathname;
   $: isGalleryActive = currentPath === '/' || (currentPath as string) === '';
   $: isSpeakersActive = currentPath === '/speakers' || currentPath.startsWith('/speakers/');
+  $: isLiveActive = currentPath === '/live' || currentPath.startsWith('/live/');
   $: isChatActive = currentPath.startsWith('/chat');
   $: isSearchActive = currentPath.startsWith('/search');
   // Fail-open like every capability gate: hiding the link is cosmetic, the
@@ -315,6 +317,7 @@
   // Setup and cleanup event listeners
   onMount(() => {
     document.addEventListener('click', handleClickOutside);
+    void loadLiveAvailability();
 
     // Cloud edition: prime the usage/billing stores so the navbar badge +
     // upgrade CTA render. Best-effort — failures leave the badge hidden.
@@ -416,6 +419,25 @@
         </svg>
         <span class="nav-label">{$t('nav.speakers')}</span>
       </a>
+
+      <!-- Live transcription starts a session (refused under a support grant) and needs an installed engine. -->
+      {#if $liveAvailable}
+      <a
+        href={resolve('/live')}
+        title={$t('live.nav.label')}
+        class="nav-link"
+        class:active={isLiveActive}
+        aria-current={isLiveActive ? 'page' : undefined}
+        data-testid="nav-live"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a4 4 0 0 0-4 4v7a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+        </svg>
+        <span class="nav-label">{$t('live.nav.label')}</span>
+      </a>
+      {/if}
       {/if}
 
       <!-- Notifications button -->

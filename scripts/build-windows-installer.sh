@@ -250,6 +250,8 @@ download_models() {
         exit 1
     fi
     cp -r "${model_cache}/engine"/. "${PACKAGE_DIR}/models/engine/"
+    # The builder's licence acceptances are not the installing operator's (plan D15).
+    rm -rf "${PACKAGE_DIR}/models/engine/licences"
     print_info "  Copied verified engine models"
 
     if [ -d "${model_cache}/nltk_data" ] && [ "$(ls -A "${model_cache}/nltk_data" 2>/dev/null)" ]; then

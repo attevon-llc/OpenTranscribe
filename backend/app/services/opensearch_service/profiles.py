@@ -12,6 +12,7 @@ from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.embedding_models import get_speaker_index_v5
+from app.services.live import voiceprint_events
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
@@ -85,6 +86,9 @@ def store_profile_embedding_v4(
         logger.info(
             f"Stored v4 profile {profile_uuid} ({profile_name}) embedding "
             f"with {speaker_count} speakers"
+        )
+        voiceprint_events.publish_profile_upsert(
+            str(profile_uuid), user_id=user_id, organization_id=organization_id
         )
         return True
 
@@ -322,6 +326,9 @@ def store_profile_embedding(
         logger.info(
             f"Stored profile {profile_uuid} ({profile_name}) embedding in OpenSearch with {speaker_count} speakers"
         )
+        voiceprint_events.publish_profile_upsert(
+            str(profile_uuid), user_id=user_id, organization_id=organization_id
+        )
         return True
 
     except OpenSearchException as e:
@@ -349,6 +356,8 @@ def remove_profile_embedding(profile_uuid: str) -> bool:
 
     doc_id = f"profile_{profile_uuid}"
     success = False
+    #: The document is gone, or was never there: engines must drop the profile either way.
+    gone = True
     try:
         _client.opensearch_client.delete(index=get_speaker_index(), id=doc_id)
         logger.info(f"Removed profile {profile_uuid} embedding from main index")
@@ -358,6 +367,7 @@ def remove_profile_embedding(profile_uuid: str) -> bool:
         success = True
     except CLUSTER_UNAVAILABLE_ERRORS as e:
         logger.warning(f"Error removing profile {profile_uuid} embedding from main index: {e}")
+        gone = False
 
     # Also clean the v4 staging index. Best-effort by design: the staging index
     # is rebuilt by the migration task, so a stale doc there is self-correcting
@@ -372,6 +382,8 @@ def remove_profile_embedding(profile_uuid: str) -> bool:
     except (OpenSearchUnavailableError, *CLUSTER_UNAVAILABLE_ERRORS) as e:
         logger.warning(f"Could not clean profile {profile_uuid} from the v4 staging index: {e}")
 
+    if gone:
+        voiceprint_events.publish_profile_deletes([str(profile_uuid)])
     return success
 
 

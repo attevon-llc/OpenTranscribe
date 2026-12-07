@@ -24,6 +24,7 @@ use prometheus_client::registry::Registry;
 
 use crate::admission::RejectReason;
 use crate::class::Class;
+use crate::live_metrics::LiveMetrics;
 use crate::stage::StageName;
 use crate::transfer::TransferKind;
 
@@ -158,6 +159,8 @@ pub struct EngineMetrics {
     pub playback_refusals: Family<PlaybackRefusalLabels, Counter>,
     /// `ot_engine_playback_gpu_fallbacks_total{reason}`.
     pub playback_gpu_fallbacks: Family<PlaybackFallbackLabels, Counter>,
+    /// The `ot_engine_live_*` families (Wave 4).
+    pub live: LiveMetrics,
 }
 
 impl EngineMetrics {
@@ -217,6 +220,7 @@ impl EngineMetrics {
             playback_cache_evictions: Counter::default(),
             playback_refusals: Family::default(),
             playback_gpu_fallbacks: Family::default(),
+            live: LiveMetrics::default(),
         }
     }
 
@@ -226,6 +230,7 @@ impl EngineMetrics {
         self.register_models(r);
         self.register_gpu(r);
         self.register_playback(r);
+        self.live.register(r);
         r.register(
             "config",
             "Active profile, config hash and engine version",
@@ -457,6 +462,7 @@ impl EngineMetrics {
 
     /// Creates the zero series of every small label space (module docs).
     fn prefill(&self) {
+        self.live.prefill();
         for &outcome in JobOutcome::ALL {
             drop(self.jobs.get_or_create(&OutcomeLabels { outcome }));
         }

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use crate::embed::WINDOW_SAMPLES;
 use crate::error::DiarError;
+use crate::live::{LocalActivity, MaskedItem};
 use crate::types::{DiarInput, DiarOptions, Diarization, Vector};
 
 /// A recording's samples on the host, 16 kHz mono f32: a mapped spool in production, a `Vec`
@@ -41,6 +42,9 @@ pub struct DiarCapabilities {
     pub step_samples: usize,
     /// Windows per upload batch.
     pub batch_windows: usize,
+    /// Samples of one segmentation window (speakrs' `SegmentationModel::window_samples`, 10 s
+    /// for segmentation-3.0); live diarization segments windows of exactly this length.
+    pub window_samples: usize,
 }
 
 /// The CPU half of diarization: clustering and reconstruction. It holds no model, so it runs on
@@ -69,6 +73,18 @@ pub trait DiarBackend: Send + 'static {
 
     /// One embedding per window (each already cut by the window rule); one result per window.
     fn embed(&mut self, windows: &[&[f32]]) -> Vec<Result<Vector, DiarError>>;
+
+    /// Live diarization: the local segmentation of each window (each [`DiarCapabilities`]
+    /// `window_samples` long); one result per window.
+    fn segment(&mut self, windows: &[&[f32]]) -> Vec<Result<LocalActivity, DiarError>>;
+
+    /// Live diarization: one embedding per masked local speaker of `windows`; one result per
+    /// item.
+    fn embed_masked(
+        &mut self,
+        windows: &[&[f32]],
+        items: &[MaskedItem],
+    ) -> Vec<Result<Vector, DiarError>>;
 
     /// The handle for the CPU half.
     fn finisher(&self) -> Arc<dyn Finisher<Self::Inference>>;

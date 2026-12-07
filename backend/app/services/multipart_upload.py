@@ -175,6 +175,26 @@ def abort_upload(object_name: str, upload_id: str) -> bool:
         return False
 
 
+def incomplete_upload_ids(object_name: str) -> list[str]:
+    """The ids of every unfinished multipart upload for exactly *object_name*.
+
+    Raises:
+        STORAGE_UNAVAILABLE_ERRORS: The listing could not be read (not "no uploads").
+    """
+    result = minio_client._list_multipart_uploads(_bucket(), prefix=object_name)
+    return [str(u.upload_id) for u in result.uploads or [] if u.object_name == object_name]
+
+
+def incomplete_upload_keys(prefix: str) -> list[str]:
+    """The object keys of the unfinished multipart uploads under *prefix* (one listing page).
+
+    Raises:
+        STORAGE_UNAVAILABLE_ERRORS: The listing could not be read (not "no uploads").
+    """
+    result = minio_client._list_multipart_uploads(_bucket(), prefix=prefix)
+    return [str(u.object_name) for u in result.uploads or []]
+
+
 def abort_uploads_for_object(object_name: str) -> int:
     """Abort every in-progress multipart upload for *object_name*.
 

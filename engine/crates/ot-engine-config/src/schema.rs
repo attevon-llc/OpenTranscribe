@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::resolvable::Resolvable;
 
+pub use crate::live_schema::*;
+
 /// The whole engine configuration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -44,6 +46,8 @@ pub struct EngineConfig {
     pub openai: OpenAiConfig,
     /// On-demand HLS playback: cache and session bounds.
     pub playback: PlaybackConfig,
+    /// Live sessions (Wave 4).
+    pub live: LiveConfig,
 }
 
 /// `POST /v1/audio/transcriptions` (the OpenAI-compatible facade).

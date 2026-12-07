@@ -29,7 +29,7 @@ use ot_encoder::span::{SpanBackend, SpanBatch, SpanScores};
 use ot_encoder::{EncoderError, span};
 use ot_engine_core::{AudioSeconds, Class, EngineError, FairnessKey, RejectReason};
 use ot_engine_gpu::batcher::{Batch, BatcherCore, Submission};
-use ot_engine_gpu::runner::{Gate, ModelRunner, RunnerHandle, SubmitError};
+use ot_engine_gpu::runner::{ModelRunner, RunnerHandle, SubmitError};
 use ot_engine_gpu::{
     Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry, ModelSpec, Residency,
     RunError, UnitError, WorkGuard,
@@ -154,7 +154,7 @@ impl EncoderPool {
         let runner = ModelRunner::spawn(
             id.clone(),
             core,
-            Arc::new(Gate::default()),
+            self.registry.live_gate(),
             Arc::clone(&self.clock),
             move |batch| execute(&ctx, batch),
         )

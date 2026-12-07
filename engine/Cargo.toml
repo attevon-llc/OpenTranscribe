@@ -17,6 +17,7 @@ members = [
   "crates/ot-engine-asr",
   "crates/ot-engine-assemble",
   "crates/ot-engine-align",
+  "crates/ot-engine-live",
   "crates/ot-engine-server",
   "crates/ot-whisper",
   "crates/ot-whisper-bench",
@@ -37,6 +38,8 @@ members = [
   "crates/ot-cluster",
   "crates/ot-cpu",
   "crates/ot-engine-playback",
+  "crates/ot-diart",
+  "crates/ot-engine-bench",
   "xtask",
 ]
 # `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
@@ -88,6 +91,8 @@ tempfile = "=3.27.0"
 cudakit = { version = "=0.3.0", default-features = false }
 # NVML, loaded at run time (libnvidia-ml.so.1); builds without a driver.
 nvml-wrapper = "=0.13.0"
+# Latency histograms of the load generator: https://docs.rs/hdrhistogram/7.6.0/hdrhistogram/
+hdrhistogram = { version = "=7.6.0", default-features = false }
 tokio = { version = "=1.54.1", default-features = false }
 tokio-util = { version = "=0.7.20", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
@@ -162,6 +167,31 @@ speakrs = { version = "=0.8.1", default-features = false }
 # Docs: https://docs.rs/scriptrs/0.5.1/scriptrs/struct.SchedulerConfig.html
 scriptrs = { version = "=0.5.1", default-features = false }
 base64 = "=0.22.1"
+# L4-I: the UTC timestamp of a licence acceptance. https://docs.rs/chrono/0.4.45/chrono/struct.DateTime.html
+# (`to_rfc3339_opts`); the `now` feature is `Utc::now()` without the time-zone database.
+chrono = { version = "=0.4.45", default-features = false, features = ["now"] }
+
+# L4-A: live sessions (docs/design/v080_opt_wave4_plan.md section 4).
+# schemars: the live protocol's JSON Schema from its serde types,
+# https://docs.rs/schemars/1.2.3/schemars/ (derive, `schema_for!`, serde attribute support).
+# jsonwebtoken: the live token (EdDSA, RFC 8037) with the pure-Rust `rust_crypto` backend,
+# https://docs.rs/jsonwebtoken/12.0.0/jsonwebtoken/ (`DecodingKey::from_ed_pem`, `Validation`).
+# redis: single-use `jti` (`SET NX EX`) and the `live_control` revocation channel,
+# https://docs.rs/redis/1.8.4/redis/ (aio `ConnectionManager`, `aio::PubSub`).
+# tokio-tungstenite: the WebSocket client of the live socket tests, the version axum 0.8.9's `ws`
+# feature already brings in, https://docs.rs/tokio-tungstenite/0.29.0.
+schemars = { version = "=1.2.3", default-features = false, features = ["derive", "std"] }
+jsonwebtoken = { version = "=12.0.0", default-features = false, features = ["use_pem", "rust_crypto"] }
+redis = { version = "=1.8.4", default-features = false, features = ["aio", "tokio-comp", "connection-manager"] }
+# ed25519-dalek: the live token tests derive their Ed25519 key pairs from fixed seeds (no key
+# files in the tree), the version jsonwebtoken's `rust_crypto` backend already uses,
+# https://docs.rs/ed25519-dalek/3.0.0/ed25519_dalek/struct.SigningKey.html#method.from_bytes.
+# L4-J's load harness signs its test token with a PKCS#8 key (`pem`),
+# https://docs.rs/ed25519-dalek/3.0.0/ed25519_dalek/ (RFC 8037).
+ed25519-dalek = { version = "=3.0.0", features = ["pem"] }
+# The live socket's WebSocket client (tests, and L4-J's load harness, which talks to the engine
+# over the internal network or localhost: `connect` is the client without TLS).
+tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["connect", "handshake"] }
 
 # RF-S2: spaCy's thinc models on the CPU. rmpv reads thinc's msgpack model files as dynamic
 # values. ndarray's `dot` runs matrixmultiply's BLIS-style sgemm (FMA kernel chosen at run
@@ -178,6 +208,11 @@ rayon = "=1.12.0"
 # brings in for its own AHC, so the lock file gains no new package. Nearest-neighbour chain, O(n^2).
 # Docs: https://docs.rs/kodama/0.3.0/kodama/fn.linkage.html ; https://docs.rs/kodama/0.3.0/kodama/struct.Dendrogram.html
 kodama = "=0.3.0"
+# L4-C1: the Hungarian algorithm behind diart's `linear_sum_assignment` (ot-diart), with integer
+# costs and no default features (it has none that matter). Rows must not exceed columns.
+# Docs: https://docs.rs/pathfinding/4.17.0/pathfinding/kuhn_munkres/fn.kuhn_munkres_min.html ;
+# https://docs.rs/pathfinding/4.17.0/pathfinding/matrix/struct.Matrix.html#method.from_vec
+pathfinding = { version = "=4.17.0", default-features = false }
 # RF-S1: the spaCy port (ot-spacy). Exact pins and the docs page each was read from.
 # spaCy's StringStore hash is MurmurHash64A, seed 1:
 # https://docs.rs/murmur2/0.1.0/murmur2/fn.murmur64a.html
@@ -245,6 +280,8 @@ ot-engine-text = { path = "crates/ot-engine-text" }
 ot-cluster = { path = "crates/ot-cluster" }
 ot-cpu = { path = "crates/ot-cpu" }
 ot-engine-playback = { path = "crates/ot-engine-playback" }
+ot-diart = { path = "crates/ot-diart" }
+ot-engine-live = { path = "crates/ot-engine-live" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

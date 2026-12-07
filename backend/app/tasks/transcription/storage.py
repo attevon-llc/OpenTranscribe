@@ -43,11 +43,17 @@ def save_transcript_segments(db: Session, file_id: int, segments: list[dict[str,
     existing_count = (
         db.query(TranscriptSegment).filter(TranscriptSegment.media_file_id == file_id).count()
     )
+    live_draft = None
     if existing_count > 0:
         logger.warning(
             f"Found {existing_count} existing segments for file {file_id}, "
             f"deleting before re-saving {len(segments)} new segments"
         )
+        # A live recording's draft is replaced by the batch result: what a person confirmed on
+        # the draft is read now and given to the batch speakers below (services/live).
+        from app.services.live.identity_carry import stash_live_draft
+
+        live_draft = stash_live_draft(db, file_id)
         db.query(TranscriptSegment).filter(TranscriptSegment.media_file_id == file_id).delete(
             synchronize_session=False
         )
@@ -106,6 +112,10 @@ def save_transcript_segments(db: Session, file_id: int, segments: list[dict[str,
     from app.services.speaker_correction_carryover import reapply_file_corrections
 
     reapply_file_corrections(db, file_id)
+    if live_draft is not None:
+        from app.services.live.identity_carry import carry_confirmed_identities
+
+        carry_confirmed_identities(db, file_id, live_draft)
     db.commit()
 
     elapsed = time.perf_counter() - start_time

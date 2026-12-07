@@ -518,3 +518,179 @@ fn a_playback_niceness_outside_the_unix_range_is_rejected() {
     assert!(err.contains("playback.nice"), "{err}");
     assert!(check_file(operator("[playback]\nnice = 0\n").path()).is_ok());
 }
+
+#[test]
+fn live_slots_without_a_key_directory_are_rejected() {
+    let f = operator("[live]\nmax_streams = 4\nkeys_dir = \"\"\n");
+    let err = check_file(f.path()).unwrap_err();
+    let issue = err
+        .issues()
+        .iter()
+        .find(|i| i.key_path == "live.keys_dir")
+        .unwrap_or_else(|| panic!("{err}"));
+    assert!(issue.layer.contains("operator file"), "{issue}");
+    // With no slot configured the same empty directory is fine: live is off.
+    check_file(operator("[live]\nkeys_dir = \"\"\n").path()).unwrap();
+    for (text, key) in [
+        (
+            "[live]\nmax_redecode_sessions = { parakeet = 2, whisper = 0 }\nengine_name = \"Engine_1\"\n",
+            "live.engine_name",
+        ),
+        (
+            "[live]\nmax_streams = 1\nallowed_origins = []\n",
+            "live.allowed_origins",
+        ),
+        ("[live]\nmax_streams = 1\nring_s = 1\n", "live.ring_s"),
+        (
+            "[live]\nmax_streams = 1\nstream_vram_mb = 0\n",
+            "live.stream_vram_mb",
+        ),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+}
+
+#[test]
+fn live_voiceprint_bounds_load_from_defaults_and_out_of_range_ones_are_rejected() {
+    let loaded = check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+    let vp = loaded.config.live.voiceprint;
+    assert_eq!(
+        (
+            vp.index_memory_mb,
+            vp.max_indexes,
+            vp.max_profiles_per_index
+        ),
+        (512, 256, 250_000)
+    );
+    assert_eq!(
+        (vp.revalidate_s, vp.call.attempts, vp.load.timeout_ms),
+        (60, 3, 60_000)
+    );
+    for (layer, key) in [
+        ("index_memory_mb = 0", "live.voiceprint.index_memory_mb"),
+        ("max_indexes = 0", "live.voiceprint.max_indexes"),
+        ("delete_log = 0", "live.voiceprint.delete_log"),
+        (
+            "max_profiles_per_index = 0",
+            "live.voiceprint.max_profiles_per_index",
+        ),
+        ("revalidate_s = 1", "live.voiceprint.revalidate_s"),
+        ("chunk_timeout_ms = 10", "live.voiceprint.chunk_timeout_ms"),
+        (
+            "call = { timeout_ms = 2000, attempts = 0, backoff_ms = 100 }",
+            "live.voiceprint.call.attempts",
+        ),
+        (
+            "load = { timeout_ms = 5, attempts = 3, backoff_ms = 500 }",
+            "live.voiceprint.load.timeout_ms",
+        ),
+        (
+            "load = { timeout_ms = 60000, attempts = 3, backoff_ms = 600000 }",
+            "live.voiceprint.load.backoff_ms",
+        ),
+    ] {
+        let f = operator(&format!(
+            "[live]\nmax_streams = 1\n[live.voiceprint]\n{layer}\n"
+        ));
+        let err = check_file(f.path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+}
+
+#[test]
+fn a_live_archive_endpoint_needs_its_bucket_and_credentials() {
+    let f = operator("[live]\nmax_streams = 1\n[live.archive]\nendpoint = \"http://minio:9000\"\n");
+    let err = check_file(f.path()).unwrap_err();
+    for key in [
+        "live.archive.bucket",
+        "live.archive.access_key_file",
+        "live.archive.secret_key_file",
+    ] {
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+    // No endpoint: the archive is off and nothing else is asked of it.
+    check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+}
+
+#[test]
+fn the_live_redecode_and_endpoint_constants_are_checked() {
+    for (text, key) in [
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\nhop_ms = 0\n",
+            "live.redecode.hop_ms",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\nwindow_deadline_ms = 10\n",
+            "live.redecode.window_deadline_ms",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\npreroll_s = -0.1\n",
+            "live.redecode.preroll_s",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.redecode]\nlanguage_lock_voiced_s = 0.0\n",
+            "live.redecode.language_lock_voiced_s",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.endpoint]\nthreshold = 0.3\n",
+            "live.endpoint.neg_threshold",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.endpoint]\nrule3_max_utterance_s = nan\n",
+            "live.endpoint.rule3_max_utterance_s",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.endpoint.redecode]\nrule2_silence_s = 0.0\n",
+            "live.endpoint.redecode.rule2_silence_s",
+        ),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+    // The shipped defaults are the references' constants and pass.
+    check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+}
+
+#[test]
+fn live_diar_settings_load_from_defaults_and_out_of_range_ones_are_rejected() {
+    let loaded = check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+    let d = loaded.config.live.diar;
+    assert_eq!((d.tick_ms, d.step_ms, d.latency_ms), (500, 500, 1_000));
+    assert_eq!(
+        (d.tau_active, d.rho_update, d.delta_new),
+        (0.507, 0.006, 1.057)
+    );
+    assert_eq!(d.max_speakers, 0, "no cap on speakers by default");
+    for (layer, key) in [
+        ("tick_ms = 5", "live.diar.tick_ms"),
+        ("step_ms = 50", "live.diar.step_ms"),
+        ("latency_ms = 250", "live.diar.latency_ms"),
+        ("latency_ms = 1250", "live.diar.latency_ms"),
+        ("latency_ms = 20000", "live.diar.latency_ms"),
+        ("tau_active = 0.0", "live.diar.tau_active"),
+        ("rho_update = 1.5", "live.diar.rho_update"),
+        ("delta_new = 2.5", "live.diar.delta_new"),
+        ("max_windows_per_tick = 0", "live.diar.max_windows_per_tick"),
+        ("call_deadline_ms = 10", "live.diar.call_deadline_ms"),
+    ] {
+        let f = operator(&format!("[live]\nmax_streams = 1\n[live.diar]\n{layer}\n"));
+        let err = check_file(f.path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+}

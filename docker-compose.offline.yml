@@ -98,6 +98,10 @@ services:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
 
+  internal-rpc:
+    image: davidamacey/opentranscribe-backend:latest
+    pull_policy: never
+
   celery-embedding-worker:
     image: davidamacey/opentranscribe-backend:latest
     pull_policy: never

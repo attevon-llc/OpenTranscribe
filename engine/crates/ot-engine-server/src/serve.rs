@@ -94,6 +94,7 @@ pub struct Bound {
     grpc_extra: tonic::service::Routes,
     secret: Secret,
     sampler: Option<Arc<NvmlSampler>>,
+    live: Option<crate::live::LiveMount>,
 }
 
 async fn listen(addr: SocketAddr) -> Result<TcpListener, ServeError> {
@@ -114,11 +115,7 @@ pub async fn bind(
 ) -> Result<Bound, ServeError> {
     let http_listener = listen(settings.http_bind).await?;
     let grpc_listener = listen(settings.grpc_bind).await?;
-    let metrics = Arc::new(EngineMetrics::new(ConfigInfo {
-        profile: settings.profile.clone(),
-        config_sha256: settings.config_sha256.clone(),
-        engine_version: env!("CARGO_PKG_VERSION").to_owned(),
-    }));
+    let metrics = Arc::new(EngineMetrics::new(config_info(&settings)));
     let readiness = Readiness::new();
     let admission = Admission::new(
         settings.admission,
@@ -137,6 +134,7 @@ pub async fn bind(
     };
     register(&ctx, &mut components).map_err(ServeError::Register)?;
     crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;
+    let live = mount_live(&settings, &metrics, &secret, &admission, &mut components);
     let Components {
         job_pipeline,
         features,
@@ -153,10 +151,15 @@ pub async fn bind(
         card,
         roles,
         media: _,
+        // Taken or borrowed by `mount_live` above.
+        live_asr: _,
+        live_jti: _,
+        speaker_model: _,
+        live_diar: _,
     } = components;
     let sampler = nvml_sampler(card.as_ref(), &settings, &metrics);
     let roles = RoleHealth::new(roles, card.map(|c| c.registry));
-    let served = served_features(features, job_pipeline.is_some());
+    let served = served_features(features, job_pipeline.is_some(), live.as_ref());
     let jobs = job_pipeline.map(|pipeline| {
         JobRegistry::start(
             settings.registry.clone(),
@@ -175,30 +178,28 @@ pub async fn bind(
         admission,
         jobs,
         features: Features::new(served)?,
-        info: EngineInfo {
-            engine_id: uuid::Uuid::new_v4().to_string(),
-            engine_version: env!("CARGO_PKG_VERSION"),
-            profile: settings.profile.clone(),
-            config_sha256: settings.config_sha256.clone(),
-        },
+        info: engine_info(&settings),
         result_chunk_bytes: settings.result_chunk_bytes,
         loaded_models,
         health,
         not_ready,
         oip: crate::oip::Repository::new(oip),
         roles,
+        live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
     });
-    let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
-    let http_router = standard_routes(&shared, &settings, http_routes, transcription_models)
-        .await
-        .map(|r| r.merge(http::openai::models::router(listed(openai_models))))
-        .map_err(ServeError::Register)?;
-    let http_router = http::router(
-        Arc::clone(&shared),
-        http_router,
-        secret.clone(),
-        settings.compat_routes_require_secret,
-    );
+    let mut http_router = secured_http_routes(
+        &shared,
+        &settings,
+        &secret,
+        http_routes,
+        [transcription_models, embedding_models],
+    )
+    .await
+    .map_err(ServeError::Register)?;
+    if let Some(m) = &live {
+        // Not behind the internal secret: the live token authenticates the browser.
+        http_router = http_router.merge(m.router.clone());
+    }
     Ok(Bound {
         settings,
         shared,
@@ -208,20 +209,49 @@ pub async fn bind(
         grpc_extra,
         secret,
         sampler,
+        live,
     })
 }
 
-/// The features this engine answers `Capacity` with: the always-on ones, `result.chunked` when
-/// it runs jobs, and what the registrations added.
+/// The live route, mounted on the models the registrations loaded; `None` when no live slot is
+/// configured.
+fn mount_live(
+    settings: &Settings,
+    metrics: &Arc<EngineMetrics>,
+    secret: &Secret,
+    admission: &Admission,
+    components: &mut Components,
+) -> Option<crate::live::LiveMount> {
+    crate::live::mount(
+        &settings.config,
+        metrics,
+        secret,
+        crate::live::LiveDeps {
+            card: components.card.as_ref(),
+            admission,
+            sources: &components.live_asr,
+            jti: components.live_jti.take(),
+            speaker_model: components.speaker_model.take(),
+            diar_runner: components.live_diar.take(),
+        },
+    )
+}
+
+/// The features this process advertises: the always-on ones, chunked results when jobs run, what
+/// the registrations added, and the live kinds that can open a session.
 fn served_features(
     registered: impl IntoIterator<Item = &'static str>,
     runs_jobs: bool,
+    live: Option<&crate::live::LiveMount>,
 ) -> Vec<&'static str> {
     let mut served = vec!["admin.capacity", "jobs.forget"];
     if runs_jobs {
         served.push("result.chunked");
     }
     served.extend(registered);
+    if let Some(m) = live {
+        served.extend(m.features());
+    }
     served
 }
 
@@ -238,7 +268,6 @@ fn nvml_sampler(
             None
         })
 }
-
 /// The models of `GET /v1/models`, served since now.
 fn listed(ids: Vec<String>) -> http::openai::models::Listed {
     let created = std::time::SystemTime::now()
@@ -247,15 +276,38 @@ fn listed(ids: Vec<String>) -> http::openai::models::Listed {
     http::openai::models::Listed { ids, created }
 }
 
-/// The registered routes plus the standard-API routes that need the shared state: the Open
-/// Inference Protocol's model endpoints and the OpenAI transcription facade (whose upload
-/// directory is created here).
-async fn standard_routes(
+/// The configuration the metrics report this process runs.
+fn config_info(settings: &Settings) -> ConfigInfo {
+    ConfigInfo {
+        profile: settings.profile.clone(),
+        config_sha256: settings.config_sha256.clone(),
+        engine_version: env!("CARGO_PKG_VERSION").to_owned(),
+    }
+}
+
+/// This process's identity: a fresh id, the build's version, and the profile and configuration
+/// hash it runs.
+fn engine_info(settings: &Settings) -> EngineInfo {
+    EngineInfo {
+        engine_id: uuid::Uuid::new_v4().to_string(),
+        engine_version: env!("CARGO_PKG_VERSION"),
+        profile: settings.profile.clone(),
+        config_sha256: settings.config_sha256.clone(),
+    }
+}
+
+/// The HTTP routes behind the internal secret, as [`http::router`] places them: the registered
+/// routes and the standard-API routes that need the shared state (the Open Inference Protocol's
+/// model endpoints, the OpenAI transcription facade, whose upload directory is created here, and
+/// `GET /v1/models` over the `[transcription, embedding]` models).
+async fn secured_http_routes(
     shared: &Arc<Shared>,
     settings: &Settings,
+    secret: &Secret,
     registered: axum::Router,
-    transcription_models: Vec<String>,
+    [transcription_models, embedding_models]: [Vec<String>; 2],
 ) -> Result<axum::Router, RouteError> {
+    let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
     let facade = Facade {
         shared: Arc::clone(shared),
         upload_dir: settings.config.openai.upload_dir.clone().into(),
@@ -263,12 +315,19 @@ async fn standard_routes(
         models: transcription_models,
     };
     facade.prepare().await?;
-    Ok(registered
+    let standard = registered
         .merge(crate::oip::rest::model_router(
             Arc::clone(shared),
             settings.max_message_bytes,
         ))
-        .merge(http::openai::transcriptions::router(facade)))
+        .merge(http::openai::transcriptions::router(facade))
+        .merge(http::openai::models::router(listed(openai_models)));
+    Ok(http::router(
+        Arc::clone(shared),
+        standard,
+        secret.clone(),
+        settings.compat_routes_require_secret,
+    ))
 }
 
 /// How often the degraded check is re-read; readiness itself is mirrored on every change.
@@ -344,6 +403,7 @@ impl Bound {
             grpc_extra,
             secret,
             sampler,
+            live,
         } = self;
         let stop = CancellationToken::new();
         let tasks = TaskTracker::new();
@@ -372,6 +432,9 @@ impl Bound {
             "grpc",
             grpc::serve(grpc, parts, stop.clone().cancelled_owned()),
         ));
+        if let Some(m) = &live {
+            m.spawn_background(&tasks, &stop);
+        }
         tasks.close();
 
         if let Some(reason) = &shared.not_ready {
@@ -388,6 +451,10 @@ impl Bound {
             }
         };
         shared.readiness.start_draining();
+        if let Some(m) = &live {
+            // Open sessions end `engine_shutdown` now and new handshakes get 503.
+            m.svc.shutdown.cancel();
+        }
         if let Some(jobs) = &shared.jobs {
             let report = jobs.drain(settings.drain).await;
             tracing::info!(aborted = report.aborted, "drained");

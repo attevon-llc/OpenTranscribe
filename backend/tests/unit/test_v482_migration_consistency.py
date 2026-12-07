@@ -16,7 +16,7 @@ from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 
 REVISION = "v482_add_media_playback_profile"
-DOWN_REVISION = "v479_add_voiceprint_upgrade"
+DOWN_REVISION = "v481_add_model_licence_acceptance"
 _CHECK = "ck_media_file_playback_profile_object"
 
 

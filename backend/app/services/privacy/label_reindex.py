@@ -56,6 +56,7 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
+from app.services.live import voiceprint_events
 from app.services.search.chunk_index_topology import all_alias
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 from app.utils.speaker_labels import DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD
@@ -313,6 +314,9 @@ def request_label_resync(
         db.rollback()
         logger.exception("privacy: could not record the label resync of %s", scope)
         return
+    # The switch is committed: engines must re-validate the voiceprints they hold (the scope
+    # names whose files are relabelled, not whose profiles a live session may match).
+    voiceprint_events.publish_scope_changed()
     _dispatch_task()
 
 

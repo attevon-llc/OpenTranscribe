@@ -18,3 +18,4 @@ ffmpeg-wasm-build/test/node_modules/
 ffmpeg-wasm-build/test/fixtures/
 ffmpeg-wasm-build/src/
 src/lib/api/generated/
+src/lib/live/generated/

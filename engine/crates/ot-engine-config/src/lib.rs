@@ -13,6 +13,7 @@ mod env;
 mod error;
 mod hash;
 mod layer;
+mod live_schema;
 mod load;
 mod pending;
 mod profile;

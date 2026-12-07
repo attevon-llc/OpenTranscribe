@@ -65,7 +65,7 @@
     color: var(--text-secondary);
   }
   a {
-    color: var(--primary-color);
+    color: var(--primary-on-surface);
   }
   .failed {
     color: var(--error-text);

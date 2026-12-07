@@ -58,8 +58,9 @@ def test_every_expected_container_variable_is_written_to_the_env_file():
 
 
 def test_the_three_v070_systems_have_distinct_worktrees_and_c_has_its_own():
-    names = {s.worktree for s in SYSTEMS.values()}
-    assert len(names) == len(SYSTEMS)
+    v070 = [s.worktree for s in SYSTEMS.values() if s.is_v070]
+    assert len(set(v070)) == len(v070) == 3
+    assert SYSTEMS["C"].worktree == SYSTEMS["C-pk"].worktree not in v070
     assert {s.id for s in SYSTEMS.values() if s.is_v070} == {"A", "B", "B-fp16"}
 
 

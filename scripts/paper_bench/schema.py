@@ -15,7 +15,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 RUN_SCHEMA = 'ot-paper-run/v1'
-SYSTEM_IDS = ('A', 'B', 'B-fp16', 'C')
+SYSTEM_IDS = ('A', 'B', 'B-fp16', 'C', 'C-pk')
 PASS_KINDS = ('accuracy', 'warmup', 'timed')
 
 
@@ -37,7 +37,7 @@ class PassInfo(_Strict):
 class SystemInfo(_Strict):
     """The system under test: id, code commit, images and effective environment."""
 
-    id: Literal['A', 'B', 'B-fp16', 'C']
+    id: Literal['A', 'B', 'B-fp16', 'C', 'C-pk']
     code_commit: str = Field(min_length=7)
     freeze_tag: str | None = None
     images: dict[str, str] = Field(default_factory=dict)

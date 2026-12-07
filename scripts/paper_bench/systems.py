@@ -120,6 +120,15 @@ SYSTEMS: dict[str, SystemSpec] = {
         bench_flags=('--asr-family', 'whisper', '--asr-runtime', 'native'),
         cpu_services=('backend', 'ot-engine'),
     ),
+    'C-pk': SystemSpec(
+        'C-pk',
+        'v0.8.0 Rust engine, Parakeet TDT 0.6B v3',
+        'paper-v080',
+        'ppk',
+        721,
+        bench_flags=('--asr-family', 'parakeet', '--asr-runtime', 'scriptrs'),
+        cpu_services=('backend', 'ot-engine'),
+    ),
 }
 
 
@@ -156,6 +165,7 @@ ACCURACY_LEGS: dict[str, AccuracyLeg] = {
     'A-B': AccuracyLeg('B', ACCURACY_SETS),
     'A-A': AccuracyLeg('A', ACCURACY_SETS),
     'A-Bfp16': AccuracyLeg('B-fp16', ('paper_tonight_ami8', 'parity_karpathy')),
+    'A-pk': AccuracyLeg('C-pk', ACCURACY_SETS),
 }
 TIMING_SET = 'paper_timing_t3'
 TIMING_LEGS = {f'T-{sid}': sid for sid in SYSTEMS}

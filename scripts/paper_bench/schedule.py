@@ -24,7 +24,8 @@ COOLDOWN_S = 5
 #: Minutes a session needs beyond its passes: stack up and down (11.0.4 budgets ~7).
 SESSION_OVERHEAD_MIN = 7
 #: Solo real-time factors (wall / audio) the window plan budgets with; the plan's own estimates.
-BUDGET_RTF = {'C': 0.015, 'B': 0.025, 'B-fp16': 0.025, 'A': 0.04}
+#: C-pk is budgeted like C: Parakeet is not measured yet, and an over-estimate only costs slack.
+BUDGET_RTF = {'C': 0.015, 'C-pk': 0.015, 'B': 0.025, 'B-fp16': 0.025, 'A': 0.04}
 PER_FILE_OVERHEAD_S = 15
 
 

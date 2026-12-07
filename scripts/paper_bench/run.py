@@ -115,6 +115,11 @@ def _leftover_step(opts: Options) -> Step:
     return Step('leftover-check', call=show)
 
 
+def _sampler_factory(opts: Options, spec: SystemSpec) -> Callable[[], Any]:
+    """A sampler of the card and of the system's service cgroups, built once the stack is up."""
+    return lambda: gt.GpuTelemetrySampler(opts.gpu, plan.service_containers(spec))
+
+
 def _prepare_steps(spec: SystemSpec, worktree: Path, main: Path, opts: Options) -> list[Step]:
     """Create the system's worktree if missing and give a v0.7.0 system its own ``.env``."""
     steps = [worktrees.worktree_step(spec, worktree, main, opts.freeze_tag)]
@@ -297,7 +302,7 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
     if not groups:
         out('no recordings selected')
         return 2
-    runner = Runner(opts.dry_run, out, lambda: gt.GpuTelemetrySampler(opts.gpu))
+    runner = Runner(opts.dry_run, out, _sampler_factory(opts, spec))
     state, shared = _Pass(start_utc=_now()), {}
     commit = _code_commit(worktree, opts.dry_run)
     body: list[Step] = [
@@ -366,7 +371,7 @@ def timing_session(
     passes = schedule.session_passes(
         window, system, ids, schedule_seed=opts.schedule_seed, timed=opts.timed_passes
     )
-    runner = Runner(opts.dry_run, out, lambda: gt.GpuTelemetrySampler(opts.gpu))
+    runner = Runner(opts.dry_run, out, _sampler_factory(opts, spec))
     shared: dict[str, Any] = {}
     commit = _code_commit(worktree, opts.dry_run)
     body: list[Step] = [

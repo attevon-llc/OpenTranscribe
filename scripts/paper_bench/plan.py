@@ -9,8 +9,9 @@ parity scorers. The new code is the orchestration and the facts it records.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -94,6 +95,34 @@ def write_corpus(path: Path, corpus: dict[str, Any]) -> None:
 def stack_env(spec: SystemSpec) -> dict[str, str]:
     """Environment that makes the repo's bench tools resolve this system's stack by compose label."""
     return {'COMPOSE_PROJECT_NAME': spec.project, 'CUDA_DEVICE_ORDER': 'PCI_BUS_ID'}
+
+
+def service_containers(spec: SystemSpec, run: Callable[..., Any] = subprocess.run) -> list[str]:
+    """Running container ids of ``spec.cpu_services`` in the system's compose project.
+
+    Selected by compose labels (an exact match, unlike ``--filter name=``); a service the system does
+    not run (A has no sidecar) simply yields none. Their cgroups give the per-file CPU seconds.
+    """
+    ids: list[str] = []
+    for service in spec.cpu_services:
+        done = run(
+            [
+                'docker',
+                'ps',
+                '--filter',
+                f'label=com.docker.compose.project={spec.project}',
+                '--filter',
+                f'label=com.docker.compose.service={service}',
+                '--format',
+                '{{.ID}}',
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        ids += done.stdout.split()
+    return ids
 
 
 def stack_up_steps(spec: SystemSpec, worktree: Path, gpu: int = GPU_INDEX) -> list[Step]:

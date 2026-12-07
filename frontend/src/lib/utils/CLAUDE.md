@@ -10,6 +10,7 @@ and domain formatting belong in the backend (thin-frontend rule).
 
 - `formatting.ts` — **the single home for display formatting** (dates, sizes, durations, relative time, subtitle timestamps). See the rule below.
 - `apiError.ts` — standard error handling: `getErrorMessage`, `handleApiError`, `withAsync`.
+- `summarySections.ts` — `orderedSections(summary)`: how a summary reads top to bottom (six envelope keys first, then the rest in emitted order; empty values and `metadata`/`content_type_detected` skipped). The TypeScript twin of `backend/app/services/summary_envelope.ordered_sections`; both are held to `backend/tests/fixtures/summary_shapes/*.json`, so change the rule in both and the fixtures.
 - `clipboard.ts` — `copyToClipboard(text, onSuccess?, onError?)` with non-secure-context fallback.
 - `debounce.ts` — `createDebouncedHandler` (used by search inputs).
 - `backoff.ts` — `reconnectDelayMs(attempt)`: exponential backoff **with equal jitter**, capped

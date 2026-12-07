@@ -344,6 +344,10 @@ fn live_slots_without_a_key_directory_are_rejected() {
             "live.allowed_origins",
         ),
         ("[live]\nmax_streams = 1\nring_s = 1\n", "live.ring_s"),
+        (
+            "[live]\nmax_streams = 1\nstream_vram_mb = 0\n",
+            "live.stream_vram_mb",
+        ),
     ] {
         let err = check_file(operator(text).path()).unwrap_err();
         assert!(

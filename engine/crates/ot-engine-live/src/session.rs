@@ -86,6 +86,8 @@ struct Open {
     ident: Option<Box<dyn IdSession>>,
     archive: Option<Box<dyn ArchiveSession>>,
     lease: SlotLease<LiveEngineKind>,
+    /// The VRAM cap's permit, returned with the slot when the session ends.
+    _permit: Option<Box<dyn Send + Sync>>,
     ring: Arc<PcmRing>,
 }
 
@@ -302,6 +304,12 @@ fn open_session(
         .reserve(kind, &claims.sid, Instant::now())
         .map_err(|_| busy(BusyReason::LiveSlots))?;
     svc.publish_slots();
+    let permit = svc
+        .admission
+        .as_ref()
+        .map(|a| a.admit())
+        .transpose()
+        .map_err(&busy)?;
     let ring = Arc::new(PcmRing::new(svc.settings.ring_samples));
     let cfg = AsrSessionCfg {
         session_uuid: claims.sid.clone(),
@@ -360,6 +368,7 @@ fn open_session(
         ident,
         archive,
         lease,
+        _permit: permit,
         ring,
     })
 }

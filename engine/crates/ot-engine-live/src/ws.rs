@@ -61,8 +61,7 @@ async fn handshake(
         )
             .into_response();
     }
-    let origin = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
-    if !origin.is_some_and(|o| svc.settings.allowed_origins.iter().any(|a| a == o)) {
+    if !origin_allowed(&headers, &svc.settings.allowed_origins) {
         return (StatusCode::FORBIDDEN, "origin not allowed").into_response();
     }
     let Some(token) = offered_token(&headers) else {
@@ -93,6 +92,33 @@ async fn handshake(
             ws.on_upgrade(|socket| close_now(socket, CloseCode::TokenInvalid, "token refused"))
         }
     }
+}
+
+/// Whether the handshake's `Origin` may open a socket: in the allow-list, or the origin the page
+/// itself was served from (the `Host` the proxy forwards, under the scheme of `X-Forwarded-Proto`,
+/// `http` when absent). The engine is reached only through nginx or the dev proxy, which set both,
+/// so a same-origin SPA needs no per-deployment list; this is the API's own `/api/ws` rule
+/// (`_origin_is_allowed`). A browser cannot forge `Origin` or `Host`, and the token is still
+/// required, so a scripted client that fakes them gains nothing.
+fn origin_allowed(headers: &HeaderMap, allowed: &[String]) -> bool {
+    let text = |name| headers.get(name).and_then(|v| v.to_str().ok());
+    let Some(origin) = text(header::ORIGIN) else {
+        return false;
+    };
+    if allowed.iter().any(|a| a == origin) {
+        return true;
+    }
+    let Some(host) = text(header::HOST) else {
+        return false;
+    };
+    let scheme = headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("http");
+    origin
+        .strip_prefix(scheme)
+        .and_then(|rest| rest.strip_prefix("://"))
+        .is_some_and(|authority| authority.eq_ignore_ascii_case(host))
 }
 
 async fn check_token(svc: &LiveService, token: &str) -> Result<auth::LiveClaims, AuthError> {

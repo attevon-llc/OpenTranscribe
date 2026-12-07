@@ -30,6 +30,11 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use tonic::transport::{Channel, Endpoint};
 
+use ot_engine_gpu::Governor;
+use ot_engine_live::service::SessionAdmission;
+
+use crate::gpu_glue::CardLedger;
+use crate::live_cap::CardCap;
 use crate::secret::Secret;
 
 /// How often the key directory is re-read (also on SIGHUP).
@@ -52,6 +57,7 @@ pub(crate) struct LiveMount {
     pub(crate) svc: Arc<LiveService>,
     pub(crate) router: axum::Router,
     redis: redis::Client,
+    cap: Option<Arc<CardCap>>,
 }
 
 /// Builds the live service from `[live]`; `None` when no slot is configured or it cannot start.
@@ -59,11 +65,12 @@ pub(crate) fn mount(
     cfg: &LiveConfig,
     metrics: &Arc<EngineMetrics>,
     secret: &Secret,
+    card: Option<&CardLedger>,
 ) -> Option<LiveMount> {
     if !cfg.enabled() {
         return None;
     }
-    match build(cfg, metrics, secret) {
+    match build(cfg, metrics, secret, card) {
         Ok(m) => Some(m),
         Err(e) => {
             tracing::error!(error = %e, "live sessions are off");
@@ -76,6 +83,7 @@ fn build(
     cfg: &LiveConfig,
     metrics: &Arc<EngineMetrics>,
     secret: &Secret,
+    card: Option<&CardLedger>,
 ) -> Result<LiveMount, String> {
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;
@@ -89,6 +97,10 @@ fn build(
         ],
         idle,
     );
+    let cap = card.map(|c| {
+        let governor: Arc<dyn Governor> = c.governor.clone();
+        Arc::new(CardCap::new(cfg, &governor))
+    });
     let svc = Arc::new(LiveService {
         settings: LiveSettings::new(
             &cfg.engine_name,
@@ -99,6 +111,9 @@ fn build(
         keys: Arc::new(keys),
         jti: Arc::new(RedisJtiStore::new(redis.clone(), REDIS_TIMEOUT)),
         slots,
+        admission: cap
+            .as_ref()
+            .map(|c| Arc::clone(c) as Arc<dyn SessionAdmission>),
         parts: parts(),
         control: Arc::new(control),
         revocations: Revocations::default(),
@@ -110,6 +125,7 @@ fn build(
         router: ot_engine_live::ws::router(Arc::clone(&svc)),
         svc,
         redis,
+        cap,
     })
 }
 
@@ -125,7 +141,29 @@ fn redis_client(cfg: &LiveConfig) -> Result<redis::Client, String> {
     redis::Client::open(info).map_err(|e| e.to_string())
 }
 
+/// The feature advertising live sessions on `kind`.
+const fn feature(kind: LiveEngineKind) -> &'static str {
+    match kind {
+        LiveEngineKind::NvidiaStreaming => "live.nvidia_streaming",
+        LiveEngineKind::Parakeet => "live.parakeet",
+        LiveEngineKind::Whisper => "live.whisper",
+    }
+}
+
 impl LiveMount {
+    /// The `live.<kind>` features to advertise: a kind with slots and a loaded ASR engine. The
+    /// API offers only these, so it never mints a token for a kind this engine cannot serve.
+    pub(crate) fn features(&self) -> Vec<&'static str> {
+        self.svc
+            .parts
+            .asr
+            .iter()
+            .map(|a| a.kind())
+            .filter(|k| self.svc.slots.capacity(*k) > 0)
+            .map(feature)
+            .collect()
+    }
+
     /// Runs the background work until `stop`: the revocation subscriber, key reloads every
     /// 60 s and on SIGHUP, and the idle-slot sweep.
     pub(crate) fn spawn_background(&self, tasks: &TaskTracker, stop: &CancellationToken) {
@@ -135,6 +173,9 @@ impl LiveMount {
             stop.clone(),
         ));
         tasks.spawn(reload_keys(Arc::clone(&self.svc), stop.clone()));
+        if let Some(cap) = &self.cap {
+            cap.spawn_gate(tasks, stop);
+        }
         tasks.spawn(sweep(Arc::clone(&self.svc), stop.clone()));
     }
 }
@@ -234,6 +275,16 @@ impl LiveControl for TonicLiveControl {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_live_feature_is_in_the_contract() {
+        for kind in LiveEngineKind::ALL {
+            assert!(
+                ot_engine_proto::FEATURES.contains(&feature(kind)),
+                "{kind:?}"
+            );
+        }
+    }
 
     #[test]
     fn only_a_refusal_ends_the_session() {

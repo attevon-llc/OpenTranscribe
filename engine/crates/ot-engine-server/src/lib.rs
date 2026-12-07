@@ -15,6 +15,7 @@ pub mod http;
 pub mod ingest;
 pub mod jobs;
 mod live;
+mod live_cap;
 pub mod logging;
 pub mod models;
 pub mod parakeet;

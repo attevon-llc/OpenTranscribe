@@ -30,7 +30,7 @@ use ot_encoder::{EncoderBackend, EncoderError, Output, TokenBatch};
 use ot_engine_core::metrics::{EngineMetrics, ModelLabel};
 use ot_engine_core::{AudioSeconds, Class, EngineError, FairnessKey, RejectReason};
 use ot_engine_gpu::batcher::{Batch, BatcherConfig, BatcherCore, Submission};
-use ot_engine_gpu::runner::{Gate, ModelRunner, RunnerHandle, SubmitError};
+use ot_engine_gpu::runner::{ModelRunner, RunnerHandle, SubmitError};
 use ot_engine_gpu::{
     Clock, EvictingGovernor, Lease, LoadError, LoadedModel, ModelHandle, ModelId, ModelLoader,
     ModelRegistry, ModelSpec, RegistryError, Residency, RunError, UnitError, WorkGuard,
@@ -333,7 +333,7 @@ impl EncoderPool {
         let runner = ModelRunner::spawn(
             id.clone(),
             core,
-            Arc::new(Gate::default()),
+            self.registry.live_gate(),
             Arc::clone(&self.clock),
             move |batch| execute(&ctx, batch),
         )

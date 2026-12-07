@@ -15,7 +15,7 @@ use ot_engine_live::control::{ControlError, LiveControl};
 use ot_engine_live::parts::LiveParts;
 use ot_engine_live::protocol::{Captions, IdentityDisplay, LiveEngineKind};
 use ot_engine_live::revoke::Revocations;
-use ot_engine_live::service::{LiveService, LiveSettings};
+use ot_engine_live::service::{LiveService, LiveSettings, SessionAdmission};
 use ot_engine_live::slots::SlotTable;
 use tokio_util::sync::CancellationToken;
 
@@ -177,6 +177,17 @@ pub(crate) async fn serve(
     settings: LiveSettings,
     refuse: bool,
 ) -> Harness {
+    serve_with(slots, parts, settings, refuse, None).await
+}
+
+/// [`serve`] with a VRAM admission in front of the slots.
+pub(crate) async fn serve_with(
+    slots: u32,
+    parts: LiveParts,
+    settings: LiveSettings,
+    refuse: bool,
+    admission: Option<Arc<dyn SessionAdmission>>,
+) -> Harness {
     let key = TestKey::new("k1", 7);
     let dir = tempfile::tempdir().unwrap();
     key.write_public(dir.path());
@@ -189,6 +200,7 @@ pub(crate) async fn serve(
         keys: Arc::new(KeySet::load(dir.path()).unwrap()),
         jti: Arc::new(MemJti::default()),
         slots: SlotTable::new([(LiveEngineKind::Parakeet, slots)], settings.idle),
+        admission,
         parts,
         control: Arc::clone(&control) as Arc<dyn LiveControl>,
         revocations: Revocations::default(),

@@ -39,7 +39,7 @@ use std::time::Duration;
 
 use ot_engine_core::{AudioSeconds, JobCtx};
 use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore, Submission as BatcherSubmission};
-use ot_engine_gpu::runner::{Gate, ModelRunner, RunnerHandle, SubmitError};
+use ot_engine_gpu::runner::{ModelRunner, RunnerHandle, SubmitError};
 use ot_engine_gpu::{ClassCap, ModelId, SystemClock};
 use ot_whisper::lane::LaneRules;
 use ot_whisper::lid::{language_rules, language_search};
@@ -184,7 +184,11 @@ impl NativeWhisper {
         let runner = ModelRunner::spawn_continuous(
             ModelId::new(&descriptor.engine_id),
             BatcherCore::new(config.batcher.clone(), ClassCap::default()),
-            Arc::new(Gate::default()),
+            config
+                .budget
+                .governor
+                .as_ref()
+                .map_or_else(Arc::default, |(g, _, _)| g.live_gate()),
             Arc::new(SystemClock),
             move |driver| device::run(driver, setup),
         )

@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use ot_engine_core::JobCtx;
 use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore};
-use ot_engine_gpu::runner::{Gate, ModelRunner};
+use ot_engine_gpu::runner::ModelRunner;
 use ot_engine_gpu::{
     ClassCap, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry, ModelSpec,
     Residency, SystemClock,
@@ -137,6 +137,7 @@ impl ParakeetBackend {
         ));
         let permits = Permits::new(config.max_slices_in_flight);
         let (tx, rx) = sync_channel::<Dispatched>(config.max_slices_in_flight as usize);
+        let live_gate = registry.live_gate();
         let exec = Executor {
             registry,
             model: model.clone(),
@@ -147,7 +148,7 @@ impl ParakeetBackend {
         let runner = ModelRunner::spawn(
             model,
             BatcherCore::new(runner_batching(&config), ClassCap::default()),
-            Arc::new(Gate::default()),
+            live_gate,
             Arc::new(SystemClock),
             move |batch| exec.run(batch),
         )

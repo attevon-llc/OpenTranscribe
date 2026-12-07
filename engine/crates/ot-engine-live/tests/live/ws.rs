@@ -10,7 +10,7 @@ use ot_engine_live::clock::SessionTime;
 use ot_engine_live::error::LiveError;
 use ot_engine_live::parts::LiveParts;
 use ot_engine_live::protocol::{
-    AudioHeader, CommitPolicy, LatencyClass, LiveEngineKind, ServerEvent, Word,
+    AudioHeader, BusyReason, CommitPolicy, LatencyClass, LiveEngineKind, ServerEvent, Word,
 };
 use ot_engine_live::ring::PcmRing;
 use ot_engine_live::sink::EventSink;
@@ -22,7 +22,9 @@ use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode};
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
-use crate::common::{Harness, ORIGIN, claims, serve, settings};
+use ot_engine_live::service::SessionAdmission;
+
+use crate::common::{Harness, ORIGIN, claims, serve, serve_with, settings};
 
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -34,10 +36,24 @@ async fn connect_with(
     origin: Option<&str>,
     token: &str,
 ) -> Result<Ws, StatusCode> {
+    connect_via_proxy(h, path, origin, token, &[]).await
+}
+
+/// Like `connect_with`, plus the headers a reverse proxy would add (`X-Forwarded-Proto`).
+async fn connect_via_proxy(
+    h: &Harness,
+    path: &str,
+    origin: Option<&str>,
+    token: &str,
+    proxy_headers: &[(&'static str, &str)],
+) -> Result<Ws, StatusCode> {
     let mut req = format!("ws://{}{path}", h.addr)
         .into_client_request()
         .unwrap();
     let headers = req.headers_mut();
+    for (name, value) in proxy_headers {
+        headers.insert(*name, HeaderValue::from_str(value).unwrap());
+    }
     if let Some(o) = origin {
         headers.insert("origin", HeaderValue::from_str(o).unwrap());
     }
@@ -126,6 +142,46 @@ async fn a_disallowed_or_missing_origin_is_refused_before_upgrade() {
 }
 
 #[tokio::test]
+async fn the_origin_the_page_was_served_from_is_allowed_without_a_list_entry() {
+    let h = serve(2, LiveParts::default(), settings(), false).await;
+    let host = h.addr.to_string();
+    let same = format!("http://{host}");
+    let token = h.key.sign(&claims());
+    // Host is the test client's own address, scheme defaults to http.
+    let got = connect_with(&h, "/v1/live", Some(&same), &token).await;
+    assert!(got.is_ok(), "same origin over http: {:?}", got.err());
+    // Behind TLS the proxy says so; the same Host under https is then the origin.
+    let secure = format!("https://{host}");
+    let token = h.key.sign(&claims());
+    let got = connect_via_proxy(
+        &h,
+        "/v1/live",
+        Some(&secure),
+        &token,
+        &[("x-forwarded-proto", "https")],
+    )
+    .await;
+    assert!(got.is_ok(), "same origin over https: {:?}", got.err());
+}
+
+#[tokio::test]
+async fn a_look_alike_origin_is_refused() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let host = h.addr.to_string();
+    let token = h.key.sign(&claims());
+    for origin in [
+        // right host, scheme the page was not served under
+        format!("https://{host}"),
+        // the host as a prefix of another
+        format!("http://{host}.evil.example"),
+        format!("http://evil.example/{host}"),
+    ] {
+        let got = connect_with(&h, "/v1/live", Some(&origin), &token).await;
+        assert_eq!(got.err(), Some(StatusCode::FORBIDDEN), "{origin}");
+    }
+}
+
+#[tokio::test]
 async fn a_bad_or_replayed_token_closes_4003() {
     let h = serve(2, LiveParts::default(), settings(), false).await;
     let mut ws = connect_with(&h, "/v1/live", Some(ORIGIN), "not.a.token")
@@ -186,6 +242,34 @@ async fn with_every_slot_held_a_session_gets_busy_then_1013_and_the_slot_frees_o
     let (code, events) = close_code(&mut first).await;
     assert_eq!(code, Some(1000));
     assert_eq!(events.last().unwrap()["reason"], "client_stop");
+    assert_eq!(h.svc.slots.free(LiveEngineKind::Parakeet), 1);
+}
+
+/// Refuses every session for want of VRAM.
+struct NoVram;
+
+impl SessionAdmission for NoVram {
+    fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason> {
+        Err(BusyReason::Vram)
+    }
+}
+
+#[tokio::test]
+async fn a_session_the_vram_cap_refuses_gets_busy_vram_and_holds_no_slot() {
+    let h = serve_with(
+        1,
+        LiveParts::default(),
+        settings(),
+        false,
+        Some(Arc::new(NoVram)),
+    )
+    .await;
+    let mut ws = connect(&h, &claims()).await;
+    ws.send(Message::Text(START.into())).await.unwrap();
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(1013));
+    assert_eq!(events[0]["type"], "busy");
+    assert_eq!(events[0]["reason"], "vram");
     assert_eq!(h.svc.slots.free(LiveEngineKind::Parakeet), 1);
 }
 

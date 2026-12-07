@@ -81,6 +81,7 @@ pub fn validate(
 
 fn live(k: &mut Checker<'_>, l: &LiveConfig) {
     k.range("live.max_streams", l.max_streams.into(), 0, 1024);
+    k.range("live.stream_vram_mb", l.stream_vram_mb, 1, 1024);
     let r = &l.max_redecode_sessions;
     k.range(
         "live.max_redecode_sessions.parakeet",

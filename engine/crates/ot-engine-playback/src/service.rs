@@ -59,6 +59,32 @@ pub struct OpenRequest {
     pub rendition: Rendition,
     /// Whether a hardware encoder may be used for the video.
     pub encoder: EncoderPolicy,
+    /// A pre-render (plan section 6): the whole rendition is written from segment 0, unthrottled,
+    /// for the backend to copy into object storage. It is not a viewer's session.
+    pub render: bool,
+}
+
+/// How far a pre-render is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RenderStatus {
+    /// The source is being spooled and probed (or scanned).
+    Preparing,
+    /// Prepared, but every job slot is taken: the next status call tries again.
+    Waiting,
+    /// Segments written so far.
+    Rendering {
+        /// Complete segments.
+        done: u32,
+        /// Segments in the playlist.
+        total: u32,
+    },
+    /// Every segment and the init segment are in the cache.
+    Done {
+        /// Segments in the playlist.
+        total: u32,
+    },
+    /// The render cannot finish.
+    Failed(String),
 }
 
 /// A session's state.
@@ -103,6 +129,8 @@ struct Session {
     /// copied, and a source without video renders audio only.
     rendition: Rendition,
     policy: EncoderPolicy,
+    /// A pre-render: its job is unthrottled and survives idleness.
+    render: bool,
     /// Whether the session has chosen its encoder: it keeps it for its whole life, because two
     /// encoders do not write the same init segment.
     encoder_chosen: bool,
@@ -217,6 +245,7 @@ impl Playback {
                         requested: req.rendition,
                         rendition: req.rendition,
                         policy: req.encoder,
+                        render: req.render,
                         encoder_chosen: false,
                         lease: None,
                         files,
@@ -522,7 +551,7 @@ impl Playback {
     }
 
     async fn ensure_job(&self, sid: &str, n: u32, plan: SegmentPlan) -> Result<(), PlaybackError> {
-        let (rendition, files, file) = {
+        let (rendition, files, file, render) = {
             let mut table = lock(&self.table);
             let running = table.sessions.values().filter(|s| s.job.is_some()).count();
             let s = table.sessions.get_mut(sid).ok_or(PlaybackError::NotFound)?;
@@ -548,7 +577,7 @@ impl Playback {
             }
             // End the old child before the new one starts.
             s.job = None;
-            (s.rendition, Arc::clone(&s.files), s.file.clone())
+            (s.rendition, Arc::clone(&s.files), s.file.clone(), s.render)
         };
         let args = job_args(&rendition, &plan, n, self.settings.threads_per_session);
         let limits = self.job_limits((plan.duration_s() - plan.start_s(n)).max(0.0));
@@ -566,7 +595,12 @@ impl Playback {
                 max_box_bytes: self.settings.max_box_bytes,
                 max_segment_bytes: self.settings.max_segment_bytes,
             },
-            ahead_segments: self.settings.ahead_segments,
+            // A pre-render writes everything at once; a viewer's job stays ahead of its player.
+            ahead_segments: if render {
+                u32::MAX
+            } else {
+                self.settings.ahead_segments
+            },
         };
         let job = Job::spawn(ctx, output, n);
         if let Some(s) = lock(&self.table).sessions.get_mut(sid) {
@@ -607,6 +641,55 @@ impl Playback {
         }
     }
 
+    /// How far the pre-render `sid` is, starting its job when the file is prepared and a slot is
+    /// free (so the caller's polling is what drives it, and a full house is `Waiting`, not an
+    /// error). Counts as a request: a polled render is never forgotten.
+    ///
+    /// # Errors
+    /// [`PlaybackError::NotFound`] for a session that is not a pre-render.
+    pub async fn render_status(&self, sid: &str) -> Result<RenderStatus, PlaybackError> {
+        let (state, _) = self.file_state(sid)?;
+        let (requested, is_render) = {
+            let table = lock(&self.table);
+            let s = table.sessions.get(sid).ok_or(PlaybackError::NotFound)?;
+            (s.requested, s.render)
+        };
+        if !is_render {
+            return Err(PlaybackError::NotFound);
+        }
+        let Some((plan, route)) = self.resolve(&state, requested) else {
+            return Ok(match lock(&state.failure).clone() {
+                Some(e) => RenderStatus::Failed(e.to_string()),
+                None => RenderStatus::Preparing,
+            });
+        };
+        self.adopt(sid, route)?;
+        let progress = lock(&self.table)
+            .sessions
+            .get(sid)
+            .and_then(|s| s.job.as_ref().map(Job::progress));
+        match progress {
+            None => match self.ensure_job(sid, 0, plan.clone()).await {
+                Ok(()) => Ok(RenderStatus::Rendering {
+                    done: 0,
+                    total: plan.count(),
+                }),
+                Err(PlaybackError::Busy) => Ok(RenderStatus::Waiting),
+                Err(e) => Ok(RenderStatus::Failed(e.to_string())),
+            },
+            Some(p) => Ok(match p.ended {
+                None => RenderStatus::Rendering {
+                    done: p.next,
+                    total: plan.count(),
+                },
+                Some(JobEnd::Complete) => RenderStatus::Done {
+                    total: plan.count(),
+                },
+                Some(JobEnd::Failed(why)) => RenderStatus::Failed(why),
+            }),
+        }
+    }
+
     /// Ends `sid`'s job and forgets it; the cache stays.
     pub fn close(&self, sid: &str) {
         let removed = lock(&self.table).sessions.remove(sid);
@@ -640,7 +723,7 @@ impl Playback {
             let mut forgotten = Vec::new();
             table.sessions.retain(|_, s| {
                 let idle = now.saturating_duration_since(s.last_request);
-                if idle >= self.settings.session_idle {
+                if idle >= self.settings.session_idle && !s.render {
                     s.job = None;
                     s.lease = None;
                 }

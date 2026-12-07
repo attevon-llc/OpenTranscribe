@@ -269,6 +269,7 @@ fn copy_request() -> OpenRequest {
             encoder: Encoder::Cpu,
         },
         encoder: EncoderPolicy::Cpu,
+        render: false,
     }
 }
 

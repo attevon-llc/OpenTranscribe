@@ -123,6 +123,7 @@ fn request(file: &str, url: &str) -> OpenRequest {
             encoder: Encoder::Cpu,
         },
         encoder: EncoderPolicy::Cpu,
+        render: false,
     }
 }
 

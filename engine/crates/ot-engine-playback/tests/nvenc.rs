@@ -165,6 +165,7 @@ fn request(encoder: EncoderPolicy) -> OpenRequest {
             encoder: Encoder::Cpu,
         },
         encoder,
+        render: false,
     }
 }
 

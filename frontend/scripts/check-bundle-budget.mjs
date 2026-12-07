@@ -117,8 +117,16 @@ export const ROOT_LAYOUT_GZIP_BUDGET = 22 * 1024;
  */
 export const ROOT_LAYOUT_CLOSURE_GZIP_BUDGET = 153 * 1024;
 
-/** Gzip bytes of the entry chunks (start + app); measured 3,649 B on Kit 3, about 19% headroom (tiny chunk, so a larger fraction is still small). */
-export const ENTRY_CHUNKS_GZIP_BUDGET = 4608;
+/**
+ * Gzip bytes of the entry chunks (start + app). Measured 3,649 B on Kit 3 and 4,692 B on the
+ * v0.8.0 tree (2026-12-07, stock `npm run build`, gzip 9). The chunk is not code: `entry/app.js`
+ * is the route table plus Vite's `__vite__mapDeps` list, one hashed file name per chunk and
+ * stylesheet any lazy node can need (244 names, about 2.5 KB of its 4.3 KB gzip). Each new chunk
+ * costs about 10 B there, so more code splitting makes this number larger, not smaller; the
+ * v0.8.0 routes and lazy chunks (live, playback) pushed it 84 B over 4,608 B. Raised
+ * 4,608 -> 4,800 B (2.3% headroom over the measured 4,692 B).
+ */
+export const ENTRY_CHUNKS_GZIP_BUDGET = 4800;
 /** Gzip bytes of the manifest first-load closure; measured 144,684 B on Kit 3, about 4% headroom. */
 export const FIRST_LOAD_GZIP_BUDGET = 158 * 1024;
 /**

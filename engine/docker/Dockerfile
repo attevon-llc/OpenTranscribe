@@ -75,6 +75,18 @@ ARG ENGINE_FEATURES=cuda-rtx30,cpu
 # Parallel rustc jobs of the engine build; empty = cargo's default (every core). A shared host
 # caps it (`ENGINE_BUILD_JOBS=8 ./opentr.sh start dev --with-engine`).
 ARG ENGINE_BUILD_JOBS=""
+# The target cache is keyed per source tree. A cache mount's `id` defaults to its `target` (Docker
+# docs, "RUN --mount=type=cache"), so without one every checkout and worktree shared a single
+# /src/engine/target, and cargo's mtime fingerprints of path crates then trusted another tree's
+# artifacts: a crate whose content changed but whose files were not newer than the cached output
+# shipped STALE (two engine stack starts failed on it). ENGINE_TARGET_CACHE_ID names the tree
+# (scripts/engine-image-build.sh and docker-compose.yml pass the checkout's path); an empty one is
+# refused rather than falling back to the shared cache. `sharing=locked` makes two builds of one
+# tree take turns instead of writing the same target dir at once. The registry and git caches hold
+# content-addressed downloads, so they stay shared.
+ARG ENGINE_TARGET_CACHE_ID=""
+RUN test -n "${ENGINE_TARGET_CACHE_ID}" \
+    || { echo "ENGINE_TARGET_CACHE_ID is empty: build with scripts/engine-image-build.sh or compose" >&2; exit 1; }
 # git: `cargo xtask upstream vendor` applies the committed upstream patches with `git apply`.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
@@ -101,7 +113,7 @@ WORKDIR /src/engine
 # entry other than the patched crates' must be what was committed, or the build fails.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
-    --mount=type=cache,target=/src/engine/target \
+    --mount=type=cache,id=${ENGINE_TARGET_CACHE_ID},target=/src/engine/target,sharing=locked \
     --mount=type=bind,from=scriptrs-src,target=/patched/scriptrs \
     --mount=type=bind,from=speakrs-src,target=/patched/speakrs \
     --mount=type=bind,from=cudakit-src,target=/patched/cudakit \

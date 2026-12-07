@@ -17,9 +17,11 @@ path = "src/main.rs"
 [features]
 kernels = ["ot-whisper/kernels"]
 # `products` also times the encoder's products as INT8 IMMA (QZ-W, quantization plan §5.6 step
-# 1). cudakit's INT8 operands are the U14 patch (engine/upstream), so this builds only against the
-# patched source (`cargo xtask upstream vendor`; engine/README.md, "Patched upstream crates").
-int8 = []
+# 1), and every leg loads an INT8 export (`export-whisper --dtype i8`) through ot-whisper's W8A8
+# encoder. cudakit's INT8 operands are the U14 patch (engine/upstream), so this builds only
+# against the patched source (`cargo xtask upstream vendor`; engine/README.md, "Patched upstream
+# crates").
+int8 = ["ot-whisper/int8"]
 
 [dependencies]
 clap.workspace = true

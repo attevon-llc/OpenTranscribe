@@ -86,6 +86,12 @@ def test_a_stage_message_on_a_queue_list_names_its_run():
     assert broker_orphans.queued_run_id(raw) == "run-1"
 
 
+def test_an_engine_stage_message_on_a_queue_list_names_its_run():
+    """The engine chain is the local path: its queued messages must read as a run too."""
+    for stage in ("transcription.engine_job", "transcription.engine_save"):
+        assert broker_orphans.queued_run_id(_message(stage, run_id="run-engine")) == "run-engine"
+
+
 def test_a_non_stage_or_unreadable_message_names_no_run():
     assert broker_orphans.queued_run_id(_message("speaker.extract_embeddings", run_id="r")) is None
     assert broker_orphans.queued_run_id("not json") is None
@@ -140,6 +146,7 @@ def test_only_the_queues_a_transcription_stage_can_wait_on_are_read():
         CeleryQueues.CPU,
         CeleryQueues.CPU_TRANSCRIBE,
         CeleryQueues.CLOUD_ASR,
+        CeleryQueues.ENGINE,
     }
 
 

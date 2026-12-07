@@ -24,7 +24,6 @@ from app.core.queues import gpu_preferred_queue
 # checked for. Local transcription is deliberately NOT here — see
 # gpu_preferred_queue()'s docstring for why work that REQUIRES a GPU must stay put.
 GPU_PREFERRED_TASKS: tuple[str, ...] = (
-    "rediarize",
     "update_speaker_embedding_on_reassignment",
     "detect_speaker_attributes_batch",
 )
@@ -62,6 +61,9 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "speaker.cluster_for_file": {"queue": CeleryQueues.CPU},
     # The engine computes the clusters (Embed.Cluster); the task only orchestrates.
     "speaker.recluster_all": {"queue": CeleryQueues.CPU},
+    # The post stage calls the engine and holds no GPU slot, like ``transcription.engine_job``.
+    # Publishers pass the plan's queue explicitly; this is the fallback for one that does not.
+    "rediarize": {"queue": CeleryQueues.ENGINE},
     # Download Queue - Network I/O tasks (concurrency=3, no GPU)
     "download.media_url": {"queue": CeleryQueues.DOWNLOAD},
     "download.media_playlist": {"queue": CeleryQueues.DOWNLOAD},

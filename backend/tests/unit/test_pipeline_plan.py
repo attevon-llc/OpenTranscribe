@@ -359,7 +359,7 @@ def test_lite_plans_no_local_speaker_detection_anywhere():
     full = resolve_pipeline_plan(_inputs("cloud_speakers", "local"))
     assert (full.diarization.execution, full.diarization.queue) == (
         "post_stage_local",
-        CeleryQueues.GPU,
+        CeleryQueues.ENGINE,
     )
 
     local_cells = 0
@@ -378,7 +378,7 @@ def test_post_stage_queue_refuses_this_servers_engine_on_lite():
     from app.core.exceptions import PipelinePlanRefusedError
     from app.services.pipeline_plan import post_stage_queue
 
-    assert post_stage_queue("local", "full") == CeleryQueues.GPU
+    assert post_stage_queue("local", "full") == CeleryQueues.ENGINE
     assert post_stage_queue("pyannote_ai", "lite") == CeleryQueues.CLOUD_ASR
     assert post_stage_queue("asr_config", "lite") == CeleryQueues.CLOUD_ASR
     with pytest.raises(PipelinePlanRefusedError) as refused:

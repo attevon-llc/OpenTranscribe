@@ -203,8 +203,8 @@ indexing → WebSocket notification.
   open, because a long PDF takes about a minute. Result delivery rides the existing bulk-export SSE
   channel; the object lands under `bulk/` (1-day lifecycle).
 - Queues (`core/queues.py:CeleryQueues`): `gpu`, `cpu`, `download`, `nlp`, `embedding`,
-  `utility`, `redaction`, plus dynamic `cloud-asr`, `cpu-transcribe`, `gpu-transcribe`,
-  `gpu-diarize`. **`task_create_missing_queues=False`** — a queue-name typo raises at
+  `utility`, `redaction`, plus dynamic `cloud-asr`, `cpu-transcribe`, `engine`.
+  **`task_create_missing_queues=False`** — a queue-name typo raises at
   dispatch instead of creating a phantom queue. **Every registered task needs a
   `task_routes` entry**, or an entry in `celery_routing.py:INTENTIONALLY_UNROUTED_TASKS` with a
   written reason (call-time routing only) — `tests/unit/test_task_routes_complete.py` fails
@@ -216,12 +216,11 @@ indexing → WebSocket notification.
   `celery-worker-gpu-scaled`) to `replicas: 0`, so anything pinned to `gpu` there is
   published into a queue nothing drains — no error, no retry, and the API has already
   answered 200 (issue #865, and issue #584 for one earlier instance of the same shape).
-  The eight speaker/diarization tasks that PREFER a GPU but are correct without one are
+  The speaker tasks that PREFER a GPU but are correct without one are
   listed once as `celery_routing.py:GPU_PREFERRED_TASKS` and routed through
   `queues.gpu_preferred_queue()`, which resolves to `cpu` when `DEPLOYMENT_MODE=lite`
   (the lite overlay sets that on **every** service, and routing is decided by the
-  publisher). The reroute costs only speed — `requirements-lite.txt` deliberately keeps
-  `torch+cpu`/`torchaudio`/`pyannote.audio`/`onnxruntime`.
+  publisher). The reroute costs only speed.
   The post stage is published with an explicit queue (`pipeline_plan.post_stage_queue`),
   so a cloud detector lands on `cloud-asr`, which lite staffs. **Lite has no local speaker
   detection and no local transcription (#1228)**: the plan never produces `inline_local` /
@@ -230,7 +229,8 @@ indexing → WebSocket notification.
   refuses this server's engine instead of resolving to `cpu` (the old rediarize-on-CPU
   route), and `rediarize_task(engine="local")` / `transcription.cpu_transcribe` refuse at
   their top as defence in depth. Voiceprints still run on `cpu` (`embedding_stage`) after
-  every cloud detector; `rediarize` stays in `GPU_PREFERRED_TASKS` for the full image only.
+  every cloud detector. `rediarize` runs on the `engine` queue (it calls the engine and holds no
+  GPU slot, like `transcription.engine_job`); it is no longer in `GPU_PREFERRED_TASKS`.
   `tests/unit/test_lite_dispatch_refusals.py` pins the dispatch half.
   `tests/unit/test_lite_mode_queue_consumers.py` derives the lite consumer set
   from the compose files and fails on any new route into a dead queue; an exemption

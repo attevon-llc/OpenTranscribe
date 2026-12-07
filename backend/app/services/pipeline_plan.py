@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING
 from typing import Literal
 
 from app.core.queues import CeleryQueues
-from app.core.queues import gpu_preferred_queue
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -252,11 +251,12 @@ def post_stage_engine(engine: str) -> PostStageEngine:
 
 
 def post_stage_queue(engine: str, deployment_mode: str | None = None) -> str:
-    """Where a post stage runs: this server's engine prefers a GPU, a vendor is I/O only.
+    """Where a post stage runs: this server's engine on ``engine``, a vendor on ``cloud-asr``.
 
-    A cloud detector never holds a GPU slot while it waits on the vendor. Lite has no
-    local speaker detection (#1228), so there is no queue for this server's engine there:
-    asking for one is refused rather than routed to the CPU worker.
+    Neither holds a GPU slot: the engine runs the models and a vendor does the work remotely,
+    so both are I/O-bound waits. Lite has no local speaker detection (#1228), so there is no
+    queue for this server's engine there: asking for one is refused rather than routed to the
+    CPU worker.
 
     Raises:
         PipelinePlanRefusedError: this server's engine on a lite deployment.
@@ -268,7 +268,7 @@ def post_stage_queue(engine: str, deployment_mode: str | None = None) -> str:
 
         code = "local_diarization_unavailable"
         raise PipelinePlanRefusedError(code, ISSUE_MESSAGES[code])
-    return gpu_preferred_queue(deployment_mode)
+    return CeleryQueues.ENGINE
 
 
 def _is_lite(deployment_mode: str | None) -> bool:
@@ -360,10 +360,8 @@ def _queues(
     """``(transcription queue, diarization queue)``."""
     if execution in ("inline_asr", "parallel_cloud", "post_stage_cloud"):
         d_queue: str | None = CeleryQueues.CLOUD_ASR
-    elif execution == "inline_local":
+    elif execution in ("inline_local", "post_stage_local"):
         d_queue = CeleryQueues.ENGINE
-    elif execution == "post_stage_local":
-        d_queue = gpu_preferred_queue(i.deployment_mode)
     else:
         d_queue = None
 

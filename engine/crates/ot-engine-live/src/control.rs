@@ -7,7 +7,8 @@
 //!
 //! [`with_retry`] is the one timeout-and-retry policy every call goes through: a timeout per
 //! attempt (2 s by default, 10 s for the centroid stream of L4-G) and a bounded number of
-//! attempts with doubling backoff, retrying only what may succeed on a second try.
+//! attempts with doubling backoff, retrying only what may succeed on a second try. Any error type
+//! that is [`Retryable`] can use it; the voiceprint calls (L4-G) do.
 
 use std::future::Future;
 use std::time::Duration;
@@ -91,19 +92,38 @@ impl Default for RetryPolicy {
     }
 }
 
-/// Runs `call` under `policy`: each attempt bounded by the timeout, [`ControlError::Unavailable`]
-/// retried, [`ControlError::Refused`] returned at once.
+/// What [`with_retry`] needs to know of an error type.
+pub trait Retryable: Sized {
+    /// The error of an attempt that did not answer in time.
+    fn timed_out() -> Self;
+    /// Whether a second attempt may succeed.
+    fn retryable(&self) -> bool;
+}
+
+impl Retryable for ControlError {
+    fn timed_out() -> Self {
+        Self::Unavailable("timed out".to_owned())
+    }
+
+    fn retryable(&self) -> bool {
+        matches!(self, Self::Unavailable(_))
+    }
+}
+
+/// Runs `call` under `policy`: each attempt bounded by the timeout, a [`Retryable::retryable`]
+/// error retried, any other returned at once.
 ///
 /// # Errors
 ///
 /// The last attempt's error.
-pub async fn with_retry<T, F, Fut>(policy: RetryPolicy, mut call: F) -> Result<T, ControlError>
+pub async fn with_retry<T, E, F, Fut>(policy: RetryPolicy, mut call: F) -> Result<T, E>
 where
+    E: Retryable,
     F: FnMut() -> Fut,
-    Fut: Future<Output = Result<T, ControlError>>,
+    Fut: Future<Output = Result<T, E>>,
 {
     let mut wait = policy.backoff;
-    let mut last = ControlError::Unavailable("no attempt made".to_owned());
+    let mut last = E::timed_out();
     for attempt in 0..policy.attempts.max(1) {
         if attempt > 0 {
             tokio::time::sleep(wait).await;
@@ -111,9 +131,9 @@ where
         }
         match tokio::time::timeout(policy.timeout, call()).await {
             Ok(Ok(v)) => return Ok(v),
-            Ok(Err(e @ ControlError::Refused(_))) => return Err(e),
+            Ok(Err(e)) if !e.retryable() => return Err(e),
             Ok(Err(e)) => last = e,
-            Err(_) => last = ControlError::Unavailable("timed out".to_owned()),
+            Err(_) => last = E::timed_out(),
         }
     }
     Err(last)

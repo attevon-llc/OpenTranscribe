@@ -779,7 +779,7 @@
   "llm.configName": "Configuratienaam *",
   "llm.configNamePlaceholder": "bijv. Mijn Ollama-opstelling",
   "llm.provider": "Provider *",
-  "llm.baseUrl": "Basis-URL *",
+  "llm.baseUrl": "Basis-URL",
   "llm.baseUrlTooltipLocal": "Gebruik voor lokale installaties het IP-adres van uw server (bijv. http://192.168.1.10:11434). Zorg ervoor dat de poort open en bereikbaar is vanaf uw netwerk.",
   "llm.discovery.title": "Lokale LLM-servers",
   "llm.discovery.rescan": "Opnieuw scannen",

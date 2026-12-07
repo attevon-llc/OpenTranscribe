@@ -751,7 +751,7 @@
   "llm.configName": "Nome da Configuração *",
   "llm.configNamePlaceholder": "ex., Minha Configuração Ollama",
   "llm.provider": "Provedor *",
-  "llm.baseUrl": "URL Base *",
+  "llm.baseUrl": "URL Base",
   "llm.baseUrlTooltipLocal": "Para instalações locais, use o endereço IP do seu servidor (ex., http://192.168.1.10:11434). Certifique-se de que a porta esteja aberta e acessível a partir da sua rede.",
   "llm.discovery.title": "Servidores LLM locais",
   "llm.discovery.rescan": "Verificar novamente",

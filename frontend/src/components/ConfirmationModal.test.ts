@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { render, fireEvent } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
@@ -81,5 +82,13 @@ describe('ConfirmationModal variants and ARIA', () => {
     const { getByTestId } = render(Host, { isOpen: true, variant: 'danger', onConfirm });
     await fireEvent.keyDown(getByTestId('confirm-dialog-cancel'), { key: 'Enter' });
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConfirmationModal message size', () => {
+  it('uses the dense dialog body size, not the 16px page size', () => {
+    const css = readFileSync('src/components/ConfirmationModal.svelte', 'utf8');
+    const rule = /\.modal-message\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/font-size:\s*var\(--font-size-md\)/);
   });
 });

@@ -46,7 +46,6 @@
         type="button"
         class="settings-toggle-password"
         on:click={() => (showKey = !showKey)}
-        tabindex="-1"
         aria-label={showKey ? $t('llm.hideApiKey') : $t('llm.showApiKey')}
       >
         <EyeIcon visible={showKey} />

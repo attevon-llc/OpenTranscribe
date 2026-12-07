@@ -749,7 +749,7 @@
   "llm.configName": "設定名 *",
   "llm.configNamePlaceholder": "例：私のOllama設定",
   "llm.provider": "プロバイダー *",
-  "llm.baseUrl": "ベースURL *",
+  "llm.baseUrl": "ベースURL",
   "llm.baseUrlTooltipLocal": "ローカルインストールの場合は、サーバーのIPアドレスを使用してください（例：http://192.168.1.10:11434）。ポートが開いており、ネットワークからアクセスできることを確認してください。",
   "llm.discovery.title": "ローカル LLM サーバー",
   "llm.discovery.rescan": "再スキャン",

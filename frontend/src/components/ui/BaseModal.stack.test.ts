@@ -7,6 +7,7 @@
  * answer Escape.
  */
 import { describe, it, expect, vi } from 'vitest';
+import { flushSync } from 'svelte';
 import { render, fireEvent } from '@testing-library/svelte';
 import BaseModal from './BaseModal.svelte';
 
@@ -49,6 +50,36 @@ describe('BaseModal Escape with stacked dialogs', () => {
     await escape();
 
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('BaseModal Escape that opens a second dialog', () => {
+  // A browser runs microtasks between the listeners of one event, so the dialog a handler opens
+  // is already mounted and topmost when the next window listener runs. jsdom does not, hence the
+  // explicit flushSync inside the handler. Without the once-per-event guard the confirm
+  // dialog that "unsaved changes" opens was dismissed by the very Escape that opened it.
+  it('does not let the dialog opened by an Escape answer that same Escape', async () => {
+    const closeConfirm = vi.fn();
+    const opened: { confirm?: ReturnType<typeof render> } = {};
+    render(BaseModal, {
+      props: {
+        isOpen: true,
+        title: 'Editor',
+        onClose: () => {
+          void opened.confirm?.rerender({ isOpen: true });
+          flushSync();
+        },
+      },
+    });
+    opened.confirm = render(BaseModal, {
+      props: { isOpen: false, title: 'Discard?', onClose: closeConfirm },
+    });
+
+    await escape();
+
+    expect(closeConfirm).not.toHaveBeenCalled();
+    await escape();
+    expect(closeConfirm).toHaveBeenCalledTimes(1);
   });
 });
 

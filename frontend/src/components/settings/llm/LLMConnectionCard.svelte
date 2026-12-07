@@ -41,10 +41,12 @@
     share: UserLLMSettings;
     reasoning: UserLLMSettings;
     contextwindow: UserLLMSettings;
+    toggleenabled: UserLLMSettings;
     delete: UserLLMSettings;
   }>();
 
   $: own = config.is_own !== false;
+  $: enabled = config.is_enabled !== false;
   $: providerName = llmProviderDisplayName(config.provider, $t);
   $: usage = config.usage_30d;
   $: cost = usage ? formatEstimatedCost(usage.estimated_cost_usd ?? null, $locale) : null;
@@ -68,6 +70,16 @@
           testId: 'llm-probe-context-window',
           disabled: probing,
         },
+        enabled
+          ? {
+              id: 'toggleenabled',
+              label: $t('llm.connections.card.disable'),
+              testId: 'llm-disable',
+              // The default answers every task without its own connection, so it cannot go off.
+              disabled: isDefault,
+              title: isDefault ? $t('llm.connections.card.disableIsDefault') : undefined,
+            }
+          : { id: 'toggleenabled', label: $t('llm.connections.card.enable'), testId: 'llm-enable' },
         { id: 'delete', label: $t('llm.connections.card.delete'), danger: true },
       ] satisfies CardMenuItem[])
     : [];
@@ -77,16 +89,25 @@
     else if (id === 'replacekey') dispatch('replacekey', config);
     else if (id === 'reasoning') dispatch('reasoning', config);
     else if (id === 'contextwindow') dispatch('contextwindow', config);
+    else if (id === 'toggleenabled') dispatch('toggleenabled', config);
     else if (id === 'delete') dispatch('delete', config);
   }
 </script>
 
-<li class="config-item" class:active={isDefault} class:shared={!own} data-testid="llm-connection-card">
+<li
+  class="config-item"
+  class:active={isDefault}
+  class:shared={!own}
+  data-testid="llm-connection-card"
+>
   <div class="config-info">
     <h5 class="config-name">
       <span dir="auto">{config.name}</span>
       {#if isDefault}
         <Badge variant="info" size="sm">{$t('llm.connections.card.default')}</Badge>
+      {/if}
+      {#if !enabled}
+        <Badge variant="warning" size="sm">{$t('llm.connections.card.disabled')}</Badge>
       {/if}
       {#if own && config.is_shared}
         <span class="share-badge">{$t('settings.llmProvider.shared')}</span>
@@ -109,15 +130,20 @@
     </div>
 
     <div class="tasks" data-testid="llm-card-tasks">
-      <span class="tasks-label">{$t('llm.connections.card.usedFor')}</span>
-      {#if config.tasks.length > 0}
-        <ul class="task-chips">
-          {#each config.tasks as task (task)}
-            <li><Chip>{$t(TASK_KEYS[task].label)}</Chip></li>
-          {/each}
-        </ul>
+      {#if !enabled}
+        <!-- Its assignments stay stored and apply again once it is enabled. -->
+        <span class="tasks-none">{$t('llm.connections.card.disabledNote')}</span>
       {:else}
-        <span class="tasks-none">{isDefault ? $t('llm.connections.card.allTasks') : $t('llm.connections.card.noTasks')}</span>
+        <span class="tasks-label">{$t('llm.connections.card.usedFor')}</span>
+        {#if config.tasks.length > 0}
+          <ul class="task-chips">
+            {#each config.tasks as task (task)}
+              <li><Chip>{$t(TASK_KEYS[task].label)}</Chip></li>
+            {/each}
+          </ul>
+        {:else}
+          <span class="tasks-none">{isDefault ? $t('llm.connections.card.allTasks') : $t('llm.connections.card.noTasks')}</span>
+        {/if}
       {/if}
     </div>
 
@@ -158,8 +184,10 @@
         type="button"
         class="btn btn-success activate-button"
         on:click={() => dispatch('setdefault', config)}
-        disabled={busy}
-        title={$t('settings.llmProvider.activateTooltip')}
+        disabled={busy || !enabled}
+        title={enabled
+          ? $t('settings.llmProvider.activateTooltip')
+          : $t('llm.connections.card.setDefaultDisabled')}
       >
         {$t('llm.connections.card.setDefault')}
       </button>

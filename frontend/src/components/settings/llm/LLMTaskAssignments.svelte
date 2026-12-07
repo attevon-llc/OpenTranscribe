@@ -42,6 +42,14 @@
   const usable = (task: LLMTaskAssignment['task']) => (c: UserLLMSettings) =>
     task !== 'redaction_detection' || c.egress === 'local';
 
+  /**
+   * What a task's select offers: the connections that are on, and the task's own assignment
+   * even when that connection has been switched off (so the select still shows the stored
+   * choice; the row says the default is used meanwhile).
+   */
+  const offered = (a: LLMTaskAssignment) => (c: UserLLMSettings) =>
+    usable(a.task)(c) && (c.is_enabled !== false || c.uuid === a.llm_config_uuid);
+
   export async function load() {
     loadFailed = false;
     try {
@@ -122,13 +130,20 @@
                   ? $t('llm.connections.tasks.default', { name: defaultConnection.name })
                   : $t('llm.connections.tasks.defaultNone')}
               </option>
-              {#each connections.filter(usable(a.task)) as c (c.uuid)}
+              {#each connections.filter(offered(a)) as c (c.uuid)}
                 <option value={c.uuid}>
-                  {c.name} ({llmProviderDisplayName(c.provider, $t)} · {c.model_name})
+                  {c.name} ({llmProviderDisplayName(c.provider, $t)} · {c.model_name}){c.is_enabled === false
+                    ? ` · ${$t('llm.connections.card.disabled')}`
+                    : ''}
                 </option>
               {/each}
             </select>
             <div class="status" id="llm-task-{a.task}-status">
+              {#if a.llm_config_uuid && byUuid.get(a.llm_config_uuid)?.is_enabled === false}
+                <span class="warn" data-testid="llm-task-{a.task}-assigned-off">
+                  {$t('llm.connections.tasks.assignedOff')}
+                </span>
+              {/if}
               {#if a.effective_status === 'unusable'}
                 <span class="warn">{$t('llm.connections.tasks.unusable')}</span>
               {:else if a.effective_status === 'none'}

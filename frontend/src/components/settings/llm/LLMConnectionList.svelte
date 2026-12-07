@@ -56,6 +56,7 @@
           on:share
           on:reasoning
           on:contextwindow
+          on:toggleenabled
           on:delete
         />
       {/each}

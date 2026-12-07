@@ -5,6 +5,8 @@
     label: string;
     danger?: boolean;
     disabled?: boolean;
+    /** Already translated; says why the item is disabled. */
+    title?: string;
     /** Marks the item for a test or a stylesheet. */
     testId?: string;
   }
@@ -121,6 +123,7 @@
           class="menu-item"
           class:danger={item.danger}
           disabled={item.disabled}
+          title={item.title}
           data-testid={item.testId}
           on:click={() => choose(item.id)}
         >

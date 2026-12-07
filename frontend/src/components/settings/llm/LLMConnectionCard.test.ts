@@ -18,6 +18,7 @@ function show(config: Record<string, unknown> = {}, props: Record<string, unknow
     'share',
     'reasoning',
     'contextwindow',
+    'toggleenabled',
     'delete',
   ]) {
     const spy = vi.fn<(uuid: string) => void>();
@@ -98,6 +99,7 @@ describe('LLMConnectionCard', () => {
       'Replace API key',
       'Measure reasoning off-switch',
       'Discover context window',
+      'Disable',
       'Delete',
     ]);
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
@@ -132,5 +134,46 @@ describe('LLMConnectionCard', () => {
     const { seen } = show({ is_shared: false });
     await fireEvent.click(screen.getByRole('switch'));
     expect(seen.share).toHaveBeenCalledWith('cfg-1');
+  });
+
+  describe('disabling', () => {
+    it('offers Disable on a connection that is on and reports the choice', async () => {
+      const { seen } = show();
+      await fireEvent.click(screen.getByRole('button', { name: /Actions for/ }));
+      await fireEvent.click(
+        screen.getByRole('menuitem', { name: copy('llm.connections.card.disable') })
+      );
+      expect(seen.toggleenabled).toHaveBeenCalledWith('cfg-1');
+    });
+
+    it('will not offer to disable the default, and says why', async () => {
+      show({}, { isDefault: true });
+      await fireEvent.click(screen.getByRole('button', { name: /Actions for/ }));
+      const item = screen.getByRole('menuitem', { name: copy('llm.connections.card.disable') });
+      expect(item).toBeDisabled();
+      expect(item).toHaveAttribute('title', copy('llm.connections.card.disableIsDefault'));
+    });
+
+    it('marks a disabled connection, says its tasks use the default and offers Enable', async () => {
+      const { seen } = show({ is_enabled: false, tasks: ['chat'] });
+      expect(screen.getByText(copy('llm.connections.card.disabled'))).toBeInTheDocument();
+      const tasks = screen.getByTestId('llm-card-tasks');
+      expect(tasks).toHaveTextContent(copy('llm.connections.card.disabledNote'));
+      expect(tasks).not.toHaveTextContent('Chat');
+      await fireEvent.click(screen.getByRole('button', { name: /Actions for/ }));
+      await fireEvent.click(
+        screen.getByRole('menuitem', { name: copy('llm.connections.card.enable') })
+      );
+      expect(seen.toggleenabled).toHaveBeenCalledWith('cfg-1');
+    });
+
+    it('cannot be made the default while it is disabled', () => {
+      show({ is_enabled: false });
+      const button = screen.getByRole('button', {
+        name: copy('llm.connections.card.setDefault'),
+      });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('title', copy('llm.connections.card.setDefaultDisabled'));
+    });
   });
 });

@@ -191,6 +191,25 @@
     }
   }
 
+  /** Disable or enable a connection: a disabled one is skipped by every task. */
+  async function toggleEnabled(config: UserLLMSettings) {
+    const enable = config.is_enabled === false;
+    saving = true;
+    try {
+      await LLMSettingsApi.updateSettings(config.uuid, { is_enabled: enable });
+      toastStore.success(
+        enable ? $t('llm.connections.card.enabledToast') : $t('llm.connections.card.disabledToast'),
+        3000
+      );
+      await refreshAll();
+      changed();
+    } catch (err: unknown) {
+      toastStore.error(getErrorMessage(err, $t('llm.connections.card.toggleFailed')), 5000);
+    } finally {
+      saving = false;
+    }
+  }
+
   async function testSaved(config: UserLLMSettings): Promise<void> {
     testingUuid = config.uuid;
     try {
@@ -351,6 +370,7 @@
       on:share={(e) => toggleShare(e.detail)}
       on:reasoning={(e) => probeReasoning(e.detail)}
       on:contextwindow={(e) => probeContextWindow(e.detail)}
+      on:toggleenabled={(e) => toggleEnabled(e.detail)}
       on:delete={(e) => confirmDelete(e.detail)}
       on:deleteall={confirmDeleteAll}
     />

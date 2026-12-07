@@ -96,8 +96,12 @@ AdminTaskHealthPanel).
   result sentence comes from the server's `reason_code` (`llm.connections.reason.*`, one per
   `LLMTestReason`, pinned against `openapi.json` by `llmConnectionKeys.test.ts`); the English `message` is
   only "Technical details". `egress` (local/remote), `health`, `tasks` and `usage_30d` on a card are the
-  server's. **There is no Disable/Enable**: `is_active` is the exclusive "default" mirror, not an enabled
-  flag (`llm_settings.update` ignores `false`), so it needs its own column first.
+  server's. **Disable / Enable** (the card menu; v495 `is_enabled`, a different thing
+  from `is_active`, the exclusive "default" mirror): a disabled card says its tasks use the default, its Set as default is disabled,
+  and the default's own Disable item is disabled with the reason. The server enforces it (409 codes
+  `llm_connection_disabled` / `llm_default_connection_cannot_be_disabled`, translated through
+  `API_ERROR_CODE_KEYS`); `LLMTaskAssignments` keeps a task's stored choice visible when that connection is off and
+  says the default is used meanwhile.
 - `*Modal.svelte` (ASRConfigModal) — nested editors opened from a panel. The local-server detection
   (`LLMLocalDiscovery`, an `ExpandableSection` disclosure) now sits on the provider step: collapsed with its
   result in the summary, expanded only when a server is reachable, and "Use this" starts the Connect step with

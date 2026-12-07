@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   probeContextWindow: vi.fn(),
   toggleShare: vi.fn(),
   setActiveConfiguration: vi.fn(),
+  updateSettings: vi.fn(),
   testCurrentSettings: vi.fn(),
 }));
 vi.mock('$lib/api/llmSettings', async () => {
@@ -87,6 +88,7 @@ beforeEach(() => {
   });
   api.toggleShare.mockResolvedValue(undefined);
   api.setActiveConfiguration.mockResolvedValue(undefined);
+  api.updateSettings.mockResolvedValue(undefined);
   api.testCurrentSettings.mockResolvedValue({ success: true, message: 'ok' });
 });
 
@@ -224,6 +226,56 @@ describe('making another connection the default', () => {
     await waitFor(() => expect(api.testCurrentSettings).toHaveBeenCalled());
     expect(toast.success).toHaveBeenCalledWith(copy('settings.llmProvider.configActivated'), 5000);
     expect(onSettingsChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('disabling and enabling a connection', () => {
+  it('disables it, says so and re-reads the list', async () => {
+    const onSettingsChange = vi.fn();
+    const view = render(LLMSettings, { props: { isAdmin: false, onSettingsChange } });
+    await waitFor(() => expect(view.container.querySelector('.config-item')).not.toBeNull());
+    api.getUserConfigurations.mockClear();
+    await fireEvent.click((await menuItem(item(view.container, 1), 'llm-disable')) as HTMLElement);
+    await waitFor(() =>
+      expect(api.updateSettings).toHaveBeenCalledWith('other', { is_enabled: false })
+    );
+    await waitFor(() => expect(api.getUserConfigurations).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith(copy('llm.connections.card.disabledToast'), 3000);
+    expect(onSettingsChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('enables a disabled one', async () => {
+    api.getUserConfigurations.mockResolvedValue({
+      configurations: [MINE, { ...OTHER, is_enabled: false }],
+      shared_configurations: [],
+      active_configuration_id: 'mine',
+      total: 2,
+    });
+    const { container } = await mount();
+    await fireEvent.click((await menuItem(item(container, 1), 'llm-enable')) as HTMLElement);
+    await waitFor(() =>
+      expect(api.updateSettings).toHaveBeenCalledWith('other', { is_enabled: true })
+    );
+    expect(toast.success).toHaveBeenCalledWith(copy('llm.connections.card.enabledToast'), 3000);
+  });
+
+  it('shows the translated reason when the server refuses to disable the default', async () => {
+    api.updateSettings.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          detail: { code: 'llm_default_connection_cannot_be_disabled', message: 'English text' },
+        },
+      },
+    });
+    const { container } = await mount();
+    await fireEvent.click((await menuItem(item(container, 1), 'llm-disable')) as HTMLElement);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        copy('llm.connections.error.defaultCannotBeDisabled'),
+        5000
+      )
+    );
   });
 });
 

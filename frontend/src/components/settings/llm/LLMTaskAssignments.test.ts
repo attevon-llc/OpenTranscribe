@@ -177,4 +177,36 @@ describe('LLMTaskAssignments', () => {
     );
     await screen.findByLabelText('Summaries');
   });
+
+  it("keeps a task's stored choice visible when that connection is disabled, and says the default is used", async () => {
+    const off = savedConnection({
+      uuid: 'off',
+      name: 'Paused',
+      is_active: false,
+      is_enabled: false,
+    });
+    api.list.mockResolvedValue(ALL({ chat: { llm_config_uuid: 'off' } }));
+    mount({ connections: [CLOUD, HOME, off] });
+    await screen.findByLabelText('Summaries');
+    const chat = Array.from(selectOf('chat').options).map((o) => o.textContent?.trim());
+    expect(chat.some((n) => n?.startsWith('Paused'))).toBe(true);
+    expect(selectOf('chat').value).toBe('off');
+    expect(screen.getByTestId('llm-task-chat-assigned-off')).toHaveTextContent(
+      copy('llm.connections.tasks.assignedOff')
+    );
+  });
+
+  it('does not offer a disabled connection to a task that has not chosen it', async () => {
+    const off = savedConnection({
+      uuid: 'off',
+      name: 'Paused',
+      is_active: false,
+      is_enabled: false,
+    });
+    mount({ connections: [CLOUD, HOME, off] });
+    await screen.findByLabelText('Summaries');
+    const topics = Array.from(selectOf('topics').options).map((o) => o.textContent?.trim());
+    expect(topics.some((n) => n?.startsWith('Paused'))).toBe(false);
+    expect(screen.queryByTestId('llm-task-topics-assigned-off')).toBeNull();
+  });
 });

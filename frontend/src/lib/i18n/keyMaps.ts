@@ -374,6 +374,9 @@ export const API_ERROR_CODE_KEYS: Record<string, string> = {
   verification_link_invalid: 'auth.verifyEmail.failed',
   // POST /files/{uuid}/summarize while a summary is already queued or running (#562).
   summary_in_progress: 'summary.alreadyInProgress',
+  // PUT /llm-settings/config/{uuid} and POST /llm-settings/set-active (connection Disable/Enable).
+  llm_connection_disabled: 'llm.connections.error.disabled',
+  llm_default_connection_cannot_be_disabled: 'llm.connections.error.defaultCannotBeDisabled',
 };
 
 /** `recording_quality` user setting: the stored code, shown with its sample rate and bitrate. */

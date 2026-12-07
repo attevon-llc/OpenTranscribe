@@ -80,7 +80,7 @@ class _StopError(Exception):
 
 
 def _build(**overrides) -> TranscriptionConfig:
-    tc = TranscriptionConfig(device="cpu")
+    tc = TranscriptionConfig()
     for key, value in overrides.items():
         if hasattr(tc, key):
             setattr(tc, key, value)

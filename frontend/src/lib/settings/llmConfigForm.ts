@@ -143,6 +143,11 @@ export function buildPayload(form: LLMFormData, editing: boolean) {
   } = form;
   // Only a form that passed isFormValid reaches here, so `provider` is a real one.
   const base = { ...rest, provider: form.provider as LLMProvider };
+  // The key is write-only: a blank field means "keep the stored one", and an empty string
+  // would make the server delete it.
+  const apiKey = form.api_key.trim();
+  if (apiKey) base.api_key = apiKey;
+  else delete (base as { api_key?: string }).api_key;
   if (form.provider !== 'bedrock') return base;
   return {
     ...base,

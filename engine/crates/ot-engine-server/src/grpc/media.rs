@@ -152,7 +152,7 @@ impl MediaGrpc {
         self.features.require(&r.required_features)?;
         let span = align_span::check(r.span.as_ref(), &r.text).map_err(|e| self.status(&e))?;
         let language = r.language.to_ascii_lowercase();
-        let (aligner, word_timing) = self.alignment.get(&language).ok_or_else(|| {
+        let served = self.alignment.get(&language).ok_or_else(|| {
             status_with_reason(
                 tonic::Code::FailedPrecondition,
                 &format!("no alignment model is served for language {language:?}"),
@@ -170,6 +170,8 @@ impl MediaGrpc {
             deadline: ALIGN_DEADLINE,
             device_bytes: 0,
         };
+        // The model's room on the card is checked before the span is decoded, as ASR's is.
+        served.admit().map_err(|e| self.status(&e))?;
         let permit = self
             .admission
             .try_admit(&spec)
@@ -190,9 +192,11 @@ impl MediaGrpc {
         // The model run cannot be interrupted once started: the budget is held until it ends,
         // even if the caller goes away.
         let hold = permit.defer_release();
+        let word_timing = served.word_timing().to_owned();
         let words = tokio::task::spawn_blocking(move || {
             let _hold = hold;
-            align_span(&*aligner, &pcm, &span)
+            let held = served.acquire()?;
+            align_span(held.aligner()?, &pcm, &span)
         })
         .await
         .map_err(|e| {

@@ -88,18 +88,21 @@ impl WorkStage {
         asked: &[String],
         transcript: &mut Transcript,
     ) -> Result<String, EngineError> {
-        let Some((aligner, word_timing)) = self
+        let Some(served) = self
             .align
             .as_ref()
             .and_then(|a| a.pick(&transcript.language, asked))
         else {
             return Ok(String::new());
         };
+        served.admit()?;
         let started = Instant::now();
         let pcm = Arc::clone(pcm);
         let mut segments = std::mem::take(&mut transcript.segments);
+        let word_timing = served.word_timing().to_owned();
         let (segments, report) = tokio::task::spawn_blocking(move || {
-            let report = align_segments(&aligner, pcm.samples(), &mut segments)?;
+            let held = served.acquire()?;
+            let report = align_segments(held.aligner()?, pcm.samples(), &mut segments)?;
             Ok::<_, EngineError>((segments, report))
         })
         .await

@@ -446,6 +446,86 @@ async fn a_client_that_answers_no_ping_is_dropped() {
     drop(ws);
 }
 
+/// A Parakeet part that transcribes English only; no session reaches `open` in the tests that
+/// use it.
+struct EnglishOnly;
+
+impl LiveAsr for EnglishOnly {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Parakeet
+    }
+    fn info(&self) -> AsrInfo {
+        AsrInfo {
+            model: "english-only".into(),
+            tick_ms: 40,
+            commit_policy: CommitPolicy::LocalAgreement2,
+            latency_class: LatencyClass::Medium,
+        }
+    }
+    fn serves(&self, language: &str) -> bool {
+        language == "en"
+    }
+    fn open(
+        &self,
+        _cfg: &AsrSessionCfg,
+        _lease: &SlotLease<LiveEngineKind>,
+    ) -> Result<Box<dyn AsrSession>, LiveError> {
+        Err(LiveError::Failed("not opened in this test".into()))
+    }
+}
+
+fn start_for(language: &str, engine: &str) -> String {
+    START
+        .replace(r#""language":"en""#, &format!(r#""language":"{language}""#))
+        .replace(r#""engine":"auto""#, &format!(r#""engine":"{engine}""#))
+}
+
+#[tokio::test]
+async fn an_explicit_engine_that_cannot_serve_the_language_is_refused_on_the_socket() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(EnglishOnly)],
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = connect(&h, &claims()).await;
+    ws.send(Message::Text(start_for("de", "parakeet").into()))
+        .await
+        .unwrap();
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(4400), "{events:?}");
+    let error = events.first().expect("an error event first");
+    assert_eq!(error["type"], "error", "{events:?}");
+    assert_eq!(error["code"], "engine_language");
+    assert_eq!(error["fatal"], true);
+    assert!(
+        events.iter().all(|e| e["type"] != "ready"),
+        "no session was opened on another engine: {events:?}"
+    );
+    assert_eq!(
+        h.svc.slots.free(LiveEngineKind::Parakeet),
+        1,
+        "no slot held"
+    );
+}
+
+#[tokio::test]
+async fn the_same_language_on_auto_runs_diarization_only_instead_of_being_refused() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(EnglishOnly)],
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = connect(&h, &claims()).await;
+    ws.send(Message::Text(start_for("de", "auto").into()))
+        .await
+        .unwrap();
+    let ready = next(&mut ws).await.unwrap();
+    assert_eq!(ready["type"], "ready", "{ready}");
+    assert_eq!(ready["engine_reason"], "no_engine_for_language");
+    let degraded = next(&mut ws).await.unwrap();
+    assert_eq!(degraded["what"], "no_engine_for_language");
+}
+
 struct OneFinal;
 struct OneFinalSession(EventSink, bool);
 

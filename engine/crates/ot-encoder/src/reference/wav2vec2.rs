@@ -1,7 +1,8 @@
 //! The FP32 host reference of wav2vec2 sequence classification (the gender model, plan section
-//! 3.1 row 6).
+//! 3.1 row 6) and of its CTC head (the word aligner, `docs/design/v080_alignment_flag_plan.md`).
 //!
-//! `Wav2Vec2ForSequenceClassification` in transformers 5.10.4 (`modeling_wav2vec2.py`), for the
+//! `Wav2Vec2ForSequenceClassification` and `Wav2Vec2ForCTC` in transformers 5.10.4
+//! (`modeling_wav2vec2.py`), for the
 //! configuration the gender model has (`feat_extract_norm = "group"`, `conv_bias = false`,
 //! `do_stable_layer_norm = false`, no weighted layer sum), one clip at a time, unpadded, as
 //! `SpeakerAttributeService._run_inference` calls it:
@@ -17,7 +18,8 @@
 //!    then the encoder's layer norm; then the post-LN layers, the same block as BERT's
 //!    ([`crate::reference::bert`]);
 //! 5. the head: `projector` per frame, the mean over frames, `classifier`, and the softmax the
-//!    service applies.
+//!    service applies; or, for CTC, `lm_head` per frame (its dropout is the identity at
+//!    inference), the raw logits.
 //!
 //! The operations are the shared ones: `ot_nn::reference::conv` for the im2col, the group norm
 //! and the grouped convolution (at FP32), `ot_whisper::reference::ops` for the linear layers,
@@ -56,8 +58,19 @@ pub struct HostWav2vec2 {
     pos: Linear,
     enc_ln: Linear,
     layers: Vec<Layer>,
-    projector: Linear,
-    classifier: Linear,
+    head: AudioHead,
+}
+
+/// The head of a wav2vec2 model in host memory.
+#[derive(Debug, Clone)]
+enum AudioHead {
+    /// `projector` and `classifier`.
+    Classify {
+        projector: Linear,
+        classifier: Linear,
+    },
+    /// `lm_head`.
+    Ctc { lm_head: Linear },
 }
 
 impl HostWav2vec2 {
@@ -75,14 +88,19 @@ impl HostWav2vec2 {
             .ok_or_else(|| WeightsError::Mismatch("not an audio model".into()))?;
         let get = |name: &str| src.tensor_f32(name);
         let pair = |w: &str, b: &str| -> Result<Linear, WeightsError> { Ok((get(w)?, get(b)?)) };
-        let HeadWeights::Classify {
-            pool: projector,
-            cls: classifier,
-        } = HeadWeights::new(src, &manifest.head)?
-        else {
-            return Err(WeightsError::Mismatch(
-                "a wav2vec2 model needs a classifier head".into(),
-            ));
+        let head = match (&manifest.head, HeadWeights::new(src, &manifest.head)?) {
+            (Head::MeanClassify { .. }, HeadWeights::Classify { pool, cls }) => {
+                AudioHead::Classify {
+                    projector: pool,
+                    classifier: cls,
+                }
+            }
+            (Head::Ctc { .. }, HeadWeights::Ctc { lm_head }) => AudioHead::Ctc { lm_head },
+            _ => {
+                return Err(WeightsError::Mismatch(
+                    "a wav2vec2 model needs a classifier or CTC head".into(),
+                ));
+            }
         };
         Ok(Self {
             conv: (0..audio.conv.len())
@@ -96,8 +114,7 @@ impl HostWav2vec2 {
             layers: (0..manifest.dims.num_layers)
                 .map(|i| Layer::read(src, i))
                 .collect::<Result<_, _>>()?,
-            projector,
-            classifier,
+            head,
             audio,
             manifest,
         })
@@ -173,10 +190,10 @@ impl HostWav2vec2 {
 
     /// The head over one clip's hidden state: `projector` per frame, then the mean over frames
     /// (`hidden_states.mean(dim=1)` without an attention mask), `[proj]`.
-    fn pooled(&self, hidden: &[f32]) -> Vec<f32> {
+    fn pooled(&self, hidden: &[f32], projector: &Linear) -> Vec<f32> {
         let d = self.manifest.dims.hidden_size;
-        let projected = linear(hidden, d, &self.projector.0, Some(&self.projector.1));
-        let width = self.projector.1.len();
+        let projected = linear(hidden, d, &projector.0, Some(&projector.1));
+        let width = projector.1.len();
         let frames = (projected.len() / width.max(1)).max(1) as f64;
         (0..width)
             .map(|c| {
@@ -198,32 +215,51 @@ impl HostWav2vec2 {
         mut stages: Option<&mut Stages>,
     ) -> Result<Output, EncoderError> {
         batch.check(&self.manifest)?;
-        let Head::MeanClassify {
-            labels, activation, ..
-        } = &self.manifest.head
-        else {
-            return Err(EncoderError::Shape("not a wav2vec2 classifier".into()));
-        };
-        let mut logits = Vec::with_capacity(batch.rows() * labels.len());
-        for row in 0..batch.rows() {
-            let prefix = format!("c{row}");
-            let hidden = self.hidden(batch.clip(row), stages.as_deref_mut(), &prefix);
-            let pooled = self.pooled(&hidden);
-            record(&mut stages, &prefix, "pooled", &pooled);
-            let width = pooled.len();
-            logits.extend(linear(
-                &pooled,
-                width,
-                &self.classifier.0,
-                Some(&self.classifier.1),
-            ));
+        let d = self.manifest.dims.hidden_size;
+        match (&self.manifest.head, &self.head) {
+            (
+                Head::MeanClassify {
+                    labels, activation, ..
+                },
+                AudioHead::Classify {
+                    projector,
+                    classifier,
+                },
+            ) => {
+                let mut logits = Vec::with_capacity(batch.rows() * labels.len());
+                for row in 0..batch.rows() {
+                    let prefix = format!("c{row}");
+                    let hidden = self.hidden(batch.clip(row), stages.as_deref_mut(), &prefix);
+                    let pooled = self.pooled(&hidden, projector);
+                    record(&mut stages, &prefix, "pooled", &pooled);
+                    let width = pooled.len();
+                    logits.extend(linear(&pooled, width, &classifier.0, Some(&classifier.1)));
+                }
+                let scores = classify::activate(&logits, labels.len(), *activation);
+                Ok(Output::Scores {
+                    labels: labels.clone(),
+                    logits,
+                    scores,
+                })
+            }
+            (Head::Ctc { vocab, .. }, AudioHead::Ctc { lm_head }) => {
+                let mut logits = Vec::new();
+                for row in 0..batch.rows() {
+                    let prefix = format!("c{row}");
+                    let hidden = self.hidden(batch.clip(row), stages.as_deref_mut(), &prefix);
+                    let frames = linear(&hidden, d, &lm_head.0, Some(&lm_head.1));
+                    record(&mut stages, &prefix, "logits", &frames);
+                    logits.extend(frames);
+                }
+                Ok(Output::Frames {
+                    vocab: vocab.len(),
+                    logits,
+                })
+            }
+            _ => Err(EncoderError::Shape(
+                "the head does not match its weights".into(),
+            )),
         }
-        let scores = classify::activate(&logits, labels.len(), *activation);
-        Ok(Output::Scores {
-            labels: labels.clone(),
-            logits,
-            scores,
-        })
     }
 }
 

@@ -128,7 +128,7 @@ impl Manifest {
             .validate(self.dims.hidden_size)
             .map_err(ManifestError::Invalid)?;
         Relative::validate(self.relative, self.family).map_err(ManifestError::Invalid)?;
-        let audio_head = matches!(self.head, Head::MeanClassify { .. });
+        let audio_head = self.head.is_audio();
         match (&self.audio, self.family.is_audio(), audio_head) {
             (Some(audio), true, true) => audio
                 .validate(self.dims.hidden_size)

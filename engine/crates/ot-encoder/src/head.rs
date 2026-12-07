@@ -97,6 +97,15 @@ pub enum Head {
         /// The activation applied to the logits.
         activation: Activation,
     },
+    /// A CTC head (`Wav2Vec2ForCTC.lm_head`, transformers 5.10.4): a linear layer from the last
+    /// hidden state of every frame to the vocabulary, the raw logits `[Σ frames][vocab]`. Its
+    /// weights reuse the classifier's names: `head.cls.*` is `lm_head` `[vocab, d]`.
+    Ctc {
+        /// The tokenizer's tokens in id order (`vocab.json`).
+        vocab: Vec<String>,
+        /// The CTC blank's id (`config.pad_token_id`, the blank `Wav2Vec2ForCTC` trains with).
+        blank: u32,
+    },
     /// A backbone: the last hidden state of every valid token, `[Σ len][d]`, for a head this
     /// runtime does not compute itself.
     Tokens,
@@ -130,9 +139,16 @@ impl Head {
     pub fn output_width(&self, hidden_size: usize) -> usize {
         match self {
             Self::Classify { labels, .. } | Self::MeanClassify { labels, .. } => labels.len(),
+            Self::Ctc { vocab, .. } => vocab.len(),
             Self::Embed { dense, .. } => dense.last().map_or(hidden_size, |l| l.out_features),
             Self::Tokens | Self::Span { .. } => hidden_size,
         }
+    }
+
+    /// Whether the head runs on an audio model (a wav2vec2 front end).
+    #[must_use]
+    pub const fn is_audio(&self) -> bool {
+        matches!(self, Self::MeanClassify { .. } | Self::Ctc { .. })
     }
 
     /// Checks label count and that the dense layers chain from the model width.
@@ -148,6 +164,15 @@ impl Head {
                 Err("a classifier with no labels".into())
             }
             Self::MeanClassify { proj: 0, .. } => Err("a projector of width zero".into()),
+            Self::Ctc { vocab, blank }
+                if usize::try_from(*blank).map_or(true, |b| b >= vocab.len()) =>
+            {
+                Err(format!(
+                    "a CTC blank {blank} outside a vocabulary of {}",
+                    vocab.len()
+                ))
+            }
+            Self::Ctc { .. } => Ok(()),
             Self::MeanClassify { .. } => Ok(()),
             Self::Classify { .. } | Self::Tokens => Ok(()),
             Self::Span { max_width: 0, .. } => Err("a span head with max_width 0".into()),

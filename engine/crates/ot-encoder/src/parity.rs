@@ -95,6 +95,15 @@ pub fn compare_outputs(ours: &Output, want: &Output) -> Result<HeadAgreement, Pa
                 rel_l2: Some(compare_f32(values, v)?.rel_l2),
             })
         }
+        (Output::Frames { logits, .. }, Output::Frames { logits: l, .. }) => {
+            let agreement = compare_f32(logits, l)?;
+            Ok(HeadAgreement {
+                logits_abs: Some(agreement.max_abs),
+                scores_abs: None,
+                min_cosine: None,
+                rel_l2: Some(agreement.rel_l2),
+            })
+        }
         _ => Err(ParityError::LengthMismatch {
             actual: 0,
             expected: 0,
@@ -103,7 +112,7 @@ pub fn compare_outputs(ours: &Output, want: &Output) -> Result<HeadAgreement, Pa
 }
 
 /// The Python oracle's output in `outputs.safetensors` (`scripts/encoder_oracle/real_refs.py`:
-/// `logits` and `scores`, or `embedding`; `relpos_refs.py`: `hidden`, `[rows, seq, d]` padded,
+/// `logits` and `scores`, or `embedding`; a CTC model's per-frame `logits`; `relpos_refs.py`: `hidden`, `[rows, seq, d]` padded,
 /// of which the valid tokens of `lengths` are kept), shaped like `like`.
 ///
 /// # Errors
@@ -121,6 +130,10 @@ pub fn oracle_output(path: &Path, like: &Output, lengths: &[usize]) -> Result<Ou
         Output::Embeddings { dim, .. } => Output::Embeddings {
             dim: *dim,
             values: get("embedding")?,
+        },
+        Output::Frames { vocab, .. } => Output::Frames {
+            vocab: *vocab,
+            logits: get("logits")?,
         },
         Output::Tokens { dim, .. } => {
             let (shape, values) = file.f32("hidden").map_err(|e| e.to_string())?;

@@ -29,7 +29,9 @@ const FP16_REL_L2: f64 = 5e-3;
 fn flat(output: &Output) -> Vec<f32> {
     match output {
         Output::Scores { logits, scores, .. } => logits.iter().chain(scores).copied().collect(),
-        Output::Embeddings { values, .. } | Output::Tokens { values, .. } => values.clone(),
+        Output::Embeddings { values, .. }
+        | Output::Tokens { values, .. }
+        | Output::Frames { logits: values, .. } => values.clone(),
     }
 }
 

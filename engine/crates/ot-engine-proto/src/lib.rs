@@ -36,6 +36,7 @@ pub const FEATURES: &[&str] = &[
     "embed.gender",
     "embed.quality",
     "embed.windows",
+    "jobs.align",
     "jobs.asr",
     "jobs.assembly",
     "jobs.diarize",

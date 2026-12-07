@@ -45,6 +45,8 @@ pub struct AsrAsk {
     pub opts: AsrOptions,
     /// `Provenance.asr_routing_reason`.
     pub reason: String,
+    /// `AsrOptions.align_languages`: the languages whose words are re-timed when served.
+    pub align_languages: Vec<String>,
 }
 
 impl std::fmt::Debug for AsrAsk {
@@ -146,6 +148,7 @@ impl RequestStage {
                 Ok(Some(AsrAsk {
                     opts: routed.opts,
                     reason: routed.reason,
+                    align_languages: asr.align_languages.clone(),
                 }))
             }
         }

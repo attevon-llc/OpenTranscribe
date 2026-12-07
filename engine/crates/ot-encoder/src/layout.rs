@@ -216,7 +216,7 @@ pub fn tensor_shapes(
             out.push((HEAD_CLS_B.into(), vec![labels.len()]));
         }
         // An audio head's shapes are [`wav2vec2_shapes`]'.
-        Head::MeanClassify { .. } => {}
+        Head::MeanClassify { .. } | Head::Ctc { .. } => {}
         Head::Embed { dense, .. } => {
             for (k, l) in dense.iter().enumerate() {
                 out.push((dense_w(k), vec![l.out_features, l.in_features]));
@@ -290,11 +290,19 @@ pub fn wav2vec2_shapes(dims: &Dims, audio: &AudioDims, head: &Head) -> Vec<(Stri
             .into_iter()
             .filter(|(n, _)| n.starts_with("layer.")),
     );
-    if let Head::MeanClassify { proj, labels, .. } = head {
-        out.push((HEAD_POOL_W.into(), vec![*proj, d]));
-        out.push((HEAD_POOL_B.into(), vec![*proj]));
-        out.push((HEAD_CLS_W.into(), vec![labels.len(), *proj]));
-        out.push((HEAD_CLS_B.into(), vec![labels.len()]));
+    match head {
+        Head::MeanClassify { proj, labels, .. } => {
+            out.push((HEAD_POOL_W.into(), vec![*proj, d]));
+            out.push((HEAD_POOL_B.into(), vec![*proj]));
+            out.push((HEAD_CLS_W.into(), vec![labels.len(), *proj]));
+            out.push((HEAD_CLS_B.into(), vec![labels.len()]));
+        }
+        Head::Ctc { vocab, .. } => {
+            out.push((HEAD_CLS_W.into(), vec![vocab.len(), d]));
+            out.push((HEAD_CLS_B.into(), vec![vocab.len()]));
+        }
+        // The text heads never sit on a wav2vec2 front end (`Manifest::validate`).
+        Head::Classify { .. } | Head::Tokens | Head::Span { .. } | Head::Embed { .. } => {}
     }
     out
 }

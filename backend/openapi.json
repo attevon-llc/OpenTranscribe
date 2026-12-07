@@ -7021,6 +7021,17 @@
           "engine_families": {
             "$ref": "#/components/schemas/EngineSettingValue"
           },
+          "forced_alignment_languages": {
+            "$ref": "#/components/schemas/EngineSettingValue"
+          },
+          "forced_alignment_supported_languages": {
+            "description": "Languages with a pinned alignment model, the ones the setting accepts.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Forced Alignment Supported Languages",
+            "type": "array"
+          },
           "pipeline_backend": {
             "$ref": "#/components/schemas/EngineSettingValue"
           },
@@ -7038,6 +7049,8 @@
           "boundary_acoustic_max_word_dur",
           "pipeline_backend",
           "engine_families",
+          "forced_alignment_languages",
+          "forced_alignment_supported_languages",
           "diarizer_sidecar_status"
         ],
         "title": "EngineSettingsResponse",
@@ -28968,6 +28981,23 @@
               }
             ],
             "title": "Engine Families"
+          },
+          "forced_alignment_languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forced Alignment Languages"
           },
           "pipeline_backend": {
             "anyOf": [

@@ -7,6 +7,7 @@ from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
 
+from app.core.constants import FORCED_ALIGNMENT_LANGUAGES_KEY
 from app.core.env import env_bool
 from app.core.env import env_raw
 from app.core.env import env_str
@@ -27,6 +28,11 @@ DEFAULT_TRANSCRIBER_BACKEND = "faster_whisper"
 DEFAULT_DIARIZER_BACKEND = "native"
 DEFAULT_BOUNDARY_ACOUSTIC_COSINE_MARGIN = 0.05
 DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR = 1.0
+
+
+def parse_alignment_languages(raw: str | None) -> tuple[str, ...]:
+    """The stored ``engine.forced_alignment_languages`` as sorted, lower-case, unique codes."""
+    return tuple(sorted({p.strip().lower() for p in (raw or "").split(",") if p.strip()}))
 
 
 @dataclass
@@ -53,6 +59,10 @@ class EngineConfig:
     boundary_acoustic_recheck_enabled: bool = False
     boundary_acoustic_cosine_margin: float = DEFAULT_BOUNDARY_ACOUSTIC_COSINE_MARGIN
     boundary_acoustic_max_word_dur: float = DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR
+
+    # Languages whose word times the engine re-times by CTC forced alignment (lane RF-AL).
+    # DB-controlled via engine.forced_alignment_languages (admin Engine panel); empty = off.
+    forced_alignment_languages: tuple[str, ...] = ()
 
     # Shared-volume handoff path (Opt-3A) — the engine/ namespace of pipeline_scratch
     shared_volume_path: str = ENGINE_SHARED_VOLUME_DEFAULT
@@ -94,6 +104,7 @@ class EngineConfig:
                 "engine.boundary_acoustic_recheck_enabled",
                 "engine.boundary_acoustic_cosine_margin",
                 "engine.boundary_acoustic_max_word_dur",
+                FORCED_ALIGNMENT_LANGUAGES_KEY,
             ],
         )
 
@@ -139,6 +150,9 @@ class EngineConfig:
                 "engine.boundary_acoustic_max_word_dur",
                 "ENGINE_BOUNDARY_ACOUSTIC_MAX_WORD_DUR",
                 DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR,
+            ),
+            forced_alignment_languages=parse_alignment_languages(
+                vals.get(FORCED_ALIGNMENT_LANGUAGES_KEY)
             ),
             shared_volume_path=resolve_engine_shared_volume_path(),
         )
@@ -207,6 +221,7 @@ class EngineConfig:
             "boundary_acoustic_recheck_enabled": self.boundary_acoustic_recheck_enabled,
             "boundary_acoustic_cosine_margin": self.boundary_acoustic_cosine_margin,
             "boundary_acoustic_max_word_dur": self.boundary_acoustic_max_word_dur,
+            "forced_alignment_languages": list(self.forced_alignment_languages),
             "shared_volume_path": self.shared_volume_path,
             # TranscriptionConfig fields needed downstream
             "model_name": tc.model_name,
@@ -286,6 +301,7 @@ class EngineConfig:
             ),
             boundary_acoustic_cosine_margin=snapshot.get("boundary_acoustic_cosine_margin", 0.05),
             boundary_acoustic_max_word_dur=snapshot.get("boundary_acoustic_max_word_dur", 1.0),
+            forced_alignment_languages=tuple(snapshot.get("forced_alignment_languages") or ()),
             shared_volume_path=snapshot.get("shared_volume_path", ENGINE_SHARED_VOLUME_DEFAULT),
         )
         engine._transcription_config = tc

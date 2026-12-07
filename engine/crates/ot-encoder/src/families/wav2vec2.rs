@@ -1,5 +1,6 @@
-//! wav2vec2 sequence classification on the device: the `nn` kernels, the reused Whisper areas
-//! and cuBLASLt products (plan section 3.1 row 6, lane RF-E5).
+//! wav2vec2 sequence classification and CTC on the device: the `nn` kernels, the reused Whisper
+//! areas and cuBLASLt products (plan section 3.1 row 6, lane RF-E5; the CTC head is lane RF-AL,
+//! `docs/design/v080_alignment_flag_plan.md` section 5).
 //!
 //! One clip at a time, in the order of the host reference ([`crate::reference::wav2vec2`]) with
 //! FP16 storage between operations and FP32 accumulation inside every product and norm:
@@ -15,7 +16,8 @@
 //!    `wgelu_erf`, `wenc_add_layernorm`;
 //! 6. the projector product, `npool_mean` over the frames into FP32, then the classifier (2 × 256
 //!    multiply-adds) and the softmax on the host from that one downloaded row, where a launch and
-//!    a degenerate two-column product would cost more than the arithmetic.
+//!    a degenerate two-column product would cost more than the arithmetic. A CTC head instead
+//!    runs `lm_head` as one product over every frame (`[frames, vocab]`, FP16) and downloads it.
 //!
 //! **First convolution.** Its im2col operand has `k · c_in` = 10 columns, rows of 20 bytes, below
 //! cuBLASLt's 16-byte alignment for FP16 operands (cudakit guide section 5). The weight is
@@ -101,12 +103,13 @@ pub fn scratch_lens(manifest: &Manifest, audio: &AudioDims, samples: usize) -> [
         c_in = c.channels;
     }
     let ffn = manifest.dims.intermediate_size;
-    let proj = match &manifest.head {
+    let head_width = match &manifest.head {
         Head::MeanClassify { proj, .. } => *proj,
+        Head::Ctc { vocab, .. } => vocab.len(),
         _ => 0,
     };
     let wide = wide.max(frames * 3 * d).max(frames * ffn);
-    let mid = conv_out.max(frames * d).max(frames * proj);
+    let mid = conv_out.max(frames * d).max(frames * head_width);
     let wave = samples + padded_kernel(audio.conv.first().map_or(0, |c| c.kernel));
     [wave, wide, mid, frames * d]
 }
@@ -134,16 +137,27 @@ struct Kernels {
     pool: PoolKernels,
 }
 
-/// A wav2vec2 classifier on one GPU.
+/// What runs after the encoder.
+#[derive(Debug)]
+enum DeviceHead {
+    /// The projector and the mean on the device, the classifier on the host.
+    Classify {
+        labels: Vec<String>,
+        activation: Activation,
+        proj: usize,
+        classifier: (Vec<f32>, Vec<f32>),
+    },
+    /// `lm_head` over every frame on the device.
+    Ctc { vocab: usize },
+}
+
+/// A wav2vec2 classifier or CTC model on one GPU.
 #[derive(Debug)]
 pub struct DeviceWav2vec2 {
     manifest: Manifest,
     audio: AudioDims,
-    labels: Vec<String>,
-    activation: Activation,
-    proj: usize,
+    head: DeviceHead,
     weights: HashMap<String, CudaSlice<u16>>,
-    classifier: (Vec<f32>, Vec<f32>),
     plans: MatmulCache,
     kernels: Kernels,
     scratch: Mutex<Scratch>,
@@ -172,8 +186,8 @@ impl DeviceWav2vec2 {
     ///
     /// # Errors
     ///
-    /// [`EncoderError::Weights`] for a model that is not a wav2vec2 classifier or a tensor that
-    /// cannot be read; [`EncoderError::Device`] when an area is not built for this device (the
+    /// [`EncoderError::Weights`] for a model that is not a wav2vec2 classifier or CTC model, or a
+    /// tensor that cannot be read; [`EncoderError::Device`] when an area is not built for this device (the
     /// fused attention needs sm_80) or the driver fails.
     pub fn new(runtime: NnRuntime, src: &dyn TensorSource) -> Result<Self, EncoderError> {
         let manifest = src.manifest().clone();
@@ -181,13 +195,26 @@ impl DeviceWav2vec2 {
             .audio
             .clone()
             .ok_or_else(|| EncoderError::Shape("not an audio model".into()))?;
-        let Head::MeanClassify {
-            proj,
-            labels,
-            activation,
-        } = manifest.head.clone()
-        else {
-            return Err(EncoderError::Shape("not a wav2vec2 classifier".into()));
+        let head = match manifest.head.clone() {
+            Head::MeanClassify {
+                proj,
+                labels,
+                activation,
+            } => DeviceHead::Classify {
+                labels,
+                activation,
+                proj,
+                classifier: (
+                    src.tensor_f32(layout::HEAD_CLS_W)?,
+                    src.tensor_f32(layout::HEAD_CLS_B)?,
+                ),
+            },
+            Head::Ctc { vocab, .. } => DeviceHead::Ctc { vocab: vocab.len() },
+            _ => return Err(EncoderError::Shape("not a wav2vec2 model".into())),
+        };
+        let proj = match &head {
+            DeviceHead::Classify { proj, .. } => *proj,
+            DeviceHead::Ctc { .. } => 0,
         };
         runtime.gpu().prepare(Library::CublasLt).map_err(device)?;
         let stream = runtime.gpu().stream().clone();
@@ -201,10 +228,6 @@ impl DeviceWav2vec2 {
             let bits: Vec<u16> = values.iter().map(|v| f16::from_f32(*v).to_bits()).collect();
             weights.insert(name, stream.clone_htod(&bits).map_err(device)?);
         }
-        let classifier = (
-            src.tensor_f32(layout::HEAD_CLS_W)?,
-            src.tensor_f32(layout::HEAD_CLS_B)?,
-        );
         let kernels = Kernels {
             glue: EncoderGlue::load(&runtime).map_err(device)?,
             gelu: Gelu::load(&runtime).map_err(device)?,
@@ -228,11 +251,8 @@ impl DeviceWav2vec2 {
         Ok(Self {
             manifest,
             audio,
-            labels,
-            activation,
-            proj,
+            head,
             weights,
-            classifier,
             plans: MatmulCache::new(None),
             kernels,
             scratch: Mutex::new(scratch),
@@ -458,36 +478,67 @@ impl DeviceWav2vec2 {
     }
 
     /// Step 6 on the device: the projector and the mean over frames, downloaded.
-    fn pooled(&self, s: &mut Scratch, frames: usize) -> Result<Vec<f32>, EncoderError> {
+    fn pooled(
+        &self,
+        s: &mut Scratch,
+        frames: usize,
+        proj: usize,
+    ) -> Result<Vec<f32>, EncoderError> {
         let stream = self.runtime.gpu().stream();
         let d = self.manifest.dims.hidden_size;
         let h = s.q.slice(..frames * d);
-        let mut projected = s.a.slice_mut(..frames * self.proj);
+        let mut projected = s.a.slice_mut(..frames * proj);
         let w = self.pair(layout::HEAD_POOL_W, layout::HEAD_POOL_B)?;
         self.linear(frames, &h, (&w.0, Some(&w.1)), &mut projected)?;
         let len = u32::try_from(frames).map_err(device)?;
         stream
             .memcpy_htod(&[len], &mut s.lens.slice_mut(..1))
             .map_err(device)?;
-        let mut pooled = s.pooled.slice_mut(..self.proj);
+        let mut pooled = s.pooled.slice_mut(..proj);
         self.kernels
             .pool
             .mean(
                 stream,
                 (&projected.as_view(), &s.lens.slice(..1)),
                 &mut pooled,
-                (frames, self.proj),
+                (frames, proj),
             )
             .map_err(device)?;
         stream.clone_dtoh(&pooled).map_err(device)
     }
 
-    /// The pooled projector output `[proj]` of one clip: the device pass up to the head.
-    ///
-    /// # Errors
-    ///
-    /// [`EncoderError::Device`] when a launch or copy fails.
-    pub fn pool_clip(&self, clip: &[f32]) -> Result<Vec<f32>, EncoderError> {
+    /// The CTC head on the device: `lm_head` over every frame, downloaded and widened,
+    /// `[frames][vocab]`.
+    fn frame_logits(
+        &self,
+        s: &mut Scratch,
+        frames: usize,
+        vocab: usize,
+    ) -> Result<Vec<f32>, EncoderError> {
+        let d = self.manifest.dims.hidden_size;
+        let h = s.q.slice(..frames * d);
+        let mut logits = s.a.slice_mut(..frames * vocab);
+        let w = self.pair(layout::HEAD_CLS_W, layout::HEAD_CLS_B)?;
+        self.linear(frames, &h, (&w.0, Some(&w.1)), &mut logits)?;
+        let bits = self
+            .runtime
+            .gpu()
+            .stream()
+            .clone_dtoh(&logits)
+            .map_err(device)?;
+        Ok(bits
+            .into_iter()
+            .map(|b| f16::from_bits(b).to_f32())
+            .collect())
+    }
+
+    /// Steps 1-5 of one clip under the scratch lock, then `head` over the hidden state left in
+    /// `s.q` and its frame count.
+    fn with_encoded<T>(
+        &self,
+        clip: &[f32],
+        head: impl FnOnce(&mut Scratch, usize) -> Result<T, EncoderError>,
+    ) -> Result<T, EncoderError> {
         let mut guard = self
             .scratch
             .lock()
@@ -504,7 +555,20 @@ impl DeviceWav2vec2 {
         for i in 0..self.manifest.dims.num_layers {
             self.layer(s, frames, i)?;
         }
-        self.pooled(s, frames)
+        head(s, frames)
+    }
+
+    /// The pooled projector output `[proj]` of one clip: the device pass up to the head.
+    ///
+    /// # Errors
+    ///
+    /// [`EncoderError::Shape`] for a CTC model; [`EncoderError::Device`] when a launch or copy
+    /// fails.
+    pub fn pool_clip(&self, clip: &[f32]) -> Result<Vec<f32>, EncoderError> {
+        let DeviceHead::Classify { proj, .. } = &self.head else {
+            return Err(EncoderError::Shape("pooling a CTC model".into()));
+        };
+        self.with_encoded(clip, |s, frames| self.pooled(s, frames, *proj))
     }
 }
 
@@ -515,22 +579,43 @@ impl AudioBackend for DeviceWav2vec2 {
 
     fn run(&self, batch: &AudioBatch) -> Result<Output, EncoderError> {
         batch.check(&self.manifest)?;
-        let mut logits = Vec::with_capacity(batch.rows() * self.labels.len());
-        for row in 0..batch.rows() {
-            let pooled = self.pool_clip(batch.clip(row))?;
-            logits.extend(host_linear(
-                &pooled,
-                self.proj,
-                &self.classifier.0,
-                Some(&self.classifier.1),
-            ));
+        match &self.head {
+            DeviceHead::Classify {
+                labels,
+                activation,
+                proj,
+                classifier,
+            } => {
+                let mut logits = Vec::with_capacity(batch.rows() * labels.len());
+                for row in 0..batch.rows() {
+                    let pooled = self.pool_clip(batch.clip(row))?;
+                    logits.extend(host_linear(
+                        &pooled,
+                        *proj,
+                        &classifier.0,
+                        Some(&classifier.1),
+                    ));
+                }
+                let scores = classify::activate(&logits, labels.len(), *activation);
+                Ok(Output::Scores {
+                    labels: labels.clone(),
+                    logits,
+                    scores,
+                })
+            }
+            DeviceHead::Ctc { vocab } => {
+                let mut logits = Vec::new();
+                for row in 0..batch.rows() {
+                    logits.extend(self.with_encoded(batch.clip(row), |s, frames| {
+                        self.frame_logits(s, frames, *vocab)
+                    })?);
+                }
+                Ok(Output::Frames {
+                    vocab: *vocab,
+                    logits,
+                })
+            }
         }
-        let scores = classify::activate(&logits, self.labels.len(), self.activation);
-        Ok(Output::Scores {
-            labels: self.labels.clone(),
-            logits,
-            scores,
-        })
     }
 }
 

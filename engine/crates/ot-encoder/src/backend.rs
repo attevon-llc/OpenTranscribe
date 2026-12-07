@@ -43,6 +43,14 @@ pub enum Output {
         /// The hidden states, row-major.
         values: Vec<f32>,
     },
+    /// A CTC head's raw logits for every frame of every clip, `[Σ frames][vocab]`, clips in
+    /// batch order (`AudioDims::frames` of each clip's length says where each starts).
+    Frames {
+        /// Vocabulary width.
+        vocab: usize,
+        /// The logits, row-major.
+        logits: Vec<f32>,
+    },
     /// A sentence embedding: `[rows][dim]`.
     Embeddings {
         /// Vector width.
@@ -66,7 +74,8 @@ pub trait EncoderBackend: Send + Sync {
     fn run(&self, batch: &TokenBatch) -> Result<Output, EncoderError>;
 }
 
-/// A forward pass of one loaded audio model (wav2vec2): clips in, one row of scores per clip.
+/// A forward pass of one loaded audio model (wav2vec2): clips in, one row of scores per clip
+/// (a classifier) or one row of logits per frame (a CTC head).
 ///
 /// The host reference ([`crate::reference::wav2vec2::HostWav2vec2`]) and the CUDA path
 /// ([`crate::families::wav2vec2::DeviceWav2vec2`]) implement it, so the diarization runner

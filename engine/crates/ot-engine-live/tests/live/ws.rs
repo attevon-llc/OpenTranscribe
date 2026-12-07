@@ -8,7 +8,7 @@ use ot_engine_live::asr::{AsrInfo, AsrSession, AsrSessionCfg, LiveAsr};
 use ot_engine_live::auth::LiveClaims;
 use ot_engine_live::clock::SessionTime;
 use ot_engine_live::error::LiveError;
-use ot_engine_live::parts::LiveParts;
+use ot_engine_live::parts::{Archive, ArchiveCfg, ArchiveOutcome, ArchiveSession, LiveParts};
 use ot_engine_live::protocol::{
     AudioHeader, CommitPolicy, LatencyClass, LiveEngineKind, ServerEvent, Word,
 };
@@ -357,4 +357,128 @@ async fn a_client_that_answers_no_ping_is_dropped() {
         .await
         .expect("a client without Pongs kept its slot");
     drop(ws);
+}
+
+struct OneFinal;
+struct OneFinalSession(EventSink, bool);
+
+impl LiveAsr for OneFinal {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Parakeet
+    }
+    fn info(&self) -> AsrInfo {
+        AsrInfo {
+            model: "one-final".into(),
+            tick_ms: 40,
+            commit_policy: CommitPolicy::LocalAgreement2,
+            latency_class: LatencyClass::Medium,
+        }
+    }
+    fn open(
+        &self,
+        cfg: &AsrSessionCfg,
+        _lease: &SlotLease<LiveEngineKind>,
+    ) -> Result<Box<dyn AsrSession>, LiveError> {
+        Ok(Box::new(OneFinalSession(cfg.sink.clone(), false)))
+    }
+}
+
+impl AsrSession for OneFinalSession {
+    fn on_audio(&mut self, _ring: &PcmRing, now: SessionTime) {
+        if std::mem::replace(&mut self.1, true) {
+            return;
+        }
+        let word = |w: &str, start, end| Word {
+            w: w.into(),
+            start,
+            end,
+            conf: 0.9,
+        };
+        self.0.emit(
+            ServerEvent::Final {
+                utt: 0,
+                idx: 0,
+                words: vec![word("hello", 0.0, 0.2), word("world", 0.2, 0.4)],
+                speaker: Some(3),
+                eou: true,
+            },
+            now,
+        );
+    }
+    fn on_stop(&mut self) {}
+}
+
+struct FakeArchive;
+struct FakeArchiveSession;
+
+impl Archive for FakeArchive {
+    fn open(&self, cfg: &ArchiveCfg) -> Result<Box<dyn ArchiveSession>, LiveError> {
+        assert_eq!(cfg.file_uuid, "file-1");
+        Ok(Box::new(FakeArchiveSession))
+    }
+}
+
+impl ArchiveSession for FakeArchiveSession {
+    fn on_frame(&mut self, _first_sample: u64, _samples: &[i16]) {}
+    fn finish(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
+        Box::pin(async {
+            ArchiveOutcome {
+                object_key: "live/file-1/audio.wav".into(),
+                bytes: 44,
+                sha256: "ab".repeat(32),
+                complete: true,
+            }
+        })
+    }
+}
+
+async fn run_one_session(parts: LiveParts) -> Harness {
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = started(&h, &claims()).await;
+    ws.send(audio(0, 640)).await.unwrap();
+    ws.send(Message::Text(r#"{"type":"stop"}"#.into()))
+        .await
+        .unwrap();
+    close_code(&mut ws).await;
+    for _ in 0..100 {
+        if !h.control.ended.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    h
+}
+
+#[tokio::test]
+async fn a_finished_session_reports_its_tail_and_archive_once() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(OneFinal)],
+        archive: Some(Arc::new(FakeArchive)),
+        ..LiveParts::default()
+    };
+    let h = run_one_session(parts).await;
+    let ended = h.control.ended.lock().unwrap();
+    assert_eq!(ended.len(), 1);
+    let (token, end) = &ended[0];
+    assert!(!token.is_empty());
+    assert_eq!(end.reason.as_str(), "client_stop");
+    assert_eq!(end.archive.object_key, "live/file-1/audio.wav");
+    assert!(end.archive.complete);
+    assert_eq!(end.asr_model, "one-final");
+    assert_eq!(end.tail.len(), 1);
+    assert_eq!(end.tail[0].text, "hello world");
+    assert_eq!(end.tail[0].speaker, Some(3));
+}
+
+#[tokio::test]
+async fn with_no_archive_configured_the_end_says_so() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(OneFinal)],
+        ..LiveParts::default()
+    };
+    let h = run_one_session(parts).await;
+    let ended = h.control.ended.lock().unwrap();
+    assert_eq!(ended.len(), 1);
+    assert_eq!(ended[0].1.archive, ArchiveOutcome::none());
+    assert_eq!(ended[0].1.tail.len(), 1);
 }

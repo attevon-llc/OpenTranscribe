@@ -16,13 +16,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
+use ot_engine_audio::source::{S3Config, s3_store};
 use ot_engine_config::LiveConfig;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::auth::{KeySet, RedisJtiStore};
-use ot_engine_live::control::{ControlError, LiveControl};
+use ot_engine_live::control::{ControlError, LiveControl, SessionEnd};
 use ot_engine_live::parts::LiveParts;
+use ot_engine_live::persist::LiveArchive;
 use ot_engine_live::protocol::LiveEngineKind;
 use ot_engine_live::revoke::{self, Revocations};
+use ot_engine_live::segments::FinalSegment;
 use ot_engine_live::service::{LiveService, LiveSettings};
 use ot_engine_live::slots::SlotTable;
 use ot_engine_proto::v1 as pb;
@@ -42,9 +45,39 @@ const REDIS_TIMEOUT: Duration = Duration::from_secs(2);
 const CONTROL_CONNECT: Duration = Duration::from_secs(2);
 
 /// The parts this engine builds sessions from. Each Wave 4 lane adds its part here: the ASR
-/// engines (L4-B1, L4-B2), the diarizer (L4-C), the matcher (L4-G), the archive (L4-E).
-fn parts() -> LiveParts {
-    LiveParts::default()
+/// engines (L4-B1, L4-B2), the diarizer (L4-C), the matcher (L4-G). The archive is mounted only
+/// when `[live.archive]` names a store; without one, or when the store cannot be built, sessions
+/// run with no archive and `SessionEnded` says so.
+fn parts(cfg: &LiveConfig) -> LiveParts {
+    LiveParts {
+        archive: archive(cfg),
+        ..LiveParts::default()
+    }
+}
+
+fn archive(cfg: &LiveConfig) -> Option<Arc<dyn ot_engine_live::parts::Archive>> {
+    let a = &cfg.archive;
+    if !a.enabled() {
+        return None;
+    }
+    let s3 = S3Config {
+        endpoint: a.endpoint.clone(),
+        bucket: a.bucket.clone(),
+        region: a.region.clone(),
+        access_key_file: a.access_key_file.clone().into(),
+        secret_key_file: a.secret_key_file.clone().into(),
+        allow_http: a.allow_http,
+        connect_timeout: CONTROL_CONNECT,
+        request_timeout: Duration::from_secs(a.request_timeout_s),
+        max_retries: a.max_retries as usize,
+    };
+    match s3_store(&s3) {
+        Ok(store) => Some(Arc::new(LiveArchive::new(store))),
+        Err(e) => {
+            tracing::error!(error = %e, "live archive is off: the store cannot be built");
+            None
+        }
+    }
 }
 
 /// Live, when configured: the service and its router.
@@ -99,7 +132,7 @@ fn build(
         keys: Arc::new(keys),
         jti: Arc::new(RedisJtiStore::new(redis.clone(), REDIS_TIMEOUT)),
         slots,
-        parts: parts(),
+        parts: parts(cfg),
         control: Arc::new(control),
         revocations: Revocations::default(),
         metrics: Arc::clone(metrics),
@@ -229,6 +262,61 @@ impl LiveControl for TonicLiveControl {
             .map(|_| ())
             .map_err(|s| control_error(&s))
     }
+
+    async fn session_ended(
+        &self,
+        session_token: &str,
+        ended: &SessionEnd,
+    ) -> Result<(), ControlError> {
+        let req = self.request(ended_to_pb(session_token, ended));
+        self.client
+            .clone()
+            .session_ended(req)
+            .await
+            .map(|_| ())
+            .map_err(|s| control_error(&s))
+    }
+}
+
+fn segment_to_pb(s: &FinalSegment) -> pb::LiveSegment {
+    pb::LiveSegment {
+        segment: Some(pb::Segment {
+            text: s.text.clone(),
+            start_s: s.start,
+            end_s: s.end,
+            words: s
+                .words
+                .iter()
+                .map(|w| pb::Word {
+                    word: w.w.clone(),
+                    start_s: w.start,
+                    end_s: w.end,
+                    probability: f64::from(w.conf),
+                })
+                .collect(),
+        }),
+        speaker: s.speaker,
+    }
+}
+
+fn ended_to_pb(token: &str, e: &SessionEnd) -> pb::SessionEndedRequest {
+    pb::SessionEndedRequest {
+        session_token: token.to_owned(),
+        reason: e.reason.as_str().to_owned(),
+        duration_s: e.duration_s,
+        object_key: e.archive.object_key.clone(),
+        bytes: e.archive.bytes,
+        sha256: e.archive.sha256.clone(),
+        archive_complete: e.archive.complete,
+        tail_live_segments: e.tail.iter().map(segment_to_pb).collect(),
+        provenance: Some(pb::Provenance {
+            asr_provider: e.asr_provider.clone(),
+            asr_model: e.asr_model.clone(),
+            engine_version: e.engine_version.clone(),
+            ..pb::Provenance::default()
+        }),
+        pins: Vec::new(),
+    }
 }
 
 #[cfg(test)]
@@ -258,5 +346,54 @@ mod tests {
                 ControlError::Unavailable(_)
             ));
         }
+    }
+
+    #[test]
+    fn the_end_message_carries_the_tail_speaker_and_archive() {
+        use ot_engine_live::parts::ArchiveOutcome;
+        use ot_engine_live::protocol::{EndReason, Word};
+        let end = SessionEnd {
+            reason: EndReason::ClientStop,
+            duration_s: 2.5,
+            archive: ArchiveOutcome {
+                object_key: "live/f/audio.wav".into(),
+                bytes: 99,
+                sha256: "ab".into(),
+                complete: true,
+            },
+            tail: vec![
+                FinalSegment {
+                    text: "hi".into(),
+                    start: 0.0,
+                    end: 0.5,
+                    speaker: Some(2),
+                    words: vec![Word {
+                        w: "hi".into(),
+                        start: 0.0,
+                        end: 0.5,
+                        conf: 0.5,
+                    }],
+                },
+                FinalSegment {
+                    text: "yo".into(),
+                    start: 1.0,
+                    end: 1.5,
+                    speaker: None,
+                    words: Vec::new(),
+                },
+            ],
+            asr_provider: "ot-engine/live".into(),
+            asr_model: "m".into(),
+            engine_version: "0.8.0".into(),
+        };
+        let req = ended_to_pb("tok", &end);
+        assert_eq!(
+            (req.reason.as_str(), req.object_key.as_str(), req.bytes),
+            ("client_stop", "live/f/audio.wav", 99)
+        );
+        assert!(req.archive_complete);
+        assert_eq!(req.tail_live_segments[0].speaker, Some(2));
+        assert_eq!(req.tail_live_segments[1].speaker, None);
+        assert_eq!(req.provenance.unwrap().asr_model, "m");
     }
 }

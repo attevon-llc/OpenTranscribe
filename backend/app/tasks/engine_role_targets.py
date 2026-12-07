@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 SEARCH_INDEXING = "search_indexing"
 SPEAKER_EMBEDDING = "speaker_embedding"
+REDACTION_DETECTION = "redaction_detection"
 
 
 def _dispatch_search_index(task_id: str, media_file: MediaFile, countdown: int) -> None:
@@ -47,9 +48,22 @@ def _dispatch_voiceprints(task_id: str, media_file: MediaFile, countdown: int) -
     )
 
 
+def _dispatch_redaction(task_id: str, media_file: MediaFile, countdown: int) -> None:
+    from app.core.queues import RedactionPriority
+    from app.tasks.redaction_task import redaction_detect_task
+
+    redaction_detect_task.apply_async(
+        kwargs={"file_id": int(media_file.id), "user_id": int(media_file.user_id)},
+        task_id=task_id,
+        countdown=countdown,
+        priority=RedactionPriority.PIPELINE_AUTO,
+    )
+
+
 def redrive_targets() -> dict[str, RedriveTarget]:
     """Every task type that can wait on an engine role, by ``Task.task_type``."""
     return {
         SEARCH_INDEXING: RedriveTarget(_dispatch_search_index, embedder_ready),
         SPEAKER_EMBEDDING: RedriveTarget(_dispatch_voiceprints, role_ready),
+        REDACTION_DETECTION: RedriveTarget(_dispatch_redaction, role_ready),
     }

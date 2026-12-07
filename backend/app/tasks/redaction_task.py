@@ -27,7 +27,12 @@ from app.core.constants import NOTIFICATION_TYPE_REDACTION_STATUS
 from app.core.enums import PostProcessingTask
 from app.core.queues import RedactionPriority
 from app.core.redaction_defaults import REDACTION_MODEL_VERSION
+from app.services.engine_roles.backoff import DEFAULT_POLICY
+from app.services.engine_roles.waiting import WaitingState
+from app.services.engine_roles.waiting import mark_waiting
+from app.services.engine_roles.waiting import waiting_message
 from app.services.post_processing_status import tracks_post_processing
+from app.services.redaction.engine_waiting import RedactionEngineWaitingError
 from app.utils import benchmark_timing
 from app.utils.task_utils import task_error_text
 
@@ -68,6 +73,42 @@ def _mark_redaction_task(
             exc,
             exc_info=True,
         )
+
+
+def _wait_for_engine(
+    task: Any, task_id: str, file_id: int, waiting: RedactionEngineWaitingError
+) -> dict[str, Any]:
+    """The detector's engine role is not serving: bounded retries, then park as waiting.
+
+    The scan left the file ``pending``, which ``llm_guard`` defers on. Retries follow
+    ``engine_roles.backoff.DEFAULT_POLICY``; once spent the task row waits for the role and
+    ``system.health_check`` re-sends it (``tasks/engine_role_targets``) when it is ready.
+    """
+    from app.db.session_utils import session_scope
+
+    unavailable = waiting.unavailable
+    attempt = int(task.request.retries)
+    if DEFAULT_POLICY.can_retry(attempt):
+        countdown = DEFAULT_POLICY.delay(attempt, unavailable.retry_after_s)
+        logger.warning(
+            "Redaction detection for file %s: engine role %s not serving; retry %d/%d in %ds",
+            file_id,
+            unavailable.role.value,
+            attempt + 1,
+            DEFAULT_POLICY.max_retries,
+            countdown,
+        )
+        _mark_redaction_task(
+            task_id,
+            "pending",
+            error_message=waiting_message(WaitingState(unavailable.role, unavailable.reason)),
+        )
+        raise task.retry(
+            exc=waiting, countdown=countdown, max_retries=DEFAULT_POLICY.max_retries
+        ) from waiting
+    with session_scope() as db:
+        state = mark_waiting(db, task_id, unavailable)
+    return {"status": "waiting", "file_id": file_id, "waiting_for": state.role.value}
 
 
 @celery_app.task(
@@ -175,6 +216,8 @@ def redaction_detect_task(
         )
         return {"file_id": file_id, **result}
 
+    except RedactionEngineWaitingError as waiting:
+        return _wait_for_engine(self, task_id, file_id, waiting)
     except Exception as exc:
         benchmark_timing.mark(pipeline_task_id, "redaction_end")
         logger.error("Redaction detection failed for file %s: %s", file_id, exc)

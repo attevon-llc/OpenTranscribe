@@ -234,12 +234,12 @@ def _matrix_rows(mode: str) -> list[list[str]]:
             {'asr_provider': 'local', 'asr_model': 'large-v3-turbo', 'asr_timing': 'word'},
         ),
         (
-            'This server, per-file `tiny`/`base` model (CPU worker)',
+            'This server, per-file `tiny`/`base` model',
             {
                 'asr_provider': 'local',
                 'asr_model': 'large-v3-turbo',
                 'asr_timing': 'word',
-                'cpu_whisper_model': 'base',
+                'per_file_local_model': 'base',
             },
         ),
     ]
@@ -284,7 +284,7 @@ def _matrix_rows(mode: str) -> list[list[str]]:
                 diarization_source=source,
                 has_pyannote_key=True,
                 diarization_config=diarizer if source == 'asr_config' else None,
-                cpu_whisper_model=fields.get('cpu_whisper_model'),
+                per_file_local_model=fields.get('per_file_local_model'),
             )
             cells.append(_cell(resolve_pipeline_plan(inputs)))
         rows.append(cells)

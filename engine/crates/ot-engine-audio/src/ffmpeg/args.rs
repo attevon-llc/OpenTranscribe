@@ -121,7 +121,18 @@ impl Recipe {
         input_options.extend(strings(&["-an", "-sn", "-dn"]));
         let mut output_options = strings(&["-vf"]);
         output_options.push(chain.into());
-        output_options.extend(strings(&["-frames:v", "1", "-f", "webp", "-q:v"]));
+        // The single-image encoder: the webp muxer's default in ffmpeg 8 is libwebp_anim, which
+        // fails to flush with "Cannot allocate memory" when every frame was filtered out (the
+        // all-black first pass), where libwebp writes nothing and exits 0.
+        output_options.extend(strings(&[
+            "-frames:v",
+            "1",
+            "-c:v",
+            "libwebp",
+            "-f",
+            "webp",
+            "-q:v",
+        ]));
         output_options.push(spec.quality.to_string().into());
         Self {
             input_options,

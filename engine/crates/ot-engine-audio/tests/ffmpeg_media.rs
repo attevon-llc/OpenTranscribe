@@ -163,7 +163,7 @@ async fn a_rendition_is_audio_only_aac_in_m4a_even_from_a_video_and_downmixes_su
         "{}",
         rendered.format_name
     );
-    assert_eq!(rendered.major_brand.as_deref(), Some("M4A"));
+    assert_eq!(rendered.major_brand.as_deref(), Some("M4A "));
     assert!(rendered.streams.iter().all(|s| s.kind == StreamKind::Audio));
     let a = rendered.audio(0).unwrap();
     assert_eq!(

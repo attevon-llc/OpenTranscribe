@@ -311,6 +311,46 @@ def test_masking_is_applied_to_every_item_when_the_policy_requires_it(db_session
     assert action_item.text == "Call [PHONE] about the budget"
 
 
+def _gather_with_redaction_off(db_session, normal_user, *, remote_llm: bool):
+    """One action item through ``gather_recurrence_source_items`` with the owner's redaction OFF."""
+    file1 = _make_file(db_session, normal_user, title="A")
+    _add_fresh_summary(
+        db_session, file1, action_items=[{"item": "Call 555-1234 about the budget", "owner": "Bob"}]
+    )
+    with (
+        patch(
+            "app.services.redaction.config.resolve_effective_config",
+            return_value=_cfg(enabled=False, redact_before_llm=False, categories=()),
+        ),
+        patch(
+            "app.services.redaction.service.RedactionService.detect_segment_spans",
+            return_value=([], None),
+        ),
+        patch(
+            "app.services.redaction.service.RedactionService.mask_segment",
+            return_value=("Call [PHONE] about the budget", []),
+        ),
+    ):
+        items, _coverage = gather_recurrence_source_items(
+            _sf(db_session), normal_user.id, None, [str(file1.uuid)], remote_llm=remote_llm
+        )
+    return next(i for i in items if i.leaf == recurrence.LEAF_ACTION_ITEM)
+
+
+def test_a_remote_provider_gets_masked_items_with_redaction_off(db_session, normal_user):
+    """Decision D1: the remote-LLM PII floor reaches the recurrence block too."""
+    assert _gather_with_redaction_off(db_session, normal_user, remote_llm=True).text == (
+        "Call [PHONE] about the budget"
+    )
+
+
+def test_redaction_off_and_no_remote_provider_leaves_items_as_they_are(db_session, normal_user):
+    """The control: the same item, no remote provider in the turn."""
+    assert _gather_with_redaction_off(db_session, normal_user, remote_llm=False).text == (
+        "Call 555-1234 about the budget"
+    )
+
+
 def _gather_with_local_provider(db_session, normal_user, *, locked: bool):
     """One action item through ``gather_recurrence_source_items(unmask_for_local=True)``.
 

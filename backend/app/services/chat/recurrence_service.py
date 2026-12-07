@@ -132,6 +132,7 @@ def gather_recurrence_source_items(
     file_uuids: list[str] | None,
     *,
     unmask_for_local: bool = False,
+    remote_llm: bool = False,
 ) -> tuple[list[recurrence.SourceItem], dict[str, Any]]:
     """Read, normalize and mask every recurrence-eligible item across the scope.
 
@@ -170,6 +171,8 @@ def gather_recurrence_source_items(
         unmask_for_local: Same per-provider exemption ``mask_chunks``/
             ``mask_digests`` apply — skipped when the admin has forced
             ``redact_before_llm`` (``cfg.redact_before_llm_locked``).
+        remote_llm: The turn's LLM is remote: the policy gets the remote-LLM PII
+            floor (``redaction.egress_policy.for_remote_llm``, decision D1) first.
 
     Returns:
         ``(items, coverage)`` — masked :class:`recurrence.SourceItem`\\ s ready
@@ -202,6 +205,10 @@ def gather_recurrence_source_items(
             coverage["declined"] = "redaction policy could not be resolved"
             return [], coverage
 
+        if remote_llm:
+            from app.services.redaction.egress_policy import for_remote_llm
+
+            cfg = for_remote_llm(cfg)
         applies = bool(cfg.enabled and cfg.redact_before_llm)
         if applies and unmask_for_local and not cfg.redact_before_llm_locked:
             applies = False
@@ -247,6 +254,7 @@ def answer_recurrence(
     file_uuids: list[str] | None = None,
     recurrence_enabled: bool = False,
     unmask_for_local: bool = False,
+    remote_llm: bool = False,
     similarity_threshold: float = recurrence.DEFAULT_SIMILARITY_THRESHOLD,
     item_cap: int = recurrence.DEFAULT_ITEM_CAP,
 ) -> recurrence.RecurrenceResult | None:
@@ -273,6 +281,7 @@ def answer_recurrence(
             caller from :class:`~app.services.chat.settings.ChatSettings`.
         unmask_for_local: Per-provider masking exemption, threaded straight
             through to the gather step.
+        remote_llm: The remote-LLM PII floor, threaded straight through likewise.
         similarity_threshold: Forwarded to
             :func:`recurrence.detect_recurring_items`.
         item_cap: Forwarded to :func:`recurrence.detect_recurring_items`.
@@ -292,6 +301,7 @@ def answer_recurrence(
         organization_id,
         file_uuids,
         unmask_for_local=unmask_for_local,
+        remote_llm=remote_llm,
     )
     result = recurrence.detect_recurring_items(
         items, similarity_threshold=similarity_threshold, item_cap=item_cap

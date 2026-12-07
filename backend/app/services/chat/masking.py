@@ -37,17 +37,26 @@ def _build_digest_mask_kwargs(llm: Any) -> dict[str, bool]:
     The unit suite did not catch it because no test drove the digest path with expansion
     on; ``test_chat_digest_masking.py`` now does.
     """
-    kwargs: dict[str, bool] = {}
-    if _unmask_for_local(llm):
-        kwargs["unmask_for_local"] = True
-    return kwargs
+    return _egress_kwargs(llm)
 
 
-def _unmask_for_local(llm: Any) -> bool:
-    """Whether this turn's provider is local, so egress masking can be skipped."""
+def _egress_kwargs(llm: Any) -> dict[str, bool]:
+    """Where this turn's text goes, as masker kwargs: exactly one key, or none.
+
+    ``unmask_for_local`` for a local model (masking skipped unless the admin forced it);
+    ``remote_llm`` for a remote one (the remote-LLM PII floor applies, decision D1); no key
+    when there is no LLM at all, the #403 D6 deterministic tiers, where nothing egresses and
+    the owner's policy applies unchanged. ``is_local_provider`` fails closed, so a provider
+    it cannot place is remote.
+    """
     from app.services.redaction.llm_guard import is_local_provider
 
-    return bool(is_local_provider(getattr(llm, "config", None)))
+    config = getattr(llm, "config", None)
+    if config is None:
+        return {}
+    if is_local_provider(config):
+        return {"unmask_for_local": True}
+    return {"remote_llm": True}
 
 
 def _build_mask_kwargs(llm: Any, settings: Any) -> dict[str, bool]:
@@ -88,9 +97,7 @@ def _build_mask_kwargs(llm: Any, settings: Any) -> dict[str, bool]:
     conceptual over-disclosure. These returned dicts are deliberately NOT interchangeable;
     do not re-merge them into one.
     """
-    kwargs: dict[str, bool] = {}
-    if _unmask_for_local(llm):
-        kwargs["unmask_for_local"] = True
+    kwargs = _egress_kwargs(llm)
     if getattr(settings, "context_expansion_enabled", False):
         kwargs["expand_short_chunks"] = True
     return kwargs

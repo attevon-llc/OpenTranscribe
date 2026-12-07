@@ -54,6 +54,7 @@ def _run_plan_fanout(
     assistant_message_uuid: str,
     meta: dict[str, Any],
     recorder: TraceRecorder | None = None,
+    remote_llm: bool = False,
 ) -> tuple[RetrievalResult, AggregationResult | None, RecurrenceResult | None]:
     """Build and run one turn's parallel leg fan-out (#403).
 
@@ -88,6 +89,8 @@ def _run_plan_fanout(
             check inside `legs.run_legs`.
         meta: Mutated in place with `legs.FanOutResult.as_metadata()` plus
             `subquestion_legs_with_evidence` (enrichment's own trigger).
+        remote_llm: The turn's LLM is remote, so the recurrence leg's items get the
+            remote-LLM PII floor before they reach the prompt (decision D1).
 
     Returns:
         ``(result, counted, recurrence_result)``.
@@ -204,6 +207,7 @@ def _run_plan_fanout(
                     organization_id=organization_id,
                     file_uuids=file_uuids,
                     recurrence_enabled=settings.recurrence_enabled,
+                    remote_llm=remote_llm,
                 ),
             )
         )

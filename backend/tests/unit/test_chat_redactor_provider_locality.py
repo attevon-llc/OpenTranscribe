@@ -389,10 +389,13 @@ _REMOTE_LLM = SimpleNamespace(config=SimpleNamespace(provider="openai", base_url
 
 
 def test_a_local_llm_config_resolves_the_exemption():
-    from app.services.chat.masking import _unmask_for_local
+    from app.services.chat.masking import _egress_kwargs
 
-    assert _unmask_for_local(_LOCAL_LLM) is True
-    assert _unmask_for_local(_REMOTE_LLM) is False
+    assert _egress_kwargs(_LOCAL_LLM) == {"unmask_for_local": True}
+    # D1: a remote provider is told so, and gets the remote-LLM PII floor.
+    assert _egress_kwargs(_REMOTE_LLM) == {"remote_llm": True}
+    # No LLM at all (#403 D6): nothing egresses, so neither key.
+    assert _egress_kwargs(None) == {}
 
 
 def test_both_kwargs_builders_carry_the_exemption():
@@ -404,9 +407,9 @@ def test_both_kwargs_builders_carry_the_exemption():
     # function name is about, rather than also asserting on an orthogonal flag.
     settings = ChatSettings(context_expansion_enabled=False)
     assert _build_mask_kwargs(_LOCAL_LLM, settings) == {"unmask_for_local": True}
-    assert _build_mask_kwargs(_REMOTE_LLM, settings) == {}
+    assert _build_mask_kwargs(_REMOTE_LLM, settings) == {"remote_llm": True}
     assert _build_digest_mask_kwargs(_LOCAL_LLM) == {"unmask_for_local": True}
-    assert _build_digest_mask_kwargs(_REMOTE_LLM) == {}
+    assert _build_digest_mask_kwargs(_REMOTE_LLM) == {"remote_llm": True}
 
 
 # --------------------------------------------------------------------------- #
@@ -487,8 +490,10 @@ def _assert_all_recorded(recorded, *, expect_local: bool, expected_count: int):
     for _site, kwargs in recorded:
         if expect_local:
             assert kwargs.get("unmask_for_local") is True
+            assert "remote_llm" not in kwargs
         else:
             assert "unmask_for_local" not in kwargs
+            assert kwargs.get("remote_llm") is True
 
 
 @pytest.mark.parametrize("llm,expect_local", [(_LOCAL_LLM, True), (_REMOTE_LLM, False)])

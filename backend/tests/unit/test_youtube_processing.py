@@ -549,7 +549,7 @@ def test_handle_playlist_result_dispatches_every_video_with_no_source_url_filter
 
 
 def test_a_url_import_dispatches_the_model_the_user_entered(
-    monkeypatch, db_session, normal_user, yt_url_seams
+    monkeypatch, db_session, normal_user, yt_url_seams, engine_deployed
 ):
     """The import endpoint records the request on the placeholder row; when the download
     finishes the worker dispatches transcription, and the first pipeline stage must be built

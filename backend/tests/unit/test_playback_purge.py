@@ -146,7 +146,7 @@ def test_a_broker_outage_never_fails_the_delete_but_is_logged_as_an_error(monkey
 def test_a_file_purge_queues_the_cache_purge(queued, monkeypatch):
     monkeypatch.setattr(cleanup, "delete_file_storage_artifacts", lambda *_a, **_k: True)
     monkeypatch.setattr(cleanup, "_cleanup_opensearch_for_file", lambda *_a, **_k: [])
-    monkeypatch.setattr(cleanup, "_forget_engine_state", lambda _u: [])
+    monkeypatch.setattr(cleanup, "forget_engine_state", lambda _u: [])
     monkeypatch.setattr(cleanup, "_clear_reindex_coordination_keys", lambda _u: None)
     plan = {
         "file_uuid": FILE_UUID,

@@ -1,6 +1,7 @@
 # v0.8.0 lane CPU-W: native Rust CPU Whisper
 
-Status: plan, 2026-12-06. Lane CPU-W, branch `v080/cpu-w`. Owner ruling **FD-3: no**
+Status: plan, 2026-12-06. Lane CPU-W, branch `v080/cpu-w`; implemented by lane CPU-W2
+(2026-12-07) on `ot-cpu` instead of `gemm` (§2.2 records why). Owner ruling **FD-3: no**
 (`v080_rust_full_pipeline_plan.md` §10.1): "CPU Whisper moves off CTranslate2 onto a native Rust CPU
 path inside v0.8.0 … GEMM through a maintained Rust BLAS crate, the same layer graph as
 `ot-whisper`'s reference model. No C++ ML runtime remains." Row 1 of that plan's model table
@@ -61,6 +62,37 @@ base and needs the same product. Both lanes should land on the same crate and pi
 wrapper starts in `ot-whisper/src/cpu/gemm.rs` and moves to one shared place when the two lanes
 merge (coordinator's call; flagged in the report). No second wrapper is to be merged.
 
+### 2.2 Revision (lane CPU-W2, 2026-12-07): `ot-cpu` replaces `gemm` 0.19.0
+
+The coordinator moved every CPU model of the engine onto one GEMM and one pool: lane CPU-E's
+`ot-cpu` (`matrixmultiply` 0.3.11's `sgemm` through `ndarray::linalg::general_mat_mul`, safe
+strided views, `ot_cpu::Compute`'s rayon pool sized by the `[cpu]` budget). The CPU Whisper path
+now runs on it: `Compute::linear` for every projection, `ot_cpu::gemm::{gemm_nt, gemm_nn}` for an
+attention head's `q kᵀ` and `P v` on strided column views of the fused projections, and
+`Compute::{collect, map_rows, map_in_place}` for heads, rows, layer norm and GELU. `gemm`, the
+direct `rayon` dependency, the `unsafe` call and its padding workarounds are gone.
+
+**Why `gemm` 0.19.0 failed the invariance rule (§3.3).** CPU-W's solo-vs-concurrent tests
+differed at about 1e-7. The localizing tests, run on CPU-W's code, failed: the unit test
+`128x128: row 0 of 3 changed at 1 threads` (103 of 128 outputs differ, up to 2.9e-6 relative), and
+the stepper test `row 0: logits`. The cause is in `gemm-common` 0.19.0 `src/gemm.rs:260`: a
+product of at most 256 output elements (`m * n <= 16 * 16`) whose operands are both contiguous
+along the depth (`lhs_cs == 1 && rhs_rs == 1`, which `x · wᵀ` over `[outputs][inputs]` weights
+is) takes the "horizontal" dot-product micro-kernels (`horizontal_dispatcher`, depth blocks of
+1024 and a SIMD horizontal sum) instead of the blocked FMA kernel. On the synthetic model
+(`d_model` 128) one or two rows of a decoder projection (CPU-W padded one row to two to avoid the
+`gemv` path) are 256 elements, so a row stepped alone or in a pair took the horizontal kernel and
+the same row among three or more took the blocked one: a different summation order, so different
+low bits, which reached the beam scores and `no_speech_prob`. The hazard is shape-dependent, so
+no padding rule removes it for every model size.
+
+`matrixmultiply` has one path for every shape: depth blocks of a fixed `kc` (256 for `sgemm`,
+`archparam_defaults.rs`), independent of `m` and `n`; an edge tile runs the same micro-kernel on a
+zero-padded panel and is copied out (`gemm.rs` `masked_kernel`); with `alpha = 1` the full tile's
+`fma(1, ab, c)` and the masked tile's `c + ab` round identically. So an output element is the same
+sum whatever rows or columns share the call and however `Compute` splits them (`ot-cpu`'s
+`tests/compute.rs`), and the two lane tests pass with no workaround.
+
 ### 2.1 int8 weight-only quantisation
 
 v0.7.0's CPU tier runs faster-whisper `compute_type="int8"` (`backend/app/transcription/config.py`,
@@ -87,8 +119,9 @@ like CT2's int8 is: by WER and word timing, never bitwise.
 
 ```text
 engine/crates/ot-whisper/src/cpu/
-  mod.rs       CpuModel { model: HostModel, pool: rayon::ThreadPool }; CpuError; docs
-  gemm.rs      safe `matmul_wt(x, rows, inputs, w, out)`: x · wᵀ via gemm::gemm, Parallelism::Rayon(0)
+  mod.rs       CpuModel { model: HostModel, compute: Arc<ot_cpu::Compute> }; docs
+  attention.rs per-head attention on ot_cpu::gemm (gemm_nt for q kᵀ, gemm_nn for P v), strided
+               column views of the fused projections, heads across the pool (§2.2)
   ops.rs       f32 element-wise ops the reference does in f64 where that costs seconds:
                GELU (libm::erff), row softmax (f32 exp), each tested against reference::ops
   encoder.rs   CpuModel::encode(features) -> CrossKv: conv1/conv2 by the reference's im2col +
@@ -99,11 +132,10 @@ engine/crates/ot-whisper/src/cpu/
                (the ModelStepper layout), batched `step_rows`
 ```
 
-`CpuModel::new(weights, threads)` builds the `HostModel` (the one loader) and a
-`rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("ot-whisper-cpu-{i}"))`
-pool (docs: <https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPoolBuilder.html>). Every public
-entry runs inside `pool.install` (<https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPool.html#method.install>),
-so gemm's `Rayon(0)` and our `par_chunks` both use exactly that pool. The pool is built on the
+`CpuModel::new(model, compute)` takes the `HostModel` (the one loader) and an `Arc<ot_cpu::Compute>`;
+`CpuModel::with_threads(model, threads)` builds the pool (docs:
+<https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPoolBuilder.html>). Every parallel pass runs in
+that pool (`Compute` calls `ThreadPool::install`). The pool is built on the
 device thread after `CpuBudget::lower_priority`, so its threads inherit the engine's niceness
 (setpriority(2), NOTES; `ot-engine-server/src/cpu.rs`).
 
@@ -153,8 +185,10 @@ identical tokens, scores and alignments.
   `cpu` feature includes it, so `ENGINE_FEATURES=cpu` (`engine/docker/Dockerfile`) serves Whisper.
   GPU builds and `device = "cuda"` are unchanged. `config/defaults.toml`'s comment on
   `device = "cpu"` is rewritten (it says "the FP32 host reference … many times slower").
-- Selection on a CPU-only host is explicit (`OT_ENGINE__MODELS__WHISPER_LARGE_V3_TURBO__NATIVE__DEVICE=cpu`,
-  set by the lite overlay when the engine joins it). An `auto` device is not added here.
+- Selection on a CPU-only host is explicit: `native.device = "cpu"` in the operator file (model
+  tables cannot be set from the environment, `config/defaults.toml` header), which the lite
+  overlay mounts when the engine joins it. A `cuda` device in a build without the Whisper kernels
+  is refused at load with that instruction. An `auto` device is not added here.
 - Model size on CPU: the engine section is `whisper-large-v3-turbo` today; v0.7.0's lite tier ran
   `base`. Descriptors and model sets for `tiny`/`base`/`small` (export from `openai/whisper-*`,
   pinned by revision and sha256 in `engine/models/manifest.toml`) are needed for the
@@ -216,4 +250,7 @@ and alignment). Tests red first; lane runs only the crates' targeted tests under
 - AVX-512 (`gemm/x86-v4`) and aarch64 NEON measurements on hosts that have them.
 - Q8_0 decode products (§2.1), only if the RTF gate misses.
 - Lite overlay setting `native.device = "cpu"` once the engine joins the lite compose stack.
-- Merging the gemm wrapper with lane CPU-E's into one shared place.
+- Merging the gemm wrapper with lane CPU-E's into one shared place: done by lane CPU-W2 (§2.2).
+- One `Compute` for the whole server: today the Whisper CPU backend, the text encoders and the
+  gender model each build a pool of the budget's size (`with_threads`); the server should build
+  one and hand it to all three.

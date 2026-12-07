@@ -16,18 +16,17 @@ This module only sends a source and reads the answer back; nothing in the backen
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import BinaryIO
 from typing import Final
 
 from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.chunked import write_chunks
 from app.engine_client.client import engine_registered
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import EngineFeatureMissingError
-from app.engine_client.errors import EngineInternalError
 from app.engine_client.errors import EnginePreconditionError
 
 FEATURE_PROBE: Final = "media.probe"
@@ -184,16 +183,4 @@ def render_rendition(
     request = pb.RenderRequest(source=source, bitrate_kbps=bitrate_kbps)
     if audio_stream_index is not None:
         request.audio_stream_index = audio_stream_index
-    digest = hashlib.sha256()
-    written = 0
-    for chunk in _call(get_client().media_render, request, timeout_s):
-        if chunk.last:
-            if chunk.bytes != written or chunk.sha256 != digest.hexdigest():
-                raise EngineInternalError(
-                    "the rendition stream does not match its digest", status="INTERNAL"
-                )
-            return written
-        out.write(chunk.data)
-        digest.update(chunk.data)
-        written += len(chunk.data)
-    raise EngineInternalError("the rendition stream ended before its last chunk", status="INTERNAL")
+    return write_chunks(_call(get_client().media_render, request, timeout_s), out, what="rendition")

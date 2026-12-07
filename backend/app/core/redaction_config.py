@@ -33,6 +33,12 @@ class EffectiveRedactionConfig:
     redact_before_llm_locked: bool = False
     export_redacted: bool = redaction_defaults.DEFAULT_REDACTION_DEFAULT_EXPORT_REDACTED
     export_locked: bool = False  # admin mandates censored exports
+    # Audio masking (#1196 phase 2): serve the recording with the masked passages muted or
+    # toned over. ``mask_audio_locked`` is the admin floor, which also blocks playback while the
+    # copy renders (a user's own opt-in only offers the original with a notice).
+    mask_audio: bool = redaction_defaults.DEFAULT_REDACTION_MASK_AUDIO
+    audio_mask_style: str = redaction_defaults.DEFAULT_REDACTION_AUDIO_MASK_STYLE
+    mask_audio_locked: bool = False
 
     @property
     def masks_anything(self) -> bool:

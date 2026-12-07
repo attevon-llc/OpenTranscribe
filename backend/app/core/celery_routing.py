@@ -165,6 +165,7 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # Redaction Queue - Content moderation detection (dedicated CPU service)
     "redaction.detect": {"queue": CeleryQueues.REDACTION},
     "redaction.reindex_all": {"queue": CeleryQueues.REDACTION},
+    "redaction.render_masked_media": {"queue": CeleryQueues.REDACTION},
     # Embedding Queue - Search indexing with embedding model (concurrency=1)
     "index_transcript_search": {"queue": CeleryQueues.EMBEDDING},
     # Partial OpenSearch field writes: no GPU or embedding model needed, so utility pool.

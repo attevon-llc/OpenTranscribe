@@ -35,6 +35,20 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   `StaleWordTimingsError` when words are missing, out of order, or do not cover the text, and never falls back to
   `build_word_offsets`'s search-from-the-start. Callers refuse or widen to the whole segment. Re-aligning through the engine's
   `Align` is a separate change.
+- **Audio masking (#1196 phase 2) — `audio_mask.py`, `masked_media.py`, `masked_render.py`.** `audio_mask.intervals_for` is the
+  pure decision: the spans `spans.active_spans` selects (the same rule `apply_redactions` uses), mapped to word times through
+  `strict_word_offsets`, padded 150 ms, merged under 300 ms (`redaction_defaults.AUDIO_MASK_*`, constants, not settings); toxicity,
+  stale or missing word timings and untimed words widen to the whole segment; an unreadable span raises `AudioMaskError`.
+  `masked_media.decide_masked_media` answers NOT_MASKED / READY / RENDERING / WITHHELD for one reader and file (opt-in
+  `redaction.mask_audio` or the `redaction.force_mask_audio` floor; scan pending or unreadable span withholds). The copy is
+  `derived/{id}_{base}_amask_{fingerprint}.m4a|.mp4`, the fingerprint hashing the INTERVALS and style (everything of policy, spans,
+  timings and reveal that reaches the audio), so `VideoProcessingService._masked_video_cache_keys` sweeps it with the original.
+  `masked_render.render_masked_media` (task `redaction.render_masked_media`, `redaction` queue) re-resolves the policy at run time and calls the
+  engine's `Media.Redact` through `engine_client/media_redact.py`; the engine streams the copy back and the backend uploads it
+  (the engine has no storage write credentials). The routes are `api/masked_media_delivery.py`: stream URL (`playback: "redacted"`,
+  202 + `Retry-After` while rendering, `forced` tells the client whether to block), downloads (every recording mode is answered with the copy;
+  burned-in export is 409), speaker preview. `export_locked` removes every download reveal. Tests: `tests/redaction/test_audio_mask_intervals.py`,
+  `test_masked_media_decision.py`.
 - `rescan_coordination.py` — the hand-off between a segment edit and the worker's full re-scan:
   the row-locked status re-read, the conditional terminal write, the debounced re-queue.
 - `export_policy.py` — **who** an export is masked for, **whether** it may be produced yet

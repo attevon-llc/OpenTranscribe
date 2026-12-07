@@ -203,6 +203,7 @@ celery_app = DemoAwareCelery(
         "app.tasks.rename_propagation_task",
         "app.tasks.rename_digest_task",
         "app.tasks.redaction_task",
+        "app.tasks.redaction_media_task",
         "app.tasks.chat_retention",
         "app.tasks.legal_retention",
         "app.tasks.audit_retention",

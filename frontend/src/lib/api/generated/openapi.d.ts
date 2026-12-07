@@ -6859,6 +6859,9 @@ export interface paths {
          *     - ``{"status": "processing", "file_id": <uuid>}`` — ffmpeg work was queued on the
          *       download worker; the client opens the SSE stream (``download-stream``) to receive
          *       progress and the final presigned URL.
+         *
+         *     A reader whose redaction policy masks audio is handed the masked copy (AAC in M4A or MP4)
+         *     whatever recording mode they chose; the burned-in subtitle export is 409 for them.
          */
         post: operations["prepare_download_api_files__file_uuid__prepare_download_post"];
         delete?: never;
@@ -7086,9 +7089,16 @@ export interface paths {
          *         expires_in: Seconds until URL expires
          *         content_type: MIME type of the content
          *         playback: For media, what the URL serves: "original", "converted" (a
-         *             browser-playable copy of an audio original), or "audio_only" (the audio
-         *             track of a video no browser decodes). None for a thumbnail.
+         *             browser-playable copy of an audio original), "audio_only" (the audio
+         *             track of a video no browser decodes) or "redacted" (the audio-masked copy). None
+         *             for a thumbnail.
          *         is_public: Whether the file is public
+         *
+         *     A reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)
+         *     gets the masked copy instead, ``playback: "redacted"``. While it renders the answer is a
+         *     ``202`` with ``Retry-After`` and ``{"status": "preparing", "forced": bool}``: a forced mask
+         *     blocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan
+         *     has not finished (the same condition that withholds the transcript).
          */
         get: operations["get_media_file_stream_url_api_files__file_uuid__stream_url_get"];
         put?: never;
@@ -21073,6 +21083,11 @@ export interface components {
              */
             force_export_redacted: boolean;
             /**
+             * Force Mask Audio
+             * @default false
+             */
+            force_mask_audio: boolean;
+            /**
              * Force Pii
              * @default false
              */
@@ -21114,6 +21129,8 @@ export interface components {
             force_custom_words?: string[] | null;
             /** Force Export Redacted */
             force_export_redacted?: boolean | null;
+            /** Force Mask Audio */
+            force_mask_audio?: boolean | null;
             /** Force Pii */
             force_pii?: boolean | null;
             /** Force Pii Entities */
@@ -21136,6 +21153,12 @@ export interface components {
         RedactionSettings: {
             /** Allowlist */
             allowlist?: string[];
+            /**
+             * Audio Mask Style
+             * @default mute
+             * @enum {string}
+             */
+            audio_mask_style: "mute" | "tone";
             /** Categories */
             categories?: string[];
             /** Custom Words */
@@ -21152,6 +21175,11 @@ export interface components {
              * @default false
              */
             enabled: boolean;
+            /**
+             * Mask Audio
+             * @default false
+             */
+            mask_audio: boolean;
             /** Pii Entities */
             pii_entities?: string[];
             /**
@@ -21177,6 +21205,8 @@ export interface components {
         RedactionSettingsUpdate: {
             /** Allowlist */
             allowlist?: string[] | null;
+            /** Audio Mask Style */
+            audio_mask_style?: ("mute" | "tone") | null;
             /** Categories */
             categories?: string[] | null;
             /** Custom Words */
@@ -21187,6 +21217,8 @@ export interface components {
             detectors?: string[] | null;
             /** Enabled */
             enabled?: boolean | null;
+            /** Mask Audio */
+            mask_audio?: boolean | null;
             /** Pii Entities */
             pii_entities?: string[] | null;
             /** Redact Before Llm */
@@ -21201,6 +21233,8 @@ export interface components {
          * @description Metadata for the settings UI: option lists + the admin-forced/locked set.
          */
         RedactionSystemDefaults: {
+            /** Available Audio Mask Styles */
+            available_audio_mask_styles?: string[];
             /** Available Categories */
             available_categories?: string[];
             /** Available Detectors */
@@ -21216,6 +21250,11 @@ export interface components {
             export_locked: boolean;
             /** Locked Categories */
             locked_categories?: string[];
+            /**
+             * Mask Audio Locked
+             * @default false
+             */
+            mask_audio_locked: boolean;
             /** Pii Languages */
             pii_languages?: string[];
             /** Profanity Languages */
@@ -35410,6 +35449,8 @@ export interface operations {
             query: {
                 /** @description video_subtitles|video_original|audio_mp3|audio_wav|audio_original */
                 mode: string;
+                /** @description false asks the owner's unmasked audio (never under export_locked) */
+                redact?: boolean;
             };
             header?: never;
             path: {
@@ -35764,6 +35805,8 @@ export interface operations {
             query: {
                 /** @description video_subtitles|video_original|audio_mp3|audio_wav|audio_original */
                 mode: string;
+                /** @description false asks the owner's unmasked audio (never under export_locked) */
+                redact?: boolean;
             };
             header?: never;
             path: {
@@ -36106,6 +36149,8 @@ export interface operations {
             query?: {
                 /** @description Type of media: video, thumbnail, or audio */
                 media_type?: string;
+                /** @description false asks the owner's unredacted audio (non-locked categories, audited) */
+                redact?: boolean;
             };
             header?: never;
             path: {
@@ -36121,9 +36166,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

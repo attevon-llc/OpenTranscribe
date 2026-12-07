@@ -111,6 +111,17 @@ class TestDerivedCachePrefix:
         assert not longer.startswith(short.removesuffix("_with_speakers.mp4"))
         assert short != longer
 
+    def test_the_audio_masked_copy_key_leads_with_the_file_id_under_derived(self):
+        svc = self._svc()
+        assert (
+            svc.audio_mask_cache_key(7, "meeting.mp4", "0123456789ab", "mp4")
+            == "derived/7_meeting_amask_0123456789ab.mp4"
+        )
+        assert (
+            svc.audio_mask_cache_key(7, "call.mp3", "0123456789ab", "m4a")
+            == "derived/7_call_amask_0123456789ab.m4a"
+        )
+
     def test_audio_cache_keys_are_prefixed(self):
         svc = self._svc()
         assert svc.audio_cache_key(7, "meeting.mp4", "mp3") == "derived/7_meeting_audio_mp3.mp3"
@@ -230,6 +241,11 @@ class TestClearCacheOnDelete:
                 # led the key these two were indistinguishable; the sweep must not
                 # reach across into it.
                 _Obj(f"derived/{fid}9_talk_with_speakers_rcafebabe9999.mp4"),
+                # Audio-masked copies (#1196 phase 2): one per set of silenced intervals.
+                _Obj(f"derived/{fid}_talk_amask_0123456789ab.mp4"),
+                _Obj(f"derived/{fid}_talk_amask_fedcba987654.m4a"),
+                _Obj(f"derived/{fid}_talk_2_amask_0123456789ab.mp4"),
+                _Obj(f"derived/{fid}9_talk_amask_0123456789ab.mp4"),
             ],
         )
         # `clear_cache_for_media_file` took a caller-owned Session and issued its five
@@ -254,6 +270,12 @@ class TestClearCacheOnDelete:
         )
         assert f"derived/{fid}_talk_audio_wav.wav" in deleted
         assert f"derived/{fid}_talk_audio_original" in deleted
+        # ...and every audio-masked copy: a deleted file must not leave a recording of what its
+        # reader was allowed to hear, nor reach into a neighbour's.
+        assert f"derived/{fid}_talk_amask_0123456789ab.mp4" in deleted
+        assert f"derived/{fid}_talk_amask_fedcba987654.m4a" in deleted
+        assert f"derived/{fid}_talk_2_amask_0123456789ab.mp4" not in deleted
+        assert f"derived/{fid}9_talk_amask_0123456789ab.mp4" not in deleted
 
 
 class TestCanonicalDestroy:

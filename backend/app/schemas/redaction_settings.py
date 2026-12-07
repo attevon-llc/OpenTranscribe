@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel
 from pydantic import Field
 
@@ -29,6 +31,10 @@ class RedactionSettings(BaseModel):
     )
     redact_before_llm: bool = redaction_defaults.DEFAULT_REDACTION_REDACT_BEFORE_LLM
     default_export_redacted: bool = redaction_defaults.DEFAULT_REDACTION_DEFAULT_EXPORT_REDACTED
+    mask_audio: bool = redaction_defaults.DEFAULT_REDACTION_MASK_AUDIO
+    audio_mask_style: Literal["mute", "tone"] = (
+        redaction_defaults.DEFAULT_REDACTION_AUDIO_MASK_STYLE
+    )
 
 
 class RedactionSettingsUpdate(BaseModel):
@@ -44,6 +50,8 @@ class RedactionSettingsUpdate(BaseModel):
     toxicity_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     redact_before_llm: bool | None = None
     default_export_redacted: bool | None = None
+    mask_audio: bool | None = None
+    audio_mask_style: Literal["mute", "tone"] | None = None
 
 
 class RedactionSystemDefaults(BaseModel):
@@ -65,6 +73,10 @@ class RedactionSystemDefaults(BaseModel):
     locked_categories: list[str] = Field(default_factory=list)
     export_locked: bool = False
     redact_before_llm_locked: bool = False
+    mask_audio_locked: bool = False
+    available_audio_mask_styles: list[str] = Field(
+        default_factory=lambda: list(redaction_defaults.AUDIO_MASK_STYLES)
+    )
     # Per-detector language coverage (so the UI can warn about unsupported languages).
     profanity_languages: list[str] = Field(
         default_factory=lambda: list(redaction_defaults.REDACTION_PROFANITY_LANGUAGES)
@@ -90,6 +102,7 @@ class RedactionPolicy(BaseModel):
     force_custom_words: list[str] = Field(default_factory=list)
     force_export_redacted: bool = False
     force_redact_before_llm: bool = False
+    force_mask_audio: bool = False
     # Enhanced name detection (GLiNER) — higher accuracy, much slower. Off = fast spaCy NER.
     pii_use_gliner: bool = False
 
@@ -105,4 +118,5 @@ class RedactionPolicyUpdate(BaseModel):
     force_custom_words: list[str] | None = None
     force_export_redacted: bool | None = None
     force_redact_before_llm: bool | None = None
+    force_mask_audio: bool | None = None
     pii_use_gliner: bool | None = None

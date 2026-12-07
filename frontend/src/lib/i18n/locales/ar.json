@@ -892,17 +892,10 @@
   "settings.statistics.aiModels": "نماذج الذكاء الاصطناعي",
   "settings.statistics.whisperModel": "نموذج Whisper",
   "settings.statistics.diarization": "فصل المتحدثين",
-  "settings.statistics.diarEngine.native": "خدمة diar-native المساعدة (Rust/ONNX) — محرك تحديد المتحدثين الأساسي",
-  "settings.statistics.diarEngine.pyannote": "نسخة PyAnnote المعدّلة (داخل العملية) — مثبّتة صراحةً أو بديل تلقائي عند تعذّر خدمة diar-native",
-  "settings.statistics.diarEngine.unavailable": "لا شيء — تعذّر على diar-native العمل والرجوع إلى PyAnnote مرفوض (engine.diarizer_require_sidecar)؛ ستفشل مهام تحديد المتحدثين حتى تتعافى الخدمة",
   "settings.statistics.modelPurpose.whisper": "التعرّف على الكلام والتفريغ النصي",
   "settings.statistics.modelPurpose.diarization": "تحديد المتحدثين وتقسيم المقاطع",
   "settings.statistics.modelPurpose.searchEmbedding": "البحث الدلالي والتضمينات المتجهية",
   "settings.statistics.modelPurpose.llm": "التلخيص وتحديد المتحدثين",
-  "settings.statistics.diarizationConfigured": "مضبوط",
-  "settings.statistics.diarizationEffective": "المحرك الفعلي",
-  "settings.statistics.diarizationFallbackWarning": "تم الإعداد لـ {{configured}}، لكن يعمل حاليًا {{effective}} — تراجع صامت",
-  "settings.statistics.diarizationFallbackBadge": "التراجع نشط",
   "settings.statistics.modelNotAvailable": "معلومات النموذج غير متاحة",
   "settings.statistics.cpuUsage": "استخدام المعالج (CPU)",
   "settings.statistics.memoryUsage": "استخدام الذاكرة",
@@ -6857,5 +6850,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (نسخ سريع)",
   "settings.engineSettings.familyWhisper": "Whisper (أكثر من 100 لغة)",
   "settings.engineSettings.familyExternal": "خارجي (اكتشاف المتحدثين ونماذج سحابية)",
-  "settings.localModels.activated": "النموذج {{model}} نشط. سيُستخدم ابتداءً من الملف التالي."
+  "settings.localModels.activated": "النموذج {{model}} نشط. سيُستخدم ابتداءً من الملف التالي.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1): يشغّل المحرك اكتشاف المتحدثين",
+  "settings.statistics.diarizationNotReady": "اكتشاف المتحدثين غير جاهز: لا يستطيع المحرك الخدمة حتى يتعافى، لذا يفشل اكتشاف المتحدثين على هذا الخادم في الأثناء.",
+  "settings.statistics.diarizationNotReadyBadge": "غير جاهز"
 }

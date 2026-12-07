@@ -888,17 +888,10 @@
   "settings.statistics.aiModels": "AI-modellen",
   "settings.statistics.whisperModel": "Whisper-model",
   "settings.statistics.diarization": "Sprekerdiarisatie",
-  "settings.statistics.diarEngine.native": "diar-native-sidecar (Rust/ONNX) – primaire diarisatie-engine",
-  "settings.statistics.diarEngine.pyannote": "PyAnnote-fork (in het proces) – expliciet vastgezet of automatische uitwijk bij uitval van de native sidecar",
-  "settings.statistics.diarEngine.unavailable": "geen – diar-native is niet beschikbaar en terugvallen op PyAnnote is geweigerd (engine.diarizer_require_sidecar); diarisatietaken mislukken tot de dienst herstelt",
   "settings.statistics.modelPurpose.whisper": "Spraakherkenning en transcriptie",
   "settings.statistics.modelPurpose.diarization": "Sprekeridentificatie en segmentatie",
   "settings.statistics.modelPurpose.searchEmbedding": "Semantisch zoeken en vectorembeddings",
   "settings.statistics.modelPurpose.llm": "Samenvatten en sprekeridentificatie",
-  "settings.statistics.diarizationConfigured": "Geconfigureerd",
-  "settings.statistics.diarizationEffective": "Effectieve engine",
-  "settings.statistics.diarizationFallbackWarning": "Geconfigureerd voor {{configured}}, maar draait momenteel op {{effective}} — stille fallback",
-  "settings.statistics.diarizationFallbackBadge": "Fallback actief",
   "settings.statistics.modelNotAvailable": "Modelinformatie niet beschikbaar",
   "settings.statistics.cpuUsage": "CPU-gebruik",
   "settings.statistics.memoryUsage": "Geheugengebruik",
@@ -6497,5 +6490,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (snelle transcriptie)",
   "settings.engineSettings.familyWhisper": "Whisper (meer dan 100 talen)",
   "settings.engineSettings.familyExternal": "Extern (sprekerdetectie en cloudmodellen)",
-  "settings.localModels.activated": "{{model}} is actief. Het wordt gebruikt vanaf het volgende bestand."
+  "settings.localModels.activated": "{{model}} is actief. Het wordt gebruikt vanaf het volgende bestand.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1): de engine voert sprekerdetectie uit",
+  "settings.statistics.diarizationNotReady": "Sprekerdetectie is niet gereed: de engine kan pas bedienen als hij hersteld is, dus sprekerdetectie op deze server mislukt zolang.",
+  "settings.statistics.diarizationNotReadyBadge": "Niet gereed"
 }

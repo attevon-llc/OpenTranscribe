@@ -888,17 +888,10 @@
   "settings.statistics.aiModels": "AI Models",
   "settings.statistics.whisperModel": "Whisper Model",
   "settings.statistics.diarization": "Diarization",
-  "settings.statistics.diarEngine.native": "diar-native sidecar (Rust/ONNX) — primary diarization engine",
-  "settings.statistics.diarEngine.pyannote": "PyAnnote fork (in-process) — explicit pin or automatic native-sidecar failover",
-  "settings.statistics.diarEngine.unavailable": "none — diar-native cannot serve and the PyAnnote fallback is refused (engine.diarizer_require_sidecar); diarization tasks fail until it recovers",
   "settings.statistics.modelPurpose.whisper": "Speech recognition and transcription",
   "settings.statistics.modelPurpose.diarization": "Speaker identification and segmentation",
   "settings.statistics.modelPurpose.searchEmbedding": "Semantic search and vector embeddings",
   "settings.statistics.modelPurpose.llm": "Summarization and speaker identification",
-  "settings.statistics.diarizationConfigured": "Configured",
-  "settings.statistics.diarizationEffective": "Effective engine",
-  "settings.statistics.diarizationFallbackWarning": "Configured for {{configured}}, but currently running {{effective}} — silent fallback",
-  "settings.statistics.diarizationFallbackBadge": "Fallback active",
   "settings.statistics.modelNotAvailable": "Model info not available",
   "settings.statistics.cpuUsage": "CPU Usage",
   "settings.statistics.memoryUsage": "Memory Usage",
@@ -6497,5 +6490,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (fast transcription)",
   "settings.engineSettings.familyWhisper": "Whisper (100+ languages)",
   "settings.engineSettings.familyExternal": "External (speaker detection and cloud-hosted models)",
-  "settings.localModels.activated": "{{model}} is active. It is used from the next file."
+  "settings.localModels.activated": "{{model}} is active. It is used from the next file.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1): the engine runs speaker detection",
+  "settings.statistics.diarizationNotReady": "Speaker detection is not ready: the engine cannot serve until it recovers, so speaker detection on this server fails meanwhile.",
+  "settings.statistics.diarizationNotReadyBadge": "Not ready"
 }

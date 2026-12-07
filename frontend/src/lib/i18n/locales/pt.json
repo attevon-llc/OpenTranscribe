@@ -860,17 +860,10 @@
   "settings.statistics.aiModels": "Modelos de IA",
   "settings.statistics.whisperModel": "Modelo Whisper",
   "settings.statistics.diarization": "Diarização",
-  "settings.statistics.diarEngine.native": "Serviço auxiliar diar-native (Rust/ONNX): motor principal de diarização",
-  "settings.statistics.diarEngine.pyannote": "Fork do PyAnnote (no processo): fixado explicitamente ou substituto automático se o serviço nativo falhar",
-  "settings.statistics.diarEngine.unavailable": "nenhum: o diar-native não está disponível e o substituto PyAnnote é recusado (engine.diarizer_require_sidecar); as tarefas de diarização falham até que ele se recupere",
   "settings.statistics.modelPurpose.whisper": "Reconhecimento de fala e transcrição",
   "settings.statistics.modelPurpose.diarization": "Identificação e segmentação de falantes",
   "settings.statistics.modelPurpose.searchEmbedding": "Pesquisa semântica e embeddings vetoriais",
   "settings.statistics.modelPurpose.llm": "Resumos e identificação de falantes",
-  "settings.statistics.diarizationConfigured": "Configurado",
-  "settings.statistics.diarizationEffective": "Motor efetivo",
-  "settings.statistics.diarizationFallbackWarning": "Configurado para {{configured}}, mas atualmente executando {{effective}} — fallback silencioso",
-  "settings.statistics.diarizationFallbackBadge": "Fallback ativo",
   "settings.statistics.modelNotAvailable": "Informações do modelo não disponíveis",
   "settings.statistics.cpuUsage": "Uso de CPU",
   "settings.statistics.memoryUsage": "Uso de Memória",
@@ -6587,5 +6580,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (transcrição rápida)",
   "settings.engineSettings.familyWhisper": "Whisper (mais de 100 idiomas)",
   "settings.engineSettings.familyExternal": "Externo (detecção de falantes e modelos na nuvem)",
-  "settings.localModels.activated": "{{model}} está ativo. Ele é usado a partir do próximo arquivo."
+  "settings.localModels.activated": "{{model}} está ativo. Ele é usado a partir do próximo arquivo.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1): o motor executa a detecção de falantes",
+  "settings.statistics.diarizationNotReady": "Detecção de falantes não está pronta: o motor não pode atender até se recuperar, então a detecção de falantes neste servidor falha enquanto isso.",
+  "settings.statistics.diarizationNotReadyBadge": "Não pronto"
 }

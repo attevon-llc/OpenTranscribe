@@ -75,12 +75,10 @@ export function audioQualityLabel(t: Translate, code: string, backendLabel: stri
 }
 
 const DIAR_ENGINE_KEYS: Readonly<Record<string, string>> = {
-  native: 'settings.statistics.diarEngine.native',
-  pyannote: 'settings.statistics.diarEngine.pyannote',
-  unavailable: 'settings.statistics.diarEngine.unavailable',
+  'ot-engine': 'settings.statistics.diarEngine.otEngine',
 };
 
-/** A diarization engine (`configured_backend` / `effective_backend`) as a sentence. */
+/** A diarization engine (`effective_backend`) as a sentence. */
 export function diarEngineLabel(
   t: Translate,
   code: string | null | undefined,

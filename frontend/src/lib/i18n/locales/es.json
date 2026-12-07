@@ -1757,17 +1757,10 @@
   "settings.statistics.created": "Creado",
   "settings.statistics.description": "Ver métricas y rendimiento de todo el sistema",
   "settings.statistics.diarization": "Diarización",
-  "settings.statistics.diarEngine.native": "Servicio auxiliar diar-native (Rust/ONNX): motor principal de diarización",
-  "settings.statistics.diarEngine.pyannote": "Bifurcación de PyAnnote (en proceso): fijada explícitamente o respaldo automático si falla el servicio nativo",
-  "settings.statistics.diarEngine.unavailable": "ninguno: diar-native no está disponible y el respaldo de PyAnnote está prohibido (engine.diarizer_require_sidecar); las tareas de diarización fallarán hasta que se recupere",
   "settings.statistics.modelPurpose.whisper": "Reconocimiento de voz y transcripción",
   "settings.statistics.modelPurpose.diarization": "Identificación y segmentación de hablantes",
   "settings.statistics.modelPurpose.searchEmbedding": "Búsqueda semántica y embeddings vectoriales",
   "settings.statistics.modelPurpose.llm": "Resúmenes e identificación de hablantes",
-  "settings.statistics.diarizationConfigured": "Configurado",
-  "settings.statistics.diarizationEffective": "Motor efectivo",
-  "settings.statistics.diarizationFallbackWarning": "Configurado para {{configured}}, pero actualmente ejecuta {{effective}} — alternancia silenciosa",
-  "settings.statistics.diarizationFallbackBadge": "Alternativa activa",
   "settings.statistics.diskUsage": "Uso de Disco",
   "settings.statistics.elapsed": "Transcurrido",
   "settings.statistics.failed": "Fallidas",
@@ -6587,5 +6580,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (transcripción rápida)",
   "settings.engineSettings.familyWhisper": "Whisper (más de 100 idiomas)",
   "settings.engineSettings.familyExternal": "Externo (detección de hablantes y modelos en la nube)",
-  "settings.localModels.activated": "{{model}} está activo. Se usa desde el siguiente archivo."
+  "settings.localModels.activated": "{{model}} está activo. Se usa desde el siguiente archivo.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1): el motor ejecuta la detección de hablantes",
+  "settings.statistics.diarizationNotReady": "Detección de hablantes no lista: el motor no puede atender hasta recuperarse, por lo que la detección de hablantes en este servidor falla mientras tanto.",
+  "settings.statistics.diarizationNotReadyBadge": "No listo"
 }

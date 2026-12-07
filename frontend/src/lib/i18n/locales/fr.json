@@ -1757,17 +1757,10 @@
   "settings.statistics.created": "Créé",
   "settings.statistics.description": "Voir les métriques et performances du système",
   "settings.statistics.diarization": "Diarisation",
-  "settings.statistics.diarEngine.native": "Service annexe diar-native (Rust/ONNX) : moteur de diarisation principal",
-  "settings.statistics.diarEngine.pyannote": "Fork de PyAnnote (dans le processus) : choisi explicitement ou repli automatique si le service natif est indisponible",
-  "settings.statistics.diarEngine.unavailable": "aucun : diar-native est indisponible et le repli sur PyAnnote est refusé (engine.diarizer_require_sidecar) ; les tâches de diarisation échouent jusqu'à son rétablissement",
   "settings.statistics.modelPurpose.whisper": "Reconnaissance vocale et transcription",
   "settings.statistics.modelPurpose.diarization": "Identification et segmentation des locuteurs",
   "settings.statistics.modelPurpose.searchEmbedding": "Recherche sémantique et plongements vectoriels",
   "settings.statistics.modelPurpose.llm": "Résumés et identification des locuteurs",
-  "settings.statistics.diarizationConfigured": "Configuré",
-  "settings.statistics.diarizationEffective": "Moteur effectif",
-  "settings.statistics.diarizationFallbackWarning": "Configuré pour {{configured}}, mais exécute actuellement {{effective}} — repli silencieux",
-  "settings.statistics.diarizationFallbackBadge": "Repli actif",
   "settings.statistics.diskUsage": "Utilisation Disque",
   "settings.statistics.elapsed": "Écoulé",
   "settings.statistics.failed": "Échouées",
@@ -6587,5 +6580,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (transcription rapide)",
   "settings.engineSettings.familyWhisper": "Whisper (plus de 100 langues)",
   "settings.engineSettings.familyExternal": "Externe (détection des locuteurs et modèles cloud)",
-  "settings.localModels.activated": "{{model}} est actif. Il est utilisé dès le prochain fichier."
+  "settings.localModels.activated": "{{model}} est actif. Il est utilisé dès le prochain fichier.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1) : le moteur exécute la détection des locuteurs",
+  "settings.statistics.diarizationNotReady": "Détection des locuteurs indisponible : le moteur ne peut pas servir tant qu'il n'est pas rétabli, la détection échoue donc sur ce serveur en attendant.",
+  "settings.statistics.diarizationNotReadyBadge": "Non prêt"
 }

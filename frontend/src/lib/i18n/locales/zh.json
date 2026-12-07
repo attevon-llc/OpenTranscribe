@@ -858,17 +858,10 @@
   "settings.statistics.aiModels": "AI模型",
   "settings.statistics.whisperModel": "Whisper模型",
   "settings.statistics.diarization": "说话人分离",
-  "settings.statistics.diarEngine.native": "diar-native 边车服务 (Rust/ONNX) — 主说话人分离引擎",
-  "settings.statistics.diarEngine.pyannote": "PyAnnote 分支（进程内）— 显式指定，或在原生边车服务故障时自动接替",
-  "settings.statistics.diarEngine.unavailable": "无 — diar-native 无法提供服务，且已禁止回退到 PyAnnote（engine.diarizer_require_sidecar）；在其恢复之前，说话人分离任务都会失败",
   "settings.statistics.modelPurpose.whisper": "语音识别与转录",
   "settings.statistics.modelPurpose.diarization": "说话人识别与分段",
   "settings.statistics.modelPurpose.searchEmbedding": "语义搜索与向量嵌入",
   "settings.statistics.modelPurpose.llm": "摘要与说话人识别",
-  "settings.statistics.diarizationConfigured": "已配置",
-  "settings.statistics.diarizationEffective": "实际使用的引擎",
-  "settings.statistics.diarizationFallbackWarning": "配置为 {{configured}}，但当前实际运行的是 {{effective}} — 静默回退",
-  "settings.statistics.diarizationFallbackBadge": "已启用回退",
   "settings.statistics.modelNotAvailable": "模型信息不可用",
   "settings.statistics.cpuUsage": "CPU使用率",
   "settings.statistics.memoryUsage": "内存使用率",
@@ -6407,5 +6400,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet（快速转写）",
   "settings.engineSettings.familyWhisper": "Whisper（支持 100 多种语言）",
   "settings.engineSettings.familyExternal": "外部（说话人检测和云端模型）",
-  "settings.localModels.activated": "{{model}} 已启用，将从下一个文件起使用。"
+  "settings.localModels.activated": "{{model}} 已启用，将从下一个文件起使用。",
+  "settings.statistics.diarEngine.otEngine": "ot-engine（speakrs，community-1）：由引擎执行说话人检测",
+  "settings.statistics.diarizationNotReady": "说话人检测未就绪：引擎恢复前无法服务，因此在此期间此服务器上的说话人检测会失败。",
+  "settings.statistics.diarizationNotReadyBadge": "未就绪"
 }

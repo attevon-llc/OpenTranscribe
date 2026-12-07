@@ -1721,17 +1721,10 @@
   "settings.statistics.created": "Erstellt",
   "settings.statistics.description": "Systemweite Metriken und Leistung anzeigen",
   "settings.statistics.diarization": "Diarisierung",
-  "settings.statistics.diarEngine.native": "diar-native-Sidecar (Rust/ONNX) – primäre Diarisierungs-Engine",
-  "settings.statistics.diarEngine.pyannote": "PyAnnote-Fork (im Prozess) – explizit festgelegt oder automatischer Ersatz bei Ausfall des Native-Sidecars",
-  "settings.statistics.diarEngine.unavailable": "keine – diar-native ist nicht verfügbar und der PyAnnote-Ersatz ist untersagt (engine.diarizer_require_sidecar); Diarisierungsaufgaben schlagen fehl, bis der Dienst wieder läuft",
   "settings.statistics.modelPurpose.whisper": "Spracherkennung und Transkription",
   "settings.statistics.modelPurpose.diarization": "Sprechererkennung und Segmentierung",
   "settings.statistics.modelPurpose.searchEmbedding": "Semantische Suche und Vektor-Embeddings",
   "settings.statistics.modelPurpose.llm": "Zusammenfassung und Sprechererkennung",
-  "settings.statistics.diarizationConfigured": "Konfiguriert",
-  "settings.statistics.diarizationEffective": "Effektive Engine",
-  "settings.statistics.diarizationFallbackWarning": "Konfiguriert für {{configured}}, läuft aber derzeit mit {{effective}} — stiller Fallback",
-  "settings.statistics.diarizationFallbackBadge": "Fallback aktiv",
   "settings.statistics.diskUsage": "Festplattennutzung:",
   "settings.statistics.elapsed": "Verstrichene Zeit:",
   "settings.statistics.failed": "Fehlgeschlagen",
@@ -6497,5 +6490,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (schnelle Transkription)",
   "settings.engineSettings.familyWhisper": "Whisper (über 100 Sprachen)",
   "settings.engineSettings.familyExternal": "Extern (Sprechererkennung und Cloud-Modelle)",
-  "settings.localModels.activated": "{{model}} ist aktiv. Es wird ab der nächsten Datei verwendet."
+  "settings.localModels.activated": "{{model}} ist aktiv. Es wird ab der nächsten Datei verwendet.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1): die Engine führt die Sprechererkennung aus",
+  "settings.statistics.diarizationNotReady": "Sprechererkennung nicht bereit: Die Engine kann erst nach einer Wiederherstellung arbeiten, bis dahin schlägt die Sprechererkennung auf diesem Server fehl.",
+  "settings.statistics.diarizationNotReadyBadge": "Nicht bereit"
 }

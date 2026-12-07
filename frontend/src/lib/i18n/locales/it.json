@@ -889,17 +889,10 @@
   "settings.statistics.aiModels": "Modelli IA",
   "settings.statistics.whisperModel": "Modello Whisper",
   "settings.statistics.diarization": "Diarizzazione",
-  "settings.statistics.diarEngine.native": "Servizio sidecar diar-native (Rust/ONNX): motore di diarizzazione principale",
-  "settings.statistics.diarEngine.pyannote": "Fork di PyAnnote (in-process): impostato esplicitamente o ripiego automatico se il sidecar nativo non è disponibile",
-  "settings.statistics.diarEngine.unavailable": "nessuno: diar-native non è disponibile e il ripiego su PyAnnote è vietato (engine.diarizer_require_sidecar); le attività di diarizzazione falliscono finché non torna disponibile",
   "settings.statistics.modelPurpose.whisper": "Riconoscimento vocale e trascrizione",
   "settings.statistics.modelPurpose.diarization": "Identificazione e segmentazione dei parlanti",
   "settings.statistics.modelPurpose.searchEmbedding": "Ricerca semantica ed embedding vettoriali",
   "settings.statistics.modelPurpose.llm": "Riepiloghi e identificazione dei parlanti",
-  "settings.statistics.diarizationConfigured": "Configurato",
-  "settings.statistics.diarizationEffective": "Motore effettivo",
-  "settings.statistics.diarizationFallbackWarning": "Configurato per {{configured}}, ma attualmente in esecuzione {{effective}} — fallback silenzioso",
-  "settings.statistics.diarizationFallbackBadge": "Fallback attivo",
   "settings.statistics.modelNotAvailable": "Informazioni sul modello non disponibili",
   "settings.statistics.cpuUsage": "Utilizzo CPU",
   "settings.statistics.memoryUsage": "Utilizzo memoria",
@@ -6587,5 +6580,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (trascrizione veloce)",
   "settings.engineSettings.familyWhisper": "Whisper (oltre 100 lingue)",
   "settings.engineSettings.familyExternal": "Esterno (rilevamento dei parlanti e modelli cloud)",
-  "settings.localModels.activated": "{{model}} è attivo. Viene usato dal file successivo."
+  "settings.localModels.activated": "{{model}} è attivo. Viene usato dal file successivo.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1): il motore esegue il rilevamento dei parlanti",
+  "settings.statistics.diarizationNotReady": "Rilevamento dei parlanti non pronto: il motore non può servire finché non si riprende, quindi nel frattempo il rilevamento su questo server non riesce.",
+  "settings.statistics.diarizationNotReadyBadge": "Non pronto"
 }

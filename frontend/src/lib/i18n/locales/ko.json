@@ -887,17 +887,10 @@
   "settings.statistics.aiModels": "AI 모델",
   "settings.statistics.whisperModel": "Whisper 모델",
   "settings.statistics.diarization": "화자 분리",
-  "settings.statistics.diarEngine.native": "diar-native 사이드카(Rust/ONNX) — 기본 화자 분리 엔진",
-  "settings.statistics.diarEngine.pyannote": "PyAnnote 포크(프로세스 내) — 명시적으로 고정했거나 네이티브 사이드카 장애 시 자동 대체",
-  "settings.statistics.diarEngine.unavailable": "없음 — diar-native를 사용할 수 없고 PyAnnote 대체가 금지되어 있습니다(engine.diarizer_require_sidecar). 복구될 때까지 화자 분리 작업이 실패합니다",
   "settings.statistics.modelPurpose.whisper": "음성 인식 및 전사",
   "settings.statistics.modelPurpose.diarization": "화자 식별 및 구간 분할",
   "settings.statistics.modelPurpose.searchEmbedding": "의미 기반 검색 및 벡터 임베딩",
   "settings.statistics.modelPurpose.llm": "요약 및 화자 식별",
-  "settings.statistics.diarizationConfigured": "구성됨",
-  "settings.statistics.diarizationEffective": "실제 사용 엔진",
-  "settings.statistics.diarizationFallbackWarning": "{{configured}}(으)로 구성되었지만 현재 {{effective}}(으)로 실행 중입니다 — 자동 폴백",
-  "settings.statistics.diarizationFallbackBadge": "폴백 작동 중",
   "settings.statistics.modelNotAvailable": "모델 정보를 사용할 수 없습니다",
   "settings.statistics.cpuUsage": "CPU 사용량",
   "settings.statistics.memoryUsage": "메모리 사용량",
@@ -6407,5 +6400,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (빠른 받아쓰기)",
   "settings.engineSettings.familyWhisper": "Whisper (100개 이상의 언어)",
   "settings.engineSettings.familyExternal": "외부 (화자 감지 및 클라우드 모델)",
-  "settings.localModels.activated": "{{model}} 모델이 활성화되었습니다. 다음 파일부터 사용됩니다."
+  "settings.localModels.activated": "{{model}} 모델이 활성화되었습니다. 다음 파일부터 사용됩니다.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1): 엔진이 화자 감지를 실행합니다",
+  "settings.statistics.diarizationNotReady": "화자 감지 준비 안 됨: 엔진이 복구될 때까지 처리할 수 없어 그동안 이 서버의 화자 감지는 실패합니다.",
+  "settings.statistics.diarizationNotReadyBadge": "준비 안 됨"
 }

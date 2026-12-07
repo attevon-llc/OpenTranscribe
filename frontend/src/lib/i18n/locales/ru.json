@@ -890,17 +890,10 @@
   "settings.statistics.aiModels": "ИИ-модели",
   "settings.statistics.whisperModel": "Модель Whisper",
   "settings.statistics.diarization": "Диаризация",
-  "settings.statistics.diarEngine.native": "Вспомогательный сервис diar-native (Rust/ONNX) — основной движок диаризации",
-  "settings.statistics.diarEngine.pyannote": "Форк PyAnnote (в процессе) — задан явно или автоматическая замена при сбое нативного сервиса",
-  "settings.statistics.diarEngine.unavailable": "нет — diar-native недоступен, а переход на PyAnnote запрещён (engine.diarizer_require_sidecar); задачи диаризации будут завершаться ошибкой до восстановления",
   "settings.statistics.modelPurpose.whisper": "Распознавание речи и расшифровка",
   "settings.statistics.modelPurpose.diarization": "Определение дикторов и сегментация",
   "settings.statistics.modelPurpose.searchEmbedding": "Семантический поиск и векторные эмбеддинги",
   "settings.statistics.modelPurpose.llm": "Сводки и определение дикторов",
-  "settings.statistics.diarizationConfigured": "Настроено",
-  "settings.statistics.diarizationEffective": "Фактический движок",
-  "settings.statistics.diarizationFallbackWarning": "Настроено: {{configured}}, но сейчас работает {{effective}} — тихий откат",
-  "settings.statistics.diarizationFallbackBadge": "Включён откат",
   "settings.statistics.modelNotAvailable": "Сведения о модели недоступны",
   "settings.statistics.cpuUsage": "Загрузка CPU",
   "settings.statistics.memoryUsage": "Расход памяти",
@@ -6677,5 +6670,8 @@
   "settings.engineSettings.familyParakeet": "Parakeet (быстрая транскрипция)",
   "settings.engineSettings.familyWhisper": "Whisper (более 100 языков)",
   "settings.engineSettings.familyExternal": "Внешний (определение говорящих и облачные модели)",
-  "settings.localModels.activated": "{{model}} активна. Она используется начиная со следующего файла."
+  "settings.localModels.activated": "{{model}} активна. Она используется начиная со следующего файла.",
+  "settings.statistics.diarEngine.otEngine": "ot-engine (speakrs, community-1): движок выполняет определение говорящих",
+  "settings.statistics.diarizationNotReady": "Определение говорящих не готово: движок не может работать, пока не восстановится, поэтому на этом сервере определение говорящих завершается ошибкой.",
+  "settings.statistics.diarizationNotReadyBadge": "Не готов"
 }

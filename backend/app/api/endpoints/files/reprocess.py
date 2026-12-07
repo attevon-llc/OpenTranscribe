@@ -1,5 +1,6 @@
 import logging
 import uuid as uuid_pkg
+from collections.abc import Sequence
 from decimal import Decimal
 
 from fastapi import HTTPException
@@ -66,7 +67,7 @@ def _fire_gpu_rework_access_gate(media_file: MediaFile) -> None:
 def unrunnable_rerun_code(
     db: Session,
     owner_id: int,
-    stages: list[str] | None,
+    stages: Sequence[str] | None,
     *,
     whisper_model: str | None,
     disable_diarization: bool,

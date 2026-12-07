@@ -1,6 +1,7 @@
 """Clearing a file's derived data ahead of a reprocess (whole transcript or per stage)."""
 
 import logging
+from collections.abc import Sequence
 
 from sqlalchemy.orm import Session
 
@@ -89,7 +90,7 @@ def clear_existing_transcription_data(db: Session, media_file: MediaFile) -> Non
 
 
 def clear_selective_data(
-    db: Session, media_file: MediaFile, stages: list[str], *, user_id: int | None
+    db: Session, media_file: MediaFile, stages: Sequence[str], *, user_id: int | None
 ) -> None:
     """Clear data only for selected pipeline stages.
 

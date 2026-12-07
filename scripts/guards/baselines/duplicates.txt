@@ -244,7 +244,7 @@ frontend/src/components/settings/QuarantinePanel.test.ts	1	pre-existing duplicat
 frontend/src/components/settings/RedactionPolicySettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/RetentionSettings.svelte	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SearchSettings.bootstrap.test.ts	2	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
-frontend/src/components/settings/SearchSettings.reembed.test.ts	4	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
+frontend/src/components/settings/SearchSettings.reembed.test.ts	3	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SearchSettings.statusUnavailable.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SessionSettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes
 frontend/src/components/settings/SpeakerAttributeBulkPanel.test.ts	1	pre-existing duplicated blocks of 100+ tokens, merged in the duplicate-code lanes

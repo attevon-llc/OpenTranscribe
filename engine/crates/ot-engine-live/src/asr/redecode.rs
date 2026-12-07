@@ -1,0 +1,309 @@
+//! [`RedecodeEngine`]: a [`LiveAsr`] that serves sessions by re-decoding a trailing window of
+//! the session ring on one model family and committing what two consecutive answers agree on
+//! (LocalAgreement-2, [`super::agreement`]).
+//!
+//! The engine owns one OS thread, so device work never runs on a tokio worker. A session's
+//! `on_audio` runs the pure per-session logic ([`SessionCore`]), copies the due window out of
+//! the ring and queues it on the [`OldestFormer`]; the thread forms batches (at most one window
+//! per session, oldest deadline first, no waiting for a fuller batch), decodes them through the
+//! [`FamilyDecoder`] and sends the events. A window whose deadline passed before it was
+//! dispatched is dropped and counted, except an utterance's last: finals are delayed, never
+//! dropped.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use super::decoder::{DecodeRequest, Decoded, FamilyDecoder};
+use super::oldest::OldestFormer;
+use super::window::{RedecodeConfig, SessionCore, SpeechPoll, Step, Window};
+use super::{AsrInfo, AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
+use crate::clock::SessionTime;
+use crate::error::LiveError;
+use crate::protocol::{Captions, CommitPolicy, LatencyClass, LiveEngineKind};
+use crate::ring::PcmRing;
+use crate::sink::EventSink;
+use crate::slots::SlotLease;
+
+/// The voice activity of one session (the endpointer, L4-V): which speech started or ended in
+/// the audio that arrived since the last poll.
+pub trait SpeechSource: Send {
+    /// Looks at the ring up to `now`.
+    fn poll(&mut self, ring: &PcmRing, now: SessionTime) -> SpeechPoll;
+}
+
+/// Makes one [`SpeechSource`] per session.
+pub type SpeechFactory = Arc<dyn Fn() -> Box<dyn SpeechSource> + Send + Sync>;
+
+struct Job {
+    session: Arc<Shared>,
+    window: Window,
+    samples: Vec<i16>,
+}
+
+/// What the worker thread and every session share.
+struct Engine {
+    decoder: Arc<dyn FamilyDecoder>,
+    queue: Mutex<Queue>,
+    wake: Condvar,
+    next_session: AtomicU64,
+    decoded: AtomicU64,
+    dropped: AtomicU64,
+}
+
+struct Queue {
+    former: OldestFormer<Job>,
+    closed: bool,
+}
+
+struct Shared {
+    id: u64,
+    uuid: String,
+    language: String,
+    sink: EventSink,
+    ring: Arc<PcmRing>,
+    core: Mutex<SessionCore>,
+    hop: Duration,
+    engine: Arc<Engine>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Shared {
+    /// Sends a step's events and queues its window.
+    fn run(self: &Arc<Self>, step: Step) {
+        for (event, at) in step.events {
+            self.sink.emit(event, at);
+        }
+        if let Some(window) = step.window {
+            self.submit(window);
+        }
+    }
+
+    fn submit(self: &Arc<Self>, window: Window) {
+        let want = usize::try_from(window.end_sample - window.start_sample).unwrap_or(usize::MAX);
+        let read = self.ring.read_from(window.start_sample, want);
+        if read.start != window.start_sample || read.samples.len() != want {
+            // The ring no longer holds the span (a consumer too far behind): no answer.
+            self.engine.dropped.fetch_add(1, Ordering::Relaxed);
+            let step = lock(&self.core).apply(&window, None);
+            self.run(step);
+            return;
+        }
+        let endpoint = window.endpoint;
+        let job = Job {
+            session: Arc::clone(self),
+            window,
+            samples: read.samples,
+        };
+        lock(&self.engine.queue)
+            .former
+            .push(self.id, Instant::now() + self.hop, endpoint, job);
+        self.engine.wake.notify_one();
+    }
+
+    fn answered(self: &Arc<Self>, window: &Window, answer: Option<&Decoded>) {
+        let step = lock(&self.core).apply(window, answer);
+        self.run(step);
+    }
+}
+
+impl Engine {
+    /// The worker thread: form a batch, decode it, hand each answer back to its session.
+    fn work(&self) {
+        loop {
+            let batch = {
+                let mut q = lock(&self.queue);
+                while q.former.is_empty() && !q.closed {
+                    q = self.wake.wait(q).unwrap_or_else(PoisonError::into_inner);
+                }
+                if q.former.is_empty() {
+                    return;
+                }
+                q.former.next_batch(Instant::now())
+            };
+            for (_, job) in batch.expired {
+                self.dropped.fetch_add(1, Ordering::Relaxed);
+                job.session.answered(&job.window, None);
+            }
+            self.decode(&batch.items);
+        }
+    }
+
+    fn decode(&self, items: &[(u64, Job)]) {
+        if items.is_empty() {
+            return;
+        }
+        let requests: Vec<DecodeRequest<'_>> = items
+            .iter()
+            .map(|(_, j)| DecodeRequest {
+                session_uuid: &j.session.uuid,
+                language: &j.session.language,
+                samples: &j.samples,
+                prompt: &j.window.prompt,
+            })
+            .collect();
+        let answers = self.decoder.decode(&requests);
+        self.decoded
+            .fetch_add(items.len() as u64, Ordering::Relaxed);
+        for ((_, job), answer) in items.iter().zip(answers) {
+            match answer {
+                Ok(d) => job.session.answered(&job.window, Some(&d)),
+                Err(e) => {
+                    tracing::warn!(error = %e, session = %job.session.uuid, "live decode failed");
+                    job.session.answered(&job.window, None);
+                }
+            }
+        }
+    }
+}
+
+/// A [`LiveAsr`] that re-decodes windows on `decoder`.
+pub struct RedecodeEngine {
+    engine: Arc<Engine>,
+    cfg: RedecodeConfig,
+    languages: LanguageCover,
+    speech: SpeechFactory,
+    worker: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl RedecodeEngine {
+    /// Starts the worker thread.
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError::Failed`] when the thread cannot start.
+    pub fn start(
+        decoder: Arc<dyn FamilyDecoder>,
+        cfg: RedecodeConfig,
+        languages: LanguageCover,
+        speech: SpeechFactory,
+    ) -> Result<Self, LiveError> {
+        let engine = Arc::new(Engine {
+            queue: Mutex::new(Queue {
+                former: OldestFormer::new(decoder.max_batch()),
+                closed: false,
+            }),
+            decoder,
+            wake: Condvar::new(),
+            next_session: AtomicU64::new(0),
+            decoded: AtomicU64::new(0),
+            dropped: AtomicU64::new(0),
+        });
+        let thread_engine = Arc::clone(&engine);
+        let worker = std::thread::Builder::new()
+            .name("live-redecode".to_owned())
+            .spawn(move || thread_engine.work())
+            .map_err(|e| LiveError::Failed(format!("cannot start the re-decode thread: {e}")))?;
+        Ok(Self {
+            engine,
+            cfg,
+            languages,
+            speech,
+            worker: Mutex::new(Some(worker)),
+        })
+    }
+
+    /// Windows decoded so far.
+    #[must_use]
+    pub fn windows_decoded(&self) -> u64 {
+        self.engine.decoded.load(Ordering::Relaxed)
+    }
+
+    /// Windows dropped so far: a late deadline, or audio the ring no longer held.
+    #[must_use]
+    pub fn windows_dropped(&self) -> u64 {
+        self.engine.dropped.load(Ordering::Relaxed) + lock(&self.engine.queue).former.dropped()
+    }
+}
+
+impl Drop for RedecodeEngine {
+    fn drop(&mut self) {
+        lock(&self.engine.queue).closed = true;
+        self.engine.wake.notify_all();
+        if let Some(h) = lock(&self.worker).take() {
+            // A panicked decoder already failed its windows; there is nothing more to report.
+            let _ = h.join();
+        }
+    }
+}
+
+impl LiveAsr for RedecodeEngine {
+    fn kind(&self) -> LiveEngineKind {
+        self.engine.decoder.kind()
+    }
+
+    fn info(&self) -> AsrInfo {
+        AsrInfo {
+            model: self.engine.decoder.model().to_owned(),
+            tick_ms: self.cfg.hop_ms,
+            commit_policy: CommitPolicy::LocalAgreement2,
+            latency_class: match self.kind() {
+                LiveEngineKind::NvidiaStreaming => LatencyClass::Low,
+                LiveEngineKind::Parakeet => LatencyClass::Medium,
+                LiveEngineKind::Whisper => LatencyClass::High,
+            },
+        }
+    }
+
+    fn serves(&self, language: &str) -> bool {
+        self.languages.covers(language)
+    }
+
+    fn open(
+        &self,
+        cfg: &AsrSessionCfg,
+        _lease: &SlotLease<LiveEngineKind>,
+    ) -> Result<Box<dyn AsrSession>, LiveError> {
+        if cfg.captions == Captions::AfterSession {
+            return Ok(Box::new(Silent));
+        }
+        let shared = Arc::new(Shared {
+            id: self.engine.next_session.fetch_add(1, Ordering::Relaxed),
+            uuid: cfg.session_uuid.clone(),
+            language: cfg.language.clone(),
+            sink: cfg.sink.clone(),
+            ring: Arc::clone(&cfg.ring),
+            core: Mutex::new(SessionCore::new(
+                self.cfg,
+                self.engine.decoder.word_separator(),
+            )),
+            hop: Duration::from_millis(u64::from(self.cfg.hop_ms)),
+            engine: Arc::clone(&self.engine),
+        });
+        Ok(Box::new(Session {
+            shared,
+            speech: (self.speech)(),
+        }))
+    }
+}
+
+/// A session that shows no captions: nothing is decoded.
+struct Silent;
+
+impl AsrSession for Silent {
+    fn on_audio(&mut self, _ring: &PcmRing, _now: SessionTime) {}
+    fn on_stop(&mut self) {}
+}
+
+struct Session {
+    shared: Arc<Shared>,
+    speech: Box<dyn SpeechSource>,
+}
+
+impl AsrSession for Session {
+    fn on_audio(&mut self, ring: &PcmRing, now: SessionTime) {
+        let poll = self.speech.poll(ring, now);
+        let step = lock(&self.shared.core).poll(poll, now);
+        self.shared.run(step);
+    }
+
+    fn on_stop(&mut self) {
+        let now = SessionTime(self.shared.ring.end());
+        let step = lock(&self.shared.core).stop(now);
+        self.shared.run(step);
+    }
+}

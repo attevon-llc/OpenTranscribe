@@ -286,6 +286,9 @@ impl LiveAsr for Flood {
             latency_class: LatencyClass::Medium,
         }
     }
+    fn serves(&self, _language: &str) -> bool {
+        true
+    }
     fn open(
         &self,
         cfg: &AsrSessionCfg,

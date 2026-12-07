@@ -12,6 +12,7 @@ mod agreement_prop;
 mod auth;
 mod common;
 mod protocol;
+mod redecode;
 mod ring;
 mod sink;
 mod slots;

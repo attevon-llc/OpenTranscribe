@@ -9,6 +9,8 @@
 pub mod agreement;
 pub mod decoder;
 pub mod oldest;
+pub mod redecode;
+pub mod window;
 
 use std::sync::Arc;
 
@@ -55,6 +57,9 @@ pub trait LiveAsr: Send + Sync {
     fn kind(&self) -> LiveEngineKind;
     /// What `ready` reports.
     fn info(&self) -> AsrInfo;
+    /// Whether the engine transcribes `language` (a BCP-47 tag, or `auto` for language
+    /// identification). An engine that is not usable now (licence not accepted) serves none.
+    fn serves(&self, language: &str) -> bool;
     /// Opens a session on the slot `lease`.
     ///
     /// # Errors
@@ -73,6 +78,47 @@ pub trait AsrSession: Send {
     fn on_audio(&mut self, ring: &PcmRing, now: SessionTime);
     /// The session is stopping: flush and emit the last `final`s.
     fn on_stop(&mut self);
+}
+
+/// The languages an engine transcribes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanguageCover {
+    codes: Option<Vec<String>>,
+    auto: bool,
+}
+
+impl LanguageCover {
+    /// Every language, and `auto` (Whisper: it identifies the language itself).
+    #[must_use]
+    pub const fn every() -> Self {
+        Self {
+            codes: None,
+            auto: true,
+        }
+    }
+
+    /// Exactly these primary language codes (`de`, `fr`); never `auto`.
+    #[must_use]
+    pub fn only<I: IntoIterator<Item = S>, S: Into<String>>(codes: I) -> Self {
+        Self {
+            codes: Some(codes.into_iter().map(|c| c.into().to_lowercase()).collect()),
+            auto: false,
+        }
+    }
+
+    /// Whether `language` is covered; a region subtag (`pt-BR`) is ignored.
+    #[must_use]
+    pub fn covers(&self, language: &str) -> bool {
+        if language == "auto" {
+            return self.auto;
+        }
+        let primary = language
+            .split('-')
+            .next()
+            .unwrap_or(language)
+            .to_lowercase();
+        self.codes.as_ref().is_none_or(|c| c.contains(&primary))
+    }
 }
 
 /// The order `auto` tries engines in, lowest latency first.

@@ -21,8 +21,3 @@ def print_success(text):
 def print_error(text):
     """Print error message"""
     print(f'❌ {text}')
-
-
-def print_warning(text):
-    """Print warning message"""
-    print(f'⚠️  {text}')

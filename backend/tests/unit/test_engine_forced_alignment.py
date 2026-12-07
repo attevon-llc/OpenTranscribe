@@ -24,7 +24,9 @@ from app.transcription.engine.config import parse_alignment_languages
 
 pytestmark = pytest.mark.unit
 
-FEATURES = frozenset({"jobs.asr", "jobs.assembly", "jobs.diarize", "jobs.align"})
+FEATURES = frozenset(
+    {"jobs.asr", "jobs.assembly", "jobs.assembly.assigned", "jobs.diarize", "jobs.align"}
+)
 
 
 def _inputs(snapshot: dict[str, Any]) -> rb.EngineJobInputs:
@@ -61,7 +63,7 @@ def test_the_setting_reads_back_as_a_list_and_defaults_to_off():
     assert es._ENV_DEFAULTS["forced_alignment_languages"] == (None, "")
 
 
-def test_the_db_value_reaches_the_snapshot_and_survives_the_round_trip(monkeypatch):
+def test_the_db_value_reaches_the_snapshot(monkeypatch):
     def fake_map(_db, keys):
         assert FORCED_ALIGNMENT_LANGUAGES_KEY in keys
         return {FORCED_ALIGNMENT_LANGUAGES_KEY: "en"}
@@ -71,7 +73,6 @@ def test_the_db_value_reaches_the_snapshot_and_survives_the_round_trip(monkeypat
     assert config.forced_alignment_languages == ("en",)
     snapshot = config.to_snapshot()
     assert snapshot["forced_alignment_languages"] == ["en"]
-    assert EngineConfig.from_snapshot(snapshot).forced_alignment_languages == ("en",)
     assert EngineConfig().forced_alignment_languages == ()
 
 

@@ -33,7 +33,6 @@ def _entry(model_id: str) -> catalog.LocalAsrModel:
 
 TINY = _entry("tiny")
 BASE = _entry("base")
-TOKEN = "hf_supervisor_secret_token"
 
 
 @pytest.fixture(autouse=True)
@@ -72,7 +71,7 @@ class Run:
     def __init__(self, store: DownloadStore, hub, task_id: str = "task-1", **kwargs):
         self.store, self.hub, self.task_id = store, hub, task_id
         self.events: list[dict] = []
-        self.kwargs = {"token": None, "poll_seconds": 0.05, **kwargs}
+        self.kwargs = {"poll_seconds": 0.05, **kwargs}
         self.status: str | None = None
         self.error: BaseException | None = None
 
@@ -145,28 +144,18 @@ def test_progress_payloads_carry_no_task_or_user_identity(hub, store, children):
         }
 
 
-def test_the_token_reaches_the_child_only_through_its_environment(hub, store, children):
-    run = Run(store, hub, token=TOKEN)
-
-    assert run.go() == "completed"
-
-    child = children[0]
-    assert TOKEN not in " ".join(child["cmd"])
-    assert child["env"]["HF_TOKEN"] == TOKEN
-    assert f"Bearer {TOKEN}" in hub.authorizations()
-    assert TOKEN not in repr(run.events)
-    assert TOKEN not in repr(store.read_state())
-
-
-def test_a_run_without_a_token_hides_an_ambient_one_from_the_child(
+def test_a_download_is_anonymous_and_hides_an_ambient_token_from_the_child(
     hub, store, children, monkeypatch
 ):
     monkeypatch.setenv("HF_TOKEN", "hf_ambient_should_not_leak")
-    run = Run(store, hub, token=None)
+    monkeypatch.setenv("HUGGING_FACE_HUB_TOKEN", "hf_ambient_legacy_should_not_leak")
+    run = Run(store, hub)
 
-    run.go()
+    assert run.go() == "completed"
 
     assert "HF_TOKEN" not in children[0]["env"]
+    assert "HUGGING_FACE_HUB_TOKEN" not in children[0]["env"]
+    assert set(hub.authorizations()) == {None}
 
 
 def test_cancel_mid_download_stops_the_child_and_removes_only_this_repos_partials(
@@ -215,7 +204,7 @@ def test_a_cancel_requested_before_the_task_starts_spawns_nothing(hub, store, ch
 )
 def test_a_hub_refusal_fails_with_its_code_and_releases_the_lock(hub, store, children, mode, code):
     hub.mode = mode
-    run = Run(store, hub, token=TOKEN)
+    run = Run(store, hub)
 
     assert run.go() == "failed"
 
@@ -224,7 +213,6 @@ def test_a_hub_refusal_fails_with_its_code_and_releases_the_lock(hub, store, chi
     state = store.read_state()
     assert state is not None
     assert (state["status"], state["error_code"]) == ("failed", code)
-    assert TOKEN not in repr(run.events) + repr(state)
 
 
 def test_offline_mode_fails_fast_without_a_child_or_a_request(hub, store, children, monkeypatch):
@@ -320,7 +308,6 @@ def test_a_task_that_lost_its_lock_to_another_download_stands_down(hub, store, c
         store=store,
         notify=run.events.append,
         endpoint=hub.url,
-        token=None,
     )
 
     assert status == "failed"

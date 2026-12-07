@@ -57,14 +57,14 @@ PROD = (BASE, "docker-compose.prod.yml")
 #: ``migrate`` must start the API with RUN_MIGRATIONS_ON_STARTUP=false.
 SELF_MIGRATING_API: dict[str, str] = {
     "dev": "hot reload and restart-backend must apply a new revision; single replica",
-    "dev+gpu+blackwell": "a dev chain (override loaded)",
+    "dev+gpu": "a dev chain (override loaded)",
     "dev+gpu-scale": "a dev chain (override loaded)",
     "dev+pki-dev": "a dev chain (override loaded)",
 }
 
 CHAINS: dict[str, tuple[str, ...]] = {
     "dev": DEV,
-    "dev+gpu+blackwell": (*DEV, "docker-compose.gpu.yml", "docker-compose.blackwell.yml"),
+    "dev+gpu": (*DEV, "docker-compose.gpu.yml"),
     "dev+gpu-scale": (*DEV, "docker-compose.gpu.yml", "docker-compose.gpu-scale.yml"),
     "dev+pki-dev": (*DEV, "docker-compose.pki-dev.yml"),
     "prod": PROD,
@@ -72,7 +72,7 @@ CHAINS: dict[str, tuple[str, ...]] = {
     "prod+nginx": (*PROD, "docker-compose.nginx.yml"),
     "prod+nginx+pki": (*PROD, "docker-compose.nginx.yml", "docker-compose.pki.yml"),
     "prod+db-roles": (*PROD, "docker-compose.db-roles.yml"),
-    "prod+gpu+blackwell": (*PROD, "docker-compose.gpu.yml", "docker-compose.blackwell.yml"),
+    "prod+gpu": (*PROD, "docker-compose.gpu.yml"),
     "prod+lite": (*PROD, "docker-compose.lite.yml"),
     "prod+lite+nginx": (*PROD, "docker-compose.lite.yml", "docker-compose.nginx.yml"),
     "prod+lite+demo": (*PROD, "docker-compose.lite.yml", "docker-compose.demo.yml"),

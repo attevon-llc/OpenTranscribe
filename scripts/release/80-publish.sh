@@ -162,7 +162,6 @@ done <"$LEGS_FILE"
 # Declared legs, in table order: component|capability|platform
 declared_legs=()
 while IFS=$'\t' read -r p_component p_capability p_platforms; do
-    [[ "$p_component" == "blackwell" ]] && continue
     IFS=',' read -r -a p_plats <<<"$p_platforms"
     for p_platform in "${p_plats[@]}"; do
         if [[ -n "$p_platform" ]]; then
@@ -419,7 +418,6 @@ platform_manifest() {
 }
 
 while IFS=$'\t' read -r component capability platforms; do
-    [[ "$component" == "blackwell" ]] && continue # never published by `all`
     repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend"
     [[ "$component" == "lite" ]] && repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend-lite"
     [[ "$component" == "frontend" ]] && repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-frontend"

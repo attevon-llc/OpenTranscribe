@@ -21,14 +21,10 @@
 
 # Emit `component<TAB>repo` for every component a normal release publishes.
 #
-# `blackwell` is excluded by name, exactly as 50-scan.sh:48 excludes it: it is built only on
-# explicit request, never by `all`/`auto`, and it publishes a `:blackwell` tag rather than a
-# `:vX.Y.Z` one — so demanding a versioned tag for it would fail every release. It also maps
-# to the same repo as `backend`, so it would otherwise be a duplicate row.
 release_published_repos() {
     local repo_root="${REPO_ROOT:-.}"
     "${repo_root}/scripts/security-scan.sh" list-repos 2>/dev/null |
-        awk -F'\t' 'NF == 2 && $1 != "blackwell"'
+        awk -F'\t' 'NF == 2'
 }
 
 # Same list, or a hard exit 3 if it could not be derived.

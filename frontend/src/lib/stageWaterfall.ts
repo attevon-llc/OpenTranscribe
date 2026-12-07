@@ -78,3 +78,14 @@ export const STAGE_LABEL_KEYS: Record<string, string> = {
 export function stageLabelKey(stage: string): string {
   return STAGE_LABEL_KEYS[stage] ?? STAGE_LABEL_KEYS.other;
 }
+
+/** The device a stage ran on (`pipeline_stage_record.device`, CHECK `cpu`/`gpu`). */
+export const DEVICE_LABEL_KEYS: Record<string, string> = {
+  cpu: 'fileProcessing.waterfall.device.cpu',
+  gpu: 'fileProcessing.waterfall.device.gpu',
+};
+
+/** The label key of a stage's device, or `null` when none was recorded or it is unknown. */
+export function deviceLabelKey(device: string | null): string | null {
+  return device ? DEVICE_LABEL_KEYS[device] ?? null : null;
+}

@@ -12,8 +12,6 @@ In offline mode, OpenTranscribe operates without any internet connectivity:
 - ✅ All AI models cached locally — **when fetched with `scripts/download-models.sh`**.
   Assembling the cache by hand omits the NLTK corpora; see the warning below.
 - ✅ No external API calls
-- 💡 Set `NLTK_OFFLINE=1` alongside `HF_HUB_OFFLINE=1` so a missing corpus fails
-  fast naming the setup step, instead of hanging on a socket timeout.
 - Not supported: YouTube downloads (requires internet)
 - Not supported: Cloud LLM providers (use local LLM instead)
 
@@ -22,7 +20,6 @@ In offline mode, OpenTranscribe operates without any internet connectivity:
 The maintained route is the packaged one. On an internet-connected checkout of the repository:
 
 ```bash
-export HUGGINGFACE_TOKEN=hf_your_token_here
 ./scripts/build-offline-package.sh            # add --local to package locally built images
 ```
 
@@ -61,8 +58,8 @@ engine. It needs its images and its pinned models on the machine:
 The `docker-compose.offline.yml` file makes the stack run from what is already on the machine:
 
 - `pull_policy: never` on every service, so only pre-loaded images are used
-- `HF_HUB_OFFLINE=1` and `NLTK_OFFLINE=1` on the model-using workers, so a missing model or corpus fails fast instead of hanging on the network
-- Models are read from `MODEL_CACHE_DIR` (`huggingface`, `torch`, `nltk_data`, `sentence-transformers`)
+- `HF_HUB_OFFLINE=1` on the model-using workers, so a missing model fails fast instead of hanging on the network
+- Models are read from `MODEL_CACHE_DIR` (`huggingface`, `nltk_data`, `engine`)
 
 It does not disable the download worker or block outbound traffic; features that need the internet (media URL downloads, cloud ASR, cloud LLM providers) simply fail without a connection.
 
@@ -119,5 +116,4 @@ Then upload a test file through the web UI.
 ## Next Steps
 
 - [Docker Compose Installation](./docker-compose.md)
-- [HuggingFace Setup](./huggingface-setup.md)
 - [LLM Integration](../features/llm-integration.md)

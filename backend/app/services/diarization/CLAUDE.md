@@ -6,11 +6,10 @@ Speaker segmentation decoupled from ASR. Same skeleton as `../asr/` (`base.py` +
 `factory.py` + one module per vendor) — read **`../asr/CLAUDE.md`** for the shared pattern and the
 "register in the factory, never branch at a call site" rule. This file covers only what differs.
 
-⚠️ **This package is one of two independent axes and they are constantly confused.** *This* one
-picks **where** diarization runs, per user (`transcription_diarization_source`). The other,
-`TranscriptionConfig.diarizer_backend` (`native` | `pyannote`), picks **which local engine**
-runs once the answer here is "on our own GPU" — see `app/transcription/CLAUDE.md`. Changing one
-never changes the other.
+This package picks **where** diarization runs, per user (`transcription_diarization_source`).
+When the answer is "this server", it runs in `ot-engine` (speakrs); there is no second local
+engine to choose and no `diarizer_backend` setting (both were removed with the in-process
+diarizer in v0.8.0).
 
 ## What a source MEANS is decided in one place: `services/pipeline_plan.py` (#1224)
 
@@ -97,19 +96,16 @@ more often).
   without a key (409, `detail.code == "pyannote_key_missing"`, decided by the plan); deleting
   the key resets a `pyannote` source to the default. The
   connection test hits only the vendor's free `GET /v1/test`.
-- `local_provider.py` — delegates to `ModelManager.get_diarizer()`, which is **native-first**:
-  the diar-native sidecar with automatic in-process PyAnnote failover, not PyAnnote directly. It
-  runs through `engine.diarization_overlap._run_diarize` (honouring `DiarizeConfig.sidecar_wav_path`) and
-  stuffs native objects (`native_embeddings`, `overlap_info`, `diarize_df`) into
-  `DiarizeResult.metadata`, so `DiarizeResult` is **not** a pure DTO. `provider_name` /
-  `model_name` come from the diarizer's `last_provider` / `last_model`: the engine that
-  actually ran, not a hardcoded name. It is the local post stage's detector.
+- `engine_provider.py` — this server's speaker detection: a diarization-only `jobs.diarize` job on
+  `ot-engine` for a cloud or BYO transcript. The engine reads the original file by object key; the
+  Python side merges the returned turns into the words and owns every database write. It is the
+  only local detector; the factory refuses the run when the `external` family is switched off.
 - `pyannote_provider.py` — pyannote.ai cloud diarization (`precision-3`; `precision-2` is retired and mapped to it). Distinct from
   `../asr/pyannote_provider.py`, which hits the *STT-orchestration* endpoint. Don't confuse them.
 - **Provider ids say which engine RAN (#1229).** pyannote.ai reports `provider_name ==
   "pyannote.ai"` (`pipeline_plan.PYANNOTE_AI`); it used to say `pyannote`, the local in-process
-  engine's id, so a cloud run was stored and displayed as the local engine. `local_provider`
-  reports the served engine (`diarizer.last_provider`: `native` | `pyannote`), not `local`.
+  engine's id, so a cloud run was stored and displayed as the local engine. Rows written before
+  v0.8.0 carry `native` (the retired v0.7.x sidecar) or `pyannote`; new local runs report the engine.
   These ids land in `media_file.diarization_provider` and in the per-file provenance
   (`services/file_provenance.py`), which maps each to where it ran.
 

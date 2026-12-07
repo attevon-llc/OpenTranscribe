@@ -10,6 +10,7 @@
   import { fetchStageTimings } from '$lib/api/stageTimings';
   import {
     buildWaterfall,
+    deviceLabelKey,
     formatStageMs,
     stageLabelKey,
     type WaterfallRow
@@ -55,6 +56,7 @@
       </thead>
       <tbody>
         {#each rows as row (row.uuid)}
+          {@const deviceKey = deviceLabelKey(row.device)}
           <tr data-stage={row.stage} data-failed={row.failed} data-queue={row.isQueueWait}>
             <th scope="row">{$t(stageLabelKey(row.stage))}</th>
             <td dir="ltr">+{formatStageMs(row.startOffsetMs)}</td>
@@ -70,7 +72,7 @@
                 <span class="retry">{$t('fileProcessing.waterfall.retry', { n: row.attempt })}</span>
               {/if}
             </td>
-            <td>{row.device ? $t(`fileProcessing.waterfall.device.${row.device}`) : '—'}</td>
+            <td>{deviceKey ? $t(deviceKey) : (row.device ?? '—')}</td>
             <td class="bar-cell" aria-hidden="true">
               <div class="track" dir="ltr">
                 <div

@@ -27,11 +27,11 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use ot_engine_assemble::{
-    Granularity, Segment as AsmSegment, Turn, Word as AsmWord, assign_speakers,
-};
+use ot_engine_assemble::{Granularity, Turn, assign_speakers};
 use ot_engine_proto::v1 as pb;
 use serde_json::{Value, json};
+
+use crate::jobs::assigned::to_assembly;
 
 /// A `response_format`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,21 +114,7 @@ pub struct Seg {
 /// granularity), and word times rounded and made monotonic.
 #[must_use]
 pub fn segments(result: &pb::JobResult, diarize: bool) -> Vec<Seg> {
-    let mut asm: Vec<AsmSegment> = result
-        .segments
-        .iter()
-        .map(|s| {
-            AsmSegment::new(
-                s.text.clone(),
-                s.start_s,
-                s.end_s,
-                s.words
-                    .iter()
-                    .map(|w| AsmWord::new(w.word.clone(), w.start_s, w.end_s, w.probability))
-                    .collect(),
-            )
-        })
-        .collect();
+    let mut asm = to_assembly(&result.segments);
     if diarize {
         let turns: Vec<Turn> = result
             .diarize_records

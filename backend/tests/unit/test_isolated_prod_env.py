@@ -45,13 +45,11 @@ def fake_repo(tmp_path: Path) -> Path:
         "MINIO_KMS_SECRET_KEY=CHANGE_ME_auto_generated_on_install\n"
         "MODEL_CACHE_DIR=./models\nDEMO_MODE=false\n# ENVIRONMENT=production\n"
     )
-    # records what the isolated models dir held when `start` ran: the sidecar reads it at boot
     _write(
         root / "opentr.sh",
         f'#!/bin/bash\necho "opentr $*" >> "{log}"\n'
         # the port table fresh_stack_port_exports reads from the real opentr.sh, two rows of it
         'FRESH_PORT_VARS=(\n  "BACKEND_PORT=5174"  # backend\n  "FRONTEND_PORT=5173"\n)\n'
-        f'for d in .fresh/*/diar-native-models; do [ -d "$d" ] && echo "models $d: $(ls $d)" >> "{log}"; done\n'
         "exit 0\n",
     )
     _write(root / "scripts" / "generate-ssl-cert.sh", f'#!/bin/bash\necho ssl >> "{log}"\n')
@@ -100,12 +98,7 @@ def _git(cwd: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def _run(
-    root: Path, *args: str, cache: Path, seed: bool = True
-) -> subprocess.CompletedProcess[str]:
-    if seed and args[0] == "run":
-        (cache / "diar-native").mkdir(parents=True, exist_ok=True)
-        (cache / "diar-native" / "segmentation-3.0.onnx").write_text("onnx")
+def _run(root: Path, *args: str, cache: Path) -> subprocess.CompletedProcess[str]:
     # `prepare` without --dir makes its tree with `mktemp -d -t`, which honours TMPDIR. Left at
     # the default, every run of this file left its trees in /tmp (365 of them, 822 MB, found
     # 2026-12-01), so the tree goes beside the test's model cache instead.
@@ -231,26 +224,6 @@ def test_pki_does_not_restart_when_trust_already_matches(
     assert len([c for c in calls if c.startswith("opentr start")]) == 1, calls
 
 
-def test_run_seeds_the_isolated_diar_native_dir_before_start(
-    fake_repo: Path, tmp_path: Path
-) -> None:
-    """Must fire: an empty .fresh/NAME/diar-native-models crash-loops the sidecar (exit 8)."""
-    res = _run(fake_repo, "run", "pki", "--name", "Seed1", cache=tmp_path)
-    assert res.returncode == 0, res.stderr
-    log = (fake_repo / "calls.log").read_text()
-    assert "diar-native-models: segmentation-3.0.onnx" in log
-
-
-def test_run_refuses_without_a_diar_native_export_to_seed_from(
-    fake_repo: Path, tmp_path: Path
-) -> None:
-    res = _run(fake_repo, "run", "pki", "--name", "Seed2", cache=tmp_path, seed=False)
-    assert res.returncode == 3
-    assert "no diar-native export" in res.stderr
-    log = fake_repo / "calls.log"
-    assert not log.exists() or "opentr start" not in log.read_text()
-
-
 def test_demo_seed_runs_with_demo_mode_off_for_that_process_only(
     fake_repo: Path, tmp_path: Path
 ) -> None:
@@ -311,7 +284,6 @@ def test_the_demo_tree_is_configured_like_the_demo_host(fake_repo: Path, tmp_pat
         "DEPLOYMENT_MODE=lite",
         "DEMO_MODE=true",
         "NGINX_SERVER_NAME=localhost",
-        "DIAR_NATIVE_MODELS_DIR=./.fresh/pd7/diar-native-models",
     ):
         assert line in env, line
 
@@ -349,16 +321,3 @@ def test_run_demo_takes_its_ports_from_env_and_pki_from_the_flag(
     pki = next(c for c in starts if "--fresh p1" in c)
     assert "--port-offset" not in demo and "--lite --demo" in demo
     assert "--port-offset 700" in pki
-
-
-def test_the_demo_runs_without_the_diarization_sidecar_like_the_demo_host(
-    fake_repo: Path, tmp_path: Path
-) -> None:
-    """Must fire: a seeded export loads docker-compose.diar-native.yml, which the demo host
-    (no export, no token) never runs, so the stack under test was not the demo's."""
-    res = _run(fake_repo, "run", "demo", "--name", "nosidecar", cache=tmp_path)
-    assert res.returncode == 0, res.stderr
-    log = (fake_repo / "calls.log").read_text()
-    assert "diar-native-models: segmentation" not in log
-    res = _run(fake_repo, "run", "demo", "--name", "noexport", cache=tmp_path / "empty", seed=False)
-    assert res.returncode == 0, res.stderr

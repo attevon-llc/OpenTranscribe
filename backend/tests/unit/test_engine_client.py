@@ -134,12 +134,12 @@ def test_a_failed_forget_is_a_typed_error(engine_and_client):
 
 
 def test_one_client_per_process_and_target(monkeypatch):
-    monkeypatch.setenv("DIAR_NATIVE_URL", "http://ot-engine:8710")
+    monkeypatch.setenv("OT_ENGINE_URL", "http://ot-engine:8710")
     monkeypatch.delenv("OT_ENGINE_GRPC_PORT", raising=False)
     first = engine_client.get_client()
     assert engine_client.get_client() is first
     assert engine_client.engine_target() == "ot-engine:8711"
-    monkeypatch.setenv("DIAR_NATIVE_URL", "http://other:8710")
+    monkeypatch.setenv("OT_ENGINE_URL", "http://other:8710")
     assert engine_client.get_client() is not first
 
 

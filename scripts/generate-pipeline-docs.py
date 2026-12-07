@@ -71,7 +71,6 @@ def _script_rows(*argv: str) -> list[list[str]]:
 
 _IMAGE_ROLE = {
     'backend': 'Backend, Full (GPU) and CPU-only',
-    'blackwell': 'Backend, Full (GPU) on Blackwell arm64 (DGX Spark); built on request only',
     'lite': 'Backend, Lite (cloud-only)',
     'frontend': 'Web app (every variant)',
     'docs': 'This documentation site',
@@ -84,8 +83,6 @@ def _tags(capability: str, platforms: list[str]) -> str:
         return '`vX.Y.Z`, `latest`'
     arches = [p.removeprefix('linux/') for p in platforms]
     legs = ', '.join(f'`vX.Y.Z-{capability}-{a}`' for a in arches)
-    if capability == 'blackwell':
-        return f'`blackwell`, {legs}'
     return f'`vX.Y.Z`, `latest` (index over {legs})'
 
 
@@ -237,12 +234,12 @@ def _matrix_rows(mode: str) -> list[list[str]]:
             {'asr_provider': 'local', 'asr_model': 'large-v3-turbo', 'asr_timing': 'word'},
         ),
         (
-            'This server, per-file `tiny`/`base` model (CPU worker)',
+            'This server, per-file `tiny`/`base` model',
             {
                 'asr_provider': 'local',
                 'asr_model': 'large-v3-turbo',
                 'asr_timing': 'word',
-                'cpu_whisper_model': 'base',
+                'per_file_local_model': 'base',
             },
         ),
     ]
@@ -287,7 +284,7 @@ def _matrix_rows(mode: str) -> list[list[str]]:
                 diarization_source=source,
                 has_pyannote_key=True,
                 diarization_config=diarizer if source == 'asr_config' else None,
-                cpu_whisper_model=fields.get('cpu_whisper_model'),
+                per_file_local_model=fields.get('per_file_local_model'),
             )
             cells.append(_cell(resolve_pipeline_plan(inputs)))
         rows.append(cells)

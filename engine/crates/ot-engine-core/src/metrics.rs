@@ -139,6 +139,8 @@ label_enum!(
         TextPii => "text.pii",
         /// `Text.Sentences`.
         TextSentences => "text.sentences",
+        /// `Text.Stem`, `Text.Stopwords` and `Text.WordTokens`.
+        TextLexical => "text.lexical",
         /// Speech recognition in jobs.
         JobsAsr => "jobs.asr",
         /// Diarization in jobs.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The one way every backend image starts the API (Dockerfile.prod / .lite / .blackwell, and any
+# The one way every backend image starts the API (Dockerfile.prod / .lite, and any
 # compose overlay that sets the backend `command`).
 #
 # Process count and limits come from the environment, not flags: uvicorn's CLI is built with

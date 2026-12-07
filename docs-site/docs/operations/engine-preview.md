@@ -21,10 +21,9 @@ of being served by something else. The Python side keeps its APIs, routing and C
 ```
 
 `ot-engine` is a service in `docker-compose.yml`. There is no flag to turn it on or off
-(`--with-engine`, `--no-engine`, `--with-diar-native`, `--no-diar-native` and `--diar-native-gpu`
-are removed, and so is the diar-native sidecar). The backend and every Celery worker carry
-`DIAR_NATIVE_URL=http://ot-engine:8710` (the variable name is historical; it now always points at
-the engine), `OT_ENGINE_INTERNAL_SECRET_FILE` and the compose secret `ot_engine_internal_secret`.
+(the `--with-engine` and `--no-engine` flags of earlier builds are removed, and so is the
+separate diarization sidecar of v0.5.0 to v0.7.x). The backend and every Celery worker carry
+`OT_ENGINE_URL=http://ot-engine:8710`, `OT_ENGINE_INTERNAL_SECRET_FILE` and the compose secret `ot_engine_internal_secret`.
 `docker-compose.engine-gpu.yml` adds the GPU reservation whenever the NVIDIA runtime is present and
 the stack is not lite or `--cpu`; otherwise the engine runs on CPU.
 

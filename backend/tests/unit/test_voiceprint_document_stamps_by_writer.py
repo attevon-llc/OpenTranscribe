@@ -152,7 +152,7 @@ def test_the_upload_time_matcher_stamps_the_files_organization(
         patch.object(SpeakerMatchingService, "match_speaker_to_known_speakers", return_value=match),
         patch("app.tasks.rename_propagation_task.propagate_speaker_rename.delay"),
     ):
-        SpeakerMatchingService(privacy_world.db, None).process_speaker_embeddings_native(
+        SpeakerMatchingService(privacy_world.db).process_speaker_embeddings_native(
             media_file_id=int(media_file.id),
             user_id=int(normal_user.id),
             native_embeddings={int(speaker.id): np.array(_vector(), dtype=np.float32)},

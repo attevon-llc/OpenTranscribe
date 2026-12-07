@@ -63,33 +63,3 @@ def test_ffmpeg_threads_auto_uses_quota(fake_env, monkeypatch):
     monkeypatch.setenv("FFMPEG_THREADS", "auto")
     monkeypatch.setenv("CPU_WORKER_CONCURRENCY", "2")
     assert _ffmpeg_threads() == 2
-
-
-def test_hardware_detection_omp_threads_use_quota(fake_env):
-    from app.utils.hardware_detection import HardwareConfig
-
-    fake_env("300000 100000\n")
-    cfg = HardwareConfig.__new__(HardwareConfig)
-    cfg.device = "cpu"
-    assert cfg.get_environment_variables()["OMP_NUM_THREADS"] == "3"
-
-
-def test_torch_threads_divided_across_children(fake_env, monkeypatch):
-    import sys
-    import types
-
-    from app.core import celery_worker_lifecycle as celery_mod
-
-    fake_env("800000 100000\n")
-    calls: list[int] = []
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(set_num_threads=calls.append))
-    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
-    monkeypatch.delenv("TORCH_NUM_THREADS", raising=False)
-    monkeypatch.setattr(sys, "argv", ["celery", "worker", "--concurrency=4"])
-    celery_mod._cap_torch_threads_to_cpu_quota()
-    assert calls == [2]
-
-    calls.clear()
-    monkeypatch.setenv("OMP_NUM_THREADS", "7")
-    celery_mod._cap_torch_threads_to_cpu_quota()
-    assert calls == []

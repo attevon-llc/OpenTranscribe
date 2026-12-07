@@ -45,7 +45,7 @@ utils/
 │   ├── segment_dedup.py, segment_postprocess.py   # Segment dedup, resegmentation and merging
 │   ├── speaker_labels.py       # The canonical speaker display label
 │   ├── speaker_stats.py        # The one per-speaker talk-time / word-count tally
-│   ├── embedding_helpers.py, cosine_space.py      # Embedding math; cosine <-> OpenSearch score conversion
+│   ├── cosine_space.py                            # Cosine <-> OpenSearch score conversion
 │   ├── pyannote_utils.py, diarization_metrics.py  # PyAnnote helpers; boundary accuracy metrics
 │   ├── language.py, time_format.py, text_preprocessing.py   # Language parsing, timestamps, topic-extraction text prep
 │   └── lite_mode.py      # lite-deployment refusals
@@ -55,9 +55,7 @@ utils/
 │   ├── media_origin.py                            # MediaCMS host identity, same-origin URLs, request pinning
 │   └── csv_safe.py                                # Spreadsheet-formula neutralization for CSV exports
 ├── Hardware and models
-│   ├── hardware_detection.py   # CUDA/MPS/CPU authority; resolve_cuda_device_index
-│   ├── vram_profiler.py, nvml_monitor.py          # VRAM profiling (ENABLE_VRAM_PROFILING), NVML monitor
-│   ├── hf_hub_offline.py, nltk_offline.py         # Bounded/offline model loading; NLTK corpus availability
+│   ├── hf_hub_offline.py                         # Bounded/offline model loading
 │   └── benchmark_timing.py                        # Wall-clock timing (ENABLE_BENCHMARK_TIMING)
 └── Misc
     ├── prompt_manager.py       # LLM prompt template management
@@ -158,7 +156,7 @@ def long_running_task(self, file_uuid: str):
 `session_scope()` (in `app/db/session_utils.py`) is the transactional scope for background work; API endpoints use `Depends(get_db)`. Never hold a session across slow non-database work: read, release, work, then write in a short second session.
 
 ### Validation
-In endpoints, validate input and raise `ErrorHandler.validation_error(...)` (`app/api/error_handlers.py`); below `app/api` raise a `DomainError` subclass from `core/exceptions.py`. Upload validation helpers are in `file_validation.py`; user-supplied URLs go through `url_validation.py` (SSRF protection).
+In endpoints, validate input and raise `fastapi.HTTPException` (400) directly or through a helper of `app/api/error_handlers.py`; below `app/api` raise a `DomainError` subclass from `core/exceptions.py`. Upload validation helpers are in `file_validation.py`; user-supplied URLs go through `url_validation.py` (SSRF protection).
 
 ## 🧪 Testing Utilities
 

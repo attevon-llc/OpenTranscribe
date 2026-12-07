@@ -562,8 +562,6 @@ export class ASRSettingsApi {
       vram_hint_gb?: number | null;
       is_default?: boolean;
     };
-    /** What each Whisper worker reports it has loaded (empty when none has reported). */
-    loaded_models: { worker: string; model: string; ready_at: string }[];
   }> {
     const response = await axiosInstance.get(`${this.BASE_PATH}/local-model/active`);
     return response.data;
@@ -576,21 +574,6 @@ export class ASRSettingsApi {
     const response = await axiosInstance.post(`${this.BASE_PATH}/local-model/set`, {
       model_name: modelName,
     });
-    return response.data;
-  }
-
-  /**
-   * Restart the GPU worker to apply a new local model (admin only).
-   */
-  static async restartGpuWorker(): Promise<{
-    status: string;
-    model: string;
-    workers: string[];
-    active_tasks?: number;
-    restart_requested_at: string;
-    message: string;
-  }> {
-    const response = await axiosInstance.post(`${this.BASE_PATH}/local-model/restart`);
     return response.data;
   }
 

@@ -211,64 +211,6 @@ def test_bench_flow_never_names_a_dev_stack_container():
     )
 
 
-def test_engine_gate_checks_the_bench_worker():
-    """The dangerous one: a safety gate that validated the stack to stay off.
-
-    Asserts two independent halves:
-
-    1. ``WORKER`` resolves to a container the bench overlay actually creates;
-    2. the ``docker ps`` presence gate is **derived from the ``WORKER`` variable**
-       rather than from a container name written out at the probe.
-
-    (2) is the property, not any particular spelling of it. This assertion used to be
-    ``'grep -q "^${WORKER}$"' in block`` — a literal — and commit 58871c8b broke it by
-    making a **correct** change: every ``grep -q`` in opentr.sh became capture-then-test
-    (``[ "$(... | grep -c ...)" -eq 0 ]``), because a ``grep -q`` under ``pipefail``
-    SIGPIPEs its producer and can read a MATCH as a non-match. A guard that fails on the
-    fix for a real bug teaches people to delete guards.
-
-    What #399 actually was: the gate said ``opentranscribe-celery-worker`` while the bench
-    overlay names every container ``otbench-*``, so the safety check validated **the one
-    stack the benchmark must not touch** — it aborted when only the bench stack was up and
-    passed when the dev stack was. That is an *inlined name* defect, and it is invisible to
-    (1) alone: ``WORKER`` can be perfectly correct while the probe ignores it. So the check
-    is "the probe references ``${WORKER}``, and names no container itself", which survives
-    ``grep -q`` -> ``grep -c`` -> ``docker ps --filter name=`` alike.
-    """
-    block = _bench_case_block()
-
-    worker = re.search(r'^\s*WORKER="([^"]+)"', block, re.M)
-    assert worker, "the engine arm no longer assigns WORKER"
-    resolved = _expand(worker.group(1), scope=block)
-    expected = f"{_bench_container_prefix()}-celery-worker"
-    assert resolved == expected, (
-        f"engine benchmark gates on container {resolved!r}, which is not a "
-        f"container docker-compose.bench.yml creates; expected {expected!r}"
-    )
-    assert resolved in _compose_container_names(), (
-        f"{resolved!r} is not among the bench overlay's container_name values"
-    )
-
-    probes = _docker_ps_probes(block)
-    gate_lines = [line for line in probes if re.search(r"\$\{?WORKER\}?", line)]
-    assert gate_lines, (
-        "no `docker ps` probe in the bench engine arm is keyed on ${WORKER}. Either the "
-        "worker-presence gate is gone, or it now spells a container name out at the "
-        "probe — which is exactly issue #399: the gate said "
-        "`opentranscribe-celery-worker` while WORKER said otherwise, so it validated the "
-        "dev stack. The `docker ps` lines found were:\n" + "\n".join(f"  {p}" for p in probes)
-    )
-
-    for line in gate_lines:
-        named = re.findall(r"\b(?:otbench|opentranscribe|otfresh)-[A-Za-z0-9_.-]+", line)
-        assert not named, (
-            f"the worker-presence gate writes a container name out: {named}. It must "
-            "address the worker through ${WORKER} (checked above against "
-            "docker-compose.bench.yml), so the name and the gate cannot drift apart:\n"
-            f"  {line}"
-        )
-
-
 def test_bench_status_and_start_list_bench_containers():
     """`docker ps | grep <prefix>` — grepping `opentranscribe` showed the dev stack.
 

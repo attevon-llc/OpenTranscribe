@@ -578,7 +578,7 @@ IMPORTANT GUIDELINES:
         # Preprocess transcript for topic extraction: remove stopwords, speaker
         # labels, timestamps to reduce token count and improve signal-to-noise.
         # NOTE: Only used for topics — summaries and speaker ID use raw text.
-        from app.utils.text_preprocessing import preprocess_for_topics
+        from app.services.text_preprocessing import preprocess_for_topics
 
         raw_len = len(transcript)
         transcript_text = preprocess_for_topics(transcript)

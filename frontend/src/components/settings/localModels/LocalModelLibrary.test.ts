@@ -8,7 +8,6 @@ const api = vi.hoisted(() => ({
 }));
 const asr = vi.hoisted(() => ({
   setLocalModel: vi.fn(),
-  restartGpuWorker: vi.fn(),
   getActiveLocalModel: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
@@ -222,42 +221,8 @@ describe('LocalModelLibrary', () => {
 });
 
 describe('LocalModelLibrary activation', () => {
-  const reply = {
-    status: 'restart_signaled',
-    model: 'tiny',
-    workers: ['gpu-transcription@a'],
-    active_tasks: 2,
-    restart_requested_at: '2026-10-15T10:00:00+00:00',
-    message: 'x',
-  };
-
-  it('asks for confirmation that names the restart and does nothing until confirmed', async () => {
-    render(LocalModelLibrary, { props: { locked: false } });
-    const row = await screen.findByTestId('local-model-tiny');
-    await fireEvent.click(
-      within(row).getByRole('button', { name: /settings.localModels.activate/ })
-    );
-
-    expect(
-      await screen.findByText('settings.localModels.activateDialog.message:{"model":"tiny"}')
-    ).toBeInTheDocument();
-    expect(asr.setLocalModel).not.toHaveBeenCalled();
-
-    await fireEvent.click(screen.getByRole('button', { name: 'modal.cancel' }));
-    expect(asr.setLocalModel).not.toHaveBeenCalled();
-    expect(asr.restartGpuWorker).not.toHaveBeenCalled();
-  });
-
-  it('sets, then restarts, shows the running jobs, and confirms from the worker report', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const order: string[] = [];
-    asr.setLocalModel.mockImplementation(async () => void order.push('set'));
-    asr.restartGpuWorker.mockImplementation(async () => (order.push('restart'), reply));
-    asr.getActiveLocalModel.mockResolvedValueOnce({ loaded_models: [] }).mockResolvedValue({
-      loaded_models: [
-        { worker: 'gpu-transcription@a', model: 'tiny', ready_at: '2026-10-15T10:01:00+00:00' },
-      ],
-    });
+  it('sets the model on one click, with no confirmation dialog and no restart', async () => {
+    asr.setLocalModel.mockResolvedValue({ model_name: 'tiny', message: 'ok' });
     const onActivated = vi.fn();
     render(LocalModelLibrary, { props: { locked: false }, events: { activated: onActivated } });
 
@@ -265,23 +230,16 @@ describe('LocalModelLibrary activation', () => {
     await fireEvent.click(
       within(row).getByRole('button', { name: /settings.localModels.activate/ })
     );
-    await fireEvent.click(
-      await screen.findByRole('button', { name: 'settings.localModels.activateDialog.confirm' })
-    );
 
-    expect(await screen.findByText('settings.localModels.restarting')).toBeInTheDocument();
-    expect(screen.getByText('settings.localModels.jobsRunning:{"count":2}')).toBeInTheDocument();
-    expect(order).toEqual(['set', 'restart']);
-
-    await vi.advanceTimersByTimeAsync(3100);
-    await vi.advanceTimersByTimeAsync(3100);
     expect(
-      await screen.findByText('settings.localModels.running:{"model":"tiny"}')
+      await screen.findByText('settings.localModels.activated:{"model":"tiny"}')
     ).toBeInTheDocument();
+    expect(asr.setLocalModel).toHaveBeenCalledWith('tiny');
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(onActivated).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the fixed sentence and restarts nothing when the model was refused', async () => {
+  it('shows the fixed sentence when the model was refused', async () => {
     asr.setLocalModel.mockRejectedValue({
       response: {
         status: 409,
@@ -293,13 +251,10 @@ describe('LocalModelLibrary activation', () => {
     await fireEvent.click(
       within(row).getByRole('button', { name: /settings.localModels.activate/ })
     );
-    await fireEvent.click(
-      await screen.findByRole('button', { name: 'settings.localModels.activateDialog.confirm' })
-    );
 
     expect(
       await screen.findByText('settings.localModels.error.local_model_not_downloaded')
     ).toBeInTheDocument();
-    expect(asr.restartGpuWorker).not.toHaveBeenCalled();
+    expect(screen.queryByText(/settings.localModels.activated/)).toBeNull();
   });
 });

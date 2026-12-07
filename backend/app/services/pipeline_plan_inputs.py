@@ -132,7 +132,6 @@ def load_plan_inputs(
     disable_diarization: bool | None = None,
     diarization_source: str | None = None,
     diarization_asr_config_uuid: object = _UNSET,
-    gpu_split: bool | None = None,
     active_asr_config: object = _UNSET,
     organization_id: int | None = None,
     media_file_id: int | None = None,
@@ -143,11 +142,10 @@ def load_plan_inputs(
         db: An open session (reads only).
         user_id: Whose settings.
         request: The HTTP request, for capability resolution; ``None`` in a task.
-        whisper_model: A per-file model; a lightweight one means CPU transcription.
+        whisper_model: A per-file model; a lightweight one transcribes on this server.
         disable_diarization: The per-file "skip speaker detection".
         diarization_source: Plan as if this source were stored (the settings PUT).
         diarization_asr_config_uuid: Plan as if this diarizer config were stored.
-        gpu_split: Whether the split GPU topology is live; ``None`` reads the request flag.
         active_asr_config: Plan as if this ``UserASRSettings`` row (``None``: no row) were
             the active transcription config (the ASR-side switches, issue #1225).
         organization_id: The tenant of the file being planned, taken from its row. ``None``
@@ -162,11 +160,9 @@ def load_plan_inputs(
     """
     from app.core.config import settings
     from app.core.locked_settings import locked_transcription_fields
-    from app.core.queues import gpu_split_enabled
     from app.services.asr.factory import ASRProviderFactory
     from app.services.diarization.factory import get_pyannote_credential
     from app.transcription.config import LIGHTWEIGHT_MODELS
-    from app.transcription.config import TranscriptionConfig
 
     if active_asr_config is _UNSET:
         provider, model, cfg = ASRProviderFactory.resolve_active_config(user_id, db)
@@ -228,12 +224,10 @@ def load_plan_inputs(
         asr_timing=caps["timestamp_granularity"],
         diarization_source=source,
         source_locked=locked,
-        diarizer_backend=TranscriptionConfig._resolve_diarizer_backend(),
         has_pyannote_key=has_key,
         pyannote_model=pyannote_model,
         diarization_config=diarizer_config,
-        cpu_whisper_model=whisper_model if whisper_model in LIGHTWEIGHT_MODELS else None,
-        gpu_split=gpu_split_enabled() if gpu_split is None else gpu_split,
+        per_file_local_model=whisper_model if whisper_model in LIGHTWEIGHT_MODELS else None,
         asr_provider_allowed=asr_allowed,
         diarizer_provider_allowed=diarizer_allowed,
         voiceprints_allowed=voiceprints_allowed,

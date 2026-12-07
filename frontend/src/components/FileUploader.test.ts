@@ -367,7 +367,9 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     expect(transcriptionParams).toMatchObject({ skipSummary: true, minSpeakers: 2 });
   });
 
-  it('sends the Fast model without a speaker range, which that model would discard (#1201)', async () => {
+  it('sends the Fast model with its speaker range, as any engine model takes one (#1201)', async () => {
+    // The Fast model runs on the engine like every local model now, with speaker detection, so
+    // the wizard no longer drops the range it used to discard for the Python CPU path.
     remember({ selectedWhisperModel: 'base', skipSummary: true, minSpeakers: 2 });
 
     const { container } = render(FileUploader);
@@ -378,7 +380,7 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     expect(transcriptionParams).toMatchObject({
       whisperModel: 'base',
       skipSummary: true,
-      minSpeakers: null,
+      minSpeakers: 2,
     });
   });
 

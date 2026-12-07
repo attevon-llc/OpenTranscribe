@@ -21,7 +21,7 @@ Speaker detection is chosen separately from transcription, under **Settings → 
 
 Details, timing rules and the lite limits are on [Speaker Diarization](../features/speaker-diarization.md#where-speakers-are-detected).
 
-Detecting speakers **on this server** needs a HuggingFace token with the model agreement accepted; see [HuggingFace Setup](../installation/huggingface-setup.md). Cloud speaker detection does not.
+Detecting speakers **on this server** needs the engine's speaker models, which `scripts/download-models.sh` provisions (ungated: no HuggingFace account or token). Cloud speaker detection does not.
 
 ### Turning Speaker Detection Off
 
@@ -97,7 +97,7 @@ The dedicated **Speakers** page (the **Speakers** link in the top navigation bar
 - Delete or merge speakers
 
 ### Clusters Tab
-- **GPU-accelerated pre-clustering** groups unnamed speakers by voice similarity
+- **Pre-clustering** (computed by the engine) groups unnamed speakers by voice similarity
 - Review suggested clusters and **Promote to Profile**, **Merge**, **Split** or **Delete** them
 - **Play/pause audio** directly from cluster cards to verify speaker identity
 - **Unassign and blacklist** -- remove a mis-clustered segment and prevent it from being re-assigned
@@ -206,7 +206,7 @@ If diarization split one speaker into several, open **Merge Speakers** in the sp
 
 Set the number of speakers to expect in **Settings → Speaker Identification → Speaker Detection → Number of speakers** (1 to 50), or per file in the upload wizard's **Speakers** step and the reprocess dialog. An administrator can set the system default range with `MIN_SPEAKERS` and `MAX_SPEAKERS` in `.env`.
 
-**Note**: the range is a hint. pyannote.ai and the in-process PyAnnote engine apply it, and a cloud provider applies whatever part of it that provider supports. The default diar-native engine on this server counts speakers automatically and ignores it.
+**Note**: the range is a hint. pyannote.ai applies it, and a cloud provider applies whatever part of it that provider supports. The engine on this server counts speakers automatically and ignores it.
 
 ## Troubleshooting
 
@@ -216,12 +216,12 @@ Set the number of speakers to expect in **Settings → Speaker Identification �
 - Speaker Detection is set to **Off** (every segment gets one speaker)
 - Single speaker in audio
 - Poor audio quality
-- For detection on this server: HuggingFace token not configured
+- For detection on this server: the engine's models are not downloaded (run `./opentranscribe.sh download-models`)
 
 **Solutions**:
 - Check **Settings → Speaker Identification → Speaker Detection**, then re-detect speakers (see [Re-detecting Speakers](#re-detecting-speakers))
 - Check audio has multiple speakers
-- Verify [HuggingFace setup](../installation/huggingface-setup.md)
+- Check that the engine's models are downloaded ([Docker Compose installation](../installation/docker-compose.md#step-4-download-ai-models-optional-but-recommended))
 
 ### Too Many/Few Speakers Detected
 

@@ -3,9 +3,10 @@
 Headline metric is WSER (Word Speaker Error Rate): because Whisper words+timings are
 held fixed across reference and hypothesis, every word has an identity, so the metric
 is exact, alignment-free, and has no collar — a 1-3 word boundary bleed is counted as
-exactly 1-3 word errors. cpWER (meeteval) and DER (pyannote.metrics) are cross-checks.
+exactly 1-3 word errors. cpWER (meeteval) is a cross-check; DER (pyannote.metrics, dev only)
+lives in ``backend/scripts/der_metric.py``.
 
-All heavy/optional dependencies (pyannote.metrics, meeteval) are lazily imported inside
+The optional dependency (meeteval) is lazily imported inside
 the functions that need them, so this module stays importable in non-GPU contexts and in
 fast unit tests. numpy + scipy are the only module-level deps.
 """
@@ -252,58 +253,6 @@ def island_histogram(islands: list[tuple[int, int, int]]) -> dict[str, int]:
     return hist
 
 
-def categorize_errors(
-    ref_words: list[dict[str, Any]],
-    hyp_words: list[dict[str, Any]],
-    perm: dict[Any, Any],
-    boundary_window: int = 2,
-) -> dict[str, Any]:
-    """Split per-word speaker errors into the two failure modes (issue #193).
-
-    Given a parallel ref/hyp inventory and the WSER hyp→ref permutation:
-      - **boundary** errors: a mislabeled word within ``boundary_window`` words of a true
-        (reference) speaker change → turn-boundary bleed (the island smoother's target).
-      - **interior** errors: a mislabeled word NOT near any reference boundary → a short
-        utterance absorbed into a long same-speaker stretch, i.e. **backchannel
-        absorption** (the host's "mm-hmm"/laugh given the wrong speaker). The smoother
-        cannot fix these; they need the acoustic re-check.
-
-    Returns counts plus the interior errors' text/time so the absorption cases can be
-    inspected. ``EXCLUDE`` ref words are skipped.
-    """
-    hyp_seq = [perm.get(w["speaker"], w["speaker"]) for w in hyp_words]
-    ref_seq = [w["speaker"] for w in ref_words]
-    n = len(ref_seq)
-    ref_bound = {i for i in range(1, n) if ref_seq[i] != ref_seq[i - 1]}
-
-    def _near_boundary(i: int) -> bool:
-        return any(
-            (i + d) in ref_bound or (i - d + 1) in ref_bound for d in range(boundary_window + 1)
-        )
-
-    boundary = 0
-    interior: list[dict[str, Any]] = []
-    for i in range(n):
-        if ref_seq[i] in EXCLUDE or hyp_seq[i] == ref_seq[i]:
-            continue
-        if _near_boundary(i):
-            boundary += 1
-        else:
-            interior.append(
-                {
-                    "start": hyp_words[i].get("start"),
-                    "word": hyp_words[i].get("word", ""),
-                    "hyp": hyp_seq[i],
-                    "ref": ref_seq[i],
-                }
-            )
-    return {
-        "boundary_errors": boundary,
-        "interior_errors": len(interior),
-        "interior_examples": interior[:50],
-    }
-
-
 # ──────────────────────────────────────────────────────────────────────────────
 # Boundary precision / recall / F1 (diagnostic)
 # ──────────────────────────────────────────────────────────────────────────────
@@ -322,49 +271,6 @@ def boundary_prf(ref_seq: list[Any], hyp_seq: list[Any]) -> dict[str, float]:
     rec = tp / len(ref_b) if ref_b else 1.0
     f1 = 2 * prec * rec / (prec + rec) if (prec + rec) else 0.0
     return {"precision": prec, "recall": rec, "f1": f1, "ref_boundaries": len(ref_b)}
-
-
-# ──────────────────────────────────────────────────────────────────────────────
-# DER (cross-check) — pyannote.metrics, lazily imported
-# ──────────────────────────────────────────────────────────────────────────────
-
-
-def der(
-    ref_turns: list[tuple[float, float, str]],
-    hyp_turns: list[tuple[float, float, str]],
-    collar: float = 0.25,
-    skip_overlap: bool = False,
-    uri: str = "file",
-) -> dict[str, float]:
-    """Diarization Error Rate + components via pyannote.metrics.
-
-    ``ref_turns``/``hyp_turns`` are ``(start, end, speaker)`` lists. Reports total DER plus
-    missed-detection, false-alarm, and speaker-confusion components.
-    """
-    from pyannote.core import Annotation
-    from pyannote.core import Segment
-    from pyannote.metrics.diarization import DiarizationErrorRate
-
-    def _ann(turns: list[tuple[float, float, str]]) -> Annotation:
-        ann = Annotation(uri=uri)
-        for start, end, spk in turns:
-            if end > start:
-                ann[Segment(start, end)] = spk
-        return ann
-
-    ref, hyp = _ann(ref_turns), _ann(hyp_turns)
-    metric = DiarizationErrorRate(collar=collar, skip_overlap=skip_overlap)
-    total = float(metric(ref, hyp))
-    comp = metric(ref, hyp, detailed=True)
-    denom = comp.get("total", 0.0) or 1.0
-    return {
-        "der": total,
-        "missed": comp.get("missed detection", 0.0) / denom,
-        "false_alarm": comp.get("false alarm", 0.0) / denom,
-        "confusion": comp.get("confusion", 0.0) / denom,
-        "ref_speakers": len({t[2] for t in ref_turns}),
-        "hyp_speakers": len({t[2] for t in hyp_turns}),
-    }
 
 
 # ──────────────────────────────────────────────────────────────────────────────

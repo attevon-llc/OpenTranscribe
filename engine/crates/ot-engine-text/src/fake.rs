@@ -6,10 +6,10 @@ pub mod tiny;
 
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
-use ot_engine_core::{Class, EngineError};
+use ot_engine_core::{Class, EngineError, UserMessage};
 
 use crate::backend::{
-    Backends, Classifier, CodePointRange, Embedder, EmbedderInfo, Embeddings, LabelScores,
+    Backends, Classifier, CodePointRange, Embedder, EmbedderInfo, Embeddings, LabelScores, Lexical,
     ModelInfo, NerOptions, PiiDetector, Reranker, SentenceSplitter, SpanNer, TextSpan,
 };
 use crate::offsets::CodePointIndex;
@@ -344,8 +344,50 @@ impl SentenceSplitter for FakeSentences {
     }
 }
 
+/// Lexical tools: a stem drops one trailing `s`, the only stopwords are `a` and `the`, a word
+/// token is a whitespace-separated piece.
+#[derive(Debug)]
+pub struct FakeLexical;
+
+impl Lexical for FakeLexical {
+    fn revision(&self) -> &str {
+        "fake-lexical-1"
+    }
+
+    fn stem(&self, language: &str, words: &[String]) -> Result<Vec<String>, EngineError> {
+        if language != "english" {
+            return Err(EngineError::InvalidArgument(UserMessage(format!(
+                "no stemmer for {language}"
+            ))));
+        }
+        Ok(words
+            .iter()
+            .map(|w| {
+                let w = w.to_lowercase();
+                w.strip_suffix('s').map_or_else(|| w.clone(), str::to_owned)
+            })
+            .collect())
+    }
+
+    fn stopwords(&self, language: &str) -> Result<Vec<String>, EngineError> {
+        if language != "english" {
+            return Err(EngineError::InvalidArgument(UserMessage(format!(
+                "no stopword list for {language}"
+            ))));
+        }
+        Ok(vec!["a".into(), "the".into()])
+    }
+
+    fn word_tokens(&self, texts: &[String]) -> Result<Vec<Vec<String>>, EngineError> {
+        Ok(texts
+            .iter()
+            .map(|t| t.split_whitespace().map(str::to_owned).collect())
+            .collect())
+    }
+}
+
 /// One fake of every capability: classify `fake/toxic`, rerank `fake/rerank`, embed
-/// `fake/embed`, NER `fake/ner`, PII and sentences.
+/// `fake/embed`, NER `fake/ner`, PII, sentences and lexical.
 #[must_use]
 pub fn all() -> Backends {
     Backends {
@@ -355,5 +397,6 @@ pub fn all() -> Backends {
         ners: vec![Arc::new(FakeNer::new("fake/ner"))],
         pii: Some(Arc::new(FakePii)),
         sentences: Some(Arc::new(FakeSentences)),
+        lexical: Some(Arc::new(FakeLexical)),
     }
 }

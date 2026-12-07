@@ -3,10 +3,10 @@
 Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifetime rule and queue wiring stay in `backend/app/tasks/CLAUDE.md`; engine detail: `backend/app/transcription/CLAUDE.md`.
 
 - `transcription/` — the 3-stage chain: `preprocess.py` (CPU: download, ffmpeg, MinIO temp)
-  → `core.py` / `cpu_task.py` (transcription + inline speakers + DB save) → `postprocess.py`
+  → `core.py` (cloud) / `engine_task.py` + `engine_save.py` (local: transcription + inline speakers + DB save) → `postprocess.py`
   (CPU: voiceprints, indexing, downstream dispatch). `dispatch.py` orchestrates the chain and
-  routes `transcription.gpu_transcribe` / `cpu_transcribe` **at call time** — that's why
-  they're deliberately absent from `task_routes`. The legacy single-task
+  routes `transcription.gpu_transcribe` (the cloud-ASR body) **at call time** — that's why
+  it's deliberately absent from `task_routes`. The legacy single-task
   `transcription.process_file` path (`legacy_task.py`, `background.py`) is deleted (#1225).
 - **Every stage runs from the pipeline plan (#1225).** `dispatch._plan_for_dispatch` resolves
   `services/pipeline_plan` ONCE (`plan_for_user`), refuses a blocking issue before any publish
@@ -173,19 +173,21 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
 ## The engine chain (plan `docs/design/v080_opt_wave2_plan.md` section 8)
 
 - **Routing is decided once, at dispatch** (`engine_routing.resolve_engine_route`, next to the
-  pipeline plan) and rides the stage context as `engine_route`. `engine.pipeline_backend`
-  (`python` default | `engine`) and `engine.engine_families` (`parakeet`, `whisper`, `external`;
-  default none) are DB-backed `SystemSettings` (admin API `POST /api/admin/engine-settings/update`);
+  pipeline plan) and rides the stage context as `engine_route`. The engine is the only local
+  runtime: `engine.engine_families` (`parakeet`, `whisper`, `external`; default all) is a
+  DB-backed kill switch (admin API `POST /api/admin/engine-settings/update`), and
   `services/engine_switch.enabled_families` also requires the engine secret to be mounted, so a
-  deployment without an engine never routes to one. Only `local_gpu` transcription is a candidate;
-  CPU models and cloud providers keep their own links. A Parakeet model while Parakeet is not
-  enabled is refused at dispatch: 409 `asr_family_unavailable`. The family sent is the user's `asr_family`: `auto` stays
+  deployment without an engine has no family. Every local model, a per-file tiny/base included,
+  is an engine job (`local_gpu`: this server's engine, on GPU or CPU threads); cloud providers
+  keep their own links. A family that is off, or a deployment with no engine, is refused at
+  dispatch (409 `asr_family_unavailable`), never run elsewhere. The family sent is the user's `asr_family`: `auto` stays
   `auto` when both `parakeet` and `whisper` are enabled and the engine picks per file by
   language (`services/asr/CLAUDE.md`), else it is `whisper`.
 - **Chain:** `preprocess` (lite: no ffmpeg WAV, no temp object, no waveform task) -> `engine_job`
   (queue `engine`, consumed by `celery-cloud-asr-worker`; a gRPC stream, no GPU slot, heartbeat,
-  cancel poll, typed failures in `engine_client/errors.py`) -> `engine_save` (cpu: the SAME
-  `finalize_raw_inference` + `_validate_and_save_stage_result` the GPU task uses) ->
+  cancel poll, typed failures in `engine_client/errors.py`) -> `engine_save` (cpu: the engine returned
+  the finished transcript, `ASSIGNED` assembly, so it only maps it and runs `_validate_and_save_stage_result`, which the cloud task uses too; `segments_final` makes
+  `_process_and_save_critical` skip its own boundary pass) ->
   `finalize_transcription`.
 - **Cloud and BYO transcripts:** with `external` enabled, this server's speaker detection
   (`post_stage_local`) is a diarization-only engine job (`asr.family = external`, no transcript)

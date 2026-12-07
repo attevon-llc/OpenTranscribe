@@ -1,7 +1,7 @@
 """Callers of ``remove_*_embedding`` act on the ``False`` it returns (E-5, same shape elsewhere).
 
 ``remove_profile_embedding`` / ``remove_speaker_embedding`` return ``False`` when the delete did
-not happen. Three callers dropped the value, so a voiceprint that stayed in the index was
+not happen. Callers dropped the value, so a voiceprint that stayed in the index was
 neither logged nor counted as left behind.
 """
 
@@ -45,14 +45,3 @@ def test_a_merge_source_voiceprint_that_stays_is_logged(monkeypatch, caplog):
         speakers_merge._merge_speaker_embeddings("src-uuid", {"uuid": "tgt-uuid", "id": 1})
 
     assert any("src-uuid" in r.getMessage() for r in caplog.records)
-
-
-def test_the_consistency_sweep_counts_only_voiceprints_it_removed(monkeypatch):
-    from app.tasks import speaker_embedding_consistency as task
-
-    results = {"gone": True, "stays": False}
-    monkeypatch.setattr(
-        "app.services.opensearch_service.remove_speaker_embedding", lambda u: results[u]
-    )
-
-    assert task._remove_voiceprints(["gone", "stays"]) == 1

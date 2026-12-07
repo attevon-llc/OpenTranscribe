@@ -7,7 +7,7 @@ avoided"), so this is a property the application depends on.
 
 Both rehearsal scenarios seeded their per-run model cache with
 ``rsync -a --link-dest=<src> <src> <dst>``, which hardlinks every file. That is
-correct and cheap for the HuggingFace/torch/sentence-transformers trees and
+correct and cheap for the HuggingFace tree and
 fatal for ``nltk_data``: it raised every file to ``st_nlink >= 2`` on the first
 run, and **every transcription in both scenarios then failed** with
 

@@ -1,5 +1,5 @@
-# Telemetry opt-outs must be in os.environ before anything can import pyannote or
-# huggingface_hub (both read them at import). Keep this the first import.
+# Telemetry opt-outs must be in os.environ before anything can import huggingface_hub (it reads
+# them at import). Keep this the first import.
 from app.core import privacy_env  # noqa: F401  # isort: skip
 
 # isort: split
@@ -11,9 +11,7 @@ from celery.signals import before_task_publish
 from celery.signals import setup_logging
 from celery.signals import task_postrun
 from celery.signals import task_prerun
-from celery.signals import worker_process_shutdown
 from celery.signals import worker_ready
-from celery.signals import worker_shutdown
 from celery.signals import worker_shutting_down
 
 from app.core import celery_worker_lifecycle
@@ -29,77 +27,12 @@ from app.core.env import celery_visibility_timeout_s
 from app.core.env import env_bool
 from app.core.env import env_float
 from app.core.env import env_int
-from app.utils.nltk_offline import ensure_nltk_data_private
 
 # Issue #1161: before anything imports prometheus_client, so a worker with WORKER_METRICS_PORT
 # set builds every collector in multiprocess mode and its prefork children inherit that.
 worker_metrics.configure()
 
 logger = logging.getLogger(__name__)
-
-# nltk >= 3.10.4 refuses a group/world-writable data tree (a bind-mounted models/nltk_data
-# made under umask 002 is exactly that), which every consumer reads as "corpus absent".
-# Every NLTK-using task runs in a process that imported this module, so fix it once here.
-ensure_nltk_data_private()
-
-_SKIP_CELERY = env_bool("SKIP_CELERY")
-
-
-def _patch_torch_load(torch_module) -> None:
-    """PyTorch 2.6+ compat: default ``weights_only=False`` for trusted HuggingFace models."""
-    original = torch_module.load
-
-    def _patched_torch_load(*args, **kwargs):
-        # Handle both missing weights_only AND weights_only=None (which PyTorch 2.8 treats as True)
-        if kwargs.get("weights_only") is None:
-            kwargs["weights_only"] = False
-        return original(*args, **kwargs)
-
-    torch_module.load = _patched_torch_load
-
-
-class _TorchLoadPatchFinder:
-    """meta_path hook: patch ``torch.load`` the moment anything first imports torch.
-
-    Importing torch eagerly here made every process that imports the Celery app (beat,
-    Flower, download/NLP workers) pay hundreds of MB and seconds for a library it never
-    uses. Patching on first import keeps the ordering guarantee — the patch is applied
-    when torch's own import finishes, before pyannote/whisperx (which cache
-    ``torch.load`` at import time) get the module back.
-    """
-
-    @classmethod
-    def find_spec(cls, fullname, path=None, target=None):
-        if fullname != "torch":
-            return None
-        import importlib.machinery
-        import sys
-
-        if cls in sys.meta_path:
-            sys.meta_path.remove(cls)
-        spec = importlib.machinery.PathFinder.find_spec(fullname, path)
-        loader = spec.loader if spec is not None else None
-        if loader is None or not hasattr(loader, "exec_module"):
-            return spec
-        original_exec = loader.exec_module
-
-        def exec_module(module):
-            original_exec(module)
-            _patch_torch_load(module)
-
-        vars(loader)["exec_module"] = exec_module
-        return spec
-
-
-if not _SKIP_CELERY:
-    import sys as _sys
-
-    if "torch" in _sys.modules:
-        _patch_torch_load(_sys.modules["torch"])
-    else:
-        _sys.meta_path.insert(0, _TorchLoadPatchFinder)
-
-    # Note: WhisperX 3.8.1 has native PyAnnote v4 support — no patches needed
 
 
 # kombu refuses `rediss://` without an SSL context (issue #284 A1.17); the options live in
@@ -217,7 +150,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.telemetry",
         "app.tasks.thumbnail",
         "app.tasks.thumbnail_migration",
-        "app.tasks.embedding_migration_v4",
         "app.tasks.embedding_migration_v4_finalize",
         "app.tasks.imohash_recompute",
         "app.tasks.watch_source_tasks",
@@ -228,9 +160,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.speaker_clustering",
         "app.tasks.auto_labeling",
         "app.tasks.speaker_attribute_migration_task",
-        "app.tasks.combined_speaker_analysis_task",
-        "app.tasks.speaker_embedding_consistency",
-        "app.tasks.embedding_consistency_repair",
         "app.tasks.voiceprint_upgrade.step",
         "app.tasks.recovery_tasks",
         "app.tasks.backup_tasks",
@@ -286,7 +215,7 @@ celery_app.conf.update(
     # truncate real work — and getting per-task overrides wrong on even one long task
     # silently kills valid jobs. A 3 h ceiling still converts "wedged forever" into
     # "recovered in 3 h", which is the actual failure this addresses. Tasks needing more
-    # override per-task (see combined_speaker_analysis_task for the pattern).
+    # override per-task with ``soft_time_limit``/``time_limit`` on the task.
     #
     # Kept under visibility_timeout (6 h) so a timeout kill happens before redelivery,
     # not after — otherwise the two mechanisms would fight and duplicate work.
@@ -624,52 +553,21 @@ def close_session_after_task(**kwargs):
     set_request_id("")
 
 
-# Graceful GPU worker shutdown (issue #782). Logic lives in app.core.worker_shutdown, not
-# here, so it stays unit-testable without importing this module (and therefore torch) at
-# all. These three shims are intentionally thin — the same shape preload_models() already
-# uses toward ModelManager.
+# Cooperative stand-down on shutdown (issues #782, #809). Logic lives in
+# app.core.worker_shutdown so it stays unit-testable without importing celery.
 @worker_shutting_down.connect
 def arm_worker_shutdown_flag(**kwargs):
     """Mark that a shutdown signal has arrived.
 
     ⚠️ Fires INSIDE celery's signal handler, in the MainProcess, BEFORE the task pool has
-    drained the in-flight task — releasing a model here would free VRAM (and tear down the
-    CUDA context) under a live CUDA kernel. Delegates to
-    ``app.core.worker_shutdown.mark_shutting_down()``, which does nothing but set a flag.
-    Do not add anything else to this handler.
+    drained the in-flight task. Delegates to ``app.core.worker_shutdown.mark_shutting_down()``,
+    which does nothing but set a flag the cooperative checkpoints read. Do not add anything
+    else to this handler.
     """
     from app.core.worker_shutdown import mark_shutting_down
 
     mark_shutting_down()
 
 
-@worker_shutdown.connect
-def release_gpu_resources_on_worker_shutdown(**kwargs):
-    """Release the transcriber, diarizer, PII pool, and CUDA context before the worker
-    process exits.
-
-    Fires in the MainProcess AFTER ``_shutdown(warm=True)`` has joined the pool, so no
-    task is still running — this is what makes releasing models here safe. See
-    ``app.core.worker_shutdown.release_worker_resources`` for the release order and why
-    each step is gated on ``sys.modules`` rather than an import.
-    """
-    from app.core.worker_shutdown import release_worker_resources
-
-    release_worker_resources()
-
-
 # Issue #1161: per-task counters and run times, served on WORKER_METRICS_PORT when set.
 worker_metrics.connect_signals()
-
-
-@worker_process_shutdown.connect
-def release_embedding_cache_on_process_shutdown(**kwargs):
-    """Per-forked-child cleanup at reap time.
-
-    Only ``celery-embedding-worker`` (the sole PREFORK service that populates the
-    embedding cache) has anything to release here — every other prefork child's copy is
-    always empty, and the GPU/redaction threads-pool workers never fork at all.
-    """
-    from app.core.worker_shutdown import release_embedding_cache_only
-
-    release_embedding_cache_only()

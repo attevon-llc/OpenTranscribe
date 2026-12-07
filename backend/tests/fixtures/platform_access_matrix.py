@@ -154,18 +154,17 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "appear as a count",
     ),
     (
-        r"^\w+ /api/(admin/(stats|timing|timing-summary|gpu-profiles|data-integrity|"
-        r"embedding-consistency|imohash-recompute|media-duration-backfill|"
+        r"^\w+ /api/(admin/(stats|timing|timing-summary|data-integrity|"
+        r"imohash-recompute|media-duration-backfill|"
         r"profile-embeddings|engine-settings/metrics|settings/cache-config/clear|"
         r"settings/retention-config/(run|status))|search/(reindex|reembed-degraded|"
-        r"repair-indices|models)|embeddings/migration|speaker-attributes/migration|"
-        r"speakers/combined-migration)",
+        r"repair-indices|models)|embeddings/migration|speaker-attributes/migration)",
         "platform-ops",
         "deployment maintenance (indexes, migrations, recovery, metrics); counts and status only",
     ),
     (
         r"^\w+ /api/(admin/(settings|auth-config|first-run-wizard|system|asr-providers|"
-        r"audit/content-access|security/audit-integrity|hf-token|telemetry|local-models|engine-settings|chat-settings|"
+        r"audit/content-access|security/audit-integrity|telemetry|local-models|engine-settings|chat-settings|"
         r"redaction-policy|backup|directory-sync)|watch-sources/(settings|email-configs)|"
         r"llm-settings/bedrock|asr-settings/local-model)",
         "settings",

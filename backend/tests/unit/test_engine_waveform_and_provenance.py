@@ -13,7 +13,6 @@ from app.tasks.transcription import core
 from app.tasks.transcription import engine_save
 from app.tasks.transcription import engine_task
 from app.tasks.transcription import waveform_generator
-from app.transcription.engine.config import EngineConfig
 from tests.unit._plan_contexts import plan_context
 
 pytestmark = pytest.mark.unit
@@ -52,19 +51,22 @@ def _payload(waveform):
     result = pb.JobResult(
         language="en",
         audio_duration_s=4.0,
-        segments=[
-            pb.Segment(
+        assigned_segments=[
+            pb.AssignedSegment(
                 text=" hi",
                 start_s=0,
                 end_s=1,
-                words=[pb.Word(word=" hi", start_s=0, end_s=1, probability=0.9)],
+                speaker="SPEAKER_00",
+                words=[
+                    pb.AssignedWord(
+                        word=" hi", start_s=0, end_s=1, probability=0.9, speaker="SPEAKER_00"
+                    )
+                ],
             )
         ],
         provenance=pb.Provenance(asr_provider="ot-engine/ct2", asr_model="whisper-large-v3-turbo"),
     )
-    raw = mapping.job_result_to_raw_inference(
-        result, task_id="t1", config_snapshot=EngineConfig().to_snapshot()
-    )
+    raw = mapping.job_result_to_engine_result(result, task_id="t1")
     return {
         "task_id": "t1",
         "file_id": 1,
@@ -98,7 +100,7 @@ def save_seams(monkeypatch):
 
 def test_the_waveform_is_stored_once_through_the_existing_writer(save_seams):
     ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
-    engine_save._finalize_and_save(ctx, _payload(_peaks()))
+    engine_save._save_engine_transcript(ctx, _payload(_peaks()))
     assert [fid for fid, _ in save_seams["waveforms"]] == [1]
     assert set(save_seams["waveforms"][0][1]) == {"waveform_500", "waveform_1000", "waveform_2000"}
     assert save_seams["fallbacks"] == []
@@ -106,13 +108,13 @@ def test_the_waveform_is_stored_once_through_the_existing_writer(save_seams):
 
 def test_a_file_that_already_has_a_waveform_is_not_asked_for_one(save_seams):
     ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
-    engine_save._finalize_and_save(ctx, _payload(None))
+    engine_save._save_engine_transcript(ctx, _payload(None))
     assert save_seams["waveforms"] == [] and save_seams["fallbacks"] == []
 
 
 def test_peaks_the_engine_could_not_give_fall_back_to_the_python_waveform_task(save_seams):
     ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
-    engine_save._finalize_and_save(ctx, _payload({}))
+    engine_save._save_engine_transcript(ctx, _payload({}))
     assert save_seams["waveforms"] == [] and save_seams["fallbacks"] == [1]
 
 
@@ -121,7 +123,7 @@ def test_a_failed_save_stores_no_waveform(save_seams, monkeypatch):
         core, "_validate_and_save_stage_result", lambda *a, **k: {"status": "error"}
     )
     ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
-    engine_save._finalize_and_save(ctx, _payload(_peaks()))
+    engine_save._save_engine_transcript(ctx, _payload(_peaks()))
     assert save_seams["waveforms"] == []
 
 
@@ -154,7 +156,7 @@ def test_the_routing_reason_reaches_the_saved_result(monkeypatch):
         "asr_routing_reason": "auto_speed",
     }
     ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
-    engine_save._finalize_and_save(ctx, payload)
+    engine_save._save_engine_transcript(ctx, payload)
     assert (seen["asr_provider"], seen["asr_model"], seen["asr_routing"]) == (
         "ot-engine/scriptrs",
         "parakeet-tdt-0_6b-v3@r",

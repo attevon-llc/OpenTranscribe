@@ -185,7 +185,7 @@ class TestSpeakerEmbeddingQueueRouting:
         Lite mode (docker-compose.lite.yml) scales celery-worker (the sole 'gpu'
         consumer) to replicas: 0, so a task pinned to that queue never runs —
         the file's voiceprints silently never materialize. The CPU worker
-        (-Q cpu,utility,cpu-transcribe) is what stays up in lite mode.
+        (-Q cpu,utility,voiceprint-upgrade) is what stays up in lite mode.
         """
         from app.core.queues import CeleryQueues
         from app.tasks.transcription.postprocess import finalize_transcription
@@ -198,10 +198,8 @@ class TestSpeakerEmbeddingQueueRouting:
 
         mock_apply_async.assert_called_once()
         assert mock_apply_async.call_args.kwargs["queue"] != CeleryQueues.GPU, (
-            "extract_speaker_embeddings_task only reads known segments and runs "
-            "SpeakerEmbeddingService.extract_embedding_from_segment (already "
-            "device-agnostic per hardware_detection.py) — it must route to a "
-            "queue lite mode actually has a worker on"
+            "extract_speaker_embeddings_task only reads known segments and asks the engine for "
+            "their embeddings — it must route to a queue lite mode actually has a worker on"
         )
         assert mock_apply_async.call_args.kwargs["queue"] == CeleryQueues.CPU
 

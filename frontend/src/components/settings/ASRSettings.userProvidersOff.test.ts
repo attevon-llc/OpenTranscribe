@@ -20,7 +20,6 @@ vi.mock('$lib/api/asrSettings', () => ({
     ...api,
     getProviderDisplayName: (p: string) => p,
     setLocalModel: vi.fn(),
-    restartGpuWorker: vi.fn(),
   },
 }));
 

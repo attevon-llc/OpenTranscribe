@@ -104,11 +104,6 @@ updates:
       # in requirements.txt.
       - dependency-name: "numpy"
         versions: [">=2.5.0"]
-      # av 19 removed av.open(metadata_errors=...), which faster-whisper 1.2.1
-      # (newest) still passes: every transcription fails to decode audio. Cap
-      # documented beside the pin in requirements.txt; lift with faster-whisper.
-      - dependency-name: "av"
-        versions: [">=19.0.0"]
       # tokenizers is capped by transformers==4.57.6's own declared metadata
       # (tokenizers<=0.23.0,>=0.22.0) -- `pip install tokenizers==0.23.2
       # transformers==4.57.6` is a real ResolutionImpossible, verified directly.
@@ -200,13 +195,6 @@ updates:
         applies-to: security-updates
         patterns:
           - "*"
-    ignore:
-      # nvcr.io/nvidia/pytorch major/minor bumps change the bundled CUDA toolkit and the exact
-      # torch/torchaudio/torchvision build that backend/Dockerfile.blackwell's capture/restore
-      # step preserves. Only real Blackwell (SM_121/GB10) hardware can validate that, not a CI
-      # runner. Bump by hand, alongside a hardware validation pass.
-      # Docs: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#ignore--
-      - dependency-name: "nvidia/pytorch"
 
   # Root compose files: the `image:` pins in docker-compose*.yml (postgres, the object
   # store, redis, opensearch, the HTTPS proxy's nginx, prometheus/grafana, test IdPs).

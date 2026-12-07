@@ -13,7 +13,7 @@ WHY THIS EXISTS — three facts, each measured against syft 1.33.0 rather than a
 2. **syft catalogues NOTHING from a `pyproject.toml`.** Control experiment: a `pyproject.toml`
    with `[project] name/version/license` scanned both as `dir:` and inside an image produced
    an EMPTY artifact list either way. (The npm control is the opposite — a bare `package.json`
-   in an image IS catalogued, licence and all.) So the backend/lite/blackwell images could not
+   in an image IS catalogued, licence and all.) So the backend/lite images could not
    be fixed by shipping their manifest even if we wanted to: syft's python catalogers read
    `*.dist-info`/`*.egg-info`/`requirements.txt`/lockfiles, never the project's own metadata.
    `backend/pyproject.toml` is not in the image at all today, which makes it moot twice over.

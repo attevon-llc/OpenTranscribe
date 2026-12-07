@@ -307,14 +307,14 @@ class TestTranscriptionSpeakerTabs:
         expect(app_page.locator("#tab-tx-provider")).to_be_focused()
 
     def test_speaker_identification_tabs_and_engine(self, app_page: Page) -> None:
-        """The super admin sees all four tabs, and Speaker Engine shows the backend select."""
+        """The super admin sees all four tabs, and Speaker Engine shows the engine family switches."""
         _open_section(app_page, "Speaker Identification")
         for tab_id in ("spk-detection", "spk-attributes", "spk-engine", "spk-maintenance"):
             expect(app_page.locator(f"#tab-{tab_id}")).to_be_visible(timeout=8000)
         expect(app_page.locator("#tab-spk-detection")).to_have_attribute("aria-selected", "true")
 
         app_page.locator("#tab-spk-engine").click()
-        expect(app_page.locator("#diarizer-backend")).to_be_visible(timeout=8000)
+        expect(app_page.locator("#engine-family-whisper")).to_be_attached(timeout=8000)
 
     def test_tab_ids_are_the_aliases_old_section_ids_open(self, app_page: Page) -> None:
         """Provider & Model and Vocabulary tabs render their panels (old ids: asr-provider, custom-vocabulary)."""

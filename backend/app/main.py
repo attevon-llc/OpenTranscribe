@@ -73,7 +73,6 @@ from app.startup.warmups import _enforce_database_role_or_exit
 from app.startup.warmups import _initialize_neural_search
 from app.startup.warmups import _log_password_blocklist_status
 from app.startup.warmups import _log_tenancy_mode_at_startup
-from app.startup.warmups import _provision_native_diarizer
 from app.startup.warmups import _register_chat_usage_hook
 from app.startup.warmups import _start_redaction_probe
 from app.startup.warmups import _start_reranker_probe
@@ -131,11 +130,6 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Starting application...")
     _validate_production_secrets()
 
-    # See app.core.celery: nltk >= 3.10.4 reads a group/world-writable data tree as absent.
-    from app.utils.nltk_offline import ensure_nltk_data_private
-
-    ensure_nltk_data_private()
-
     # Migrations run here only in single-container mode (RUN_MIGRATIONS_ON_STARTUP=true,
     # the default, and the dev stack). Wherever the one-shot migrate step runs
     # (`python -m app.startup.migrate`: the compose `migrate` service, a Kubernetes Job) the
@@ -161,23 +155,6 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     _enforce_database_role_or_exit()
 
     _log_tenancy_mode_at_startup()
-
-    # Export the native diarizer's ONNX/PLDA set before anything can ask for a
-    # diarization. The weights are gated and non-redistributable, so every deployment
-    # converts them locally once; that conversion is what the native engine's speed
-    # comes from, and without it the pipeline silently runs in-process PyAnnote
-    # (issues #654, #639). Idempotent — a valid marker makes this a stat pass, so the
-    # cost is paid on the first boot only.
-    #
-    # Deliberately synchronous: the diar-native service waits on this container's
-    # health, so finishing here is what guarantees the sidecar never starts against an
-    # empty models directory and crash-loops on exit 8. The backend healthcheck already
-    # allows a 600 s start_period, comfortably over the 137 s a cold export measured.
-    #
-    # Never fatal. A failure leaves /readyz at 503 and diarization falls back to
-    # PyAnnote, which is supported; the loud refusal belongs in the installer's upgrade
-    # preflight where an operator can still act (issue #670).
-    _provision_native_diarizer()
 
     _register_chat_usage_hook()
 

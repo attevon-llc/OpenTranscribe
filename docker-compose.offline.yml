@@ -54,16 +54,10 @@ services:
     volumes:
       # Offline: Use absolute paths for airgapped systems
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       # No temp volume needed - temp files live in container only
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
-      # Same assertion for NLTK: fail fast naming the skipped setup step
-      # rather than hanging on a socket timeout (issue #491).
-      - NLTK_OFFLINE=1
 
   celery-download-worker:
     image: davidamacey/opentranscribe-backend:latest
@@ -71,27 +65,16 @@ services:
     volumes:
       # Offline: Use absolute paths for airgapped systems
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
-      # Same assertion for NLTK: fail fast naming the skipped setup step
-      # rather than hanging on a socket timeout (issue #491).
-      - NLTK_OFFLINE=1
 
   celery-cpu-worker:
     image: davidamacey/opentranscribe-backend:latest
     pull_policy: never
-    volumes:
-      # Offline: the NLTK corpora (stopwords). Sentence splitting for `reindex_transcripts`
-      # runs in ot-engine and needs no mount here.
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
-      # Same assertion for NLTK: fail fast naming the skipped setup step
-      # rather than hanging on a socket timeout (issue #491).
-      - NLTK_OFFLINE=1
 
   celery-redaction:
     image: davidamacey/opentranscribe-backend:latest
@@ -99,9 +82,6 @@ services:
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
-      # Same assertion for NLTK: fail fast naming the skipped setup step
-      # rather than hanging on a socket timeout (issue #491).
-      - NLTK_OFFLINE=1
 
   celery-cloud-asr-worker:
     image: davidamacey/opentranscribe-backend:latest
@@ -110,39 +90,20 @@ services:
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
-      # Same assertion for NLTK: fail fast naming the skipped setup step
-      # rather than hanging on a socket timeout (issue #491).
-      - NLTK_OFFLINE=1
 
   celery-nlp-worker:
     image: davidamacey/opentranscribe-backend:latest
     pull_policy: never
-    volumes:
-      # Offline: `artifacts.generate_file_facts` splits sentences for the digest,
-      # and topic extraction needs the stopwords corpus.
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
-      # Same assertion for NLTK: fail fast naming the skipped setup step
-      # rather than hanging on a socket timeout (issue #491).
-      - NLTK_OFFLINE=1
 
   celery-embedding-worker:
     image: davidamacey/opentranscribe-backend:latest
     pull_policy: never
-    volumes:
-      # Offline: sentence-transformers model must be pre-cached
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
-      # Offline: the NLTK corpora the remaining Python NLTK users read. `index_transcript_search`
-      # gets its sentences from ot-engine and needs no punkt.
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
-      # Same assertion for NLTK: fail fast naming the skipped setup step
-      # rather than hanging on a socket timeout (issue #491).
-      - NLTK_OFFLINE=1
 
   celery-beat:
     image: davidamacey/opentranscribe-backend:latest
@@ -191,13 +152,7 @@ services:
     volumes:
       # Offline: Use absolute paths for airgapped systems
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe
     environment:
       # Offline mode for HuggingFace (prevents network calls)
       - HF_HUB_OFFLINE=1
-      # Same assertion for NLTK: fail fast naming the skipped setup step
-      # rather than hanging on a socket timeout (issue #491).
-      - NLTK_OFFLINE=1

@@ -5,7 +5,6 @@ functions read the deployment environment at call time.
 """
 
 from app.core.config import settings
-from app.core.env import env_str
 
 # =============================================================================
 # Celery Task Queue Priorities
@@ -31,12 +30,6 @@ class CeleryQueues:
     EMBEDDING = "embedding"
     UTILITY = "utility"
     CLOUD_ASR = "cloud-asr"  # Dynamic: cloud ASR providers (CPU worker consumes)
-    CPU_TRANSCRIBE = "cpu-transcribe"  # Dynamic: lightweight CPU transcription
-    # Phase 4: transcription-only GPU worker (celery-worker-gpu-transcribe, gpu-split
-    # profile). The pipeline plan routes here only for inline local speaker detection with
-    # gpu_split_enabled() true and a live consumer (issue #703; dispatch._plan_for_dispatch).
-    GPU_TRANSCRIBE = "gpu-transcribe"
-    GPU_DIARIZE = "gpu-diarize"  # Phase 4: diarization-only GPU worker
     REDACTION = "redaction"  # Content redaction detection (dedicated CPU service)
     # I/O-bound: ``transcription.engine_job`` holds a gRPC stream open and uses no GPU slot.
     # Consumed by the cloud-asr worker, which every deployment shape runs.
@@ -54,9 +47,6 @@ class CeleryQueues:
         EMBEDDING,
         UTILITY,
         CLOUD_ASR,
-        CPU_TRANSCRIBE,
-        GPU_TRANSCRIBE,
-        GPU_DIARIZE,
         REDACTION,
         ENGINE,
         VOICEPRINT_UPGRADE,
@@ -79,24 +69,15 @@ def gpu_preferred_queue(deployment_mode: str | None = None) -> str:
     ``DEPLOYMENT_MODE=lite`` on **every** service in the deployment — including
     beat, flower and each worker — so keying on it covers every process that can
     publish one of these tasks. Read at call time, never cached, so a test can
-    flip the mode per-case (the same contract as :func:`gpu_split_enabled`).
+    flip the mode per-case.
 
-    The reroute costs only speed: the lite image ships the whole CPU inference
-    stack these tasks need (``torch==...+cpu``, ``torchaudio``, ``pyannote.audio``,
-    ``onnxruntime`` — see ``requirements-lite.txt``, which keeps them deliberately,
-    per issue #660), and a lite deployment has no faster option by definition. It
-    is the same argument issue #584 already accepted for
+    The reroute costs only speed: the model work of these tasks runs in the engine
+    (on its CPU threads where there is no GPU, issue #660), and a lite deployment has no
+    faster option by definition. It is the same argument issue #584 already accepted for
     ``extract_speaker_embeddings``, generalised to the rest of the family.
 
-    ⚠️ **Not for work that REQUIRES a GPU to be correct.** Local Whisper
-    (``transcription.gpu_transcribe`` on ``gpu``) stays where it is: lite ships no
-    local ASR and the pipeline plan refuses it at dispatch (``local_asr_unavailable``),
-    so rerouting it would replace a clear refusal with a different failure.
-
-    ⚠️ Deliberately **not** a live consumer probe. ``inspect().active_queues()``
-    (as in ``tasks/transcription/queue_consumers.py``) costs a broker broadcast of up to
-    2 s, and that file's own docstring justifies it only because it sits behind a
-    rare operator opt-in — whereas these tasks dispatch from interactive request
+    ⚠️ Deliberately **not** a live consumer probe. ``inspect().active_queues()`` costs a
+    broker broadcast of up to 2 s, and these tasks dispatch from interactive request
     handlers like ``PUT /segments/{uuid}/speaker``. More importantly the two
     conditions differ: a *deployment* with no GPU worker by design is permanent
     and knowable for free, while a full deployment whose GPU worker is briefly
@@ -111,61 +92,6 @@ def gpu_preferred_queue(deployment_mode: str | None = None) -> str:
     """
     mode = deployment_mode if deployment_mode is not None else settings.DEPLOYMENT_MODE
     return CeleryQueues.CPU if mode.strip().lower() == "lite" else CeleryQueues.GPU
-
-
-# Speaker re-clustering runs its similarity matrix on CUDA only once a tenant
-# partition has at least this many speakers (benchmarked: larger sets are faster on
-# the GPU; smaller ones pay a ~1.4 GB CUDA context for nothing). Read by BOTH
-# SpeakerClusteringService._compute_similarity_groups (device choice) and
-# speaker_clustering_queue() (queue choice) so the two cannot drift (issue #1083).
-# Both read it as a module attribute at call time, never via `from ... import`.
-SPEAKER_CLUSTERING_GPU_MIN_SPEAKERS = 500
-
-
-def speaker_clustering_queue(largest_partition: int, deployment_mode: str | None = None) -> str:
-    """Queue for a speaker re-cluster whose largest tenant partition has this many speakers.
-
-    Below the GPU threshold the clustering math runs on CPU wherever it lands, so
-    publishing it to ``gpu`` only added latency and, on a deployment whose GPU
-    workers scale to zero, forced a GPU cold start for an interactive click
-    (issue #1083). At or above it the work is routed like any other GPU-preferred
-    task (``gpu`` in a full deployment, ``cpu`` in lite).
-
-    The dispatcher passes the queue explicitly; the static ``task_routes`` entry
-    (``GPU_PREFERRED_TASKS`` in ``core/celery_routing.py``) is only the fallback for a
-    publisher that does not.
-    """
-    if largest_partition >= SPEAKER_CLUSTERING_GPU_MIN_SPEAKERS:
-        return gpu_preferred_queue(deployment_mode)
-    return CeleryQueues.CPU
-
-
-def gpu_split_enabled() -> bool:
-    """Whether THIS process's environment ASKS FOR the gpu-split topology.
-
-    Read at call time (never cached) so a test can flip ``ENGINE_GPU_SPLIT`` per-case,
-    and because Celery worker processes never re-import this module after startup.
-
-    ⚠️ This is a REQUEST, not a guarantee a consumer exists. ``ENGINE_GPU_SPLIT`` is
-    documented in ``.env.example`` as an ordinary operator knob and reaches every
-    container via ``env_file: .env`` regardless of which Compose overlay is loaded —
-    ``docker-compose.gpu-split.yml`` additionally hardcodes it to ``true`` on the
-    dispatching services, but that overlay is loaded only under ``--with-gpu-split``,
-    while ``env_file`` is not. So an operator who sets ``ENGINE_GPU_SPLIT=true`` in
-    ``.env`` directly (no ``--with-gpu-split``) makes this function return True with
-    ``celery-worker-gpu-transcribe`` never started to drain the queue it names.
-    Before this branch the flag was inert for dispatch, so that combination is a
-    regression, not a pre-existing risk.
-
-    Do NOT route on this value alone. ``dispatch.py::_plan_for_dispatch`` also
-    verifies a live consumer is bound to ``CeleryQueues.GPU_TRANSCRIBE`` (via Celery
-    control ``inspect().active_queues()``) before honouring it, and falls back to the
-    always-staffed ``'gpu'`` queue otherwise — that check, not this function, is what
-    keeps the failure direction "no split", never "queued on a dead queue" (issue
-    #703, amended by the corroboration this docstring used to (wrongly) claim this
-    function alone provided).
-    """
-    return env_str("ENGINE_GPU_SPLIT", "false").lower() == "true"
 
 
 class GPUPriority:

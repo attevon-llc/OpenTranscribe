@@ -11,9 +11,9 @@ Consolidating only helps if the manifest itself stays correct, so:
 * every listed path must exist in the repo (a typo means a 404 at install time,
   for every user, on the pinned tag)
 * every compose overlay opentranscribe.sh can select must be listed (that is the
-  exact bug that shipped: get_compose_files() picks docker-compose.blackwell.yml
-  on SM_12x hardware, the installer never downloaded it, and the `[ -f ]` guard
-  turned it into a silent fallback to the wrong image)
+  exact bug that shipped: get_compose_files() picks an overlay the
+  installer never downloaded, and the `[ -f ]` guard turned it into a silent
+  fallback to another overlay)
 * both consumers must actually read the manifest rather than growing a new
   hardcoded list beside it
 """
@@ -142,8 +142,8 @@ def test_installer_reads_the_manifest():
 
     The manifest header has always claimed setup-opentranscribe.sh as a consumer, but
     the installer kept its own hardcoded list of compose files instead, and nothing
-    enforced the claim — so `docker-compose.blackwell.yml` and `docker-compose.backup.yml`
-    were listed here, downloaded by `update-full`, and never by a fresh install.
+    enforced the claim — so `docker-compose.backup.yml`
+    was listed here, downloaded by `update-full`, and never by a fresh install.
     """
     text = INSTALLER.read_text()
     assert "release-manifest.txt" in text, (
@@ -172,11 +172,9 @@ def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_
     caught #640: a string-presence check passes the moment the manifest is mentioned
     anywhere, even with the hardcoded list still doing the real work.
 
-    Why it matters that blackwell is in here specifically: get_compose_files() selects
-    the overlay with `if is_blackwell_gpu && [ -f docker-compose.blackwell.yml ]`, so a
-    file that was never downloaded does not error — it silently falls through to the
-    generic GPU overlay, whose image crashes in NVRTC on SM_121 the first time anyone
-    actually transcribes something (docs/BLACKWELL_SETUP.md).
+    Why it matters: get_compose_files() selects each overlay behind `[ -f <overlay> ]`, so a
+    file that was never downloaded does not error — it silently falls through to a
+    different overlay set.
     """
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -247,8 +245,8 @@ def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_
         "get_compose_files() can select a file that is not on disk"
     )
 
-    # The two the hardcoded list forgot, named explicitly so a regression is unambiguous.
-    for overlay in ("docker-compose.blackwell.yml", "docker-compose.backup.yml"):
+    # The one the hardcoded list forgot, named explicitly so a regression is unambiguous.
+    for overlay in ("docker-compose.backup.yml",):
         assert (workdir / overlay).is_file(), f"{overlay} was not written to the install dir"
 
 

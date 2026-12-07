@@ -2,7 +2,7 @@
 
 Compose ``depends_on`` with ``condition: service_completed_successfully`` on ``migrate`` is what
 guarantees the schema; ``service_healthy`` on ``backend`` additionally waits for the backend
-lifespan, which exports the diar-native ONNX/PLDA set (``app/main.py``). Workers that can run
+lifespan (``app/main.py``). Workers that can run
 diarization or voiceprint work (every GPU worker and the cpu worker, whose queues carry the
 speaker/diarization family: ``core/celery_routing.py``) and beat keep that wait. See
 https://docs.docker.com/reference/compose-file/services/#depends_on and
@@ -19,8 +19,8 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE = REPO_ROOT / "docker-compose.yml"
 
-# Never read the diar-native export at boot: queues download, redaction, cloud-asr, nlp,
-# embedding carry no diarization or voiceprint tasks.
+# Queues download, redaction, cloud-asr, nlp and embedding carry no diarization or voiceprint
+# tasks, so these workers need not wait for the backend lifespan.
 NO_BACKEND_WAIT = {
     "celery-download-worker",
     "celery-redaction",
@@ -32,8 +32,6 @@ KEEP_BACKEND_WAIT = {
     "celery-worker",
     "celery-cpu-worker",
     "celery-beat",
-    "celery-worker-gpu-transcribe",
-    "celery-worker-gpu-diarize",
     "celery-worker-gpu-scaled",
 }
 

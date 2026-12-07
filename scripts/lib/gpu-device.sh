@@ -9,11 +9,9 @@
 # the pre-export snapshot below, and the test that guards them cannot disagree
 # about the membership.
 GPU_DEVICE_VARS=(
-    GPU_DEVICE_ID            # default GPU worker          (docker-compose.gpu.yml / .blackwell.yml)
-    GPU_SCALE_DEVICE_ID      # --gpu-scale workers         (docker-compose.gpu-scale.yml)
-    GPU_TRANSCRIBE_DEVICE_ID # --with-gpu-split transcribe (docker-compose.gpu-split.yml)
-    GPU_DIARIZE_DEVICE_ID    # --with-gpu-split diarize    (docker-compose.gpu-split.yml)
-    ENGINE_GPU_DEVICE_ID     # the engine                  (docker-compose.engine-gpu.yml)
+    GPU_DEVICE_ID        # default GPU worker          (docker-compose.gpu.yml)
+    GPU_SCALE_DEVICE_ID  # --gpu-scale workers         (docker-compose.gpu-scale.yml)
+    ENGINE_GPU_DEVICE_ID # the engine                  (docker-compose.engine-gpu.yml)
 )
 
 # What the CALLER exported for each of them, captured before `source ./.env`
@@ -41,7 +39,7 @@ snapshot_gpu_device_exports() {
 # a git worktree is often a copy of, or a symlink to, the same file). That has
 # already happened here: a worktree .env edit moved the LIVE stack's GPU.
 #
-# WHY IT MOVES ALL FIVE: a flag that repoints one worker and leaves four behind
+# WHY IT MOVES ALL THREE: a flag that repoints one worker and leaves two behind
 # is worse than no flag — it looks like it worked, and then two stacks fight over
 # one card. `--gpu-device N` therefore means "this whole stack runs its AI work on
 # host GPU N", and sets every variable in GPU_DEVICE_VARS.
@@ -125,12 +123,6 @@ warn_gpu_device_override_conflicts() {
 
     if [ -n "${CPU_FLAG:-}" ] || [ -n "${LITE_FLAG:-}" ]; then
         echo "   ⚠️  --cpu/--lite loads no GPU overlay, so --gpu-device $requested reserves nothing."
-    fi
-
-    if [ -n "${GPU_SPLIT_FLAG:-}" ]; then
-        echo "   ⚠️  --with-gpu-split exists to put transcribe and diarize on DIFFERENT cards;"
-        echo "      --gpu-device $requested collapses both onto GPU $requested. Drop one of the two flags,"
-        echo "      or set GPU_TRANSCRIBE_DEVICE_ID / GPU_DIARIZE_DEVICE_ID in .env instead."
     fi
 }
 

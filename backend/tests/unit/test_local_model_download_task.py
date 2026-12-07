@@ -1,7 +1,7 @@
-"""The Celery task that downloads a catalog model: routing, wiring, token and events (#1246).
+"""The Celery task that downloads a catalog model: routing, wiring and events (#1246).
 
 The supervisor itself is covered in ``test_local_model_supervisor.py``; this module proves the
-task hands it the right things (the saved token, the initiating admin, a store) and that its
+task hands it the right things (the initiating admin, a store) and that its
 progress reaches that admin's WebSocket as ``local_model_download``.
 """
 
@@ -28,7 +28,6 @@ def _entry(model_id: str) -> catalog.LocalAsrModel:
 
 
 TINY = _entry("tiny")
-TOKEN = "hf_task_secret_token"
 ADMIN_ID = 42
 
 
@@ -59,7 +58,6 @@ def wired(mock_hf_hub, local_model_redis, lm_namespace, monkeypatch):
         return True
 
     monkeypatch.setattr(task_module, "send_ws_event", record_event)
-    monkeypatch.setattr("app.services.huggingface_token.get_hf_token", lambda: TOKEN)
     return store, sent, seen, mock_hf_hub
 
 
@@ -76,7 +74,7 @@ def test_the_task_retries_nothing_on_its_own():
     assert t.soft_time_limit and t.time_limit > t.soft_time_limit
 
 
-def test_the_task_downloads_with_the_saved_token_and_reports_to_the_initiator(wired):
+def test_the_task_downloads_anonymously_and_reports_to_the_initiator(wired):
     store, sent, seen, hub = wired
     store.try_acquire(TINY.id, "task-xyz", ADMIN_ID)
 
@@ -85,17 +83,16 @@ def test_the_task_downloads_with_the_saved_token_and_reports_to_the_initiator(wi
     ).get()
 
     assert result == {"model_id": TINY.id, "status": "completed"}
-    assert seen["token"] == TOKEN
+    assert "token" not in seen
     assert seen["user_id"] == ADMIN_ID
     assert seen["task_id"] == "task-xyz"
-    assert f"Bearer {TOKEN}" in hub.authorizations()
+    assert set(hub.authorizations()) == {None}
     assert cache.is_complete(TINY.repo_id) is True
     assert sent, "no progress event was sent"
     assert {(uid, kind) for uid, kind, _ in sent} == {
         (ADMIN_ID, NOTIFICATION_TYPE_LOCAL_MODEL_DOWNLOAD)
     }
     assert sent[-1][2]["status"] == "completed"
-    assert TOKEN not in repr(sent)
     assert store.current_lock() is None
 
 

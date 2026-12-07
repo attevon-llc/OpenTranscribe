@@ -129,7 +129,7 @@ def _match_against_bob(db, user, speaker, bob, seams, monkeypatch) -> None:
     """The voiceprint stage: Bob's profile embedding matches the new speaker at 0.9."""
     from app.services.speaker_matching_service import SpeakerMatchingService
 
-    svc = SpeakerMatchingService(db, None)
+    svc = SpeakerMatchingService(db)
     monkeypatch.setattr(svc, "find_and_store_speaker_matches", lambda *a, **k: [])
     monkeypatch.setattr(svc, "_get_speaker_embedding_for_propagation", lambda sid: (None, None))
     monkeypatch.setattr(
@@ -197,7 +197,7 @@ def test_a_rerun_voice_match_does_not_suggest_the_name_the_user_ruled_out(
     media = seeded["media"]
     _clear(db_session, media, "rediarize", monkeypatch)
     new = _rerun(db_session, normal_user, media)
-    svc = SpeakerMatchingService(db_session, None)
+    svc = SpeakerMatchingService(db_session)
     a = db_session.get(Speaker, seeded["a"].id)
     monkeypatch.setattr(
         svc,

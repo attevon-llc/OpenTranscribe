@@ -11,7 +11,7 @@
   import { getPipelineView } from '$lib/api/pipeline';
   import { PIPELINE_ISSUE_KEYS } from '$lib/settings/pipelineKeys';
   import { pipelineFailureKey } from '$lib/settings/pipelineIssues';
-  import EngineIntro, { type SidecarStatus } from '$components/settings/EngineIntro.svelte';
+  import EngineIntro from '$components/settings/EngineIntro.svelte';
   import EngineSettingRow from '$components/settings/EngineSettingRow.svelte';
   import ExpandableSection from '$components/ui/ExpandableSection.svelte';
 
@@ -23,24 +23,30 @@
   }
 
   interface EngineSettingsResponse {
-    diarizer_backend: EngineSettingValue<string>;
-    diarizer_require_sidecar: EngineSettingValue<boolean>;
     boundary_smoothing_enabled: EngineSettingValue<boolean>;
     boundary_acoustic_recheck_enabled: EngineSettingValue<boolean>;
     boundary_acoustic_cosine_margin: EngineSettingValue<number>;
     boundary_acoustic_max_word_dur: EngineSettingValue<number>;
+    /** Kill switch: the model families the engine may serve. */
+    engine_families: EngineSettingValue<string[]>;
     /** Languages whose word times the engine re-times by forced alignment (absent on older servers). */
     forced_alignment_languages?: EngineSettingValue<string[]>;
     /** The languages with an alignment model: the ones the setting accepts. Not a setting. */
     forced_alignment_supported_languages?: string[];
-    /** Read-only probe result; not a setting, so it has no source badge or reset. */
-    diarizer_sidecar_status?: SidecarStatus;
   }
 
-  type EngineSettingKey = Exclude<
-    keyof EngineSettingsResponse,
-    'diarizer_sidecar_status' | 'forced_alignment_supported_languages'
-  >;
+  type EngineSettingKey = Exclude<keyof EngineSettingsResponse, 'forced_alignment_supported_languages'>;
+
+  // Literal keys (no key is built from a variable: keyMaps.test.ts). Order matches the backend's
+  // ENGINE_FAMILY_NAMES.
+  const FAMILIES = [
+    { id: 'parakeet', labelKey: 'settings.engineSettings.familyParakeet' },
+    { id: 'whisper', labelKey: 'settings.engineSettings.familyWhisper' },
+    { id: 'external', labelKey: 'settings.engineSettings.familyExternal' },
+  ] as const;
+
+  /** Order-free comparison of two lists of names (families, language codes). */
+  const sameSet = (a: string[], b: string[]) => [...a].sort().join(',') === [...b].sort().join(',');
 
   const dispatch = createEventDispatcher<{ change: { hasChanges: boolean } }>();
 
@@ -52,18 +58,12 @@
   let settings: EngineSettingsResponse | null = null;
 
   // Draft values (bound to form controls)
-  let draftDiarizerBackend = 'native';
-  let draftDiarizerRequireSidecar = false;
+  let draftFamilies: string[] = [];
   let draftBoundarySmoothing = false;
   let draftAcousticRecheck = false;
   let draftAcousticCosineMargin = 0.05;
   let draftAcousticMaxWordDur = 1.0;
   let draftAlignLanguages: string[] = [];
-
-  /** Order-free comparison of two language lists. */
-  function sameLanguages(a: string[], b: string[]): boolean {
-    return [...a].sort().join(',') === [...b].sort().join(',');
-  }
 
   function toggleAlignLanguage(code: string, on: boolean) {
     draftAlignLanguages = on
@@ -71,7 +71,7 @@
       : draftAlignLanguages.filter((c) => c !== code);
   }
 
-  // Lite has no local speaker detection engine to choose. The plan says so; asked once here
+  // Lite has no local engine, so there is no family to switch. The plan says so; asked once here
   // and never fatal, because the panel works without it.
   let isLite = false;
   // The re-check tuning (cosine margin, max word length) is detail most admins never open.
@@ -94,8 +94,7 @@
     try {
       const res = await axiosInstance.get<EngineSettingsResponse>('/admin/engine-settings');
       settings = res.data;
-      draftDiarizerBackend = settings.diarizer_backend.value;
-      draftDiarizerRequireSidecar = settings.diarizer_require_sidecar.value;
+      draftFamilies = [...settings.engine_families.value];
       draftBoundarySmoothing = settings.boundary_smoothing_enabled.value;
       draftAcousticRecheck = settings.boundary_acoustic_recheck_enabled.value;
       draftAcousticCosineMargin = settings.boundary_acoustic_cosine_margin.value;
@@ -114,8 +113,7 @@
 
     // Only send keys where the draft differs from the current server value
     const payload: Partial<{
-      diarizer_backend: string;
-      diarizer_require_sidecar: boolean;
+      engine_families: string[];
       boundary_smoothing_enabled: boolean;
       boundary_acoustic_recheck_enabled: boolean;
       boundary_acoustic_cosine_margin: number;
@@ -123,11 +121,8 @@
       forced_alignment_languages: string[];
     }> = {};
 
-    if (draftDiarizerBackend !== settings.diarizer_backend.value) {
-      payload.diarizer_backend = draftDiarizerBackend;
-    }
-    if (draftDiarizerRequireSidecar !== settings.diarizer_require_sidecar.value) {
-      payload.diarizer_require_sidecar = draftDiarizerRequireSidecar;
+    if (!sameSet(draftFamilies, settings.engine_families.value)) {
+      payload.engine_families = draftFamilies;
     }
     if (draftBoundarySmoothing !== settings.boundary_smoothing_enabled.value) {
       payload.boundary_smoothing_enabled = draftBoundarySmoothing;
@@ -143,7 +138,7 @@
     }
 
     const savedAlign = settings.forced_alignment_languages?.value ?? [];
-    if (settings.forced_alignment_languages && !sameLanguages(draftAlignLanguages, savedAlign)) {
+    if (settings.forced_alignment_languages && !sameSet(draftAlignLanguages, savedAlign)) {
       payload.forced_alignment_languages = [...draftAlignLanguages].sort();
     }
 
@@ -182,13 +177,12 @@
   }
 
   $: isDirty = settings !== null && (
-    draftDiarizerBackend !== settings.diarizer_backend.value ||
-    draftDiarizerRequireSidecar !== settings.diarizer_require_sidecar.value ||
+    !sameSet(draftFamilies, settings.engine_families.value) ||
     draftBoundarySmoothing !== settings.boundary_smoothing_enabled.value ||
     draftAcousticRecheck !== settings.boundary_acoustic_recheck_enabled.value ||
     Number(draftAcousticCosineMargin) !== settings.boundary_acoustic_cosine_margin.value ||
     Number(draftAcousticMaxWordDur) !== settings.boundary_acoustic_max_word_dur.value ||
-    !sameLanguages(draftAlignLanguages, settings.forced_alignment_languages?.value ?? [])
+    !sameSet(draftAlignLanguages, settings.forced_alignment_languages?.value ?? [])
   );
 
   $: dispatch('change', { hasChanges: isDirty });
@@ -199,47 +193,39 @@
     <SettingsSkeleton variant="form" count={4} label={$t('settings.asrProvider.loading')} />
   {:else if settings}
     <div class="settings-form">
-      <EngineIntro sidecarStatus={settings.diarizer_sidecar_status} />
+      <EngineIntro />
 
-      <h3 class="section-title">{$t('settings.engineSettings.diarizerHeading')}</h3>
+      <h3 class="section-title">{$t('settings.engineSettings.familiesHeading')}</h3>
 
       {#if isLite}
-        <!-- Lite is cloud-only: the server refuses these two settings (local_diarization_unavailable). -->
+        <!-- Lite is cloud-only: the server refuses to turn a family on (local_asr_unavailable). -->
         <p class="lite-note" data-testid="engine-lite-note">
-          {$t(PIPELINE_ISSUE_KEYS.local_diarization_unavailable)}
+          {$t(PIPELINE_ISSUE_KEYS.local_asr_unavailable)}
         </p>
       {:else}
-
         <EngineSettingRow
-          label={$t('settings.engineSettings.diarizerBackend')}
-          labelFor="diarizer-backend"
-          source={settings.diarizer_backend.source}
-          resetting={resetInProgress === 'diarizer_backend'}
+          label={$t('settings.engineSettings.families')}
+          source={settings.engine_families.source}
+          resetting={resetInProgress === 'engine_families'}
           disabled={saving}
-          hint={$t('settings.engineSettings.diarizerBackendHint')}
-          on:click={() => resetKey('diarizer_backend')}
+          hint={$t('settings.engineSettings.familiesHelp')}
+          on:click={() => resetKey('engine_families')}
         >
-          <select
-            id="diarizer-backend"
-            bind:value={draftDiarizerBackend}
-            class="form-select"
-            disabled={saving || resetInProgress !== null}
-          >
-            <option value="native">{$t('settings.engineSettings.backendNative')}</option>
-            <option value="pyannote">{$t('settings.engineSettings.backendPyannote')}</option>
-          </select>
-        </EngineSettingRow>
-
-        <EngineSettingRow
-          label={$t('settings.engineSettings.diarizerRequireSidecar')}
-          source={settings.diarizer_require_sidecar.source}
-          resetting={resetInProgress === 'diarizer_require_sidecar'}
-          disabled={saving}
-          on:click={() => resetKey('diarizer_require_sidecar')}
-        >
-          <div class="toggle-label">
-            <Toggle id="diarizer-require-sidecar-input" checked={draftDiarizerRequireSidecar} onchange={(v) => (draftDiarizerRequireSidecar = v)} disabled={saving || resetInProgress !== null} />
-            <label class="toggle-text help-text" for="diarizer-require-sidecar-input">{$t('settings.engineSettings.diarizerRequireSidecarHelp')}</label>
+          <div class="family-list">
+            {#each FAMILIES as family (family.id)}
+              <div class="toggle-label">
+                <Toggle
+                  id={`engine-family-${family.id}`}
+                  checked={draftFamilies.includes(family.id)}
+                  onchange={(on) =>
+                    (draftFamilies = on
+                      ? [...draftFamilies, family.id]
+                      : draftFamilies.filter((f) => f !== family.id))}
+                  disabled={saving || resetInProgress !== null}
+                />
+                <label class="toggle-text help-text" for={`engine-family-${family.id}`}>{$t(family.labelKey)}</label>
+              </div>
+            {/each}
           </div>
         </EngineSettingRow>
       {/if}
@@ -394,17 +380,10 @@
     gap: var(--space-5);
   }
 
-  .form-select {
-    width: 100%;
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--font-size-sm);
-    height: 36px;
-    cursor: pointer;
-  }
-
-  .form-select:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+  .family-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
   }
 
   .form-input {

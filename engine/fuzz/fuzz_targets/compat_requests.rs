@@ -1,4 +1,4 @@
-//! The bodies of the diar-native compatible routes (`/diarize`, `/embed_window`), including the
+//! The bodies of the v0.7.0 sidecar-compatible routes (`/diarize`, `/embed_window`), including the
 //! base64 `samples_b64`, parse or are refused with a message; they never panic.
 #![no_main]
 

@@ -23,9 +23,8 @@ the SBOM cover that.
   signature belongs to an image **digest**, not to a tag.
 - One CycloneDX SBOM per platform image, attached as an attestation to that image's digest.
 
-Throwaway development tags (`dev-<commit>`) are not signed. The mutable `:blackwell` tag is signed
-by digest when it is pushed, but the tag moves with each push, so verify it and pull by the digest
-you verified, as below.
+Throwaway development tags (`dev-<commit>`) are not signed. Mutable tags such as `:latest` move
+with each push, so verify them and pull by the digest you verified, as below.
 
 ## Verify an image
 

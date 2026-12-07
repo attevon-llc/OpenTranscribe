@@ -15,9 +15,9 @@ repos:
       # the upstream spaCy package's files (msgpack and text); the parity tests read them as the
       # package ships them, so any rewrite breaks them.
       - id: trailing-whitespace
-        exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$)
+        exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/)
       - id: end-of-file-fixer
-        exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$)
+        exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/)
       - id: check-yaml
         args: [--unsafe]  # Allow custom YAML tags in docker-compose
       - id: check-json
@@ -28,7 +28,7 @@ repos:
       - id: check-toml
       - id: mixed-line-ending
         args: [--fix=lf]
-        exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$)
+        exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/)
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
 
@@ -907,7 +907,7 @@ repos:
       # ⚠️ This `files:` list is NOT free-form — it must select every file the suite makes
       # an assertion about, or a change to one of them runs with the guard silent. It was
       # exactly that stale: the suite grew sections asserting on 90-promote.sh, 95-finish.sh,
-      # published-repos.sh, Dockerfile.blackwell, setup-opentranscribe.sh and asr/factory.py
+      # published-repos.sh, Dockerfile.prod, setup-opentranscribe.sh and asr/factory.py
       # while this pattern still listed only the original six paths. A change touching just
       # 95-finish.sh — reintroducing the hardcoded repo list that let a release publish
       # :latest with no lite image — would have sailed through with nothing running.
@@ -922,7 +922,7 @@ repos:
         entry: scripts/tests/test-publish-platforms.sh
         language: system
         pass_filenames: false
-        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite|blackwell)|app/services/asr/factory\.py)|scripts/(docker-build-push\.sh|security-scan\.sh|lib/manifest_platform_check\.py|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|tests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
+        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(docker-build-push\.sh|security-scan\.sh|lib/manifest_platform_check\.py|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|tests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
 
   # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
   # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace

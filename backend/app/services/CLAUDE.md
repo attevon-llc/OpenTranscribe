@@ -177,16 +177,11 @@ tasks should stay thin and call in here.
   plays and a missing one leaves the player at 00:00. ⚠️ `playback_path` is a third media
   object beside `storage_path`/`thumbnail_path`: purge, takedown tag/untag and the startup
   quarantine backfill all handle it. A new path that touches those two must handle it too.
-- **Hugging Face access token** — `huggingface_token.py` is the ONLY reader of the token and
-  `core/config.py` the only declaration of the env var (`tests/unit/test_hf_token_single_reader.py`
-  fails on any other `HUGGINGFACE_TOKEN` access). `get_hf_token()` = token saved in Settings
-  (`SystemSettings` `transcription.hf_access_token_encrypted`, `encrypt_api_key`) > environment >
-  None; it opens its own short session (3 s statement timeout), caches 60 s, falls back to the
-  environment on a DB error without caching that, and exports `HF_TOKEN` (an operator's own
-  `HF_TOKEN` wins). Model loaders call it at load time; never from a fork/init hook (those use
-  `publish_env_token_for_fork`, a dict read). Super_admin routes: `api/endpoints/admin_hf_token.py`
-  (`/admin/hf-token`, write-only, fixed-sentence Test, audit entries carry the action only).
-  Only the process that saved a token busts its cache at once; others see it within the TTL.
+- **No Hugging Face token.** Every catalog and engine model is ungated, so downloads are anonymous
+  (`local_models/downloader._ANONYMOUS`; the supervisor strips `HF_TOKEN` from the child). The
+  stored-token service and `/admin/hf-token` are gone; `HUGGINGFACE_TOKEN` is read only by the
+  optional `docker-compose.llm-test.yml` and `docker-compose.embeddings.yml` overlays. Upgraded
+  installs keep an unread `transcription.hf_access_token_encrypted` row in `SystemSettings`.
 - **Ops** — backup/recovery, cleanup, migration lock+progress, task detection/filtering/recovery,
   system settings, usage, GDPR erasure (`gdpr_erasure_service.py` with `gdpr_erasure_steps.py` and `gdpr_voiceprint_erasure.py` +
   `erasure_ledger_service.py` — **see below**).
@@ -319,7 +314,7 @@ to the upload/reprocess requests is a separate decision.
 Transcription and speaker detection are chosen independently, each local or cloud.
 `pipeline_plan.resolve_pipeline_plan(PlanInputs) -> PipelinePlan` is a **pure** function
 (constants only, no DB) that decides, for every combination of transcription engine
-(`local_gpu` / `local_cpu` / `cloud`), stored speaker-detection source, deployment (full /
+(`local_gpu`, this server's engine on its GPU or CPU threads, / `cloud`), stored speaker-detection source, deployment (full /
 lite) and the model's timestamp granularity: which detector runs (`asr` / `local` /
 `pyannote_ai` / `asr_config` / `off`), how (`inline_asr`, `inline_local`, `parallel_cloud`,
 `post_stage_local`, `post_stage_cloud`), where, on which queue, how turns are merged

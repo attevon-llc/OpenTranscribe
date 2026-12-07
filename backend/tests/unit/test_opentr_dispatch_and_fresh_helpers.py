@@ -5,7 +5,7 @@
 * An unrecognised flag (a typo of ``--fresh``) was only warned about, so ``start``/``reset``
   carried on against the LIVE stack.
 * ``shell`` fell through to ``/bin/sh`` whenever the user left bash with a non-zero status.
-* ``fresh_prepare_diar_native_models_dir`` handed docker a relative bind source (docker treats
+* ``fresh_prepare_owned_dir`` handed docker a relative bind source (docker treats
   that as a volume name and refuses it), so the ownership fix never ran.
 * ``fresh_generate_baked_overlay`` captured compose's stderr into the JSON it parses, so one
   compose warning silently produced an overlay with no services.
@@ -121,7 +121,7 @@ def test_shell_does_not_fall_back_to_sh_when_bash_exits_non_zero(tmp_path):
     assert "/bin/sh" not in (cwd / "docker.log").read_text()
 
 
-def test_diar_native_models_dir_ownership_fix_gets_an_absolute_bind_source(tmp_path):
+def test_owned_dir_ownership_fix_gets_an_absolute_bind_source(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     fake = bindir / "docker"
@@ -135,8 +135,8 @@ def test_diar_native_models_dir_ownership_fix_gets_an_absolute_bind_source(tmp_p
     script = "\n".join(
         [
             "stat() { echo 0; }",
-            extract_function(OPENTR, "fresh_prepare_diar_native_models_dir"),
-            "fresh_prepare_diar_native_models_dir .fresh/t1/diar-native-models",
+            extract_function(OPENTR, "fresh_prepare_owned_dir"),
+            "fresh_prepare_owned_dir .fresh/t1/engine",
         ]
     )
     subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env, check=False)

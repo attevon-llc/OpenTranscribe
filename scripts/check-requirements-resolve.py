@@ -10,12 +10,9 @@ What it does, with ``pip install --dry-run`` (resolves and fetches metadata, ins
 nothing, so it needs no venv of its own and no GPU):
 
 1. ``requirements.txt``                      must resolve (the prod / dev-venv step 1)
-2. ``requirements-nodeps.txt --no-deps``     must be installable (the second step; its
-   packages are ``--no-deps`` on purpose, see that file, so this proves the pins exist
-   and nothing more - it cannot see whisperx's own metadata caps, by design)
-3. ``requirements-dev.txt``                  must resolve (includes requirements.txt)
-4. ``requirements-lite.txt``                 must resolve (CPU image)
-5. ``requirements-ci.txt``                   must resolve (GitHub Actions)
+2. ``requirements-dev.txt``                  must resolve (includes requirements.txt)
+3. ``requirements-lite.txt``                 must resolve (CPU image)
+4. ``requirements-ci.txt``                   must resolve (GitHub Actions)
 
 Then it compares what lite and CI would install against what prod would install and fails
 on any package resolved at a DIFFERENT version (a ``+cpu``/``+cu128`` local tag is not a

@@ -38,7 +38,6 @@ def test_active_local_model_info_carries_the_vram_numbers():
     with (
         patch.object(asr_local_model, "find_system_setting", return_value=None),
         patch.object(asr_local_model.settings, "WHISPER_MODEL", "large-v3-turbo"),
-        patch.object(asr_local_model.worker_report, "read_loaded_models", return_value=[]),
         patch("app.services.asr.model_discovery.discover_local_models", return_value=[]),
     ):
         body = asr_local_model.get_active_local_model(db=MagicMock(), current_user=MagicMock())

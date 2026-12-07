@@ -155,11 +155,11 @@ def test_every_caller_reaches_the_engine_with_the_secret() -> None:
     assert len(callers) >= 8, sorted(callers)
     for name, service in callers.items():
         env = _env(service)
-        assert env["DIAR_NATIVE_URL"] == "http://ot-engine:8710", name
+        assert env["OT_ENGINE_URL"] == "http://ot-engine:8710", name
         assert env["OT_ENGINE_INTERNAL_SECRET_FILE"] == "/run/secrets/ot_engine_internal_secret"
-    # The workers that hand the engine a WAV share the diar/ namespace of pipeline_scratch.
-    for name in ("celery-worker", "celery-worker-gpu-scaled", "celery-worker-gpu-diarize"):
-        assert _env(callers[name])["DIAR_NATIVE_SHARED_DIR"] == "/scratch/opentranscribe/diar"
+    # The workers that hand the engine a WAV mount the volume its handoff file lives on.
+    for name in ("celery-worker", "celery-worker-gpu-scaled"):
+        assert "pipeline_scratch:/scratch/opentranscribe" in callers[name]["volumes"], name
 
 
 def test_private_networks_are_opened_for_the_in_network_minio_and_nothing_else() -> None:

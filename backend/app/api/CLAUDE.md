@@ -148,12 +148,12 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   a 409 with the plan's `{code, message}`**, from `utils/lite_mode.py` (`refuse_on_lite`,
   `plan_refusal`) or the plan itself. `local_asr_unavailable`: an ASR switch onto local
   Whisper (`set-active` a local config, `clear-active`, deleting the last config that can
-  transcribe), creating/updating a `local` config, `/asr-settings/local-model/{set,restart}`
-  (restart used to broadcast a shutdown to EVERY worker on lite), engine-settings
-  `transcriber_backend`, and any per-file `whisper_model` (`services/local_models/model_choice`, the
-  one chokepoint upload/URL/reprocess share). `local_diarization_unavailable`: the settings
-  PUT for "this server", engine-settings `diarizer_backend`/`diarizer_require_sidecar`, and a
-  manual re-detection whose plan resolves to this server's engine (Automatic included).
+  transcribe), creating/updating a `local` config, `/asr-settings/local-model/set`,
+  engine-settings `engine_families` (turning a family on) and `forced_alignment_languages`,
+  and any per-file `whisper_model` (`services/local_models/model_choice`, the one chokepoint
+  upload/URL/reprocess share). `local_diarization_unavailable`: the settings PUT for "this
+  server" and a manual re-detection whose plan resolves to this server's engine (Automatic
+  included).
   `GET /transcription/system-defaults` omits `local` on lite. Reprocess (single and bulk)
   refuses an unrunnable plan BEFORE deleting the transcript or clearing speakers
   (`files/reprocess.refuse_unrunnable_rerun`). Pinned row by row, each with a full-image
@@ -250,8 +250,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   `attribute_confidence` keys `gender`, `alignment` and `alignment_hint` are withheld together. A NEW route that returns a
   `Speaker` (directly or on a segment) must do the same, after its last commit. `GET|PUT /user-settings/speaker-attributes`
   resolve for `ctx.org_id` (`gender_locked_by`: platform, instance, organization or null; the user's own switch is never a lock).
-  `GET /embeddings/migration/status` carries `policy_skipped`, and `POST /embeddings/migration/start` is 409 `voiceprints_disabled`
-  only when EVERY recording is in a forbidden scope. A plan PREVIEW (no `media_file_id`) is judged in the request's active
+  `GET /embeddings/migration/status` carries `policy_skipped`. A plan PREVIEW (no `media_file_id`) is judged in the request's active
   organization; a real file in its own row's organization.
 - **Privacy policy (#1280), lists and filters.** A page of files (`GET /files`, `GET /collections/{uuid}/media`)
   builds ONE `PrivacyView` and hands it to `FormattingService.format_media_file(..., privacy=)`: the speaker

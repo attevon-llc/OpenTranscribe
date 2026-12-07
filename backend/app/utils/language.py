@@ -39,7 +39,7 @@ deliberately separate from `detector_language_support`'s return value so the two
 "may a detector run" and "is a detector excused from coverage" — cannot be conflated again.
 
 The recognised vocabulary is the app's own — ``languages.WHISPER_LANGUAGES``, which is
-cross-checked against ``faster_whisper``'s code list at import — plus the ISO 639-2 three-letter
+pinned to the Whisper tokenizer's 100 codes by ``tests/unit/test_language_normalization.py`` — plus the ISO 639-2 three-letter
 forms (both the terminological ``/T`` and bibliographic ``/B`` spellings, which differ for about
 twenty languages) and the English names in that same table. A code outside it normalizes to
 ``None`` rather than being echoed: a two-letter string that names no language must not read

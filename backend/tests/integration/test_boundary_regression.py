@@ -4,8 +4,8 @@ Unlike ``test_diarization_regression.py`` this module NEVER calls the GPU. The
 expensive transcription + diarization output is frozen in committed
 ``*.rawinfer.json`` fixtures, so the test only replays the CPU path:
 
-    RawInferenceResult.deserialize(fixture)
-        -> Engine.run_cpu_finalize        (CPU only — GPU output is frozen)
+    json.loads(fixture)
+        -> replay_assigned                (CPU only — GPU output is frozen)
         -> finalize_segments OFF / ON      (boundary smoothing under test)
         -> WSER / island / DER assertions  (vs a frozen baseline JSON)
 
@@ -83,11 +83,11 @@ def _score(
 ) -> dict[str, Any]:
     """WSER + island count + collar-0 DER for one variant against parallel ref words."""
     from app.utils.diarization_metrics import count_bleed_islands
-    from app.utils.diarization_metrics import der
     from app.utils.diarization_metrics import flatten_words
     from app.utils.diarization_metrics import map_hyp_to_ref
     from app.utils.diarization_metrics import words_to_rttm
     from app.utils.diarization_metrics import wser
+    from scripts.der_metric import der
 
     hyp_words = flatten_words(segments)
     assert len(hyp_words) == len(ref_words), (
@@ -164,9 +164,7 @@ def test_fixture_regression(fixture_path: Path | None, tmp_path: Path) -> None:
         pytest.skip("no *.rawinfer.json fixtures present in fixtures/boundary/")
     assert fixture_path is not None  # narrow Path | None for the type checker
 
-    from app.transcription.engine.config import EngineConfig
-    from app.transcription.engine.engine import Engine
-    from app.transcription.engine.job import RawInferenceResult
+    from scripts.boundary_replay import replay_assigned
 
     ref_path = fixture_path.with_name(
         fixture_path.name.replace(".rawinfer.json", ".ref.words.json")
@@ -181,9 +179,7 @@ def test_fixture_regression(fixture_path: Path | None, tmp_path: Path) -> None:
     off_cfg, on_cfg = _smoothing_configs()
 
     payload = json.loads(fixture_path.read_text())
-    raw = RawInferenceResult.deserialize(payload)
-    cfg = EngineConfig.from_snapshot(raw.config_snapshot)
-    assigned = Engine(cfg).run_cpu_finalize(raw).segments  # CPU only — GPU output frozen
+    assigned = replay_assigned(payload)  # CPU only — GPU output frozen
 
     ref_words = json.loads(ref_path.read_text())
     if isinstance(ref_words, dict):

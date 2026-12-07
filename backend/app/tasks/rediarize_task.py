@@ -3,7 +3,7 @@
 One task, parametrised by the engine the pipeline plan names (``services/pipeline_plan``,
 plan C4), serving every combination where speakers are detected AFTER transcription:
 
-* ``post_stage_local`` — this server's engine (diar-native, PyAnnote fallback) after a cloud
+* ``post_stage_local`` — this server's engine (``ot-engine``) after a cloud
   text-only transcription, a per-file CPU model, or Automatic + a text-only timed model;
   routed to ``gpu_preferred_queue()``. Full image only: lite has no local speaker detection
   (#1228), so the plan never produces it there and this task refuses it at the top.
@@ -283,7 +283,6 @@ def _detect(
     detector: DiarizationProvider,
     audio_file_path: str,
     speaker_range: SpeakerRange,
-    sidecar_wav_path: str | None,
     *,
     return_centroids: bool = True,
     request_gender: bool = True,
@@ -305,7 +304,6 @@ def _detect(
         min_speakers=speaker_range.min_speakers,
         max_speakers=speaker_range.max_speakers,
         num_speakers=speaker_range.num_speakers,
-        sidecar_wav_path=sidecar_wav_path,
         return_centroids=return_centroids,
         request_gender=request_gender,
         engine_job=engine_job,
@@ -687,7 +685,6 @@ def rediarize_task(
                     detector,
                     audio_file_path,
                     speaker_range,
-                    audio_file_path if temp_dir is None and audio_file_path else None,
                     # Fresh policy reads for THIS file (owner + organization from its row).
                     return_centroids=voiceprints_allowed(file_id),
                     request_gender=gender_allowed(file_id),
@@ -772,9 +769,3 @@ def rediarize_task(
                 logger.warning(
                     f"Temp audio cleanup after rediarize failed: {cleanup_err}", exc_info=True
                 )
-
-        if engine == "local":
-            # Free intermediate CUDA tensors for follow-on tasks
-            from app.tasks.migration_pipeline import cleanup_gpu_memory
-
-            cleanup_gpu_memory()

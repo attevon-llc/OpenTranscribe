@@ -1,9 +1,9 @@
 """Every audio decode path must read the SAME track of a multi-track file (issue #1263).
 
 Track 0 is a mono 440 Hz sine, track 1 a stereo 880 Hz sine. With no ``-map`` ffmpeg picks the
-stream with the most channels (track 1), while PyAV/faster-whisper reads the first stream
-(track 0), so speakers were matched on audio that was never transcribed. The dominant frequency
-of what each path decodes tells the tracks apart. Real ffmpeg/PyAV; only the models are absent.
+stream with the most channels (track 1), while the engine reads the first stream (track 0), so
+speakers were matched on audio that was never transcribed. The dominant frequency of what each
+path decodes tells the tracks apart. Real ffmpeg; only the models are absent.
 """
 
 import ast
@@ -111,38 +111,22 @@ def test_fixture_really_has_two_differing_tracks(two_track):
     assert _pcm_hz(two_track) == pytest.approx(440, abs=5)
 
 
-def test_transcription_loader_reads_first_track(two_track):
-    from app.transcription.audio import load_audio
-
-    assert _dominant_hz(load_audio(two_track)) == pytest.approx(440, abs=5)
-
-
-def test_speaker_embedding_loader_reads_first_track(two_track):
-    from app.services.speaker_embedding_service import SpeakerEmbeddingService
-
-    wav, sr = SpeakerEmbeddingService._load_audio(two_track, SR)
-    assert _dominant_hz(wav[0].numpy(), sr) == pytest.approx(440, abs=5)
-
-
-def test_segment_and_production_loaders_read_first_track(two_track):
+def test_segment_loader_reads_first_track(two_track):
     from app.services.audio_segment_utils import extract_audio_segment_np
-    from app.transcription.audio import load_audio
 
     seg = extract_audio_segment_np(two_track, 0.0, 2.0, SR)
     assert seg is not None
     assert _dominant_hz(seg) == pytest.approx(440, abs=5)
-    assert _dominant_hz(load_audio(two_track)) == pytest.approx(440, abs=5)
 
 
 def test_wav_preparation_reads_first_track(two_track, tmp_path):
     from app.tasks.transcription.audio_processor import convert_audio_format
     from app.tasks.transcription.audio_processor import extract_audio_from_video
-    from app.transcription.audio import load_audio
 
     for fn in (extract_audio_from_video, convert_audio_format):
         out = str(tmp_path / f"{fn.__name__}.wav")
         fn(two_track, out)
-        assert _dominant_hz(load_audio(out)) == pytest.approx(440, abs=5)
+        assert _pcm_hz(out) == pytest.approx(440, abs=5)
 
 
 def test_waveform_generator_reads_first_track(two_track):
@@ -171,25 +155,15 @@ def test_audio_extraction_command_reads_first_track(two_track, tmp_path):
     assert _pcm_hz(out) == pytest.approx(440, abs=5)
 
 
-def test_pyav_default_index_matches_helper():
-    """faster-whisper hard-codes ``decode(audio=0)``; fail loudly if an upgrade changes that."""
-    import inspect
-
-    import faster_whisper.audio as fw
-
-    from app.utils.audio_stream import AUDIO_STREAM_INDEX
-
-    assert f"audio={AUDIO_STREAM_INDEX})" in inspect.getsource(fw.decode_audio)
+def test_the_map_args_are_the_shared_audio_map_spec():
     assert audio_map_args() == ["-map", AUDIO_MAP_SPEC]
 
 
 # --- structural guard: no ffmpeg audio call without the shared selector --------------------
 
 GUARDED = [
-    "transcription/audio.py",
     "tasks/transcription/audio_processor.py",
     "tasks/transcription/waveform_generator.py",
-    "services/speaker_embedding_service.py",
     "services/playback_rendition.py",
     "services/audio_segment_utils.py",
     "services/audio_extraction.py",

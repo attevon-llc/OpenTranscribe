@@ -222,7 +222,7 @@ def _match_and_finalize_embeddings(
         # ``embedding_service=None`` because the embeddings arrive already
         # aggregated and normalized from phase 2 — the matching service's only
         # use for it on this path is that aggregation.
-        matching_service = SpeakerMatchingService(db, embedding_service=None)
+        matching_service = SpeakerMatchingService(db)
         fingerprint = inputs.get("embedding_fingerprint")
         matching_service.model_revision = fingerprint.model_revision if fingerprint else None
         logger.info(

@@ -63,7 +63,7 @@ OpenTranscribe backend is built with modern Python technologies:
 
 ### AI/ML Stack
 - **WhisperX** - Advanced speech recognition (default: `large-v3-turbo`, 40x realtime on A6000)
-- **PyAnnote v4 / diar-native** - Speaker diarization (the native Rust/ONNX sidecar by default, with an in-process PyAnnote fallback), voice fingerprinting, cross-video speaker matching
+- **ot-engine (speakrs)** - Speaker diarization and voiceprints in the Rust engine, cross-video speaker matching
 - **10 ASR Providers** - Local GPU, Deepgram, AssemblyAI, OpenAI Whisper API, Google, Azure, AWS, Speechmatics, Gladia, pyannote.ai
 - **Multi-Provider LLM Integration** - OpenAI, vLLM, Ollama, Anthropic, OpenRouter, AWS Bedrock, and custom OpenAI-compatible endpoints
 - **Intelligent Context Processing** - Section-by-section analysis for unlimited transcript lengths
@@ -98,9 +98,6 @@ Main environment variables for AI processing (`.env.example` is the authoritativ
 | `MIN_SPEAKERS` | Minimum number of speakers to detect | `1` |
 | `MAX_SPEAKERS` | Maximum number of speakers to detect (can be 50+ for large events) | `20` |
 | `NUM_SPEAKERS` | Force an exact speaker count, overriding the min/max range | (empty) |
-| `ENGINE_DIARIZER_BACKEND` | `native` (diar-native sidecar) or `pyannote` (in-process fork) | `native` |
-| `ENGINE_DIARIZER_REQUIRE_SIDECAR` | Strict mode: fail a diarization task instead of falling back to in-process PyAnnote when the sidecar cannot serve | `false` |
-| `HUGGINGFACE_TOKEN` | HuggingFace token for the gated diarization model; a super admin can instead save one in Settings, which takes precedence | (empty) |
 | `MODEL_CACHE_DIR` | Host directory to cache downloaded models | `./models` |
 | `DEPLOYMENT_MODE` | `full` or `lite` (`lite` = GPU-free, cloud ASR) | `full` |
 
@@ -117,10 +114,8 @@ OpenTranscribe automatically caches AI models for persistence across container r
 
 Models are downloaded once on first use and automatically reused. Set `MODEL_CACHE_DIR` in your `.env` to specify the host directory for model storage.
 
-#### HuggingFace Authentication
-You must obtain a HuggingFace API token to use the speaker diarization functionality. Create an account at [HuggingFace](https://huggingface.co/) and generate a token at https://huggingface.co/settings/tokens.
-
-You also need to accept the user agreement for [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) (click "Agree and access repository"; it is auto-approved). It is the only gated model either diarization engine loads.
+#### HuggingFace
+No HuggingFace account or token is needed: every model the engine provisions is ungated (`scripts/download-models.sh` fetches and verifies them).
 
 #### Troubleshooting AI Processing
 - **High GPU Memory Usage**: Try reducing `BATCH_SIZE` or changing `COMPUTE_TYPE` to `int8`
@@ -159,7 +154,7 @@ backend/
 │   ├── scripts/               # Operator/maintenance scripts that import the app (run in the container)
 │   ├── services/              # Business logic layer
 │   ├── tasks/                 # Celery tasks (transcription/ holds the pipeline stages)
-│   ├── transcription/         # ASR + diarization engine (WhisperX, PyAnnote, diar-native client)
+│   ├── transcription/         # ASR + diarization via the ot-engine client
 │   ├── utils/                 # Shared helpers
 │   ├── main.py                # FastAPI application entry point (lifespan runs migrations)
 │   └── initial_data.py        # Idempotent seed data (admin user, default tags, default prompts)
@@ -169,7 +164,7 @@ backend/
 ├── third_party/               # Vendored assets (bundled fonts)
 ├── openapi.json               # Generated API snapshot (CI checks it is current)
 ├── requirements*.txt          # Pinned dependency sets (see CLAUDE.md for which image uses which)
-├── Dockerfile.prod            # Production image (multi-stage, non-root); also .lite, .blackwell, .test
+├── Dockerfile.prod            # Production image (multi-stage, non-root); also .lite, .test
 └── README.md                  # This file
 ```
 
@@ -190,10 +185,9 @@ backend/
    python3.13 -m venv venv || python3.12 -m venv venv
    source venv/bin/activate
    pip install -r requirements.txt
-   pip install --no-deps -r requirements-nodeps.txt   # whisperx / faster-whisper / gliner
    pip install -r requirements-dev.txt
    ```
-   See `backend/CLAUDE.md` for why the two-step install and the pinning rules matter.
+   See `backend/CLAUDE.md` for why the pinning rules matter.
 
 ### Development Workflow
 
@@ -321,7 +315,7 @@ python scripts/db_inspect.py       # Debug dump of the tag tables (scripts/READM
 ### Task System
 - **Celery** with a Redis broker; queues are declared once in `CeleryQueues` (`app/core/queues.py`) and routed in `app/core/celery.py`
 - **Flower** monitoring at http://localhost:5175/flower
-- **Composed transcription pipeline**: a per-file plan (`app/services/pipeline_plan.py`) chains the stage tasks in `app/tasks/transcription/` (`transcription.preprocess` -> `transcription.gpu_transcribe` / `transcription.diarize_gpu` / `transcription.cpu_transcribe` or a cloud-ASR task -> `transcription.postprocess`), so a file only visits the stages and queues its settings require
+- **Composed transcription pipeline**: a per-file plan (`app/services/pipeline_plan.py`) chains the stage tasks in `app/tasks/transcription/` (`transcription.preprocess` -> `transcription.gpu_transcribe` / `transcription.diarize_gpu` or a cloud-ASR task -> `transcription.postprocess`), so a file only visits the stages and queues its settings require
 - Enrichment (embeddings, indexing, summaries, redaction, ...) is dispatched asynchronously after postprocess, so it does not hold the GPU
 
 ### Worker Services
@@ -331,7 +325,7 @@ Defined in `docker-compose.yml` (queue lists are the `-Q` arguments there; which
 |---|---|---|
 | `celery-worker` | `gpu` | Local GPU transcription and diarization |
 | `celery-download-worker` | `download` | Media/URL download (yt-dlp) |
-| `celery-cpu-worker` | `cpu`, `utility`, `cpu-transcribe` | CPU transcription, analytics, speaker embeddings, search maintenance, cleanup |
+| `celery-cpu-worker` | `cpu`, `utility`, `voiceprint-upgrade` | Analytics, speaker embeddings, search maintenance, cleanup |
 | `celery-cloud-asr-worker` | `cloud-asr` | Cloud ASR provider calls |
 | `celery-nlp-worker` | `nlp`, `celery` | LLM work: summarization, topic extraction, speaker identification, auto-labeling |
 | `celery-embedding-worker` | `embedding` | Transcript search indexing (embedding generation) |
@@ -420,9 +414,6 @@ MINIO_HOST=minio
 MINIO_PORT=9000
 MINIO_ROOT_USER=...
 MINIO_ROOT_PASSWORD=...
-
-# AI/ML (optional fallback; can also be set in the admin UI)
-HUGGINGFACE_TOKEN=...
 
 # Search
 OPENSEARCH_HOST=opensearch

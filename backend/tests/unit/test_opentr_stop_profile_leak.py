@@ -4,15 +4,13 @@ GPU service, or `./opentr.sh stop` leaves them running (issue #782).
 Sibling of `test_opentr_fresh_destroy_profile_leak.py`, which closed the identical defect
 shape for `fresh_destroy()`: `docker compose down` only tears down services whose profile
 is ACTIVE for THIS invocation, not every service that merely exists in the project. Before
-this fix, neither of `stop_all_containers()`'s two chains named
-`docker-compose.gpu-split.yml` or `docker-compose.diar-native.yml` at all, and neither set
-`COMPOSE_PROFILES`, so `celery-worker-gpu-transcribe`/`-gpu-diarize` (gpu-split),
-`celery-worker-gpu-scaled` (gpu-scale) and `diar-native` were reachable ONLY by the
+this fix, neither of `stop_all_containers()`'s two chains set
+`COMPOSE_PROFILES`, so `celery-worker-gpu-scaled` (gpu-scale) was reachable ONLY by the
 straggler-cleanup loop that runs after both `down` calls -- and that loop's job is to
-catch what `down` MISSED, not to be the primary teardown path for three real GPU workers.
+catch what `down` MISSED, not to be the primary teardown path for a real GPU worker.
 
-This file asserts the STATIC shape of the fix (both chains carry both new `-f` flags and
-`COMPOSE_PROFILES="*"`), because actually starting a `--gpu-split`/diar-native deployment
+This file asserts the STATIC shape of the fix (both chains carry the gpu-scale `-f` flag and
+`COMPOSE_PROFILES="*"`), because actually starting a `--gpu-scale` deployment
 and observing containers survive `./opentr.sh stop` needs the live stack and a GPU --
 exactly the class of check `test_opentr_fresh_destroy_profile_leak.py` also limits itself
 to for the same reason.
@@ -52,18 +50,6 @@ def _dev_and_prod_down_lines(body: str) -> tuple[str, str]:
     return body[dev_start:dev_end], body[prod_start:prod_end]
 
 
-def test_both_chains_include_the_gpu_split_overlay() -> None:
-    body = _stop_all_containers_body()
-    dev_chain, prod_chain = _dev_and_prod_down_lines(body)
-    for label, chain in (("dev", dev_chain), ("prod", prod_chain)):
-        assert "-f docker-compose.gpu-split.yml" in chain, (
-            f"the {label} chain in stop_all_containers() does not include "
-            "docker-compose.gpu-split.yml -- celery-worker-gpu-transcribe/-gpu-diarize "
-            "are reachable only by the straggler loop, not by this chain's own `down` "
-            "(issue #782 finding N5)"
-        )
-
-
 def test_neither_chain_names_a_deleted_overlay() -> None:
     """The engine is a base service, so both chains reach it; a `-f` naming a deleted file
     would make the whole `down` fail (its stderr is discarded) and leave every container up."""
@@ -80,7 +66,7 @@ def test_neither_chain_names_a_deleted_overlay() -> None:
 def test_both_down_calls_carry_compose_profiles_wildcard() -> None:
     """COMPOSE_PROFILES="*" (supported since Compose v2.24) is load-bearing, not
     cosmetic: without it, `down` tears down only services whose profile is ACTIVE for
-    THIS invocation, so gpu-split/gpu-scale-profiled services survive even with the
+    THIS invocation, so gpu-scale-profiled services survive even with the
     right `-f` flags present -- the identical mechanism test_opentr_fresh_destroy_
     profile_leak.py pins for fresh_destroy()."""
     body = _stop_all_containers_body()
@@ -89,21 +75,21 @@ def test_both_down_calls_carry_compose_profiles_wildcard() -> None:
         assert 'COMPOSE_PROFILES="*"' in chain, (
             f"the {label} chain's compose invocation in stop_all_containers() does not "
             'set COMPOSE_PROFILES="*" -- a profile-gated service (celery-worker-gpu-'
-            "scaled, celery-worker-gpu-transcribe, celery-worker-gpu-diarize) started "
+            "scaled) started "
             "under this compose project survives `./opentr.sh stop` even with the "
             "matching -f overlay present, because `down` only acts on ACTIVE profiles"
         )
 
 
 def test_the_gpu_scale_overlay_was_not_accidentally_dropped() -> None:
-    """Regression guard for the edit itself: adding the two new -f flags must not have
+    """Regression guard for the edit itself: adding the new -f flags must not have
     displaced the pre-existing gpu-scale overlay this chain already carried."""
     body = _stop_all_containers_body()
     dev_chain, prod_chain = _dev_and_prod_down_lines(body)
     for label, chain in (("dev", dev_chain), ("prod", prod_chain)):
         assert "-f docker-compose.gpu-scale.yml" in chain, (
             f"the {label} chain in stop_all_containers() lost its pre-existing "
-            "docker-compose.gpu-scale.yml overlay while gpu-split/diar-native were added"
+            "docker-compose.gpu-scale.yml overlay while other overlays were edited"
         )
 
 

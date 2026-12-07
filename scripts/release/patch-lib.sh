@@ -144,8 +144,6 @@ declare -a PATCH_REHEARSAL_TRIGGERS=(
     'download-models'
     # ...with the NLTK downloader's modules in the scripts/model_download/ package.
     'scripts/model_download/'
-    # ...the data-dir permission repair the NLTK step runs inside the image before nltk.download.
-    'backend/app/utils/nltk_offline.py'
     # ...and the engine's own provisioning: the manifest of pinned sets that download-models.sh
     # pulls, converts, exports and verifies.
     'engine/models/manifest.toml'

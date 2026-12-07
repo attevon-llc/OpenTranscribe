@@ -13,7 +13,7 @@ Scope
             licence for many entries and need ``npm ci`` first, so a missing one is UNKNOWN there).
     Python  the full resolved closure (transitives included) of the pip ``--report`` files written
             by ``scripts/check-requirements-resolve.py --report-dir DIR`` for the shipped
-            requirements files (``requirements.txt``, ``requirements-nodeps.txt``,
+            requirements files (``requirements.txt``,
             ``requirements-lite.txt``). Licence sources, in order: ``license_expression``,
             ``license``, then the ``License ::`` trove classifiers.
     NOT judged here: OS packages of the Debian/Alpine base images. The image SBOM at release covers
@@ -50,7 +50,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ALLOWLIST = REPO_ROOT / 'scripts' / 'licenses-allowlist.txt'
 DEFAULT_LICENSE_DOC = REPO_ROOT / 'docs-site' / 'docs' / 'legal' / 'third-party-licenses.md'
 REPORT_SUMMARY = REPO_ROOT / 'security-reports' / 'license-compliance' / 'SBOM-SUMMARY.md'
-SHIPPED_REPORTS = ('requirements.txt', 'requirements-nodeps.txt', 'requirements-lite.txt')
+SHIPPED_REPORTS = ('requirements.txt', 'requirements-lite.txt')
 FRONTEND_LOCK = 'frontend/package-lock.json'
 EXTRA_LOCKS = ('docs-site/package-lock.json', 'package-lock.json')
 

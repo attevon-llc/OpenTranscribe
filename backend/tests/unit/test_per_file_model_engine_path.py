@@ -1,9 +1,8 @@
 """A per-file local model on the engine path: any downloaded catalog model (#366 P4).
 
-The Python path can only run its pinned model or the lightweight ones, so it keeps its rule.
-Where the engine serves transcription, models load lazily and any catalog model whose files are
-in the cache is honoured: a downloaded Parakeet id is accepted and reaches the request options,
-an unknown id is a 400 and a model that is not downloaded is a 409.
+The engine loads models lazily and any catalog model whose files are in the cache is honoured,
+the lightweight tiny/base models included: a downloaded Parakeet id is accepted and reaches the
+request options, an unknown id is a 400 and a model that is not downloaded is a 409.
 """
 
 from __future__ import annotations
@@ -15,7 +14,6 @@ import pytest
 
 from app.core.exceptions import ConflictError
 from app.core.exceptions import InvalidInputError
-from app.core.exceptions import UnprocessableInputError
 from app.services.local_models import cache
 from app.services.local_models import model_choice as choice
 
@@ -25,16 +23,8 @@ PARAKEET = "parakeet-tdt-0.6b-v3"
 @pytest.fixture
 def engine_path(monkeypatch):
     monkeypatch.setattr(
-        "app.transcription.diar_sidecar_status.engine_backend_active", lambda base_url=None: True
+        "app.engine_client.health.engine_backend_active", lambda base_url=None: True
     )
-
-
-@pytest.fixture
-def python_path(monkeypatch):
-    monkeypatch.setattr(
-        "app.transcription.diar_sidecar_status.engine_backend_active", lambda base_url=None: False
-    )
-    monkeypatch.setattr(choice, "deployment_model_name", lambda: "large-v3-turbo")
 
 
 def _downloaded(monkeypatch, *, complete: bool) -> None:
@@ -68,17 +58,16 @@ def test_a_model_that_is_not_downloaded_is_a_409(engine_path, monkeypatch):
     assert cast(dict[str, Any], caught.value.detail)["code"] == "local_model_not_downloaded"
 
 
-def test_no_model_means_the_users_setting_on_both_paths(engine_path):
+def test_no_model_means_the_users_setting(engine_path):
     assert choice.require_servable_whisper_model(None) is None
 
 
-def test_the_python_path_still_refuses_a_model_it_cannot_swap_in(python_path):
-    with pytest.raises(UnprocessableInputError):
-        choice.require_servable_whisper_model(PARAKEET)
-
-
-def test_the_python_path_still_accepts_a_lightweight_model(python_path):
+def test_a_lightweight_model_is_a_catalog_model_like_any_other(engine_path, monkeypatch):
+    _downloaded(monkeypatch, complete=True)
     assert choice.require_servable_whisper_model("base") == "base"
+    _downloaded(monkeypatch, complete=False)
+    with pytest.raises(ConflictError):
+        choice.require_servable_whisper_model("base")
 
 
 def test_the_alias_reads_and_writes_the_stored_column():

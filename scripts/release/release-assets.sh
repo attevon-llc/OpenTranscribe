@@ -43,11 +43,6 @@
 #   * is in the caller-supplied repos_tsv — the already-validated, ACTUALLY PUBLISHED
 #     component set from published-repos.sh (never a second, independently-hardcoded list).
 #
-# `blackwell` is excluded even if the platform table lists it: it publishes a `:blackwell`
-# tag, never a `:vX.Y.Z` one (see published-repos.sh's own comment), so it is never in
-# repos_tsv and this loop's membership check already drops it — the explicit `continue` below
-# is belt-and-braces documentation, not load-bearing.
-#
 # Naming matches security-scan.sh's `scan_label()`: the arch suffix is unconditional, even for
 # a single-platform component, so a missing arch can never look like an ordinary report.
 #
@@ -78,7 +73,6 @@ release_assets_expected_sboms() {
     local emitted=0
     while IFS=$'\t' read -r component _capability platforms; do
         [[ -n "$component" ]] || continue
-        [[ "$component" == "blackwell" ]] && continue
         [[ -n "${published[$component]:-}" ]] || continue
         IFS=',' read -r -a plats <<<"$platforms"
         for platform in "${plats[@]}"; do

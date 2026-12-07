@@ -91,7 +91,7 @@ done
 chmod +x opentranscribe.sh
 ```
 
-`opentranscribe.sh` also layers optional overlays (GPU, Blackwell, lite, engine GPU, NGINX, backup) when it finds them next to the base file, along with the helper scripts under `scripts/`. The full file list is `release-manifest.txt` in the repository; the one-line installer downloads all of it, which is why it is the recommended route.
+`opentranscribe.sh` also layers optional overlays (GPU, lite, engine GPU, NGINX, backup) when it finds them next to the base file, along with the helper scripts under `scripts/`. The full file list is `release-manifest.txt` in the repository; the one-line installer downloads all of it, which is why it is the recommended route.
 
 ### Step 3: Configure Environment
 
@@ -118,9 +118,6 @@ MINIO_KMS_SECRET_KEY=opentranscribe-key:<base64-32-bytes>   # encryption at rest
 
 # Generate secrets with
 openssl rand -hex 32
-
-# HuggingFace Token (needed for speaker detection on this server; see Step 4)
-HUGGINGFACE_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 # Database (use strong passwords in production)
 POSTGRES_PASSWORD=strong-password-here
@@ -151,13 +148,7 @@ OpenTranscribe supports multiple authentication methods. For enterprise deployme
 
 See [Authentication Overview](../authentication/overview.md) for setup guides.
 
-### Step 4: Set Up HuggingFace
-
-Required for speaker detection on this server (the full image's default); cloud-detected speakers do not use it.
-
-See [HuggingFace Setup](./huggingface-setup.md) for the token, the one required model agreement and the optional ones.
-
-### Step 5: Download AI Models (Optional but Recommended)
+### Step 4: Download AI Models (Optional but Recommended)
 
 Pre-download models to avoid first-use delays:
 
@@ -166,9 +157,9 @@ Pre-download models to avoid first-use delays:
 bash scripts/download-models.sh         # source checkout
 ```
 
-Either fetches the whole set: the engine's pinned model sets (several GB, ungated, no Hugging Face token) and the NLTK corpora. See [Hardware Requirements](./hardware-requirements.md#model-cache) and, for airgapped hosts, [Offline Installation](./offline-installation.md).
+Either fetches the whole set: the engine's pinned model sets (several GB, ungated: no Hugging Face account or token) and the NLTK corpora. See [Hardware Requirements](./hardware-requirements.md#model-cache) and, for airgapped hosts, [Offline Installation](./offline-installation.md).
 
-### Step 6: Start OpenTranscribe
+### Step 5: Start OpenTranscribe
 
 **For development (source checkout only):**
 ```bash
@@ -182,7 +173,7 @@ Either fetches the whole set: the engine's pinned model sets (several GB, ungate
 
 Use the script rather than a bare `docker compose up -d`: it assembles the right chain of compose files (base, production overlay, then GPU, lite, engine GPU, NGINX and backup overlays as they apply). `./opentranscribe.sh compose-files` prints the chain it chose.
 
-### Step 7: Verify Installation
+### Step 6: Verify Installation
 
 Check that all services are running:
 
@@ -207,7 +198,7 @@ Check logs for any errors:
 ./opentranscribe.sh logs celery-worker
 ```
 
-### Step 8: Access the Application
+### Step 7: Access the Application
 
 Open your browser and navigate to:
 
@@ -231,7 +222,7 @@ OpenTranscribe uses a base + override pattern. The main overlays:
 docker-compose.yml          # Base configuration (all environments)
 docker-compose.override.yml # Development overrides (auto-loaded; source checkout only)
 docker-compose.prod.yml     # Production overrides (Docker Hub images)
-docker-compose.gpu.yml      # NVIDIA GPU reservation (docker-compose.blackwell.yml for SM_12x cards)
+docker-compose.gpu.yml      # NVIDIA GPU reservation
 docker-compose.lite.yml     # Lite (CPU-only, cloud ASR) images
 docker-compose.engine-gpu.yml # GPU reservation for the ot-engine service (loaded when an NVIDIA runtime is present)
 docker-compose.nginx.yml    # NGINX reverse proxy / HTTPS
@@ -239,7 +230,6 @@ docker-compose.offline.yml  # Offline/airgapped overrides
 docker-compose.watch.yml    # Watch sources (see Watch Sources)
 docker-compose.monitoring.yml # Prometheus and Grafana
 docker-compose.gpu-scale.yml # Multi-GPU scaling overrides
-docker-compose.gpu-split.yml # Transcription and diarization on separate GPUs
 docker-compose.backup.yml   # Scheduled in-app backups
 ```
 
@@ -313,7 +303,7 @@ OpenTranscribe runs as a set of Docker services. The names below are the compose
 All workers run the backend image and differ by the queues they consume.
 
 - **celery-worker** - GPU queue: transcription and local speaker detection
-- **celery-cpu-worker** - CPU, utility and CPU-transcribe queues
+- **celery-cpu-worker** - CPU and utility queues
 - **celery-nlp-worker** - NLP (summaries, topics) queue
 - **celery-embedding-worker** - search indexing and embeddings
 - **celery-download-worker** - media URL downloads
@@ -322,7 +312,7 @@ All workers run the backend image and differ by the queues they consume.
 - **celery-beat** - scheduled tasks
 - **ot-engine** - the Rust engine, the only processing path (diarization, embeddings); defined in `docker-compose.yml`, GPU reservation from `docker-compose.engine-gpu.yml`. Its internal secret file (`./secrets/ot_engine_internal_secret`) is created by `opentranscribe.sh` before `up`
 
-The multi-GPU profiles add `celery-worker-gpu-scaled` (`--gpu-scale`) or `celery-worker-gpu-transcribe` / `celery-worker-gpu-diarize` (GPU split).
+The multi-GPU profile adds `celery-worker-gpu-scaled` (`--gpu-scale`).
 
 **flower** (Celery monitoring)
 - Industry-standard task monitoring with persistent history

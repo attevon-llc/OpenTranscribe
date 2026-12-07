@@ -25,10 +25,3 @@ class DiarizeResult:
 
     def __len__(self) -> int:
         return int(self.start.shape[0])
-
-    def to_records(self) -> list[dict]:
-        """Serialize to list of dicts for JSON persistence."""
-        return [
-            {"start": float(s), "end": float(e), "speaker": str(sp)}
-            for s, e, sp in zip(self.start, self.end, self.speaker, strict=True)
-        ]

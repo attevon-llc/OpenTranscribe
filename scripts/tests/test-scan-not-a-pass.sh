@@ -147,12 +147,12 @@ fi
 
 # MUST-STAY-CLEAN: the machine-readable component contract other scripts derive
 # their lists from must actually list the published images (issue #680 added
-# `lite` and `blackwell` alongside the original three).
+# `lite` alongside the original three).
 known="$( (cd "$REPO_ROOT" && OUTPUT_DIR="$REPORTS_DIR" ./scripts/security-scan.sh list-components 2>/dev/null) | tr '\n' ' ')"
-if [ "$known" = "backend blackwell docs frontend lite " ]; then
+if [ "$known" = "backend docs frontend lite " ]; then
     ok "list-components reports the published components: ${known% }"
 else
-    bad "list-components reported '${known:0:120}'; expected 'backend blackwell docs frontend lite '"
+    bad "list-components reported '${known:0:120}'; expected 'backend docs frontend lite '"
 fi
 
 echo "== run_security_scan: the policy flag tolerates findings, never the absence of a scan =="

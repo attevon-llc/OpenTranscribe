@@ -18,7 +18,6 @@ from redis.exceptions import RedisError
 
 from app.api.endpoints import local_models
 from app.core import local_asr_catalog as catalog
-from app.core.config import settings
 from app.services.local_models import cache
 from app.services.local_models.state import DownloadStore
 from app.tasks import local_model_download
@@ -370,7 +369,6 @@ class TestStartDownload:
         audit_events,
         monkeypatch,
     ):
-        monkeypatch.setattr(settings, "HUGGINGFACE_TOKEN", TOKEN)
         monkeypatch.setenv("HF_TOKEN", TOKEN)
 
         bodies = [

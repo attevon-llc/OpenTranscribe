@@ -24,7 +24,6 @@ vi.mock('$lib/api/asrSettings', () => ({
     }),
     getStatus: vi.fn().mockResolvedValue({ deployment_mode: 'full' }),
     setLocalModel: vi.fn(),
-    restartGpuWorker: vi.fn(),
   },
 }));
 

@@ -13,7 +13,6 @@ from .endpoints import admin_audit_logs
 from .endpoints import admin_email_readiness
 from .endpoints import admin_engine_roles
 from .endpoints import admin_group_mappings
-from .endpoints import admin_hf_token
 from .endpoints import admin_holds
 from .endpoints import admin_identity
 from .endpoints import admin_llm_budget
@@ -36,7 +35,6 @@ from .endpoints import auth_email_delivery
 from .endpoints import backup_settings
 from .endpoints import bedrock_settings
 from .endpoints import chat
-from .endpoints import combined_speaker_migration
 from .endpoints import comments
 from .endpoints import custom_vocabulary
 from .endpoints import diarization_settings
@@ -512,12 +510,6 @@ include_router_with_consistency(
     admin_engine_roles.router, prefix="/admin/engine-roles", tags=["admin"]
 )
 include_router_with_consistency(
-    admin_hf_token.router,
-    prefix="/admin/hf-token",
-    tags=["admin"],
-    capability="engine.settings",
-)
-include_router_with_consistency(
     local_models.router,
     prefix="/admin/local-models",
     tags=["admin"],
@@ -591,11 +583,6 @@ include_router_with_consistency(
     tags=["speaker-attribute-migration"],
     capability="speaker_attributes.migration",
     platform_admin_bypass=False,
-)
-include_router_with_consistency(
-    combined_speaker_migration.router,
-    prefix="/speakers/combined-migration",
-    tags=["combined-speaker-migration"],
 )
 # The voiceprint upgrade (v0.8.0 Wave E): the admin run page, every user's banner, and the
 # review queue. A support grant never answers a review (an identity write on a person's behalf).

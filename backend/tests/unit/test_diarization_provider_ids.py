@@ -2,22 +2,17 @@
 
 Before #1229 the pyannote.ai cloud service and the local in-process PyAnnote engine both
 reported ``pyannote``, so a file diarized in the cloud displayed as "PyAnnote engine (this
-server)". The local provider reported a third spelling, ``local``. Provenance needs one
-unambiguous id per engine.
+server)". Provenance needs one unambiguous id per engine; this server's is ``ot-engine``.
 """
 
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
-from unittest.mock import patch
 
-import pandas as pd
 import pytest
 
-from app.services.diarization.local_provider import LocalDiarizationProvider
+from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.pyannote_provider import PyAnnoteCloudDiarizationProvider
-from app.services.diarization.types import DiarizeConfig
 from app.services.file_provenance import diarization_facts
 from app.services.file_provenance import inline_speakers_by
 
@@ -26,27 +21,8 @@ def test_the_cloud_service_reports_pyannote_ai():
     assert PyAnnoteCloudDiarizationProvider(api_key="k").provider_name == "pyannote.ai"
 
 
-@pytest.mark.parametrize(
-    ("served_by", "model"),
-    [("native", "community-1-native"), ("pyannote", "pyannote/speaker-diarization-community-1")],
-)
-def test_the_local_provider_reports_the_engine_that_served(tmp_path, served_by, model):
-    diarizer = MagicMock()
-    diarizer.diarize.return_value = (
-        pd.DataFrame({"start": [0.0], "end": [1.0], "speaker": ["SPEAKER_00"]}),
-        {},
-        {},
-    )
-    diarizer.last_provider = served_by
-    diarizer.last_model = model
-    manager = MagicMock(get_diarizer=MagicMock(return_value=diarizer))
-    with (
-        patch("app.transcription.audio.load_audio", return_value=MagicMock()),
-        patch("app.transcription.model_manager.ModelManager.get_instance", return_value=manager),
-    ):
-        result = LocalDiarizationProvider().diarize(str(tmp_path / "a.wav"), DiarizeConfig())
-
-    assert (result.provider_name, result.model_name) == (served_by, model)
+def test_this_servers_engine_reports_ot_engine():
+    assert EngineDiarizationProvider().provider_name == "ot-engine"
 
 
 @pytest.mark.parametrize(

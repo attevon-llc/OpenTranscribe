@@ -1,11 +1,10 @@
 """Lite dispatch refuses every local transcription and local speaker detection (issue #1228).
 
-A lite image ships no faster-whisper and, by the owner's decision, runs no local speaker
+A lite deployment runs no local transcription and, by the owner's decision, no local speaker
 detection. Dispatch must refuse such a run with the plan's fixed sentence, categorised as a
 permanent configuration failure, BEFORE any task record exists or anything is published:
-never a ``ModuleNotFoundError`` deep inside a task on a worker (plan A7's hazard: a per-file
-``tiny``/``base`` model used to route to ``cpu-transcribe``, whose lite worker has no
-faster-whisper), and never a rediarize-on-CPU run.
+never a job for an engine the deployment does not run (plan A7: a per-file ``tiny``/``base``
+model is a local transcription), and never a rediarize-on-CPU run.
 
 Each refusal has a control on the same fixture where only the deployment or the choice
 differs, so a dispatcher that refused everything (or nothing) fails by name. The real
@@ -58,7 +57,6 @@ def published(db_session, monkeypatch):
     monkeypatch.setattr(dispatch, "session_scope", lambda: _bridged(db_session))
     monkeypatch.setattr(dispatch, "chain", _Chain)
     monkeypatch.setattr(dispatch, "mark_queued", lambda task_id: None)
-    monkeypatch.setattr(dispatch, "gpu_split_enabled", lambda: False)
     monkeypatch.setattr(settings, "ASR_PROVIDER", "local")
     return sent
 
@@ -137,59 +135,21 @@ def test_lite_refuses_a_per_file_cpu_model_before_anything_is_queued(
     _assert_refused(db_session, user_file, published, refused, "local_asr_unavailable")
 
 
-def test_the_full_image_sends_the_same_request_to_cpu_transcribe(
-    db_session, normal_user, user_file, published, monkeypatch
+def test_the_full_image_sends_the_same_request_to_the_engine(
+    db_session, normal_user, user_file, published, monkeypatch, engine_deployed
 ):
-    """Control: the A7 route exists on the full image; only lite refuses it."""
+    """Control: a per-file lightweight model is an engine job on the full image; only lite
+    refuses it."""
     monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "full")
     _activate(db_session, normal_user, "deepgram", "nova-3")
 
     _dispatch(user_file, whisper_model="tiny")
 
     assert len(published) == 1
-    assert published[0][1] == ("transcription.cpu_transcribe", CeleryQueues.CPU_TRANSCRIBE)
-
-
-def test_a_cpu_transcribe_message_that_reaches_a_lite_worker_fails_with_the_sentence(
-    db_session, normal_user, user_file, monkeypatch
-):
-    """Defence in depth: a message queued before the upgrade must fail with the plan's
-    sentence, never import faster-whisper or download any audio first."""
-    from app.services import minio_service
-    from app.tasks.transcription import cpu_task
-    from tests.unit._plan_contexts import make_plan
-
-    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "lite")
-    failures: list[str] = []
-
-    def _record_failure(ctx, task_id, raw_error, error_type):
-        failures.append(raw_error)
-        return {"status": "error"}
-
-    monkeypatch.setattr(cpu_task, "_handle_transcription_failure", _record_failure)
-
-    def _no_download(*args, **kwargs):
-        raise AssertionError("downloaded audio for a run lite cannot transcribe")
-
-    monkeypatch.setattr(minio_service, "download_temp_audio", _no_download)
-    monkeypatch.setattr(cpu_task, "session_scope", lambda: _bridged(db_session))
-    monkeypatch.setattr(cpu_task, "superseded_or_none", lambda *a, **k: None)
-
-    context = {
-        "task_id": f"run-{uuid_pkg.uuid4().hex[:10]}",
-        "file_uuid": str(user_file.uuid),
-        "file_id": user_file.id,
-        "user_id": normal_user.id,
-        "storage_path": user_file.storage_path,
-        "file_name": user_file.filename,
-        "content_type": user_file.content_type,
-        "whisper_model": "tiny",
-        "pipeline_plan": make_plan("local_cpu", "off").to_context(),
-    }
-    with pytest.raises(PipelinePlanRefusedError):
-        cpu_task.transcribe_cpu_task(context)
-
-    assert failures == [ISSUE_MESSAGES["local_asr_unavailable"]]
+    assert published[0][1:3] == [
+        ("transcription.engine_job", CeleryQueues.ENGINE),
+        ("transcription.engine_save", CeleryQueues.CPU),
+    ]
 
 
 # --- lite has no local speaker detection --------------------------------------------------

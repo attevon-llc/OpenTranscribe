@@ -30,22 +30,18 @@ FLOATING_TAGS = {"latest", "stable", "alpine", "slim", "main", "master", "edge",
 #: (resolved-ref regex, reason). Whole-ref match.
 EXEMPT_CLASSES: list[tuple[str, str]] = [
     (
-        r"davidamacey/opentranscribe-[a-z-]+:(latest|blackwell)",
+        r"davidamacey/opentranscribe-[a-z-]+:latest",
         "First-party image. The tag is chosen by the release/installer tooling through "
-        "OT_IMAGE_TAG / OT_BLACKWELL_IMAGE_TAG (the compose default is only the fallback), and "
+        "OT_IMAGE_TAG (the compose default is only the fallback), and "
         "docker-compose.offline.yml keeps literal ':latest' because "
         "scripts/build-offline-package.sh docker-saves and re-tags images under the same names "
         "and rewrites those lines to OT_IMAGE_TAG in the packaged copy.",
     ),
     (
         r"opentranscribe-[a-z-]+:(bench|latest|dev)",
-        "Local build tags (docker-compose.bench*.yml, docker-compose.benchmark.yml, and the dev "
+        "Local build tags (docker-compose.bench*.yml and the dev "
         "override's OT_DEV_IMAGE_TAG default, and docker-compose.engine.yml's :dev ot-engine "
         "image, which `./opentr.sh build --with-engine` builds): built from this checkout, never pulled.",
-    ),
-    (
-        r"opentranscribe-backend-test:latest",
-        "Local build tag of the benchmark test image (docker-compose.benchmark.yml).",
     ),
 ]
 

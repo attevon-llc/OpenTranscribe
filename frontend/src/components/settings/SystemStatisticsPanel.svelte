@@ -221,13 +221,10 @@
               <span class="model-value">
                 {diarEngineLabel($t, stats.models.diarization?.effective_backend, stats.models.diarization?.description) || stats.models.diarization?.name || $t('common.notAvailable')}
               </span>
-              {#if stats.models.diarization?.using_fallback}
-                <span class="model-fallback-badge" title={$t('settings.statistics.diarizationFallbackWarning', {
-                  configured: diarEngineLabel($t, stats.models.diarization?.configured_backend, stats.models.diarization?.configured_description),
-                  effective: diarEngineLabel($t, stats.models.diarization?.effective_backend, stats.models.diarization?.description)
-                })}>
+              {#if stats.models.diarization?.refusing}
+                <span class="model-not-ready-badge" title={$t('settings.statistics.diarizationNotReady')}>
                   <MenuIcon name="warning" size="xs" />
-                  {$t('settings.statistics.diarizationFallbackBadge')}
+                  {$t('settings.statistics.diarizationNotReadyBadge')}
                 </span>
               {/if}
             </div>
@@ -871,7 +868,7 @@
     font-family: 'Courier New', Courier, monospace;
   }
 
-  .model-fallback-badge {
+  .model-not-ready-badge {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);

@@ -100,9 +100,9 @@ TRANSCRIPTION_STAGES: frozenset[str] = frozenset(
     {
         "transcription.preprocess",
         "transcription.gpu_transcribe",
-        "transcription.cpu_transcribe",
-        "transcription.diarize_gpu",
         "transcription.postprocess",
+        "transcription.engine_job",
+        "transcription.engine_save",
     }
 )
 

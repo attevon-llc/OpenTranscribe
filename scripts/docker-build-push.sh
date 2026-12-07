@@ -37,9 +37,7 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD)
 # v0.5.0 ships exactly THREE artifacts: backend cuda-amd64, lite cpu-amd64,
 # lite cpu-arm64. A `cuda-arm64` backend leg is RESERVED in this table (empty
 # platform list) but not built — diar-native publishes no CUDA arm64 artifact
-# (see backend/Dockerfile.prod's diar-native-bin-arm64 stage). blackwell is
-# arm64-only, GPU-generation-gated (SM_121+, not host-arch-gated — see
-# build_backend_blackwell), and is never built by `all`/`auto`.
+# (see backend/Dockerfile.prod's diar-native-bin-arm64 stage).
 #
 # `frontend` and `docs` carry no GPU/CPU capability distinction, so their
 # "capability" is the literal string `multiarch` and they get no `-<cap>-<arch>`
@@ -50,14 +48,12 @@ declare -A COMPONENT_CAPABILITY=(
     [lite]="cpu"
     [frontend]="multiarch"
     [docs]="multiarch"
-    [blackwell]="blackwell"
 )
 declare -A COMPONENT_PLATFORMS=(
     [backend]="linux/amd64"
     [lite]="linux/amd64,linux/arm64"
     [frontend]="linux/amd64,linux/arm64"
     [docs]="linux/amd64,linux/arm64"
-    [blackwell]="linux/arm64"
 )
 
 # PLATFORMS is an explicit OVERRIDE, not the default any more (issue #680 —
@@ -281,7 +277,7 @@ effective_platforms_for_target() {
     local target="$1"
     local components=()
     case "${target}" in
-        backend|lite|frontend|docs|blackwell) components=("${target}") ;;
+        backend|lite|frontend|docs) components=("${target}") ;;
         all|auto) components=(backend lite frontend docs) ;;
         *) return 0 ;;
     esac
@@ -546,8 +542,8 @@ build_tag_args() {
     printf '%s\n' "${args[@]}"
 }
 
-# The single-arch LEG tag for a capability-bearing component (backend, lite,
-# blackwell): repo:vX.Y.Z-<cap>-<arch>. Never carries :latest — :latest only
+# The single-arch LEG tag for a capability-bearing component (backend, lite):
+# repo:vX.Y.Z-<cap>-<arch>. Never carries :latest — :latest only
 # ever moves on the ASSEMBLED INDEX (assemble_capability_index below), so it is
 # always a multi-platform manifest, never accidentally a single-arch one.
 build_leg_tag() {
@@ -650,8 +646,8 @@ build_announce() {
     return 0
 }
 
-# Build one architecture LEG of a capability-bearing component (backend, lite,
-# blackwell) and tag it repo:vX.Y.Z-<cap>-<arch>. Returns the leg tag on stdout
+# Build one architecture LEG of a capability-bearing component (backend, lite)
+# and tag it repo:vX.Y.Z-<cap>-<arch>. Returns the leg tag on stdout
 # so callers can collect legs for assemble_capability_index. `local` mode
 # --loads instead of --pushes, so imagetools (which reads from the registry)
 # has nothing to assemble from — callers must skip assembly in that mode,
@@ -695,45 +691,6 @@ build_one_leg() {
     ) >&2 || return 1
 
     echo "${leg_tag}"
-}
-
-# Function to build and push Blackwell backend image.
-# Uses Dockerfile.blackwell with SM_121+ compatibility patches for DGX Spark / GB10 /
-# RTX 50-series. ⚠️ Blackwell is a GPU GENERATION (compute capability sm_120/sm_121),
-# NOT a host architecture — B200/GB200 are x86_64, GB10/DGX-Spark and RTX 50-series
-# laptops/desktops are the arm64/amd64 split respectively. This repo only ships the
-# arm64 leg (DGX Spark); an amd64 Blackwell leg is out of scope here (see backend/
-# scripts/blackwell_patches.py, which gates on compute capability, never on arch).
-# Built ONLY on request — never by `all`/`auto` — and never scanned by that path either.
-build_backend_blackwell() {
-    local component="blackwell"
-    build_announce "Building Blackwell backend image" "${component}" || return 0
-
-    local platform
-    platform="$(build_platforms "${component}")"
-
-    local identity_args
-    mapfile -t identity_args < <(build_backend_identity_args; build_identity_labels)
-
-    cd backend
-
-    docker buildx build \
-        --platform "${platform}" \
-        --file Dockerfile.blackwell \
-        "${identity_args[@]}" \
-        --tag "${REPO_BACKEND}:blackwell" \
-        --tag "${REPO_BACKEND}:${VERSION_FULL}-blackwell-${platform#linux/}" \
-        ${CACHE_FLAG} \
-        "$(build_output_flag)" \
-        .
-
-    cd ..
-
-    BUILT_COMPONENTS+=("${component}")
-    print_success "Blackwell backend image built (${BUILD_MODE} mode)"
-    print_info "Tags:"
-    print_info "  - ${REPO_BACKEND}:blackwell"
-    print_info "  - ${REPO_BACKEND}:${VERSION_FULL}-blackwell-${platform#linux/}"
 }
 
 # Function to build and push the full/CUDA backend (no scan - scan runs separately).
@@ -854,7 +811,7 @@ build_docs() {
 }
 
 # Sign what push mode just published, by registry digest (never by tag), once per distinct
-# digest. blackwell publishes only a mutable :blackwell tag plus a leg tag, no :vX.Y.Z index.
+# digest.
 # Args: the built component names. Exits 1 if any signature could not be made: the images are
 # already on the registry at that point, so say so.
 sign_pushed_images() {
@@ -869,7 +826,6 @@ sign_pushed_images() {
             lite) repo="${REPO_BACKEND_LITE}" ;;
             frontend) repo="${REPO_FRONTEND}" ;;
             docs) repo="${REPO_DOCS}" ;;
-            blackwell) tags+=("${REPO_BACKEND}:blackwell"); continue ;;
             *) continue ;;
         esac
         tags+=("${repo}:${VERSION_FULL}")
@@ -1265,7 +1221,7 @@ main() {
     # local mode pushes nothing; dev-<sha> throwaway tags are never signed. The release flow does
     # not come through here (it builds in local mode and signs in 80-publish.sh).
     SIGN_PUSHED_IMAGES=false
-    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|blackwell|all|auto)$ ]] \
+    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|all|auto)$ ]] \
         && [[ ! "${SEMVER}" =~ ^dev- ]]; then
         SIGN_PUSHED_IMAGES=true
         IMGSIGN_DRY_RUN="${DRY_RUN}"
@@ -1314,12 +1270,6 @@ main() {
             print_info "Building docs only..."
             build_docs
             BUILT_COMPONENTS+=("docs")
-            ;;
-        blackwell)
-            # build_backend_blackwell appends to BUILT_COMPONENTS itself and is
-            # NEVER reached from all/auto — built and scanned only on request.
-            print_info "Building Blackwell backend only (arm64, GPU-generation-gated)..."
-            build_backend_blackwell
             ;;
         all)
             print_info "Building backend, lite, frontend, and docs..."

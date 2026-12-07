@@ -63,7 +63,7 @@ services:
   migrate:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
     # Keeps `build:` (identical to backend's): test_compose_migrate_service.py requires migrate to
-    # track backend's image/build/pull_policy in every overlay chain (blackwell, pki-dev). W5 drops
+    # track backend's image/build/pull_policy in every overlay chain (gpu, pki-dev). W5 drops
     # the other twelve builders.
     build:
       <<: *backend-build
@@ -102,7 +102,6 @@ services:
       # into an opaque Docker volume instead of the host path this repo documents. This
       # line pins dev back to its existing, already-durable behavior.
       - ./backend/data:/app/data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
     # `--reload-dir app` is NOT a tuning knob — it is the other half of the venv exclusion
     # above. `./backend:/app` puts the ENTIRE backend tree under the watcher, and a bare
     # `--reload` watches all of it, so editing a TEST file restarts the API. Observed live:
@@ -176,9 +175,6 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
 
   celery-download-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
@@ -189,7 +185,6 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
 
   celery-cpu-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
@@ -212,7 +207,6 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
 
   celery-cloud-asr-worker:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
@@ -240,7 +234,6 @@ services:
     volumes:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
 
   celery-beat:
     image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
@@ -311,38 +304,4 @@ services:
       - ./backend:/app  # Mount source code for development
       - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
-      - pipeline_scratch:/scratch/opentranscribe
-
-  # GPU Split Workers - Development build (only active with COMPOSE_PROFILES=gpu-split)
-  # Base provides command/env/healthcheck via the gpu-split profile; these blocks
-  # only supply the local image/build/volumes (mirrors celery-worker-gpu-scaled).
-  celery-worker-gpu-transcribe:
-    image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
-    environment:
-      <<: *dev-environment
-    volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
-      - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
-      - pipeline_scratch:/scratch/opentranscribe
-
-  celery-worker-gpu-diarize:
-    image: opentranscribe-backend:${OT_DEV_IMAGE_TAG:-latest}
-    pull_policy: never  # built once by the `backend` service (W5)
-    environment:
-      <<: *dev-environment
-    volumes:
-      - ./backend:/app  # Mount source code for development
-      - /app/venv  # Exclude host backend/venv/ — see the `backend` service above for why
-      - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
-      - ${MODEL_CACHE_DIR:-./models}/torch:/home/appuser/.cache/torch
-      - ${MODEL_CACHE_DIR:-./models}/nltk_data:/home/appuser/.cache/nltk_data
-      - ${MODEL_CACHE_DIR:-./models}/sentence-transformers:/home/appuser/.cache/sentence-transformers
       - pipeline_scratch:/scratch/opentranscribe

@@ -19,7 +19,6 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.roles import ROLE_USER
-from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
 from app.services import system_settings_service
@@ -201,102 +200,6 @@ def start_media_duration_backfill(
 
     result = media_duration_backfill.delay(user_id=None, dry_run=dry_run)
     return {"status": "started", "task_id": str(result.id), "dry_run": dry_run}
-
-
-# ---------------------------------------------------------------------------
-# Embedding Consistency (Self-Healing) Endpoints
-# ---------------------------------------------------------------------------
-
-
-@router.get("/embedding-consistency/status")
-def get_embedding_consistency_status(
-    current_user: User = Depends(get_current_admin_user),
-) -> dict:
-    """Get embedding consistency check status and last run results."""
-    from app.tasks.speaker_embedding_consistency import get_embedding_consistency_status
-
-    return get_embedding_consistency_status()
-
-
-@router.get("/embedding-consistency/counts")
-def get_embedding_consistency_counts(
-    current_user: User = Depends(get_current_admin_user),
-) -> dict:
-    """Quick dry-run count of speakers missing from OpenSearch indices."""
-    from app.tasks.speaker_embedding_consistency import get_embedding_consistency_counts
-
-    return get_embedding_consistency_counts()
-
-
-@router.post("/embedding-consistency/repair")
-def start_embedding_consistency_repair(
-    ctx: RequestContext = Depends(get_current_context),
-    current_user: User = Depends(get_current_admin_user),
-) -> dict:
-    """Start an embedding consistency repair task."""
-    ctx.bypass.require_deployment_scope("Repairing speaker embeddings")
-    from app.tasks.speaker_embedding_consistency import get_embedding_consistency_status
-    from app.tasks.speaker_embedding_consistency import speaker_embedding_consistency_check_task
-
-    status_info = get_embedding_consistency_status()
-    if status_info.get("running"):
-        return {"status": "already_running"}
-
-    result = speaker_embedding_consistency_check_task.apply_async(
-        kwargs={"manual": True, "user_id": current_user.id},
-    )
-    return {"status": "started", "task_id": str(result.id)}
-
-
-# ---------------------------------------------------------------------------
-# GPU VRAM Profiling Endpoints
-# ---------------------------------------------------------------------------
-
-
-@router.get("/gpu-profiles")
-def get_gpu_profiles(
-    current_user: User = Depends(get_current_admin_user),
-    limit: int = Query(default=20, ge=1, le=100),
-) -> list[dict]:
-    """Return recent GPU VRAM profiles from Redis."""
-    import json
-
-    from app.core.redis import get_request_redis
-
-    try:
-        r = get_request_redis()
-        task_ids = r.lrange("gpu:profile:history", 0, limit - 1)
-        if not task_ids:
-            return []
-
-        profiles = []
-        for tid in task_ids:
-            tid_str = tid if isinstance(tid, str) else tid.decode()
-            data = r.get(f"gpu:profile:{tid_str}")
-            if data:
-                raw = data if isinstance(data, str) else data.decode()
-                profiles.append(json.loads(raw))
-        return profiles
-    except (HTTPException, DomainError):
-        # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
-        # anything it catches into a 500, which would report a deliberate 401/403/404/422
-        # raised inside this block as an internal server error (issue #431).
-        raise
-    except Exception as e:
-        logger.exception("Failed to read GPU profiles from Redis")
-        raise HTTPException(status_code=500, detail="Failed to read GPU profiles.") from e
-
-
-@router.post("/embedding-consistency/stop")
-def stop_embedding_consistency_repair(
-    ctx: RequestContext = Depends(get_current_context),
-    current_user: User = Depends(get_current_admin_user),
-) -> dict:
-    """Cancel a running embedding consistency repair."""
-    ctx.bypass.require_deployment_scope("Stopping the speaker embedding repair")
-    from app.tasks.speaker_embedding_consistency import stop_consistency_repair
-
-    return stop_consistency_repair()
 
 
 @router.post("/profile-embeddings/repair")

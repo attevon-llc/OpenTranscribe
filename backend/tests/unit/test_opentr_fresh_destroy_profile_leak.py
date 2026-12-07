@@ -57,8 +57,7 @@ def test_fresh_destroy_down_call_enables_every_profile() -> None:
         "fresh_destroy()'s 'docker compose $chain down' call does not set "
         "COMPOSE_PROFILES=\"*\" -- 'docker compose down' only tears down services "
         "whose profile is ACTIVE for the invocation, so any profiles:-gated service "
-        "(celery-worker-gpu-scaled, celery-worker-gpu-diarize, celery-worker-gpu-"
-        "transcribe, keycloak's 'pki' profile, llm-test's 'ollama' profile) started "
+        "(celery-worker-gpu-scaled, keycloak's 'pki' profile, llm-test's 'ollama' profile) started "
         "under a --fresh deployment survives 'fresh-destroy' with its named volumes "
         "intact -- reproduced live with celery-worker-gpu-scaled (issue #711 follow-up)"
     )

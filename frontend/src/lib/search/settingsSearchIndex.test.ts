@@ -8,8 +8,8 @@ import {
 const dict: Record<string, string> = {
   // engine-settings namespace
   'settings.engineSettings.title': 'Speaker Engine',
-  'settings.engineSettings.diarizerBackend': 'Diarizer backend',
-  'settings.engineSettings.diarizerBackendHelp': 'Choose the diarization engine to use',
+  'settings.engineSettings.families': 'Engine families',
+  'settings.engineSettings.familiesHelp': 'Choose which engine families this server may use',
   'settings.engineSettings.save': 'Save', // chrome — excluded
   'settings.engineSettings.saveFailed': 'Save failed', // chrome — excluded
   'settings.engineSettings.toast.saved': 'Saved!', // toast — excluded
@@ -49,10 +49,10 @@ describe('buildSettingsSearchItems', () => {
     // `toBeTruthy()` on a `.find()` proved the row existed but nothing about it — a row
     // indexed under the wrong section is unreachable from the search results, which is the
     // failure this test is named for. Assert the row's identity.
-    expect(items.find((i) => i.label === 'Diarizer backend')).toMatchObject({
+    expect(items.find((i) => i.label === 'Engine families')).toMatchObject({
       sectionId: 'engine-settings',
       sectionLabel: 'Speaker Engine',
-      anchorText: 'Diarizer backend',
+      anchorText: 'Engine families',
       isSectionTitle: false,
     });
     expect(items.find((i) => i.label === 'LDAP server URL')).toMatchObject({
@@ -81,7 +81,7 @@ describe('buildSettingsSearchItems', () => {
     // exclusions AND that there is something to exclude from.
     const settingLabels = items.filter((i) => !i.isSectionTitle).map((i) => i.label);
     expect(settingLabels).toEqual([
-      'Diarizer backend',
+      'Engine families',
       'Minimum speakers',
       'LDAP server URL',
       'Personal information',
@@ -89,10 +89,12 @@ describe('buildSettingsSearchItems', () => {
   });
 
   it('folds Help text into its base setting as keywords, not a separate row', () => {
-    const rows = items.filter((i) => i.label === 'Choose the diarization engine to use');
+    const rows = items.filter(
+      (i) => i.label === 'Choose which engine families this server may use'
+    );
     expect(rows.length).toBe(0);
-    const backend = items.find((i) => i.label === 'Diarizer backend');
-    expect(backend?.keywords).toContain('Choose the diarization engine to use');
+    const backend = items.find((i) => i.label === 'Engine families');
+    expect(backend?.keywords).toContain('Choose which engine families this server may use');
   });
 
   it('includes enumerated option labels sourced from the key tree', () => {
@@ -120,12 +122,12 @@ describe('createSettingsFuzzyIndex', () => {
   const index = createSettingsFuzzyIndex(items);
 
   it('finds a setting and points at the right section', () => {
-    const results = index.search('diarizer backend');
+    const results = index.search('engine families');
     expect(results[0].item.sectionId).toBe('engine-settings');
   });
 
   it('finds a setting via its help text (keywords)', () => {
-    const results = index.search('diarization engine');
+    const results = index.search('which engine families');
     expect(results.map((r) => r.item.sectionId)).toContain('engine-settings');
   });
 

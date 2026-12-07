@@ -235,12 +235,6 @@ def test_no_shipped_overlay_hardcodes_an_image_tag():
                 continue
             if "${OT_IMAGE_TAG" in stripped:
                 continue
-            # `:blackwell` is a deliberate, permanently-floating tag (never part of
-            # the vX.Y.Z release scheme — see opentranscribe.sh's
-            # pin_diar_native_image_for_blackwell docstring), not a regression of
-            # this kind.
-            if ":blackwell" in stripped or ":${OT_BLACKWELL_IMAGE_TAG" in stripped:
-                continue
             offenders.setdefault(compose_file.name, []).append(stripped)
 
     assert not offenders, (

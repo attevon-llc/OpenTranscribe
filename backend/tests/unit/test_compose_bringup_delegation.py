@@ -13,7 +13,7 @@ Both own compose-file selection for their side. A script that hand-builds
 and this repo has now shipped that bug twice:
 
 * the release rehearsals hardcoded ``-f docker-compose.yml -f docker-compose.prod.yml
-  [-f docker-compose.gpu.yml]``, so ``get_compose_files()`` — GPU vs Blackwell vs CPU-only,
+  [-f docker-compose.gpu.yml]``, so ``get_compose_files()`` — GPU vs CPU-only,
   nginx, backup — was dead code at rehearsal time
   (``scripts/release-tests/REHEARSAL_ALIGNMENT_PLAN.md``);
 * ``run-auth-e2e.sh`` started the LDAP and Keycloak IdPs with a bare
@@ -53,8 +53,7 @@ DELEGATING_SCRIPTS = {
 #
 # Deliberately short. Several scripts DO assemble a chain — validate-deployments.sh (whose whole
 # job is enumerating compose permutations and running `config -q` on each; it starts nothing),
-# run-diarization-gpu-tests.sh (a dedicated test image in its OWN `-p` project, isolated from the
-# dev stack by design), and the offline package's own opentr-offline.sh / uninstall-offline-package.sh
+# and the offline package's own opentr-offline.sh / uninstall-offline-package.sh
 # (which ARE the front end for a deployment that ships neither opentr.sh nor opentranscribe.sh).
 # None of them appear here because none names a compose file inline — they build the chain from a
 # variable — so the detector does not fire on them and an entry would be immediately stale.

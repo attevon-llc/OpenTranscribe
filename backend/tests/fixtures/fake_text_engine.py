@@ -29,6 +29,7 @@ from collections.abc import Callable
 from collections.abc import Iterator
 from dataclasses import dataclass
 from dataclasses import field
+from pathlib import Path
 
 import pytest
 
@@ -69,6 +70,49 @@ def scripted_sentences(text: str) -> list[tuple[int, int]]:
         if match is not None:
             start = match.end()
     return spans
+
+
+#: The lists the engine embeds (NLTK's corpus files, committed with the engine): the fake serves
+#: the real lists, so the callers' tests see the words the real engine returns.
+STOPWORD_DIR = (
+    Path(__file__).resolve().parents[3]
+    / "engine/crates/ot-engine-text/src/native/lexical/stopwords"
+)
+
+
+def real_stopwords(language: str) -> list[str]:
+    """NLTK's list of ``language`` as the engine embeds it, in its order (blank lines dropped)."""
+    lines = (STOPWORD_DIR / f"{language}.txt").read_text(encoding="utf-8").splitlines()
+    return [line for line in lines if line.strip()]
+
+
+#: Suffixes the stand-in stemmer strips, longest first, per Snowball language.
+_SCRIPTED_SUFFIXES = {
+    "english": ("ing", "al", "es", "ed", "s"),
+    "spanish": ("ando", "amos", "ar", "o", "s"),
+    "arabic": ("ات", "ون", "ة"),
+}
+
+
+def scripted_stem(language: str, word: str) -> str:
+    """A stand-in stemmer: lowercase, then drop one suffix of the language's short list.
+
+    The real Snowball stems are the engine's Rust goldens' job; this keeps what the callers'
+    tests need: a stem is lowercase, shorter than its word, and depends on the language.
+    """
+    word = word.lower()
+    for suffix in _SCRIPTED_SUFFIXES.get(language, ("s",)):
+        if word.endswith(suffix) and len(word) > len(suffix) + 2:
+            return word[: -len(suffix)]
+    return word
+
+
+_WORD_TOKEN = re.compile(r"n't|'\w+|\w+(?:[.,]\w+)*|[^\w\s]")
+
+
+def scripted_word_tokens(text: str) -> list[str]:
+    """A stand-in tokenizer: words, clitics and single punctuation marks."""
+    return _WORD_TOKEN.findall(text)
 
 
 def scripted_pii(text: str) -> list[Row]:
@@ -130,6 +174,7 @@ class FakeTextEngine:
             "jobs.asr",
             "jobs.diarize",
             "jobs.assembly",
+            "text.lexical",
         }
     )
     models: set[str] = field(
@@ -146,6 +191,13 @@ class FakeTextEngine:
     sentences_requests: list[tuple[pb.SentencesRequest, float]] = field(default_factory=list)
     rerank_requests: list[tuple[pb.RerankRequest, float]] = field(default_factory=list)
     job_requests: list[tuple[pb.SubmitRequest, float]] = field(default_factory=list)
+
+    stemmer: Callable[[str, str], str] = scripted_stem
+    stopword_lists: Callable[[str], list[str]] = real_stopwords
+    tokenizer: Callable[[str], list[str]] = scripted_word_tokens
+    stem_requests: list[tuple[pb.StemRequest, float]] = field(default_factory=list)
+    stopwords_requests: list[tuple[pb.StopwordsRequest, float]] = field(default_factory=list)
+    word_tokens_requests: list[tuple[pb.WordTokensRequest, float]] = field(default_factory=list)
 
     def _maybe_fail(self, rpc: str) -> None:
         if rpc in self.failures:
@@ -223,6 +275,28 @@ class FakeTextEngine:
 
     def cancel(self, job_id: str) -> bool:
         return False
+
+    def stem(self, request: pb.StemRequest, *, timeout_s: float) -> pb.StemResponse:
+        self.stem_requests.append((request, timeout_s))
+        return pb.StemResponse(
+            lexical_revision="fake-lexical",
+            stems=[self.stemmer(request.language, w) for w in request.words],
+        )
+
+    def stopwords(self, request: pb.StopwordsRequest, *, timeout_s: float) -> pb.StopwordsResponse:
+        self.stopwords_requests.append((request, timeout_s))
+        return pb.StopwordsResponse(
+            lexical_revision="fake-lexical", words=self.stopword_lists(request.language)
+        )
+
+    def word_tokens(
+        self, request: pb.WordTokensRequest, *, timeout_s: float
+    ) -> pb.WordTokensResponse:
+        self.word_tokens_requests.append((request, timeout_s))
+        return pb.WordTokensResponse(
+            lexical_revision="fake-lexical",
+            items=[pb.TextWords(words=self.tokenizer(t)) for t in request.texts],
+        )
 
     @property
     def pii_texts(self) -> list[str]:

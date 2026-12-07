@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Diarization-boundary smoothing benchmark harness (issue #193).
 
-Runs IN the backend container (GPU stage is needed only once per file/model — the
-expensive ``run_gpu_stage`` output is cached to ``*.rawinfer.json`` so re-runs are
-CPU-only). For each (file, model) it produces speaker-assigned segments via
-``Engine.run_cpu_finalize``, then evaluates boundary smoothing OFF vs ON with
+Runs IN the backend container over CACHED raw inference results (``*.rawinfer.json``, one
+per file/model). The in-process GPU stage that used to capture them is gone (the engine is
+the only model runtime) and no engine capture tool exists yet, so a cache miss is refused.
+For each (file, model) it produces speaker-assigned segments via
+``scripts/boundary_replay.py``, then evaluates boundary smoothing OFF vs ON with
 :func:`app.utils.segment_postprocess.finalize_segments`.
 
 The headline metric is WSER (word-speaker error rate, alignment-free — words/timings
@@ -15,8 +16,8 @@ tells us whether smoothing is a real win.
 Flow per (file, model):
 
     cache = <cache_dir>/<fileid>__<model>.rawinfer.json
-    if not cache: raw = Engine.run_preprocess -> run_gpu_stage; write raw.serialize()
-    assigned = Engine(cfg).run_cpu_finalize(RawInferenceResult.deserialize(cache)).segments
+    if not cache: refuse (no capture path)
+    assigned = replay_assigned(cache)
     off = finalize_segments(deepcopy(assigned), BoundarySmoothingConfig(enabled=False))
     on  = finalize_segments(deepcopy(assigned), BoundarySmoothingConfig(enabled=True, ...))
 
@@ -169,48 +170,32 @@ def build_or_load_rawinfer(
     max_speakers: int,
     cache_dir: Path,
 ) -> dict[str, Any]:
-    """Return the serialized RawInferenceResult dict, building+caching it on a miss.
+    """Return the cached raw inference dict.
 
-    Cache hits make the whole benchmark CPU-only (the frozen GPU output is replayed
-    through ``run_cpu_finalize``).
+    The whole benchmark is CPU-only: the frozen inference output is replayed through
+    ``replay_assigned``.
+
+    Raises:
+        SystemExit: no cached result for this file and model (there is no capture path).
     """
-    from app.transcription.engine.config import EngineConfig
-    from app.transcription.engine.engine import Engine
-    from app.transcription.engine.job import JobSpec
-
     cache = _cache_path(cache_dir, file_id, model)
-    if cache.exists():
-        log(f"  cache HIT  {cache.name}")
-        cached: dict[str, Any] = json.loads(cache.read_text())
-        return cached
-
-    log(f"  cache MISS {cache.name} — running GPU stage for {file_id} ({model})")
-    cfg = EngineConfig.from_environment(
-        model_name=model,
-        source_language=source_language,
-        min_speakers=min_speakers,
-        max_speakers=max_speakers,
-    )
-    engine = Engine(cfg)
-    spec = JobSpec(audio_path=audio_path, task_id=f"bench-{file_id}-{model}")
-    pre = engine.run_preprocess(spec)
-    raw = engine.run_gpu_stage(pre)
-    payload = raw.serialize()
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps(payload))
-    log(f"  cached     {cache.name}")
-    return payload
+    if not cache.exists():
+        raise SystemExit(
+            f"no cached raw inference result {cache} for {file_id} ({model}, audio "
+            f"{audio_path}, language {source_language}, speakers {min_speakers}-{max_speakers}): "
+            "the in-process GPU stage that captured it is gone; supply an engine-captured "
+            "raw inference result"
+        )
+    log(f"  cache HIT  {cache.name}")
+    cached: dict[str, Any] = json.loads(cache.read_text())
+    return cached
 
 
 def finalize_from_cache(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """Replay a cached RawInferenceResult through CPU finalize -> assigned segments."""
-    from app.transcription.engine.config import EngineConfig
-    from app.transcription.engine.engine import Engine
-    from app.transcription.engine.job import RawInferenceResult
+    """Replay a cached raw inference result into assigned segments."""
+    from scripts.boundary_replay import replay_assigned
 
-    raw = RawInferenceResult.deserialize(payload)
-    cfg = EngineConfig.from_snapshot(raw.config_snapshot)
-    return Engine(cfg).run_cpu_finalize(raw).segments
+    return replay_assigned(payload)
 
 
 def _build_assigned(
@@ -297,13 +282,13 @@ def score_variant(
     from app.utils.diarization_metrics import boundary_prf
     from app.utils.diarization_metrics import count_bleed_islands
     from app.utils.diarization_metrics import cpwer
-    from app.utils.diarization_metrics import der
     from app.utils.diarization_metrics import flatten_words
     from app.utils.diarization_metrics import island_histogram
     from app.utils.diarization_metrics import map_hyp_to_ref
     from app.utils.diarization_metrics import speaker_count_match
     from app.utils.diarization_metrics import words_to_rttm
     from app.utils.diarization_metrics import wser
+    from scripts.der_metric import der
 
     hyp_words = flatten_words(segments)
     ref_words, err = _ref_words_for(hyp_words, reference)

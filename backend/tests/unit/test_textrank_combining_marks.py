@@ -18,8 +18,12 @@ characters, would also run to completion without an exception.
 
 from __future__ import annotations
 
+import pytest
+
 from app.services.ingest_artifacts.textrank import _TOKEN_RE
 from app.services.ingest_artifacts.textrank import tokenize
+
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
 
 #: Real Thai words, each containing at least one combining mark (verified via
 #: ``unicodedata.category``): กำลัง (currently/progressive marker, contains Mn ั),

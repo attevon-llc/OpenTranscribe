@@ -19,6 +19,7 @@ https://grpc.io/docs/guides/keepalive/.
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import os
@@ -48,6 +49,7 @@ from app.engine_client.errors import error_from_rpc
 from app.engine_client.http_auth import AUTH_FILE_ENV
 from app.engine_client.http_auth import EngineSecretError
 from app.engine_client.http_auth import engine_auth_headers
+from app.engine_client.location import engine_base_url
 from app.engine_client.mapping import ResultAssembler
 
 logger = logging.getLogger(__name__)
@@ -98,8 +100,8 @@ def engine_registered() -> bool:
 
 
 def engine_target() -> str:
-    """``host:port`` of the engine's gRPC listener (same host as the sidecar URL)."""
-    return grpc_target(env_str("DIAR_NATIVE_URL", "http://ot-engine:8710"))
+    """``host:port`` of the engine's gRPC listener (the host of ``OT_ENGINE_URL``)."""
+    return grpc_target(engine_base_url())
 
 
 class SubmitStream:
@@ -269,6 +271,36 @@ class EngineClient:
             raise error_from_rpc(exc) from exc
         return reply
 
+    def cluster(
+        self, requests: Iterator[pb.ClusterRequest], *, timeout_s: float
+    ) -> pb.ClusterResponse:
+        """One ``Embed.Cluster`` call: stamps the first chunk's options, then streams every chunk.
+
+        Args:
+            requests: Built by ``engine_client.cluster``; the first chunk carries the options.
+            timeout_s: The call's gRPC deadline.
+
+        Raises:
+            EngineFeatureMissingError: The engine does not serve ``speakers.cluster``; nothing
+                was sent.
+            EngineError: The call failed (typed by its status, with the engine's retry delay).
+        """
+        first = next(requests)
+        try:
+            stamp_required_features(first.options, self.capacity())
+        except FeatureNotAdvertisedError as exc:
+            raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
+        stub = engine_pb2_grpc.EmbedServiceStub(self._open())
+        try:
+            reply: pb.ClusterResponse = stub.Cluster(
+                itertools.chain([first], requests), timeout=timeout_s, metadata=self._metadata()
+            )
+        except grpc.RpcError as exc:
+            # A failed call may mean a restarted engine of another build: check it again.
+            self.invalidate()
+            raise error_from_rpc(exc) from exc
+        return reply
+
     def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyResponse:
         """One ``Text.Classify`` call, after the contract and feature check (see ``embed``)."""
         stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
@@ -293,9 +325,37 @@ class EngineClient:
         reply: pb.SentencesResponse = self._unary(stub.Sentences, request, timeout_s)
         return reply
 
+    def stem(self, request: pb.StemRequest, *, timeout_s: float) -> pb.StemResponse:
+        """One ``Text.Stem`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.StemResponse = self._unary(stub.Stem, request, timeout_s)
+        return reply
+
+    def stopwords(self, request: pb.StopwordsRequest, *, timeout_s: float) -> pb.StopwordsResponse:
+        """One ``Text.Stopwords`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.StopwordsResponse = self._unary(stub.Stopwords, request, timeout_s)
+        return reply
+
+    def word_tokens(
+        self, request: pb.WordTokensRequest, *, timeout_s: float
+    ) -> pb.WordTokensResponse:
+        """One ``Text.WordTokens`` call, after the contract and feature check (see ``embed``)."""
+        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
+        reply: pb.WordTokensResponse = self._unary(stub.WordTokens, request, timeout_s)
+        return reply
+
     def _stamped(
         self,
-        request: pb.ClassifyRequest | pb.DetectPiiRequest | pb.RerankRequest | pb.SentencesRequest,
+        request: (
+            pb.ClassifyRequest
+            | pb.DetectPiiRequest
+            | pb.RerankRequest
+            | pb.SentencesRequest
+            | pb.StemRequest
+            | pb.StopwordsRequest
+            | pb.WordTokensRequest
+        ),
     ) -> grpc.Channel:
         """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
         try:

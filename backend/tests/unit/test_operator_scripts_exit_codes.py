@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import MagicMock
-from unittest.mock import patch
 
 import pytest
 
@@ -70,56 +69,3 @@ def test_retry_youtube_exits_nonzero_when_reset_is_refused(
     monkeypatch.setattr(mod, "sessionmaker", MagicMock(return_value=lambda: session))
     monkeypatch.setattr(mod, "reset_file_for_retry", lambda *a, **k: False)
     assert mod.main() == 1
-
-
-def _migration_patches(files: list[MagicMock], prepare: MagicMock):
-    session = MagicMock()
-    session.query.return_value.filter.return_value.limit.return_value.all.return_value = files
-    return (
-        patch("sqlalchemy.create_engine", MagicMock()),
-        patch("sqlalchemy.orm.sessionmaker", MagicMock(return_value=lambda: session)),
-        patch("app.tasks.migration_pipeline.prepare_file", prepare),
-        patch("app.services.speaker_embedding_service.get_cached_embedding_service", MagicMock()),
-        patch("app.services.speaker_analysis_models.MultiModelRunner", MagicMock()),
-        patch("app.services.speaker_analysis_models.EmbeddingModelAdapter", MagicMock()),
-    )
-
-
-def _run_migration_benchmark(
-    monkeypatch: pytest.MonkeyPatch, files: list[MagicMock], prepare: MagicMock
-) -> int | None:
-    from contextlib import ExitStack
-
-    mod = _load("benchmark_migration")
-    monkeypatch.setattr(sys, "argv", ["benchmark_migration.py"])
-    with ExitStack() as stack:
-        for p in _migration_patches(files, prepare):
-            stack.enter_context(p)
-        code: int | None = mod.main()
-    return code
-
-
-def test_benchmark_migration_exits_nonzero_when_no_files(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert _run_migration_benchmark(monkeypatch, [], MagicMock()) == 1
-
-
-def test_benchmark_migration_exits_nonzero_when_every_file_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    file = _error_file()
-    file.file_size = 1024 * 1024
-    prepare = MagicMock(side_effect=RuntimeError("boom"))
-    assert _run_migration_benchmark(monkeypatch, [file], prepare) == 1
-
-
-def test_measure_dataset_boundaries_surfaces_missing_metrics_package() -> None:
-    mod = _load("measure_dataset_boundaries")
-    with patch.object(mod, "der", side_effect=ImportError("pyannote.metrics")):
-        with pytest.raises(ImportError):
-            mod._der_or_none([], [])
-
-
-def test_measure_dataset_boundaries_records_none_for_undefined_der() -> None:
-    mod = _load("measure_dataset_boundaries")
-    with patch.object(mod, "der", side_effect=ValueError("no reference")):
-        assert mod._der_or_none([], []) is None

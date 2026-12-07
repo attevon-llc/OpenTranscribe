@@ -13,7 +13,7 @@ import pytest
 
 from app.services.chat import recurrence
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("fake_text_engine")]
 
 
 # --------------------------------------------------------------------------- #

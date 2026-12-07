@@ -371,11 +371,9 @@ if [[ -z "${OT_TEST_PYTHON:-}" && ! -x "$PY" ]]; then
         else
             echo -e "    ${GREEN}rmdir '$VENV_DIR'${NC}" >&2
         fi
-        echo -e "  then create the real venv (the two-step install is mandatory —" >&2
-        echo -e "  see backend/requirements-nodeps.txt for why):" >&2
+        echo -e "  then create the real venv:" >&2
         echo -e "    ${GREEN}cd '$REPO_ROOT/backend' && python3.11 -m venv venv${NC}" >&2
         echo -e "    ${GREEN}venv/bin/pip install -r requirements.txt${NC}" >&2
-        echo -e "    ${GREEN}venv/bin/pip install --no-deps -r requirements-nodeps.txt${NC}" >&2
         echo -e "    ${GREEN}venv/bin/pip install pre-commit mypy ruff bandit${NC}" >&2
     fi
     # 3 = unmet precondition, the code --throwaway-db documents for "nothing to run with".

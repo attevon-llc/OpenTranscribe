@@ -62,7 +62,7 @@ def hub(mock_hf_hub):
 def test_resolve_plan_matches_the_hubs_files_and_skips_unlisted_ones(hub):
     repo = hub.repos[TINY.repo_id]
 
-    plan = downloader.resolve_plan(TINY, None, endpoint=hub.url)
+    plan = downloader.resolve_plan(TINY, endpoint=hub.url)
 
     wanted = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json"]
     wanted.append("vocabulary.txt")
@@ -77,9 +77,9 @@ def test_resolve_plan_matches_the_hubs_files_and_skips_unlisted_ones(hub):
 
 
 def test_download_produces_a_layout_the_cache_calls_complete(hub):
-    plan = downloader.resolve_plan(TINY, None, endpoint=hub.url)
+    plan = downloader.resolve_plan(TINY, endpoint=hub.url)
 
-    snapshot = downloader.download_blocking(TINY, None, plan.revision, endpoint=hub.url)
+    snapshot = downloader.download_blocking(TINY, plan.revision, endpoint=hub.url)
 
     assert cache.is_complete(TINY.repo_id) is True
     assert (Path(snapshot) / "model.bin").stat().st_size == 2 * 1024 * 1024
@@ -89,29 +89,24 @@ def test_download_produces_a_layout_the_cache_calls_complete(hub):
 
 
 def test_a_download_pinned_to_a_commit_still_points_refs_main_at_it(hub):
-    """faster-whisper resolves an offline model through refs/main, so it must exist."""
-    fw_utils = pytest.importorskip("faster_whisper.utils")
-    plan = downloader.resolve_plan(TINY, None, endpoint=hub.url)
-    snapshot = downloader.download_blocking(TINY, None, plan.revision, endpoint=hub.url)
+    """An offline load resolves a model through refs/main (the huggingface_hub cache layout), so
+    it must exist and name the downloaded snapshot."""
+    plan = downloader.resolve_plan(TINY, endpoint=hub.url)
+    snapshot = downloader.download_blocking(TINY, plan.revision, endpoint=hub.url)
 
     ref = cache.repo_dir(TINY.repo_id) / "refs" / "main"
     assert ref.read_text(encoding="utf-8") == COMMIT
-    requests_before = len(hub.requests)
-    found = fw_utils.download_model(
-        "tiny", local_files_only=True, cache_dir=str(cache.hub_cache_dir())
-    )
-    assert Path(found) == Path(snapshot)
-    assert len(hub.requests) == requests_before
+    assert (cache.repo_dir(TINY.repo_id) / "snapshots" / COMMIT) == Path(snapshot)
 
 
 def test_bytes_on_disk_counts_a_partial_file_while_it_downloads(hub):
     hub.mode = "slow"
-    plan = downloader.resolve_plan(TINY, None, endpoint=hub.url)
+    plan = downloader.resolve_plan(TINY, endpoint=hub.url)
     outcome: list[object] = []
 
     def run() -> None:
         try:
-            outcome.append(downloader.download_blocking(TINY, None, plan.revision, hub.url))
+            outcome.append(downloader.download_blocking(TINY, plan.revision, hub.url))
         except Exception as exc:
             outcome.append(exc)
 
@@ -154,8 +149,8 @@ def test_bytes_on_disk_never_exceeds_the_total(hf_cache):
 
 
 def test_a_second_download_resumes_from_the_incomplete_file(hub):
-    plan = downloader.resolve_plan(TINY, None, endpoint=hub.url)
-    downloader.download_blocking(TINY, None, plan.revision, endpoint=hub.url)
+    plan = downloader.resolve_plan(TINY, endpoint=hub.url)
+    downloader.download_blocking(TINY, plan.revision, endpoint=hub.url)
     repo = hub.repos[TINY.repo_id]
     model_blob = repo.blob_name("model.bin")
     blobs = cache.repo_dir(TINY.repo_id) / "blobs"
@@ -164,7 +159,7 @@ def test_a_second_download_resumes_from_the_incomplete_file(hub):
     (blobs / model_blob).unlink()
     hub.requests.clear()
 
-    downloader.download_blocking(TINY, None, plan.revision, endpoint=hub.url)
+    downloader.download_blocking(TINY, plan.revision, endpoint=hub.url)
 
     assert (blobs / model_blob).read_bytes() == repo.files["model.bin"]
     assert cache.is_complete(TINY.repo_id) is True
@@ -182,8 +177,8 @@ def test_resume_asks_the_hub_only_for_the_missing_bytes(hub):
     The test above shows the final bytes are right, which a full re-download would also
     produce. Resume is only real if the hub is asked for the tail, so this reads the request.
     """
-    plan = downloader.resolve_plan(TINY, None, endpoint=hub.url)
-    downloader.download_blocking(TINY, None, plan.revision, endpoint=hub.url)
+    plan = downloader.resolve_plan(TINY, endpoint=hub.url)
+    downloader.download_blocking(TINY, plan.revision, endpoint=hub.url)
     repo = hub.repos[TINY.repo_id]
     model_blob = repo.blob_name("model.bin")
     blobs = cache.repo_dir(TINY.repo_id) / "blobs"
@@ -192,7 +187,7 @@ def test_resume_asks_the_hub_only_for_the_missing_bytes(hub):
     (blobs / model_blob).unlink()
     hub.requests.clear()
 
-    downloader.download_blocking(TINY, None, plan.revision, endpoint=hub.url)
+    downloader.download_blocking(TINY, plan.revision, endpoint=hub.url)
 
     assert _model_bin_ranges(hub) == [f"bytes={half}-"]
     assert (blobs / model_blob).read_bytes() == repo.files["model.bin"]
@@ -200,10 +195,10 @@ def test_resume_asks_the_hub_only_for_the_missing_bytes(hub):
 
 def test_without_a_partial_file_the_whole_file_is_requested(hub):
     """The control for the test above: no ``.incomplete`` means no ``Range`` header at all."""
-    plan = downloader.resolve_plan(TINY, None, endpoint=hub.url)
+    plan = downloader.resolve_plan(TINY, endpoint=hub.url)
     hub.requests.clear()
 
-    downloader.download_blocking(TINY, None, plan.revision, endpoint=hub.url)
+    downloader.download_blocking(TINY, plan.revision, endpoint=hub.url)
 
     assert _model_bin_ranges(hub) == [None]
 
@@ -216,14 +211,14 @@ def test_hub_failures_are_classified(hub, mode, code):
     hub.mode = mode
 
     with pytest.raises((HfHubHTTPError, LocalEntryNotFoundError)) as caught:
-        downloader.download_blocking(TINY, None, None, endpoint=hub.url)
+        downloader.download_blocking(TINY, endpoint=hub.url)
 
     assert downloader.classify_error(caught.value) == code
 
 
 def test_an_unreachable_hub_is_classified():
     with pytest.raises(LocalEntryNotFoundError) as caught:
-        downloader.download_blocking(TINY, None, None, endpoint=CLOSED_PORT_ENDPOINT)
+        downloader.download_blocking(TINY, endpoint=CLOSED_PORT_ENDPOINT)
 
     assert downloader.classify_error(caught.value) == "hf_unreachable"
 
@@ -234,7 +229,7 @@ def test_offline_mode_is_classified(hub, monkeypatch):
     # monkeypatch restores the flag; the shared client reads it on every request.
     monkeypatch.setattr(constants, "HF_HUB_OFFLINE", True)
     with pytest.raises(LocalEntryNotFoundError) as caught:
-        downloader.download_blocking(TINY, None, None, endpoint=hub.url)
+        downloader.download_blocking(TINY, endpoint=hub.url)
 
     assert downloader.classify_error(caught.value) == "downloads_disabled_offline"
     assert hub.requests == []
@@ -283,19 +278,18 @@ def test_every_code_has_one_fixed_sentence():
         assert "Traceback" not in message
 
 
-def test_the_token_is_sent_as_a_bearer_credential_only_when_given(hub):
-    downloader.resolve_plan(TINY, None, endpoint=hub.url)
-    assert set(hub.authorizations()) == {None}
+def test_a_plan_request_is_anonymous_even_with_a_token_in_the_environment(hub, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hf_ambient_token_value")
 
-    hub.requests.clear()
-    downloader.resolve_plan(TINY, "hf_mock_token_value", endpoint=hub.url)
-    assert set(hub.authorizations()) == {"Bearer hf_mock_token_value"}
+    downloader.resolve_plan(TINY, endpoint=hub.url)
+
+    assert set(hub.authorizations()) == {None}
 
 
 # --- the runner child, as a real process -----------------------------------------------
 
 
-def _run_runner(hub, cache_dir: Path, *args: str, token: str | None = None):
+def _run_runner(hub, cache_dir: Path, *args: str, ambient_token: str | None = None):
     env = {
         "PATH": "/usr/bin:/bin",
         "HOME": str(cache_dir),
@@ -306,8 +300,8 @@ def _run_runner(hub, cache_dir: Path, *args: str, token: str | None = None):
         "HF_HUB_DISABLE_PROGRESS_BARS": "1",
         "HF_HUB_DISABLE_TELEMETRY": "1",
     }
-    if token:
-        env["HF_TOKEN"] = token
+    if ambient_token:
+        env["HF_TOKEN"] = ambient_token
     cmd = [sys.executable, "-m", "app.services.local_models.runner", *args]
     done = subprocess.run(
         cmd, env=env, cwd=BACKEND_DIR, capture_output=True, text=True, timeout=120, check=False
@@ -315,16 +309,18 @@ def _run_runner(hub, cache_dir: Path, *args: str, token: str | None = None):
     return cmd, done
 
 
-def test_the_runner_downloads_and_reports_one_json_line(hub, hf_cache):
-    token = "hf_runner_secret_token"
+def test_the_runner_downloads_anonymously_and_reports_one_json_line(hub, hf_cache):
+    token = "hf_runner_ambient_token"
 
-    cmd, done = _run_runner(hub, hf_cache, "--model", "tiny", "--revision", COMMIT, token=token)
+    cmd, done = _run_runner(
+        hub, hf_cache, "--model", "tiny", "--revision", COMMIT, ambient_token=token
+    )
 
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == {"ok": True}
     assert len(done.stdout.strip().splitlines()) == 1
     assert cache.is_complete(TINY.repo_id) is True
-    assert "Bearer " + token in hub.authorizations()
+    assert set(hub.authorizations()) == {None}
     assert token not in " ".join(cmd)
     assert token not in done.stdout + done.stderr
 
@@ -349,9 +345,11 @@ def test_the_runner_refuses_a_model_outside_the_catalog(hub, hf_cache):
 
 def test_the_runner_reports_a_classified_failure_without_leaking_the_token(hub, hf_cache):
     hub.mode = "401"
-    token = "hf_runner_secret_token"
+    token = "hf_runner_ambient_token"
 
-    _cmd, done = _run_runner(hub, hf_cache, "--model", "tiny", "--revision", COMMIT, token=token)
+    _cmd, done = _run_runner(
+        hub, hf_cache, "--model", "tiny", "--revision", COMMIT, ambient_token=token
+    )
 
     assert done.returncode == 1
     assert json.loads(done.stdout) == {"ok": False, "code": "hf_auth_failed"}
@@ -371,6 +369,6 @@ def test_a_download_without_a_revision_is_pinned_to_the_catalog_commit(hub, monk
     monkeypatch.setattr(huggingface_hub, "snapshot_download", fake_snapshot_download)
     monkeypatch.setattr(downloader, "_point_main_at", lambda *a: None)
 
-    downloader.download_blocking(TINY, None, endpoint=hub.url)
+    downloader.download_blocking(TINY, endpoint=hub.url)
 
     assert seen == [TINY.revision]

@@ -41,7 +41,7 @@ def test_allowed_cloud_transcription_is_unchanged():
     assert _errors(_plan("cloud_speakers", "provider", asr_provider_allowed=True)) == set()
 
 
-@pytest.mark.parametrize("asr", ["local_gpu", "local_cpu"])
+@pytest.mark.parametrize("asr", ["local_gpu", "fast_model"])
 def test_local_transcription_is_never_blocked_by_the_flag(asr):
     assert _errors(_plan(asr, "provider", asr_provider_allowed=False)) == set()
 

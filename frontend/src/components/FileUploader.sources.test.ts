@@ -3,7 +3,7 @@
  *
  * The speaker range and model a user enters must reach the server on the URL tab and for an
  * in-wizard recording, not only for a picked file; and a step that collects a value the server
- * will throw away (speaker detection off, or the Fast CPU model) must not be offered. Payloads
+ * will throw away (speaker detection off) must not be offered. Payloads
  * are asserted where they leave the component: the `/files/process-url` POST body and the
  * arguments handed to the upload queue.
  *
@@ -144,15 +144,17 @@ describe('URL import carries the per-file choices (#1201)', () => {
     });
   });
 
-  it('sends the Fast model, and no speaker range that model would discard', async () => {
+  it('sends the Fast model with the speaker range, which the engine applies to it', async () => {
     remember({ minSpeakers: 3, maxSpeakers: 5, selectedWhisperModel: 'base' });
     const { container } = render(FileUploader);
     await importUrl(container);
 
     await waitFor(() => expect(processUrlBody()).toBeDefined());
-    expect(processUrlBody().whisper_model).toBe('base');
-    expect(processUrlBody().min_speakers).toBeUndefined();
-    expect(processUrlBody().max_speakers).toBeUndefined();
+    expect(processUrlBody()).toMatchObject({
+      whisper_model: 'base',
+      min_speakers: 3,
+      max_speakers: 5,
+    });
   });
 });
 
@@ -188,12 +190,11 @@ describe('the Speakers step is offered only when it can apply (#1201)', () => {
     expect(stepLabels(container)).toContain('uploader.stepModel');
   });
 
-  it('is absent once the Fast model is chosen, and a stale range is neither validated nor sent', async () => {
-    // 6 > 2 would disable Submit if the hidden step's range were still validated.
-    remember({ minSpeakers: 6, maxSpeakers: 2, selectedWhisperModel: 'base' });
+  it('stays present once the Fast model is chosen, because the engine applies the range to it', async () => {
+    remember({ minSpeakers: 2, maxSpeakers: 6, selectedWhisperModel: 'base' });
     const { container } = render(FileUploader);
     await waitFor(() => expect(stepLabels(container).length).toBeGreaterThan(0));
-    expect(stepLabels(container)).not.toContain('uploader.stepSpeakers');
+    expect(stepLabels(container)).toContain('uploader.stepSpeakers');
 
     await submitFile(container);
 
@@ -202,7 +203,7 @@ describe('the Speakers step is offered only when it can apply (#1201)', () => {
       File,
       Record<string, unknown>,
     ];
-    expect(params).toMatchObject({ whisperModel: 'base', minSpeakers: null, maxSpeakers: null });
+    expect(params).toMatchObject({ whisperModel: 'base', minSpeakers: 2, maxSpeakers: 6 });
   });
 });
 

@@ -24,11 +24,6 @@ BESPOKE = re.compile(
 NOT_A_BOOLEAN = {
     "TESTING": "bootstrap guard read before app.core.env is importable in conftest and settings",
     "WHISPER_HYBRID_MODE": "tri-state: true | false | auto",
-    "ENGINE_GPU_SPLIT": (
-        "routes work to queues only the split overlay serves; opentranscribe.sh starts that "
-        "overlay on the literal 'true', so a looser app-side reading would route to a queue "
-        "nothing consumes (test_dispatch pins 'yes' as false)"
-    ),
     "MEDIACMS_VERIFY_SSL": (
         "a TLS-verification switch: only false/0/no turn it off, any other spelling keeps it "
         "on (test_mediacms_source_resolution pins 'off' as verified)"

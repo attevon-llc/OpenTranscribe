@@ -19,7 +19,6 @@
   import {
     type TranscriptionSettings,
     type TranscriptionSystemDefaults,
-    isLightweightModel,
     speakerPrefill
   } from '$lib/api/transcriptionSettings';
   import { warrantsLargeUploadWarning } from '$lib/utils/uploadLimits';
@@ -97,11 +96,10 @@
   let transcriptionSettings: TranscriptionSettings | null = null;
   let transcriptionSystemDefaults: TranscriptionSystemDefaults | null = null;
 
-  // The server discards the speaker range when speaker detection is off or the Fast (CPU) model
-  // runs, so the step that collects it is not offered rather than collecting a value to drop.
+  // The server discards the speaker range when speaker detection is off, so the step that
+  // collects it is not offered rather than collecting a value to drop.
   $: speakerDetectionOff = transcriptionSettings?.diarization_source === 'off';
-  $: fastModelChosen = isLightweightModel(selectedWhisperModel);
-  $: speakerCountApplies = !speakerDetectionOff && !fastModelChosen;
+  $: speakerCountApplies = !speakerDetectionOff;
 
   // ── Organization State ──
   let selectedCollections: Array<{uuid: string; name: string}> = [];
@@ -743,7 +741,7 @@
             {minSpeakers}
             {maxSpeakers}
             {numSpeakers}
-            speakerCountNote={speakerDetectionOff ? 'off' : fastModelChosen ? 'fast' : null}
+            speakerCountNote={speakerDetectionOff ? 'off' : null}
             {skipSummary}
             voiceprintConsent={voiceprintConsent && voiceprintsOn && speakerCountApplies}
             {selectedWhisperModel}

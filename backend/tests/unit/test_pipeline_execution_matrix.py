@@ -77,11 +77,10 @@ def test_the_matrix_is_not_vacuous():
         "none",
     }
     assert ("local_gpu", "pyannote", "full") in POST_STAGE_CELLS
-    assert ("local_cpu", "provider", "full") in POST_STAGE_CELLS
     assert ("cloud_text_segment", "provider", "full") in POST_STAGE_CELLS
     # Another provider's speakers (#1226): after local transcription, and beside cloud text.
     assert ("local_gpu", "asr_config", "full") in POST_STAGE_CELLS
-    assert ("local_cpu", "asr_config", "full") in POST_STAGE_CELLS
+    assert ("fast_model", "asr_config", "full") in POST_STAGE_CELLS
     assert ("cloud_text_word", "asr_config", "lite") in CELLS
 
 
@@ -92,34 +91,42 @@ def test_the_matrix_is_not_vacuous():
 
 @pytest.mark.parametrize(("transcription", "source", "mode"), CELLS)
 def test_dispatch_builds_the_transcription_link_the_plan_names(transcription, source, mode):
-    from app.tasks.transcription.dispatch import _transcribe_stage
+    from app.tasks.transcription.dispatch import _transcribe_stages
+    from app.tasks.transcription.engine_routing import EngineRoute
 
     plan = make_plan(transcription, source, deployment_mode=mode)
-    link = _transcribe_stage(plan, cpu_priority=5, gpu_priority=5)
+    local = transcription in ("local_gpu", "fast_model")
+    route = EngineRoute(family="whisper") if local else None
+    links = _transcribe_stages(plan, route, cpu_priority=5, gpu_priority=5)
 
-    expected_task = (
-        "transcription.cpu_transcribe"
-        if transcription == "local_cpu"
-        else "transcription.gpu_transcribe"
-    )
-    assert link.task == expected_task
+    if local:
+        assert [link.task for link in links] == [
+            "transcription.engine_job",
+            "transcription.engine_save",
+        ]
+        assert [link.options["queue"] for link in links] == [CeleryQueues.ENGINE, CeleryQueues.CPU]
+        assert links[0].options["queue"] == plan.transcription.queue
+        return
+    (link,) = links
+    assert link.task == "transcription.gpu_transcribe"
     assert link.options["queue"] == plan.transcription.queue
 
 
-def test_local_whisper_with_pyannote_transcribes_on_the_gpu_and_detects_on_cloud_asr():
+def test_local_whisper_with_pyannote_transcribes_on_the_engine_and_detects_on_cloud_asr():
     plan = make_plan("local_gpu", "pyannote")
-    assert plan.transcription.queue == CeleryQueues.GPU
+    assert plan.transcription.queue == CeleryQueues.ENGINE
     assert plan.diarization.execution == "post_stage_cloud"
     assert plan.diarization.queue == CeleryQueues.CLOUD_ASR
     assert post_stage_engine(plan.diarization.engine) == "pyannote_ai"
 
 
-def test_gpu_split_never_splits_a_run_whose_speakers_come_from_a_post_stage():
-    """The split topology's diarize leg is inline detection; a post stage replaces it."""
-    split_inline = make_plan("local_gpu", "provider", gpu_split=True)
-    split_post = make_plan("local_gpu", "pyannote", gpu_split=True)
-    assert split_inline.transcription.queue == CeleryQueues.GPU_TRANSCRIBE
-    assert split_post.transcription.queue == CeleryQueues.GPU
+def test_inline_local_speakers_ride_the_engine_queue_and_a_post_stage_does_not():
+    """Inline detection is part of the engine job; a post stage runs on its own queue."""
+    inline = make_plan("local_gpu", "provider")
+    post = make_plan("local_gpu", "pyannote")
+    assert inline.diarization.execution == "inline_local"
+    assert inline.diarization.queue == CeleryQueues.ENGINE
+    assert post.diarization.queue != CeleryQueues.ENGINE
 
 
 # --------------------------------------------------------------------------------------

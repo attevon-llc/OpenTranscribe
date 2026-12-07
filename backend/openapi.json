@@ -2303,7 +2303,7 @@
           },
           "stages": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ReprocessStage"
             },
             "title": "Stages",
             "type": "array"
@@ -7055,7 +7055,7 @@
         "type": "object"
       },
       "EngineSettingsResponse": {
-        "description": "Every runtime-tunable engine setting, plus a read-only look at the diarization sidecar.",
+        "description": "Every runtime-tunable engine setting.",
         "properties": {
           "boundary_acoustic_cosine_margin": {
             "$ref": "#/components/schemas/EngineSettingValue"
@@ -7068,22 +7068,6 @@
           },
           "boundary_smoothing_enabled": {
             "$ref": "#/components/schemas/EngineSettingValue"
-          },
-          "diarizer_backend": {
-            "$ref": "#/components/schemas/EngineSettingValue"
-          },
-          "diarizer_require_sidecar": {
-            "$ref": "#/components/schemas/EngineSettingValue"
-          },
-          "diarizer_sidecar_status": {
-            "description": "Whether the diar-native sidecar can serve right now, from the cached readiness probe. 'unknown' when the probe itself could not run.",
-            "enum": [
-              "reachable",
-              "unreachable",
-              "unknown"
-            ],
-            "title": "Diarizer Sidecar Status",
-            "type": "string"
           },
           "engine_families": {
             "$ref": "#/components/schemas/EngineSettingValue"
@@ -7098,27 +7082,16 @@
             },
             "title": "Forced Alignment Supported Languages",
             "type": "array"
-          },
-          "pipeline_backend": {
-            "$ref": "#/components/schemas/EngineSettingValue"
-          },
-          "transcriber_backend": {
-            "$ref": "#/components/schemas/EngineSettingValue"
           }
         },
         "required": [
-          "transcriber_backend",
-          "diarizer_backend",
-          "diarizer_require_sidecar",
           "boundary_smoothing_enabled",
           "boundary_acoustic_recheck_enabled",
           "boundary_acoustic_cosine_margin",
           "boundary_acoustic_max_word_dur",
-          "pipeline_backend",
           "engine_families",
           "forced_alignment_languages",
-          "forced_alignment_supported_languages",
-          "diarizer_sidecar_status"
+          "forced_alignment_supported_languages"
         ],
         "title": "EngineSettingsResponse",
         "type": "object"
@@ -8402,90 +8375,6 @@
           "uuid"
         ],
         "title": "HeldFile",
-        "type": "object"
-      },
-      "HfTokenStatus": {
-        "description": "What the client may know. Never any part of the token.",
-        "properties": {
-          "is_set": {
-            "title": "Is Set",
-            "type": "boolean"
-          },
-          "source": {
-            "enum": [
-              "app",
-              "environment",
-              "none"
-            ],
-            "title": "Source",
-            "type": "string"
-          }
-        },
-        "required": [
-          "is_set",
-          "source"
-        ],
-        "title": "HfTokenStatus",
-        "type": "object"
-      },
-      "HfTokenTestRequest": {
-        "properties": {
-          "token": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A token to test without saving it. Omit to test the one in use.",
-            "title": "Token"
-          }
-        },
-        "title": "HfTokenTestRequest",
-        "type": "object"
-      },
-      "HfTokenTestResult": {
-        "properties": {
-          "code": {
-            "enum": [
-              "valid",
-              "invalid",
-              "unreachable"
-            ],
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "ok": {
-            "title": "Ok",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "ok",
-          "code",
-          "message"
-        ],
-        "title": "HfTokenTestResult",
-        "type": "object"
-      },
-      "HfTokenUpdate": {
-        "properties": {
-          "token": {
-            "description": "Hugging Face access token. Stored encrypted.",
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "HfTokenUpdate",
         "type": "object"
       },
       "HoldCreate": {
@@ -14793,7 +14682,7 @@
             "type": "boolean"
           },
           "engine": {
-            "description": "Stable id: local_gpu|local_cpu|cloud (transcription), asr|local|pyannote_ai|asr_config|off (diarization), inline_native|embedding_stage|none (speaker_id), llm|off (llm)",
+            "description": "Stable id: local_gpu|cloud (transcription), asr|local|pyannote_ai|asr_config|off (diarization), inline_native|embedding_stage|none (speaker_id), llm|off (llm)",
             "title": "Engine",
             "type": "string"
           },
@@ -29432,28 +29321,6 @@
             ],
             "title": "Boundary Smoothing Enabled"
           },
-          "diarizer_backend": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Diarizer Backend"
-          },
-          "diarizer_require_sidecar": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Diarizer Require Sidecar"
-          },
           "engine_families": {
             "anyOf": [
               {
@@ -29487,32 +29354,6 @@
               }
             ],
             "title": "Forced Alignment Languages"
-          },
-          "pipeline_backend": {
-            "anyOf": [
-              {
-                "enum": [
-                  "python",
-                  "engine"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pipeline Backend"
-          },
-          "transcriber_backend": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Transcriber Backend"
           }
         },
         "title": "_EngineSettingsUpdate",
@@ -31286,122 +31127,6 @@
         ]
       }
     },
-    "/api/admin/embedding-consistency/counts": {
-      "get": {
-        "description": "Quick dry-run count of speakers missing from OpenSearch indices.",
-        "operationId": "get_embedding_consistency_counts_api_admin_embedding_consistency_counts_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Embedding Consistency Counts Api Admin Embedding Consistency Counts Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Embedding Consistency Counts",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/embedding-consistency/repair": {
-      "post": {
-        "description": "Start an embedding consistency repair task.",
-        "operationId": "start_embedding_consistency_repair_api_admin_embedding_consistency_repair_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Start Embedding Consistency Repair Api Admin Embedding Consistency Repair Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Start Embedding Consistency Repair",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/embedding-consistency/status": {
-      "get": {
-        "description": "Get embedding consistency check status and last run results.",
-        "operationId": "get_embedding_consistency_status_api_admin_embedding_consistency_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Embedding Consistency Status Api Admin Embedding Consistency Status Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Embedding Consistency Status",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/embedding-consistency/stop": {
-      "post": {
-        "description": "Cancel a running embedding consistency repair.",
-        "operationId": "stop_embedding_consistency_repair_api_admin_embedding_consistency_stop_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Stop Embedding Consistency Repair Api Admin Embedding Consistency Stop Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Stop Embedding Consistency Repair",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
     "/api/admin/engine-roles": {
       "get": {
         "description": "Each engine role's health and how many tasks wait on it.",
@@ -31485,7 +31210,7 @@
     },
     "/api/admin/engine-settings/update": {
       "post": {
-        "description": "Write one or more engine settings to the DB. Only provided (non-None) fields are saved.\n\nLite has no local transcription or speaker detection engine (#1228): choosing one is\n409 ``local_asr_unavailable`` / ``local_diarization_unavailable``. Boundary smoothing\nstays editable there; it applies to any diarized transcript.",
+        "description": "Write one or more engine settings to the DB. Only provided (non-None) fields are saved.\n\nLite has no engine (#1228): turning a family on there is 409 ``local_asr_unavailable``.\nBoundary smoothing stays editable there; it applies to any diarized transcript.",
         "operationId": "update_engine_settings_api_admin_engine_settings_update_post",
         "requestBody": {
           "content": {
@@ -32153,62 +31878,6 @@
         ]
       }
     },
-    "/api/admin/gpu-profiles": {
-      "get": {
-        "description": "Return recent GPU VRAM profiles from Redis.",
-        "operationId": "get_gpu_profiles_api_admin_gpu_profiles_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "title": "Response Get Gpu Profiles Api Admin Gpu Profiles Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Gpu Profiles",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
     "/api/admin/group-mappings": {
       "get": {
         "description": "List every configured mapping, newest last.",
@@ -32455,157 +32124,6 @@
         "summary": "Update Group Mapping",
         "tags": [
           "group-mappings"
-        ]
-      }
-    },
-    "/api/admin/hf-token": {
-      "delete": {
-        "description": "Remove the saved token. The server-environment token, if any, applies again.",
-        "operationId": "clear_hf_token_api_admin_hf_token_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HfTokenStatus"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Clear Hf Token",
-        "tags": [
-          "admin"
-        ]
-      },
-      "get": {
-        "description": "Whether a token is in effect and where it comes from (super_admin only).",
-        "operationId": "get_hf_token_status_api_admin_hf_token_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HfTokenStatus"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Hf Token Status",
-        "tags": [
-          "admin"
-        ]
-      },
-      "put": {
-        "description": "Store or replace the token, encrypted at rest.",
-        "operationId": "set_hf_token_api_admin_hf_token_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/HfTokenUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HfTokenStatus"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Set Hf Token",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/hf-token/test": {
-      "post": {
-        "description": "Check a token with Hugging Face. Fixed sentences only; nothing is stored.",
-        "operationId": "test_hf_token_api_admin_hf_token_test_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/HfTokenTestRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HfTokenTestResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Test Hf Token",
-        "tags": [
-          "admin"
         ]
       }
     },
@@ -37670,36 +37188,9 @@
         ]
       }
     },
-    "/api/asr-settings/local-model/restart": {
-      "post": {
-        "description": "Gracefully restart the Whisper worker(s) to apply a new model (super_admin only).\n\nSends a warm shutdown, by name, to the workers in ``WHISPER_WORKER_PREFIXES``.  Each\nfinishes the jobs it is running before exiting (the remote control does not arm the\ncooperative abort), Docker ``restart: always`` brings the container back, and the\n``worker_ready`` hook preloads the stored model and records it\n(``services/local_models/worker_report``).  Clients confirm the switch by waiting for the\nreturned ``workers`` to report the new model after ``restart_requested_at`` via\n``GET /local-model/active``.  Lite runs no GPU worker: 409 ``local_asr_unavailable``\n(#1228).  No worker answering is 409 ``gpu_worker_not_found`` and nothing is signalled;\nit used to broadcast ``shutdown`` to every worker in the deployment.",
-        "operationId": "restart_gpu_worker_api_asr_settings_local_model_restart_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "title": "Response Restart Gpu Worker Api Asr Settings Local Model Restart Post"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Restart Gpu Worker",
-        "tags": [
-          "asr-settings"
-        ]
-      }
-    },
     "/api/asr-settings/local-model/set": {
       "post": {
-        "description": "Set the active local Whisper model (admin only).\n\nStores the model name in SystemSettings so the GPU worker uses it on\nnext startup.  Does NOT restart the worker — call ``/local-model/restart``\nseparately to apply with graceful drain. Lite has no local Whisper: 409\n``local_asr_unavailable`` (#1228).",
+        "description": "Set the active local Whisper model (admin only).\n\nStores the model name in SystemSettings. The engine loads the model for each job, so\nthe change applies from the next file and nothing is restarted. Lite has no local\nWhisper: 409 ``local_asr_unavailable`` (#1228).",
         "operationId": "set_active_local_model_api_asr_settings_local_model_set_post",
         "requestBody": {
           "content": {
@@ -42409,102 +41900,6 @@
           }
         ],
         "summary": "Get Migration Progress",
-        "tags": [
-          "embedding-migration"
-        ]
-      }
-    },
-    "/api/embeddings/migration/retry-failed": {
-      "post": {
-        "description": "Retry migration for files that were not successfully migrated.\n\nComputes truly-missing files from DB + OpenSearch ground truth\n(does not rely on stale Redis failed_files list).",
-        "operationId": "retry_failed_files_api_embeddings_migration_retry_failed_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Retry Failed Files Api Embeddings Migration Retry Failed Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Retry Failed Files",
-        "tags": [
-          "embedding-migration"
-        ]
-      }
-    },
-    "/api/embeddings/migration/start": {
-      "post": {
-        "description": "Start the speaker embedding migration from v3 to v4.\n\nThis is an async operation - it dispatches Celery tasks and returns immediately.\nUse the /status or /progress endpoints to monitor progress.\n\nArgs:\n    user_id: Optional user ID to migrate (None for all users)\n    force: If True, clear existing v4 embeddings and re-extract all from\n        scratch. Use after code changes that improve extraction quality.\n\nReturns:\n    - status: \"started\", \"skipped\", or \"error\"\n    - task_id: Celery task ID (if started)\n    - message: Human-readable status message\n    - progress: Current progress info (if migration already running)\n    - policy_skipped: counts of files and scopes the run will skip because their\n      voiceprint switch is off (only when there are any)\n\nRaises:\n    HTTPException 409: ``{\"code\": \"voiceprints_disabled\", \"locked_by\": <layer>}`` when\n        every recording is in a scope whose voiceprints are switched off.",
-        "operationId": "start_migration_api_embeddings_migration_start_post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "user_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "User Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "force",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Force",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Start Migration Api Embeddings Migration Start Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Start Migration",
         "tags": [
           "embedding-migration"
         ]
@@ -52949,7 +52344,7 @@
     },
     "/api/search/reembed-degraded": {
       "post": {
-        "description": "Dispatch the operator-triggered re-embed of #626's degraded (text-only) files.\n\nDeployment-wide: it re-embeds every tenant's files, so it needs the deployment-scope\nright (every admin in a single-tenant deployment, a ``super_admin`` otherwise).\n\nChecks the task's own lock before dispatching, rather than dispatching into a lock it\nknows is already held — matches ``start_embedding_consistency_repair``'s shape in\n``admin.py``.",
+        "description": "Dispatch the operator-triggered re-embed of #626's degraded (text-only) files.\n\nDeployment-wide: it re-embeds every tenant's files, so it needs the deployment-scope\nright (every admin in a single-tenant deployment, a ``super_admin`` otherwise).\n\nChecks the task's own lock before dispatching, rather than dispatching into a lock it\nknows is already held.",
         "operationId": "trigger_reembed_degraded_api_search_reembed_degraded_post",
         "parameters": [
           {
@@ -55525,122 +54920,6 @@
         "summary": "Cleanup Orphaned Embeddings",
         "tags": [
           "speakers"
-        ]
-      }
-    },
-    "/api/speakers/combined-migration/progress": {
-      "delete": {
-        "description": "Clear stale combined migration progress data.",
-        "operationId": "clear_combined_progress_api_speakers_combined_migration_progress_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Clear Combined Progress Api Speakers Combined Migration Progress Delete",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Clear Combined Progress",
-        "tags": [
-          "combined-speaker-migration"
-        ]
-      }
-    },
-    "/api/speakers/combined-migration/start": {
-      "post": {
-        "description": "Start combined speaker analysis for all completed files.",
-        "operationId": "start_combined_migration_api_speakers_combined_migration_start_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Start Combined Migration Api Speakers Combined Migration Start Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Start Combined Migration",
-        "tags": [
-          "combined-speaker-migration"
-        ]
-      }
-    },
-    "/api/speakers/combined-migration/status": {
-      "get": {
-        "description": "Get the current combined speaker migration status.",
-        "operationId": "get_combined_migration_status_api_speakers_combined_migration_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Combined Migration Status Api Speakers Combined Migration Status Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Combined Migration Status",
-        "tags": [
-          "combined-speaker-migration"
-        ]
-      }
-    },
-    "/api/speakers/combined-migration/stop": {
-      "post": {
-        "description": "Stop a running combined speaker migration.",
-        "operationId": "stop_combined_migration_api_speakers_combined_migration_stop_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Stop Combined Migration Api Speakers Combined Migration Stop Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Stop Combined Migration",
-        "tags": [
-          "combined-speaker-migration"
         ]
       }
     },

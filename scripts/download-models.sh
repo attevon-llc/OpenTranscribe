@@ -226,7 +226,7 @@ download_nltk_corpora() {
         }
     fi
     # NLTK_DATA is passed explicitly and the downloader honours it, so the corpora land in the
-    # mounted directory whatever the image's $HOME is (Dockerfile.blackwell runs as `user`).
+    # mounted directory whatever the image's $HOME is.
     docker run --rm \
         -u "${CONTAINER_UID_GID:-1000:999}" \
         -e NLTK_DATA=/nltk_data \

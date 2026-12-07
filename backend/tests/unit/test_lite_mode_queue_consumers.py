@@ -187,7 +187,7 @@ def test_lite_has_no_queue_for_a_local_post_stage_and_staffs_the_cloud_one():
 
     with pytest.raises(PipelinePlanRefusedError):
         post_stage_queue("local", "lite")
-    assert post_stage_queue("local", "full") == CeleryQueues.GPU
+    assert post_stage_queue("local", "full") == CeleryQueues.ENGINE
     for engine in ("pyannote_ai", "asr_config"):
         queue = post_stage_queue(engine, "lite")
         assert queue == CeleryQueues.CLOUD_ASR

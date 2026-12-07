@@ -18,8 +18,8 @@
 #     same host (GPU 2, AWQ 4-bit, 128K-capable) — same image tag, same flags, so
 #     anything validated there carries over here.
 #     A gated base model may need a HuggingFace token: set the project's existing
-#     HUGGINGFACE_TOKEN in .env (same var setup-opentranscribe.sh and
-#     docker-compose.benchmark.yml already use — never commit it). The default AWQ
+#     HUGGINGFACE_TOKEN in .env (the same var setup-opentranscribe.sh
+#     uses — never commit it). The default AWQ
 #     requantization is a public community repo and doesn't require one.
 #
 #   Ollama (opt-in via compose profile, not started by --with-llm-test alone):

@@ -43,11 +43,11 @@ ir_measures>=0.4.3
 # ---------------------------------------------------------------------------
 # Answer-quality tier (issue #463, W2/A2). Deterministic-floor packages below
 # this line are SAFE — verified by `pip install --dry-run` against this exact
-# venv to add ZERO conflicting transitive pins (rouge-score/bert-score/nltk:
+# venv to add ZERO conflicting transitive pins (rouge-score/bert-score:
 # only `absl-py` new, everything else already satisfied by the app's own
 # torch/transformers/matplotlib/requests stack). `backend/CLAUDE.md` (#492):
-# "every spec is pinned, a floor is not a pin" — `nltk` below is pinned to the
-# exact version `requirements.txt` already resolves (3.10.3), not a new floor.
+# "every spec is pinned, a floor is not a pin". (rouge-score depends on nltk, so the eval venv
+# alone carries it; the backend does not.)
 # ---------------------------------------------------------------------------
 
 # rougeLsum + a Porter stemmer, matching the summarization-eval convention
@@ -65,12 +65,6 @@ rouge-score==0.1.2
 # multi-hundred-MB model download on first use) that must never become a hard
 # import for the deterministic floor.
 bert-score==0.3.13
-
-# Already a hard `requirements.txt` pin (nltk==3.10.4, the #492 NLTK
-# `pathsec`-hardening version) — repeated here, at the SAME version, only so
-# this file's own dependency list is self-describing without cross-reading
-# requirements.txt. Never bump this independently of requirements.txt's pin.
-nltk==3.10.4
 
 # ---------------------------------------------------------------------------
 # LLM-judged tier (RAGAS): moved OUT of this file entirely — see

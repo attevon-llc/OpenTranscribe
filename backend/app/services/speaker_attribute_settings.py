@@ -13,10 +13,6 @@ policy (platform, instance, organization; ``services/privacy/policy.py``) is AND
 switched gender on still gets no inference when their organization forbids it. The policy is
 scoped by the organization of the FILE being processed, never by caller state; use
 :func:`resolve_speaker_attribute_flags_for_file` wherever a file is in hand.
-
-The native diarizer's own ``DIAR_NATIVE_GENDER`` env switch is a separate, additional hard
-off applied where the sidecar runs (``transcription/diarizer_native.py``); it is not
-consulted here.
 """
 
 from __future__ import annotations

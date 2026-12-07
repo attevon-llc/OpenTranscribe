@@ -2,7 +2,7 @@
 
 The unit suites drive the detectors against a fake engine; this is the one place the real
 analyzer and the real toxicity model are asked. It needs a stack started with the engine
-(``OT_ENGINE_INTERNAL_SECRET_FILE`` set, ``DIAR_NATIVE_URL`` reaching it) and FAILS without one:
+(``OT_ENGINE_INTERNAL_SECRET_FILE`` set, ``OT_ENGINE_URL`` reaching it) and FAILS without one:
 v0.8.0 has no redaction without the engine, so an absent engine is a broken stack, not a skip.
 
     cd backend && pytest -m integration tests/integration/test_redaction_engine_live.py -v

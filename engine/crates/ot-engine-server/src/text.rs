@@ -351,7 +351,8 @@ fn record_roles(
             Role::Rerank => &t.rerank,
             Role::Embed => &t.embed,
             Role::Ner | Role::Pii => &t.ner,
-            Role::Sentences => &[],
+            // Model-free roles: the splitter and the word lists are built into the engine.
+            Role::Sentences | Role::Lexical => &[],
         };
         for set in sets {
             match skipped.iter().find(|r| names_set(r, set)) {
@@ -365,7 +366,10 @@ fn record_roles(
         } else {
             let reasons: Vec<&str> = skipped
                 .iter()
-                .filter(|r| sets.iter().any(|s| names_set(r, s)) || role == Role::Sentences)
+                .filter(|r| {
+                    sets.iter().any(|s| names_set(r, s))
+                        || matches!(role, Role::Sentences | Role::Lexical)
+                })
                 .map(String::as_str)
                 .collect();
             roles.missing(
@@ -394,5 +398,6 @@ const fn role_label(role: Role) -> RoleLabel {
         Role::Ner => RoleLabel::TextNer,
         Role::Pii => RoleLabel::TextPii,
         Role::Sentences => RoleLabel::TextSentences,
+        Role::Lexical => RoleLabel::TextLexical,
     }
 }

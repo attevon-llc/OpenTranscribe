@@ -60,7 +60,7 @@ def job_privacy_overrides(file_id: int) -> dict[str, bool]:
     """``TranscriptionConfig`` overrides for one job: only ever restrictions.
 
     A key is present only when the policy forbids the feature, so an allowed job keeps the
-    deployment's own defaults (``USE_NATIVE_SPEAKER_EMBEDDINGS``, ``DIAR_NATIVE_GENDER``) and
+    deployment's own default (``USE_NATIVE_SPEAKER_EMBEDDINGS``) and
     this can never switch on something the deployment turned off.
     """
     overrides: dict[str, bool] = {}

@@ -1,4 +1,4 @@
-//! The diarization wiring end to end on the scripted backend: the diar-native compatible routes,
+//! The diarization wiring end to end on the scripted backend: the v0.7.0 sidecar-compatible routes,
 //! the `Embed` service, the diarization-only job and (with `native-whisper`) the transcription
 //! job on the native Whisper host lane, over real HTTP and gRPC on loopback. No GPU.
 

@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import sys
 
 from app.core import local_asr_catalog
@@ -63,9 +62,8 @@ def main(argv: list[str]) -> int:
         return 2
 
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
-    token = os.environ.get("HF_TOKEN") or None
     try:
-        downloader.download_blocking(entry, token, args.revision)
+        downloader.download_blocking(entry, args.revision)
     except Exception as exc:  # a child must always report, whatever the failure
         status = getattr(getattr(exc, "response", None), "status_code", None)
         logger.warning("download failed: status=%s", status, exc_info=True)

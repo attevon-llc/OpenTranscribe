@@ -70,8 +70,8 @@ what it appears to. A green one from the wrong schema is worse.
   the phase's skip total toward `run-integration-tests.sh`'s ceiling, and once the phase trips
   that ceiling it reports NOT MEASURED — so a permanently-skipping test does not merely prove
   nothing itself, it buries the skips that mean something. Two markers exist for this:
-  - **`multi_gpu`** — needs a multi-*worker* GPU topology (`--gpu-scale` / `--gpu-split`, i.e. a
-    running `celery-worker-gpu-scaled` or `celery-worker-gpu-diarize`), **not merely a second
+  - **`multi_gpu`** — needs a multi-*worker* GPU topology (`--gpu-scale`, i.e. a
+    running `celery-worker-gpu-scaled`), **not merely a second
     card**. The gate DETECTS that topology and selects these back in when it is up, so this
     hides no coverage on a host that can run them — which matters, because root `CLAUDE.md` is
     explicit that GPU 2 is usable and that treating this host as single-GPU is a documented cost.
@@ -318,36 +318,19 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
   proves the clock shift is what makes the others delete. Needs `MINIO_PORT` exported for an
   isolated stack (`SKIP_S3` otherwise skips it). The route contract (confirm gate, authz,
   audit) is `api/endpoints/test_admin_storage_integrity_routes.py`, with the task replaced.
-- **The three diarization `gpu` suites do NOT run in the gate's `-m gpu` phase — they need the
-  benchmark container's fixture mounts, which the gate (venv or gate container) lacks.**
-  `test_diarizer_lifecycle.py`,
-  `test_diarization_perf_gates.py` and `test_diarization_regression.py` each open with an
-  `ensure_container` fixture that skips unless `/.dockerenv` exists or
-  `OPENTRANSCRIBE_IN_CONTAINER=1`, and they read fixtures from `/app/benchmark/test_audio` and
-  `/app/docs/...`. `run-integration-tests.sh`'s GPU phase therefore reports them as skips, not
-  passes (in the gate container `/.dockerenv` exists; they skip on the absent fixtures instead). Their entry point is:
+- **The diarization GPU tests are the engine's own (cargo), not pytest.** The Python
+  diarization `gpu` suites (lifecycle, perf gates, RTTM regression) were deleted with the Python
+  diarizer in v0.8.0. Their replacement is one script:
 
   ```bash
-  ./scripts/run-diarization-gpu-tests.sh            # all three, on real GPU hardware
+  ./scripts/run-diarization-gpu-tests.sh [--gpu N] [--smoke] [--parity RUN_DIR DB_CONTAINER]
   ```
 
-  which builds `opentranscribe-backend-test:latest` (`backend/Dockerfile.test` = the prod image
-  plus `requirements-test.txt`) and runs the `diarization-tests` service from
-  `docker-compose.benchmark.yml` in its own compose project. Before #577 there was no working
-  path at all: the prod image ships no pytest, and installing it at run time with `--user root`
-  moves `site.getusersitepackages()` from `/home/appuser/.local/...` to `/root/.local/...`, which
-  drops the entire application dependency tree off `sys.path` — the reported "`fastapi` is
-  missing" and "meeteval wheel won't build" symptoms are both that one cause. Never run these
-  with `--user root`; see `backend/Dockerfile.test`'s header.
-
-  ⚠️ **Four separate ways this suite exits 0 having measured nothing**: outside a container it
-  skips (`ensure_container`); without `-o addopts= -m gpu` pytest deselects every test; without
-  the gitignored `benchmark/test_audio/*.wav` fixtures each test skips individually; and without
-  a visible CUDA device `torch_cuda` skips. `run-diarization-gpu-tests.sh` hard-fails on the
-  first three rather than handing you a green vacuum. **The CUDA device guard (issue #719,
-  above) is a fifth potential source of that state** — but the hook converts it to a hard
-  `pytest.fail` (`cuda-device-guard` in the message) rather than a fifth silent skip, so a
-  `gpu`-marked test that runs without `-m gpu` errors loudly instead of passing vacuously.
+  It runs the engine's `#[ignore]`d `real_device` (ot-engine-gpu) and `models_cuda` / `models_cpu`
+  (ot-engine-diar) tests with `--include-ignored` on one idle card (never GPU 0), and refuses
+  (exit 3) rather than pass when the speakrs models or `nvidia-smi` are missing. `--smoke` adds
+  `scripts/engine-smoke.sh` against the running stack; `--parity` adds the AMI DER/JER gate for a
+  finished benchmark run. No test image, no compose project, no pytest.
 - **`tests/integration/test_scheduled_backup_restore_roundtrip.py` needs the backend image
   built** (`./opentr.sh build` or `./opentr.sh start dev --build`) — its Tier-1 "trustworthy
   evidence" test runs the real `backup_service.run_pg_dump` inside a throwaway container from

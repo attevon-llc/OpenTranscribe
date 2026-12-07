@@ -40,6 +40,9 @@ _SCRIPT = [
 ]
 
 
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
+
+
 def _segments(repeats: int = 1, *, seconds: float = 6.0) -> list[dict]:
     segments = []
     segment_id = 1

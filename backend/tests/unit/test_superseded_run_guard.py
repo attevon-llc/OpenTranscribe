@@ -32,7 +32,6 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.tasks.transcription import core as core_module
-from app.tasks.transcription import cpu_task as cpu_task_module
 from app.tasks.transcription import postprocess as postprocess_module
 from app.tasks.transcription import preprocess as preprocess_module
 from app.tasks.transcription import run_ownership
@@ -41,6 +40,8 @@ from tests.unit._fake_liveness_redis import BrokenRedis
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis
 from tests.unit._plan_contexts import plan_context
+
+pytestmark = pytest.mark.usefixtures("engine_deployed")
 
 
 class _PipelineReachedError(Exception):
@@ -103,7 +104,7 @@ def _context(task: Task, media_file: MediaFile) -> dict:
         "storage_path": media_file.storage_path,
         "file_name": media_file.filename,
         "content_type": media_file.content_type,
-        "pipeline_plan": plan_context(),
+        "pipeline_plan": plan_context("cloud_speakers"),
     }
 
 
@@ -114,12 +115,12 @@ def _run_gpu_task(context: dict, reached: list[str]) -> dict:
         reached.append(context["task_id"])
         raise _PipelineReachedError
 
-    def _reraise(ctx, task_id, file_uuid, wav, exc):
+    def _reraise(ctx, task_id, file_uuid, exc):
         raise exc
 
     with (
         patch.object(core_module, "update_task_status"),
-        patch.object(core_module, "_cloud_asr_provider_or_none", _reach),
+        patch.object(core_module, "_cloud_asr_provider", _reach),
         patch.object(core_module, "_finish_failed_or_aborted", _reraise),
     ):
         result: dict = core_module.transcribe_gpu_task.run(context)
@@ -209,20 +210,6 @@ def test_preprocess_stands_down_for_a_superseded_run(
         result = preprocess_module.preprocess_for_transcription.run(
             file_uuid=str(media_file.uuid), task_id=failed.id, pipeline_plan=plan_context()
         )
-
-    assert result["status"] == "superseded"
-
-
-def test_cpu_transcription_stands_down_for_a_superseded_run(
-    db_session, normal_user, fake_redis, ownership_reads_test_session
-):
-    media_file = _file(db_session, normal_user)
-    failed = _run(
-        db_session, normal_user, media_file, status="failed", created_ago=timedelta(hours=2)
-    )
-
-    with patch.object(cpu_task_module, "update_task_status", side_effect=_PipelineReachedError):
-        result = cpu_task_module.transcribe_cpu_task.run(_context(failed, media_file))
 
     assert result["status"] == "superseded"
 

@@ -110,10 +110,10 @@ Three more flags, **never** included by `--full`/`--fast` — each is also a val
 on its own (a bare `--with-mutation-tests` is a complete invocation):
 
 ```bash
-./scripts/run-dev-tests.sh --with-gpu-diarization   # the 3 container-only GPU diarization
-                                                     # suites (run-diarization-gpu-tests.sh);
-                                                     # builds a dedicated test image, several
-                                                     # minutes, needs a visible GPU
+./scripts/run-dev-tests.sh --with-gpu-diarization   # the engine's real-GPU diarization
+                                                     # tests (run-diarization-gpu-tests.sh);
+                                                     # cargo builds, several minutes, needs an
+                                                     # idle GPU
 ./scripts/run-dev-tests.sh --with-mutation-tests    # a single-module mutation-testing run
                                                      # (default module: spans, ~1-3 min);
                                                      # override with MUTATION_TEST_MODULE=<module>
@@ -129,11 +129,10 @@ on its own (a bare `--with-mutation-tests` is a complete invocation):
 
 Never `--all` (hours) through `--with-mutation-tests` — run `scripts/run-mutation-tests.sh --all`
 by hand for that. All three need the live stack's `.env`, and GPU diarization additionally needs
-the gitignored `benchmark/test_audio/*.wav` fixtures and a populated `MODEL_CACHE_DIR` — none of
-these are checked into git, so a second checkout needs them linked in or the wrapped script's own
-precondition check fails cleanly rather than silently measuring nothing. To target a specific GPU,
-the wrapped script honors `DIARIZATION_PROBE_GPU`, for example
-`DIARIZATION_PROBE_GPU=<index> ./scripts/run-dev-tests.sh --with-gpu-diarization`.
+the speakrs models provisioned under `MODEL_CACHE_DIR` (`./opentr.sh engine models pull --set diar`);
+without them the wrapped script exits 3 (nothing measured) rather than passing. To target a specific
+GPU (never 0), set `ENGINE_GPU_DEVICE_ID`, for example
+`ENGINE_GPU_DEVICE_ID=<index> ./scripts/run-dev-tests.sh --with-gpu-diarization`.
 
 **`--with-pipeline-smoke` exists because nothing else in the suite proves the pipeline actually
 works end to end.** Every other e2e test either checks an upload merely *lands* in the backend
@@ -604,7 +603,7 @@ a stale entry fails, and `--tighten` never edits an allowlist.
 - **Declared vs imported dependencies**: the `guard-deptry` hook (push stage) runs
   `deptry app alembic --config deptry.toml` from `backend/` and fails on an unused, missing,
   transitive or dev-only Python dependency, comparing the imports under `backend/app` and
-  `backend/alembic` with `backend/requirements.txt` and `requirements-nodeps.txt`. It is not a
+  `backend/alembic` with `backend/requirements.txt`. It is not a
   ratchet: there is no baseline, and every ignore and package-to-module mapping in
   `backend/deptry.toml` carries its reason.
 - **Living-doc references**: `check_doc_references.py` (`guard-doc-references`) fails when a

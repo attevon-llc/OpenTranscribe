@@ -335,7 +335,7 @@ def test_production_dockerfile_set_is_derived_and_non_empty() -> None:
     the exact shape `scripts/audit-tests.py` exists to catch.
     """
     dockerfiles = _production_dockerfiles()
-    assert set(dockerfiles) == {"backend", "lite", "frontend", "docs", "blackwell"}
+    assert set(dockerfiles) == {"backend", "lite", "frontend", "docs"}
 
     missing = [name for name, path in dockerfiles.items() if not path.is_file()]
     assert not missing, f"SCAN_COMPONENT_DOCKERFILE names files that do not exist: {missing}"

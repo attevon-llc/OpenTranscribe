@@ -22,12 +22,11 @@ const del = vi.mocked(axiosInstance.delete);
 
 function makeSettings() {
   return {
-    diarizer_backend: { value: 'native', source: 'db' },
-    diarizer_require_sidecar: { value: false, source: 'default' },
     boundary_smoothing_enabled: { value: true, source: 'default' },
     boundary_acoustic_recheck_enabled: { value: false, source: 'default' },
     boundary_acoustic_cosine_margin: { value: 0.05, source: 'default' },
     boundary_acoustic_max_word_dur: { value: 1.0, source: 'default' },
+    engine_families: { value: ['external', 'parakeet', 'whisper'], source: 'db' },
   };
 }
 
@@ -45,41 +44,51 @@ describe('EngineSettings - dirty state, translated options, headings', () => {
       },
     } as never);
 
-    const select = await screen.findByLabelText<HTMLSelectElement>(
-      'settings.engineSettings.diarizerBackend'
+    const whisper = await screen.findByLabelText<HTMLInputElement>(
+      'settings.engineSettings.familyWhisper'
     );
-    await fireEvent.change(select, { target: { value: 'pyannote' } });
+    await fireEvent.click(whisper);
     await waitFor(() => expect(changes.at(-1)).toBe(true));
 
-    await fireEvent.change(select, { target: { value: 'native' } });
+    await fireEvent.click(whisper);
     await waitFor(() => expect(changes.at(-1)).toBe(false));
   });
 
-  it('renders translation keys for the backend options, not hardcoded English', async () => {
+  it('offers one switch per engine family, all on by default', async () => {
     render(EngineSettings);
-    await screen.findByLabelText('settings.engineSettings.diarizerBackend');
-    const labels = screen.getAllByRole('option').map((o) => o.textContent?.trim());
-    expect(labels).toEqual([
-      'settings.engineSettings.backendNative',
-      'settings.engineSettings.backendPyannote',
-    ]);
+    await screen.findByLabelText('settings.engineSettings.familyWhisper');
+    for (const key of [
+      'settings.engineSettings.familyParakeet',
+      'settings.engineSettings.familyWhisper',
+      'settings.engineSettings.familyExternal',
+    ]) {
+      expect(screen.getByLabelText<HTMLInputElement>(key).checked).toBe(true);
+    }
+  });
+
+  it('shows no removed diarizer backend or sidecar controls', async () => {
+    const { container } = render(EngineSettings);
+    await screen.findByLabelText('settings.engineSettings.familyWhisper');
+    expect(container.querySelector('#diarizer-backend')).toBeNull();
+    expect(container.querySelector('#diarizer-require-sidecar-input')).toBeNull();
+    expect(container.querySelector('[data-testid="sidecar-status"]')).toBeNull();
   });
 
   it('renders the two group headings', async () => {
     const { container } = render(EngineSettings);
-    await screen.findByLabelText('settings.engineSettings.diarizerBackend');
+    await screen.findByLabelText('settings.engineSettings.familyWhisper');
     const headings = Array.from(container.querySelectorAll('.section-title')).map(
       (h) => h.textContent?.trim()
     );
     expect(headings).toEqual([
-      'settings.engineSettings.diarizerHeading',
+      'settings.engineSettings.familiesHeading',
       'settings.engineSettings.boundaryHeading',
     ]);
   });
 
   it('keeps the re-check thresholds behind Advanced, and disabled while the re-check is off', async () => {
     render(EngineSettings);
-    await screen.findByLabelText('settings.engineSettings.diarizerBackend');
+    await screen.findByLabelText('settings.engineSettings.familyWhisper');
     expect(
       screen.queryByLabelText('settings.engineSettings.boundaryAcousticCosineMargin')
     ).toBeNull();
@@ -98,13 +107,13 @@ describe('EngineSettings - dirty state, translated options, headings', () => {
   it('translates the reset failure fallback', async () => {
     del.mockRejectedValue({});
     render(EngineSettings);
-    await screen.findByLabelText('settings.engineSettings.diarizerBackend');
+    await screen.findByLabelText('settings.engineSettings.familyWhisper');
     await fireEvent.click(
       screen.getAllByRole('button', { name: 'settings.engineSettings.resetKey' })[0]
     );
     await waitFor(() => expect(toastStore.error).toHaveBeenCalled());
     expect(vi.mocked(toastStore.error).mock.calls[0][0]).toBe(
-      'settings.engineSettings.resetFailed:{"key":"diarizer_backend"}'
+      'settings.engineSettings.resetFailed:{"key":"engine_families"}'
     );
   });
 });

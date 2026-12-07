@@ -73,11 +73,6 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
         "schedule": crontab(minute=0, hour="3,9,15,21"),  # Every 6h, offset from maintenance
         "options": {"queue": "cpu", "priority": 8},  # CPUPriority.MAINTENANCE
     },
-    "embedding-consistency-check": {
-        "task": "speaker_embedding_consistency_check",
-        "schedule": crontab(minute="*/10"),  # Every 10 minutes
-        "options": {"queue": "cpu", "priority": 8},  # CPUPriority.MAINTENANCE
-    },
     "gpu-stats-update": {
         "task": "system.update_gpu_stats",
         "schedule": crontab(minute="*/5"),  # Run every 5 minutes
@@ -284,7 +279,6 @@ BEAT_ENTRY_EFFECT: dict[str, BeatEffect] = {
     "tenant-move-maintain": BeatEffect.MUTATING,  # re-drives a move, deletes retained copies
     "neural-search-bootstrap": BeatEffect.MUTATING,  # registers/deploys the OpenSearch model
     "opensearch-orphan-cleanup": BeatEffect.MUTATING,  # deletes index documents
-    "embedding-consistency-check": BeatEffect.MUTATING,  # dispatches GPU repair batches
     "gpu-stats-update": BeatEffect.READ_ONLY,  # refreshes the gpu_stats cache key only
     "cleanup-expired-files": BeatEffect.MUTATING,  # deletes files
     "purge-trash": BeatEffect.MUTATING,  # destroys trashed files past their window

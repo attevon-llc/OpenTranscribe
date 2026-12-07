@@ -11,7 +11,7 @@ indexing → WebSocket notification.
 
 ## Key files
 
-- `transcription/` — the 3-stage chain (`preprocess.py` CPU, `core.py` / `cpu_task.py` transcription with inline speakers, `postprocess.py` CPU) run from the pipeline plan (#1225); `dispatch.py` routes `gpu_transcribe` / `cpu_transcribe` at call time, which is why they are absent from `task_routes`; the legal processing gate runs FIRST in `dispatch._run_pre_dispatch_gate`; voiceprint and gender stages are gated by the privacy policy (#1280) in three tiers; `hooks.py` is the cloud seam (exceptions are swallowed, hangs are not). Stage-by-stage detail: `backend/app/tasks/transcription/CLAUDE.md`.
+- `transcription/` — the 3-stage chain (`preprocess.py` CPU, `core.py` cloud transcription, `engine_task.py` / `engine_save.py` local transcription with inline speakers, `postprocess.py` CPU) run from the pipeline plan (#1225); `dispatch.py` routes `gpu_transcribe` (the cloud-ASR body) at call time, which is why it is absent from `task_routes`; every local file, a lightweight tiny/base model included, is an engine job (the Python CPU Whisper task and its `cpu-transcribe` queue are gone); the legal processing gate runs FIRST in `dispatch._run_pre_dispatch_gate`; voiceprint and gender stages are gated by the privacy policy (#1280) in three tiers; `hooks.py` is the cloud seam (exceptions are swallowed, hangs are not). Stage-by-stage detail: `backend/app/tasks/transcription/CLAUDE.md`.
 - `speaker_tasks.py` — a **re-export shim, NOT dead code**. Keeps legacy task-name routing
   alive; must stay in `celery_app`'s `include=` list.
 - `rename_propagation_task.py` — `propagate_speaker_rename` / `propagate_title_rename` (+ `rename_digest_task.py`: `regenerate_rename_digests`)
@@ -77,8 +77,7 @@ indexing → WebSocket notification.
   `services/ingest_artifacts/` (its own CLAUDE.md).
 - `local_model_download.py` — `asr.download_local_model` (**download** queue, #1246): downloads one
   catalog Whisper model into the shared Hugging Face cache for the Settings model library. The
-  task only wires Celery to `services/local_models/supervisor.py`: it reads `get_hf_token()` in
-  the body (never a fork hook), and the supervisor runs `local_models.runner` as a **child
+  task only wires Celery to `services/local_models/supervisor.py`: the download is anonymous, and the supervisor runs `local_models.runner` as a **child
   process** it can stop, because `snapshot_download` has no cancel hook and `revoke(terminate=True)`
   would SIGTERM the whole prefork child with no chance to clean up or release the lock. Cancelling
   signals that CPU-only child — code managing its own child, not the operator rule against
@@ -127,12 +126,10 @@ indexing → WebSocket notification.
 ## Conventions / patterns
 
 - **A fan-out message carries its own ids, never the run's whole set** (#1337 load test:
-  ~4,000 messages of ~117 MB, Redis at 52 GB). The embedding-consistency repair's batches name
-  only their own files' speakers (`embedding_consistency_run.plan_repair_batches`, ≤25 files,
-  ≤400 speakers). `tests/unit/test_fanout_dispatch_payload_guard.py` fails on any dispatch loop
+  ~4,000 messages of ~117 MB, Redis at 52 GB). A batch names
+  only its own files' speakers (≤25 files, ≤400 speakers). `tests/unit/test_fanout_dispatch_payload_guard.py` fails on any dispatch loop
   that passes a collection built outside the loop. A multi-task run flag is a **run-scoped
-  lease** (`embedding_consistency_run.run_lease`, token = run id, `redis_lease.adopt_lease_lock`
-  in later tasks): renewed by the orchestrator's heartbeat and by each batch, released only by
+  lease** (token = run id, `redis_lease.adopt_lease_lock` in later tasks): renewed by the orchestrator's heartbeat and by each batch, released only by
   the batch completing THAT run; a batch of a superseded run stands down. Same rule as
   `reindex_run_state._release_reindex_lock`.
 
@@ -205,8 +202,8 @@ indexing → WebSocket notification.
   open, because a long PDF takes about a minute. Result delivery rides the existing bulk-export SSE
   channel; the object lands under `bulk/` (1-day lifecycle).
 - Queues (`core/queues.py:CeleryQueues`): `gpu`, `cpu`, `download`, `nlp`, `embedding`,
-  `utility`, `redaction`, plus dynamic `cloud-asr`, `cpu-transcribe`, `gpu-transcribe`,
-  `gpu-diarize`. **`task_create_missing_queues=False`** — a queue-name typo raises at
+  `utility`, `redaction`, plus dynamic `cloud-asr`, `engine`.
+  **`task_create_missing_queues=False`** — a queue-name typo raises at
   dispatch instead of creating a phantom queue. **Every registered task needs a
   `task_routes` entry**, or an entry in `celery_routing.py:INTENTIONALLY_UNROUTED_TASKS` with a
   written reason (call-time routing only) — `tests/unit/test_task_routes_complete.py` fails
@@ -218,21 +215,20 @@ indexing → WebSocket notification.
   `celery-worker-gpu-scaled`) to `replicas: 0`, so anything pinned to `gpu` there is
   published into a queue nothing drains — no error, no retry, and the API has already
   answered 200 (issue #865, and issue #584 for one earlier instance of the same shape).
-  The eight speaker/diarization tasks that PREFER a GPU but are correct without one are
+  The speaker tasks that PREFER a GPU but are correct without one are
   listed once as `celery_routing.py:GPU_PREFERRED_TASKS` and routed through
   `queues.gpu_preferred_queue()`, which resolves to `cpu` when `DEPLOYMENT_MODE=lite`
   (the lite overlay sets that on **every** service, and routing is decided by the
-  publisher). The reroute costs only speed — `requirements-lite.txt` deliberately keeps
-  `torch+cpu`/`torchaudio`/`pyannote.audio`/`onnxruntime`.
+  publisher). The reroute costs only speed.
   The post stage is published with an explicit queue (`pipeline_plan.post_stage_queue`),
   so a cloud detector lands on `cloud-asr`, which lite staffs. **Lite has no local speaker
   detection and no local transcription (#1228)**: the plan never produces `inline_local` /
   `post_stage_local` there (a stored local choice plans `execution: none` with its blocking
   issue), dispatch refuses it with the fixed sentence before any task row, `post_stage_queue`
   refuses this server's engine instead of resolving to `cpu` (the old rediarize-on-CPU
-  route), and `rediarize_task(engine="local")` / `transcription.cpu_transcribe` refuse at
-  their top as defence in depth. Voiceprints still run on `cpu` (`embedding_stage`) after
-  every cloud detector; `rediarize` stays in `GPU_PREFERRED_TASKS` for the full image only.
+  route), and `rediarize_task(engine="local")` refuses at its top as defence in depth. Voiceprints still run on `cpu` (`embedding_stage`) after
+  every cloud detector. `rediarize` runs on the `engine` queue (it calls the engine and holds no
+  GPU slot, like `transcription.engine_job`); it is no longer in `GPU_PREFERRED_TASKS`.
   `tests/unit/test_lite_dispatch_refusals.py` pins the dispatch half.
   `tests/unit/test_lite_mode_queue_consumers.py` derives the lite consumer set
   from the compose files and fails on any new route into a dead queue; an exemption
@@ -278,8 +274,8 @@ indexing → WebSocket notification.
   the worker has a hub: the children forked when the pool is **first populated** predate it, and
   a hub blocked inside a long callback cannot fire it either. Anything slow on `worker_ready`
   runs in the MainProcess main thread and blocks exactly that loop — which is why
-  `preload_models`' model loads are bounded (`_CPU_WHISPER_PRELOAD_TIMEOUT_S`, and the
-  `hf_hub_offline.load_with_timeout` wrappers), not just for tidiness. When a worker looks
+  `preload_models`' calls are bounded (`hf_hub_offline.load_with_timeout` for a Hub load),
+  not just for tidiness. When a worker looks
   wedged with **no** such line in its logs, read `init_worker_process`'s `fork init
   started`/`fork init finished` pairs instead — those are emitted from the child and do not
   depend on the parent's loop.

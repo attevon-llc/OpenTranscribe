@@ -97,13 +97,6 @@ _ALLOWLIST: dict[str, str] = {
         "Test-harness-only flag (config.py's own pydantic Config class) that decides "
         "whether Settings loads a .env file AT ALL — never itself a .env setting."
     ),
-    "USE_GPU": (
-        "Dead config.py field: only consumer is the effective_use_gpu property, and nothing "
-        "in backend/app calls effective_use_gpu, effective_torch_device, effective_compute_"
-        "type, or effective_batch_size (verified by grep) — real hardware detection reads "
-        "TORCH_DEVICE/COMPUTE_TYPE/BATCH_SIZE directly via os.getenv in hardware_detection.py "
-        "and transcription/config.py instead, bypassing these Settings fields entirely."
-    ),
     "WATCH_FOLDER_PATH": (
         "Internal container path, set unconditionally to /watch by docker-compose.watch.yml. "
         "WATCH_HOST_PATH (already documented) is the actual user-facing knob."

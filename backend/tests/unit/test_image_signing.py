@@ -351,9 +351,9 @@ def test_a_failed_verification_is_reported_and_returns_nonzero(signing):
     assert "did NOT verify" in proc.stderr
 
 
-def test_leg_refs_come_from_the_platform_table_and_skip_blackwell(signing):
+def test_leg_refs_come_from_the_platform_table(signing):
     repo, bin_dir, env = signing
-    platforms = "backend\\tcuda\\tlinux/amd64\\nblackwell\\tblackwell\\tlinux/arm64\\nlite\\tcpu\\tlinux/amd64,linux/arm64"
+    platforms = "backend\\tcuda\\tlinux/amd64\\nlite\\tcpu\\tlinux/amd64,linux/arm64"
     repos = "backend\\tt/ot-backend\\nlite\\tt/ot-lite"
     proc = _bash(
         f"source scripts/lib/image-signing.sh; imgsign_leg_refs v1.2.3 \"$(printf '{repos}')\" \"$(printf '{platforms}')\"",
@@ -924,12 +924,12 @@ def test_push_mode_signs_each_built_repo_once_per_digest_and_never_by_tag(signin
         "REPO_BACKEND=t/ot-backend; REPO_BACKEND_LITE=t/ot-lite; REPO_FRONTEND=t/ot-frontend; REPO_DOCS=t/ot-docs\n"
         "VERSION_FULL=v9.9.9; PUSH_LATEST=true; DRY_RUN=false\n"
         "source scripts/lib/image-signing.sh\nIMGSIGN_DRY_RUN=false\n"
-        f"{function}\nsign_pushed_images backend lite blackwell\n"
+        f"{function}\nsign_pushed_images backend lite\n"
     )
     proc = _bash(harness, repo, bin_dir, env)
     assert proc.returncode == 0, proc.stderr
     signed = [c[-1] for c in read_cosign_calls(env["FAKE_COSIGN_LOG"]) if c[0] == "sign"]
-    assert len(signed) == 2, signed  # backend and lite; blackwell shares backend's repo digest
+    assert len(signed) == 2, signed  # backend and lite
     assert all("@sha256:" in ref and ":" not in ref.split("@")[0] for ref in signed), signed
 
 

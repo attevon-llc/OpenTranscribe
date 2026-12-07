@@ -15,6 +15,7 @@ import logging
 from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any
 from typing import Final
 
@@ -22,6 +23,7 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.contract import FeatureNotAdvertisedError
 from app.engine_client.contract import stamp_required_features
 from app.engine_client.errors import EngineFeatureMissingError
+from app.transcription.boundary_resolver import BoundarySmoothingConfig
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +67,9 @@ class EngineJobInputs:
     scratch_path: str = ""
     #: Keep Parakeet's hesitation sounds in the result (``transcription.verbatim_fillers``).
     verbatim_fillers: bool = False
+    #: Boundary smoothing of the assigned transcript (``engine.boundary_*``); the defaults are
+    #: the engine's own.
+    smoothing: BoundarySmoothingConfig = dataclass_field(default_factory=BoundarySmoothingConfig)
 
 
 def fairness_key(secret: str, owner_uuid: str) -> bytes:
@@ -101,7 +106,7 @@ def build_job_request(
         priority=inputs.priority,
         fairness_key=fairness_key(secret, inputs.owner_uuid),
         return_waveform=inputs.return_waveform,
-        assembly=_assembly(snap),
+        assembly=_assembly(inputs),
     )
     if inputs.audio_stream_index is not None:
         request.audio_stream_index = inputs.audio_stream_index
@@ -191,14 +196,33 @@ def _diarization(snap: Mapping[str, Any]) -> pb.DiarizationOptions:
     return diar
 
 
-def _assembly(snap: Mapping[str, Any]) -> pb.AssemblyOptions:
+def _assembly(inputs: EngineJobInputs) -> pb.AssemblyOptions:
+    """``ASSIGNED`` for a job that recognises speech; ``RAW`` for diarization alone.
+
+    A diarization-only job has no transcript to assemble, and its client reads the speaker turns.
+    """
+    snap = inputs.snapshot
+    boundary = pb.BoundaryOptions(
+        acoustic_recheck_enabled=bool(snap.get("boundary_acoustic_recheck_enabled", False)),
+        acoustic_cosine_margin=float(snap.get("boundary_acoustic_cosine_margin") or 0.0),
+        acoustic_max_word_dur_s=float(snap.get("boundary_acoustic_max_word_dur") or 0.0),
+    )
+    if inputs.family == "external":
+        return pb.AssemblyOptions(mode=pb.ASSEMBLY_MODE_RAW, boundary=boundary)
+    smoothing = inputs.smoothing
     return pb.AssemblyOptions(
-        mode=pb.ASSEMBLY_MODE_RAW,
-        boundary=pb.BoundaryOptions(
-            acoustic_recheck_enabled=bool(snap.get("boundary_acoustic_recheck_enabled", False)),
-            acoustic_cosine_margin=float(snap.get("boundary_acoustic_cosine_margin") or 0.0),
-            acoustic_max_word_dur_s=float(snap.get("boundary_acoustic_max_word_dur") or 0.0),
+        mode=pb.ASSEMBLY_MODE_ASSIGNED,
+        boundary=boundary,
+        deduplicate=bool(snap.get("enable_dedup", True)),
+        smoothing=pb.SmoothingOptions(
+            enabled=smoothing.enabled,
+            max_island_words=smoothing.max_island_words,
+            max_island_duration_s=smoothing.max_island_duration,
+            min_flank_words=smoothing.min_flank_words,
+            min_silent_gap_s=smoothing.min_silent_gap,
+            margin_threshold=smoothing.margin_threshold,
         ),
+        drop_fillers=not inputs.verbatim_fillers,
     )
 
 

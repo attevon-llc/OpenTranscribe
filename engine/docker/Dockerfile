@@ -24,14 +24,17 @@
 
 # -----------------------------------------------------------------------------
 # Stage 1: FFmpeg. backend/docker/ffmpeg.sh is the one home of the version, the sha256 it
-# verifies, the configure flags and the package lists; all backend images call it too.
+# verifies, the configure flags and the package lists; all backend images call it too. The
+# `engine` profile has no network protocols, no OpenSSL and no libavdevice.
 # -----------------------------------------------------------------------------
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS ffmpeg
+# Parallel make jobs of the FFmpeg build; empty = every core. A shared host caps it.
+ARG FFMPEG_MAKE_JOBS=""
 COPY backend/docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 RUN apt-get update \
-    && ot-ffmpeg install-build-packages \
+    && ot-ffmpeg install-build-packages engine \
     && rm -rf /var/lib/apt/lists/*
-RUN ot-ffmpeg build
+RUN ot-ffmpeg build engine
 
 # -----------------------------------------------------------------------------
 # Stage 1b: cuBLASLt. Native Whisper and the encoders (gender, text) plan their GEMMs with
@@ -137,15 +140,15 @@ COPY backend/docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 # (rustls-platform-verifier) reads the system roots; with none it refuses to build the client.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
-    && ot-ffmpeg install-runtime-packages \
+    && ot-ffmpeg install-runtime-packages engine \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
-# `verify` fails the build on a wrong version, an unresolved library, a missing encoder or a
-# distro FFmpeg package. Licence texts and the source record travel with the libraries.
+# `verify` fails the build on a wrong version, an unresolved library, a missing encoder, muxer,
+# filter or protocol, a protocol beyond file and pipe, or a distro FFmpeg package. Licence texts and the source record travel with the libraries.
 COPY --from=ffmpeg /opt/ffmpeg/bin /opt/ffmpeg/bin
 COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/share/doc/ffmpeg /opt/ffmpeg/share/doc/ffmpeg
-RUN ot-ffmpeg register && ot-ffmpeg verify
+RUN ot-ffmpeg register && ot-ffmpeg verify engine
 COPY --from=cublas /opt/cublas /opt/cublas
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN echo /opt/cublas/lib > /etc/ld.so.conf.d/ot-cublas.conf \

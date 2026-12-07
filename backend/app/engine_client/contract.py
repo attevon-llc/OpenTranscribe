@@ -1,7 +1,7 @@
 """Contract version and feature checks for ot-engine (``engine/proto/ot_engine/v1/engine.proto``).
 
 proto3 drops fields a receiver does not know, so an engine older than its client would ignore
-part of a request and answer as if it had obeyed it (the diar-native ``device`` incident,
+part of a request and answer as if it had obeyed it (the v0.7.0 sidecar's ``device`` incident,
 ``app/transcription/CLAUDE.md``). The contract closes that with two checks, both here:
 
 * ``check_capacity`` refuses an engine that speaks another contract major and returns the
@@ -115,7 +115,27 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     **_same("ExternalTranscript", ("language", "segments"), None),
     **_same("Segment", ("text", "start_s", "end_s", "words"), None),
     **_same("Word", ("word", "start_s", "end_s", "probability"), None),
-    **_same("AssemblyOptions", ("mode", "boundary"), None),
+    f"{_PKG}.AssemblyOptions.mode": {
+        "ASSEMBLY_MODE_UNSPECIFIED": None,
+        "ASSEMBLY_MODE_RAW": None,
+        "ASSEMBLY_MODE_ASSIGNED": "jobs.assembly.assigned",
+    },
+    **_same("AssemblyOptions", ("boundary",), None),
+    **_same(
+        "AssemblyOptions", ("deduplicate", "smoothing", "drop_fillers"), "jobs.assembly.assigned"
+    ),
+    **_same(
+        "SmoothingOptions",
+        (
+            "enabled",
+            "max_island_words",
+            "max_island_duration_s",
+            "min_flank_words",
+            "min_silent_gap_s",
+            "margin_threshold",
+        ),
+        None,
+    ),
     **_same(
         "BoundaryOptions",
         ("acoustic_recheck_enabled", "acoustic_cosine_margin", "acoustic_max_word_dur_s"),
@@ -165,6 +185,9 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     ),
     **_same("DetectPiiRequest", ("texts", "language", "use_ner", "ner_model_id"), "text.pii"),
     **_same("SentencesRequest", ("texts", "language"), "text.sentences"),
+    **_same("StemRequest", ("language", "words"), "text.lexical"),
+    **_same("StopwordsRequest", ("language",), "text.lexical"),
+    **_same("WordTokensRequest", ("texts",), "text.lexical"),
     **{
         f"{_PKG}.{message}.{name}": None
         for message in (
@@ -174,6 +197,9 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
             "NerRequest",
             "DetectPiiRequest",
             "SentencesRequest",
+            "StemRequest",
+            "StopwordsRequest",
+            "WordTokensRequest",
         )
         for name in ("priority", "fairness_key", "required_features")
     },
@@ -191,6 +217,9 @@ EngineRequest = (
     | pb.NerRequest
     | pb.DetectPiiRequest
     | pb.SentencesRequest
+    | pb.StemRequest
+    | pb.StopwordsRequest
+    | pb.WordTokensRequest
 )
 
 

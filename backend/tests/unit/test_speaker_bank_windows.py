@@ -1,7 +1,8 @@
-"""The bank's window rule equals the app's, and pooling matches the engine's (plan A.4.2 policy)."""
+"""The bank's window rule equals the engine's constants, and pooling is hand-checked (plan A.4.2 policy)."""
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -14,23 +15,44 @@ if str(_SCRIPTS) not in sys.path:
 
 from speaker_bank import windows
 
-from app.services import native_embedding_client as app_rule
+_ENGINE_EMBED = Path(__file__).resolve().parents[3] / "engine/crates/ot-engine-diar/src/embed.rs"
+
+
+def _engine_const(name: str) -> int:
+    match = re.search(rf"pub const {name}: usize = ([0-9_]+);", _ENGINE_EMBED.read_text())
+    assert match, f"{name} not found in embed.rs"
+    return int(match.group(1).replace("_", ""))
+
+
+def test_constants_match_the_engines():
+    assert _engine_const("WINDOW_SAMPLES") == windows.WINDOW_SAMPLES
+    assert _engine_const("MAX_TILES") == windows.MAX_TILES
+
+
+def test_a_short_clip_is_repeated_to_fill_one_window():
+    clip = np.arange(1, 4, dtype=np.float32)
+    (window,) = windows.fit_to_window(clip)
+    assert window.shape == (windows.WINDOW_SAMPLES,)
+    assert window[:7].tolist() == [1, 2, 3, 1, 2, 3, 1]
 
 
 @pytest.mark.parametrize(
-    "length",
-    [1, 1_600, 159_999, 160_000, 160_001, 250_000, 480_000, 9_600_000, 20_000_000],
+    ("length", "tiles"),
+    [
+        (windows.WINDOW_SAMPLES, 1),
+        (windows.WINDOW_SAMPLES + 1, 1),
+        (2 * windows.WINDOW_SAMPLES + 5, 2),
+        (windows.MAX_TILES * windows.WINDOW_SAMPLES * 3, windows.MAX_TILES),
+    ],
 )
-def test_fit_to_window_equals_the_apps_function(length):
-    samples = np.sin(np.arange(length, dtype=np.float32) / 7.0).astype(np.float32)
-    ours, theirs = windows.fit_to_window(samples), app_rule.fit_to_window(samples)
-    assert len(ours) == len(theirs)
-    assert all(a.tobytes() == b.tobytes() for a, b in zip(ours, theirs, strict=True))
-
-
-def test_constants_match_the_apps():
-    assert windows.WINDOW_SAMPLES == app_rule.NATIVE_EMBEDDING_WINDOW_SAMPLES
-    assert windows.MAX_TILES == app_rule.NATIVE_EMBEDDING_MAX_TILES
+def test_a_long_clip_gives_evenly_spaced_full_windows(length, tiles):
+    samples = np.arange(length, dtype=np.float32)
+    out = windows.fit_to_window(samples)
+    assert len(out) == tiles
+    assert all(w.shape == (windows.WINDOW_SAMPLES,) for w in out)
+    assert out[0][0] == 0
+    if tiles > 1:
+        assert out[-1][-1] == samples[-1]
 
 
 def test_empty_input_has_no_window():

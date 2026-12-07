@@ -4,7 +4,7 @@
 #
 # WHY: compose resolves a relative bind source against the project directory. From a git
 # worktree that is the WORKTREE, which has no models/, so docker silently creates empty
-# root-owned models/huggingface, models/torch, ... there and every GPU test then dies with
+# root-owned models/huggingface, models/nltk_data, ... there and every GPU test then dies with
 # PermissionError on the HF cache (observed 2026-11-05). The real cache lives in the main
 # checkout, found from any worktree via `git rev-parse --git-common-dir`.
 #
@@ -59,7 +59,7 @@ require_model_cache_dir() {
         echo "      Set MODEL_CACHE_DIR to the populated cache (main checkout: ./models)." >&2
         return 3
     fi
-    for sub in "" huggingface torch nltk_data sentence-transformers; do
+    for sub in "" huggingface nltk_data; do
         [ -e "$dir/$sub" ] || continue
         owner="$(stat -c %u -- "$dir/$sub")"
         if [ "$owner" != "$me" ]; then

@@ -21,6 +21,9 @@ pub const MAX_CODE_POINTS: usize = 2_000;
 /// bytes each, a text is at most 4 MB on the wire, well inside `server.max_message_bytes`.
 pub const MAX_DOCUMENT_CODE_POINTS: usize = 1_000_000;
 
+/// Words in one `Text.Stem` call.
+pub const MAX_WORDS: usize = 10_000;
+
 fn invalid(message: String) -> EngineError {
     EngineError::InvalidArgument(UserMessage(message))
 }
@@ -62,6 +65,26 @@ pub fn check_texts(what: &str, texts: &[String]) -> Result<usize, EngineError> {
 /// `INVALID_ARGUMENT` naming `what` and, for a long item, its index.
 pub fn check_documents(what: &str, texts: &[String]) -> Result<usize, EngineError> {
     check_list(what, texts, MAX_DOCUMENT_CODE_POINTS)
+}
+
+/// Checks a `Text.Stem` word list: at most [`MAX_WORDS`] words of at most [`MAX_CODE_POINTS`]
+/// code points; returns the total length (the queue cost).
+///
+/// # Errors
+///
+/// `INVALID_ARGUMENT` naming `what` and, for a long word, its index.
+pub fn check_words(what: &str, words: &[String]) -> Result<usize, EngineError> {
+    if words.len() > MAX_WORDS {
+        return Err(invalid(format!(
+            "the request has {} {what}; the limit is {MAX_WORDS}",
+            words.len()
+        )));
+    }
+    let mut total = 0;
+    for (i, word) in words.iter().enumerate() {
+        total += check_within(&format!("{what}[{i}]"), word, MAX_CODE_POINTS)?;
+    }
+    Ok(total)
 }
 
 fn check_list(what: &str, texts: &[String], max: usize) -> Result<usize, EngineError> {

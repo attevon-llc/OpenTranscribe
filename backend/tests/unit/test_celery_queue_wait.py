@@ -214,11 +214,11 @@ class TestQueueWaitHistogram:
         task = demo_app.tasks["demo.transcribe"]
         recorder.wall_state.now = 1_001.0
 
-        _start(task, routing_key="gpu-diarize", headers={HEADER: 1_000.0})
+        _start(task, routing_key="engine", headers={HEADER: 1_000.0})
         _start(task, routing_key="made-up-queue", headers={HEADER: 1_000.0})
         _start(task, routing_key=None, headers={HEADER: 1_000.0})
 
-        assert _wait(recorder, "count", {"queue": "gpu-diarize", "task": "demo.transcribe"}) == 1
+        assert _wait(recorder, "count", {"queue": "engine", "task": "demo.transcribe"}) == 1
         assert _wait(recorder, "count", {"queue": "other", "task": "demo.transcribe"}) == 2
 
     def test_an_unregistered_task_is_labelled_other(self, recorder, demo_app):

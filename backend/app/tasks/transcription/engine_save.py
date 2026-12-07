@@ -1,9 +1,9 @@
-"""``transcription.engine_save``: finalize and save an engine result (CPU queue, no GPU slot).
+"""``transcription.engine_save``: save an engine result (CPU queue, no GPU slot).
 
-The engine returns recognised segments and speaker turns side by side. This task runs the same
-two functions the GPU task runs for a local result: ``Engine.run_cpu_finalize`` (through
-``pipelines.finalize_raw_inference``) and ``_validate_and_save_stage_result`` (validation, then
-``_process_and_save_critical``). The result's ``audio_path`` is empty: nothing here reads audio.
+The engine returns the finished transcript: sentences split, duplicates dropped, speakers
+assigned, boundaries smoothed and segments merged (``ASSIGNED`` assembly). This task validates
+and saves it through ``_validate_and_save_stage_result`` (validation, then
+``_process_and_save_critical``), the function the cloud task uses too. Nothing here reads audio.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from app.core.task_cancellation import stand_down_if_requested
 from app.core.task_liveness import run_heartbeat
 from app.core.worker_shutdown import TranscriptionAbortedError
 from app.tasks.waveform import _save_waveform_data
-from app.transcription.engine.job import RawInferenceResult
+from app.transcription.engine.job import EngineResult
 
 from .cancellation import finish_cancelled
 from .context import TranscriptionContext
@@ -28,7 +28,6 @@ from .context import _handle_transcription_failure
 from .context import is_cancelled
 from .context import plan_of
 from .context import requeue_after_abort
-from .pipelines import finalize_raw_inference
 from .run_ownership import superseded_or_none as _superseded_or_none
 from .waveform_generator import stored_waveform_from_peaks
 
@@ -46,7 +45,7 @@ _DEFAULT_PROVIDER = "ot-engine"
     reject_on_worker_lost=True,
 )
 def engine_save(self: Any, engine_payload: dict) -> dict:
-    """Finalize the engine's result and save the transcript (stage 3 of the engine chain)."""
+    """Save the engine's transcript (stage 3 of the engine chain)."""
     superseded = _superseded_or_none(engine_payload, stage="Engine save")
     if superseded is not None:
         return superseded
@@ -68,7 +67,7 @@ def engine_save(self: Any, engine_payload: dict) -> dict:
     ):
         try:
             stand_down_if_requested("engine_save.entry")
-            return _finalize_and_save(ctx, engine_payload)
+            return _save_engine_transcript(ctx, engine_payload)
         except TranscriptionCancelledError as cancelled:
             return finish_cancelled(ctx, task_id, file_uuid, cancelled, stage="engine save")
         except TranscriptionAbortedError as abort:
@@ -81,12 +80,19 @@ def engine_save(self: Any, engine_payload: dict) -> dict:
             raise
 
 
-def _finalize_and_save(ctx: TranscriptionContext, engine_payload: dict) -> dict:
+def _save_engine_transcript(ctx: TranscriptionContext, engine_payload: dict) -> dict:
     from .core import _validate_and_save_stage_result
 
-    raw = RawInferenceResult.deserialize(engine_payload["engine_result"])
+    engine_result = EngineResult.deserialize(engine_payload["engine_result"])
     provenance = engine_payload.get("engine_provenance") or {}
-    result = finalize_raw_inference(raw, ctx.file_id, default_asr_model=None)
+    logger.info(
+        "TIMING: engine stages for file %s: %s",
+        ctx.file_id,
+        {k: round(v, 3) for k, v in sorted(engine_result.stage_timings.items())},
+    )
+    result = engine_result.to_job_result().to_pipeline_dict()
+    # The engine already split segments at speaker changes and merged them.
+    result["segments_final"] = True
     result["asr_provider"] = provenance.get("asr_provider") or _DEFAULT_PROVIDER
     result["asr_model"] = provenance.get("asr_model")
     result["asr_routing"] = provenance.get("asr_routing_reason")

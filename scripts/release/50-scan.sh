@@ -64,12 +64,9 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 #
 # Components/repos are DERIVED from security-scan.sh's own list-repos command
 # (issue #680), not hardcoded — `backend frontend docs` used to be the whole
-# list here, which silently never checked (or scanned) `lite`/`blackwell` once
-# those existed. `blackwell` is deliberately excluded: it is never built by
-# `all`/`auto` and is not part of this stage's local-build precondition.
+# list here, which silently never checked (or scanned) `lite` once it existed.
 declare -A REPO_FOR_COMPONENT=()
 while IFS=$'\t' read -r component repo; do
-    [[ "$component" == "blackwell" ]] && continue
     REPO_FOR_COMPONENT["$component"]="$repo"
 done < <(./scripts/security-scan.sh list-repos)
 
@@ -116,13 +113,8 @@ HOST_PLATFORM="$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/de
 SCAN_LEG_ENV=()
 [[ "$HOST_ONLY" == "true" ]] && SCAN_LEG_ENV=(SCAN_PLATFORM="$HOST_PLATFORM")
 
-# security-scan.sh's own `all` target scans EVERY scannable component,
-# including `blackwell` — which this stage's build precondition above never
-# checks for, because `blackwell` is not part of `docker-build-push.sh all`/
-# `auto` (built and scanned only on request, see docker-build-push.sh's
-# build_backend_blackwell). Scanning explicitly by the components this stage
-# actually has local images for avoids a false "could not scan" on an image
-# nothing here ever built.
+# Scanning explicitly by the components this stage actually has local images for avoids a
+# false "could not scan" on an image nothing here ever built.
 rc=0
 components_attempted=0
 could_not_scan=() # components whose scanner reported exit >= 2 (never looked)
@@ -216,7 +208,6 @@ hygiene_unchecked=()
 hygiene_clean=0
 hygiene_not_built=() # non-host legs a host-arch-only build never made: nothing to inspect
 while IFS=$'\t' read -r comp capability platforms; do
-    [[ "$comp" == "blackwell" ]] && continue
     [[ -n "${REPO_FOR_COMPONENT[$comp]:-}" ]] || continue
     IFS=',' read -r -a plats <<<"$platforms"
     for platform in "${plats[@]}"; do
@@ -286,7 +277,6 @@ legs_missing=()
 legs_not_built=()
 legs_wrong_version=()
 while IFS=$'\t' read -r comp _capability platforms; do
-    [[ "$comp" == "blackwell" ]] && continue
     [[ -n "${REPO_FOR_COMPONENT[$comp]:-}" ]] || continue
     IFS=',' read -r -a plats <<<"$platforms"
     for platform in "${plats[@]}"; do

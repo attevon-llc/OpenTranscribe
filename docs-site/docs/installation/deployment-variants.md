@@ -30,7 +30,7 @@ available depends on the variant you install.
 | Where speaker detection runs | This server, pyannote.ai, or a cloud provider | This server (on the CPU, slow), pyannote.ai, or a cloud provider | pyannote.ai or a cloud provider only |
 | Where voiceprints run | This server | This server (CPU) | This server (CPU) |
 | Hardware | NVIDIA GPU with the NVIDIA container runtime | Any x86-64 host | Any x86-64 or arm64 host |
-| Accounts | HuggingFace token for the local speaker models ([setup](./huggingface-setup.md)); cloud keys only if users want cloud providers | Same as Full | An API key for at least one cloud transcription provider; pyannote.ai or a second provider if your transcription model returns text only; a HuggingFace token if the diar-native sidecar provisions the voiceprint model here ([setup](./huggingface-setup.md)) |
+| Accounts | None for the local models (every model is ungated); cloud keys only if users want cloud providers | Same as Full | An API key for at least one cloud transcription provider; pyannote.ai or a second provider if your transcription model returns text only |
 | Choose it when | You have a GPU and want audio to stay on your server | You have no GPU, want audio to stay on your server, and can accept slow processing | You have no GPU (or an arm64 machine) and are willing to send audio to a cloud provider |
 
 ### Full (GPU)
@@ -132,8 +132,7 @@ are matched to the text:
 
 **Speaker-count hints** are the minimum, maximum or exact number of speakers you can set in
 Settings or per file; a provider that does not receive them detects the count itself. On this
-server, the in-process PyAnnote engine honours all three hints and the default diar-native
-engine counts speakers automatically and ignores them.
+server, the engine counts speakers automatically and ignores them.
 
 This table is generated from the provider catalog in `backend/app/services/asr/factory.py`.
 
@@ -163,8 +162,7 @@ starts: the file is marked as failed with that message and nothing is sent to a 
 
 <ValidityMatrix />
 
-The "This server" engine is the one the administrator chose (diar-native sidecar or in-process
-PyAnnote); users see it but do not choose it. A deployment can also lock speaker detection for
+The "This server" engine is the one the administrator chose (always the engine in v0.8.0); users see it but do not choose it. A deployment can also lock speaker detection for
 everyone; users then see that their administrator manages speaker detection.
 
 ## When audio leaves your server

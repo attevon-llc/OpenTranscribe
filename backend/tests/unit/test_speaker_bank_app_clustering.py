@@ -1,5 +1,7 @@
-"""The app's placement rules restated over bank vectors (plan rows X-1a, X-2, X-4) and the tool
-that clusters a key set with them and hands the result to the cluster scorer."""
+"""The app's placement rules restated over bank vectors (plan rows X-2, X-4) and the tool
+that clusters a key set with them and hands the result to the cluster scorer. (X-1a, the
+restatement against the app's own function, ended when the app moved its clustering to the
+engine's ``Cluster`` call; the engine's parity gate holds it to scipy's labels instead.)"""
 
 from __future__ import annotations
 
@@ -21,7 +23,6 @@ from speaker_bank import app_clustering
 from speaker_bank import keys
 from speaker_bank import recluster
 from speaker_bank import store
-from speaker_bank.agreement import differing_slots
 
 
 def _vectors(seed: int, n: int, dim: int = 64, groups: int = 12, noise: float = 0.9) -> np.ndarray:
@@ -30,23 +31,6 @@ def _vectors(seed: int, n: int, dim: int = 64, groups: int = 12, noise: float = 
     return (centres[rng.integers(0, groups, n)] + noise * rng.normal(size=(n, dim))).astype(
         np.float32
     )
-
-
-def test_the_batch_rule_equals_the_apps_own_function_on_the_cpu() -> None:
-    """X-1a: the restatement and ``compute_similarity_groups`` (its float32 CPU branch) agree."""
-    from app.services.clustering.similarity import compute_similarity_groups
-
-    vectors = _vectors(seed=5, n=150)
-    ids = list(range(len(vectors)))
-    groups = compute_similarity_groups(
-        cast(Any, None), vectors.tolist(), ids, 0.75, lambda *a, **k: None
-    )
-    app = np.empty(len(vectors), dtype=np.int64)
-    for label, members in groups.items():
-        app[members] = label
-    ours = app_clustering.complete_linkage_groups(app_clustering.similarity_matrix(vectors), 0.75)
-    assert 1 < len(set(ours.tolist())) < len(vectors)
-    assert differing_slots(ours, app) == 0
 
 
 def test_the_float16_branch_moves_pairs_across_the_threshold() -> None:

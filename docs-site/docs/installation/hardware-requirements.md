@@ -139,7 +139,7 @@ AI models are cached locally to avoid re-downloading:
 | Sentence Transformers | ~80MB | Semantic search |
 | NLTK Data | ~13MB | Text processing |
 
-These core models total about 2GB. The optional neural-search and redaction models, and each extra Whisper model you select, add to that, so plan for 5GB. Which are fetched is covered in [HuggingFace Setup](./huggingface-setup.md) and [Offline Installation](./offline-installation.md).
+These core models total about 2GB. The optional neural-search and redaction models, and each extra Whisper model you select, add to that, so plan for 5GB. Which are fetched is covered in [Docker Compose Installation](./docker-compose.md#step-4-download-ai-models-optional-but-recommended) and [Offline Installation](./offline-installation.md).
 
 **Configuration**: Set `MODEL_CACHE_DIR` in `.env` (default: `./models`)
 
@@ -271,10 +271,6 @@ For enterprise deployments:
 4. Migrate existing data
 
 **Benefits**: Centralized storage, easier backups, unlimited expansion
-
-## NVIDIA Blackwell GPUs
-
-NVIDIA Blackwell GPUs (GB10x/GB20x series, e.g., DGX Spark) require a separate build due to updated CUDA libraries and driver requirements. Use the `docker-compose.blackwell.yml` overlay; see [`docs/BLACKWELL_SETUP.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/BLACKWELL_SETUP.md) for configuration details.
 
 ## Next Steps
 

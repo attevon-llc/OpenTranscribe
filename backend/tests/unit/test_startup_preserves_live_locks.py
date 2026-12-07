@@ -44,7 +44,6 @@ def test_a_restart_leaves_held_locks_and_live_run_state_intact(r):
         "embedding_migration:status": "{}",
         "embedding_migration:lock": "1",
         "speaker_attr_migration:batch_task_ids": "[]",
-        "embedding_consistency_running": "1",
     }
     for key, value in live_state.items():
         r.set(key, value, ex=3600)
@@ -114,15 +113,6 @@ def _run_integrity(r, monkeypatch, body):
     integrity.opensearch_orphan_cleanup_task.apply(kwargs={}).get()
 
 
-def _run_combined(r, monkeypatch, body):
-    from app.tasks import combined_speaker_analysis_task as combined
-
-    monkeypatch.setattr(combined.combined_migration_progress, "is_running", lambda: False)
-    monkeypatch.setattr(combined, "get_redis", lambda: r)
-    monkeypatch.setattr(combined, "session_scope", body)
-    combined.migrate_speakers_combined_task.apply(kwargs={"user_id": 1}).get()
-
-
 def _run_attrs(r, monkeypatch, body):
     from app.tasks import speaker_attribute_migration_task as attrs
 
@@ -137,10 +127,9 @@ def _run_attrs(r, monkeypatch, body):
     [
         ("normalize_embeddings_lock", _run_normalize),  # was a fixed 600 s
         ("data_integrity_running", _run_integrity),  # was a fixed 900 s
-        ("combined_speaker_migration:orchestrator_lock", _run_combined),  # was 3600 s
         ("speaker_attr_migration:orchestrator_lock", _run_attrs),  # was 3600 s
     ],
-    ids=["normalize", "orphan-cleanup", "combined-orchestrator", "attribute-orchestrator"],
+    ids=["normalize", "orphan-cleanup", "attribute-orchestrator"],
 )
 def test_formerly_fixed_ttl_locks_are_now_short_renewed_leases(r, monkeypatch, key, run):
     """Each of these had a fixed TTL that only startup's deletion could cut short."""

@@ -43,7 +43,6 @@ NVIDIA GPUs are not supported on macOS (Apple deprecated CUDA support). Docker o
 - **CUDA Toolkit**: not needed on the host. The backend image bundles its own CUDA 12.8 runtime libraries (PyTorch `cu128`, cuDNN 9)
 - **Docker**: with the NVIDIA Container Toolkit
 - **Operating System**: Linux (best), Windows with WSL2
-- **Blackwell cards** (GB10x/GB20x) need the `docker-compose.blackwell.yml` overlay; see [`docs/BLACKWELL_SETUP.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/BLACKWELL_SETUP.md)
 
 ## Linux Installation
 
@@ -181,7 +180,7 @@ For high-throughput systems with multiple GPUs, enable parallel GPU workers:
 ```bash
 # .env configuration (GPU_SCALE_ENABLED is not the switch -- see note below)
 GPU_SCALE_DEVICE_ID=2       # Which GPU to use for scaled workers
-GPU_SCALE_WORKERS=4         # Number of parallel workers (if unset, follows DIAR_NATIVE_MAX_INFLIGHT, default 2)
+GPU_SCALE_WORKERS=4         # Number of parallel workers (if unset, follows OT_ENGINE_MAX_INFLIGHT, default 2)
 
 # The --gpu-scale flag (source checkout) is what enables scaling, not an env var
 ./opentr.sh start dev --gpu-scale

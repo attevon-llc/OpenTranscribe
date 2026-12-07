@@ -83,7 +83,7 @@ def _shown_while_off(db, user, speaker_id: int) -> str | None:
 
 def _auto_accept(db, user, speaker, match_name: str, *, profile_id: int | None = None) -> None:
     """Run the real upload-time matcher with one auto-accepted match."""
-    service = SpeakerMatchingService(db, embedding_service=None)
+    service = SpeakerMatchingService(db)
     match = {
         "confidence": 0.93,
         "suggested_name": match_name,
@@ -164,7 +164,7 @@ def test_propagation_records_a_link_and_never_downgrades_a_voiceprint(
     speaker_assignment_seams["voiceprints"].update(
         {str(seen.uuid): VOICE_A, str(named.uuid): VOICE_A}
     )
-    service = SpeakerMatchingService(db_session, embedding_service=None)
+    service = SpeakerMatchingService(db_session)
 
     with patch.object(
         service, "_get_speaker_embedding_for_propagation", return_value=(VOICE_A, "x")

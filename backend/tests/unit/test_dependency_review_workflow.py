@@ -251,7 +251,7 @@ def test_licence_gate_reads_the_three_shipped_reports_it_needs() -> None:
     steps = _steps(_load(), "license-gate")
     resolve = next(s for s in steps if "check-requirements-resolve.py" in str(s.get("run", "")))
     run = re.sub(r"\\\n", " ", resolve["run"])
-    for name in ("requirements.txt", "requirements-nodeps.txt", "requirements-lite.txt"):
+    for name in ("requirements.txt", "requirements-lite.txt"):
         assert f"--only {name}" in run
     assert "--report-dir pipreports" in run
     assert "--no-drift-check" in run
@@ -403,6 +403,5 @@ def test_gate_resolve_step_writes_the_reports_where_the_gate_reads_them(
     report_dir = scratch / found.group(1)
     assert sorted(p.name for p in report_dir.glob("*.json")) == [
         "requirements-lite.txt.json",
-        "requirements-nodeps.txt.json",
         "requirements.txt.json",
     ]

@@ -123,7 +123,7 @@ def _world(db_session, normal_user, monkeypatch, error: Exception):
         patch("app.services.post_processing_status.report"),
         patch("app.services.notification_service.send_task_notification"),
         patch("app.legal.processing_gate.check_processing_allowed_for_file", return_value=None),
-        patch("app.transcription.diar_sidecar_status.sidecar_status", side_effect=engine.healthz),
+        patch("app.engine_client.health.engine_health", side_effect=engine.healthz),
         patch.object(redaction_detect_task, "apply_async", side_effect=redispatch),
     ]
     return engine, media, patches, redaction_detect_task

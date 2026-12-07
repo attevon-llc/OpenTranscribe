@@ -159,7 +159,7 @@ def world(db_session, normal_user, monkeypatch):
         patch("app.services.privacy.gates.voiceprints_allowed", return_value=False),
         patch.object(FileIndexMetadata, "from_media_file", return_value=meta),
         patch("app.services.post_processing_status.report"),
-        patch("app.transcription.diar_sidecar_status.sidecar_status", side_effect=engine.healthz),
+        patch("app.engine_client.health.engine_health", side_effect=engine.healthz),
         patch.object(index_transcript_search_task, "apply_async", side_effect=redispatch),
     ):
         yield engine, run, task_id, db_session

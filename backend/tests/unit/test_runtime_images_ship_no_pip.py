@@ -14,10 +14,8 @@ from pathlib import Path
 import pytest
 
 BACKEND = Path(__file__).resolve().parents[2]
-DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite", "Dockerfile.blackwell"]
-# Blackwell is built on the NVIDIA PyTorch image, which has no app user and runs as the
-# image default, so the final-USER assertion only applies to the python:slim images.
-NON_ROOT_IMAGES = {"Dockerfile.prod", "Dockerfile.lite"}
+DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite"]
+NON_ROOT_IMAGES = set(DOCKERFILES)
 
 pytestmark = pytest.mark.skipif(
     not all((BACKEND / name).exists() for name in DOCKERFILES),

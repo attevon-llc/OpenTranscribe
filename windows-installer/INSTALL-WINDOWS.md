@@ -69,7 +69,6 @@ The `windows-installer/` directory contains all source files for creating the Wi
 
 **Build the package (Linux):**
 ```bash
-export HUGGINGFACE_TOKEN="your_token_here"
 ./scripts/build-windows-installer.sh
 # Output: offline-package-build/windows/opentranscribe-windows-v[VERSION]/
 ```
@@ -93,20 +92,17 @@ export HUGGINGFACE_TOKEN="your_token_here"
 - Docker installed and running
 - Git repository cloned
 - 100GB+ free disk space
-- Internet connection (for downloading models and images)
-- HuggingFace account and token (for speaker diarization models)
+- Internet connection (for downloading models and images; the models are ungated, so no Hugging Face account or token is needed)
 
 ### Step 1: Set Environment Variables
 
 ```bash
-# Required: HuggingFace token for model downloads
-export HUGGINGFACE_TOKEN="your_token_here"
-
-# Optional: Specify Whisper model size (default: large-v3-turbo)
+# Optional: the default Whisper model size the installed stack uses
 export WHISPER_MODEL="large-v3-turbo"  # or large-v3, large-v2, medium, small, base, tiny
 ```
 
-Get your HuggingFace token: https://huggingface.co/settings/tokens
+No Hugging Face token is needed: the build provisions the engine's model sets with
+`scripts/download-models.sh`, and every set is ungated.
 
 ### Step 2: Run Build Script
 
@@ -150,10 +146,9 @@ offline-package-build/
     │   ├── checksums.sha256    # Image checksums
     │   └── metadata.json       # Build metadata
     ├── models/                 # AI model cache
-    │   ├── huggingface/        # WhisperX models
-    │   ├── torch/              # PyAnnote models
+    │   ├── huggingface/        # faster-whisper weights (CPU Whisper path)
     │   ├── nltk_data/          # NLTK data
-    │   └── sentence-transformers/
+    │   └── engine/             # the engine's verified model sets
     ├── config/                 # Configuration files
     │   ├── docker-compose.offline.yml
     │   ├── .env.example
@@ -485,10 +480,7 @@ The first time you run OpenTranscribe:
    - Navigate to http://localhost:5173
    - Register first user (becomes admin)
 
-2. **Configure HuggingFace token** (required for speaker diarization)
-   - Settings → API Keys
-   - Add HuggingFace token
-   - Save
+2. **Speaker detection needs no account or token**
    - The processing engine (`ot-engine`) runs as a service of the stack on every
      install; there is no separate sidecar and no fallback pipeline. `run_opentranscribe.bat`
      creates its internal secret file (`secrets\ot_engine_internal_secret`, 32 random bytes as
@@ -496,9 +488,6 @@ The first time you run OpenTranscribe:
      NVIDIA host it adds `config\docker-compose.engine-gpu.yml` (card 0) to the chain. The
      installer package carries the engine image and its verified models (`models\engine`);
      if the package was built without them, the engine never becomes ready.
-   - The HuggingFace token above must have access to the **gated**
-     `pyannote/speaker-diarization-community-1` repo. Without both the token and that
-     access, diarization fails outright, it does not silently fall back to something else.
 
 3. **Configure LLM provider** (optional, for AI summarization)
    - Settings → LLM Configuration

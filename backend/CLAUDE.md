@@ -25,7 +25,6 @@ cd backend
 python3.13 -m venv venv || python3.12 -m venv venv   # 3.13 preferred — see the note below
 source venv/bin/activate
 pip install -r requirements.txt                   # the app, fully pinned
-pip install --no-deps -r requirements-nodeps.txt  # see that file's header for why
 pip install -r requirements-dev.txt               # pytest, ruff, mypy, bandit, pre-commit
 ```
 
@@ -37,8 +36,7 @@ step: if a package is only ever installed inside the image, it belongs in one of
 service from `Dockerfile.prod`, bind-mounts `./backend:/app` over it, and runs
 `uvicorn --reload`. So dev and prod share one dependency set — pinning `requirements.txt` aligns
 the dev containers, the prod containers and the venv in a single move. (Only the *frontend* has a
-`Dockerfile.dev`, for Vite HMR.) `Dockerfile.blackwell` installs the same
-`requirements.txt` too; `Dockerfile.lite` installs `requirements-lite.txt` (table below).
+`Dockerfile.dev`, for Vite HMR.) `Dockerfile.lite` installs `requirements-lite.txt` (table below).
 
 ⚠️ **Interpreter parity is NOT guaranteed, only package parity.** `Dockerfile.prod` is
 `python:3.13-slim-trixie`; this host ships 3.11 and 3.12, so `backend/venv` currently runs
@@ -101,12 +99,6 @@ image 3.10.3, and 3.10 refuses multiply-linked files, so `split_sentences_nltk` 
 call in the backend and both transcription workers **while the host suite passed**. The gate was
 structurally incapable of seeing it.
 
-⚠️ **A branch name is a revision and still not a pin.** `pyannote.audio` is our own fork and was
-installed from `@gpu-optimizations` — which *looks* specific, and is worse than a `>=` floor for
-exactly that reason: two builds a week apart ship different diarization code from an identical
-requirements file. It is pinned to a commit SHA in `requirements.txt` **and** in
-`Dockerfile.blackwell`, which installs the same fork separately. Update both together.
-
 To change a dependency: edit the `==` version, rebuild, run the suite. To refresh the whole tree,
 resolve it with `pip-compile` (pip-tools) in a container matching the image's Python and copy the
 versions back — do it deliberately, in its own commit, so a dependency bump is visible in a PR
@@ -117,8 +109,7 @@ One file per environment, all fully pinned:
 
 | File | Installed by |
 |---|---|
-| `requirements.txt` | `Dockerfile.prod`, `Dockerfile.blackwell`, the dev venv |
-| `requirements-nodeps.txt` | the same, as a second `--no-deps` step |
+| `requirements.txt` | `Dockerfile.prod`, the dev venv |
 | `requirements-lite.txt` | `Dockerfile.lite` (CPU-only image) |
 | `requirements-ci.txt` | GitHub Actions (CPU-only) |
 | `requirements-test.txt` | `Dockerfile.test` (GPU test image) **and** `requirements-dev.txt` |
@@ -150,8 +141,7 @@ it, so the pins cannot drift between the venv and that image.
 ⚠️ **A model or dataset the app cannot run without belongs in a requirements file, not in a
 `RUN` line.** `en_core_web_sm` — the spaCy pipeline Presidio tokenizes with — was installed by
 `RUN python -m spacy download` in `Dockerfile.prod` alone. That resolved a version at BUILD time
-(unpinned), and `Dockerfile.blackwell` had no such step at all, so that image shipped PII
-redaction with no pipeline to tokenize with. It was then pinned by release URL in
+(unpinned). It was then pinned by release URL in
 `requirements.txt` (spaCy models are not published to PyPI). Since v0.8.0 (RF-R1) the backend
 has no spaCy at all: the engine reads the same `en_core_web_sm` 3.8.0 wheel through its own
 model manifest (`engine/models/manifest.toml`).
@@ -183,8 +173,16 @@ backend startup via `app/db/migrations.py`.
 - The GPU worker, CPU worker, and `celery-redaction` worker load different models. Don't import
   a model-loading module into a task that runs on the wrong queue.
 - **FFmpeg is not a Debian package in these images.** `docker/ffmpeg.sh` builds the signed
-  upstream release into `/opt/ffmpeg` for all three Dockerfiles and holds the version, sha256,
-  configure flags and runtime package list; PyAV is compiled against it. To bump: change
-  `FFMPEG_VERSION`, run `backend/docker/ffmpeg.sh check-signature` (needs gpg), pin the sha256
-  it prints. A new external library goes in `CONFIGURE_FLAGS` and its runtime package in
-  `RUNTIME_PACKAGES`; `ffmpeg.sh verify` fails the build if a library does not resolve.
+  upstream release into `/opt/ffmpeg` for the two backend Dockerfiles (profile `backend`)
+  and the engine image (profile `engine`: no network, file/pipe only, no OpenSSL) and holds the
+  version, sha256s, configure flags and package lists (the backend has no PyAV; a test fails if an
+  image installs one). **Only the
+  encoders, muxers, filters and protocols on its `REQUIRED_*` lists are built** (every decoder,
+  demuxer, parser and bitstream filter stays). Naming a new one in code (`-c:a x`, `-f x`,
+  `.filter("x")`, a new output or upload extension) fails
+  `tests/unit/test_ffmpeg_required_components.py` until it is added there, and `ffmpeg.sh verify`
+  fails the image build if the binary lacks a listed one. To bump: change `FFMPEG_VERSION`, run
+  `backend/docker/ffmpeg.sh check-signature` (needs gpg and git), pin the sha256 it prints. A
+  new external library goes in `COMMON_FLAGS` and its packages in the `COMMON_*_PACKAGES` lists.
+  NVENC (`h264_nvenc`) is built into every image; it needs an NVIDIA driver >= 570 and the
+  container capability `video` at run time.

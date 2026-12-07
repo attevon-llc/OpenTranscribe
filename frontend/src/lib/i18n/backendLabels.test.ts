@@ -68,11 +68,7 @@ describe('download qualities', () => {
 
 describe('engine, index, model and purpose labels', () => {
   it('maps each diarization engine code, falling back to the server description', () => {
-    expect(diarEngineLabel(t, 'native', 'x')).toBe('settings.statistics.diarEngine.native');
-    expect(diarEngineLabel(t, 'pyannote', 'x')).toBe('settings.statistics.diarEngine.pyannote');
-    expect(diarEngineLabel(t, 'unavailable', 'x')).toBe(
-      'settings.statistics.diarEngine.unavailable'
-    );
+    expect(diarEngineLabel(t, 'ot-engine', 'x')).toBe('settings.statistics.diarEngine.otEngine');
     expect(diarEngineLabel(t, 'future', 'Future engine')).toBe('Future engine');
     expect(diarEngineLabel(t, 'future', '')).toBe('future');
   });

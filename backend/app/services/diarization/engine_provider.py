@@ -3,8 +3,9 @@
 For a cloud or BYO transcript (``asr.family = external``, no transcript: engine feature
 ``jobs.diarize``). The engine reads the ORIGINAL file by object key and decodes it once; the
 Python side keeps the words, merges the returned turns into them with ``assign_speakers`` and
-owns every database write. Selected by ``DiarizationProviderFactory`` when ``external`` is in
-``engine.engine_families``; otherwise ``LocalDiarizationProvider`` runs as before.
+owns every database write. The only detector for this server's speakers:
+``DiarizationProviderFactory`` refuses the run when ``external`` is switched off in
+``engine.engine_families``.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import EnginePreconditionError
 from app.engine_client.http_auth import engine_secret
-from app.engine_client.mapping import job_result_to_raw_inference
+from app.engine_client.mapping import job_result_to_engine_result
 from app.engine_client.progress import ProgressThrottle
 from app.engine_client.request_builder import EngineJobInputs
 from app.engine_client.request_builder import build_job_request
@@ -114,13 +115,13 @@ class EngineDiarizationProvider(DiarizationProvider):
             cancelled=lambda _t: False,
             shutting_down=lambda: False,
         )
-        return _diarize_result(result, job.job_id, snapshot)
+        return _diarize_result(result, job.job_id)
 
 
-def _diarize_result(result, job_id: str, snapshot: dict) -> DiarizeResult:
+def _diarize_result(result, job_id: str) -> DiarizeResult:
     from app.transcription.speaker_assigner import diarize_segments_to_frame
 
-    raw = job_result_to_raw_inference(result, task_id=job_id, config_snapshot=snapshot)
+    raw = job_result_to_engine_result(result, task_id=job_id)
     segments = [
         DiarizeSegment(start=r["start"], end=r["end"], speaker=r["speaker"])
         for r in raw.diarize_records

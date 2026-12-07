@@ -1,5 +1,6 @@
 //! Transcript post-processing, ported from the Python pipeline with Python as the golden oracle:
-//! sentence splitting, segment dedup, speaker assignment and boundary resolution. It depends on
+//! sentence splitting, segment dedup, speaker assignment and boundary resolution, and the
+//! dropping of hesitation sounds ([`drop_fillers`]). It depends on
 //! no other engine crate and does no I/O.
 //!
 //! The entry point is [`assemble`], which runs the steps in the order the Python finalize stage
@@ -18,6 +19,7 @@ mod assign;
 mod clamp;
 mod dedup;
 mod error;
+mod fillers;
 mod punkt;
 mod resegment;
 mod sentences;
@@ -30,6 +32,7 @@ pub use assign::assign_speakers;
 pub use clamp::clamp_overlapping_timestamps;
 pub use dedup::deduplicate_segments;
 pub use error::AssembleError;
+pub use fillers::drop_fillers;
 pub use punkt::{PunktError, PunktParams, PunktTokenizer};
 pub use resegment::{
     MAX_MERGED_DURATION_S, finalize_segments, merge_consecutive_segments, resegment_by_speaker,

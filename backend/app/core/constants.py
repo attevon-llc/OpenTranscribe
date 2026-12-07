@@ -148,16 +148,6 @@ NOTIFICATION_TYPE_REINDEX_STOPPED = "reindex_stopped"
 # WebSocket notification type for the local Whisper model download (#1246)
 NOTIFICATION_TYPE_LOCAL_MODEL_DOWNLOAD = "local_model_download"
 
-# Celery node-name prefixes (``--hostname <prefix>%h`` in the compose files) of the workers that
-# load the pinned Whisper model, so the only ones a model switch restarts (#1246). ``gpu-diarize@``
-# is deliberately absent: it serves the diarization queue. If a topology ever puts Whisper there,
-# add its prefix here.
-WHISPER_WORKER_PREFIXES: tuple[str, ...] = (
-    "gpu-transcription@",
-    "gpu-transcribe@",
-    "gpu-scaled@",
-)
-
 # WebSocket notification types for embedding migration
 NOTIFICATION_TYPE_MIGRATION_PROGRESS = "migration_progress"
 NOTIFICATION_TYPE_MIGRATION_COMPLETE = "migration_complete"
@@ -172,17 +162,9 @@ NOTIFICATION_TYPE_CLUSTERING_FILE_COMPLETE = "clustering_file_complete"
 NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_PROGRESS = "attribute_migration_progress"
 NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_COMPLETE = "attribute_migration_complete"
 
-# Combined speaker migration notification types
-NOTIFICATION_TYPE_COMBINED_MIGRATION_PROGRESS = "combined_speaker_migration_progress"
-NOTIFICATION_TYPE_COMBINED_MIGRATION_COMPLETE = "combined_speaker_migration_complete"
-
 # Data integrity / orphan cleanup notification types
 NOTIFICATION_TYPE_DATA_INTEGRITY_PROGRESS = "data_integrity_progress"
 NOTIFICATION_TYPE_DATA_INTEGRITY_COMPLETE = "data_integrity_complete"
-
-# Embedding consistency / self-healing notification types
-NOTIFICATION_TYPE_EMBEDDING_CONSISTENCY_PROGRESS = "embedding_consistency_progress"
-NOTIFICATION_TYPE_EMBEDDING_CONSISTENCY_COMPLETE = "embedding_consistency_complete"
 
 # Progress tracking intervals
 PROGRESS_UPDATE_INTERVAL = 1000  # milliseconds
@@ -476,53 +458,9 @@ VALID_SPEAKER_PROMPT_BEHAVIORS = ["always_prompt", "use_defaults", "use_custom"]
 VALID_DIARIZATION_SOURCES = ("provider", "local", "pyannote", "asr_config", "off")
 DEFAULT_DIARIZATION_SOURCE = "provider"
 
-# Native diarizer (diar-native sidecar) model provisioning.
-#
-# The ONNX/PLDA set is exported locally from the gated pyannote weights — see
-# app/transcription/native_provision.py for why it cannot be shipped. These are coded
-# defaults so a deployment needs no .env entry to work; the matching DIAR_NATIVE_*
-# variables in .env.example only exist to override them.
-#
-# `fast` carries the batch-64 graphs; `small` is the laptop tier (issue #511).
-VALID_DIAR_NATIVE_MODEL_SETS = ("fast", "small")
-DEFAULT_DIAR_NATIVE_MODEL_SET = "fast"
-# A cold export writes ~484 MB and measured 137 s in this image. The budget is wide
-# because most of the wall clock is a HuggingFace download that a slow link can stretch;
-# it exists to bound a hang, not to pace a healthy run.
-DEFAULT_DIAR_NATIVE_PROVISION_TIMEOUT_S = 1800
-
-# Per-request /diarize timeout, DURATION-SCALED (issue #656 Step 4). A flat bound is wrong in
-# both directions: DIAR_NATIVE_TIMEOUT_S (env, ceiling only) is meaningless for a 30-second
-# memo and would fail a genuine multi-hour recording if raised naively. The real per-request
-# budget is derived from audio already in hand (`len(audio)/16000`, no new plumbing needed):
-#
-#   budget(d) = min(DIAR_NATIVE_TIMEOUT_S, DIAR_SIDECAR_TIMEOUT_FLOOR_S + d / DIAR_SIDECAR_MIN_RTF)
-#
-# Derivation (docs/BENCHMARK_RESULTS.md): PyAnnote diarization measured 80.2x/79.1x realtime
-# solo, 26x at concurrency=3 (the slowest figure in the tree, "queue-load est."); largest file
-# ever benchmarked is 4.7h = 17,059s. DIAR_SIDECAR_MIN_RTF=3.0 leaves 8.7x margin on the worst
-# figure and 26x on the only directly-measured one. DIAR_SIDECAR_TIMEOUT_FLOOR_S=300 covers
-# connect + first-request ORT session load (SPEAKRS_LAZY_SESSIONS=1) + a short admission queue.
-# Above ~1.25h audio the ceiling binds at 1800s, still 2.7x the slowest number ever recorded for
-# the largest supported file. CPU-mode sidecar throughput is UNMEASURED here — that is why the
-# ceiling stays the env var DIAR_NATIVE_TIMEOUT_S rather than being folded into this constant.
-DIAR_SIDECAR_TIMEOUT_FLOOR_S = 300
-DIAR_SIDECAR_MIN_RTF = 3.0
-
 # Read timeout for the OpenAI-compatible BYO ASR provider (#883): a self-hosted Whisper box can
 # take most of an hour on a long recording; 1800 s matches the other long-running ASR providers.
 ASR_OPENAI_COMPATIBLE_READ_TIMEOUT_S = 1800
-
-# =============================================================================
-# diar-native sidecar-unavailable retry policy (issue #656 Step 5)
-# =============================================================================
-# Mirrors CLOUD_ASR_* in core/queues.py: a retry ladder is policy, not an operator knob, so there are
-# deliberately no matching .env entries. 30+60+120+240 ~= 7.5 min total, sized to span a
-# container recreate plus a lazy model (re)load — the sidecar healthcheck itself needs
-# 15s x 3 failures to mark the container unhealthy, so the first retry must clear that.
-DIAR_SIDECAR_RETRY_BASE = 30  # seconds — first retry delay when the sidecar gave no Retry-After
-DIAR_SIDECAR_RETRY_MAX = 600  # seconds — backoff ceiling (10 min)
-DIAR_SIDECAR_MAX_RETRIES = 4  # attempts
 
 # =============================================================================
 # Organization Context Settings
@@ -678,7 +616,7 @@ DOCUMENT_EXPORT_MAX_LINES = 60_000
 #: Celery soft time limit of one document render, in seconds. Never retried.
 DOCUMENT_EXPORT_SOFT_TIME_LIMIT_S = 300
 #: Where the images carry the pinned Noto fonts the PDF renderer embeds (see the ``fonts``
-#: stage of ``Dockerfile.prod``/``Dockerfile.lite``/``Dockerfile.blackwell``).
+#: stage of ``Dockerfile.prod``/``Dockerfile.lite``).
 DOCUMENT_FONT_DIR = "/usr/share/fonts/opentranscribe"
 #: Expiry of the Redis guard that collapses a repeated identical export request onto one job.
 DOCUMENT_EXPORT_GUARD_TTL_S = 300
@@ -898,20 +836,14 @@ SEARCH_SYNONYMS_MAX_TERMS_PER_RULE = 10
 # =============================================================================
 # Engine routing and the thin engine task (docs/design/v080_opt_wave2_plan.md section 8)
 # =============================================================================
-# Both keys are DB-backed ``SystemSettings`` read with ``get_setting``; no environment variable
-# and no restart. Every default deployment runs the engine (it is in docker-compose.yml); a
-# deployment without its secret mounted is not running one, and the families below then run on
-# the Python path.
-ENGINE_PIPELINE_BACKEND_KEY = "engine.pipeline_backend"
-ENGINE_PIPELINE_BACKEND_PYTHON = "python"
-ENGINE_PIPELINE_BACKEND_ENGINE = "engine"
-DEFAULT_ENGINE_PIPELINE_BACKEND = ENGINE_PIPELINE_BACKEND_PYTHON  # flips only at gate G3
-
-# A comma separated list. A family not named here runs on the Python path. Each is added by
-# the coordinator when it passes its G2 rows.
+# The engine is the only local model runtime: every local GPU transcription and this server's
+# speaker detection run there. ``engine.engine_families`` (a DB-backed ``SystemSettings`` read
+# with ``get_setting``; no environment variable, no restart) is an admin kill switch: a
+# comma separated list of the families the engine may serve. A family left out, or a
+# deployment with no engine secret mounted, is refused at dispatch, never rerouted.
 ENGINE_FAMILIES_KEY = "engine.engine_families"
 ENGINE_FAMILY_NAMES = ("parakeet", "whisper", "external")
-DEFAULT_ENGINE_FAMILIES: tuple[str, ...] = ()
+DEFAULT_ENGINE_FAMILIES: tuple[str, ...] = ENGINE_FAMILY_NAMES
 
 # Word re-timing by wav2vec2 CTC forced alignment on the engine path (lane RF-AL,
 # docs/design/v080_alignment_flag_plan.md): a comma separated list of ISO 639-1 codes, DB-backed

@@ -15,12 +15,12 @@ rendering. The server decides every outcome; these modules pick copy, tabs and w
 - Processing pipeline (#1227): `pipelineSteps.ts`, `pipelineIssues.ts`, `pipelineKeys.ts` (explicit
   i18n literals, proven by `keyMaps.test.ts`), `speakerSources.ts`, `asrCapabilities.ts`,
   `asrOutcome.ts`, `perFileModel.ts`, `pipelineViewFixtures.ts` (test builders).
-- Local models: `localModelView.ts`, `localModelActivation.ts` (#1246).
+- Local models: `localModelView.ts` (#1246).
 - LLM panel: `llmSettingsView.ts`, `llmProbes.ts` (connection / reasoning / context probes),
   `llmModelDiscovery.ts`, `llmConfigForm.ts`.
 - Prompt library: `promptList.ts`, `promptForm.ts`, `shareState.ts` (optimistic share toggle, shared
   with the LLM config list).
-- Credentials and privacy: `hfToken.ts`, `pyannoteCredential.ts`, `privacyPolicy.ts`.
+- Credentials and privacy: `pyannoteCredential.ts`, `privacyPolicy.ts`.
 
 ## Conventions / patterns
 

@@ -58,19 +58,6 @@ class ErrorHandler:
         )
 
     @staticmethod
-    def validation_error(message: str) -> HTTPException:
-        """
-        Create standardized validation error response.
-
-        Args:
-            message: Validation error message
-
-        Returns:
-            HTTPException with 400 status
-        """
-        return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message)
-
-    @staticmethod
     def not_found_error(resource: str) -> HTTPException:
         """
         Create standardized not found error response.

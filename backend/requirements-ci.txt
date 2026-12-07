@@ -1,20 +1,14 @@
-# CI dependency set — CPU-only mirror of requirements.txt for GitHub Actions.
+# CI dependency set — mirror of requirements.txt for GitHub Actions.
 #
 # KEEP IN SYNC with requirements.txt. Differences (deliberate):
-#   - torch/torchaudio resolve from the CPU wheel index (~200 MB vs ~3 GB cu128)
-#   - onnxruntime (CPU) instead of onnxruntime-gpu
-#   - pyannote.audio git fork OMITTED — it is lazy-imported by GPU worker code
-#     only and never reached by the unit/API test suite
-#   - whisperx OMITTED for the same reason (Dockerfile installs it separately
-#     in production images)
+#   - pandas is pinned for the tests only (see below)
 #
 # Test tooling is included HERE (do NOT also install requirements-dev.txt in
-# CI — it pulls requirements.txt and with it the cu128 GPU wheels).
+# CI — it pulls requirements.txt plus the linters, Playwright and the eval extras).
 #
 # Used by the backend-tests CI job:
 #   pip install -r backend/requirements-ci.txt
 
---extra-index-url https://download.pytorch.org/whl/cpu
 
 # fastapi capped <0.137: 0.137+ stops flattening include_router prefixes into
 # scope["route"].path — breaks route-templated metrics labels (see requirements.txt)
@@ -81,40 +75,22 @@ cryptography==50.0.2
 pyotp==2.12.1
 qrcode[pil]==8.2
 
-# AI/ML stack (CPU wheels via the extra index above)
+# Numerics (no Python ML runtime: the engine runs every model)
 numpy==2.4.6
-# pandas is TRANSITIVE in the real image (pyannote-core/database/metrics and whisperx each
-# declare a bare `pandas>=2.2.3` floor), and CI installs none of those. But the diarize
-# result handed to speaker_assigner IS a pandas DataFrame in production, and
-# tests/unit/test_speaker_assigner.py exercises exactly that. Without this pin the test
-# raises ModuleNotFoundError in CI; with an `importorskip` it would silently SKIP, which is
-# the same green-vacuum that let the pandas 3.0 breakage reach production in the first place.
-# Pinned to the version the image resolves so CI reproduces the real condition, not a
-# friendlier one.
+# pandas is in no runtime image. tests/unit/test_speaker_assigner.py and
+# test_rediarize_pandas_diarize_result.py hand speaker_assigner a DataFrame-shaped diarize
+# result (the shape it must keep accepting), so the tests import it; pinned so they never skip.
 pandas==3.1.1
-# See requirements.txt for why 2.11.0 (not a newer torch) is the pinned pair.
-torch==2.11.0
-torchaudio==2.11.0
-ctranslate2==4.8.4
-faster-whisper==1.2.1
-# See requirements.txt for why transformers 5.10+ and huggingface-hub 1.x (issue #1002).
-transformers==5.10.4
+# See requirements.txt for why huggingface-hub stops at 1.17 (issue #1002).
 huggingface-hub==1.17.0
-onnx==1.23.2
-onnxruntime==1.32.0
-omegaconf==2.4.0
 
 # Supporting libraries
 ffmpeg-python==0.2.0
 global-gender-predictor==0.0.5
-sentencepiece==0.2.3
 psutil==7.2.2
 pyexiftool==0.5.6
 yt-dlp[default]==2026.10.26
 
-# Semantic search and NLP
-sentence-transformers==5.7.0
-nltk==3.10.4  # see requirements.txt — pathsec hardening is required, not avoided
 
 # Cloud ASR provider SDKs (lazily imported)
 # deepgram-sdk<7.6.0 breaks under websockets>=15 — see requirements.txt for the full
@@ -168,7 +144,6 @@ import-linter==2.17  # unit/test_import_contracts.py runs lint-imports and fails
 # fail on drift. typer is capped below 0.26 by huggingface-hub 1.17 (see requirements.txt).
 starlette==1.10.0
 anyio==4.16.0
-regex==2026.11.19
 fsspec==2026.9.0
 filelock==4.2.12
 protobuf==7.36.2
@@ -183,11 +158,9 @@ grpcio-status==1.85.3
 httpcore2==2.16.2
 httpx2==2.16.2
 multidict==6.9.1
-narwhals==2.29.0  # transitive (plotly/altair family); pinned so the variant resolves the same as requirements.txt
 annotated-doc==0.0.6  # via fastapi; pinned so the variant resolves the same as requirements.txt
 proto-plus==1.29.0
 wcwidth==0.9.4
-av==18.1.1  # held below 19 for faster-whisper 1.2.1; see requirements.txt
 
 # Second transitive drift sweep (2026-10-28): exactly what requirements.txt pins, for the
 # packages this variant resolves (see the matching block there for the reason each exists).
@@ -202,8 +175,7 @@ httptools==0.9.0  # via uvicorn[standard]
 jiter==0.19.0  # via openai
 mako==1.4.3  # via alembic
 markupsafe==3.0.4  # via jinja2, mako
-networkx==3.7  # via torch
-opentelemetry-api==1.45.2  # via opentelemetry-sdk, google-api-core, pyannote.audio
+opentelemetry-api==1.45.2  # via google-api-core
 pyasn1==0.6.5  # via ldap3, pyasn1-modules
 pycparser==3.12  # via cffi
 pycryptodome==4.5.0  # via minio

@@ -213,7 +213,6 @@ _CJK_SEGMENTER_PACKAGE_MARKERS = (
 
 _REQUIREMENTS_FILES = (
     "requirements.txt",
-    "requirements-nodeps.txt",
     "requirements-lite.txt",
     "requirements-ci.txt",
     "requirements-dev.txt",

@@ -64,10 +64,9 @@ working in, so a settings page never shows a speaker-recognition step as enabled
 organization forbids it. A real recording is judged in the organization stored on its own row,
 whichever organization the person who started the job has active.
 
-Two behaviors are independent of the switches. First, the gender comparison is never added to the
+One behavior is independent of the switches: the gender comparison is never added to the
 speaker-name prompt for a **remote** LLM provider, even when gender inference is on; a local model
-(a loopback, private-network or compose-hostname endpoint) still receives it. Second, the
-`DIAR_NATIVE_GENDER` environment switch of the diarization sidecar remains an additional hard off.
+(a loopback, private-network or compose-hostname endpoint) still receives it.
 
 **What stays visible.** Named speaker profiles, avatars, speaker assignments that a person verified
 and genders that a person confirmed are user assertions, not inferred data. Switching a layer off
@@ -540,16 +539,8 @@ a migration would skip before starting it:
 `files_total` counts completed recordings, and `files_skipped` those whose owner and organization
 have voiceprints off. `locked_by` lists the layers responsible.
 
-`POST /embeddings/migration/start` answers **409** `{"code": "voiceprints_disabled", "locked_by":
-"<layer>"}` only when **every** recording is in a forbidden scope, because then nothing could be
-migrated. Otherwise it starts, and its response carries the same `policy_skipped` object (only when
-something is skipped) naming what the run will leave out.
-
-The embedding consistency check reports `skipped_by_policy` in the orchestrator's return value and
-its stored last run, in the progress payload of a repair, and in the dry-run counts
-(`GET /admin/embedding-consistency/counts`). A speaker with no document in a scope whose voiceprints
-are off is the policy working, not damage, so it is not counted in `main_missing` or `v4_missing`
-and no repair is queued for it.
+The v3/v4 migration no longer has a start route: an upgrading install reaches v5 through the
+voiceprint upgrade, which re-embeds through `ot-engine` and applies the same scope policy.
 
 ### Purge routes and status
 

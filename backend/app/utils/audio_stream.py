@@ -2,8 +2,8 @@
 
 Rule: analyse the FIRST audio stream of the file, in container order. Three reasons:
 
-* PyAV, which faster-whisper's ``decode_audio`` uses for transcription, decodes
-  ``container.decode(audio=0)``, so the first stream is what ASR has always read.
+* The WAV the engine transcribes is cut from the first stream (``-map 0:a:0``), so the
+  first stream is what ASR reads.
 * FFmpeg, given no ``-map``, selects the audio stream with the MOST CHANNELS (ffmpeg docs,
   "Stream selection"); in practice it also prefers a stream flagged default (measured on
   ffmpeg 6.1). On a multi-track file that can be a different track than ASR read, so speaker

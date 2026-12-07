@@ -120,7 +120,7 @@ class TestMatchingServiceAutoAccept:
         """
         from app.services.speaker_matching_service import SpeakerMatchingService
 
-        service = SpeakerMatchingService(db_session, embedding_service=None)
+        service = SpeakerMatchingService(db_session)
         with (
             patch("app.services.speaker_matching.match_handling.add_speaker_embedding"),
             patch.object(SpeakerMatchingService, "find_and_store_speaker_matches"),
@@ -424,7 +424,7 @@ class TestAssignSpeakerToProfile:
         profile = _profile(db_session, normal_user, "Dana")
 
         with patch(_DELAY) as delay_mock:
-            SpeakerMatchingService(db_session, embedding_service=None).assign_speaker_to_profile(
+            SpeakerMatchingService(db_session).assign_speaker_to_profile(
                 int(speaker.id), int(profile.id), confidence=0.9
             )
 
@@ -454,7 +454,7 @@ class TestAssignSpeakerToProfile:
         profile = _profile(db_session, normal_user, "Dana")
 
         with patch(_DELAY) as delay_mock:
-            SpeakerMatchingService(db_session, embedding_service=None).assign_speaker_to_profile(
+            SpeakerMatchingService(db_session).assign_speaker_to_profile(
                 int(speaker.id), int(profile.id), confidence=0.9
             )
 
@@ -482,7 +482,7 @@ class TestAssignSpeakerToProfile:
         profile = _profile(db_session, normal_user, "Dana")
 
         with patch(_DELAY) as delay_mock:
-            SpeakerMatchingService(db_session, embedding_service=None).assign_speaker_to_profile(
+            SpeakerMatchingService(db_session).assign_speaker_to_profile(
                 int(speaker.id), int(profile.id)
             )
 

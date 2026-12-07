@@ -1,7 +1,7 @@
 # API-Lite deployment overlay — cloud-only ASR, no GPU required
 # Usage: docker compose -f docker-compose.yml -f docker-compose.lite.yml up -d
 #
-# Disables: GPU workers (no faster-whisper, no PyTorch+CUDA)
+# Disables: GPU workers (no PyTorch+CUDA)
 # Adds: cloud-asr worker (CPU-only, concurrency=4)
 # All backend services use the lite Docker image (~2 GB vs 8.9 GB)
 
@@ -78,7 +78,7 @@ services:
   # arm64, where opentranscribe.sh now defaults to lite because the full image publishes
   # no arm64 manifest at all, `docker compose up` fails outright with "no matching
   # manifest for linux/arm64". Every other backend-image service here is either
-  # overridden above, scaled to 0, or behind the gpu-scale/gpu-split profiles.
+  # overridden above, scaled to 0, or behind the gpu-scale profile.
   flower:
     image: ${BACKEND_LITE_IMAGE:-davidamacey/opentranscribe-backend-lite:${OT_IMAGE_TAG:-latest}}
     environment:

@@ -58,20 +58,13 @@ HOST_PLATFORM = "linux/amd64"
 HOST_ARCH = "amd64"
 
 # component<TAB>capability<TAB>platforms — a stand-in for the real table, shaped like it:
-# one host-only component, one two-platform component (the case the bug lived in), and
-# blackwell (which must be skipped: it publishes :blackwell, never :vX.Y.Z).
+# one host-only component and two-platform components (the case the bug lived in).
 FAKE_PLATFORMS = (
     "backend\tcuda\tlinux/amd64\n"
-    "blackwell\tblackwell\tlinux/arm64\n"
     "frontend\tmultiarch\tlinux/amd64,linux/arm64\n"
     "lite\tcpu\tlinux/amd64,linux/arm64\n"
 )
-FAKE_REPOS = (
-    "backend\ttest/ot-backend\n"
-    "blackwell\ttest/ot-backend\n"
-    "frontend\ttest/ot-frontend\n"
-    "lite\ttest/ot-lite\n"
-)
+FAKE_REPOS = "backend\ttest/ot-backend\nfrontend\ttest/ot-frontend\nlite\ttest/ot-lite\n"
 
 
 def _extract_function(script: Path, name: str) -> str:
@@ -237,9 +230,6 @@ def test_every_host_arch_component_bare_tag_is_repointed(tmp_path: Path) -> None
             f"test/ot-lite:{VERSION}-cpu-amd64 -> test/ot-lite:{VERSION}",
         ]
     ), f"expected every host-arch component's bare tag re-pointed at its amd64 leg: {tags}"
-    assert not any("blackwell" in t for t in tags), (
-        f"blackwell publishes :blackwell, never :vX.Y.Z — it must be skipped: {tags}"
-    )
     outcomes = {r[0]: r[1] for r in records}
     assert outcomes.get("bare-tag-is-host-arch") == "pass", records
 

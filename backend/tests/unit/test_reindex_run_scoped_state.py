@@ -382,8 +382,7 @@ def test_the_lock_stays_user_scoped(monkeypatch, redis, dispatched) -> None:
     """The control on the fix's blast radius.
 
     Run-scoping the *lock* would permit the concurrency instead of preventing it,
-    and `search_maintenance_task` / `speaker_embedding_consistency` both scan
-    `reindex_lock:*` to detect a reindex in flight.
+    and `search_maintenance_task` scans `reindex_lock:*` to detect a reindex in flight.
     """
     _run_coordinator(monkeypatch, [1, 2], run_id="run-a")
 

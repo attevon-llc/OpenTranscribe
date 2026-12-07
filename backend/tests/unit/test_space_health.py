@@ -63,7 +63,7 @@ def test_an_index_pinned_to_another_revision_is_a_mismatch(plane):
 def test_no_remote_url_checks_the_engines_embedding_endpoint(plane, monkeypatch):
     """Blank URLs mean the engine (the default embedder), so its endpoint is what is compared."""
     monkeypatch.setattr(settings, "SEARCH_EMBEDDING_REMOTE_URLS", "")
-    monkeypatch.setenv("DIAR_NATIVE_URL", "http://ot-engine:8710/")
+    monkeypatch.setenv("OT_ENGINE_URL", "http://ot-engine:8710/")
     asked: list[tuple[str, ...]] = []
 
     def discover(urls, probe, tokenizer_sha):

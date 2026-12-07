@@ -5,8 +5,8 @@ Moved intact from `backend/app/services/CLAUDE.md`. Read before touching `llm_se
 ## LLM features (optional)
 
 `llm_service.py` is a **synchronous** client on purpose (Celery tasks; no asyncio conflicts).
-`LLMProvider` = openai · vllm · ollama · anthropic · openrouter · bedrock · custom (`claude` is a
-deprecated alias for `anthropic`).
+`LLMProvider` = openai · vllm · ollama · anthropic · openrouter · bedrock · groq · gemini · vertex ·
+tinfoil · custom (`claude` is a deprecated alias for `anthropic`).
 
 - **Every provider fact lives in ONE place: `app/core/llm_providers.py` (the registry, v0.10.0
   L-REG).** `PROVIDERS[provider]` is a frozen `ProviderSpec`: `chat_url(base_url)` (URL builder or
@@ -28,6 +28,23 @@ deprecated alias for `anthropic`).
   for any `base_url`) and `test_no_provider_branches_outside_registry.py` (AST: no
   `LLMProvider.X` reference or provider-string comparison outside the registry, allowlist with
   reasons). `test_llm_seam_golden.py` pins what every seam produced before the refactor.
+  **Fields added with groq / gemini / vertex / tinfoil (L-PROV):** `rejected_params` (top-level payload
+  keys the vendor 400s; `_prepare_payload` drops them), `listed_model_prefix` (Gemini lists
+  `models/<id>`, the chat endpoint takes `<id>`; `callable_model_id` is what discovery and the health
+  check compare), `models_url()` (discovery's `provider` query parameter uses it, since Gemini's root
+  is `/v1beta/openai/`, not `/v1`), `options` + `options_base_url` (Vertex: project and region
+  validated by `validate_options`, stored in `user_llm_settings.provider_options`, and the base URL
+  is DERIVED from them by `effective_base_url`: a stored or supplied `base_url` cannot redirect
+  it), and `AuthScheme.GCP_ADC` / `LLMCredentialKind.GCP_ADC` (no stored secret: the bearer is the
+  server's Google access token from `services/llm_vertex_auth.py`, one process-wide
+  `AdcTokenSource` with a lock, bounded google-auth requests, a 30 s failure cache, fixed error
+  sentences, never a token in a log; `_get_headers` may therefore block on a refresh, and the stream
+  builds it off the event loop). Discovery keeps `type == "chat"` entries when a list types its
+  models (Tinfoil). Every new provider is remote by name (`test_llm_provider_locality.py`).
+  `stream_options` is OFF for all four until `tests/integration/test_llm_providers_live.py`
+  (opt-in, `RUN_LIVE_LLM_PROVIDER_TESTS`) shows the vendor sends the usage chunk. Replay fixtures
+  for them are `tests/fixtures/llm_providers/<provider>/` (see its `meta.json` for whether they
+  are real captures).
   **Not registry facts:** locality (`llm_guard.is_local_provider` only) and the MEASURED
   capability sets `llm_reasoning.PROBEABLE_PROVIDERS` / `llm_context_window.DISCOVERABLE_PROVIDERS`.
 

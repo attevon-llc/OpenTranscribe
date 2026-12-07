@@ -24,6 +24,7 @@ from typing import Any
 
 import httpx
 
+from app.core.exceptions import LLMUnavailableError
 from app.core.threadpool import iterate_in_chat_thread
 from app.core.threadpool import run_in_chat_thread
 from app.services.llm_stream import TRANSIENT_HTTP_STATUSES
@@ -159,7 +160,12 @@ class LLMHttpStreamMixin(LLMHost):
             return
 
         provider = self.config.provider.value
-        headers = self._get_headers()
+        try:
+            # Off the event loop: a Google access token may need a network refresh.
+            headers = await run_in_chat_thread(self._get_headers)
+        except LLMUnavailableError as e:
+            yield LLMStreamEvent(type="error", message=str(e))
+            return
         payload = apply_stream_payload(self._prepare_payload(messages, **kwargs), provider)
         parser = get_stream_parser(provider)()
 

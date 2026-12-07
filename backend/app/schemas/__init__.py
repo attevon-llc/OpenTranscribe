@@ -59,6 +59,7 @@ from .llm_settings import LLMTaskAssignmentsList
 from .llm_settings import LocalEndpointsResponse
 from .llm_settings import LocalEndpointStatus
 from .llm_settings import ProviderDefaults
+from .llm_settings import ProviderOption
 from .llm_settings import ReasoningCapability
 from .llm_settings import SetActiveConfigRequest
 from .llm_settings import SupportedProvidersResponse

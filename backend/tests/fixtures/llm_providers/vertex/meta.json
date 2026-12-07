@@ -1,0 +1,10 @@
+{
+  "recorded": false,
+  "provider": "vertex",
+  "model": "google/gemini-3.8-flash",
+  "stream_ends_with_done": false,
+  "sources": [
+    "https://docs.cloud.google.com/vertex-ai/generative-ai/docs/start/openai"
+  ],
+  "note": "Hand-built from the vendor's documented response shapes. Replace with real captures via RUN_LIVE_LLM_PROVIDER_TESTS=true pytest tests/integration/test_llm_providers_live.py --record; then set recorded to true."
+}

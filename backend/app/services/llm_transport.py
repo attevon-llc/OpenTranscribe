@@ -19,7 +19,9 @@ from urllib3.util.retry import Retry
 
 from app.core.exceptions import LLMResponseError
 from app.core.llm_providers import PROVIDERS
+from app.core.llm_providers import AuthScheme
 from app.core.llm_providers import spec
+from app.services import llm_vertex_auth
 from app.services.llm_types import SDK_PROVIDERS
 from app.services.llm_types import LLMHost
 from app.services.llm_types import LLMProvider
@@ -75,12 +77,21 @@ class LLMTransportMixin(LLMHost):
 
         The auth header comes from the provider's :class:`~app.core.llm_providers.AuthScheme`
         (bearer, Anthropic ``x-api-key`` plus ``anthropic-version``, or none), with any
-        attribution headers (OpenRouter) beside it. A blank key builds no auth header.
+        attribution headers (OpenRouter) beside it. A blank key builds no auth header. For
+        ``GCP_ADC`` the bearer is the server's cached Google access token, which may refresh
+        over the network, so call this off the event loop.
+
+        Raises:
+            AdcCredentialsError: ``GCP_ADC`` and no Google credentials can mint a token.
         """
-        return {
+        provider_spec = spec(self.config.provider)
+        headers = {
             "Content-Type": "application/json",
-            **spec(self.config.provider).auth_headers(self.config.api_key),
+            **provider_spec.auth_headers(self.config.api_key),
         }
+        if provider_spec.auth is AuthScheme.GCP_ADC:
+            headers["Authorization"] = f"Bearer {llm_vertex_auth.default_token_source.token()}"
+        return headers
 
     def _endpoint_session(self, url: str) -> tuple[requests.Session, "PinnedTarget"]:
         """Validate *url*, pin it, and return the session to send it with.

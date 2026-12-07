@@ -51,6 +51,9 @@ should import `app.api` or `app.services` at module scope.
   prefix, payload quirks, catalog copy). Lives in `core` because `schemas` and `models` read it.
   **Never** add an `if provider == ...` anywhere else: `tests/unit/test_no_provider_branches_outside_registry.py`
   fails on it. Locality is NOT a field (`redaction.llm_guard.is_local_provider` is the authority).
+  `OptionField`/`validate_options`/`effective_base_url` hold a provider's non-secret settings (Vertex
+  project, region) and derive its endpoint from them; `rejected_params`, `listed_model_prefix` and
+  `AuthScheme.GCP_ADC` are the other L-PROV additions (see `services/notes/llm-features.md`).
   The env-reading runtime functions live with their module; import from the home, never via
   `constants`.
 - `prompt_content_types.py`, `prompt_seeds.py`, `note_template_prompts.py` — note templates (#562): the one definition of the legal `SummaryPrompt.content_type` values (`SELECTABLE_` / `INTERNAL_` / `ALLOWED_CONTENT_TYPES`), the registry of system prompts `initial_data` seeds (`SYSTEM_PROMPT_SEEDS`), and the four curated template texts. Add a type or a seed there, never as another literal set; detail in `services/notes/note-templates.md`.

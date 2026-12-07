@@ -360,6 +360,17 @@ class LLMProvider(enum.StrEnum):
     #: region and AWS credentials (write-only, stored encrypted); blank means the
     #: server's region and boto3 credential chain (``services/bedrock_settings.py``).
     BEDROCK = "bedrock"
+    #: Groq's OpenAI-compatible API (https://console.groq.com/docs/openai).
+    GROQ = "groq"
+    #: Google Gemini API through its OpenAI-compatible layer
+    #: (https://aistudio.google.com/docs/openai).
+    GEMINI = "gemini"
+    #: Google Vertex AI through its OpenAI-compatible endpoint, signed in with the server's
+    #: Application Default Credentials (``services/llm_vertex_auth.py``); no API key.
+    VERTEX = "vertex"
+    #: Tinfoil's confidential-computing inference (OpenAI-compatible; this server does not
+    #: verify the enclave attestation, see the provider note).
+    TINFOIL = "tinfoil"
     CUSTOM = "custom"
     # Legacy - kept for backward compatibility with existing database records
     CLAUDE = "claude"  # Deprecated: use ANTHROPIC instead

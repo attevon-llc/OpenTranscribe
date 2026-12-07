@@ -25,6 +25,8 @@ from app.core.enums import ReasoningOffSwitch
 from app.core.llm_providers import LLMBaseUrlHint
 from app.core.llm_providers import LLMCredentialKind
 from app.core.llm_providers import LLMModelDiscovery
+from app.core.llm_providers import spec
+from app.core.llm_providers import validate_options
 from app.schemas.base import UUIDBaseSchema
 
 
@@ -135,6 +137,9 @@ class UserLLMSettingsBase(BaseModel):
     temperature: str = "0.3"
     is_active: bool = True
     is_shared: bool = False
+    #: Non-secret provider settings (Vertex: project_id, region); see
+    #: ``ProviderDefaults.options``.
+    provider_options: dict[str, str] | None = None
 
     @field_validator("max_tokens")
     @classmethod
@@ -160,6 +165,16 @@ class UserLLMSettingsCreate(UserLLMSettingsBase, BedrockCredentialFields):
 
     api_key: str | None = None
 
+    @model_validator(mode="after")
+    def _provider_specific_fields(self) -> Self:
+        if spec(self.provider).credential is LLMCredentialKind.GCP_ADC and self.api_key:
+            raise ValueError(
+                "this provider signs in with the server's Google Cloud credentials; "
+                "do not send an API key"
+            )
+        self.provider_options = validate_options(self.provider, self.provider_options)
+        return self
+
 
 class UserLLMSettingsUpdate(BedrockCredentialFields):
     """Schema for updating user LLM settings"""
@@ -176,6 +191,8 @@ class UserLLMSettingsUpdate(BedrockCredentialFields):
     temperature: str | None = None
     is_active: bool | None = None
     is_shared: bool | None = None
+    #: Checked against the effective provider by the update handler.
+    provider_options: dict[str, str] | None = None
 
     @field_validator("max_tokens")
     @classmethod
@@ -241,6 +258,8 @@ class UserLLMSettingsPublic(UUIDBaseSchema):
     #: AWS credentials. The credentials themselves are never returned.
     aws_region: str | None = None
     has_aws_credentials: bool = False
+    #: Non-secret provider settings (Vertex: project_id, region).
+    provider_options: dict[str, str] | None = None
     is_shared: bool = False
     shared_at: datetime | None = None
     owner_name: str | None = None
@@ -256,8 +275,6 @@ class UserLLMSettingsPublic(UUIDBaseSchema):
     #: The tasks the VIEWER assigned to this connection.
     tasks: list[LLMTask] = []
     usage_30d: ConnectionUsage30d | None = None
-    #: Non-secret provider settings (Vertex: project id and region).
-    provider_options: dict[str, Any] | None = None
 
 
 class ReasoningCapability(BaseModel):
@@ -315,6 +332,13 @@ class ConnectionTestRequest(BedrockCredentialFields):
     api_key: str | None = None
     base_url: str | None = None
     config_id: UUID | None = None  # For edit mode - uses stored API key
+    provider_options: dict[str, str] | None = None
+
+    @model_validator(mode="after")
+    def _valid_provider_options(self) -> Self:
+        self.provider_options = validate_options(self.provider, self.provider_options)
+        return self
+
     # Bedrock: the entered (unsaved) aws_* values come from BedrockCredentialFields; blank
     # ones fall back to the stored configuration's (edit mode), then to the server's chain.
 
@@ -340,6 +364,17 @@ class BedrockServerCredentialStatus(BaseModel):
     region: str | None = None
 
 
+class ProviderOption(BaseModel):
+    """One non-secret setting a provider's form collects beside its credential."""
+
+    name: str
+    label_key: str
+    help_key: str
+    required: bool
+    default: str | None = None
+    suggested: list[str] = []
+
+
 class ProviderDefaults(BaseModel):
     """Default configuration for a provider"""
 
@@ -361,6 +396,12 @@ class ProviderDefaults(BaseModel):
     base_url_hint: LLMBaseUrlHint
     #: i18n keys of provider notes the settings UI renders.
     note_keys: list[str] = []
+    #: Request parameters the vendor answers with a 400 (informational; the server never sends
+    #: them).
+    rejected_params: list[str] = []
+    #: Non-secret settings the form collects beside the credential; stored in
+    #: ``provider_options`` (Vertex: project_id, region).
+    options: list[ProviderOption] = []
 
 
 class SupportedProvidersResponse(BaseModel):

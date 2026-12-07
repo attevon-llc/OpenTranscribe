@@ -45,6 +45,7 @@ from app.api.hold_refusal import refuse_reprocess_if_held
 from app.auth.audit_events import AuditEventType
 from app.core.enums import LLMTask
 from app.core.exceptions import DomainError
+from app.core.llm_providers import env_model_name
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.media import MediaFile
@@ -256,15 +257,7 @@ def _start_summarization(
         from app.core.config import settings
 
         provider = settings.LLM_PROVIDER or "default"
-        # Get model name based on provider
-        model_map = {
-            "vllm": settings.VLLM_MODEL_NAME,
-            "openai": settings.OPENAI_MODEL_NAME,
-            "ollama": settings.OLLAMA_MODEL_NAME,
-            "anthropic": settings.ANTHROPIC_MODEL_NAME,
-            "openrouter": settings.OPENAI_MODEL_NAME,  # OpenRouter uses OpenAI-compatible API
-        }
-        model = model_map.get(provider.lower(), "default") if provider else "default"
+        model = env_model_name(provider.lower()) or "default"
 
         return {
             "message": "Summarization task started",

@@ -8028,6 +8028,8 @@ export interface paths {
          *
          *     Supports: OpenAI, vLLM, OpenRouter, and other OpenAI-compatible providers.
          *     If config_id is provided and no api_key, will use the stored API key from that config.
+         *     ``provider`` selects the vendor's own models URL and id spelling from the registry (Gemini's
+         *     root is ``/v1beta/openai/``, not ``/v1``); without it the base URL is completed with ``/v1``.
          *
          *     Rate-limited (issue #676): fetches a caller-supplied ``base_url`` server-side —
          *     see ``get_llm_outbound_rate_limit``.
@@ -15828,6 +15830,10 @@ export interface components {
             /** Model Name */
             model_name: string;
             provider: components["schemas"]["LLMProvider"];
+            /** Provider Options */
+            provider_options?: {
+                [key: string]: string;
+            } | null;
         };
         /**
          * ConnectionUsage30d
@@ -17870,7 +17876,7 @@ export interface components {
          * @description What the configuration row's ``api_key`` column holds.
          * @enum {string}
          */
-        LLMCredentialKind: "api_key" | "aws" | "none";
+        LLMCredentialKind: "api_key" | "aws" | "gcp_adc" | "none";
         /**
          * LLMErrorCode
          * @description Why a connection's last real call failed: a closed set, never provider error text.
@@ -17891,7 +17897,7 @@ export interface components {
          * @description Supported LLM providers
          * @enum {string}
          */
-        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "custom" | "claude";
+        LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "gemini" | "vertex" | "tinfoil" | "custom" | "claude";
         /**
          * LLMSettingsStatus
          * @description Status information about user's LLM settings
@@ -20855,7 +20861,17 @@ export interface components {
              * @default []
              */
             note_keys: string[];
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["ProviderOption"][];
             provider: components["schemas"]["LLMProvider"];
+            /**
+             * Rejected Params
+             * @default []
+             */
+            rejected_params: string[];
             /**
              * Requires Api Key
              * @default true
@@ -20876,6 +20892,27 @@ export interface components {
              * @default true
              */
             supports_custom_url: boolean;
+        };
+        /**
+         * ProviderOption
+         * @description One non-secret setting a provider's form collects beside its credential.
+         */
+        ProviderOption: {
+            /** Default */
+            default?: string | null;
+            /** Help Key */
+            help_key: string;
+            /** Label Key */
+            label_key: string;
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /**
+             * Suggested
+             * @default []
+             */
+            suggested: string[];
         };
         /** ProviderPolicyEntry */
         ProviderPolicyEntry: {
@@ -25558,6 +25595,10 @@ export interface components {
             /** Name */
             name: string;
             provider: components["schemas"]["LLMProvider"];
+            /** Provider Options */
+            provider_options?: {
+                [key: string]: string;
+            } | null;
             /**
              * Temperature
              * @default 0.3
@@ -25618,7 +25659,7 @@ export interface components {
             provider: components["schemas"]["LLMProvider"];
             /** Provider Options */
             provider_options?: {
-                [key: string]: unknown;
+                [key: string]: string;
             } | null;
             /** Shared At */
             shared_at?: string | null;
@@ -25682,6 +25723,10 @@ export interface components {
             /** Name */
             name?: string | null;
             provider?: components["schemas"]["LLMProvider"] | null;
+            /** Provider Options */
+            provider_options?: {
+                [key: string]: string;
+            } | null;
             /** Temperature */
             temperature?: string | null;
         };
@@ -37996,6 +38041,7 @@ export interface operations {
                 base_url: string;
                 api_key?: string | null;
                 config_id?: string | null;
+                provider?: string | null;
             };
             header?: never;
             path?: never;

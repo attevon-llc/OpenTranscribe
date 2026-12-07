@@ -738,6 +738,10 @@ transcription-only mode with no AI features at all.
 | Anthropic | `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL_NAME`, `ANTHROPIC_BASE_URL` |
 | OpenRouter | `openrouter` | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL_NAME`, `OPENROUTER_BASE_URL` |
 | Amazon Bedrock | `bedrock` | `BEDROCK_REGION`, `BEDROCK_MODEL_NAME`; credentials come from the AWS chain (no API key variable) |
+| Groq | `groq` | `GROQ_API_KEY`, `GROQ_MODEL_NAME`, `GROQ_BASE_URL` |
+| Google Gemini | `gemini` | `GEMINI_API_KEY` (a paid key), `GEMINI_MODEL_NAME`, `GEMINI_BASE_URL` |
+| Google Vertex AI | `vertex` | `VERTEX_PROJECT_ID`, `VERTEX_REGION`, `VERTEX_MODEL_NAME`; credentials come from Google Application Default Credentials (no API key variable) |
+| Tinfoil | `tinfoil` | `TINFOIL_API_KEY`, `TINFOIL_MODEL_NAME`, `TINFOIL_BASE_URL` |
 | Custom (OpenAI-compatible) | `custom` | user-config only; never resolved from env |
 
 ### Self-hosted models need the SSRF guard opened
@@ -1102,7 +1106,7 @@ AWS_ASR_MODEL=standard
 
 | Variable | Where to set | Valid values / limits | Default | Description |
 |---|---|---|---|---|
-| `LLM_PROVIDER` | 🖥️ UI | `vllm` \| `openai` \| `ollama` \| `anthropic` \| `bedrock` \| `openrouter` \| `custom` \| *(empty)* | *(empty)* | Fallback provider. **Empty = transcription-only**: no summaries, speaker suggestions or chat. `custom` is user-config only and is never resolved from env. |
+| `LLM_PROVIDER` | 🖥️ UI | `vllm` \| `openai` \| `ollama` \| `anthropic` \| `bedrock` \| `openrouter` \| `groq` \| `gemini` \| `vertex` \| `tinfoil` \| `custom` \| *(empty)* | *(empty)* | Fallback provider. **Empty = transcription-only**: no summaries, speaker suggestions or chat. `custom` is user-config only and is never resolved from env. |
 | `LLM_ALLOW_PRIVATE_ENDPOINTS` | 📄 env | `true` \| `false` | `false` | SSRF guard. **Must be `true` for a local vLLM/Ollama**, or calls are refused with `Health check blocked … Private IP address`. Keep `false` anywhere untrusted users can register. |
 | `VLLM_BASE_URL` | 🖥️ UI | URL ending `/v1` | `http://localhost:8012/v1` | vLLM OpenAI-compatible endpoint. This exact default is treated as *"not configured"*, so an untouched value is ignored rather than dialled. |
 | `VLLM_MODEL_NAME` | 🖥️ UI | model name your server reports | *(empty)* | Must match what vLLM serves. `gpt-oss` is treated as a placeholder, not a real model. |
@@ -1118,6 +1122,18 @@ AWS_ASR_MODEL=standard
 | `OPENROUTER_API_KEY` | 🖥️ UI | `sk-or-…` | *(empty)* | OpenRouter credential. |
 | `OPENROUTER_MODEL_NAME` | 🖥️ UI | `vendor/model` slug | `anthropic/claude-haiku-4.5` | Note the `vendor/model` form — a bare model name will not resolve. |
 | `OPENROUTER_BASE_URL` | 🖥️ UI | URL | `https://openrouter.ai/api/v1` | OpenRouter endpoint. |
+| `GROQ_API_KEY` | 🖥️ UI | `gsk_…` | *(empty)* | Groq credential. |
+| `GROQ_MODEL_NAME` | 🖥️ UI | any Groq model id | `openai/gpt-oss-120b` | Groq production model, 131,072-token context. |
+| `GROQ_BASE_URL` | 🖥️ UI | URL ending `/openai/v1` | `https://api.groq.com/openai/v1` | Groq's OpenAI-compatible endpoint. |
+| `GEMINI_API_KEY` | 🖥️ UI | `AIza…` | *(empty)* | Gemini API key. **Must be a paid key**: unpaid-tier prompts may be used by Google and read by reviewers. |
+| `GEMINI_MODEL_NAME` | 🖥️ UI | Gemini model id, no `models/` prefix | `gemini-3.8-flash` | Gemini model. |
+| `GEMINI_BASE_URL` | 🖥️ UI | URL | `https://generativelanguage.googleapis.com/v1beta/openai/` | Gemini's OpenAI-compatible root. |
+| `VERTEX_PROJECT_ID` | 🖥️ UI | Google Cloud project id | *(empty; falls back to `GOOGLE_CLOUD_PROJECT`)* | Required for the Vertex AI fallback. A Vertex configuration made in the UI carries its own project and region. |
+| `VERTEX_REGION` | 🖥️ UI | `global` or a region such as `us-central1` | `global` | Where Vertex serves the request. |
+| `VERTEX_MODEL_NAME` | 🖥️ UI | `google/<model>` | `google/gemini-3.8-flash` | Note the `google/` prefix. There is no API-key variable: the server signs in with Google Application Default Credentials (`GOOGLE_APPLICATION_CREDENTIALS`, or the attached service account on Google Cloud). |
+| `TINFOIL_API_KEY` | 🖥️ UI | string | *(empty)* | Tinfoil credential. |
+| `TINFOIL_MODEL_NAME` | 🖥️ UI | a Tinfoil chat model id | `gpt-oss-120b` | Tinfoil model. |
+| `TINFOIL_BASE_URL` | 🖥️ UI | URL | `https://inference.tinfoil.sh/v1` | Point at the local Tinfoil proxy (`http://127.0.0.1:3301/v1`, needs `LLM_ALLOW_PRIVATE_ENDPOINTS=true`) to have the enclave attestation verified; this server does not verify it itself. |
 | `BEDROCK_REGION` | 📄 env | AWS region id | *(empty)* | The server's own region for Bedrock; falls back to `AWS_REGION` / `AWS_DEFAULT_REGION`. A Bedrock configuration made in the UI can set its own region and AWS access key (stored encrypted, write-only); with no key entered, boto3 uses the server's standard credential chain. `BEDROCK_MODEL_NAME` is the model for the environment-selected provider only. |
 | *max tokens / context window* | 🖥️ **UI only** | 512 – 2,000,000 | 8192 | **There is no env var.** Set it at Settings → LLM Provider Configuration → Max Tokens. A **Discover context window** probe (vLLM/Ollama only) can measure the model's real maximum for comparison, but never raises this value for you — leaving it at 8192 still silently truncates long transcripts. |
 

@@ -1,0 +1,23 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "openai/gpt-oss-120b",
+      "object": "model",
+      "created": 1754000000,
+      "owned_by": "OpenAI",
+      "active": true,
+      "context_window": 131072,
+      "max_completion_tokens": 65536
+    },
+    {
+      "id": "openai/gpt-oss-20b",
+      "object": "model",
+      "created": 1754000000,
+      "owned_by": "OpenAI",
+      "active": true,
+      "context_window": 131072,
+      "max_completion_tokens": 65536
+    }
+  ]
+}

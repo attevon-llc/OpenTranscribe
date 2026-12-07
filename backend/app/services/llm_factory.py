@@ -17,6 +17,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import settings
 from app.core.enums import LLMTask
 from app.core.llm_providers import LLMCredentialKind
+from app.core.llm_providers import effective_base_url
+from app.core.llm_providers import env_options
 from app.core.llm_providers import spec
 from app.core.llm_providers import uses_aws_credentials
 from app.services.bedrock_settings import BedrockConnection
@@ -157,15 +159,20 @@ class LLMFactoryMixin:
                 raise LLMConfigurationError(LLMConfigFailure.UNKNOWN_PROVIDER) from None
             if uses_aws_credentials(provider) and not resolve_region(bedrock):
                 raise LLMConfigurationError(LLMConfigFailure.BEDROCK_REGION)
+            row_base_url = effective_base_url(
+                provider,
+                str(user_settings.base_url) if user_settings.base_url else None,
+                user_settings.provider_options,
+            )
             config = LLMConfig(
                 provider=provider,
                 model=str(user_settings.model_name),
                 api_key=api_key,
-                base_url=str(user_settings.base_url) if user_settings.base_url else None,
+                base_url=row_base_url,
                 max_tokens=llm_context_window.effective_window(
                     db,
                     provider=str(user_settings.provider),
-                    base_url=str(user_settings.base_url) if user_settings.base_url else None,
+                    base_url=row_base_url,
                     model=str(user_settings.model_name),
                     declared=declared_window,
                 ),
@@ -277,7 +284,11 @@ class LLMFactoryMixin:
             logger.error(f"LLM temperature/max_tokens not numeric for user {user_id}")
             raise LLMConfigurationError(LLMConfigFailure.INVALID) from None
 
-        base_url = str(user_settings.base_url) if user_settings.base_url else None
+        base_url = effective_base_url(
+            provider,
+            str(user_settings.base_url) if user_settings.base_url else None,
+            user_settings.provider_options,
+        )
         return _ResolvedUserLLM(user_settings, provider, api_key, base_url, bedrock)
 
     @staticmethod
@@ -486,7 +497,15 @@ class LLMFactoryMixin:
             else None
         )
         api_key = str(api_key_value) if api_key_value else None
-        base_url = str(getattr(settings, f"{prefix}_BASE_URL"))
+        if provider_spec.options_base_url is not None:
+            # The endpoint is derived from the provider's options (Vertex: project, region).
+            base_url_value = effective_base_url(provider, None, env_options(provider))
+            if not base_url_value:
+                logger.info(f"{provider.value} provider configured but its project is not set")
+                return None
+            base_url = base_url_value
+        else:
+            base_url = str(getattr(settings, f"{prefix}_BASE_URL"))
 
         # Validate model
         if not model or not model.strip():

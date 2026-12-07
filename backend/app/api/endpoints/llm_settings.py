@@ -22,6 +22,7 @@ from app.api.endpoints import llm_task_assignments
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.llm_config_helpers import _AWS_FIELDS
 from app.api.endpoints.llm_config_helpers import _apply_credential_update
+from app.api.endpoints.llm_config_helpers import _apply_provider_options
 from app.api.endpoints.llm_config_helpers import _clear_shared_active_references
 from app.api.endpoints.llm_config_helpers import _encrypt_bedrock_fields
 from app.api.endpoints.llm_config_helpers import _enrich_with_owner
@@ -292,6 +293,7 @@ def update_user_llm_configuration(
     )
 
     _apply_credential_update(settings_in, user_config, update_data)
+    _apply_provider_options(settings_in, user_config, update_data)
 
     # Handle is_shared toggle with shared_at timestamp
     if settings_in.is_shared is not None:

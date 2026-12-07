@@ -5,7 +5,6 @@ SQLAlchemy models for user LLM provider settings
 import uuid as uuid_pkg
 from datetime import datetime
 from typing import TYPE_CHECKING
-from typing import Any
 
 from sqlalchemy import Boolean
 from sqlalchemy import CheckConstraint
@@ -90,9 +89,13 @@ class UserLLMSettings(Base):
     last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
-    #: Non-secret, provider-specific settings (Vertex: project id and region, plan section 5.2).
-    #: Secrets never go here; they stay in the encrypted ``api_key`` column.
-    provider_options: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    #: Non-secret provider settings (v491; Vertex: ``project_id``, ``region``, plan section
+    #: 5.2). The allowed keys and their patterns are the provider's ``ProviderSpec.options``;
+    #: NULL = none (``none_as_null``: Python ``None`` is SQL NULL, never JSON ``null``, which
+    #: the v491 CHECK refuses). Secrets never go here; they stay in the encrypted ``api_key`` column.
+    provider_options: Mapped[dict[str, str] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
 
     # Sharing
     is_shared: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

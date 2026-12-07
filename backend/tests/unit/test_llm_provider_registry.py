@@ -73,6 +73,8 @@ EXPECTED_AUTH = {
     AuthScheme.X_API_KEY: {"x-api-key": "k", "anthropic-version": "2023-06-01"},
     AuthScheme.NONE: {},
     AuthScheme.AWS_SDK: {},
+    # The bearer is minted per request from the server's credentials, not from a stored key.
+    AuthScheme.GCP_ADC: {},
 }
 
 
@@ -121,11 +123,14 @@ def test_stream_usage_option_follows_the_spec(provider: LLMProvider) -> None:
 @pytest.mark.parametrize("provider", ALL)
 def test_env_prefix_names_real_settings(provider: LLMProvider) -> None:
     entry = spec(provider)
-    names = (
-        [f"{entry.env_prefix}_MODEL_NAME", f"{entry.env_prefix}_BASE_URL"]
-        if entry.env_prefix is not None
-        else []
-    )
+    names = [f"{entry.env_prefix}_MODEL_NAME"] if entry.env_prefix is not None else []
+    if entry.env_prefix is not None:
+        # A derived endpoint (Vertex) is filled from option settings, not a *_BASE_URL.
+        names += (
+            [o.env_setting for o in entry.options if o.env_setting]
+            if entry.options_base_url is not None
+            else [f"{entry.env_prefix}_BASE_URL"]
+        )
     if entry.env_prefix is not None and entry.credential is LLMCredentialKind.API_KEY:
         names.append(f"{entry.env_prefix}_API_KEY")
     missing = [name for name in names if not hasattr(settings, name)]
@@ -161,6 +166,8 @@ def test_catalog_behaviour_fields_come_from_the_spec() -> None:
         assert entry.credential_kind is provider_spec.credential
         assert entry.discovery is provider_spec.discovery
         assert entry.base_url_hint is provider_spec.catalog.base_url_hint
+        assert entry.rejected_params == sorted(provider_spec.rejected_params)
+        assert entry.note_keys == list(provider_spec.catalog.note_keys)
 
 
 @pytest.mark.parametrize("provider", sorted(set(LLMProvider) - SELF_HOSTABLE))
@@ -179,3 +186,36 @@ def test_the_self_hostable_set_is_what_llm_guard_may_call_local() -> None:
 
     local = SimpleNamespace(provider=LLMProvider.VLLM, base_url="http://127.0.0.1:8000/v1")
     assert is_local_provider(local) is True
+
+
+def test_every_catalog_string_exists_in_all_twelve_locales() -> None:
+    """A provider's display name and each note it names must be translated, not just present."""
+    import json
+    from pathlib import Path
+
+    locales = Path(__file__).resolve().parents[3] / "frontend" / "src" / "lib" / "i18n" / "locales"
+    files = sorted(locales.glob("*.json"))
+    assert [f.stem for f in files] == [
+        "ar",
+        "de",
+        "en",
+        "es",
+        "fr",
+        "it",
+        "ja",
+        "ko",
+        "nl",
+        "pt",
+        "ru",
+        "zh",
+    ]
+    wanted = {
+        key
+        for entry in PROVIDERS.values()
+        if entry.catalog is not None
+        for key in (f"llm.provider.{entry.provider.value}", *entry.catalog.note_keys)
+    }
+    assert any(k.startswith("llm.note.") for k in wanted)
+    for path in files:
+        present = json.loads(path.read_text(encoding="utf-8"))
+        assert sorted(wanted - present.keys()) == [], path.name

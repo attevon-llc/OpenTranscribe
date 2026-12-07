@@ -324,6 +324,18 @@
    "annotation": "<class 'str'>",
    "default": "'http://localhost:5173'"
   },
+  "GEMINI_API_KEY": {
+   "annotation": "<class 'str'>",
+   "default": "''"
+  },
+  "GEMINI_BASE_URL": {
+   "annotation": "<class 'str'>",
+   "default": "'https://generativelanguage.googleapis.com/v1beta/openai/'"
+  },
+  "GEMINI_MODEL_NAME": {
+   "annotation": "<class 'str'>",
+   "default": "'gemini-3.8-flash'"
+  },
   "GLADIA_API_KEY": {
    "annotation": "<class 'str'>",
    "default": "''"
@@ -343,6 +355,18 @@
   "GPU_DEVICE_ID": {
    "annotation": "<class 'int'>",
    "default": "0"
+  },
+  "GROQ_API_KEY": {
+   "annotation": "<class 'str'>",
+   "default": "''"
+  },
+  "GROQ_BASE_URL": {
+   "annotation": "<class 'str'>",
+   "default": "'https://api.groq.com/openai/v1'"
+  },
+  "GROQ_MODEL_NAME": {
+   "annotation": "<class 'str'>",
+   "default": "'openai/gpt-oss-120b'"
   },
   "INITIAL_ADMIN_EMAIL": {
    "annotation": "<class 'str'>",
@@ -1432,6 +1456,18 @@
    "annotation": "<class 'int'>",
    "default": "900"
   },
+  "TINFOIL_API_KEY": {
+   "annotation": "<class 'str'>",
+   "default": "''"
+  },
+  "TINFOIL_BASE_URL": {
+   "annotation": "<class 'str'>",
+   "default": "'https://inference.tinfoil.sh/v1'"
+  },
+  "TINFOIL_MODEL_NAME": {
+   "annotation": "<class 'str'>",
+   "default": "'gpt-oss-120b'"
+  },
   "TOKEN_REVOCATION_ENABLED": {
    "annotation": "<class 'bool'>",
    "default": "True"
@@ -1447,6 +1483,18 @@
   "UVICORN_LIMIT_CONCURRENCY": {
    "annotation": "<class 'int'>",
    "default": "512"
+  },
+  "VERTEX_MODEL_NAME": {
+   "annotation": "<class 'str'>",
+   "default": "'google/gemini-3.8-flash'"
+  },
+  "VERTEX_PROJECT_ID": {
+   "annotation": "<class 'str'>",
+   "default": "''"
+  },
+  "VERTEX_REGION": {
+   "annotation": "<class 'str'>",
+   "default": "'global'"
   },
   "VLLM_API_KEY": {
    "annotation": "<class 'str'>",

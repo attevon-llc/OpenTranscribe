@@ -1,0 +1,17 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "models/gemini-3.8-flash",
+      "object": "model",
+      "owned_by": "google",
+      "display_name": "Gemini 3.8 Flash"
+    },
+    {
+      "id": "models/gemini-4-hydrogen",
+      "object": "model",
+      "owned_by": "google",
+      "display_name": "Gemini 4 Hydrogen"
+    }
+  ]
+}

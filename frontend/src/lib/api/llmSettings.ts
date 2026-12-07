@@ -11,6 +11,10 @@ export type LLMProvider =
   | 'anthropic'
   | 'openrouter'
   | 'bedrock'
+  | 'groq'
+  | 'gemini'
+  | 'vertex'
+  | 'tinfoil'
   | 'custom';
 
 type ConnectionStatus = 'success' | 'failed' | 'pending' | 'untested';
@@ -242,6 +246,10 @@ const LLM_PROVIDER_DISPLAY_KEYS: Record<string, string> = {
   anthropic: 'llm.provider.anthropic',
   openrouter: 'llm.provider.openrouter',
   bedrock: 'llm.provider.bedrock',
+  groq: 'llm.provider.groq',
+  gemini: 'llm.provider.gemini',
+  vertex: 'llm.provider.vertex',
+  tinfoil: 'llm.provider.tinfoil',
   custom: 'llm.provider.custom',
 };
 
@@ -445,11 +453,14 @@ export class LLMSettingsApi {
    * @param baseUrl - The base URL of the API
    * @param apiKey - Optional API key (for new configs)
    * @param configId - Optional config ID (for edit mode - uses stored key)
+   * @param provider - Optional provider; the server then uses that vendor's own models URL and
+   *   id spelling (Gemini's root is not `/v1`)
    */
   static async getOpenAICompatibleModels(
     baseUrl: string,
     apiKey?: string,
-    configId?: string
+    configId?: string,
+    provider?: LLMProvider
   ): Promise<{
     success: boolean;
     models: Array<{
@@ -466,6 +477,7 @@ export class LLMSettingsApi {
         base_url: baseUrl,
         api_key: apiKey,
         config_id: configId,
+        provider,
       },
     });
     return response.data;

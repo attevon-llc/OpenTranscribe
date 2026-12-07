@@ -1,0 +1,11 @@
+{
+  "recorded": false,
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "stream_ends_with_done": true,
+  "sources": [
+    "https://console.groq.com/docs/openai",
+    "https://console.groq.com/docs/models"
+  ],
+  "note": "Hand-built from the vendor's documented response shapes. Replace with real captures via RUN_LIVE_LLM_PROVIDER_TESTS=true pytest tests/integration/test_llm_providers_live.py --record; then set recorded to true."
+}

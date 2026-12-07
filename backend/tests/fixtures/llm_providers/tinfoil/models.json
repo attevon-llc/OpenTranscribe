@@ -1,0 +1,47 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "gpt-oss-120b",
+      "object": "model",
+      "name": "GPT-OSS 120B",
+      "type": "chat",
+      "owned_by": "tinfoil",
+      "context_window": 131072,
+      "multimodal": false,
+      "reasoning": true,
+      "tool_calling": true,
+      "pricing": {
+        "inputTokenPricePer1M": 0.0,
+        "outputTokenPricePer1M": 0.0,
+        "cachedInputTokenPricePer1M": 0.0,
+        "requestPrice": 0.0
+      }
+    },
+    {
+      "id": "gemma4-31b",
+      "object": "model",
+      "name": "Gemma 4 31B",
+      "type": "chat",
+      "owned_by": "tinfoil",
+      "context_window": 262144,
+      "multimodal": true,
+      "reasoning": false,
+      "tool_calling": true
+    },
+    {
+      "id": "nomic-embed-text",
+      "object": "model",
+      "name": "Nomic Embed Text",
+      "type": "embedding",
+      "owned_by": "tinfoil"
+    },
+    {
+      "id": "whisper-large-v3-turbo",
+      "object": "model",
+      "name": "Whisper Large v3 Turbo",
+      "type": "audio",
+      "owned_by": "tinfoil"
+    }
+  ]
+}

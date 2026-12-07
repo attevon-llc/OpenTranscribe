@@ -69,6 +69,36 @@ class ProviderSettings(BaseSettings):
         "OPENROUTER_HTTP_REFERER", "https://github.com/attevon-llc/OpenTranscribe"
     )
 
+    # Groq (OpenAI-compatible; https://console.groq.com/docs/openai). The model is Groq's
+    # production default, 131,072-token context (https://console.groq.com/docs/models).
+    GROQ_MODEL_NAME: str = os.getenv("GROQ_MODEL_NAME", "openai/gpt-oss-120b")
+    GROQ_BASE_URL: str = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
+    GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
+
+    # Google Gemini API, OpenAI-compatible layer (https://aistudio.google.com/docs/openai).
+    # Use a PAID (Cloud Billing) key: unpaid-tier content may be used to improve Google's
+    # products and read by reviewers (https://aistudio.google.com/docs/terms).
+    GEMINI_MODEL_NAME: str = os.getenv("GEMINI_MODEL_NAME", "gemini-3.8-flash")
+    GEMINI_BASE_URL: str = os.getenv(
+        "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
+    )
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+
+    # Google Vertex AI, OpenAI-compatible endpoint. There is deliberately NO API-key setting:
+    # the server signs in with its Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS,
+    # a gcloud login, or the metadata server on GCE/GKE/Cloud Run), like Bedrock's boto3 chain.
+    # The project falls back to GOOGLE_CLOUD_PROJECT in `validate_auth_settings`.
+    VERTEX_PROJECT_ID: str = ""
+    VERTEX_REGION: str = os.getenv("VERTEX_REGION", "global")
+    VERTEX_MODEL_NAME: str = os.getenv("VERTEX_MODEL_NAME", "google/gemini-3.8-flash")
+
+    # Tinfoil (OpenAI-compatible; confidential-computing enclaves). This server does NOT verify
+    # the enclave attestation; to have it verified, run the Tinfoil proxy and point
+    # TINFOIL_BASE_URL at it (http://127.0.0.1:3301/v1, which needs LLM_ALLOW_PRIVATE_ENDPOINTS).
+    TINFOIL_MODEL_NAME: str = os.getenv("TINFOIL_MODEL_NAME", "gpt-oss-120b")
+    TINFOIL_BASE_URL: str = os.getenv("TINFOIL_BASE_URL", "https://inference.tinfoil.sh/v1")
+    TINFOIL_API_KEY: str = os.getenv("TINFOIL_API_KEY", "")
+
     # ===== Amazon Bedrock =====
     # AWS-native LLM access via the Converse API. There is deliberately NO API-key
     # setting: boto3 resolves credentials through the standard chain (instance role,

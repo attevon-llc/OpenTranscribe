@@ -1,0 +1,7 @@
+{
+  "error": {
+    "message": "Rate limit reached for model `openai/gpt-oss-120b`. Please try again in 2s.",
+    "code": "rate_limit_exceeded",
+    "type": "tokens"
+  }
+}

@@ -17,6 +17,8 @@ from app.api.endpoints.llm_endpoint_safety import _pin_llm_endpoint
 from app.api.rate_limit import get_llm_outbound_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
+from app.core.llm_providers import ProviderSpec
+from app.core.llm_providers import find_spec
 from app.core.llm_providers import uses_aws_credentials
 from app.db.base import get_db
 from app.services.llm_config_queries import find_own_llm_config_by_uuid
@@ -201,6 +203,18 @@ def _extract_raw_models(data: Any) -> tuple[list | None, str | None]:
     return None, error_msg
 
 
+def _chat_models_only(raw_models: list) -> list:
+    """Keep ``type == "chat"`` entries when the list types its models (Tinfoil does).
+
+    A list whose entries carry no ``type`` (OpenAI, vLLM, Groq) is returned whole, and so is
+    one that types its entries but names no chat model, so a vendor's new label cannot empty
+    the picker.
+    """
+    typed = [m for m in raw_models if isinstance(m, dict) and "type" in m]
+    chat = [m for m in typed if m.get("type") == "chat"]
+    return chat if chat else raw_models
+
+
 def _parse_model_entry(model: Any) -> dict | None:
     """Parse a single model entry into standardized format."""
     if isinstance(model, dict):
@@ -237,6 +251,7 @@ async def get_openai_compatible_models(
     response: Response,
     api_key: str | None = None,
     config_id: str | None = None,
+    provider: str | None = None,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
@@ -245,6 +260,8 @@ async def get_openai_compatible_models(
 
     Supports: OpenAI, vLLM, OpenRouter, and other OpenAI-compatible providers.
     If config_id is provided and no api_key, will use the stored API key from that config.
+    ``provider`` selects the vendor's own models URL and id spelling from the registry (Gemini's
+    root is ``/v1beta/openai/``, not ``/v1``); without it the base URL is completed with ``/v1``.
 
     Rate-limited (issue #676): fetches a caller-supplied ``base_url`` server-side —
     see ``get_llm_outbound_rate_limit``.
@@ -260,11 +277,8 @@ async def get_openai_compatible_models(
         )
     await run_in_threadpool(db.close)
 
-    # Build models URL
-    clean_url = base_url.strip().rstrip("/")
-    if not clean_url.endswith("/v1"):
-        clean_url = f"{clean_url}/v1"
-    models_url = f"{clean_url}/models"
+    provider_spec = find_spec(provider)
+    models_url = _models_url(base_url, provider_spec)
 
     # Prepare headers
     headers = {"Authorization": f"Bearer {effective_api_key}"} if effective_api_key else {}
@@ -274,7 +288,7 @@ async def get_openai_compatible_models(
     target = _pin_llm_endpoint(models_url, "OpenAI-compatible model discovery")
 
     try:
-        return await _fetch_and_parse_models(target, headers, base_url)
+        return await _fetch_and_parse_models(target, headers, base_url, provider_spec)
     except aiohttp.ClientConnectorError:
         logger.warning(f"Model discovery: Connection failed to {base_url}")
         return _model_discovery_response(
@@ -299,8 +313,22 @@ async def get_openai_compatible_models(
         )
 
 
+def _models_url(base_url: str, provider_spec: ProviderSpec | None) -> str:
+    """The models list URL: the vendor's own when the registry knows it, else ``<base>/v1/models``."""
+    derived = provider_spec.models_url(base_url.strip()) if provider_spec is not None else None
+    if derived:
+        return derived
+    clean_url = base_url.strip().rstrip("/")
+    if not clean_url.endswith("/v1"):
+        clean_url = f"{clean_url}/v1"
+    return f"{clean_url}/models"
+
+
 async def _fetch_and_parse_models(
-    target: PinnedTarget, headers: dict, base_url: str
+    target: PinnedTarget,
+    headers: dict,
+    base_url: str,
+    provider_spec: ProviderSpec | None = None,
 ) -> dict[str, Any]:
     """Fetch models from a **pinned** target and parse the response.
 
@@ -345,7 +373,12 @@ async def _fetch_and_parse_models(
             return _model_discovery_response(False, message=error_msg)
 
         # Parse each model entry
-        model_list = [parsed for m in (raw_models or []) if (parsed := _parse_model_entry(m))]
+        raw_models = _chat_models_only(raw_models or [])
+        model_list = [parsed for m in raw_models if (parsed := _parse_model_entry(m))]
+        if provider_spec is not None:
+            for entry in model_list:
+                entry["id"] = provider_spec.callable_model_id(str(entry["id"]))
+                entry["name"] = provider_spec.callable_model_id(str(entry["name"]))
 
         if not model_list and raw_models:
             logger.warning(

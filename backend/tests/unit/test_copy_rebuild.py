@@ -15,7 +15,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.services.embeddings.types import EmbeddingSpec
-from app.services.search import chunk_index_topology as topology
 from app.services.search import chunk_rebuild
 from app.services.search import chunk_rebuild_run as runs
 from app.services.search import chunk_rebuild_verify as verify
@@ -23,6 +22,7 @@ from app.services.search import copy_rebuild
 from app.services.search.copy_rebuild import CopyState
 from app.tasks import chunk_copy_task
 from tests.unit._fake_liveness_redis import FakeRedis
+from tests.unit._rebuild_begin_world import stub_begin_world
 from tests.unit._rebuild_run_store import MemoryRunStore
 
 LIVE = "transcript_chunks_v6_0001"
@@ -109,31 +109,7 @@ def test_the_kind_is_written_to_the_run_row_and_read_back():
 
 @pytest.fixture
 def copy_begin_world(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    created: dict[str, Any] = {}
-    monkeypatch.setattr(chunk_rebuild._client, "opensearch_client", MagicMock())
-    monkeypatch.setattr(
-        topology,
-        "describe",
-        lambda c=None: topology.ChunkTopology(
-            legacy=False, read_indices=(LIVE,), write_index=LIVE, rewrite_indices=(LIVE,)
-        ),
-    )
-    monkeypatch.setattr(
-        topology,
-        "index_meta",
-        lambda index, client=None: {"embedding": topology.spec_to_meta(SPEC)},
-    )
-    monkeypatch.setattr(topology, "list_versioned_indices", lambda c=None: [LIVE])
-    monkeypatch.setattr(chunk_rebuild, "disk_refusal", lambda c, i: None)
-    monkeypatch.setattr(chunk_rebuild, "apply_alias_actions", lambda c, a: None)
-    monkeypatch.setattr(runs, "store", MemoryRunStore())
-    monkeypatch.setattr(runs, "get_request_redis", lambda: FakeRedis())
-    import app.services.search.index_admin as admin
-
-    monkeypatch.setattr(
-        admin, "create_versioned_index", lambda index, spec, **kw: created.update(spec=spec)
-    )
-    return created
+    return stub_begin_world(monkeypatch, live=LIVE, spec=SPEC)
 
 
 def test_a_copy_run_takes_the_live_indexs_vector_space(copy_begin_world: dict[str, Any]):

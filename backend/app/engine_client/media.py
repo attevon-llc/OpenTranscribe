@@ -1,4 +1,6 @@
-"""The backend's calls to the engine's ``MediaService``: probe, thumbnail, rendition, WAV, stitch, waveform.
+"""The backend's calls to the engine's ``MediaService``.
+
+The operations are probe, thumbnail, rendition, WAV, audio export, subtitle mux, stitch and waveform.
 
 Since v0.8.0 the engine is the only process that runs ffmpeg on an uploaded file (decision record
 DR-4: the pinned ffmpeg CLI in a sandboxed child, ``engine/crates/ot-engine-audio/src/ffmpeg``).
@@ -41,6 +43,19 @@ FEATURE_RENDITION: Final = "media.rendition"
 FEATURE_WAV: Final = "media.wav"
 FEATURE_STITCH: Final = "media.stitch"
 FEATURE_WAVEFORM: Final = "media.waveform"
+FEATURE_AUDIO_EXPORT: Final = "media.audio_export"
+FEATURE_SUBTITLE_MUX: Final = "media.subtitle_mux"
+
+
+_AUDIO_EXPORT_FORMATS: Final = {
+    "mp3": pb.AUDIO_EXPORT_FORMAT_MP3,
+    "wav": pb.AUDIO_EXPORT_FORMAT_WAV,
+    "original": pb.AUDIO_EXPORT_FORMAT_ORIGINAL,
+}
+_SUBTITLE_CONTAINERS: Final = {
+    "mp4": pb.SUBTITLE_CONTAINER_MP4,
+    "mkv": pb.SUBTITLE_CONTAINER_MKV,
+}
 
 
 class MediaUnavailableError(EnginePreconditionError):
@@ -264,6 +279,90 @@ def render_wav(
     return _write_chunks(_call(get_client().media_render, request, timeout_s), out)
 
 
+@dataclass(frozen=True)
+class ExportedAudio:
+    """An audio export the engine wrote: its size and the name and type it chose."""
+
+    size: int
+    extension: str
+    content_type: str
+
+
+def render_audio_export(
+    source: pb.Source,
+    out: BinaryIO,
+    *,
+    audio_format: str,
+    audio_stream_index: int | None,
+    timeout_s: float,
+) -> ExportedAudio:
+    """Write the audio track alone to ``out`` (``MediaService.Render``, an audio export).
+
+    Args:
+        source: Where the engine reads the media.
+        out: Where the file is written.
+        audio_format: ``mp3``, ``wav`` or ``original`` (the source codec copied into a matching
+            container, MP3 when none matches).
+        audio_stream_index: The track (``0:a:N``); ``None``: the first.
+        timeout_s: The call's deadline.
+
+    Returns:
+        The size and the extension and MIME type the engine chose for the file.
+
+    Raises:
+        MediaUnavailableError: No engine serves ``media.audio_export``.
+        EngineMediaError: The file is broken or has no such audio track (its ``user_message`` is
+            the no-audio sentence).
+        EngineError: The call failed otherwise.
+    """
+    require(FEATURE_AUDIO_EXPORT)
+    request = pb.RenderRequest(
+        source=source,
+        kind=pb.RENDER_KIND_AUDIO_EXPORT,
+        audio_format=_AUDIO_EXPORT_FORMATS[audio_format],
+    )
+    if audio_stream_index is not None:
+        request.audio_stream_index = audio_stream_index
+    last = _receive(_call(get_client().media_render, request, timeout_s), out)
+    return ExportedAudio(
+        size=int(last.bytes), extension=last.extension, content_type=last.content_type
+    )
+
+
+def render_subtitle_mux(
+    source: pb.Source,
+    subtitles: bytes,
+    out: BinaryIO,
+    *,
+    container: str,
+    timeout_s: float,
+) -> int:
+    """Write the video with the SRT text ``subtitles`` muxed in as a subtitle track to ``out``.
+
+    Args:
+        source: Where the engine reads the video.
+        subtitles: SRT text, at most 16 MiB.
+        out: Where the file is written.
+        container: ``mp4`` (``mov_text`` track) or ``mkv`` (SRT track).
+        timeout_s: The call's deadline.
+
+    Returns:
+        The size of the file.
+
+    Raises:
+        MediaUnavailableError: No engine serves ``media.subtitle_mux``.
+        EngineError: The call failed; ``EngineMediaError`` for a broken file.
+    """
+    require(FEATURE_SUBTITLE_MUX)
+    request = pb.RenderRequest(
+        source=source,
+        kind=pb.RENDER_KIND_SUBTITLE_MUX,
+        subtitle_container=_SUBTITLE_CONTAINERS[container],
+        subtitles=subtitles,
+    )
+    return _write_chunks(_call(get_client().media_render, request, timeout_s), out)
+
+
 def stitch(parts: Iterable[str], out: BinaryIO, *, extension: str, timeout_s: float) -> int:
     """Join the scratch files ``parts`` in order into ``out`` (``MediaService.Stitch``).
 
@@ -317,7 +416,8 @@ def waveform(source: pb.Source, *, audio_stream_index: int | None, timeout_s: fl
     )
 
 
-def _write_chunks(chunks: Iterable[pb.RenderResponse | pb.StitchResponse], out: BinaryIO) -> int:
+def _receive(chunks: Iterable[pb.RenderResponse | pb.StitchResponse], out: BinaryIO) -> Any:
+    """Write a file stream to ``out`` and return its last chunk, after checking size and digest."""
     digest = hashlib.sha256()
     written = 0
     for chunk in chunks:
@@ -326,8 +426,12 @@ def _write_chunks(chunks: Iterable[pb.RenderResponse | pb.StitchResponse], out: 
                 raise EngineInternalError(
                     "the file stream does not match its digest", status="INTERNAL"
                 )
-            return written
+            return chunk
         out.write(chunk.data)
         digest.update(chunk.data)
         written += len(chunk.data)
     raise EngineInternalError("the file stream ended before its last chunk", status="INTERNAL")
+
+
+def _write_chunks(chunks: Iterable[pb.RenderResponse | pb.StitchResponse], out: BinaryIO) -> int:
+    return int(_receive(chunks, out).bytes)

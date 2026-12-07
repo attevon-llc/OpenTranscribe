@@ -102,6 +102,54 @@ def test_a_wav_is_a_render_of_its_own_kind_and_its_digest_is_checked(fake_media_
     assert request.bitrate_kbps == 0
 
 
+def test_an_audio_export_asks_for_its_format_and_returns_the_engines_name_for_it(
+    fake_media_engine,
+):
+    fake_media_engine.export_extension = "opus"
+    fake_media_engine.export_content_type = "audio/opus"
+    out = io.BytesIO()
+
+    exported = media.render_audio_export(
+        SOURCE, out, audio_format="original", audio_stream_index=1, timeout_s=5
+    )
+
+    assert exported == media.ExportedAudio(
+        size=len(fake_media_engine.rendition), extension="opus", content_type="audio/opus"
+    )
+    assert out.getvalue() == fake_media_engine.rendition
+    request = fake_media_engine.requests[0]
+    assert request.kind == pb.RENDER_KIND_AUDIO_EXPORT
+    assert request.audio_format == pb.AUDIO_EXPORT_FORMAT_ORIGINAL
+    assert request.audio_stream_index == 1
+
+
+def test_a_subtitle_mux_sends_the_text_and_the_container(fake_media_engine):
+    out = io.BytesIO()
+
+    written = media.render_subtitle_mux(
+        SOURCE, b"1\n00:00:00,000 --> 00:00:01,000\nhi\n", out, container="mp4", timeout_s=5
+    )
+
+    assert written == len(fake_media_engine.rendition)
+    request = fake_media_engine.requests[0]
+    assert request.kind == pb.RENDER_KIND_SUBTITLE_MUX
+    assert request.subtitle_container == pb.SUBTITLE_CONTAINER_MP4
+    assert request.subtitles.startswith(b"1\n")
+
+
+@pytest.mark.parametrize("missing", ["media.audio_export", "media.subtitle_mux"])
+def test_the_new_renders_refuse_when_no_engine_serves_them(fake_media_engine, missing):
+    fake_media_engine.features.discard(missing)
+    with pytest.raises(media.MediaUnavailableError):
+        if missing == "media.audio_export":
+            media.render_audio_export(
+                SOURCE, io.BytesIO(), audio_format="mp3", audio_stream_index=None, timeout_s=5
+            )
+        else:
+            media.render_subtitle_mux(SOURCE, b"x", io.BytesIO(), container="mkv", timeout_s=5)
+    assert fake_media_engine.requests == []
+
+
 def test_a_stitch_sends_the_parts_in_order_as_scratch_sources(fake_media_engine):
     out = io.BytesIO()
 

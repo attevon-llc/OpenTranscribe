@@ -37,6 +37,8 @@ class FakeMediaEngine:
         probe_reply: What ``Probe`` answers.
         webp: What ``Thumbnail`` answers (empty: the media has no frame).
         rendition: The bytes ``Render`` and ``Stitch`` stream.
+        export_extension: The extension a ``Render`` stream's last chunk names (an audio export).
+        export_content_type: The MIME type that chunk names.
         waveform_reply: What ``Waveform`` answers.
         failure: Raised by every media call when set (an engine refusal).
         requests: Every request, in order.
@@ -50,11 +52,15 @@ class FakeMediaEngine:
             "media.wav",
             "media.stitch",
             "media.waveform",
+            "media.audio_export",
+            "media.subtitle_mux",
         }
     )
     probe_reply: pb.ProbeResponse = field(default_factory=pb.ProbeResponse)
     webp: bytes = FAKE_WEBP
     rendition: bytes = b"\x00\x00\x00\x20ftypM4A fake rendition bytes"
+    export_extension: str = "m4a"
+    export_content_type: str = "audio/mp4"
     waveform_reply: pb.WaveformResponse = field(default_factory=pb.WaveformResponse)
     failure: errors.EngineError | None = None
     requests: list[object] = field(default_factory=list)
@@ -93,10 +99,14 @@ class FakeMediaEngine:
         self, request: pb.RenderRequest, *, timeout_s: float
     ) -> Iterator[pb.RenderResponse]:
         self._record(request)
-        return self._chunks(pb.RenderResponse)
+        return self._chunks(
+            pb.RenderResponse,
+            extension=self.export_extension,
+            content_type=self.export_content_type,
+        )
 
     def _chunks[Chunk: pb.RenderResponse | pb.StitchResponse](
-        self, chunk: type[Chunk]
+        self, chunk: type[Chunk], **last_fields: str
     ) -> Iterator[Chunk]:
         data = self.rendition
         half = len(data) // 2
@@ -104,7 +114,12 @@ class FakeMediaEngine:
             [
                 chunk(data=data[:half]),
                 chunk(data=data[half:]),
-                chunk(last=True, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()),
+                chunk(
+                    last=True,
+                    bytes=len(data),
+                    sha256=hashlib.sha256(data).hexdigest(),
+                    **last_fields,
+                ),
             ]
         )
 

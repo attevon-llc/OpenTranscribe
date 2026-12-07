@@ -25,8 +25,6 @@ RULES: tuple[Rule, ...] = (
         frozenset(
             {
                 'run_ffmpeg',
-                '_run_ffmpeg',
-                '_probe_audio_codec',
                 'stitch_files',
                 'extract_audio_from_video',
                 'check_output',

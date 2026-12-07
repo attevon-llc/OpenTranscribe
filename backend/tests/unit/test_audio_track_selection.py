@@ -17,7 +17,6 @@ import pytest
 from app.services.playback_rendition import MediaProbe
 from app.services.playback_rendition import PlaybackNeed
 from app.services.playback_rendition import classify_playback
-from app.utils.audio_stream import audio_map_args
 from app.utils.audio_stream import language_mismatch
 from app.utils.audio_stream import transcribed_track
 from app.utils.audio_stream import validate_audio_stream_index
@@ -121,27 +120,6 @@ def test_language_mismatch(detected, tag, expected):
 
 
 # --- decode paths follow the chosen track ------------------------------------------------------
-
-
-def test_map_args_name_the_chosen_audio_stream():
-    assert audio_map_args() == ["-map", "0:a:0?"]
-    assert audio_map_args(1) == ["-map", "0:a:1?"]
-
-
-@needs_ffmpeg
-def test_audio_download_command_reads_the_chosen_track(two_track, tmp_path):
-    from app.services.audio_extraction import _build_audio_extract_command
-
-    out = str(tmp_path / "dl.wav")
-    cmd = _build_audio_extract_command("ffmpeg", two_track, out, ["-c:a", "pcm_s16le"], 1)
-    subprocess.run(cmd, check=True, capture_output=True, timeout=60)
-    decoded = subprocess.run(
-        ["ffmpeg", "-v", "quiet", "-i", out, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"],
-        capture_output=True,
-        check=True,
-        timeout=60,
-    ).stdout
-    assert _hz(np.frombuffer(decoded, dtype=np.float32)) == pytest.approx(880, abs=5)
 
 
 def test_a_non_first_track_always_needs_a_rendition_a_browser_cannot_pick_it():

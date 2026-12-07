@@ -92,25 +92,19 @@ def test_video_service_reads_use_their_own_short_sessions(db_session, normal_use
 
     monkeypatch.setattr("app.services.video_subtitle_burn.SubtitleService", _FakeSubtitles)
 
-    class _RecordingPath:
-        """Reports the open-scope depth at the moment the SRT is written."""
-
-        def write_text(self, content, encoding=None):
-            written["depth_during_write"] = tracker.depth
-            written["content"] = content
-
     service = vps.VideoProcessingService.__new__(vps.VideoProcessingService)
     from app.core.redaction_config import EffectiveRedactionConfig
 
-    service._generate_subtitle_file(
-        int(media_file.id), _RecordingPath(), True, EffectiveRedactionConfig(enabled=False)
-    )
+    content = service._generate_subtitles(
+        int(media_file.id), True, EffectiveRedactionConfig(enabled=False)
+    ).decode("utf-8")
+    written["depth_after_read"] = tracker.depth
 
-    # The transcript read needs a session; the FILE WRITE that follows must not
-    # still be inside it, and neither may the ffmpeg run after that.
+    # The transcript read needs a session; the engine call that follows must not
+    # still be inside it.
     assert written["depth_during_render"] == 1
-    assert written["depth_during_write"] == 0, leak(tracker, "srt_write")
-    assert "hello there" in written["content"]
+    assert written["depth_after_read"] == 0, leak(tracker, "srt_read")
+    assert "hello there" in content
     assert tracker.depth == 0
     assert tracker.opened == 2
     assert tracker.max_depth == 1

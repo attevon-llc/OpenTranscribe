@@ -351,15 +351,9 @@ class TestBurnedInSubtitles:
             yield db_session
 
         monkeypatch.setattr(burn, "session_scope", _scope)
-        written: dict[str, str] = {}
-
-        class _Path:
-            def write_text(self, content, encoding=None):
-                written["srt"] = content
-
         cfg = service._resolve_export_policy(int(media_file.id), int(reader.id))
-        service._generate_subtitle_file(int(media_file.id), _Path(), True, cfg)
-        return written["srt"]
+        srt: bytes = service._generate_subtitles(int(media_file.id), True, cfg)
+        return srt.decode("utf-8")
 
     def test_the_burned_in_srt_is_masked(self, db_session, sample_user, owned_file, monkeypatch):
         _enable_redaction(db_session, sample_user)

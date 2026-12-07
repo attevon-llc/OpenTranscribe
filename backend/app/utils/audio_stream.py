@@ -8,13 +8,12 @@ Rule: analyse the FIRST audio stream of the file, in container order. Three reas
   "Stream selection"); in practice it also prefers a stream flagged default (measured on
   ffmpeg 6.1). On a multi-track file that can be a different track than ASR read, so speaker
   embeddings were computed on audio that was never transcribed.
-* ``-map 0:a:0`` is the documented explicit selector for "first audio stream of input 0"
-  (ffmpeg docs, ``-map`` option). A trailing ``?`` makes a missing stream non-fatal so a
-  file with no audio still fails with the existing "does not contain any stream" message
-  that callers classify as a no-audio-track error.
+* ``-map 0:a:N?`` is the documented explicit selector for "audio stream N of input 0" (ffmpeg
+  docs, ``-map`` option); the engine's recipes use it, with the track number this module's
+  :func:`effective_audio_index` resolves. A trailing ``?`` makes a missing stream non-fatal so a
+  file with no audio fails with the no-audio-track sentence.
 
-Every ffmpeg call that decodes audio must splice in :func:`audio_map_args`; a structural test
-enforces it.
+No Python code starts ffmpeg any more; a structural test enforces it.
 """
 
 from __future__ import annotations
@@ -54,7 +53,6 @@ class ProbedStream(Protocol):
 
 
 AUDIO_STREAM_INDEX = 0
-AUDIO_MAP_SPEC = f"0:a:{AUDIO_STREAM_INDEX}?"
 
 #: ffprobe tag keys that carry a track's language, in the order a muxer is likely to use them.
 _LANGUAGE_TAGS = ("language", "LANGUAGE")
@@ -65,20 +63,6 @@ _UNDETERMINED = frozenset({"und", "unk", "mis", "mul", "zxx", ""})
 def effective_audio_index(chosen: int | None) -> int:
     """The audio-stream ordinal to decode: the user's choice, else the first stream."""
     return AUDIO_STREAM_INDEX if chosen is None else int(chosen)
-
-
-def audio_map_spec(index: int | None = None) -> str:
-    """The ``-map`` value for audio stream *index* (ordinal among AUDIO streams only).
-
-    ``0:a:N`` is ffmpeg's "Nth audio stream of input 0" (ffmpeg docs, ``-map``); the
-    trailing ``?`` keeps a missing stream non-fatal so the existing no-audio message stands.
-    """
-    return f"0:a:{effective_audio_index(index)}?"
-
-
-def audio_map_args(index: int | None = None) -> list[str]:
-    """Return the ffmpeg argv fragment selecting audio stream *index* (default: the first)."""
-    return ["-map", audio_map_spec(index)]
 
 
 def _stream_language(tags: Mapping[str, object]) -> str | None:

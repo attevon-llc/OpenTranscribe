@@ -267,8 +267,8 @@ class MediaFileDetail(MediaFile):
     quarantined_at: datetime | None = None
     legal_hold: bool = False
 
-    #: For an imported transcript (``source_kind == "import"``): the format token it was read
-    #: from (``srt``, ``vtt``, ``sbv``, ``ot_json``), for the provenance panel. ``None`` otherwise.
+    #: For an imported transcript (``source_kind == "import"``): the display name of the format it
+    #: was read from (``SubRip (SRT)``), for the provenance panel. ``None`` otherwise.
     import_format: str | None = None
 
     #: True when the detected language differs from the language tagged on the transcribed

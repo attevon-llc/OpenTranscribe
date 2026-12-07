@@ -150,7 +150,7 @@ def test_the_detail_says_what_the_file_is_and_offers_no_media_download(
     theirs = client.get(f"/api/files/{uploaded.uuid}", headers=user_token_headers).json()
 
     assert mine["source_kind"] == "import"
-    assert mine["import_format"] == "srt"
+    assert mine["import_format"] == "SubRip (SRT)"
     assert mine["download_url"] is None
     assert theirs["source_kind"] is None
     assert theirs["import_format"] is None

@@ -50,6 +50,19 @@ export function bindGalleryTriggers(h: GalleryTriggerHandlers): () => void {
 }
 
 /**
+ * A transcript import the worker could not finish (`transcript_import_failed`): there is no file to
+ * show, so the caller tells the person which file to import again. Returns the stop.
+ */
+export function listenForImportFailures(onFailed: (filename: string) => void): () => void {
+  const failed = (event: Event) => {
+    const filename = (event as CustomEvent<{ filename?: string }>).detail?.filename;
+    onFailed(typeof filename === 'string' ? filename : '');
+  };
+  window.addEventListener('transcript-import-failed', failed);
+  return () => window.removeEventListener('transcript-import-failed', failed);
+}
+
+/**
  * Files trashed or restored by another tab, another person or the Undo (`$lib/websocket/frameRouting`
  * re-dispatches those frames as window events). Returns the stop.
  */

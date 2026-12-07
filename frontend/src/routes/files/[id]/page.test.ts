@@ -492,3 +492,42 @@ describe('files/[id]/+page — focus mode (plan F-h)', () => {
     expect(rule('.focus-mode .comments-block')).toMatch(/display:\s*none/);
   });
 });
+
+describe('files/[id]/+page — an imported transcript has no media', () => {
+  function serve(overrides: Record<string, unknown>) {
+    mockAxios.get.mockImplementation((url: string) => {
+      if (url === '/files/file-1') return Promise.resolve(completeFileResponse(overrides));
+      if (url.endsWith('/speaker-timeline'))
+        return Promise.resolve({ data: { turns: [], speakers: [] } });
+      return Promise.resolve(url === '/speakers' ? { data: [] } : { data: {} });
+    });
+  }
+
+  it('mounts no player, fetches no stream URL and says why', async () => {
+    serve({
+      source_kind: 'import',
+      content_type: 'text/vnd.opentranscribe.imported-transcript',
+      import_format: 'SubRip (SRT)',
+    });
+
+    const { container } = render(Page, { props: { data: { id: 'file-1' } } });
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="imported-transcript-panel"]')).not.toBeNull()
+    );
+    expect(mockGetMediaStreamUrl).not.toHaveBeenCalled();
+    expect(container.querySelector('.reprocess-button-header')).toBeNull();
+    expect(container.querySelector('.video-title h4')?.textContent?.trim()).toBe(
+      'fileDetail.imported.heading'
+    );
+  });
+
+  it('still loads the media of an uploaded file (control)', async () => {
+    serve({ content_type: 'video/mp4' });
+
+    const { container } = render(Page, { props: { data: { id: 'file-1' } } });
+
+    await waitFor(() => expect(mockGetMediaStreamUrl).toHaveBeenCalled());
+    expect(container.querySelector('[data-testid="imported-transcript-panel"]')).toBeNull();
+  });
+});

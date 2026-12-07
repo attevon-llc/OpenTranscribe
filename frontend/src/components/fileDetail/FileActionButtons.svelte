@@ -13,6 +13,7 @@
   import FrozenNote from '$components/legal-hold/FrozenNote.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
   import { demoMode } from '$stores/demo';
+  import { hasPlayableMedia } from '$lib/media/hasPlayableMedia';
 
   export let file: MediaFileDetail | null = null;
   // Default-deny: the real page (routes/files/[id]/+page.svelte) always passes
@@ -91,7 +92,7 @@
   <!-- Reprocess Button (opens SelectiveReprocessModal) - editors/owners only -->
   <!-- 'failed' is not a FileStatus value (the backend enum uses 'error'); the
        dead third comparison was dropped when this prop became typed. -->
-  {#if canEdit && file && (file.status === 'error' || file.status === 'completed')}
+  {#if canEdit && file && hasPlayableMedia(file) && (file.status === 'error' || file.status === 'completed')}
     <button
       class="header-action-btn icon-only reprocess-button-header"
       on:click={() => dispatch('openReprocess')}

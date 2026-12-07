@@ -199,3 +199,22 @@ describe('hasActiveFilters', () => {
     expect(hasActiveFilters({ ...none, ...patch })).toBe(true);
   });
 });
+
+describe('listenForImportFailures', () => {
+  it('hands the file name of a failed import to the caller until stopped', async () => {
+    const { listenForImportFailures } = await import('./galleryTriggers');
+    const failed = vi.fn();
+    const stop = listenForImportFailures(failed);
+
+    window.dispatchEvent(
+      new CustomEvent('transcript-import-failed', { detail: { filename: 'standup.srt' } })
+    );
+    stop();
+    window.dispatchEvent(
+      new CustomEvent('transcript-import-failed', { detail: { filename: 'later.srt' } })
+    );
+
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(failed).toHaveBeenCalledWith('standup.srt');
+  });
+});

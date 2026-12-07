@@ -45,6 +45,7 @@ from app.services.speaker_provenance_view import ProvenanceViewer
 from app.services.speaker_status_service import SpeakerStatusService
 from app.services.tag_scope import TagWriteRights
 from app.services.tag_scope import tag_ownership
+from app.services.transcript_import.parsers.registry import FORMATS
 from app.utils.audio_stream import language_mismatch
 from app.utils.audio_stream import transcribed_track
 
@@ -112,12 +113,19 @@ def get_file_tags(
 
 
 def imported_format(db_file: MediaFile) -> str | None:
-    """The format token an imported transcript was read from, ``None`` for any other file."""
+    """The display name of the format an imported transcript was read from (``None`` otherwise).
+
+    The registry's label (``SubRip (SRT)``), or the stored token when the format is no longer
+    registered, so the file page prints a name and never maps tokens itself.
+    """
     if has_media(db_file.source_kind):
         return None
     recorded = (db_file.metadata_important or {}).get("import")
     source = recorded.get("source_format") if isinstance(recorded, dict) else None
-    return source if isinstance(source, str) else None
+    if not isinstance(source, str):
+        return None
+    registered = FORMATS.get(source)
+    return registered.label if registered else source
 
 
 def get_file_collections(

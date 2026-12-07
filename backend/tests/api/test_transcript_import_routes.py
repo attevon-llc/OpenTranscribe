@@ -382,6 +382,8 @@ def test_json_export_v2_survives_a_round_trip_through_import(
     assert after["summary"]["template"] == before["summary"]["template"]
     assert after["summary"]["data"] == before["summary"]["data"]
     assert after["file"]["duration"] == before["file"]["duration"]
+    # The file brought its own summary, so no LLM call may replace it: analytics only.
+    assert enrichment[0]["downstream_tasks"] == ["analytics"]
 
 
 def test_a_derived_source_in_the_file_is_kept_in_the_evidence_of_the_stored_date(

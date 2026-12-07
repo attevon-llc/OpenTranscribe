@@ -93,6 +93,8 @@ export interface MediaFile {
   duration?: number;
   file_size?: number;
   content_type?: string;
+  /** `import`: a transcript with no media (see `$lib/media/hasPlayableMedia`); absent: an upload. */
+  source_kind?: string | null;
   summary?: string;
   file_hash?: string;
   thumbnail_url?: string;
@@ -204,6 +206,8 @@ export type AsrRoutingReason =
  * can't silently start depending on a field the list endpoint never sends.
  */
 export interface MediaFileDetail extends MediaFile {
+  /** For an imported transcript: the display name of the format it was read from. */
+  import_format?: string | null;
   /** Detail-only takedown fields (issue #576 §B.3) — kept off the list
    * schema, matching `is_quarantined`'s backend-side split. */
   quarantine_reason?: string | null;

@@ -818,86 +818,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/embedding-consistency/counts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Embedding Consistency Counts
-         * @description Quick dry-run count of speakers missing from OpenSearch indices.
-         */
-        get: operations["get_embedding_consistency_counts_api_admin_embedding_consistency_counts_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/embedding-consistency/repair": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Embedding Consistency Repair
-         * @description Start an embedding consistency repair task.
-         */
-        post: operations["start_embedding_consistency_repair_api_admin_embedding_consistency_repair_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/embedding-consistency/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Embedding Consistency Status
-         * @description Get embedding consistency check status and last run results.
-         */
-        get: operations["get_embedding_consistency_status_api_admin_embedding_consistency_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/embedding-consistency/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop Embedding Consistency Repair
-         * @description Cancel a running embedding consistency repair.
-         */
-        post: operations["stop_embedding_consistency_repair_api_admin_embedding_consistency_stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/engine-settings": {
         parameters: {
             query?: never;
@@ -960,9 +880,8 @@ export interface paths {
          * Update Engine Settings
          * @description Write one or more engine settings to the DB. Only provided (non-None) fields are saved.
          *
-         *     Lite has no local transcription or speaker detection engine (#1228): choosing one is
-         *     409 ``local_asr_unavailable`` / ``local_diarization_unavailable``. Boundary smoothing
-         *     stays editable there; it applies to any diarized transcript.
+         *     Lite has no engine (#1228): turning a family on there is 409 ``local_asr_unavailable``.
+         *     Boundary smoothing stays editable there; it applies to any diarized transcript.
          */
         post: operations["update_engine_settings_api_admin_engine_settings_update_post"];
         delete?: never;
@@ -1228,26 +1147,6 @@ export interface paths {
         };
         /** Read Receipts */
         get: operations["read_receipts_api_admin_gdpr_erasures__ledger_uuid__receipts_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/gpu-profiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Gpu Profiles
-         * @description Return recent GPU VRAM profiles from Redis.
-         */
-        get: operations["get_gpu_profiles_api_admin_gpu_profiles_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5696,69 +5595,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/embeddings/migration/retry-failed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Retry Failed Files
-         * @description Retry migration for files that were not successfully migrated.
-         *
-         *     Computes truly-missing files from DB + OpenSearch ground truth
-         *     (does not rely on stale Redis failed_files list).
-         */
-        post: operations["retry_failed_files_api_embeddings_migration_retry_failed_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/embeddings/migration/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Migration
-         * @description Start the speaker embedding migration from v3 to v4.
-         *
-         *     This is an async operation - it dispatches Celery tasks and returns immediately.
-         *     Use the /status or /progress endpoints to monitor progress.
-         *
-         *     Args:
-         *         user_id: Optional user ID to migrate (None for all users)
-         *         force: If True, clear existing v4 embeddings and re-extract all from
-         *             scratch. Use after code changes that improve extraction quality.
-         *
-         *     Returns:
-         *         - status: "started", "skipped", or "error"
-         *         - task_id: Celery task ID (if started)
-         *         - message: Human-readable status message
-         *         - progress: Current progress info (if migration already running)
-         *         - policy_skipped: counts of files and scopes the run will skip because their
-         *           voiceprint switch is off (only when there are any)
-         *
-         *     Raises:
-         *         HTTPException 409: ``{"code": "voiceprints_disabled", "locked_by": <layer>}`` when
-         *             every recording is in a scope whose voiceprints are switched off.
-         */
-        post: operations["start_migration_api_embeddings_migration_start_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/embeddings/migration/status": {
         parameters: {
             query?: never;
@@ -9676,8 +9512,7 @@ export interface paths {
          *     right (every admin in a single-tenant deployment, a ``super_admin`` otherwise).
          *
          *     Checks the task's own lock before dispatching, rather than dispatching into a lock it
-         *     knows is already held — matches ``start_embedding_consistency_repair``'s shape in
-         *     ``admin.py``.
+         *     knows is already held.
          */
         post: operations["trigger_reembed_degraded_api_search_reembed_degraded_post"];
         delete?: never;
@@ -10668,86 +10503,6 @@ export interface paths {
          * @description Clean up orphaned speaker embeddings in OpenSearch for non-existent MediaFiles.
          */
         post: operations["cleanup_orphaned_embeddings_api_speakers_cleanup_orphaned_embeddings_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speakers/combined-migration/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Clear Combined Progress
-         * @description Clear stale combined migration progress data.
-         */
-        delete: operations["clear_combined_progress_api_speakers_combined_migration_progress_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speakers/combined-migration/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Combined Migration
-         * @description Start combined speaker analysis for all completed files.
-         */
-        post: operations["start_combined_migration_api_speakers_combined_migration_start_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speakers/combined-migration/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Combined Migration Status
-         * @description Get the current combined speaker migration status.
-         */
-        get: operations["get_combined_migration_status_api_speakers_combined_migration_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speakers/combined-migration/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop Combined Migration
-         * @description Stop a running combined speaker migration.
-         */
-        post: operations["stop_combined_migration_api_speakers_combined_migration_stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16831,24 +16586,14 @@ export interface components {
         };
         /**
          * EngineSettingsResponse
-         * @description Every runtime-tunable engine setting, plus a read-only look at the diarization sidecar.
+         * @description Every runtime-tunable engine setting.
          */
         EngineSettingsResponse: {
             boundary_acoustic_cosine_margin: components["schemas"]["EngineSettingValue"];
             boundary_acoustic_max_word_dur: components["schemas"]["EngineSettingValue"];
             boundary_acoustic_recheck_enabled: components["schemas"]["EngineSettingValue"];
             boundary_smoothing_enabled: components["schemas"]["EngineSettingValue"];
-            diarizer_backend: components["schemas"]["EngineSettingValue"];
-            diarizer_require_sidecar: components["schemas"]["EngineSettingValue"];
-            /**
-             * Diarizer Sidecar Status
-             * @description Whether the diar-native sidecar can serve right now, from the cached readiness probe. 'unknown' when the probe itself could not run.
-             * @enum {string}
-             */
-            diarizer_sidecar_status: "reachable" | "unreachable" | "unknown";
             engine_families: components["schemas"]["EngineSettingValue"];
-            pipeline_backend: components["schemas"]["EngineSettingValue"];
-            transcriber_backend: components["schemas"]["EngineSettingValue"];
         };
         /** ErasureLedgerItem */
         ErasureLedgerItem: {
@@ -26091,16 +25836,8 @@ export interface components {
             boundary_acoustic_recheck_enabled?: boolean | null;
             /** Boundary Smoothing Enabled */
             boundary_smoothing_enabled?: boolean | null;
-            /** Diarizer Backend */
-            diarizer_backend?: string | null;
-            /** Diarizer Require Sidecar */
-            diarizer_require_sidecar?: boolean | null;
             /** Engine Families */
             engine_families?: string[] | string | null;
-            /** Pipeline Backend */
-            pipeline_backend?: ("python" | "engine") | null;
-            /** Transcriber Backend */
-            transcriber_backend?: string | null;
         };
         /** _SetLocalModelRequest */
         _SetLocalModelRequest: {
@@ -27189,94 +26926,6 @@ export interface operations {
             };
         };
     };
-    get_embedding_consistency_counts_api_admin_embedding_consistency_counts_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    start_embedding_consistency_repair_api_admin_embedding_consistency_repair_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_embedding_consistency_status_api_admin_embedding_consistency_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    stop_embedding_consistency_repair_api_admin_embedding_consistency_stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
     get_engine_settings_api_admin_engine_settings_get: {
         parameters: {
             query?: never;
@@ -27697,39 +27346,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErasureReceiptResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_gpu_profiles_api_admin_gpu_profiles_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
                 };
             };
             /** @description Validation Error */
@@ -34132,62 +33748,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
-                };
-            };
-        };
-    };
-    retry_failed_files_api_embeddings_migration_retry_failed_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    start_migration_api_embeddings_migration_start_post: {
-        parameters: {
-            query?: {
-                user_id?: number | null;
-                force?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -41277,94 +40837,6 @@ export interface operations {
         };
     };
     cleanup_orphaned_embeddings_api_speakers_cleanup_orphaned_embeddings_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    clear_combined_progress_api_speakers_combined_migration_progress_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    start_combined_migration_api_speakers_combined_migration_start_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_combined_migration_status_api_speakers_combined_migration_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    stop_combined_migration_api_speakers_combined_migration_stop_post: {
         parameters: {
             query?: never;
             header?: never;

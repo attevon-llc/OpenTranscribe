@@ -33,3 +33,9 @@ workspace_mb = 0
 [models.parakeet-tdt-0_6b-v2.vram]
 weights_mb = 0
 workspace_mb = 0
+
+[live]
+# No live sessions without a card: a re-decode session decodes a window of up to ~15 s every
+# second (defaults.toml `max_redecode_sessions`), which no CPU backend has been measured to keep
+# up with. Not a measurement: the design default until one is.
+max_redecode_sessions = { parakeet = 0, whisper = 0 }

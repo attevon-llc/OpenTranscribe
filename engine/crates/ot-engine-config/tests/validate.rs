@@ -529,8 +529,15 @@ fn live_slots_without_a_key_directory_are_rejected() {
         .find(|i| i.key_path == "live.keys_dir")
         .unwrap_or_else(|| panic!("{err}"));
     assert!(issue.layer.contains("operator file"), "{issue}");
-    // With no slot configured the same empty directory is fine: live is off.
-    check_file(operator("[live]\nkeys_dir = \"\"\n").path()).unwrap();
+    // With no slot configured the same empty directory is fine: live is off. (The defaults give
+    // re-decode slots to every GPU profile, so "no slot" is spelled out.)
+    check_file(
+        operator(
+            "[live]\nkeys_dir = \"\"\nmax_redecode_sessions = { parakeet = 0, whisper = 0 }\n",
+        )
+        .path(),
+    )
+    .unwrap();
     for (text, key) in [
         (
             "[live]\nmax_redecode_sessions = { parakeet = 2, whisper = 0 }\nengine_name = \"Engine_1\"\n",
@@ -556,6 +563,28 @@ fn live_slots_without_a_key_directory_are_rejected() {
 #[test]
 fn live_slots_with_no_listed_origin_pass() {
     check_file(operator("[live]\nmax_streams = 1\nallowed_origins = []\n").path()).unwrap();
+}
+
+/// One engine's slot count can be raised from the environment without restating the other
+/// (docs-site operations/engine-preview.md, "Live sessions").
+#[test]
+fn one_re_decode_slot_count_is_set_from_the_environment() {
+    let env = MapEnv::new([("OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET", "6")]);
+    let base = load(&LoadInputs {
+        operator_file: None,
+        env: &MapEnv::default(),
+        gpu: None,
+    })
+    .unwrap();
+    let loaded = load(&LoadInputs {
+        operator_file: None,
+        env: &env,
+        gpu: None,
+    })
+    .unwrap();
+    let r = loaded.config.live.max_redecode_sessions;
+    assert_eq!(r.parakeet, 6);
+    assert_eq!(r.whisper, base.config.live.max_redecode_sessions.whisper);
 }
 
 /// The shipped compose passes the API's `CORS_ORIGINS` as `OT_ENGINE__LIVE__ALLOWED_ORIGINS`, so

@@ -175,6 +175,36 @@ def stack_down_steps(spec: SystemSpec, worktree: Path) -> list[Step]:
     ]
 
 
+def alignment_steps(spec: SystemSpec, languages: Sequence[str]) -> tuple[list[Step], list[Step]]:
+    """``(on, off)`` steps that turn CTC forced alignment on for ``languages`` and back to the default.
+
+    ``engine.forced_alignment_languages`` lives in the stack's database and a stopped stack keeps its
+    volumes, so ``off`` runs in the teardown (exit 4, stack unreachable, is not a second failure).
+    """
+    if not languages:
+        return [], []
+    cmd = (sys.executable, str(SCRIPTS / 'paper_benchmark.py'), 'forced-alignment')
+    return (
+        [
+            Step(
+                'forced-alignment-on',
+                (*cmd, '--languages', ','.join(languages)),
+                env=stack_env(spec),
+                timeout_s=120,
+            )
+        ],
+        [
+            Step(
+                'forced-alignment-off',
+                (*cmd, '--reset'),
+                env=stack_env(spec),
+                timeout_s=120,
+                ok_codes=(0, 4),
+            )
+        ],
+    )
+
+
 def env_probe_step(spec: SystemSpec) -> Step:
     """Read the expected variables from the running GPU worker (proof the system is what it claims)."""
     keys = ' '.join(sorted(spec.expect_env)) or 'HOME'

@@ -53,6 +53,8 @@ class Options:
     freeze_tag: str | None = None
     timed_passes: int = schedule.TIMED_PASSES
     schedule_seed: int = schedule.DEFAULT_SEED
+    #: Languages CTC forced alignment is switched on for during the leg (engine systems only).
+    forced_alignment: tuple[str, ...] = ()
     skip_preflight: bool = False
     gpu: int = GPU_INDEX
     #: Cores a shared leg declares in ``overlap.owner`` (the host rule caps a shared job at 8).
@@ -118,6 +120,21 @@ def _leftover_step(opts: Options) -> Step:
 def _sampler_factory(opts: Options, spec: SystemSpec) -> Callable[[], Any]:
     """A sampler of the card and of the system's service cgroups, built once the stack is up."""
     return lambda: gt.GpuTelemetrySampler(opts.gpu, plan.service_containers(spec))
+
+
+def _alignment(opts: Options, spec: SystemSpec) -> tuple[str, ...]:
+    """The alignment languages of a leg: only the engine systems have forced alignment to switch."""
+    return () if spec.is_v070 else opts.forced_alignment
+
+
+def _alignment_facts(opts: Options, spec: SystemSpec) -> dict[str, str]:
+    languages = _alignment(opts, spec)
+    return {'forced_alignment_languages': ','.join(languages)} if languages else {}
+
+
+def _leg_name(leg_id: str, align_on: list[Step]) -> str:
+    """A leg with alignment on is a different leg: its results never mix with the plain one's."""
+    return f'{leg_id}-align' if align_on else leg_id
 
 
 def _prepare_steps(spec: SystemSpec, worktree: Path, main: Path, opts: Options) -> list[Step]:
@@ -264,7 +281,10 @@ def _assemble_step(
                 'code_commit': _code_commit(worktree, False),
                 'freeze_tag': opts.freeze_tag,
                 'images': identity['stack'].get('images', {}),
-                'env_effective': shared.get('env_effective', {}),
+                'env_effective': {
+                    **shared.get('env_effective', {}),
+                    **_alignment_facts(opts, spec),
+                },
             },
             'identity': identity,
             'gpu': {'index': opts.gpu, 'pci_bus_id': pci, 'budget_cap_mb': None, 'emulated': False},
@@ -281,6 +301,8 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
     """One accuracy leg: every set of the leg once, scored. Returns the process exit code."""
     leg = ACCURACY_LEGS[leg_id]
     spec = SYSTEMS[leg.system]
+    align_on, align_off = plan.alignment_steps(spec, _alignment(opts, spec))
+    leg_id = _leg_name(leg_id, align_on)
     main = main_checkout()
     worktree = _worktree(opts, spec, main)
     paths = plan.LegPaths(
@@ -310,6 +332,7 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
         _preflight_step(opts, hostcheck.SHARED, shared),
         *plan.stack_up_steps(spec, worktree, opts.gpu),
         *_identity_steps(spec, shared),
+        *align_on,
     ]
     for group in groups:
         body += _group_steps(
@@ -339,7 +362,7 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
             worktree,
         )
     )
-    teardown = [*plan.stack_down_steps(spec, worktree), _leftover_step(opts)]
+    teardown = [*align_off, *plan.stack_down_steps(spec, worktree), _leftover_step(opts)]
     line = hostcheck.overlap_line(
         f'paper {leg_id}: accuracy leg on GPU {opts.gpu}', opts.cores, _now()
     )
@@ -359,7 +382,8 @@ def timing_session(
     spec = SYSTEMS[system]
     main = main_checkout()
     worktree = _worktree(opts, spec, main)
-    leg_id = f'T-{system}'
+    align_on, align_off = plan.alignment_steps(spec, _alignment(opts, spec))
+    leg_id = _leg_name(f'T-{system}', align_on)
     paths = plan.LegPaths(
         (opts.raw_root or main / 'benchmark' / 'results' / 'v080' / 'paper')
         / leg_id
@@ -379,6 +403,7 @@ def timing_session(
         _preflight_step(opts, hostcheck.TIMING, shared),
         *plan.stack_up_steps(spec, worktree, opts.gpu),
         *_identity_steps(spec, shared),
+        *align_on,
     ]
     for p in passes:
         state = _Pass(start_utc=_now())
@@ -421,7 +446,10 @@ def timing_session(
             ),
         ]
     return _execute(
-        runner, body, [*plan.stack_down_steps(spec, worktree), _leftover_step(opts)], out
+        runner,
+        body,
+        [*align_off, *plan.stack_down_steps(spec, worktree), _leftover_step(opts)],
+        out,
     )
 
 

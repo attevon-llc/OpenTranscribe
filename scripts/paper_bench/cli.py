@@ -9,7 +9,18 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from paper_bench import collect, figures, hostcheck, legs, manifest, numbers, plan, run, schedule
+from paper_bench import (
+    admin,
+    collect,
+    figures,
+    hostcheck,
+    legs,
+    manifest,
+    numbers,
+    plan,
+    run,
+    schedule,
+)
 from paper_bench.systems import REPO, TIMING_LEGS, TIMING_SET
 
 EXIT_USAGE = 2
@@ -32,6 +43,7 @@ def _options(args: argparse.Namespace) -> run.Options:
         skip_preflight=args.dry_run,
         worktree_root=args.worktree_root,
         env_source=args.env_source,
+        forced_alignment=tuple(x for x in (args.forced_alignment or '').split(',') if x),
     )
 
 
@@ -147,6 +159,20 @@ def _cmd_cleanup_uploads(args: argparse.Namespace) -> int:
     return 1 if left else 0
 
 
+def _cmd_forced_alignment(args: argparse.Namespace) -> int:
+    """Switch forced alignment on or off on the stack ``COMPOSE_PROJECT_NAME`` names."""
+    try:
+        if args.reset:
+            admin.reset_forced_alignment()
+            print('forced_alignment_languages: back to the default (off)')
+        else:
+            print(f'forced_alignment_languages: {admin.set_forced_alignment(args.languages)}')
+    except admin.AdminError as exc:
+        print(f'forced-alignment: {exc}', file=sys.stderr)
+        return admin.EXIT_UNREACHABLE
+    return 0
+
+
 def _add_run_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument('--dry-run', action='store_true', help='print every step, run none')
     p.add_argument('--only', help='comma-separated recording ids (a small selection)')
@@ -161,6 +187,12 @@ def _add_run_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument('--freeze-tag', help='annotated tag of the engine freeze (system C)')
     p.add_argument(
         '--worktree-root', type=Path, help='holds the paper-v070* and paper-v080 worktrees'
+    )
+    p.add_argument(
+        '--forced-alignment',
+        metavar='LANGS',
+        help='comma-separated ISO 639-1 codes: switch CTC forced alignment on for the leg '
+        '(engine.forced_alignment_languages through the admin API; the results go to <leg>-align)',
     )
     p.add_argument(
         '--env-source',
@@ -222,6 +254,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--stats', type=Path, required=True)
     p.add_argument('--out-dir', type=Path, default=REPO / 'docs' / 'whitepaper' / 'figures')
     p.set_defaults(func=_cmd_figures)
+    p = sub.add_parser(
+        'forced-alignment',
+        help='set or reset engine.forced_alignment_languages on a stack (admin API)',
+    )
+    group = p.add_mutually_exclusive_group(required=True)
+    group.add_argument('--languages', type=lambda s: [x for x in s.split(',') if x])
+    group.add_argument('--reset', action='store_true')
+    p.set_defaults(func=_cmd_forced_alignment)
     p = sub.add_parser(
         'cleanup-uploads', help='delete the uploads a pass kept (stack via COMPOSE_PROJECT_NAME)'
     )

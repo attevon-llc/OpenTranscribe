@@ -12,6 +12,7 @@ _SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
+from paper_bench import admin
 from paper_bench import cli
 from paper_bench import plan
 from paper_bench import run
@@ -232,3 +233,55 @@ def test_cli_schedule_prints_seeded_orders(capsys):
 
 def test_every_timing_leg_names_a_known_system():
     assert set(TIMING_LEGS.values()) == set(SYSTEMS)
+
+
+def test_forced_alignment_is_switched_on_after_the_stack_is_up_and_off_before_it_stops():
+    lines: list[str] = []
+    opts = run.Options(dry_run=True, window_id="w6", forced_alignment=("en",), only=("IS1009a",))
+    assert run.timing_session("W1", "C", opts, lines.append) == 0
+    text = "\n".join(lines).replace("'", "")
+    assert text.count("forced-alignment --languages en") == 1
+    assert text.count("forced-alignment --reset") == 1
+    order = [
+        text.index(x)
+        for x in (
+            "opentr.sh start dev --fresh ppc",
+            "forced-alignment --languages en",
+            "benchmark_parallel.py",
+            "forced-alignment --reset",
+            "opentr.sh stop --fresh ppc",
+        )
+    ]
+    assert order == sorted(order)
+    assert "/T-C-align/" in text and "T-C-align-W1-warmup0" in text
+
+
+def test_forced_alignment_is_ignored_for_a_v070_system_and_the_leg_keeps_its_name():
+    lines: list[str] = []
+    opts = run.Options(dry_run=True, window_id="w6", forced_alignment=("en",), only=("IS1009a",))
+    assert run.timing_session("W1", "B", opts, lines.append) == 0
+    text = "\n".join(lines)
+    assert "forced-alignment" not in text and "/T-B/" in text
+
+
+def test_forced_alignment_command_sets_and_resets_through_the_admin_api(monkeypatch, capsys):
+    calls: list[tuple[str, str, object]] = []
+
+    def fake(method, path, body=None):
+        calls.append((method, path, body))
+        return type("R", (), {"json": lambda self: {"forced_alignment_languages": "en,de"}})()
+
+    monkeypatch.setattr(admin, "_call", fake)
+    assert cli.main(["forced-alignment", "--languages", "en,de"]) == 0
+    assert cli.main(["forced-alignment", "--reset"]) == 0
+    assert calls == [
+        ("POST", "/api/admin/engine-settings/update", {"forced_alignment_languages": "en,de"}),
+        ("DELETE", "/api/admin/engine-settings/forced_alignment_languages", None),
+    ]
+    assert "en,de" in capsys.readouterr().out
+
+    def refuse(*_a, **_k):
+        raise admin.AdminError("down")
+
+    monkeypatch.setattr(admin, "_call", refuse)
+    assert cli.main(["forced-alignment", "--reset"]) == admin.EXIT_UNREACHABLE

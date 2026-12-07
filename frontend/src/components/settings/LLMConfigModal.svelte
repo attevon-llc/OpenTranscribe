@@ -2,7 +2,6 @@
   import FormField from '$components/ui/FormField.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
   import ActivateIcon from '$components/ui/ActivateIcon.svelte';
-  import EyeIcon from '$components/ui/EyeIcon.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import { lockScroll, unlockScroll } from '$lib/scrollLock';
@@ -45,6 +44,7 @@
   import BaseModal from '$components/ui/BaseModal.svelte';
   import LLMLocalDiscovery from './LLMLocalDiscovery.svelte';
   import LLMBedrockFields from './LLMBedrockFields.svelte';
+  import LLMApiKeyField from './LLMApiKeyField.svelte';
 
   export let show = false;
   export let editingConfig: UserLLMSettings | null = null;
@@ -58,7 +58,6 @@
   // Form state
   let saving = false;
   let testing = false;
-  let showApiKey = false;
   let isDirty = false;
   let originalFormData: LLMFormData = blankForm();
 
@@ -168,7 +167,7 @@
       // Reset tracking when modal closes
       lastEditingConfigId = null;
     } else if (config && config.uuid !== lastEditingConfigId) {
-      void populateForm(config);
+      populateForm(config);
       lastEditingConfigId = config.uuid;
     } else if (!config && lastEditingConfigId !== null) {
       resetForm();
@@ -188,29 +187,9 @@
     Boolean(editingConfig?.has_api_key)
   );
 
-  // Loading state for API key fetch
-  let loadingApiKey = false;
-
-  async function populateForm(config: UserLLMSettings) {
+  function populateForm(config: UserLLMSettings) {
+    // The stored API key is write-only: it is never fetched, only its presence is known.
     formData = formFromConfig(config);
-
-    // Fetch the actual API key if one is stored
-    if (config.has_api_key && config.uuid) {
-      loadingApiKey = true;
-      try {
-        const result = await LLMSettingsApi.getConfigApiKey(config.uuid);
-        if (result.api_key) {
-          formData.api_key = result.api_key;
-          formData = { ...formData }; // Trigger reactivity
-        }
-      } catch (err) {
-        console.error('Failed to fetch API key:', err);
-        // Don't show error to user, just leave field empty
-      } finally {
-        loadingApiKey = false;
-      }
-    }
-
     originalFormData = { ...formData };
   }
 
@@ -585,7 +564,7 @@ let _llmConfigModalWasOpen = false;
                   type="button"
                   class="btn btn-primary btn-sm discover-models-btn"
                   on:click={loadOpenAICompatibleModels}
-                  disabled={loadingOpenAIModels || saving || loadingApiKey || !formData.base_url || (getProviderDefaults(formData.provider)?.requires_api_key && !formData.api_key?.trim() && !editingConfig?.has_api_key)}
+                  disabled={loadingOpenAIModels || saving || !formData.base_url || (getProviderDefaults(formData.provider)?.requires_api_key && !formData.api_key?.trim() && !editingConfig?.has_api_key)}
                   title={$t('llm.discoverModelsTooltip')}
                 >
                   {#if loadingOpenAIModels}
@@ -600,7 +579,7 @@ let _llmConfigModalWasOpen = false;
                   type="button"
                   class="btn btn-primary btn-sm discover-models-btn"
                   on:click={loadAnthropicModels}
-                  disabled={loadingAnthropicModels || saving || loadingApiKey || (!formData.api_key?.trim() && !editingConfig?.has_api_key)}
+                  disabled={loadingAnthropicModels || saving || (!formData.api_key?.trim() && !editingConfig?.has_api_key)}
                   title={$t('llm.discoverModelsTooltip')}
                 >
                   {#if loadingAnthropicModels}
@@ -720,28 +699,12 @@ let _llmConfigModalWasOpen = false;
 
           <!-- API Key (if required) -->
           {#if getProviderDefaults(formData.provider)?.requires_api_key || (editingConfig && editingConfig.has_api_key)}
-            <FormField id="api-key" label={$t('llm.apiKey')} required={!editingConfig} labelSize="base">
-              <svelte:fragment slot="label-after">
-                <button
-                  type="button"
-                  class="settings-toggle-password"
-                  on:click={() => showApiKey = !showApiKey}
-                  tabindex="-1"
-                  aria-label={showApiKey ? $t('llm.hideApiKey') : $t('llm.showApiKey')}
-                >
-                  <EyeIcon visible={showApiKey} />
-                </button>
-              </svelte:fragment>
-              <input dir="ltr"
-                type={showApiKey ? 'text' : 'password'}
-                id="api-key"
-                bind:value={formData.api_key}
-                disabled={saving}
-                class="form-control"
-                placeholder={$t('llm.apiKeyPlaceholder')}
-                required={!editingConfig}
-              />
-            </FormField>
+            <LLMApiKeyField
+              bind:value={formData.api_key}
+              hasStoredKey={Boolean(editingConfig?.has_api_key)}
+              disabled={saving}
+              required={!editingConfig}
+            />
           {/if}
 
           <!-- Advanced Settings -->
@@ -782,7 +745,7 @@ let _llmConfigModalWasOpen = false;
               type="button"
               class="btn btn-primary btn-lg"
               on:click={testConnection}
-              disabled={testing || loadingApiKey || !isConnectionTestValid}
+              disabled={testing || !isConnectionTestValid}
               title={$t('llm.testConnectionTooltip')}
             >
               {#if testing}
@@ -882,10 +845,6 @@ let _llmConfigModalWasOpen = false;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     background: var(--card-bg);
-  }
-
-  .settings-toggle-password {
-    transition: background-color var(--duration-base), color var(--duration-base);
   }
 
   .advanced-settings h4 {

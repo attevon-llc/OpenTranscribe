@@ -190,15 +190,12 @@ def test_clear_aws_credentials_returns_to_the_server_chain_and_keeps_the_region(
     assert not connection.has_credentials
 
 
-def test_the_credentials_blob_cannot_be_revealed_through_the_api_key_route(
-    client, user_token_headers
-):
+def test_the_credentials_blob_has_no_reveal_route(client, user_token_headers):
     created = client.post(_BASE, json=_payload(), headers=user_token_headers).json()
 
     resp = client.get(f"{_BASE}/config/{created['uuid']}/api-key", headers=user_token_headers)
 
-    assert resp.status_code == status.HTTP_200_OK
-    assert resp.json() == {"api_key": None}
+    assert resp.status_code == status.HTTP_404_NOT_FOUND
     _assert_no_secret(resp.text)
 
 

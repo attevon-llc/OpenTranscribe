@@ -83,6 +83,17 @@ describe('payload building', () => {
     expect(awsFields(f)).toEqual({ aws_access_key_id: 'AK' });
     expect(buildPayload(f, false)).toMatchObject({ aws_region: 'r', aws_access_key_id: 'AK' });
   });
+  it('omits a blank api_key so the server keeps the stored one', () => {
+    expect(buildPayload(form({ provider: 'openai', api_key: '' }), true)).not.toHaveProperty(
+      'api_key'
+    );
+    expect(buildPayload(form({ provider: 'openai', api_key: '  ' }), true)).not.toHaveProperty(
+      'api_key'
+    );
+    expect(buildPayload(form({ provider: 'openai', api_key: ' sk-new ' }), true)).toMatchObject({
+      api_key: 'sk-new',
+    });
+  });
   it('clear_aws_credentials is sent only when editing', () => {
     const f = form({ provider: 'bedrock', clear_aws_credentials: true });
     expect(buildPayload(f, true)).toMatchObject({ clear_aws_credentials: true });

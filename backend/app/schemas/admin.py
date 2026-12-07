@@ -6,6 +6,7 @@ import re
 import uuid as uuid_pkg
 from typing import TYPE_CHECKING
 from typing import Annotated
+from typing import Any
 from typing import Literal
 
 from pydantic import BaseModel
@@ -157,7 +158,7 @@ class RetentionRunResponse(BaseModel):
 
 
 class MediaSource(BaseModel):
-    """A single protected media source configuration."""
+    """A protected media source as the API returns it: the password is write-only."""
 
     id: str = Field(..., description="Unique identifier for this source")
     hostname: str = Field(
@@ -169,9 +170,21 @@ class MediaSource(BaseModel):
         default="mediacms", description="Provider plugin type (mediacms, etc.)"
     )
     username: str = Field(default="", description="Default username for this source")
-    password: str = Field(default="", description="Default password for this source")
+    has_password: bool = Field(
+        default=False, description="Whether a password is stored (it is never returned)"
+    )
     verify_ssl: bool = Field(default=True, description="Verify SSL certificates")
     label: str = Field(default="", description="Optional display label")
+
+    @model_validator(mode="before")
+    @classmethod
+    def derive_has_password(cls, data: Any) -> Any:
+        """Build the response from a stored record: its password becomes a flag, never a value."""
+        if isinstance(data, dict) and "password" in data:
+            data = {k: v for k, v in data.items() if k != "password"} | {
+                "has_password": bool(data["password"])
+            }
+        return data
 
     @field_validator("hostname")
     @classmethod

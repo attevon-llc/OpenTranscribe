@@ -21,7 +21,6 @@ const api = vi.hoisted(() => ({
   createSettings: vi.fn(),
   updateSettings: vi.fn(),
   testConnection: vi.fn(),
-  getConfigApiKey: vi.fn(),
 }));
 
 vi.mock('../../lib/api/llmSettings', async () => {
@@ -309,7 +308,6 @@ describe('Bedrock credentials on the wire', () => {
     expect((screen.getByLabelText('llm.bedrock.region') as HTMLSelectElement).value).toBe(
       'us-west-2'
     );
-    expect(api.getConfigApiKey).not.toHaveBeenCalled();
 
     await fireEvent.input(screen.getByLabelText('llm.configName'), {
       target: { value: 'Renamed' },

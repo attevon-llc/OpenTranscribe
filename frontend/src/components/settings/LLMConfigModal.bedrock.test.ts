@@ -13,7 +13,6 @@ const api = vi.hoisted(() => ({
   createSettings: vi.fn(),
   updateSettings: vi.fn(),
   testConnection: vi.fn(),
-  getConfigApiKey: vi.fn(),
 }));
 
 vi.mock('../../lib/api/llmSettings', async () => {

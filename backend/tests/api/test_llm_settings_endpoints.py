@@ -199,31 +199,6 @@ def test_get_config_unknown_uuid_404(client, user_token_headers):
 
 
 # ---------------------------------------------------------------------------
-# API-key retrieval (write-only contract)
-# ---------------------------------------------------------------------------
-
-
-def test_get_api_key_owner_round_trip(client, user_token_headers):
-    """The owner can retrieve their own decrypted key via the dedicated endpoint
-    (the only surface that returns key material) — and the round-trip matches."""
-    created = client.post(
-        _BASE, json=_create_payload(name="OwnerKey"), headers=user_token_headers
-    ).json()
-    resp = client.get(f"{_BASE}/config/{created['uuid']}/api-key", headers=user_token_headers)
-    assert resp.status_code == status.HTTP_200_OK
-    assert resp.json()["api_key"] == "sk-fixture-key-123"
-
-
-def test_get_api_key_other_user_403(client, user_token_headers, other_user_auth_headers):
-    created = client.post(
-        _BASE, json=_create_payload(name="NotYours"), headers=user_token_headers
-    ).json()
-    resp = client.get(f"{_BASE}/config/{created['uuid']}/api-key", headers=other_user_auth_headers)
-    assert resp.status_code == status.HTTP_403_FORBIDDEN
-    assert resp.json()["detail"] == "Not authorized to access this configuration"
-
-
-# ---------------------------------------------------------------------------
 # Connection test (validate_connection mocked — no real provider call)
 # ---------------------------------------------------------------------------
 

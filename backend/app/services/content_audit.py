@@ -72,9 +72,10 @@ GATED_EVENTS = frozenset(
 #: window (a player re-requests one constantly); the two download kinds never are, since each
 #: is a copy of the media leaving.
 KIND_STREAM_URL = "stream_url"
+KIND_PLAYBACK_SESSION = "playback_session"
 KIND_DOWNLOAD_PREPARE = "download_prepare"
 KIND_DOWNLOAD_STREAM = "download_stream"
-_DEDUP_MEDIA_KINDS = frozenset({KIND_STREAM_URL})
+_DEDUP_MEDIA_KINDS = frozenset({KIND_STREAM_URL, KIND_PLAYBACK_SESSION})
 
 #: Most file uuids a membership event lists; the count is always exact.
 MAX_MEMBERSHIP_UUIDS = 100

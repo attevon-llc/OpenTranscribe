@@ -1,4 +1,4 @@
-"""The backend's calls to the engine's ``MediaService``: probe, thumbnail, playback rendition.
+"""The backend's calls to the engine's ``MediaService``: probe and thumbnail.
 
 Since v0.8.0 the engine is the only process that runs ffmpeg on an uploaded file (decision record
 DR-4: the pinned ffmpeg CLI in a sandboxed child, ``engine/crates/ot-engine-audio/src/ffmpeg``).
@@ -18,11 +18,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import BinaryIO
 from typing import Final
 
 from app.engine_client._gen import engine_pb2 as pb
-from app.engine_client.chunked import write_chunks
 from app.engine_client.client import engine_registered
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
@@ -31,7 +29,6 @@ from app.engine_client.errors import EnginePreconditionError
 
 FEATURE_PROBE: Final = "media.probe"
 FEATURE_THUMBNAIL: Final = "media.thumbnail"
-FEATURE_RENDITION: Final = "media.rendition"
 
 
 class MediaUnavailableError(EnginePreconditionError):
@@ -160,27 +157,3 @@ def thumbnail(source: pb.Source, settings: ThumbnailSettings, *, timeout_s: floa
     )
     reply = _call(get_client().media_thumbnail, request, timeout_s)
     return reply.webp or None
-
-
-def render_rendition(
-    source: pb.Source,
-    out: BinaryIO,
-    *,
-    audio_stream_index: int | None,
-    bitrate_kbps: int,
-    timeout_s: float,
-) -> int:
-    """Write an AAC/M4A playback rendition to ``out`` (``MediaService.Render``); its size in bytes.
-
-    The size and SHA-256 the engine reports on the last chunk are checked against what arrived.
-
-    Raises:
-        MediaUnavailableError: No engine serves ``media.rendition``.
-        EngineError: The call failed; ``EngineMediaError`` for a broken file;
-            ``EngineInternalError`` for a stream that ended early or does not match its digest.
-    """
-    require(FEATURE_RENDITION)
-    request = pb.RenderRequest(source=source, bitrate_kbps=bitrate_kbps)
-    if audio_stream_index is not None:
-        request.audio_stream_index = audio_stream_index
-    return write_chunks(_call(get_client().media_render, request, timeout_s), out, what="rendition")

@@ -1,0 +1,156 @@
+"""The playback queries. SQL lives here, in the repository layer, never in a handler or a task.
+
+* :func:`access_row` is the per-request re-check behind every playlist, init and segment
+  request: one SELECT by ``media_file.uuid`` (unique index), filtered by the one availability
+  rule, so a trashed, quarantined or deleted file stops playing before its token expires.
+* :func:`store_profile` is the one writer of ``media_file.playback_profile``.
+* :func:`legacy_rendition_page` and :func:`profileless_page` page the one-time migration by
+  ``media_file.id`` cursor (primary key; the first also by the partial index
+  ``uq_media_file_playback_path``), never ``OFFSET``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+from typing import cast
+from uuid import UUID
+
+from sqlalchemy import CursorResult
+from sqlalchemy import func
+from sqlalchemy import literal
+from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Session
+
+from app.models.media import MediaFile
+from app.services.file_availability import available_pred
+
+#: Suffix of the stored AAC/M4A renditions v0.8.0 retires (plan section 7).
+LEGACY_RENDITION_SUFFIX = ".playback.m4a"
+
+
+@dataclass(frozen=True)
+class MigrationRow:
+    """One file the playback migration visits."""
+
+    id: int
+    uuid: str
+    storage_path: str | None
+    playback_path: str | None
+    audio_stream_index: int | None
+
+
+@dataclass(frozen=True)
+class AccessRow:
+    """What a playback request re-checks, and what a re-registration needs."""
+
+    user_id: int
+    organization_id: int | None
+    storage_path: str | None
+
+
+def access_row(db: Session, file_uuid: UUID | str) -> AccessRow | None:
+    """The owner, tenant and original of an available file, or ``None`` when it is not."""
+    row = (
+        db.query(MediaFile.user_id, MediaFile.organization_id, MediaFile.storage_path)
+        .filter(MediaFile.uuid == file_uuid, available_pred())
+        .first()
+    )
+    if row is None:
+        return None
+    return AccessRow(
+        user_id=int(row.user_id),
+        organization_id=None if row.organization_id is None else int(row.organization_id),
+        storage_path=str(row.storage_path) if row.storage_path else None,
+    )
+
+
+def store_profile(db: Session, file_id: int, profile: dict[str, Any] | None) -> None:
+    """Write (or clear) a file's playback profile, the one writer of the column. Does not commit."""
+    db.execute(update(MediaFile).where(MediaFile.id == file_id).values(playback_profile=profile))
+
+
+def store_profile_if_missing(db: Session, file_id: int, profile: dict[str, Any]) -> bool:
+    """Write ``profile`` only while the file has none: the backfill never overwrites a fresher one."""
+    result = db.execute(
+        update(MediaFile)
+        .where(MediaFile.id == file_id, MediaFile.playback_profile.is_(None))
+        .values(playback_profile=profile)
+    )
+    return bool(cast(CursorResult[Any], result).rowcount)
+
+
+def clear_legacy_rendition(
+    db: Session, file_id: int, old_path: str, profile: dict[str, Any] | None
+) -> bool:
+    """Clear a retired rendition's path (and store the file's profile when it has none).
+
+    Matches on ``old_path`` too, so a row that was re-rendered after the page was read is left alone.
+    """
+    values: dict[str, Any] = {"playback_path": None}
+    if profile is not None:
+        values["playback_profile"] = func.coalesce(
+            MediaFile.playback_profile, literal(profile, type_=JSONB)
+        )
+    result = db.execute(
+        update(MediaFile)
+        .where(MediaFile.id == file_id, MediaFile.playback_path == old_path)
+        .values(**values)
+    )
+    return bool(cast(CursorResult[Any], result).rowcount)
+
+
+def _migration_rows(rows: list[Any]) -> list[MigrationRow]:
+    return [
+        MigrationRow(
+            id=int(r.id),
+            uuid=str(r.uuid),
+            storage_path=str(r.storage_path) if r.storage_path else None,
+            playback_path=str(r.playback_path) if r.playback_path else None,
+            audio_stream_index=None if r.audio_stream_index is None else int(r.audio_stream_index),
+        )
+        for r in rows
+    ]
+
+
+_MIGRATION_COLUMNS = (
+    MediaFile.id,
+    MediaFile.uuid,
+    MediaFile.storage_path,
+    MediaFile.playback_path,
+    MediaFile.audio_stream_index,
+)
+
+
+def legacy_rendition_page(db: Session, after_id: int, limit: int) -> list[MigrationRow]:
+    """Files whose ``playback_path`` is a stored ``.playback.m4a``, by id cursor."""
+    rows = (
+        db.query(*_MIGRATION_COLUMNS)
+        .filter(
+            MediaFile.playback_path.is_not(None),
+            MediaFile.playback_path != "",
+            MediaFile.playback_path.like(f"%{LEGACY_RENDITION_SUFFIX}"),
+            MediaFile.id > after_id,
+        )
+        .order_by(MediaFile.id)
+        .limit(limit)
+        .all()
+    )
+    return _migration_rows(rows)
+
+
+def profileless_page(db: Session, after_id: int, limit: int) -> list[MigrationRow]:
+    """Files with an original and no playback profile yet, by id cursor."""
+    rows = (
+        db.query(*_MIGRATION_COLUMNS)
+        .filter(
+            MediaFile.playback_profile.is_(None),
+            MediaFile.storage_path.is_not(None),
+            MediaFile.id > after_id,
+        )
+        .order_by(MediaFile.id)
+        .limit(limit)
+        .all()
+    )
+    return _migration_rows(rows)

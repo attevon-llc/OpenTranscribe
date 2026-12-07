@@ -3,7 +3,7 @@
  *
  * Everything listed is accepted and transcribed. The three groups say what the player
  * can do with it. They follow the backend's measured playability tables
- * (`backend/app/services/playback_rendition.py`): a format is "playable" only if
+ * (`backend/app/services/playback/decision.py`): a format is "playable" only if
  * Playwright Firefox and Chromium both played it, with sound and, for video, a picture.
  * Keep the two in step. The upload panel lists these groups, so a format in the wrong
  * group advertises playback the user won't get.

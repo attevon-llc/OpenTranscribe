@@ -75,7 +75,9 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # CPU Queue - CPU-intensive parallel tasks (concurrency=8, no GPU)
     "media.generate_waveform": {"queue": CeleryQueues.CPU},
     "media.generate_waveform_data": {"queue": CeleryQueues.CPU},
-    "media.create_playback_rendition": {"queue": CeleryQueues.CPU},
+    "media.purge_playback_cache": {"queue": CeleryQueues.CPU},
+    "media.retire_legacy_playback_renditions": {"queue": CeleryQueues.CPU},
+    "media.backfill_playback_profiles": {"queue": CeleryQueues.CPU},
     "analytics.analyze_transcript": {"queue": CeleryQueues.CPU},
     "detect_speaker_attributes": {"queue": CeleryQueues.CPU},
     "migrate_speaker_attributes": {"queue": CeleryQueues.CPU},

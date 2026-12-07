@@ -1,21 +1,18 @@
 """A fake engine ``MediaService``: the client surface of ``engine_client.media``, no ffmpeg.
 
-Thumbnails, playback renditions and probes run in the engine's sandboxed ffmpeg child (DR-4);
-the backend reaches them through ``app.engine_client.media``, which asks the process's
-``EngineClient`` for capacity and the three calls. :class:`FakeMediaEngine` answers that same
-surface, so a test still exercises the real request building, digest check and reply mapping in
-``engine_client.media`` and the real callers. It is a test fixture only; production code has no
+Thumbnails and probes run in the engine's sandboxed ffmpeg child (DR-4); the backend reaches
+them through ``app.engine_client.media``, which asks the process's ``EngineClient`` for capacity
+and the two calls. :class:`FakeMediaEngine` answers that same surface, so a test still exercises
+the real request building and reply mapping in ``engine_client.media`` and the real callers. It is a test fixture only; production code has no
 fake path.
 
-That the real child draws the frame v0.7.0 drew, encodes the same rendition and refuses a broken
-file with the same sentence is proven by the engine's own tests against the pinned ffmpeg
+That the real child draws the frame v0.7.0 drew and refuses a broken file with the same
+sentence is proven by the engine's own tests against the pinned ffmpeg
 (``engine/crates/ot-engine-audio/tests/ffmpeg_media.rs``).
 """
 
 from __future__ import annotations
 
-import hashlib
-from collections.abc import Iterator
 from dataclasses import dataclass
 from dataclasses import field
 
@@ -30,23 +27,19 @@ FAKE_WEBP = b"RIFF\x1a\x00\x00\x00WEBPVP8 fake-frame"
 
 @dataclass
 class FakeMediaEngine:
-    """Scripted answers of ``MediaService.Probe``, ``MediaService.Thumbnail`` and ``MediaService.Render``.
+    """Scripted answers of ``MediaService.Probe`` and ``MediaService.Thumbnail``.
 
     Attributes:
         features: What ``capacity`` advertises.
         probe_reply: What ``Probe`` answers.
         webp: What ``Thumbnail`` answers (empty: the media has no frame).
-        rendition: The bytes ``Render`` streams.
         failure: Raised by every media call when set (an engine refusal).
         requests: Every request, in order.
     """
 
-    features: set[str] = field(
-        default_factory=lambda: {"media.probe", "media.thumbnail", "media.rendition"}
-    )
+    features: set[str] = field(default_factory=lambda: {"media.probe", "media.thumbnail"})
     probe_reply: pb.ProbeResponse = field(default_factory=pb.ProbeResponse)
     webp: bytes = FAKE_WEBP
-    rendition: bytes = b"\x00\x00\x00\x20ftypM4A fake rendition bytes"
     failure: errors.EngineError | None = None
     requests: list[object] = field(default_factory=list)
 
@@ -67,22 +60,6 @@ class FakeMediaEngine:
     ) -> pb.ThumbnailResponse:
         self._record(request)
         return pb.ThumbnailResponse(webp=self.webp)
-
-    def media_render(
-        self, request: pb.RenderRequest, *, timeout_s: float
-    ) -> Iterator[pb.RenderResponse]:
-        self._record(request)
-        data = self.rendition
-        half = len(data) // 2
-        return iter(
-            [
-                pb.RenderResponse(data=data[:half]),
-                pb.RenderResponse(data=data[half:]),
-                pb.RenderResponse(
-                    last=True, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()
-                ),
-            ]
-        )
 
 
 def install_fake_media_engine(

@@ -1,7 +1,8 @@
 """``engine_client.media``: the backend's only way to probe, thumbnail and render media.
 
 Against the fake ``MediaService`` (``fixtures/fake_media_engine.py``): the reply mapping, the
-rendition's size-and-digest check, and the refusal when no engine serves the feature. The real
+size-and-digest check of a chunked file (``chunked.write_chunks``, shared by ``Render`` and
+``Redact``), and the refusal when no engine serves the feature. The real
 child is proven by the engine's own tests (``ot-engine-audio/tests/ffmpeg_media.rs``).
 """
 
@@ -15,6 +16,7 @@ import pytest
 from app.engine_client import errors
 from app.engine_client import media
 from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.chunked import write_chunks
 
 SOURCE = media.presigned_source("http://minio:9000/media/a.avi?sig")
 
@@ -45,45 +47,30 @@ def test_a_probe_maps_streams_and_keeps_absent_values_absent(fake_media_engine):
     assert fake_media_engine.requests[0].source.presigned_url == SOURCE.presigned_url
 
 
-def test_a_rendition_is_written_and_its_digest_checked(fake_media_engine):
+def test_a_chunked_file_is_written_and_its_digest_checked():
+    data = [b"abc", b"defg"]
+    closing = pb.RenderResponse(last=True, bytes=7, sha256=hashlib.sha256(b"abcdefg").hexdigest())
     out = io.BytesIO()
 
-    written = media.render_rendition(
-        SOURCE, out, audio_stream_index=1, bitrate_kbps=128, timeout_s=5
+    written = write_chunks(
+        [*(pb.RenderResponse(data=d) for d in data), closing], out, what="rendition"
     )
 
-    assert written == len(fake_media_engine.rendition)
-    assert out.getvalue() == fake_media_engine.rendition
-    request = fake_media_engine.requests[0]
-    assert (request.audio_stream_index, request.bitrate_kbps) == (1, 128)
+    assert (written, out.getvalue()) == (7, b"abcdefg")
 
 
-def test_a_rendition_that_does_not_match_its_digest_is_refused(fake_media_engine, monkeypatch):
-    def tampered(request, *, timeout_s):
-        return iter(
-            [
-                pb.RenderResponse(data=b"abc"),
-                pb.RenderResponse(last=True, bytes=3, sha256=hashlib.sha256(b"xyz").hexdigest()),
-            ]
-        )
-
-    monkeypatch.setattr(fake_media_engine, "media_render", tampered)
+def test_a_chunked_file_that_does_not_match_its_digest_is_refused():
+    tampered = [
+        pb.RedactResponse(data=b"abc"),
+        pb.RedactResponse(last=True, bytes=3, sha256=hashlib.sha256(b"xyz").hexdigest()),
+    ]
     with pytest.raises(errors.EngineInternalError, match="digest"):
-        media.render_rendition(
-            SOURCE, io.BytesIO(), audio_stream_index=None, bitrate_kbps=128, timeout_s=5
-        )
+        write_chunks(tampered, io.BytesIO(), what="redacted copy")
 
 
-def test_a_stream_without_its_last_chunk_is_refused(fake_media_engine, monkeypatch):
-    monkeypatch.setattr(
-        fake_media_engine,
-        "media_render",
-        lambda request, *, timeout_s: iter([pb.RenderResponse(data=b"abc")]),
-    )
+def test_a_stream_without_its_last_chunk_is_refused():
     with pytest.raises(errors.EngineInternalError, match="last chunk"):
-        media.render_rendition(
-            SOURCE, io.BytesIO(), audio_stream_index=None, bitrate_kbps=128, timeout_s=5
-        )
+        write_chunks([pb.RenderResponse(data=b"abc")], io.BytesIO(), what="rendition")
 
 
 def test_no_engine_and_no_feature_are_unavailable_and_send_nothing(fake_media_engine, monkeypatch):

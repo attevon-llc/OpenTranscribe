@@ -25,8 +25,6 @@ from app.engine_client.media_redact import redact_media
 from app.models.media import MediaFile
 from app.services.minio_bucket_admin import MinIOService
 from app.services.minio_service import get_internal_presigned_url
-from app.services.playback_rendition import ENCODE_TIMEOUT_FLOOR_SECONDS
-from app.services.playback_rendition import RENDITION_AUDIO_BITRATE_KBPS
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
 from app.services.redaction.export_policy import export_masking_is_pending
@@ -39,6 +37,12 @@ from app.services.video_processing_service import VideoProcessingService
 from app.utils.audio_stream import effective_audio_index
 
 logger = logging.getLogger(__name__)
+
+#: AAC bitrate of the masked copy, kb/s: transparent for speech at a small size.
+MASKED_AUDIO_BITRATE_KBPS = 128
+#: Encode timeout floor. The measured cost is ~1 minute of CPU per hour of audio (the
+#: engine's ``-aac_coder fast``), so the budget is scaled by duration on top of this.
+ENCODE_TIMEOUT_FLOOR_SECONDS = 600
 
 
 @dataclass(frozen=True)
@@ -121,7 +125,7 @@ def render_masked_media(
                 style=plan.style,
                 audio_stream_index=audio_index,
                 copy_video=plan.container == CONTAINER_VIDEO,
-                bitrate_kbps=RENDITION_AUDIO_BITRATE_KBPS,
+                bitrate_kbps=MASKED_AUDIO_BITRATE_KBPS,
                 timeout_s=timeout_s,
             )
         service.minio_service.upload_file(

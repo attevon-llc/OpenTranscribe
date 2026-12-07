@@ -341,6 +341,7 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "admin_hf_token.py::test_hf_token",
             "admin_llm_budget.py::update_llm_budget",
             "admin_maintenance.py::update_system_ai_summary_setting",
+            "admin_playback_settings.py::update_playback_settings",
             "admin_settings.py::update_retry_configuration",
             "admin_settings.py::update_garbage_cleanup_configuration",
             "admin_settings.py::update_retention_configuration",
@@ -620,6 +621,7 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         _r(k): _EXPORT
         for k in (
             "files/media_delivery.py::prepare_download",
+            "files/playback.py::open_playback_session",
             "files/subtitles.py::prepare_bulk_export",
             "files/transcript_document_export.py::request_document_export",
         )

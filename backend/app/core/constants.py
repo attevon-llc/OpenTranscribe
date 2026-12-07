@@ -127,6 +127,33 @@ AUDIT_CONTENT_ACCESS_DEFAULT = False
 # (docs-site/docs/operations/runbooks.md).
 THUMBNAIL_BACKFILL_DONE_KEY = "thumbnail_backfill_done"
 THUMBNAIL_WEBP_MIGRATION_DONE_KEY = "thumbnail_webp_migration_done"
+
+# On-demand browser playback (docs/design/v080_media_playback_plan.md section 6). DB-backed
+# SystemSettings ``playback.video_transcode`` and ``playback.max_height``, edited in the admin
+# UI with no restart. Resource bounds (cache size, sessions, threads) are deployment facts and live
+# in the engine's TOML, not here.
+#   auto - a video the browser cannot decode is transcoded to H.264 / AAC on demand
+#   off  - such a video plays its sound only
+PLAYBACK_VIDEO_TRANSCODE_MODES = ("auto", "off")
+DEFAULT_PLAYBACK_VIDEO_TRANSCODE = "auto"
+#: The tallest transcoded picture, in pixels (a taller source is scaled down, never up).
+PLAYBACK_MAX_HEIGHTS = (480, 720, 1080)
+DEFAULT_PLAYBACK_MAX_HEIGHT = 720
+#: Segment length the engine cuts (``[playback] segment_seconds``, default 6). The backend only uses
+#: it to bound a ``seg/<n>`` request before forwarding; the engine's own count is exact.
+PLAYBACK_SEGMENT_SECONDS = 6
+#: Segment bound for a file whose duration is unknown (about 33 hours of 6 s segments).
+PLAYBACK_UNKNOWN_DURATION_SEGMENTS = 20_000
+#: The proxy's read timeout: above the engine's own segment wait, so the engine answers (503)
+#: before the proxy gives up.
+PLAYBACK_PROXY_READ_TIMEOUT_S = 35.0
+PLAYBACK_PROXY_MAX_CONNECTIONS = 16
+#: One-time playback migration (``tasks/playback_migration``): ``SystemSettings`` keys whose value
+#: ``"true"`` records that a pass reached the end of the library. An administrator deletes the row
+#: to run a pass again.
+PLAYBACK_LEGACY_RETIRE_DONE_KEY = "playback_legacy_retire_done"
+PLAYBACK_PROFILE_BACKFILL_DONE_KEY = "playback_profile_backfill_done"
+PLAYBACK_MIGRATION_BATCH = 100
 #: Rough cost of content auditing, shown in the admin help text (governance plan 3.4): an
 #: event is ~0.8 KB; with de-dup an active user writes ~34 KB a day.
 AUDIT_EVENT_BYTES_ESTIMATE = 800

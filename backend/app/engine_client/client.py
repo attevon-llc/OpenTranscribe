@@ -48,6 +48,7 @@ from app.engine_client.errors import error_from_rpc
 from app.engine_client.http_auth import AUTH_FILE_ENV
 from app.engine_client.http_auth import EngineSecretError
 from app.engine_client.http_auth import engine_auth_headers
+from app.engine_client.http_auth import engine_http_base_url
 from app.engine_client.mapping import ResultAssembler
 
 logger = logging.getLogger(__name__)
@@ -99,7 +100,7 @@ def engine_registered() -> bool:
 
 def engine_target() -> str:
     """``host:port`` of the engine's gRPC listener (same host as the sidecar URL)."""
-    return grpc_target(env_str("DIAR_NATIVE_URL", "http://ot-engine:8710"))
+    return grpc_target(engine_http_base_url())
 
 
 class SubmitStream:
@@ -313,22 +314,14 @@ class EngineClient:
         reply: pb.ThumbnailResponse = self._unary(stub.Thumbnail, request, timeout_s)
         return reply
 
-    def media_render(
-        self, request: pb.RenderRequest, *, timeout_s: float
-    ) -> Iterator[pb.RenderResponse]:
-        """A ``MediaService.Render`` stream, after the contract and feature check (see ``embed``).
+    def media_redact(
+        self, request: pb.RedactRequest, *, timeout_s: float
+    ) -> Iterator[pb.RedactResponse]:
+        """A ``MediaService.Redact`` stream, after the contract and feature check (see ``embed``).
 
         The feature check happens here, before the stream is returned; a failure while the
         chunks arrive is raised from the iteration as the typed ``EngineError``.
         """
-        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
-        call = stub.Render(request, timeout=timeout_s, metadata=self._metadata())
-        return self._chunks(call)
-
-    def media_redact(
-        self, request: pb.RedactRequest, *, timeout_s: float
-    ) -> Iterator[pb.RedactResponse]:
-        """A ``MediaService.Redact`` stream, checked as ``media_render`` is (see ``embed``)."""
         stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
         call = stub.Redact(request, timeout=timeout_s, metadata=self._metadata())
         return self._chunks(call)

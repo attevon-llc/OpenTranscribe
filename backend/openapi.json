@@ -14968,6 +14968,146 @@
         "title": "PipelineView",
         "type": "object"
       },
+      "PlaybackSessionRequest": {
+        "description": "Why the player wants a session: the server's own route, or a client-side failure.",
+        "properties": {
+          "reason": {
+            "default": "server_route",
+            "enum": [
+              "server_route",
+              "client_codec",
+              "media_error",
+              "expired"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "PlaybackSessionRequest",
+        "type": "object"
+      },
+      "PlaybackSessionResponse": {
+        "description": "What to load: a presigned original (``progressive``) or an HLS playlist URL (``hls``).",
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "delivery": {
+            "enum": [
+              "progressive",
+              "hls"
+            ],
+            "title": "Delivery",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "mime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime"
+          },
+          "playback": {
+            "enum": [
+              "original",
+              "transcoded",
+              "converted",
+              "audio_only",
+              "unavailable"
+            ],
+            "title": "Playback",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "content_type",
+          "playback",
+          "delivery",
+          "expires_in"
+        ],
+        "title": "PlaybackSessionResponse",
+        "type": "object"
+      },
+      "PlaybackSettingsResponse": {
+        "description": "The instance's playback settings (the admin card).",
+        "properties": {
+          "max_height": {
+            "enum": [
+              480,
+              720,
+              1080
+            ],
+            "title": "Max Height",
+            "type": "integer"
+          },
+          "video_transcode": {
+            "enum": [
+              "auto",
+              "off"
+            ],
+            "title": "Video Transcode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_transcode",
+          "max_height"
+        ],
+        "title": "PlaybackSettingsResponse",
+        "type": "object"
+      },
+      "PlaybackSettingsUpdate": {
+        "description": "A partial update; an omitted field keeps its value.",
+        "properties": {
+          "max_height": {
+            "anyOf": [
+              {
+                "enum": [
+                  480,
+                  720,
+                  1080
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Height"
+          },
+          "video_transcode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "off"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Transcode"
+          }
+        },
+        "title": "PlaybackSettingsUpdate",
+        "type": "object"
+      },
       "PlaylistProcessingResponse": {
         "description": "Response model for YouTube playlist processing requests.",
         "properties": {
@@ -34830,6 +34970,78 @@
         ]
       }
     },
+    "/api/admin/settings/playback": {
+      "get": {
+        "description": "Read how undecodable media plays (admin only).",
+        "operationId": "get_playback_settings_api_admin_settings_playback_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Playback Settings",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Change how undecodable media plays; an omitted field keeps its value (admin only).",
+        "operationId": "update_playback_settings_api_admin_settings_playback_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Playback Settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/settings/retention-config": {
       "get": {
         "description": "Get file retention configuration settings (admin only).\n\nReturns the current retention configuration including:\n- retention_enabled: Whether automatic deletion is active\n- retention_days: Files older than this are deleted\n- delete_error_files: Whether error-status files are also deleted\n- run_time: HH:MM daily schedule time\n- timezone: IANA timezone for the schedule\n- last_run: ISO timestamp of last run\n- last_run_deleted: Files deleted in last run",
@@ -44912,6 +45124,216 @@
         ]
       }
     },
+    "/api/files/{file_uuid}/hls/{token}/init.mp4": {
+      "get": {
+        "description": "The rendition's fMP4 initialisation segment.",
+        "operationId": "hls_init_api_files__file_uuid__hls__token__init_mp4_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hls Init",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
+    "/api/files/{file_uuid}/hls/{token}/main.m3u8": {
+      "get": {
+        "description": "The session's VOD playlist (the engine answers once it is ready).",
+        "operationId": "hls_playlist_api_files__file_uuid__hls__token__main_m3u8_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hls Playlist",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
+    "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": {
+      "get": {
+        "description": "One media segment; ``Range`` is passed through.",
+        "operationId": "hls_segment_api_files__file_uuid__hls__token__seg__number__m4s_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hls Segment",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
     "/api/files/{file_uuid}/identify-speakers": {
       "post": {
         "description": "Generate LLM-based speaker identification suggestions\n\nUses AI analysis to provide speaker identification suggestions based on:\n- Content analysis and expertise areas\n- Role indicators and decision-making patterns\n- Speech patterns and language usage\n- Context clues and references\n\n**Important Notes:**\n- Suggestions are NOT automatically applied\n- Users must manually review and approve suggestions\n- Confidence scores indicate reliability\n- Cross-references with known speaker profiles\n\n**Analysis Process:**\n1. Analyzes conversation content for role indicators\n2. Compares against known speaker profiles\n3. Generates confidence-scored predictions\n4. Provides reasoning and evidence for each suggestion\n\n**Use Cases:**\n- Help identify speakers in large meetings\n- Suggest matches with existing speaker profiles\n- Provide context clues for manual identification",
@@ -45007,6 +45429,68 @@
         ],
         "summary": "Get Media File Info",
         "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/{file_uuid}/playback-session": {
+      "post": {
+        "description": "Open how a file plays: HLS when the original cannot play, the original otherwise.",
+        "operationId": "open_playback_session_api_files__file_uuid__playback_session_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaybackSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The engine is at its session limit (code playback_busy)."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Open Playback Session",
+        "tags": [
+          "files",
           "files"
         ]
       }
@@ -45681,7 +46165,7 @@
     },
     "/api/files/{file_uuid}/stream-url": {
       "get": {
-        "description": "Generate a short-lived presigned URL for secure media streaming.\n\nThis follows AWS/GCS best practices for secure content delivery:\n- Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;\n  ``THUMBNAIL_URL_EXPIRE_SECONDS``, 15 minutes, for thumbnails), capped at 5 minutes under a\n  support-access grant\n- Cryptographically signed by MinIO (AWS Signature V4)\n- User must be authenticated and authorized\n\nArgs:\n    file_uuid: UUID of the media file\n    media_type: Type of media to stream - \"video\", \"thumbnail\", or \"audio\"\n\nReturns:\n    url: Presigned URL for direct MinIO access\n    expires_in: Seconds until URL expires\n    content_type: MIME type of the content\n    playback: For media, what the URL serves: \"original\", \"converted\" (a\n        browser-playable copy of an audio original), \"audio_only\" (the audio\n        track of a video no browser decodes) or \"redacted\" (the audio-masked copy). None\n        for a thumbnail.\n    is_public: Whether the file is public\n\nA reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)\ngets the masked copy instead, ``playback: \"redacted\"``. While it renders the answer is a\n``202`` with ``Retry-After`` and ``{\"status\": \"preparing\", \"forced\": bool}``: a forced mask\nblocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan\nhas not finished (the same condition that withholds the transcript).",
+        "description": "Generate a short-lived presigned URL for secure media streaming.\n\nThis follows AWS/GCS best practices for secure content delivery:\n- Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;\n  ``THUMBNAIL_URL_EXPIRE_SECONDS``, 15 minutes, for thumbnails), capped at 5 minutes under a\n  support-access grant\n- Cryptographically signed by MinIO (AWS Signature V4)\n- User must be authenticated and authorized\n\nArgs:\n    file_uuid: UUID of the media file\n    media_type: Type of media to stream - \"video\", \"thumbnail\", or \"audio\"\n\nReturns:\n    url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser\n        plays the original (``delivery`` says which)\n    expires_in: Seconds until URL expires\n    content_type: MIME type of the content\n    playback: For media, what the URL serves: \"original\", \"transcoded\" (an on-demand\n        HLS transcode), \"converted\" (audio an HLS stream carries because no browser\n        decodes the original), \"audio_only\" (the sound of a video that is not\n        transcoded), \"unavailable\" (the original, because the engine cannot serve\n        playback) or \"redacted\" (the audio-masked copy). None for a thumbnail.\n    delivery: \"progressive\" (a plain file URL) or \"hls\" (a playlist). Media only.\n    mime: RFC 6381 type of the original for the client's ``canPlayType`` check. Media only.\n    is_public: Whether the file is public\n\nA reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)\ngets the masked copy instead, ``playback: \"redacted\"``. While it renders the answer is a\n``202`` with ``Retry-After`` and ``{\"status\": \"preparing\", \"forced\": bool}``: a forced mask\nblocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan\nhas not finished (the same condition that withholds the transcript).",
         "operationId": "get_media_file_stream_url_api_files__file_uuid__stream_url_get",
         "parameters": [
           {

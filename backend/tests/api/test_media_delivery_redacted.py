@@ -13,6 +13,8 @@ from unittest import mock
 import pytest
 from fastapi import status
 
+from app.models.speaker import Speaker
+from app.services.playback.delivery import Delivery
 from app.services.system_settings_service import set_setting
 from app.services.video_processing_service import VideoProcessingService
 from tests.fixtures.masked_media_files import make_masked_file
@@ -21,6 +23,11 @@ from tests.fixtures.masked_media_files import opt_in_to_audio_masking
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")
 
 ORIGINAL_KEY = "media/test/original-amask.mp4"
+
+
+def _unprobeable(url: str):
+    """No engine and no ffprobe here: the file keeps no playback profile and plays directly."""
+    raise RuntimeError("not probed in these tests")
 
 
 @pytest.fixture(autouse=True)
@@ -35,8 +42,15 @@ def _storage(monkeypatch):
         "app.services.minio_service.get_presigned_download_url",
         lambda key, **kw: f"https://cache.invalid/{kw.get('bucket_name')}/{key}",
     )
+    # The original's URL comes from playback delivery, which imports the presigner by name.
+    for module in ("app.services.minio_service", "app.services.playback.delivery"):
+        monkeypatch.setattr(
+            f"{module}.get_file_url", lambda key, **kw: f"https://media.invalid/{key}"
+        )
+    monkeypatch.setattr("app.services.playback.delivery.probe_media", _unprobeable)
     monkeypatch.setattr(
-        "app.services.minio_service.get_file_url", lambda key, **kw: f"https://media.invalid/{key}"
+        "app.services.playback.delivery.get_internal_presigned_url",
+        lambda key, **kw: f"https://media.invalid/{key}",
     )
     monkeypatch.setattr("app.api.endpoints.files.single_file.env_bool", lambda name: False)
     return state
@@ -54,6 +68,44 @@ def no_redis_guard(monkeypatch):
     request_redis = mock.MagicMock()
     request_redis.set.return_value = True
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: request_redis)
+
+
+HLS_OF_THE_ORIGINAL = "https://engine.invalid/hls/original/main.m3u8"
+
+
+@pytest.fixture
+def delivery_spy(monkeypatch):
+    """Playback delivery as both routes import it: every call hands out the ORIGINAL over HLS.
+
+    The masked audio is decided before delivery; if a route ever asked delivery first, a masked
+    reader would get this URL (an on-demand HLS session of the unmasked original).
+    """
+    calls: list[int] = []
+
+    def _resolve(db, media_file, **kw):
+        calls.append(media_file.id)
+        return Delivery(
+            url=HLS_OF_THE_ORIGINAL,
+            content_type="application/vnd.apple.mpegurl",
+            playback="transcoded",
+            delivery="hls",
+            mime=None,
+            expires_in=kw["ttl_seconds"],
+        )
+
+    for module in ("app.api.endpoints.files.single_file", "app.api.endpoints.speaker_clusters"):
+        monkeypatch.setattr(f"{module}.resolve_delivery", _resolve)
+    return calls
+
+
+def _preview(client, headers, db_session, media_file):
+    speaker = Speaker(user_id=media_file.user_id, media_file_id=media_file.id, name="SPEAKER_00")
+    db_session.add(speaker)
+    db_session.commit()
+    db_session.refresh(speaker)
+    return client.get(
+        f"/api/speaker-clusters/speakers/{speaker.uuid}/media-preview", headers=headers
+    )
 
 
 def _file(db_session, owner, **kw):
@@ -186,3 +238,41 @@ def test_the_burned_in_export_is_refused_while_the_audio_is_masked(
     )
     assert response.status_code == status.HTTP_409_CONFLICT
     dispatched.assert_not_called()
+
+
+def test_a_reader_who_did_not_opt_in_gets_the_playback_route(
+    client, user_token_headers, normal_user, db_session, delivery_spy
+):
+    """The control for the two tests below: delivery_spy is what both routes call."""
+    media_file = _file(db_session, normal_user)
+    body = _stream(client, user_token_headers, media_file).json()
+    assert body["url"] == HLS_OF_THE_ORIGINAL and body["delivery"] == "hls"
+    preview = _preview(client, user_token_headers, db_session, media_file).json()
+    assert preview["media_url"] == HLS_OF_THE_ORIGINAL and preview["audio_redaction"] == "none"
+    assert delivery_spy == [media_file.id, media_file.id]
+
+
+def test_the_audio_mask_is_decided_before_playback_delivery(
+    client, user_token_headers, normal_user, db_session, delivery_spy, _storage
+):
+    media_file = _file(db_session, normal_user)
+    _opt_in(db_session, normal_user)
+    _storage["cached"] = True
+    body = _stream(client, user_token_headers, media_file).json()
+    assert body["playback"] == "redacted" and body["delivery"] == "progressive", body
+    assert "_amask_" in body["url"]
+    preview = _preview(client, user_token_headers, db_session, media_file).json()
+    assert preview["audio_redaction"] == "redacted" and "_amask_" in preview["media_url"]
+    assert preview["delivery"] == "progressive" and preview["playback"] == "redacted"
+    assert delivery_spy == [], "a masked reader must never reach playback delivery"
+
+
+def test_a_masked_copy_still_rendering_never_falls_back_to_playback_delivery(
+    client, user_token_headers, normal_user, db_session, delivery_spy, dispatched, no_redis_guard
+):
+    media_file = _file(db_session, normal_user)
+    _opt_in(db_session, normal_user)
+    assert _stream(client, user_token_headers, media_file).status_code == 202
+    preview = _preview(client, user_token_headers, db_session, media_file).json()
+    assert preview["audio_redaction"] == "preparing" and preview["media_url"] is None
+    assert delivery_spy == []

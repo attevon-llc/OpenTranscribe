@@ -165,18 +165,18 @@ tasks should stay thin and call in here.
   (`redaction/export_policy.plain_text_policy`): `blur`'s placeholder wraps the ORIGINAL word
   for CSS to blur, so in a file it was the original in clear (all six export formats leaked
   it before this).
-- **Browser playback renditions** — `playback_rendition.py`. Every format is accepted, but
-  AIFF, WMA, ALAC, AC-3, MP2 and ADPCM audio, and AVI/WMV/MPEG/TS/FLV/3GP/MPEG-4-Part-2/
-  Theora video, don't play in Firefox or Chromium. The engine probes the original (`MediaService.Probe`)
-  and, only for those, `media.create_playback_rendition` (CPU queue) has it encode an AAC/M4A
-  copy (`MediaService.Render`; thumbnails: `MediaService.Thumbnail`; no backend ffmpeg) stored at
-  `<storage_path>.playback.m4a` and recorded in `media_file.playback_path`. For video, the copy is the audio track only.
-  `resolve_playback` is the one place that picks what plays; `/stream-url` and the
-  speaker-preview URL both call it. The playability tables were measured with Playwright
-  in both browsers. Anything not listed gets a rendition, because an unneeded copy still
-  plays and a missing one leaves the player at 00:00. ⚠️ `playback_path` is a third media
-  object beside `storage_path`/`thumbnail_path`: purge, takedown tag/untag and the startup
-  quarantine backfill all handle it. A new path that touches those two must handle it too.
+- **Browser playback** — `playback/` (plan `docs/design/v080_media_playback_plan.md`). Some originals do
+  not play in Firefox or Chromium (AIFF, WMA, ALAC, AC-3 audio; AVI/WMV/MPEG/TS/FLV/3GP/ProRes video; a video
+  whose sound does not play). Nothing is stored for them: `decision.py` (measured tables, run on real ffprobe
+  output) picks `direct | hls_video | hls_audio` at preprocess into `media_file.playback_profile`;
+  `delivery.resolve_delivery` turns profile, settings and the engine's `playback.v1` feature into what the
+  player loads (`/stream-url`, `POST /files/{uuid}/playback-session`, the speaker preview). HLS sessions live
+  on the engine (`engine_client/playback.py`); `api/endpoints/files/playback.py` proxies them behind an HMAC
+  path token (`tokens.py`) and one indexed SELECT per request, with one uniform 404. No engine, or an old
+  one, means `playback: "unavailable"` and the original. `playback_path` stays a third media object (the
+  `pre_render` playlist, follow-up): purge, takedown tag/untag and the quarantine backfill handle it. Delete,
+  erasure, takedown and a track change queue `media.purge_playback_cache` (`purge_service.queue_purge`);
+  `tasks/playback_migration.py` retires old `.playback.m4a` objects (once the engine serves playback).
 - **Hugging Face access token** — `huggingface_token.py` is the ONLY reader of the token and
   `core/config.py` the only declaration of the env var (`tests/unit/test_hf_token_single_reader.py`
   fails on any other `HUGGINGFACE_TOKEN` access). `get_hf_token()` = token saved in Settings

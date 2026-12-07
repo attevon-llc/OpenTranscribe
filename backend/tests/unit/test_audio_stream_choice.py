@@ -14,21 +14,12 @@ import subprocess
 import numpy as np
 import pytest
 
-from app.services.playback_rendition import MediaProbe
 from app.utils.audio_stream import AUDIO_MAP_SPEC
 from app.utils.audio_stream import audio_map_args
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
 
 SR = 16000
-_PROBE = MediaProbe(
-    formats=frozenset({"matroska"}),
-    audio_codec="pcm_s16le",
-    video_codec=None,
-    channels=1,
-    sample_rate=SR,
-    duration=3.0,
-)
 APP = pathlib.Path(__file__).resolve().parents[2] / "app"
 
 
@@ -182,7 +173,6 @@ GUARDED = [
     "tasks/transcription/audio_processor.py",
     "tasks/transcription/waveform_generator.py",
     "services/speaker_embedding_service.py",
-    "services/playback_rendition.py",
     "services/audio_segment_utils.py",
     "services/audio_extraction.py",
 ]

@@ -12,9 +12,9 @@ import subprocess
 import numpy as np
 import pytest
 
-from app.services.playback_rendition import MediaProbe
-from app.services.playback_rendition import PlaybackNeed
-from app.services.playback_rendition import classify_playback
+from app.services.playback.decision import MediaProbe
+from app.services.playback.decision import PlaybackRoute
+from app.services.playback.decision import classify
 from app.utils.audio_stream import audio_map_args
 from app.utils.audio_stream import audio_streams_from_ffprobe
 from app.utils.audio_stream import language_mismatch
@@ -26,14 +26,6 @@ pytestmark = pytest.mark.skipif(
 )
 
 SR = 16000
-_PROBE = MediaProbe(
-    formats=frozenset({"matroska"}),
-    audio_codec="pcm_s16le",
-    video_codec=None,
-    channels=1,
-    sample_rate=SR,
-    duration=3.0,
-)
 
 
 def _hz(audio: np.ndarray, sr: int = SR) -> float:
@@ -228,12 +220,12 @@ def test_audio_download_command_reads_the_chosen_track(two_track, tmp_path):
     assert _hz(np.frombuffer(decoded, dtype=np.float32)) == pytest.approx(880, abs=5)
 
 
-def test_a_non_first_track_always_needs_a_rendition_a_browser_cannot_pick_it():
+def test_a_non_first_track_always_needs_hls_a_browser_cannot_pick_it():
     playable_video = MediaProbe(
         formats=frozenset({"mp4"}), audio_codec="aac", video_codec="h264", channels=2
     )
     playable_audio = MediaProbe(formats=frozenset({"mp3"}), audio_codec="mp3", video_codec=None)
-    assert classify_playback(playable_video) is PlaybackNeed.NONE
-    assert classify_playback(playable_video, 0) is PlaybackNeed.NONE
-    assert classify_playback(playable_video, 1) is PlaybackNeed.AUDIO_ONLY_PREVIEW
-    assert classify_playback(playable_audio, 1) is PlaybackNeed.CONVERT_AUDIO
+    assert classify(playable_video) is PlaybackRoute.DIRECT
+    assert classify(playable_video, 0) is PlaybackRoute.DIRECT
+    assert classify(playable_video, 1) is PlaybackRoute.HLS_VIDEO
+    assert classify(playable_audio, 1) is PlaybackRoute.HLS_AUDIO

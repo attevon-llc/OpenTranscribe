@@ -24,7 +24,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core import stage_timing
 from app.core.celery import celery_app
 from app.core.enums import TranscriptionStage
-from app.core.exceptions import StorageError
 from app.core.queues import CPUPriority
 from app.core.scratch_paths import engine_shared_volume_enabled
 from app.core.scratch_paths import resolve_engine_shared_volume_path
@@ -237,14 +236,14 @@ def _run_preprocess(
         # An engine that decodes the original itself (it reads the object by key) needs no
         # ffmpeg WAV and no staging: preprocess-lite. One without that capability reads only the
         # 16 kHz WAV staged on the shared volume, so preprocess still makes it. Metadata
-        # extraction and the playback rendition are not the engine's and stay; the waveform task
+        # extraction and the playback profile are not the engine's and stay; the waveform task
         # never runs for the engine, which returns the peaks with the result.
         decode_here = engine_route is None or not engine_decodes_media()
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_audio_path = os.path.join(temp_dir, "audio.wav")
 
             prepare = _preprocess_video if is_video else _preprocess_audio
-            prepare(
+            media_source = prepare(
                 storage_path,
                 file_ext,
                 temp_dir,
@@ -257,7 +256,7 @@ def _run_preprocess(
                 extract_audio=decode_here,
             )
 
-            _dispatch_playback_rendition_if_needed(file_id, file_uuid, storage_path)
+            _store_playback_profile(file_id, media_source, audio_stream_index)
 
             audio_temp_path = ""
             local_wav_path = ""
@@ -629,39 +628,26 @@ def _dispatch_waveform_if_missing(
         logger.warning("Waveform dispatch from preprocess failed (non-fatal)", exc_info=True)
 
 
-def _dispatch_playback_rendition_if_needed(file_id: int, file_uuid: str, storage_path: str) -> None:
-    """Queue a browser-playable rendition when no browser can play the original.
+def _store_playback_profile(file_id: int, source: str, audio_stream_index: int | None) -> None:
+    """Probe the original once and store how a browser plays it (``media_file.playback_profile``).
 
-    One engine probe of the stored original (``MediaService.Probe``, a header read by range requests). A
-    playable original stops here: no task, no encode, no stored copy. The encode itself
-    runs as ``media.create_playback_rendition`` on the CPU queue, beside the GPU stage,
-    because on a long file it takes longer than preprocessing does. Never raises: a file
-    without a rendition still transcribes, and its original stays what plays.
+    One ffprobe of a source preprocessing already holds (tens of milliseconds). Nothing is
+    encoded here and nothing extra is stored: a viewer who needs HLS gets an on-demand session
+    from the engine (``services/playback``). The probe runs with no session open. Never raises:
+    a file without a profile still transcribes, and reads as ``direct`` until the playback
+    backfill reaches it.
     """
-    from app.services.playback_rendition import PlaybackNeed
-    from app.services.playback_rendition import classify_playback
-    from app.services.playback_rendition import probe_media
+    from app.services.playback import queries
+    from app.services.playback.decision import build_profile
+    from app.services.playback.decision import probe_media
 
     try:
+        profile = build_profile(probe_media(source), audio_stream_index)
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
-            if media_file is None or media_file.playback_path:
-                return
-            audio_stream_index = media_file.audio_stream_index
-        from app.services.minio_service import get_file_url
-        from app.services.playback_rendition import PROBE_TIMEOUT_SECONDS
-
-        source = get_file_url(storage_path, expires=PROBE_TIMEOUT_SECONDS)
-        need = classify_playback(probe_media(source), audio_stream_index)
-        if need is PlaybackNeed.NONE:
-            return
-        from app.tasks.playback_rendition import create_playback_rendition_task
-
-        create_playback_rendition_task.delay(file_uuid=file_uuid)
-        logger.info(f"Queued playback rendition ({need.value}) for file {file_id}")
-    except (SQLAlchemyError, KombuError, RuntimeError, ValueError, StorageError, *_STORAGE_ERRORS):
+            queries.store_profile(db, file_id, profile)
+    except (SQLAlchemyError, RuntimeError, ValueError, OSError):
         logger.warning(
-            "Playback rendition dispatch failed for file %s (non-fatal)", file_id, exc_info=True
+            "Playback profile could not be stored for file %s (non-fatal)", file_id, exc_info=True
         )
 
 

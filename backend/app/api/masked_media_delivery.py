@@ -211,9 +211,9 @@ def masked_stream_response(
 ) -> dict[str, Any] | JSONResponse:
     """The ``stream-url`` answer for a non-original offer.
 
-    ``ready`` is the usual payload with ``playback: "redacted"``; ``preparing`` is a ``202``
-    with ``Retry-After``, which tells the client whether the mask is forced (block playback) or
-    the reader's own opt-in (offer the original with a notice).
+    ``ready`` is the usual payload with ``playback: "redacted"`` and ``delivery: "progressive"``;
+    ``preparing`` is a ``202`` with ``Retry-After``, which tells the client whether the mask is
+    forced (block playback) or the reader's own opt-in (offer the original with a notice).
     """
     if offer.kind is OfferKind.PREPARING:
         return JSONResponse(
@@ -242,6 +242,9 @@ def masked_stream_response(
         "expires_in": expires_seconds,
         "content_type": offer.plan.content_type,
         "playback": "redacted",
+        # The copy is one M4A/MP4 file every browser plays: a plain URL, no HLS session.
+        "delivery": "progressive",
+        "mime": None,
         "is_public": getattr(db_file, "is_public", False),
     }
 

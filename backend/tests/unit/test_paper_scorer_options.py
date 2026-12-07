@@ -190,7 +190,8 @@ def test_whisper_normaliser_equates_spellings_the_repo_normaliser_scores_as_erro
     assert normed["wer"] == plain["wer"]
 
 
-def test_whisper_normaliser_cli_defaults_to_the_pinned_spelling_map(tmp_path: Path) -> None:
+def _one_word_pair(tmp_path: Path) -> list[str]:
+    """Write one reference and one matching hypothesis; return the scorer's common arguments."""
     ref_dir, hyp_dir = tmp_path / "ref", tmp_path / "hyp"
     ref_dir.mkdir()
     hyp_dir.mkdir()
@@ -221,6 +222,11 @@ def test_whisper_normaliser_cli_defaults_to_the_pinned_spelling_map(tmp_path: Pa
             }
         )
     )
+    return base
+
+
+def test_whisper_normaliser_cli_defaults_to_the_pinned_spelling_map(tmp_path: Path) -> None:
+    base = _one_word_pair(tmp_path)
     assert score_asr_parity.main([*base, "--normalizer", "whisper"]) == 0
     pinned = json.loads((tmp_path / "o.json").read_text())["options"]
     assert pinned["whisper_spelling_sha256"] == _PINNED_SHA256
@@ -279,36 +285,7 @@ def test_tcpwer_counts_a_word_outside_the_collar_as_an_error_that_wer_does_not()
 
 
 def test_tcpwer_option_is_recorded_and_off_by_default(tmp_path: Path) -> None:
-    ref_dir, hyp_dir = tmp_path / "ref", tmp_path / "hyp"
-    ref_dir.mkdir()
-    hyp_dir.mkdir()
-    (ref_dir / "REC1.json").write_text(
-        json.dumps(
-            {
-                "schema": "ot-parity-ref/v1",
-                "recording_id": "REC1",
-                "corpus": "ami",
-                "words": [_w("hello", 0.0, 1.0, "A")],
-                "turns_rttm": "x.rttm",
-                "scored_region": [0.0, 30.0],
-            }
-        )
-    )
-    (hyp_dir / "REC1.json").write_text(
-        json.dumps(
-            {
-                "schema": "ot-parity-hyp/v1",
-                "recording_id": "REC1",
-                "system": "unit",
-                "system_meta": {},
-                "audio_sha256": None,
-                "duration_s": 30.0,
-                "words": [_w("hello", 0.0, 1.0, "S")],
-                "turns": [],
-            }
-        )
-    )
-    base = ["--hyp", str(hyp_dir), "--ref", str(ref_dir), "--out", str(tmp_path / "o.json")]
+    base = _one_word_pair(tmp_path)
     assert score_asr_parity.main(base) == 0
     assert "tcpwer" not in json.loads((tmp_path / "o.json").read_text())["aggregate"]
     assert score_asr_parity.main([*base, "--tcpwer-collar", "5"]) == 0

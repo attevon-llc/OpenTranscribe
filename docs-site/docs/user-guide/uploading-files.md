@@ -287,6 +287,8 @@ Exports the full transcript as a JSON file containing:
 - Speaker metadata and display names
 - Word-level timestamps (when available)
 
+This is JSON schema version 2 (`"schema": "opentranscribe.transcript"`, `"schema_version": 2`): it adds the speaker table, word timings, the file's language and recording date and, when the file has one, the AI summary with its template. The old `filename`, `duration` and `segments[].speaker` fields are kept. The schema is published at `https://docs.opentranscribe.app/schemas/opentranscribe-transcript-v2.json`, and the file can be brought back with [Transcript import](../features/transcript-import.md). Over the API, `include_summary=false` leaves the summary out (Markdown and JSON only; the default is to include it, masked under the same redaction policy as the transcript, and the export is refused with `503` rather than written without masking if masking is unavailable).
+
 Useful for programmatic analysis, importing into other tools, or building custom reports.
 
 ### CSV -- Spreadsheet Format
@@ -308,7 +310,7 @@ Web Video Text Tracks format for HTML5 video players and web applications. Same 
 
 ### Markdown -- Notes and Knowledge Bases
 
-Exports the transcript as a `.md` file for note-taking tools such as Obsidian or Logseq. The file starts with YAML front matter (title, language, participants, the export date and whether the text is redacted), followed by one block per speaker turn with the speaker name and a `[HH:MM:SS]` timestamp. Text that would otherwise be read as Markdown structure, such as a line starting with `#` or `---`, is escaped so it stays plain text. Markdown downloads immediately, like TXT.
+Exports the transcript as a `.md` file for note-taking tools such as Obsidian or Logseq. The file starts with YAML front matter (title, language, participants, the export date and whether the text is redacted), followed by one block per speaker turn with the speaker name and a `[HH:MM:SS]` timestamp. Text that would otherwise be read as Markdown structure, such as a line starting with `#` or `---`, is escaped so it stays plain text. When the file has an AI summary, a `## Summary` section (and a `summary_template` front-matter entry) precedes the `## Transcript` section; the summary is masked like the transcript. Markdown downloads immediately, like TXT.
 
 ### Word and PDF -- Documents You Can Cite
 

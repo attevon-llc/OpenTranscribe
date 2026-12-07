@@ -43,8 +43,9 @@ without one (see [No LLM mode](#no-llm-mode)).
 
 ## Configuration
 
-Configure providers in **Settings, AI & Chat, LLM Provider Configuration**: **Create Configuration**,
-**Test Connection**, then **Activate**. Each user can have their own configurations, and the model
+Configure providers in **Settings, AI & Chat, AI connections** with **Add connection**; the steps, the
+test results, per-task models and what leaves your machine are in
+[Bring your own model](./bring-your-own-model.md). Each user can have their own configurations, and the model
 list is discovered from the provider where it offers one (vLLM, Ollama, Anthropic, Groq, Gemini,
 Tinfoil and other OpenAI-compatible servers; Vertex AI offers none). The `.env`
 variables are only the deployment's fallback defaults; a configuration saved in the UI takes

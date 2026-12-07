@@ -19,6 +19,7 @@ from app.models.media import MediaFile
 from app.models.prompt import SummaryPrompt
 from app.models.prompt import prompt_text_sha256
 from app.services.summary_prompt_queries import collection_default_prompt_uuid
+from app.services.summary_prompt_queries import prompt_text_digest_by_uuid
 from app.utils.prompt_manager import usable_prompt_by_uuid
 
 
@@ -43,6 +44,24 @@ def stamped_template_uuid(summary_data: Mapping[str, Any] | None) -> str | None:
     template = metadata.get("template") if isinstance(metadata, Mapping) else None
     found = template.get("uuid") if isinstance(template, Mapping) else None
     return found if isinstance(found, str) and found else None
+
+
+def template_is_outdated(db: Session, summary_data: Mapping[str, Any] | None) -> bool | None:
+    """Say whether the template was edited after this summary was made (decision D10: disclose only).
+
+    ``True`` when the digest stamped into the summary differs from the template's text digest now;
+    ``False`` when they match; ``None`` when it cannot be said (no stamp, a template that is gone,
+    or a row without a digest). Nothing regenerates because of the answer.
+    """
+    metadata = (summary_data or {}).get("metadata")
+    stamp = metadata.get("template") if isinstance(metadata, Mapping) else None
+    if not isinstance(stamp, Mapping):
+        return None
+    stamped, uuid = stamp.get("prompt_text_sha256"), stamp.get("uuid")
+    if not (isinstance(stamped, str) and isinstance(uuid, str) and uuid):
+        return None
+    current = prompt_text_digest_by_uuid(db, uuid)
+    return None if current is None else current != stamped
 
 
 def recorded_template_uuid(processing_provenance: Mapping[str, Any] | None) -> str | None:

@@ -49,6 +49,20 @@ def active_prompt_matches_uuid(
     )
 
 
+def prompt_text_digest_by_uuid(db: Session, prompt_uuid: str) -> str | None:
+    """The stored SHA-256 of prompt ``prompt_uuid``'s text; ``None`` when it is gone or unstamped.
+
+    Read by the unique ``uuid`` index (one row). It decides nothing about who may see the prompt:
+    the caller has already been shown the summary the digest is compared with.
+    """
+    digest: str | None = (
+        db.query(models.SummaryPrompt.prompt_text_sha256)
+        .filter(models.SummaryPrompt.uuid == prompt_uuid)
+        .scalar()
+    )
+    return digest
+
+
 def count_active_user_prompts(db: Session, user_id: int) -> int:
     """Active, user-owned prompts (clones included): the custom-prompt cap counts these."""
     return (

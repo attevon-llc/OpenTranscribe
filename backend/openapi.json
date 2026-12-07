@@ -22594,7 +22594,7 @@
                 "type": "null"
               }
             ],
-            "description": "Content type: meeting, interview, podcast, documentary, general, qa_panel",
+            "description": "Content type: documentary, general, interview, meeting, one_on_one, podcast, qa_panel, speaker_identification, standup",
             "title": "Content Type"
           },
           "created_at": {
@@ -22741,7 +22741,7 @@
                 "type": "null"
               }
             ],
-            "description": "Content type: meeting, interview, podcast, documentary, general, qa_panel",
+            "description": "Content type: documentary, general, interview, meeting, one_on_one, podcast, qa_panel, speaker_identification, standup",
             "title": "Content Type"
           },
           "description": {
@@ -22961,7 +22961,7 @@
                 "type": "null"
               }
             ],
-            "description": "Content type: meeting, interview, podcast, documentary, general, qa_panel",
+            "description": "Content type: documentary, general, interview, meeting, one_on_one, podcast, qa_panel, speaker_identification, standup",
             "title": "Content Type"
           },
           "created_at": {
@@ -23139,6 +23139,18 @@
             ],
             "description": "1: the model's JSON as written; 2: a curated note template's envelope (the six known keys are always present). The template that made the summary is summary_data.metadata.template.",
             "title": "Summary Schema Version"
+          },
+          "template_outdated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True when the template that made this summary has been edited since; false when it has not; null when that cannot be said (no template recorded, or it was deleted). Nothing is regenerated automatically.",
+            "title": "Template Outdated"
           }
         },
         "required": [
@@ -51212,7 +51224,7 @@
     },
     "/api/prompts": {
       "get": {
-        "description": "Retrieve summary prompts with filtering and pagination.\n\nThis endpoint allows users to fetch both system-provided prompts and their own\ncustom prompts for AI summarization. Results can be filtered by content type\nand paginated for efficient retrieval.\n\nArgs:\n    db: Database session dependency\n    current_user: Current authenticated user\n    skip: Number of prompts to skip for pagination (default: 0)\n    limit: Maximum number of prompts to return (default: 100, max: 1000)\n    content_type: Optional filter by content type ('meeting', 'interview',\n                 'podcast', 'documentary', 'general')\n    include_system: Whether to include system-provided default prompts\n    include_user: Whether to include user's custom prompts\n\nReturns:\n    SummaryPromptList: Paginated list of prompts with metadata\n\nRaises:\n    HTTPException: If database query fails",
+        "description": "Retrieve summary prompts with filtering and pagination.\n\nThis endpoint allows users to fetch both system-provided prompts and their own\ncustom prompts for AI summarization. Results can be filtered by content type\nand paginated for efficient retrieval.\n\nArgs:\n    db: Database session dependency\n    current_user: Current authenticated user\n    skip: Number of prompts to skip for pagination (default: 0)\n    limit: Maximum number of prompts to return (default: 100, max: 1000)\n    content_type: Optional filter by content type (any of\n                 ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)\n    include_system: Whether to include system-provided default prompts\n    include_user: Whether to include user's custom prompts\n\nReturns:\n    SummaryPromptList: Paginated list of prompts with metadata\n\nRaises:\n    HTTPException: If database query fails",
         "operationId": "get_prompts_api_prompts_get",
         "parameters": [
           {

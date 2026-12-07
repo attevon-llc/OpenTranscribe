@@ -82,6 +82,14 @@ class SummaryResponse(BaseModel):
             "summary_data.metadata.template."
         ),
     )
+    template_outdated: bool | None = Field(
+        default=None,
+        description=(
+            "True when the template that made this summary has been edited since; false when it "
+            "has not; null when that cannot be said (no template recorded, or it was deleted). "
+            "Nothing is regenerated automatically."
+        ),
+    )
 
 
 # NOTE: ``SummarySearchRequest`` / ``SummarySearchHit`` / ``SummarySearchResponse``

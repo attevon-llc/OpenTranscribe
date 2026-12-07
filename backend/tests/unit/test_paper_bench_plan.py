@@ -227,7 +227,7 @@ def test_cli_run_and_window_dry_runs_exit_zero_and_unknown_legs_exit_two(capsys)
 def test_cli_schedule_prints_seeded_orders(capsys):
     assert cli.main(["schedule", "--window", "W1"]) == 0
     doc = json.loads(capsys.readouterr().out)
-    assert [s["system"] for s in doc["sessions"]] == list(schedule.WINDOWS["W1"])
+    assert [s["system"] for s in doc["sessions"]] == ["C", "B", "A"]
     assert [p["kind"] for p in doc["sessions"][0]["passes"]] == ["warmup", "timed", "timed"]
 
 
@@ -285,3 +285,87 @@ def test_forced_alignment_command_sets_and_resets_through_the_admin_api(monkeypa
 
     monkeypatch.setattr(admin, "_call", refuse)
     assert cli.main(["forced-alignment", "--reset"]) == admin.EXIT_UNREACHABLE
+
+
+def _session_lines(window: str, system, **over) -> str:
+    lines: list[str] = []
+    opts = run.Options(dry_run=True, window_id="d", **over)
+    assert run.timing_session(window, system, opts, lines.append) == 0
+    return "\n".join(lines).replace("'", "")
+
+
+def test_concurrency_session_dispatches_chunks_of_c_files_without_the_sequential_flag():
+    text = _session_lines("W11", "C")
+    calls = [line for line in text.splitlines() if "benchmark_parallel.py" in line]
+    # warm-up at 4 (2 chunks), timed at 4 (2 chunks), timed at 8 (1 chunk)
+    assert len(calls) == 5
+    assert (
+        sum("--batches 4" in c for c in calls) == 4 and sum("--batches 8" in c for c in calls) == 1
+    )
+    assert not any("--sequential" in c for c in calls)
+    assert text.count("[python] write-run-") == 3 and "C-C-W11-timed" in text
+
+
+def test_the_t8_set_spans_three_audio_roots_so_the_pass_reads_through_symlinks():
+    text = _session_lines("W7", "C")
+    assert "[python] audio-links-audio (8 symlinks)" in text
+    assert text.index("audio-links") < text.index("opentr.sh start")
+    assert "--audio-dir" in text and "/audio " in text
+
+
+def test_a_set_on_one_audio_root_is_read_in_place():
+    assert "audio-links" not in _session_lines("W1", "C")
+
+
+def test_the_8_gb_session_passes_the_budget_through_and_proves_it_inside_the_engine():
+    session = schedule.WINDOWS["W12"].sessions[1]
+    text = _session_lines("W12", session)
+    assert session.leg == "M-2-8g" and text.count("--fresh ppc config check") == 1
+    assert "/M-2-12g/" not in text
+    assert "OT_ENGINE__GPU__VRAM_BUDGET_MB=7812" in text and "ENGINE_RESERVED_EXTERNAL_MB=0" in text
+    assert "verify-env-env_probe_engine" in text
+    plain = _session_lines("W12", schedule.WINDOWS["W12"].sessions[0])
+    assert "VRAM_BUDGET" not in plain and "/M-2-12g/" in plain
+
+
+def test_every_window_lists_in_a_dry_run_through_the_cli(capsys):
+    for number in (1, 2, 7, 8, 9, 10, 11, 12):
+        assert cli.main(["window", "--window", f"W{number}", "--dry-run"]) == 0, number
+    out = capsys.readouterr().out
+    assert "SKIP" not in out and out.count("opentr.sh start dev --fresh") >= 14
+
+
+def test_the_run_file_records_concurrency_and_the_cap():
+    doc = {
+        "schema": "ot-paper-run/v1",
+        "leg": "M-2-8g",
+        "window_id": "w",
+        "pass": {
+            "index": 1,
+            "kind": "timed",
+            "order_seed": 1,
+            "order": ["a"],
+            "concurrency": 4,
+            "batch_wall_s": [10.0, 12.5],
+            "start_utc": "a",
+            "end_utc": "b",
+        },
+        "system": {"id": "C", "code_commit": "abcdef0123"},
+        "identity": {"commit": "abcdef0123", "gpu": {"index": 1}},
+        "gpu": {"index": 1, "pci_bus_id": "x", "emulated": True, "budget_cap_mb": 7812},
+        "preflight": {"ok": True},
+        "files": [{"recording_id": "a", "duration_s": 1.0, "status": "completed", "wall_s": 0.1}],
+        "raw": {"dir": "/r"},
+    }
+    from paper_bench import schema
+
+    run_doc = schema.validate_run(doc)
+    assert run_doc.pass_.concurrency == 4 and run_doc.gpu.budget_cap_mb == 7812
+
+
+def test_list_names_every_window_and_session(capsys):
+    assert cli.main(["list"]) == 0
+    out = capsys.readouterr().out
+    for number in range(1, 14):
+        assert f"W{number} " in out
+    assert "M-2-8g on C" in out and "A-pk" in out

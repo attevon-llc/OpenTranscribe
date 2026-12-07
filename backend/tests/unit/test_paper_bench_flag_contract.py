@@ -149,6 +149,10 @@ def _drive_everything() -> None:
     for leg_id in legs.dry_run_legs():
         code = legs.dispatch(leg_id, opts, lambda _line: None)
         assert code == 0, leg_id
+    for window, session in legs.window_sessions():
+        if session.kind != "timing":
+            continue
+        assert legs.run_session(window, session, opts, lambda _line: None) == 0, (window, session)
 
 
 def test_every_flag_the_driver_passes_exists_in_the_tool_it_goes_to(recorded):

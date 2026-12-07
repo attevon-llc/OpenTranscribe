@@ -30,6 +30,9 @@ class PassInfo(_Strict):
     kind: Literal['accuracy', 'warmup', 'timed']
     order_seed: int | None = None
     order: list[str] = Field(default_factory=list)
+    #: Files dispatched together (1: one at a time) and the wall seconds of each batch of the pass.
+    concurrency: int = Field(default=1, ge=1)
+    batch_wall_s: list[float] = Field(default_factory=list)
     start_utc: str
     end_utc: str
 

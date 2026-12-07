@@ -1,0 +1,128 @@
+{
+  "version": "parity-2026-12-07",
+  "name": "Paper run, timing set T8 (8 recordings)",
+  "gate_tier": "P",
+  "tiers": {
+    "1": {
+      "label": "Parity",
+      "range": "see gate_tier"
+    }
+  },
+  "total_audio_h": 4.924,
+  "rule": "docs/design/v080_research_benchmark_plan.md section 3.1: Karpathy full; session a of four AMI test series (ES2004a, IS1009a, EN2002a, TS3003a); one ICSI s8 meeting of each of three meeting types (Bro011, Bmr013, Bdb001). Entries are copied unchanged from parity_karpathy, parity_ami_test16 and parity_icsi_s8.",
+  "licence": "AMI and ICSI CC BY 4.0; the Karpathy recording is a third-party video, metrics only (never audio or text)",
+  "citation": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); full references in /mnt/nas/datasets/speech/README.md.",
+  "files": [
+    {
+      "uuid": "bcaecb8c-1048-5a4f-8ada-3aaebdb73aaf",
+      "recording_id": "karpathy_full",
+      "dataset": "karpathy",
+      "split": "-",
+      "filename": "audio.wav",
+      "duration_s": 3991.243,
+      "size_mb": 122,
+      "sha256": "e3a6deb0992e8fb59b1e93d89e29d72520935820d53858b21bbe7bc527b71e16",
+      "reference_rttm": "reference.rttm",
+      "reference_words": "reference.words.json",
+      "tier": 1
+    },
+    {
+      "uuid": "7bb6270a-0344-5b44-b3ff-fb795f406c32",
+      "recording_id": "ES2004a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/ES2004a.Mix-Headset.wav",
+      "duration_s": 1049.355,
+      "size_mb": 32,
+      "sha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/ES2004a.rttm",
+      "reference_txt": "ami/references/ES2004a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "fb6cf07d-d8b3-5e7b-a844-115a8c4e6f02",
+      "recording_id": "IS1009a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/IS1009a.Mix-Headset.wav",
+      "duration_s": 838.833,
+      "size_mb": 26,
+      "sha256": "6eb5a0ede0d9e72794f976ce7bea5b78133eae969f99b4c5418b43c2468d25b1",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/IS1009a.rttm",
+      "reference_txt": "ami/references/IS1009a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "8cc48f82-9c37-5b8f-b6df-ccc1fd2952c6",
+      "recording_id": "EN2002a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/EN2002a.Mix-Headset.wav",
+      "duration_s": 2142.709,
+      "size_mb": 65,
+      "sha256": "a15017d0d3c871866971ee178052a0ce3a7e44d6fbf89fc23dcab326511b65f5",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/EN2002a.rttm",
+      "reference_txt": "ami/references/EN2002a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "4ca66d8f-3153-5657-bad8-932efb2c0796",
+      "recording_id": "TS3003a",
+      "dataset": "ami",
+      "split": "test",
+      "filename": "ami/audio/TS3003a.Mix-Headset.wav",
+      "duration_s": 1505.643,
+      "size_mb": 46,
+      "sha256": "b6ce59ff735c234afdd94b13744aa26f6785af746170543fd03b33160e920a6d",
+      "n_speakers": 4,
+      "reference_rttm": "ami/references/TS3003a.rttm",
+      "reference_txt": "ami/references/TS3003a.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "052704bd-0ef4-59ed-a35a-7f2c6e796290",
+      "recording_id": "Bro011",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bro011.interaction.wav",
+      "duration_s": 2268.237,
+      "size_mb": 69,
+      "sha256": "601ec71c6b2bdec9f30cfbc3287659ae712a1edae74e90546df2b42ca782d147",
+      "n_speakers": 6,
+      "reference_rttm": "icsi/references/Bro011.rttm",
+      "reference_txt": "icsi/references/Bro011.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "7979633b-15ab-5ab4-9f7f-5e9b18dd90e4",
+      "recording_id": "Bmr013",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bmr013.interaction.wav",
+      "duration_s": 2907.44,
+      "size_mb": 89,
+      "sha256": "2aa0b9f72620a96a3f7099383f0f8c5c8dae681fbb814d70d0101f7f0e00f89c",
+      "n_speakers": 7,
+      "reference_rttm": "icsi/references/Bmr013.rttm",
+      "reference_txt": "icsi/references/Bmr013.txt",
+      "tier": 1
+    },
+    {
+      "uuid": "dc7f0a37-5f4f-50c0-819f-54e369cb3a4e",
+      "recording_id": "Bdb001",
+      "dataset": "icsi",
+      "split": "-",
+      "filename": "icsi/audio/Bdb001.interaction.wav",
+      "duration_s": 3021.936,
+      "size_mb": 92,
+      "sha256": "74ded35b52877dd300effd32ed25d8c390fe9eecfaf451c080271778751842d9",
+      "n_speakers": 6,
+      "reference_rttm": "icsi/references/Bdb001.rttm",
+      "reference_txt": "icsi/references/Bdb001.txt",
+      "tier": 1
+    }
+  ]
+}

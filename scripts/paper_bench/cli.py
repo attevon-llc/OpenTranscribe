@@ -21,7 +21,7 @@ from paper_bench import (
     run,
     schedule,
 )
-from paper_bench.systems import REPO, TIMING_LEGS, TIMING_SET
+from paper_bench.systems import REPO, TIMING_LEGS
 
 EXIT_USAGE = 2
 
@@ -53,18 +53,33 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f'unknown leg {args.leg!r}; known: {sorted(known)}', file=sys.stderr)
         return EXIT_USAGE
     if args.leg in TIMING_LEGS and not args.window:
-        print('a timing leg needs --window W1 or W2', file=sys.stderr)
+        print('a timing leg needs --window Wn (it picks the set and the seed)', file=sys.stderr)
         return EXIT_USAGE
     return legs.dispatch(args.leg, _options(args), print, args.window)
 
 
 def _cmd_window(args: argparse.Namespace) -> int:
     """A whole exclusive window as one command: sessions in order, each only if it still fits."""
-    groups = plan.groups_of(TIMING_SET, tuple(x for x in (args.only or '').split(',') if x))
+    win = schedule.WINDOWS[args.window]
+    groups = plan.groups_of(win.set_name, tuple(x for x in (args.only or '').split(',') if x))
     total = sum(e['duration_s'] for g in groups for e in g.entries)
     n_files = sum(len(g.entries) for g in groups)
     estimates = schedule.window_plan(args.window, total, n_files, timed=args.timed_passes)
-    print(f'window {args.window}: ' + ', '.join(f'{s} ~{m:.0f} min' for s, m in estimates))
+    if args.systems:
+        wanted = [x for x in args.systems.split(',') if x]
+        estimates = [
+            (
+                s,
+                schedule.estimate_session_minutes(
+                    s, total, n_files, timed=args.timed_passes or win.timed
+                ),
+            )
+            for s in (schedule.session_for(args.window, w) for w in wanted)
+        ]
+    print(
+        f'window {args.window} ({win.title}, {win.set_name}): '
+        + ', '.join(f'{s.leg or s.system} ~{m:.0f} min' for s, m in estimates)
+    )
     deadline = time.monotonic() + args.window_minutes * 60
     window_id = args.window_id or ('dry-run' if args.dry_run else _window_id())
     if not args.dry_run:
@@ -72,15 +87,16 @@ def _cmd_window(args: argparse.Namespace) -> int:
             f'opentranscribe | paper timing window {args.window} | since {_window_id()}'
         )
     try:
-        for system, estimate in estimates:
+        for session, estimate in estimates:
             left = (deadline - time.monotonic()) / 60 if not args.dry_run else args.window_minutes
+            name = session.leg or session.system
             if not schedule.session_fits(left, estimate):
                 print(
-                    f'SKIP session {system}: needs ~{estimate:.0f} min, {left:.0f} left in the window'
+                    f'SKIP session {name}: needs ~{estimate:.0f} min, {left:.0f} left in the window'
                 )
                 continue
             args.window_id = window_id
-            code = run.timing_session(args.window, system, _options(args))
+            code = legs.run_session(args.window, session, _options(args))
             if code:
                 return code
     finally:
@@ -90,27 +106,56 @@ def _cmd_window(args: argparse.Namespace) -> int:
 
 
 def _cmd_schedule(args: argparse.Namespace) -> int:
-    groups = plan.groups_of(TIMING_SET)
+    win = schedule.WINDOWS[args.window]
+    groups = plan.groups_of(win.set_name)
     ids = plan.all_recordings(groups)
     total = sum(e['duration_s'] for g in groups for e in g.entries)
     doc = {
         'window': args.window,
+        'set': win.set_name,
         'seed': args.seed,
         'sessions': [
             {
-                'system': system,
+                'system': session.system,
+                'leg': session.leg or f'T-{session.system}',
+                'kind': session.kind,
                 'estimate_min': round(minutes, 1),
                 'passes': [
-                    {'index': p.index, 'kind': p.kind, 'seed': p.seed, 'order': list(p.order)}
+                    {
+                        'index': p.index,
+                        'kind': p.kind,
+                        'concurrency': p.concurrency,
+                        'seed': p.seed,
+                        'order': list(p.order),
+                    }
                     for p in schedule.session_passes(
-                        args.window, system, ids, schedule_seed=args.seed
+                        args.window,
+                        session.system,
+                        ids,
+                        schedule_seed=args.seed,
+                        timed=win.timed,
+                        levels=session.levels,
                     )
-                ],
+                ]
+                if session.kind == 'timing'
+                else [],
             }
-            for system, minutes in schedule.window_plan(args.window, total, len(ids))
+            for session, minutes in schedule.window_plan(args.window, total, len(ids))
         ],
     }
     print(json.dumps(doc, indent=2))
+    return 0
+
+
+def _cmd_list(_: argparse.Namespace) -> int:
+    """Every leg id and every window with its sessions: what ``run`` and ``window`` accept."""
+    print('legs (run --leg ID [--window Wn]): ' + ' '.join(legs.dry_run_legs()))
+    for window, session in legs.window_sessions():
+        win = schedule.WINDOWS[window]
+        head = f'{window} {win.title} [{win.set_name}]' if session is win.sessions[0] else ''
+        print(
+            f'{head}\n    {session.kind:<9} {session.leg or "T-" + session.system} on {session.system}'
+        )
     return 0
 
 
@@ -178,7 +223,7 @@ def _add_run_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument('--only', help='comma-separated recording ids (a small selection)')
     p.add_argument('--window-id', help='label of this run (default: UTC timestamp)')
     p.add_argument('--seed', type=int, default=schedule.DEFAULT_SEED, help='schedule seed')
-    p.add_argument('--timed-passes', type=int, default=schedule.TIMED_PASSES)
+    p.add_argument('--timed-passes', type=int, help="per level (default: the window's own)")
     p.add_argument(
         '--whisper-spelling',
         type=Path,
@@ -216,6 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser('window', help='a whole exclusive timing window: its sessions in order')
     p.add_argument('--window', choices=sorted(schedule.WINDOWS), required=True)
     p.add_argument('--window-minutes', type=float, default=60.0)
+    p.add_argument('--systems', help="comma-separated systems to run instead of the window's own")
     p.set_defaults(set=None)
     _add_run_flags(p)
     p.set_defaults(func=_cmd_window)
@@ -223,6 +269,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--window', choices=sorted(schedule.WINDOWS), required=True)
     p.add_argument('--seed', type=int, default=schedule.DEFAULT_SEED)
     p.set_defaults(func=_cmd_schedule)
+    p = sub.add_parser('list', help='the legs and the 13 windows with their sessions')
+    p.set_defaults(func=_cmd_list)
     p = sub.add_parser('manifest', help='model table from engine/models/manifest.toml')
     p.add_argument(
         '--engine-manifest', type=Path, default=REPO / 'engine' / 'models' / 'manifest.toml'

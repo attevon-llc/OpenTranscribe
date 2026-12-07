@@ -12,11 +12,137 @@ import random
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-# Sessions of each window in order: the reverse order in W2 keeps slow host drift from lining up
-# with one system (docs/design/v080_research_benchmark_plan.md 11.0.4).
-WINDOWS: dict[str, tuple[str, ...]] = {
-    'W1': ('C', 'B', 'A'),
-    'W2': ('B-fp16', 'B', 'C'),
+#: 8192 MiB minus the 380 MiB the driver reserves on GPU 1 (plan 5.6; a real 8 GB card differs).
+EMULATED_8G_MB = 7812
+
+
+@dataclass(frozen=True, slots=True)
+class Session:
+    """One stack bring-up of a window and what it measures.
+
+    ``kind`` picks the runner: ``timing`` (passes over the window's set at each concurrency level),
+    ``tool`` (an engine load tool: live, load, playback), ``coldstart`` or ``component``.
+    """
+
+    kind: str
+    system: str
+    #: Result directory of the session's run files (empty: ``T-<system>``).
+    leg: str = ''
+    #: Concurrency levels; one warm-up pass runs at the first, ``Window.timed`` timed passes at each.
+    levels: tuple[int, ...] = (1,)
+    #: VRAM budget emulated on the card, MiB (``None``: the profile's own budget).
+    cap_mb: int | None = None
+    #: Forced-alignment languages switched on for the session.
+    align: tuple[str, ...] = ()
+    #: Minutes budgeted for a session whose length is not a function of the audio.
+    budget_min: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Window:
+    """An exclusive one-hour window: its timing set, passes per level and its sessions in order."""
+
+    id: str
+    title: str
+    set_name: str
+    timed: int
+    sessions: tuple[Session, ...]
+
+
+T3, T8 = 'paper_timing_t3', 'paper_timing_t8'
+#: The 13 windows of owner decision O-3. W1 and W2 are the pre-registered pair (T3); the others are
+#: the full programme (plan 11.2): descriptive figure slots (W3-W6), T8 ABBA (W7, W8), concurrency
+#: (W9-W11), memory cap (W12), cold start and components (W6 and W13).
+WINDOWS: dict[str, Window] = {
+    'W1': Window(
+        'W1',
+        'T3: C, B, A',
+        T3,
+        2,
+        (Session('timing', 'C'), Session('timing', 'B'), Session('timing', 'A')),
+    ),
+    'W2': Window(
+        'W2',
+        'T3: B-fp16, B, C',
+        T3,
+        2,
+        (Session('timing', 'B-fp16'), Session('timing', 'B'), Session('timing', 'C')),
+    ),
+    'W3': Window(
+        'W3',
+        'live first-word latency on C',
+        T3,
+        1,
+        (Session('tool', 'C', 'L-live', budget_min=25),),
+    ),
+    'W4': Window(
+        'W4',
+        'stepped live load with a batch background on C',
+        T3,
+        1,
+        (Session('tool', 'C', 'L-load', budget_min=35),),
+    ),
+    'W5': Window(
+        'W5',
+        'playback transcode beside a transcription on C',
+        T3,
+        1,
+        (Session('tool', 'C', 'L-playback', budget_min=25),),
+    ),
+    'W6': Window(
+        'W6',
+        'alignment cost on C, then cold start of C',
+        T3,
+        1,
+        (Session('timing', 'C', align=('en',)), Session('coldstart', 'C', 'K-C', budget_min=25)),
+    ),
+    'W7': Window(
+        'W7', 'T8 ABBA, first half: C, B', T8, 1, (Session('timing', 'C'), Session('timing', 'B'))
+    ),
+    'W8': Window(
+        'W8', 'T8 ABBA, second half: B, C', T8, 1, (Session('timing', 'B'), Session('timing', 'C'))
+    ),
+    'W9': Window(
+        'W9',
+        'T8 at concurrency 4 and 8 on A',
+        T8,
+        1,
+        (Session('timing', 'A', 'C-A', levels=(4, 8)),),
+    ),
+    'W10': Window(
+        'W10',
+        'T8 at concurrency 4 and 8 on B',
+        T8,
+        1,
+        (Session('timing', 'B', 'C-B', levels=(4, 8)),),
+    ),
+    'W11': Window(
+        'W11',
+        'T8 at concurrency 4 and 8 on C',
+        T8,
+        1,
+        (Session('timing', 'C', 'C-C', levels=(4, 8)),),
+    ),
+    'W12': Window(
+        'W12',
+        'T8 solo and at 4: 12 GB then 8 GB emulated on C',
+        T8,
+        1,
+        (
+            Session('timing', 'C', 'M-2-12g', levels=(1, 4)),
+            Session('timing', 'C', 'M-2-8g', levels=(1, 4), cap_mb=EMULATED_8G_MB),
+        ),
+    ),
+    'W13': Window(
+        'W13',
+        'cold start of B, then component benchmarks',
+        T3,
+        1,
+        (
+            Session('coldstart', 'B', 'K-B', budget_min=15),
+            Session('component', 'C', 'U', budget_min=25),
+        ),
+    ),
 }
 DEFAULT_SEED = 20261206
 TIMED_PASSES = 2
@@ -44,7 +170,7 @@ def pass_order(recordings: Sequence[str], seed: int) -> list[str]:
 
 @dataclass(frozen=True, slots=True)
 class PassPlan:
-    """One pass of a session: its kind, seed and the order it runs in."""
+    """One pass of a session: its kind, seed, the order it runs in and its concurrency."""
 
     window: str
     system: str
@@ -52,6 +178,7 @@ class PassPlan:
     kind: str
     seed: int
     order: tuple[str, ...]
+    concurrency: int = 1
 
 
 def session_passes(
@@ -61,34 +188,57 @@ def session_passes(
     *,
     schedule_seed: int = DEFAULT_SEED,
     timed: int = TIMED_PASSES,
+    levels: Sequence[int] = (1,),
 ) -> list[PassPlan]:
-    """One untimed warm-up pass followed by ``timed`` timed passes, each with its own order."""
-    kinds = ['warmup'] + ['timed'] * timed
+    """One untimed warm-up at the first level, then ``timed`` timed passes at each level."""
+    kinds = [('warmup', levels[0])] + [('timed', level) for level in levels for _ in range(timed)]
     plans = []
-    for index, kind in enumerate(kinds):
+    for index, (kind, level) in enumerate(kinds):
         seed = pass_seed(schedule_seed, window, system, index)
-        plans.append(
-            PassPlan(window, system, index, kind, seed, tuple(pass_order(recordings, seed)))
-        )
+        order = tuple(pass_order(recordings, seed))
+        plans.append(PassPlan(window, system, index, kind, seed, order, level))
     return plans
 
 
 def estimate_session_minutes(
-    system: str, total_audio_s: float, n_files: int, *, timed: int = TIMED_PASSES
+    session: Session, total_audio_s: float, n_files: int, *, timed: int = TIMED_PASSES
 ) -> float:
-    """Planned minutes of one session: stack overhead plus (1 + timed) passes at the budget RTF."""
-    pass_s = total_audio_s * BUDGET_RTF[system] + n_files * (PER_FILE_OVERHEAD_S + COOLDOWN_S)
-    return SESSION_OVERHEAD_MIN + (1 + timed) * pass_s / 60
+    """Planned minutes of one session: stack overhead plus its passes at the budget RTF.
+
+    Passes are one warm-up plus ``timed`` per concurrency level (concurrency is budgeted at the solo
+    rate, an upper bound). A session that is not a function of the audio states its own budget.
+    """
+    if session.budget_min is not None:
+        return SESSION_OVERHEAD_MIN + session.budget_min
+    passes = 1 + timed * len(session.levels)
+    pass_s = total_audio_s * BUDGET_RTF[session.system] + n_files * (
+        PER_FILE_OVERHEAD_S + COOLDOWN_S
+    )
+    return SESSION_OVERHEAD_MIN + passes * pass_s / 60
 
 
 def window_plan(
-    window: str, total_audio_s: float, n_files: int, *, timed: int = TIMED_PASSES
-) -> list[tuple[str, float]]:
-    """``[(system, estimated minutes)]`` of a window's sessions, in order."""
+    window: str, total_audio_s: float, n_files: int, *, timed: int | None = None
+) -> list[tuple[Session, float]]:
+    """``[(session, estimated minutes)]`` of a window's sessions, in order."""
+    win = WINDOWS[window]
     return [
-        (system, estimate_session_minutes(system, total_audio_s, n_files, timed=timed))
-        for system in WINDOWS[window]
+        (
+            s,
+            estimate_session_minutes(
+                s, total_audio_s, n_files, timed=win.timed if timed is None else timed
+            ),
+        )
+        for s in win.sessions
     ]
+
+
+def session_for(window: str, system: str) -> Session:
+    """The window's session of ``system`` (or a plain timing session when it has none)."""
+    for session in WINDOWS[window].sessions:
+        if session.kind == 'timing' and session.system == system:
+            return session
+    return Session('timing', system)
 
 
 def session_fits(minutes_left: float, estimate_min: float) -> bool:

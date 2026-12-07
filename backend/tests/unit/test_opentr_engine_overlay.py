@@ -121,7 +121,10 @@ def test_engine_service_is_hardened_and_drains_before_docker_kills_it() -> None:
     assert grace > drain, f"stop_grace_period {grace}s must exceed shutdown.drain_s {drain}s"
     assert service["image"].startswith("${OT_ENGINE_IMAGE:-")
     assert service["build"]["dockerfile"] == "engine/docker/Dockerfile"
-    assert service["build"]["args"] == {"ENGINE_BUILD_JOBS": "${ENGINE_BUILD_JOBS:-}"}
+    assert service["build"]["args"] == {
+        "ENGINE_BUILD_JOBS": "${ENGINE_BUILD_JOBS:-}",
+        "ENGINE_TARGET_CACHE_ID": "${ENGINE_TARGET_CACHE_ID:-engine-target-${PWD}}",
+    }
 
 
 def test_engine_mounts_what_it_reads_and_writes() -> None:

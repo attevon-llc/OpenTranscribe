@@ -17,7 +17,7 @@ API Request → Task Dispatch → Celery Worker → AI Processing → Database U
 
 ### Core Technologies
 - **Celery** with a **Redis** broker; **Flower** for monitoring (http://localhost:5175/flower)
-- **WhisperX / faster-whisper** for transcription and **diar-native / PyAnnote** for diarization (engine code in `app/transcription/`)
+- **`ot-engine`** (Rust) for transcription, diarization, speaker embeddings and PII detection; the Python tasks hand it jobs (`app/engine_client/`, `app/transcription/engine/`)
 - **Multi-provider LLMs** for summarization, topics and speaker suggestions (`app/services/llm_service.py`)
 - **FFmpeg / ffprobe / ExifTool** for media processing
 

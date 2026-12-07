@@ -1,4 +1,4 @@
-"""The internal secret on HTTP calls to the engine (or to the diar-native sidecar behind the same URL).
+"""The internal secret on HTTP calls to the engine.
 
 The deployment mounts the secret as a file (``docker-compose.yml``) and names it in
 ``OT_ENGINE_INTERNAL_SECRET_FILE``. The engine's compatible routes refuse a call without

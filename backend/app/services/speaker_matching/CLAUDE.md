@@ -273,7 +273,7 @@ suggestion UIs with its confidence and nothing more; accepting it writes `displa
 
 ## Speaker embeddings: `ot-engine` is the only extractor (v0.8.0)
 
-No Python process loads an embedding model. `SpeakerEmbeddingService`, the diar-native sidecar's
+No Python process loads an embedding model. `SpeakerEmbeddingService`, the retired sidecar's
 `native_embedding_client` and the in-process v3/v4 re-extraction tasks (v4 migration, combined
 analysis, consistency repair) are removed. Voiceprints come from `ot-engine` `Embed`
 (`tasks/speaker_embedding_task.py`, `services/voiceprint_extractor.py`), and an upgrading v3/v4

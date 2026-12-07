@@ -206,7 +206,7 @@ If diarization split one speaker into several, open **Merge Speakers** in the sp
 
 Set the number of speakers to expect in **Settings → Speaker Identification → Speaker Detection → Number of speakers** (1 to 50), or per file in the upload wizard's **Speakers** step and the reprocess dialog. An administrator can set the system default range with `MIN_SPEAKERS` and `MAX_SPEAKERS` in `.env`.
 
-**Note**: the range is a hint. pyannote.ai and the in-process PyAnnote engine apply it, and a cloud provider applies whatever part of it that provider supports. The default diar-native engine on this server counts speakers automatically and ignores it.
+**Note**: the range is a hint. pyannote.ai applies it, and a cloud provider applies whatever part of it that provider supports. The engine on this server counts speakers automatically and ignores it.
 
 ## Troubleshooting
 

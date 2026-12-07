@@ -344,14 +344,13 @@ For API clients: the Speaker Detection choice is stored per user as `diarization
 ### Native Diarization Engine (New in v0.5.0)
 
 Speaker detection on this server (the `local` path) is done by the Rust engine (`ot-engine`),
-the only processing path in v0.8.0 (the out-of-process `diar-native` sidecar of v0.5.0 to v0.7.x
-is gone). It stays independent of ASR engine selection: you can run cloud ASR with local
+the only processing path in v0.8.0 (the separate diarization sidecar of v0.5.0 to v0.7.x is gone). It stays independent of ASR engine selection: you can run cloud ASR with local
 diarization, local ASR with cloud diarization, or any other combination (a lite deployment has no
 local diarization at all; see [Lite deployments](#lite-deployments)).
 
 - **No fallback.** The engine is a service in `docker-compose.yml`, in every stack, with no flag to
-  turn it on or off (`--with-diar-native`, `--no-diar-native`, `--diar-native-gpu` and
-  `DIAR_NATIVE_GPU` are removed). If it is missing or not ready, a diarization task fails with a
+  turn it on or off (the sidecar's flags and
+  `DIAR_NATIVE_*` settings of earlier builds are removed). If it is missing or not ready, a diarization task fails with a
   clear error and is retried; nothing else runs the job. The system status shows whether it is
   serving, and a file's processing details record the engine and model revision that ran.
 - **Running it**: see [Engine](../operations/engine-preview.md). It reserves one GPU

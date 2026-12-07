@@ -1,7 +1,7 @@
 """Contract version and feature checks for ot-engine (``engine/proto/ot_engine/v1/engine.proto``).
 
 proto3 drops fields a receiver does not know, so an engine older than its client would ignore
-part of a request and answer as if it had obeyed it (the diar-native ``device`` incident,
+part of a request and answer as if it had obeyed it (the v0.7.0 sidecar's ``device`` incident,
 ``app/transcription/CLAUDE.md``). The contract closes that with two checks, both here:
 
 * ``check_capacity`` refuses an engine that speaks another contract major and returns the

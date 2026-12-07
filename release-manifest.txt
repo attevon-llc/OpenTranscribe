@@ -123,8 +123,8 @@ opentranscribe.sh	exec
 .env.example
 
 # --- Legal ------------------------------------------------------------------
-# CC-BY-4.0 (pyannote model weights, both diarization engines) and Apache-2.0
-# (speakrs / diar-native) both carry attribution obligations. Neither backend
+# CC-BY-4.0 (pyannote model weights, the diarization engine) and Apache-2.0
+# (speakrs) both carry attribution obligations. Neither backend
 # Dockerfile's build context includes this repo-root file (context is ./backend),
 # so this manifest entry is the ONLY mechanism that gets it to a self-hosted
 # deployment (issue #663). Not `optional` -- a NOTICE nobody receives is not

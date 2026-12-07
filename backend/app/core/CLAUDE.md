@@ -51,6 +51,9 @@ should import `app.api` or `app.services` at module scope.
   prefix, payload quirks, catalog copy). Lives in `core` because `schemas` and `models` read it.
   **Never** add an `if provider == ...` anywhere else: `tests/unit/test_no_provider_branches_outside_registry.py`
   fails on it. Locality is NOT a field (`redaction.llm_guard.is_local_provider` is the authority).
+  `OptionField`/`validate_options`/`effective_base_url` hold a provider's non-secret settings (Vertex
+  project, region) and derive its endpoint from them; `rejected_params`, `listed_model_prefix` and
+  `AuthScheme.GCP_ADC` are the other L-PROV additions (see `services/notes/llm-features.md`).
   The env-reading runtime functions live with their module; import from the home, never via
   `constants`.
 - `celery.py` — `celery_app` and its config; queues/routes in `celery_routing.py`, beat in `celery_beat.py`, fork-init/preload hooks in `celery_worker_lifecycle.py`. Patches

@@ -129,7 +129,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **BLUF Format Support**: Default Bottom Line Up Front structured summaries with action items
 - **Custom Summary Formats**: Create unlimited AI prompts with ANY JSON structure
 - **Flexible Schema Storage**: JSONB storage supporting multiple prompt types simultaneously
-- **Multi-Provider LLM Support**: Use local vLLM or Ollama, or OpenAI, Anthropic, OpenRouter, or **Amazon Bedrock** (AWS-native, no API key needed — credentials come from the IAM chain)
+- **Multi-Provider LLM Support**: Use local vLLM or Ollama, or OpenAI, Anthropic, OpenRouter, Groq, Google Gemini, Tinfoil, or the cloud-native **Amazon Bedrock** and **Google Vertex AI** (no API key needed — credentials come from the IAM chain or Google Application Default Credentials)
 - **Intelligent Section Processing**: Automatically handles transcripts of any length using section-by-section analysis
 - **Custom AI Prompts**: Create and manage custom summarization prompts for different content types
 - **LLM Configuration Management**: User-specific LLM settings with encrypted API key storage
@@ -168,7 +168,7 @@ OpenTranscribe is a powerful, containerized web application for transcribing and
 - **Recording Session Management**: Persistent recording state with navigation warnings
 
 ### 🤖 **AI-Powered Features**
-- **Comprehensive LLM Integration**: Seven provider types (OpenAI, Anthropic Claude, vLLM, Ollama, OpenRouter, Amazon Bedrock, and any custom OpenAI-compatible endpoint)
+- **Comprehensive LLM Integration**: OpenAI, Anthropic Claude, vLLM, Ollama, OpenRouter, Groq, Google Gemini, Google Vertex AI, Tinfoil, Amazon Bedrock, and any custom OpenAI-compatible endpoint
 - **Custom Prompt Management**: Create and manage AI prompts for different content types
 - **Encrypted Configuration Storage**: Secure API key storage with user-specific settings
 - **Provider Connection Testing**: Validate LLM configurations before use
@@ -835,7 +835,7 @@ OpenTranscribe offers flexible AI deployment options. Choose the approach that b
 **📋 Complete Provider Configuration:**
 ```bash
 # Cloud Providers (configure in .env)
-LLM_PROVIDER=openai                  # openai, anthropic, openrouter, bedrock, custom (any OpenAI-compatible endpoint)
+LLM_PROVIDER=openai                  # openai, anthropic, openrouter, groq, gemini, vertex, tinfoil, bedrock, custom (any OpenAI-compatible endpoint)
 OPENAI_API_KEY=your_openai_key       # OpenAI GPT models
 ANTHROPIC_API_KEY=your_claude_key    # Anthropic Claude models
 OPENROUTER_API_KEY=your_or_key       # OpenRouter (multi-provider)

@@ -22,6 +22,7 @@ use crate::backend::{BackendError, GpuLease, JobLimits, MediaBackend, Probe};
 use crate::cache::{Cache, FileKey};
 use crate::job::{Job, JobContext, JobEnd, RenditionFiles};
 use crate::keyframes::KeyframeScan;
+use crate::metrics::{NoMetrics, PlaybackMetrics, SessionPath};
 use crate::pipeline::{choose, reacquire};
 use crate::playlist::SegmentPlan;
 use crate::rendition::{EncoderPolicy, Rendition, Route};
@@ -178,6 +179,7 @@ pub struct Playback {
     backend: Arc<dyn MediaBackend>,
     cache: Arc<Cache>,
     table: Mutex<Table>,
+    metrics: Arc<dyn PlaybackMetrics>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -223,7 +225,21 @@ impl Playback {
             backend,
             cache: Arc::new(cache),
             table: Mutex::new(Table::default()),
+            metrics: Arc::new(NoMetrics),
         })
+    }
+
+    /// The service reporting into `metrics` (none by default).
+    #[must_use]
+    pub fn with_metrics(mut self, metrics: Arc<dyn PlaybackMetrics>) -> Self {
+        self.metrics = metrics;
+        self
+    }
+
+    /// A `playback_busy` answer, counted.
+    fn busy(&self, reason: BusyReason) -> PlaybackError {
+        self.metrics.refused(reason);
+        PlaybackError::Busy(reason)
     }
 
     /// The settings.
@@ -253,11 +269,13 @@ impl Playback {
             } else {
                 let jobs = table.sessions.values().filter(|s| s.job.is_some()).count();
                 if jobs >= self.settings.max_sessions {
-                    return Err(PlaybackError::Busy(BusyReason::Sessions));
+                    return Err(self.busy(BusyReason::Sessions));
                 }
                 self.check_disk()?;
-                if table.sessions.len() >= self.settings.max_registered() {
-                    evict_lru_idle(&mut table, &self.cache)?;
+                if table.sessions.len() >= self.settings.max_registered()
+                    && !evict_lru_idle(&mut table, &self.cache)
+                {
+                    return Err(self.busy(BusyReason::Sessions));
                 }
                 let rkey = rendition_key(&req.file, &req.rendition);
                 let dir = self.cache.rendition_dir(&req.file, &rkey);
@@ -434,11 +452,11 @@ impl Playback {
                     floor,
                     "playback: the cache disk is below its free-space floor"
                 );
-                Err(PlaybackError::Busy(BusyReason::Disk))
+                Err(self.busy(BusyReason::Disk))
             }
             Err(e) => {
                 tracing::warn!(error = %e, "playback: the cache disk's free space is unknown");
-                Err(PlaybackError::Busy(BusyReason::Disk))
+                Err(self.busy(BusyReason::Disk))
             }
         }
     }
@@ -538,6 +556,10 @@ impl Playback {
         rendition.route = route;
         rendition.pipeline = PlaybackPipeline::Cpu;
         let mut lease = None;
+        let mut path = match route {
+            Route::Copy => SessionPath::Copy,
+            Route::Video | Route::Audio => SessionPath::Cpu,
+        };
         if route == Route::Video {
             let choice = choose(policy, probe, self.backend.gpu());
             tracing::info!(
@@ -545,9 +567,16 @@ impl Playback {
                 fallback = choice.fallback.map(|f| f.as_str()),
                 "playback: video pipeline chosen"
             );
+            if let Some(reason) = choice.fallback {
+                self.metrics.gpu_fallback(reason);
+            }
+            if choice.pipeline.uses_gpu() {
+                path = SessionPath::Gpu;
+            }
             rendition.pipeline = choice.pipeline;
             lease = choice.lease;
         }
+        self.metrics.session(path);
         let dir = self
             .cache
             .rendition_dir(&file, &rendition_key(&file, &rendition));
@@ -594,7 +623,9 @@ impl Playback {
         }
         let files = self.files_of(sid)?;
         let path = files.segment_path(n);
-        if path_exists(&path).await {
+        let cached = path_exists(&path).await;
+        self.metrics.cache_request(cached);
+        if cached {
             if let Some(job) = lock(&self.table)
                 .sessions
                 .get(sid)
@@ -632,17 +663,19 @@ impl Playback {
                 return Ok(());
             }
             if s.job.is_none() && running >= self.settings.max_sessions {
-                return Err(PlaybackError::Busy(BusyReason::Sessions));
+                return Err(self.busy(BusyReason::Sessions));
             }
             self.check_disk()?;
             // The session's pipeline is fixed (it wrote the cached init), so a session that
             // gave its lease back while idle waits for one instead of switching.
             if s.lease.is_none() {
                 s.lease = reacquire(s.rendition.pipeline, self.backend.gpu())
-                    .map_err(|_| PlaybackError::Busy(BusyReason::Encoder))?;
+                    .map_err(|_| self.busy(BusyReason::Encoder))?;
             }
             // End the old child before the new one starts.
-            s.job = None;
+            if s.job.take().is_some() {
+                self.metrics.restart();
+            }
             (s.rendition, Arc::clone(&s.files), s.file.clone(), s.render)
         };
         let spec = rendition.job(&plan, n, self.settings.threads_per_session);
@@ -671,6 +704,7 @@ impl Playback {
             } else {
                 self.settings.ahead_segments
             },
+            metrics: Arc::clone(&self.metrics),
         };
         let job = Job::spawn(ctx, output, n);
         if let Some(s) = lock(&self.table).sessions.get_mut(sid) {
@@ -810,7 +844,10 @@ impl Playback {
                 table.sessions.values().map(|s| s.file.clone()).collect();
             table.files.retain(|f, _| live.contains(f));
         }
-        self.cache.sweep().await.map(|_| ())
+        let evicted = self.cache.sweep().await?;
+        self.metrics
+            .evicted(u64::try_from(evicted.len()).unwrap_or(u64::MAX));
+        Ok(())
     }
 
     /// Runs [`Playback::sweep`] every `sweep_interval` until `stop` resolves.
@@ -850,18 +887,21 @@ fn shared_files(table: &Table, file: &FileKey, dir: &PathBuf) -> Option<Arc<Rend
         .map(|s| Arc::clone(&s.files))
 }
 
-fn evict_lru_idle(table: &mut Table, cache: &Cache) -> Result<(), PlaybackError> {
-    let victim = table
+/// Forgets the least recently used session without a job; `false` when every one has a job.
+fn evict_lru_idle(table: &mut Table, cache: &Cache) -> bool {
+    let Some(victim) = table
         .sessions
         .iter()
         .filter(|(_, s)| s.job.is_none())
         .min_by_key(|(_, s)| s.last_request)
         .map(|(sid, _)| sid.clone())
-        .ok_or(PlaybackError::Busy(BusyReason::Sessions))?;
+    else {
+        return false;
+    };
     if let Some(s) = table.sessions.remove(&victim) {
         cache.unpin(&s.file);
     }
-    Ok(())
+    true
 }
 
 fn backend_error(e: BackendError) -> PlaybackError {

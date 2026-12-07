@@ -19,6 +19,7 @@ pub mod models;
 pub mod parakeet;
 pub mod playback;
 pub mod playback_gpu;
+pub mod playback_metrics;
 pub mod routes;
 pub mod secret;
 pub mod selftest;

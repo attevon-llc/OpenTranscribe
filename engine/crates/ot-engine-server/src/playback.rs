@@ -14,6 +14,7 @@ use ot_engine_playback::service::Playback;
 
 use crate::http::playback::{router, settings};
 use crate::playback_gpu::GpuGate;
+use crate::playback_metrics::PlaybackSink;
 use crate::routes::{Components, RouteCtx, RouteError};
 
 /// Builds the service and adds its routes and sweeper. Playback is an extra: when its runner or
@@ -63,7 +64,8 @@ fn build(
         }
         None => tracing::info!("playback: no card is open, every session runs on the CPU"),
     }
-    let playback = Arc::new(Playback::new(settings, Arc::new(backend))?);
+    let metrics = Arc::new(PlaybackSink(Arc::clone(ctx.metrics)));
+    let playback = Arc::new(Playback::new(settings, Arc::new(backend))?.with_metrics(metrics));
     // The sweeper lives as long as the runtime; a stopping engine drops it with the runtime.
     tokio::spawn(Arc::clone(&playback).run_sweeper(std::future::pending()));
     Ok(router(playback, ctx.secret.clone()))

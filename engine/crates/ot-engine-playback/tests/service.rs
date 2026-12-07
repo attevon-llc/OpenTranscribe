@@ -15,6 +15,8 @@ use std::time::Duration;
 use ot_engine_audio::ffmpeg::args::{PlaybackPipeline, PlaybackSpec};
 use ot_engine_playback::backend::{BackendError, ChildOutput, JobLimits, MediaBackend, Probe};
 use ot_engine_playback::cache::FileKey;
+use ot_engine_playback::metrics::{PlaybackMetrics, SessionPath};
+use ot_engine_playback::pipeline::Fallback;
 use ot_engine_playback::rendition::{EncoderPolicy, Rendition, Route};
 use ot_engine_playback::service::{BusyReason, OpenRequest, Playback, PlaybackError, SessionState};
 use ot_engine_playback::settings::PlaybackSettings;
@@ -352,4 +354,70 @@ async fn the_sweeper_ticks_until_stopped() {
         .await
         .unwrap()
         .unwrap();
+}
+
+/// Records what the service reports, in order.
+#[derive(Debug, Default)]
+struct Recorded(Mutex<Vec<String>>);
+
+impl Recorded {
+    fn push(&self, event: String) {
+        self.0.lock().unwrap().push(event);
+    }
+}
+
+impl PlaybackMetrics for Recorded {
+    fn session(&self, path: SessionPath) {
+        self.push(format!("session {path:?}"));
+    }
+    fn restart(&self) {
+        self.push("restart".into());
+    }
+    fn init_mismatch(&self) {
+        self.push("init mismatch".into());
+    }
+    fn cache_request(&self, hit: bool) {
+        self.push(format!("cache hit={hit}"));
+    }
+    fn evicted(&self, files: u64) {
+        self.push(format!("evicted {files}"));
+    }
+    fn refused(&self, reason: BusyReason) {
+        self.push(format!("refused {}", reason.as_str()));
+    }
+    fn gpu_fallback(&self, reason: Fallback) {
+        self.push(format!("fallback {}", reason.as_str()));
+    }
+}
+
+#[tokio::test]
+async fn the_service_reports_sessions_cache_results_restarts_refusals_and_evictions() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = Arc::new(Fake::default());
+    let recorded = Arc::new(Recorded::default());
+    let pb = Arc::new(
+        Playback::new(settings(dir.path()), fake.clone())
+            .unwrap()
+            .with_metrics(recorded.clone()),
+    );
+    pb.open("s1", request(FILE, "http://src")).unwrap();
+    pb.segment("s1", 0).await.unwrap();
+    pb.segment("s1", 0).await.unwrap();
+    let _ = pb.segment("s1", 5).await;
+    fake.disk_full.store(true, Ordering::SeqCst);
+    assert!(pb.open("s2", request(OTHER, "http://src")).is_err());
+    pb.close("s1");
+    pb.sweep().await.unwrap();
+    assert_eq!(
+        *recorded.0.lock().unwrap(),
+        [
+            "session Cpu",
+            "cache hit=false",
+            "cache hit=true",
+            "cache hit=false",
+            "restart",
+            "refused disk",
+            "evicted 0",
+        ]
+    );
 }

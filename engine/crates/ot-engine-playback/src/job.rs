@@ -16,6 +16,7 @@ use tokio::task::JoinHandle;
 
 use crate::backend::ChildOutput;
 use crate::cache::{Cache, FileKey};
+use crate::metrics::PlaybackMetrics;
 use crate::playlist::SegmentPlan;
 use crate::splitter::{Piece, SplitError, SplitLimits, Splitter};
 
@@ -91,6 +92,8 @@ pub struct JobContext {
     pub limits: SplitLimits,
     /// Throttle distance, segments.
     pub ahead_segments: u32,
+    /// Where an init mismatch is counted.
+    pub metrics: Arc<dyn PlaybackMetrics>,
 }
 
 /// A running job. Dropping it ends the child.
@@ -209,6 +212,7 @@ async fn store(
                 let stored = ctx.files.init.lock().map(|g| g.clone()).unwrap_or_default();
                 match stored {
                     Some(stsd) if stsd != init.sample_descriptions => {
+                        ctx.metrics.init_mismatch();
                         return Err("the restarted job's init does not match the stored one".into());
                     }
                     Some(_) => false,

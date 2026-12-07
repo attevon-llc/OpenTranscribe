@@ -110,8 +110,7 @@ at least `cosine_margin` (default 0.05). It returns the number of words reassign
 
 ### Embedding a window
 
-**Method:** `SpeakerDiarizer.embed_window(audio, start, end)` in
-`backend/app/transcription/diarizer.py`.
+**Method:** the engine's `Embed` gRPC call (`engine/crates/ot-engine-server/src/grpc/embed.rs`), which replaced the v0.7.x Python `SpeakerDiarizer.embed_window`.
 
 It embeds an audio window with the **same** WeSpeaker model that produced the speaker
 centroids (`native_embeddings`), returning a 256-d vector or `None`. Sub-second windows are
@@ -121,7 +120,7 @@ returns `None`, and the caller keeps the original max-overlap label.
 
 ### Wiring in the GPU engine stage
 
-**Module:** `backend/app/transcription/engine/gpu_stages.py` (`_GpuStage._run_diarization`).
+**Module:** the Rust engine's diarization stage (`engine/crates/ot-engine-diar`); the Python backend only forwards the three settings to it in `backend/app/engine_client/request_builder.py`. The pseudocode below shows the logic as originally written in Python (v0.7.x).
 
 After `assign_speakers()`, while `audio` and `native_embeddings` are still in memory:
 
@@ -247,7 +246,7 @@ Two layers:
    future change to `assign_speakers`, the margin logic, or `smooth_word_speakers` from silently
    regressing the fix; it runs **GPU-free in CI** (the GPU output is frozen in the fixture).
    Regenerate the trio after an intentional change with
-   `backend/scripts/build_regression_fixture.py` (GPU worker).
+   the engine's regression-fixture builder (the Python `build_regression_fixture` script was removed in v0.8.0), run on a GPU host.
 2. `test_synthetic_bleed_fixed` — fully self-contained (no GPU, no fixture, no engine).
    Builds a crafted 2-word bleed island in Python, runs `finalize_segments` OFF/ON, and
    asserts ON clears the island and improves WSER while OFF preserves it. Always runs in CI.

@@ -40,3 +40,25 @@ def test_the_test_never_requests_or_calls_the_wizard_completion() -> None:
     assert not used & {"complete_first_run_wizard", "first_run_wizard_completed"}
     # ...while the guard that fails if anything else requests the fixture is present.
     assert "first_run_wizard_completed" in TEST.read_text(encoding="utf-8")
+
+
+def _conftest_function(name: str) -> ast.FunctionDef | None:
+    tree = ast.parse((E2E / "first_run_gate.py").read_text(encoding="utf-8"))
+    return next(
+        (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name), None
+    )
+
+
+def test_admin_logins_are_covered_by_an_autouse_session_wizard_gate() -> None:
+    """Every admin login path (fixture or hand-rolled) must get past the first-run wizard.
+
+    A per-fixture dependency misses the tests that fill the login form themselves, so the gate
+    is an autouse session fixture that completes the wizard (except for all-``first_run`` runs).
+    """
+    gate = _conftest_function("admin_first_run_wizard_gate")
+    assert gate is not None, "no autouse wizard gate in e2e/first_run_gate.py"
+    deco = ast.unparse(gate.decorator_list[0])
+    assert "autouse=True" in deco and "scope='session'" in deco
+    body = ast.unparse(gate)
+    assert "complete_first_run_wizard(" in body
+    assert "first_run" in body, "the wizard's own phase must be exempt"

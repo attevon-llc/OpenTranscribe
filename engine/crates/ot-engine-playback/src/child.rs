@@ -45,6 +45,15 @@ pub struct ChildBackend {
     gpu: Option<GpuParts>,
 }
 
+impl std::fmt::Debug for ChildBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChildBackend")
+            .field("http", &self.http)
+            .field("gpu", &self.gpu.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
 /// The card's leases and what the ffmpeg can do there, asked once, on the first probe.
 struct GpuParts {
     leases: Arc<dyn GpuLeases>,

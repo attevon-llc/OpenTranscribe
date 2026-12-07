@@ -41,6 +41,7 @@ from app.services.speaker_correction_carryover import Spans
 from app.services.speaker_correction_carryover import spans_by_speaker
 from app.services.speaker_correction_carryover import spans_length
 from app.services.speaker_correction_carryover import spans_overlap
+from app.services.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_CONFIRMED
 from app.utils.speaker_identity_source import after_name_cleared
 from app.utils.speaker_identity_source import is_person_verified
@@ -182,4 +183,6 @@ def _give(db: Session, speaker_id: int, identity: ConfirmedIdentity) -> None:
     speaker.display_name = identity.display_name
     speaker.profile_id = identity.profile_id if still_there else None
     speaker.verified = True
+    # The person's confirmation lives on as this link: the voiceprint is still in use.
+    touch_profile_interaction(db, speaker.profile_id, "human_link")
     record_human_identity(speaker, user_id=identity.user_id, origin=ORIGIN_CONFIRMED)

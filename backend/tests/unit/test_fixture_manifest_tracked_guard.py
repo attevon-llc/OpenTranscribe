@@ -69,6 +69,12 @@ _IGNORED_DATA = {
         "OT_ENCODER_W2V_DIR; the clips are cut from third-party recordings that are not "
         "redistributable (Karpathy, AMI, ICSI), so only the sha256 lines are committed"
     ),
+    "engine/crates/ot-encoder/tests/fixtures/real-wav2vec2/align-en.sha256": (
+        "pins the alignment-model (align-en) oracle that wav2vec2_refs.py writes with --manifest "
+        "to .claude/work/model-parity/encoder-real/align-en, outside git; it is computed over "
+        "the same non-redistributable third-party recordings as the sibling MANIFEST.sha256, so "
+        "only the sha256 lines are committed"
+    ),
     "engine/crates/ot-engine-text/tests/fixtures/gliner_real.sha256": (
         "pins the recorded real GLiNER-PII calls over PII-300, PII-ADV, Nemotron-PII and the "
         "baseline-3 and Earnings-21 transcripts that scripts/pii_oracle/dump_patterns.py "

@@ -15,7 +15,9 @@
 # becomes `--build-context <crate>-src=<path>`, and the branch and commit (with `-dirty` for
 # uncommitted changes) go into the image label org.opentranscribe.engine.patched-crates. Unset
 # or empty: the committed patches (label empty). Other variables: ENGINE_FEATURES (cargo
-# features), ENGINE_BUILD_JOBS (rustc jobs; empty = every core).
+# features), ENGINE_BUILD_JOBS (rustc jobs; empty = every core), ENGINE_TARGET_CACHE_ID (the
+# BuildKit cache that holds cargo's target dir; default "engine-target-<this checkout's path>", so
+# no two checkouts or worktrees share one and a stale crate cannot cross between them).
 #
 # --dry-run prints the docker command and runs nothing. Docs: engine/README.md, "Patched upstream
 # crates".
@@ -73,6 +75,7 @@ if ((${#patched[@]})); then
     )"
     cmd+=(--build-arg "ENGINE_PATCHED_CRATES=${joined}")
 fi
+cmd+=(--build-arg "ENGINE_TARGET_CACHE_ID=${ENGINE_TARGET_CACHE_ID:-engine-target-${REPO_ROOT}}")
 [[ -z "${ENGINE_FEATURES:-}" ]] || cmd+=(--build-arg "ENGINE_FEATURES=${ENGINE_FEATURES}")
 [[ -z "${ENGINE_BUILD_JOBS:-}" ]] || cmd+=(--build-arg "ENGINE_BUILD_JOBS=${ENGINE_BUILD_JOBS}")
 cmd+=("${extra[@]}" .)

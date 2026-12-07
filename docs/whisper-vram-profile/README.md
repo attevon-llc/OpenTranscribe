@@ -1,12 +1,14 @@
 # WhisperX Batch Size VRAM Profile — Phase B Study
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 **Date:** 2026-04-26
 **Hardware:** NVIDIA RTX A6000 (49,140 MB NVML), CUDA 13.0, Driver 580.126.20
 **Models tested:** large-v3-turbo, medium, small — all compute_type=int8_float16, beam_size=5
 **Audio fixture:** 2.2h_7998s.wav (8005s, 244 MB)
 **Measurement method:** NVML background poller at 100 ms intervals (captures CTranslate2
 allocations that torch.cuda.memory_allocated() misses entirely)
-**Script:** `backend/app/scripts/whisper_batch_diag.py`
+**Script:** `whisper_batch_diag.py`
 
 ---
 

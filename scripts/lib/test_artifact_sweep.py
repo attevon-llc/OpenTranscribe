@@ -122,6 +122,12 @@ TEST_INDEX_SPECS: list[ArtifactSpec] = [
         'integration/test_privacy_real_opensearch.py (bare base is the alias over _v4)',
     ),
     _spec(
+        'knn-parity',
+        rf'test_knn_parity_{_H12}',
+        TIER_A,
+        'integration/test_speaker_knn_decision_parity_opensearch.py',
+    ),
+    _spec(
         'knn-probe',
         rf'knn_probe_live_test(_non_ann)?_{_H10}',
         TIER_A,

@@ -164,8 +164,9 @@ class TestSpeakerEmbeddingQueueRouting:
     ``extract_speaker_embeddings_task`` — pure embedding extraction from known
     segments, no GPU diarization model — so it must not be pinned to ``gpu``.
     A cloud-ASR file needing LOCAL diarization dispatches ``rediarize_task``
-    instead, which genuinely runs the PyAnnote clustering pass and must stay
-    on ``gpu``.
+    instead, which runs the diarization pass in the engine and so rides the
+    ``engine`` queue (moved there on purpose in 892db688a, with the rest of the
+    engine stages; no worker runs a model in-process any more).
     """
 
     def _gpu_result(self, **overrides) -> dict:
@@ -230,7 +231,7 @@ class TestSpeakerEmbeddingQueueRouting:
     @patch(f"{_POSTPROCESS}.update_task_status")
     @patch(f"{_POSTPROCESS}.session_scope", new=_fake_session_scope)
     @patch("app.tasks.rediarize_task.rediarize_task.apply_async")
-    def test_cloud_asr_local_diarization_still_routes_rediarize_to_gpu(
+    def test_cloud_asr_local_diarization_routes_rediarize_to_the_engine_queue(
         self,
         mock_apply_async,
         mock_update_task_status,
@@ -238,9 +239,9 @@ class TestSpeakerEmbeddingQueueRouting:
         mock_completion,
         mock_enrich,
     ):
-        """Cloud ASR + LOCAL diarization: rediarize_task genuinely runs PyAnnote
-        clustering (real diarization, not just embedding extraction), so it must
-        stay on 'gpu' — this path is deliberately untouched by the #584 fix.
+        """Cloud ASR + LOCAL diarization: rediarize_task is real diarization (not just
+        embedding extraction), so it goes to the engine queue, not the lite-mode-empty
+        ``gpu`` queue or the embedding path's ``cpu`` queue.
         """
         from app.core.queues import CeleryQueues
         from app.tasks.transcription.postprocess import finalize_transcription
@@ -254,7 +255,7 @@ class TestSpeakerEmbeddingQueueRouting:
         assert result == {"status": "success", "file_id": 1, "segment_count": 0}
 
         mock_apply_async.assert_called_once()
-        assert mock_apply_async.call_args.kwargs["queue"] == CeleryQueues.GPU
+        assert mock_apply_async.call_args.kwargs["queue"] == CeleryQueues.ENGINE
 
 
 class TestTaskRoutesQueueAssignment:
@@ -273,9 +274,9 @@ class TestTaskRoutesQueueAssignment:
             "queue": CeleryQueues.CPU
         }
 
-    def test_rediarize_route_is_still_gpu(self):
-        """rediarize genuinely needs the GPU diarization model — untouched."""
+    def test_rediarize_route_is_the_engine_queue(self):
+        """rediarize diarizes in the engine, so the static fallback is the engine queue too."""
         from app.core.celery import celery_app
         from app.core.queues import CeleryQueues
 
-        assert celery_app.conf.task_routes["rediarize"] == {"queue": CeleryQueues.GPU}
+        assert celery_app.conf.task_routes["rediarize"] == {"queue": CeleryQueues.ENGINE}

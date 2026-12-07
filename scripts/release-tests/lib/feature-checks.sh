@@ -639,7 +639,7 @@ fc_check_thumbnail() {
         as_record FAIL "thumbnail: a completed VIDEO to read the thumbnail of" "none found (the scenario must upload one; audio never makes a thumbnail)"
         return 0
     fi
-    fc_poll_probe "thumbnail: the video's stored thumbnail is a real image in the configured format" \
+    fc_poll_probe "thumbnail: the video's stored thumbnail is a real image (webp)" \
         "$FC_THUMB_TIMEOUT_S" "$f" thumbnail thumbnail
 }
 

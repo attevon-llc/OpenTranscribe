@@ -34,7 +34,7 @@ const VOLUME_STEP = 0.1;
 /** The loop toggle: not a Video.js action, so `attachLoopHotkey` handles it. */
 export const LOOP_KEY = 'l';
 /** Opens the shortcuts dialog (`attachShortcutsHotkey`); `?` is Shift+/ on most layouts. */
-export const SHORTCUTS_KEY = '?';
+const SHORTCUTS_KEY = '?';
 
 /** Key names that are not character keys: WCAG 2.1.4 covers letters, digits, punctuation, symbols. */
 const NON_CHARACTER_KEYS =

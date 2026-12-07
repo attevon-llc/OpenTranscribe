@@ -14,7 +14,8 @@ library-neutral `PlayerHandle` here, so a library swap changes the adapter, not 
 - `mediaEvents.ts` — `listenToMedia(media, handlers)` (returns one remover) and
   `mediaDuration(media)` (NaN/Infinity read as 0).
 - `hlsSource.ts` — `attachHls(media, url, {startPosition, onFatal})`: the ONLY importer of hls.js (pinned `1.7.4`),
-  lazy (`await import('hls.js')`, its own chunk). `Hls.isSupported()` plays with hls.js, else a browser that plays the
+  lazy (`await import('hls.js/light')`, its own chunk: the `light` build, 374 KB min against 597 KB, leaves out alternate audio,
+  subtitles, DRM and interstitials, none of which the engine's one-rendition fMP4 playlists use; its types are `hlsLight.d.ts`). `Hls.isSupported()` plays with hls.js, else a browser that plays the
   playlist itself gets `media.src` (iPhone Safari without MSE), else `unsupported`. One `recoverMediaError()` per
   attachment; any other fatal goes to `onFatal` as a `HlsFatalKind` (`hlsErrors.ts`: 503 = `busy`, other network =
   `network`, media = `media`). API: github.com/video-dev/hls.js/blob/v1.7.4/docs/API.md.

@@ -412,9 +412,10 @@ def test_compose_vars_without_defaults_are_documented():
     test_proxy_trust_overlays.py, whose own docstring calls itself "the cheap
     version of the control".
     """
-    # Variables Docker/compose provide or that an orchestrator sets on the
-    # command line — never something a user writes into .env.
-    docker_native = {"COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES", "DOCKER_RUNTIME"}
+    # Variables Docker/compose provide, that an orchestrator sets on the command
+    # line, or that the invoking POSIX shell sets (PWD: the per-tree default of
+    # ENGINE_TARGET_CACHE_ID) — never something a user writes into .env.
+    docker_native = {"COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES", "DOCKER_RUNTIME", "PWD"}
 
     documented = _documented_keys()
     undocumented: dict[str, set[str]] = {}

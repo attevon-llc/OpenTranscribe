@@ -1,5 +1,7 @@
 # GPU Optimization Patches — PyAnnote & faster-whisper
 
+> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+
 ## Goal
 
 Test specific code patches to PyAnnote and faster-whisper that reduce VRAM usage
@@ -34,7 +36,7 @@ Successful patches become upstream PRs to the respective repositories.
 Run date: 2026-03-10. Each file processed alone with clean GPU state between runs.
 Measured via NVML (device-level, includes CTranslate2 + PyTorch + CUDA contexts).
 
-Source: `./scripts/gpu-profile-test.sh --solo` with `ENABLE_VRAM_PROFILING=true`
+Source: `./gpu-profile-test.sh --solo` with `ENABLE_VRAM_PROFILING=true`
 
 | Duration | Audio (s) | Speakers | Device Peak | Whisper Δ | PyAnnote Δ | Transcribe | Diarize | Total | Task ID |
 |----------|-----------|----------|-------------|-----------|------------|------------|---------|-------|---------|
@@ -46,7 +48,7 @@ Source: `./scripts/gpu-profile-test.sh --solo` with `ENABLE_VRAM_PROFILING=true`
 
 ### Diarization Results (Segment Counts)
 
-Captured via `./scripts/compare-patch-results.sh capture stock-solo-baseline`
+Captured via `./compare-patch-results.sh capture stock-solo-baseline`
 
 | Duration | Speakers | Total Segments |
 |----------|----------|----------------|
@@ -603,46 +605,46 @@ Each PR should include:
 # === PHASE A: Stock Baseline (PyAnnote 4.0.4, embedding_batch_size=1) ===
 
 # 1. Verify stock package in container
-bash scripts/apply-pyannote-patch.sh status
+bash apply-pyannote-patch.sh status
 # Expected: embedding_batch_size: int = 1, empty_cache: 0
 
 # 2. Run all 5 files solo (one at a time, clean VRAM measurements)
-bash scripts/gpu-profile-test.sh --solo
+bash gpu-profile-test.sh --solo
 
 # 3. Capture results (speaker assignments, segment counts, GPU profiles)
-bash scripts/compare-patch-results.sh capture stock-baseline
+bash compare-patch-results.sh capture stock-baseline
 
 # 4. Save GPU profile data
-bash scripts/gpu-profile-test.sh --results > test-results/stock-baseline-profiles.txt
+bash gpu-profile-test.sh --results > test-results/stock-baseline-profiles.txt
 
 
 # === PHASE B: Patched (embedding_batch_size=32 + empty_cache) ===
 
 # 5. Apply patch (copies patched file into container)
-bash scripts/apply-pyannote-patch.sh apply
+bash apply-pyannote-patch.sh apply
 docker restart transcribe-app-celery-worker-gpu-scaled
 
 # 6. Verify patch applied
-bash scripts/apply-pyannote-patch.sh status
+bash apply-pyannote-patch.sh status
 # Expected: embedding_batch_size: int = 32, empty_cache: 2
 
 # 7. Run all 5 files solo again
-bash scripts/gpu-profile-test.sh --solo
+bash gpu-profile-test.sh --solo
 
 # 8. Capture results
-bash scripts/compare-patch-results.sh capture patched
+bash compare-patch-results.sh capture patched
 
 # 9. Save GPU profile data
-bash scripts/gpu-profile-test.sh --results > test-results/patched-profiles.txt
+bash gpu-profile-test.sh --results > test-results/patched-profiles.txt
 
 
 # === PHASE C: Compare ===
 
 # 10. Compare results
-bash scripts/compare-patch-results.sh diff stock-baseline patched
+bash compare-patch-results.sh diff stock-baseline patched
 
 # 11. Revert to stock (optional)
-bash scripts/apply-pyannote-patch.sh revert
+bash apply-pyannote-patch.sh revert
 docker restart transcribe-app-celery-worker-gpu-scaled
 ```
 
@@ -653,9 +655,9 @@ docker restart transcribe-app-celery-worker-gpu-scaled
 | `patches/pyannote/speaker_diarization.py.orig` | Stock PyAnnote 4.0.4 file |
 | `patches/pyannote/speaker_diarization.py.patched` | Our optimized version |
 | `patches/pyannote/embedding_batch_and_empty_cache.patch` | Unified diff for review |
-| `scripts/apply-pyannote-patch.sh` | Apply/revert/check patches in container |
-| `scripts/gpu-profile-test.sh` | Run profiling tests (solo/concurrent) |
-| `scripts/compare-patch-results.sh` | Capture and compare results |
+| `apply-pyannote-patch.sh` | Apply/revert/check patches in container |
+| `gpu-profile-test.sh` | Run profiling tests (solo/concurrent) |
+| `compare-patch-results.sh` | Capture and compare results |
 | `test-results/patch-comparison/` | Captured results per test run |
 
 ### What "Same Results" Means

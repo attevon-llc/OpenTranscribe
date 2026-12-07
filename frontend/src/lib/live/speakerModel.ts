@@ -13,14 +13,14 @@ type Frame<T extends ServerFrame['type']> = Extract<ServerFrame, { type: T }>;
 
 export type IdentityDisplay = Frame<'ready'>['identity_display'];
 
-export interface SpeakerIdentity {
+interface SpeakerIdentity {
   profileUuid: string;
   confidence: number;
   /** True only after the user confirmed it; an engine match is always shown unconfirmed. */
   confirmed: boolean;
 }
 
-export interface SpeakerSuggestion {
+interface SpeakerSuggestion {
   profileUuid: string;
   confidence: number;
   band: 'high' | 'medium';

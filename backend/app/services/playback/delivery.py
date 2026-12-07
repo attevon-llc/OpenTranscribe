@@ -133,13 +133,22 @@ def _playback_label(route: PlaybackRoute, profile: dict[str, Any]) -> str:
     return AUDIO_ONLY if profile.get("vcodec") else CONVERTED
 
 
-def _original(
-    media_file: MediaFile, profile: dict[str, Any] | None, playback: str, ttl_seconds: int
-) -> Delivery:
-    content_type = (
+def original_content_type(media_file: MediaFile) -> str:
+    """The type the original is served as: its stored type, normalised for the player.
+
+    Rows from before issue #1044 can hold an alias such as ``audio/vnd.wave`` that the player's
+    ``<source type>`` rejects.
+    """
+    return (
         normalize_media_content_type(str(media_file.content_type or ""))
         or "application/octet-stream"
     )
+
+
+def _original(
+    media_file: MediaFile, profile: dict[str, Any] | None, playback: str, ttl_seconds: int
+) -> Delivery:
+    content_type = original_content_type(media_file)
     url = get_file_url(str(media_file.storage_path), expires=ttl_seconds, content_type=content_type)
     return Delivery(
         url=url,

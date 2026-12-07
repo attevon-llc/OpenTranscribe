@@ -95,6 +95,7 @@ pub fn live_rows(before: &Scrape, after: &Scrape) -> Result<BTreeMap<String, Liv
 }
 
 /// What one run left behind.
+#[derive(Debug)]
 pub struct Observed<'a> {
     /// The load generator's report.
     pub report: &'a LoadReport,

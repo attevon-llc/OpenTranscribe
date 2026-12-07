@@ -111,6 +111,24 @@ KNOWN_PUBLIC = {
     "/api/auth/logout",
     # Fetched before initAuth() on first paint to decide which UI to render.
     "/api/system/capabilities",
+    # HLS playback (v0.8.0, docs/design/v080_media_playback_plan.md section 2). A <video> or
+    # hls.js segment fetch cannot carry an Authorization header, so the credential is the
+    # signed token in the path, minted only by the authenticated, tenant-gated and audited
+    # POST /files/{uuid}/playback-session or /stream-url (services/playback/tokens.py). Reviewed
+    # 2026-12-07 (W9R-PB): HMAC-SHA256 over the whole payload with a key derived from
+    # JWT_SECRET_KEY under its own domain string, 128-bit tag, compare_digest; bound to the
+    # path's file uuid; expires after MEDIA_URL_EXPIRE_SECONDS, capped by presign_ttl under a
+    # support grant. Every request re-reads the file's row (session_service.authorize), so a
+    # delete, trash, quarantine, takedown, owner transfer or tenant move stops playback at
+    # once; a revoked share or disabled viewer keeps the URL until it expires, the same
+    # bearer exposure as the presigned original /stream-url returns otherwise. Every failure
+    # (forged, expired, wrong file, unavailable, segment out of range, engine 404) is the
+    # same 404 body, and a bad token is refused before any database read, so the routes are
+    # no file-existence oracle (tests/api/test_playback_session_api.py,
+    # tests/unit/test_playback_tokens.py).
+    "/api/files/{file_uuid}/hls/{token}/main.m3u8",
+    "/api/files/{file_uuid}/hls/{token}/init.mp4",
+    "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s",
     # Static catalogues with no deployment or user data in them.
     "/api/files/supported-formats",
     "/api/llm-settings/providers",

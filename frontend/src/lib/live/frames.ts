@@ -14,7 +14,7 @@ export type LiveEngineChoice = Extract<ClientMsg, { type: 'start' }>['engine'];
 
 export const SUBPROTOCOL = 'ot-live.v1';
 export const TOKEN_SUBPROTOCOL_PREFIX = 'ot-live.token.';
-export const AUDIO_HEADER_BYTES = 20;
+const AUDIO_HEADER_BYTES = 20;
 const KIND_AUDIO = 1;
 const VERSION = 1;
 

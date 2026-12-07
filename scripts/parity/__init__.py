@@ -8,7 +8,7 @@ and ``scripts/score_diar_parity.py``. Corpora (``make_corpora.py``) and hypothes
 
 Scripts import this package as ``parity`` with ``scripts/`` on ``sys.path``.
 
-NOTE for #572: ``pyannote.metrics`` is a separate, torch-free distribution but today it is only
-installed as a dependency of ``pyannote.audio``. When #572 removes ``pyannote.audio`` it must move
-to ``requirements-dev.txt`` explicitly, or these scorers (and the diarization gate) stop importing.
+``pyannote.metrics`` is a separate, torch-free scoring distribution. ``pyannote.audio`` is gone, so
+it is pinned directly in ``backend/requirements-test.txt`` (with ``meeteval``), which the venv and
+the gate's test image both install; no runtime requirements file carries it.
 """

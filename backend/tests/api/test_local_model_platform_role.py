@@ -1,11 +1,10 @@
 """Pinning the local Whisper model is a ``super_admin`` act, not a plain admin one.
 
-``/asr-settings/local-model/set`` and ``/restart`` change what every tenant's transcription
-runs on and send a shutdown to the shared GPU workers, so a plain ``admin`` is refused in every
-deployment (the reading route, ``/local-model/active``, is ordinary deployment metadata).
+``/asr-settings/local-model/set`` changes what every tenant's transcription runs on for the
+shared GPU workers, so a plain ``admin`` is refused in every deployment (the reading route, ``/local-model/active``, is ordinary deployment metadata).
 
-``/restart`` is checked by its dependency tree rather than by calling it: a regression there
-must fail this test, not broadcast a shutdown to the dev stack's real workers.
+``/set`` is also checked by its dependency tree, so a regression there fails this test
+without changing the dev stack's real model.
 """
 
 from __future__ import annotations
@@ -25,7 +24,7 @@ def _route(path: str) -> APIRoute:
     )
 
 
-@pytest.mark.parametrize("path", [f"{PREFIX}/set", f"{PREFIX}/restart"])
+@pytest.mark.parametrize("path", [f"{PREFIX}/set"])
 def test_the_route_depends_on_the_super_admin_gate_and_not_the_admin_one(path):
     names = dependency_names(_route(path).dependant)
     assert "get_current_active_superuser" in names

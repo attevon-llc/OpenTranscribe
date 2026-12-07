@@ -12,6 +12,8 @@ from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.audit import AuditEventType
+from app.auth.audit import audit_logger
 from app.core import constants
 from app.engine_client import http_auth
 from app.engine_client._gen import engine_pb2 as pb
@@ -584,9 +586,11 @@ def test_a_session_that_ended_with_no_audio_takes_the_backup_as_its_recording(
 
 @pytest.mark.parametrize("state", ["open", "ending", "ended"])
 def test_a_held_file_is_not_recovered(
-    client, auth_headers, db_session, engine, backup, state
+    client, auth_headers, db_session, engine, backup, monkeypatch, state
 ) -> None:
     """A recovery replaces the file's transcript and recording: a legal hold refuses it (plan 3.1)."""
+    written: list[dict] = []
+    monkeypatch.setattr(audit_logger, "log", lambda **kw: written.append(kw))
     created, row = _open_with_text(client, auth_headers, db_session, engine, state=state)
     media = db_session.get(MediaFile, row.media_file_id)
     media.legal_hold = True
@@ -596,6 +600,10 @@ def test_a_held_file_is_not_recovered(
 
     assert response.status_code == 409, response.text
     assert response.json()["detail"]["error"] == "FILE_UNDER_LEGAL_HOLD"
+    refused = [e for e in written if e["event_type"] is AuditEventType.CONTENT_HOLD_REFUSED]
+    assert [(e["details"]["action"], e["resource_uuid"]) for e in refused] == [
+        ("recover", str(media.uuid))
+    ]
     assert backup.stored == [] and backup.dispatched == [] and backup.discarded == []
     db_session.refresh(row)
     assert row.state == state

@@ -9,7 +9,9 @@
 #   fmt     cargo fmt --all -- --check
 #   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same on every
 #           feature leg below
-#   test    cargo test --workspace --locked, then two crates with `kernels` on
+#   test    cargo test --workspace --locked, then two crates with `kernels` on, with
+#           OT_ENGINE_TEST_FFMPEG = the pinned FFmpeg's `test` profile (scripts/engine-test-ffmpeg.sh
+#           builds it through the engine Dockerfile on first use; needs Docker)
 #   doc     cargo doc --workspace --no-deps --locked, rustdoc warnings denied, then the same on
 #           every feature leg below
 #   deny    cargo deny check (licences, bans, sources, advisories)
@@ -95,7 +97,14 @@ run_clippy() {
     each_leg clippy_leg
 }
 
+# The media tests make their fixtures with the pinned FFmpeg's `test` profile (lavfi device and
+# fixture components; backend/docker/ffmpeg.sh), built once through the image's Dockerfile and
+# found by key: an unset OT_ENGINE_TEST_FFMPEG is resolved here, a set one is the caller's choice.
 run_test() {
+    if [[ -z "${OT_ENGINE_TEST_FFMPEG:-}" ]]; then
+        OT_ENGINE_TEST_FFMPEG="$("$REPO_ROOT/scripts/engine-test-ffmpeg.sh")"
+        export OT_ENGINE_TEST_FFMPEG
+    fi
     cargo test --workspace --locked
     cargo test "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}" --locked
 }

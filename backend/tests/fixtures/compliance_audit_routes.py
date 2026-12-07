@@ -270,6 +270,10 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("POST", "/api/files/{file_uuid}/recover"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
+    # A live session's recovery replaces the file's recording and transcript, so a hold refuses it.
+    ("POST", "/api/live/sessions/{session_uuid}/recover"): A(
+        ("CONTENT_HOLD_REFUSED",), pinned_by="unit/test_live_session_api.py"
+    ),
     ("POST", "/api/files/{file_uuid}/retry-summary"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),

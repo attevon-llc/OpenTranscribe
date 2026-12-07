@@ -9,7 +9,7 @@ Only catalog ids are accepted: the repository and every filesystem path are deri
 catalog, never from input. The download runs as a Celery task on the ``download`` queue, see
 ``tasks/local_model_download.py``; progress reaches the browser as the ``local_model_download``
 WebSocket event and is also readable here, so a reload or a dropped socket loses nothing.
-Activating a downloaded model is ``/asr-settings/local-model/set`` and ``.../restart``.
+Activating a downloaded model is ``/asr-settings/local-model/set``; the engine loads the new model without a worker restart.
 """
 
 from __future__ import annotations

@@ -119,11 +119,10 @@ function getCacheKey(fileId: string, mediaType: MediaType): string {
  * 1. Returns cached URL if still valid
  * 2. Fetches a new presigned URL from the backend if cache expired
  * 3. Caches the new URL for subsequent requests
- *
  * @param fileId - UUID of the media file
  * @param mediaType - Type of media: 'video', 'thumbnail', or 'audio'
  * @returns Presigned URL string
- * @throws Error if fetching fails
+ * @throws {Error} if fetching fails
  */
 export async function getMediaStreamUrl(
   fileId: string,
@@ -184,8 +183,7 @@ async function requestStreamUrl(
  * The browser asks for one when its own check says the original cannot play (`client_codec`),
  * when a direct source fails to decode (`media_error`), and when a session's token has expired
  * (`expired`). The server decides the route again from its stored profile.
- *
- * @throws PlaybackBusyError when the server has no free transcode slot.
+ * @throws {PlaybackBusyError} when the server has no free transcode slot.
  */
 export async function openPlaybackSession(
   fileId: string,
@@ -237,7 +235,6 @@ export function getCachedUrlInfo(fileId: string, mediaType: MediaType): CachedUr
  * - User logs out (clear all)
  * - File is deleted (clear specific file)
  * - File access changes (clear specific file)
- *
  * @param fileId - Optional file UUID. If not provided, clears all cached URLs.
  */
 export function clearMediaUrlCache(fileId?: string): void {
@@ -257,7 +254,6 @@ export function clearMediaUrlCache(fileId?: string): void {
  * - Checks cache first to avoid redundant API calls
  * - Fetches uncached URLs in parallel
  * - Handles individual failures gracefully (doesn't fail entire batch)
- *
  * @param fileIds - Array of file UUIDs
  * @param mediaType - Type of media (default: 'thumbnail' for gallery use)
  * @returns Map of fileId -> presigned URL
@@ -310,7 +306,6 @@ export async function getMediaStreamUrlsBatch(
  *
  * For videos longer than the URL expiration time, this creates a function
  * that automatically refreshes the URL before it expires.
- *
  * @param fileId - UUID of the media file
  * @param onRefresh - Callback when URL is refreshed (receives new URL)
  * @param expiresIn - Initial expiration time in seconds

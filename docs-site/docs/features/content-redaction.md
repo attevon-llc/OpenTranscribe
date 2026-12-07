@@ -156,7 +156,7 @@ not have.
 Redaction applies to the **transcript text** (the transcript view, summaries, search snippets,
 chat context and text exports). It changes the **recording** only when audio masking is on.
 
-Turn on **Mask the audio too** in Settings → Content Redaction (an administrator can require it
+Turn on **Mask the audio too** in Settings → Privacy & Redaction → Content Redaction (an administrator can require it
 for everyone in Redaction Policy). The passages your policy redacts are then **muted**, or
 replaced by a **1 kHz tone**, in the audio you play and download:
 

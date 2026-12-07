@@ -32,6 +32,36 @@ export function firstLoadRoots(manifest) {
 }
 
 /**
+ * Build files of the app's own locale chunks (`src/lib/i18n/locales/<lang>.json`), one per
+ * language. A user downloads exactly one of them.
+ * @param {Record<string, any>} manifest
+ * @returns {string[]} manifest `file` values, unique
+ */
+export function localeChunkFiles(manifest) {
+  const files = Object.entries(manifest)
+    .filter(([key, entry]) => LOCALE_SRC.test(key) || LOCALE_SRC.test(entry.src ?? ''))
+    .map(([, entry]) => entry.file);
+  return [...new Set(files)];
+}
+
+/**
+ * What one user can download: every chunk that is not a locale, plus the LARGEST locale chunk.
+ * Summing all twelve languages would count 11 files nobody fetches.
+ * @param {Map<string, number>} sizes gzip bytes per file, keyed like *localeFiles*
+ * @param {Set<string>} localeFiles locale chunk files from {@link localeChunkFiles}
+ * @returns {number}
+ */
+export function downloadableSize(sizes, localeFiles) {
+  let rest = 0;
+  let largestLocale = 0;
+  for (const [file, bytes] of sizes) {
+    if (localeFiles.has(file)) largestLocale = Math.max(largestLocale, bytes);
+    else rest += bytes;
+  }
+  return rest + largestLocale;
+}
+
+/**
  * Static (`imports`) closure of *roots* over the manifest; dynamic imports are not followed.
  * @param {Record<string, any>} manifest
  * @param {string[]} roots

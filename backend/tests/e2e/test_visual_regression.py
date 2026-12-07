@@ -87,7 +87,7 @@ from _visual_capture import make_context as _make_context
 from _visual_capture import stabilize as _stabilize
 from _visual_diff import DIFF_TOLERANCE
 from _visual_diff import diff_fraction as _diff_fraction
-from conftest import complete_first_run_wizard
+from first_run_gate import complete_first_run_wizard
 from PIL import Image
 from playwright.sync_api import Page
 from playwright.sync_api import expect

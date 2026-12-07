@@ -152,7 +152,7 @@ def load_span_segments(db: Session, file_id: int) -> list[SpanSegment]:
             TranscriptSegment.redactions.isnot(None),
             TranscriptSegment.redactions != sa.cast(sa.literal("[]"), JSONB),
         )
-        .order_by(TranscriptSegment.start_time)
+        .order_by(TranscriptSegment.start_time, TranscriptSegment.end_time, TranscriptSegment.id)
         .all()
     )
     return [SpanSegment(*row) for row in rows]

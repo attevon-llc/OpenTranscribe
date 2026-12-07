@@ -17,7 +17,7 @@ work in flight. Each round, ``--every`` seconds apart, does one of two things to
 Graceful stops only: the container gets SIGTERM and its drain time, never a signal from here to a
 process inside it. GPU 0 is never touched (the engine of a fresh stack runs on its own card).
 
-Every ``--sample-s`` it counts the ``search_indexing`` / ``speaker_embedding`` task rows that are
+Every ``--sample-s`` it counts the ``search_indexing`` / ``speaker_embedding`` / ``redaction_detection`` task rows that are
 ``waiting`` (parked on an engine role) or ``pending`` / ``in_progress`` (retrying or running), into
 ``RUN_DIR/faults.csv``. After the last round it keeps sampling until no row waits, at most
 ``--settle-s`` (the re-drive runs in ``system.health_check`` every 10 minutes, so the default
@@ -45,7 +45,7 @@ from sampler import PG_SHELL, project_containers
 ENGINE_SERVICE = 'ot-engine'
 PG_SERVICE = 'postgres'
 #: The task types that park on an engine role (``app/tasks/engine_role_targets.py``).
-TASK_TYPES = ('search_indexing', 'speaker_embedding')
+TASK_TYPES = ('search_indexing', 'speaker_embedding', 'redaction_detection')
 COUNT_SQL = (
     "SELECT status, count(*) FROM task WHERE task_type IN ('"
     + "','".join(TASK_TYPES)

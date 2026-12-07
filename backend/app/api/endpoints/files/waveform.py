@@ -23,7 +23,7 @@ from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.files.media_less_guard import require_media
 from app.api.error_handlers import ErrorHandler
 from app.core.exceptions import DomainError
-from app.core.redis import get_redis
+from app.core.redis import get_request_redis
 from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.user import User
@@ -136,7 +136,9 @@ def _queue_generation(db_file: MediaFile, response: Response) -> dict[str, Any]:
     file_uuid = str(db_file.uuid)
     try:
         first = bool(
-            get_redis().set(f"waveform_enqueued:{file_uuid}", "1", nx=True, ex=_ENQUEUE_WINDOW_S)
+            get_request_redis().set(
+                f"waveform_enqueued:{file_uuid}", "1", nx=True, ex=_ENQUEUE_WINDOW_S
+            )
         )
     except RedisError:
         # Without the guard a repeat request queues a duplicate; the task skips files that

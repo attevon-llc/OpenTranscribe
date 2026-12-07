@@ -11,7 +11,7 @@ This guide covers tuning OpenTranscribe for maximum throughput on your hardware.
 
 ### Batch Size Tuning
 
-Batch size controls how many audio chunks the Whisper encoder processes simultaneously. It is the single most impactful transcription speed parameter. OpenTranscribe auto-detects a safe batch size from the GPU's total VRAM and the configured model (`HardwareConfig._batch_for_model` in `backend/app/utils/hardware_detection.py`), and you can override it.
+Batch size controls how many audio chunks the Whisper encoder processes simultaneously. It is the single most impactful transcription speed parameter. In v0.8.0 the Rust engine owns batching: per-model batch classes live in `engine/config/defaults.toml` and the per-GPU VRAM budget in `engine/config/profiles/`. The table below is the v0.7.x auto-detection (`HardwareConfig`, removed in v0.8.0), kept as a sizing guide for the VRAM-to-batch relationship, and you can override it.
 
 | GPU VRAM | `large-v3-turbo` and other large models | `medium` | `small` |
 |----------|------------------------------------------|----------|---------|
@@ -183,7 +183,7 @@ already waiting, and an automatic retry of an interrupted run always keeps its p
 
 ### Auto-Detection Logic
 
-The `HardwareConfig` class in `backend/app/utils/hardware_detection.py` handles all auto-detection:
+In v0.7.x the Python `HardwareConfig` class handled auto-detection; in v0.8.0 the engine does it from its GPU profile. The steps were:
 
 1. **Device detection**: CUDA > MPS > CPU — but the MPS arm is unreachable in a container
    (it requires `platform.system() == "darwin"`), so on macOS this resolves to CPU

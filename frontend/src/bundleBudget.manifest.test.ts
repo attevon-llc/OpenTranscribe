@@ -12,7 +12,7 @@ import {
   VIDEOJS_MARKER,
   manifestClosure,
 } from '../scripts/bundle-manifest.mjs';
-import { run } from '../scripts/check-bundle-budget.mjs';
+import { gzipSize, run } from '../scripts/check-bundle-budget.mjs';
 
 const SENTENCE = 'Welcome back to the transcription workspace today';
 const BIG = { node: 10_000, closure: 10_000 };
@@ -114,6 +114,55 @@ describe('manifest first-load checks', () => {
     const r = run({ ...fixture(false), extra });
     expect(r.code).toBe(1);
     expect(r.stderr.join('\n')).toContain(label);
+  });
+});
+
+/**
+ * The total-JS budget counts what one user can download: every non-locale chunk plus the largest
+ * single app locale chunk (a user loads exactly one of the twelve), not the sum of all locales.
+ */
+describe('total JS counts one locale', () => {
+  /** Incompressible-enough filler so the gzip sizes of the two locales differ clearly. */
+  const words = (n: number) =>
+    Array.from({ length: n }, (_, i) => `w${(i * 2654435761) % 99991}`).join(' ');
+
+  function withTwoLocales() {
+    const f = fixture(false);
+    const small = `export default {a:"${words(40)}"};`;
+    const large = `export default {a:"${words(400)}"};`;
+    writeFileSync(join(f.root, 'chunks', 'en.js'), small);
+    writeFileSync(join(f.root, 'chunks', 'ru.js'), large);
+    const manifest = JSON.parse(readFileSync(f.manifestPath, 'utf8'));
+    manifest['src/lib/i18n/locales/ru.json'] = {
+      file: '_app/immutable/chunks/ru.js',
+      src: 'src/lib/i18n/locales/ru.json',
+      isDynamicEntry: true,
+    };
+    writeFileSync(f.manifestPath, JSON.stringify(manifest));
+    const size = (name: string) => gzipSize(readFileSync(join(f.root, name)));
+    const others = [
+      'entry/start.js',
+      'entry/app.js',
+      'chunks/rt.js',
+      'nodes/0.abc.js',
+      'nodes/1.js',
+    ]
+      .map(size)
+      .reduce((a, b) => a + b, 0);
+    return { f, others, en: size('chunks/en.js'), ru: size('chunks/ru.js') };
+  }
+
+  it('measures the non-locale chunks plus the largest locale, not all locales', () => {
+    const { f, others, en, ru } = withTwoLocales();
+    expect(ru).toBeGreaterThan(en);
+    const exact = others + ru;
+    const pass = run({ ...f, extra: { ...EXTRA, totalJs: exact } });
+    expect(pass.stderr).toEqual([]);
+    expect(pass.code).toBe(0);
+    expect(pass.stdout.join('\n')).toContain(`total JS (one locale)  ${exact} B gzip`);
+    const fail = run({ ...f, extra: { ...EXTRA, totalJs: exact - 1 } });
+    expect(fail.code).toBe(1);
+    expect(fail.stderr.join('\n')).toContain('total JS');
   });
 });
 

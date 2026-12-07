@@ -100,20 +100,10 @@ docker pull davidamacey/opentranscribe-backend:1e013ea
 |-----------|-------|-------|-------|
 | Frontend  | ✅ Auto | ✅ Auto | GitHub Actions builds both |
 | Backend   | ✅ Auto | ⚠️ Manual | ARM64 needs local build (13.8GB) |
-| Backend (Blackwell) | ✅ Manual | ✅ Manual | `Dockerfile.blackwell` for DGX Spark (SM_121) |
 
 ### Blackwell / DGX Spark
 
-For NVIDIA Blackwell GPUs (DGX Spark, GB10/GB20x), a specialized image is required. See `docs/BLACKWELL_SETUP.md` for full details.
-
-```bash
-# Build Blackwell backend image
-docker build -t opentranscribe-backend-blackwell:latest \
-    -f backend/Dockerfile.blackwell backend/
-
-# Start with Blackwell overlay (auto-detected by opentr.sh on SM_12x hardware)
-./opentr.sh start dev
-```
+NVIDIA Blackwell GPUs (RTX 50-series, GB10x/GB20x, DGX Spark) run the same engine image as every other card: the engine ships an `sm120` kernel tier (`engine/crates/ot-ptx-sm120`), selected per GPU by its profile under `engine/config/profiles/`. There is no separate Blackwell Dockerfile, compose overlay or build target.
 
 ### Compose Overlay Reference
 
@@ -125,7 +115,6 @@ docker build -t opentranscribe-backend-blackwell:latest \
 | `docker-compose.local.yml` | Local builds (`pull_policy: never`) |
 | `docker-compose.nginx.yml` | NGINX reverse proxy |
 | `docker-compose.pki.yml` | mTLS / PKI certificate auth |
-| `docker-compose.blackwell.yml` | Blackwell GPU (SM_121) |
 | `docker-compose.gpu-scale.yml` | Multi-GPU worker scaling (parallel workers on one GPU) |
 | *(profile: `gpu-split`)* | GPU split mode — transcribe/diarize workers in main `docker-compose.yml` |
 
@@ -196,13 +185,7 @@ See [Issue #81](https://github.com/attevon-llc/OpenTranscribe/issues/81) for pla
 
 ## Blackwell GPU Support
 
-NVIDIA Blackwell GPUs (GB10x/GB20x series, e.g. DGX Spark) require a separate Dockerfile that links against the Blackwell CUDA libraries. Pass `--blackwell` to the build script:
-
-```bash
-./scripts/docker-build-push.sh --blackwell backend
-```
-
-This builds from `backend/Dockerfile.blackwell` instead of `backend/Dockerfile.prod`.
+NVIDIA Blackwell GPUs (RTX 50-series, GB10x/GB20x, DGX Spark) run the same engine image as every other card: the engine ships an `sm120` kernel tier (`engine/crates/ot-ptx-sm120`), selected per GPU by its profile under `engine/config/profiles/`. There is no separate Blackwell Dockerfile, compose overlay or build target.
 
 ## Lite Mode (GPU-Free) Images
 
@@ -220,5 +203,4 @@ DEEPGRAM_API_KEY=your-key   # configure at least one cloud ASR provider
 - [scripts/README.md](../scripts/README.md) - Detailed script documentation
 - [.github/workflows/docker-publish.yml](../.github/workflows/docker-publish.yml) - GitHub Actions workflow
 - [backend/Dockerfile.prod](../backend/Dockerfile.prod) - Backend production Dockerfile
-- [backend/Dockerfile.blackwell](../backend/Dockerfile.blackwell) - Blackwell GPU Dockerfile
 - [frontend/Dockerfile.prod](../frontend/Dockerfile.prod) - Frontend production Dockerfile

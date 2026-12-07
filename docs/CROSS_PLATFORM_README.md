@@ -61,7 +61,7 @@ This approach gives you control over when Docker images are downloaded and conta
 
 **Blackwell GPU Support (RTX 50-series):**
 - Supported via CUDA 12.8+ and Driver 570+
-- See `docs/BLACKWELL_SETUP.md` for Blackwell-specific configuration
+- Blackwell uses the engine's `sm120` kernel tier; no separate image is needed (`engine/config/profiles/`)
 - `GPU_WORKER_POOL=threads` (default in v0.4.0) is required for Blackwell — prefork mode is not supported due to CUDA context forking limitations
 
 ### Apple Silicon (MPS)
@@ -298,7 +298,7 @@ docker run --rm --gpus all nvidia/cuda:12.1-base-ubuntu22.04 nvidia-smi
 # Follow: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html
 
 # Blackwell (RTX 50-series) requires Driver 570+ and CUDA 12.8+
-# See docs/BLACKWELL_SETUP.md for Blackwell-specific setup
+# Blackwell needs no separate image: the engine ships an sm120 kernel tier
 ```
 
 ### Apple Silicon Issues
@@ -344,7 +344,7 @@ export BATCH_SIZE=32
 
 ### Hardware Detection Module
 
-Located at `backend/app/utils/hardware_detection.py`:
+Historical (v0.7.x): the Python hardware-detection module was removed in v0.8.0; the Rust engine reads per-GPU profiles from `engine/config/profiles/`. The old API looked like this:
 
 ```python
 from app.utils.hardware_detection import detect_hardware

@@ -48,7 +48,7 @@ documented form for this workflow; the stack must already be up through `./opent
 
 ## Metrics
 
-Headline **WSER** (`app.utils.diarization_metrics.wser`) + bleed-island count; cpWER (meeteval) and
+Headline **WSER** (`wser` in `backend/tests/diarization_scoring.py`) + bleed-island count; cpWER (meeteval) and
 DER (pyannote.metrics, collar 0.25 and 0) are cross-checks. See issue #193.
 
 ## Cloud-provider testing (reusable Karpathy clips)

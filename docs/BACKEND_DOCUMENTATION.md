@@ -100,7 +100,7 @@ Auth method configuration is stored in the database (Admin UI → Settings → A
 
 Auto-activates when the GPU lacks VRAM for the configured model, or always on macOS (MPS).
 
-- Detection: `HardwareInfo.should_use_hybrid_mode(model_name)` in `app/utils/hardware_detection.py`
+- Detection: historical (v0.7.x Python `HardwareInfo`, removed in v0.8.0); the engine now picks per-GPU settings from the profiles in `engine/config/profiles/`
 - VRAM threshold: minimum batch=2 peak for model (turbo=3893 MB, medium=3829 MB, small=2933 MB) vs. 80% of total GPU VRAM
 - When active: transcription → CPU with `WHISPER_HYBRID_CPU_MODEL` (default `small`, int8), diarization → GPU/MPS unchanged
 - Config field: `TranscriptionConfig.diarization_device` separates diarization device from transcription device

@@ -23,7 +23,7 @@ import type { LiveWire, ServerFrame } from '$lib/live/generated/protocol';
 export const MAX_BUFFERED_BYTES = 64_000;
 const CLOCK_INTERVAL_MS = 10_000;
 
-export interface LiveCloseInfo {
+interface LiveCloseInfo {
   code: number;
   reason: string;
   /** The server had already sent `ended` or the client had asked to stop. */

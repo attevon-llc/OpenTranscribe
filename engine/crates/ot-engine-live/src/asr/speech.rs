@@ -47,6 +47,20 @@ pub struct EndpointSpeech<M> {
     failed: bool,
 }
 
+impl<M> std::fmt::Debug for EndpointSpeech<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EndpointSpeech")
+            .field("config", &self.config)
+            .field("endpointer", &self.endpointer)
+            .field("origin", &self.origin)
+            .field("next", &self.next)
+            .field("pending", &self.pending.len())
+            .field("speaking", &self.speaking)
+            .field("failed", &self.failed)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<M: VadModel> EndpointSpeech<M> {
     /// A source at sample 0.
     ///

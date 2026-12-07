@@ -34,10 +34,24 @@ async fn connect_with(
     origin: Option<&str>,
     token: &str,
 ) -> Result<Ws, StatusCode> {
+    connect_via_proxy(h, path, origin, token, &[]).await
+}
+
+/// Like `connect_with`, plus the headers a reverse proxy would add (`X-Forwarded-Proto`).
+async fn connect_via_proxy(
+    h: &Harness,
+    path: &str,
+    origin: Option<&str>,
+    token: &str,
+    proxy_headers: &[(&'static str, &str)],
+) -> Result<Ws, StatusCode> {
     let mut req = format!("ws://{}{path}", h.addr)
         .into_client_request()
         .unwrap();
     let headers = req.headers_mut();
+    for (name, value) in proxy_headers {
+        headers.insert(*name, HeaderValue::from_str(value).unwrap());
+    }
     if let Some(o) = origin {
         headers.insert("origin", HeaderValue::from_str(o).unwrap());
     }
@@ -122,6 +136,46 @@ async fn a_disallowed_or_missing_origin_is_refused_before_upgrade() {
     for origin in [Some("https://evil.example"), None] {
         let got = connect_with(&h, "/v1/live", origin, &token).await;
         assert_eq!(got.err(), Some(StatusCode::FORBIDDEN));
+    }
+}
+
+#[tokio::test]
+async fn the_origin_the_page_was_served_from_is_allowed_without_a_list_entry() {
+    let h = serve(2, LiveParts::default(), settings(), false).await;
+    let host = h.addr.to_string();
+    let same = format!("http://{host}");
+    let token = h.key.sign(&claims());
+    // Host is the test client's own address, scheme defaults to http.
+    let got = connect_with(&h, "/v1/live", Some(&same), &token).await;
+    assert!(got.is_ok(), "same origin over http: {:?}", got.err());
+    // Behind TLS the proxy says so; the same Host under https is then the origin.
+    let secure = format!("https://{host}");
+    let token = h.key.sign(&claims());
+    let got = connect_via_proxy(
+        &h,
+        "/v1/live",
+        Some(&secure),
+        &token,
+        &[("x-forwarded-proto", "https")],
+    )
+    .await;
+    assert!(got.is_ok(), "same origin over https: {:?}", got.err());
+}
+
+#[tokio::test]
+async fn a_look_alike_origin_is_refused() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let host = h.addr.to_string();
+    let token = h.key.sign(&claims());
+    for origin in [
+        // right host, scheme the page was not served under
+        format!("https://{host}"),
+        // the host as a prefix of another
+        format!("http://{host}.evil.example"),
+        format!("http://evil.example/{host}"),
+    ] {
+        let got = connect_with(&h, "/v1/live", Some(&origin), &token).await;
+        assert_eq!(got.err(), Some(StatusCode::FORBIDDEN), "{origin}");
     }
 }
 

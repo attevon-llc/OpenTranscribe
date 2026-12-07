@@ -105,6 +105,11 @@ REPLAYABLE_TASKS: frozenset[str] = frozenset(
         "process_speaker_merge_background",
         "process_speaker_update_background",
         "download.media_playlist",
+        # A lost run leaves the edited segment's words cleared, so media redaction refuses it
+        # until something writes them. The task re-reads the segment, skips one that already
+        # has words, and writes only while the text is the one it aligned and no words exist,
+        # so a second run converges; a duplicate costs one engine Align call.
+        "realign_edited_segment",
     }
 )
 

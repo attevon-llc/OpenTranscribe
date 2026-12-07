@@ -246,6 +246,9 @@ def test_every_replayable_user_task_is_pinned_by_a_test_here():
         "process_speaker_merge_background",
         "process_speaker_update_background",
         "download.media_playlist",
+        # test_segment_realign.py (a segment with words is skipped) and
+        # test_segment_realign_db.py (the write never replaces words or a newer text).
+        "realign_edited_segment",
     }
     assert pinned <= tr.REPLAYABLE_TASKS
 

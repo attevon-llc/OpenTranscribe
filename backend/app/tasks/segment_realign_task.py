@@ -53,7 +53,9 @@ def realign_edited_segment(self: Any, segment_uuid: str) -> dict[str, Any]:
         outcome = realign(target, languages)
     except EngineError as exc:
         if self.request.retries >= MAX_RETRIES:
-            outcome = Outcome(NOT_REALIGNED, f"the engine failed {MAX_RETRIES + 1} times: {exc}")
+            outcome = Outcome(
+                NOT_REALIGNED, f"the engine failed {MAX_RETRIES + 1} times ({type(exc).__name__})"
+            )
         else:
             raise self.retry(exc=exc, countdown=exc.retry_after_s or 10) from exc
     with session_scope() as db:

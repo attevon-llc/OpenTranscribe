@@ -171,15 +171,22 @@ def python_cell(art: Artifacts, spec: CellSpec, plda_dir: Path) -> CellOutput:
     """Cluster the stored embeddings with the fork's ``VBxClustering`` (CPU only)."""
     import pyannote.audio.pipelines.clustering as fork
     from pyannote.audio.core.plda import PLDA
+    from pyannote.audio.pipelines.utils.diarization import set_num_speakers
 
     transform, plda = _plda_files(plda_dir)
     clustering = fork.VBxClustering(PLDA(transform, plda))
     clustering.instantiate({'threshold': THRESHOLD, 'Fa': FA, 'Fb': FB})
+    # No speaker count is ever given; the fork's pipeline turns "none" into (1, inf) with
+    # set_num_speakers before it calls the clustering, and VBxClustering compares against them.
+    num_clusters, min_clusters, max_clusters = set_num_speakers()
     seen: dict[str, np.ndarray] = {}
     with _ahc_primitives(fork, spec.rule, spec.dtype, seen):
         hard, _, _ = clustering(
             art.embeddings,
             segmentations=_sliding_segmentation(art),
+            num_clusters=num_clusters,
+            min_clusters=min_clusters,
+            max_clusters=max_clusters,
         )
     hard = np.asarray(hard, dtype=np.int32)
     hard[~art.active] = INACTIVE

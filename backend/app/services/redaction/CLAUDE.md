@@ -236,7 +236,7 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   - **Priority and deadline.** Request-thread callers (segment edit, chat in/out, snippets,
     summaries) default to `INTERACTIVE` with `REDACTION_ENGINE_TIMEOUT_INTERACTIVE_S`;
     `detect_and_store` sends `BULK` with `REDACTION_ENGINE_TIMEOUT_BULK_S`. A full class queue
-    (`RESOURCE_EXHAUSTED`) is retried by gRPC's own retry policy (`client._TEXT_RETRY_CONFIG`).
+    (`RESOURCE_EXHAUSTED`) is retried by gRPC's own retry policy (`engine_client.client._RETRY_CONFIG`).
     No caller may hold a DB transaction across a detector call (issue #83's split stands: an
     engine call waits up to its deadline).
   - **Batching is per TEXT, not per call.** The engine analyses each text of a call as its own

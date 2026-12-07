@@ -64,12 +64,13 @@ class MediaRequest:
     """One fetch: the URL to read, on behalf of whom, and with which login.
 
     The provider contract and the download path pass this single value instead of repeating
-    the same three arguments at every hop.
+    the same arguments at every hop. ``organization_id`` scopes the byte ceiling of the fetch.
     """
 
     url: str
     user_id: int | None = None
     credentials: MediaCredentials | None = None
+    organization_id: int | None = None
 
 
 @dataclass(frozen=True)

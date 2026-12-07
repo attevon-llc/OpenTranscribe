@@ -52,10 +52,12 @@ class BaseWatchSourceClient(ABC):
         """List candidate media files, filtered by extension / age."""
 
     @abstractmethod
-    def download_file(self, remote_path: str, local_path: str) -> int:
+    def download_file(self, remote_path: str, local_path: str, max_bytes: int | None = None) -> int:
         """Copy ``remote_path`` to ``local_path``; return bytes written.
 
-        Local sources may return the in-place size without copying.
+        Local sources may return the in-place size without copying. ``max_bytes`` is the
+        tenant's byte ceiling: a source that states or delivers more raises
+        :class:`app.utils.bounded_transfer.TransferLimitError` before or while the bytes move.
         """
 
     @abstractmethod

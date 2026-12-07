@@ -14,6 +14,8 @@ from datetime import datetime
 
 from app.services.watch_sources.base import BaseWatchSourceClient
 from app.services.watch_sources.base import RemoteFileInfo
+from app.utils.bounded_transfer import TransferBudget
+from app.utils.bounded_transfer import copy_bounded
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
 logger = logging.getLogger(__name__)
@@ -134,18 +136,13 @@ class SMBWatchClient(BaseWatchSourceClient):
                 )
         return results
 
-    def download_file(self, remote_path: str, local_path: str) -> int:
+    def download_file(self, remote_path: str, local_path: str, max_bytes: int | None = None) -> int:
         import smbclient
 
         self._register()
-        written = 0
+        budget = TransferBudget(max_bytes)
         with smbclient.open_file(remote_path, mode="rb") as src, open(local_path, "wb") as dst:
-            while True:
-                chunk = src.read(_CHUNK)
-                if not chunk:
-                    break
-                dst.write(chunk)
-                written += len(chunk)
+            written = copy_bounded(src, dst, budget, chunk_size=_CHUNK)
         # Size verify against the remote stat. The try covers ONLY the stat call —
         # a mismatch must propagate, not be swallowed by the skip handler that
         # exists for servers where stat() is unavailable (issue #293).

@@ -31,6 +31,7 @@ from redis.exceptions import RedisError
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CPUPriority
+from app.core.tenant_limits import effective_upload_ceiling
 from app.db.session_utils import session_scope
 from app.legal.processing_gate import ProcessingRefusal
 from app.legal.processing_gate import check_processing_allowed
@@ -46,6 +47,7 @@ from app.services.watch_sources.base import parse_extensions
 from app.services.watch_sources.multipart import MultipartGroup
 from app.services.watch_sources.processing import TERMINAL_STATUSES
 from app.services.watch_sources.processing import disable_if_owner_left_org
+from app.utils.bounded_transfer import TransferBudget
 from app.utils.task_lock import task_lock_manager
 
 logger = logging.getLogger(__name__)
@@ -492,6 +494,9 @@ def stitch_and_import(
                 return {"skipped": True, "reason": "source missing"}
             source_type = str(source.source_type)
             upload_stitched = bool(source.upload_stitched_to_source)
+            max_bytes = effective_upload_ceiling(
+                int(source.organization_id) if source.organization_id else None
+            ).max_bytes
             # Local parts are read in place and are never written back, so the
             # local client is not needed here — and it is the one client that
             # keeps a reference to the WatchSource ORM row, which must not
@@ -500,6 +505,9 @@ def stitch_and_import(
             client = create_client(source) if source_type != "local" else None
 
         file_infos = [_file_from_dict(d) for d in parts]
+        # The stitched file is the parts concatenated: refuse the group before any byte moves
+        # when they already add up past the tenant's ceiling.
+        TransferBudget(max_bytes).check_declared(sum(fi.size for fi in file_infos))
         stitched_name = multipart.generate_stitched_filename(base_name, extension)
         first_dir = os.path.dirname(file_infos[0].path)
         stitched_remote = (first_dir + "/" if first_dir else "") + stitched_name
@@ -516,7 +524,7 @@ def stitch_and_import(
                     # Local parts are read in place.
                     local_parts.append(fi.path)
                 else:
-                    client.download_file(fi.path, dest)
+                    client.download_file(fi.path, dest, max_bytes=max_bytes)
                     local_parts.append(dest)
 
             stitched_path = str(

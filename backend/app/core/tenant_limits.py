@@ -289,6 +289,31 @@ def resolve_upload_limits(organization_id: int | None) -> TenantUploadLimits | N
         return None
 
 
+@dataclass(frozen=True)
+class UploadCeiling:
+    """The byte ceiling in force for one tenant (``max_bytes`` ``None`` = unbounded)."""
+
+    max_bytes: int | None
+    from_tier: bool
+
+
+def effective_upload_ceiling(organization_id: int | None) -> UploadCeiling:
+    """The global ``MAX_UPLOAD_BYTES``, tightened (never loosened) by a per-tenant ceiling.
+
+    The one definition shared by the upload endpoints and every server-side fetch (watch
+    sources, protected media, yt-dlp), so a tenant cannot pull in through a fetch what it
+    cannot upload.
+    """
+    from app.core.config import settings
+
+    ceiling = settings.MAX_UPLOAD_BYTES
+    limits = resolve_upload_limits(organization_id)
+    tier = limits.max_file_bytes if limits is not None else None
+    if tier is not None and (ceiling is None or tier < ceiling):
+        return UploadCeiling(tier, True)
+    return UploadCeiling(ceiling, False)
+
+
 def resolve_chat_limits(organization_id: int | None) -> TenantChatLimits | None:
     """Per-org chat ceilings, or ``None`` to use the admin's global settings.
 

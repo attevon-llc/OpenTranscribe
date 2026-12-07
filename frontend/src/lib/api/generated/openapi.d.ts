@@ -25817,6 +25817,11 @@ export interface components {
             /** Is Active */
             is_active: boolean;
             /**
+             * Is Enabled
+             * @default true
+             */
+            is_enabled: boolean;
+            /**
              * Is Own
              * @default true
              */
@@ -25896,6 +25901,8 @@ export interface components {
             clear_aws_credentials: boolean;
             /** Is Active */
             is_active?: boolean | null;
+            /** Is Enabled */
+            is_enabled?: boolean | null;
             /** Is Shared */
             is_shared?: boolean | null;
             /** Max Tokens */

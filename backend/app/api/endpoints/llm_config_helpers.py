@@ -23,6 +23,7 @@ from app.services.llm_connection_view import ConnectionView
 from app.services.llm_connection_view import build_views
 from app.services.request_context import RequestContext
 from app.services.user_setting_queries import delete_settings_holding_value
+from app.services.user_setting_queries import find_user_setting
 from app.services.user_setting_queries import upsert_user_setting
 from app.services.uuid_helpers import get_llm_config_by_uuid
 from app.utils.encryption import SecretDecryptionError
@@ -52,6 +53,40 @@ def assert_provider_allowed(user: models.User, *providers: object) -> None:
             status_code=403,
             detail={"code": ADMIN_ONLY_PROVIDER_CODE, "message": ADMIN_ONLY_PROVIDER_MESSAGE},
         )
+
+
+CONNECTION_DISABLED_CODE = "llm_connection_disabled"
+CONNECTION_DISABLED_MESSAGE = "A disabled connection cannot be the default. Enable it first."
+DEFAULT_CANNOT_BE_DISABLED_CODE = "llm_default_connection_cannot_be_disabled"
+DEFAULT_CANNOT_BE_DISABLED_MESSAGE = (
+    "This is your default connection. Make another connection the default before disabling it."
+)
+
+
+def _conflict(code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=409, detail={"code": code, "message": message})
+
+
+def assert_can_be_default(*, enabled: bool) -> None:
+    """Refuse (409, fixed body) to make a connection that is (or becomes) disabled the default.
+
+    Enabling it as a side effect was rejected: a click on "Set as default" must not switch a
+    connection back on that the user had paused, because it would then receive transcripts.
+    """
+    if not enabled:
+        raise _conflict(CONNECTION_DISABLED_CODE, CONNECTION_DISABLED_MESSAGE)
+
+
+def assert_default_not_disabled(db: Session, user_id: int, config: models.UserLLMSettings) -> None:
+    """Refuse (409, fixed body) to disable the connection that is the user's default.
+
+    With the default off nothing would answer an untasked call, and falling back to the
+    deployment's provider would be an unasked move of the user's transcripts. The user makes
+    another connection the default first.
+    """
+    default = find_user_setting(db, user_id, "active_llm_config_id")
+    if default is not None and default.setting_value == str(config.id):
+        raise _conflict(DEFAULT_CANNOT_BE_DISABLED_CODE, DEFAULT_CANNOT_BE_DISABLED_MESSAGE)
 
 
 def _encrypt_bedrock_fields(
@@ -163,6 +198,7 @@ def _enrich_with_owner(
         "max_tokens": config.max_tokens,
         "temperature": config.temperature,
         "is_active": config.is_active,
+        "is_enabled": config.is_enabled,
         "last_tested": config.last_tested,
         "test_status": config.test_status,
         "test_message": config.test_message,

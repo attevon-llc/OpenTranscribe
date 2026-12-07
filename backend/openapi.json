@@ -27502,6 +27502,11 @@
             "title": "Is Active",
             "type": "boolean"
           },
+          "is_enabled": {
+            "default": true,
+            "title": "Is Enabled",
+            "type": "boolean"
+          },
           "is_own": {
             "default": true,
             "title": "Is Own",
@@ -27745,6 +27750,17 @@
               }
             ],
             "title": "Is Active"
+          },
+          "is_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Enabled"
           },
           "is_shared": {
             "anyOf": [

@@ -28,10 +28,19 @@ from app.models.user_llm_settings import UserLLMSettings
 
 
 def find_assigned_config_id(db: Session, user_id: int, task: LLMTask) -> int | None:
-    """The connection the user assigned to ``task``, or ``None`` (the default applies)."""
+    """The ENABLED connection the user assigned to ``task``, or ``None`` (the default applies).
+
+    An assignment to a disabled connection stays stored (enabling the connection restores it)
+    but is skipped here, so the task uses the default meanwhile. The join is on the connection's
+    primary key, after the unique ``(user_id, task)`` index has found the one assignment row.
+    """
     return db.execute(
-        select(LLMTaskAssignment.llm_config_id).where(
-            LLMTaskAssignment.user_id == user_id, LLMTaskAssignment.task == task.value
+        select(LLMTaskAssignment.llm_config_id)
+        .join(UserLLMSettings, UserLLMSettings.id == LLMTaskAssignment.llm_config_id)
+        .where(
+            LLMTaskAssignment.user_id == user_id,
+            LLMTaskAssignment.task == task.value,
+            UserLLMSettings.is_enabled.is_(True),
         )
     ).scalar_one_or_none()
 

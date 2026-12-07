@@ -30,6 +30,8 @@ from app.api.endpoints.llm_config_helpers import _get_accessible_config
 from app.api.endpoints.llm_config_helpers import _public_view
 from app.api.endpoints.llm_config_helpers import _public_views
 from app.api.endpoints.llm_config_helpers import _set_active_configuration
+from app.api.endpoints.llm_config_helpers import assert_can_be_default
+from app.api.endpoints.llm_config_helpers import assert_default_not_disabled
 from app.api.endpoints.llm_config_helpers import assert_provider_allowed
 from app.api.endpoints.llm_endpoint_safety import _assert_safe_llm_endpoint
 from app.core.llm_providers import uses_aws_credentials
@@ -323,8 +325,20 @@ def update_user_llm_configuration(
     # POST /set-active) ever changes what is active.
     activate_requested = update_data.pop("is_active", None) is True
 
+    # is_enabled (v495) is the on/off switch, separate from the default: a disabled connection
+    # can be neither requested as the default nor be the default that is switched off.
+    enabled_requested = update_data.pop("is_enabled", None)
+    if enabled_requested is False and user_config.is_enabled:
+        assert_default_not_disabled(db, current_user.id, user_config)
+    if activate_requested:
+        assert_can_be_default(
+            enabled=user_config.is_enabled if enabled_requested is None else enabled_requested
+        )
+    if enabled_requested is not None:
+        update_data["is_enabled"] = enabled_requested
+
     # Reset test status when settings change (but not for share-only/activation-only updates)
-    non_share_keys = {k for k in update_data if k not in ("is_shared", "shared_at")}
+    non_share_keys = {k for k in update_data if k not in ("is_shared", "shared_at", "is_enabled")}
     if non_share_keys:
         update_data["test_status"] = "untested"
         update_data["test_message"] = None
@@ -366,6 +380,7 @@ def set_active_configuration(
     current_user = ctx.user
     # Verify the configuration exists and belongs to the user (or is shared) using UUID
     user_config = _get_accessible_config(db, request.configuration_id, ctx)
+    assert_can_be_default(enabled=user_config.is_enabled)
 
     # Set as active using the integer ID (internal)
     _set_active_configuration(db, current_user.id, user_config.id)

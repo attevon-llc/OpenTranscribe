@@ -239,3 +239,74 @@ def test_the_system_provider_has_no_connection_key(monkeypatch, db_session, user
 
     assert service is not None
     assert service.config.config_id is None
+
+
+# ---------------------------------------------------------------------------
+# A disabled connection is never resolved (v495, plan section 9.3): the assignment to it is
+# skipped (the default answers), a disabled DEFAULT is refused rather than replaced by the
+# system provider (it would move the user's transcripts unasked), and a conversation cannot pin it.
+# ---------------------------------------------------------------------------
+
+
+def test_an_assignment_to_a_disabled_connection_falls_back_to_the_default(db_session, user):
+    default = _config(db_session, user)
+    chat = _config(db_session, user, is_enabled=False)
+    _default(db_session, user, default)
+    queries.set_assignment(db_session, user.id, LLMTask.CHAT, chat.id)
+    db_session.commit()
+
+    assert _resolved_id(db_session, user, LLMTask.CHAT) == default.id
+    assert queries.find_assigned_config_id(db_session, user.id, LLMTask.CHAT) is None
+
+
+def test_enabling_it_again_restores_the_assignment(db_session, user):
+    default = _config(db_session, user)
+    chat = _config(db_session, user, is_enabled=False)
+    _default(db_session, user, default)
+    queries.set_assignment(db_session, user.id, LLMTask.CHAT, chat.id)
+    db_session.commit()
+
+    chat.is_enabled = True
+    db_session.commit()
+
+    assert _resolved_id(db_session, user, LLMTask.CHAT) == chat.id
+
+
+def test_a_disabled_default_is_refused_and_never_replaced_by_the_system(db_session, user):
+    default = _config(db_session, user, is_enabled=False)
+    _default(db_session, user, default)
+
+    with pytest.raises(LLMConfigurationError) as caught:
+        LLMService._resolve_user_llm_settings(db_session, user.id, None)
+    assert caught.value.reason is LLMConfigFailure.NOT_FOUND
+    assert LLMService.is_configured_for_user(db_session, user.id) is False
+
+
+def test_a_disabled_connection_assigned_without_a_default_means_the_system_applies(
+    db_session, user
+):
+    only = _config(db_session, user, is_enabled=False)
+    queries.set_assignment(db_session, user.id, LLMTask.TOPICS, only.id)
+    db_session.commit()
+
+    assert _resolved_id(db_session, user, LLMTask.TOPICS) is None
+
+
+def test_a_conversation_cannot_pin_a_disabled_connection(db_session, user, monkeypatch):
+    off = _config(db_session, user, is_enabled=False)
+    monkeypatch.setattr("app.db.base.SessionLocal", lambda: _NoCloseSession(db_session))
+
+    with pytest.raises(LLMConfigurationError) as caught:
+        LLMService.create_from_config_id(user.id, off.id)
+    assert caught.value.reason is LLMConfigFailure.NOT_FOUND
+
+
+def test_an_enabled_connection_pin_still_builds(db_session, user, monkeypatch):
+    on = _config(db_session, user)
+    monkeypatch.setattr("app.db.base.SessionLocal", lambda: _NoCloseSession(db_session))
+
+    service = LLMService.create_from_config_id(user.id, on.id)
+    try:
+        assert service.config.model == on.model_name
+    finally:
+        service.close()

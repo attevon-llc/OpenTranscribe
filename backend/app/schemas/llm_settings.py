@@ -191,6 +191,9 @@ class UserLLMSettingsUpdate(BedrockCredentialFields):
     max_tokens: int | None = None
     temperature: str | None = None
     is_active: bool | None = None
+    #: Switch the connection off (``False``) or on. A disabled connection is skipped by every
+    #: task and cannot be the default; see ``llm_settings.update_user_llm_configuration``.
+    is_enabled: bool | None = None
     is_shared: bool | None = None
     #: Checked against the effective provider by the update handler.
     provider_options: dict[str, str] | None = None
@@ -251,6 +254,8 @@ class UserLLMSettingsPublic(UUIDBaseSchema):
     max_tokens: int
     temperature: str
     is_active: bool
+    #: ``False`` = switched off: tasks that used it use the default connection instead.
+    is_enabled: bool = True
     last_tested: datetime | None = None
     test_status: ConnectionStatus | None = None
     test_message: str | None = None

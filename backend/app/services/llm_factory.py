@@ -136,6 +136,7 @@ class LLMFactoryMixin:
                 db.query(UserLLMSettings)
                 .filter(
                     UserLLMSettings.id == config_id,
+                    UserLLMSettings.is_enabled.is_(True),
                     shared_usable_by(UserLLMSettings.user_id, UserLLMSettings.is_shared, user_id),
                 )
                 .first()
@@ -196,7 +197,10 @@ class LLMFactoryMixin:
     ) -> _ResolvedUserLLM | None:
         """The connection the user's ``task`` uses, or ``None`` when they have none.
 
-        Order: the connection assigned to ``task``, else the user's active (default) one.
+        Order: the ENABLED connection assigned to ``task``, else the user's active (default)
+        one. An assignment to a disabled connection is skipped (the default answers); a default
+        that is disabled counts as unavailable and is refused, like a deleted one, because
+        replacing it with the system provider unasked would move the user's transcripts.
         ``None`` means NO connection applies (the system fallback is correct). A connection that
         applies but cannot be used raises :class:`LLMConfigurationError` instead, an assigned one
         included: a task never silently moves to another connection, because that would send the
@@ -246,13 +250,15 @@ class LLMFactoryMixin:
             db.query(UserLLMSettings)
             .filter(
                 UserLLMSettings.id == config_id,
+                UserLLMSettings.is_enabled.is_(True),
                 shared_usable_by(UserLLMSettings.user_id, UserLLMSettings.is_shared, user_id),
             )
             .first()
         )
         if not user_settings:
             logger.warning(
-                f"LLM config {config_id} not found for user {user_id}, refusing system fallback"
+                f"LLM config {config_id} not found or disabled for user {user_id}, "
+                "refusing system fallback"
             )
             raise LLMConfigurationError(LLMConfigFailure.NOT_FOUND)
 

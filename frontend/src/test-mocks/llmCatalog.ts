@@ -129,6 +129,7 @@ export function savedConnection(o: Record<string, unknown> = {}): UserLLMSetting
     max_tokens: 128000,
     temperature: '0.3',
     is_active: true,
+    is_enabled: true,
     is_own: true,
     is_shared: false,
     has_api_key: true,

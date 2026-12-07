@@ -121,10 +121,14 @@ def find_own_llm_config_by_name(
 
 
 def find_other_own_llm_config(db: Session, user_id: int, config_id: int) -> UserLLMSettings | None:
-    """Any configuration of the user's other than ``config_id``."""
+    """Any ENABLED configuration of the user's other than ``config_id`` (the next default)."""
     return (
         db.query(UserLLMSettings)
-        .filter(UserLLMSettings.user_id == user_id, UserLLMSettings.id != config_id)
+        .filter(
+            UserLLMSettings.user_id == user_id,
+            UserLLMSettings.id != config_id,
+            UserLLMSettings.is_enabled.is_(True),
+        )
         .first()
     )
 

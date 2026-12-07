@@ -18,6 +18,8 @@ pub enum StageName {
     Vad,
     /// Speech recognition.
     Asr,
+    /// Word re-timing by CTC forced alignment, after recognition.
+    Align,
     /// Speaker diarization.
     Diarization,
     /// Speaker embeddings for given windows.
@@ -36,6 +38,7 @@ impl StageName {
         Self::Decode,
         Self::Vad,
         Self::Asr,
+        Self::Align,
         Self::Diarization,
         Self::Embed,
         Self::Assemble,
@@ -57,6 +60,7 @@ impl StageName {
             Self::Decode => "decode",
             Self::Vad => "vad",
             Self::Asr => "asr",
+            Self::Align => "align",
             Self::Diarization => "diarization",
             Self::Embed => "embed",
             Self::Assemble => "assemble",

@@ -30,6 +30,11 @@ pub enum HeadWeights {
         /// `head.cls.w`, `head.cls.b`.
         cls: Linear,
     },
+    /// A CTC head's `lm_head`: `head.cls.w` `[vocab, d]`, `head.cls.b`.
+    Ctc {
+        /// The per-frame linear layer.
+        lm_head: Linear,
+    },
     /// No head weights here: a backbone's hidden states ([`Head::Tokens`], and the encoder
     /// output of [`Head::Span`], whose weights [`crate::span`] reads).
     None,
@@ -53,6 +58,9 @@ impl HeadWeights {
             Head::Classify { .. } | Head::MeanClassify { .. } => Self::Classify {
                 pool: (get(layout::HEAD_POOL_W)?, get(layout::HEAD_POOL_B)?),
                 cls: (get(layout::HEAD_CLS_W)?, get(layout::HEAD_CLS_B)?),
+            },
+            Head::Ctc { .. } => Self::Ctc {
+                lm_head: (get(layout::HEAD_CLS_W)?, get(layout::HEAD_CLS_B)?),
             },
             Head::Embed { dense, .. } => Self::Embed {
                 dense: dense

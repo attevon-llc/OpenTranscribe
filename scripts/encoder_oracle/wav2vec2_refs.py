@@ -8,7 +8,7 @@
 #   "transformers==5.10.4",
 # ]
 # ///
-r"""O-w2v: the wav2vec2 gender model's FP32 oracle on real audio (RF-E5), CPU only.
+r"""O-w2v: the wav2vec2 gender model's and CTC aligner's FP32 oracle (RF-E5, RF-AL), CPU only.
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/encoder_oracle/wav2vec2_refs.py tiny \\
@@ -17,6 +17,11 @@ r"""O-w2v: the wav2vec2 gender model's FP32 oracle on real audio (RF-E5), CPU on
         scripts/encoder_oracle/wav2vec2_refs.py real \\
         --out /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/gender \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real-wav2vec2/MANIFEST.sha256
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
+        scripts/encoder_oracle/wav2vec2_refs.py real-ctc \\
+        --snapshot <models root>/align-en/22aad52d435eb6dbaf354bdad9b0da84ce7d6156 \\
+        --out /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/align-en \\
+        --manifest engine/crates/ot-encoder/tests/fixtures/real-wav2vec2/align-en.sha256
 
 Both run the call the Python backend made before v0.8.0
 (``SpeakerAttributeService._run_inference``):
@@ -27,7 +32,9 @@ then ``softmax`` over the logits. Every clip is its own call, unpadded, as in pr
 ``tiny``: a seeded tiny ``Wav2Vec2ForSequenceClassification`` (group-norm feature encoder,
 post-LN encoder, weight-normed grouped positional convolution of even width, projector, two
 labels), committed as a Hugging Face snapshot (``w2v-cls/``) the Rust exporter reads, and its
-oracle (``w2v-cls/oracle/``). The audio is two slices of the repository's own
+oracle (``w2v-cls/oracle/``); beside it the same encoder as a seeded tiny ``Wav2Vec2ForCTC``
+(``w2v-ctc/``, an 8-token vocabulary with ``vocab.json``, blank ``<pad>`` = 0), whose oracle
+holds per-frame ``logits`` instead of ``pooled``/``scores``. The audio is two slices of the repository's own
 ``backend/tests/fixtures/media/sample_short.wav`` (in-house, see that folder's README), named
 by offset in ``inputs.json``; no audio is copied into the fixture.
 
@@ -36,14 +43,15 @@ three 5 s clips of baseline-3 (plan section 5.2): the centre 5 s of the first tu
 6 s of Karpathy's "Andrej", ES2004a's FEE013 and IS1009a's FIE088 in the reference RTTMs. The
 Karpathy audio is not redistributable (``benchmark/.../provenance.md``: YouTube, acceptance
 fixture only), so the clips and outputs stay outside git; ``--manifest`` writes their sha256
-lines, which is the file committed. The Rust test is
+lines, which is the file committed. ``real-ctc`` runs ``Wav2Vec2ForCTC`` from ``--snapshot``
+(``facebook/wav2vec2-base-960h``, the English alignment set) on the same three clips. The Rust test is
 ``OT_ENCODER_W2V_DIR=<out> cargo test -p ot-encoder --test reference_wav2vec2 -- --ignored``.
 
 Activations (``activations.safetensors``, FP32, clip ``i``): ``c<i>.input`` (the normalised
 waveform), ``c<i>.conv<k>`` after each feature convolution's activation ``[frames, channels]``,
 ``c<i>.proj`` (feature projection), ``c<i>.enc_in`` (positional convolution added and the
 encoder norm), ``c<i>.layer<k>``, ``c<i>.pooled`` (projector, mean over frames),
-``c<i>.logits`` and ``c<i>.scores``; and ``pos_conv_weight``, the positional convolution's
+``c<i>.logits`` (a CTC model's: ``[frames, vocab]``) and ``c<i>.scores`` (classifiers); and ``pos_conv_weight``, the positional convolution's
 weight as PyTorch computes it from the weight-norm parametrisation ``[d, d / groups, k]``. The
 ``real`` run writes the raw clips too (``c<i>.samples``), so the Rust side needs no audio reader.
 Torch runs on the CPU with a bounded thread count; reruns are byte-equal.
@@ -94,11 +102,27 @@ def read_wav(path: Path, start: int, samples: int):
     return clip
 
 
-def tiny_config() -> dict:
-    """Return the Hugging Face config of the tiny seeded wav2vec2 classifier."""
+#: The tiny CTC model's vocabulary, in id order (``Wav2Vec2CTCTokenizer`` style: blank first,
+#: ``|`` the word delimiter).
+TINY_CTC_VOCAB = ('<pad>', '|', 'A', 'E', 'H', 'L', 'O', "'")
+
+
+def tiny_config(ctc: bool = False) -> dict:
+    """Return the Hugging Face config of the tiny seeded wav2vec2 classifier or CTC model."""
+    head = (
+        {'architectures': ['Wav2Vec2ForCTC'], 'vocab_size': len(TINY_CTC_VOCAB), 'pad_token_id': 0}
+        if ctc
+        else {
+            'architectures': ['Wav2Vec2ForSequenceClassification'],
+            'classifier_proj_size': 8,
+            'id2label': {'0': 'female', '1': 'male'},
+            'label2id': {'female': 0, 'male': 1},
+            'vocab_size': 32,
+        }
+    )
     return {
         'model_type': 'wav2vec2',
-        'architectures': ['Wav2Vec2ForSequenceClassification'],
+        **head,
         'conv_dim': [16, 16, 16],
         'conv_kernel': [10, 3, 2],
         'conv_stride': [5, 2, 2],
@@ -115,10 +139,6 @@ def tiny_config() -> dict:
         'layer_norm_eps': 1e-5,
         'num_conv_pos_embeddings': 16,
         'num_conv_pos_embedding_groups': 4,
-        'classifier_proj_size': 8,
-        'id2label': {'0': 'female', '1': 'male'},
-        'label2id': {'female': 0, 'male': 1},
-        'vocab_size': 32,
         'hidden_dropout': 0.0,
         'attention_dropout': 0.0,
         'activation_dropout': 0.0,
@@ -167,7 +187,9 @@ def run_clips(model, extractor, clips) -> dict:
         layer.register_forward_hook(keep(f'layer{k}', lambda o: o[0][0]))
         for k, layer in enumerate(w2v.encoder.layers)
     ]
-    hooks.append(model.projector.register_forward_hook(keep('pooled', lambda o: o[0].mean(0))))
+    ctc = not hasattr(model, 'projector')
+    if not ctc:
+        hooks.append(model.projector.register_forward_hook(keep('pooled', lambda o: o[0].mean(0))))
     stages: dict[str, torch.Tensor] = {}
     for i, clip in enumerate(clips):
         seen.clear()
@@ -178,7 +200,8 @@ def run_clips(model, extractor, clips) -> dict:
         for name, value in seen.items():
             stages[f'c{i}.{name}'] = value
         stages[f'c{i}.logits'] = logits[0]
-        stages[f'c{i}.scores'] = torch.nn.functional.softmax(logits, dim=1)[0]
+        if not ctc:
+            stages[f'c{i}.scores'] = torch.nn.functional.softmax(logits, dim=1)[0]
     for h in hooks:
         h.remove()
     stages['pos_conv_weight'] = w2v.encoder.pos_conv_embed.conv.weight.detach().clone()
@@ -202,26 +225,38 @@ def sha_lines(root: Path, paths) -> list[str]:
 
 
 def tiny(out: Path) -> None:
-    """Write the seeded tiny wav2vec2 model and its oracle outputs under ``out``."""
+    """Write the seeded tiny wav2vec2 classifier and CTC model and their oracles under ``out``."""
+    if out.exists():
+        shutil.rmtree(out)
+    tiny_model(out / 'w2v-cls', ctc=False)
+    tiny_model(out / 'w2v-ctc', ctc=True)
+    files = [p for p in out.rglob('*') if p.is_file()]
+    (out / 'MANIFEST.sha256').write_text('\n'.join(sha_lines(out, files)) + '\n')
+
+
+def tiny_model(target: Path, ctc: bool) -> None:
+    """Write one seeded tiny wav2vec2 model as a snapshot under ``target``, and its oracle."""
     import torch
     from transformers import (
         Wav2Vec2Config,
         Wav2Vec2FeatureExtractor,
+        Wav2Vec2ForCTC,
         Wav2Vec2ForSequenceClassification,
     )
 
+    kind = Wav2Vec2ForCTC if ctc else Wav2Vec2ForSequenceClassification
     torch.manual_seed(SEED)
-    model = Wav2Vec2ForSequenceClassification(Wav2Vec2Config(**tiny_config()))
+    model = kind(Wav2Vec2Config(**tiny_config(ctc)))
     randomise(model, SEED)
     model.eval()
     extractor = Wav2Vec2FeatureExtractor(
         feature_size=1, sampling_rate=RATE, padding_value=0.0, do_normalize=True,
         return_attention_mask=False,
     )  # fmt: skip
-    if out.exists():
-        shutil.rmtree(out)
-    target = out / 'w2v-cls'
     model.save_pretrained(str(target), safe_serialization=True)
+    if ctc:
+        vocab = {token: i for i, token in enumerate(TINY_CTC_VOCAB)}
+        (target / 'vocab.json').write_text(json.dumps(vocab, sort_keys=True))
     extractor.save_pretrained(str(target))
     for junk in ('README.md', 'generation_config.json'):
         (target / junk).unlink(missing_ok=True)
@@ -230,15 +265,13 @@ def tiny(out: Path) -> None:
         if not text.endswith('\n'):
             path.write_text(text + '\n')
     # Reload from disk, so the oracle runs the weights the exporter reads.
-    model = Wav2Vec2ForSequenceClassification.from_pretrained(str(target)).eval()
+    model = kind.from_pretrained(str(target)).eval()
     clips = [read_wav(REPO / SAMPLE_WAV, s, n) for s, n in TINY_CLIPS]
     oracle = target / 'oracle'
     oracle.mkdir()
     doc = {'wav': SAMPLE_WAV, 'clips': [{'start': s, 'samples': n} for s, n in TINY_CLIPS]}
     (oracle / 'inputs.json').write_text(json.dumps(doc, sort_keys=True) + '\n')
     save(oracle / 'activations.safetensors', run_clips(model, extractor, clips))
-    files = [p for p in out.rglob('*') if p.is_file()]
-    (out / 'MANIFEST.sha256').write_text('\n'.join(sha_lines(out, files)) + '\n')
 
 
 def real_clips() -> tuple[list, list[dict]]:
@@ -260,19 +293,28 @@ def real_clips() -> tuple[list, list[dict]]:
     return clips, meta
 
 
-def real(out: Path, manifest: Path | None) -> None:
-    """Run the real gender model on the real clips and write the oracle outputs under ``out``."""
-    import torch
-    from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2ForSequenceClassification
+def real(out: Path, manifest: Path | None, snapshot: Path | None = None) -> None:
+    """Run the real gender model (or the CTC model at ``snapshot``) on the real clips.
 
-    extractor = Wav2Vec2FeatureExtractor.from_pretrained(str(GENDER))
-    model = Wav2Vec2ForSequenceClassification.from_pretrained(str(GENDER)).eval()
+    The oracle outputs are written under ``out``.
+    """
+    import torch
+    from transformers import (
+        Wav2Vec2FeatureExtractor,
+        Wav2Vec2ForCTC,
+        Wav2Vec2ForSequenceClassification,
+    )
+
+    source = snapshot or GENDER
+    kind = Wav2Vec2ForCTC if snapshot else Wav2Vec2ForSequenceClassification
+    extractor = Wav2Vec2FeatureExtractor.from_pretrained(str(source))
+    model = kind.from_pretrained(str(source)).eval()
     clips, meta = real_clips()
     stages = run_clips(model, extractor, clips)
     for i, clip in enumerate(clips):
         stages[f'c{i}.samples'] = torch.from_numpy(clip)
     out.mkdir(parents=True, exist_ok=True)
-    doc = {'snapshot': str(GENDER), 'clips': meta}
+    doc = {'snapshot': str(source), 'clips': meta}
     (out / 'inputs.json').write_text(json.dumps(doc, sort_keys=True) + '\n')
     save(out / 'activations.safetensors', stages)
     if manifest:
@@ -282,13 +324,14 @@ def real(out: Path, manifest: Path | None) -> None:
 
 
 def main() -> None:
-    """Parse the command line and write the ``tiny`` or ``real`` fixtures."""
+    """Parse the command line and write the ``tiny``, ``real`` or ``real-ctc`` fixtures."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument('which', choices=('tiny', 'real'))
+    ap.add_argument('which', choices=('tiny', 'real', 'real-ctc'))
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--manifest', type=Path, help='real: write the outputs sha256 lines here')
+    ap.add_argument('--snapshot', type=Path, help='real-ctc: the Wav2Vec2ForCTC snapshot')
     ap.add_argument('--threads', type=int, default=2, help='torch CPU threads (the host is shared)')
     args = ap.parse_args()
     refuse_gpu()
@@ -299,6 +342,10 @@ def main() -> None:
     torch.use_deterministic_algorithms(True)
     if args.which == 'tiny':
         tiny(args.out)
+    elif args.which == 'real-ctc':
+        if not args.snapshot:
+            sys.exit('real-ctc needs --snapshot')
+        real(args.out, args.manifest, args.snapshot)
     else:
         real(args.out, args.manifest)
 

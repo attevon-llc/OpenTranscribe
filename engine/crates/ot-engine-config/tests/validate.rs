@@ -358,6 +358,19 @@ fn a_gender_clip_cap_outside_two_to_twenty_seconds_is_rejected() {
 }
 
 #[test]
+fn an_alignment_chunk_outside_one_to_twenty_seconds_is_rejected() {
+    for bad in ["0.5", "20.5"] {
+        let f = operator(&format!("[models.align]\nmax_chunk_seconds = {bad}\n"));
+        let err = check_file(f.path()).unwrap_err().to_string();
+        assert!(err.contains("models.align.max_chunk_seconds"), "{err}");
+    }
+    let f = operator("[models.align]\nmax_chunk_seconds = 20.0\n");
+    assert!(check_file(f.path()).is_ok());
+    let unknown = operator("[models.align.xx]\ndir = \"/m\"\n");
+    assert!(check_file(unknown.path()).is_err());
+}
+
+#[test]
 fn parakeet_scriptrs_defaults_are_scriptrs_own_and_rows_must_hold_max_batch() {
     let loaded = check_file(operator("").path()).unwrap();
     let p = &loaded.config.models.parakeet_tdt_0_6b_v3;

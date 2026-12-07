@@ -13,7 +13,8 @@ running engine. Run it with the backend venv's interpreter (it imports the app's
 v0.7.0's coded ``TranscriptionConfig`` defaults (beam 5, language detected, VAD 0.5 / 2000 /
 250 / 400 ms, voiceprints and overlap on; gender off: this engine does not serve it), only the
 source pointing at the scratch path. It runs every file alone (``solo``), then all at once
-(``concurrent``), and writes each ``JobResult`` (``results/<mode>/<id>.pb``), the walls and the
+(``concurrent``), with ``--align-languages`` asking for word re-timing by forced alignment
+(RF-AL), and writes each ``JobResult`` (``results/<mode>/<id>.pb``), the walls and the
 peak VRAM of the engine process (``nvidia-smi``, sampled every 0.25 s) to ``run.json``.
 
 ``hyp`` maps the solo results with ``job_result_to_raw_inference`` and the CPU finalize stage of
@@ -112,7 +113,14 @@ class VramPeak(threading.Thread):
         return self.peak_mib
 
 
-def _request(features: frozenset[str], path: str, family: str, model: str, reroute: bool) -> Any:
+def _request(
+    features: frozenset[str],
+    path: str,
+    family: str,
+    model: str,
+    reroute: bool,
+    align: tuple[str, ...],
+) -> Any:
     from app.engine_client._gen import engine_pb2 as pb
     from app.engine_client.request_builder import EngineJobInputs, build_job_request
 
@@ -122,7 +130,11 @@ def _request(features: frozenset[str], path: str, family: str, model: str, rerou
         owner_uuid=str(uuid.uuid4()),
         bucket='unused',
         key='unused',
-        snapshot={**SNAPSHOT, 'request_gender': 'jobs.gender' in features},
+        snapshot={
+            **SNAPSHOT,
+            'request_gender': 'jobs.gender' in features,
+            'forced_alignment_languages': list(align),
+        },
         family=family,
         model=model,
         allow_reroute=reroute,
@@ -133,11 +145,15 @@ def _request(features: frozenset[str], path: str, family: str, model: str, rerou
 
 
 def _submit(
-    client: Any, features: frozenset[str], path: str, ask: argparse.Namespace
+    client: Any,
+    features: frozenset[str],
+    path: str,
+    ask: argparse.Namespace,
+    align: tuple[str, ...],
 ) -> tuple[Any, float]:
     started = time.perf_counter()
     result = None
-    request = _request(features, path, ask.family, ask.model, ask.allow_reroute)
+    request = _request(features, path, ask.family, ask.model, ask.allow_reroute, align)
     for event in client.submit(request, timeout_s=4 * 3600):
         if event.HasField('result'):
             result = event.result
@@ -154,8 +170,15 @@ def cmd_run(a: argparse.Namespace) -> int:
     secret = a.secret_file.read_text().strip()
     client = EngineClient(a.grpc, headers=lambda: {'authorization': f'Bearer {secret}'})
     features = client.capacity()
+    align = tuple(sorted({c.strip() for c in a.align_languages.split(',') if c.strip()}))
+    if align and 'jobs.align' not in features:
+        raise SystemExit(f'--align-languages {",".join(align)}: the engine serves no aligner')
     files = dict(item.split('=', 1) for item in a.audio)
-    run: dict[str, Any] = {'features': sorted(features), 'modes': {}}
+    run: dict[str, Any] = {
+        'features': sorted(features),
+        'align_languages': list(align),
+        'modes': {},
+    }
     vram = VramPeak(a.gpu, a.engine_pid)
     vram.start()
     for mode in ('solo', 'concurrent'):
@@ -164,7 +187,7 @@ def cmd_run(a: argparse.Namespace) -> int:
         walls: dict[str, float] = {}
 
         def one(rid: str, path: str, out: Path = out, walls: dict[str, float] = walls) -> None:
-            result, wall = _submit(client, features, path, a)
+            result, wall = _submit(client, features, path, a, align)
             (out / f'{rid}.pb').write_bytes(result.SerializeToString())
             walls[rid] = wall
 
@@ -426,6 +449,11 @@ def main(argv: list[str] | None = None) -> int:
         help='ON_UNSUPPORTED_REROUTE instead of FAIL (the app sends it for an unnamed model)',
     )
     r.add_argument('--out', type=Path, required=True)
+    r.add_argument(
+        '--align-languages',
+        default='',
+        help='comma separated codes for AsrOptions.align_languages (RF-AL); empty: Whisper times',
+    )
     h = sub.add_parser('hyp', help='ot-parity-hyp/v1 files through the app finalize')
     h.add_argument('--out', type=Path, required=True)
     t = sub.add_parser('table', help='the engine beside v0.7.0')

@@ -405,6 +405,8 @@ pub struct ModelsConfig {
     pub speakrs_community1: SpeakrsConfig,
     /// The speaker gender classifier (model set `gender`), run where speakrs runs.
     pub gender: GenderModelConfig,
+    /// The word aligners (model sets `align-<language>`), run where Whisper runs.
+    pub align: AlignModelsConfig,
     /// Whisper large-v3-turbo (the default Whisper model).
     #[serde(rename = "whisper-large-v3-turbo")]
     pub whisper_large_v3_turbo: WhisperModelConfig,
@@ -686,6 +688,28 @@ pub struct GenderModelConfig {
     pub dir: String,
     /// Longest clip of one speaker window the model sees, seconds (2 to 20).
     pub max_clip_seconds: f64,
+}
+
+/// The word aligners (`models.align`): wav2vec2 CTC models that re-time Whisper's words when a
+/// job asks for it (`docs/design/v080_alignment_flag_plan.md`). One table per language with a
+/// pinned set, so a misspelt language is an unknown key.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AlignModelsConfig {
+    /// Longest chunk of audio one alignment pass sees, seconds (1 to 20, the encoder's limit):
+    /// a segment longer than this is cut between words.
+    pub max_chunk_seconds: f64,
+    /// English: `facebook/wav2vec2-base-960h` (model set `align-en`).
+    pub en: AlignModelConfig,
+}
+
+/// One language's aligner (`models.align.<language>`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AlignModelConfig {
+    /// Directory of the model set: `<models root>/align-<language>/<revision>`. The language is
+    /// served only once `ot-engine models verify --set align-<language>` has verified it there.
+    pub dir: String,
 }
 
 /// VRAM a pinned model holds; summed by the budget check.

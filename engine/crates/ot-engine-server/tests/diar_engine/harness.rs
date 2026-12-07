@@ -8,9 +8,11 @@
 )]
 
 use std::net::SocketAddr;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use ot_engine_align::{AlignDevice, AlignProvenance, load_aligner};
 use ot_engine_asr::testing::FakePcm;
 use ot_engine_core::{AudioSeconds, EngineError, JobCtx, UserMessage};
 use ot_engine_diar::embed::WindowRule;
@@ -20,6 +22,7 @@ use ot_engine_diar::{
     DiarBackend, GenderClassifier, GenderError, GenderPolicy, Runner, RunnerConfig, SpeakerGender,
 };
 use ot_engine_proto::v1 as pb;
+use ot_engine_server::align::Alignment;
 use ot_engine_server::asr::{self, AsrWiring, Recogniser};
 use ot_engine_server::diar::{EmbedLimits, ModelInfo, PipelineSizes, Wiring, install};
 use ot_engine_server::ingest::audio::AudioIngest;
@@ -97,6 +100,9 @@ pub(crate) struct Options {
     pub asr: Option<Arc<Recogniser>>,
     /// Load this gender model; `None` is an engine without one.
     pub gender: Option<Arc<dyn GenderClassifier>>,
+    /// Serve English word alignment with the CTC snapshot in this directory on the host
+    /// reference, stamped `ctc-align:fixture`; `None` is an engine without an aligner.
+    pub align_en: Option<std::path::PathBuf>,
 }
 
 impl Default for Options {
@@ -108,6 +114,7 @@ impl Default for Options {
             scratch: None,
             asr: None,
             gender: None,
+            align_en: None,
         }
     }
 }
@@ -129,17 +136,24 @@ const SIZES: PipelineSizes = PipelineSizes {
     ingest_workers: 4,
 };
 
+/// Points every directory the engine writes under `dir`, so a test needs no system path.
+fn use_scratch(settings: &mut Settings, dir: &Path) {
+    settings.config.scratch.root = dir.display().to_string();
+    settings.config.scratch.spool_dir = dir.join("spool").display().to_string();
+    settings.config.openai.upload_dir = dir.join("uploads").display().to_string();
+}
+
 pub(crate) async fn start(opts: Options) -> DiarEngine {
     let log = FakeLog::new();
     let mut settings = common::settings();
     (opts.settings)(&mut settings);
     if let Some(dir) = &opts.scratch {
-        settings.config.scratch.root = dir.display().to_string();
-        settings.config.scratch.spool_dir = dir.join("spool").display().to_string();
+        use_scratch(&mut settings, dir);
     }
     let scratch = opts.scratch.is_some();
     let recogniser = opts.asr.clone();
     let gender = opts.gender.clone();
+    let align_en = opts.align_en.clone();
     let register_log = Arc::clone(&log);
     let register = move |ctx: &RouteCtx<'_>, c: &mut Components| -> Result<(), RouteError> {
         let backend = FakeBackend::new(opts.script, register_log);
@@ -178,6 +192,7 @@ pub(crate) async fn start(opts: Options) -> DiarEngine {
                     model: "whisper-large-v3-turbo@fixture".into(),
                     ingest: None,
                     sizes,
+                    align: aligner(align_en.as_deref())?,
                 },
             );
         }
@@ -304,4 +319,19 @@ pub(crate) async fn post(
         headers,
         body: String::from_utf8_lossy(&bytes).into_owned(),
     }
+}
+
+/// The English aligner of `Options::align_en`, or none.
+fn aligner(dir: Option<&Path>) -> Result<Alignment, RouteError> {
+    let Some(dir) = dir else {
+        return Ok(Alignment::default());
+    };
+    let provenance = AlignProvenance {
+        repository: "ot-encoder-fixtures/w2v-ctc".into(),
+        revision: "fixture".into(),
+        license: "Apache-2.0".into(),
+    };
+    let aligner = load_aligner(dir, &provenance, AlignDevice::Host, 10.0)
+        .map_err(|e| RouteError::from(e.to_string()))?;
+    Ok(Alignment::default().with("en", aligner, "ctc-align:fixture".into()))
 }

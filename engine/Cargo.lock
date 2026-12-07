@@ -2522,6 +2522,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ot-engine-align"
+version = "0.8.0"
+dependencies = [
+ "hound",
+ "ot-encoder",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "ot-engine-asr"
 version = "0.8.0"
 dependencies = [
@@ -2685,6 +2696,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "ot-cluster",
+ "ot-engine-align",
  "ot-engine-asr",
  "ot-engine-assemble",
  "ot-engine-audio",

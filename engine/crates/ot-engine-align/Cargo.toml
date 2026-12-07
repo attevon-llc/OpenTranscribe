@@ -1,0 +1,26 @@
+[package]
+name = "ot-engine-align"
+description = "Word timing by CTC forced alignment: a wav2vec2 CTC model's emissions over small chunks of a transcript, Viterbi-aligned to its characters (lane RF-AL)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The wav2vec2 CTC model: the exporter, the FP32 host reference and the CUDA path, behind one
+# `AudioBackend` (docs/design/v080_alignment_flag_plan.md section 5).
+ot-encoder.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# The torchaudio parity fixtures (scripts/align_oracle/ctc_refs.py) are JSON.
+serde.workspace = true
+serde_json.workspace = true
+# The end-to-end test reads the repository's in-house speech WAV.
+# Docs: https://docs.rs/hound/3.5.1/hound/struct.WavReader.html
+hound.workspace = true

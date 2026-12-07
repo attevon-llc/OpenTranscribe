@@ -86,6 +86,7 @@ fn check_model(name: &str) -> TestResult {
             }
         }
         Output::Tokens { .. } => return Err(format!("{name}: no tiny BERT is a backbone").into()),
+        Output::Frames { .. } => return Err(format!("{name}: no tiny BERT has a CTC head").into()),
         Output::Embeddings { dim, values } => {
             let want = oracle.f32("embedding")?.1;
             check(name, "embedding", &values, &want)?;

@@ -14,8 +14,10 @@ use ot_engine_proto::v1 as pb;
 
 use super::JobParts;
 use super::request::Planned;
+use crate::align::{Alignment, align_segments};
 use crate::asr::{Recogniser, Transcript};
 use crate::diar::diarization_stage;
+use crate::ingest::JobPcm;
 
 /// The recording's work, done.
 pub struct Worked {
@@ -23,6 +25,8 @@ pub struct Worked {
     pub duration: AudioSeconds,
     /// Recognition, when it was asked for.
     pub transcript: Option<Transcript>,
+    /// `Provenance.word_timing`: empty unless forced alignment re-timed the words.
+    pub word_timing: String,
     /// Diarization, when it was asked for, with whether overlap regions are returned.
     pub diarization: Option<(DiarDone<()>, bool)>,
     /// Waveform peaks from ingest.
@@ -41,6 +45,7 @@ impl std::fmt::Debug for Worked {
 /// Runs recognition beside diarization.
 pub struct WorkStage {
     recogniser: Option<Arc<Recogniser>>,
+    align: Option<Arc<Alignment>>,
     diarizer: Option<DiarizationStage<()>>,
 }
 
@@ -59,6 +64,7 @@ impl WorkStage {
     pub fn new(parts: &JobParts) -> Self {
         Self {
             recogniser: parts.asr.as_ref().map(|a| Arc::clone(&a.recogniser)),
+            align: parts.asr.as_ref().map(|a| Arc::clone(&a.align)),
             diarizer: parts
                 .diar
                 .as_ref()
@@ -68,6 +74,46 @@ impl WorkStage {
 }
 
 const SAMPLE_RATE: f64 = 16_000.0;
+
+impl WorkStage {
+    /// Re-times the transcript's words when the job listed its language and an aligner is
+    /// served for it, on the blocking pool, timed as `align`; returns `Provenance.word_timing`.
+    async fn align(
+        &self,
+        ctx: &JobCtx,
+        pcm: &Arc<dyn JobPcm>,
+        asked: &[String],
+        transcript: &mut Transcript,
+    ) -> Result<String, EngineError> {
+        let Some((aligner, word_timing)) = self
+            .align
+            .as_ref()
+            .and_then(|a| a.pick(&transcript.language, asked))
+        else {
+            return Ok(String::new());
+        };
+        let started = Instant::now();
+        let pcm = Arc::clone(pcm);
+        let mut segments = std::mem::take(&mut transcript.segments);
+        let (segments, report) = tokio::task::spawn_blocking(move || {
+            let report = align_segments(&aligner, pcm.samples(), &mut segments)?;
+            Ok::<_, EngineError>((segments, report))
+        })
+        .await
+        .map_err(|e| EngineError::Internal(format!("the alignment task failed: {e}")))??;
+        transcript.segments = segments;
+        ctx.meter
+            .add_stage(StageName::Align, started.elapsed().as_secs_f64());
+        tracing::info!(
+            job_id = %ctx.id,
+            chunks = report.chunks,
+            aligned = report.aligned,
+            fallbacks = report.fallbacks,
+            "words re-timed by forced alignment"
+        );
+        Ok(word_timing)
+    }
+}
 
 fn missing(what: &str) -> EngineError {
     EngineError::Internal(format!(
@@ -108,8 +154,10 @@ impl Stage for WorkStage {
                 .recogniser
                 .as_ref()
                 .ok_or_else(|| missing("jobs.asr"))?;
-            let transcript = recogniser.run(ctx, Arc::clone(&pcm), ask).await?;
-            Ok::<_, EngineError>(Some(transcript))
+            let asked = ask.align_languages().to_vec();
+            let mut transcript = recogniser.run(ctx, Arc::clone(&pcm), ask).await?;
+            let word_timing = self.align(ctx, &pcm, &asked, &mut transcript).await?;
+            Ok::<_, EngineError>(Some((transcript, word_timing)))
         };
         let diarize = async {
             let Some(ask) = diar else {
@@ -138,10 +186,15 @@ impl Stage for WorkStage {
                 .add_stage(StageName::Diarization, started.elapsed().as_secs_f64());
             Ok::<_, EngineError>(Some((done, ask.detect_overlap)))
         };
-        let (transcript, diarization) = tokio::try_join!(recognise, diarize)?;
+        let (recognised, diarization) = tokio::try_join!(recognise, diarize)?;
+        let (transcript, word_timing) = match recognised {
+            Some((t, timing)) => (Some(t), timing),
+            None => (None, String::new()),
+        };
         Ok(Worked {
             duration,
             transcript,
+            word_timing,
             diarization,
             waveform,
         })

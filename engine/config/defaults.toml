@@ -181,6 +181,19 @@ dir = "/models/engine/gender/ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee"
 # Python task's DEFAULT_MAX_CLIP_SECONDS by default.
 max_clip_seconds = 20.0
 
+[models.align]
+# Word re-timing by wav2vec2 CTC forced alignment (docs/design/v080_alignment_flag_plan.md): off
+# unless a job lists the transcript's language in AsrOptions.align_languages (the admin setting
+# engine.forced_alignment_languages) and that language's set is verified below; Whisper's own word
+# times stand otherwise. The model runs where Whisper runs. Longest chunk of audio one pass sees,
+# seconds (1 to 20): a longer segment is cut between words, which bounds how far a word can move.
+max_chunk_seconds = 10.0
+
+[models.align.en]
+# <models root>/align-en/<revision>, where `ot-engine models pull --set align-en` puts
+# facebook/wav2vec2-base-960h (Apache-2.0) as pinned in engine/models/manifest.toml.
+dir = "/models/engine/align-en/22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
+
 [models.whisper-large-v3-turbo]
 # "lazy" until S7 shows both families fit pinned beside the Python worker's reservation. On CUDA
 # the native backend is a model of the card's registry like every other: "pinned" loads at start

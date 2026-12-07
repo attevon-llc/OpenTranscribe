@@ -1,15 +1,17 @@
-//! A Hugging Face `Wav2Vec2ForSequenceClassification` snapshot to the runtime's layout.
+//! A Hugging Face `Wav2Vec2ForSequenceClassification` or `Wav2Vec2ForCTC` snapshot to the
+//! runtime's layout.
 //!
 //! Reads `config.json` (`Wav2Vec2Config`, transformers 5.10.4), `preprocessor_config.json`
-//! (`Wav2Vec2FeatureExtractor`: `do_normalize`, `sampling_rate`) and the safetensors weights,
-//! and produces the tensors of [`crate::layout::w2v`]: convolution weights tap-major
+//! (`Wav2Vec2FeatureExtractor`: `do_normalize`, `sampling_rate`), for a CTC model `vocab.json`
+//! (`Wav2Vec2CTCTokenizer`'s token → id map), and the safetensors weights, and produces the
+//! tensors of [`crate::layout::w2v`]: convolution weights tap-major
 //! ([`ot_whisper::layout::conv_tap_major`], the one copy of that permutation), the positional
 //! convolution's weight norm folded into a plain weight, Q/K/V fused as for BERT.
 //!
-//! Only the configuration the gender model has is accepted (group norm on the first
-//! convolution, no convolution bias, post-LN layers, exact GELU, no weighted layer sum, no
-//! adapter, single-label classification); anything else is refused by name rather than run
-//! wrongly.
+//! Only the configuration the gender model and `facebook/wav2vec2-base-960h` have is accepted
+//! (group norm on the first convolution, no convolution bias, post-LN layers, exact GELU, no
+//! weighted layer sum, no adapter, single-label classification or CTC); anything else is refused
+//! by name rather than run wrongly.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -48,7 +50,15 @@ struct W2vConfig {
     conv_bias: bool,
     num_conv_pos_embeddings: usize,
     num_conv_pos_embedding_groups: usize,
-    classifier_proj_size: usize,
+    /// The classifier's projector width; a CTC model has none.
+    #[serde(default)]
+    classifier_proj_size: Option<usize>,
+    /// The vocabulary size of a CTC model's `lm_head`.
+    #[serde(default)]
+    vocab_size: Option<usize>,
+    /// The CTC blank (`Wav2Vec2ForCTC` passes `blank=self.config.pad_token_id`).
+    #[serde(default)]
+    pad_token_id: Option<u32>,
     #[serde(default)]
     id2label: BTreeMap<String, String>,
     #[serde(default)]
@@ -85,20 +95,35 @@ pub(super) struct Converted {
     pub(super) tensors: Vec<Tensor>,
 }
 
+/// The two task heads this exporter reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Task {
+    /// `Wav2Vec2ForSequenceClassification`: `projector` and `classifier`.
+    Classify,
+    /// `Wav2Vec2ForCTC`: `lm_head`.
+    Ctc,
+}
+
 impl W2vConfig {
+    /// The task of the snapshot's architecture.
+    fn task(&self) -> Result<Task, ExportError> {
+        let has = |name: &str| self.architectures.iter().any(|a| a == name);
+        match (
+            has("Wav2Vec2ForSequenceClassification"),
+            has("Wav2Vec2ForCTC"),
+        ) {
+            (true, false) => Ok(Task::Classify),
+            (false, true) => Ok(Task::Ctc),
+            _ => Err(ExportError::Unsupported(format!(
+                "architectures {:?} (one of Wav2Vec2ForSequenceClassification, Wav2Vec2ForCTC)",
+                self.architectures
+            ))),
+        }
+    }
+
     /// Refuses every configuration the reference and the device path do not implement.
     fn check(&self) -> Result<(), ExportError> {
         let unsupported = |what: String| Err(ExportError::Unsupported(what));
-        if !self
-            .architectures
-            .iter()
-            .any(|a| a == "Wav2Vec2ForSequenceClassification")
-        {
-            return unsupported(format!(
-                "architectures {:?} (Wav2Vec2ForSequenceClassification only)",
-                self.architectures
-            ));
-        }
         if self.feat_extract_norm != "group" || self.conv_bias || self.do_stable_layer_norm {
             return unsupported(format!(
                 "feat_extract_norm `{}`, conv_bias {}, do_stable_layer_norm {} (group, false, false only)",
@@ -161,6 +186,7 @@ impl W2vConfig {
 /// Converts the snapshot in `dir`.
 pub(super) fn export(dir: &Path) -> Result<Converted, ExportError> {
     let config: W2vConfig = read_json(&dir.join("config.json"))?;
+    let task = config.task()?;
     config.check()?;
     let pre: Preprocessor = read_json(&dir.join("preprocessor_config.json"))?;
     let audio = config.audio(&pre)?;
@@ -177,11 +203,16 @@ pub(super) fn export(dir: &Path) -> Result<Converted, ExportError> {
     };
     dims.validate(Family::Wav2vec2)
         .map_err(ExportError::Invalid)?;
-    let head = Head::MeanClassify {
-        proj: config.classifier_proj_size,
-        labels: labels_of(&config.id2label)?,
-        // `SpeakerAttributeService._run_inference`: `softmax(logits, dim=1)`.
-        activation: Activation::Softmax,
+    let head = match task {
+        Task::Classify => Head::MeanClassify {
+            proj: config.classifier_proj_size.ok_or_else(|| {
+                ExportError::Invalid("a classifier without classifier_proj_size".into())
+            })?,
+            labels: labels_of(&config.id2label)?,
+            // `SpeakerAttributeService._run_inference`: `softmax(logits, dim=1)`.
+            activation: Activation::Softmax,
+        },
+        Task::Ctc => ctc_head(dir, &config)?,
     };
     if !dir.join("model.safetensors").is_file()
         && !dir.join("model.safetensors.index.json").is_file()
@@ -195,12 +226,19 @@ pub(super) fn export(dir: &Path) -> Result<Converted, ExportError> {
     )?;
     let mut tensors = front_tensors(&audio, &weights)?;
     tensors.extend(layer_tensors(&dims, &weights)?);
-    for (dst, src) in [
-        (layout::HEAD_POOL_W, "projector.weight"),
-        (layout::HEAD_POOL_B, "projector.bias"),
-        (layout::HEAD_CLS_W, "classifier.weight"),
-        (layout::HEAD_CLS_B, "classifier.bias"),
-    ] {
+    let head_tensors: &[(&str, &str)] = match task {
+        Task::Classify => &[
+            (layout::HEAD_POOL_W, "projector.weight"),
+            (layout::HEAD_POOL_B, "projector.bias"),
+            (layout::HEAD_CLS_W, "classifier.weight"),
+            (layout::HEAD_CLS_B, "classifier.bias"),
+        ],
+        Task::Ctc => &[
+            (layout::HEAD_CLS_W, "lm_head.weight"),
+            (layout::HEAD_CLS_B, "lm_head.bias"),
+        ],
+    };
+    for &(dst, src) in head_tensors {
         let (shape, values) = weights.f32_full(src)?;
         tensors.push((dst.to_string(), shape, values));
     }
@@ -211,6 +249,41 @@ pub(super) fn export(dir: &Path) -> Result<Converted, ExportError> {
         head,
         tensors,
     })
+}
+
+/// A CTC model's head: `vocab.json` (token → id) inverted into id order, checked against
+/// `vocab_size`, and the blank `pad_token_id`.
+fn ctc_head(dir: &Path, config: &W2vConfig) -> Result<Head, ExportError> {
+    let ids: BTreeMap<String, u32> = read_json(&dir.join("vocab.json"))?;
+    let size = config
+        .vocab_size
+        .ok_or_else(|| ExportError::Invalid("a CTC model without vocab_size".into()))?;
+    let mut vocab = vec![None; size];
+    for (token, id) in ids {
+        let slot = usize::try_from(id)
+            .ok()
+            .and_then(|i| vocab.get_mut(i))
+            .ok_or_else(|| {
+                ExportError::Invalid(format!("vocab.json: `{token}` has id {id} >= {size}"))
+            })?;
+        if slot.replace(token.clone()).is_some() {
+            return Err(ExportError::Invalid(format!(
+                "vocab.json: id {id} is given twice (`{token}`)"
+            )));
+        }
+    }
+    let vocab = vocab
+        .into_iter()
+        .enumerate()
+        .map(|(i, t)| t.ok_or_else(|| ExportError::Invalid(format!("vocab.json: no token {i}"))))
+        .collect::<Result<Vec<_>, _>>()?;
+    let blank = config
+        .pad_token_id
+        .ok_or_else(|| ExportError::Invalid("a CTC model without pad_token_id".into()))?;
+    let head = Head::Ctc { vocab, blank };
+    head.validate(config.hidden_size)
+        .map_err(ExportError::Invalid)?;
+    Ok(head)
 }
 
 fn front_tensors(audio: &AudioDims, w: &HfWeights) -> Result<Vec<Tensor>, ExportError> {

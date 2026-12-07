@@ -10,6 +10,10 @@
 //! OT_ENCODER_W2V_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/gender \
 //!     cargo test --locked -p ot-encoder --features kernels --test device_wav2vec2 -- --ignored --nocapture
 //! ```
+//!
+//! The CTC model of the English alignment set (`facebook/wav2vec2-base-960h`, `wav2vec2_refs.py
+//! real-ctc`) has its own test here, set by `OT_ENCODER_W2V_CTC_DIR`: the device's frame logits
+//! against the host reference on the same FP16 weights and against `transformers`.
 
 use std::path::PathBuf;
 
@@ -38,7 +42,9 @@ struct RealInputs {
 fn scores(output: &Output) -> TestResult<(&[f32], &[f32])> {
     match output {
         Output::Scores { logits, scores, .. } => Ok((logits, scores)),
-        Output::Embeddings { .. } | Output::Tokens { .. } => Err("not a classifier".into()),
+        Output::Embeddings { .. } | Output::Tokens { .. } | Output::Frames { .. } => {
+            Err("not a classifier".into())
+        }
     }
 }
 
@@ -110,6 +116,94 @@ fn device_gender_model_matches_the_host_reference_and_pytorch() -> TestResult {
         vs_host.max_abs <= PROB_ABS,
         "device vs host {}",
         vs_host.max_abs
+    );
+    Ok(())
+}
+
+/// Frame logits of the device against the host reference on the same FP16 weights and against
+/// `transformers` (relative L2). Measured 2026-12-06 on GPU 1 (RTX 3080 Ti): 7.95e-3 against
+/// both, max |Δ| 0.70 on logits of tens: FP16 activations through twelve layers, the device path's
+/// contract (FP16 storage, FP32 accumulation), not a fault of the head. The bound is that times
+/// one-and-a-half; the greedy path below is what the aligner feels (2 of 747 frames differ).
+const CTC_REL_L2: f64 = 1.2e-2;
+/// Frames whose best column differs from `transformers`' (the CTC greedy path), at most.
+const CTC_ARGMAX_MISMATCH: f64 = 0.01;
+
+fn argmax_rows(logits: &[f32], width: usize) -> Vec<usize> {
+    logits
+        .chunks_exact(width)
+        .map(|row| {
+            row.iter()
+                .enumerate()
+                .fold(
+                    (0, f32::NEG_INFINITY),
+                    |b, (i, &v)| if v > b.1 { (i, v) } else { b },
+                )
+                .0
+        })
+        .collect()
+}
+
+#[test]
+#[ignore = "needs a GPU, --features kernels and OT_ENCODER_W2V_CTC_DIR (wav2vec2_refs.py real-ctc)"]
+fn device_ctc_model_matches_the_host_reference_and_pytorch() -> TestResult {
+    let dir = PathBuf::from(
+        std::env::var_os("OT_ENCODER_W2V_CTC_DIR").ok_or("set OT_ENCODER_W2V_CTC_DIR")?,
+    );
+    let inputs: RealInputs =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
+    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    let clips = (0..inputs.clips.len())
+        .map(|i| Ok(oracle.f32(&format!("c{i}.samples"))?.1))
+        .collect::<TestResult<Vec<_>>>()?;
+    let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
+    let batch = AudioBatch::new(&refs);
+    let options = ExportOptions {
+        dtype: WeightDtype::F16,
+        // The set as `ot-engine models pull --set align-en` lays it out, not a Hub cache.
+        repository: Some("facebook/wav2vec2-base-960h".into()),
+        revision: Some("22aad52d435eb6dbaf354bdad9b0da84ce7d6156".into()),
+        license: "Apache-2.0".into(),
+    };
+    let exported = export_encoder(&inputs.snapshot, &options)?;
+    let device = DeviceWav2vec2::new(NnRuntime::open(0, cudakit::Options::default())?, &exported)?;
+    device.run(&batch)?;
+    let started = std::time::Instant::now();
+    let on_device = device.run(&batch)?;
+    eprintln!(
+        "device: {} clips of 5 s in {:.4} s warm",
+        batch.rows(),
+        started.elapsed().as_secs_f64()
+    );
+    let host = HostWav2vec2::new(&exported)?.run(&batch)?;
+    let (Output::Frames { vocab, logits: dev }, Output::Frames { logits: hst, .. }) =
+        (&on_device, &host)
+    else {
+        return Err("a CTC model must return frame logits".into());
+    };
+    let vs_host = compare_f32(dev, hst)?;
+    let mut want = Vec::new();
+    for i in 0..clips.len() {
+        want.extend(oracle.f32(&format!("c{i}.logits"))?.1);
+    }
+    let vs_torch = compare_f32(dev, &want)?;
+    let (ours, theirs) = (argmax_rows(dev, *vocab), argmax_rows(&want, *vocab));
+    let mismatch = ours.iter().zip(&theirs).filter(|(a, b)| a != b).count() as f64
+        / theirs.len().max(1) as f64;
+    eprintln!(
+        "device vs host rel_l2 {:.3e}; vs torch rel_l2 {:.3e}, max_abs {:.3e}; argmax mismatch {:.4}",
+        vs_host.rel_l2, vs_torch.rel_l2, vs_torch.max_abs, mismatch
+    );
+    assert_eq!(ours.len(), theirs.len());
+    assert!(vs_host.rel_l2 <= CTC_REL_L2, "vs host {}", vs_host.rel_l2);
+    assert!(
+        vs_torch.rel_l2 <= CTC_REL_L2,
+        "vs torch {}",
+        vs_torch.rel_l2
+    );
+    assert!(
+        mismatch <= CTC_ARGMAX_MISMATCH,
+        "argmax mismatch {mismatch}"
     );
     Ok(())
 }

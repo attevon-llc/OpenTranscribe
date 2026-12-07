@@ -76,7 +76,7 @@ pub const fn progress_stage(stage: StageName) -> pb::ProgressStage {
     match stage {
         StageName::Queue | StageName::Fetch => pb::ProgressStage::Fetch,
         StageName::Decode | StageName::Vad => pb::ProgressStage::Decode,
-        StageName::Asr => pb::ProgressStage::Transcribe,
+        StageName::Asr | StageName::Align => pb::ProgressStage::Transcribe,
         StageName::Diarization | StageName::Embed => pb::ProgressStage::Diarize,
         StageName::Assemble | StageName::Redact => pb::ProgressStage::Assemble,
     }

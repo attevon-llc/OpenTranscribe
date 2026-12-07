@@ -103,6 +103,16 @@ pub struct Accepted {
     opts: AsrOptions,
     want: Want,
     first: First,
+    /// `AsrOptions.align_languages`: the languages whose words are re-timed when served.
+    align_languages: Vec<String>,
+}
+
+impl Accepted {
+    /// The languages the request lists for forced alignment.
+    #[must_use]
+    pub fn align_languages(&self) -> &[String] {
+        &self.align_languages
+    }
 }
 
 /// What recognition produced.
@@ -208,7 +218,12 @@ impl Recogniser {
         let Ask { opts, want } = route::ask(req)?;
         let parakeet: Vec<&ModelDescriptor> = self.parakeet_descriptors().collect();
         let first = family::first(&want, self.descriptor(), &parakeet)?;
-        Ok(Accepted { opts, want, first })
+        Ok(Accepted {
+            opts,
+            want,
+            first,
+            align_languages: req.align_languages.clone(),
+        })
     }
 
     /// Recognises a finished recording. Records the `vad` and `asr` stage times on the job.
@@ -224,7 +239,9 @@ impl Recogniser {
         pcm: Arc<dyn JobPcm>,
         job: Accepted,
     ) -> Result<Transcript, EngineError> {
-        let Accepted { opts, want, first } = job;
+        let Accepted {
+            opts, want, first, ..
+        } = job;
         let started = Instant::now();
         let (frames, windows) = self.plan(ctx, &pcm, &opts).await?;
         ctx.meter

@@ -103,9 +103,17 @@ class TaskRecoveryPostTranscriptionMixin:
             # 3. Summarization
             if incomplete.missing_summary:
                 try:
+                    from app.models.media import MediaFile
+                    from app.services.summary_template_resolution import template_for_redispatch
                     from app.tasks.summarization import summarize_transcript_task
 
-                    result = summarize_transcript_task.delay(file_uuid=file_uuid)
+                    media_file = db.get(MediaFile, incomplete.media_file_id)
+                    result = summarize_transcript_task.delay(
+                        file_uuid=file_uuid,
+                        prompt_uuid=(
+                            template_for_redispatch(db, media_file) if media_file else None
+                        ),
+                    )
                     stats["summaries_dispatched"] += 1
                     stats["total_tasks_dispatched"] += 1
                     logger.info(

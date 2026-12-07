@@ -1,0 +1,34 @@
+{
+  "summary": {
+    "zeta_notes": "z",
+    "action_items": [],
+    "bluf": "",
+    "alpha_topics": [
+      "a",
+      "b"
+    ],
+    "brief_summary": "S",
+    "metadata": {
+      "envelope_filled": [
+        "action_items"
+      ]
+    }
+  },
+  "sections": [
+    [
+      "brief_summary",
+      "Summary",
+      true
+    ],
+    [
+      "zeta_notes",
+      "Zeta Notes",
+      false
+    ],
+    [
+      "alpha_topics",
+      "Alpha Topics",
+      false
+    ]
+  ]
+}

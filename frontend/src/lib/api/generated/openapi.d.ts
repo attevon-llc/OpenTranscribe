@@ -23620,6 +23620,11 @@ export interface components {
             summary_data: {
                 [key: string]: unknown;
             };
+            /**
+             * Summary Schema Version
+             * @description 1: the model's JSON as written; 2: a curated note template's envelope (the six known keys are always present). The template that made the summary is summary_data.metadata.template.
+             */
+            summary_schema_version?: number | null;
         };
         /** SummaryTaskRequest */
         SummaryTaskRequest: {

@@ -1,0 +1,25 @@
+{
+  "summary": {
+    "bluf": "b",
+    "agenda": {
+      "opening": "welcome",
+      "items": [
+        "one",
+        "two"
+      ]
+    },
+    "mood": null
+  },
+  "sections": [
+    [
+      "bluf",
+      "BLUF",
+      true
+    ],
+    [
+      "agenda",
+      "Agenda",
+      false
+    ]
+  ]
+}

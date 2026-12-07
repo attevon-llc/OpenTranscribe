@@ -325,6 +325,7 @@ def get_file_summary(
             media_file=media_file,
             bypass=ctx.bypass,
         ),
+        summary_schema_version=media_file.summary_schema_version,
     )
 
 

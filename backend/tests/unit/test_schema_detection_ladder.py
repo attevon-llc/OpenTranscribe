@@ -550,6 +550,10 @@ _MODERN_CHAIN: list[Step] = [
             ("setting", "transcription.hf_access_token_encrypted"),
         },
     ),
+    step(
+        "v493_add_summary_prompt_template_fields",
+        markers={("constraint", "ck_summary_prompt_text_sha256")},
+    ),
 ]
 
 
@@ -650,8 +654,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 85
-    assert len(pinned) == 129
+    assert len(_MODERN_CHAIN) == 86
+    assert len(pinned) == 130
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -766,8 +770,9 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_row", detect_sql("v483_drop_speaker_count_inputs")),
         ("has_constraint", "ck_media_file_asr_task", None, False),  # v484
         ("has_column", "file_pipeline_timing", "cpu_transcribe_worker_cold"),  # v486
-        # v486's row half, the last probe
+        # v486's row half
         ("has_setting", "transcription.hf_access_token_encrypted"),
+        ("has_constraint", "ck_summary_prompt_text_sha256", None, False),  # v493, the last probe
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

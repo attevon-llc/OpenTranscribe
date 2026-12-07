@@ -1,0 +1,35 @@
+{
+  "summary": {
+    "Questions": [
+      {
+        "question": "Why now?",
+        "answers": [
+          {
+            "speaker": "A",
+            "answer": "Budget"
+          }
+        ]
+      }
+    ],
+    "bluf": "Panel on budget.",
+    "panel_theme": "Finance",
+    "metadata": {}
+  },
+  "sections": [
+    [
+      "bluf",
+      "BLUF",
+      true
+    ],
+    [
+      "Questions",
+      "Questions",
+      false
+    ],
+    [
+      "panel_theme",
+      "Panel Theme",
+      false
+    ]
+  ]
+}

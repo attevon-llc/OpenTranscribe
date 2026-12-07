@@ -132,6 +132,7 @@ tasks should stay thin and call in here.
   `MeetingDoc` model, timings, row construction, the media-less `MediaFile`/`Speaker`/segment writer, and the
   SRT/WebVTT/SBV/JSON parsers. The eval-corpus injector (`app/scripts/corpus_injection`) writes through it too.
   `enrich_and_dispatch(media=False)` is the fan-out for such a file (no speaker attributes or clustering).
+- **Note templates (#562)** — a note template IS a `SummaryPrompt`; envelope (`summary_envelope.py`), template stamp, `template_for_redispatch` (an AST test fails on a dispatch that states no template), access rule: `notes/note-templates.md`.
 - **Redaction** — `redaction/` (**own CLAUDE.md**). **Watch sources** — `watch_sources/`
   (**own CLAUDE.md**).
 - **Media in/out** — `media_download_service.py` (yt-dlp), `media_mirror_*.py`, `protected_media_providers.py`

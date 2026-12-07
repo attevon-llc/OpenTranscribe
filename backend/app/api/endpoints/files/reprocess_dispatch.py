@@ -92,9 +92,17 @@ def _dispatch_speaker_llm(file_uuid: str, file_id: int | None, user_id: int | No
 
 
 def _dispatch_summarization(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+    from app.db.session_utils import session_scope
+    from app.models.media import MediaFile
+    from app.services.summary_template_resolution import template_for_redispatch
+    from app.services.uuid_helpers import get_by_uuid_optional
     from app.tasks.summarization import summarize_transcript_task
 
-    summarize_transcript_task.delay(file_uuid=file_uuid)
+    # Reprocess has already cleared the summary; the provenance still names its template.
+    with session_scope() as db:
+        media_file = get_by_uuid_optional(db, MediaFile, file_uuid)
+        prompt_uuid = template_for_redispatch(db, media_file) if media_file else None
+    summarize_transcript_task.delay(file_uuid=file_uuid, prompt_uuid=prompt_uuid)
 
 
 def _dispatch_topic_extraction(file_uuid: str, file_id: int | None, user_id: int | None) -> None:

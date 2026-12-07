@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v480's live sessions, v481's model licence acceptances, v482's playback profile, v483's removal of the speaker-count inputs, v484's recorded ASR task and v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v480's live sessions, v481's model licence acceptances, v482's playback profile, v483's removal of the speaker-count inputs, v484's recorded ASR task, v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token, and v493's note-template columns.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -51,6 +51,7 @@ class DataSafetyFacts:
     has_speaker_count_inputs: bool
     has_media_file_asr_task: bool
     has_removed_feature_leftovers: bool
+    has_summary_prompt_template_fields: bool
 
 
 def _has_speaker_count_inputs(cat: Catalog, tables: list[str]) -> bool:
@@ -145,6 +146,9 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # leaves nothing to key on, so the arm needs their ABSENCE (the v379 shape). The settings
         # row is read only where system_settings exists, as v434's rows are.
         has_removed_feature_leftovers=_has_removed_feature_leftovers(cat, tables),
+        # v493: note-template columns on summary_prompt (#562). Keyed on the CHECK the revision
+        # creates last.
+        has_summary_prompt_template_fields=cat.has_constraint("ck_summary_prompt_text_sha256"),
     )
 
 
@@ -246,7 +250,13 @@ def matches_v486(f: SchemaFacts) -> bool:
     return matches_v484(f) and not f.data_safety.has_removed_feature_leftovers
 
 
+def matches_v493(f: SchemaFacts) -> bool:
+    """v486 plus the note-template columns on ``summary_prompt``."""
+    return matches_v486(f) and f.data_safety.has_summary_prompt_template_fields
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v493, "v493_add_summary_prompt_template_fields"),
     (matches_v486, "v486_drop_removed_feature_leftovers"),
     (matches_v484, "v484_add_media_file_asr_task"),
     (matches_v483, "v483_drop_speaker_count_inputs"),

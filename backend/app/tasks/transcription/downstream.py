@@ -109,28 +109,13 @@ def _get_collection_prompt_uuid(file_id: int) -> str | None:
     """Look up the default summary prompt UUID from the file's first collection (by added_at)."""
     try:
         from app.db.session_utils import session_scope
-        from app.models.collection import Collection
-        from app.models.collection import CollectionMember
-        from app.models.prompt import SummaryPrompt
+        from app.services.summary_prompt_queries import collection_default_prompt_uuid
 
         with session_scope() as db:
-            result = (
-                db.query(SummaryPrompt.uuid)
-                .join(Collection, Collection.default_summary_prompt_id == SummaryPrompt.id)
-                .join(CollectionMember, CollectionMember.collection_id == Collection.id)
-                .filter(
-                    CollectionMember.media_file_id == file_id,
-                    SummaryPrompt.is_active,
-                )
-                .order_by(CollectionMember.added_at.asc())
-                .first()
-            )
-
-            if result:
-                logger.info(f"File {file_id} using collection default prompt: {result[0]}")
-                return str(result[0])
-
-        return None
+            prompt_uuid = collection_default_prompt_uuid(db, file_id)
+        if prompt_uuid:
+            logger.info(f"File {file_id} using collection default prompt: {prompt_uuid}")
+        return prompt_uuid
     except SQLAlchemyError:
         # A lookup outage is not "no collection prompt": that would summarize with the wrong prompt.
         logger.exception("Failed to get collection prompt for file %s", file_id)

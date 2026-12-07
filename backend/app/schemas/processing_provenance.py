@@ -65,6 +65,9 @@ class ProvenanceEntry(BaseModel):
     #: Transcription: why the engine ran this model family (the engine path only).
     routing: RoutingReason | None = None
     dims: int | None = Field(default=None, ge=1, le=8192)
+    #: Summary step: the note template (``summary_prompt.uuid``) that made it. Read back when a
+    #: summary is dispatched again after its own record was cleared (reprocess).
+    template_uuid: str | None = Field(default=None, min_length=36, max_length=36)
     completed_at: datetime | None = None
 
     @field_validator("provider", "model", "engine", "execution")

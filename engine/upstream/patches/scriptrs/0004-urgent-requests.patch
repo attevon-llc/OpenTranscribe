@@ -1,0 +1,430 @@
+From a2a1548bf20c84b4f56ad040eed61d487605fa43 Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Tue, 8 Dec 2026 07:30:57 -0500
+Subject: [PATCH] Let a scheduler serve urgent requests ahead of its backlog
+
+The scheduler prepares and starts windows oldest request first. That is the
+right order for a batch of files, but an interactive request (a live caption's
+re-decode, a few seconds of audio) submitted beside a long-form backlog waits
+for every window of every older request: on an RTX A6000, a 5 s window that
+takes 30 ms alone came back after up to 2 s behind one 600 s request.
+
+`TranscriptionScheduler::submit_urgent` queues a request that jumps the
+backlog:
+
+- its windows are prepared before any other request's (urgent requests keep
+  their own arrival order) and go into their bucket without waiting for room;
+- the model thread starts urgent windows at the next encoder batch, alone and
+  without waiting for company or for `batch_wait`;
+- while an urgent window waits for a decoder row or decodes, no other window
+  starts, so the urgent window's decode steps are not delayed by encoder
+  batches of the backlog. Windows already decoding go on.
+
+An urgent request therefore waits at most for the encoder batch on the device.
+With no urgent request queued, every choice is the one the scheduler made
+before: the bucket order is the same (oldest window first) and a bucket starts
+as many windows as before.
+
+Host tests: the bucket choice with and without urgent windows, and the order
+urgent requests queue in.
+---
+ CHANGELOG.md     |   7 ++
+ src/scheduler.rs | 258 +++++++++++++++++++++++++++++++++++++++++------
+ 2 files changed, 234 insertions(+), 31 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 069c72e..38abd50 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -26,6 +26,13 @@ one version.
+   `dev-tools/nemo/export_native.py --only tdt-ctc-110m`; no Hub repository publishes them,
+   so `ModelManager::ensure_native` reports an error for this deployment.
+ 
++- `TranscriptionScheduler::submit_urgent` queues a request ahead of every request that
++  was not queued urgent: its windows are prepared first, start at the next encoder batch
++  on their own, and no other window starts while they wait for a row or decode. An
++  interactive request beside a long-form backlog then waits for the encoder batch on the
++  device instead of for the backlog's windows, which the scheduler otherwise serves
++  oldest first. With no urgent request queued nothing changes.
++
+ ### Changed
+ 
+ - `ParakeetVersion` has a new variant, `TdtCtc110m`, so a `match` over it needs an arm.
+diff --git a/src/scheduler.rs b/src/scheduler.rs
+index 26d19cb..a4a4592 100644
+--- a/src/scheduler.rs
++++ b/src/scheduler.rs
+@@ -474,7 +474,23 @@ impl TranscriptionScheduler {
+         &self,
+         audio: impl Into<Arc<[f32]>>,
+     ) -> Result<PendingTranscription, TranscriptionError> {
+-        self.queue(audio.into(), true)
++        self.queue(audio.into(), true, false)
++    }
++
++    /// Queues `audio` as [`Self::submit`] does, ahead of every request that was
++    /// not queued urgent
++    ///
++    /// Its windows are prepared before any other request's, start at the next
++    /// encoder batch (on their own, without waiting for company or for older
++    /// windows), and while they decode no other window starts. An interactive
++    /// request beside a long-form backlog then waits for the encoder batch on the
++    /// device, not for the backlog. Urgent requests run in the order they came.
++    /// With no urgent request queued the scheduler runs exactly as before
++    pub fn submit_urgent(
++        &self,
++        audio: impl Into<Arc<[f32]>>,
++    ) -> Result<PendingTranscription, TranscriptionError> {
++        self.queue(audio.into(), true, true)
+     }
+ 
+     /// Queues `audio` as [`Self::submit`] does, but returns
+@@ -491,18 +507,20 @@ impl TranscriptionScheduler {
+         if self.handle.shared.full(&self.handle.shared.lock()) {
+             return Err(TranscriptionError::SchedulerFull);
+         }
+-        self.queue(audio.into(), false)
++        self.queue(audio.into(), false, false)
+     }
+ 
+     fn queue(
+         &self,
+         audio: Arc<[f32]>,
+         wait_for_room: bool,
++        urgent: bool,
+     ) -> Result<PendingTranscription, TranscriptionError> {
+         let shared = &self.handle.shared;
+         let (plan, windows) = shared.planners.with(|planner| planner.plan(&audio))?;
+         let request = Arc::new(Request {
+             id: shared.next_request.fetch_add(1, Ordering::Relaxed),
++            urgent,
+             progress: Mutex::new(Progress {
+                 raws: (0..windows.len()).map(|_| None).collect(),
+                 remaining: windows.len(),
+@@ -543,7 +561,12 @@ impl TranscriptionScheduler {
+         }
+ 
+         state.live.insert(request.id, Arc::clone(&request));
+-        state.pending.push_back(request);
++        let at = if urgent {
++            urgent_lead(&state.pending, |r| r.urgent)
++        } else {
++            state.pending.len()
++        };
++        state.pending.insert(at, request);
+         drop(state);
+         // workers waiting for room in a bucket share this condvar, so one wakeup
+         // could land on a worker that cannot take the request
+@@ -609,6 +632,8 @@ impl Drop for PendingTranscription {
+ /// One submitted request and its windows' progress
+ struct Request {
+     id: u64,
++    /// Queued with [`TranscriptionScheduler::submit_urgent`]
++    urgent: bool,
+     audio: Arc<[f32]>,
+     windows: Vec<WindowSpan>,
+     /// The next window to prepare; advanced only under the scheduler's state lock
+@@ -851,7 +876,13 @@ fn next_window(shared: &Shared) -> Option<(Arc<Request>, usize)> {
+             }
+             let index = request.next_window.fetch_add(1, Ordering::Relaxed);
+             if index + 1 < request.windows.len() {
+-                state.pending.push_front(Arc::clone(&request));
++                // back where it was: behind the urgent requests that came meanwhile
++                let at = if request.urgent {
++                    0
++                } else {
++                    urgent_lead(&state.pending, |r| r.urgent)
++                };
++                state.pending.insert(at, Arc::clone(&request));
+             }
+             return Some((request, index));
+         }
+@@ -862,7 +893,8 @@ fn next_window(shared: &Shared) -> Option<(Arc<Request>, usize)> {
+     }
+ }
+ 
+-/// Puts a prepared window in its bucket, waiting while the bucket is full
++/// Puts a prepared window in its bucket, waiting while the bucket is full; an
++/// urgent window goes in at once, behind the urgent windows already there
+ fn queue_ready(shared: &Shared, request: Arc<Request>, index: usize, chunk: PreparedChunk) {
+     let bucket = (shared.buckets.0)(chunk.frames());
+     let mut state = shared.lock();
+@@ -871,7 +903,7 @@ fn queue_ready(shared: &Shared, request: Arc<Request>, index: usize, chunk: Prep
+             return;
+         }
+         let waiting = state.buckets.get(&bucket).map_or(0, VecDeque::len);
+-        if waiting < shared.config.bucket_capacity {
++        if request.urgent || waiting < shared.config.bucket_capacity {
+             break;
+         }
+         state = shared
+@@ -879,12 +911,21 @@ fn queue_ready(shared: &Shared, request: Arc<Request>, index: usize, chunk: Prep
+             .wait(state)
+             .unwrap_or_else(PoisonError::into_inner);
+     }
+-    state.buckets.entry(bucket).or_default().push_back(Ready {
+-        request,
+-        index,
+-        chunk,
+-        since: Instant::now(),
+-    });
++    let queue = state.buckets.entry(bucket).or_default();
++    let at = if request.urgent {
++        urgent_lead(queue, |ready| ready.request.urgent)
++    } else {
++        queue.len()
++    };
++    queue.insert(
++        at,
++        Ready {
++            request,
++            index,
++            chunk,
++            since: Instant::now(),
++        },
++    );
+     drop(state);
+     shared.model.notify_one();
+ }
+@@ -922,11 +963,10 @@ impl ModelLoop<'_> {
+                 return None;
+             }
+             let active = self.batcher.active_rows();
+-            if let Some(bucket) = self.choose(&mut state, active) {
++            if let Some((bucket, take)) = self.choose(&mut state, active) {
+                 let Some(queue) = state.buckets.get_mut(&bucket) else {
+                     continue;
+                 };
+-                let take = queue.len().min(bucket.batch);
+                 let windows: Vec<Ready> = queue.drain(..take).collect();
+                 if queue.is_empty() {
+                     state.buckets.remove(&bucket);
+@@ -946,11 +986,8 @@ impl ModelLoop<'_> {
+         }
+     }
+ 
+-    /// The bucket to start next: of those whose next batch fits the free rows and
+-    /// is full, or may run part-full because the decoder is idle or its oldest
+-    /// window has waited [`SchedulerConfig::batch_wait`], the one whose oldest
+-    /// window has waited longest
+-    fn choose(&self, state: &mut State, active: usize) -> Option<Bucket> {
++    /// The bucket to start next and how many of its windows; see [`pick`]
++    fn choose(&self, state: &mut State, active: usize) -> Option<(Bucket, usize)> {
+         let free = self.batcher.free_rows();
+         let now = Instant::now();
+         let mut dropped = false;
+@@ -965,19 +1002,21 @@ impl ModelLoop<'_> {
+             // the dropped windows made room for workers waiting on a full bucket
+             self.shared.prepare.notify_all();
+         }
+-        state
+-            .buckets
+-            .iter()
+-            .filter_map(|(bucket, queue)| {
+-                let oldest = queue.front()?.since;
+-                let take = queue.len().min(bucket.batch);
+-                let ready = take == bucket.batch
+-                    || active == 0
+-                    || now.duration_since(oldest) >= self.shared.config.batch_wait;
+-                (take <= free && ready).then_some((oldest, *bucket))
++        let waiting = state.buckets.iter().filter_map(|(bucket, queue)| {
++            Some(Waiting {
++                bucket: *bucket,
++                len: queue.len(),
++                urgent: urgent_lead(queue, |ready| ready.request.urgent),
++                oldest: queue.front()?.since,
+             })
+-            .min()
+-            .map(|(_, bucket)| bucket)
++        });
++        let urgent_decoding = self.rows.values().any(|(request, _)| request.urgent);
++        let rows = Rows {
++            free,
++            active,
++            urgent_decoding,
++        };
++        pick(waiting, rows, now, self.shared.config.batch_wait)
+     }
+ 
+     fn admit(&mut self, bucket: Bucket, windows: Vec<Ready>) {
+@@ -1049,6 +1088,68 @@ impl ModelLoop<'_> {
+     }
+ }
+ 
++/// How many of `queue`'s first items are urgent; urgent items are kept at the
++/// front, in the order they came
++fn urgent_lead<T>(queue: &VecDeque<T>, urgent: impl Fn(&T) -> bool) -> usize {
++    queue.iter().take_while(|item| urgent(item)).count()
++}
++
++/// What [`pick`] weighs of one bucket's queue
++#[derive(Debug, Clone, Copy)]
++struct Waiting {
++    bucket: Bucket,
++    len: usize,
++    /// Urgent windows at the front of the queue
++    urgent: usize,
++    /// When the window at the front was prepared
++    oldest: Instant,
++}
++
++/// The decoder's rows, as [`pick`] weighs them
++#[derive(Debug, Clone, Copy)]
++struct Rows {
++    free: usize,
++    active: usize,
++    /// A window of an urgent request is decoding
++    urgent_decoding: bool,
++}
++
++/// The bucket to start next and how many of its windows
++///
++/// Urgent windows first: a bucket with urgent windows at its front starts them
++/// alone, at once, in as many rows as are free, and while any urgent window waits
++/// or decodes no other window starts. Otherwise, of the buckets whose next batch
++/// fits the free rows and is full, or may run part-full because the decoder is
++/// idle or its oldest window has waited `batch_wait`, the one whose oldest window
++/// has waited longest. With no urgent window this is the order the scheduler had
++/// before urgent requests existed
++fn pick(
++    waiting: impl IntoIterator<Item = Waiting>,
++    rows: Rows,
++    now: Instant,
++    batch_wait: Duration,
++) -> Option<(Bucket, usize)> {
++    let waiting: Vec<Waiting> = waiting.into_iter().collect();
++    let urgent_first = rows.urgent_decoding || waiting.iter().any(|w| w.urgent > 0);
++    waiting
++        .into_iter()
++        .filter_map(|w| {
++            let (take, ready) = if w.urgent > 0 {
++                let take = w.urgent.min(w.bucket.batch).min(rows.free);
++                (take, take > 0)
++            } else {
++                let take = w.len.min(w.bucket.batch);
++                let ready = take == w.bucket.batch
++                    || rows.active == 0
++                    || now.duration_since(w.oldest) >= batch_wait;
++                (take, !urgent_first && take <= rows.free && ready)
++            };
++            ready.then_some(((w.urgent == 0, w.oldest, w.bucket), take))
++        })
++        .min_by_key(|(key, _)| *key)
++        .map(|((_, _, bucket), take)| (bucket, take))
++}
++
+ /// Fails each of `requests` with the one `error` they shared
+ fn fail_each(
+     shared: &Shared,
+@@ -1077,6 +1178,7 @@ mod tests {
+         };
+         Request {
+             id: 0,
++            urgent: false,
+             audio: Arc::from(vec![0.0f32]),
+             windows: vec![span; windows],
+             next_window: AtomicUsize::new(0),
+@@ -1105,6 +1207,100 @@ mod tests {
+         config.validate().expect("any budget is valid");
+     }
+ 
++    const WAIT: Duration = Duration::from_millis(5);
++
++    fn bucket(mel_frames: usize, batch: usize) -> Bucket {
++        Bucket { mel_frames, batch }
++    }
++
++    fn waiting(bucket: Bucket, len: usize, urgent: usize, oldest: Instant) -> Waiting {
++        Waiting {
++            bucket,
++            len,
++            urgent,
++            oldest,
++        }
++    }
++
++    fn rows(free: usize, active: usize, urgent_decoding: bool) -> Rows {
++        Rows {
++            free,
++            active,
++            urgent_decoding,
++        }
++    }
++
++    #[test]
++    fn with_no_urgent_window_the_longest_waiting_ready_bucket_starts_whole() {
++        let now = Instant::now();
++        let long = bucket(3000, 6);
++        let short = bucket(500, 16);
++        let chosen = pick(
++            [
++                waiting(long, 9, 0, now - Duration::from_millis(40)),
++                waiting(short, 2, 0, now - Duration::from_millis(20)),
++            ],
++            rows(64, 4, false),
++            now,
++            WAIT,
++        );
++        assert_eq!(chosen, Some((long, 6)));
++        // a part-full batch waits for company while the decoder is busy
++        let fresh = pick([waiting(short, 2, 0, now)], rows(64, 4, false), now, WAIT);
++        assert_eq!(fresh, None);
++    }
++
++    #[test]
++    fn an_urgent_window_starts_alone_ahead_of_older_full_batches() {
++        let now = Instant::now();
++        let long = bucket(3000, 6);
++        let short = bucket(500, 16);
++        let chosen = pick(
++            [
++                waiting(long, 20, 0, now - Duration::from_secs(2)),
++                // one urgent window, just prepared, ahead of two older ones
++                waiting(short, 3, 1, now),
++            ],
++            rows(64, 8, false),
++            now,
++            WAIT,
++        );
++        assert_eq!(chosen, Some((short, 1)));
++    }
++
++    #[test]
++    fn nothing_else_starts_while_an_urgent_window_waits_for_a_row_or_decodes() {
++        let now = Instant::now();
++        let long = bucket(3000, 6);
++        let short = bucket(500, 16);
++        let old = now - Duration::from_secs(1);
++        // every row busy: the urgent window waits for one, and the batch behind it too
++        let full = pick(
++            [waiting(long, 6, 0, old), waiting(short, 1, 1, now)],
++            rows(0, 64, false),
++            now,
++            WAIT,
++        );
++        assert_eq!(full, None);
++        // an urgent window decoding: the next batch waits until it is done
++        let decoding = pick([waiting(long, 6, 0, old)], rows(32, 1, true), now, WAIT);
++        assert_eq!(decoding, None);
++        let after = pick([waiting(long, 6, 0, old)], rows(32, 1, false), now, WAIT);
++        assert_eq!(after, Some((long, 6)));
++    }
++
++    #[test]
++    fn urgent_items_queue_in_order_ahead_of_the_rest() {
++        let mut queue: VecDeque<(u32, bool)> = VecDeque::from([(1, false), (2, false)]);
++        for item in [(3, true), (4, true)] {
++            let at = urgent_lead(&queue, |i| i.1);
++            queue.insert(at, item);
++        }
++        let order: Vec<u32> = queue.iter().map(|i| i.0).collect();
++        assert_eq!(order, [3, 4, 1, 2]);
++        assert_eq!(urgent_lead(&queue, |i| i.1), 2);
++    }
++
+     #[test]
+     fn a_waited_error_leaves_the_request_ended() {
+         let request = request(3);
+-- 
+2.43.0
+

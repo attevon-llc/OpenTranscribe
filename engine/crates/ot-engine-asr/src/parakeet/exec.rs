@@ -7,12 +7,15 @@
 //!    finish, and while a live session is open batch has only `live_open_slices_in_flight`
 //!    (scaled by the live control loop's share, never below one). The runner asks
 //!    [`Slots::admits`] before it takes an item, so it never blocks on a batch slot while a
-//!    live window waits behind it: scriptrs serves its requests oldest first, and the only way
-//!    to put a live window ahead of batch work is to keep batch slices out of it;
+//!    live window waits behind it, and fewer batch slices in scriptrs leave fewer batch windows
+//!    decoding beside a live window;
 //! 2. take the model from the registry (loading it if it is not resident) and lease the
 //!    workspace for the unit;
 //! 3. read the slice's range from the spool into its own `Arc<[f32]>` and submit it to
-//!    scriptrs' scheduler, which batches its 30 s windows with every other slice's;
+//!    scriptrs' scheduler, which batches its 30 s windows with every other slice's. scriptrs
+//!    serves requests oldest first, so a live window is submitted urgent (patch U17): it waits
+//!    for the encoder batch on the device, not for the windows of a batch slice queued before
+//!    it, and no batch window starts while it decodes;
 //! 4. hand the pending result to a waiter, which blocks in `PendingTranscription::wait`,
 //!    builds the words, applies the calibration once and sends the window result.
 //!
@@ -341,6 +344,8 @@ impl Executor {
             .ok_or_else(|| AsrError::Backend("a slice with no span".into()))?;
         let handle = self.acquire(started - queued)?;
         let audio = read_slice(slice, span)?;
+        // A live window jumps the batch slices already in scriptrs (step 3 of the module docs).
+        let urgent = slice.job.class == Class::Live;
         let pending = self
             .registry
             .run_unit(&handle, 1, |model, _workspace| {
@@ -350,7 +355,7 @@ impl Executor {
                     .ok_or_else(|| UnitError::Failed("the model is not a Parakeet".to_owned()))?;
                 loaded
                     .scheduler
-                    .submit(Arc::clone(&audio))
+                    .submit(Arc::clone(&audio), urgent)
                     .map_err(|e| match e {
                         SliceError::Oom(_) => UnitError::OutOfMemory,
                         SliceError::Failed(m) => UnitError::Failed(m),

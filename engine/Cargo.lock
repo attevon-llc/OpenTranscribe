@@ -3324,6 +3324,7 @@ version = "0.8.0"
 dependencies = [
  "hound",
  "ndarray",
+ "ot-cpu",
  "ot-engine-audio",
  "ot-engine-vad",
  "prost",

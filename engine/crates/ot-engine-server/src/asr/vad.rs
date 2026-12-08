@@ -1,6 +1,7 @@
 //! The speech probabilities Whisper's planner windows a recording by: a Silero scan of the
-//! job's PCM on the blocking pool, from a small pool of loaded models (a model is built once and
-//! reused across jobs, its state reset between recordings).
+//! job's PCM, driven from the blocking pool with its encoder passes on the engine's CPU pool
+//! (`ot_engine_vad::silero`, "Threads"), from a small pool of loaded models (a model is built once
+//! and reused across jobs, its state reset between recordings).
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -161,12 +162,14 @@ impl Drop for LeasedVad {
 pub struct SileroFile {
     /// The `.onnx` file (checked against its pinned sha256 at every load).
     pub model: std::path::PathBuf,
+    /// The pool each scan's encoder passes run on (the engine's one CPU pool).
+    pub compute: Arc<ot_cpu::Compute>,
 }
 
 impl VadSource for SileroFile {
     fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
-        Ok(Box::new(ot_engine_vad::silero::SileroV6::load(
-            &self.model,
-        )?))
+        Ok(Box::new(
+            ot_engine_vad::silero::SileroV6::load(&self.model)?.on_pool(Arc::clone(&self.compute)),
+        ))
     }
 }

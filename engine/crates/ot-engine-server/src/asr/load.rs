@@ -117,11 +117,18 @@ mod real {
         }
     }
 
-    fn vad(cfg: &EngineConfig) -> Result<VadPool, String> {
-        let source = SileroFile {
+    /// Silero from `[vad]`, scanning on the engine's one CPU pool: its threads carry the `[cpu]`
+    /// profile's niceness, so a scan takes the profile's priority and shares the budget.
+    pub(crate) fn vad_source(cfg: &EngineConfig, pool: &Arc<Compute>) -> SileroFile {
+        SileroFile {
             model: PathBuf::from(&cfg.vad.model),
-        };
-        VadPool::new(Box::new(source), VAD_IDLE).map_err(|e| format!("vad.model: {e}"))
+            compute: Arc::clone(pool),
+        }
+    }
+
+    fn vad(cfg: &EngineConfig, pool: &Arc<Compute>) -> Result<VadPool, String> {
+        VadPool::new(Box::new(vad_source(cfg, pool)), VAD_IDLE)
+            .map_err(|e| format!("vad.model: {e}"))
     }
 
     /// The DevicePcm arena of the CUDA lane: `gpu.pcm_arena_mb` of 30 s PCM pages, or none (the
@@ -170,7 +177,7 @@ mod real {
             width: width("lane.width", m.native.lane.width)?,
             steps_per_check: width("steps_per_check", m.native.steps_per_check)?,
         };
-        let vad = vad(cfg)?;
+        let vad = vad(cfg, ctx.cpu_pool)?;
         let (device, card) = device(ctx, card)?;
         let budget = Budget {
             observer: Arc::new(EngineObserver::new(
@@ -224,7 +231,7 @@ mod tests {
     use ot_cpu::Compute;
     use ot_engine_asr::whisper::native::NativeDevice;
 
-    use super::real::{cpu_device, pcm_arena};
+    use super::real::{cpu_device, pcm_arena, vad_source};
 
     #[test]
     fn the_cuda_lane_gets_an_arena_of_the_configured_size_and_the_host_lane_none()
@@ -248,6 +255,20 @@ mod tests {
             "device = \"cpu\" serves the CPU backend on the engine's pool, not the host reference \
              or a pool of its own"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn the_vad_scans_on_the_engines_pool() -> Result<(), Box<dyn std::error::Error>> {
+        let pool = Arc::new(Compute::new(2)?);
+        let empty = tempfile::NamedTempFile::new()?.into_temp_path();
+        let cfg = ot_engine_config::check_file(&empty)?.config;
+        let source = vad_source(&cfg, &pool);
+        assert!(
+            Arc::ptr_eq(&source.compute, &pool),
+            "the VAD encodes on the engine's pool, not on a thread or pool of its own"
+        );
+        assert_eq!(source.model, std::path::PathBuf::from(&cfg.vad.model));
         Ok(())
     }
 

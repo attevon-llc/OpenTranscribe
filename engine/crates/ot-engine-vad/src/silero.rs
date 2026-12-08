@@ -7,8 +7,19 @@
 //! that exposes it would extend the patch list under `engine/upstream/` for a 700-line module, so
 //! the arithmetic is ported and the rest is replaced: the weights are read from the model's own ONNX
 //! protobuf with `prost`, which the workspace already pins, the matrix products go through `ndarray`, the encoder runs on
-//! the calling thread (a blocking pool already runs one scan per core), and the recurrence is the
-//! plain loop the compiler vectorises for the target.
+//! the engine's CPU pool when it is given one ([`SileroV6::on_pool`], else on the calling thread),
+//! and the recurrence is the plain loop the compiler vectorises for the target.
+//!
+//! **Threads.** Everything before the LSTM sees one window, so a push's passes of
+//! [`WINDOWS_PER_PASS`] windows are encoded in parallel on the pool, and the calling thread runs
+//! the recurrence over each pass as soon as it and every earlier pass are ready
+//! (`ot_cpu::Compute::produce_in_order`): the sequential recurrence overlaps the encoding of the
+//! passes after it. The pool's threads run at the `[cpu]` profile's niceness, so the scan takes
+//! the profile's priority and shares the budget with the engine's other CPU models instead of
+//! competing with them from a thread of its own. A window's encoder output does not depend on
+//! which windows share its products (`matrixmultiply`'s sgemm sums each element over the depth in
+//! blocks fixed by the depth alone, `ot_cpu::gemm`), so the probabilities are the same bits on
+//! any pool as on the calling thread.
 //!
 //! **Architecture.** Silero v6 is one STFT, four stride-1/2 convolutions with ReLU, one LSTM cell
 //! (128 units) and a one-channel head with a sigmoid. A window is the 64 samples of the previous
@@ -26,9 +37,11 @@
 //! the probabilities, and with them the speech regions, against v0.7.0.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use ndarray::linalg::general_mat_mul;
 use ndarray::{ArrayView2, ArrayViewMut2};
+use ot_cpu::Compute;
 use prost::Message;
 use sha2::{Digest, Sha256};
 
@@ -79,6 +92,8 @@ pub struct SileroV6 {
     context: [f32; CONTEXT],
     windows: Vec<f32>,
     probs: Vec<f32>,
+    /// The pool the passes are encoded on; `None` encodes on the calling thread.
+    compute: Option<Arc<Compute>>,
 }
 
 struct Weights {
@@ -184,7 +199,16 @@ impl SileroV6 {
             context: [0.0; CONTEXT],
             windows: Vec::new(),
             probs: Vec::new(),
+            compute: None,
         })
+    }
+
+    /// Encodes each push's passes on `compute`'s pool (the engine's one CPU pool) while the
+    /// calling thread runs the recurrence; the probabilities are unchanged (module docs).
+    #[must_use]
+    pub fn on_pool(mut self, compute: Arc<Compute>) -> Self {
+        self.compute = Some(compute);
+        self
     }
 }
 
@@ -441,14 +465,22 @@ impl Conv {
     }
 }
 
-impl SileroV6 {
+/// The recurrent state, and the probability per window it gives.
+struct Recurrence<'a> {
+    weights: &'a Weights,
+    h: &'a mut [f32],
+    c: &'a mut [f32],
+    probs: &'a mut Vec<f32>,
+}
+
+impl Recurrence<'_> {
     /// Runs the recurrence over one pass of input gates, pushing a probability per window.
-    fn recur(&mut self, gates: &mut [f32]) {
+    fn run(&mut self, gates: &mut [f32]) {
         for gates in gates.as_chunks_mut::<GATES>().0 {
             let logit = lstm_step(
                 gates,
-                &mut self.h,
-                &mut self.c,
+                self.h,
+                self.c,
                 &self.weights.recurrent_tiles,
                 &self.weights.head,
             );
@@ -563,16 +595,42 @@ impl VadModel for SileroV6 {
         }
         self.probs.clear();
         self.probs.reserve(pcm.len() / FRAME);
-        for pass in pcm.chunks(WINDOWS_PER_PASS * FRAME) {
-            self.windows.clear();
-            for frame in pass.chunks_exact(FRAME) {
-                self.windows.extend_from_slice(&self.context);
-                self.windows.extend_from_slice(frame);
-                self.context.copy_from_slice(&frame[FRAME - CONTEXT..]);
-            }
-            let mut gates = vec![0.0; (pass.len() / FRAME) * GATES];
-            self.weights.input_gates(&self.windows, &mut gates)?;
-            self.recur(&mut gates);
+        self.windows.clear();
+        for frame in pcm.chunks_exact(FRAME) {
+            self.windows.extend_from_slice(&self.context);
+            self.windows.extend_from_slice(frame);
+            self.context.copy_from_slice(&frame[FRAME - CONTEXT..]);
+        }
+        let Self {
+            weights,
+            h,
+            c,
+            windows,
+            probs,
+            compute,
+            ..
+        } = self;
+        let passes: Vec<&[f32]> = windows.chunks(WINDOWS_PER_PASS * INPUT).collect();
+        let weights = &*weights;
+        let encode = |i: usize| -> Result<Vec<f32>, VadError> {
+            let pass = passes.get(i).copied().unwrap_or_default();
+            let mut gates = vec![0.0; (pass.len() / INPUT) * GATES];
+            weights.input_gates(pass, &mut gates)?;
+            Ok(gates)
+        };
+        let mut recurrence = Recurrence {
+            weights,
+            h,
+            c,
+            probs,
+        };
+        let mut recur = |gates: Result<Vec<f32>, VadError>| {
+            recurrence.run(&mut gates?);
+            Ok::<_, VadError>(())
+        };
+        match compute {
+            Some(pool) => pool.produce_in_order(passes.len(), encode, recur)?,
+            None => (0..passes.len()).try_for_each(|i| recur(encode(i)))?,
         }
         if self.probs.iter().any(|p| !p.is_finite()) {
             return Err(VadError::Runtime(
@@ -712,6 +770,33 @@ mod tests {
             worst <= 1e-6,
             "a block split changed a probability by {worst}"
         );
+    }
+
+    #[test]
+    fn a_pool_gives_the_calling_threads_probabilities_bit_for_bit() {
+        // 700 frames: six passes, the last partial; pushed as 1, 299 and 400 frames, so the
+        // state and the context carry across pushes and passes, on the calling thread and on
+        // pools of 1, 2 and 5 threads.
+        let pcm = signal(700);
+        let parts = [&pcm[..FRAME], &pcm[FRAME..300 * FRAME], &pcm[300 * FRAME..]];
+        let scan = |mut m: SileroV6| -> Vec<u32> {
+            parts
+                .iter()
+                .flat_map(|part| m.push(part).unwrap().to_vec())
+                .map(f32::to_bits)
+                .collect()
+        };
+        let alone = scan(model());
+        assert_eq!(alone.len(), 700);
+        for threads in [1, 2, 5] {
+            let pooled = scan(model().on_pool(Arc::new(Compute::new(threads).unwrap())));
+            let differing = pooled.iter().zip(&alone).filter(|(a, b)| a != b).count();
+            assert_eq!(pooled.len(), alone.len());
+            assert_eq!(
+                differing, 0,
+                "{threads} threads change {differing} probabilities"
+            );
+        }
     }
 
     #[test]

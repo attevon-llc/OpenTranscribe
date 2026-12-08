@@ -109,11 +109,7 @@ pub fn export_whisper(
     let generation: hf::HfGeneration =
         snapshot::read_json(&model_dir.join("generation_config.json"))?;
     let dims = config.dims()?;
-    if generation.alignment_heads.is_empty() {
-        return Err(ExportError::Invalid(
-            "generation_config.json lists no alignment_heads".into(),
-        ));
-    }
+    let alignment_heads = hf::alignment_heads(&generation, &dims);
     let source = provenance(model_dir, options)?;
     let weights = snapshot::HfWeights::open(model_dir, &["model.", ""], "encoder.conv1.weight")?;
     let tensors = convert::convert(&dims, &weights)?;
@@ -149,7 +145,7 @@ pub fn export_whisper(
     let manifest = Manifest {
         format: MANIFEST_FORMAT.into(),
         dims,
-        alignment_heads: generation.alignment_heads.clone(),
+        alignment_heads,
         tokens: hf::token_ids(model_dir, &generation)?,
         languages: hf::languages(&generation),
         suppress_tokens: generation.suppress_tokens.clone(),

@@ -114,6 +114,24 @@ struct AddedToken {
     content: String,
 }
 
+/// The cross-attention heads word timing reads: `generation_config.json`'s `alignment_heads` when
+/// it lists some and every one is a head of this decoder, else every head of the decoder's second
+/// half (layers `decoder_layers / 2` up). The fallback is what CTranslate2's Whisper converter
+/// (`ctranslate2/converters/transformers.py`, `WhisperLoader.set_config`) gives a checkpoint
+/// outside OpenAI's own table, so a distilled build times its words on the heads faster-whisper
+/// 1.2.1's build of it uses: distil-medium.en and distil-large-v2 list none, and distil-small.en
+/// lists its teacher's (layers up to 11 of a 4-layer decoder).
+pub(super) fn alignment_heads(generation: &HfGeneration, dims: &Dims) -> Vec<[usize; 2]> {
+    let (layers, heads) = (dims.decoder_layers, dims.decoder_attention_heads);
+    let listed = &generation.alignment_heads;
+    if !listed.is_empty() && listed.iter().all(|[l, h]| *l < layers && *h < heads) {
+        return listed.clone();
+    }
+    (layers / 2..layers)
+        .flat_map(|l| (0..heads).map(move |h| [l, h]))
+        .collect()
+}
+
 /// Language codes without the token brackets: `<|en|>` to `en`.
 pub(super) fn languages(generation: &HfGeneration) -> BTreeMap<String, u32> {
     generation

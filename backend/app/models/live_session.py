@@ -104,7 +104,11 @@ class LiveSession(Base):
     )
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     end_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    #: The multipart archive of the engine: ``upload_id`` and parts (L4-E).
+    #: The engine's archive report. Segments layout: ``{"layout": "segments", total_samples,
+    #: segments, pcm_sha256, holes, complete}`` from ``SessionEnded``, then the assembly adds
+    #: ``object_key``, ``bytes``, ``pcm_sha256``, ``holes_filled``, ``complete`` and
+    #: ``dispatched``. A checkpoint may carry a legacy multipart report (``object_key``,
+    #: ``upload_id``, ``parts``).
     archive: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     checkpoint_seq: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"

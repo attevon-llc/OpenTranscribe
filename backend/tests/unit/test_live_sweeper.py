@@ -13,6 +13,7 @@ import uuid as uuid_pkg
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 import pytest
 from sqlalchemy import delete
@@ -33,6 +34,9 @@ from app.services.live.archive_keys import archive_key
 from app.services.live.draft import DraftSegment
 from app.tasks.live_handoff import PORTS
 
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
 pytestmark = pytest.mark.unit
 
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
@@ -44,13 +48,18 @@ class _Handoff:
 
     def __init__(self) -> None:
         self.dispatched: list[str] = []
+        self.assembled: list[str] = []
 
     def ports(self) -> finalise.Ports:
         def dispatch(file_uuid: str) -> str:
             self.dispatched.append(file_uuid)
             return "task"
 
-        return finalise.Ports(save_draft=PORTS.save_draft, dispatch=dispatch)
+        def assemble(session_uuid: str) -> str:
+            self.assembled.append(session_uuid)
+            return "task"
+
+        return finalise.Ports(save_draft=PORTS.save_draft, dispatch=dispatch, assemble=assemble)
 
 
 @pytest.fixture
@@ -92,6 +101,7 @@ def recovered(monkeypatch):
     monkeypatch.setattr(
         sweeper.archive_recovery, "complete_or_abort", lambda key: holder["archive"]
     )
+    monkeypatch.setattr(sweeper.archive_assembly, "has_segments", lambda file_uuid: False)
     return holder
 
 
@@ -304,6 +314,7 @@ def test_an_archive_is_kept_only_for_a_live_session_or_as_the_file_recording(
     }
     recorded_file = files[recorded.id]
     recorded_file.storage_path = archive_key(str(recorded_file.uuid))
+    _end(revoked, db_session, "ended", reason="revoked")
     db_session.commit()
     erased = uuid_pkg.uuid4()
     asked = [f.uuid for f in files.values()] + [erased]
@@ -312,3 +323,78 @@ def test_an_archive_is_kept_only_for_a_live_session_or_as_the_file_recording(
 
     assert kept == {files[running.id].uuid, recorded_file.uuid}
     assert sq.any_media_file(db_session)
+
+
+def test_an_abandoned_session_with_parts_is_finalised_and_queues_the_assembly(
+    db_session, normal_user, factory, handoff, discarded, monkeypatch
+) -> None:
+    """Red against the old sweeper: it asked for the multipart upload of ``live/.../audio.wav``,
+    found nothing and discarded the file although the engine's segments were in the bucket."""
+    monkeypatch.setattr(sweeper.archive_assembly, "has_segments", lambda file_uuid: True)
+    monkeypatch.setattr(
+        sweeper.archive_recovery,
+        "complete_or_abort",
+        lambda key: pytest.fail("a session with parts has no multipart upload to complete"),
+    )
+    row = _make(db_session, normal_user, "open", silent_for_s=600)
+
+    report = _sweep(factory, handoff, discarded)
+
+    assert (report.abandoned, report.discarded, report.failed) == (1, 0, 0)
+    assert handoff.assembled == [str(row.uuid)] and handoff.dispatched == []
+    db_session.refresh(row)
+    assert row.state == "abandoned"
+    assert row.archive is not None
+    assert row.archive["layout"] == "segments" and row.archive["total_samples"] is None
+    assert discarded.removed == []
+
+
+def test_a_checkpointed_parts_prefix_is_never_used_as_the_legacy_key() -> None:
+    file_uuid = "0b2c9f64-8a5d-4f0e-9a41-6f1b2f3c4d5e"
+    assert sweeper._legacy_key("live-parts/x/", file_uuid) == archive_key(file_uuid)
+    assert sweeper._legacy_key("live/y/audio.wav", file_uuid) == "live/y/audio.wav"
+    assert sweeper._legacy_key(None, file_uuid) == archive_key(file_uuid)
+
+
+def _end(
+    row: LiveSession,
+    db: Session,
+    state: str,
+    *,
+    reason: str = "client_stop",
+    storage_path: str = "",
+) -> MediaFile:
+    media = db.get(MediaFile, row.media_file_id)
+    assert media is not None
+    media.storage_path = storage_path
+    db.execute(
+        update(LiveSession).where(LiveSession.id == row.id).values(state=state, end_reason=reason)
+    )
+    db.commit()
+    return media
+
+
+def test_parts_are_kept_while_an_assembly_is_pending_and_removed_once_it_is_attached(
+    db_session, normal_user
+) -> None:
+    running = _make(db_session, normal_user, "open", 0)
+    pending = _make(db_session, normal_user, "ended", 0)
+    attached = _make(db_session, normal_user, "ended", 0)
+    revoked = _make(db_session, normal_user, "ended", 0)
+    files = {
+        "running": db_session.get(MediaFile, running.media_file_id),
+        "pending": _end(pending, db_session, "ended"),
+        "attached": _end(attached, db_session, "ended"),
+        "revoked": _end(revoked, db_session, "ended", reason="revoked"),
+    }
+    files["attached"].storage_path = archive_key(str(files["attached"].uuid))
+    db_session.commit()
+    asked = [f.uuid for f in files.values()] + [uuid_pkg.uuid4()]
+
+    parts = sq.kept_parts_file_uuids(db_session, asked)
+    assembled = sq.kept_archive_file_uuids(db_session, asked)
+
+    assert parts == {files["running"].uuid, files["pending"].uuid}
+    # The attached recording keeps ``live/``; the object of a pending assembly may exist before
+    # it is attached, so it is kept too.
+    assert assembled == {files["running"].uuid, files["pending"].uuid, files["attached"].uuid}

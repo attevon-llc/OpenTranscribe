@@ -456,7 +456,9 @@ def backup(monkeypatch) -> _Backup:
         return "task"
 
     monkeypatch.setattr(
-        live_endpoint, "PORTS", finalise.Ports(live_endpoint.PORTS.save_draft, dispatch)
+        live_endpoint,
+        "PORTS",
+        finalise.Ports(live_endpoint.PORTS.save_draft, dispatch, live_endpoint.PORTS.assemble),
     )
     return fake
 

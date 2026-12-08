@@ -12,6 +12,7 @@ import uuid as uuid_pkg
 import pytest
 from sqlalchemy import text
 
+from app.services.live import assembly_queries as aq
 from app.services.live import checkpoint_queries as cq
 from app.services.live import session_queries as q
 from app.services.live import sweeper_queries as sq
@@ -149,3 +150,23 @@ def test_the_sweepers_page_is_read_from_the_state_heartbeat_index_without_a_sort
 
     assert "ix_live_session_state_heartbeat" in plan, plan
     assert "Seq Scan" not in plan and "Sort" not in plan, plan
+
+
+def test_the_assembly_target_is_read_through_the_unique_session_uuid_index(db_session, seeded):
+    some = db_session.execute(text("SELECT uuid FROM live_session LIMIT 1")).scalar_one()
+
+    plan = plan_of(db_session, lambda: aq.assembly_target(db_session, some))
+
+    assert "live_session_uuid_key" in plan, plan
+    assert "Seq Scan on live_session" not in plan, plan
+
+
+def test_the_kept_parts_check_reads_the_media_file_uuid_index_and_the_session_unique_index(
+    db_session, seeded
+):
+    asked = [r[0] for r in db_session.execute(text("SELECT uuid FROM media_file LIMIT 50")).all()]
+
+    plan = plan_of(db_session, lambda: sq.kept_parts_file_uuids(db_session, asked))
+
+    assert "Seq Scan on media_file" not in plan, plan
+    assert "Seq Scan on live_session" not in plan, plan

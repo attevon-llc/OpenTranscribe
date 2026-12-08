@@ -58,7 +58,10 @@ def draft(db_session, normal_user):
         asr_model="parakeet",
     )
     finalise.finalise_session(
-        db_session, row, ended, finalise.Ports(PORTS.save_draft, lambda _uuid: "task")
+        db_session,
+        row,
+        ended,
+        finalise.Ports(PORTS.save_draft, lambda _uuid: "task", lambda _uuid: "task"),
     )
     return row
 

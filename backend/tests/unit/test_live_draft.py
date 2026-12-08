@@ -83,3 +83,43 @@ def test_a_relabelled_tail_replaces_the_checkpointed_segments_from_its_first_sta
 def test_no_tail_keeps_every_checkpointed_segment() -> None:
     stored = [DraftSegment("a", 0.0, 1.0, speaker=1)]
     assert merge_tail(stored, []) == stored
+
+
+def test_a_segments_archive_names_no_object_and_carries_the_engines_report() -> None:
+    request = pb.SessionEndedRequest(
+        reason="client_stop",
+        archive_layout=pb.ARCHIVE_LAYOUT_SEGMENTS,
+        object_key="live-parts/f/",
+        archive_complete=False,
+        total_samples=480_000,
+        segments=3,
+        pcm_sha256="ab" * 32,
+        holes=[pb.ArchiveHole(first_sample=160_000, samples=160_000)],
+    )
+    ended = session_end_from_proto(request)
+    assert (ended.object_key, ended.size_bytes, ended.sha256) == ("", 0, "")
+    assert ended.report is not None
+    assert (ended.report.total_samples, ended.report.segments, ended.report.holes) == (
+        480_000,
+        3,
+        ((160_000, 160_000),),
+    )
+    assert ended.report.pcm_sha256 == "ab" * 32 and ended.report.complete is False
+
+
+def test_an_unspecified_layout_is_the_legacy_multipart_archive() -> None:
+    request = pb.SessionEndedRequest(
+        object_key="live/f/audio.wav", bytes=10, sha256="cd", archive_complete=True
+    )
+    ended = session_end_from_proto(request)
+    assert request.archive_layout == pb.ARCHIVE_LAYOUT_UNSPECIFIED
+    assert (ended.object_key, ended.size_bytes, ended.report) == ("live/f/audio.wav", 10, None)
+
+
+def test_a_revoked_session_keeps_no_archive_in_any_layout() -> None:
+    for layout in (pb.ARCHIVE_LAYOUT_SEGMENTS, pb.ARCHIVE_LAYOUT_MULTIPART_WAV):
+        request = pb.SessionEndedRequest(
+            reason="revoked", archive_layout=layout, object_key="x", archive_complete=True
+        )
+        ended = session_end_from_proto(request)
+        assert (ended.object_key, ended.report) == ("", None)

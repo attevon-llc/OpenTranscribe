@@ -263,7 +263,14 @@ def test_the_live_engines_archive_of_an_erased_file_is_destroyed_aborted_and_cou
     held = _file(db, b, b, org.id, held=True)
     bucket = recorded["bucket"]
     mine, theirs = f"live/{live.uuid}/", f"live/{held.uuid}/"
-    bucket.versions = {f"{mine}audio.wav": 2, f"{theirs}audio.wav": 1, "live/other/audio.wav": 1}
+    parts, held_parts = f"live-parts/{live.uuid}/", f"live-parts/{held.uuid}/"
+    bucket.versions = {
+        f"{mine}audio.wav": 2,
+        f"{theirs}audio.wav": 1,
+        f"{parts}000000000000.s16le": 1,
+        f"{held_parts}000000000000.s16le": 1,
+        "live/other/audio.wav": 1,
+    }
     bucket.uploads = [f"{mine}audio.wav", f"{theirs}audio.wav"]
     aborted: list[str] = []
 
@@ -276,16 +283,21 @@ def test_the_live_engines_archive_of_an_erased_file_is_destroyed_aborted_and_cou
     scope = ErasureScope("user", user_id=b.id)
     captured = capture(db, scope)
 
-    assert stores_external._s3_live(scope, captured) == 2
+    assert stores_external._s3_live(scope, captured) == 3  # the assembled object and a part
     assert stores_external._s3_multipart(scope, captured) == 1
     errors: list = []
     destroy_extras.erase_live_archives(captured, errors)
     destroy_extras.abort_multipart(scope, captured, errors)
 
     assert errors == []
-    assert mine in recorded["removed"] and theirs not in recorded["removed"]
+    assert {mine, parts} <= set(recorded["removed"])
+    assert theirs not in recorded["removed"] and held_parts not in recorded["removed"]
     assert aborted == [f"{mine}audio.wav"]
-    assert set(bucket.versions) == {f"{theirs}audio.wav", "live/other/audio.wav"}
+    assert set(bucket.versions) == {
+        f"{theirs}audio.wav",
+        f"{held_parts}000000000000.s16le",
+        "live/other/audio.wav",
+    }
     assert stores_external._s3_live(scope, captured) == 0
     assert stores_external._s3_multipart(scope, captured) == 0
 

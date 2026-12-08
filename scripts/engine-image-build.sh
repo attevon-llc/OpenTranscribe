@@ -8,9 +8,9 @@
 #
 # While a patch is being developed, a local clone can replace a crate's committed patches:
 #
-#     ENGINE_PATCH_SCRIPTRS=/mnt/nvm/repos/scriptrs scripts/engine-image-build.sh
-#     ENGINE_PATCH_SPEAKRS=/mnt/nvm/repos/speakrs  scripts/engine-image-build.sh
-#     ENGINE_PATCH_CUDAKIT=/mnt/nvm/repos/cudakit  scripts/engine-image-build.sh
+#     ENGINE_PATCH_SCRIPTRS=../scriptrs scripts/engine-image-build.sh
+#     ENGINE_PATCH_SPEAKRS=../speakrs  scripts/engine-image-build.sh
+#     ENGINE_PATCH_CUDAKIT=../cudakit  scripts/engine-image-build.sh
 #
 # A variable that is set and non-empty must name a git clone (anything else is an error); it
 # becomes `--build-context <crate>-src=<path>`, and the branch and commit (with `-dirty` for

@@ -13,8 +13,8 @@ name: Engine
 # two crates that own gated code; test_engine_gates_wired.py fails if a leg is dropped. Later
 # lanes add their steps beside these (xtask upstream check --offline, the proto drift check).
 #
-# Patched upstream crates: CI cannot see the local clones under /mnt/nvm/repos/<crate> that the
-# image and local builds patch in (engine/README.md, owner decision 2026-12-05), so every gate
+# Patched upstream crates: CI cannot see the local crate clones that the
+# image and local builds patch in (engine/README.md), so every gate
 # here builds against crates.io. Anything that needs a patched API is exercised in local and wave
 # runs only; this workflow does not pretend otherwise.
 

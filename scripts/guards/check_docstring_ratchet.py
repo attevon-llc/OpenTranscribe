@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ratchet guard: pydocstyle (``D``) findings per file and rule may not grow.
 
-The repo's Python standard is Google-style docstrings (root CLAUDE.md, ``~/.claude/rules/python.md``;
+The repo's Python standard is Google-style docstrings (root CLAUDE.md;
 ``[tool.ruff.lint.pydocstyle] convention = "google"`` in backend/pyproject.toml), but the ruff ``D``
 rules were never selected, so nothing checked it: a public function with no docstring, a summary
 that does not end in a period or a missing ``Args:`` entry all passed. Enabling the rules outright

@@ -7,7 +7,7 @@
 #
 #     scripts/engine-spikes-gate.sh fmt|clippy|test|doc|deny|shear|all
 #
-# Each gate is the one in ~/.claude/rules/rust.md: `cargo fmt --check`, `cargo clippy
+# The gates are the standard Rust ones: `cargo fmt --check`, `cargo clippy
 # --all-targets -D warnings`, `cargo test --locked`, `cargo doc` with warnings (broken links)
 # denied, `cargo deny check`, `cargo shear --locked` (a dependency no source line uses). `clippy`
 # and `test` also build every GPU feature set listed in GPU_FEATURE_SETS: the driver-only CUDA

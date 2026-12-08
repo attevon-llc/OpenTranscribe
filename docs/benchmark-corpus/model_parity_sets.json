@@ -255,6 +255,11 @@
   "schema": "ot-model-parity-sets/v1",
   "sets": [
     {
+      "checkout_globs": [
+        "benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav",
+        "benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.words.json",
+        "benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.rttm"
+      ],
       "derived": {
         "files": 3,
         "sha256": "13db5d432b0d4bc5e304eada2640a608c936fcf9c3ade42826ab8eafc0efe494"
@@ -264,9 +269,6 @@
       "name": "Baseline-3: Karpathy full, AMI ES2004a, AMI IS1009a",
       "rule": "Whole files. Text turns come from reference.words.json (speaker runs) and the AMI reference .txt; the gender oracle windows over the reference RTTM speakers (Karpathy 2 speakers, ES2004a 4, IS1009a 4: ten, plan 5.2 counted nine).",
       "source_globs": [
-        "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav",
-        "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.words.json",
-        "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.rttm",
         "/mnt/nas/datasets/speech/ami/audio/ES2004a.Mix-Headset.wav",
         "/mnt/nas/datasets/speech/ami/audio/IS1009a.Mix-Headset.wav",
         "/mnt/nas/datasets/speech/ami/references/ES2004a.*",
@@ -275,15 +277,15 @@
       ],
       "sources": [
         {
-          "path": "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav",
+          "path": "benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav",
           "sha256": "e3a6deb0992e8fb59b1e93d89e29d72520935820d53858b21bbe7bc527b71e16"
         },
         {
-          "path": "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.words.json",
+          "path": "benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.words.json",
           "sha256": "274b316130c2ba45a76473f31e600a4e3e302e8fb20bda0aeea5f01013b16a1a"
         },
         {
-          "path": "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.rttm",
+          "path": "benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.rttm",
           "sha256": "ab77a43bcd9c26c66eff323c646e2aff9c9b54b8963467d2808f2613ea8cc37f"
         },
         {

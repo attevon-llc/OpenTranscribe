@@ -27,14 +27,16 @@ from pathlib import Path
 if __package__ in (None, ''):  # run as a script: put ``scripts/`` on the path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from bench_parallel.checkout import main_checkout
+
 from parity import karpathy_ref
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_TSV = Path('/mnt/nas/datasets/speech/MANIFEST.tsv')
-DEFAULT_LADDER = Path('/mnt/nvm/repos/transcribe-app/benchmark/test_audio')
-DEFAULT_KARPATHY = Path(
-    '/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU'
-)
+# The git-ignored benchmark/ tree lives in the main checkout, also when run from a worktree.
+BENCHMARK = main_checkout(REPO) / 'benchmark'
+DEFAULT_LADDER = BENCHMARK / 'test_audio'
+DEFAULT_KARPATHY = BENCHMARK / 'diarization-boundary' / 'karpathy' / 'karpathy_kwSVtQ7dziU'
 DEFAULT_OUT = REPO / 'docs' / 'benchmark-corpus'
 _NAMESPACE = uuid.UUID('7a1f5c84-0c3e-4b1d-9a55-6f0b2e9d3a10')
 ICSI_RULE = 'sorted by meeting_id, every 9th starting at index 0 (first 8)'

@@ -15,12 +15,12 @@ r"""O-w2v: the wav2vec2 gender model's and CTC aligner's FP32 oracle (RF-E5, RF-
         --out engine/crates/ot-encoder/tests/fixtures/tiny-wav2vec2
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/encoder_oracle/wav2vec2_refs.py real \\
-        --out /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/gender \\
+        --out <main checkout>/.claude/work/model-parity/encoder-real/gender \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real-wav2vec2/MANIFEST.sha256
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/encoder_oracle/wav2vec2_refs.py real-ctc \\
         --snapshot <models root>/align-en/22aad52d435eb6dbaf354bdad9b0da84ce7d6156 \\
-        --out /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/align-en \\
+        --out <main checkout>/.claude/work/model-parity/encoder-real/align-en \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real-wav2vec2/align-en.sha256
 
 Both run the call the Python backend made before v0.8.0
@@ -68,15 +68,23 @@ import sys
 import wave
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'model_parity'))
+import parity_common as pc
+
 REPO = Path(__file__).resolve().parents[2]
 SAMPLE_WAV = 'backend/tests/fixtures/media/sample_short.wav'
 TINY_CLIPS = ((8000, 16000), (64000, 9600))  # (start sample, samples): 1.0 s and 0.6 s
 SEED = 20261206
-GENDER = Path('/mnt/nvm/repos/transcribe-app/models/huggingface/hub') / (
-    'models--prithivMLmods--Common-Voice-Gender-Detection/snapshots/'
-    'ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee'
+GENDER = (
+    pc.models_dir()
+    / 'huggingface'
+    / 'hub'
+    / (
+        'models--prithivMLmods--Common-Voice-Gender-Detection/snapshots/'
+        'ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee'
+    )
 )
-B3 = Path('/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/inputs/b3')
+B3 = pc.inputs_dir() / 'b3'
 REAL_SPEAKERS = (('karpathy', 'Andrej'), ('ES2004a', 'FEE013'), ('IS1009a', 'FIE088'))
 CLIP_SECONDS, MIN_TURN_SECONDS, RATE = 5.0, 6.0, 16000
 

@@ -12,9 +12,9 @@
 r"""O-gliner: GLiNER-PII's whole forward pass on the texts Presidio hands it, FP32 CPU (RF-E4).
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 \\
-    HF_HOME=/mnt/nvm/repos/transcribe-app/models/huggingface \\
+    HF_HOME=<main checkout>/models/huggingface \\
         backend/venv/bin/python -I scripts/encoder_oracle/gliner_refs.py \\
-        --out /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/gliner-refs \\
+        --out <main checkout>/.claude/work/model-parity/gliner-refs \\
         --manifest engine/crates/ot-engine-text/tests/fixtures/gliner_refs.sha256
 
 ``GLiNER.predict_entities(text, labels, flat_ner=False, threshold=0.30, multi_label=True)`` per
@@ -51,7 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pii_oracle'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'model_parity'))
 import real_refs as rr
 
-INPUTS = Path('/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/inputs')
+INPUTS = rr.pc.inputs_dir()
 OPTIONS = {'flat_ner': False, 'threshold': 0.30, 'multi_label': True}
 
 

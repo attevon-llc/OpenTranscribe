@@ -74,6 +74,12 @@ def inputs_dir() -> Path:
     return work_dir() / 'inputs'
 
 
+def models_dir() -> Path:
+    """The app's model cache (``MODEL_CACHE_DIR``, default ``<main checkout>/models``)."""
+    override = os.environ.get('MODEL_CACHE_DIR')
+    return Path(override) if override else main_checkout() / 'models'
+
+
 def oracle_dir(model: str, input_sha: str) -> Path:
     """Where one oracle's cached output lives; the input sha is the cache key."""
     return work_dir() / 'oracle' / model / input_sha

@@ -45,6 +45,7 @@ from parity_common import (
     dump_json,
     inputs_dir,
     load_json,
+    main_checkout,
     seeded_sample,
     sha256_file,
 )
@@ -55,9 +56,9 @@ NAS_E21 = (
 )
 NAS_AMI = '/mnt/nas/datasets/speech/ami'
 NAS_AMI_ANNOTATIONS = '/mnt/nas/opentranscribe-benchmarks/ami/ami_public_manual_1.6.2'
-KARPATHY = (
-    '/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU'
-)
+# The Karpathy fixture lives in the main checkout's git-ignored benchmark/ tree.
+KARPATHY_REL = 'benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU'
+KARPATHY = main_checkout() / KARPATHY_REL
 NAS_PARITY_DATA = '/mnt/nas/opentranscribe-benchmarks/model-parity'
 AMI_MEETINGS = ('ES2004a', 'IS1009a')
 E21_5_QUANTILES = (0.1, 0.3, 0.5, 0.7, 0.9)
@@ -356,17 +357,26 @@ def manifest_digest(directory: Path, patterns: list[str]) -> dict[str, Any]:
 
 
 def source_entries(entry: dict[str, Any]) -> list[dict[str, str]]:
-    """Sources of a set: absolute paths as listed, repo files as repo-relative paths."""
+    """Sources of a set: main-checkout files and repo files as relative paths, others absolute."""
+    root = main_checkout()
+    checkout = [
+        str(p.relative_to(root))
+        for pattern in entry.get('checkout_globs', [])
+        for p in sorted(root.glob(pattern))
+    ]
     absolute = [p for pattern in entry.get('source_globs', []) for p in sorted(glob.glob(pattern))]
     relative = [
         str(p.relative_to(REPO))
         for pattern in entry.get('repo_globs', [])
         for p in sorted(REPO.glob(pattern))
     ]
-    return [
-        {'path': p, 'sha256': sha256_file(REPO / p if p in relative else Path(p))}
-        for p in [*absolute, *relative]
-    ]
+
+    def where(p: str) -> Path:
+        if p in checkout:
+            return root / p
+        return REPO / p if p in relative else Path(p)
+
+    return [{'path': p, 'sha256': sha256_file(where(p))} for p in [*checkout, *absolute, *relative]]
 
 
 def compute(sets: list[dict[str, Any]], out: Path) -> dict[str, dict[str, Any]]:

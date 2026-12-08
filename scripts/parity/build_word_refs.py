@@ -32,6 +32,8 @@ from typing import Any
 if __package__ in (None, ''):  # run as a script: put ``scripts/`` on the path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from bench_parallel.checkout import main_checkout
+
 from parity import ami_nxt, icsi_nxt, karpathy_ref
 from parity._reuse import REPO_ROOT
 from parity.schema import parse_reference
@@ -39,11 +41,11 @@ from parity.schema import parse_reference
 DATASETS = Path('/mnt/nas/datasets/speech')
 AMI_ANN = Path('/mnt/nas/opentranscribe-benchmarks/ami/ami_public_manual_1.6.2')
 ICSI_ANN = Path('/mnt/nas/opentranscribe-benchmarks/icsi/ICSI_plus_NXT/ICSIplus')
-DEFAULT_OUT = Path('/mnt/nvm/repos/transcribe-app/benchmark/parity_refs')
+# The git-ignored benchmark/ tree lives in the main checkout, also when run from a worktree.
+BENCHMARK = main_checkout(REPO_ROOT) / 'benchmark'
+DEFAULT_OUT = BENCHMARK / 'parity_refs'
 DEFAULT_SHA_MANIFEST = REPO_ROOT / 'docs' / 'benchmark-corpus' / 'parity_refs.sha256'
-KARPATHY_DIR = Path(
-    '/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU'
-)
+KARPATHY_DIR = BENCHMARK / 'diarization-boundary' / 'karpathy' / 'karpathy_kwSVtQ7dziU'
 DEFAULT_KARPATHY_SHA_MANIFEST = (
     REPO_ROOT / 'docs' / 'benchmark-corpus' / 'parity_refs_karpathy.sha256'
 )

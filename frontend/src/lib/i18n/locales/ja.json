@@ -6863,5 +6863,12 @@
   "settings.localModels.error.local_model_already_installed": "このモデルはすでにインストールされています。",
   "settings.localModels.error.no_model_install": "このモデルはインストール中ではありません。",
   "settings.localModels.error.local_model_not_installed": "まずモデルライブラリでこのモデルをインストールしてください。",
+  "settings.localModels.uninstall": "削除",
+  "settings.localModels.uninstallConfirm.title": "{{model}} を削除しますか？",
+  "settings.localModels.uninstallConfirm.message": "エンジンはこのモデルの使用を停止し、モデルフォルダーからそのファイルを削除します。使用するには再度インストールしてください。",
+  "settings.localModels.toast.removed": "{{model}} を削除しました",
+  "settings.localModels.error.local_model_active": "このモデルは現在有効なモデルです。先に別のモデルを選択してください。",
+  "settings.localModels.error.local_model_required": "このモデルはすべてのインストールに含まれるため、削除できません。",
+  "settings.localModels.error.local_model_in_use": "エンジンがこのモデルを使用中です。処理が終わってから再度お試しください。",
   "settings.localModels.error.licence_not_recorded": "ライセンスへの同意を記録できませんでした。しばらくしてからもう一度お試しください。"
 }

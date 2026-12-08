@@ -1539,6 +1539,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/local-models/uninstall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Uninstall Local Model
+         * @description Remove an installed model's files through the engine.
+         *
+         *     Refused for the active model and the default one; the engine refuses a model it is loading or
+         *     running, one every installation provisions, and any removal while an install runs.
+         */
+        post: operations["uninstall_local_model_api_admin_local_models_uninstall_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/locked-accounts": {
         parameters: {
             query?: never;
@@ -18729,6 +18752,24 @@ export interface components {
             status: "pulling" | "converting" | "exporting" | "verifying" | "installed" | "failed" | "cancelled";
         };
         /**
+         * LocalModelUninstallRequest
+         * @description Remove one installed model.
+         */
+        LocalModelUninstallRequest: {
+            /** Model Id */
+            model_id: string;
+        };
+        /**
+         * LocalModelUninstallResponse
+         * @description Whether files of the model were removed.
+         */
+        LocalModelUninstallResponse: {
+            /** Model Id */
+            model_id: string;
+            /** Removed */
+            removed: boolean;
+        };
+        /**
          * LockedAccount
          * @description One entry in the admin locked-accounts listing.
          *
@@ -29148,6 +29189,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LicenceAcceptanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uninstall_local_model_api_admin_local_models_uninstall_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalModelUninstallRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalModelUninstallResponse"];
                 };
             };
             /** @description Validation Error */

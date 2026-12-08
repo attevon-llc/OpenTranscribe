@@ -120,6 +120,16 @@ export async function cancelLocalModelInstall(
   return response.data;
 }
 
+/** Removes an installed model's files through the engine; `removed` is false when none were left. */
+export async function uninstallLocalModel(
+  modelId: string
+): Promise<{ model_id: string; removed: boolean }> {
+  const response = await axiosInstance.post('/admin/local-models/uninstall', {
+    model_id: modelId,
+  });
+  return response.data;
+}
+
 export async function acceptModelLicence(modelId: string, licenceVersion: string): Promise<void> {
   await axiosInstance.post('/admin/local-models/licence-acceptances', {
     model_id: modelId,

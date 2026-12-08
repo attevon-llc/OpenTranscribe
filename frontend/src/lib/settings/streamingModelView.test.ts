@@ -61,6 +61,15 @@ describe('streamingRowView', () => {
     expect(view.status).toBe('installedNotServed');
     expect(view.showRestartHint).toBe(true);
     expect(view.showInstall).toBe(false);
+    expect(view.showUninstall).toBe(true);
+  });
+
+  it('offers no Remove for a model live sessions run on, or one not installed', () => {
+    const accepted = { ...base, licence_accepted: true };
+    expect(streamingRowView({ ...accepted, installed: true, serving: true }).showUninstall).toBe(
+      false
+    );
+    expect(streamingRowView(accepted).showUninstall).toBe(false);
   });
 
   it('shows a failed install by its code', () => {

@@ -7041,5 +7041,12 @@
   "settings.localModels.error.local_model_already_installed": "Este modelo já está instalado.",
   "settings.localModels.error.no_model_install": "Este modelo não está sendo instalado.",
   "settings.localModels.error.local_model_not_installed": "Instale primeiro este modelo na biblioteca de modelos.",
+  "settings.localModels.uninstall": "Remover",
+  "settings.localModels.uninstallConfirm.title": "Remover {{model}}?",
+  "settings.localModels.uninstallConfirm.message": "O motor deixa de usar este modelo e exclui os arquivos dele da pasta de modelos. Instale-o novamente para usá-lo.",
+  "settings.localModels.toast.removed": "{{model}} removido",
+  "settings.localModels.error.local_model_active": "Este modelo é o modelo ativo. Escolha outro modelo primeiro.",
+  "settings.localModels.error.local_model_required": "Este modelo faz parte de toda instalação e não pode ser removido.",
+  "settings.localModels.error.local_model_in_use": "O motor está usando este modelo. Tente novamente quando o trabalho dele terminar.",
   "settings.localModels.error.licence_not_recorded": "Não foi possível registrar a aceitação da licença. Tente novamente em instantes."
 }

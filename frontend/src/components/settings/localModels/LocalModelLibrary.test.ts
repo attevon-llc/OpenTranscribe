@@ -5,6 +5,7 @@ const api = vi.hoisted(() => ({
   getLocalModelCatalog: vi.fn(),
   installLocalModel: vi.fn(),
   cancelLocalModelInstall: vi.fn(),
+  uninstallLocalModel: vi.fn(),
 }));
 const asr = vi.hoisted(() => ({
   setLocalModel: vi.fn(),
@@ -250,6 +251,46 @@ describe('LocalModelLibrary', () => {
       'settings.localModels.restartHint'
     );
     expect(screen.getByTestId('local-model-engine-unreachable')).toBeInTheDocument();
+  });
+});
+
+describe('LocalModelLibrary removal', () => {
+  it('removes an installed model after confirmation, toasts it and re-reads the catalog', async () => {
+    api.uninstallLocalModel.mockResolvedValue({ model_id: 'tiny', removed: true });
+    render(LocalModelLibrary);
+    const row = await screen.findByTestId('local-model-tiny');
+    expect(
+      within(screen.getByTestId('local-model-small')).queryByRole('button', {
+        name: /settings.localModels.uninstall/,
+      })
+    ).toBeNull();
+
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /settings.localModels.uninstall/ })
+    );
+    expect(api.uninstallLocalModel).not.toHaveBeenCalled();
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+    await waitFor(() => expect(api.uninstallLocalModel).toHaveBeenCalledWith('tiny'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(api.getLocalModelCatalog).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a refused removal as the fixed sentence of its code', async () => {
+    api.uninstallLocalModel.mockRejectedValue({
+      response: { data: { detail: { code: 'local_model_in_use', message: 'server text' } } },
+    });
+    render(LocalModelLibrary);
+    const row = await screen.findByTestId('local-model-tiny');
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /settings.localModels.uninstall/ })
+    );
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      'settings.localModels.error.local_model_in_use'
+    );
+    expect(screen.queryByText('server text')).toBeNull();
   });
 });
 

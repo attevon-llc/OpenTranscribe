@@ -6863,5 +6863,12 @@
   "settings.localModels.error.local_model_already_installed": "이 모델은 이미 설치되어 있습니다.",
   "settings.localModels.error.no_model_install": "이 모델은 설치 중이 아닙니다.",
   "settings.localModels.error.local_model_not_installed": "먼저 모델 라이브러리에서 이 모델을 설치하세요.",
+  "settings.localModels.uninstall": "제거",
+  "settings.localModels.uninstallConfirm.title": "{{model}}을(를) 제거할까요?",
+  "settings.localModels.uninstallConfirm.message": "엔진이 이 모델 사용을 중지하고 모델 폴더에서 파일을 삭제합니다. 사용하려면 다시 설치하세요.",
+  "settings.localModels.toast.removed": "{{model}} 제거됨",
+  "settings.localModels.error.local_model_active": "이 모델은 현재 활성 모델입니다. 먼저 다른 모델을 선택하세요.",
+  "settings.localModels.error.local_model_required": "이 모델은 모든 설치에 포함되어 있어 제거할 수 없습니다.",
+  "settings.localModels.error.local_model_in_use": "엔진이 이 모델을 사용 중입니다. 작업이 끝난 뒤 다시 시도하세요.",
   "settings.localModels.error.licence_not_recorded": "라이선스 동의를 기록하지 못했습니다. 잠시 후 다시 시도하세요."
 }

@@ -1,5 +1,5 @@
 <!--
-  LocalModelLibrary.svelte - install and activate local Whisper and Parakeet models (issue #1246),
+  LocalModelLibrary.svelte - install, activate and remove local Whisper and Parakeet models (#1246),
   and the live engine's NVIDIA streaming models, through the engine. Mounted on
   Transcription > Provider by ASRSettings, for administrators only.
 
@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+  import ConfirmationModal from '$components/ConfirmationModal.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import LocalModelRow from './LocalModelRow.svelte';
@@ -18,6 +19,7 @@
     cancelLocalModelInstall,
     getLocalModelCatalog,
     installLocalModel,
+    uninstallLocalModel,
     type LocalModelCatalog,
   } from '$lib/api/localModels';
   import { ASRSettingsApi } from '$lib/api/asrSettings';
@@ -39,6 +41,8 @@
 
   let switching = false;
   let activatedModel = '';
+  /** The model whose removal waits for the administrator's confirmation, or null. */
+  let removing: string | null = null;
 
   let pollTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -112,6 +116,19 @@
     await load(true);
   }
 
+  // The engine stops serving the model, then deletes its files; the row then offers Install again.
+  async function uninstall(modelId: string) {
+    rowErrors = { ...rowErrors, [modelId]: '' };
+    notice = '';
+    try {
+      await uninstallLocalModel(modelId);
+      toastStore.success($t('settings.localModels.toast.removed', { model: nameOf(modelId) }));
+    } catch (err) {
+      rowErrors = { ...rowErrors, [modelId]: sentenceFor(err) };
+    }
+    await load(true);
+  }
+
   // The engine loads the model for each job, so setting it is the whole switch: no restart.
   async function activate(modelId: string) {
     notice = '';
@@ -181,6 +198,7 @@
             on:install={(e) => startInstall(e.detail)}
             on:cancel={(e) => cancelInstall(e.detail)}
             on:activate={(e) => activate(e.detail)}
+            on:uninstall={(e) => (removing = e.detail)}
             on:licenceAccepted={() => load(true)}
           />
         {/each}
@@ -195,6 +213,7 @@
           errors={rowErrors}
           on:install={(e) => startInstall(e.detail)}
           on:cancel={(e) => cancelInstall(e.detail)}
+          on:uninstall={(e) => (removing = e.detail)}
           on:licenceAccepted={() => load(true)}
         />
       {/if}
@@ -207,6 +226,21 @@
     {/if}
   </SettingsCard>
 </div>
+
+<ConfirmationModal
+  isOpen={removing !== null}
+  title={$t('settings.localModels.uninstallConfirm.title', { model: nameOf(removing ?? '') })}
+  message={$t('settings.localModels.uninstallConfirm.message')}
+  confirmText={$t('settings.localModels.uninstall')}
+  variant="danger"
+  on:confirm={() => {
+    const id = removing;
+    removing = null;
+    if (id) void uninstall(id);
+  }}
+  on:cancel={() => (removing = null)}
+  on:close={() => (removing = null)}
+/>
 
 <style>
   .library {

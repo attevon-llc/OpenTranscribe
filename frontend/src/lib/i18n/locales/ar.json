@@ -7308,5 +7308,12 @@
   "settings.localModels.error.local_model_already_installed": "هذا النموذج مثبّت بالفعل.",
   "settings.localModels.error.no_model_install": "هذا النموذج ليس قيد التثبيت.",
   "settings.localModels.error.local_model_not_installed": "ثبّت هذا النموذج أولًا من مكتبة النماذج.",
+  "settings.localModels.uninstall": "إزالة",
+  "settings.localModels.uninstallConfirm.title": "إزالة {{model}}؟",
+  "settings.localModels.uninstallConfirm.message": "يتوقف المحرك عن استخدام هذا النموذج ويحذف ملفاته من مجلد النماذج. ثبّته مجددًا لاستخدامه.",
+  "settings.localModels.toast.removed": "تمت إزالة {{model}}",
+  "settings.localModels.error.local_model_active": "هذا النموذج هو النموذج النشط. اختر نموذجًا آخر أولًا.",
+  "settings.localModels.error.local_model_required": "هذا النموذج جزء من كل تثبيت ولا يمكن إزالته.",
+  "settings.localModels.error.local_model_in_use": "المحرك يستخدم هذا النموذج. أعد المحاولة بعد انتهاء عمله.",
   "settings.localModels.error.licence_not_recorded": "تعذّر تسجيل قبول الترخيص. حاول مرة أخرى بعد قليل."
 }

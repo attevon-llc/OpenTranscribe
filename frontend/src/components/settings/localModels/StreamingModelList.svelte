@@ -27,6 +27,7 @@
     licenceAccepted: void;
     install: string;
     cancel: string;
+    uninstall: string;
   }>();
   let reviewing: LicensedEntry | null = null;
 
@@ -103,6 +104,19 @@
                 {$t('settings.localModels.cancelInstall')}
               </button>
             {/if}
+          </div>
+        {/if}
+        {#if view.showUninstall}
+          <div class="actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              disabled={installing !== null || !engineReachable}
+              aria-label="{$t('settings.localModels.uninstall')} - {entry.display_name}"
+              on:click={() => dispatch('uninstall', entry.id)}
+            >
+              {$t('settings.localModels.uninstall')}
+            </button>
           </div>
         {/if}
         {#if view.showReviewLicence}

@@ -143,6 +143,25 @@ describe('rowView', () => {
     expect(rowView(entry(), null, { engineReachable: false }).installDisabled).toBe(true);
   });
 
+  it('offers Remove on an installed model that is neither the active nor the default one', () => {
+    const view = rowView(entry({ installed: true, served: true }), null);
+    expect(view.showUninstall).toBe(true);
+    expect(view.uninstallDisabled).toBe(false);
+    expect(rowView(entry({ installed: true }), 'large-v3').uninstallDisabled).toBe(true);
+    expect(
+      rowView(entry({ installed: true }), null, { engineReachable: false }).uninstallDisabled
+    ).toBe(true);
+  });
+
+  it('never offers Remove on the active, the default, an uninstalled or an installing model', () => {
+    expect(
+      rowView(entry({ installed: true, served: true, is_active: true }), null).showUninstall
+    ).toBe(false);
+    expect(rowView(entry({ installed: true, is_default: true }), null).showUninstall).toBe(false);
+    expect(rowView(entry(), null).showUninstall).toBe(false);
+    expect(rowView(entry({ installed: true, install: job() }), 'small').showUninstall).toBe(false);
+  });
+
   it('offers Review licence instead of Install while the licence is not accepted', () => {
     const v = rowView(entry({ licence_acceptance_required: true, licence_accepted: false }), null);
     expect(v.showReviewLicence).toBe(true);
@@ -200,6 +219,9 @@ describe('errorKeyFor', () => {
       'licence_not_recorded',
       'gpu_worker_not_found',
       'local_asr_unavailable',
+      'local_model_active',
+      'local_model_required',
+      'local_model_in_use',
     ]) {
       expect(LOCAL_MODEL_ERROR_CODES).toContain(code);
     }

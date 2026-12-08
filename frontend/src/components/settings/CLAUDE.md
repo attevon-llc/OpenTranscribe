@@ -281,11 +281,11 @@ picker and the content router all read it, so a nav entry cannot disagree with t
   chosen by `detail.code`, never server text; keys are literal maps, not built from variables). Install goes
   through the engine (`POST /admin/local-models/install`; the engine pulls with the pinned sha256, converts, exports
   and verifies), and its progress is part of the catalog: while one runs (`catalog.installing`) the catalog is re-read
-  every 3 s (this also covers a reload mid-install). A GPU engine serves an installed Whisper or Parakeet set at
-  once; a row the engine does not serve reads `installedNotServed` and shows the restart hint (a streaming set
-  always does until the engine restarts: live slots are fixed at start); the NVIDIA streaming rows (`StreamingModelList`) install the same way
-  once their licence is accepted. Activation is one `POST /asr-settings/local-model/set`: the engine loads models per job, so there is
-  no restart, no confirmation dialog and no polling; the library says the model is used from the next file.
+  every 3 s (also after a reload). A GPU engine serves an installed Whisper/Parakeet set at once; an unserved row reads
+  `installedNotServed` with the restart hint (a streaming set until the engine restarts: live slots are fixed at start).
+  Streaming rows (`StreamingModelList`) install the same way once their licence is accepted. **Remove**
+  (`POST /admin/local-models/uninstall`, after a `ConfirmationModal`) shows on an installed row neither active nor
+  default, and on a streaming row not yet serving. Activation (`POST /asr-settings/local-model/set`) needs no restart.
   `ASRSettings` refreshes only its model card on `activated` (a page-level `loadData` would unmount the library mid-message).
   The model card shows `localModels/LocalModelReplacedNotice` (admins) when `/local-model/active` returns
   `model_replacement`: the server read a stored or configured model the engine does not serve as the default.

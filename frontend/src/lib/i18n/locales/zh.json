@@ -6863,5 +6863,12 @@
   "settings.localModels.error.local_model_already_installed": "此模型已安装。",
   "settings.localModels.error.no_model_install": "此模型未在安装。",
   "settings.localModels.error.local_model_not_installed": "请先在模型库中安装此模型。",
+  "settings.localModels.uninstall": "移除",
+  "settings.localModels.uninstallConfirm.title": "移除 {{model}}？",
+  "settings.localModels.uninstallConfirm.message": "引擎将停止使用此模型，并从其模型文件夹中删除该模型的文件。如需使用，请重新安装。",
+  "settings.localModels.toast.removed": "已移除 {{model}}",
+  "settings.localModels.error.local_model_active": "此模型是当前使用的模型。请先选择其他模型。",
+  "settings.localModels.error.local_model_required": "此模型属于每个安装的一部分，无法移除。",
+  "settings.localModels.error.local_model_in_use": "引擎正在使用此模型。请在其工作完成后重试。",
   "settings.localModels.error.licence_not_recorded": "无法记录许可证接受。请稍后重试。"
 }

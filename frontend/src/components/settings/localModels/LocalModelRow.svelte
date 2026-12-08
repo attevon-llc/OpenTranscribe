@@ -35,6 +35,7 @@
     install: string;
     cancel: string;
     activate: string;
+    uninstall: string;
     licenceAccepted: void;
   }>();
 
@@ -150,6 +151,17 @@
         on:click={() => dispatch('activate', entry.id)}
       >
         {$t('settings.localModels.activate')}
+      </button>
+    {/if}
+    {#if view.showUninstall}
+      <button
+        type="button"
+        class="btn btn-secondary"
+        disabled={view.uninstallDisabled || switching}
+        aria-label="{$t('settings.localModels.uninstall')} - {entry.display_name}"
+        on:click={() => dispatch('uninstall', entry.id)}
+      >
+        {$t('settings.localModels.uninstall')}
       </button>
     {/if}
   </div>

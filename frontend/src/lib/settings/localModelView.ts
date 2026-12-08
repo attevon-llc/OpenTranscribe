@@ -38,6 +38,9 @@ export const LOCAL_MODEL_ERROR_CODES = [
   'licence_not_recorded',
   'model_not_offered_in_profile',
   'local_model_not_served',
+  'local_model_active',
+  'local_model_required',
+  'local_model_in_use',
 ] as const;
 
 const FALLBACK_CODE = 'install_failed';
@@ -127,8 +130,11 @@ export interface RowView {
   showCancel: boolean;
   showActivate: boolean;
   activateDisabled: boolean;
-  /** Installed since the engine started: it serves the model after a restart. */
+  /** Installed but not served (the engine could not add it): it serves the model after a restart. */
   showRestartHint: boolean;
+  /** An installed model that is neither the active nor the default one can be removed. */
+  showUninstall: boolean;
+  uninstallDisabled: boolean;
   errorKey: string | null;
 }
 
@@ -159,18 +165,21 @@ export function rowView(
 ): RowView {
   const job = entry.install ?? null;
   const inFlight = isInstallActive(job);
+  const askable = installing === null && (options.engineReachable ?? true);
 
   return {
     ...progressOf(entry, job, inFlight),
     inFlight,
     ...licenceGate(entry, inFlight),
     acknowledgeBeforeInstall: entry.restricted,
-    installDisabled: installing !== null || !(options.engineReachable ?? true),
+    installDisabled: !askable,
     showCancel: inFlight,
     // Only a Whisper model can be the active model; Parakeet is chosen by ASR family.
     showActivate: !entry.is_active && entry.family === 'whisper',
     activateDisabled: !entry.served || inFlight,
     showRestartHint: entry.installed && !entry.served && !inFlight,
+    showUninstall: entry.installed && !entry.is_active && !entry.is_default && !inFlight,
+    uninstallDisabled: !askable,
   };
 }
 

@@ -7130,5 +7130,12 @@
   "settings.localModels.error.local_model_already_installed": "Эта модель уже установлена.",
   "settings.localModels.error.no_model_install": "Эта модель не устанавливается.",
   "settings.localModels.error.local_model_not_installed": "Сначала установите эту модель в библиотеке моделей.",
+  "settings.localModels.uninstall": "Удалить",
+  "settings.localModels.uninstallConfirm.title": "Удалить {{model}}?",
+  "settings.localModels.uninstallConfirm.message": "Движок перестаёт использовать эту модель и удаляет её файлы из своей папки моделей. Чтобы использовать её, установите её снова.",
+  "settings.localModels.toast.removed": "{{model}} удалена",
+  "settings.localModels.error.local_model_active": "Эта модель активна. Сначала выберите другую модель.",
+  "settings.localModels.error.local_model_required": "Эта модель входит в любую установку, её нельзя удалить.",
+  "settings.localModels.error.local_model_in_use": "Движок использует эту модель. Повторите попытку, когда работа завершится.",
   "settings.localModels.error.licence_not_recorded": "Не удалось записать принятие лицензии. Повторите попытку чуть позже."
 }

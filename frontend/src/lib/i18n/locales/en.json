@@ -6952,5 +6952,12 @@
   "settings.localModels.error.local_model_already_installed": "This model is already installed.",
   "settings.localModels.error.no_model_install": "This model is not installing.",
   "settings.localModels.error.local_model_not_installed": "Install this model in the model library first.",
+  "settings.localModels.uninstall": "Remove",
+  "settings.localModels.uninstallConfirm.title": "Remove {{model}}?",
+  "settings.localModels.uninstallConfirm.message": "The engine stops using this model and deletes its files from its models folder. Install it again to use it.",
+  "settings.localModels.toast.removed": "{{model}} removed",
+  "settings.localModels.error.local_model_active": "This model is the active model. Choose another model first.",
+  "settings.localModels.error.local_model_required": "This model is part of every installation and cannot be removed.",
+  "settings.localModels.error.local_model_in_use": "The engine is using this model. Try again once its work is done.",
   "settings.localModels.error.licence_not_recorded": "The licence acceptance could not be recorded. Try again shortly."
 }

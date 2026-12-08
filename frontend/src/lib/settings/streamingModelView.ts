@@ -4,7 +4,7 @@
  * The server says whether the licence is accepted, whether the engine has the model installed and
  * the install it runs, and whether the engine serves live sessions on the model (`serving`, null
  * when the engine could not be asked); this only maps those facts to a status, a badge variant
- * and whether the row offers the licence, Install, Cancel or the restart hint.
+ * and whether the row offers the licence, Install, Cancel, Remove or the restart hint.
  */
 import type { StreamingModelEntry } from '$lib/api/localModels';
 import { errorKeyFor, isInstallActive } from '$lib/settings/localModelView';
@@ -30,6 +30,9 @@ export interface StreamingRowView {
   percent: number | null;
   /** Installed since the engine started: it serves the model after a restart. */
   showRestartHint: boolean;
+  /** Installed and not yet serving live sessions: the row offers Remove. A model the engine
+   * serves keeps its files while the engine runs. */
+  showUninstall: boolean;
   errorKey: string | null;
 }
 
@@ -64,6 +67,7 @@ export function streamingRowView(entry: StreamingModelEntry): StreamingRowView {
     showCancel: status === 'installing',
     percent: status === 'installing' && job?.status === 'pulling' ? job.percent ?? null : null,
     showRestartHint: status === 'installedNotServed',
+    showUninstall: status === 'installedNotServed',
     errorKey: job?.status === 'failed' ? errorKeyFor(job.error_code) : null,
   };
 }

@@ -3,7 +3,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockInstance = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('../axios', () => ({ default: mockInstance }));
 
-import { cancelLocalModelInstall, getLocalModelCatalog, installLocalModel } from './localModels';
+import {
+  cancelLocalModelInstall,
+  getLocalModelCatalog,
+  installLocalModel,
+  uninstallLocalModel,
+} from './localModels';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -44,6 +49,15 @@ describe('local model library client', () => {
     mockInstance.post.mockResolvedValue({ data: reply });
     await expect(cancelLocalModelInstall('tiny.en')).resolves.toEqual(reply);
     expect(mockInstance.post).toHaveBeenCalledWith('/admin/local-models/install/cancel', {
+      model_id: 'tiny.en',
+    });
+  });
+
+  it('removes one installed model', async () => {
+    const reply = { model_id: 'tiny.en', removed: true };
+    mockInstance.post.mockResolvedValue({ data: reply });
+    await expect(uninstallLocalModel('tiny.en')).resolves.toEqual(reply);
+    expect(mockInstance.post).toHaveBeenCalledWith('/admin/local-models/uninstall', {
       model_id: 'tiny.en',
     });
   });

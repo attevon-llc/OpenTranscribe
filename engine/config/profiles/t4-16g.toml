@@ -8,3 +8,10 @@ kernel_tier = "sm75"
 vram_budget_mb = { pending = "Wave 6 t4-16g" }
 headroom_mb = { pending = "Wave 6 t4-16g" }
 reserved_external_mb = { pending = "Wave 6 t4-16g" }
+
+[live]
+# PROVISIONAL, not measured on this card: the slot counts are the ones derived in defaults.toml
+# from an RTX 3080 Ti's batch rows, and the project has no a T4 to measure them on. The owner of
+# this card runs `ot-engine-bench live-capacity --profile t4-16g` once and keeps the operator file it
+# writes, which sets `capacity_source = "measured"` with the date and command beside the slots.
+capacity_source = "provisional"

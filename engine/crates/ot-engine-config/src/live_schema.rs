@@ -22,6 +22,8 @@ pub struct LiveConfig {
     pub stream_vram_mb: u64,
     /// Sequence slots of the re-decode engines.
     pub max_redecode_sessions: RedecodeSessions,
+    /// Whether the slot counts were measured on this card or are a derivation.
+    pub capacity_source: CapacitySource,
     /// No audio from the socket for this long ends the session `idle` and frees its slot.
     pub max_session_idle_ms: u64,
     /// Seconds of audio each session's PCM ring holds.
@@ -270,6 +272,27 @@ impl LiveConfig {
         self.max_streams > 0
             || self.max_redecode_sessions.parakeet > 0
             || self.max_redecode_sessions.whisper > 0
+    }
+}
+
+/// Where the live slot counts come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CapacitySource {
+    /// `ot-engine-bench live-capacity` kept them within the latency bounds on this card.
+    Measured,
+    /// A derivation nobody measured on this card.
+    Provisional,
+}
+
+impl CapacitySource {
+    /// The name `/healthz` and the configuration use.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Measured => "measured",
+            Self::Provisional => "provisional",
+        }
     }
 }
 

@@ -8,3 +8,10 @@ kernel_tier = "sm86"
 vram_budget_mb = { pending = "M5 a6000-48g" }
 headroom_mb = { pending = "M5 a6000-48g" }
 reserved_external_mb = { pending = "M5 a6000-48g" }
+
+[live]
+# PROVISIONAL, not measured on this card: the slot counts are the ones derived in defaults.toml
+# from an RTX 3080 Ti's batch rows. This card has more memory and compute, so they are low, not
+# known. Measure them with `ot-engine-bench live-capacity --profile a6000-48g` while the card is
+# idle, then replace this line with `"measured"` and the date, row and command that measured them.
+capacity_source = "provisional"

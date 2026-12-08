@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 use super::prom::Scrape;
+use crate::capacity::trial::lag_key;
 use crate::load::summary::LoadReport;
 use crate::tune::measure::{CELL_SCHEMA, LiveP95, Measurement};
 
@@ -94,6 +95,25 @@ pub fn live_rows(before: &Scrape, after: &Scrape) -> Result<BTreeMap<String, Liv
         .collect()
 }
 
+/// The lag of each type of event at the client, as rows beside the engine's own: the re-decode
+/// engines export no latency histogram, so what a session saw is what `live-capacity` judges them
+/// by (`live.client.<type>_lag_ms`, see `load::lag`).
+fn client_lag_rows(report: &LoadReport) -> impl Iterator<Item = (String, LiveP95)> + '_ {
+    report
+        .live
+        .iter()
+        .flat_map(|l| &l.event_lag_ms)
+        .map(|(kind, h)| {
+            (
+                lag_key(kind),
+                LiveP95 {
+                    p95_ms: h.p95_ms,
+                    n: h.count,
+                },
+            )
+        })
+}
+
 /// What one run left behind.
 #[derive(Debug)]
 pub struct Observed<'a> {
@@ -116,7 +136,8 @@ pub struct Observed<'a> {
 /// A message when the engine restarted during the run, or when no job completed and none ran out
 /// of memory (the harness is wrong, not the candidate: the tuner must stop, not score a zero).
 pub fn measurement(seen: &Observed<'_>) -> Result<Measurement, String> {
-    let live = live_rows(seen.before, seen.after)?;
+    let mut live = live_rows(seen.before, seen.after)?;
+    live.extend(client_lag_rows(seen.report));
     let batch = seen.report.batch.as_ref();
     if let Some(b) = batch.filter(|b| b.completed == 0 && b.failed > 0 && seen.oom_lines == 0) {
         return Err(format!(
@@ -233,6 +254,34 @@ ot_engine_admission_rejections_total{reason=\"queue_full\"} 2\n";
         );
         // The document the tuner parses.
         assert!(Measurement::from_json(&serde_json::to_string(&m).unwrap()).is_ok());
+    }
+
+    #[test]
+    fn what_the_sessions_saw_is_reported_as_client_lag_rows_beside_the_engines_own() {
+        use crate::load::hist::LatencyHist;
+
+        let (before, after) = (Scrape::parse(BEFORE), Scrape::parse(AFTER));
+        let mut r = report(3, 0);
+        let mut hist = LatencyHist::new();
+        for ms in [100, 120, 400] {
+            hist.record(Duration::from_millis(ms));
+        }
+        if let Some(live) = r.live.as_mut() {
+            live.event_lag_ms
+                .insert("partial".to_owned(), hist.summary().unwrap());
+        }
+        let m = measurement(&Observed {
+            report: &r,
+            before: &before,
+            after: &after,
+            vram_peak_bytes: 0,
+            oom_lines: 0,
+        })
+        .unwrap();
+        let partial = m.live["live.client.partial_lag_ms"];
+        assert_eq!(partial.n, 3);
+        assert!(partial.p95_ms >= 390.0, "{}", partial.p95_ms);
+        assert!(m.live.contains_key("live.streaming.chunk_ms"));
     }
 
     #[test]

@@ -20,6 +20,7 @@ pub mod jobs;
 mod live;
 pub mod live_asr;
 mod live_cap;
+pub mod live_capacity;
 mod live_diar;
 pub mod live_stream;
 mod live_voiceprint;

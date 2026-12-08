@@ -582,6 +582,12 @@ stream_vram_mb = 15
 # (T4) still keeps up at these counts; more sessions than this are told `busy`. S6b replaces both
 # per profile.
 max_redecode_sessions = { parakeet = 2, whisper = 1 }
+# Where `max_streams` and `max_redecode_sessions` come from: "measured" when
+# `ot-engine-bench live-capacity` kept them within the latency bounds on this card, "provisional"
+# when they are a derivation nobody measured here. A provisional capacity logs one WARN when the
+# engine starts and shows as `live.capacity_source` in /healthz. Only a measurement sets "measured",
+# and a profile or operator file that does so keeps the measurement's date and command beside it.
+capacity_source = "provisional"
 # No audio from the socket for this long ends the session `idle` and frees its slot.
 max_session_idle_ms = 30000
 # Seconds of audio in each session's PCM ring; a consumer further behind skips the oldest span

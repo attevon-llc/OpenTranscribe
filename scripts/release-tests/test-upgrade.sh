@@ -2809,7 +2809,7 @@ print(d.get("total_results") or len(d.get("results") or d.get("hits") or []))
         as_assert_ge "F-5: hybrid search returns hits after recovery" "$hits" 1
     else
         as_record FAIL "F-5: hybrid search returns hits after recovery" \
-            "the search call did not return parseable JSON (rc=${search_rc}, parsed='${hits}'); first 200 chars of the response: $(printf '%s' "$search_raw" | head -c 200 | tr '\n' ' ')"
+            "the search call did not return parseable JSON (rc=${search_rc}, parsed='${hits}'); first 200 chars of the response: $(search_head=${search_raw:0:200}; printf '%s' "${search_head//$'\n'/ }")"
     fi
     fi
 

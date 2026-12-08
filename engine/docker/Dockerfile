@@ -168,6 +168,18 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # health check.
 # -----------------------------------------------------------------------------
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+
+# OCI annotations for container metadata and compliance: the same block, and the same SPDX
+# identifier, as the other production Dockerfiles (issue #886; the licence label is the only
+# way a scan of the image learns its licence).
+LABEL org.opencontainers.image.title="OpenTranscribe Engine" \
+      org.opencontainers.image.description="Native media, transcription and diarization engine for OpenTranscribe" \
+      org.opencontainers.image.vendor="OpenTranscribe" \
+      org.opencontainers.image.authors="OpenTranscribe" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.source="https://github.com/attevon-llc/OpenTranscribe" \
+      org.opencontainers.image.documentation="https://github.com/attevon-llc/OpenTranscribe/blob/master/README.md"
+
 COPY backend/docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 # ca-certificates: `ot-engine models pull` runs in this image, and reqwest's rustls verifier
 # (rustls-platform-verifier) reads the system roots; with none it refuses to build the client.

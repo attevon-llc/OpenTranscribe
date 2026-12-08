@@ -164,8 +164,57 @@ fn every_metric_of_the_plan_is_registered() {
         "ot_engine_gpu_utilization_ratio",
         "ot_engine_gpu_memory_used_bytes",
         "ot_engine_config_info",
+        "ot_engine_live_tick_seconds",
+        "ot_engine_live_tick_chunks",
+        "ot_engine_live_window_queue_seconds",
+        "ot_engine_live_window_compute_seconds",
+        "ot_engine_live_word_latency_seconds",
+        "ot_engine_live_eou_latency_seconds",
+        "ot_engine_live_speaker_label_seconds",
+        "ot_engine_live_identity_seconds",
+        "ot_engine_live_vad_seconds",
     ] {
         assert!(names.contains(name), "{name} is not registered");
+    }
+}
+
+/// The live latency rows are prefilled for the engines that feed them, and their buckets step by
+/// at most 1.5x between 4 ms and 1 s (plan 6.1 M1): a 150 ms bound is not lost inside 128-256 ms.
+#[test]
+fn live_latency_rows_are_prefilled_with_fine_buckets() {
+    let text = rendered().unwrap();
+    for series in [
+        r#"ot_engine_live_tick_seconds_count{engine="nvidia_streaming",phase="feed"} 0"#,
+        r#"ot_engine_live_tick_seconds_count{engine="nvidia_streaming",phase="process"} 0"#,
+        r#"ot_engine_live_tick_seconds_count{engine="nvidia_streaming",phase="answer"} 0"#,
+        r#"ot_engine_live_tick_chunks_count{engine="nvidia_streaming"} 0"#,
+        r#"ot_engine_live_window_queue_seconds_count{engine="parakeet"} 0"#,
+        r#"ot_engine_live_window_compute_seconds_count{engine="whisper"} 0"#,
+        r#"ot_engine_live_word_latency_seconds_count{engine="nvidia_streaming",kind="partial"} 0"#,
+        r#"ot_engine_live_word_latency_seconds_count{engine="parakeet",kind="final"} 0"#,
+        r#"ot_engine_live_eou_latency_seconds_count{engine="whisper"} 0"#,
+        "ot_engine_live_speaker_label_seconds_count 0",
+        "ot_engine_live_identity_seconds_count 0",
+        "ot_engine_live_vad_seconds_count 0",
+    ] {
+        assert!(text.lines().any(|l| l == series), "missing `{series}`");
+    }
+    let prefix =
+        r#"ot_engine_live_tick_seconds_bucket{engine="nvidia_streaming",phase="process",le=""#;
+    let bounds: Vec<f64> = text
+        .lines()
+        .filter_map(|l| l.strip_prefix(prefix))
+        .filter_map(|l| l.split('"').next())
+        .filter_map(|le| le.parse().ok())
+        .collect();
+    let inside: Vec<f64> = bounds
+        .iter()
+        .copied()
+        .filter(|b| (0.004..=1.0).contains(b))
+        .collect();
+    assert!(inside.len() > 10, "{bounds:?}");
+    for pair in inside.windows(2) {
+        assert!(pair[1] / pair[0] <= 1.5 + 1e-9, "{pair:?} in {bounds:?}");
     }
 }
 

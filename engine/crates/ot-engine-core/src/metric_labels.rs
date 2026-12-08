@@ -393,6 +393,28 @@ label_enum!(
 );
 
 label_enum!(
+    /// The `phase` label of `ot_engine_live_tick_seconds`: one streaming tick, in order.
+    TickPhase {
+        /// Moving each session's new audio into its stream (CPU features, a stream opened).
+        Feed => "feed",
+        /// The one batched model call over every stream that took audio.
+        Process => "process",
+        /// Reading each stream's tokens and sending its events.
+        Answer => "answer",
+    }
+);
+
+label_enum!(
+    /// The `kind` label of `ot_engine_live_word_latency_seconds`: which event showed a word.
+    WordKind {
+        /// The first event that showed any text at the word's position.
+        Partial => "partial",
+        /// The `final` that committed it.
+        Final => "final",
+    }
+);
+
+label_enum!(
     /// The `state` label of `ot_engine_live_slots`.
     SlotState {
         /// Held by a session.
@@ -547,6 +569,14 @@ label_set!(CacheResultLabels {
 });
 
 label_set!(EngineLabels { engine: LiveEngine });
+label_set!(TickLabels {
+    engine: LiveEngine,
+    phase: TickPhase
+});
+label_set!(WordLabels {
+    engine: LiveEngine,
+    kind: WordKind
+});
 label_set!(SlotLabels {
     engine: LiveEngine,
     state: SlotState

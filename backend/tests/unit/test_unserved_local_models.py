@@ -1,7 +1,7 @@
 """Models the engine does not serve: never offered, and a stored one reads as the default.
 
-The catalog keeps thirteen Whisper rows from the Python worker of earlier releases, but the engine
-serves only ``large-v3-turbo`` and the two Parakeet models. A value saved before the upgrade (the
+The catalog keeps Whisper rows from the Python worker of earlier releases, but the engine serves
+only ``large-v3-turbo``, the two Parakeet models and the offered light sets (tiny, base, small). A value saved before the upgrade (the
 deployment default, an env value, a queued file's request, a local ASR configuration) must run as
 the default model and be shown as it, never reach the engine as a job it refuses.
 """
@@ -30,7 +30,7 @@ UNSERVED_IDS = sorted(m.id for m in catalog.LOCAL_ASR_MODELS if not m.engine_ser
 DISCOVERED = [
     {"short_name": "large-v3-turbo", "repo_id": "a", "downloaded": True},
     {"short_name": "medium", "repo_id": "b", "downloaded": True},
-    {"short_name": "tiny", "repo_id": "c", "downloaded": True},
+    {"short_name": "tiny.en", "repo_id": "c", "downloaded": True},
 ]
 
 
@@ -39,9 +39,16 @@ def _self_hosted(monkeypatch):
     monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "self_hosted")
 
 
-def test_the_engine_serves_turbo_and_both_parakeet_models_and_nothing_else():
+def test_the_engine_serves_turbo_both_parakeet_models_and_the_light_sets_and_nothing_else():
     served = {m.id for m in catalog.offered_models("self_hosted")}
-    assert served == {"large-v3-turbo", "parakeet-tdt-0.6b-v3", "parakeet-tdt-0.6b-v2"}
+    assert served == {
+        "large-v3-turbo",
+        "parakeet-tdt-0.6b-v3",
+        "parakeet-tdt-0.6b-v2",
+        "tiny",
+        "base",
+        "small",
+    }
     assert catalog.DEFAULT_MODEL_ID == "large-v3-turbo"
 
 
@@ -76,7 +83,7 @@ def test_the_deployment_default_from_the_environment_reads_as_a_served_model(mon
 
 
 @pytest.mark.parametrize(
-    ("model", "code"), [("tiny", "local_model_not_served"), ("x/y", "unknown_local_model")]
+    ("model", "code"), [("tiny.en", "local_model_not_served"), ("x/y", "unknown_local_model")]
 )
 def test_a_local_asr_configuration_names_only_an_offered_model(model, code):
     with pytest.raises(InvalidInputError) as err:
@@ -130,7 +137,7 @@ def test_the_upgrade_notice_shows_until_it_is_dismissed(monkeypatch):
 def test_dismissing_marks_the_record_and_keeps_it(monkeypatch):
     record = {
         "local_model": "medium",
-        "user_asr_settings": {"7": "tiny"},
+        "user_asr_settings": {"7": "tiny.en"},
         "notice_dismissed": False,
     }
     _stub_active(monkeypatch, None, record)

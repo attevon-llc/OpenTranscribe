@@ -4,5 +4,8 @@
 | Model | Licence | Commercial use | Offered when hosted | GPU memory (estimate) | Languages | Word-time step | Recommended for |
 |---|---|---|---|---|---|---|---|
 | Large V3 Turbo (`large-v3-turbo`) | [MIT](https://huggingface.co/openai/whisper-large-v3-turbo) | Yes | Yes | 6 GB | 99 | 20 ms | multilingual |
+| Small (`small`) | [MIT](https://huggingface.co/openai/whisper-small) | Yes | Yes | 2 GB | 99 | 20 ms | light_gpu, cpu |
+| Base (`base`) | [MIT](https://huggingface.co/openai/whisper-base) | Yes | Yes | 1 GB | 99 | 20 ms | none |
+| Tiny (`tiny`) | [MIT](https://huggingface.co/openai/whisper-tiny) | Yes | Yes | 1 GB | 99 | 20 ms | none |
 | Parakeet TDT 0.6B v3 (`parakeet-tdt-0.6b-v3`) | [CC-BY-4.0](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | Yes | Yes | 4 GB | 25 | 80 ms | speed |
 | Parakeet TDT 0.6B v2 (`parakeet-tdt-0.6b-v2`) | [CC-BY-4.0](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) | Yes | Yes | 4 GB | English | 80 ms | none |

@@ -46,7 +46,7 @@ def test_a_downloaded_parakeet_model_is_accepted(engine_path, monkeypatch):
     assert choice.require_servable_whisper_model(PARAKEET) == PARAKEET
 
 
-@pytest.mark.parametrize("model", ["base", "medium", "large-v3", "crisperwhisper"])
+@pytest.mark.parametrize("model", ["base.en", "medium", "large-v3", "crisperwhisper"])
 def test_a_downloaded_model_the_engine_does_not_serve_is_a_400(engine_path, monkeypatch, model):
     """Even with its files on disk: the engine would refuse the job at transcription time."""
     _downloaded(monkeypatch, complete=True)
@@ -106,7 +106,7 @@ def test_a_chosen_parakeet_model_reaches_the_dispatch_options_and_survives_a_ret
     assert retry.whisper_model == PARAKEET
 
 
-@pytest.mark.parametrize("stored", ["medium", "base", "nyrahealth/faster_CrisperWhisper"])
+@pytest.mark.parametrize("stored", ["medium", "base.en", "nyrahealth/faster_CrisperWhisper"])
 def test_a_retry_replays_a_stored_model_the_engine_does_not_serve_as_the_default(stored):
     """A request an older release stored is read as the model the engine runs, and re-stored."""
     from app.models import MediaFile

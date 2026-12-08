@@ -31,7 +31,16 @@ WHISPER_BEAM_SIZE=1   # fastest, slightly less accurate
 
 **On the CPU** (a host without a card, or the `cpu` profile) the engine runs the same Whisper model graph on its own CPU threads. Two things keep that path fast, with no setting: the decoder's weights are packed once when the model loads, so each decoding step reads them in the layout the matrix kernel wants instead of repacking them on every call (this costs some extra RAM for the packed copy), and the voice-activity model runs on the engine's shared CPU pool rather than a single thread. Both give bit-identical results to the unpacked path on x86-64 with FMA (other CPU kernels are not yet checked). How much of the machine the engine takes is `cpu.profile`: `server` (the default) uses every core, `desktop` half of them at a lower priority (`OT_ENGINE__CPU__PROFILE=desktop`).
 
-**INT8 weights** are one switch, `models.whisper-large-v3-turbo.native.weights`: `"f16"` (the default) or `"i8"`, which serves an export whose encoder linear layers are INT8 (on a card only; the CPU path stays `f16`). It stays `f16` until INT8's accuracy has been measured against FP16; with `"i8"` set, `./scripts/download-models.sh` also writes the INT8 export.
+**INT8 weights** are one switch, `models.whisper-large-v3-turbo.native.weights`: `"f16"` (the default) or `"i8"`, which serves an export whose encoder linear layers are INT8 (on a card only; the CPU path stays `f16`). It stays `f16`: INT8 was measured against FP16 on 2026-12-08 (RTX 3080 Ti, AMI dev, 18 meetings, 9.67 h, 94,430 reference words) and gives up accuracy for its speed. With `"i8"` set, `./scripts/download-models.sh` also writes the INT8 export.
+
+| Whisper large-v3-turbo, AMI dev | FP16 (default) | INT8 | INT8 minus FP16 |
+|---|---|---|---|
+| Word error rate | 27.84 % | 28.03 % | +0.18 points (13 of 18 files worse, worst +0.64) |
+| Speed, whole job | 224x real time | 252x real time | +12 % |
+| Engine VRAM peak | 4612 MiB | 4164 MiB | about -450 MiB |
+| Word start, median error | 60 ms | 60 ms | 0 ms |
+
+The accuracy bound for switching the default was +0.1 points of pooled word error rate and of the worst file; INT8 is over it on both, and a repeat run gave the same figures to six digits, so the difference is not noise. INT8 stays an opt-in for cards short of memory.
 
 **Transcription VRAM is constant per batch**; it does not scale with audio duration. Longer files process more windows at the same peak.
 

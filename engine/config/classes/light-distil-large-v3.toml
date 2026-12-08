@@ -2,8 +2,9 @@
 # large-v3-turbo. Apply it with gpu.classes = ["light-distil-large-v3"] (OT_ENGINE__GPU__CLASSES='["light-distil-large-v3"]'),
 # after provisioning the model with OT_ENGINE_OPTIONAL_SETS=whisper-distil-large-v3-native (scripts/download-models.sh).
 #
-# PROVISIONAL, NOT MEASURED: the light-model measurement (S9) has not run, and the catalog does not
-# offer the model until it passes (backend/app/core/local_asr_catalog.py LIGHT_WHISPER_OFFERED). The
+# The lane and VRAM values below are PROVISIONAL, derived, not measured: the model's accuracy was measured
+# (AMI dev, 2026-12-08) but its lane shape was not tuned. The catalog offers the model only when its id is
+# in backend/app/core/local_asr_catalog.py LIGHT_WHISPER_OFFERED. The
 # engine names the model it runs by its catalog id, `whisper-distil-large-v3`, and the revision of the exported
 # weights in provenance, /healthz, the metrics label and the registry (`models.whisper-large-v3-turbo`
 # is the Whisper slot's table, whatever model it serves).

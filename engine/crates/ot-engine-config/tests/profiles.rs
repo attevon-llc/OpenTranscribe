@@ -403,6 +403,21 @@ fn derived_profiles_follow_their_rules() {
             want.models.speakrs_community1.vram.workspace_mb =
                 have.models.speakrs_community1.vram.workspace_mb.clone();
         }
+        if name == "a6000-48g" {
+            // The live slots were measured on the card (the test below pins that): the rule
+            // derived the same counts, so only their provenance differs.
+            assert_eq!(
+                have.live.max_redecode_sessions,
+                want.live.max_redecode_sessions
+            );
+            want.live.capacity_source = have.live.capacity_source;
+            for key in [
+                "live.max_redecode_sessions.parakeet",
+                "live.max_redecode_sessions.whisper",
+            ] {
+                have.gpu.class_sources.remove(key);
+            }
+        }
         have.gpu.profile.clone_from(&want.gpu.profile);
         assert_eq!(have, want, "{name} is not the derivation for its card");
     }
@@ -553,4 +568,33 @@ fn defaults_document_every_field() {
         }
         previous = line;
     }
+}
+
+/// The RTX A6000's live re-decode slots were measured on the card (2026-12-08): the profile says so
+/// in `[live]` and in typed provenance for exactly those two keys, and every other derived value of
+/// the card stays provisional.
+#[test]
+fn the_a6000_live_slots_are_measured_and_nothing_else_is() {
+    let loaded = shipped("a6000-48g").unwrap();
+    let live = &loaded.config.live;
+    assert_eq!(
+        (
+            live.max_redecode_sessions.parakeet,
+            live.max_redecode_sessions.whisper
+        ),
+        (2, 1)
+    );
+    let sources = &loaded.config.gpu.class_sources;
+    let measured: Vec<&str> = sources
+        .iter()
+        .filter(|(_, s)| **s == ValueSource::Measured)
+        .map(|(k, _)| k.as_str())
+        .collect();
+    assert_eq!(
+        measured,
+        [
+            "live.max_redecode_sessions.parakeet",
+            "live.max_redecode_sessions.whisper"
+        ]
+    );
 }

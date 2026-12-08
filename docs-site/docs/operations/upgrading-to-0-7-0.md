@@ -315,8 +315,8 @@ SELECT value FROM system_settings WHERE key = 'asr.unserved_model_replacement';
 ```
 
 Its downgrade puts each recorded value back where the row still holds `large-v3-turbo`. The
-smaller Whisper models are built into the engine but are offered only once they are measured;
-see [Local transcription models](../features/local-transcription-models.md#the-light-whisper-tier-not-offered-yet).
+multilingual tiny, base and small Whisper models are offered; see
+[Local transcription models](../features/local-transcription-models.md#the-light-whisper-models).
 
 ## Voiceprint upgrade
 

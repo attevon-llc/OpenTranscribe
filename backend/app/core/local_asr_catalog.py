@@ -17,6 +17,7 @@ have not been measured here, so a UI must label them as estimates.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Literal
 from typing import NamedTuple
@@ -46,17 +47,18 @@ PARAKEET_110M_FILES: tuple[str, ...] = ("parakeet-tdt_ctc-110m.nemo", "README.md
 # engine's `[models.parakeet-tdt-ctc-110m]` table with the measured values.
 PARAKEET_110M_OFFERED = False
 
-# Whether the engine's native runtime serves the light Whisper tier: tiny, base and small (and their
-# `.en` builds) and distil-large-v3. The code is built (each model's pinned checkpoint is a manifest
-# set the engine's own exporter converts, `engine/models/manifest.toml`) but the rows get their
-# `native_source` and `engine_served` only when the light-model
-# measurement (S9: WER, timing, RTF, VRAM and RAM on AMI, on the card and on the CPU) shows the
-# model passes. Until then the seven models stay CTranslate2-only rows no list offers; each has an engine
-# descriptor so a configuration class can run it for the measurement. Turning a model on is: measure, set
-# `recommended_for` from the measurement, set this True (or drop a failing model from
-# `_LIGHT_WHISPER`), regenerate the descriptors (`scripts/generate-engine-model-catalog.py
-# --write`) and the pipeline docs.
-LIGHT_WHISPER_OFFERED = False
+# The light Whisper models the engine's native runtime serves, by catalog id. Each model's pinned
+# checkpoint is a manifest set the engine's own exporter converts (`engine/models/manifest.toml`); a
+# row gets its `native_source` and `engine_served`, and so is offered, only when its id is listed
+# here. Measured on AMI dev (18 meetings, 9.67 h, beam 5, 2026-12-08, RTX 3080 Ti), pooled WER
+# against large-v3-turbo's 27.84 %: small 30.20 %, base 31.56 %, tiny 34.55 %. The `.en` builds are
+# not offered: small.en (30.68 %) and base.en (31.61 %) are worse than the multilingual build of the
+# same size, and tiny.en (33.41 %) gains 1.14 points but its word starts are looser (within 100 ms
+# 50.1 % against 57.3 %). distil-large-v3 is not offered yet: its measurement
+# has not finished. Turning a model on is adding its id to this set, then regenerating the
+# descriptors (`scripts/generate-engine-model-catalog.py --write`) and the pipeline docs
+# (`scripts/generate-pipeline-docs.py --write`).
+LIGHT_WHISPER_OFFERED: frozenset[str] = frozenset({"small", "base", "tiny"})
 
 # The files faster-whisper cannot load a model without (a subset of WHISPER_CT2_FILES).
 WHISPER_CT2_REQUIRED: tuple[str, ...] = ("config.json", "model.bin")
@@ -365,17 +367,17 @@ _DISTIL_LARGE_V3 = (
 )
 
 
-def light_whisper_rows(offered: bool) -> tuple[LocalAsrModel, ...]:
-    """The light Whisper rows, with the engine's native runtime on them or not.
+def light_whisper_rows(offered: Collection[str]) -> tuple[LocalAsrModel, ...]:
+    """The light Whisper rows, with the engine's native runtime on the offered ones.
 
     Args:
-        offered: Whether the engine serves them (:data:`LIGHT_WHISPER_OFFERED`): each row gets its
-            ``native_source`` and ``engine_served``.
+        offered: The catalog ids the engine serves (:data:`LIGHT_WHISPER_OFFERED`): each such row
+            gets its ``native_source`` and ``engine_served``.
 
     Returns:
-        The rows in listing order. Without ``offered`` they are CTranslate2-only rows the engine
-        does not serve: they stay in the catalog so each has an engine descriptor (a class can
-        point the engine's Whisper slot at one) but :func:`offered_models` omits them.
+        The rows in listing order. A row not in ``offered`` is a CTranslate2-only row the engine
+        does not serve: it stays in the catalog so it has an engine descriptor (a class can
+        point the engine's Whisper slot at it) but :func:`offered_models` omits it.
     """
     rows = [
         _whisper(
@@ -388,7 +390,9 @@ def light_whisper_rows(offered: bool) -> tuple[LocalAsrModel, ...]:
             m.multilingual,
             m.ct2_revision,
             "light",
-            native_source=(f"openai/whisper-{m.id}", m.native_revision) if offered else None,
+            native_source=(
+                (f"openai/whisper-{m.id}", m.native_revision) if m.id in offered else None
+            ),
             recommended_for=m.recommended_for,
         )
         for m in _LIGHT_WHISPER
@@ -406,7 +410,7 @@ def light_whisper_rows(offered: bool) -> tuple[LocalAsrModel, ...]:
             False,
             revision,
             "default",
-            native_source=native if offered else None,
+            native_source=native if "distil-large-v3" in offered else None,
             licence_url="https://huggingface.co/distil-whisper/distil-large-v3",
         ),
     )

@@ -1,9 +1,9 @@
-"""The light Whisper tier is built but not offered until the light-model measurement decides.
+"""The light Whisper tier is offered per model, as the light-model measurement decided.
 
 Each light model's checkpoint is a pinned manifest set the engine's exporter converts, and the
-catalog row that would let the engine serve it exists and is held to that set, so turning the tier
-on is a flag, the measured recommendations and a regeneration. With the flag off the six small
-models and distil-large-v3 are CTranslate2-only rows no list offers; each has an engine descriptor.
+catalog row that lets the engine serve it is held to that set, so turning a model on is adding its
+id to `LIGHT_WHISPER_OFFERED` and a regeneration. Tiny, base and small are offered; the `.en` builds
+and distil-large-v3 are CTranslate2-only rows no list offers; each has an engine descriptor.
 """
 
 from __future__ import annotations
@@ -39,29 +39,42 @@ def _manifest() -> dict:
     return tomllib.loads((REPO / "engine" / "models" / "manifest.toml").read_text("utf-8"))
 
 
-def test_the_tier_is_not_offered_until_the_measurement_turns_it_on():
-    assert catalog.LIGHT_WHISPER_OFFERED is False
-    assert "distil-large-v3" not in {m.id for m in catalog.offered_models("self_hosted")}
-    for model_id in LIGHT_IDS:
+ALL_LIGHT = frozenset({*LIGHT_IDS, "distil-large-v3"})
+OFFERED_IDS = {"tiny", "base", "small"}
+
+
+def test_only_the_multilingual_light_sets_are_offered():
+    """The measurement decided: tiny, base and small are served; the `.en` builds and
+    distil-large-v3 stay CTranslate2-only rows no list offers."""
+    assert catalog.LIGHT_WHISPER_OFFERED == OFFERED_IDS
+    offered = {m.id for m in catalog.offered_models("self_hosted")}
+    assert offered >= OFFERED_IDS
+    for model_id in ALL_LIGHT:
         entry = catalog.get(model_id)
         assert entry is not None
-        assert not entry.engine_served and entry.native_source is None, model_id
-        assert entry.runtimes == ("ct2",), model_id
+        if model_id in OFFERED_IDS:
+            assert entry.engine_served and entry.runtimes == ("ct2", "native"), model_id
+            assert entry.native_source is not None
+            assert entry.native_source[0] == f"openai/whisper-{model_id}"
+        else:
+            assert model_id not in offered, model_id
+            assert not entry.engine_served and entry.native_source is None, model_id
+            assert entry.runtimes == ("ct2",), model_id
 
 
-def test_switching_it_on_adds_the_native_runtime_and_distil_to_the_same_light_rows():
-    on = {m.id: m for m in catalog.light_whisper_rows(True)}
-    assert set(on) == {*LIGHT_IDS, "distil-large-v3"}
+def test_switching_a_model_on_adds_the_native_runtime_to_the_same_light_row():
+    on = {m.id: m for m in catalog.light_whisper_rows(ALL_LIGHT)}
+    assert set(on) == ALL_LIGHT
     for model_id in LIGHT_IDS:
-        off = catalog.get(model_id)
+        off = {m.id: m for m in catalog.light_whisper_rows(frozenset())}[model_id]
         row = on[model_id]
         assert row.engine_served and row.runtimes == ("ct2", "native"), model_id
+        assert not off.engine_served and off.native_source is None, model_id
         assert row.native_source is not None, model_id
         repository, revision = row.native_source
         assert repository == f"openai/whisper-{model_id}", model_id
         assert re.fullmatch(r"[0-9a-f]{40}", revision), model_id
         # Nothing else about the row moves: the offered switch must not change what it is.
-        assert off is not None
         assert (row.id, row.repo_id, row.revision, row.recommended_for) == (
             off.id,
             off.repo_id,
@@ -71,7 +84,7 @@ def test_switching_it_on_adds_the_native_runtime_and_distil_to_the_same_light_ro
 
 
 def test_distil_large_v3_is_an_english_only_mit_model_in_the_default_weight_class():
-    distil = {m.id: m for m in catalog.light_whisper_rows(True)}["distil-large-v3"]
+    distil = {m.id: m for m in catalog.light_whisper_rows(ALL_LIGHT)}["distil-large-v3"]
     assert distil.english_only and distil.languages == ("en",)
     assert distil.tasks == ("transcribe",) and not distil.supports_translation
     assert distil.licence_id == "MIT" and distil.commercial_use
@@ -82,7 +95,7 @@ def test_distil_large_v3_is_an_english_only_mit_model_in_the_default_weight_clas
 
 
 def test_every_row_the_switch_would_offer_has_the_set_the_engine_exports_from(gen):
-    rows = catalog.light_whisper_rows(True)
+    rows = catalog.light_whisper_rows(ALL_LIGHT)
     assert gen.manifest_problems(rows, _manifest()) == []
     sets = _manifest()["sets"]
     for row in rows:
@@ -93,7 +106,7 @@ def test_every_row_the_switch_would_offer_has_the_set_the_engine_exports_from(ge
 
 
 def test_turning_it_on_yields_descriptors_the_engine_reads(gen):
-    rows = catalog.light_whisper_rows(True)
+    rows = catalog.light_whisper_rows(ALL_LIGHT)
     standing = tuple(m for m in catalog.LOCAL_ASR_MODELS if m.id not in {r.id for r in rows})
     doc = json.loads(gen.render((*standing, *rows)))
     by_id = {m["catalog_id"]: m for m in doc["models"]}
@@ -103,13 +116,13 @@ def test_turning_it_on_yields_descriptors_the_engine_reads(gen):
 
 def test_the_sets_of_models_not_offered_yet_do_not_fail_the_descriptor_check(gen):
     """`--check` rejects a `-native` set for a model the catalog does not serve natively, except an
-    optional one: the staged light sets sit in the manifest while the switch is off."""
+    optional one: the light sets of models not offered sit in the manifest unserved."""
     assert gen.problems() == []
     staged = {name for name, s in _manifest()["sets"].items() if s.get("optional")}
-    assert {f"{m.engine_id}-native" for m in catalog.light_whisper_rows(True)} == staged
+    assert {f"{m.engine_id}-native" for m in catalog.light_whisper_rows(ALL_LIGHT)} == staged
     stray = _manifest()["sets"].copy()
-    stray["whisper-small-native"] = {
-        k: v for k, v in stray["whisper-small-native"].items() if k != "optional"
+    stray["whisper-small.en-native"] = {
+        k: v for k, v in stray["whisper-small.en-native"].items() if k != "optional"
     }
     assert gen.native_problems(tuple(catalog.LOCAL_ASR_MODELS), stray), (
         "an unmarked set with no native row is flagged"
@@ -140,7 +153,7 @@ def test_every_light_class_names_a_model_the_engine_has_a_descriptor_for():
         assert model["model"] in described, f"{path.name}: no descriptor for {model['model']}"
 
 
-def test_distil_large_v3_has_its_row_while_the_tier_is_off_but_is_not_offered():
+def test_distil_large_v3_has_its_row_but_is_not_offered():
     row = catalog.get("distil-large-v3")
     assert row is not None and row.engine_id == "whisper-distil-large-v3"
     assert not row.engine_served and row.native_source is None

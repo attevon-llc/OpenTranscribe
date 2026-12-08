@@ -57,8 +57,7 @@ The two Parakeet models and their languages, as NVIDIA's model cards list them:
 - **Parakeet TDT 0.6B v2** ([model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)): English only. Choose it for one file from the model list on upload or reprocess.
 
 A third, smaller Parakeet model, **Parakeet TDT-CTC 110M** (English), is built into the engine
-but **not offered** yet: it appears in no list and is not downloaded until its word times,
-accuracy and speed have been measured. The two Parakeet models above are the ones you can use.
+but **not offered** yet: it appears in no list and is not downloaded. Its encoder matches NVIDIA's NeMo reference layer by layer (batch sizes 1 and 8, LibriSpeech test-clean, worst relative L2 error below 1e-4, checked on an RTX 3080 Ti on 2026-12-08). The two Parakeet models above are the ones you can use.
 
 Both are CC-BY-4.0.
 
@@ -93,12 +92,26 @@ Below the model list, **Cloud providers for users** controls which cloud transcr
 
 `scripts/download-models.sh` pre-populates the engine's pinned model sets before the first start, for example on an offline host. It does not read `WHISPER_MODEL`. It installs every default set of `engine/models/manifest.toml`: Whisper Large V3 Turbo (exported to the engine's own format), both Parakeet models, the speaker models, the voice-activity model and the text, search and redaction models. It leaves out two kinds of set unless you name them in `OT_ENGINE_OPTIONAL_SETS` (a comma list, or `all`): the light Whisper exports below, and the sets under their own licence (the NVIDIA streaming models for live sessions and Parakeet TDT-CTC 110M), which ask for the licence to be accepted. `./opentr.sh engine models status` shows what is installed.
 
-## The light Whisper tier (not offered yet)
+## The light Whisper models
 
-The engine can also run smaller Whisper models natively: **tiny**, **base** and **small** (each also as an English-only `.en` build) and **distil-large-v3**. They are meant for small cards and CPU-only servers. Each is a pinned optional set (`whisper-tiny-native`, `whisper-tiny.en-native`, `whisper-base-native`, `whisper-base.en-native`, `whisper-small-native`, `whisper-small.en-native`, `whisper-distil-large-v3-native`) that the engine downloads and converts on your machine:
+The engine can also run smaller Whisper models natively, meant for small cards and CPU-only servers. **Tiny**, **base** and **small** (multilingual) are offered in the model list. Their English-only `.en` builds and **distil-large-v3** are not offered. Each is a pinned optional set (`whisper-tiny-native`, `whisper-base-native`, `whisper-small-native`, and the unoffered `whisper-tiny.en-native`, `whisper-base.en-native`, `whisper-small.en-native`, `whisper-distil-large-v3-native`) that the engine downloads and converts on your machine:
 
 ```bash
 OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/download-models.sh
 ```
 
-**They are not offered in the model list until they are measured.** Their accuracy, word timing, speed and memory have not yet been measured, so the Local models list and the per-file model choice do not offer the engine-run builds, and distil-large-v3 is not listed at all. An operator can still point the engine's Whisper slot at one with a configuration class (`gpu.classes`, for example `light-small`), and the engine then names the model it runs by its id (`whisper-small`) in each file's recorded model, its health report and its metrics. The class presets, including `vram-4g` for a 4 GB card (recognition only, no speaker detection on the same card), are described on the [Engine](../operations/engine-preview.md#classes-a-4-gb-budget-and-the-light-whisper-models) page; their numbers are derived, not measured, and the engine logs a warning at start that names them.
+Measured on 2026-12-08 on an RTX 3080 Ti: AMI dev (18 meetings, 9.67 h, 94,430 reference words, Mix-Headset, beam 5, English, no speaker detection):
+
+| Model | Word error rate | Difference from turbo | Speed, whole job | Engine VRAM peak |
+|---|---|---|---|---|
+| large-v3-turbo (default, FP16) | 27.84 % | none | 224x real time | 4612 MiB |
+| small | 30.20 % | +2.36 points | 234x | 4088 MiB |
+| base | 31.56 % | +3.72 points | 360x | 2798 MiB |
+| tiny | 34.55 % | +6.71 points | 434x | 2436 MiB |
+| small.en (not offered) | 30.68 % | +2.84 points | 223x | 4514 MiB |
+| base.en (not offered) | 31.61 % | +3.77 points | 328x | 2670 MiB |
+| tiny.en (not offered) | 33.41 % | +5.57 points | 401x | 2532 MiB |
+
+The `.en` builds are not offered: small.en and base.en are less accurate than the multilingual build of the same size, and tiny.en gains 1.14 points but its word starts are looser (50.1 % within 100 ms against 57.3 %). distil-large-v3 is not offered yet because its measurement has not finished. The whole-job speed includes audio decoding and voice-activity detection, so it understates the smaller models.
+
+A model the catalog offers runs when the engine's Whisper slot points at it with a configuration class (`gpu.classes`, for example `light-small`). The engine then names the model it runs by its id (`whisper-small`) in each file's recorded model, its health report and its metrics. The class presets, including `vram-4g` for a 4 GB card (recognition only, no speaker detection on the same card), are described on the [Engine](../operations/engine-preview.md#classes-a-4-gb-budget-and-the-light-whisper-models) page; their lane and memory numbers are derived, not measured, and the engine logs a warning at start that names them.

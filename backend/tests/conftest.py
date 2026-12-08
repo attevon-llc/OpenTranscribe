@@ -500,6 +500,9 @@ pytest_plugins = [
     "fixtures.open_registration",
     # `directory_off`: pins `ldap_enabled=False` over whatever the database's auth_config holds.
     "fixtures.directory_off",
+    # `unserved_model`: one served Whisper row switched off, for the tests of a stored name the
+    # engine does not serve. Opt-in; nothing autouse.
+    "fixtures.unserved_model",
     "fixtures.production_txn",
     # `tracking_env`: detect_speaker_attributes_task with a real DB session and everything slow faked.
     "fixtures.speaker_attribute_tracking",

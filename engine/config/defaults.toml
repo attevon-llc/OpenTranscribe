@@ -358,6 +358,9 @@ whisper-base = "/models/engine/whisper-native/whisper-base/e37978b90ca9030d5170a
 whisper-tiny = "/models/engine/whisper-native/whisper-tiny/169d4a4341b33bc18d8881c4b69c2e104e1cc0af"
 # openai/whisper-tiny.en (Apache-2.0).
 "whisper-tiny.en" = "/models/engine/whisper-native/whisper-tiny.en/87c7102498dcde7456f24cfd30239ca606ed9063"
+# nyralabs/CrisperWhisper (CC-BY-NC-4.0: its set needs the operator's acceptance, and the
+# hosted catalog profile does not offer it).
+whisper-crisperwhisper = "/models/engine/whisper-native/whisper-crisperwhisper/5a513ffabb3429bb61da3521c4e24fbd33ec3e7c"
 
 [models.whisper-large-v3-turbo.vram]
 # Weights held in VRAM, MB.

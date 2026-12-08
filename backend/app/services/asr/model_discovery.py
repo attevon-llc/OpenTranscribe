@@ -43,10 +43,8 @@ _SHORT_NAME_TO_REPO: dict[str, str] = {
     "distil-large-v3.5": "distil-whisper/distil-large-v3.5-ct2",
     "large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
     "turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
-    # CrisperWhisper: both short names resolve to the CTranslate2 build, the only
-    # variant faster-whisper's WhisperModel can load. The PyTorch checkpoint
-    # nyrahealth/CrisperWhisper (model.safetensors, no CT2 model.bin) is excluded —
-    # CTranslate2 cannot read it.
+    # CrisperWhisper: both short names resolve to the CTranslate2 build the Settings download
+    # fetches (the catalog id older installs stored).
     "crisperwhisper": "nyrahealth/faster_CrisperWhisper",
     "faster_crisperwhisper": "nyrahealth/faster_CrisperWhisper",
 }

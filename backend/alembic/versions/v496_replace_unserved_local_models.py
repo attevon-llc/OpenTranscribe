@@ -4,9 +4,9 @@ Why
 ---
 From v0.7.0 every local transcription runs in the engine, which serves the Whisper family
 faster-whisper 1.2.1 names (tiny to large-v3 and their English builds, large-v3-turbo and the
-distil-whisper builds) on its own runtime, and Parakeet TDT 0.6B v3 and v2 and TDT-CTC 110M. Releases before it
-ran Whisper in a Python worker, so an upgraded install can hold a choice the engine cannot run:
-CrisperWhisper (any of its names) or a repository name outside the catalog, as the deployment
+distil-whisper builds) and CrisperWhisper on its own runtime, and Parakeet TDT 0.6B v3 and v2 and
+TDT-CTC 110M. Releases before it ran Whisper in a Python worker, so an upgraded install can hold a
+choice the engine cannot run: a repository name outside the catalog, as the deployment
 default (``system_settings`` ``asr.local_model``), a user's local ASR configuration (``user_asr_settings.model_name`` where
 ``provider = 'local'``) and the request of a file that has not finished
 (``media_file.requested_whisper_model``). Left alone, the default would show one model while the
@@ -84,10 +84,18 @@ SERVED_MODEL_IDS = (
     "parakeet-tdt-0.6b-v3",
     "parakeet-tdt-0.6b-v2",
     "parakeet-tdt-ctc-110m",
+    "nyrahealth/faster_CrisperWhisper",
 )
-#: faster-whisper's short names of served models, which the application resolves (``large`` is
-#: large-v3, ``turbo`` large-v3-turbo); a choice stored under one is kept.
-SERVED_ALIASES = ("large", "turbo")
+#: Short names of served models, which the application resolves (faster-whisper's ``large`` is
+#: large-v3 and ``turbo`` large-v3-turbo; CrisperWhisper's three names are its catalog id); a
+#: choice stored under one is kept.
+SERVED_ALIASES = (
+    "large",
+    "turbo",
+    "crisperwhisper",
+    "faster_crisperwhisper",
+    "nyrahealth/CrisperWhisper",
+)
 DEFAULT_MODEL_ID = "large-v3-turbo"
 
 #: File states whose request a dispatch can still replay (a retry, a recovery, a queued run).

@@ -287,13 +287,12 @@ variable is documented in `.env.example` and [Environment variables](../configur
 model faster-whisper 1.2.1 names (`tiny` to `large-v3` with their English-only `.en` builds,
 `large-v3-turbo`, and the distil-whisper builds `distil-small.en`, `distil-medium.en`,
 `distil-large-v2`, `distil-large-v3` and `distil-large-v3.5`), with `large` and `turbo` read as
-`large-v3` and `large-v3-turbo`, and **Parakeet TDT 0.6B v3 and v2**. A choice of any of them
-saved under 0.6.x is kept. The one model it does not run is **CrisperWhisper**: it is no longer
-listed in the model library, the per-file model choice or a local ASR configuration, cannot be
-downloaded or made active, and an API request that names it is refused with
-`400 local_model_not_served`.
+`large-v3` and `large-v3-turbo`, **CrisperWhisper** (any of its names), and **Parakeet TDT 0.6B
+v3 and v2**. A choice of any of them saved under 0.6.x is kept. CrisperWhisper is non-commercial
+(CC-BY-NC-4.0): its licence must be accepted before the engine's copy is downloaded, and the
+hosted profile does not offer it.
 
-What happens to a CrisperWhisper choice (or a name outside the catalog) you saved under 0.6.x:
+What happens to a name outside the catalog you saved under 0.6.x:
 
 - **The deployment default** (`asr.local_model`, set under Local models): the `v496` migration
   replaces it with `large-v3-turbo`. The model card in **Settings, Transcription, Provider &

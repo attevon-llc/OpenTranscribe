@@ -51,7 +51,8 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   Downloads fetch at the entry's `revision` (`downloader.resolve_plan`), and "downloaded" means the
   entry's `required_files` are in the snapshot (`cache.is_complete(repo, entry.required_files)`).
   `/local-model/set` accepts only a catalog **Whisper** id (or an alias such as `crisperwhisper`)
-  whose repo is complete in the hub cache: 400 `unknown_local_model` / 400 `local_model_not_pinnable`
+  whose repo is complete in the hub cache and whose licence, where the manifest pins one (D15,
+  CrisperWhisper), is accepted: 400 `unknown_local_model` / 400 `local_model_not_pinnable`
   (Parakeet is served by the engine, not the Python worker) / 409 `local_model_not_downloaded`.
   A stored or env model name is read through `local_asr_catalog.served_model_id` (default model,
   per-file replay in `requested_options`, the engine job in `engine_task._job_inputs`, the

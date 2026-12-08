@@ -61,8 +61,11 @@ the Local Transcription Models documentation page, generated from the model cata
 - distil-whisper/distil-large-v3 (Hugging Face distil-whisper), MIT license, an optional download
   (engine/models/manifest.toml set whisper-distil-large-v3-native) that the operator's deployment
   pulls from the Hub and converts locally; OpenTranscribe does not redistribute it.
-- CrisperWhisper (nyrahealth/faster_CrisperWhisper) is CC-BY-NC-4.0, non-commercial use only. It is
-  never bundled and the engine does not serve it.
+- CrisperWhisper (nyralabs/CrisperWhisper, formerly nyrahealth/CrisperWhisper) is CC-BY-NC-4.0,
+  non-commercial use only. It is never bundled: an optional download (engine/models/manifest.toml
+  set whisper-crisperwhisper-native) that the operator's deployment pulls from the Hub only after
+  accepting its licence, and converts locally; OpenTranscribe does not redistribute it. The
+  hosted catalog profile never offers it.
 
 Third-party software attribution (Apache-2.0)
 -----------------------------------------------

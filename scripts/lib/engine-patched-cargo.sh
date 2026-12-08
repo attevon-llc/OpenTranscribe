@@ -46,8 +46,11 @@ engine_patched_cargo() {
     done
     saved="$(mktemp "${scratch%/}/Cargo.lock.XXXXXX")"
     cp "$engine/Cargo.lock" "$saved"
-    # global options go before the subcommand, so none lands after a `--` meant for a test binary
-    (cd "$engine" && cargo --offline "${patch_args[@]}" "$@") || status=$?
+    # The patch goes right AFTER the subcommand: an external subcommand (cargo-clippy) drops global
+    # options placed before it, and nothing may land after a `--` meant for a test binary or lint.
+    local sub="$1"
+    shift
+    (cd "$engine" && cargo --offline "$sub" "${patch_args[@]}" "$@") || status=$?
     cp "$saved" "$engine/Cargo.lock"
     rm -f "$saved"
     return "$status"

@@ -16,10 +16,11 @@ REPO = Path(__file__).resolve().parents[3]
 HELPER = REPO / "scripts" / "lib" / "engine-patched-cargo.sh"
 
 # A stand-in cargo: `run ... --out DIR` vendors one crate into DIR; any other call that carries
-# --config patch arguments prints them, one per line.
+# --config patch arguments prints them, one per line, and its whole argv on an ARGV line.
 FAKE_CARGO = """#!/bin/bash
 out=""
 prev=""
+case "$*" in *patch.crates-io.*) echo "ARGV $*" ;; esac
 for a in "$@"; do
     if [[ "$prev" == "--out" ]]; then out="$a"; fi
     if [[ "$a" == patch.crates-io.* ]]; then echo "PATCH $a"; fi
@@ -33,7 +34,7 @@ exit 0
 """
 
 
-def _run(tmp_path: Path, scratch: str) -> list[str]:
+def _invoke(tmp_path: Path, scratch: str, *cargo_args: str) -> list[str]:
     engine = tmp_path / "engine"
     engine.mkdir()
     (engine / "Cargo.lock").write_text("# lock\n")
@@ -44,7 +45,7 @@ def _run(tmp_path: Path, scratch: str) -> list[str]:
     cargo.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
     result = subprocess.run(
-        ["bash", str(HELPER), "engine", scratch, "check"],
+        ["bash", str(HELPER), "engine", scratch, *cargo_args],
         cwd=tmp_path,
         env=env,
         capture_output=True,
@@ -53,9 +54,13 @@ def _run(tmp_path: Path, scratch: str) -> list[str]:
         check=False,
     )
     assert result.returncode == 0, result.stderr
+    return result.stdout.splitlines()
+
+
+def _run(tmp_path: Path, scratch: str) -> list[str]:
     return [
         line.removeprefix("PATCH ")
-        for line in result.stdout.splitlines()
+        for line in _invoke(tmp_path, scratch, "check")
         if line.startswith("PATCH ")
     ]
 
@@ -71,3 +76,15 @@ def test_a_relative_scratch_dir_still_patches_every_vendored_crate(tmp_path: Pat
     assert not (tmp_path / "engine" / "scratch").exists(), (
         "vendored under engine/ instead of the scratch dir"
     )
+
+
+def test_the_patch_reaches_an_external_subcommand_like_clippy(tmp_path: Path) -> None:
+    # `cargo --config X clippy` hands off to the cargo-clippy binary, which drops global --config
+    # flags: clippy then linted against the unpatched crates.io packages and failed to compile.
+    lines = _invoke(tmp_path, "scratch", "clippy", "-p", "x", "--", "-D", "warnings")
+    argv = [line.removeprefix("ARGV ").split() for line in lines if line.startswith("ARGV ")]
+    assert len(argv) == 1, lines
+    args = argv[0]
+    first_patch = next(i for i, a in enumerate(args) if a.startswith("patch.crates-io."))
+    assert "clippy" in args[:first_patch], f"--config came before the subcommand: {args}"
+    assert first_patch < args.index("--"), f"--config landed after `--`: {args}"

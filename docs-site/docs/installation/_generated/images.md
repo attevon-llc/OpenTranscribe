@@ -5,5 +5,6 @@
 |---|---|---|---|---|
 | `davidamacey/opentranscribe-backend` | Backend, Full (GPU) and CPU-only | `cuda` | `linux/amd64` | `vX.Y.Z`, `latest` (index over `vX.Y.Z-cuda-amd64`) |
 | `davidamacey/opentranscribe-docs` | This documentation site | `multiarch` | `linux/amd64`, `linux/arm64` | `vX.Y.Z`, `latest` |
+| `davidamacey/opentranscribe-engine` | Native engine (transcription, diarization, live; every variant) | `cuda` | `linux/amd64` | `vX.Y.Z`, `latest` (index over `vX.Y.Z-cuda-amd64`) |
 | `davidamacey/opentranscribe-frontend` | Web app (every variant) | `multiarch` | `linux/amd64`, `linux/arm64` | `vX.Y.Z`, `latest` |
 | `davidamacey/opentranscribe-backend-lite` | Backend, Lite (cloud-only) | `cpu` | `linux/amd64`, `linux/arm64` | `vX.Y.Z`, `latest` (index over `vX.Y.Z-cpu-amd64`, `vX.Y.Z-cpu-arm64`) |

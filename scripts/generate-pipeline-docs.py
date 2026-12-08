@@ -76,6 +76,7 @@ _IMAGE_ROLE = {
     'lite': 'Backend, Lite (cloud-only)',
     'frontend': 'Web app (every variant)',
     'docs': 'This documentation site',
+    'engine': 'Native engine (transcription, diarization, live; every variant)',
 }
 
 

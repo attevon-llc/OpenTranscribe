@@ -6,7 +6,7 @@ description: Check the cosign signature and SBOM attestation of the published Op
 # Verify our container images
 
 Every container image we publish on Docker Hub (`opentranscribe-backend`,
-`opentranscribe-backend-lite`, `opentranscribe-frontend`, `opentranscribe-docs`) is signed with
+`opentranscribe-backend-lite`, `opentranscribe-engine`, `opentranscribe-frontend`, `opentranscribe-docs`) is signed with
 [Sigstore cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/) using a
 project-held key. Each leg's CycloneDX SBOM is attached to its image as a signed attestation. You
 can check both before you pull and run anything.

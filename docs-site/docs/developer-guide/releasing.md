@@ -566,6 +566,7 @@ architecture list:
 |---|---|---|---|---|
 | `opentranscribe-backend` | `cuda` | `vX.Y.Z-cuda-amd64` | `vX.Y.Z` | digest-copy of index |
 | `opentranscribe-backend-lite` | `cpu` | `vX.Y.Z-cpu-amd64`, `vX.Y.Z-cpu-arm64` | `vX.Y.Z` | digest-copy |
+| `opentranscribe-engine` | `cuda` | `vX.Y.Z-cuda-amd64` | `vX.Y.Z` | digest-copy |
 | `opentranscribe-frontend` | — | (no capability legs) | `vX.Y.Z` | digest-copy |
 | `opentranscribe-docs` | — | (no capability legs) | `vX.Y.Z` | digest-copy |
 

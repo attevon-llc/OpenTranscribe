@@ -18,6 +18,7 @@ Run:
     RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py -v --headed
 """
 
+import base64
 import os
 from pathlib import Path
 
@@ -235,3 +236,38 @@ class TestPKICertificateDisplay:
         subject_dn = info.locator(".cert-item", has_text="Subject DN").locator("pre").inner_text()
         assert "CN=PKI Admin User" in subject_dn, f"unexpected subject DN: {subject_dn!r}"
         page.close()
+
+
+@pytest.mark.pki
+class TestPKILiveSocketRoute:
+    """The live socket's route on the PKI listener (`/engine/<engine>/v1/live`).
+
+    Browsers reach the engine through the same nginx that terminates mTLS, so the route must
+    exist there as well as in the plain nginx overlay. A handshake without a token is refused
+    by the engine itself (400, never an nginx 404/502), which tells "the engine answered"
+    from "the proxy has no such route" or "the engine is not running".
+    """
+
+    _UPGRADE = {
+        "Connection": "Upgrade",
+        "Upgrade": "websocket",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": base64.b64encode(os.urandom(16)).decode(),
+    }
+
+    def test_listed_engine_answers_through_the_pki_listener(self, admin_cert_context, pki_origin):
+        response = admin_cert_context.request.get(
+            f"{pki_origin}/engine/ot-engine/v1/live", headers=self._UPGRADE
+        )
+        assert response.status == 400, (
+            f"expected the engine to refuse a token-less handshake, got {response.status}: "
+            f"{response.text()[:200]!r} (404 = no route on the PKI nginx, 502 = engine down)"
+        )
+
+    def test_unlisted_engine_name_is_not_proxied(self, admin_cert_context, pki_origin):
+        response = admin_cert_context.request.get(
+            f"{pki_origin}/engine/not-an-engine/v1/live", headers=self._UPGRADE
+        )
+        assert response.status == 404, (
+            f"allow-list must refuse unknown hosts, got {response.status}"
+        )

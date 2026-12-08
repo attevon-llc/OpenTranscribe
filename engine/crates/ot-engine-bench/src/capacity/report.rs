@@ -15,7 +15,7 @@ use super::knee::{Knee, Trial, Verdict};
 pub const REPORT_SCHEMA: &str = "ot-live-capacity/v1";
 
 /// One engine's search.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct EngineResult {
     /// The engine.
     pub engine: Engine,
@@ -29,6 +29,9 @@ pub struct EngineResult {
     pub broke_at: Option<u32>,
     /// Every count played.
     pub trials: Vec<Trial>,
+    /// The p95 bound of each row this engine was held to, milliseconds (the partial-lag bound is
+    /// per engine family).
+    pub bounds_ms: BTreeMap<String, f64>,
 }
 
 impl EngineResult {
@@ -42,6 +45,7 @@ impl EngineResult {
             kept: knee.kept,
             broke_at: knee.broke_at,
             trials: knee.trials,
+            bounds_ms: BTreeMap::new(),
         }
     }
 
@@ -96,8 +100,6 @@ pub struct Report {
     pub seconds: u64,
     /// Runs per count; a count is kept only when every run keeps every bound.
     pub runs: u32,
-    /// The p95 bound of each row, milliseconds.
-    pub bounds_ms: BTreeMap<String, f64>,
     /// One entry per engine measured.
     pub engines: Vec<EngineResult>,
 }
@@ -136,11 +138,11 @@ pub fn tune_file(report: &Report, start: &LiveConfig) -> Result<String, String> 
         "# {} s per run, {} run(s) per count; a count is kept when every run holds every bound:",
         report.seconds, report.runs
     );
-    for (row, bound) in &report.bounds_ms {
-        let _ = writeln!(out, "#   {row} p95 <= {bound} ms");
-    }
     for r in &report.engines {
         let _ = writeln!(out, "# {}", line(&r.summary()));
+        for (row, bound) in &r.bounds_ms {
+            let _ = writeln!(out, "#   {row} p95 <= {bound} ms");
+        }
     }
     let mut unmeasured = Vec::new();
     for engine in Engine::ALL {
@@ -215,7 +217,6 @@ mod tests {
             command: "ot-engine-bench live-capacity\n  --profile rtx3080ti-12g".to_owned(),
             seconds: 120,
             runs: 2,
-            bounds_ms: BTreeMap::from([("live.streaming.chunk_ms".to_owned(), 150.0)]),
             engines,
         }
     }

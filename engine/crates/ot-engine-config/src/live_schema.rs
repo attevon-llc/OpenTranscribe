@@ -286,8 +286,22 @@ pub struct LiveRedecodeConfig {
     /// A window's job is failed, and its decoder stops waiting, this long after it was queued,
     /// ms. A newer window replaces a late partial; this only bounds a stuck model call.
     pub window_deadline_ms: u64,
+    /// The latency bound of a re-decode engine's partials is `hop_ms` plus this, ms: the engine
+    /// answers once per hop, so a partial trails its audio by up to a hop plus the decode. The
+    /// streaming engine keeps the thresholds file's first-word bound. See
+    /// [`LiveRedecodeConfig::partial_lag_bound_ms`].
+    pub partial_lag_slack_ms: u32,
     /// Whisper's own choices.
     pub whisper: LiveRedecodeWhisper,
+}
+
+impl LiveRedecodeConfig {
+    /// The p95 bound, ms, on the client-side lag of a re-decode engine's partials: its own cadence
+    /// (`hop_ms`) plus `partial_lag_slack_ms` (1500 ms at the shipped values).
+    #[must_use]
+    pub fn partial_lag_bound_ms(&self) -> f64 {
+        f64::from(self.hop_ms) + f64::from(self.partial_lag_slack_ms)
+    }
 }
 
 /// How live Whisper commits words.

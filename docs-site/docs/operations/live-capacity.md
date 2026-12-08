@@ -60,7 +60,7 @@ cargo build --release -p ot-engine-server -p ot-engine-bench
 | `--vram` | The card whose memory is sampled: `nvml:<index>`, the same index the engine opens. |
 | `--engines` | Which live engines to measure (`nvidia_streaming`, `parakeet`, `whisper`; default all). The streaming engine is measured only when its model set is installed. |
 | `--max-sessions`, `--seconds`, `--runs` | Search ceiling (64), length of one run (180 s), and runs per count (2; a count is kept only when every run keeps every bound). |
-| `--lag-bound` | A p95 bound on the client-side lag of one event type, for example `partial=700`. By default `partial` is held to the first-word bound in the thresholds file. |
+| `--lag-bound` | A p95 bound on the client-side lag of one event type, for example `partial=700`, applied to every engine measured. By default the `partial` bound is per engine family: the streaming engine is held to the first-word bound in the thresholds file (700 ms); a re-decode engine (`parakeet`, `whisper`) answers once per `live.redecode.hop_ms`, so it is held to its own cadence plus `live.redecode.partial_lag_slack_ms` (1000 + 500 = 1500 ms as shipped). The bound on finals is the same for both. |
 
 It writes the result document (`ot-live-capacity/v1`) and every run's files under `--out`, and,
 with `--write-tune`, an operator file with the measured slots, `capacity_source = "measured"`,

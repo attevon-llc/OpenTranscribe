@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Args;
-use ot_engine_config::{EngineConfig, LoadInputs, MapEnv, load};
+use ot_engine_config::{EngineConfig, LiveConfig, LoadInputs, MapEnv, load};
 
 use super::engine::Engine;
 use super::knee::{self, Verdict};
@@ -26,8 +26,9 @@ use crate::load::mix::LoadMix;
 use crate::tune::constraints::Constraints;
 use crate::tune::measure::RunSpec;
 
-/// The row whose bound the client-side lag of a `partial` event is held to: the time to the first
-/// word of an utterance.
+/// The row whose bound the client-side lag of the streaming engine's `partial` events is held to:
+/// the time to the first word of an utterance. The re-decode engines are held to their own cadence
+/// ([`Engine::partial_lag_bound_ms`]).
 const PARTIAL_LAG_BOUND_ROW: &str = "live.streaming.first_word_ms";
 
 /// Arguments of `live-capacity`.
@@ -66,8 +67,10 @@ pub struct CapacityArgs {
     /// A further server-side row whose p95 must hold; repeatable.
     #[arg(long = "live-key")]
     live_keys: Vec<String>,
-    /// A p95 bound, ms, on the lag of events of one type at the client (`partial=700`); repeatable.
-    /// The default holds `partial` to the first-word bound of the thresholds file.
+    /// A p95 bound, ms, on the lag of events of one type at the client (`partial=700`); repeatable,
+    /// and applied to every engine measured. The default holds `partial` to the first-word bound
+    /// of the thresholds file for the streaming engine and to `live.redecode.hop_ms` +
+    /// `live.redecode.partial_lag_slack_ms` (1500 ms) for the re-decode engines.
     #[arg(long = "lag-bound")]
     lag_bounds: Vec<String>,
     /// The cell runner; default: this binary's `cell` command.
@@ -159,7 +162,9 @@ pub fn sweep(
         }
         Ok(Verdict::Kept)
     })?;
-    Ok(EngineResult::new(engine, plan.ceiling, knee))
+    let mut result = EngineResult::new(engine, plan.ceiling, knee);
+    result.bounds_ms.clone_from(&bounds.constraints.live_p95_ms);
+    Ok(result)
 }
 
 /// The bounds `engine` is judged by: its server-side rows, the extra rows asked for, the headroom,
@@ -186,14 +191,21 @@ fn bounds_for(
     })
 }
 
+/// The client-side lag bounds `engine` is held to: its family's partial bound, then every
+/// `--lag-bound`, which wins.
 fn lag_for(
+    engine: Engine,
     args: &CapacityArgs,
     thresholds: &str,
+    live: &LiveConfig,
 ) -> Result<std::collections::BTreeMap<String, f64>, Failure> {
     let first_word = Constraints::from_thresholds(thresholds, &[PARTIAL_LAG_BOUND_ROW])
         .map_err(|e| input("thresholds", e))?
         .live_p95_ms[PARTIAL_LAG_BOUND_ROW];
-    let mut lag = std::collections::BTreeMap::from([(lag_key("partial"), first_word)]);
+    let mut lag = std::collections::BTreeMap::from([(
+        lag_key("partial"),
+        engine.partial_lag_bound_ms(first_word, live),
+    )]);
     lag.extend(lag_bounds(&args.lag_bounds).map_err(|e| input("--lag-bound", e))?);
     Ok(lag)
 }
@@ -243,7 +255,6 @@ fn capacity(args: &CapacityArgs, out: &mut dyn Write) -> Result<(), Failure> {
         .value()
         .copied()
         .ok_or_else(|| Failure::Input("gpu.vram_budget_mb is not resolved".to_owned()))?;
-    let lag = lag_for(args, &thresholds)?;
     let (runner, runner_args) = runner(args)?;
     let mut cells = ProcessCells {
         runner,
@@ -262,10 +273,9 @@ fn capacity(args: &CapacityArgs, out: &mut dyn Write) -> Result<(), Failure> {
         runs: args.runs,
     };
     let mut engines = Vec::new();
-    let mut bounds_ms = std::collections::BTreeMap::new();
     for &engine in &args.engines {
+        let lag = lag_for(engine, args, &thresholds, &start.live)?;
         let bounds = bounds_for(engine, &thresholds, &args.live_keys, &lag, budget)?;
-        bounds_ms.extend(bounds.constraints.live_p95_ms.clone());
         let result =
             sweep(&mut cells, engine, &bounds, plan).map_err(|e| Failure::Io(e.to_string()))?;
         let _ = writeln!(out, "{}", result.summary());
@@ -278,7 +288,6 @@ fn capacity(args: &CapacityArgs, out: &mut dyn Write) -> Result<(), Failure> {
         command: std::env::args().collect::<Vec<_>>().join(" "),
         seconds: args.seconds,
         runs: args.runs,
-        bounds_ms,
         engines,
     };
     let json = serde_json::to_string_pretty(&report).map_err(|e| input("report", e))?;
@@ -476,6 +485,26 @@ mod tests {
             dir.path().join("out/live-capacity.json").is_file(),
             "the evidence is kept"
         );
+    }
+
+    /// The partial-lag bound is per engine family: a re-decode engine answers once per hop, so it
+    /// is held to `hop_ms` + `partial_lag_slack_ms` (1500 ms at the shipped hop of 1000), while the
+    /// streaming engine keeps the thresholds file's first-word bound (700 ms). A `--lag-bound`
+    /// names the bound for every engine.
+    #[test]
+    fn the_partial_lag_bound_is_the_re_decode_cadence_and_700_for_streaming() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = args(dir.path(), runner(dir.path(), "1"));
+        let thresholds = std::fs::read_to_string(&a.thresholds).unwrap();
+        let live = start_config(&a).unwrap().live;
+        assert_eq!(live.redecode.hop_ms, 1000);
+        let partial = |a: &CapacityArgs, engine| lag_for(engine, a, &thresholds, &live).unwrap()["live.client.partial_lag_ms"];
+        assert!((partial(&a, Engine::Parakeet) - 1500.0).abs() < f64::EPSILON);
+        assert!((partial(&a, Engine::Whisper) - 1500.0).abs() < f64::EPSILON);
+        assert!((partial(&a, Engine::NvidiaStreaming) - 700.0).abs() < f64::EPSILON);
+        a.lag_bounds = vec!["partial=900".to_owned()];
+        assert!((partial(&a, Engine::Parakeet) - 900.0).abs() < f64::EPSILON);
+        assert!((partial(&a, Engine::NvidiaStreaming) - 900.0).abs() < f64::EPSILON);
     }
 
     #[test]

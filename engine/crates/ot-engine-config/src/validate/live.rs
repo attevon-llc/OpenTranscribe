@@ -173,6 +173,12 @@ fn live_redecode(k: &mut Checker<'_>, r: &LiveRedecodeConfig) {
         1_000,
         60_000,
     );
+    k.range(
+        "live.redecode.partial_lag_slack_ms",
+        r.partial_lag_slack_ms.into(),
+        0,
+        10_000,
+    );
     positive(k, "live.redecode.preroll_s", r.preroll_s, 5.0);
     positive(k, "live.redecode.trim_buffer_s", r.trim_buffer_s, 30.0);
     positive(

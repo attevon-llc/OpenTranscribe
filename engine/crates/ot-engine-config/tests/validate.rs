@@ -613,6 +613,21 @@ fn live_slots_without_a_key_directory_are_rejected() {
     }
 }
 
+/// Each streaming set carries the word-time bias measured at the default lookahead (6, FP16, AMI
+/// dev): English +0.29 s, Nemotron 3.5 +0.35 s, so the offsets are -290 and -350 ms. The other
+/// lookaheads were not measured and are not shifted.
+#[test]
+fn the_streaming_sets_carry_their_measured_timing_offsets() {
+    use ot_engine_config::LiveStreamingSet;
+    assert_eq!(LiveStreamingSet::NemotronEn.timing_offset_ms(6), -290);
+    assert_eq!(LiveStreamingSet::Nemotron35.timing_offset_ms(6), -350);
+    for set in LiveStreamingSet::ALL {
+        for &lookahead in set.lookaheads().iter().filter(|&&l| l != 6) {
+            assert_eq!(set.timing_offset_ms(lookahead), 0, "{set:?} at {lookahead}");
+        }
+    }
+}
+
 /// The streaming model table: a lookahead the model was not trained with, an empty batch, an
 /// unknown precision or key, and a missing set directory while streaming slots are configured
 /// are each refused by name.

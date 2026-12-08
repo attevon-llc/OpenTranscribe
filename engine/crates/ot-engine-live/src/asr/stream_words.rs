@@ -8,6 +8,7 @@
 //! Parakeet rule ([`ot_engine_asr::parakeet::words::words_from_tokens`]), not a second copy of it.
 
 use ot_engine_asr::Word as AsrWord;
+use ot_engine_asr::calibration::MIN_WORD_S;
 use ot_engine_asr::parakeet::words::{Token, words_from_tokens};
 
 use crate::clock::SessionTime;
@@ -24,6 +25,9 @@ pub struct StreamWords {
     shown: Option<String>,
     /// Session seconds of the stream's first sample.
     origin_s: f64,
+    /// The model's constant word-time bias, seconds, added to every word (the streaming set's
+    /// `timing_offset_ms` at the session's lookahead).
+    offset_s: f64,
 }
 
 impl StreamWords {
@@ -31,6 +35,16 @@ impl StreamWords {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// [`Self::new`], with every word time shifted by `offset_ms` (clamped at the stream's start,
+    /// a word keeping [`MIN_WORD_S`]), as a batch backend applies its descriptor's offset.
+    #[must_use]
+    pub fn with_offset_ms(offset_ms: i32) -> Self {
+        Self {
+            offset_s: f64::from(offset_ms) / 1000.0,
+            ..Self::default()
+        }
     }
 
     /// A new stream (after an end) starts at session second `origin_s`.
@@ -113,10 +127,12 @@ impl StreamWords {
     }
 
     fn wire(&self, w: &AsrWord) -> Word {
+        let start = (w.start_s + self.offset_s).max(0.0);
+        let end = (w.end_s + self.offset_s).max(start + MIN_WORD_S);
         Word {
             w: w.text.trim().to_owned(),
-            start: self.origin_s + w.start_s,
-            end: self.origin_s + w.end_s,
+            start: self.origin_s + start,
+            end: self.origin_s + end,
             conf: w.probability,
             speaker: None,
         }
@@ -241,6 +257,34 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    fn final_words(events: &[(ServerEvent, SessionTime)]) -> Vec<Word> {
+        events
+            .iter()
+            .filter_map(|(e, _)| match e {
+                ServerEvent::Final { words, .. } => Some(words.clone()),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    }
+
+    /// The set's measured bias moves every word earlier, from the stream's origin, and a word
+    /// pushed against the stream's start keeps a length.
+    #[test]
+    fn the_timing_offset_shifts_every_word_and_clamps_at_the_stream_start() {
+        let mut s = StreamWords::with_offset_ms(-290);
+        s.restart(10.0);
+        let tokens = [tok(" early", 0.1), tok(" late", 1.0), tok(" next", 2.0)];
+        let words = final_words(&s.update(&tokens, SessionTime(0)));
+        assert_eq!(words.len(), 2, "{words:?}");
+        assert!((words[0].start - 10.0).abs() < 1e-9, "{}", words[0].start);
+        assert!(words[0].end > words[0].start);
+        assert!((words[1].start - 10.71).abs() < 1e-9, "{}", words[1].start);
+        assert!((words[1].end - 10.79).abs() < 1e-9, "{}", words[1].end);
+        let plain = final_words(&StreamWords::new().update(&tokens, SessionTime(0)));
+        assert!((plain[1].start - 1.0).abs() < 1e-9, "{}", plain[1].start);
     }
 
     #[test]

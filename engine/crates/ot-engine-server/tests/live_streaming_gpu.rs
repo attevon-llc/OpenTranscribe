@@ -174,6 +174,8 @@ fn parity(set: LiveStreamingSet, dir_env: &str, ref_env: &str, lookahead: u32, l
         Lookaheads {
             default: lookahead,
             offered: vec![lookahead],
+            // The model's own token times, compared with NeMo's: no offset.
+            timing_offsets_ms: std::collections::BTreeMap::new(),
         },
         languages(set),
         speech,

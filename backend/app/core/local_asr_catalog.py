@@ -529,8 +529,8 @@ _STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
 
 # NVIDIA's Parakeet TDT-CTC 110M, the English light model of the Parakeet family, run on its TDT
 # head. The CC-BY-4.0 card says that downloading the model accepts the licence, so the set carries
-# an acceptance (engine/models/manifest.toml); `licence_sha256` is that card's sha256. The timing
-# offset and the recommended tasks are the measurement's to fill.
+# an acceptance (engine/models/manifest.toml); `licence_sha256` is that card's sha256. The
+# recommended tasks are the measurement's to fill.
 PARAKEET_110M = LocalAsrModel(
     id="parakeet-tdt-ctc-110m",
     repo_id="nvidia/parakeet-tdt_ctc-110m",
@@ -546,7 +546,10 @@ PARAKEET_110M = LocalAsrModel(
     languages=("en",),
     tasks=("transcribe",),
     timestamp_grid_ms=80,
-    timing_offset_ms=0,
+    # Measured 2026-12-08 on an RTX A6000 by the engine's job path (`asr_file`, AMI dev, 18
+    # meetings, 9.67 h, scored with scripts/score_asr_parity.py): words start +0.106 s late
+    # (signed median) at offset 0, so -100 ms (rounded; v2, measured the same way, is -40).
+    timing_offset_ms=-100,
     word_normaliser="none",
     revision="431a349f3051ab85c22b9b7a2741b5fe77065665",
     files=PARAKEET_110M_FILES,

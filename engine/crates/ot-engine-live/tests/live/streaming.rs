@@ -182,6 +182,7 @@ fn rig_in(cap: usize, languages: StreamingLanguages) -> Rig {
         Lookaheads {
             default: 6,
             offered: vec![1, 6, 13],
+            timing_offsets_ms: std::collections::BTreeMap::new(),
         },
         languages,
         speech,

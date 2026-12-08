@@ -120,6 +120,16 @@ Third-party software attribution (Apache-2.0)
   Hamming strategy; the deviations are listed in the crate's module documentation. The
   segmentation and embedding models are not diart's (speakrs').
 
+- SimulStreaming — https://github.com/ufal/SimulStreaming. Live Whisper's AlignAtt commit policy
+  is a port of `simulstreaming/whisper/simul_whisper/simul_whisper.py` (`PaddedAlignAttWhisper`)
+  and `simulstreaming_whisper.py` (`SimulWhisperOnline`) at commit
+  077ea37d5ab4ff98bc567e4507f140dc4e5d5ad6 (`engine/crates/ot-whisper/src/alignatt.rs`,
+  `engine/crates/ot-engine-asr/src/whisper/native/alignatt.rs`,
+  `engine/crates/ot-engine-live/src/asr/alignatt.rs`), Copyright (c) 2025 Charles University,
+  licensed under the MIT License (text as for diart above). Changes: Rust; the policy judges a
+  decode the engine ran to its end with its attention captured; the deviations are listed in the
+  modules' documentation.
+
 Models loaded by the native engine (`opentranscribe-engine`)
 -----------------------------------------------------------
 

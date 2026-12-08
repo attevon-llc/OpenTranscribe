@@ -86,6 +86,7 @@ impl FileTimeline {
     ) -> Result<Vec<Segment>, AsrError> {
         let eot = text.manifest().tokens.eot;
         let text_tokens: Vec<u32> = w.tokens.iter().copied().filter(|t| *t < eot).collect();
+        let untimed = carries_no_timing(w.alignment);
         let native = w
             .alignment
             .alignment_for(&text.manifest().word_timing, &text_tokens)
@@ -117,6 +118,9 @@ impl FileTimeline {
         let [window] = segments;
         let mut out = Vec::with_capacity(window.subsegments.len());
         for mut sub in window.subsegments {
+            if untimed {
+                forget_times(&mut sub);
+            }
             let decoded = text.decode(&sub.tokens)?;
             if sub.words.is_empty() && !decoded.trim().is_empty() {
                 // The tokenizer's split gave no word to time (its bytes never formed one
@@ -130,6 +134,9 @@ impl FileTimeline {
                 });
             }
             repair_word_times(&mut sub, w.offset_s, w.offset_s + w.duration_s);
+            if untimed {
+                self.last_speech = sub.end;
+            }
             let (start, end) = (round3(sub.start), round3(sub.end));
             self.map.restore_words(&mut sub.words);
             let (start_s, end_s) = match (sub.words.first(), sub.words.last()) {
@@ -163,6 +170,29 @@ impl FileTimeline {
         }
         Ok(collect_segments(out, self.audio_len_s))
     }
+}
+
+/// Whether the window's alignment holds no finite value at all, so its DTW path says nothing
+/// about time. Every value counts as 0 then ([`AlignMatrix::alignment_for`]) and the path walks
+/// every token on the first frame: each word would end where it starts and the segment, ending
+/// where it starts, would be dropped with all its text. The device's FP16 alignment does this
+/// when a head's cropped attention of a token rounds to 0 (distil-large-v3.5 on short windows:
+/// 11 of 65 windows of AMI IB4001 lost every word), so such a window's words are spread over it
+/// instead ([`repair_word_times`]), as the words a path does not reach are. A matrix with any
+/// finite value is timed as before.
+fn carries_no_timing(alignment: &AlignMatrix) -> bool {
+    !alignment.values.is_empty() && alignment.non_finite() == alignment.values.len()
+}
+
+/// Marks every word of `sub` as untimed, and its bounds, which then follow its words.
+fn forget_times(sub: &mut Subsegment) {
+    if sub.words.is_empty() {
+        return;
+    }
+    for word in &mut sub.words {
+        (word.start, word.end) = (f64::NAN, f64::NAN);
+    }
+    (sub.start, sub.end) = (f64::NAN, f64::NAN);
 }
 
 /// Gives every word of `sub` a finite time inside `[from, to]` (the window on the speech

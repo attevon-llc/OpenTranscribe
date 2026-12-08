@@ -4939,8 +4939,6 @@
   "settings.pipeline.liteBanner": "لا تتوفر في هذا النشر وحدة معالجة رسومات: يستخدم التفريغ النصي وكشف المتحدثين مزوّدين سحابيين. تُحسَب البصمات الصوتية على هذا الخادم.",
   "settings.pipeline.engine.local_gpu": "Whisper على هذا الخادم",
   "settings.pipeline.engine.asr": "تسميات المتحدثين من مزوّد التفريغ النصي",
-  "settings.pipeline.engine.native": "محرك diar-native",
-  "settings.pipeline.engine.pyannote": "محرك PyAnnote",
   "settings.pipeline.engine.local": "محرك المتحدثين في هذا الخادم",
   "settings.pipeline.engine.inline_native": "تُحسَب أثناء كشف المتحدثين",
   "settings.pipeline.engine.embedding_stage": "تُحسَب بعد كشف المتحدثين",

@@ -4814,8 +4814,6 @@
   "settings.pipeline.liteBanner": "В этой установке нет GPU: транскрибирование и обнаружение спикеров выполняют облачные провайдеры. Голосовые отпечатки вычисляются на этом сервере.",
   "settings.pipeline.engine.local_gpu": "Whisper на этом сервере",
   "settings.pipeline.engine.asr": "Метки спикеров от провайдера транскрибирования",
-  "settings.pipeline.engine.native": "Движок diar-native",
-  "settings.pipeline.engine.pyannote": "Движок PyAnnote",
   "settings.pipeline.engine.local": "Движок спикеров этого сервера",
   "settings.pipeline.engine.inline_native": "Вычисляются при обнаружении спикеров",
   "settings.pipeline.engine.embedding_stage": "Вычисляются после обнаружения спикеров",

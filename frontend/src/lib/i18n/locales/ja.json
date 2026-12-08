@@ -4644,8 +4644,6 @@
   "settings.pipeline.liteBanner": "このデプロイにはGPUがありません。文字起こしと話者検出にはクラウドプロバイダーを使用します。声紋はこのサーバーで計算されます。",
   "settings.pipeline.engine.local_gpu": "このサーバー上のWhisper",
   "settings.pipeline.engine.asr": "文字起こしプロバイダーが付ける話者ラベル",
-  "settings.pipeline.engine.native": "diar-native エンジン",
-  "settings.pipeline.engine.pyannote": "PyAnnote エンジン",
   "settings.pipeline.engine.local": "このサーバーの話者エンジン",
   "settings.pipeline.engine.inline_native": "話者検出の間に計算されます",
   "settings.pipeline.engine.embedding_stage": "話者検出の後に計算されます",

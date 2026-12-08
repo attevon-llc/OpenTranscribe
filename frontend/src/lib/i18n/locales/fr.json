@@ -4762,8 +4762,6 @@
   "settings.pipeline.liteBanner": "Ce déploiement n'a pas de GPU : la transcription et la détection des locuteurs passent par des fournisseurs cloud. Les empreintes vocales sont calculées sur ce serveur.",
   "settings.pipeline.engine.local_gpu": "Whisper sur ce serveur",
   "settings.pipeline.engine.asr": "Étiquettes de locuteurs du fournisseur de transcription",
-  "settings.pipeline.engine.native": "Moteur diar-native",
-  "settings.pipeline.engine.pyannote": "Moteur PyAnnote",
   "settings.pipeline.engine.local": "Moteur de locuteurs de ce serveur",
   "settings.pipeline.engine.inline_native": "Calculées pendant la détection des locuteurs",
   "settings.pipeline.engine.embedding_stage": "Calculées après la détection des locuteurs",

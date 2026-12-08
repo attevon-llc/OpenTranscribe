@@ -4703,8 +4703,6 @@
   "settings.pipeline.liteBanner": "Diese Installation hat keine GPU: Transkription und Sprechererkennung nutzen Cloud-Anbieter. Stimmprofile werden auf diesem Server berechnet.",
   "settings.pipeline.engine.local_gpu": "Whisper auf diesem Server",
   "settings.pipeline.engine.asr": "Sprecherlabels des Transkriptionsanbieters",
-  "settings.pipeline.engine.native": "diar-native-Engine",
-  "settings.pipeline.engine.pyannote": "PyAnnote-Engine",
   "settings.pipeline.engine.local": "Sprecher-Engine dieses Servers",
   "settings.pipeline.engine.inline_native": "Wird während der Sprechererkennung berechnet",
   "settings.pipeline.engine.embedding_stage": "Wird nach der Sprechererkennung berechnet",

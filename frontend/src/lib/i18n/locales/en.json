@@ -4703,8 +4703,6 @@
   "settings.pipeline.liteBanner": "This deployment has no GPU: transcription and speaker detection use cloud providers. Voiceprints are computed on this server.",
   "settings.pipeline.engine.local_gpu": "Whisper on this server",
   "settings.pipeline.engine.asr": "Speaker labels from the transcription provider",
-  "settings.pipeline.engine.native": "diar-native engine",
-  "settings.pipeline.engine.pyannote": "PyAnnote engine",
   "settings.pipeline.engine.local": "This server's speaker engine",
   "settings.pipeline.engine.inline_native": "Computed while speakers are detected",
   "settings.pipeline.engine.embedding_stage": "Computed after speakers are detected",

@@ -4703,8 +4703,6 @@
   "settings.pipeline.liteBanner": "Deze installatie heeft geen GPU: transcriptie en sprekerdetectie gebruiken cloudproviders. Stemafdrukken worden op deze server berekend.",
   "settings.pipeline.engine.local_gpu": "Whisper op deze server",
   "settings.pipeline.engine.asr": "Sprekerlabels van de transcriptieprovider",
-  "settings.pipeline.engine.native": "diar-native-engine",
-  "settings.pipeline.engine.pyannote": "PyAnnote-engine",
   "settings.pipeline.engine.local": "Sprekerengine van deze server",
   "settings.pipeline.engine.inline_native": "Wordt berekend tijdens de sprekerdetectie",
   "settings.pipeline.engine.embedding_stage": "Wordt berekend na de sprekerdetectie",

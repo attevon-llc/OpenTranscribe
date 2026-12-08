@@ -4762,8 +4762,6 @@
   "settings.pipeline.liteBanner": "Esta instalación no tiene GPU: la transcripción y la detección de hablantes usan proveedores en la nube. Las huellas de voz se calculan en este servidor.",
   "settings.pipeline.engine.local_gpu": "Whisper en este servidor",
   "settings.pipeline.engine.asr": "Etiquetas de hablante del proveedor de transcripción",
-  "settings.pipeline.engine.native": "Motor diar-native",
-  "settings.pipeline.engine.pyannote": "Motor PyAnnote",
   "settings.pipeline.engine.local": "Motor de hablantes de este servidor",
   "settings.pipeline.engine.inline_native": "Se calculan mientras se detectan los hablantes",
   "settings.pipeline.engine.embedding_stage": "Se calculan después de detectar los hablantes",

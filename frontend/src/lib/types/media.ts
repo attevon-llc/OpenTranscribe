@@ -243,8 +243,8 @@ export interface MediaFileDetail extends MediaFile {
   whisper_model?: string;
   diarization_model?: string;
   /**
-   * Which engine actually diarized THIS file — `"native"` | `"pyannote"` | `null`.
-   * There is no separate "fallback" value: a native-configured run that fell back to
+   * Which engine actually diarized THIS file — `"ot-engine"` | `"pyannote"` | `null`.
+   * There is no separate "fallback" value: an engine run that fell back to
    * PyAnnote is recorded as `"pyannote"`, since operationally both mean PyAnnote served
    * it. `null`/`undefined` means "not diarized / not recorded" — never render a default.
    */

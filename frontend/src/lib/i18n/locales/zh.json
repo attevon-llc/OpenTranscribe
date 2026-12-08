@@ -4644,8 +4644,6 @@
   "settings.pipeline.liteBanner": "此部署没有 GPU：转录和说话人检测使用云提供商。声纹在此服务器上计算。",
   "settings.pipeline.engine.local_gpu": "此服务器上的 Whisper",
   "settings.pipeline.engine.asr": "转录提供商返回的说话人标签",
-  "settings.pipeline.engine.native": "diar-native 引擎",
-  "settings.pipeline.engine.pyannote": "PyAnnote 引擎",
   "settings.pipeline.engine.local": "此服务器的说话人引擎",
   "settings.pipeline.engine.inline_native": "在检测说话人的过程中计算",
   "settings.pipeline.engine.embedding_stage": "在检测说话人之后计算",

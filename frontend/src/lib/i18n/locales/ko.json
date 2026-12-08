@@ -4644,8 +4644,6 @@
   "settings.pipeline.liteBanner": "이 배포 환경에는 GPU가 없습니다. 전사와 화자 감지는 클라우드 제공업체를 사용하며, 성문은 이 서버에서 계산됩니다.",
   "settings.pipeline.engine.local_gpu": "이 서버에서 실행되는 Whisper",
   "settings.pipeline.engine.asr": "전사 제공업체가 제공하는 화자 레이블",
-  "settings.pipeline.engine.native": "diar-native 엔진",
-  "settings.pipeline.engine.pyannote": "PyAnnote 엔진",
   "settings.pipeline.engine.local": "이 서버의 화자 엔진",
   "settings.pipeline.engine.inline_native": "화자 감지 중에 계산됩니다",
   "settings.pipeline.engine.embedding_stage": "화자 감지 후에 계산됩니다",

@@ -8,6 +8,7 @@
     reason = "the helpers of a test file assert by panicking, as its tests do"
 )]
 
+use std::num::NonZeroU32;
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -46,6 +47,8 @@ struct Call {
     slice: u32,
     /// Submitted to be served ahead of the slices that are not.
     urgent: bool,
+    /// The cap on batch launches in force when it was submitted.
+    cap: Option<NonZeroU32>,
 }
 
 /// A scheduler that records its calls and answers each only when the test says so.
@@ -56,6 +59,8 @@ struct FakeScheduler {
     tokens: fn(Call, f64) -> Vec<Token>,
     /// Set when the test is over: every call is failed at once (see [`Self::fail_unanswered`]).
     over: std::sync::atomic::AtomicBool,
+    /// The cap on batch launches, as the backend last set it.
+    cap: Mutex<Option<NonZeroU32>>,
 }
 
 type Answer = Result<Vec<Token>, SliceError>;
@@ -81,6 +86,7 @@ impl SliceScheduler for FakeScheduler {
             job: (audio[0] * 100.0).round() as u32,
             slice: (audio.len() as u64 / RATE) as u32 - 1,
             urgent,
+            cap: *lock(&self.cap),
         };
         let (tx, rx) = mpsc::channel();
         let mut recorded = lock(&self.recorded);
@@ -89,6 +95,10 @@ impl SliceScheduler for FakeScheduler {
         }
         recorded.push((call, tx));
         Ok(Box::new(FakePending(rx)))
+    }
+
+    fn cap_batch_launch(&self, windows: Option<NonZeroU32>) {
+        *lock(&self.cap) = windows;
     }
 }
 
@@ -224,6 +234,7 @@ fn rig_with(
         recorded: Mutex::default(),
         tokens,
         over: std::sync::atomic::AtomicBool::new(false),
+        cap: Mutex::new(None),
     });
     let factory = Arc::new(Factory {
         scheduler: Arc::clone(&scheduler),
@@ -591,6 +602,10 @@ impl SliceScheduler for DropProbe {
     fn submit(&self, audio: Arc<[f32]>, urgent: bool) -> Result<Box<dyn PendingSlice>, SliceError> {
         self.inner.submit(audio, urgent)
     }
+
+    fn cap_batch_launch(&self, windows: Option<NonZeroU32>) {
+        self.inner.cap_batch_launch(windows);
+    }
 }
 
 impl Drop for DropProbe {
@@ -623,6 +638,7 @@ fn dropping_the_backend_releases_the_model_on_the_dropping_thread() {
         recorded: Mutex::default(),
         tokens: one_word,
         over: std::sync::atomic::AtomicBool::new(false),
+        cap: Mutex::new(None),
     });
     let dropped_on = Arc::new(Mutex::new(None));
     let backend = ParakeetBackend::start(
@@ -789,4 +805,51 @@ fn each_slice_reports_its_launch_group_and_its_wait() {
         )
     };
     assert_eq!((queued("bulk"), queued("live")), (Some(2.0), Some(1.0)));
+}
+
+#[test]
+fn batch_launches_are_capped_while_a_session_is_open_and_never_otherwise() {
+    // An urgent live window waits for the batch launch on the device, so while a session is open
+    // batch launches hold at most `live_open_launch_windows` windows. With no session the cap is
+    // never set: batch runs exactly as it did without it.
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 4;
+        c.slices_in_flight_per_job = 1;
+        c.live_open_slices_in_flight = 1;
+        c.live_open_launch_windows = 1;
+    });
+    let one = NonZeroU32::new(1);
+    let _a = submit(&r, 1, 1, 4, 1);
+    r.scheduler.wait_for_calls(1);
+    r.scheduler.answer(0);
+    r.scheduler.wait_for_calls(2);
+    let before: Vec<_> = r.scheduler.calls().iter().map(|c| c.cap).collect();
+    assert_eq!(before, [None, None], "no session, no cap");
+
+    r.registry.live_gate().set_live_open(true);
+    let mut window = live(&r, 2, 50);
+    r.scheduler.wait_for_calls(3);
+    r.scheduler.answer(1);
+    r.scheduler.wait_for_calls(4);
+    let open: Vec<_> = r.scheduler.calls()[2..]
+        .iter()
+        .map(|c| (c.job, c.cap))
+        .collect();
+    assert_eq!(
+        open,
+        [(50, one), (1, one)],
+        "the cap is set before the live window and holds for batch while the session is open"
+    );
+    r.scheduler.answer(2);
+    next(&mut window).unwrap();
+
+    r.registry.live_gate().set_live_open(false);
+    r.scheduler.answer(3);
+    r.scheduler.wait_for_calls(5);
+    assert_eq!(
+        r.scheduler.calls()[4].cap,
+        None,
+        "the session closed: the next batch slice lifts the cap: {:?}",
+        r.scheduler.calls()
+    );
 }

@@ -43,9 +43,9 @@ pub struct Loaded {
     pub sha256: String,
     /// The layers that were merged, lowest first.
     pub sources: Vec<String>,
-    /// The keys of `gpu.class_sources` whose value the operator file or the environment sets,
-    /// by the name of that layer (as in `sources`): a profile or class lists such a key as
-    /// derived, but the value in force is the operator's, not the derivation.
+    /// Every key whose value in force the operator file or the environment sets, by the name of
+    /// that layer (as in `sources`): measured or derived, the profile's or a class's value is
+    /// not the one that serves.
     pub operator_values: BTreeMap<String, String>,
     /// Values still waiting for a measurement row.
     pub pending: Vec<PendingField>,
@@ -207,6 +207,11 @@ pub(crate) fn build(
         .filter(|l| l.is_operator())
         .map(|l| l.name().to_owned())
         .collect();
+    let operator_keys: Vec<String> = layers
+        .iter()
+        .filter(|l| l.is_operator())
+        .flat_map(Layer::leaf_keys)
+        .collect();
     let figment = layers.into_iter().fold(Figment::new(), Figment::merge);
     let mut config: EngineConfig = figment
         .extract()
@@ -216,15 +221,11 @@ pub(crate) fn build(
     let origin = |key: &str| layer_of(&figment, key);
     let budget = validate(&config, gpu, &origin).map_err(ConfigError::Invalid)?;
     let pending = pending_fields(&config, &origin);
-    let operator_values = config
-        .gpu
-        .class_sources
-        .keys()
+    let operator_values = operator_keys
+        .into_iter()
         .filter_map(|key| {
-            let layer = origin(key);
-            operator_layers
-                .contains(&layer)
-                .then(|| (key.clone(), layer))
+            let layer = origin(&key);
+            operator_layers.contains(&layer).then_some((key, layer))
         })
         .collect();
     Ok(Loaded {

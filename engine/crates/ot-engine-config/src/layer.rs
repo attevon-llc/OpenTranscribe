@@ -1,7 +1,7 @@
 //! One configuration layer as a figment provider, named so errors say where a value came from.
 
 use figment::providers::{Format, Toml};
-use figment::value::{Dict, Map};
+use figment::value::{Dict, Map, Value};
 use figment::{Error, Metadata, Profile, Provider};
 
 use crate::env::variable_name;
@@ -58,6 +58,27 @@ impl Layer {
     #[must_use]
     pub(crate) fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The dotted path of every value the layer sets that is not a table.
+    #[must_use]
+    pub(crate) fn leaf_keys(&self) -> Vec<String> {
+        fn walk(dict: &Dict, prefix: &str, out: &mut Vec<String>) {
+            for (key, value) in dict {
+                let path = if prefix.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{prefix}.{key}")
+                };
+                match value {
+                    Value::Dict(_, child) => walk(child, &path, out),
+                    _ => out.push(path),
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.dict, "", &mut out);
+        out
     }
 
     /// Whether the operator writes this layer (the operator file or the environment), not the

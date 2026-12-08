@@ -47,6 +47,11 @@ fn batching_and_scriptrs_keys_map_to_the_scheduler() {
         (240, 600, Some(10))
     );
     assert_eq!((c.slices_in_flight_per_job, c.max_slices_in_flight), (2, 4));
+    assert_eq!(
+        c.live_open_launch_windows, m.scriptrs.live_open_launch_windows,
+        "scriptrs.live_open_launch_windows"
+    );
+    assert_eq!(c.live_open_launch_windows, 1, "one window per batch launch");
     c.validate().unwrap();
 }
 
@@ -168,6 +173,7 @@ min_batch = 6
 feature_workers = 4
 max_requests = 1024
 cache_budget_mb = 512
+live_open_launch_windows = 1
 [models.parakeet-tdt-ctc-110m.slices]
 target_s = 300
 min_s = 240

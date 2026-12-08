@@ -590,6 +590,40 @@ Held until our end-to-end build passes, like every PR text here.
 - **v0.8.0 without it.** A process that frees its Parakeet model just before exiting can crash at
   exit after its work is done (the engine at shutdown, the `asr_file` tool).
 
+## U20: scriptrs, a cap on the backlog's encoder batches
+
+Held until our end-to-end build passes, like every PR text here.
+
+- **Problem.** With U18 an urgent request no longer waits for the backlog's queued windows, but it
+  still waits for the encoder batch already on the device: `CudaBatcher::admit` launches the
+  bucket's encoder graph and the decoder's admit then waits for the stream, so the model thread
+  takes the urgent window only after that batch. A backlog bucket of 30 s windows starts
+  `frames_per_batch / 3008` of them, at least `min_batch` (six at the defaults). Measured on an
+  RTX 3080 Ti (OpenTranscribe's live captions beside a 60-file batch, after U18): a live
+  re-decode window that takes 35 ms alone (p95) came back after 1.84 s (p95) while the batch ran,
+  with its queue wait in the scheduler at 0.5 ms.
+- **Change** (on top of U18 in the local branch): `TranscriptionScheduler::set_backlog_batch_limit
+  (Option<NonZeroUsize>)`. While a cap is set, `pick` starts at most that many windows of a bucket
+  that is not urgent, and a batch the cap fills counts as full (no `batch_wait`). Urgent windows
+  are not capped. The caller sets it while it serves interactive requests and lifts it with
+  `None`, so the backlog pays for the smaller batches only meanwhile. With no cap, `pick` makes the
+  same choice it made before.
+- **Why not split a running batch.** A CUDA graph launch cannot be interrupted, and a 30 s window
+  is the unit the long-form plan merges; the batch size is the one knob that shortens the launch an
+  urgent window waits for.
+- **Evidence.** Host tests in `scheduler::tests`: the cap bounds a backlog batch and fills it,
+  urgent windows are neither capped nor delayed, and over a fixed sweep of 5,000 queues the
+  uncapped choice equals the choice made before the cap (an oracle copy of the old `pick`). Red
+  first: with the cap ignored, `a_backlog_cap_bounds_the_windows_one_backlog_batch_starts` fails
+  (6 windows started, 1 expected). Checked on the patched tree, no GPU: `cargo fmt --check`,
+  `cargo clippy --locked --all --all-targets --all-features -- -D warnings`, `cargo doc` with
+  `-D warnings`, `cargo test --locked --lib` (68 passed).
+- **Upstream may prefer** the cap as a `SchedulerConfig` field applied only while an urgent request
+  is in flight. That misses the batch that starts between two urgent windows, which is the one the
+  next window waits for, so the caller who knows when an interactive session is open sets it.
+- **v0.8.0 without it.** A live caption window waits for a six-window encoder batch while a batch
+  queue runs (p95 1.8 s on an RTX 3080 Ti).
+
 ---
 
 ## Opening sequence, once the hold lifts

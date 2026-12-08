@@ -97,6 +97,7 @@ pub fn parakeet_config(cfg: &EngineConfig, id: &str) -> Result<ParakeetConfig, S
         slices_in_flight_per_job: l.in_flight_per_job,
         max_slices_in_flight: l.max_in_flight,
         live_open_slices_in_flight: m.batching.live_open_max_batch.min(l.max_in_flight),
+        live_open_launch_windows: s.live_open_launch_windows,
         max_queue_size: m.batching.max_queue_size,
         weights_mb: known(id, "vram.weights_mb", &m.vram.weights_mb)?,
         backfill_min_share: cfg.admission.backfill_min_share,

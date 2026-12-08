@@ -202,8 +202,8 @@ fn a_process_that_serves_no_diarization_does_not_commit_the_diarization_lease() 
     let speakrs = both.budget.committed_mb.unwrap() - asr_only.budget.committed_mb.unwrap();
     assert_eq!(
         speakrs,
-        33 + 3340,
-        "speakrs's weights and workspace of the 12 GB profile"
+        33 + 3340 + 33 + 870,
+        "speakrs's weights and workspace of the 12 GB profile, and its live copy's lease"
     );
 }
 

@@ -499,15 +499,17 @@ mod tests {
         let shipped = engines(&config(1), deps);
         assert_eq!(
             shipped[0].info().commit_policy,
-            CommitPolicy::LocalAgreement2,
-            "LocalAgreement-2 until T6 asks otherwise"
+            CommitPolicy::AlignAtt,
+            "AlignAtt ships: the same WER as LocalAgreement-2, words final sooner"
         );
-        let mut cfg = config(1);
-        cfg.live.redecode.whisper.commit_policy = LiveCommitPolicy::AlignAtt;
+        let mut opt_in = config(1);
+        opt_in.live.redecode.whisper.commit_policy = LiveCommitPolicy::LocalAgreement;
         assert_eq!(
-            engines(&cfg, deps)[0].info().commit_policy,
-            CommitPolicy::AlignAtt
+            engines(&opt_in, deps)[0].info().commit_policy,
+            CommitPolicy::LocalAgreement2,
+            "LocalAgreement-2 stays selectable"
         );
+        let cfg = config(1);
         let parakeet = redecode_config(&cfg.live, Family::Parakeet);
         assert_eq!(parakeet.policy, Policy::LocalAgreement);
         let whisper = redecode_config(&cfg.live, Family::Whisper);

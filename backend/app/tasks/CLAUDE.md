@@ -374,15 +374,13 @@ A structural "does it call session_scope" test is not enough.
   `resolve_effective_config(db, user_id).enabled`, and redaction is opt-out by default.
   Enabling redaction later triggers lazy detection on first file open. (Both the
   `postprocess.py` comment and the `redaction_task.py` docstring claimed "always" until #296.)
-- Multi-GPU scaling: `./opentr.sh start dev --gpu-scale` sets `COMPOSE_PROFILES=gpu-scale`
-  and loads `docker-compose.gpu-scale.yml` (N threads on `GPU_SCALE_DEVICE_ID`, tune
-  `GPU_SCALE_WORKERS` to VRAM). **`GPU_SCALE_ENABLED` does not enable scaling** — only the
-  `--gpu-scale` flag does; no compose file or startup script reads the variable. It *is* read
-  in exactly one place, `tasks/utility.py` (`env_bool("GPU_SCALE_ENABLED")`), to pick which GPU device IDs the
-  system-stats task queries — so a stale value misreports which GPU is in use without
-  changing any scheduling. Also note
-  `GPU_SCALE_DEFAULT_WORKER` defaults to `0` in compose (default GPU worker disabled) but
-  `1` in `.env.example` (both GPUs transcribe) — check which you actually have.
+- Multi-GPU: `--gpu-scale` runs **one engine per card** (`ENGINE_GPU_DEVICE_IDS`, default
+  `ENGINE_GPU_DEVICE_ID`,`GPU_SCALE_DEVICE_ID`; `ot-engine`, then `ot-engine-b`/`-c`/`-d` of
+  `docker-compose.engine-scale.yml`). `celery-worker-gpu-scaled` only hands `gpu`-queue jobs to
+  the engine `engine_client/dispatch.py` picks from the fleet registry (`--concurrency` =
+  `GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); live sessions go to an engine
+  with free slots (`services/live/engine_pick.py`); `system.update_gpu_stats` reports each
+  engine's card from `ENGINE_GPU_CARDS`. Nothing reads `GPU_SCALE_ENABLED`.
 - **Flower's `/api/workers` is a boot-time snapshot, not a live roster (issue #609).**
   `Flower.start()` issues exactly ONE `celery inspect` broadcast at process startup with a 1 s
   reply timeout and never re-inspects on a timer. A GPU worker that was still importing

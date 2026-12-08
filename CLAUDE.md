@@ -102,9 +102,9 @@ Run `./opentr.sh` with no arguments for full usage. The ones you'll reach for:
 ### Test overlays (auth IdPs, mock LLM, mock ASR)
 
 `./opentr.sh start dev --with-ldap-test | --with-keycloak-test | --with-authentik-test | --with-mock-llm | --with-mock-asr`, and `start prod --build --with-pki` for PKI/mTLS. Never start `mock-llm-server.py` as a bare host process. Flags, credentials and ports, the Keycloak pre-built-image story (do not raise its `start_period` without re-measuring) and the mock scenario models: `scripts/notes/test-overlays.md`.
-### Multi-GPU worker scaling (optional)
+### Multi-GPU: one engine per card (optional)
 
-Run with `./opentr.sh start dev --gpu-scale` — **the flag is what enables scaling**, not `GPU_SCALE_ENABLED` (see `backend/app/tasks/CLAUDE.md`). It sets `COMPOSE_PROFILES=gpu-scale` and loads `docker-compose.gpu-scale.yml`, running N parallel Celery workers in one container against `GPU_SCALE_DEVICE_ID`. Tune `GPU_SCALE_WORKERS` to your VRAM. Whether the default single-GPU worker also stays up depends on `GPU_SCALE_DEFAULT_WORKER` — `0` in compose, but `1` in `.env.example`.
+Run with `./opentr.sh start dev --gpu-scale` — **the flag is what enables scaling**. It runs one engine per card in `ENGINE_GPU_DEVICE_IDS` (default `ENGINE_GPU_DEVICE_ID`,`GPU_SCALE_DEVICE_ID` = GPU 1 + GPU 2 here, never GPU 0): `ot-engine` on the first, `ot-engine-b`/`-c`/`-d` from `docker-compose.engine-scale.yml` on the rest (`scripts/lib/engine-scale.sh`). Every engine advertises itself in the Redis fleet registry; the backend and workers route batch jobs (`backend/app/engine_client/dispatch.py`) and live sessions (`services/live/engine_pick.py`) across them, and the admin GPU panel reports each engine's card. `docker-compose.gpu-scale.yml` is now only the queue worker that feeds them (`GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); no Python service holds a GPU. Each extra engine reads its own operator file (`engine/config/slots/`, own speakrs tune file). Detail: `backend/app/tasks/CLAUDE.md`.
 
 ### Docker build & push (production images)
 

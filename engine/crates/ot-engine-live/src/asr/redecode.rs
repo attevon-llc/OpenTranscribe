@@ -10,15 +10,17 @@
 //! dispatched is dropped and counted, except an utterance's last: finals are delayed, never
 //! dropped.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use tokio::sync::Notify;
+
 use super::decoder::{DecodeRequest, Decoded, FamilyDecoder};
 use super::oldest::OldestFormer;
 use super::window::{RedecodeConfig, SessionCore, SpeechPoll, Step, Window};
-use super::{AsrInfo, AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
+use super::{AsrInfo, AsrSession, AsrSessionCfg, LanguageCover, LiveAsr, StopFlush};
 use crate::clock::SessionTime;
 use crate::error::LiveError;
 use crate::protocol::{
@@ -71,6 +73,12 @@ struct Shared {
     engine: Arc<Engine>,
     /// The last partial window was skipped and the client has been told.
     skipping: AtomicBool,
+    /// Answers being applied: counted from before the core is changed until their events are in
+    /// the sink, because the core is idle (and a stop would end the session) the moment it has
+    /// handed the events back.
+    applying: AtomicUsize,
+    /// Woken after every answer's events are sent; a stop waits on it for the last `final`.
+    answered: Notify,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -118,8 +126,20 @@ impl Shared {
 
     fn answered(self: &Arc<Self>, window: &Window, answer: Option<&Decoded>) {
         self.announce_skip(window, answer.is_some());
+        self.applying.fetch_add(1, Ordering::SeqCst);
         let step = lock(&self.core).apply(window, answer);
         self.run(step);
+        self.applying.fetch_sub(1, Ordering::SeqCst);
+        // `notify_one` keeps a permit when nobody waits yet, so `drained` never misses this.
+        self.answered.notify_one();
+    }
+
+    /// Resolves once the session owes no `final` and nothing of it is being decoded.
+    async fn drained(&self) {
+        // The core is read first: an answer that changed it was counted before it did.
+        while !(lock(&self.core).is_idle() && self.applying.load(Ordering::SeqCst) == 0) {
+            self.answered.notified().await;
+        }
     }
 
     /// Tells the client once per run of skipped windows (a late deadline, a failed decode, audio
@@ -314,6 +334,8 @@ impl LiveAsr for RedecodeEngine {
             hop: Duration::from_millis(u64::from(self.cfg.hop_ms)),
             engine: Arc::clone(&self.engine),
             skipping: AtomicBool::new(false),
+            applying: AtomicUsize::new(0),
+            answered: Notify::new(),
         });
         Ok(Box::new(Session {
             shared,
@@ -346,5 +368,10 @@ impl AsrSession for Session {
         let now = SessionTime(self.shared.ring.end());
         let step = lock(&self.shared.core).stop(now);
         self.shared.run(step);
+    }
+
+    fn stopped(&mut self) -> StopFlush {
+        let shared = Arc::clone(&self.shared);
+        Box::pin(async move { shared.drained().await })
     }
 }

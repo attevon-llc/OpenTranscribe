@@ -34,10 +34,11 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use ot_engine_asr::parakeet::words::Token;
+use tokio::sync::Notify;
 
 use super::redecode::{SpeechFactory, SpeechSource};
 use super::stream_words::StreamWords;
-use super::{AsrInfo, AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
+use super::{AsrInfo, AsrSession, AsrSessionCfg, LanguageCover, LiveAsr, StopFlush};
 use crate::clock::SessionTime;
 use crate::error::LiveError;
 use crate::protocol::{Captions, CommitPolicy, LatencyClass, LiveEngineKind, SAMPLE_RATE};
@@ -116,6 +117,10 @@ struct SessionShared {
     mailbox: Mutex<VecDeque<Piece>>,
     /// The session is gone (dropped): its stream is dropped without a flush.
     closed: AtomicBool,
+    /// The tick thread has sent the session's last events after a stop.
+    flushed: AtomicBool,
+    /// Woken when `flushed` is set.
+    flush_done: Notify,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -218,6 +223,10 @@ impl<B: StreamingBackend> Engine<B> {
             if touched {
                 self.answer(slot);
             }
+        }
+        for slot in slots.iter().filter(|s| s.stopped) {
+            slot.shared.flushed.store(true, Ordering::Release);
+            slot.shared.flush_done.notify_one();
         }
         slots.retain(|s| !s.stopped);
     }
@@ -487,6 +496,8 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
             sink: cfg.sink.clone(),
             mailbox: Mutex::new(VecDeque::new()),
             closed: AtomicBool::new(false),
+            flushed: AtomicBool::new(false),
+            flush_done: Notify::new(),
         });
         lock(&lane.engine.inbox).new.push(Slot {
             shared: Arc::clone(&shared),
@@ -597,6 +608,15 @@ impl AsrSession for Session {
         pieces.push(Piece::Stop);
         self.post(pieces);
         self.stopping = true;
+    }
+
+    fn stopped(&mut self) -> StopFlush {
+        let shared = Arc::clone(&self.shared);
+        Box::pin(async move {
+            while !shared.flushed.load(Ordering::Acquire) {
+                shared.flush_done.notified().await;
+            }
+        })
     }
 }
 

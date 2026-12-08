@@ -50,6 +50,10 @@ use crate::sink::EventSink;
 use crate::slots::SlotLease;
 use crate::ws::{CONTROL_CAPACITY, Control, MAX_FRAME_MS, await_peer_close, unix_now_us, writer};
 
+/// Longest `stopping` waits for the ASR's last `final`s before `ended` goes out without them (a
+/// decode in flight, then the utterance's last window).
+const STOP_FLUSH_LIMIT: Duration = Duration::from_secs(5);
+
 /// Audio the client may keep unsent, ms (`WebSocket.bufferedAmount` ≤ 64 000 bytes).
 const SEND_BUFFER_MS: u32 = 2_000;
 
@@ -145,7 +149,7 @@ pub(crate) async fn run(
             Ok(open) => {
                 let mut running = Running::new(&svc, &claims, &token, sink.clone(), open);
                 let ending = running.run(&mut rx, &ctl_tx, &registration).await;
-                report = Some(running.finish(ending));
+                report = Some(running.finish(ending).await);
                 ending
             }
             Err(ending) => ending,
@@ -742,7 +746,10 @@ impl<'a> Running<'a> {
     }
 
     /// `Stopping → Ended`: flush the parts, then `ended`. Returns what `SessionEnded` needs.
-    fn finish(&mut self, ending: Ending) -> EndReport {
+    ///
+    /// `ended` is the session's last event: the ASR decodes the open utterance's last window on
+    /// its own thread, so this waits (bounded) for that `final`, which a closed sink would drop.
+    async fn finish(&mut self, ending: Ending) -> EndReport {
         // A checkpoint still in flight is dropped: its segments are not acknowledged, so the
         // tail carries them (the relabel rule in `segments`).
         for h in [self.heartbeat.take(), self.checkpoint.take()]
@@ -752,14 +759,22 @@ impl<'a> Running<'a> {
             h.abort();
         }
         let now = self.now();
-        if let Some(a) = self.open.asr.as_mut() {
+        let flushed = self.open.asr.as_mut().map(|a| {
             a.on_stop();
-        }
+            a.stopped()
+        });
         if let Some(d) = self.open.diar.as_mut() {
             d.on_stop();
         }
         if let Some(i) = self.open.ident.as_mut() {
             i.on_stop();
+        }
+        if let Some(flushed) = flushed.filter(|_| ending.reason != EndReason::Revoked)
+            && tokio::time::timeout(STOP_FLUSH_LIMIT, flushed)
+                .await
+                .is_err()
+        {
+            tracing::warn!("the ASR did not flush its last words in time; ending without them");
         }
         // A revoked session keeps nothing: its archive stops writing and the API removes it.
         let archive = self.open.archive.take().map(|a| match ending.reason {

@@ -29,15 +29,16 @@ EXPECTED_IDS = {
     "large-v2",
     "large-v3",
     "large-v3-turbo",
+    "distil-large-v3",
     "nyrahealth/faster_CrisperWhisper",
     "parakeet-tdt-0.6b-v3",
     "parakeet-tdt-0.6b-v2",
 }
 
 
-def test_catalog_holds_the_thirteen_whisper_models_and_two_parakeet():
+def test_catalog_holds_the_fourteen_whisper_models_and_two_parakeet():
     assert {m.id for m in catalog.LOCAL_ASR_MODELS} == EXPECTED_IDS
-    assert len(catalog.LOCAL_ASR_MODELS) == 15
+    assert len(catalog.LOCAL_ASR_MODELS) == 16
 
 
 def test_per_file_validator_set_is_the_catalog():
@@ -140,7 +141,10 @@ def test_short_ids_map_to_the_repo_faster_whisper_uses():
         for m in catalog.LOCAL_ASR_MODELS
         if "/" not in m.id and m.family == "whisper"
     }
-    assert short_ids == FASTER_WHISPER_1_2_1_REPOS
+    assert short_ids == {
+        **FASTER_WHISPER_1_2_1_REPOS,
+        "distil-large-v3": "Systran/faster-distil-whisper-large-v3",
+    }
 
 
 def test_provider_catalog_local_models_are_the_catalog_in_order():
@@ -184,7 +188,7 @@ def test_capabilities_unchanged_for_the_models_the_old_catalog_listed():
         ("faster_crisperwhisper", "nyrahealth/faster_CrisperWhisper"),
         ("nyrahealth/CrisperWhisper", "nyrahealth/faster_CrisperWhisper"),
         ("nyrahealth/faster_CrisperWhisper", "nyrahealth/faster_CrisperWhisper"),
-        ("distil-large-v3", None),
+        ("distil-large-v3", "distil-large-v3"),
         ("turbo", None),
         ("someone/else-ct2", None),
         ("Systran/faster-whisper-tiny", None),

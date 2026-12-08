@@ -3,8 +3,7 @@
 Each light model's checkpoint is a pinned manifest set the engine's exporter converts, and the
 catalog row that would let the engine serve it exists and is held to that set, so turning the tier
 on is a flag, the measured recommendations and a regeneration. With the flag off the six small
-models are the CTranslate2-only rows they always were and distil-large-v3 is in no list the
-application or the engine reads.
+models and distil-large-v3 are CTranslate2-only rows no list offers; each has an engine descriptor.
 """
 
 from __future__ import annotations
@@ -42,9 +41,7 @@ def _manifest() -> dict:
 
 def test_the_tier_is_not_offered_until_the_measurement_turns_it_on():
     assert catalog.LIGHT_WHISPER_OFFERED is False
-    assert catalog.get("distil-large-v3") is None
-    assert "distil-large-v3" not in catalog.LOCAL_ASR_MODEL_IDS
-    assert "distil-large-v3" not in {m["id"] for m in catalog.provider_model_dicts()}
+    assert "distil-large-v3" not in {m.id for m in catalog.offered_models("self_hosted")}
     for model_id in LIGHT_IDS:
         entry = catalog.get(model_id)
         assert entry is not None
@@ -128,3 +125,23 @@ def test_the_engine_container_passes_the_class_list_through_bare():
     compose = yaml.safe_load((REPO / "docker-compose.yml").read_text("utf-8"))
     env = compose["services"]["ot-engine"]["environment"]
     assert "OT_ENGINE__GPU__CLASSES" in env
+
+
+def test_every_light_class_names_a_model_the_engine_has_a_descriptor_for():
+    """A class whose model has no descriptor starts the engine ready but serving no ASR."""
+    described = {
+        m["engine_id"]
+        for m in json.loads((REPO / "engine/config/models.gen.json").read_text("utf-8"))["models"]
+    }
+    classes = sorted((REPO / "engine/config/classes").glob("light-*.toml"))
+    assert classes
+    for path in classes:
+        model = tomllib.loads(path.read_text("utf-8"))["models"]["whisper-large-v3-turbo"]["native"]
+        assert model["model"] in described, f"{path.name}: no descriptor for {model['model']}"
+
+
+def test_distil_large_v3_has_its_row_while_the_tier_is_off_but_is_not_offered():
+    row = catalog.get("distil-large-v3")
+    assert row is not None and row.engine_id == "whisper-distil-large-v3"
+    assert not row.engine_served and row.native_source is None
+    assert "distil-large-v3" not in {m.id for m in catalog.offered_models("self_hosted")}

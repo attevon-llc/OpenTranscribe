@@ -108,18 +108,16 @@ mod tests {
     }
 
     #[test]
-    fn every_light_class_that_has_a_descriptor_serves_and_the_rest_say_why() {
+    fn every_light_class_serves_its_model() {
         for class in [
             "light-tiny-en",
             "light-base",
             "light-base-en",
             "light-small",
+            "light-distil-large-v3",
         ] {
             select(&config(Some(class))).unwrap_or_else(|e| panic!("{class}: {e}"));
         }
-        // Not offered by the catalog yet (LIGHT_WHISPER_OFFERED), so no descriptor.
-        let err = select(&config(Some("light-distil-large-v3"))).unwrap_err();
-        assert!(err.contains("whisper-distil-large-v3"), "{err}");
     }
 
     #[test]

@@ -38,6 +38,7 @@ export const LOCAL_MODEL_ERROR_CODES = [
   'licence_version_changed',
   'licence_not_acknowledged',
   'model_not_offered_in_profile',
+  'local_model_not_served',
 ] as const;
 
 const FALLBACK_CODE = 'download_failed';

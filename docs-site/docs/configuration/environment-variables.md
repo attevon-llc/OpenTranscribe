@@ -491,7 +491,7 @@ Configure AI models, caching behavior, and model discovery.
 
 ```bash
 # Whisper Transcription Models
-WHISPER_MODEL=large-v3-turbo  # or: large-v3, large-v2, medium, small, base, tiny
+WHISPER_MODEL=large-v3-turbo  # the one Whisper model the engine runs; any other is read as large-v3-turbo
 
 # Model Caching & Storage
 MODEL_CACHE_DIR=./models

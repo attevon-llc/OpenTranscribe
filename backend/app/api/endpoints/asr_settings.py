@@ -46,6 +46,7 @@ from app.services.asr_config_queries import list_shared_asr_configs
 from app.services.asr_config_queries import user_has_asr_config
 from app.services.asr_switch_plan import SwitchOutcome
 from app.services.asr_switch_plan import assess_asr_switch
+from app.services.local_models.model_choice import require_offered_local_model
 from app.services.pipeline_plan_inputs import plan_for_user
 from app.services.request_context import RequestContext
 from app.services.user_setting_queries import list_user_ids_holding_value
@@ -156,8 +157,10 @@ def create_asr_config(
     """
     from app.models.user_asr_settings import UserASRSettings
 
+    model_name = settings_in.model_name
     if settings_in.provider.value == "local":
         refuse_on_lite("local_asr_unavailable")
+        model_name = require_offered_local_model(model_name, db)
     asr_provider_policy.refuse_config_change(
         db, current_user, settings_in.provider.value, carries_credential=True
     )
@@ -195,7 +198,7 @@ def create_asr_config(
         user_id=current_user.id,
         name=settings_in.name,
         provider=settings_in.provider.value,
-        model_name=settings_in.model_name,
+        model_name=model_name,
         api_key=encrypted_key,
         access_key_id=encrypted_access_key_id,
         base_url=settings_in.base_url,
@@ -355,6 +358,11 @@ def update_asr_config(
     fields = settings_in.model_fields_set
     _refuse_if_update_strands_holders(db, config, settings_in, request, current_user)
     _refuse_if_provider_policy_forbids(db, current_user, config, settings_in)
+    provider_after = settings_in.provider.value if settings_in.provider else config.provider
+    if provider_after == "local" and fields & {"provider", "model_name"}:
+        settings_in.model_name = require_offered_local_model(
+            settings_in.model_name or config.model_name, db
+        )
 
     # Cross-field region validation needs the effective provider (may be from existing config)
     if "region" in fields:

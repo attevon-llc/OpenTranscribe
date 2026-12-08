@@ -112,6 +112,9 @@ def _job_inputs(
         verbatim_fillers = get_deployment_verbatim_fillers(db)
         smoothing = BoundarySmoothingConfig.from_db_env(db)
         model_name = preprocess_context.get("whisper_model") or snapshot.get("model_name")
+        if model_name:
+            # A task queued before the upgrade may name a model the engine does not serve.
+            model_name = local_asr_catalog.served_model_id(model_name)
         chosen = local_asr_catalog.find(model_name) if model_name else None
         if chosen is not None:
             require_offered(chosen, db)

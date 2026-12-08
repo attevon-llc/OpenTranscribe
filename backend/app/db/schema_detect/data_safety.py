@@ -1,4 +1,4 @@
-"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v480's live sessions, v481's model licence acceptances, v482's playback profile, v483's removal of the speaker-count inputs, v484's recorded ASR task, v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token, and v490-v492's per-task LLM assignment, connection health and per-connection usage, v493's note-template columns, v494's media file origin and v495's connection enabled flag.
+"""Schema detection, v463 onward: the data-safety cluster (trash, hide, scheduled erasure, holds), v469's audio tracks, v472's outbox flag, v473's service tokens, v474's chat provenance, v475's search-index run record, v476's embedding spaces, v477's tenant-move runs, v478's pipeline stage records, v479's voiceprint upgrade, v480's live sessions, v481's model licence acceptances, v482's playback profile, v483's removal of the speaker-count inputs, v484's recorded ASR task, v486's removal of the CPU-Whisper cold-start column and the stored Hugging Face token, and v490-v492's per-task LLM assignment, connection health and per-connection usage, v493's note-template columns, v494's media file origin, v495's connection enabled flag and v496's record of the local-model choices it replaced.
 
 v461 closed the governance era (``governance.py``); this era builds on its top rung
 (``governance.matches_v462``). ``probe()`` issues this era's queries after every older era's;
@@ -57,6 +57,7 @@ class DataSafetyFacts:
     has_summary_prompt_template_fields: bool
     has_media_file_source_kind: bool
     has_llm_connection_is_enabled: bool
+    has_unserved_model_replacement_record: bool
 
 
 def _has_speaker_count_inputs(cat: Catalog, tables: list[str]) -> bool:
@@ -166,6 +167,10 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
         # v495: ``user_llm_settings.is_enabled`` (NOT NULL DEFAULT true). Nothing else comes with
         # it, so the column itself is the marker.
         has_llm_connection_is_enabled=cat.has_column("user_llm_settings", "is_enabled"),
+        # v496: a data-only revision that always writes its record row, so the row is the marker.
+        # Read only where system_settings exists, as v486's row is.
+        has_unserved_model_replacement_record="system_settings" in tables
+        and cat.has_setting("asr.unserved_model_replacement"),
     )
 
 
@@ -297,7 +302,13 @@ def matches_v495(f: SchemaFacts) -> bool:
     return matches_v494(f) and f.data_safety.has_llm_connection_is_enabled
 
 
+def matches_v496(f: SchemaFacts) -> bool:
+    """v495 plus the record of the replaced local-model choices."""
+    return matches_v495(f) and f.data_safety.has_unserved_model_replacement_record
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v496, "v496_replace_unserved_local_models"),
     (matches_v495, "v495_add_llm_connection_is_enabled"),
     (matches_v494, "v494_add_media_file_source_kind"),
     (matches_v493, "v493_add_summary_prompt_template_fields"),

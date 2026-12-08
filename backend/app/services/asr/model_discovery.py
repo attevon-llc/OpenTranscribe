@@ -51,18 +51,6 @@ _SHORT_NAME_TO_REPO: dict[str, str] = {
     "faster_crisperwhisper": "nyrahealth/faster_CrisperWhisper",
 }
 
-#: The short names that are ours, not faster-whisper's: the only ones
-#: ``resolve_loadable_model_name`` rewrites.
-_CUSTOM_SHORT_NAMES = frozenset({"crisperwhisper", "faster_crisperwhisper"})
-
-# Full repo ids that faster-whisper CANNOT load (PyTorch/transformers checkpoints),
-# remapped to their loadable CTranslate2 equivalent. Applied even when the name already
-# contains "/", so an env-var / direct config override of the non-CT2 id is corrected
-# everywhere — not only at the admin-set endpoint.
-_NONLOADABLE_REPO_REMAP: dict[str, str] = {
-    "nyrahealth/CrisperWhisper": "nyrahealth/faster_CrisperWhisper",
-}
-
 # Reverse mapping: HuggingFace cache dir name → preferred short name.
 # The cache dir format is "models--{org}--{repo}" with "/" replaced by "--".
 # When multiple short names map to the same repo (e.g. "large" and "large-v3"),
@@ -116,29 +104,3 @@ def discover_local_models() -> list[dict]:
     # Sort by short name for stable ordering
     found.sort(key=lambda m: m["short_name"])
     return found
-
-
-def resolve_loadable_model_name(model_name: str) -> str:
-    """Translate one of our custom short names to the HuggingFace repo id the engine loads.
-
-    The Whisper loaders accept either a built-in short name (``large-v3``, ``tiny``, …) or a
-    full ``org/repo`` id. Our catalog adds short names the built-in list does not have (e.g.
-    ``crisperwhisper``); this helper maps such names to their CTranslate2 repo id via
-    ``_SHORT_NAME_TO_REPO``.
-
-    Every other name, the repo ids and faster-whisper's own built-in short names, is returned
-    unchanged so we never override a name the loader understands.
-
-    Args:
-        model_name: The configured/admin-set model name (short name or repo id).
-
-    Returns:
-        A model name the engine can load directly.
-    """
-    if not model_name:
-        return model_name
-    if model_name in _NONLOADABLE_REPO_REMAP:
-        return _NONLOADABLE_REPO_REMAP[model_name]
-    if model_name in _CUSTOM_SHORT_NAMES:
-        return _SHORT_NAME_TO_REPO[model_name]
-    return model_name

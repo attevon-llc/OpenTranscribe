@@ -94,9 +94,9 @@ class TranscriptionConfig:
         2. WHISPER_MODEL environment variable
         3. Hardcoded default ``large-v3-turbo``
 
-        The resolved name is passed through ``resolve_loadable_model_name`` so custom
-        short names (e.g. ``crisperwhisper``) become the HuggingFace repo id the engine's
-        catalog knows.
+        The value is read through ``local_asr_catalog.served_model_id``: an alias becomes its
+        catalog id, and a model the engine does not serve (a ``medium`` saved by an older
+        release, say) reads as the default model, which is what the engine would run anyway.
         """
         raw = settings.WHISPER_MODEL
 
@@ -114,6 +114,6 @@ class TranscriptionConfig:
             # DB not available (e.g., during testing) — fall back to env
             logger.debug("Could not read asr.local_model from DB, using env var", exc_info=True)
 
-        from app.services.asr.model_discovery import resolve_loadable_model_name
+        from app.core.local_asr_catalog import served_model_id
 
-        return resolve_loadable_model_name(raw)
+        return served_model_id(raw)

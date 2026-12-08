@@ -283,6 +283,9 @@ picker and the content router all read it, so a nav entry cannot disagree with t
   the catalog is re-read every 3 s (this also covers a reload mid-download). Activation is one `POST /asr-settings/local-model/set`: the engine loads models per job, so there is
   no restart, no confirmation dialog and no polling; the library says the model is used from the next file.
   `ASRSettings` refreshes only its model card on `activated` (a page-level `loadData` would unmount the library mid-message).
+  The model card shows `localModels/LocalModelReplacedNotice` (admins) when `/local-model/active` returns
+  `model_replacement`: the server read a stored or configured model the engine does not serve as the default.
+  `upgrade` (the v496 record) is dismissable by a super admin; `configuration` (an env value) is not.
 - **Auto-Labeling** (`auto-labeling`) lives in the AI & Chat group; the panel and id are unchanged.
 
 ## Transcription forms

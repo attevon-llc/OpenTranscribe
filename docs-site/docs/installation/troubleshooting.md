@@ -304,8 +304,8 @@ curl http://localhost:5174/health
 
 **Solutions**:
 1. Enable GPU: See [GPU Setup](./gpu-setup.md)
-2. Use smaller model: `WHISPER_MODEL=small`
-3. Pick the per-file **Fast** (tiny or base) model, or a cloud provider
+2. Use a cloud provider for the files that cannot wait (the smaller local Whisper models are not
+   offered yet; `WHISPER_MODEL=small` is read as `large-v3-turbo`)
 4. Close other applications
 
 ### High Memory Usage
@@ -320,7 +320,7 @@ curl http://localhost:5174/health
 **1. Reduce resource usage**:
 ```bash
 # Edit .env
-WHISPER_MODEL=medium  # instead of large-v3
+GPU_SCALE_WORKERS=1  # fewer transcriptions at once
 ```
 
 **2. Increase system swap**:

@@ -32,7 +32,7 @@ const PROVIDERS = [
   provider('local', {
     models: [
       { id: 'large-v3-turbo', name: 'large-v3-turbo', display_name: 'Large V3 Turbo' },
-      { id: 'base', name: 'base', display_name: 'Base' },
+      { id: 'base', name: 'base', display_name: 'Base', downloaded: true },
     ],
   }),
   provider('openai', {
@@ -112,9 +112,25 @@ describe('the per-file model options and what each returns (#1243)', () => {
     expect(options.map((o) => o.kind)).toEqual(['default']);
   });
 
-  it('claims no flags when the catalog could not be read', () => {
+  it('leaves the Fast option out when the catalog does not offer its model', () => {
+    // The engine does not serve it, so the server lists only the models it can run.
+    const servedOnly = [
+      provider('local', {
+        models: [
+          { id: 'large-v3-turbo', name: 'a', display_name: 'Large V3 Turbo', downloaded: true },
+        ],
+      }),
+    ];
+    const options = perFileOptions(
+      facts({ deployment_mode: 'full' }, servedOnly),
+      'large-v3-turbo'
+    );
+    expect(options.map((o) => o.kind)).toEqual(['default']);
+  });
+
+  it('claims no flags, and offers no Fast option, when the catalog could not be read', () => {
     const options = perFileOptions(null, 'large-v3-turbo');
-    expect(options.map((o) => o.capability)).toEqual([null, null]);
+    expect(options.map((o) => o.capability)).toEqual([null]);
   });
 
   it('writes each option name as one translated string', () => {

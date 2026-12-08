@@ -203,11 +203,11 @@ def test_a_per_file_model_that_is_not_downloaded_is_409(monkeypatch):
         "message": "Download this model before choosing it.",
     }
     with pytest.raises(REFUSAL) as exc:
-        wmc.require_servable_whisper_model("medium")
+        wmc.require_servable_whisper_model("parakeet-tdt-0.6b-v2")
     _pin(exc.value, 409, detail)
 
     def route() -> dict:
-        wmc.require_servable_whisper_model("medium")
+        wmc.require_servable_whisper_model("parakeet-tdt-0.6b-v2")
         return {}
 
     res = _app_with(route).get("/probe")

@@ -180,6 +180,19 @@ class TestASRConfigCRUD:
         assert data["has_api_key"] is False
         assert data["uuid"]
 
+    @pytest.mark.parametrize(
+        ("model", "code"),
+        [("medium", "local_model_not_served"), ("someone/else-ct2", "unknown_local_model")],
+    )
+    def test_create_local_config_refuses_a_model_the_engine_cannot_run(
+        self, client, user_token_headers, model, code
+    ):
+        resp = _create_config(client, user_token_headers, name=f"Local {model}", model_name=model)
+        assert resp.status_code == 400
+        assert resp.json()["detail"]["code"] == code
+        names = {c["name"] for c in _list_configs(client, user_token_headers)["configs"]}
+        assert f"Local {model}" not in names
+
     def test_create_cloud_config_with_api_key(self, client, user_token_headers):
         resp = _create_config(
             client,
@@ -308,7 +321,7 @@ class TestASRConfigCRUD:
     def test_create_config_unauthenticated(self, client):
         resp = client.post(
             "/api/asr-settings",
-            json={"name": "No Auth", "provider": "local", "model_name": "tiny"},
+            json={"name": "No Auth", "provider": "local", "model_name": "large-v3-turbo"},
         )
         assert resp.status_code == 401
 
@@ -826,20 +839,6 @@ class TestASRModelCapabilities:
         assert "nyrahealth/faster_CrisperWhisper" in VALID_LOCAL_ASR_MODELS
         assert "nyrahealth/CrisperWhisper" not in VALID_LOCAL_ASR_MODELS
 
-    def test_crisperwhisper_short_names_resolve_to_ct2_repo(self):
-        """Custom short names resolve to the CTranslate2 repo id loadable by WhisperModel."""
-        from app.services.asr.model_discovery import resolve_loadable_model_name
-
-        for short in ("crisperwhisper", "faster_crisperwhisper"):
-            assert resolve_loadable_model_name(short) == "nyrahealth/faster_CrisperWhisper"
-
-    def test_resolve_leaves_builtin_short_names_unchanged(self):
-        """faster-whisper's own short names and repo ids pass through unchanged."""
-        from app.services.asr.model_discovery import resolve_loadable_model_name
-
-        for name in ("large-v3-turbo", "large-v3", "tiny.en", "distil-large-v3", "org/custom-ct2"):
-            assert resolve_loadable_model_name(name) == name
-
     def test_english_only_dotted_en_variants(self):
         """English-only '.en' Whisper variants are classified english_only, not multilingual.
 
@@ -928,12 +927,12 @@ class TestAdminLocalModelControl:
         """Admin can set the local model, stored in SystemSettings."""
         resp = client.post(
             "/api/asr-settings/local-model/set",
-            json={"model_name": "large-v3"},
+            json={"model_name": "large-v3-turbo"},
             headers=super_admin_token_headers,
         )
         assert resp.status_code == 200
         data = resp.json()
-        assert data["model_name"] == "large-v3"
+        assert data["model_name"] == "large-v3-turbo"
 
         # Verify it's stored in SystemSettings
         from app.models.system_settings import SystemSettings
@@ -942,21 +941,17 @@ class TestAdminLocalModelControl:
             db_session.query(SystemSettings).filter(SystemSettings.key == "asr.local_model").first()
         )
         assert setting is not None
-        assert setting.value == "large-v3"
+        assert setting.value == "large-v3-turbo"
 
     def test_set_local_model_updates_existing(self, client, super_admin_token_headers, db_session):
         """Setting the model twice updates the existing row."""
-        client.post(
-            "/api/asr-settings/local-model/set",
-            json={"model_name": "large-v3"},
-            headers=super_admin_token_headers,
-        )
-        resp = client.post(
-            "/api/asr-settings/local-model/set",
-            json={"model_name": "large-v3-turbo"},
-            headers=super_admin_token_headers,
-        )
-        assert resp.status_code == 200
+        for _ in range(2):
+            resp = client.post(
+                "/api/asr-settings/local-model/set",
+                json={"model_name": "large-v3-turbo"},
+                headers=super_admin_token_headers,
+            )
+            assert resp.status_code == 200
         assert resp.json()["model_name"] == "large-v3-turbo"
 
         from app.models.system_settings import SystemSettings
@@ -966,40 +961,33 @@ class TestAdminLocalModelControl:
         )
         assert count == 1
 
-    def test_set_local_model_remaps_pytorch_crisperwhisper_to_ct2(
-        self, client, super_admin_token_headers, db_session
+    @pytest.mark.parametrize(
+        "name", ["large-v3", "medium", "crisperwhisper", "nyrahealth/CrisperWhisper"]
+    )
+    def test_set_local_model_refuses_a_model_the_engine_does_not_serve(
+        self, client, super_admin_token_headers, db_session, name
     ):
-        """The PyTorch CrisperWhisper checkpoint is remapped to the loadable CT2 build.
-
-        faster-whisper cannot load nyrahealth/CrisperWhisper (safetensors, no CT2
-        model.bin), so the endpoint stores the CTranslate2 build instead.
-        """
-        resp = client.post(
-            "/api/asr-settings/local-model/set",
-            json={"model_name": "nyrahealth/CrisperWhisper"},
-            headers=super_admin_token_headers,
-        )
-        assert resp.status_code == 200
-        assert resp.json()["model_name"] == "nyrahealth/faster_CrisperWhisper"
-
+        """Downloaded or not, a model the engine cannot run is never made the default."""
         from app.models.system_settings import SystemSettings
 
-        setting = (
-            db_session.query(SystemSettings).filter(SystemSettings.key == "asr.local_model").first()
+        before = (
+            db_session.query(SystemSettings.value)
+            .filter(SystemSettings.key == "asr.local_model")
+            .scalar()
         )
-        assert setting.value == "nyrahealth/faster_CrisperWhisper"
-
-    def test_set_local_model_resolves_crisperwhisper_short_name(
-        self, client, super_admin_token_headers
-    ):
-        """The 'crisperwhisper' short name is stored as the loadable CT2 repo id."""
         resp = client.post(
             "/api/asr-settings/local-model/set",
-            json={"model_name": "crisperwhisper"},
+            json={"model_name": name},
             headers=super_admin_token_headers,
         )
-        assert resp.status_code == 200
-        assert resp.json()["model_name"] == "nyrahealth/faster_CrisperWhisper"
+        assert resp.status_code == 400
+        assert resp.json()["detail"]["code"] == "local_model_not_served"
+        after = (
+            db_session.query(SystemSettings.value)
+            .filter(SystemSettings.key == "asr.local_model")
+            .scalar()
+        )
+        assert after == before
 
     def test_set_local_model_empty_name_rejected(self, client, super_admin_token_headers):
         """Empty model name is rejected."""
@@ -1010,21 +998,55 @@ class TestAdminLocalModelControl:
         )
         assert resp.status_code == 400
 
-    def test_get_active_model_reflects_db_setting(self, client, super_admin_token_headers):
-        """After setting via admin endpoint, get returns the DB value."""
-        client.post(
-            "/api/asr-settings/local-model/set",
-            json={"model_name": "medium"},
-            headers=super_admin_token_headers,
-        )
+    def test_get_active_model_reads_an_unserved_stored_model_as_the_default(
+        self, client, super_admin_token_headers, db_session
+    ):
+        """A stored model the engine does not serve reads as the default, and says so."""
+        from app.services import system_settings_service
+
+        system_settings_service.set_setting(db_session, "asr.local_model", "medium")
         resp = client.get(
             "/api/asr-settings/local-model/active",
             headers=super_admin_token_headers,
         )
         assert resp.status_code == 200
         data = resp.json()
-        assert data["active_model"] == "medium"
+        assert data["active_model"] == "large-v3-turbo"
         assert data["source"] == "database"
+        assert data["model_replacement"] == {"replaced_model": "medium", "source": "configuration"}
+        assert data["model_info"]["display_name"] == "Large V3 Turbo"
+
+    def test_the_upgrade_notice_shows_until_dismissed(
+        self, client, super_admin_token_headers, user_token_headers, db_session
+    ):
+        import json
+
+        from app.core.constants import ASR_MODEL_REPLACEMENT_RECORD_KEY
+        from app.services import system_settings_service
+
+        system_settings_service.set_setting(db_session, "asr.local_model", "large-v3-turbo")
+        system_settings_service.set_setting(
+            db_session,
+            ASR_MODEL_REPLACEMENT_RECORD_KEY,
+            json.dumps({"local_model": "medium", "notice_dismissed": False}),
+        )
+        active = "/api/asr-settings/local-model/active"
+        dismiss = "/api/asr-settings/local-model/replacement-notice/dismiss"
+        shown = client.get(active, headers=super_admin_token_headers).json()
+        assert shown["model_replacement"] == {"replaced_model": "medium", "source": "upgrade"}
+
+        assert client.post(dismiss, headers=user_token_headers).status_code == 403
+        assert client.post(dismiss, headers=super_admin_token_headers).status_code == 204
+
+        assert (
+            client.get(active, headers=super_admin_token_headers).json()["model_replacement"]
+            is None
+        )
+        record = json.loads(
+            system_settings_service.get_setting(db_session, ASR_MODEL_REPLACEMENT_RECORD_KEY)
+            or "{}"
+        )
+        assert record == {"local_model": "medium", "notice_dismissed": True}
 
 
 class TestTranscriptionConfigResolvesModel:
@@ -1051,16 +1073,17 @@ class TestTranscriptionConfigResolvesModel:
     def test_admin_set_model_reflected_in_get(self, client, super_admin_token_headers, hf_cache):
         """Full round-trip: admin sets model, GET endpoint returns it."""
         # This test exercises the full DB path (set + get both use API sessions)
-        make_complete_repo(hf_cache, "Systran/faster-whisper-small")
-        client.post(
+        make_complete_repo(hf_cache, "mobiuslabsgmbh/faster-whisper-large-v3-turbo")
+        set_resp = client.post(
             "/api/asr-settings/local-model/set",
-            json={"model_name": "small"},
+            json={"model_name": "large-v3-turbo"},
             headers=super_admin_token_headers,
         )
+        assert set_resp.status_code == 200
         resp = client.get(
             "/api/asr-settings/local-model/active",
             headers=super_admin_token_headers,
         )
         assert resp.status_code == 200
-        assert resp.json()["active_model"] == "small"
+        assert resp.json()["active_model"] == "large-v3-turbo"
         assert resp.json()["source"] == "database"

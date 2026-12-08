@@ -163,11 +163,19 @@ def test_base_url_and_model_name_are_updated(as_owner):
     resp = _put(
         as_owner,
         cfg["uuid"],
-        {"base_url": "https://asr.example.com", "model_name": "large-v3"},
+        {"base_url": "https://asr.example.com", "model_name": "parakeet-tdt-0.6b-v3"},
     )
     assert resp.status_code == 200
     row = _row(as_owner.db, cfg["uuid"])
-    assert (row.base_url, row.model_name) == ("https://asr.example.com", "large-v3")
+    assert (row.base_url, row.model_name) == ("https://asr.example.com", "parakeet-tdt-0.6b-v3")
+
+
+def test_a_local_config_cannot_be_moved_to_a_model_the_engine_does_not_serve(as_owner):
+    cfg = _create(as_owner, "Unserved")
+    resp = _put(as_owner, cfg["uuid"], {"model_name": "large-v3"})
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["code"] == "local_model_not_served"
+    assert _row(as_owner.db, cfg["uuid"]).model_name == "large-v3-turbo"
 
 
 def test_same_provider_keeps_the_key_and_a_changed_provider_clears_it_and_test_status(as_owner):

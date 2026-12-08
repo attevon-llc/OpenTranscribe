@@ -3377,11 +3377,35 @@ export interface paths {
         };
         /**
          * Get Active Local Model
-         * @description Return the active local Whisper model name and available downloaded models.
+         * @description Return the active local model, the downloaded models it may be, and any replacement.
+         *
+         *     The stored (or environment) name is read as the model the engine runs
+         *     (``local_asr_catalog.served_model_id``): a model the engine does not serve reads as the
+         *     default, and ``model_replacement`` names what was asked for so the panel can say so.
          */
         get: operations["get_active_local_model_api_asr_settings_local_model_active_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/asr-settings/local-model/replacement-notice/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Local Model Replacement Notice
+         * @description Mark the upgrade's model replacement notice as seen (admin only).
+         */
+        post: operations["dismiss_local_model_replacement_notice_api_asr_settings_local_model_replacement_notice_dismiss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3421,7 +3445,7 @@ export interface paths {
         };
         /**
          * Get Local Models
-         * @description Return locally downloaded Whisper models discovered from the cache directory.
+         * @description Return the downloaded local models in the cache directory that this deployment offers.
          */
         get: operations["get_local_models_api_asr_settings_local_models_get"];
         put?: never;
@@ -31837,6 +31861,24 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    dismiss_local_model_replacement_notice_api_asr_settings_local_model_replacement_notice_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

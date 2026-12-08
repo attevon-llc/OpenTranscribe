@@ -1,12 +1,15 @@
 """Which per-file local models the pipeline can actually honour (issues #1202, #366).
 
-Every local model, the lightweight tiny/base ones included, runs in ``ot-engine``, which loads
-models lazily, so any catalog model (either family) whose files are in the cache is honoured:
-an unknown id is a 400 ``unknown_local_model`` and a model that is not downloaded is a 409
+Every local model runs in ``ot-engine``, which loads models lazily, so any offered catalog model
+(either family) whose files are in the cache is honoured: an unknown id is a 400
+``unknown_local_model``, a catalog model the engine does not serve a 400
+``local_model_not_served``, and a model that is not downloaded a 409
 ``local_model_not_downloaded``.
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from app.core import local_asr_catalog
 from app.core.exceptions import ConflictError
@@ -14,16 +17,17 @@ from app.core.exceptions import InvalidInputError
 from app.services.local_models.catalog_profile import require_offered
 from app.transcription.config import TranscriptionConfig
 
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
 
 def deployment_model_name() -> str:
     """The deployment's default local model (admin setting, then env, then built-in default)."""
     return TranscriptionConfig._resolve_model_name()
 
 
-def _require_downloaded_catalog_model(model: str) -> str:
-    """The catalog id of ``model`` when its files are in the cache, else a 400 or a 409."""
-    from app.services.local_models import cache
-
+def _catalog_entry(model: str) -> local_asr_catalog.LocalAsrModel:
+    """The catalog entry ``model`` names (an id or an alias), else a 400 ``unknown_local_model``."""
     entry = local_asr_catalog.get(local_asr_catalog.canonical_id(model) or "")
     if entry is None:
         raise InvalidInputError(
@@ -32,6 +36,25 @@ def _require_downloaded_catalog_model(model: str) -> str:
                 "message": "This model is not in the list of supported local models.",
             }
         )
+    return entry
+
+
+def require_offered_local_model(model: str, db: Session | None = None) -> str:
+    """The catalog id of a local ASR configuration's model when this deployment offers it.
+
+    Raises:
+        InvalidInputError: 400 ``unknown_local_model`` (not a catalog model) or
+            ``local_model_not_served`` (the engine does not serve it).
+        AccessDeniedError: 403 ``model_not_offered_in_profile``.
+    """
+    return require_offered(_catalog_entry(model), db).id
+
+
+def _require_downloaded_catalog_model(model: str) -> str:
+    """The catalog id of ``model`` when its files are in the cache, else a 400 or a 409."""
+    from app.services.local_models import cache
+
+    entry = _catalog_entry(model)
     if not cache.is_complete(entry.repo_id, entry.required_files):
         raise ConflictError(
             {

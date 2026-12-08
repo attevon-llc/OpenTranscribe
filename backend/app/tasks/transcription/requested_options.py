@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.core.local_asr_catalog import served_model_id
 from app.models.media import MediaFile
 
 
@@ -70,6 +71,10 @@ def resolve_dispatch_options(
         if whisper_model is None:
             # A model stored before the deployment locked model choice must not apply.
             whisper_model = effective_whisper_model(media_file.requested_local_model, None)
+            if whisper_model:
+                # A model an older release stored that the engine does not serve replays as
+                # the default model, not as a job the engine refuses.
+                whisper_model = served_model_id(whisper_model)
         if requested_off is None:
             requested_off = media_file.requested_disable_diarization
         if source_language is None:

@@ -77,10 +77,13 @@ function defaultTarget(
   };
 }
 
-/** The catalog says the Fast model's files are not downloaded: the engine cannot run it. */
+/**
+ * The engine cannot run the Fast model: the catalog does not offer it (the engine does not serve
+ * it) or its files are not downloaded.
+ */
 function fastModelMissing(providers: ASRProviderInfo[]): boolean {
   const local = providers.find((p) => p.id === 'local');
-  return local?.models.find((m) => m.id === FAST_MODEL)?.downloaded === false;
+  return local?.models.find((m) => m.id === FAST_MODEL)?.downloaded !== true;
 }
 
 /** The downloaded local models of the engine path, except the one the first option already runs. */
@@ -109,8 +112,9 @@ function engineLocalOptions(
 
 /**
  * The options in display order. Lite transcribes in the cloud only, so it has no Fast option
- * (the server refuses a per-file model there), and the Fast option is left out while its model
- * is not downloaded (the engine cannot run it and the server refuses the choice). Where the engine serves transcription every
+ * (the server refuses a per-file model there), and the Fast option is left out while the catalog
+ * does not offer its model or it is not downloaded (the engine cannot run it and the server
+ * refuses the choice). Where the engine serves transcription every
  * downloaded local model is offered after them, so a Parakeet or a larger Whisper model can be
  * chosen for one file; the Python path can only run its pinned model.
  */

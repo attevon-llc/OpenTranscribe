@@ -25,8 +25,13 @@ const provider = (id: string, extra: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The Fast model is listed only while the server offers it and it is downloaded.
+  const fast = { id: 'base', name: 'b', display_name: 'Base', downloaded: true };
   asrApi.getProviders.mockResolvedValue({
-    providers: [provider('local'), provider('gladia', { supports_diarization: false })],
+    providers: [
+      provider('local', { models: [fast] }),
+      provider('gladia', { supports_diarization: false }),
+    ],
   });
 });
 
@@ -79,15 +84,12 @@ describe('PerFileModelSelect', () => {
     expect((container.querySelector('select') as HTMLSelectElement).selectedIndex).toBe(0);
   });
 
-  it('still offers both choices, without flags, when the catalog cannot be read', async () => {
+  it('offers only "my setting", without flags, when the catalog cannot be read', async () => {
     asrApi.getProviders.mockRejectedValue(new Error('down'));
     asrApi.getStatus.mockRejectedValue(new Error('down'));
     const { container } = render(PerFileModelSelect, {});
     await waitFor(() => expect(asrApi.getProviders).toHaveBeenCalled());
-    expect(options(container)).toEqual([
-      'uploader.highQualityOption{"model":"large-v3-turbo"}',
-      'uploader.fastProcessingOption',
-    ]);
+    expect(options(container)).toEqual(['uploader.highQualityOption{"model":"large-v3-turbo"}']);
     expect(container.querySelector('[data-testid="per-file-model-flags"]')).toBeNull();
   });
 

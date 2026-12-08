@@ -1,8 +1,10 @@
-"""A per-file local model on the engine path: any downloaded catalog model (#366 P4).
+"""A per-file local model on the engine path: any downloaded model the engine serves (#366 P4).
 
-The engine loads models lazily and any catalog model whose files are in the cache is honoured,
-the lightweight tiny/base models included: a downloaded Parakeet id is accepted and reaches the
-request options, an unknown id is a 400 and a model that is not downloaded is a 409.
+The engine loads models lazily and any offered catalog model whose files are in the cache is
+honoured: a downloaded Parakeet id is accepted and reaches the request options, an unknown id is
+a 400 ``unknown_local_model``, a catalog model the engine does not serve a 400
+``local_model_not_served`` (never a job the engine refuses later) and a model that is not
+downloaded is a 409.
 """
 
 from __future__ import annotations
@@ -44,11 +46,14 @@ def test_a_downloaded_parakeet_model_is_accepted(engine_path, monkeypatch):
     assert choice.require_servable_whisper_model(PARAKEET) == PARAKEET
 
 
-def test_a_catalog_alias_resolves_to_the_catalog_id(engine_path, monkeypatch):
+@pytest.mark.parametrize("model", ["base", "medium", "large-v3", "crisperwhisper"])
+def test_a_downloaded_model_the_engine_does_not_serve_is_a_400(engine_path, monkeypatch, model):
+    """Even with its files on disk: the engine would refuse the job at transcription time."""
     _downloaded(monkeypatch, complete=True)
-    assert choice.require_servable_whisper_model("crisperwhisper") == (
-        "nyrahealth/faster_CrisperWhisper"
-    )
+    with pytest.raises(InvalidInputError) as caught:
+        choice.require_servable_whisper_model(model)
+    assert caught.value.status_code == 400
+    assert cast(dict[str, Any], caught.value.detail)["code"] == "local_model_not_served"
 
 
 def test_an_unknown_model_is_a_400(engine_path):
@@ -68,14 +73,6 @@ def test_a_model_that_is_not_downloaded_is_a_409(engine_path, monkeypatch):
 
 def test_no_model_means_the_users_setting(engine_path):
     assert choice.require_servable_whisper_model(None) is None
-
-
-def test_a_lightweight_model_is_a_catalog_model_like_any_other(engine_path, monkeypatch):
-    _downloaded(monkeypatch, complete=True)
-    assert choice.require_servable_whisper_model("base") == "base"
-    _downloaded(monkeypatch, complete=False)
-    with pytest.raises(ConflictError):
-        choice.require_servable_whisper_model("base")
 
 
 def test_the_alias_reads_and_writes_the_stored_column():
@@ -107,3 +104,21 @@ def test_a_chosen_parakeet_model_reaches_the_dispatch_options_and_survives_a_ret
         disable_diarization=None,
     )
     assert retry.whisper_model == PARAKEET
+
+
+@pytest.mark.parametrize("stored", ["medium", "base", "nyrahealth/faster_CrisperWhisper"])
+def test_a_retry_replays_a_stored_model_the_engine_does_not_serve_as_the_default(stored):
+    """A request an older release stored is read as the model the engine runs, and re-stored."""
+    from app.models import MediaFile
+    from app.tasks.transcription.requested_options import resolve_dispatch_options
+
+    media = MediaFile()
+    media.requested_local_model = stored
+    retry = resolve_dispatch_options(
+        media,
+        reuse_requested_options=True,
+        whisper_model=None,
+        disable_diarization=None,
+    )
+    assert retry.whisper_model == "large-v3-turbo"
+    assert media.requested_local_model == "large-v3-turbo"

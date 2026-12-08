@@ -93,6 +93,7 @@ async fn a_mix_plays_batch_and_live_together_and_the_report_has_both_sides() {
                 ws_url: ws,
             },
             language: "en".into(),
+            origin: None,
         },
     };
     let opts = RunOptions {

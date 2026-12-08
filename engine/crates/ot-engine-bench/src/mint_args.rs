@@ -39,6 +39,11 @@ pub struct MintArgs {
     /// Language requested.
     #[arg(long, default_value = "en")]
     pub language: String,
+    /// The `Origin` header of the WebSocket handshake; default: `http(s)://` and the authority of
+    /// the socket URL, which the engine takes as same-origin. Set it to an origin in the engine's
+    /// `live.allowed_origins` when the socket is reached under another host name.
+    #[arg(long)]
+    pub origin: Option<String>,
 }
 
 impl MintArgs {
@@ -85,6 +90,7 @@ impl MintArgs {
         Ok(Minter {
             source,
             language: self.language.clone(),
+            origin: self.origin.clone(),
         })
     }
 }

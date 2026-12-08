@@ -59,6 +59,8 @@ pub struct Minter {
     pub source: Source,
     /// Language requested.
     pub language: String,
+    /// The `Origin` the handshake sends; `None` derives it from the socket URL.
+    pub origin: Option<String>,
 }
 
 impl Minter {
@@ -167,6 +169,7 @@ async fn session(
         language: minter.language,
         engine: s.engine,
         frame_ms: opts.frame_ms,
+        origin: minter.origin,
     };
     run_session(&cfg, &audio, run.0, run.1)
         .await

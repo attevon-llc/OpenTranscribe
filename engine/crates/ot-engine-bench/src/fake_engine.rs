@@ -67,7 +67,24 @@ impl Script {
     }
 }
 
+/// The engine's same-origin rule (`ot-engine-live` `origin_allowed`, no allow-list): the handshake
+/// must carry an `Origin` equal to `http://<Host>`.
+fn same_origin(req: &Request) -> bool {
+    let text = |name: &str| req.headers().get(name).and_then(|v| v.to_str().ok());
+    match (text("Origin"), text("Host")) {
+        (Some(origin), Some(host)) => origin
+            .strip_prefix("http://")
+            .is_some_and(|authority| authority.eq_ignore_ascii_case(host)),
+        _ => false,
+    }
+}
+
 fn check_handshake(req: &Request, mut resp: Response) -> Result<Response, ErrorResponse> {
+    if !same_origin(req) {
+        let mut refused = ErrorResponse::new(Some("origin not allowed".to_owned()));
+        *refused.status_mut() = StatusCode::FORBIDDEN;
+        return Err(refused);
+    }
     let offered = req
         .headers()
         .get("Sec-WebSocket-Protocol")

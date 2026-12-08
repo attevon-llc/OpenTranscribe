@@ -63,6 +63,7 @@ async fn run(delay_ms: u64) -> (Vec<Line>, bool) {
         language: "en".into(),
         engine: "auto".into(),
         frame_ms: 40,
+        origin: None,
     };
     let (tx, mut rx) = mpsc::channel(4096);
     let wait = std::time::Duration::from_secs(30);
@@ -144,6 +145,7 @@ async fn a_connection_without_the_token_subprotocol_is_refused() {
         language: "en".into(),
         engine: "auto".into(),
         frame_ms: 40,
+        origin: None,
     };
     let (tx, _rx) = mpsc::channel(4096);
     // An empty token still offers the prefix: the server only checks that one was offered. The
@@ -194,6 +196,7 @@ async fn a_played_plan_feeds_every_sink_and_a_broken_sink_is_reported_not_fatal(
             ws_url: format!("ws://{addr}/v1/live"),
         },
         language: "en".into(),
+        origin: None,
     };
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("run.jsonl");

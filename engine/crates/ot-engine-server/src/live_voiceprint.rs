@@ -286,8 +286,9 @@ mod tests {
         );
     }
 
-    /// What one call carried: the authorization header, the token, the asked profile ids.
-    type Seen = (String, String, Vec<Vec<u8>>);
+    /// What one call carried: the authorization and engine-name headers, the token, the asked
+    /// profile ids.
+    type Seen = (String, String, String, Vec<Vec<u8>>);
 
     /// What the fake API saw and what it answers.
     #[derive(Default)]
@@ -318,18 +319,21 @@ mod tests {
             &self,
             req: Request<pb::GetProfileCentroidsRequest>,
         ) -> Result<Response<Self::GetProfileCentroidsStream>, Status> {
-            let auth = req
-                .metadata()
-                .get("authorization")
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or_default()
-                .to_owned();
+            let header = |name: &str| {
+                req.metadata()
+                    .get(name)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or_default()
+                    .to_owned()
+            };
+            let (auth, engine) = (header("authorization"), header("ot-engine-name"));
             let body = req.into_inner();
-            self.0
-                .seen
-                .lock()
-                .unwrap()
-                .push((auth, body.session_token, body.profile_uuids));
+            self.0.seen.lock().unwrap().push((
+                auth,
+                engine,
+                body.session_token,
+                body.profile_uuids,
+            ));
             if let Some(code) = *self.0.status.lock().unwrap() {
                 return Err(Status::new(code, "no"));
             }
@@ -403,7 +407,7 @@ mod tests {
                 )
                 .serve_with_incoming(incoming),
         );
-        TonicLiveControl::new(&url, &Secret::from_bytes(b"s3cret").unwrap()).unwrap()
+        TonicLiveControl::new(&url, &Secret::from_bytes(b"s3cret").unwrap(), "ot-engine-b").unwrap()
     }
 
     #[tokio::test]
@@ -443,9 +447,11 @@ mod tests {
         assert!(!first.last && last.last);
 
         let seen = fake.seen.lock().unwrap();
-        assert_eq!(seen[0].1, "tok");
+        assert_eq!(seen[0].2, "tok");
         assert!(seen[0].0.starts_with("Bearer "), "{}", seen[0].0);
-        assert_eq!(seen[0].2, vec![Uuid::from_u128(1).as_bytes().to_vec()]);
+        // The API checks the token's `eng` against the engine making the call.
+        assert_eq!(seen[0].1, "ot-engine-b");
+        assert_eq!(seen[0].3, vec![Uuid::from_u128(1).as_bytes().to_vec()]);
     }
 
     #[tokio::test]

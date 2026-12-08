@@ -88,8 +88,9 @@ export function focusTrap(node: HTMLElement, options: FocusTrapOptions = {}) {
     const focusable = getFocusable(node);
     // `data-autofocus` lets a dialog pick its initial focus (WAI-ARIA alertdialog: the least
     // destructive action) instead of the first tabbable element.
-    const target =
-      focusable.find((el) => el.hasAttribute('data-autofocus')) ?? focusable[0] ?? node;
+    // The marked element need not be tabbable: a dialog heading with `tabindex="-1"` is the
+    // WAI-ARIA APG choice when the dialog opens on content to read before any control.
+    const target = node.querySelector<HTMLElement>('[data-autofocus]') ?? focusable[0] ?? node;
     // Ensure the container itself can receive focus as a last resort.
     if (target === node && !node.hasAttribute('tabindex')) {
       node.setAttribute('tabindex', '-1');

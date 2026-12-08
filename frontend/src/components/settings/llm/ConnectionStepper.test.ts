@@ -115,6 +115,15 @@ describe('the dialog', () => {
     expect(stepHeading()).toHaveTextContent('Connect to OpenAI');
   });
 
+  it('keeps focus on the step heading after the dialog finishes opening', async () => {
+    await open();
+    // The focus trap moves focus to the first control one frame after the dialog opens.
+    await new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done()))
+    );
+    expect(stepHeading()).toHaveFocus();
+  });
+
   it('keeps Next off until the step is complete and Back always returns', async () => {
     await open();
     expect(button('llm.connections.next')).toBeDisabled();

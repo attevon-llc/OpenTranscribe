@@ -40,6 +40,18 @@ describe('focusTrap action', () => {
     outside.remove();
   });
 
+  it('focuses a data-autofocus element that is not tabbable, such as a tabindex=-1 heading', async () => {
+    const heading = document.createElement('h3');
+    heading.tabIndex = -1;
+    heading.setAttribute('data-autofocus', '');
+    container.prepend(heading);
+    outside.focus();
+    const action = focusTrap(container, { enabled: true });
+    await nextFrame();
+    expect(document.activeElement).toBe(heading);
+    action.destroy();
+  });
+
   it('focuses the first focusable element when enabled', async () => {
     outside.focus();
     const action = focusTrap(container, { enabled: true });

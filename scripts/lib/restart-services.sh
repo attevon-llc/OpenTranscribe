@@ -58,6 +58,9 @@ restart_backend() {
     local _svcs="${RESTART_ONLY:-$(restart_backend_services)}"
     echo "🔄 Restarting ${RESTART_ONLY:-backend services (backend, all celery workers, celery-beat, flower)} on ${RESTART_LABEL}..."
 
+    # A --fresh engine must see the model sets the main cache gained since the stack started.
+    engine_relink_for_restart "$RESTART_PROJECT" "${RESTART_ONLY:-none}"
+
     # -t "$OT_STOP_GRACE_GPU" (issue #782): compose v2.29.7's `restart` passes only
     # options.Timeout, so a container created before docker-compose.yml carried
     # stop_grace_period (StopTimeout still null) needs it spelled out here too.

@@ -167,26 +167,63 @@ engine_warn_unprovisioned() {
 
 # Builds a --fresh stack's models directory from the main cache's, without copying a byte of
 # weights: every set directory becomes a symlink to the same name under /models/engine-shared (the
-# read-only mount of <shared>; dangling on the host, resolved inside the container). The marker and
-# the licence record are small and written by the engine, so they are copied in when the stack has
-# none (the marker also when the main cache's is newer); tune/ and cuda-cache/ stay the stack's own.
+# read-only mount of <shared>; dangling on the host, resolved inside the container). Where the stack
+# holds a REAL directory of that name (a stack made before linking existed, or a partial copy) and
+# the shared one is a directory too, each child it lacks is linked instead (whisper-native/<id>);
+# nothing that exists in the stack is replaced. The marker is copied in when the stack has none or
+# the main cache's is newer. The licence record is append-only JSONL, so every line the stack lacks
+# is appended (a stack's own lines stay, and a new acceptance in the main cache reaches it); tune/
+# and cuda-cache/ stay the stack's own.
 # Usage: engine_link_shared_models <stack models dir> <shared models dir>
 engine_link_shared_models() {
-  local dir="$1" shared="$2" entry name
+  local dir="$1" shared="$2" entry name child cname
   [ -d "$shared" ] || return 0
   for entry in "$shared"/*; do
     [ -e "$entry" ] || continue
     name="$(basename "$entry")"
     case "$name" in tune | cuda-cache | licences | engine-provision.json) continue ;; esac
-    [ -e "$dir/$name" ] || [ -L "$dir/$name" ] || ln -s "/models/engine-shared/$name" "$dir/$name"
+    if [ ! -e "$dir/$name" ] && [ ! -L "$dir/$name" ]; then
+      ln -s "/models/engine-shared/$name" "$dir/$name"
+    elif [ -d "$entry" ] && [ -d "$dir/$name" ] && [ ! -L "$dir/$name" ]; then
+      for child in "$entry"/*; do
+        [ -e "$child" ] || continue
+        cname="$(basename "$child")"
+        [ -e "$dir/$name/$cname" ] || [ -L "$dir/$name/$cname" ] \
+          || ln -s "/models/engine-shared/$name/$cname" "$dir/$name/$cname"
+      done
+    fi
   done
   if [ -f "$shared/engine-provision.json" ] \
      && { [ ! -e "$dir/engine-provision.json" ] || [ "$shared/engine-provision.json" -nt "$dir/engine-provision.json" ]; }; then
     cp "$shared/engine-provision.json" "$dir/engine-provision.json"
   fi
-  if [ -d "$shared/licences" ] && [ -z "$(ls -A "$dir/licences" 2>/dev/null)" ]; then
-    cp -R "$shared/licences/." "$dir/licences/" 2>/dev/null || true
+  local log="licences/acceptances.jsonl" line
+  if [ -f "$shared/$log" ]; then
+    mkdir -p "$dir/licences"
+    touch "$dir/$log"
+    # A final line without a newline must not fuse with the next appended one.
+    [ ! -s "$dir/$log" ] || [ -z "$(tail -c1 "$dir/$log")" ] || echo >> "$dir/$log"
+    while IFS= read -r line || [ -n "$line" ]; do
+      [ -n "$line" ] || continue
+      grep -qxF -- "$line" "$dir/$log" || printf '%s\n' "$line" >> "$dir/$log"
+    done < "$shared/$log"
   fi
+}
+
+# A restart or recreate of a --fresh stack's engine must see the sets the main cache gained since
+# the stack started, so it runs the same link step `start` does. A no-op for the default stack and
+# for a restart that leaves the engine alone. Runs in a subshell: engine_fresh_pin exports.
+# Usage: engine_relink_for_restart <RESTART_PROJECT: otfresh-<name>, or empty> <services; empty = all>
+engine_relink_for_restart() {
+  local name="${1#otfresh-}" svcs="$2"
+  [ -n "$1" ] || return 0
+  case " $svcs " in *" $ENGINE_SERVICE "* | "  ") ;; *) return 0 ;; esac
+  (
+    FRESH_NAME="$name"
+    engine_fresh_pin "$name"
+    engine_prepare_models_dir "$ENGINE_MODELS_DIR"
+    engine_link_shared_models "$ENGINE_MODELS_DIR" "$ENGINE_SHARED_MODELS_DIR"
+  )
 }
 
 # The models directory is a host bind mount: create it (and the two directories the engine writes

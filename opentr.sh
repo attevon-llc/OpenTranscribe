@@ -3062,7 +3062,7 @@ restart_frontend() {
 
 # Function to restart all services without resetting the database
 restart_all() {
-  restart_resolve_target "$@" || return $?
+  restart_resolve_target "$@" && engine_relink_for_restart "$RESTART_PROJECT" "" || return $?
   echo "🔄 Restarting all services on ${RESTART_LABEL} without database reset..."
 
   # Restart all services in place - docker compose handles dependency ordering.

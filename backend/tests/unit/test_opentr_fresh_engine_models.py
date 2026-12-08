@@ -125,10 +125,42 @@ def test_a_second_start_keeps_the_stacks_own_files_and_picks_up_new_sets_and_a_n
     _link(stack, shared, tmp_path)
     assert (stack / "gender").is_symlink(), "a set provisioned later is linked on the next start"
     assert json.loads(own_marker.read_text()) == MARKER, "the older marker is refreshed"
-    assert (stack / "licences" / "acceptances.jsonl").read_text() == "stack-only\n"
+    assert (stack / "licences" / "acceptances.jsonl").read_text().splitlines() == [
+        "stack-only",
+        '{"set":"nemotron"}',
+    ], "the stack's own line stays; the main cache's missing line is appended"
     own_marker.write_text("newer-own")
     _link(stack, shared, tmp_path)
     assert own_marker.read_text() == "newer-own", "a marker the stack wrote itself is not replaced"
+
+
+def test_children_missing_from_a_real_container_dir_are_linked_and_nothing_else_changes(
+    tmp_path: Path, shared: Path, stack: Path
+) -> None:
+    (shared / "whisper-native" / "new-export" / "r9").mkdir(parents=True)
+    real = stack / "whisper-native"
+    (real / "turbo").mkdir(parents=True)
+    (real / "turbo" / "own.bin").write_bytes(b"stack's own")
+    _link(stack, shared, tmp_path)
+    assert not real.is_symlink()
+    link = real / "new-export"
+    assert link.is_symlink()
+    assert os.readlink(link) == "/models/engine-shared/whisper-native/new-export"
+    assert (real / "turbo").is_dir() and not (real / "turbo").is_symlink()
+    assert (real / "turbo" / "own.bin").read_bytes() == b"stack's own"
+
+
+def test_a_new_acceptance_reaches_a_stack_whose_licence_dir_is_not_empty(
+    tmp_path: Path, shared: Path, stack: Path
+) -> None:
+    (stack / "licences").mkdir()
+    log = stack / "licences" / "acceptances.jsonl"
+    log.write_text('{"set":"own"}')  # no trailing newline
+    (shared / "licences" / "acceptances.jsonl").write_text('{"set":"nemotron"}\n{"set":"new"}\n')
+    _link(stack, shared, tmp_path)
+    assert log.read_text().splitlines() == ['{"set":"own"}', '{"set":"nemotron"}', '{"set":"new"}']
+    _link(stack, shared, tmp_path)
+    assert len(log.read_text().splitlines()) == 3, "a second link must not duplicate lines"
 
 
 def test_a_missing_shared_cache_links_nothing_and_does_not_fail(

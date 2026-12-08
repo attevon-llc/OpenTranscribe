@@ -302,6 +302,8 @@ pub enum ExportFormat {
     Mp3,
     /// 16-bit PCM WAV.
     Wav,
+    /// Lossless FLAC.
+    Flac,
     /// The source's codec copied into a matching container; MP3 for a codec without one.
     Original,
 }
@@ -347,6 +349,7 @@ fn content_type_of(extension: &str) -> &'static str {
     match extension {
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
+        "flac" => "audio/flac",
         other => COPY_CONTAINERS
             .iter()
             .find(|(_, ext, _)| *ext == other)
@@ -375,6 +378,7 @@ pub async fn audio_export(
     let codec = match format {
         ExportFormat::Mp3 => ExportCodec::Mp3,
         ExportFormat::Wav => ExportCodec::Wav,
+        ExportFormat::Flac => ExportCodec::Flac,
         ExportFormat::Original => {
             let info = probe(runner, Arc::clone(&source), limits).await?;
             let audio = info.audio(audio_stream).ok_or(if info.audio(0).is_none() {

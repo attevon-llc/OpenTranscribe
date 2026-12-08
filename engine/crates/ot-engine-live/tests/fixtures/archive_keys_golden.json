@@ -13,10 +13,13 @@
     "file_uuid": "0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57",
     "parts": "live-parts/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/",
     "archive": "live/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/",
-    "archive_key": "live/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/audio.wav"
+    "archive_key": "live/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/audio.flac",
+    "wav_archive_key": "live/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/audio.wav",
+    "work_key": "live-parts/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/assembled.wav"
   },
   "unparseable": [
     "live-parts/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/audio.wav",
+    "live-parts/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/assembled.wav",
     "live-parts/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/160000.s16le",
     "live-parts/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/0000001600000.s16le",
     "live-parts/0b2c7d1e-5f3a-4c8b-9d2e-1a6f4b8c3e57/00000016000a.s16le",

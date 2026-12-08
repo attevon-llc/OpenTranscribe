@@ -1,15 +1,23 @@
-"""Assemble a live session's segments into ``live/<file_uuid>/audio.wav`` (issue #69).
+"""Assemble a live session's segments into ``live/<file_uuid>/audio.flac`` (issue #69).
 
 The engine writes raw s16le segments under ``live-parts/<file_uuid>/`` (``archive_keys.py``: the
 key is the segment's position in session time). After the session this module lists them, lays
 them out in time order with exact silence in every hole, writes the WAV header with the TRUE
-lengths and streams header, segments and silence into one object. The same shape as Amazon Chime
-SDK's concatenation pipeline over its 5-second capture chunks and LiveKit Egress's segment
-output: short immutable chunks while recording, one file assembled afterwards.
+lengths and streams header, segments and silence into one work object beside the parts. The same
+shape as Amazon Chime SDK's concatenation pipeline over its 5-second capture chunks and LiveKit
+Egress's segment output: short immutable chunks while recording, one file assembled afterwards.
+
+The recording is that work file as lossless FLAC (about 43 % of the PCM size on meeting speech,
+``docs/benchmark-results/v080/live-archive-flac-ratio.md``). Python never encodes: the engine's
+``MediaService.Render`` audio export reads the work file through a presigned URL and streams the
+FLAC back, which is stored. ``Render`` takes one source, not a list of parts, which is why the
+work file exists. The SHA-256 the engine reports is over the PCM, so it is checked on the PCM
+streamed into the work file, before encoding.
 
 Memory is bounded: segment bodies are read in :data:`READ_CHUNK` pieces and minio-py uploads the
-stream of unknown length as a multipart upload holding one :data:`PART_SIZE` part at a time.
-(minio-py ``put_object`` with ``length=-1`` and ``part_size``, ``list_objects``:
+stream of unknown length as a multipart upload holding one :data:`PART_SIZE` part at a time; the
+FLAC goes through a temporary file, never memory. (minio-py ``put_object`` with ``length=-1`` and
+``part_size``, ``fput_object``, ``list_objects``:
 https://min.io/docs/minio/linux/developers/python/API.html)
 
 Assembly is deterministic, so a retry overwrites with identical bytes, and a retry after the parts
@@ -22,17 +30,20 @@ from __future__ import annotations
 import hashlib
 import logging
 import struct
+import tempfile
 from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
+from pathlib import Path
 from typing import Any
 from typing import BinaryIO
 from typing import Final
 from typing import cast
 
 from app.core.config import settings
+from app.engine_client import media as engine_media
 from app.services.live import archive_keys as keys
 from app.services.minio_service import delete_prefix
 from app.services.minio_service import minio_client
@@ -49,7 +60,12 @@ MAX_DATA_BYTES: Final = 0xFFFFFFFF - (WAV_HEADER_BYTES - 8)
 #: minio-py's multipart part of an upload of unknown length (5 MiB minimum; one part in memory).
 PART_SIZE: Final = 16 * 1024 * 1024
 READ_CHUNK: Final = 1024 * 1024
+#: The work file's type.
 CONTENT_TYPE: Final = "audio/wav"
+#: The recording's type, as the file row stores it (the engine names the same for the FLAC).
+RECORDING_CONTENT_TYPE: Final = "audio/flac"
+#: The engine's deadline for encoding (the task's soft limit is 1800 s).
+RENDER_TIMEOUT_S: Final = 1500.0
 
 _SILENCE: Final = bytes(READ_CHUNK)
 
@@ -161,11 +177,11 @@ class AssembledArchive:
     """What assembly left in the bucket.
 
     Attributes:
-        object_key: ``live/<file_uuid>/audio.wav``.
-        size_bytes: Its size, header included.
+        object_key: ``live/<file_uuid>/audio.flac``.
+        size_bytes: Its size.
         pcm_sha256: SHA-256 hex of the PCM as written; ``""`` for an object found already
             assembled (a retry after the parts were deleted).
-        total_samples: Samples written.
+        total_samples: Samples written; ``None`` for an object found already assembled.
         holes: Spans filled with silence.
         complete: Every sample came from a segment and the engine's hash matched; ``None`` for
             an object found already assembled (the first run recorded the verdict).
@@ -174,7 +190,7 @@ class AssembledArchive:
     object_key: str
     size_bytes: int
     pcm_sha256: str
-    total_samples: int
+    total_samples: int | None
     holes: tuple[tuple[int, int], ...] = field(default=())
     complete: bool | None = None
 
@@ -249,6 +265,8 @@ def list_segments(file_uuid: str) -> list[Segment]:
         settings.MEDIA_BUCKET_NAME, prefix=keys.parts_prefix(file_uuid), recursive=True
     ):
         key = str(obj.object_name)
+        if key == keys.work_key(file_uuid):
+            continue
         parsed = keys.parse_segment_key(key)
         if parsed is None or parsed[0] != file_uuid or getattr(obj, "is_delete_marker", False):
             logger.warning("Skipping %r under the live parts of file %s", key, file_uuid)
@@ -303,12 +321,48 @@ class _AssemblyStream:
         return self._hash.hexdigest()
 
 
-def assemble(file_uuid: str, expected: EngineReport | None = None) -> AssembledArchive:
-    """Write ``live/<file_uuid>/audio.wav`` from the parts; the parts are left for the caller.
+def encode_flac(wav_key: str, flac_key: str) -> int:
+    """Have the engine encode the stored WAV ``wav_key`` as FLAC and store it at ``flac_key``.
+
+    Returns:
+        The FLAC's size in bytes.
+
+    Raises:
+        AssemblyError: The engine answered with something other than FLAC.
+        EngineError: The engine could not encode (``MediaUnavailableError`` when it does not
+            serve FLAC export: retry once it does).
+        STORAGE_UNAVAILABLE_ERRORS: The store could not answer.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "audio.flac"
+        with path.open("wb") as out:
+            exported = engine_media.render_audio_export(
+                engine_media.object_source(wav_key),
+                out,
+                audio_format="flac",
+                audio_stream_index=None,
+                timeout_s=RENDER_TIMEOUT_S,
+            )
+        if exported.extension != "flac":
+            raise AssemblyError(f"the engine wrote {exported.extension!r}, not flac")
+        minio_client.fput_object(
+            settings.MEDIA_BUCKET_NAME, flac_key, str(path), content_type=exported.content_type
+        )
+        return path.stat().st_size
+
+
+def assemble(
+    file_uuid: str,
+    expected: EngineReport | None = None,
+    *,
+    encode: Callable[[str, str], int] = encode_flac,
+) -> AssembledArchive:
+    """Write ``live/<file_uuid>/audio.flac`` from the parts; the parts are left for the caller.
 
     Args:
         file_uuid: The file's public id.
         expected: The engine's report, or ``None`` after a crash.
+        encode: ``(work key, recording key) -> size``: the encoder (a seam for tests).
 
     Returns:
         What is in the bucket. A hash mismatch or a hole makes ``complete`` false and is logged;
@@ -316,8 +370,9 @@ def assemble(file_uuid: str, expected: EngineReport | None = None) -> AssembledA
 
     Raises:
         NothingToAssembleError: No segment and no assembled object.
-        AssemblyError: The segments overlap or are too long for a WAV.
+        AssemblyError: The segments overlap or are too long for the WAV work file.
         STORAGE_UNAVAILABLE_ERRORS: The store could not answer (retry the whole call).
+        EngineError: The engine could not encode (retry the whole call).
     """
     key = keys.archive_key(file_uuid)
     segments = list_segments(file_uuid)
@@ -325,20 +380,22 @@ def assemble(file_uuid: str, expected: EngineReport | None = None) -> AssembledA
         size = object_exists_and_size(key)
         if size is None:
             raise NothingToAssembleError(f"nothing recorded for file {file_uuid}")
-        return AssembledArchive(key, size, "", max(size - WAV_HEADER_BYTES, 0) // BYTES_PER_SAMPLE)
+        return AssembledArchive(key, size, "", None)
     layout = plan(segments, expected.total_samples if expected else None)
     stream = _AssemblyStream(
         wav_header(layout.data_bytes),
         _pcm_chunks(layout, lambda k: open_object_stream(k, chunk_bytes=READ_CHUNK)),
     )
+    work = keys.work_key(file_uuid)
     minio_client.put_object(
         settings.MEDIA_BUCKET_NAME,
-        key,
+        work,
         cast(BinaryIO, stream),  # minio-py only calls read()
         length=-1,
         part_size=PART_SIZE,
         content_type=CONTENT_TYPE,
     )
+    size = encode(work, key)
     digest = stream.pcm_sha256()
     holes = layout.holes
     reported = expected.pcm_sha256 if expected else ""
@@ -346,13 +403,11 @@ def assemble(file_uuid: str, expected: EngineReport | None = None) -> AssembledA
     if reported and not hash_ok:
         logger.error("Live archive of file %s does not match the engine's hash", file_uuid)
     complete = bool(expected and expected.complete) and hash_ok and not holes
-    return AssembledArchive(
-        key, WAV_HEADER_BYTES + layout.data_bytes, digest, layout.total_samples, holes, complete
-    )
+    return AssembledArchive(key, size, digest, layout.total_samples, holes, complete)
 
 
 def delete_parts(file_uuid: str, assembled: AssembledArchive) -> None:
-    """Delete the parts once the assembled object is confirmed in the bucket at its full size.
+    """Delete the parts (and the work file) once the recording is confirmed in the bucket at its size.
 
     Raises:
         AssemblyError: The assembled object is missing or has another size (the parts stay).

@@ -3151,6 +3151,8 @@
   "liveRecording.errBusy": "De opname kan nu niet worden vervangen. Wacht tot de verwerking klaar is en probeer het dan opnieuw.",
   "liveRecording.errNotAudio": "Dat bestand is geen audio die de server accepteert.",
   "liveRecording.errGeneric": "Het uploaden is mislukt. Probeer het opnieuw.",
+  "liveRecording.assemblingTitle": "Deze live-opname wordt voorbereid",
+  "liveRecording.assemblingBody": "Het transcript is al opgeslagen. De audio wordt op de server nog samengevoegd en kan nog niet worden afgespeeld. Kom over een moment terug.",
   "live.end.title": "Sessie opgeslagen",
   "live.end.done": "Transcript verfijnd",
   "live.end.refining": "Het transcript wordt verfijnd: sprekers, interpunctie en timing krijgen een laatste ronde.",

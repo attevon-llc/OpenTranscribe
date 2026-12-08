@@ -823,6 +823,7 @@ async fn an_audio_export_is_the_asked_format_and_names_its_own_file() {
     for (format, extension, content_type, codec, container) in [
         (ExportFormat::Mp3, "mp3", "audio/mpeg", "mp3", "mp3"),
         (ExportFormat::Wav, "wav", "audio/wav", "pcm_s16le", "wav"),
+        (ExportFormat::Flac, "flac", "audio/flac", "flac", "flac"),
         // The AAC track is copied into M4A, not re-encoded.
         (
             ExportFormat::Original,
@@ -904,7 +905,12 @@ async fn an_audio_export_names_a_missing_track_as_the_decode_does() {
     let dir = tempfile::tempdir().unwrap();
     let recorder = Arc::new(Recorder::default());
     let runner = common::runner(dir.path(), &recorder);
-    for format in [ExportFormat::Mp3, ExportFormat::Wav, ExportFormat::Original] {
+    for format in [
+        ExportFormat::Mp3,
+        ExportFormat::Wav,
+        ExportFormat::Flac,
+        ExportFormat::Original,
+    ] {
         let none = audio_export(
             &runner,
             Arc::new(MemorySource(silent_mp4())),

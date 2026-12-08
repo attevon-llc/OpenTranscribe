@@ -5,7 +5,8 @@
   assembly that failed. The replacement is the browser's own recording of the session: the one
   this tab still holds from the session it just ran, or a copy the user saved to disk
   (`LiveRecoverDialog` offers the download). It replaces the recording and its transcript, so it
-  asks first.
+  asks first. While the server is still assembling the audio it shows the "being prepared" note
+  instead (`LiveRecordingAssembling`): the file page has one mount for a live recording's state.
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
@@ -15,6 +16,7 @@
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
   import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import LiveRecordingAssembling from '$components/live/LiveRecordingAssembling.svelte';
   import { describeLiveFailure, LiveApi, type LiveRecordingState } from '$lib/api/live';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
 
@@ -28,7 +30,8 @@
   let errorKey = '';
   let picker: HTMLInputElement | undefined;
 
-  $: offered = !!recording && recording.recoverable && recording.incomplete;
+  $: offered =
+    !!recording && recording.recoverable && recording.incomplete && !recording.assembling;
   $: kept =
     recording && $liveSession.session?.session_uuid === recording.session_uuid
       ? $liveSession.backup
@@ -71,6 +74,7 @@
   }
 </script>
 
+<LiveRecordingAssembling {recording} />
 {#if offered && recording}
   <Banner tone="warning" testid="live-recording-recovery">
     <p class="title">

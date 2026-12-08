@@ -3158,6 +3158,8 @@
   "liveRecording.errBusy": "La grabación no se puede reemplazar ahora. Espere a que termine el procesamiento e inténtelo de nuevo.",
   "liveRecording.errNotAudio": "Ese archivo no es un audio que el servidor acepte.",
   "liveRecording.errGeneric": "La subida falló. Inténtelo de nuevo.",
+  "liveRecording.assemblingTitle": "Esta grabación en directo se está preparando",
+  "liveRecording.assemblingBody": "La transcripción ya está guardada. El audio aún se está ensamblando en el servidor y todavía no se puede reproducir. Vuelva en un momento.",
   "live.end.title": "Sesión guardada",
   "live.end.done": "Transcripción refinada",
   "live.end.refining": "Refinando la transcripción: hablantes, puntuación y tiempos reciben una pasada final.",

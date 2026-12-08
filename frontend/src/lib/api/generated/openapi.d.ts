@@ -18337,6 +18337,8 @@ export interface components {
          *     accept the browser's backup now", so the page offers it only when it can succeed.
          */
         LiveRecordingState: {
+            /** Assembling */
+            assembling: boolean;
             /** Assembly Failed */
             assembly_failed: boolean;
             /** Incomplete */

@@ -31,6 +31,7 @@ from app.services.live import session_queries as q
 from app.services.live import sweeper
 from app.services.live import sweeper_queries as sq
 from app.services.live.archive_keys import archive_key
+from app.services.live.archive_keys import wav_archive_key
 from app.services.live.draft import DraftSegment
 from app.tasks.live_handoff import PORTS
 
@@ -351,9 +352,9 @@ def test_an_abandoned_session_with_parts_is_finalised_and_queues_the_assembly(
 
 def test_a_checkpointed_parts_prefix_is_never_used_as_the_legacy_key() -> None:
     file_uuid = "0b2c9f64-8a5d-4f0e-9a41-6f1b2f3c4d5e"
-    assert sweeper._legacy_key("live-parts/x/", file_uuid) == archive_key(file_uuid)
+    assert sweeper._legacy_key("live-parts/x/", file_uuid) == wav_archive_key(file_uuid)
     assert sweeper._legacy_key("live/y/audio.wav", file_uuid) == "live/y/audio.wav"
-    assert sweeper._legacy_key(None, file_uuid) == archive_key(file_uuid)
+    assert sweeper._legacy_key(None, file_uuid) == wav_archive_key(file_uuid)
 
 
 def _end(

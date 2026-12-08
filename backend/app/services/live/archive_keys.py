@@ -6,7 +6,11 @@ Two roots (``engine/crates/ot-engine-live/src/persist.rs`` holds the Rust twin; 
 * ``live-parts/<file_uuid>/<first_sample, 12 digits>.s16le``: raw s16le mono 16 kHz segments, the
   engine's only write (``PutObject``). The key is the segment's position in session time, so a
   listing is already in time order.
-* ``live/<file_uuid>/audio.wav``: the assembled WAV; the file's ``storage_path``.
+* ``live/<file_uuid>/audio.flac``: the assembled recording (lossless FLAC); the file's
+  ``storage_path``. ``audio.wav`` in the same prefix is a recording written before FLAC (the
+  legacy multipart upload, or an earlier assembly) and stays valid.
+* ``live-parts/<file_uuid>/assembled.wav``: the assembly's work file, the WAV the engine encodes
+  to FLAC. It lives with the parts, is not a segment, and goes with them.
 
 A dependency-free module so the recovery code and the erasure receipt name the same keys.
 """
@@ -35,8 +39,23 @@ def archive_prefix(file_uuid: str) -> str:
 
 
 def archive_key(file_uuid: str) -> str:
-    """The assembled archive object itself."""
+    """The assembled archive object itself (lossless FLAC)."""
+    return f"{archive_prefix(file_uuid)}audio.flac"
+
+
+def wav_archive_key(file_uuid: str) -> str:
+    """A recording written as WAV: the legacy multipart upload, or an assembly before FLAC."""
     return f"{archive_prefix(file_uuid)}audio.wav"
+
+
+def is_archive_key(file_uuid: str, key: str) -> bool:
+    """Whether ``key`` is the engine's own recording of this file, in either format."""
+    return key in (archive_key(file_uuid), wav_archive_key(file_uuid))
+
+
+def work_key(file_uuid: str) -> str:
+    """The WAV the assembly writes from the parts and encodes to FLAC (deleted with the parts)."""
+    return f"{parts_prefix(file_uuid)}assembled.wav"
 
 
 def parts_prefix(file_uuid: str) -> str:

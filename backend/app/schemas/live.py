@@ -78,6 +78,9 @@ class LiveRecordingState(BaseModel):
     missing_s: float | None
     #: The server could not assemble the engine's segments into a recording at all.
     assembly_failed: bool
+    #: The session is over and its audio is still being assembled into the recording: the
+    #: transcript is saved but there is nothing to play yet.
+    assembling: bool
     recoverable: bool
 
 

@@ -13,6 +13,8 @@ import uuid as uuid_pkg
 import pytest
 
 from app.core.exceptions import StorageUnavailableError
+from app.engine_client.errors import EngineMediaError
+from app.engine_client.errors import EngineUnavailableError
 from app.services.error_categorization_service import LIVE_RECORDING_FAILED_MESSAGE
 from app.services.live import archive_assembly as aa
 from app.services.live import assembly_queries as aq
@@ -56,7 +58,9 @@ class _Rig:
             KEY, 244, "h", 100, (), True
         )
         monkeypatch.setattr(aq, "assembly_target", lambda db, u: target)
-        monkeypatch.setattr(aq, "attach_assembled", lambda db, f, k, s: self._attach(attach, k, s))
+        monkeypatch.setattr(
+            aq, "attach_assembled", lambda db, f, k, s, t: self._attach(attach, k, s, t)
+        )
         monkeypatch.setattr(aq, "merge_archive", lambda db, i, fields: self.merged.append(fields))
         monkeypatch.setattr(
             aq,
@@ -68,8 +72,8 @@ class _Rig:
             run_mod.archive_recovery, "discard_engine_archive", self._discard("everything")
         )
 
-    def _attach(self, ok: bool, key: str, size: int) -> bool:
-        self.events.append(f"attach:{ok}:{key}:{size}")
+    def _attach(self, ok: bool, key: str, size: int, content_type: str) -> bool:
+        self.events.append(f"attach:{ok}:{key}:{size}:{content_type}")
         return ok
 
     def _discard(self, what: str):
@@ -108,7 +112,7 @@ def test_the_recording_is_attached_then_the_parts_deleted_then_the_batch_pass_st
 ) -> None:
     rig = _Rig(monkeypatch, _target())
     assert rig.run() == run_mod.ASSEMBLED
-    assert rig.events == ["assemble", f"attach:True:{KEY}:244", "delete_parts"]
+    assert rig.events == ["assemble", f"attach:True:{KEY}:244:audio/flac", "delete_parts"]
     assert rig.dispatched == [FILE]
     assert rig.report == aa.EngineReport(100, 2, "h", (), True)
     assert rig.merged[0] == {
@@ -186,6 +190,21 @@ def test_a_refused_assembly_takes_the_file_out_of_processing_and_tells_its_owner
     assert rig.failed == [LIVE_RECORDING_FAILED_MESSAGE]
     assert rig.notified == [(9, 2, LIVE_RECORDING_FAILED_MESSAGE)]
     assert "over the WAV" not in " ".join([*rig.failed, *(m for _, _, m in rig.notified)])
+
+
+def test_a_work_file_the_engine_cannot_decode_is_a_refusal_not_a_retry(monkeypatch) -> None:
+    rig = _Rig(monkeypatch, _target())
+    rig.result = EngineMediaError("undecodable", status="INVALID_ARGUMENT")
+    assert rig.run() == run_mod.REFUSED
+    assert rig.dispatched == [] and rig.failed == [LIVE_RECORDING_FAILED_MESSAGE]
+
+
+def test_an_engine_that_cannot_encode_now_leaves_the_file_for_the_retry(monkeypatch) -> None:
+    rig = _Rig(monkeypatch, _target())
+    rig.result = EngineUnavailableError("draining", status="UNAVAILABLE")
+    with pytest.raises(EngineUnavailableError):
+        rig.run()
+    assert rig.failed == [] and rig.dispatched == []
 
 
 def test_a_notification_that_cannot_be_sent_does_not_undo_the_failure(monkeypatch) -> None:

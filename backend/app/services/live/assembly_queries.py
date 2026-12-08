@@ -71,7 +71,9 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
     )
 
 
-def attach_assembled(db: Session, media_file_id: int, object_key: str, size_bytes: int) -> bool:
+def attach_assembled(
+    db: Session, media_file_id: int, object_key: str, size_bytes: int, content_type: str
+) -> bool:
     """Point the file at the assembled recording, under a row lock.
 
     Returns:
@@ -85,7 +87,7 @@ def attach_assembled(db: Session, media_file_id: int, object_key: str, size_byte
         return False
     media.storage_path = object_key
     media.file_size = size_bytes
-    media.content_type = "audio/wav"
+    media.content_type = content_type
     db.flush()
     return True
 

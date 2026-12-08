@@ -143,7 +143,7 @@ running.
 The engine writes every session's audio to the media bucket (`MEDIA_BUCKET_NAME`, the bucket the API
 reads) as raw segments, `live-parts/<file uuid>/<first sample>.s16le`, about `live.archive.segment_s`
 (10) seconds each, while the session runs. When the session ends, the API assembles them into
-`live/<file uuid>/audio.wav`, points the file at that object and starts the normal batch pass, which
+`live/<file uuid>/audio.flac` (lossless; the engine encodes it), points the file at that object and starts the normal batch pass, which
 replaces the live draft with a full transcript. A crash loses at most one segment and the queue of
 segments not yet stored.
 
@@ -185,10 +185,10 @@ archive" in the API log); the browser's backup can still be attached with
 
 #### What is stored, and how a crash is survived
 
-- **What:** the session's audio as 16 kHz mono 16-bit PCM in a WAV container, one object per
-  session at `live/<file uuid>/audio.wav`, about 115 MB per hour. It becomes the file's recording
-  when the session ends. The WAV header keeps a placeholder data length (`0xFFFFFFFF`); the
-  engine's decoder reads to the end of the file.
+- **What:** the session's audio, lossless, 16 kHz mono 16-bit, as one FLAC object per session at
+  `live/<file uuid>/audio.flac` (about 50 MB per hour on meeting speech, against 115 MB as raw
+  PCM). It becomes the file's recording when the session ends. A session archived by an earlier
+  build is `audio.wav` in the same folder and stays as it is.
 - **Crash-loss window:** the engine uploads in 5 MiB parts, which is 163.84 s of audio, with two
   in flight. If the engine dies, up to about 8 minutes of audio that was not yet in a finished part
   is lost. Parts already uploaded are kept: the API's sweeper lists the key's unfinished uploads

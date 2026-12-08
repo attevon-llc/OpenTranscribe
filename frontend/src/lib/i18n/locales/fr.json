@@ -3158,6 +3158,8 @@
   "liveRecording.errBusy": "L'enregistrement ne peut pas être remplacé pour le moment. Attendez la fin du traitement, puis réessayez.",
   "liveRecording.errNotAudio": "Ce fichier n'est pas un audio accepté par le serveur.",
   "liveRecording.errGeneric": "L'envoi a échoué. Réessayez.",
+  "liveRecording.assemblingTitle": "Cet enregistrement en direct est en cours de préparation",
+  "liveRecording.assemblingBody": "La transcription est déjà enregistrée. L'audio est encore en cours d'assemblage sur le serveur et ne peut pas encore être lu. Revenez dans un instant.",
   "live.end.title": "Session enregistrée",
   "live.end.done": "Transcription affinée",
   "live.end.refining": "Affinage de la transcription : locuteurs, ponctuation et minutage reçoivent un dernier passage.",

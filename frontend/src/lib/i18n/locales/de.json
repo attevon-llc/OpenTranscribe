@@ -3112,6 +3112,8 @@
   "liveRecording.errBusy": "Die Aufnahme kann gerade nicht ersetzt werden. Warten Sie, bis die Verarbeitung abgeschlossen ist, und versuchen Sie es dann erneut.",
   "liveRecording.errNotAudio": "Diese Datei ist kein Audio, das der Server akzeptiert.",
   "liveRecording.errGeneric": "Der Upload ist fehlgeschlagen. Versuchen Sie es erneut.",
+  "liveRecording.assemblingTitle": "Diese Live-Aufnahme wird vorbereitet",
+  "liveRecording.assemblingBody": "Das Transkript ist bereits gespeichert. Das Audio wird auf dem Server noch zusammengesetzt und kann noch nicht abgespielt werden. Schauen Sie gleich noch einmal nach.",
   "live.end.title": "Sitzung gespeichert",
   "live.end.done": "Transkript verfeinert",
   "live.end.refining": "Das Transkript wird verfeinert: Sprecher, Zeichensetzung und Zeitangaben werden ein letztes Mal geprüft.",

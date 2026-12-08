@@ -92,6 +92,14 @@ services:
       # SUBNET license is registered; set explicitly so the intent is visible.
       - MINIO_UPDATE=${MINIO_UPDATE:-off}
       - MINIO_CALLHOME_ENABLE=${MINIO_CALLHOME_ENABLE:-off}
+      # A live session's archive is one multipart upload. MinIO removes an unfinished upload once
+      # it is older than api stale_uploads_expiry (counted from its initiation; checked every
+      # api stale_uploads_cleanup_interval, 6h); "Lifecycle rules do not act on multipart
+      # uploads" (docs.min.io/aistor/administration/object-lifecycle-management/
+      # lifecycle-rule-patterns/). Pinned here so the deadline is visible: it must stay above the
+      # longest allowed session (8h) plus sweeper downtime, which
+      # backend/tests/unit/test_minio_stale_upload_expiry.py enforces.
+      - MINIO_API_STALE_UPLOADS_EXPIRY=${MINIO_API_STALE_UPLOADS_EXPIRY:-24h}
     command: server /data --console-address ":9001"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]

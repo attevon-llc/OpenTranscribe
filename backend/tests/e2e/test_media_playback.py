@@ -158,7 +158,7 @@ def _open_file(page: Page, base_url: str, file_uuid: str, query: str = "") -> Me
     player = MediaPlayer.file_detail(page)
     expect(player.container).to_be_visible(timeout=APP_SHELL_READY_MS)
     # The player is built before the media has metadata; seeking needs a duration.
-    player.wait_for_metadata()
+    player.wait_until_playable()
     return player
 
 

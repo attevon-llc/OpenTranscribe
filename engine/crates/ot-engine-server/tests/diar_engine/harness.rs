@@ -153,6 +153,16 @@ pub(crate) fn decode_settings(settings: &mut Settings) {
     }
 }
 
+/// A real-ingest test needs the pinned test ffmpeg; without it the engine answers every decode
+/// with "media decoding is unavailable", which reads as a product bug. Fail with the cause.
+fn require_ffmpeg(settings: &Settings) {
+    let path = &settings.config.decode.ffmpeg_path;
+    assert!(
+        Path::new(path).is_file(),
+        "the pinned test ffmpeg is required at {path}: set OT_ENGINE_TEST_FFMPEG to `scripts/engine-test-ffmpeg.sh`'s output (`scripts/engine-cargo-hook.sh test` does)"
+    );
+}
+
 /// Points every directory the engine writes under `dir`, so a test needs no system path, and
 /// gives the real ingest its decoder settings.
 fn use_scratch(settings: &mut Settings, dir: &Path) {
@@ -201,6 +211,8 @@ pub(crate) async fn start(opts: Options) -> DiarEngine {
     }
     if let Some(path) = &opts.ffmpeg {
         settings.config.decode.ffmpeg_path = path.display().to_string();
+    } else if opts.scratch.is_some() {
+        require_ffmpeg(&settings);
     }
     let scratch = opts.scratch.is_some();
     let recogniser = opts.asr.clone();

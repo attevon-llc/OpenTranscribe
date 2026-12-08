@@ -37,6 +37,10 @@ unrelated theme it splits into a new number instead of growing. Version numbers 
 coherence is not, which is why the ladder runs past `0.9.0`. To be clear, `0.10.0` sorts *after*
 `0.9.0`. That is correct SemVer, not a typo.
 
+**Themes that land together ship together.** When several themed milestones finish on the same branch,
+they are released as one version. Their milestones stay as the record of each theme and are marked
+as shipped with that version. The December release is the current example, described below.
+
 **The cadence is fixed. The scope floats.** Releases ship on a regular cadence. A release goes out
 with whatever is finished on its date; unfinished work rolls to the next one, instead of the date
 floating until the scope is done.
@@ -100,6 +104,32 @@ hold.
 
 ---
 
+## The December release: v0.7.0, v0.8.0 and v0.10.0 together
+
+The next release contains three themed milestones that were built on one branch and are tested and
+published as one version: **v0.7.0** (run it in public), **v0.8.0** (native inference) and
+**v0.10.0** (bring your own model, and your own format). The sections below keep each theme and
+its exit criteria, and say for each criterion whether the product meets it today.
+
+What the combined release contains, in one place:
+
+- **Inference.** One native engine (`ot-engine`) is the only model runtime. Transcription (Whisper and
+  Parakeet), speaker detection, voiceprints, alignment and redaction detectors all run in it, on the
+  GPU or on the CPU. PyTorch, PyAnnote, faster-whisper, CTranslate2, PyAV, NLTK and ExifTool are gone from
+  the images.
+- **Live and playback.** Live transcription with speaker identification, and on-demand playback of
+  formats browsers cannot play (HLS, GPU encoding first, CPU fallback), both served by the engine.
+- **Operating it in public.** Inert demo mode, LLM spend limits, alert rules, signed images and update
+  downloads, organization trash, per-user hide, delayed erase and content transfer, service tokens.
+- **Bring your own model and format.** One registry of LLM providers (Groq, Google Gemini, Google Vertex AI
+  and Tinfoil join the existing ones), per-task connections, note templates, transcript import and a
+  round-trippable JSON v2 export.
+
+An upgrade from an earlier release is one-way for voiceprints. Read the upgrade guides before you
+upgrade; each names every change that can stop an existing install until a setting is adjusted.
+
+---
+
 ## v0.5.0, v0.5.1 and v0.6.0: shipped
 
 These releases are out; see the [changelog](https://github.com/attevon-llc/OpenTranscribe/blob/master/CHANGELOG.md)
@@ -125,7 +155,7 @@ for what each contained. What they were for:
 **Theme:** operating OpenTranscribe as a service someone else can touch.
 
 **Goal:** with the interface polished, publish an inert public demo so people can see the app and
-watch it upgrade — and put in place the things you only miss once strangers are using it.
+watch it upgrade, and put in place the things you only miss once strangers are using it.
 
 Going public is what turns several latent gaps into live ones, so they belong here rather than
 scattered: **LLM spend is measured but unbounded** (a demo pointed at a metered provider with no
@@ -138,19 +168,27 @@ The demo comes straight after the UI pass on purpose. A demo of an unpolished in
 against the project. This release also does the configuration and governance cleanup that makes
 hosting one safe.
 
-**Exit criteria**
+**Exit criteria, and where they stand**
 
 - The demo cannot be used to exfiltrate data, run up inference cost, or mutate anything that
-  persists between visitors.
+  persists between visitors. *Met in the software:* demo mode refuses writes and every task
+  publish, and an in-process check proves it or reports "not measured".
 - Every setting a non-developer needs is reachable from the admin UI, and `.env.example` no longer
-  advertises settings nothing reads.
+  advertises settings nothing reads. *Partly met:* the YouTube policy, voice-activity defaults,
+  organization redaction floor, fair-sharing limit and private MediaCMS hosts moved to the admin
+  UI, and a test fails on settings nothing reads. A longer list of search and retrieval tuning keys
+  is still environment-only and moved to the next patch milestone.
 - Published container images are signed and verifiable, and update downloads are checked against a
-  signed manifest before anything is installed.
+  signed manifest before anything is installed. *Built; proven when the release is published,* because
+  signing happens at publish and the smoke stage verifies the signed digest.
 - An upgrade from the previous release has a written guide that names every change that can stop
-  an existing install until a setting is adjusted.
+  an existing install until a setting is adjusted. *Met:* one guide for 0.7.0 and one for 0.8.0.
 - Privacy and compliance controls (FIPS mode, audit integrity, erasure, legal hold) are documented
-  for operators and covered by the release gates.
-- A published release visibly upgrades the demo instance.
+  for operators and covered by the release gates. *Met.* Delayed organization erase, trash, hide and
+  content transfer ship in this release.
+- A published release visibly upgrades the demo instance. *Moved later:* the demo software ships with
+  runbooks for hosting it; standing up and operating the public instance is an operations step that
+  follows the release and is not part of its artifacts.
 
 ---
 
@@ -161,41 +199,51 @@ hosting one safe.
 **Goal:** replace local inference end to end, and prove the result on the cards people actually
 have.
 
-These belong in one release because they are one problem. Diarization and transcription both run
-through a resident PyTorch process today, and that single fact drives image size, cold start,
+These belong in one release because they are one problem. Diarization and transcription both ran
+through a resident PyTorch process, and that single fact drove image size, cold start,
 CUDA-version coupling and VRAM headroom. Replacing diarization alone leaves the larger half in
-place, so this release covers both, plus an alternative local engine, and then demonstrates the
-win rather than asserting it: tuning constants chosen on one card get replaced with
-measurements, and a 4 GB tier proves the headroom is real.
+place, so this release replaces both with one native engine, then demonstrates the win rather than
+asserting it: tuning constants chosen on one card get replaced with measurements.
 
 It also carries the verification backlog of things that can build successfully and test green
 while still being wrong, because they could not be exercised on real hardware.
 
-**Exit criteria**
+**Exit criteria, and where they stand**
 
 - A 4 GB card completes a full transcribe and diarize run, and the tier is documented on the
-  hardware requirements page.
+  hardware requirements page. *Restated from measurement:* a card with an 8 GB budget runs the whole
+  engine at full speed; smaller Whisper lanes bring the floor down to about 6.2 GB at a cost of 1.5 to
+  1.8 times the time; a 6 GB card refuses transcription; diarization alone fits a 4 GB budget. A 4 GB
+  tier with transcription needs a smaller or quantised Whisper model and is not in this release.
 - No PyAnnote code path remains reachable in any deployment shape, including `gpu-scale`,
-  `gpu-split` and `lite`, where it has historically survived as the de-facto engine.
+  `gpu-split` and `lite`. *Met:* the images have no PyTorch, a test fails on any import or
+  requirements pin of a removed package, and the `gpu-split` and Blackwell PyTorch images are retired.
 - Any replacement transcription engine reports **WER and word-timing accuracy** against the
-  current one, not just a speed number. Word timings feed boundary correction, diarization
-  alignment and the transcript editor, so a faster engine with worse timings is a regression.
-- Language coverage does not regress. The current stack claims 100+ languages; an engine that
-  only does well in English is not an optimization.
-- ~~The speaker-index migration can be **rolled back** on a live install, demonstrated rather than
-  asserted.~~ Struck by the owner's ruling: the voiceprint upgrade is one-way and offers no
-  rollback (decision D13; the guide tells admins to back up first).
-- The **voiceprint upgrade rehearsal (gate GE)** passes: a v0.7.x install upgrades in place, the
-  run completes, names survive, and only `speakers_v5` is left.
-- Eviction and concurrency defaults cite a **measurement**, not a chosen number.
-- Image size and cold-start time are measured before and after, and published.
+  current one, not just a speed number. *Met:* the parity scorers report WER, speaker-attributed WER, word
+  timing, DER and JER against the previous engine on the same files.
+- Language coverage does not regress. *Met by routing:* Parakeet serves the languages it supports and
+  Whisper serves the rest, so the 100+ language claim stays with Whisper.
+- The speaker-index migration can be **rolled back** on a live install. *Restated:* the voiceprint
+  upgrade is one-way, so the requirement becomes a mandatory backup and search snapshot, a clear
+  statement that there is no rollback, and an upgrade rehearsal in the release gate. The search chunk
+  index does keep versioned indices with an atomic alias swap and rollback.
+- Eviction and concurrency defaults cite a **measurement**, not a chosen number. *Partly met:* the
+  profile for the tested card is measured; the profiles for the other card classes list values that
+  still wait for a measurement row, and the engine's config check reports them.
+- Image size and cold-start time are measured before and after, and published. *Not yet published.*
 - **Live transcription holds up under a real meeting, not a file replay**, and live speaker
-  identification resolves against existing profiles rather than inventing new ones. This lands
-  here because it is the payoff of the engine work, not a separate capability: it needs a
-  streaming-capable engine and real-time embedding matching, which is exactly what replacing the
-  inference stack provides.
+  identification resolves against existing profiles rather than inventing new ones. *Built, not yet
+  proven:* live sessions run in the engine with windowed re-decode for Parakeet and Whisper, online
+  diarization and matching against a synced voiceprint index. The per-card session capacity is
+  derived, not measured, and the dedicated streaming backend for NVIDIA streaming models is not built.
 - Every row of the architecture-blocked verification matrix is either verified on real hardware or
-  restated with the specific hardware still missing. A row may stay open. It may not stay vague.
+  restated with the specific hardware still missing. *Met:* rows were run on the available card and the
+  rest are restated with the missing hardware named (other card classes, Blackwell, arm64, multi-card).
+
+Also in this release, beyond the original scope: on-demand playback of formats browsers cannot play
+with GPU-first encoding, redaction applied to audio and to burned-in subtitles, scoped revocable service
+tokens, search embeddings computed outside OpenSearch behind a parity gate, and a per-file stage timing
+waterfall.
 
 ---
 
@@ -225,16 +273,24 @@ planning work against it.
 **Theme:** provider and output breadth.
 
 **Goal:** let an operator use the LLM they already pay for, and get transcripts and summaries out
-in the shape their workflow wants.
+in the shape their workflow wants, and bring existing transcripts in.
 
-**Exit criteria**
+**Exit criteria, and where they stand**
 
 - Each provider goes through the same connection test, model discovery, streaming and usage
-  recording path as the existing ones. No provider-special-cased code in the chat service.
+  recording path as the existing ones. No provider-special-cased code in the chat service. *Met:* one
+  provider registry holds every provider fact, and a test fails on provider branches outside it.
+  Groq, Gemini, Vertex AI and Tinfoil are verified against a mock server; opt-in tests against the real
+  services exist and need credentials.
 - The **local versus remote redaction keying holds for every new provider**: a remote provider
-  receives masked text, and the classification fails closed. A new provider that defaults to
-  "local" is a data egress bug, not a config nit.
-- A note template is selectable per file and round-trips through export.
+  receives masked text, and the classification fails closed. *Met:* text sent to a remote provider is
+  masked for personal information even when the user's redaction is off (a setting an administrator can
+  change), and one classifier decides local or remote. A new provider that defaults to "local" is a data
+  egress bug, not a config nit.
+- A note template is selectable per file and round-trips through export. *Met:* four seeded templates, a
+  picker on the summary, the template recorded with each summary, and a JSON v2 export that carries it.
+- Existing transcripts can be imported. *Met:* SRT, WebVTT, SBV and OpenTranscribe JSON import as a file with
+  no media, and the JSON export reads back in.
 
 ---
 
@@ -261,7 +317,7 @@ two moving things at once, and every document defect becomes ambiguous: core, or
 
 - A document can be uploaded, watch-imported, deduplicated, searched, cited in chat and taken
   down, through the same surfaces a media file uses.
-- The upgrade rehearsal passes across the full migration chain from a v0.10.0 install.
+- The upgrade rehearsal passes across the full migration chain from the December release.
 - No document-path code sits behind a flag that was never turned on.
 
 ---
@@ -304,7 +360,7 @@ what changed.
 
 **Theme:** interfaces, platform support and performance become promises.
 
-**Goal:** run natively on the hardware people own, transcribe live, and stand behind a stable API.
+**Goal:** run natively on the hardware people own, and stand behind a stable API.
 
 :::note Why Apple Silicon transcription needs a published host binary
 Native Mac transcription is **blocked on publishing the macOS host binary** — a native process

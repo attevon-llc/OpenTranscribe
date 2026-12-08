@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 
 use cudakit::cudarc::driver::CudaSlice;
-use cudakit::{DeviceTensor, Matmul, MatmulPlan, Operands, Output, Scale};
+use cudakit::{DeviceTensor, Library, Matmul, MatmulPlan, Operands, Output, Scale};
 
 use crate::cuda::driver;
 use crate::runtime::OtRuntime;
@@ -43,6 +43,17 @@ const F16_BYTES: u64 = 2;
 const F32_BYTES: u64 = 4;
 /// Bytes per top-k result slot (id and score), as [`TopK`] downloads them.
 const PAIR_BYTES: u64 = 8;
+
+/// The libraries the index's products run on. cudakit loads a library only when it is prepared
+/// (its handle and workspace are made then, never during a product), and a plan built from an
+/// unprepared one fails.
+const LIBRARIES: &[Library] = &[Library::CublasLt];
+
+/// Asks `prepare` for each of [`LIBRARIES`], stopping at the first refusal: an index that cannot
+/// get its library must not open, and nothing falls back to another path.
+fn prepare_libraries<E>(mut prepare: impl FnMut(Library) -> Result<(), E>) -> Result<(), E> {
+    LIBRARIES.iter().try_for_each(|&library| prepare(library))
+}
 
 /// What a [`DeviceIndex`] holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,6 +173,12 @@ impl DeviceIndex {
             1,
         )?);
         let topk = TopK::new(runtime, device, &results, selection)?;
+        prepare_libraries(|library| runtime.gpu().prepare(library)).map_err(|e| {
+            GpuError::Cudakit {
+                call: "Gpu::prepare",
+                message: e.to_string(),
+            }
+        })?;
         let stream = runtime.stream();
         let matrix = stream
             .clone_htod(&vec![F16_NAN; shape.capacity * shape.dim])
@@ -301,5 +318,32 @@ impl DeviceIndex {
                 message: "the result block was busy".to_owned(),
             }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_index_prepares_cublaslt_before_its_first_plan() {
+        let mut asked = Vec::new();
+        prepare_libraries(|library| {
+            asked.push(library);
+            Ok::<(), ()>(())
+        })
+        .unwrap();
+        assert_eq!(asked, [Library::CublasLt]);
+    }
+
+    #[test]
+    fn a_library_that_will_not_prepare_fails_the_open_instead_of_continuing() {
+        let mut asked = 0;
+        let refused = prepare_libraries(|_| {
+            asked += 1;
+            Err("no cuBLASLt on this card")
+        });
+        assert_eq!(refused, Err("no cuBLASLt on this card"));
+        assert_eq!(asked, 1);
     }
 }

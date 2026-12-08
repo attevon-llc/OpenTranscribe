@@ -246,7 +246,7 @@ mod tests {
         .live
         .voiceprint;
         let model = speaker_model("r1");
-        assert_eq!(cfg.device_index_above_profiles, 0, "host index until T10");
+        assert_eq!(cfg.device_index_above_profiles, 1000);
         assert_eq!(
             settings(&cfg, model.clone(), None),
             VoiceprintSettings::new(model)

@@ -111,9 +111,14 @@ services:
       start_period: 60s
 
   # One-shot, every start: the engine's own MinIO user for the live-session archive, so the engine
-  # never holds the root credential. The user may only write (and abort its own unfinished upload
-  # of) objects under live/ in the media bucket: the policy this script writes to its tmpfs,
-  # nothing else (no read, no list, no delete). Its secret is generated here once per deployment
+  # never holds the root credential. The user may only write objects under live-parts/ in the
+  # media bucket (the raw audio segments the API later assembles into live/<uuid>/audio.wav): the
+  # policy this script writes to its tmpfs, nothing else (no read, no list, no delete, no
+  # multipart). The same script keeps one lifecycle rule on live-parts/ (the segments of a session
+  # that was never assembled expire after OT_PARTS_EXPIRE_DAYS), added or corrected, never
+  # duplicated: `mc ilm rule add` has no rule id of its own, so the rule list is read first.
+  # https://docs.min.io/enterprise/aistor-object-store/reference/cli/mc-ilm-rule/mc-ilm-rule-add/
+  # Its secret is generated here once per deployment
   # into the `engine_archive_credentials` volume (0600, owned by the engine's uid:gid) and re-set
   # on the user every start, so a restored or rebuilt MinIO heals itself; the engine reads it as a
   # file. The root credential exists only in this container, from the same .env MinIO reads.
@@ -146,9 +151,12 @@ services:
       - OT_MINIO_URL=http://minio:9000
       - OT_ARCHIVE_USER=ot-engine-archive
       - OT_ARCHIVE_POLICY_NAME=ot-engine-live-archive
-      - OT_ARCHIVE_BUCKET=${MEDIA_BUCKET_NAME:-opentranscribe}
       - OT_ARCHIVE_POLICY=/tmp/ot_engine_archive_policy.json
       - OT_ARCHIVE_CRED_DIR=/run/ot-engine-archive
+      - OT_MEDIA_BUCKET=${MEDIA_BUCKET_NAME:-opentranscribe}
+      - OT_PARTS_PREFIX=live-parts/
+      - OT_PARTS_EXPIRE_DAYS=14
+      - OT_PARTS_NONCURRENT_DAYS=1
       - OT_ENGINE_UID_GID=${CONTAINER_UID_GID:-1000:999}
     volumes:
       - engine_archive_credentials:/run/ot-engine-archive
@@ -165,21 +173,21 @@ services:
           mv "$$secret.new" "$$secret"
         fi
         printf '%s' "$$OT_ARCHIVE_USER" > "$$access"
-        # The policy is the user's whole permission set: s3:PutObject covers CreateMultipartUpload,
-        # UploadPart and CompleteMultipartUpload; s3:AbortMultipartUpload lets the engine discard a
-        # revoked session's upload (engine/crates/ot-engine-live/src/persist.rs). Written here, to
+        # The policy is the user's whole permission set: one s3:PutObject per audio segment under
+        # live-parts/. No multipart, no abort, no read, no list, no delete; the API assembles and
+        # deletes the segments with its own credential. Written here, to
         # the tmpfs, because a read-only service cannot take an inline `content:` config (Compose:
         # `file` is the sole supported option) and a `file:` config would be one more file every
         # install path (installer, offline bundle, prod download) must ship beside the compose file.
-        # The prefix is backend/app/services/live/archive_keys.py's ARCHIVE_ROOT.
+        # The prefix is backend/app/services/live/archive_keys.py's PARTS_ROOT.
         cat > "$$OT_ARCHIVE_POLICY" <<POLICY
         {
           "Version": "2012-10-17",
           "Statement": [
             {
               "Effect": "Allow",
-              "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
-              "Resource": ["arn:aws:s3:::$$OT_ARCHIVE_BUCKET/live/*"]
+              "Action": ["s3:PutObject"],
+              "Resource": ["arn:aws:s3:::$$OT_MEDIA_BUCKET/live-parts/*"]
             }
           ]
         }
@@ -190,6 +198,26 @@ services:
         mc admin policy create ot "$$OT_ARCHIVE_POLICY_NAME" "$$OT_ARCHIVE_POLICY" >/dev/null
         mc admin user add ot "$$OT_ARCHIVE_USER" "$$(cat "$$secret")" >/dev/null
         mc admin policy attach ot "$$OT_ARCHIVE_POLICY_NAME" --user "$$OT_ARCHIVE_USER" >/dev/null
+        # One lifecycle rule on the parts prefix. `ls --json` prints each rule with sorted keys
+        # (..."ID":"<id>","Filter":{"Prefix":"<p>"}...), so the id is cut out with shell
+        # expansions: this image has no grep, sed, awk or jq.
+        mc mb --ignore-existing "ot/$$OT_MEDIA_BUCKET" >/dev/null
+        rules="$$(mc ilm rule ls --json "ot/$$OT_MEDIA_BUCKET" 2>&1 || true)"
+        mark="\"Filter\":{\"Prefix\":\"$$OT_PARTS_PREFIX\"}"
+        case "$$rules" in
+          *"$$mark"*)
+            head="$${rules%%,"$$mark"*}"
+            rule_id="$${head##*'"ID":"'}"
+            rule_id="$${rule_id%\"}"
+            want="\"Expiration\":{\"Days\":$$OT_PARTS_EXPIRE_DAYS},\"ID\":\"$$rule_id\",$$mark,\"NoncurrentVersionExpiration\":{\"NoncurrentDays\":$$OT_PARTS_NONCURRENT_DAYS},\"Status\":\"Enabled\""
+            case "$$rules" in
+              *"$$want"*) ;;
+              *) mc ilm rule edit --id "$$rule_id" --prefix "$$OT_PARTS_PREFIX" --expire-days "$$OT_PARTS_EXPIRE_DAYS" --noncurrent-expire-days "$$OT_PARTS_NONCURRENT_DAYS" "ot/$$OT_MEDIA_BUCKET" >/dev/null ;;
+            esac ;;
+          *NoSuchLifecycleConfiguration*|*'"Rules":'*)
+            mc ilm rule add --prefix "$$OT_PARTS_PREFIX" --expire-days "$$OT_PARTS_EXPIRE_DAYS" --noncurrent-expire-days "$$OT_PARTS_NONCURRENT_DAYS" "ot/$$OT_MEDIA_BUCKET" >/dev/null ;;
+          *) echo "minio-init: cannot read the lifecycle rules of $$OT_MEDIA_BUCKET: $$rules" >&2; exit 1 ;;
+        esac
         echo "minio-init: $$OT_ARCHIVE_USER holds $$OT_ARCHIVE_POLICY_NAME"
     healthcheck:
       disable: true

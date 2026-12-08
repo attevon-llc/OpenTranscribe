@@ -102,7 +102,7 @@ def test_minio_init_starts_read_only_and_creates_the_scoped_archive_user(tmp_pat
             [
                 *base, "run", "--rm", "--label", TEST_ARTIFACT_LABEL,
                 "-e", f"OT_MINIO_URL=http://{minio}:9000",
-                "-e", "OT_ARCHIVE_BUCKET=ot-test-bucket", "minio-init",
+                "-e", "OT_MEDIA_BUCKET=ot-test-bucket", "minio-init",
             ],
             capture_output=True, text=True, timeout=DOCKER_OP_TIMEOUT, check=False,
         )  # fmt: skip
@@ -114,8 +114,8 @@ def test_minio_init_starts_read_only_and_creates_the_scoped_archive_user(tmp_pat
         policy = _mc(
             network, image, minio, "admin", "policy", "info", "ot", "ot-engine-live-archive"
         )
-        assert "arn:aws:s3:::ot-test-bucket/live/*" in policy
-        assert "s3:PutObject" in policy and "s3:AbortMultipartUpload" in policy
+        assert "arn:aws:s3:::ot-test-bucket/live-parts/*" in policy
+        assert "s3:PutObject" in policy and "s3:AbortMultipartUpload" not in policy
         assert "s3:GetObject" not in policy and "s3:DeleteObject" not in policy
     finally:
         remove_container(minio)

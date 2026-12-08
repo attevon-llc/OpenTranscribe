@@ -13,6 +13,7 @@
   import { t } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import Banner from '$components/ui/Banner.svelte';
+  import Button from '$components/ui/Button.svelte';
   import ConfirmationModal from '$components/ConfirmationModal.svelte';
   import LiveEndCard from '$components/live/LiveEndCard.svelte';
   import LiveNotice from '$components/live/LiveNotice.svelte';
@@ -348,6 +349,19 @@
 
     {#if running && state.transcript.outOfSync}
       <Banner tone="warning" testid="live-out-of-sync">{$t('live.outOfSync')}</Banner>
+    {/if}
+
+    {#if state.archiveLost}
+      <Banner tone="error" testid="live-archive-lost">
+        <p>{$t(phase === 'refining' || phase === 'ended' ? 'live.archive.lostEnded' : 'live.archive.lost')}</p>
+        {#if state.backup}
+          <Button size="sm" variant="secondary" on:click={saveBackup} data-testid="live-archive-download">
+            {$t('live.recover.download')}
+          </Button>
+        {/if}
+      </Banner>
+    {:else if state.archiveDelayed}
+      <Banner tone="warning" testid="live-archive-delayed">{$t('live.archive.delayed')}</Banner>
     {/if}
 
     {#if phase === 'recording_only'}

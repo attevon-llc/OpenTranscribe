@@ -76,7 +76,9 @@ async function stopCapture(keepBackup: boolean): Promise<void> {
   capture = null;
   if (!active) return;
   const backup = await active.stop();
-  if (keepBackup && backup) dispatchLive({ type: 'backup_ready', backup });
+  // Once part of the server's copy is lost, the browser's recording is the only complete one.
+  if ((keepBackup || currentLiveSession().archiveLost) && backup)
+    dispatchLive({ type: 'backup_ready', backup });
 }
 
 function clearStopTimer(): void {

@@ -6,7 +6,8 @@ the parity oracle and matched span-for-span by ``ot-pii``'s own tests). This mod
 other half: fed those rows, the app's side (the engine client, ``pii_engine``'s chunking,
 ``_ENTITY_MAP``, the ``pii_entities`` / ``pii_confidence`` filters and ``detect_and_store``'s
 write) caches exactly the spans v0.7.0's ``pii_presidio._spans_from_raw`` produced. Together they
-are why RF-R1 needs no ``REDACTION_MODEL_VERSION`` bump: a re-scan writes what the cache holds.
+show the PII half of a re-scan writes what the cache holds; the version still moved to ``v2``
+for the GLiNER and toxicity score tolerances (see ``redaction_defaults.REDACTION_MODEL_VERSION``).
 
 The expected spans are computed here from the goldens with v0.7.0's mapping and filters,
 written out independently of the app code (``_V070_ENTITY_MAP`` below, frozen), so a change to

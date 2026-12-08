@@ -1,9 +1,11 @@
 # docker-compose.gpu.yml
-# Optional overlay for GPU acceleration (NVIDIA)
+# Optional overlay for NVIDIA hosts
 #
-# This overlay enables GPU runtime for celery-worker on systems with NVIDIA GPUs.
-# It is automatically detected and loaded by opentr.sh when NVIDIA Container Toolkit
-# is available.
+# Every model runs in the engine (docker-compose.engine-gpu.yml reserves its card), so no Python
+# service opens a CUDA context and none reserves a compute device. The one thing left here is
+# NVML access for the admin GPU panel (`system.update_gpu_stats` runs `nvidia-smi`).
+#
+# It is automatically detected and loaded by opentr.sh when NVIDIA Container Toolkit is available.
 #
 # Usage:
 #   ./opentr.sh start dev              # Auto-detects GPU and applies if available
@@ -15,34 +17,21 @@
 # docker-compose.yml to work on CPU-only systems.
 #
 # Configuration:
-#   GPU_DEVICE_ID           - GPU device for AI work in normal mode (default: 0)
-#   GPU_SCALE_DEVICE_ID     - GPU device for AI work in --gpu-scale mode (default: 2)
-#   Set in .env file: GPU_DEVICE_ID=1
+#   GPU_DEVICE_ID           - GPU the admin panel reports in normal mode (default: 0)
+#   GPU_SCALE_DEVICE_ID     - GPU the admin panel reports in --gpu-scale mode (default: 2)
 
 services:
-  celery-worker:
-    # Enable NVIDIA runtime for GPU acceleration
-    # Note: deploy.resources.reservations is preferred over runtime: nvidia
-    # in newer Docker versions (20.10+) for better compatibility
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              capabilities: [gpu]
-              device_ids: ['${GPU_DEVICE_ID:-0}']
-
   celery-cpu-worker:
-    # GPU access for nvidia-smi stats collection. Uses 'count: all' so it can query
-    # ANY GPU device — needed because in --gpu-scale mode the active AI GPU is
-    # GPU_SCALE_DEVICE_ID (e.g. 2), which differs from GPU_DEVICE_ID (e.g. 0), and
-    # this worker's stats collector has to see whichever card is actually in use.
-    # (Speaker clustering itself runs on the celery-worker GPU queue, not here —
-    # device_ids: ['${GPU_DEVICE_ID:-0}'] above already isolates it to one card.)
+    # nvidia-smi for the stats collector, and nothing else: the `utility` driver capability
+    # mounts nvidia-smi and NVML but gives the process no compute context (NVIDIA Container
+    # Toolkit, "Driver capabilities"). `count: all` because in --gpu-scale mode the card to
+    # report (GPU_SCALE_DEVICE_ID) differs from GPU_DEVICE_ID, and the collector must see
+    # whichever one is in use. This worker runs on the cpu queue, so a long GPU-queue job never
+    # delays the periodic read.
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
-              capabilities: [gpu]
+              capabilities: [utility]
               count: all

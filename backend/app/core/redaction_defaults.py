@@ -23,7 +23,19 @@ REDACTION_ENGINE_TIMEOUT_BULK_S = 120.0
 
 # Current detection "model version" — bump to invalidate cached spans on a model
 # upgrade (the admin re-index targets files whose redaction_model_version differs).
-REDACTION_MODEL_VERSION = "v1"
+#
+# "v2": the detectors moved from Python (v0.7.0 stamped "v1") to the engine. Parity with
+# v0.7.0 per detector (docs/benchmark-corpus/parity_thresholds.json, the ot-pii and
+# ot-engine-text tests):
+#   - Presidio patterns and spaCy NER: spans identical (golden_patterns.rs, the PII-300 goldens,
+#     tests/redaction/test_pii_engine_parity.py).
+#   - GLiNER PII: spans identical, but scores only within 0.002 and a span may differ inside the
+#     tie band at the threshold (gliner_parity.rs).
+#   - Toxicity (toxic-bert, multilingual XLM-R): per-label scores within 1e-4 (bound 0.002), not
+#     bit for bit.
+# Cached toxicity and GLiNER rows therefore are not what a re-scan writes, and a read-time
+# threshold can land on the other side of a score that moved, so every v1 file is re-detected.
+REDACTION_MODEL_VERSION = "v2"
 
 # Detector identifiers (which detectors a user/admin can toggle).
 REDACTION_DETECTORS = ["profanity", "pii", "toxicity", "llm"]

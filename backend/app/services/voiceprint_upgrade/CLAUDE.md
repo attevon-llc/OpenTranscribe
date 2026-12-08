@@ -2,7 +2,7 @@
 
 The executable design is `docs/design/v080_opt_waveE_plan.md` (sections 1 and 4); this file is
 what you must know before changing the package. Admin guide (no rollback):
-`docs-site/docs/operations/upgrading-to-0-8-0.md`.
+`docs-site/docs/operations/upgrading-to-0-7-0.md`.
 
 ## The alias timeline
 

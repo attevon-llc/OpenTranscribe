@@ -127,7 +127,6 @@ docs-site/docs/operations/support-access.md::MD025	1	Markdown written before it 
 docs-site/docs/operations/telemetry.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/operations/upgrading-to-0-6-x.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/operations/upgrading-to-0-7-0.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs-site/docs/operations/upgrading-to-0-8-0.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/operations/upgrading.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/operations/verify-images.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/user-guide/admin-authentication-settings.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited

@@ -111,7 +111,6 @@ const sidebars: SidebarsConfig = {
           label: 'Version notes',
           collapsed: true,
           items: [
-            'operations/upgrading-to-0-8-0',
             'operations/upgrading-to-0-7-0',
             'operations/upgrading-to-0-6-x',
           ],

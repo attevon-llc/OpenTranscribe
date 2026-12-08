@@ -238,7 +238,7 @@ GPU-accelerated speaker clustering runs automatically after transcription:
 Speaker embeddings (voiceprints) are stored in a versioned OpenSearch index behind the `speakers` alias, so a change of speaker model never needs downtime:
 
 - **speakers_v5**: the current index. Every voiceprint is computed by the engine with the pyannote community-1 speaker model, and the index records the model's fingerprint; a vector from any other model is refused.
-- **speakers_v3** (512-dimension) and **speakers_v4** (256-dimension): the indices of earlier releases. On the first start after an upgrade from 0.7.x the voiceprint upgrade re-computes every voiceprint into `speakers_v5` and deletes them when it finishes. See [Upgrading to 0.8.0](../operations/upgrading-to-0-8-0.md).
+- **speakers_v3** (512-dimension) and **speakers_v4** (256-dimension): the indices of earlier releases. On the first start after an upgrade from 0.6.x the voiceprint upgrade re-computes every voiceprint into `speakers_v5` and deletes them when it finishes. See [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md#voiceprint-upgrade).
 - **speakers** alias: points to the active index, and is moved atomically.
 
 ### Speaker Embedding Consistency Self-Healing
@@ -300,7 +300,7 @@ For API clients: the Speaker Detection choice is stored per user as `diarization
 ### Native Diarization Engine (New in v0.5.0)
 
 Speaker detection on this server (the `local` path) is done by the Rust engine (`ot-engine`),
-the only processing path in v0.8.0 (the separate diarization sidecar of v0.5.0 to v0.7.x is gone). It stays independent of ASR engine selection: you can run cloud ASR with local
+the only processing path in v0.7.0 (the separate diarization sidecar of v0.5.0 to v0.6.x is gone). It stays independent of ASR engine selection: you can run cloud ASR with local
 diarization, local ASR with cloud diarization, or any other combination (a lite deployment has no
 local diarization at all; see [Lite deployments](#lite-deployments)).
 

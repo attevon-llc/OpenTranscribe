@@ -26,7 +26,7 @@ and Celery workers handle accounts, storage, search and the optional language-mo
 
 - **Documentation, screenshots and guides:** <https://docs.opentranscribe.app>
 - **Roadmap:** [what is in each release](https://docs.opentranscribe.app/roadmap) (generated from the issue tracker) and [Release Themes](https://docs.opentranscribe.app/docs/developer-guide/roadmap) (what each version is for)
-- **Upgrading from 0.7.x:** [Upgrading to 0.8.0](docs-site/docs/operations/upgrading-to-0-8-0.md). Back up the database and OpenSearch first; the voiceprint upgrade is one-way.
+- **Upgrading from 0.6.x:** [Upgrading to 0.7.0](docs-site/docs/operations/upgrading-to-0-7-0.md). Back up the database and OpenSearch first; the voiceprint upgrade is one-way.
 
 ## What it does
 

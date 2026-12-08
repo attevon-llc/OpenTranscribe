@@ -127,6 +127,9 @@ pub struct Config {
     pub engine: String,
     /// Frame length in milliseconds (20 to 200).
     pub frame_ms: u32,
+    /// The handshake's `Origin`; `None` derives `http(s)://<authority of ws_url>`, which the
+    /// engine accepts as same-origin.
+    pub origin: Option<String>,
 }
 
 /// How a session ended.
@@ -152,7 +155,25 @@ fn request(
     let value =
         HeaderValue::from_str(&protocols).map_err(|e| ClientError::Request(e.to_string()))?;
     req.headers_mut().insert("Sec-WebSocket-Protocol", value);
+    let origin = match &cfg.origin {
+        Some(origin) => origin.clone(),
+        None => same_origin(&req),
+    };
+    let origin = HeaderValue::from_str(&origin).map_err(|e| ClientError::Request(e.to_string()))?;
+    req.headers_mut().insert("Origin", origin);
     Ok(req)
+}
+
+/// The origin a page served by the engine's own host would send: the request's scheme (`ws` is
+/// `http`, `wss` is `https`) and authority. The engine refuses a handshake without an `Origin`.
+fn same_origin(req: &tokio_tungstenite::tungstenite::handshake::client::Request) -> String {
+    let scheme = if req.uri().scheme_str() == Some("wss") {
+        "https"
+    } else {
+        "http"
+    };
+    let authority = req.uri().authority().map_or("", |a| a.as_str());
+    format!("{scheme}://{authority}")
 }
 
 /// Plays `audio` to the engine in real time and logs what happened to `log`.
@@ -255,4 +276,53 @@ pub async fn run_session(
         events,
         ended,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg(ws_url: &str, origin: Option<&str>) -> Config {
+        Config {
+            session: 0,
+            ws_url: ws_url.into(),
+            token: "t".into(),
+            language: "en".into(),
+            engine: "auto".into(),
+            frame_ms: 40,
+            origin: origin.map(str::to_owned),
+        }
+    }
+
+    fn origin(c: &Config) -> String {
+        let req = request(c).unwrap();
+        req.headers()["Origin"].to_str().unwrap().to_owned()
+    }
+
+    #[test]
+    fn the_origin_is_the_http_form_of_the_ws_authority() {
+        assert_eq!(
+            origin(&cfg("ws://127.0.0.1:8710/v1/live", None)),
+            "http://127.0.0.1:8710"
+        );
+    }
+
+    #[test]
+    fn a_wss_url_gets_an_https_origin() {
+        assert_eq!(
+            origin(&cfg("wss://live.example.org/engine/e1/v1/live", None)),
+            "https://live.example.org"
+        );
+    }
+
+    #[test]
+    fn an_explicit_origin_replaces_the_derived_one() {
+        assert_eq!(
+            origin(&cfg(
+                "ws://127.0.0.1:1/v1/live",
+                Some("https://app.example")
+            )),
+            "https://app.example"
+        );
+    }
 }

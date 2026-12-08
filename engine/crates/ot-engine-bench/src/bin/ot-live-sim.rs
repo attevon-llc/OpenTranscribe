@@ -29,7 +29,7 @@ enum Command {
     /// Print the plan for a seed (deterministic), or just the plan, without running it.
     Plan(PlanArgs),
     /// Play a plan in real time and write the run log.
-    Run(RunArgs),
+    Run(Box<RunArgs>),
 }
 
 #[derive(Debug, Args)]

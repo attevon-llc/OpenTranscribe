@@ -23,9 +23,11 @@ pub enum Source {
     /// A token signed with a test key, for the engine at `ws_url`.
     Local {
         /// The signing key (the engine holds the public half).
-        key: ed25519_dalek::SigningKey,
+        key: Box<ed25519_dalek::SigningKey>,
         /// `ws://host:port/v1/live` of the engine.
         ws_url: String,
+        /// The engine's `live.engine_name`, which the token's `eng` must equal.
+        engine_name: String,
     },
     /// A session opened through the application's API.
     Api {
@@ -59,6 +61,8 @@ pub struct Minter {
     pub source: Source,
     /// Language requested.
     pub language: String,
+    /// The `Origin` the handshake sends; `None` derives it from the socket URL.
+    pub origin: Option<String>,
 }
 
 impl Minter {
@@ -69,10 +73,19 @@ impl Minter {
     /// A message when the API refuses or cannot be reached.
     pub async fn mint(&self, s: &SessionPlan) -> Result<(String, String), String> {
         match &self.source {
-            Source::Local { key, ws_url } => {
+            Source::Local {
+                key,
+                ws_url,
+                engine_name,
+            } => {
                 let sid = format!("sim-{}", s.index);
-                let token =
-                    mint::mint_local(key, &sid, &s.engine, &self.language, mint::now_unix_s());
+                let session = mint::LocalSession {
+                    sid: &sid,
+                    engine_name,
+                    engine: &s.engine,
+                    language: &self.language,
+                };
+                let token = mint::mint_local(key, &session, mint::now_unix_s());
                 Ok((ws_url.clone(), token))
             }
             Source::Api { api_url, cookie } => {
@@ -167,6 +180,7 @@ async fn session(
         language: minter.language,
         engine: s.engine,
         frame_ms: opts.frame_ms,
+        origin: minter.origin,
     };
     run_session(&cfg, &audio, run.0, run.1)
         .await

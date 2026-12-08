@@ -31,7 +31,7 @@ use crate::tune::measure::RunSpec;
 const PARTIAL_LAG_BOUND_ROW: &str = "live.streaming.first_word_ms";
 
 /// Arguments of `live-capacity`.
-#[derive(Debug, Args)]
+#[derive(Debug, Clone, Args)]
 pub struct CapacityArgs {
     /// The shipped profile the card runs (`rtx3080ti-12g`, `a6000-48g`, ...).
     #[arg(long)]
@@ -115,13 +115,46 @@ fn io(path: &Path, e: impl std::fmt::Display) -> Failure {
 
 /// Run `live-capacity`.
 pub fn run(args: &CapacityArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
-    match capacity(args, out) {
+    match absolute_paths(args).and_then(|args| capacity(&args, out)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
             let _ = writeln!(err, "live-capacity: {failure}");
             ExitCode::from(failure.code())
         }
     }
+}
+
+fn absolute(path: &Path) -> Result<PathBuf, Failure> {
+    std::path::absolute(path).map_err(|e| io(path, e))
+}
+
+/// A program named by path is made absolute; a bare name stays one, for the `PATH` lookup.
+fn absolute_program(path: &Path) -> Result<PathBuf, Failure> {
+    if path.components().count() > 1 {
+        absolute(path)
+    } else {
+        Ok(path.to_path_buf())
+    }
+}
+
+/// `args` with every path resolved against the working directory of this process. The derived
+/// mixes are written under `--out` and read from there by the cell runner, the engine files are
+/// handed to engines that may run elsewhere (a container wrapper), and none of them may mean a
+/// different place than the one the operator typed.
+fn absolute_paths(args: &CapacityArgs) -> Result<CapacityArgs, Failure> {
+    let mut a = args.clone();
+    a.mix = absolute(&args.mix)?;
+    a.out = absolute(&args.out)?;
+    a.thresholds = absolute(&args.thresholds)?;
+    a.operator_file = args.operator_file.as_deref().map(absolute).transpose()?;
+    a.write_tune = args.write_tune.as_deref().map(absolute).transpose()?;
+    a.cell_runner = args
+        .cell_runner
+        .as_deref()
+        .map(absolute_program)
+        .transpose()?;
+    a.engine_bin = absolute_program(&args.engine_bin)?;
+    Ok(a)
 }
 
 /// How one engine's search is run.

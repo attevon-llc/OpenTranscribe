@@ -197,6 +197,27 @@ async fn a_cell_run_writes_the_measurement_the_tuner_reads_and_stops_the_engine_
 }
 
 #[tokio::test]
+async fn a_local_mint_run_keeps_the_engine_away_from_the_apis_control_endpoint() {
+    let s = setup(2).await;
+    let vram = vram_file(s.dir.path(), 7000);
+    let out = output(runner(&s, 2, &file_spec(&vram), &["--mint", "local"])).await;
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    // The API knows no session minted here and would revoke it: the engine's control calls must
+    // go to an address nothing answers on. The config file the runner was given is not rewritten.
+    let log = engine_log(&s);
+    assert!(
+        log.contains("live.control_url=http://127.0.0.1:9\n"),
+        "{log}"
+    );
+    let given = std::fs::read_to_string(&s.config).unwrap();
+    assert!(given.contains("http://internal-rpc:8720"), "{given}");
+}
+
+#[tokio::test]
 async fn the_vram_peak_is_the_highest_reading_during_the_run() {
     let s = setup(3).await;
     let vram = vram_file(s.dir.path(), 5000);

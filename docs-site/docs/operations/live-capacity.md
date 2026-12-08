@@ -47,6 +47,8 @@ cargo build --release -p ot-engine-server -p ot-engine-bench
     --operator-file my-engine.toml \
     --mix ../docs/benchmark-corpus/load_mix_g5.json \
     --vram nvml:1 \
+    --cell-arg=--key --cell-arg=/path/to/live-token-key.pem \
+    --engines parakeet,whisper --lag-bound partial=1500 \
     --thresholds ../docs/benchmark-corpus/parity_thresholds.json \
     --out runs/live-capacity \
     --write-tune live-capacity.toml
@@ -57,10 +59,35 @@ cargo build --release -p ot-engine-server -p ot-engine-bench
 | `--profile` | The shipped profile your card runs (the engine log names it at start). |
 | `--operator-file` | Your operator file: where the models are, the secret file and the binds. |
 | `--mix` | The `ot-load-mix/v1` file: the batch background and the recordings the live sessions replay. `docs/benchmark-corpus/load_mix_g5.json` is the project's; use recordings you are allowed to use. |
+| `--cell-arg` | An argument passed to every run of the cell runner; repeatable. The live token flags go here (see below). |
 | `--vram` | The card whose memory is sampled: `nvml:<index>`, the same index the engine opens. |
 | `--engines` | Which live engines to measure (`nvidia_streaming`, `parakeet`, `whisper`; default all). The streaming engine is measured only when its model set is installed. |
 | `--max-sessions`, `--seconds`, `--runs` | Search ceiling (64), length of one run (180 s), and runs per count (2; a count is kept only when every run keeps every bound). |
-| `--lag-bound` | A p95 bound on the client-side lag of one event type, for example `partial=700`. By default `partial` is held to the first-word bound in the thresholds file. |
+| `--lag-bound` | A p95 bound on the client-side lag of one event type, for example `partial=1500`. By default `partial` is held to the first-word bound in the thresholds file (700 ms), which suits the streaming engine. The Parakeet and Whisper engines re-decode once per `live.redecode.hop_ms`, so a partial trails its audio by up to a hop plus the decode: give them `hop_ms + 500`, which is `partial=1500` at the shipped hop of 1000 ms, and run the streaming engine in its own command without it. |
+
+### Live tokens
+
+The sessions that are played need tokens the engine accepts. By default the runner signs them
+itself (`--mint local`) with the private Ed25519 key you give it (`--cell-arg=--key
+--cell-arg=<pkcs8 pem>`), for an engine whose `live.keys_dir` holds the matching public key as
+`<kid>.pub.pem`. Four flags, all passed with `--cell-arg=`, say how:
+
+- `--engine-name <name>`: the token's `eng` claim, which the engine compares with its own
+  `live.engine_name`. Default: the `live.engine_name` of the engine configuration, so you rarely
+  need it.
+- `--origin <origin>`: the `Origin` of the WebSocket handshake. Default: `http://` and the
+  address the runner connects to, which the engine accepts as same-origin. Give an origin from
+  `live.allowed_origins` if you changed that rule.
+- `--ws-url <url>`: where the sessions connect. Default: the engine's own HTTP listener.
+- `--mint local` also makes the engine's control calls go to an address nothing answers on
+  (`live.control_url` is replaced in the file the runner starts the engine with, never in
+  yours), because the application knows no session minted here and would reject the token. The
+  run therefore needs no application stack. To drive the whole product instead, use
+  `--mint api` with `--api-url` and `--cookie-file`.
+
+The batch background asks for the model reroute policy the application sends by default
+(`reroute`), so a mix with `family: auto` or a family the card lacks runs as it does in the
+product.
 
 It writes the result document (`ot-live-capacity/v1`) and every run's files under `--out`, and,
 with `--write-tune`, an operator file with the measured slots, `capacity_source = "measured"`,

@@ -89,10 +89,12 @@ async fn a_mix_plays_batch_and_live_together_and_the_report_has_both_sides() {
     let endpoint = LiveEndpoint {
         minter: Minter {
             source: Source::Local {
-                key: ed25519_dalek::SigningKey::from_bytes(&[7_u8; 32]),
+                key: Box::new(ed25519_dalek::SigningKey::from_bytes(&[7_u8; 32])),
                 ws_url: ws,
+                engine_name: "ot-engine".into(),
             },
             language: "en".into(),
+            origin: None,
         },
     };
     let opts = RunOptions {

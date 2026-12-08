@@ -11,7 +11,7 @@ the row that says whether the session is alive.
 | Token: mint (`EdDSA`, `typ ot-live+jwt`), decode, `verify_live_token_for_control` | `tokens.py` |
 | Start / re-issue / `mark_open` / `mark_ending`, the gate order | `sessions.py` |
 | The engine's `Heartbeat` (open on the first, refuse past `max_s` or when live is off); served by `app/internal_rpc` | `heartbeat.py` |
-| Which engine kind, from `AdminService.Capacity` (`live_slots_free`, `live.<kind>` features); the session is bound to the engine's HOST NAME (`DIAR_NATIVE_URL`), never `CapacityResponse.engine_id` (a per-process uuid nginx cannot route) | `engine_pick.py` |
+| Which engine and kind (`place`): one engine from `AdminService.Capacity`, a fleet (`OT_ENGINE_FLEET`) from the registry records (ready, not draining, most free live slots); `live_slots_free` and `live.<kind>` features either way. The session is bound to the engine's HOST NAME (`live.engine_name`, the record's `live_name`; the host of `OT_ENGINE_URL` for one engine), never `CapacityResponse.engine_id` (a per-process uuid nginx cannot route); nginx's `$live_upstream` map lists every engine host | `engine_pick.py` |
 | The engine selector's rows | `engine_catalog.py` |
 | `vp`, `idp`, `txt`, `max_s` claims | `claims_policy.py` |
 | `voiceprint_changes` (Redis pub/sub, no vectors): `upsert` / `delete` / `scope_changed`, the HMACs that name an owner or org | `voiceprint_events.py` |

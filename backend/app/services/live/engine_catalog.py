@@ -1,6 +1,8 @@
 """The engine selector's view: which live engines exist, which are usable, and how fast.
 
-``installed`` and ``capacity_free`` come from the engine (``engine_pick.read_live_capacity``).
+``installed`` and ``capacity_free`` come from the engines (``engine_pick.read_live_capacities``):
+a kind is installed when any usable engine offers it, and its free capacity is the free slots of
+every engine that offers it.
 The engine advertises a kind only when its weights are installed and, for a gated model, its
 licence is accepted, so a listed kind is both installed and licence-accepted; a kind it does not
 advertise is neither, from here. When the model-licence record of lane L4-I is merged this view
@@ -30,19 +32,22 @@ _LANGUAGES: dict[str, tuple[str, ...]] = {
 
 def list_engines() -> list[LiveEngineInfo]:
     """One row per live engine kind, in the order ``auto`` prefers them."""
+    engines: tuple[LiveCapacity, ...]
     try:
-        capacity = engine_pick.read_live_capacity()
+        engines = engine_pick.read_live_capacities()
     except NoFreeSlotError:
-        capacity = LiveCapacity(engine_id="", slots_free=0, offered=())
+        engines = ()
+    offered = {kind for e in engines for kind in e.offered}
+    free = engine_pick.free_by_kind(engines)
     return [
         LiveEngineInfo.model_validate(
             {
                 "engine": kind,
-                "installed": kind in capacity.offered,
-                "licence_accepted": kind in capacity.offered,
+                "installed": kind in offered,
+                "licence_accepted": kind in offered,
                 "languages": list(_LANGUAGES[kind]),
                 "latency_class": _LATENCY_CLASS[kind],
-                "capacity_free": capacity.slots_free if kind in capacity.offered else 0,
+                "capacity_free": free[kind],
             }
         )
         for kind in engine_pick.PREFERENCE

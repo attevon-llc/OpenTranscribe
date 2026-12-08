@@ -138,11 +138,10 @@ def create_session(
     if q.count_unfinished_sessions(db, int(user.id)) >= cap:
         raise SessionCapError("You already have a live session open.")
 
-    capacity = engine_pick.read_live_capacity()
     default = get_setting(
         db, constants.LIVE_DEFAULT_ENGINE_KEY, constants.DEFAULT_LIVE_DEFAULT_ENGINE
     )
-    resolved = engine_pick.choose_engine(request.engine, default or "auto", capacity)
+    capacity, resolved = engine_pick.place(request.engine, default or "auto")
 
     title = request.title or f"Live recording {datetime.now(UTC):%Y-%m-%d %H:%M}"
     media_file = q.create_live_file(
@@ -187,15 +186,15 @@ def remint_token(db: Session, user: User, session_uuid: str) -> LiveTokenRespons
 
     Raises:
         SessionNotFoundError: Not the caller's session.
-        SessionStateError: The session is no longer ``minted``, or its engine restarted.
+        SessionStateError: The session is no longer ``minted``, or its engine restarted or left.
     """
     row = q.get_owned_session(db, int(user.id), session_uuid)
     if row is None:
         raise SessionNotFoundError("Live session not found.")
     if row.state != "minted":
         raise SessionStateError("A new token can only be issued for a session that has not opened.")
-    capacity = engine_pick.read_live_capacity()
-    if capacity.engine_id != row.engine_id:
+    capacity = engine_pick.capacity_of(str(row.engine_id))
+    if capacity is None:
         raise SessionStateError("The engine of this session restarted. Start a new session.")
     claims, token = _issue_token(
         db, user, row, q.file_uuid_of(db, int(row.media_file_id)), capacity

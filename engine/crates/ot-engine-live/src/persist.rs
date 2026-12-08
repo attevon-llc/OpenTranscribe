@@ -39,6 +39,49 @@ use crate::error::LiveError;
 use crate::parts::{Archive, ArchiveCfg, ArchiveOutcome, ArchiveSession};
 use crate::protocol::SAMPLE_RATE;
 
+/// The root the engine writes segments under (the API assembles `live/<file_uuid>/audio.wav`).
+/// The key layout is a contract with `backend/app/services/live/archive_keys.py`: both sides are
+/// tested against `tests/fixtures/archive_keys_golden.json`.
+pub const PARTS_ROOT: &str = "live-parts";
+/// Extension of a segment object: raw s16le, mono, 16 kHz, no header.
+pub const SEGMENT_EXTENSION: &str = ".s16le";
+/// Zero-padded decimal digits of the first-sample index in a segment key.
+pub const SEGMENT_DIGITS: usize = 12;
+
+/// The prefix of every segment of one file.
+#[must_use]
+pub fn parts_prefix(file_uuid: &str) -> String {
+    format!("{PARTS_ROOT}/{file_uuid}/")
+}
+
+/// The key of the segment whose first sample is `first_sample` (16 kHz session time); `None`
+/// when the index does not fit [`SEGMENT_DIGITS`] digits.
+#[must_use]
+pub fn segment_key(file_uuid: &str, first_sample: u64) -> Option<String> {
+    (first_sample < 10_u64.pow(SEGMENT_DIGITS as u32)).then(|| {
+        format!(
+            "{}{first_sample:0width$}{SEGMENT_EXTENSION}",
+            parts_prefix(file_uuid),
+            width = SEGMENT_DIGITS
+        )
+    })
+}
+
+/// `(file_uuid, first_sample)` of a segment key; `None` for any other key.
+#[must_use]
+pub fn parse_segment_key(key: &str) -> Option<(&str, u64)> {
+    let rest = key.strip_prefix(PARTS_ROOT)?.strip_prefix('/')?;
+    let (file_uuid, name) = rest.split_once('/')?;
+    let digits = name.strip_suffix(SEGMENT_EXTENSION)?;
+    let uuid_ok = file_uuid.len() == 36
+        && file_uuid.bytes().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => b == b'-',
+            _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
+        });
+    (uuid_ok && digits.len() == SEGMENT_DIGITS && digits.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| digits.parse().ok().map(|n| (file_uuid, n)))?
+}
+
 /// S3's minimum size of every part but the last.
 pub const PART_SIZE: usize = 5 * 1024 * 1024;
 /// Frames queued between the socket reader and the uploader; a full queue loses audio, never time.
@@ -405,5 +448,32 @@ mod tests {
         assert!(!lost.load(Ordering::Relaxed));
         s.on_frame(1, &[2]);
         assert!(lost.load(Ordering::Relaxed));
+    }
+
+    const GOLDEN: &str = include_str!("../tests/fixtures/archive_keys_golden.json");
+
+    #[test]
+    fn segment_keys_match_the_golden_file_the_python_side_also_tests() {
+        let g: serde_json::Value = serde_json::from_str(GOLDEN).expect("golden json");
+        assert_eq!(g["parts_root"], PARTS_ROOT);
+        assert_eq!(g["segment_extension"], SEGMENT_EXTENSION);
+        assert_eq!(g["digits"], SEGMENT_DIGITS);
+        assert_eq!(g["sample_rate"], SAMPLE_RATE);
+        for c in g["cases"].as_array().expect("cases") {
+            let uuid = c["file_uuid"].as_str().expect("uuid");
+            let first = c["first_sample"].as_u64().expect("first_sample");
+            let key = c["key"].as_str().expect("key");
+            assert_eq!(segment_key(uuid, first).as_deref(), Some(key));
+            assert_eq!(parse_segment_key(key), Some((uuid, first)));
+        }
+        let p = &g["prefixes"];
+        assert_eq!(
+            parts_prefix(p["file_uuid"].as_str().expect("uuid")),
+            p["parts"]
+        );
+        for bad in g["unparseable"].as_array().expect("unparseable") {
+            assert_eq!(parse_segment_key(bad.as_str().expect("key")), None, "{bad}");
+        }
+        assert_eq!(segment_key("u", 10_u64.pow(12)), None);
     }
 }

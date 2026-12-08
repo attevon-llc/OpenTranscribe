@@ -40,7 +40,7 @@ async fn wrong_secret_is_refused() {
         .unwrap();
     assert_eq!(
         reply.get_ref().contract_version,
-        Some(pb::ContractVersion { major: 1, minor: 1 })
+        Some(pb::ContractVersion { major: 1, minor: 2 })
     );
 }
 

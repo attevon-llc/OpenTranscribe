@@ -105,6 +105,19 @@ fn live_archive(k: &mut Checker<'_>, a: &LiveArchiveConfig) {
         600,
     );
     k.range("live.archive.max_retries", a.max_retries.into(), 0, 10);
+    k.range("live.archive.segment_s", a.segment_s.into(), 1, 60);
+    k.range(
+        "live.archive.max_pending_s",
+        a.max_pending_s.into(),
+        a.segment_s.into(),
+        3600,
+    );
+    k.range(
+        "live.archive.segment_retries",
+        a.segment_retries.into(),
+        0,
+        20,
+    );
 }
 
 fn live_retry(k: &mut Checker<'_>, prefix: &str, r: &LiveRetryConfig) {

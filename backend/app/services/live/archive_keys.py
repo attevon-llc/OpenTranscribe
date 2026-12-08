@@ -1,18 +1,64 @@
-"""Where the engine writes a live session's archive (``persist.rs``: ``live/<file uuid>/audio.wav``).
+"""Where the engine writes a live session's archive, and where the API assembles it.
+
+Two roots (``engine/crates/ot-engine-live/src/persist.rs`` holds the Rust twin; both are pinned to
+``engine/crates/ot-engine-live/tests/fixtures/archive_keys_golden.json``):
+
+* ``live-parts/<file_uuid>/<first_sample, 12 digits>.s16le``: raw s16le mono 16 kHz segments, the
+  engine's only write (``PutObject``). The key is the segment's position in session time, so a
+  listing is already in time order.
+* ``live/<file_uuid>/audio.wav``: the assembled WAV; the file's ``storage_path``.
 
 A dependency-free module so the recovery code and the erasure receipt name the same keys.
 """
 
 from __future__ import annotations
 
+import re
+from typing import Final
+
 ARCHIVE_ROOT = "live"
+PARTS_ROOT = "live-parts"
+SEGMENT_EXTENSION: Final = ".s16le"
+SAMPLE_RATE: Final = 16_000
+SEGMENT_DIGITS: Final = 12
+
+_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_SEGMENT_KEY = re.compile(
+    rf"^{PARTS_ROOT}/(?P<file_uuid>{_UUID})/(?P<first_sample>\d{{{SEGMENT_DIGITS}}})"
+    rf"{re.escape(SEGMENT_EXTENSION)}$"
+)
 
 
 def archive_prefix(file_uuid: str) -> str:
-    """Everything the engine writes for one file (the object and its unfinished uploads)."""
+    """The assembled object's prefix (it also holds a legacy multipart upload's parts)."""
     return f"{ARCHIVE_ROOT}/{file_uuid}/"
 
 
 def archive_key(file_uuid: str) -> str:
-    """The archive object itself."""
+    """The assembled archive object itself."""
     return f"{archive_prefix(file_uuid)}audio.wav"
+
+
+def parts_prefix(file_uuid: str) -> str:
+    """Every segment the engine wrote for one file."""
+    return f"{PARTS_ROOT}/{file_uuid}/"
+
+
+def segment_key(file_uuid: str, first_sample: int) -> str:
+    """The segment whose first sample is ``first_sample`` (16 kHz session time)."""
+    if not 0 <= first_sample < 10**SEGMENT_DIGITS:
+        raise ValueError(f"first_sample out of range: {first_sample}")
+    return f"{parts_prefix(file_uuid)}{first_sample:0{SEGMENT_DIGITS}d}{SEGMENT_EXTENSION}"
+
+
+def parse_segment_key(key: str) -> tuple[str, int] | None:
+    """``(file_uuid, first_sample)`` of a segment key, or None for anything else (never trusted)."""
+    match = _SEGMENT_KEY.match(key)
+    if match is None:
+        return None
+    return match["file_uuid"], int(match["first_sample"])
+
+
+def archive_prefixes(file_uuid: str) -> tuple[str, str]:
+    """Both roots a file's archive can occupy: ``(parts, assembled)``."""
+    return parts_prefix(file_uuid), archive_prefix(file_uuid)

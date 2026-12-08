@@ -602,10 +602,10 @@ redis_url = "redis://redis:6379/0"
 redis_password_file = ""
 
 [live.archive]
-# The S3-compatible store each session's audio is archived in, as live/<file_uuid>/audio.wav.
+# The S3-compatible store each session's audio is archived in, as raw segments live-parts/<file_uuid>/<first_sample>.s16le (the API assembles the WAV).
 # Empty endpoint: no archive (fail closed). SessionEnded then reports none and the browser's
 # backup is the only copy. The shipped compose sets the four keys below from minio-init's scoped
-# user (write under live/ only), its credentials read from files.
+# user (write under live-parts/ only), its credentials read from files.
 endpoint = ""
 # Bucket name.
 bucket = ""
@@ -621,6 +621,12 @@ allow_http = true
 request_timeout_s = 60
 # Retries object_store makes per request.
 max_retries = 3
+# Seconds of audio per segment object: what a crash can lose, besides the pending queue.
+segment_s = 10
+# Seconds of audio queued while the store is slow; past it the oldest segment becomes a hole.
+max_pending_s = 120
+# Re-queues of a segment that still fails after object_store's retries, before it is a hole.
+segment_retries = 5
 
 [live.redecode]
 # The re-decode engines (Parakeet, Whisper) re-decode the audio since the last trim every hop and

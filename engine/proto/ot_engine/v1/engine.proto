@@ -1784,6 +1784,35 @@ message SessionEndedRequest {
   Provenance provenance = 9;
   // Identities the user confirmed during the session.
   repeated LivePin pins = 10;
+  // How the archive was written; absent or UNSPECIFIED is a pre-segment engine (rolling upgrade).
+  ArchiveLayout archive_layout = 12;
+  // Samples in the session's PCM stream as assembly lays it out (holes count); segments layout.
+  uint64 total_samples = 13;
+  // Segment objects written; segments layout.
+  uint32 segments = 14;
+  // SHA-256 hex of that PCM stream, holes as zero samples; segments layout.
+  string pcm_sha256 = 15;
+  // Spans no segment holds; assembly fills each with silence. Segments layout.
+  repeated ArchiveHole holes = 16;
+}
+
+// How a session's archive object was written.
+enum ArchiveLayout {
+  // Not set: a pre-segment engine, read as ARCHIVE_LAYOUT_MULTIPART_WAV (rolling upgrade).
+  ARCHIVE_LAYOUT_UNSPECIFIED = 0;
+  // One multipart `live/<file_uuid>/audio.wav`.
+  ARCHIVE_LAYOUT_MULTIPART_WAV = 1;
+  // Raw s16le segment objects under `live-parts/<file_uuid>/`; the API assembles the WAV. In
+  // this layout `object_key` is that prefix, `bytes` is 0 and `sha256` is empty.
+  ARCHIVE_LAYOUT_SEGMENTS = 2;
+}
+
+// A span of session time with no segment object (dropped after retries or a ring gap).
+message ArchiveHole {
+  // Sample index of the span's first sample, 16 kHz session time.
+  uint64 first_sample = 1;
+  // Span length in samples.
+  uint64 samples = 2;
 }
 
 // The API recorded the end (also for a repeated call).

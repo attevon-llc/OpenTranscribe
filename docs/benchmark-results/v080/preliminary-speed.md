@@ -105,3 +105,58 @@ the RTX 3080 Ti and not on this set, so the ratio is indicative only:
 
 Raw data: `.claude/tmp/w9b/f3/` in the main checkout (`seq.jsonl`, `seq-whisper.jsonl`,
 `conc-whisper.jsonl`, `align-whisper.jsonl`) and `.claude/tmp/w9b/s2-blocker-upload.json`.
+
+## Addendum, 2026-12-08 (commit b481a8c3f; preliminary, not timing-grade)
+
+Same GPU (RTX 3080 Ti, GPU 1, profile `rtx3080ti-12g`), an isolated fresh stack. The host was NOT quiet: unrelated
+build and test jobs kept the load average at 30-50 on 48 cores during
+these runs; GPU 1 was idle apart from this stack.
+
+### Batch: Parakeet (the English default, `asr_family=auto` → `parakeet-tdt-0_6b-v3`), T3 + karpathy_10m
+
+The out-of-order window failure recorded above is fixed: every file below completed, and the engine log has no
+`arrived where` / `twice or outside` line.
+
+| File | Audio (s) | Solo wall (s) | Solo RTF | asr (s) | diarization (s) | Segments / speakers |
+|---|---|---|---|---|---|---|
+| IS1009a | 838.8 | 7.1 | 118x | 1.70 | 1.86 | 62 / 4 |
+| ES2004a | 1049.4 | 10.2 | 103x | 1.89 | 2.47 | 82 / 5 |
+| Bro011 | 2268.2 | 14.2 | 160x | 3.59 | 4.88 | 127 / 7 |
+| karpathy_10m | 600.0 | 6.9 | 87x | 1.38 | 1.45 | 38 / 2 |
+
+- One at a time: 4756.4 s of audio in 38.4 s of per-file wall = **124 audio-h per wall-h, 375 files/h** (88x / 267
+  files/h counting the loop's upload and polling overhead, 54 s end to end).
+- All 4 submitted together: 24.7 s batch wall = **193 audio-h per wall-h, about 583 files/h**; per-file RTF 43-110x.
+- For comparison (the earlier run above, same card): Whisper solo 105x, 4 concurrent 140x.
+
+### Playback: on-demand HLS start (engine `pipeline: gpu`, `max_sessions = 2`)
+
+| Case | First media |
+|---|---|
+| H.264 MP4 / H.264 AVI (copy route) | 0.07-0.6 s |
+| mpeg4 AVI, 614 s, cold session, segment 0 (3 fresh uploads) | **15.3 / 18.0 / 18.3 s** (playlist 0.3 s; init.mp4 answers 503 once, then arrives) |
+| same files, cold seek to segment 34 | **14.9 / 15.8 / 20.4 s** |
+
+- `scripts/playback-load-test.py --sessions 2 --max-sessions 2` (with a karpathy_10m transcription): FAILED its gates
+  — both viewers died on `503` for `init.mp4` (the tool does not honour `Retry-After` on init/segment the way a player
+  retries), and the transcription slowed 26 % (5.04 → 6.37 s; limit 10 %) on the loaded host. Not a usable
+  measurement; the start times above come from a small client that retries 503s by `Retry-After`; the load-test tool has since been changed to do the same.
+
+### Live (UI sessions in headless Chromium, fake mic = karpathy `clip30.wav` looped, English)
+
+Word lag = (arrival time − `ready`) − end time of the message's last word. First partial/final are after `ready`.
+
+| Run | First partial | First final | Partial lag p50 / p95 | Final lag p50 / p95 | degraded |
+|---|---|---|---|---|---|
+| Parakeet × 1 | 0.70 s | 1.71 s | −0.04 / 0.17 s | 0.86 / 1.24 s | none |
+| Whisper × 1 | 0.94 s | 4.99 s | 0.14 / 0.54 s | 1.38 / 2.04 s | none |
+| Parakeet × 2 (each) | 0.84-0.85 s | 1.86-1.87 s | 0.12-0.13 / 0.33-0.34 s | 1.02-1.03 / 1.40-1.41 s | none |
+| Parakeet × 2 + Whisper × 1 | P 0.84-0.87 s, W 0.98 s | P 1.86-1.89 s, W 1.99 s | P 0.12-0.15 / 0.31-0.32 s, W 0.18 / 0.55 s | P 1.02-1.06 / 1.36-1.39 s, W 1.40 / 1.97 s | none |
+| Parakeet × 3 | 2 served as above; the 3rd is closed by the engine at connect | | | | |
+| Whisper × 2 | 1 served; the 2nd refused by the API ("All live transcription slots are busy") | | | | |
+
+- **Capacity:** the configured re-decode slots (parakeet 2, whisper 1) are what limits live on this card, not the GPU:
+  at 2 Parakeet + 1 Whisper the lags moved by tens of milliseconds, nothing degraded, and engine VRAM stayed at
+  9.29 GB of 12 GB with GPU utilisation near zero between ticks. The degradation point was NOT reached, so it is not
+  measured; raising the slots to find it needs an engine config change. Recommended
+  profile follow-up: measure parakeet 3-4 / whisper 2 on this card before raising the defaults.

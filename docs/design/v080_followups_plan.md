@@ -263,7 +263,7 @@ overlay isolation test. **Depends on:** FU-01 (gpu-scale file).
 
 ### FU-18 Forbidden-GPU policy
 `OT_FORBIDDEN_GPUS` (default `0`) read by every tool that picks a GPU; tests assert the default refuses
-GPU 0. Brief: wave 5/6 plan §L6-C.
+GPU 0.
 
 ### FU-19 Test harness
 - CI step loads the cached FFmpeg.wasm core in Playwright Chromium and extracts audio from a committed real

@@ -223,7 +223,7 @@
     },
     {
       "caveat": "Because the project hosts no converted copy, the OntoNotes licence question does not arise for us.",
-      "convert": "none: ot-spacy reads the wheel at install time (FD-4); nothing converted is hosted",
+      "convert": "none: ot-spacy reads the wheel at install time ; nothing converted is hosted",
       "hosting": "read-from-upstream-wheel",
       "id": "spacy-en-core-web-sm",
       "licence": "MIT",
@@ -251,7 +251,7 @@
       "tokenizer_json": false
     }
   ],
-  "note": "Fixed parity sets (the Rust pipeline design notes) and the per-model licence verdicts (10.1, FD-4). Regenerate sources and derived with scripts/model_parity/build_sets.py --update-manifest; nothing from a tier B set is ever committed or published, and its reports stay under the git-ignored work directory.",
+  "note": "Fixed parity sets (the Rust pipeline design notes) and the per-model licence verdicts. Regenerate sources and derived with scripts/model_parity/build_sets.py --update-manifest; nothing from a tier B set is ever committed or published, and its reports stay under the git-ignored work directory.",
   "schema": "ot-model-parity-sets/v1",
   "sets": [
     {
@@ -947,7 +947,7 @@
       "id": "TOK-ADV",
       "licence": "in-house, committed",
       "name": "Adversarial tokenizer strings",
-      "rule": "About 10,000 strings; built and committed by lane RF-S1 (not part of RF-A).",
+      "rule": "About 10,000 strings; built and committed with the spaCy token oracle.",
       "sources": [],
       "status": "owned-elsewhere",
       "tier": "in-house",

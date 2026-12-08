@@ -13,8 +13,8 @@ so building or running the engine needs no CUDA toolkit, no nightly compiler and
 is the scheme speakrs and scriptrs use (cudakit's guide, "Kernel toolchain").
 
 :::info[Who builds what]
-Lanes write and commit kernel **source** only. PTX and cubins are produced in the pinned
-builder image, by the coordinator, and committed as their own commit
+A kernel change commits **source** only. PTX and cubins are produced in the pinned
+builder image, by a maintainer, and committed as their own commit
 (`chore(kernels): build the <area> kernels`). Nobody commits PTX or cubins built anywhere else:
 `cargo xtask kernels check` would reject them, because every manifest records the toolchain.
 :::
@@ -125,13 +125,13 @@ hook (`scripts/engine-cargo-hook.sh kernels`):
    `ot-engine-gpu/src/runtime.rs` with its host launcher and a host reference.
 3. Type-check the device code with the pinned nightly if it is installed:
    `cd engine/kernels/ot-engine-kernels && cargo clippy --features <area> -- -D warnings`.
-4. `cargo xtask kernels check` must pass. The build is a coordinator leg: list it as pending
-   with the commands above.
+4. `cargo xtask kernels check` must pass. The build runs separately in the builder image: note it
+   as pending with the commands above.
 
 ## Top-k (`topk`)
 
-The first area, the voiceprint matcher's last step (Wave 4's L4-G calls it on every live
-match). Over a row-major `[q, n]` f32 score matrix already on the device, it returns per row
+The first area, the voiceprint matcher's last step (the live voiceprint match calls it on
+every match). Over a row-major `[q, n]` f32 score matrix already on the device, it returns per row
 the `k` largest scores, ordered by score descending and ties by the lower index; NaN is never
 selected, short rows are padded with `(u32::MAX, -inf)`, and returned scores keep the input's
 bits. `topk_chunks` writes each 2048-score chunk's best `k`; `topk_merge` reduces a row's

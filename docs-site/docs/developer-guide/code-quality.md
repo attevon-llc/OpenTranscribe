@@ -129,10 +129,10 @@ unlabelled code fences, several H1s, a heading with no space after `#`, spaces i
 malformed tables, links to a heading that does not exist, and empty or undefined links. Blank-line and
 line-length style is off: it is thousands of findings of taste.
 
-## Bringing a lane onto these gates
+## Bringing a branch onto these gates
 
-A lane that branched before the gates existed meets them when it merges. The findings below are the
-ones merging the code that landed after lint-parity's base (the encoders, the Text service, Parakeet, the oracle scripts) produced; fix them in the
+A branch that started before the gates existed meets them when it merges. The findings below are the
+ones merging the code that landed after the lint-parity branch's base (the encoders, the Text service, Parakeet, the oracle scripts) produced; fix them in the
 code, never in a baseline (a baseline freezes what existed when the gate arrived, nothing newer).
 
 - **Rust.** Run `cargo clippy --fix --allow-dirty --workspace --all-targets` once (it narrows every

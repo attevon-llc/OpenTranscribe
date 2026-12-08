@@ -5,7 +5,7 @@ rationale are the research benchmark design notes (the plan); the hypotheses, ma
 the rule on a failed bar are `docs/whitepaper/preregistration.md`. This file is only the procedure.
 
 Written 2026-12-07 against `integration/v080-w9` at `8314ed28f`, updated the same day on branch
-`v080/paper` (lane PAPER-TOOLS). Every command below was proved with `--dry-run`, `--help` and unit tests
+`v080/paper`. Every command below was proved with `--dry-run`, `--help` and unit tests
 (`backend/tests/unit/test_paper_bench_*.py`); **no leg has been run**: the first real run is the first
 test of the tools against a live stack. A unit test replays every leg and checks each flag the driver
 passes against the tool it goes to, so a removed flag fails in CI, not in a window.
@@ -37,14 +37,14 @@ window is closed.
 |---|---|---|---|---|
 | B-1 | closed: system C no longer passes the removed `--pipeline-backend` flag | `scripts/paper_bench/systems.py`; `test_paper_bench_flag_contract.py` | none | done (this branch) |
 | B-2 | closed: A, B and B-fp16 each run from their own worktree (`paper-v070-a`, `paper-v070`, `paper-v070-fp16`) with their own `.env`; the driver creates the worktree and the file and `verify-env` checks the container | `scripts/paper_bench/worktrees.py`, `systems.py` | none | done (this branch). The `.env` is a copy of the main checkout's file (or `--env-source`), mode 0600, git-ignored; the driver sets only the lines that separate the systems |
-| B-3 | No engine freeze: Wave 9 is red, and the freeze is "the first green wave" (O-6) | coordinator | no tag `paper/v080-sut-<date>` to pin C | coordinator, after a green wave. The freeze must contain `docker-compose.engine-gpu.yml` with the `OT_ENGINE__GPU__VRAM_BUDGET_MB` passthrough (commit `2512c56de` of this branch) or W12 and M-1 cannot cap the card |
-| B-4 | Engine image ships `libcublasLt.so.13` but not `libcublas.so.13`: every device Text role (embeddings, rerank, toxicity, PII) fails to load | `engine/docker/Dockerfile` `cublas` stage (Wave 9 step 3) | uploads complete without search indexing; RQ7 "fully indexed" cannot be measured; the stack gate's role probe aborts, so any window that starts the C stack may not start | engine image lane |
-| B-5 | Parakeet stages its model under the read-only `pipeline_scratch` mount | `ot-engine-server/src/asr/load_parakeet.rs:71`, `docker-compose.yml` | default English jobs (auto family) never finish: the C-pk arm (A-pk, T-C-pk) and the batch background of W4 (the g5 mix asks for `auto`) hang; C itself pins Whisper | ENG-default lane |
-| B-6 | speakrs community-1 takes 4.47 GB against a 2.72 GB lease in `rtx3080ti-12g` | `engine/config/profiles/rtx3080ti-12g.toml` | the governor under-counts; the 8 GB legs (W12, M-1) are invalid until fixed. H3 is unaffected (NVML per-process memory) | VRAM-governor lane |
-| B-7 | `preregistration.md` is still a draft and has open items | `docs/whitepaper/preregistration.md` "Open items before T-1" | its commit hash is what the paper quotes; it must be final before W1 | coordinator / owner |
-| B-8 | The driver's defaults still name the excluded Karpathy recording: `ACCURACY_SETS` and the `A-Bfp16` default in `systems.py`, and `karpathy_full` in `paper_timing_t8.json` | `scripts/paper_bench/systems.py`, `docs/benchmark-corpus/paper_timing_t8.json` | a leg run without `--set` reads unlicensed audio; every T8 window (W7 to W12) and M-1 does today | code lane before T-1: drop it from the defaults; replace it in T8 with the licensed two-speaker file of `datasets.md` (or drop T8 to 7 files) by a pre-T-1 amendment |
+| B-3 | No engine freeze: the 2026-12-07 integration run is red, and the freeze is "the first green integration run" (O-6) | maintainer | no tag `paper/v080-sut-<date>` to pin C | maintainer, after a green integration run. The freeze must contain `docker-compose.engine-gpu.yml` with the `OT_ENGINE__GPU__VRAM_BUDGET_MB` passthrough (commit `2512c56de` of this branch) or W12 and M-1 cannot cap the card |
+| B-4 | Engine image ships `libcublasLt.so.13` but not `libcublas.so.13`: every device Text role (embeddings, rerank, toxicity, PII) fails to load | `engine/docker/Dockerfile` `cublas` stage (integration run step 3) | uploads complete without search indexing; RQ7 "fully indexed" cannot be measured; the stack gate's role probe aborts, so any window that starts the C stack may not start | engine image fix |
+| B-5 | Parakeet stages its model under the read-only `pipeline_scratch` mount | `ot-engine-server/src/asr/load_parakeet.rs:71`, `docker-compose.yml` | default English jobs (auto family) never finish: the C-pk arm (A-pk, T-C-pk) and the batch background of W4 (the g5 mix asks for `auto`) hang; C itself pins Whisper | engine default-family fix |
+| B-6 | speakrs community-1 takes 4.47 GB against a 2.72 GB lease in `rtx3080ti-12g` | `engine/config/profiles/rtx3080ti-12g.toml` | the governor under-counts; the 8 GB legs (W12, M-1) are invalid until fixed. H3 is unaffected (NVML per-process memory) | VRAM-governor fix |
+| B-7 | `preregistration.md` is still a draft and has open items | `docs/whitepaper/preregistration.md` "Open items before T-1" | its commit hash is what the paper quotes; it must be final before W1 | maintainer |
+| B-8 | The driver's defaults still name the excluded Karpathy recording: `ACCURACY_SETS` and the `A-Bfp16` default in `systems.py`, and `karpathy_full` in `paper_timing_t8.json` | `scripts/paper_bench/systems.py`, `docs/benchmark-corpus/paper_timing_t8.json` | a leg run without `--set` reads unlicensed audio; every T8 window (W7 to W12) and M-1 does today | code change before T-1: drop it from the defaults; replace it in T8 with the licensed two-speaker file of `datasets.md` (or drop T8 to 7 files) by a pre-T-1 amendment |
 
-Fixed (lane W9R-LSIM): `--mint api --cookie-file` used to send only a `Cookie` header, which the CSRF
+Fixed: `--mint api --cookie-file` used to send only a `Cookie` header, which the CSRF
 middleware (`backend/app/middleware/csrf.py`) refuses. `mint_api` now echoes the cookie's `csrf_token`
 entry as `X-CSRF-Token`, so the cookie file must hold the full `Cookie` header value including
 `csrf_token=`. Verified against a mock of the middleware, not a running stack; the driver still uses
@@ -120,7 +120,7 @@ PY=$REPO/backend/venv/bin/python
 FT=paper/v080-sut-YYYYMMDD
 cd $REPO
 
-# v0.8.0: the freeze tag (coordinator, after a green wave; local only, never pushed without the owner).
+# v0.8.0: the freeze tag (maintainer, after a green integration run; local only, never pushed without a maintainer's sign-off).
 git tag -a $FT -m "paper system C freeze" <green merge commit>
 ```
 
@@ -131,7 +131,7 @@ git tag -a $FT -m "paper system C freeze" <green merge commit>
   set. `--env-source FILE` names another file to copy. Nothing from it is staged.
 - Engine models for the `ppc` stack: `./scripts/download-models.sh` from `paper-v080` (pull, convert,
   export-whisper, verify), then `./opentr.sh engine --fresh ppc models verify` once the stack exists.
-- Rust tools for W3, W4, W13 (CPU only, outside any window; a per-lane `CARGO_TARGET_DIR`): from
+- Rust tools for W3, W4, W13 (CPU only, outside any window; a per-build `CARGO_TARGET_DIR`): from
   `paper-v080/engine`, `cargo build --release -p ot-engine-bench -p ot-whisper-bench`; from
   `paper-v080/tools/engine-spikes`, `cargo build --release -p spike-diar`. Pass `--engine-bin-dir DIR` and
   `--spike-bin-dir DIR` when the binaries are not under `<worktree>/engine/target/release` and
@@ -141,7 +141,7 @@ git tag -a $FT -m "paper system C freeze" <green merge commit>
 - The driver runs from **the checkout whose `docs/benchmark-results/v080/paper/` should receive the
   committed results** (for example a `paper-results` worktree of this branch); `REPO` in
   `scripts/paper_bench/systems.py` is the tree the script lives in.
-- Build every stack once **outside** the windows, so a window never pays an image build (the Wave 9
+- Build every stack once **outside** the windows, so a window never pays an image build (the 2026-12-07
   cold engine build took 2960 s, more than the driver's 1800 s boot timeout and far more than the
   7 min session budget). The accuracy legs (section 7) do exactly that; run them first.
 
@@ -190,7 +190,7 @@ flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py
 Optional Parakeet arm (after B-5): `... run --leg A-pk --set $SETS --freeze-tag $FT`.
 
 Without `--set` a leg runs the default in `ACCURACY_LEGS` (`systems.py`), which is still the superseded
-AMI-8/ICSI-4/Karpathy design: **always pass `--set`** until a code lane updates it. The ASR scorer
+AMI-8/ICSI-4/Karpathy design: **always pass `--set`** until a code change updates it. The ASR scorer
 always writes the repo-normalised WER, the Whisper-normalised `wer_whisper` (the pinned spelling map,
 `scripts/parity/data/whisper_normalizer/`, openai/whisper at `ea1c266`, MIT) and `tcpwer` (collar 5 s,
 meeteval).

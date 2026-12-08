@@ -184,8 +184,8 @@ Blocked, and why:
 | row | blocker |
 |---|---|
 | `a6000-48g` measurement rows (M5) | the A6000s are GPU 0 (never touched) and GPU 2, which was reserved for other work and held 39.5 GB at the time; the profile's numbers are `pending M5 a6000-48g` |
-| `t4-16g`, `l4-24g`, `a10g-24g` (sm75, sm89, sm86 on a different card) | no such card on the host; profiles are `pending Wave 6` and need the AWS runs (g4dn, g6, g5) |
-| Blackwell (`ot-ptx-sm120` kernels, RTX 50, B200) | no card; no profile file; Wave 6 (g7e) |
+| `t4-16g`, `l4-24g`, `a10g-24g` (sm75, sm89, sm86 on a different card) | no such card on the host; profiles are `pending GPU-BUDGET <card>` and need the AWS runs (g4dn, g6, g5) |
+| Blackwell (`ot-ptx-sm120` kernels, RTX 50, B200) | no card; no profile file; needs an AWS run (g7e) |
 | arm64 (`lite-arm64`, engine CPU build) | no aarch64 host; the engine's CPU Whisper is unmerged (`v080/cpu-w`), so even an x86 CPU engine cannot serve ASR in this tree; the `cpu` profile's values are pending |
 | multi-GPU routing (`gpu-scale`, `gpu-split`, two engines) | needs two cards: GPU 1 is the only one this lane may use |
 | remote builder capacity (item 9) | not a GPU row; it needs ssh to the arm64 builder (read-only `docker system df`), outside this lane's GPU-1 scope |

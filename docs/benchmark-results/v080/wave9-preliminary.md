@@ -1,7 +1,7 @@
-# Wave 9 preliminary measurements (not timing-grade)
+# Preliminary measurements of the 2026-12-07 integration run (not timing-grade)
 
 Source of the paper's "Preliminary measurements" section (`docs/whitepaper/opentranscribe_engine.tex`).
-Every number below was measured during the Wave 9 integration run of `integration/v080-w9` at
+Every number below was measured during the 2026-12-07 integration run of `integration/v080-w9` at
 `bb3d39252`, 2026-12-07, on GPU 1 (RTX 3080 Ti 12 GB, PCI `00000000:04:00.0`).
 
 **Conditions, read before quoting anything.** Shared host: another OpenTranscribe stack (`v080w2`)
@@ -31,12 +31,12 @@ Image sizes (amd64, `docker image ls`; v0.8.0 tag `w9`, v0.7.0 the published ima
 | diar-native sidecar | none (in the engine) | 3.09 GB (`0e347f75164d`, 0.3.3) |
 | backend-lite (CPU) | 734 MB (`3407fee0a46d`) | not compared |
 | docs | 111 MB (`70624731e6cb`) | not compared |
-| frontend | build failed in Wave 9 (bundle budget) | not compared |
+| frontend | build failed in that run (bundle budget) | not compared |
 
 The v0.7.0 sizes are `docker image inspect --format '{{.Size}}'` of the local copies of the
 published images (9,205,966,198 B and 3,086,108,230 B).
 
-Not measured in Wave 9 (every upload-dependent row was blocked: first by the shared card, then by
+Not measured in that run (every upload-dependent row was blocked: first by the shared card, then by
 the Parakeet staging defect): batch RTF, files per hour, diarization and alignment stage times, live
 first-word latency, concurrent live sessions, playback transcode timing. These are the paper's F3
 slots; `docs/whitepaper/RUNBOOK.md` says how they are measured.

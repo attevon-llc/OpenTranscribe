@@ -1,7 +1,7 @@
 //! The shipped profiles and automatic selection.
 
 use ot_engine_config::{
-    GpuFacts, LoadInputs, MapEnv, check_file, known_profiles, load, resolve_profile,
+    GpuFacts, LoadInputs, MapEnv, ValueSource, check_file, known_profiles, load, resolve_profile,
 };
 
 fn card(name: &str, total_mb: u64) -> Option<GpuFacts> {
@@ -143,6 +143,145 @@ fn the_3080ti_profile_resolves_every_row_and_fits_the_card() {
         by_card.budget.budget_mb.unwrap(),
     );
     assert!(committed <= budget, "{committed} of {budget} MB");
+}
+
+/// The key paths `defaults.toml` writes `{ pending = "<row>" }`: the values a card's measurement
+/// supplies.
+fn pending_in_defaults() -> Result<Vec<String>, toml::de::Error> {
+    fn walk(value: &toml::Value, path: &mut Vec<String>, found: &mut Vec<String>) {
+        let Some(table) = value.as_table() else {
+            return;
+        };
+        if table.len() == 1 && table.contains_key("pending") {
+            found.push(path.join("."));
+            return;
+        }
+        for (key, child) in table {
+            path.push(key.clone());
+            walk(child, path, found);
+            path.pop();
+        }
+    }
+    let mut found = Vec::new();
+    let defaults = ot_engine_config::DEFAULTS.parse::<toml::Table>()?;
+    walk(&defaults.into(), &mut Vec::new(), &mut found);
+    Ok(found)
+}
+
+/// A shipped profile loaded the way the engine loads it when `gpu.profile` names it.
+fn shipped(name: &str) -> Result<ot_engine_config::Loaded, String> {
+    let mut f = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
+    std::io::Write::write_all(&mut f, format!("[gpu]\nprofile = \"{name}\"\n").as_bytes())
+        .map_err(|e| e.to_string())?;
+    check_file(f.path()).map_err(|e| format!("{name}: {e}"))
+}
+
+/// Every shipped profile starts as shipped: no value waits for a measurement row (the engine
+/// refuses to serve with one), and the committed leases fit the budget. A card the project has not
+/// measured starts on values derived from the measured RTX 3080 Ti profile.
+#[test]
+fn every_shipped_profile_starts_with_nothing_pending() {
+    for name in known_profiles() {
+        let loaded = shipped(name).unwrap();
+        assert!(
+            loaded.pending.is_empty(),
+            "{name} cannot start, pending: {:?}",
+            loaded
+                .pending
+                .iter()
+                .map(|p| &p.key_path)
+                .collect::<Vec<_>>()
+        );
+        loaded.require_resolved().unwrap();
+        let (committed, budget) = (
+            loaded.budget.committed_mb.unwrap(),
+            loaded.budget.budget_mb.unwrap(),
+        );
+        assert!(committed <= budget, "{name}: {committed} of {budget} MB");
+    }
+}
+
+/// A profile for a card the project has not measured says so in typed provenance: every value it
+/// sets that `defaults.toml` leaves pending is listed `provisional` in `[gpu.class_sources]`, so the
+/// engine warns at start and `/healthz` reports the profile provisional. The measured 3080 Ti
+/// profile lists none; the CPU profile's VRAM rows are 0 because a CPU run holds no VRAM, a fact
+/// rather than a derivation, so only they may go unlisted.
+#[test]
+fn every_derived_profile_value_is_typed_provisional() {
+    let pending = pending_in_defaults().unwrap();
+    assert!(pending.len() > 20, "{pending:?}");
+    for name in known_profiles() {
+        let sources = shipped(name).unwrap().config.gpu.class_sources;
+        if name == "rtx3080ti-12g" {
+            assert!(sources.is_empty(), "{name}: {sources:?}");
+            continue;
+        }
+        for key in &pending {
+            let no_card = name == "cpu"
+                && (key.starts_with("gpu.")
+                    || key.contains(".vram.")
+                    || key == "models.speakrs-community1.embedding_math");
+            if no_card {
+                continue;
+            }
+            assert_eq!(
+                sources.get(key).copied(),
+                Some(ValueSource::Provisional),
+                "{name}: `{key}` is derived, not measured on this card"
+            );
+        }
+    }
+}
+
+/// The derivation rules of the provisional profiles, checked against the measured 3080 Ti rows,
+/// so a derived number cannot drift from its rule: the VRAM budget scales with the card's memory
+/// (the driver's measured share of the 3080 Ti, 380 of 12288 MiB, off the NVML total), the decoder
+/// count with the card's SMs (3 decoders feed the 3080 Ti's 80 SMs, rounded up), and the
+/// model-intrinsic rows (weights, lane workspaces, batch knees, headroom) are copied.
+#[test]
+fn derived_profiles_follow_their_rules() {
+    let base = shipped("rtx3080ti-12g").unwrap().config;
+    // (profile, NVML total MiB, SM count)
+    for (name, total, sms) in [
+        ("a6000-48g", 49_140_u64, 84_u64),
+        ("l4-24g", 23_034, 58),
+        ("a10g-24g", 22_731, 72),
+        ("t4-16g", 15_360, 40),
+    ] {
+        let c = shipped(name).unwrap().config;
+        let reserved = (total * 380).div_ceil(12_288);
+        assert_eq!(
+            c.gpu.vram_budget_mb.value(),
+            Some(&(total - reserved)),
+            "{name}"
+        );
+        assert_eq!(c.gpu.headroom_mb, base.gpu.headroom_mb, "{name}");
+        assert_eq!(
+            c.gpu.reserved_external_mb, base.gpu.reserved_external_mb,
+            "{name}"
+        );
+        assert_eq!(
+            c.decode.concurrency.value(),
+            Some(&u32::try_from((3 * sms).div_ceil(80)).unwrap()),
+            "{name}"
+        );
+        assert_eq!(
+            c.models.whisper_large_v3_turbo.vram, base.models.whisper_large_v3_turbo.vram,
+            "{name}"
+        );
+        assert_eq!(
+            c.models.whisper_large_v3_turbo.batching, base.models.whisper_large_v3_turbo.batching,
+            "{name}"
+        );
+        assert_eq!(
+            c.models.speakrs_community1.diar, base.models.speakrs_community1.diar,
+            "{name}"
+        );
+        assert_eq!(
+            c.models.speakrs_community1.embed, base.models.speakrs_community1.embed,
+            "{name}"
+        );
+    }
 }
 
 /// Every value is a measurement: the comment above it names the row, the date it ran and the

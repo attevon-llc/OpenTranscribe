@@ -105,8 +105,16 @@ The engine reads layered TOML: built-in defaults, the GPU profile, an operator f
 memory NVML reports for the card the engine opens; without NVML (the lite image) it is `cpu`. Some
 values wait for a measurement and are marked pending; `ot-engine serve` refuses to start while one
 is left, and `./opentr.sh engine config print --effective` and
-`ot-engine config check <file> --deny-pending` show them. The `rtx3080ti-12g` profile has none
-left: each value carries the measurement row, date, command and figure it came from.
+`ot-engine config check <file> --deny-pending` show them. No shipped profile leaves one: the
+`rtx3080ti-12g` profile is measured, each value with the measurement row, date, command and figure
+it came from. The other profiles (`a6000-48g`, `l4-24g`, `a10g-24g`, `t4-16g`, and `cpu` for the
+lite image) are **provisional**: their budget, decoder count and model rows are derived from the
+measured 3080 Ti profile by rules written at the top of each file (the VRAM budget scales with the
+card's memory, the decoder count with its SMs, model-intrinsic rows are copied), so the engine
+starts on those cards. The engine logs one WARN at start naming the derived keys, `/healthz`
+reports them under `profile_values.provisional` (`profile_values.values` is `provisional`), and
+`config check` lists them; a measurement on the card replaces a value and marks it `measured` in
+`gpu.class_sources`.
 
 `./opentr.sh start dev --with-engine-sweep` (never automatic) mounts
 `engine/config/operator.sweep.toml`: values marked **SWEEP-ONLY, NOT MEASURED**. As an operator

@@ -32,9 +32,12 @@ fn write(dir: &tempfile::TempDir, name: &str, body: &str) -> PathBuf {
     path
 }
 
+/// A file that leaves a value pending checks, and the report names the row it waits for.
 #[test]
-fn check_accepts_a_shipped_profile_and_lists_what_is_pending() {
-    let out = engine(&["config", "check", profile("a6000-48g").to_str().unwrap()]);
+fn check_accepts_a_file_with_pending_values_and_lists_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = write(&dir, "pending.toml", "[gpu]\nkernel_tier = \"sm86\"\n");
+    let out = engine(&["config", "check", file.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
     let stdout = text(&out.stdout);
     assert!(stdout.starts_with("ok: profile (unnamed)"), "{stdout}");
@@ -43,9 +46,36 @@ fn check_accepts_a_shipped_profile_and_lists_what_is_pending() {
         "{stdout}"
     );
     assert!(
-        stdout.contains("pending M0 row M5 a6000-48g: gpu.vram_budget_mb"),
+        stdout.contains("pending M0 row L0-G item 3a: gpu.vram_budget_mb"),
         "{stdout}"
     );
+}
+
+/// Every shipped profile checks with nothing pending, so the engine starts on it as shipped; a
+/// profile for a card the project has not measured reports its derived values provisional.
+#[test]
+fn every_shipped_profile_checks_with_nothing_pending_and_names_its_provisional_values() {
+    for name in [
+        "a6000-48g",
+        "l4-24g",
+        "a10g-24g",
+        "t4-16g",
+        "cpu",
+        "rtx3080ti-12g",
+    ] {
+        let out = engine(&[
+            "config",
+            "check",
+            "--deny-pending",
+            profile(name).to_str().unwrap(),
+        ]);
+        assert_eq!(out.status.code(), Some(0), "{name}: {}", text(&out.stderr));
+        let stdout = text(&out.stdout);
+        assert!(!stdout.contains("pending"), "{name}: {stdout}");
+        let provisional =
+            stdout.contains("provisional (derived, not measured): decode.concurrency");
+        assert_eq!(provisional, name != "rtx3080ti-12g", "{name}: {stdout}");
+    }
 }
 
 #[test]
@@ -146,20 +176,10 @@ fn check_rejects_an_over_budget_file() {
 
 #[test]
 fn deny_pending_turns_a_pending_value_into_exit_3() {
-    let file = profile("a6000-48g");
+    let dir = tempfile::tempdir().unwrap();
+    let file = write(&dir, "pending.toml", "[gpu]\nkernel_tier = \"sm86\"\n");
     let out = engine(&["config", "check", "--deny-pending", file.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(3));
-    let cpu = engine(&[
-        "config",
-        "check",
-        "--deny-pending",
-        profile("cpu").to_str().unwrap(),
-    ]);
-    assert_eq!(
-        cpu.status.code(),
-        Some(3),
-        "defaults still carry pending rows the cpu profile does not clear"
-    );
 }
 
 #[test]

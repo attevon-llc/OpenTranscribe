@@ -1,13 +1,106 @@
-# GPU profile a6000-48g: RTX A6000 48 GB, sm_86 (GPU 2 rows, only when idle).
-# Provisional: not measured on this card (M5 / Wave 6). Only what differs from defaults.toml is set.
-# Budget values wait for a measurement row; none is copied from a plan.
+# GPU profile a6000-48g: RTX A6000 48 GB, sm_86. Only what differs from defaults.toml is set.
+#
+# PROVISIONAL, NOT MEASURED ON THIS CARD: every value below that defaults.toml leaves pending is
+# derived from the measured rtx3080ti-12g profile (RTX 3080 Ti 12 GB, 80 SMs, sm_86) by these rules,
+# so the engine starts on this card; each derived key is listed "provisional" in [gpu.class_sources],
+# the engine logs one WARN naming them at start and /healthz reports the profile's values provisional.
+#   - capacity-like keys scale with the card: the VRAM budget is the NVML total (49140 MiB) less the
+#     driver's share measured on the 3080 Ti (380 of 12288 MiB, rounded up: 1520 MiB); the
+#     decoder count scales with the SM count (84 against 80) from the 3080 Ti's 3, rounded up;
+#   - workload- and model-intrinsic keys are copied: headroom (one batch-class step of a workload),
+#     reserved_external_mb (0: the NVML sampler measures other processes), every model's weights,
+#     workspace and batching rows (scheduler caps and lane shapes, not card sizes).
+# engine/crates/ot-engine-config/tests/profiles.rs (`derived_profiles_follow_their_rules`) checks
+# the rules against the 3080 Ti rows. A measurement on the card replaces a value and its
+# class_sources entry with "measured" and the date, row and command beside it.
+#
+# Cross-check, 2026-12-08: the `ot-engine-bench live-capacity --profile a6000-48g` cells run on an
+# RTX A6000 started and served with an operator file of vram_budget_mb 45000, headroom_mb 928,
+# reserved_external_mb 0, decode.concurrency 3 and the 3080 Ti model rows; the derived budget is
+# higher only because that file rounded down by hand, and the decoder count is one more by the rule.
 
 [gpu]
 # Cubin tier of this card.
 kernel_tier = "sm86"
-vram_budget_mb = { pending = "M5 a6000-48g" }
-headroom_mb = { pending = "M5 a6000-48g" }
-reserved_external_mb = { pending = "M5 a6000-48g" }
+# PROVISIONAL, derived: 49140 MiB NVML total less 1520 MiB (the 3080 Ti's 380 of 12288 MiB
+# driver share, scaled to this card's memory, rounded up).
+vram_budget_mb = 47620
+# PROVISIONAL, derived: copied from the 3080 Ti (928 MiB, one batch-class step of a workload).
+headroom_mb = 928
+# PROVISIONAL, derived: copied from the 3080 Ti (0; the NVML sampler takes what other processes hold).
+reserved_external_mb = 0
+
+[decode]
+# PROVISIONAL, derived: the 3080 Ti's 3 decoders scaled by SMs, ceil(3 x 84 / 80).
+concurrency = 4
+
+[models.speakrs-community1]
+# PROVISIONAL, derived: copied from the 3080 Ti (S4: TF32, an Ampere-and-later mode this card has).
+embedding_math = "tf32"
+
+[models.speakrs-community1.vram]
+# PROVISIONAL, derived: copied from the 3080 Ti (the pinned networks' size, card-independent).
+weights_mb = 33
+# PROVISIONAL, derived: the lease watch on this card, 2026-12-08 (GPU session, live-capacity cells
+# under a batch background): 4,019,085,504 B taken (3833 MiB) against the 3080 Ti's 3373 MiB lease,
+# other models' leases subtracted; 3833 MiB less the weights. One observation, not a measurement row.
+workspace_mb = 3800
+
+[models.speakrs-community1.diar]
+# PROVISIONAL, derived: copied from the 3080 Ti (one file per unit; batching files bought nothing).
+max_files_per_unit = 1
+# PROVISIONAL, derived: copied from the 3080 Ti (a full unit never waits).
+max_queue_delay_us = 0
+
+[models.speakrs-community1.embed]
+# PROVISIONAL, derived: copied from the 3080 Ti (tiling matches speakrs' inline centroids; model-intrinsic).
+window_rule = "tile_to_10s"
+# PROVISIONAL, derived: copied from the 3080 Ti (throughput flat over batch size).
+max_windows_per_unit = 1
+# PROVISIONAL, derived: copied from the 3080 Ti (no delay buys throughput).
+max_queue_delay_us = 0
+
+[models.whisper-large-v3-turbo.vram]
+# PROVISIONAL, derived: copied from the 3080 Ti (the FP16 weights).
+weights_mb = 1545
+# PROVISIONAL, derived: copied from the 3080 Ti (the lane at 8 groups; its shape, not the card, sizes it).
+workspace_mb = 1622
+
+[models.whisper-large-v3-turbo.batching]
+# PROVISIONAL, derived: copied from the 3080 Ti's knee (12 windows).
+preferred_batch_sizes = [12]
+# PROVISIONAL, derived: copied from the 3080 Ti's knee.
+max_batch = 12
+# PROVISIONAL, derived: copied from the 3080 Ti (a file's windows arrive together).
+max_queue_delay_us = 0
+
+[models.parakeet-tdt-0_6b-v3.vram]
+# PROVISIONAL, derived: copied from the 3080 Ti (the FP16 weights of the pinned bundle).
+weights_mb = 1200
+# PROVISIONAL, derived: copied from the 3080 Ti (scriptrs' scheduler at max_batch 32).
+workspace_mb = 2580
+
+[models.parakeet-tdt-0_6b-v3.batching]
+# PROVISIONAL, derived: copied from the 3080 Ti (32, scriptrs' saturated cap).
+preferred_batch_sizes = [32]
+# PROVISIONAL, derived: copied from the 3080 Ti.
+max_batch = 32
+# PROVISIONAL, derived: copied from the 3080 Ti (a delay formed no batch).
+max_queue_delay_us = 0
+
+[models.parakeet-tdt-0_6b-v2.vram]
+# PROVISIONAL, derived: copied from the 3080 Ti (the FP16 weights of the pinned bundle).
+weights_mb = 1200
+# PROVISIONAL, derived: copied from the 3080 Ti (scriptrs' scheduler at max_batch 32).
+workspace_mb = 2580
+
+[models.parakeet-tdt-0_6b-v2.batching]
+# PROVISIONAL, derived: copied from the 3080 Ti (32, scriptrs' saturated cap).
+preferred_batch_sizes = [32]
+# PROVISIONAL, derived: copied from the 3080 Ti.
+max_batch = 32
+# PROVISIONAL, derived: copied from the 3080 Ti (a delay formed no batch).
+max_queue_delay_us = 0
 
 [live]
 # PROVISIONAL, not measured on this card: the slot counts are the ones derived in defaults.toml
@@ -15,3 +108,33 @@ reserved_external_mb = { pending = "M5 a6000-48g" }
 # known. Measure them with `ot-engine-bench live-capacity --profile a6000-48g` while the card is
 # idle, then replace this line with `"measured"` and the date, row and command that measured them.
 capacity_source = "provisional"
+
+[gpu.class_sources]
+# Typed provenance of the derived values above (see the header).
+"decode.concurrency" = "provisional"
+"gpu.headroom_mb" = "provisional"
+"gpu.reserved_external_mb" = "provisional"
+"gpu.vram_budget_mb" = "provisional"
+"models.parakeet-tdt-0_6b-v2.batching.max_batch" = "provisional"
+"models.parakeet-tdt-0_6b-v2.batching.max_queue_delay_us" = "provisional"
+"models.parakeet-tdt-0_6b-v2.batching.preferred_batch_sizes" = "provisional"
+"models.parakeet-tdt-0_6b-v2.vram.weights_mb" = "provisional"
+"models.parakeet-tdt-0_6b-v2.vram.workspace_mb" = "provisional"
+"models.parakeet-tdt-0_6b-v3.batching.max_batch" = "provisional"
+"models.parakeet-tdt-0_6b-v3.batching.max_queue_delay_us" = "provisional"
+"models.parakeet-tdt-0_6b-v3.batching.preferred_batch_sizes" = "provisional"
+"models.parakeet-tdt-0_6b-v3.vram.weights_mb" = "provisional"
+"models.parakeet-tdt-0_6b-v3.vram.workspace_mb" = "provisional"
+"models.speakrs-community1.diar.max_files_per_unit" = "provisional"
+"models.speakrs-community1.diar.max_queue_delay_us" = "provisional"
+"models.speakrs-community1.embed.max_queue_delay_us" = "provisional"
+"models.speakrs-community1.embed.max_windows_per_unit" = "provisional"
+"models.speakrs-community1.embed.window_rule" = "provisional"
+"models.speakrs-community1.embedding_math" = "provisional"
+"models.speakrs-community1.vram.weights_mb" = "provisional"
+"models.speakrs-community1.vram.workspace_mb" = "provisional"
+"models.whisper-large-v3-turbo.batching.max_batch" = "provisional"
+"models.whisper-large-v3-turbo.batching.max_queue_delay_us" = "provisional"
+"models.whisper-large-v3-turbo.batching.preferred_batch_sizes" = "provisional"
+"models.whisper-large-v3-turbo.vram.weights_mb" = "provisional"
+"models.whisper-large-v3-turbo.vram.workspace_mb" = "provisional"

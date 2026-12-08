@@ -44,9 +44,16 @@ fn loaded(profile: &str, classes: &[&str], operator: Option<&str>) -> Result<Loa
     load(&LoadInputs {
         operator_file: file.as_ref().map(NamedTempFile::path),
         env: &env,
-        gpu: Some(GpuFacts {
-            name: "NVIDIA GeForce RTX 3080 Ti".into(),
-            total_mb: 12_288,
+        // The card the profile serves: a budget is checked against the card's memory.
+        gpu: Some(match profile {
+            "a6000-48g" => GpuFacts {
+                name: "NVIDIA RTX A6000".into(),
+                total_mb: 49_140,
+            },
+            _ => GpuFacts {
+                name: "NVIDIA GeForce RTX 3080 Ti".into(),
+                total_mb: 12_288,
+            },
         }),
     })
     .map_err(|e| e.to_string())

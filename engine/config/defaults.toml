@@ -40,9 +40,10 @@ forbidden = ["0"]
 # batcher and VRAM lease (engine/config/classes/, PROVISIONAL until the light-model measurement).
 # Empty for none; set with OT_ENGINE__GPU__CLASSES='["vram-4g","light-small"]'.
 classes = []
-# Where the values a class set come from, by key path: a class marks each number that is a derivation
-# nobody measured `"provisional"` (`[gpu.class_sources]` in the class file). The engine logs one WARN
-# naming them at start and /healthz reports them under `classes`. Only a measurement sets
+# Where the values a profile or class set come from, by key path: a profile for a card the project
+# has not measured, or a class, marks each number that is a derivation nobody measured
+# `"provisional"` (`[gpu.class_sources]` in its file). The engine logs one WARN per layer naming
+# them at start and /healthz reports them under `profile_values` and `classes`. Only a measurement sets
 # `"measured"`, with its date and command beside it. Empty for none.
 class_sources = {}
 

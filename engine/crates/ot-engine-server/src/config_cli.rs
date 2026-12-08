@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use clap::{Args, Subcommand};
 use ot_engine_config::{
-    ConfigError, GpuFacts, LoadInputs, Loaded, ProcessEnv, canonical, check_file, load,
+    ConfigError, GpuFacts, LoadInputs, Loaded, ProcessEnv, ValueSource, canonical, check_file, load,
 };
 
 use ot_engine_server::card_rules::{CardRules, card_facts_system};
@@ -108,6 +108,11 @@ fn report(loaded: &Loaded, out: &mut dyn Write) -> std::io::Result<()> {
             "pending M0 row {}: {} [{}]",
             p.row, p.key_path, p.layer
         )?;
+    }
+    for (key, source) in &loaded.config.gpu.class_sources {
+        if *source == ValueSource::Provisional {
+            writeln!(out, "provisional (derived, not measured): {key}")?;
+        }
     }
     Ok(())
 }

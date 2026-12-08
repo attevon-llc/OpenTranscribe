@@ -442,13 +442,15 @@
         "en"
       ],
       "licence": {
-        "acceptance_required": false,
+        "acceptance_required": true,
         "commercial_use": false,
         "id": "CC-BY-NC-4.0",
-        "url": "https://huggingface.co/nyrahealth/CrisperWhisper"
+        "url": "https://huggingface.co/nyralabs/CrisperWhisper"
       },
       "repo_id": "nyrahealth/faster_CrisperWhisper",
-      "runtimes": [],
+      "runtimes": [
+        "native"
+      ],
       "tasks": [
         "transcribe"
       ],

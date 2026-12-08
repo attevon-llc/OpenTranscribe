@@ -2,6 +2,7 @@
 //! tokens. The real one is `scriptrs_glue` (feature `parakeet`); every
 //! test of the rotation, the executor and the registry runs on a fake.
 
+use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use ot_engine_gpu::{Lease, LoadError};
@@ -36,12 +37,19 @@ pub trait SliceScheduler: Send + Sync {
     /// `max_requests`; the backend keeps its in-flight slices below that, so it does not wait.
     /// An `urgent` slice (a live window) is served ahead of every slice that is not: it waits
     /// for the encoder batch on the device, not for the batch slices queued before it (scriptrs'
-    /// `submit_urgent`, patch U17).
+    /// `submit_urgent`, patch U18).
     ///
     /// # Errors
     ///
     /// [`SliceError`] when the audio is refused (empty, not finite) or the scheduler stopped.
     fn submit(&self, audio: Arc<[f32]>, urgent: bool) -> Result<Box<dyn PendingSlice>, SliceError>;
+
+    /// Caps the 30 s windows one encoder launch of slices that are not urgent may hold, from the
+    /// next launch on; `None` lifts the cap. An urgent window waits for the launch on the device,
+    /// so while a live session is open a one-window launch is the longest it waits behind batch
+    /// work (scriptrs' `set_backlog_batch_limit`, patch U20). With no cap the scheduler makes the
+    /// choices it makes without this call.
+    fn cap_batch_launch(&self, windows: Option<NonZeroU32>);
 }
 
 /// Builds a model's scheduler when the registry loads it.

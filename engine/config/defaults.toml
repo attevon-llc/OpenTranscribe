@@ -358,6 +358,9 @@ whisper-base = "/models/engine/whisper-native/whisper-base/e37978b90ca9030d5170a
 whisper-tiny = "/models/engine/whisper-native/whisper-tiny/169d4a4341b33bc18d8881c4b69c2e104e1cc0af"
 # openai/whisper-tiny.en (Apache-2.0).
 "whisper-tiny.en" = "/models/engine/whisper-native/whisper-tiny.en/87c7102498dcde7456f24cfd30239ca606ed9063"
+# nyralabs/CrisperWhisper (CC-BY-NC-4.0: its set needs the operator's acceptance, and the
+# hosted catalog profile does not offer it).
+whisper-crisperwhisper = "/models/engine/whisper-native/whisper-crisperwhisper/5a513ffabb3429bb61da3521c4e24fbd33ec3e7c"
 
 [models.whisper-large-v3-turbo.vram]
 # Weights held in VRAM, MB.
@@ -421,6 +424,13 @@ feature_workers = 4
 max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes).
 cache_budget_mb = 1024
+# While a live session is open: the most 30 s windows of batch slices one encoder launch holds
+# (U20). A live window is served ahead of batch but waits for the launch already on the device,
+# which cannot be interrupted, so this bounds its wait: at frames_per_batch 8192 and min_batch 6
+# an uncapped launch holds six 30 s windows, and on an RTX 3080 Ti a live window waited p95 1.84 s
+# beside a batch queue against 35 ms alone (2026-12-08). One window keeps that wait to one
+# window's encode. No cap while no session is open, so batch alone runs exactly as without it.
+live_open_launch_windows = 1
 
 [models.parakeet-tdt-0_6b-v3.slices]
 # A recording is read and submitted in slices, never whole (scriptrs takes a request as one
@@ -486,6 +496,9 @@ feature_workers = 4
 max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes).
 cache_budget_mb = 1024
+# While a live session is open: the most 30 s windows of batch slices one encoder launch holds
+# (U20), as v3.
+live_open_launch_windows = 1
 
 [models.parakeet-tdt-0_6b-v2.slices]
 # A recording is read and submitted in slices, never whole (scriptrs takes a request as one
@@ -559,6 +572,9 @@ max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes): half of
 # the 0.6B models', for a model a quarter of their size.
 cache_budget_mb = 512
+# While a live session is open: the most 30 s windows of batch slices one encoder launch holds
+# (U20), as the 0.6B models: a live window waits for the launch on the device.
+live_open_launch_windows = 1
 
 [models.parakeet-tdt-ctc-110m.slices]
 # As the other Parakeet models: a cut in the longest pause of at least min_cut_silence_ms between
@@ -944,9 +960,12 @@ partial_lag_slack_ms = 500
 # How live Whisper commits words: "local_agreement" (LocalAgreement-2 above) or "align_att"
 # (AlignAtt, ufal/SimulStreaming: each update decodes greedily with the words already committed
 # forced, and commits at once what the decoder's cross-attention says it has heard; Papi et al.,
-# Interspeech 2023, arXiv:2305.11408). LocalAgreement-2 until the T6 Whisper finalisation latency
-# measurement (docs/design/v080_followups_plan.md) asks for AlignAtt.
-commit_policy = "local_agreement"
+# Interspeech 2023, arXiv:2305.11408). AlignAtt, measured on an RTX 3080 Ti on 2026-12-08 (large-v3
+# turbo FP16, AMI dev, one run per row): WER 19.4 % against LocalAgreement-2's 20.1 % with one
+# session (900 s) and 24.4 % against 24.5 % with four (4 x 600 s); a word final at p50 / p95
+# 1.05 / 1.54 s against 1.80 / 3.48 s; no committed word changed, and p95 1.56 s beside a batch
+# burst. Its cost: the first word shows ~0.2 s later at p50, since a word appears only once final.
+commit_policy = "align_att"
 # AlignAtt only: a token whose attention falls this many 20 ms frames or fewer before the end of
 # the audio waits for the next update (the reference's --frame_threshold).
 frame_threshold = 25
@@ -1004,11 +1023,13 @@ tick_ms = 500
 # the VRAM it leases beyond the weights, MB. A batch diarization unit is a whole recording and
 # cannot be interrupted (speakrs has no step hook), so on the batch runner's copy a tick waits for
 # the unit in flight (up to ~4 s per unit, p95 tick 587 ms beside a batch queue on an RTX A6000).
-# On its own copy a tick only shares the card. Live ticks run 10 s windows of the open sessions
-# and their speakers' masked embeddings, far smaller than a batch unit's 3.8 GB: PROVISIONAL,
-# from those shapes, until the live-beside-batch run reads the copy's VRAM. 0 shares the batch
-# runner's copy (one copy of the weights, ticks wait for batch units). CPU mode always shares.
-workspace_mb = 512
+# On its own copy a tick only shares the card. The lease is what the copy takes: on an RTX 3080 Ti
+# (2026-12-08, nvidia-smi of the engine process at ready, idle, one reading each) the engine held
+# 1532 MiB with 0 here (no copy) and 2400 MiB with the copy, 868 MiB for the copy's weights (33 MB),
+# CUDA stream, library handles and arenas. 870 here leases 903 MB, so the VRAM governor and
+# `config check` count all of it. 0 shares the batch runner's copy (one copy of the weights, ticks
+# wait for batch units). CPU mode always shares.
+workspace_mb = 870
 # Audio between two windows of a session, ms (diart step 0.5 s).
 step_ms = 500
 # How far behind a window's end the region it answers for lies, ms (diart latency; plan C-3).

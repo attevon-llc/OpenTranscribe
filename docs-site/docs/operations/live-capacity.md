@@ -122,12 +122,16 @@ labels on time while a batch queue runs:
   submitted to the Parakeet scheduler as urgent: it starts at the next encoder batch, ahead of
   the batch audio already queued there, and no batch audio starts while it decodes. It waits at
   most for the encoder batch already on the card. While a session is open, batch also sends only
-  `batching.live_open_max_batch` slices to the card at once (per Parakeet model).
+  `batching.live_open_max_batch` slices to the card at once (per Parakeet model), and each batch
+  encoder launch holds at most `scriptrs.live_open_launch_windows` 30 s windows (`1` shipped, six
+  without the cap), so that wait is one window's encode. With no session open batch runs uncapped.
 - **Live diarization has its own copy of the speaker models.** A batch diarization unit is a whole
-  recording and cannot be interrupted. With `live.diar.workspace_mb` above zero (`512` shipped),
+  recording and cannot be interrupted. With `live.diar.workspace_mb` above zero (`870` shipped),
   live diarization runs on a second copy of the speakrs models (33 MB of weights, plus the
   workspace it leases) on its own CUDA stream, so a tick never waits for a batch unit; it only
-  shares the card's compute. Set it to `0` to keep one copy of the weights: ticks then queue on the
+  shares the card's compute. The lease is the copy's measured footprint: on an RTX 3080 Ti
+  (2026-12-08) the engine held 868 MiB more at start with the copy than without it, so the copy
+  leases 903 MB and `ot-engine config check` counts it in the pinned sum. Set it to `0` to keep one copy of the weights: ticks then queue on the
   batch runner and can wait for the unit in flight (seconds for a long recording). The engine
   refuses to start when the ledger cannot hold the lease; lower it, or set `0`, on a small card.
 - **Read the effect** on the engine's `/metrics`: `ot_engine_live_chunk_latency_seconds` (a live

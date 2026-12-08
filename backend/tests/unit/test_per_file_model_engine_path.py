@@ -54,7 +54,8 @@ def test_a_downloaded_parakeet_model_is_accepted(engine_path, monkeypatch):
     assert choice.require_servable_whisper_model(PARAKEET) == PARAKEET
 
 
-@pytest.mark.parametrize("model", ["crisperwhisper", "nyrahealth/faster_CrisperWhisper"])
+@pytest.mark.usefixtures("unserved_model")
+@pytest.mark.parametrize("model", ["large-v1", "whisper-large-v1"])
 def test_a_downloaded_model_the_engine_does_not_serve_is_a_400(engine_path, monkeypatch, model):
     """Even with its files on disk: the engine would refuse the job at transcription time."""
     _downloaded(monkeypatch, complete=True)
@@ -114,7 +115,8 @@ def test_a_chosen_parakeet_model_reaches_the_dispatch_options_and_survives_a_ret
     assert retry.whisper_model == PARAKEET
 
 
-@pytest.mark.parametrize("stored", ["crisperwhisper", "nyrahealth/faster_CrisperWhisper"])
+@pytest.mark.usefixtures("unserved_model")
+@pytest.mark.parametrize("stored", ["large-v1", "someone/else-ct2"])
 def test_a_retry_replays_a_stored_model_the_engine_does_not_serve_as_the_default(stored):
     """A request an older release stored is read as the model the engine runs, and re-stored."""
     from app.models import MediaFile
@@ -132,11 +134,22 @@ def test_a_retry_replays_a_stored_model_the_engine_does_not_serve_as_the_default
     assert media.requested_local_model == "large-v3-turbo"
 
 
-@pytest.mark.parametrize("model", ["base.en", "medium", "large-v3", "distil-large-v3.5", "turbo"])
-def test_a_downloaded_model_of_the_whisper_family_is_accepted(engine_path, monkeypatch, model):
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        ("base.en", "base.en"),
+        ("medium", "medium"),
+        ("large-v3", "large-v3"),
+        ("distil-large-v3.5", "distil-large-v3.5"),
+        ("turbo", "large-v3-turbo"),
+        ("crisperwhisper", "nyrahealth/faster_CrisperWhisper"),
+    ],
+)
+def test_a_downloaded_model_of_the_whisper_family_is_accepted(
+    engine_path, monkeypatch, model, expected
+):
     """Every Whisper model the engine serves on demand is a valid per-file choice."""
     _downloaded(monkeypatch, complete=True)
-    expected = "large-v3-turbo" if model == "turbo" else model
     assert choice.require_servable_whisper_model(model) == expected
 
 

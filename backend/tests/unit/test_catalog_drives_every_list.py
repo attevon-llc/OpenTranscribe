@@ -65,7 +65,7 @@ def test_the_model_library_lists_the_catalog_ids_the_engine_serves(monkeypatch):
     light = next(m for m in response.models if m.id == "parakeet-tdt-ctc-110m")
     assert light.licence_acceptance_required and not light.licence_accepted
     assert [m.id for m in response.models] == served
-    assert "medium" in served and "nyrahealth/faster_CrisperWhisper" not in served
+    assert {"medium", "nyrahealth/faster_CrisperWhisper"} <= set(served)
     parakeet = next(m for m in response.models if m.id == "parakeet-tdt-0.6b-v2")
     assert (parakeet.family, parakeet.language_count, parakeet.timestamp_grid_ms) == (
         "parakeet",

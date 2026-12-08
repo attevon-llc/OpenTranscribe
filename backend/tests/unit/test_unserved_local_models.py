@@ -1,10 +1,10 @@
 """Models the engine does not serve: never offered, and a stored one reads as the default.
 
-The engine serves the Whisper family faster-whisper names and the two Parakeet models; the
-catalog keeps the CrisperWhisper row of earlier releases, which nothing serves. A value saved
-before the upgrade (the
-deployment default, an env value, a queued file's request, a local ASR configuration) must run as
-the default model and be shown as it, never reach the engine as a job it refuses.
+The engine serves every catalog row (the Whisper family faster-whisper names, CrisperWhisper and
+the Parakeet models); a row it does not serve is the ``unserved_model`` fixture's, one served row
+switched off. A value saved before the upgrade (the deployment default, an env value, a queued
+file's request, a local ASR configuration) that names such a model, or no catalog model at all,
+must run as the default model and be shown as it, never reach the engine as a job it refuses.
 """
 
 from __future__ import annotations
@@ -25,13 +25,13 @@ from app.core.exceptions import InvalidInputError
 from app.services.local_models import catalog_profile
 from app.services.local_models import model_choice
 from app.services.local_models import model_replacement
+from tests.fixtures.unserved_model import UNSERVED_MODEL
 
 NO_DB = cast(Any, None)
-UNSERVED_IDS = sorted(m.id for m in catalog.LOCAL_ASR_MODELS if not m.engine_served)
 CRISPER = "nyrahealth/faster_CrisperWhisper"
 DISCOVERED = [
     {"short_name": "large-v3-turbo", "repo_id": "a", "downloaded": True},
-    {"short_name": CRISPER, "repo_id": "b", "downloaded": True},
+    {"short_name": UNSERVED_MODEL, "repo_id": "b", "downloaded": True},
     {"short_name": "medium", "repo_id": "c", "downloaded": True},
 ]
 
@@ -41,20 +41,22 @@ def _self_hosted(monkeypatch):
     monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "self_hosted")
 
 
-def test_the_engine_serves_the_whisper_family_and_both_parakeet_models_and_nothing_else():
+def test_the_engine_serves_the_whisper_family_crisperwhisper_and_the_parakeet_models():
     served = {m.id for m in catalog.offered_models("self_hosted")}
     assert served == {
         *catalog.WHISPER_OFFERED,
         "large-v3-turbo",
+        CRISPER,
         "parakeet-tdt-0.6b-v3",
         "parakeet-tdt-0.6b-v2",
         "parakeet-tdt-ctc-110m",
     }
-    assert CRISPER not in served
+    assert served == {m.id for m in catalog.LOCAL_ASR_MODELS}, "every catalog row is served"
     assert catalog.DEFAULT_MODEL_ID == "large-v3-turbo"
 
 
-@pytest.mark.parametrize("name", [*UNSERVED_IDS, "crisperwhisper", "org/custom-ct2", ""])
+@pytest.mark.usefixtures("unserved_model")
+@pytest.mark.parametrize("name", [UNSERVED_MODEL, "whisper-large-v1", "org/custom-ct2", ""])
 def test_a_name_the_engine_does_not_serve_reads_as_the_default(name):
     assert catalog.served_model_id(name) == "large-v3-turbo"
 
@@ -70,12 +72,15 @@ def test_a_name_the_engine_does_not_serve_reads_as_the_default(name):
         ("whisper-distil-large-v3", "distil-large-v3"),
         ("turbo", "large-v3-turbo"),
         ("large", "large-v3"),
+        ("crisperwhisper", CRISPER),
+        ("whisper-crisperwhisper", CRISPER),
     ],
 )
 def test_a_served_name_reads_as_its_catalog_id(name, expected):
     assert catalog.served_model_id(name) == expected
 
 
+@pytest.mark.usefixtures("unserved_model")
 def test_the_deployment_default_from_the_environment_reads_as_a_served_model(monkeypatch):
     from app.db import session_utils
     from app.transcription.config import TranscriptionConfig
@@ -84,12 +89,14 @@ def test_the_deployment_default_from_the_environment_reads_as_a_served_model(mon
         raise OperationalError("SELECT", {}, Exception("down"))
 
     monkeypatch.setattr(session_utils, "session_scope", no_database)
-    monkeypatch.setattr("app.core.config.settings.WHISPER_MODEL", "crisperwhisper")
+    monkeypatch.setattr("app.core.config.settings.WHISPER_MODEL", UNSERVED_MODEL)
     assert TranscriptionConfig._resolve_model_name() == "large-v3-turbo"
 
 
+@pytest.mark.usefixtures("unserved_model")
 @pytest.mark.parametrize(
-    ("model", "code"), [(CRISPER, "local_model_not_served"), ("x/y", "unknown_local_model")]
+    ("model", "code"),
+    [(UNSERVED_MODEL, "local_model_not_served"), ("x/y", "unknown_local_model")],
 )
 def test_a_local_asr_configuration_names_only_an_offered_model(model, code):
     with pytest.raises(InvalidInputError) as err:
@@ -117,12 +124,16 @@ def _stub_active(monkeypatch, stored: str | None, record: dict | None) -> None:
     )
 
 
+@pytest.mark.usefixtures("unserved_model")
 def test_the_active_model_is_what_the_engine_runs_and_names_the_stored_one(monkeypatch):
-    _stub_active(monkeypatch, CRISPER, None)
+    _stub_active(monkeypatch, UNSERVED_MODEL, None)
     body = asr_local_model.get_active_local_model(db=NO_DB, current_user=cast(Any, None))
     assert body["active_model"] == "large-v3-turbo"
     assert body["model_info"]["display_name"] == "Large V3 Turbo"
-    assert body["model_replacement"] == {"replaced_model": CRISPER, "source": "configuration"}
+    assert body["model_replacement"] == {
+        "replaced_model": UNSERVED_MODEL,
+        "source": "configuration",
+    }
     assert [m["short_name"] for m in body["available_models"]] == ["large-v3-turbo", "medium"]
 
 
@@ -170,6 +181,7 @@ def test_dismissing_without_a_replaced_default_writes_nothing(monkeypatch):
     model_replacement.dismiss_notice(NO_DB)
 
 
+@pytest.mark.usefixtures("unserved_model")
 def test_the_downloaded_model_list_holds_only_offered_models(monkeypatch):
     monkeypatch.setattr(
         "app.services.asr.model_discovery.served_local_models", lambda: list(DISCOVERED)

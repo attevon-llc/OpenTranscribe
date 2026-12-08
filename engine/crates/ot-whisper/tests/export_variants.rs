@@ -211,3 +211,44 @@ fn a_128_bin_model_exports_and_encodes_128_bin_features() -> TestResult {
     );
     Ok(())
 }
+
+/// CrisperWhisper's layout: large-v3's 128-bin log-mel, alignment heads of its own (its
+/// attention-loss heads in `generation_config.json`) and no `tokenizer.json`, only the slow
+/// tokenizer's files with every space its own token (`tests/fixtures/synth/crisper`).
+fn crisper_layout() -> TestResult<tempfile::TempDir> {
+    let dir = mel_128()?;
+    std::fs::remove_file(dir.path().join(ot_whisper::export::TOKENIZER_FILE))?;
+    for name in ["vocab.json", "merges.txt", "tokenizer_config.json"] {
+        std::fs::copy(synth().join("../crisper").join(name), dir.path().join(name))?;
+    }
+    let path = dir.path().join("generation_config.json");
+    let mut generation: Value = serde_json::from_slice(&std::fs::read(&path)?)?;
+    generation["alignment_heads"] = serde_json::json!([[1, 1], [0, 0]]);
+    std::fs::write(&path, serde_json::to_vec_pretty(&generation)?)?;
+    Ok(dir)
+}
+
+#[test]
+fn a_fine_tune_with_only_slow_tokenizer_files_exports_with_its_mels_heads_and_a_tokenizer()
+-> TestResult {
+    let model = crisper_layout()?;
+    let (out, manifest) = export(model.path())?;
+    assert_eq!(
+        (manifest.dims.num_mel_bins, manifest.mel.n_mels),
+        (128, 128)
+    );
+    assert_eq!(manifest.alignment_heads, vec![[1, 1], [0, 0]]);
+    assert_eq!(
+        manifest.tokens,
+        export(&synth())?.1.tokens,
+        "the special ids are the declared ones, holes or not"
+    );
+    let written = std::fs::read(out.path().join(ot_whisper::export::TOKENIZER_FILE))?;
+    let tokenizer = tokenizers::Tokenizer::from_bytes(&written).map_err(|e| e.to_string())?;
+    assert_eq!(
+        tokenizer.token_to_id("<|notimestamps|>"),
+        Some(manifest.tokens.no_timestamps)
+    );
+    ModelWeights::open(out.path())?;
+    Ok(())
+}

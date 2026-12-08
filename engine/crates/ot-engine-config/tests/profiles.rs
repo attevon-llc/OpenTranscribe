@@ -144,10 +144,25 @@ fn a_card_of_no_known_tier_is_refused_naming_its_capability() {
 
 /// Below the memory the models need the derived profile does not fit, and the budget check that
 /// guards every profile refuses it; the 4 GB class with a light Whisper makes the same card start.
-/// An 8 GB card fits.
+/// An 8 GB card fits once its live diarization shares the batch copy of speakrs: the copy's own
+/// lease (903 MB) does not fit beside the pinned leases and the lazy Whisper there. A 10 GB card
+/// keeps the copy.
 #[test]
 fn a_card_too_small_for_the_models_is_refused_by_the_budget_check() {
-    load_on(gpu("NVIDIA GeForce RTX 4060", 7_940, (8, 9), 24), "[]").unwrap();
+    let small = load_on(gpu("NVIDIA GeForce RTX 4060", 7_940, (8, 9), 24), "[]").unwrap();
+    assert_eq!(
+        small.config.live.diar.workspace_mb, 0,
+        "no live copy on 8 GB"
+    );
+    assert_eq!(
+        small.config.gpu.class_sources.get("live.diar.workspace_mb"),
+        Some(&ValueSource::Provisional)
+    );
+    let ten = load_on(gpu("NVIDIA GeForce RTX 3080", 10_240, (8, 6), 68), "[]").unwrap();
+    assert_eq!(
+        ten.config.live.diar.workspace_mb, 870,
+        "the copy fits on 10 GB"
+    );
     let rtx3050 = || gpu("NVIDIA GeForce RTX 3050", 6_144, (8, 6), 18);
     let err = load_on(rtx3050(), "[]").unwrap_err();
     assert!(err.contains("gpu.vram_budget_mb"), "{err}");

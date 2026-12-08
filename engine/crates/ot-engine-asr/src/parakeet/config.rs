@@ -120,6 +120,10 @@ pub struct ParakeetConfig {
     /// live control loop's share; at least 1, so batch is never starved, and at most
     /// `max_slices_in_flight`.
     pub live_open_slices_in_flight: u32,
+    /// The most 30 s windows of batch slices one encoder launch holds while a live session is
+    /// open (`scriptrs.live_open_launch_windows`): a live window waits for the launch on the
+    /// device, so a smaller launch is a shorter wait. No cap while no session is open.
+    pub live_open_launch_windows: u32,
     /// Slices each admission class may queue before a submission is refused with a retry hint
     /// (`batching.max_queue_size`).
     pub max_queue_size: u32,
@@ -142,6 +146,7 @@ impl ParakeetConfig {
             slices_in_flight_per_job: 2,
             max_slices_in_flight: 4,
             live_open_slices_in_flight: 1,
+            live_open_launch_windows: 1,
             max_queue_size: 256,
             weights_mb,
             backfill_min_share: 0.1,
@@ -177,6 +182,9 @@ impl ParakeetConfig {
                 "twice it (batch and live) must not exceed scriptrs.max_requests, or a slice \
                  could wait on a full scheduler",
             );
+        }
+        if self.live_open_launch_windows == 0 {
+            return bad("scriptrs.live_open_launch_windows", "must be at least 1");
         }
         if self.max_queue_size == 0 {
             return bad("batching.max_queue_size", "must be at least 1");

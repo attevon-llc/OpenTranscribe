@@ -328,8 +328,8 @@ impl LiveRedecodeConfig {
 pub struct LiveRedecodeWhisper {
     /// `local_agreement` (LocalAgreement-2, what two consecutive re-decodes agree on) or
     /// `align_att` (AlignAtt, Papi et al., Interspeech 2023: what the decoder's cross-attention
-    /// says it has heard, committed at once). LocalAgreement-2 until the T6 finalisation latency
-    /// measurement asks for AlignAtt.
+    /// says it has heard, committed at once). AlignAtt ships: the same WER as LocalAgreement-2
+    /// with words final about twice as soon (the measurement is in `defaults.toml`).
     pub commit_policy: LiveCommitPolicy,
     /// AlignAtt: a token whose attention falls this many frames of 20 ms or fewer before the end
     /// of the audio is not committed yet (the reference's `--frame_threshold`, 25).

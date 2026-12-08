@@ -1504,8 +1504,9 @@ export interface paths {
         put?: never;
         /**
          * Cancel Local Model Install
-         * @description Stop the install of one model at its next file chunk or step. Files already verified on
-         *     disk stay, so the next install resumes.
+         * @description Stop the install of one model at its next file chunk or step.
+         *
+         *     Files already verified on disk stay, so the next install resumes.
          */
         post: operations["cancel_local_model_install_api_admin_local_models_install_cancel_post"];
         delete?: never;

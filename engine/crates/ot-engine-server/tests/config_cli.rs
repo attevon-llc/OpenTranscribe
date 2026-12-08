@@ -89,12 +89,13 @@ fn the_measured_3080ti_profile_lists_nothing_pending_and_fits_its_budget() {
     let stdout = text(&out.stdout);
     assert!(!stdout.contains("pending"), "{stdout}");
     assert!(
-        stdout.contains("vram budget: 4813 of 11908 MB committed, 7980 MB with the lazy Whisper"),
+        stdout.contains("vram budget: 5716 of 11908 MB committed, 8883 MB with the lazy Whisper"),
         "{stdout}"
     );
 }
 
-/// GPUM's 6 GB card: the pinned models fit a 5860 MB budget, the lazy Whisper never does.
+/// GPUM's 6 GB card: the pinned models (with the live diarizer's own copy of speakrs) fit a
+/// 5860 MB budget, the lazy Whisper never does.
 #[test]
 fn check_rejects_a_budget_the_lazy_whisper_can_never_load_under() {
     let dir = tempfile::tempdir().unwrap();
@@ -109,12 +110,12 @@ fn check_rejects_a_budget_the_lazy_whisper_can_never_load_under() {
     assert_eq!(out.status.code(), Some(2), "{}", text(&out.stdout));
     let stderr = text(&out.stderr);
     assert!(stderr.contains("could never load"), "{stderr}");
-    assert!(stderr.contains("7980"), "{stderr}");
-    let fits = body.replace("vram_budget_mb = 5860", "vram_budget_mb = 7980");
+    assert!(stderr.contains("8883"), "{stderr}");
+    let fits = body.replace("vram_budget_mb = 5860", "vram_budget_mb = 8883");
     let out = engine(&[
         "config",
         "check",
-        write(&dir, "eight-gb.toml", &fits).to_str().unwrap(),
+        write(&dir, "fits.toml", &fits).to_str().unwrap(),
     ]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
 }

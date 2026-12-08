@@ -181,10 +181,10 @@ class TestASRConfigCRUD:
 
     @pytest.mark.parametrize(
         ("model", "code"),
-        [("crisperwhisper", "local_model_not_served"), ("someone/else-ct2", "unknown_local_model")],
+        [("large-v1", "local_model_not_served"), ("someone/else-ct2", "unknown_local_model")],
     )
     def test_create_local_config_refuses_a_model_the_engine_cannot_run(
-        self, client, user_token_headers, model, code
+        self, client, user_token_headers, unserved_model, model, code
     ):
         resp = _create_config(client, user_token_headers, name=f"Local {model}", model_name=model)
         assert resp.status_code == 400
@@ -822,11 +822,10 @@ class TestASRModelCapabilities:
         assert caps["supports_translation"] is False
 
     def test_crisperwhisper_ct2_in_local_catalog(self):
-        """The local catalog lists only the loadable CTranslate2 CrisperWhisper build.
+        """The local catalog lists CrisperWhisper once, under the id older installs stored.
 
-        The PyTorch checkpoint nyrahealth/CrisperWhisper is intentionally excluded —
-        faster-whisper's WhisperModel cannot load a transformers safetensors repo, so a
-        catalog entry for it would crash on load.
+        The authors' repository name (nyrahealth/CrisperWhisper) is an alias of that id, not a
+        second catalog entry.
         """
         catalog = ASR_PROVIDER_CATALOG
         local_model_ids = {m["id"] for m in catalog["local"]["models"]}
@@ -834,7 +833,7 @@ class TestASRModelCapabilities:
         assert "nyrahealth/CrisperWhisper" not in local_model_ids
 
     def test_crisperwhisper_ct2_in_valid_whisper_models(self):
-        """Only the loadable CT2 CrisperWhisper id is whitelisted for reprocessing."""
+        """Only CrisperWhisper's catalog id is whitelisted for reprocessing."""
         assert "nyrahealth/faster_CrisperWhisper" in VALID_LOCAL_ASR_MODELS
         assert "nyrahealth/CrisperWhisper" not in VALID_LOCAL_ASR_MODELS
 
@@ -962,11 +961,9 @@ class TestAdminLocalModelControl:
         )
         assert count == 1
 
-    @pytest.mark.parametrize(
-        "name", ["crisperwhisper", "faster_crisperwhisper", "nyrahealth/CrisperWhisper"]
-    )
+    @pytest.mark.parametrize("name", ["large-v1", "whisper-large-v1"])
     def test_set_local_model_refuses_a_model_the_engine_does_not_serve(
-        self, client, super_admin_token_headers, db_session, name
+        self, client, super_admin_token_headers, db_session, unserved_model, name
     ):
         """Downloaded or not, a model the engine cannot run is never made the default."""
         from app.models.system_settings import SystemSettings
@@ -1000,14 +997,12 @@ class TestAdminLocalModelControl:
         assert resp.status_code == 400
 
     def test_get_active_model_reads_an_unserved_stored_model_as_the_default(
-        self, client, super_admin_token_headers, db_session
+        self, client, super_admin_token_headers, db_session, unserved_model
     ):
         """A stored model the engine does not serve reads as the default, and says so."""
         from app.services import system_settings_service
 
-        system_settings_service.set_setting(
-            db_session, "asr.local_model", "nyrahealth/faster_CrisperWhisper"
-        )
+        system_settings_service.set_setting(db_session, "asr.local_model", unserved_model)
         resp = client.get(
             "/api/asr-settings/local-model/active",
             headers=super_admin_token_headers,
@@ -1017,7 +1012,7 @@ class TestAdminLocalModelControl:
         assert data["active_model"] == "large-v3-turbo"
         assert data["source"] == "database"
         assert data["model_replacement"] == {
-            "replaced_model": "nyrahealth/faster_CrisperWhisper",
+            "replaced_model": unserved_model,
             "source": "configuration",
         }
         assert data["model_info"]["display_name"] == "Large V3 Turbo"
@@ -1076,9 +1071,12 @@ class TestTranscriptionConfigResolvesModel:
         assert isinstance(result, str)
         assert len(result) > 0
 
-    def test_admin_set_model_reflected_in_get(self, client, super_admin_token_headers):
+    def test_admin_set_model_reflected_in_get(
+        self, client, super_admin_token_headers, engine_serves
+    ):
         """Full round-trip: admin sets model, GET endpoint returns it."""
         # This test exercises the full DB path (set + get both use API sessions)
+        engine_serves.add("whisper-large-v3-turbo")
         set_resp = client.post(
             "/api/asr-settings/local-model/set",
             json={"model_name": "large-v3-turbo"},

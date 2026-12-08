@@ -10,9 +10,10 @@
 //! as `provisional` in `gpu.class_sources`, as a profile marks `live.capacity_source`. They still
 //! serve, but they are derivations: a measurement on the card or model replaces them.
 //!
-//! A key the operator file or the environment sets is the operator's value, not the derivation:
-//! it leaves the `provisional` list and is reported under `operator`, with the layer that set it,
-//! as `config check` names it.
+//! A key the operator file or the environment sets is the operator's value, not the profile's:
+//! a derived one leaves the `provisional` list, and every one, derived, measured or a key no
+//! profile sets, is reported under `profile_values.operator` with the layer that set it, as
+//! `config check` names it.
 
 use std::collections::BTreeMap;
 
@@ -123,8 +124,49 @@ pub fn announce(settings: &Settings, health: &mut Map<String, Value>) {
     report(&settings.config, &settings.operator_values, health);
 }
 
+/// Every key the profile's own text sets, dotted.
+fn profile_keys(profile: &str) -> Vec<String> {
+    fn walk(table: &toml::Table, prefix: &str, out: &mut Vec<String>) {
+        for (key, value) in table {
+            let path = if prefix.is_empty() {
+                key.clone()
+            } else {
+                format!("{prefix}.{key}")
+            };
+            match value.as_table() {
+                Some(child) => walk(child, &path, out),
+                None => out.push(path),
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(table) = profile_text(profile).and_then(|t| t.parse::<toml::Table>().ok()) {
+        walk(&table, "", &mut out);
+    }
+    out
+}
+
+/// `profile_values.values`: `provisional` while a derived value is in force, `operator` when an
+/// operator layer replaces a value the profile sets (measured or derived), `measured` otherwise.
+fn profile_verdict(
+    profile: &Derived<'_>,
+    name: &str,
+    operator_values: &BTreeMap<String, String>,
+) -> &'static str {
+    let replaced = || {
+        profile_keys(name)
+            .iter()
+            .any(|key| operator_values.contains_key(key))
+    };
+    match profile.values() {
+        "measured" if replaced() => "operator",
+        verdict => verdict,
+    }
+}
+
 /// Logs the WARNs and adds to the `/healthz` fields `health` the `profile_values` object (always)
-/// and the `classes` object (only when a class is applied).
+/// and the `classes` object (only when a class is applied). `profile_values.operator` names every
+/// key an operator layer sets, with the layer.
 pub fn report(
     config: &EngineConfig,
     operator_values: &BTreeMap<String, String>,
@@ -137,9 +179,9 @@ pub fn report(
     health.insert(
         "profile_values".to_owned(),
         json!({
-            "values": profile.values(),
+            "values": profile_verdict(&profile, &config.gpu.profile, operator_values),
             "provisional": profile.provisional,
-            "operator": profile.operator,
+            "operator": operator_values,
         }),
     );
     if config.gpu.classes.is_empty() {
@@ -239,6 +281,53 @@ mod tests {
         assert_eq!(h["profile_values"]["values"], "operator");
         assert_eq!(h["profile_values"]["provisional"], json!([]));
         assert!(warnings(&l.config, &all).is_empty());
+    }
+
+    /// Every key an operator layer sets is reported with its layer, on any profile: the sweep
+    /// file replaces 20 and more of the measured 3080 Ti profile's values, and `/healthz` names
+    /// each of them instead of an empty `operator` and `values = measured`.
+    #[test]
+    fn every_key_the_operator_sets_is_reported_on_a_measured_profile() {
+        let sweep = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../config/operator.sweep.toml");
+        let text = std::fs::read_to_string(sweep).unwrap();
+        let l = loaded("rtx3080ti-12g", "[]", Some(&text));
+        let h = health_with(&l.config, &l.operator_values);
+        let values = &h["profile_values"];
+        let operator = values["operator"].as_object().unwrap();
+        let from_file = operator
+            .values()
+            .filter(|layer| layer.as_str().unwrap().starts_with("operator file "))
+            .count();
+        assert!(from_file >= 20, "{values}");
+        for key in [
+            "gpu.vram_budget_mb",
+            "gpu.headroom_mb",
+            "models.parakeet-tdt-0_6b-v3.batching.max_batch",
+            "models.speakrs-community1.vram.workspace_mb",
+        ] {
+            let layer = operator[key].as_str().unwrap_or_default();
+            assert!(layer.starts_with("operator file "), "{key}: {values}");
+        }
+        assert_eq!(operator["gpu.profile"], "environment", "{values}");
+        assert_eq!(values["values"], "operator", "{values}");
+        assert_eq!(values["provisional"], json!([]));
+    }
+
+    /// An operator key the profile does not set leaves the profile's values measured, and is
+    /// still reported.
+    #[test]
+    fn an_operator_key_outside_the_profile_is_reported_and_the_profile_stays_measured() {
+        let l = loaded(
+            "rtx3080ti-12g",
+            "[]",
+            Some("[live]\nallowed_origins = [\"https://example.org\"]\n"),
+        );
+        let h = health_with(&l.config, &l.operator_values);
+        let values = &h["profile_values"];
+        let layer = values["operator"]["live.allowed_origins"].as_str().unwrap();
+        assert!(layer.starts_with("operator file "), "{values}");
+        assert_eq!(values["values"], "measured", "{values}");
     }
 
     #[test]

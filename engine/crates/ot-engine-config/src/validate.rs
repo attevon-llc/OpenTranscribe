@@ -8,7 +8,7 @@ use crate::profile::GpuFacts;
 use crate::resolvable::Resolvable;
 use crate::schema::{
     AsrRuntime, BatchingConfig, CpuBudgetConfig, DecodeConfig, EngineConfig, EngineRole, LidConfig,
-    NativeDevice, NativeWeights, ParakeetModelConfig, Residency, TextRole,
+    NativeDevice, NativeWeights, ParakeetModelConfig, Residency, SpeakrsMode, TextRole,
 };
 
 mod live;
@@ -331,6 +331,7 @@ fn parakeet(k: &mut Checker<'_>, id: &str, m: &ParakeetModelConfig) {
         ("feature_workers", s.feature_workers),
         ("max_requests", s.max_requests),
         ("cache_budget_mb", s.cache_budget_mb),
+        ("live_open_launch_windows", s.live_open_launch_windows),
     ] {
         k.at_least_one(&format!("{p}.scriptrs.{key}"), v.into());
     }
@@ -744,6 +745,7 @@ fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> Budg
         g.headroom_mb.value().copied(),
         g.reserved_external_mb.value().copied(),
         Some(g.pcm_arena_mb),
+        live_diar_copy(c, diarization),
     ];
     let committed_mb = terms.into_iter().chain(pinned).sum::<Option<u64>>();
     if let (Some(budget), Some(committed)) = (budget_mb, committed_mb)
@@ -769,6 +771,18 @@ fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> Budg
         committed_mb,
         lazy_asr_mb,
     }
+}
+
+/// The lease of the live diarizer's own copy of the speakrs models, pinned at start: their weights
+/// plus `live.diar.workspace_mb`. Nothing is loaded (`Some(0)`) when the copy is off, speakrs runs
+/// on the CPU, or this process does not serve diarization.
+fn live_diar_copy(c: &EngineConfig, diarization: bool) -> Option<u64> {
+    let m = &c.models.speakrs_community1;
+    let workspace = u64::from(c.live.diar.workspace_mb);
+    if !diarization || workspace == 0 || m.mode == SpeakrsMode::Cpu {
+        return Some(0);
+    }
+    m.vram.weights_mb.value().map(|w| w + workspace)
 }
 
 /// The lazy native Whisper's lease on the card: it is not in the sum of what starts pinned, but

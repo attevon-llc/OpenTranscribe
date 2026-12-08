@@ -1,12 +1,14 @@
 //! Export a Hugging Face Whisper snapshot to the runtime's layout and manifest.
 //!
 //! [`export_whisper`] is the one exporter: `ot-whisper-bench export-whisper` calls it, and the engine
-//! calls it at provisioning. It reads `config.json`, `generation_config.json`, `tokenizer.json`
-//! and the safetensors weights (one file or an index of shards), applies the layout of
-//! [`crate::layout`], rounds to the requested type (`half::f16::from_f32`, round to nearest
-//! even; an INT8 export quantizes [`crate::layout::int8_products`] per row by
-//! [`crate::quant`] and stores each scale beside its weight), and writes `weights.safetensors`
-//! and `manifest.json` with a sha256 per tensor. The same snapshot gives the same bytes.
+//! calls it at provisioning. It reads `config.json`, `generation_config.json`, the tokenizer
+//! (`tokenizer.json`, or the slow tokenizer's files of a fine-tune that ships no
+//! `tokenizer.json`: [`tokenizer`]) and the safetensors weights (one file or an index of
+//! shards), applies the layout of [`crate::layout`], rounds to the requested type
+//! (`half::f16::from_f32`, round to nearest even; an INT8 export quantizes
+//! [`crate::layout::int8_products`] per row by [`crate::quant`] and stores each scale beside its
+//! weight), and writes `weights.safetensors`, `manifest.json` with a sha256 per tensor, and
+//! [`TOKENIZER_FILE`]. The same snapshot gives the same bytes.
 //!
 //! [`snapshot`] holds the parts every snapshot exporter of the workspace shares (`ot-encoder`
 //! exports through them too).
@@ -14,6 +16,7 @@
 mod convert;
 mod hf;
 pub mod snapshot;
+pub mod tokenizer;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,6 +27,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub use snapshot::{SnapshotError, provenance, snapshot_source};
+pub use tokenizer::TOKENIZER_FILE;
 
 use crate::manifest::{
     MANIFEST_FILE, MANIFEST_FORMAT, Manifest, ManifestError, MelSpec, TensorEntry, WEIGHTS_FILE,
@@ -110,6 +114,7 @@ pub fn export_whisper(
         snapshot::read_json(&model_dir.join("generation_config.json"))?;
     let dims = config.dims()?;
     let alignment_heads = hf::alignment_heads(&generation, &dims);
+    let tokenizer = tokenizer::snapshot_tokenizer(model_dir)?;
     let source = provenance(model_dir, options)?;
     let weights = snapshot::HfWeights::open(model_dir, &["model.", ""], "encoder.conv1.weight")?;
     let tensors = convert::convert(&dims, &weights)?;
@@ -146,7 +151,7 @@ pub fn export_whisper(
         format: MANIFEST_FORMAT.into(),
         dims,
         alignment_heads,
-        tokens: hf::token_ids(model_dir, &generation)?,
+        tokens: hf::token_ids(&tokenizer.added, &generation)?,
         languages: hf::languages(&generation),
         suppress_tokens: generation.suppress_tokens.clone(),
         begin_suppress_tokens: generation.begin_suppress_tokens.clone(),
@@ -181,6 +186,11 @@ pub fn export_whisper(
     let manifest_path = out_dir.join(MANIFEST_FILE);
     std::fs::write(&manifest_path, json).map_err(|source| ExportError::Io {
         path: manifest_path,
+        source,
+    })?;
+    let tokenizer_path = out_dir.join(TOKENIZER_FILE);
+    std::fs::write(&tokenizer_path, &tokenizer.json).map_err(|source| ExportError::Io {
+        path: tokenizer_path,
         source,
     })?;
     Ok(manifest)

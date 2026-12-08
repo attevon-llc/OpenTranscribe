@@ -89,6 +89,11 @@ PARAKEET_V3_LANGUAGES: tuple[str, ...] = (
 PARAKEET_TIMING_OFFSET_MS = -40
 
 _MIT_URL = "https://huggingface.co/openai/whisper-{}"
+
+# The sha256 of CrisperWhisper's model card (README.md at the revision its manifest set pins),
+# the licence version an acceptance names (engine/models/manifest.toml,
+# [sets.whisper-crisperwhisper-native.acceptance]).
+CRISPERWHISPER_LICENCE_SHA256 = "494d65eede5833ef8b14d0fb7cdda8048bfa120d45770b6c80e35e1af7fbc61f"
 _PARAKEET_URL = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-{}"
 
 
@@ -203,6 +208,9 @@ def _whisper(
 ) -> LocalAsrModel:
     """Build a Whisper entry; CrisperWhisper alone overrides the licence and normaliser.
 
+    CrisperWhisper's licence (CC-BY-NC-4.0) is accepted before its download: its card is the
+    licence file the manifest set pins (:data:`CRISPERWHISPER_LICENCE_SHA256`).
+
     A ``native_source`` gives the row the engine's ``native`` runtime, which exports its weights
     from that Hugging Face checkpoint; the engine serves exactly those Whisper models
     (``engine_served``). A row without one has no runtime.
@@ -228,10 +236,11 @@ def _whisper(
         revision=revision,
         licence_id="CC-BY-NC-4.0" if crisper else "MIT",
         commercial_use=not crisper,
-        acceptance_required=False,
+        acceptance_required=crisper,
+        licence_sha256=CRISPERWHISPER_LICENCE_SHA256 if crisper else "",
         licence_url=licence_url
         or (
-            "https://huggingface.co/nyrahealth/CrisperWhisper"
+            "https://huggingface.co/nyralabs/CrisperWhisper"
             if crisper
             else _MIT_URL.format(repo_id.rsplit("whisper-", 1)[-1])
         ),
@@ -548,10 +557,10 @@ _STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         recommended_for=("multilingual",),
     ),
     *whisper_rows(WHISPER_OFFERED),
-    # CrisperWhisper is not served: CC-BY-NC-4.0 (non-commercial), its repository has no
-    # tokenizer.json for the engine's exporter and a vocabulary of its own, and its verbatim word
-    # timing needs a normaliser the engine does not implement. The row keeps its licence facts and
-    # resolves the names older installs stored; it has no runtime. It is a large-v3-sized model.
+    # CrisperWhisper, a large-v3 fine-tune for verbatim text and word timing, served natively
+    # from its authors' checkpoint (now nyralabs/CrisperWhisper). CC-BY-NC-4.0 (non-commercial):
+    # restricted, so only the self-hosted profile offers it, and its licence is accepted before
+    # the download. The id and CTranslate2 snapshot stay the ones older installs stored.
     _whisper(
         "nyrahealth/faster_CrisperWhisper",
         "nyrahealth/faster_CrisperWhisper",
@@ -562,6 +571,7 @@ _STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         False,
         "6a042898d09e64133d76ef09b8bb25440debaa17",
         "restricted",
+        native_source=("nyralabs/CrisperWhisper", "5a513ffabb3429bb61da3521c4e24fbd33ec3e7c"),
     ),
     _parakeet(
         "v3",

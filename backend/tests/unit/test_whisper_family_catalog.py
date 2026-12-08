@@ -2,8 +2,8 @@
 
 Every model faster-whisper 1.2.1 names (``faster_whisper.utils._MODELS``) has a catalog row whose
 checkpoint is a pinned manifest set the engine's exporter converts, and is offered while its id
-is in ``WHISPER_OFFERED``. CrisperWhisper alone is not served (non-commercial licence, no
-``tokenizer.json``, a word timing of its own) and has no runtime.
+is in ``WHISPER_OFFERED``. CrisperWhisper is served the same way from its authors' checkpoint, a
+non-commercial model whose licence is accepted before its set is pulled.
 """
 
 from __future__ import annotations
@@ -64,12 +64,29 @@ def test_no_row_names_a_runtime_the_engine_does_not_have():
     assert runtimes == {"native", "scriptrs"}
 
 
-def test_crisperwhisper_is_listed_for_its_licence_but_not_served():
+def test_crisperwhisper_is_served_natively_to_self_hosted_deployments_only():
     row = catalog.get("nyrahealth/faster_CrisperWhisper")
     assert row is not None
-    assert row.runtimes == () and not row.engine_served and row.native_source is None
-    assert not row.commercial_use
-    assert row.id not in {m.id for m in catalog.offered_models("self_hosted")}
+    assert row.runtimes == ("native",) and row.engine_served
+    assert row.native_source == (
+        "nyralabs/CrisperWhisper",
+        "5a513ffabb3429bb61da3521c4e24fbd33ec3e7c",
+    )
+    assert not row.commercial_use and row.tier == "restricted"
+    assert row.acceptance_required and row.licence_sha256 == catalog.CRISPERWHISPER_LICENCE_SHA256
+    assert row.id in {m.id for m in catalog.offered_models("self_hosted")}
+    assert row.id not in {m.id for m in catalog.offered_models("hosted")}
+
+
+def test_crisperwhispers_set_carries_its_licence_acceptance():
+    section = _manifest()["sets"]["whisper-crisperwhisper-native"]
+    assert section["license"] == "CC-BY-NC-4.0"
+    assert section["acceptance"]["file"] == "README.md"
+    pinned = {f["name"]: f["sha256"] for f in section["files"]}
+    assert pinned["README.md"] == catalog.CRISPERWHISPER_LICENCE_SHA256
+    # No tokenizer.json upstream: the exporter builds it from the slow tokenizer's files.
+    assert "tokenizer.json" not in pinned
+    assert {"vocab.json", "merges.txt", "tokenizer_config.json"} <= set(pinned)
 
 
 def test_switching_a_model_off_removes_its_runtime_and_nothing_else():
@@ -134,7 +151,7 @@ def test_the_descriptors_give_every_offered_whisper_model_the_native_runtime(gen
     by_id = {m["catalog_id"]: m for m in doc["models"]}
     for model_id in catalog.WHISPER_OFFERED:
         assert by_id[model_id]["runtimes"] == ["native"], model_id
-    assert by_id["nyrahealth/faster_CrisperWhisper"]["runtimes"] == []
+    assert by_id["nyrahealth/faster_CrisperWhisper"]["runtimes"] == ["native"]
     staged = {name for name, s in _manifest()["sets"].items() if s.get("optional")}
     assert {f"whisper-{m}-native" for m in catalog.WHISPER_OFFERED} <= staged
 

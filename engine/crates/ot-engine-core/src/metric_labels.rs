@@ -120,6 +120,8 @@ label_enum!(
         WhisperDistilMediumEn => "whisper-distil-medium.en",
         /// Native Whisper distil-small.en.
         WhisperDistilSmallEn => "whisper-distil-small.en",
+        /// Native CrisperWhisper (a large-v3 fine-tune for verbatim text and word timing).
+        WhisperCrisperwhisper => "whisper-crisperwhisper",
         /// Parakeet TDT 0.6B v3 on scriptrs (25 European languages).
         ParakeetTdt06bV3 => "parakeet-tdt-0_6b-v3",
         /// Parakeet TDT 0.6B v2 on scriptrs (English).

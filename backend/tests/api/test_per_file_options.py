@@ -315,7 +315,7 @@ def test_complete_with_disable_diarization_dispatches_it(
 # ---------------------------------------------------------------------------
 
 
-def test_reprocess_rejects_a_catalog_model_that_is_not_downloaded(
+def test_reprocess_rejects_a_catalog_model_the_engine_does_not_serve(
     client, user_token_headers, normal_user, db_session, dispatch_calls, downloaded_models
 ):
     media_file = _make_file(db_session, normal_user)
@@ -325,7 +325,7 @@ def test_reprocess_rejects_a_catalog_model_that_is_not_downloaded(
         json={"whisper_model": "large-v2"},
     )
     assert response.status_code == status.HTTP_409_CONFLICT, response.text
-    assert response.json()["detail"]["code"] == "local_model_not_downloaded"
+    assert response.json()["detail"]["code"] == "local_model_not_installed"
     assert dispatch_calls == []
 
 
@@ -357,7 +357,7 @@ def test_prepare_and_complete_reject_an_unservable_model(
         },
     )
     assert response.status_code == status.HTTP_409_CONFLICT, response.text
-    assert response.json()["detail"]["code"] == "local_model_not_downloaded"
+    assert response.json()["detail"]["code"] == "local_model_not_installed"
 
     file_id = _prepare(client, user_token_headers)
     response = client.post(
@@ -366,5 +366,5 @@ def test_prepare_and_complete_reject_an_unservable_model(
         json={"file_id": file_id, "whisper_model": "medium"},
     )
     assert response.status_code == status.HTTP_409_CONFLICT, response.text
-    assert response.json()["detail"]["code"] == "local_model_not_downloaded"
+    assert response.json()["detail"]["code"] == "local_model_not_installed"
     assert dispatch_calls == []

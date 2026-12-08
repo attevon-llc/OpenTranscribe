@@ -53,8 +53,9 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   `AdminService.InstallModelSet` on the model's manifest set, `<engine id>-native` for a Whisper
   model, the engine id otherwise; the engine pulls with sha256, converts, exports and verifies).
   `/local-model/set` accepts only a catalog **Whisper** id (or an alias such as `crisperwhisper`)
-  the engine serves now: 400 `unknown_local_model` / 400 `local_model_not_pinnable`
-  (Parakeet is served by the engine, not the Python worker) / 409 `local_model_not_installed`.
+  the engine serves now and whose licence, where the manifest pins one (D15, CrisperWhisper), is
+  accepted: 400 `unknown_local_model` / 400 `local_model_not_pinnable` (Parakeet is served by the
+  engine, not the Python worker) / 409 `local_model_not_installed`.
   A stored or env model name is read through `local_asr_catalog.served_model_id` (default model,
   per-file replay in `requested_options`, the engine job in `engine_task._job_inputs`, the
   `/local-model/active` card): an alias becomes its catalog id, and anything the engine does not

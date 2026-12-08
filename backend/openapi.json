@@ -33987,7 +33987,7 @@
     },
     "/api/admin/local-models/install/cancel": {
       "post": {
-        "description": "Stop the install of one model at its next file chunk or step. Files already verified on\ndisk stay, so the next install resumes.",
+        "description": "Stop the install of one model at its next file chunk or step.\n\nFiles already verified on disk stay, so the next install resumes.",
         "operationId": "cancel_local_model_install_api_admin_local_models_install_cancel_post",
         "requestBody": {
           "content": {

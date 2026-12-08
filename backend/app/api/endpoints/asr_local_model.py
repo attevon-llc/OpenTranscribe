@@ -122,12 +122,10 @@ def set_active_local_model(
     if not requested:
         raise HTTPException(status_code=400, detail="model_name is required")
 
-    # Only catalog models can be selected (#1246). Aliases such as `crisperwhisper` and the
-    # PyTorch checkpoint `nyrahealth/CrisperWhisper` (no CT2 model.bin, so faster-whisper cannot
-    # load it) resolve to their loadable catalog entry; any other name, including an arbitrary
-    # `org/repo`, is refused.
-    model_id = local_asr_catalog.canonical_id(requested)
-    entry = local_asr_catalog.get(model_id) if model_id else None
+    # Only catalog models can be selected (#1246). Aliases such as `crisperwhisper`, the authors'
+    # repository name `nyrahealth/CrisperWhisper` and an engine id (`whisper-large-v1`) resolve
+    # to their catalog entry; any other name, including an arbitrary `org/repo`, is refused.
+    entry = local_asr_catalog.find(requested)
     if entry is None:
         raise HTTPException(
             status_code=400,

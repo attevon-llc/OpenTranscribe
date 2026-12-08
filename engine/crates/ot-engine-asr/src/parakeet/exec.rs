@@ -13,15 +13,19 @@
 //!    workspace for the unit;
 //! 3. read the slice's range from the spool into its own `Arc<[f32]>` and submit it to
 //!    scriptrs' scheduler, which batches its 30 s windows with every other slice's. scriptrs
-//!    serves requests oldest first, so a live window is submitted urgent (patch U17): it waits
-//!    for the encoder batch on the device, not for the windows of a batch slice queued before
-//!    it, and no batch window starts while it decodes;
+//!    serves requests oldest first, so a live window is submitted urgent (patch U18): it waits
+//!    for the encoder launch on the device, not for the windows of a batch slice queued before
+//!    it, and no batch window starts while it decodes. That launch cannot be interrupted, so
+//!    while a live session is open every submission first caps batch launches at
+//!    `live_open_launch_windows` windows ([`LaunchCap`], patch U20), and the first one after the
+//!    session closes lifts the cap;
 //! 4. hand the pending result to a waiter, which blocks in `PendingTranscription::wait`,
 //!    builds the words, applies the calibration once and sends the window result.
 //!
 //! A cancelled job's queued slices are dropped before step 2; one already on the device finishes
 //! and its result is discarded (the latency of a cancel is that batch).
 
+use std::num::NonZeroU32;
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
@@ -217,6 +221,31 @@ impl Drop for Permit {
     }
 }
 
+/// The cap on batch encoder launches: `live_open_launch_windows` while a live session is open,
+/// none otherwise (module docs, step 3).
+#[derive(Debug)]
+pub struct LaunchCap {
+    gate: Arc<Gate>,
+    windows: NonZeroU32,
+}
+
+impl LaunchCap {
+    /// `windows` per batch launch while `gate` is open; zero is read as one.
+    #[must_use]
+    pub fn new(windows: u32, gate: Arc<Gate>) -> Self {
+        Self {
+            gate,
+            windows: NonZeroU32::new(windows).unwrap_or(NonZeroU32::MIN),
+        }
+    }
+
+    /// The cap in force now.
+    #[must_use]
+    pub fn now(&self) -> Option<NonZeroU32> {
+        self.gate.live_open().then_some(self.windows)
+    }
+}
+
 /// A slice on the device, waiting for its tokens.
 pub struct Dispatched {
     pending: Box<dyn PendingSlice>,
@@ -286,6 +315,8 @@ pub struct Executor {
     pub feed: Arc<Feed>,
     /// The in-flight bounds.
     pub slots: Arc<Slots>,
+    /// The cap on batch launches, set before every submission.
+    pub launch_cap: LaunchCap,
     /// To the waiter threads; bounded by the number of slots.
     pub waiters: SyncSender<Dispatched>,
 }
@@ -346,6 +377,7 @@ impl Executor {
         let audio = read_slice(slice, span)?;
         // A live window jumps the batch slices already in scriptrs (step 3 of the module docs).
         let urgent = slice.job.class == Class::Live;
+        let cap = self.launch_cap.now();
         let pending = self
             .registry
             .run_unit(&handle, 1, |model, _workspace| {
@@ -353,6 +385,8 @@ impl Executor {
                     .as_any()
                     .downcast_ref::<LoadedParakeet>()
                     .ok_or_else(|| UnitError::Failed("the model is not a Parakeet".to_owned()))?;
+                // set on every submission: a reloaded model starts with no cap
+                loaded.scheduler.cap_batch_launch(cap);
                 loaded
                     .scheduler
                     .submit(Arc::clone(&audio), urgent)

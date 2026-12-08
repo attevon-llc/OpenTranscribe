@@ -39,18 +39,6 @@ def audit_events(monkeypatch):
     return captured
 
 
-@pytest.fixture
-def crisper_served(monkeypatch):
-    """CrisperWhisper as if the engine served it: the catalog's one non-commercial model stands
-    in for any restricted model the engine may serve, so the licence flow is exercised."""
-    models = tuple(
-        dataclasses.replace(m, engine_served=True, runtimes=("native",)) if m.id == CRISPER else m
-        for m in catalog.LOCAL_ASR_MODELS
-    )
-    monkeypatch.setattr(catalog, "LOCAL_ASR_MODELS", models)
-    monkeypatch.setattr(catalog, "_BY_ID", {m.id: m for m in models})
-
-
 @pytest.fixture(autouse=True)
 def _active_model_and_no_live_engine(monkeypatch):
     monkeypatch.setattr(local_models, "_active_model", lambda: "base")
@@ -310,10 +298,75 @@ class TestStreamingModelLicences:
         assert (row["licence_accepted"], row["installed"]) == (True, True)
 
 
-@pytest.mark.usefixtures("crisper_served")
-class TestRestrictedInstall:
-    """A non-commercial model installs only after its licence id is echoed back (D4)."""
+class TestCatalogProfile:
+    """The deployment profile decides which models exist for the library (D4)."""
 
+    @pytest.fixture
+    def hosted(self, monkeypatch):
+        from app.services.local_models import catalog_profile
+
+        monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "hosted")
+
+    def test_the_hosted_list_leaves_out_a_non_commercial_model(
+        self, client, super_admin_token_headers, model_engine, hosted
+    ):
+        body = client.get(URL, headers=super_admin_token_headers).json()
+
+        assert body["profile"] == "hosted"
+        assert CRISPER not in {m["id"] for m in body["models"]}
+
+    def test_the_self_hosted_list_shows_it_as_restricted(
+        self, client, super_admin_token_headers, model_engine
+    ):
+        body = client.get(URL, headers=super_admin_token_headers).json()
+        crisper = next(m for m in body["models"] if m["id"] == CRISPER)
+
+        assert body["profile"] == "self_hosted"
+        assert (crisper["restricted"], crisper["commercial_use"]) == (True, False)
+
+    def test_a_hosted_install_of_it_is_a_403_and_asks_the_engine_nothing(
+        self, client, super_admin_token_headers, model_engine, hosted
+    ):
+        r = _post(
+            client, super_admin_token_headers, CRISPER, acknowledged_licence_id="CC-BY-NC-4.0"
+        )
+        assert r.status_code == 403
+        assert r.json()["detail"]["code"] == "model_not_offered_in_profile"
+        assert model_engine.installs == []
+
+    def test_a_hosted_activation_of_it_is_a_403(
+        self, client, super_admin_token_headers, model_engine, hosted
+    ):
+        r = client.post(
+            "/api/asr-settings/local-model/set",
+            json={"model_name": CRISPER},
+            headers=super_admin_token_headers,
+        )
+        assert r.status_code == 403
+        assert r.json()["detail"]["code"] == "model_not_offered_in_profile"
+
+
+class TestRestrictedInstall:
+    """CrisperWhisper (non-commercial, licence pinned by the manifest) installs only after its
+    licence is accepted and its licence id is echoed back (D4, D15), as its own engine set."""
+
+    @pytest.fixture
+    def accepted(self, monkeypatch):
+        from app.services.local_models import licence_acceptance
+
+        monkeypatch.setattr(licence_acceptance, "is_accepted", lambda _db, _entry: True)
+
+    def test_its_licence_must_be_accepted_first(
+        self, client, super_admin_token_headers, model_engine
+    ):
+        r = _post(
+            client, super_admin_token_headers, CRISPER, acknowledged_licence_id="CC-BY-NC-4.0"
+        )
+        assert r.status_code == 409
+        assert r.json()["detail"]["code"] == "licence_not_accepted"
+        assert model_engine.installs == []
+
+    @pytest.mark.usefixtures("accepted")
     def test_without_the_acknowledgement_nothing_starts(
         self, client, super_admin_token_headers, model_engine
     ):
@@ -322,25 +375,13 @@ class TestRestrictedInstall:
         assert r.json()["detail"]["code"] == "licence_not_acknowledged"
         assert model_engine.installs == []
 
-    def test_the_matching_licence_id_starts_the_install_and_is_audited(
+    @pytest.mark.usefixtures("accepted")
+    def test_the_matching_licence_id_installs_its_native_set_and_is_audited(
         self, client, super_admin_token_headers, model_engine, audit_events
     ):
         r = _post(
             client, super_admin_token_headers, CRISPER, acknowledged_licence_id="CC-BY-NC-4.0"
         )
         assert r.status_code == 202
-        assert model_engine.installs == ["whisper-crisperwhisper"]
+        assert model_engine.installs == ["whisper-crisperwhisper-native"]
         assert audit_events[-1]["details"]["licence_acknowledged"] == "CC-BY-NC-4.0"
-
-    def test_a_hosted_install_of_it_is_a_403(
-        self, client, super_admin_token_headers, model_engine, monkeypatch
-    ):
-        from app.services.local_models import catalog_profile
-
-        monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "hosted")
-        r = _post(
-            client, super_admin_token_headers, CRISPER, acknowledged_licence_id="CC-BY-NC-4.0"
-        )
-        assert r.status_code == 403
-        assert r.json()["detail"]["code"] == "model_not_offered_in_profile"
-        assert model_engine.installs == []

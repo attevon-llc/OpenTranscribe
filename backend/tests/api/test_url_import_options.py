@@ -82,7 +82,7 @@ def test_nothing_entered_records_nothing(client, user_token_headers, db_session,
 @pytest.mark.parametrize(
     ("model", "expected_status", "code"),
     [
-        ("medium", status.HTTP_409_CONFLICT, "local_model_not_downloaded"),
+        ("medium", status.HTTP_409_CONFLICT, "local_model_not_installed"),
         ("not-a-model", status.HTTP_400_BAD_REQUEST, "unknown_local_model"),
     ],
     ids=["not-downloaded-model", "unknown-model"],

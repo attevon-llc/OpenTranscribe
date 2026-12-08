@@ -37,6 +37,10 @@ serde_json.workspace = true
 sha2.workspace = true
 strsim.workspace = true
 thiserror.workspace = true
+# The export's tokenizer.json: loaded back to check the one built from a fine-tune's slow
+# tokenizer files (src/export/tokenizer.rs). Docs:
+# https://docs.rs/tokenizers/0.23.2/tokenizers/tokenizer/struct.Tokenizer.html
+tokenizers.workspace = true
 toml.workspace = true
 
 ot-whisper-ptx-sm75 = { workspace = true, optional = true }

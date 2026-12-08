@@ -106,6 +106,7 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
                         tag,
                         result,
                         alignment: None,
+                        capture: None,
                     },
                     last,
                 );
@@ -125,6 +126,7 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
                     tag,
                     result: done.result,
                     alignment: done.alignment,
+                    capture: done.capture,
                 },
                 last,
             );

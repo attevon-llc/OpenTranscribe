@@ -383,6 +383,7 @@ fn answer(
         language: None,
         mean_token_confidence: 0.9,
         stats: crate::types::WindowStats::default(),
+        alignatt: None,
     })
 }
 

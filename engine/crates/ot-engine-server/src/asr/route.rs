@@ -112,6 +112,8 @@ pub(super) fn ask(req: &pb::AsrOptions) -> Result<Ask, EngineError> {
             .repetition_penalty
             .map_or(defaults.repetition_penalty, |p| p as f32),
         word_timestamps: req.word_timestamps,
+        // Live sessions only: a batch request is never decoded under a streaming policy.
+        alignatt: None,
     };
     opts.validate().map_err(EngineError::from)?;
     let want = Want {

@@ -31,7 +31,7 @@ use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::{LaneConfig, LaneDevice, LaneRules, LaneShape, WhisperLane};
 use ot_whisper::mel::PadMode;
-use ot_whisper::mel::device::{DeviceMel, HOST_FEATURES_BATCH, host_features};
+use ot_whisper::mel::device::{DeviceMel, HOST_FEATURES_BATCH, host_features_padded};
 use ot_whisper::observe::{ModelObserver, NoObserver};
 use ot_whisper::reference::mel::log_mel;
 use ot_whisper::reference::model::HostModel;
@@ -168,8 +168,8 @@ impl Featurize for CudaFeatures<'_, '_> {
         self.mel.n_mels()
     }
 
-    fn features(&self, pcm: &[Vec<i16>]) -> Result<Vec<Vec<f32>>, AsrError> {
-        host_features(self.runtime, &self.mel, pcm)
+    fn features(&self, pcm: &[Vec<i16>], mode: PadMode) -> Result<Vec<Vec<f32>>, AsrError> {
+        host_features_padded(self.runtime, &self.mel, pcm, mode)
             .map_err(|e| AsrError::Backend(format!("device log-mel: {e}")))
     }
 
@@ -225,10 +225,10 @@ impl Featurize for HostFeatures {
         clippy::cast_possible_truncation,
         reason = "the f64 reference rounded to the model's f32 input"
     )]
-    fn features(&self, pcm: &[Vec<i16>]) -> Result<Vec<Vec<f32>>, AsrError> {
+    fn features(&self, pcm: &[Vec<i16>], mode: PadMode) -> Result<Vec<Vec<f32>>, AsrError> {
         pcm.iter()
             .map(|p| {
-                log_mel(p, self.n_mels, PadMode::FeaturesZero)
+                log_mel(p, self.n_mels, mode)
                     .map(|m| m.into_iter().map(|v| v as f32).collect())
                     .map_err(|e| AsrError::Backend(format!("log-mel: {e}")))
             })

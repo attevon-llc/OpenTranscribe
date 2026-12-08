@@ -55,6 +55,32 @@ pub struct AsrOptions {
     pub repetition_penalty: f32,
     /// Always true: every engine returns word times ([MP §3.7]); false is refused.
     pub word_timestamps: bool,
+    /// A live Whisper update decoded under the AlignAtt policy instead of the batch search; only
+    /// a Whisper backend serves it, greedy (`beam` 1).
+    pub alignatt: Option<AlignAttRequest>,
+}
+
+/// One live update of an utterance under AlignAtt (`ufal/SimulStreaming`'s
+/// `PaddedAlignAttWhisper.infer`, Papi et al., Interspeech 2023): the buffer is decoded greedily
+/// with the tokens earlier updates emitted forced after the start sequence, and the decoder's
+/// cross-attention decides which of the new tokens are kept ([`crate::AlignAttOutcome`]). The
+/// session keeps the state between updates; the backend is stateless.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AlignAttRequest {
+    /// Committed text of the utterance that no longer has audio in the buffer: it conditions the
+    /// decode after `<|startofprev|>`, trimmed from its first word to fit the context.
+    pub context: String,
+    /// Tokens of chunks that left the buffer since the last answer: their text is appended to
+    /// `context` first.
+    pub retire: Vec<u32>,
+    /// The tokens earlier updates emitted for the audio still in the buffer, in order.
+    pub forced: Vec<u32>,
+    /// The most attended frame of the previous update's last step.
+    pub last_attend_frame: i64,
+    /// The utterance's last update: its audio is complete.
+    pub is_last: bool,
+    /// Frames of 20 ms before the end of the audio where a token's attention stops the decode.
+    pub frame_threshold: u32,
 }
 
 impl Default for AsrOptions {
@@ -70,6 +96,7 @@ impl Default for AsrOptions {
             hallucination_silence_threshold: None,
             repetition_penalty: 1.0,
             word_timestamps: true,
+            alignatt: None,
         }
     }
 }
@@ -111,6 +138,9 @@ impl AsrOptions {
             .is_some_and(|l| l.trim().is_empty())
         {
             return bad("language must not be empty; omit it for detection");
+        }
+        if self.alignatt.is_some() && self.beam != 1 {
+            return bad("alignatt decodes greedily: beam must be 1");
         }
         Ok(())
     }

@@ -455,6 +455,7 @@ fn empty_window(index: u32) -> ot_engine_asr::WindowOutcome {
         language: None,
         mean_token_confidence: 0.9,
         stats: ot_engine_asr::WindowStats::default(),
+        alignatt: None,
     })
 }
 

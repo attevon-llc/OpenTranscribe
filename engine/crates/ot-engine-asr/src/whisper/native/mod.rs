@@ -17,6 +17,7 @@
 //! Modules:
 //!
 //! - [`text`]: tokenizer, prompt, suppression.
+//! - [`alignatt`]: a live update under the AlignAtt policy (its input and its words).
 //! - [`segments`]: a decoded window to its segments on the file's timeline.
 //! - [`exec`]: the executor over the lanes.
 //! - [`device`]: the CUDA or host lanes it drives, built on the device thread.
@@ -27,6 +28,7 @@
 //! (the batched pipeline overwrites it with `None`, plan F12). Temperature fallback is not run,
 //! as v0.7.0 never ran it.
 
+pub mod alignatt;
 pub mod device;
 pub mod devpcm;
 pub mod engine;
@@ -454,6 +456,36 @@ enum JobAudio<'a> {
 }
 
 impl NativeWhisper {
+    /// The decoder input of a submission of `windows` windows: the batched pipeline's prompt,
+    /// or a live AlignAtt update's (one window), with what its result needs.
+    fn decoder_input(
+        &self,
+        language: &str,
+        opts: &AsrOptions,
+        windows: usize,
+    ) -> Result<(Prompt, Option<alignatt::AlignAttJob>), AsrError> {
+        let Some(request) = &opts.alignatt else {
+            let prompt = self.text.prompt(
+                language,
+                opts.task,
+                opts.hotwords.as_deref(),
+                opts.initial_prompt.as_deref(),
+            )?;
+            return Ok((prompt, None));
+        };
+        if windows != 1 {
+            return Err(AsrError::Unsupported(
+                "an AlignAtt update is one window".into(),
+            ));
+        }
+        let (prompt, context) = alignatt::prompt(&self.text, language, opts.task, request)?;
+        let job = alignatt::AlignAttJob {
+            request: request.clone(),
+            context,
+        };
+        Ok((prompt, Some(job)))
+    }
+
     /// Queues a whole job: every window of the recording, indexed from 0 in order, in one
     /// submission (the word timing of a window depends on the windows before it, and its times
     /// map back through every speech chunk of the file).
@@ -492,13 +524,11 @@ impl NativeWhisper {
             ));
         }
         let language = self.language(opts)?;
-        let prompt = self.text.prompt(
-            &language,
-            opts.task,
-            opts.hotwords.as_deref(),
-            opts.initial_prompt.as_deref(),
-        )?;
-        let search = self.search(opts)?;
+        let (prompt, alignatt) = self.decoder_input(&language, opts, windows.len())?;
+        let mut search = self.search(opts)?;
+        if alignatt.is_some() {
+            search.max_new_tokens = alignatt::max_new_tokens(prompt.tokens.len());
+        }
         #[expect(
             clippy::cast_precision_loss,
             reason = "a sample count is far below 2^52"
@@ -514,6 +544,7 @@ impl NativeWhisper {
             audio_len_s,
             prompt,
             search,
+            alignatt,
             language: LanguageScore {
                 code: language,
                 probability: 1.0,

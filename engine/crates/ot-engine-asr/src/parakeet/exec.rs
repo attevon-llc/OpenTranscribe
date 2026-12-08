@@ -336,5 +336,6 @@ fn result(
             h2d_bytes: feature_bytes(samples),
             d2h_bytes: tokens.len() as u64 * TOKEN_RECORD_BYTES,
         },
+        alignatt: None,
     })
 }

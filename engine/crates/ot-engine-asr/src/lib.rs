@@ -35,10 +35,10 @@ pub use descriptors::{
     WordNormaliser,
 };
 pub use error::{AsrError, WordError};
-pub use options::{AsrOptions, VadOptions};
+pub use options::{AlignAttRequest, AsrOptions, VadOptions};
 pub use ot_engine_audio::spool::{PcmError, PcmRead};
 pub use types::{
-    AsrCapabilities, CheckedSegments, Family, LanguageScore, Segment, Task, WindowResult,
-    WindowSpec, WindowStats, Word,
+    AlignAttOutcome, AsrCapabilities, CheckedSegments, Family, LanguageScore, Segment, Task,
+    WindowResult, WindowSpec, WindowStats, Word,
 };
 pub use validate::validate_words;

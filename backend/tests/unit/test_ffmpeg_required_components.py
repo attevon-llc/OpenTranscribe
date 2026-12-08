@@ -206,8 +206,11 @@ ENGINE_STARTUP_ENCODERS = {
     "libmp3lame",
     "mov_text",
     "srt",
+    "flac",
 }
-ENGINE_STARTUP_MUXERS = {"s16le", "wav", "mp4", "ipod", "mp3", "matroska", "webp", "hls", "segment"}
+ENGINE_STARTUP_MUXERS = {
+    "s16le", "wav", "mp4", "ipod", "mp3", "matroska", "webp", "hls", "segment", "flac",
+}  # fmt: skip
 
 
 def test_the_engine_startup_check_finds_everything_it_requires() -> None:

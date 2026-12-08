@@ -910,24 +910,31 @@ def test_push_mode_signs_each_built_repo_once_per_digest_and_never_by_tag(signin
     )
     docker.chmod(0o755)
     function = subprocess.run(
-        ["sed", "-n", "/^sign_pushed_images()/,/^}/p", str(BUILD_PUSH_SH)],
+        [
+            "sed",
+            "-n",
+            "/^component_repo()/,/^}/p;/^sign_pushed_images()/,/^}/p",
+            str(BUILD_PUSH_SH),
+        ],
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    assert function.strip()
+    assert "component_repo()" in function
+    assert "sign_pushed_images()" in function
     harness = (
         "set -uo pipefail\n"
         'print_info() { :; }; print_success() { :; }; print_warning() { :; }; print_error() { echo "$1" >&2; }\n'
-        "REPO_BACKEND=t/ot-backend; REPO_BACKEND_LITE=t/ot-lite; REPO_FRONTEND=t/ot-frontend; REPO_DOCS=t/ot-docs\n"
+        "REPO_BACKEND=t/ot-backend; REPO_BACKEND_LITE=t/ot-lite; REPO_FRONTEND=t/ot-frontend; REPO_DOCS=t/ot-docs; REPO_ENGINE=t/ot-engine\n"
         "VERSION_FULL=v9.9.9; PUSH_LATEST=true; DRY_RUN=false\n"
         "source scripts/lib/image-signing.sh\nIMGSIGN_DRY_RUN=false\n"
-        f"{function}\nsign_pushed_images backend lite\n"
+        f"{function}\nsign_pushed_images backend lite engine\n"
     )
     proc = _bash(harness, repo, bin_dir, env)
     assert proc.returncode == 0, proc.stderr
     signed = [c[-1] for c in read_cosign_calls(env["FAKE_COSIGN_LOG"]) if c[0] == "sign"]
-    assert len(signed) == 2, signed  # backend and lite
+    assert len(signed) == 3, signed  # backend, lite and engine
+    assert any(ref.startswith("t/ot-engine@") for ref in signed), signed
     assert all("@sha256:" in ref and ":" not in ref.split("@")[0] for ref in signed), signed
 
 

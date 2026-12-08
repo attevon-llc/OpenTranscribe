@@ -67,6 +67,17 @@ describe('HLS delivery', () => {
     expect(last().media).toBe(container.querySelector('audio#player'));
   });
 
+  it('plays a converted audio original in an <audio> element, whatever type the playlist reports', async () => {
+    const { container } = await mount({
+      playbackMode: 'converted',
+      streamContentType: 'application/vnd.apple.mpegurl',
+      file: { uuid: 'f1', content_type: 'audio/x-aiff' },
+    });
+    expect(container.querySelector('audio#player')).not.toBeNull();
+    expect(container.querySelector('video')).toBeNull();
+    expect(last().media).toBe(container.querySelector('audio#player'));
+  });
+
   it('re-attaches at the playhead when the session URL is replaced (token refresh)', async () => {
     const { container, rerender } = await mount({});
     const video = container.querySelector('video#player') as HTMLVideoElement;

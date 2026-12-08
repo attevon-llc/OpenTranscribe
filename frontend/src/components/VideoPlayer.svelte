@@ -57,7 +57,10 @@
   // never fetches the bytes (issue #1044). Without a hint it sniffs them instead.
   $: servedType = streamContentType || file?.content_type;
   $: sourceType = playableSourceType(servedType);
-  $: playsAsAudio = playbackMode === 'audio_only' || !!servedType?.startsWith('audio/');
+  // A session's playlist reports a playlist type, not what is inside, so the mode decides:
+  // `converted` is only ever made from an audio original.
+  $: playsAsAudio =
+    playbackMode === 'audio_only' || playbackMode === 'converted' || !!servedType?.startsWith('audio/');
 
   function handleRetry() {
     dispatch('retry');

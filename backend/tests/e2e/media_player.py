@@ -27,12 +27,14 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 from playwright.sync_api import Locator
 from playwright.sync_api import Page
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 EN_LOCALE = Path(__file__).resolve().parents[3] / "frontend/src/lib/i18n/locales/en.json"
 
@@ -124,6 +126,24 @@ class MediaPlayer:
 
     def wait_for_metadata(self, timeout: int = 60_000) -> None:
         self.wait_for("m.readyState >= 1 && m.duration > 1", timeout=timeout)
+
+    def wait_until_playable(self, timeout: int = 120_000) -> None:
+        """Wait for metadata, pressing the player's "busy" Retry while the engine has no free slot.
+
+        A viewer who meets "busy" presses Retry; a run whose workers share the engine's few
+        playback sessions has to do the same instead of reading a full engine as a broken player.
+        """
+        deadline = time.monotonic() + timeout / 1000
+        retry = self.page.locator('[data-status="busy"] .status-action')
+        while True:
+            try:
+                self.wait_for_metadata(timeout=5_000)
+                return
+            except PlaywrightTimeoutError:
+                if time.monotonic() >= deadline:
+                    raise
+                if retry.count():
+                    retry.first.click()
 
     def wait_until_near(self, seconds: float, tolerance: float, timeout: int = 15_000) -> None:
         self.wait_for(f"Math.abs(m.currentTime - {seconds}) <= {tolerance}", timeout=timeout)

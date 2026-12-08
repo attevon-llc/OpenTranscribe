@@ -1,5 +1,5 @@
 //! The fleet registry record through the real server: written once ready, refreshed on its
-//! heartbeat, and deleted at the end.
+//! heartbeat, flipped to `draining` while admission still accepts, and deleted at the end.
 
 #![expect(
     clippy::unwrap_used,
@@ -168,4 +168,35 @@ async fn the_record_is_refreshed_every_third_of_its_ttl() {
     assert!(store.puts().len() >= 3, "{:?}", store.ops());
     e.stop.take().unwrap().send(()).unwrap();
     e.done.await.unwrap();
+}
+
+#[tokio::test]
+async fn draining_is_published_before_admission_stops_and_the_record_is_deleted_last() {
+    let mut e = start(15).await;
+    let store = Arc::clone(&e.store);
+    until("a ready record", || store.puts().iter().any(|p| p.1.ready)).await;
+    e.stop.take().unwrap().send(()).unwrap();
+    assert_eq!(e.done.await.unwrap(), Exit::Clean);
+
+    let ops = store.ops();
+    let first_draining = ops
+        .iter()
+        .find_map(|op| match op {
+            Op::Put {
+                record, admitting, ..
+            } if record.draining => Some(*admitting),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no draining record: {ops:?}"));
+    assert!(
+        first_draining,
+        "the draining record was written after admission had stopped: {ops:?}"
+    );
+    let Some(Op::Remove(removed)) = ops.last() else {
+        panic!("the record was not deleted last: {ops:?}");
+    };
+    let Some(Op::Put { key, .. }) = ops.first() else {
+        panic!("{ops:?}");
+    };
+    assert_eq!(removed, key);
 }

@@ -12,6 +12,9 @@
 //!   free and in-flight audio-seconds, the queue depth per class and the free live slots. The
 //!   capacity half is exactly `AdminService.Capacity`'s answer, built by that service, so the
 //!   record and the RPC can never disagree.
+//! * **Drain.** [`Advertiser::mark_draining`] publishes `draining = true` before the server's
+//!   admission starts refusing (`serve.rs`), so the backend stops routing new work here while
+//!   the engine still accepts what is already on its way.
 //! * **Redis.** The one under `live.redis_url` (and `live.redis_password_file`): the engine has
 //!   one Redis. The connection is redis-rs's `ConnectionManager` (reconnects on its own,
 //!   <https://docs.rs/redis/1.8.4/redis/aio/struct.ConnectionManager.html>), and every call is
@@ -192,7 +195,7 @@ impl Identity {
     }
 }
 
-/// Writes this engine's record on a heartbeat and withdraws it.
+/// Writes this engine's record on a heartbeat, flips it to `draining`, and withdraws it.
 pub struct Advertiser {
     store: Arc<dyn RecordStore>,
     shared: Arc<Shared>,
@@ -291,6 +294,14 @@ impl Advertiser {
                     self.publish().await;
                 }
             }
+        }
+    }
+
+    /// Marks the record `draining` and writes it at once.
+    pub async fn mark_draining(&self) {
+        self.draining.store(true, Ordering::SeqCst);
+        if self.publish().await {
+            tracing::info!(key = %self.key, "fleet record marked draining");
         }
     }
 

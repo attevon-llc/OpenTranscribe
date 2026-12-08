@@ -7,7 +7,8 @@
 //!    With `fleet.advertise_url` set, the engine's fleet registry record
 //!    (`registry_record.rs`) is written now and refreshed on its heartbeat.
 //! 2. Wait for the shutdown signal (SIGTERM or Ctrl-C) or a tripped fault latch.
-//! 3. `Draining`: admission answers `UNAVAILABLE`; in-flight jobs run for up to
+//! 3. The fleet record says `draining` first, so the backend routes nothing new here; then
+//!    `Draining`: admission answers `UNAVAILABLE`; in-flight jobs run for up to
 //!    `shutdown.drain_s`; the rest end with `UNAVAILABLE`. On a fault, every job has already
 //!    ended with `UNAVAILABLE`.
 //! 4. The servers stop accepting and finish what is in flight (bounded), the registry stops,
@@ -495,7 +496,8 @@ impl Bound {
             shared.readiness.set_ready();
             tracing::info!(profile = %settings.profile, "ready");
         }
-        // Its own token: the record keeps beating through the drain, until the engine is gone.
+        // Its own token: the record keeps beating through the drain, so it reads `draining`
+        // until the engine is gone instead of vanishing while jobs still finish here.
         let beat_stop = CancellationToken::new();
         let beat = advertiser
             .as_ref()
@@ -507,6 +509,9 @@ impl Bound {
                 true
             }
         };
+        if let Some(a) = &advertiser {
+            a.mark_draining().await;
+        }
         shared.readiness.start_draining();
         if let Some(m) = &live {
             // Open sessions end `engine_shutdown` now and new handshakes get 503.

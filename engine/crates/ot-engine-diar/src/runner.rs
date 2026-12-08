@@ -19,6 +19,15 @@
 //! interrupted. Its result is dropped, its clustering is skipped, and its admission budget
 //! stays charged until the unit returns because the work holds a [`PermitHold`].
 //!
+//! **Live before batch.** A unit is never interrupted, so a live tick that arrives during a
+//! batch unit waits for it. Live is first in the queue's order, and two bounded holds keep a
+//! loaded batch queue from taking the runner between a tick's calls: after a tick's segmentation
+//! the runner waits a few milliseconds for its embedding call (otherwise the next batch unit
+//! starts in the gap and the tick waits a whole unit more), and after a batch unit, while live
+//! sessions are diarized, it waits up to `live_reserve` (one tick) for the next tick. Batch
+//! therefore gives up at most one tick period per batch unit and is never starved; live waits at
+//! most the unit in flight.
+//!
 //! The thread blocks on the async queue through `Handle::block_on`, the pattern of the tokio
 //! docs' "Bridging with sync code" (<https://tokio.rs/tokio/topics/bridging>): the thread is
 //! not a runtime worker, so blocking it cannot stall the runtime.
@@ -51,7 +60,7 @@ use crate::types::{DiarInput, DiarOptions, DiarTimings, Diarization, Vector};
 
 mod live;
 
-use self::live::LiveWork;
+use self::live::{LiveHold, LiveWork};
 
 const MODEL: ModelLabel = ModelLabel::SpeakrsCommunity1;
 const SAMPLE_RATE: f64 = 16_000.0;
@@ -77,6 +86,10 @@ pub struct RunnerConfig {
     pub finish_capacity: usize,
     /// `admission.backfill_min_share`.
     pub backfill_min_share: f64,
+    /// The longest the runner holds batch work back for live diarization after a batch unit
+    /// while live sessions are being diarized (`live.diar.tick_ms`: a tick is due within it);
+    /// zero never holds (module docs, "Live before batch").
+    pub live_reserve: Duration,
 }
 
 /// What `diarize` needs besides the job's context.
@@ -492,9 +505,23 @@ impl<B: DiarBackend> Loop<B> {
             .model_loaded
             .get_or_create(&ot_engine_core::metrics::ModelLabels { model: MODEL })
             .set(1);
+        let mut hold = LiveHold::new(self.inner.cfg.live_reserve);
         loop {
             let inner = Arc::clone(&self.inner);
+            let wait = hold.wait(Instant::now());
             let head = self.rt.block_on(async {
+                if let Some(wait) = wait {
+                    let live = inner.queue.pop_where(|q| matches!(q.item, Work::Live(_)));
+                    tokio::select! {
+                        biased;
+                        () = inner.stop.cancelled() => return None,
+                        r = tokio::time::timeout(wait, live) => {
+                            if let Ok(q) = r {
+                                return Some(q);
+                            }
+                        }
+                    }
+                }
                 tokio::select! {
                     biased;
                     () = inner.stop.cancelled() => None,
@@ -502,6 +529,7 @@ impl<B: DiarBackend> Loop<B> {
                 }
             });
             let Some(head) = head else { break };
+            hold.took(&head.item, Instant::now());
             self.take(&head);
             match head.item {
                 Work::Diar(w) => self.diar_unit(head.class, head.enqueued_at.into_std(), w),

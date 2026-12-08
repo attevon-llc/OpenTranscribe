@@ -111,9 +111,15 @@ pub struct ParakeetConfig {
     /// Slices of one job in the runner's queue or on the device at once; also bounds its host
     /// `f32`.
     pub slices_in_flight_per_job: u32,
-    /// Slices on the device at once over all jobs, which is the waiter threads and the bound on
-    /// host `f32` of the whole backend. At most `scheduler.max_requests`.
+    /// Batch slices on the device at once over all jobs, the bound on host `f32` of batch work.
+    /// Live windows have a pool of the same size of their own, so twice this is at most
+    /// `scheduler.max_requests`.
     pub max_slices_in_flight: u32,
+    /// Batch slices on the device at once while a live session is open (the Parakeet reading of
+    /// `batching.live_open_max_batch`: a batch launch of Parakeet is one slice), scaled by the
+    /// live control loop's share; at least 1, so batch is never starved, and at most
+    /// `max_slices_in_flight`.
+    pub live_open_slices_in_flight: u32,
     /// Slices each admission class may queue before a submission is refused with a retry hint
     /// (`batching.max_queue_size`).
     pub max_queue_size: u32,
@@ -135,6 +141,7 @@ impl ParakeetConfig {
             slices: SliceRules::from_profile(300, 240, 600, 300, 10),
             slices_in_flight_per_job: 2,
             max_slices_in_flight: 4,
+            live_open_slices_in_flight: 1,
             max_queue_size: 256,
             weights_mb,
             backfill_min_share: 0.1,
@@ -158,13 +165,17 @@ impl ParakeetConfig {
         if s.min_cut_silence_ms == 0 {
             return bad("slices.min_cut_silence_ms", "must be at least 1");
         }
-        if self.slices_in_flight_per_job == 0 || self.max_slices_in_flight == 0 {
-            return bad("slices_in_flight", "both bounds must be at least 1");
+        if self.slices_in_flight_per_job == 0
+            || self.max_slices_in_flight == 0
+            || self.live_open_slices_in_flight == 0
+        {
+            return bad("slices_in_flight", "every bound must be at least 1");
         }
-        if self.max_slices_in_flight > self.scheduler.max_requests {
+        if self.max_slices_in_flight.saturating_mul(2) > self.scheduler.max_requests {
             return bad(
                 "max_slices_in_flight",
-                "must not exceed scriptrs.max_requests, or a slice could wait on a full scheduler",
+                "twice it (batch and live) must not exceed scriptrs.max_requests, or a slice \
+                 could wait on a full scheduler",
             );
         }
         if self.max_queue_size == 0 {
@@ -203,8 +214,14 @@ mod tests {
     #[test]
     fn in_flight_slices_cannot_exceed_the_schedulers_capacity() {
         let mut c = config();
-        c.scheduler.max_requests = 2;
+        c.scheduler.max_requests = 7;
         assert_eq!(c.validate().unwrap_err().key, "max_slices_in_flight");
+        c.scheduler.max_requests = 8;
+        assert_eq!(
+            c.validate(),
+            Ok(()),
+            "four batch slices and four live windows"
+        );
     }
 
     #[test]

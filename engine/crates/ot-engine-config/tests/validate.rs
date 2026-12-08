@@ -1006,8 +1006,9 @@ fn live_control_is_static_by_default_with_the_loop_values_ready() {
     assert_eq!(a.budget_ms.len(), 1);
 }
 
-/// "aimd" on an engine where no watched engine has a slot would watch nothing; the defaults give
-/// only re-decode slots, whose latency the loop cannot see yet.
+/// "aimd" on an engine where no watched engine has a slot would watch nothing; the defaults
+/// budget only the streaming engine, which has no slot. A budget for a re-decode engine with
+/// slots (its window latency) gives the loop something to watch.
 #[test]
 fn live_control_that_would_watch_nothing_is_rejected() {
     let err = check_file(operator("[live]\ncontrol = \"aimd\"\n").path()).unwrap_err();
@@ -1016,6 +1017,15 @@ fn live_control_that_would_watch_nothing_is_rejected() {
         "{err}"
     );
     check_file(operator("[live]\nmax_streams = 1\ncontrol = \"aimd\"\n").path()).unwrap();
+    let parakeet = "[live]\ncontrol = \"aimd\"\n[live.aimd]\nbudget_ms = { parakeet = 1500 }\n";
+    check_file(operator(parakeet).path()).unwrap();
+    let no_slot = "[live]\ncontrol = \"aimd\"\nmax_redecode_sessions = { parakeet = 0, whisper = 1 }\n\
+                   [live.aimd]\nbudget_ms = { parakeet = 1500 }\n";
+    let err = check_file(operator(no_slot).path()).unwrap_err();
+    assert!(
+        err.issues().iter().any(|i| i.key_path == "live.control"),
+        "a budget for an engine with no slot watches nothing: {err}"
+    );
     assert!(check_file(operator("[live]\ncontrol = \"fast\"\n").path()).is_err());
 }
 
@@ -1034,8 +1044,8 @@ fn live_control_loop_values_out_of_range_are_rejected() {
             "live.aimd.budget_ms.nvidia_streaming",
         ),
         (
-            "[live.aimd]\nbudget_ms = { nvidia_streaming = 150, whisper = 900 }\n",
-            "live.aimd.budget_ms.whisper",
+            "[live.aimd]\nbudget_ms = { nvidia_streaming = 150, vosk = 900 }\n",
+            "live.aimd.budget_ms.vosk",
         ),
     ] {
         let err = check_file(operator(text).path()).unwrap_err();

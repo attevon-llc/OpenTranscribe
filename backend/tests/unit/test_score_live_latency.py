@@ -162,6 +162,17 @@ def test_a_seq_that_does_not_increase_counts_as_a_change(tmp_path):
     assert _value(_score(tmp_path, [*_frames(0, 1), *rows]), "live.committed_word_changes") == 1
 
 
+def test_the_first_frame_of_a_session_is_seq_0(tmp_path):
+    # The engine's sink numbers a session's frames from 0 (`ready` is seq 0), so a log that
+    # starts at 0 and only increases has changed nothing.
+    rows = [
+        _event(0, 1, {"type": "ready", "engine": "parakeet", "seq": 0}),
+        _event(0, 2, _final(1, 0, ["a"], 1)),
+        _event(1, 3, {"type": "ready", "engine": "parakeet", "seq": 0}),
+    ]
+    assert _value(_score(tmp_path, [*_frames(0, 1), *rows]), "live.committed_word_changes") == 0
+
+
 def test_a_profile_still_named_1500_ms_after_its_delete_is_reported_as_1500_ms(tmp_path):
     uuid = "11111111-2222-3333-4444-555555555555"
     mark = {"k": "mark", "name": "delete", "profile": uuid, "us": 10_000_000}

@@ -22,7 +22,7 @@ mod vad;
 use std::sync::Arc;
 
 use ot_engine_config::{EngineConfig, Residency};
-use ot_engine_core::metrics::RoleLabel;
+use ot_engine_core::metrics::{EngineMetrics, RoleLabel};
 
 pub use load::load_from_config;
 pub use recognise::{Accepted, LidSettings, ParakeetModel, Recogniser, Served, Transcript};
@@ -114,9 +114,10 @@ fn with_parakeet(
     recogniser: Recogniser,
     cfg: &EngineConfig,
     components: &mut Components,
+    metrics: &Arc<EngineMetrics>,
 ) -> Recogniser {
     let loaded = match &components.card {
-        Some(card) => load_parakeet::load(cfg, card),
+        Some(card) => load_parakeet::load(cfg, card, metrics),
         None => load_parakeet::Loaded {
             models: Vec::new(),
             skipped: vec![
@@ -200,7 +201,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
             let align =
                 crate::align::load_from_config(cfg, components.card.as_ref().map(|c| &c.registry))?;
             align.report_roles(&mut components.roles);
-            let recogniser = with_parakeet(recogniser, cfg, components);
+            let recogniser = with_parakeet(recogniser, cfg, components, ctx.metrics);
             components.roles.served_by(
                 RoleLabel::JobsAsr,
                 recogniser.descriptor().engine_id.as_str(),

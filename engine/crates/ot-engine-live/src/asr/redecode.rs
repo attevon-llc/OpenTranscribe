@@ -11,7 +11,7 @@
 //! dropped.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -19,6 +19,7 @@ use tokio::sync::Notify;
 
 use super::decoder::{DecodeRequest, Decoded, FamilyDecoder};
 use super::oldest::OldestFormer;
+use super::streaming::TickObserver;
 use super::window::{Policy, RedecodeConfig, SessionCore, SpeechPoll, Step, Window};
 use super::{AsrInfo, AsrSession, AsrSessionCfg, LanguageCover, LiveAsr, StopFlush};
 use crate::clock::SessionTime;
@@ -45,6 +46,7 @@ struct Job {
     session: Arc<Shared>,
     window: Window,
     samples: Vec<i16>,
+    queued: Instant,
 }
 
 /// What the worker thread and every session share.
@@ -55,6 +57,8 @@ struct Engine {
     next_session: AtomicU64,
     decoded: AtomicU64,
     dropped: AtomicU64,
+    /// Told each decoded window's wait for its answer ([`RedecodeEngine::with_window_latency`]).
+    window_latency: OnceLock<TickObserver>,
 }
 
 struct Queue {
@@ -113,14 +117,16 @@ impl Shared {
             return;
         }
         let endpoint = window.endpoint;
+        let now = Instant::now();
         let job = Job {
             session: Arc::clone(self),
             window,
             samples: read.samples,
+            queued: now,
         };
         lock(&self.engine.queue)
             .former
-            .push(self.id, Instant::now() + self.hop, endpoint, job);
+            .push(self.id, now + self.hop, endpoint, job);
         self.engine.wake.notify_one();
     }
 
@@ -201,6 +207,11 @@ impl Engine {
         let answers = self.decoder.decode(&requests);
         self.decoded
             .fetch_add(items.len() as u64, Ordering::Relaxed);
+        if let Some(observe) = self.window_latency.get() {
+            for (_, job) in items {
+                observe(job.queued.elapsed());
+            }
+        }
         for ((_, job), answer) in items.iter().zip(answers) {
             match answer {
                 Ok(d) => job.session.answered(&job.window, Some(&d)),
@@ -259,6 +270,7 @@ impl RedecodeEngine {
             next_session: AtomicU64::new(0),
             decoded: AtomicU64::new(0),
             dropped: AtomicU64::new(0),
+            window_latency: OnceLock::new(),
         });
         let thread_engine = Arc::clone(&engine);
         let worker = std::thread::Builder::new()
@@ -272,6 +284,15 @@ impl RedecodeEngine {
             speech,
             worker: Mutex::new(Some(worker)),
         })
+    }
+
+    /// Reports, for every decoded window, the time from when it was queued to when its answer
+    /// came back (`ot_engine_live_chunk_latency_seconds{engine}` and the live control loop's
+    /// signal for this engine).
+    #[must_use]
+    pub fn with_window_latency(self, observe: TickObserver) -> Self {
+        let _ = self.engine.window_latency.set(observe);
+        self
     }
 
     /// Windows decoded so far.

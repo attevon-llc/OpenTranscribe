@@ -180,6 +180,14 @@ impl<T, K: Clone + Eq + Hash> RunnerHandle<T, K> {
     pub fn queued(&self) -> usize {
         self.0.lock().core.len()
     }
+
+    /// Makes the runner poll again now: the batcher's admission changed (the executor freed room,
+    /// [`BatcherCore::admitting`]). The lock is taken first, so a runner between its poll and its
+    /// wait cannot miss the wake.
+    pub fn wake(&self) {
+        drop(self.0.lock());
+        self.0.wake.notify_all();
+    }
 }
 
 /// An executor that keeps work in flight between batches (module docs, continuous batching).
@@ -397,7 +405,7 @@ fn run<T, K: Clone + Eq + Hash>(shared: &Shared<T, K>, mut exec: impl FnMut(Batc
                 continue;
             }
             Poll::WaitUntil(at) => at.saturating_duration_since(now).min(MAX_IDLE_WAIT),
-            Poll::Empty => MAX_IDLE_WAIT,
+            Poll::Empty | Poll::Held => MAX_IDLE_WAIT,
         };
         st = shared
             .wake
@@ -450,7 +458,7 @@ fn run_continuous<T, K: Clone + Eq + Hash>(
             }
             _ if st.closing && st.core.is_empty() => return,
             Some(Poll::WaitUntil(at)) => at.saturating_duration_since(now).min(MAX_IDLE_WAIT),
-            Some(Poll::Empty) | None => MAX_IDLE_WAIT,
+            Some(Poll::Empty | Poll::Held) | None => MAX_IDLE_WAIT,
         };
         st = shared
             .wake

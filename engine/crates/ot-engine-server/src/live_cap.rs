@@ -18,13 +18,10 @@ use ot_engine_gpu::ModelId;
 use ot_engine_gpu::batcher::LiveShare;
 use ot_engine_gpu::governor::Governor;
 use ot_engine_gpu::runner::Gate;
-#[cfg(any(test, feature = "parakeet"))]
-use ot_engine_gpu::sched::LatencyRecorder;
 use ot_engine_gpu::sched::{
-    Adjust, Aimd, AimdConfig, ControlSink, LiveOpenCap, LiveOpenCapConfig, LiveRefusal, Signal,
-    drive_control, drive_gates,
+    Adjust, Aimd, AimdConfig, ControlSink, LatencyRecorder, LiveOpenCap, LiveOpenCapConfig,
+    LiveRefusal, Signal, drive_control, drive_gates,
 };
-#[cfg(any(test, feature = "parakeet"))]
 use ot_engine_live::asr::streaming::TickObserver;
 use ot_engine_live::protocol::{BusyReason, LiveEngineKind};
 use ot_engine_live::service::SessionAdmission;
@@ -83,10 +80,9 @@ pub(crate) fn control(cfg: &LiveConfig) -> Result<Option<Arc<Aimd>>, String> {
     .map_err(|e| format!("live.aimd: {e}"))
 }
 
-/// A live engine's tick observer: `record` (its latency histogram), and the control loop's
-/// recorder when the loop watches this engine. Only the streaming engine reports a tick, and it
-/// is built only with scriptrs.
-#[cfg(any(test, feature = "parakeet"))]
+/// A live engine's latency observer (the streaming engine's tick, a re-decode engine's window):
+/// `record` (its latency histogram), and the control loop's recorder when the loop watches this
+/// engine.
 pub(crate) fn observe_tick(
     record: impl Fn(Duration) + Send + Sync + 'static,
     loop_latency: Option<LatencyRecorder>,

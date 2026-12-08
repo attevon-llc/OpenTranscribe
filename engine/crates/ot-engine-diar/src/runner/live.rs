@@ -3,7 +3,7 @@
 //! caller has already batched every session into the unit, so it never waits for company.
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ot_engine_core::metrics::{ModelOp, ModelOutcome, ModelPhase};
 use ot_engine_core::transfer::{HostMemory, TransferKind};
@@ -15,6 +15,69 @@ use crate::backend::DiarBackend;
 use crate::error::DiarError;
 use crate::live::{LocalActivity, MaskedItem};
 use crate::types::Vector;
+
+/// How long after a segmentation unit the runner waits for the same tick's embedding call: it
+/// is made the moment the segmentation is answered, so this only covers the caller's wake-up.
+const FOLLOW_UP: Duration = Duration::from_millis(25);
+
+/// How long after its last live unit the live diarizer counts as active: longer than any batch
+/// unit a tick waits behind, so a tick that waited out a long file still finds its reserve.
+const ACTIVE_FOR: Duration = Duration::from_secs(30);
+
+/// When the runner holds batch work back for live diarization (module docs of the runner, "Live
+/// before batch"). Every hold is bounded, so batch keeps at least its units between them.
+#[derive(Debug)]
+pub(super) struct LiveHold {
+    reserve: Duration,
+    last_live: Option<Instant>,
+    last: Last,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Last {
+    Segment,
+    Embed,
+    Batch,
+}
+
+impl LiveHold {
+    pub(super) fn new(reserve: Duration) -> Self {
+        Self {
+            reserve,
+            last_live: None,
+            last: Last::Batch,
+        }
+    }
+
+    /// How long to wait for a live unit before taking batch work, if at all: after a tick's
+    /// segmentation, its embedding call; after a batch unit while live sessions are diarized,
+    /// the next tick (due within the reserve).
+    pub(super) fn wait(&self, now: Instant) -> Option<Duration> {
+        let active = self
+            .last_live
+            .is_some_and(|t| now.saturating_duration_since(t) <= ACTIVE_FOR);
+        match self.last {
+            Last::Segment => Some(FOLLOW_UP),
+            Last::Batch if active && !self.reserve.is_zero() => Some(self.reserve),
+            Last::Batch | Last::Embed => None,
+        }
+    }
+
+    /// Records the unit the runner takes now.
+    pub(super) fn took(&mut self, work: &Work, now: Instant) {
+        self.last = match work {
+            Work::Live(LiveWork {
+                op: LiveOp::Segment(_),
+                ..
+            }) => Last::Segment,
+            Work::Live(_) => Last::Embed,
+            Work::Diar(_) | Work::Embed(_) => Last::Batch,
+        };
+        if matches!(work, Work::Live(_)) {
+            self.last_live = Some(now);
+        }
+    }
+}
 
 /// One live unit's answer channel: which of the two live calls it is.
 pub(super) enum LiveOp {

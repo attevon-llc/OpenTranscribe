@@ -14,17 +14,18 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use ot_engine_asr::parakeet::ParakeetBackend;
 use ot_engine_asr::parakeet::config::ParakeetConfig;
 use ot_engine_asr::parakeet::scheduler::{
     PendingSlice, SchedulerFactory, SliceError, SliceScheduler,
 };
 use ot_engine_asr::parakeet::words::Token;
+use ot_engine_asr::parakeet::{ParakeetBackend, ParakeetDeps};
 use ot_engine_asr::testing::{FakePcm, fake_descriptor, job_ctx_for};
 use ot_engine_asr::{
     AsrBackend, AsrError, AsrOptions, Family, LanguageSet, ModelDescriptor, PcmSource, Runtime,
     Submission, Tier, WindowOutcome, WindowSpec, WindowStream, window_channel,
 };
+use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{Class, FairnessKey};
 use ot_engine_gpu::fake::FakeProbe;
 use ot_engine_gpu::{
@@ -175,6 +176,7 @@ fn descriptor(offset_ms: i32) -> ModelDescriptor {
 
 struct Rig {
     backend: ParakeetBackend,
+    metrics: Arc<EngineMetrics>,
     scheduler: Arc<FakeScheduler>,
     factory: Arc<Factory>,
     registry: ModelRegistry,
@@ -226,16 +228,21 @@ fn rig_with(
     });
     let mut config = ParakeetConfig::new("/m".into(), "/s".into(), 1200);
     tune(&mut config);
+    let metrics = Arc::new(EngineMetrics::default());
     let backend = ParakeetBackend::start(
         descriptor(offset_ms),
         config,
-        registry.clone(),
-        Residency::Lazy,
-        Arc::clone(&factory) as Arc<dyn SchedulerFactory>,
+        ParakeetDeps {
+            registry: registry.clone(),
+            residency: Residency::Lazy,
+            factory: Arc::clone(&factory) as Arc<dyn SchedulerFactory>,
+            metrics: Arc::clone(&metrics),
+        },
     )
     .unwrap();
     Rig {
         backend,
+        metrics,
         scheduler,
         factory,
         registry,
@@ -285,8 +292,18 @@ fn submit_to(
     shape: (u128, u32, u32, u8),
     cancel: CancellationToken,
 ) -> Job {
+    submit_as(backend, Class::Bulk, shape, cancel)
+}
+
+/// A job of `class` (`Live` for a re-decode window), shaped as [`submit_with`]'s.
+fn submit_as(
+    backend: &ParakeetBackend,
+    class: Class,
+    shape: (u128, u32, u32, u8),
+    cancel: CancellationToken,
+) -> Job {
     let (id, tag, n, fairness) = shape;
-    let (ctx, permit) = job_ctx_for(id, Class::Bulk, FairnessKey([fairness; 16]), cancel).unwrap();
+    let (ctx, permit) = job_ctx_for(id, class, FairnessKey([fairness; 16]), cancel).unwrap();
     let (pcm, windows) = audio(tag, n);
     let (sink, stream) = window_channel(64);
     backend
@@ -608,12 +625,15 @@ fn dropping_the_backend_releases_the_model_on_the_dropping_thread() {
     let backend = ParakeetBackend::start(
         descriptor(0),
         ParakeetConfig::new("/m".into(), "/s".into(), 1200),
-        registry(),
-        Residency::Lazy,
-        Arc::new(ProbeFactory {
-            inner: Arc::clone(&inner),
-            dropped_on: Arc::clone(&dropped_on),
-        }),
+        ParakeetDeps {
+            registry: registry(),
+            residency: Residency::Lazy,
+            factory: Arc::new(ProbeFactory {
+                inner: Arc::clone(&inner),
+                dropped_on: Arc::clone(&dropped_on),
+            }),
+            metrics: Arc::new(EngineMetrics::default()),
+        },
     )
     .unwrap();
     let mut job = submit_to(&backend, (1, 1, 1, 1), CancellationToken::new());
@@ -628,4 +648,121 @@ fn dropping_the_backend_releases_the_model_on_the_dropping_thread() {
     );
     drop(backend);
     assert_eq!(*lock(&dropped_on), Some(std::thread::current().id()));
+}
+
+fn live(rig: &Rig, id: u128, tag: u32) -> Job {
+    submit_as(
+        &rig.backend,
+        Class::Live,
+        (id, tag, 1, 200),
+        CancellationToken::new(),
+    )
+}
+
+/// The calls of the job tagged `tag`.
+fn calls_of(r: &Rig, tag: u32) -> usize {
+    r.scheduler.calls().iter().filter(|c| c.job == tag).count()
+}
+
+/// Waits a little and asserts no new call was made: the bound the test is about holds.
+fn settled(r: &Rig, n: usize, why: &str) {
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(
+        r.scheduler.calls().len(),
+        n,
+        "{why}: {:?}",
+        r.scheduler.calls()
+    );
+}
+
+#[test]
+fn a_live_window_is_dispatched_while_batch_holds_every_slot() {
+    // Two batch jobs fill the device and queue more behind it; nothing is answered. The live
+    // window reaches the scheduler anyway, ahead of the queued batch slices.
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 2;
+        c.slices_in_flight_per_job = 2;
+    });
+    let _a = submit(&r, 1, 1, 8, 1);
+    let _b = submit(&r, 2, 2, 8, 2);
+    r.scheduler.wait_for_calls(2);
+    settled(&r, 2, "batch is at its bound");
+    let mut window = live(&r, 3, 50);
+    r.scheduler.wait_for_calls(3);
+    assert_eq!(r.scheduler.calls()[2].job, 50, "{:?}", r.scheduler.calls());
+    r.scheduler.answer(2);
+    assert_eq!(next(&mut window).unwrap().index, 0);
+    settled(&r, 3, "the answered live window freed no batch slot");
+}
+
+#[test]
+fn batch_yields_to_live_open_max_batch_slices_while_a_session_is_open() {
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 4;
+        c.slices_in_flight_per_job = 2;
+        c.live_open_slices_in_flight = 1;
+    });
+    r.registry.live_gate().set_live_open(true);
+    let _a = submit(&r, 1, 1, 8, 1);
+    let _b = submit(&r, 2, 2, 8, 2);
+    r.scheduler.wait_for_calls(1);
+    settled(&r, 1, "one batch slice while a session is open");
+    // Live windows keep coming; batch keeps its one slice and is never starved.
+    let mut windows: Vec<Job> = (0..3).map(|i| live(&r, 10 + i, 50 + i as u32)).collect();
+    r.scheduler.wait_for_calls(4);
+    assert_eq!(calls_of(&r, 1) + calls_of(&r, 2), 1);
+    r.scheduler.answer(0);
+    r.scheduler.wait_for_calls(5);
+    assert_eq!(
+        calls_of(&r, 1) + calls_of(&r, 2),
+        2,
+        "the freed batch slot went to batch: {:?}",
+        r.scheduler.calls()
+    );
+    for n in 1..4 {
+        r.scheduler.answer(n);
+    }
+    for w in &mut windows {
+        next(w).unwrap();
+    }
+    settled(&r, 5, "still one batch slice in flight");
+    // The session closes: batch grows back to the whole bound.
+    r.registry.live_gate().set_live_open(false);
+    r.scheduler.wait_for_calls(8);
+    settled(&r, 8, "four batch slices with no session open");
+}
+
+/// The value of the series `name` (with its labels) in the rendered metrics.
+fn series(r: &Rig, name: &str) -> Option<f64> {
+    let text = r.metrics.render().unwrap();
+    text.lines()
+        .find_map(|l| l.strip_prefix(name)?.strip_prefix(' ')?.parse().ok())
+}
+
+#[test]
+fn each_slice_reports_its_launch_group_and_its_wait() {
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 4;
+        c.slices_in_flight_per_job = 2;
+    });
+    let _a = submit(&r, 1, 1, 2, 1);
+    r.scheduler.wait_for_calls(2);
+    let mut window = live(&r, 2, 50);
+    r.scheduler.wait_for_calls(3);
+    r.scheduler.answer(2);
+    next(&mut window).unwrap();
+    let m = |name: &str, labels: &str| series(&r, &format!("{name}{{{labels}}}"));
+    let slice = r#"model="parakeet-tdt-0_6b-v3",op="slice""#;
+    // Two batch slices went out alone and beside one other; the live window went out third.
+    assert_eq!(m("ot_engine_model_batch_size_count", slice), Some(3.0));
+    assert_eq!(m("ot_engine_model_batch_size_sum", slice), Some(6.0));
+    assert_eq!(m("ot_engine_model_exec_count_total", slice), Some(3.0));
+    assert_eq!(m("ot_engine_model_inference_count_total", slice), Some(3.0));
+    let queued = |class: &str| {
+        m(
+            "ot_engine_model_queue_seconds_count",
+            &format!(r#"model="parakeet-tdt-0_6b-v3",class="{class}""#),
+        )
+    };
+    assert_eq!((queued("bulk"), queued("live")), (Some(2.0), Some(1.0)));
 }

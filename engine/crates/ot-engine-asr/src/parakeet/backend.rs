@@ -7,7 +7,9 @@
 //!   `slices_in_flight_per_job` of them.
 //! - The [`ModelRunner`] orders the queued slices by class, backfill share, fairness key and
 //!   arrival (`max_batch = 1`: scriptrs' scheduler is the batcher that packs windows, the runner
-//!   is the one place that decides whose slice goes next).
+//!   is the one place that decides whose slice goes next), taking only a class that has a free
+//!   in-flight slot ([`Slots`]: live windows apart from batch slices, and batch shrunk to
+//!   `live_open_slices_in_flight` while a live session is open).
 //! - [`Executor`] takes the model from the [`ModelRegistry`] (loading it under the VRAM
 //!   governor on first use, so every job shares one copy), leases the workspace, reads the slice
 //!   and submits it to scriptrs.
@@ -20,6 +22,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use ot_engine_core::JobCtx;
+use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore};
 use ot_engine_gpu::runner::ModelRunner;
 use ot_engine_gpu::{
@@ -33,7 +36,7 @@ use crate::descriptors::{LanguageSet, ModelDescriptor};
 use crate::error::AsrError;
 use crate::options::AsrOptions;
 use crate::parakeet::config::ParakeetConfig;
-use crate::parakeet::exec::{Dispatched, Executor, LoadedParakeet, Permits, wait_loop};
+use crate::parakeet::exec::{Dispatched, Executor, LoadedParakeet, SliceMeter, Slots, wait_loop};
 use crate::parakeet::rotation::{Feed, SliceJob};
 use crate::parakeet::scheduler::SchedulerFactory;
 use crate::parakeet::slices::SlicePlanner;
@@ -74,6 +77,26 @@ impl ModelLoader for ParakeetLoader {
     }
 }
 
+/// What a Parakeet backend runs on besides its descriptor and configuration.
+pub struct ParakeetDeps {
+    /// The card's registry; the model is registered with it and loads through it.
+    pub registry: ModelRegistry,
+    /// Whether the model stays loaded.
+    pub residency: Residency,
+    /// Builds scriptrs' scheduler when the registry loads the model.
+    pub factory: Arc<dyn SchedulerFactory>,
+    /// Where each dispatched slice is counted ([`SliceMeter`]).
+    pub metrics: Arc<EngineMetrics>,
+}
+
+impl std::fmt::Debug for ParakeetDeps {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ParakeetDeps")
+            .field("residency", &self.residency)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The Parakeet backend of one model (module docs).
 pub struct ParakeetBackend {
     descriptor: ModelDescriptor,
@@ -98,9 +121,9 @@ fn config_error(e: impl std::fmt::Display) -> AsrError {
 }
 
 impl ParakeetBackend {
-    /// Registers the model with `registry` (absent until the first slice, or until the caller
-    /// loads it) and starts its runner and waiter threads. The weights load on the runner's
-    /// thread, never here.
+    /// Registers the model with `deps.registry` (absent until the first slice, or until the
+    /// caller loads it) and starts its runner and waiter threads. The weights load on the
+    /// runner's thread, never here.
     ///
     /// # Errors
     ///
@@ -110,10 +133,14 @@ impl ParakeetBackend {
     pub fn start(
         descriptor: ModelDescriptor,
         config: ParakeetConfig,
-        registry: ModelRegistry,
-        residency: Residency,
-        factory: Arc<dyn SchedulerFactory>,
+        deps: ParakeetDeps,
     ) -> Result<Self, AsrError> {
+        let ParakeetDeps {
+            registry,
+            residency,
+            factory,
+            metrics,
+        } = deps;
         if descriptor.family != Family::Parakeet {
             return Err(config_error(format!(
                 "{} is not a Parakeet model",
@@ -139,24 +166,33 @@ impl ParakeetBackend {
             model.clone(),
             config.slices_in_flight_per_job,
         ));
-        let permits = Permits::new(config.max_slices_in_flight);
-        let (tx, rx) = sync_channel::<Dispatched>(config.max_slices_in_flight as usize);
         let live_gate = registry.live_gate();
+        let slots = Slots::new(
+            config.max_slices_in_flight,
+            config.live_open_slices_in_flight,
+            Arc::clone(&live_gate),
+        );
+        let (tx, rx) = sync_channel::<Dispatched>(waiter_count(&config));
         let exec = Executor {
+            meter: SliceMeter::new(&descriptor.engine_id, metrics),
             registry,
             model: model.clone(),
             feed: Arc::clone(&feed),
-            permits,
+            slots: Arc::clone(&slots),
             waiters: tx,
         };
+        let admits = Arc::clone(&slots);
         let runner = ModelRunner::spawn(
             model,
-            BatcherCore::new(runner_batching(&config), ClassCap::default()),
+            BatcherCore::new(runner_batching(&config), ClassCap::default())
+                .admitting(move |class| admits.admits(class)),
             live_gate,
             Arc::new(SystemClock),
             move |batch| exec.run(batch),
         )
         .map_err(|e| AsrError::Backend(format!("the model runner did not start: {e}")))?;
+        let handle = runner.handle();
+        slots.on_free(move || handle.wake());
         feed.attach(runner.handle());
         let waiters = spawn_waiters(&config, rx, &feed)?;
         let capabilities = AsrCapabilities {
@@ -262,13 +298,19 @@ fn runner_batching(c: &ParakeetConfig) -> BatcherConfig {
     }
 }
 
+/// One waiter per slot, batch and live: a live window's result never waits for a batch slice's
+/// waiter.
+fn waiter_count(c: &ParakeetConfig) -> usize {
+    c.max_slices_in_flight as usize * 2
+}
+
 fn spawn_waiters(
     c: &ParakeetConfig,
     rx: std::sync::mpsc::Receiver<Dispatched>,
     feed: &Arc<Feed>,
 ) -> Result<Vec<JoinHandle<()>>, AsrError> {
     let rx = Arc::new(Mutex::new(rx));
-    (0..c.max_slices_in_flight)
+    (0..waiter_count(c))
         .map(|i| {
             let (rx, feed) = (Arc::clone(&rx), Arc::clone(feed));
             std::thread::Builder::new()

@@ -438,3 +438,38 @@ fn a_run_of_skipped_windows_is_said_once_and_a_decoded_window_ends_the_run() {
     let order: Vec<bool> = seen.iter().map(is_degraded).collect();
     assert!(order.first() == Some(&true), "the first skip is said first");
 }
+
+#[test]
+fn each_decoded_window_reports_how_long_it_waited_for_its_answer() {
+    // A window is queued when its audio is due and answered after the decoder returns: the
+    // engine reports that span (the live window lag a loaded GPU stretches), one per window.
+    let seen: Arc<Mutex<Vec<Duration>>> = Arc::default();
+    let record = Arc::clone(&seen);
+    let Rig { engine, voice } = rig_on(Arc::new(Slow(Duration::from_millis(60))));
+    let engine = engine.with_window_latency(Arc::new(move |d| record.lock().unwrap().push(d)));
+    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    ring.write(0, &vec![0; 32_000], Instant::now()).unwrap();
+    let sink = EventSink::new();
+    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
+    let lease = slots
+        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
+        .unwrap();
+    let mut session = engine
+        .open(&cfg(Captions::Live, &ring, &sink), &lease)
+        .unwrap();
+    *voice.0.lock().unwrap() = SpeechPoll {
+        started_at: Some(SessionTime(0)),
+        ended_at: None,
+    };
+    session.on_audio(&ring, SessionTime(16_000));
+    collect_until(&sink, |g| !g.is_empty());
+    session.on_audio(&ring, SessionTime(32_000));
+    collect_until(&sink, |g| g.len() >= 2);
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 2, "{seen:?}");
+    assert!(
+        seen.iter().all(|d| *d >= Duration::from_millis(60)),
+        "each covers its decode: {seen:?}"
+    );
+    session.on_stop();
+}

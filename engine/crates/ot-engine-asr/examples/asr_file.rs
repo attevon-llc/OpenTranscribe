@@ -156,9 +156,9 @@ fn backend_for(id: &str, args: &Args) -> Result<Box<dyn AsrBackend>, BoxError> {
 #[cfg(feature = "parakeet")]
 fn parakeet(id: &str, args: &Args) -> Result<Box<dyn AsrBackend>, BoxError> {
     use ot_engine_asr::Descriptors;
-    use ot_engine_asr::parakeet::ParakeetBackend;
     use ot_engine_asr::parakeet::config::ParakeetConfig;
     use ot_engine_asr::parakeet::scriptrs_glue::{ScriptrsFactory, Version};
+    use ot_engine_asr::parakeet::{ParakeetBackend, ParakeetDeps};
     use ot_engine_gpu::fake::FakeProbe;
     use ot_engine_gpu::{
         EvictingGovernor, ModelRegistry, RegistrySettings, Residency, SystemClock, VramBudget,
@@ -213,9 +213,12 @@ fn parakeet(id: &str, args: &Args) -> Result<Box<dyn AsrBackend>, BoxError> {
     Ok(Box::new(ParakeetBackend::start(
         descriptor,
         config,
-        registry,
-        Residency::Lazy,
-        factory,
+        ParakeetDeps {
+            registry,
+            residency: Residency::Lazy,
+            factory,
+            metrics: Arc::new(ot_engine_core::metrics::EngineMetrics::default()),
+        },
     )?))
 }
 

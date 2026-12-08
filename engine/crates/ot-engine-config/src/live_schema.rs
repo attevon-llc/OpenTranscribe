@@ -456,9 +456,10 @@ pub enum LiveControl {
     Aimd,
 }
 
-/// The engines whose live latency the control loop can watch: those that report the time of
-/// each tick (`ot_engine_live_chunk_latency_seconds{engine}`).
-pub const LIVE_TICK_ENGINES: &[&str] = &["nvidia_streaming"];
+/// The engines whose live latency the control loop can watch: every live engine reports it
+/// (`ot_engine_live_chunk_latency_seconds{engine}`: the streaming engine's tick, a re-decode
+/// engine's window from queued to answered).
+pub const LIVE_TICK_ENGINES: &[&str] = &["nvidia_streaming", "parakeet", "whisper"];
 
 /// The live control loop (`live.aimd`): additive increase, multiplicative decrease of the share
 /// of `live_open_max_batch` batches may use while a session is open.
@@ -505,11 +506,17 @@ impl LiveConfig {
                 out.push((
                     format!("live.aimd.budget_ms.{engine}"),
                     engine.clone(),
-                    format!("only these engines report a tick latency: {LIVE_TICK_ENGINES:?}"),
+                    format!("only these engines report a latency: {LIVE_TICK_ENGINES:?}"),
                 ));
             }
         }
-        let watched = a.budget_ms.keys().any(|e| e == "nvidia_streaming") && self.max_streams > 0;
+        let slots = |engine: &str| match engine {
+            "nvidia_streaming" => self.max_streams,
+            "parakeet" => self.max_redecode_sessions.parakeet,
+            "whisper" => self.max_redecode_sessions.whisper,
+            _ => 0,
+        };
+        let watched = a.budget_ms.keys().any(|e| slots(e) > 0);
         if self.control == LiveControl::Aimd && !watched {
             out.push((
                 "live.control".to_owned(),

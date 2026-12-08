@@ -355,7 +355,9 @@ max_batch = { pending = "S14" }
 max_queue_delay_us = { pending = "S14" }
 # Items each class may queue before a submission is refused with a retry hint.
 max_queue_size = 256
-# Largest batch while a live session is open; nothing opens one without the live service.
+# While a live session is open: the batch slices on the device at once (a Parakeet batch launch
+# is one slice; scaled by the live control loop's share, never below 1), and the most live
+# windows one re-decode takes.
 live_open_max_batch = 1
 
 [models.parakeet-tdt-0_6b-v3.scriptrs]
@@ -370,7 +372,7 @@ frames_per_batch = 8192
 min_batch = 6
 # Threads that compute window features ahead of the model (workers).
 feature_workers = 4
-# Unfinished slices the scheduler holds at once (max_requests); at least slices.max_in_flight.
+# Unfinished slices the scheduler holds at once (max_requests); at least twice slices.max_in_flight.
 max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes).
 cache_budget_mb = 1024
@@ -391,7 +393,8 @@ min_cut_silence_ms = 300
 skip_silence_s = 10
 # Slices of one job queued or on the device at once; also bounds its host f32.
 in_flight_per_job = 2
-# Slices on the device at once over all jobs; the bound on the backend's host f32.
+# Batch slices on the device at once over all jobs, the bound on batch host f32; live windows
+# have as many slots again of their own, so a live window never waits for a batch slice.
 max_in_flight = 4
 
 [models.parakeet-tdt-0_6b-v2]
@@ -417,7 +420,9 @@ max_batch = { pending = "S14" }
 max_queue_delay_us = { pending = "S14" }
 # Items each class may queue before a submission is refused with a retry hint.
 max_queue_size = 256
-# Largest batch while a live session is open; nothing opens one without the live service.
+# While a live session is open: the batch slices on the device at once (a Parakeet batch launch
+# is one slice; scaled by the live control loop's share, never below 1), and the most live
+# windows one re-decode takes.
 live_open_max_batch = 1
 
 [models.parakeet-tdt-0_6b-v2.scriptrs]
@@ -432,7 +437,7 @@ frames_per_batch = 8192
 min_batch = 6
 # Threads that compute window features ahead of the model (workers).
 feature_workers = 4
-# Unfinished slices the scheduler holds at once (max_requests); at least slices.max_in_flight.
+# Unfinished slices the scheduler holds at once (max_requests); at least twice slices.max_in_flight.
 max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes).
 cache_budget_mb = 1024
@@ -453,7 +458,8 @@ min_cut_silence_ms = 300
 skip_silence_s = 10
 # Slices of one job queued or on the device at once; also bounds its host f32.
 in_flight_per_job = 2
-# Slices on the device at once over all jobs; the bound on the backend's host f32.
+# Batch slices on the device at once over all jobs, the bound on batch host f32; live windows
+# have as many slots again of their own, so a live window never waits for a batch slice.
 max_in_flight = 4
 
 # Parakeet TDT-CTC 110M has no table here: it is served only where a table
@@ -679,8 +685,11 @@ max_redecode_sessions = { parakeet = 2, whisper = 1 }
 capacity_source = "provisional"
 # How batch work yields to open live sessions. "static": while a session is open every batch
 # model runs at its `live_open_max_batch` (the live-open cap). "aimd": that cap, shrunk further
-# while live latency is over its budget in [live.aimd] and grown back when it recovers. Static
-# until the live-under-batch-load rows (T14, T15) show the cap alone does not hold live p95.
+# while live latency is over its budget in [live.aimd] and grown back when it recovers. Live
+# work is also served ahead of batch in every shared queue (Parakeet live windows have slots of
+# their own; the speakrs runner holds batch units back for live ticks), which is what holds live
+# latency beside a batch queue; with every shipped `live_open_max_batch = 1` the loop has no room
+# to shrink, so static stays the default. Re-run T15 before changing either.
 control = "static"
 # No audio from the socket for this long ends the session `idle` and frees its slot.
 max_session_idle_ms = 30000
@@ -746,8 +755,9 @@ steps = 16
 recover_windows = 1
 # Ticks a window needs before its p95 counts; fewer carry over to the next window.
 min_samples = 10
-# The p95 each watched engine's tick must stay under, ms. Only engines that report a tick
-# latency can be listed (the NVIDIA streaming engine); 150 ms is the streaming chunk target.
+# The p95 each watched engine's latency must stay under, ms: the NVIDIA streaming engine's tick
+# (150 ms is its chunk target), or a re-decode engine's window from queued to answered
+# (`parakeet`, `whisper`). An engine is watched only while it has live slots.
 budget_ms = { nvidia_streaming = 150 }
 
 [live.archive]

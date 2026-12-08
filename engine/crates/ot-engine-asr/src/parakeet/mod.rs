@@ -34,7 +34,7 @@ pub mod rotation;
 pub mod scheduler;
 
 #[cfg(feature = "parakeet-backend")]
-pub use backend::ParakeetBackend;
+pub use backend::{ParakeetBackend, ParakeetDeps};
 
 #[cfg(feature = "parakeet")]
 pub mod scriptrs_glue;

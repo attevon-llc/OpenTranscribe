@@ -51,6 +51,8 @@ struct FakeScheduler {
     /// call `n` can always answer it (two locks let it see the call before its channel).
     recorded: Mutex<Vec<(Call, Sender<Answer>)>>,
     tokens: fn(Call, f64) -> Vec<Token>,
+    /// Set when the test is over: every call is failed at once (see [`Self::fail_unanswered`]).
+    over: std::sync::atomic::AtomicBool,
 }
 
 type Answer = Result<Vec<Token>, SliceError>;
@@ -77,7 +79,11 @@ impl SliceScheduler for FakeScheduler {
             slice: (audio.len() as u64 / RATE) as u32 - 1,
         };
         let (tx, rx) = mpsc::channel();
-        lock(&self.recorded).push((call, tx));
+        let mut recorded = lock(&self.recorded);
+        if self.over.load(Ordering::SeqCst) {
+            let _ = tx.send(Err(SliceError::Failed("the test is over".into())));
+        }
+        recorded.push((call, tx));
         Ok(Box::new(FakePending(rx)))
     }
 }
@@ -101,6 +107,17 @@ impl FakeScheduler {
 
     fn fail(&self, n: usize, e: SliceError) {
         lock(&self.recorded)[n].1.send(Err(e)).unwrap();
+    }
+
+    /// Fails every call still waiting for its answer (an answered call's receiver is gone, so
+    /// its send is refused and ignored), and every later call at once, as scriptrs finishes its
+    /// in-flight work: the backend's drop runs what is still queued.
+    fn fail_unanswered(&self) {
+        let recorded = lock(&self.recorded);
+        self.over.store(true, Ordering::SeqCst);
+        for (_, tx) in recorded.iter() {
+            let _ = tx.send(Err(SliceError::Failed("the test is over".into())));
+        }
     }
 
     fn wait_for_calls(&self, n: usize) {
@@ -163,11 +180,15 @@ struct Rig {
     registry: ModelRegistry,
 }
 
-fn rig_with(
-    offset_ms: i32,
-    tokens: fn(Call, f64) -> Vec<Token>,
-    tune: impl FnOnce(&mut ParakeetConfig),
-) -> Rig {
+/// A test that leaves slices unanswered ends them before the backend drops, which waits for its
+/// in-flight work (`ParakeetBackend`'s `Drop`), instead of each waiting out [`WAIT`].
+impl Drop for Rig {
+    fn drop(&mut self) {
+        self.scheduler.fail_unanswered();
+    }
+}
+
+fn registry() -> ModelRegistry {
     let budget = VramBudget {
         vram_budget_mb: 10_000,
         headroom_mb: 0,
@@ -177,7 +198,7 @@ fn rig_with(
     let gov = Arc::new(
         EvictingGovernor::new(budget, Arc::new(FakeProbe::new(64 * GIB, 64 * GIB))).unwrap(),
     );
-    let registry = ModelRegistry::new(
+    ModelRegistry::new(
         gov,
         Arc::new(SystemClock),
         RegistrySettings {
@@ -185,10 +206,19 @@ fn rig_with(
             load_wait: Duration::from_secs(30),
             load_order: vec![],
         },
-    );
+    )
+}
+
+fn rig_with(
+    offset_ms: i32,
+    tokens: fn(Call, f64) -> Vec<Token>,
+    tune: impl FnOnce(&mut ParakeetConfig),
+) -> Rig {
+    let registry = registry();
     let scheduler = Arc::new(FakeScheduler {
         recorded: Mutex::default(),
         tokens,
+        over: std::sync::atomic::AtomicBool::new(false),
     });
     let factory = Arc::new(Factory {
         scheduler: Arc::clone(&scheduler),
@@ -247,11 +277,19 @@ fn submit(rig: &Rig, id: u128, tag: u32, n: u32, fairness: u8) -> Job {
 
 /// `shape` is the job's id, its tag, its number of slices and its fairness key.
 fn submit_with(rig: &Rig, shape: (u128, u32, u32, u8), cancel: CancellationToken) -> Job {
+    submit_to(&rig.backend, shape, cancel)
+}
+
+fn submit_to(
+    backend: &ParakeetBackend,
+    shape: (u128, u32, u32, u8),
+    cancel: CancellationToken,
+) -> Job {
     let (id, tag, n, fairness) = shape;
     let (ctx, permit) = job_ctx_for(id, Class::Bulk, FairnessKey([fairness; 16]), cancel).unwrap();
     let (pcm, windows) = audio(tag, n);
     let (sink, stream) = window_channel(64);
-    rig.backend
+    backend
         .submit_shared(
             &ctx,
             pcm,
@@ -520,4 +558,74 @@ fn shutdown_stops_the_runner_and_the_waiters() {
     r.scheduler.answer(0);
     next(&mut job).unwrap();
     r.backend.shutdown(Duration::from_secs(10)).unwrap();
+}
+
+/// The loaded model, as the registry holds it: the fake scheduler behind a probe that records
+/// the thread it is dropped on (the scriptrs model releases its CUDA state when it drops).
+struct DropProbe {
+    inner: Arc<FakeScheduler>,
+    dropped_on: Arc<Mutex<Option<std::thread::ThreadId>>>,
+}
+
+impl SliceScheduler for DropProbe {
+    fn submit(&self, audio: Arc<[f32]>) -> Result<Box<dyn PendingSlice>, SliceError> {
+        self.inner.submit(audio)
+    }
+}
+
+impl Drop for DropProbe {
+    fn drop(&mut self) {
+        *lock(&self.dropped_on) = Some(std::thread::current().id());
+    }
+}
+
+struct ProbeFactory {
+    inner: Arc<FakeScheduler>,
+    dropped_on: Arc<Mutex<Option<std::thread::ThreadId>>>,
+}
+
+impl SchedulerFactory for ProbeFactory {
+    fn start(&self, _weights: &Lease) -> Result<Arc<dyn SliceScheduler>, LoadError> {
+        Ok(Arc::new(DropProbe {
+            inner: Arc::clone(&self.inner),
+            dropped_on: Arc::clone(&self.dropped_on),
+        }))
+    }
+}
+
+/// Dropping the backend is a deterministic teardown: its runner and waiter threads are joined,
+/// so the model (the only registry handle left was the backend's) is dropped on the dropping
+/// thread before `drop` returns, not later on a detached thread while the process exits, which
+/// is what crashed the `asr_file` example at exit.
+#[test]
+fn dropping_the_backend_releases_the_model_on_the_dropping_thread() {
+    let inner = Arc::new(FakeScheduler {
+        recorded: Mutex::default(),
+        tokens: one_word,
+        over: std::sync::atomic::AtomicBool::new(false),
+    });
+    let dropped_on = Arc::new(Mutex::new(None));
+    let backend = ParakeetBackend::start(
+        descriptor(0),
+        ParakeetConfig::new("/m".into(), "/s".into(), 1200),
+        registry(),
+        Residency::Lazy,
+        Arc::new(ProbeFactory {
+            inner: Arc::clone(&inner),
+            dropped_on: Arc::clone(&dropped_on),
+        }),
+    )
+    .unwrap();
+    let mut job = submit_to(&backend, (1, 1, 1, 1), CancellationToken::new());
+    inner.wait_for_calls(1);
+    inner.answer(0);
+    next(&mut job).unwrap();
+    drop(job);
+    assert_eq!(
+        *lock(&dropped_on),
+        None,
+        "the model is loaded while the backend lives"
+    );
+    drop(backend);
+    assert_eq!(*lock(&dropped_on), Some(std::thread::current().id()));
 }

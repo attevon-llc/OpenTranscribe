@@ -11,16 +11,17 @@
 //! rows (positions `0 ..= p`, read into shared memory before any row is written), never a cache;
 //! a finished hypothesis is stored as a snapshot of its history row.
 
-use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
+use cuda_device::{DisjointSlice, SharedArray, kernel, thread, warp};
 
-use super::block::{block_best, log_softmax_shift, round_to};
+use super::block::{log_softmax_shift, round_to, strided, warp_best};
 use super::lane::{Geometry, MAX_POSITIONS, ctl, flag, gstate};
 use super::pure::beam::{BeamParams, Counters, MAX_WIDTH, NO_TOKEN, Store, decide, merge, store};
 use super::pure::rank::{MAX_K, Ranked, insert};
 use crate::common::MAX_WARPS;
 
-/// Threads per block of [`wsearch_logsoftmax_topk`]: each holds a sorted list of up to
-/// [`MAX_K`] candidates in shared memory (32 KiB at 256).
+/// Threads per block of [`wsearch_logsoftmax_topk`]: the launcher's block size, which the
+/// log-softmax shift's summation order depends on; each thread keeps a sorted list of up to
+/// [`MAX_K`] candidates.
 pub const TOPK_THREADS: usize = 256;
 
 /// The top `2W` candidates of every alive beam of every `MODE_BEAM` group that chooses in this
@@ -48,17 +49,15 @@ pub fn wsearch_logsoftmax_topk(
     gstate_words: u32,
     f16_scores: u32,
 ) {
-    static mut LIST_KEYS: SharedArray<f32, { TOPK_THREADS * MAX_K }> = SharedArray::UNINIT;
-    static mut LIST_IDS: SharedArray<u32, { TOPK_THREADS * MAX_K }> = SharedArray::UNINIT;
+    static mut WARP_KEYS: SharedArray<f32, { MAX_WARPS * MAX_K }> = SharedArray::UNINIT;
+    static mut WARP_IDS: SharedArray<u32, { MAX_WARPS * MAX_K }> = SharedArray::UNINIT;
     static mut KEYS: SharedArray<f32, MAX_WARPS> = SharedArray::UNINIT;
-    static mut IDS: SharedArray<u32, MAX_WARPS> = SharedArray::UNINIT;
     // SAFETY: raw pointers to this block's shared arrays; each use is fenced by barriers.
-    let (list_keys, list_ids, keys, ids) = unsafe {
+    let (warp_keys, warp_ids, keys) = unsafe {
         (
-            SharedArray::as_raw_mut_ptr(&raw mut LIST_KEYS),
-            SharedArray::as_raw_mut_ptr(&raw mut LIST_IDS),
+            SharedArray::as_raw_mut_ptr(&raw mut WARP_KEYS),
+            SharedArray::as_raw_mut_ptr(&raw mut WARP_IDS),
             SharedArray::as_raw_mut_ptr(&raw mut KEYS),
-            SharedArray::as_raw_mut_ptr(&raw mut IDS),
         )
     };
     let geo = Geometry {
@@ -106,40 +105,53 @@ pub fn wsearch_logsoftmax_topk(
         let shift = log_softmax_shift(row, geo.vocab, keys);
         let mut list = [Ranked::EMPTY; MAX_K];
         let mut len = 0;
-        let mut i = tid;
-        while i < geo.vocab {
-            let key = round_to(base + round_to(*row.add(i) + shift, f16), f16);
+        strided(row, 0, geo.vocab, |i, x| {
+            let key = round_to(base + round_to(x + shift, f16), f16);
             len = insert(&mut list, len, wanted, Ranked { key, id: i as u32 });
-            i += threads;
-        }
-        let mut j = 0;
-        while j < wanted {
-            let c = if j < len { list[j] } else { Ranked::EMPTY };
-            *list_keys.add(tid * MAX_K + j) = c.key;
-            *list_ids.add(tid * MAX_K + j) = c.id;
-            j += 1;
-        }
-        thread::sync_threads();
+        });
+        // Each warp's best `wanted`, merged from its lanes' lists by shuffles alone, then the
+        // block's from the warps' lists by the first warp. The order (key, then the lower id) is
+        // total over distinct ids, so this is the same list a block-wide merge finds, with no
+        // block barrier per round (FU-20b: those rounds were a third of the kernel).
+        let (warp_index, lane) = (tid / 32, warp::lane_id() as usize);
         let mut head = 0;
         let mut n = 0;
         while n < wanted {
-            let c = if head < wanted {
-                Ranked {
-                    key: *list_keys.add(tid * MAX_K + head),
-                    id: *list_ids.add(tid * MAX_K + head),
-                }
-            } else {
-                Ranked::EMPTY
-            };
-            let w = block_best(c, keys, ids);
-            if head < wanted && c.id == w.id {
+            let c = if head < len { list[head] } else { Ranked::EMPTY };
+            let w = warp_best(c);
+            if head < len && c.id == w.id {
                 head += 1;
             }
-            if tid == 0 {
-                *cand_score.as_mut_ptr().add(r * MAX_K + n) = w.key;
-                *cand_token.as_mut_ptr().add(r * MAX_K + n) = w.id;
+            if lane == 0 {
+                *warp_keys.add(warp_index * MAX_K + n) = w.key;
+                *warp_ids.add(warp_index * MAX_K + n) = w.id;
             }
             n += 1;
+        }
+        thread::sync_threads();
+        if warp_index == 0 {
+            let warps = threads / 32;
+            let mut head = 0;
+            let mut n = 0;
+            while n < wanted {
+                let c = if lane < warps && head < wanted {
+                    Ranked {
+                        key: *warp_keys.add(lane * MAX_K + head),
+                        id: *warp_ids.add(lane * MAX_K + head),
+                    }
+                } else {
+                    Ranked::EMPTY
+                };
+                let w = warp_best(c);
+                if lane < warps && head < wanted && c.id == w.id {
+                    head += 1;
+                }
+                if lane == 0 {
+                    *cand_score.as_mut_ptr().add(r * MAX_K + n) = w.key;
+                    *cand_token.as_mut_ptr().add(r * MAX_K + n) = w.id;
+                }
+                n += 1;
+            }
         }
     }
 }

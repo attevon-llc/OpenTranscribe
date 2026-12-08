@@ -44,7 +44,7 @@ pub(crate) enum ModelsCommand {
     List(ListArgs),
     /// Re-hash a model's pulled native checkpoint (set `<model>-native`) against the manifest
     /// and convert it into the native runtime's layout
-    /// (`<models root>/whisper-native/<model>/<revision>/`).
+    /// (`<models root>/whisper-native/<model>/<revision>/`, `<revision>-i8/` for `--dtype i8`).
     #[cfg(feature = "whisper-cpu")]
     ExportWhisper(ExportArgs),
 }
@@ -97,6 +97,29 @@ pub(crate) struct ExportArgs {
     /// Read this manifest instead of the one compiled into the binary.
     #[arg(long)]
     manifest: Option<PathBuf>,
+    /// Storage type: f16 (every tensor FP16, what `native.weights = "f16"` serves) or i8 (the
+    /// encoder's products INT8 W8A8, what `native.weights = "i8"` serves).
+    #[arg(long, value_enum, default_value_t = ExportDtype::F16)]
+    dtype: ExportDtype,
+}
+
+/// `--dtype` of `models export-whisper`: the storage types a deployment serves (the FP32 oracle
+/// export is `ot-whisper-bench export-whisper --dtype f32`).
+#[cfg(feature = "whisper-cpu")]
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+enum ExportDtype {
+    F16,
+    I8,
+}
+
+#[cfg(feature = "whisper-cpu")]
+impl From<ExportDtype> for ot_whisper::manifest::WeightDtype {
+    fn from(d: ExportDtype) -> Self {
+        match d {
+            ExportDtype::F16 => Self::F16,
+            ExportDtype::I8 => Self::I8,
+        }
+    }
 }
 
 /// Arguments of `models list`.
@@ -307,9 +330,19 @@ fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError>
         None => ot_engine_server::models::manifest::EMBEDDED.to_owned(),
     };
     let manifest = Manifest::parse(&text)?;
-    let dir =
-        ot_engine_server::models::export::export_whisper(&args.models_dir, &manifest, &args.model)?;
-    let _ = writeln!(out, "exported {} to {}", args.model, dir.display());
+    let dir = ot_engine_server::models::export::export_whisper(
+        &args.models_dir,
+        &manifest,
+        &args.model,
+        args.dtype.into(),
+    )?;
+    let _ = writeln!(
+        out,
+        "exported {} ({:?}) to {}",
+        args.model,
+        args.dtype,
+        dir.display()
+    );
     Ok(())
 }
 

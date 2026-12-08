@@ -13,7 +13,7 @@
 
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
 
-use super::block::{disabled, log_softmax_shift, round_to};
+use super::block::{disabled, log_softmax_shift, round_to, strided, strided_update};
 use super::lane::{Geometry, MAX_POSITIONS, ctl, flag, gstate};
 use super::pure::rules::{Special, ngram_ban, penalised, timestamp_mass_wins, timestamp_plan};
 use crate::common::{MAX_WARPS, block_max, block_sum};
@@ -125,12 +125,8 @@ pub fn wsearch_rules(
         j += threads;
     }
     if f16 {
-        let mut i = tid;
-        while i < v {
-            // SAFETY: `i < V`, this thread's element.
-            unsafe { *row.add(i) = round_to(*row.add(i), true) };
-            i += threads;
-        }
+        // SAFETY: the row holds `V` values and each thread writes only its own elements.
+        unsafe { strided_update(row, v, |x| round_to(x, true)) };
     }
     thread::sync_threads();
     // SAFETY: `GEN[..gen_len]` was written before the barrier above.
@@ -231,26 +227,22 @@ pub fn wsearch_rules(
     let shift = unsafe { log_softmax_shift(row, v, scratch) };
     let split = special.timestamp_begin as usize;
     let (mut text_max, mut ts_max) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
-    let mut i = tid;
-    while i < v {
-        // SAFETY: `i < V`.
-        let lp = round_to(unsafe { *row.add(i) } + shift, f16);
-        if i < split {
-            text_max = text_max.max(lp);
-        } else {
-            ts_max = ts_max.max(lp);
-        }
-        i += threads;
+    // SAFETY: the row holds `V` values.
+    unsafe {
+        strided(row, 0, v, |i, x| {
+            let lp = round_to(x + shift, f16);
+            if i < split {
+                text_max = text_max.max(lp);
+            } else {
+                ts_max = ts_max.max(lp);
+            }
+        });
     }
     // SAFETY: every thread reaches these calls.
     let (text_max, ts_max) = unsafe { (block_max(text_max, scratch), block_max(ts_max, scratch)) };
     let mut sum = 0.0f32;
-    let mut i = split + tid;
-    while i < v {
-        // SAFETY: `i < V`.
-        sum += (round_to(unsafe { *row.add(i) } + shift, f16) - ts_max).exp();
-        i += threads;
-    }
+    // SAFETY: as above.
+    unsafe { strided(row, split, v, |_, x| sum += (round_to(x + shift, f16) - ts_max).exp()) };
     // SAFETY: as above.
     let ts_sum = unsafe { block_sum(sum, scratch) };
     if timestamp_mass_wins(text_max, ts_max, ts_sum) {

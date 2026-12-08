@@ -418,10 +418,12 @@ platform_manifest() {
 }
 
 while IFS=$'\t' read -r component capability platforms; do
-    repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend"
-    [[ "$component" == "lite" ]] && repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend-lite"
-    [[ "$component" == "frontend" ]] && repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-frontend"
-    [[ "$component" == "docs" ]] && repo="${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-docs"
+    # The repo the legs were pushed to (from the build record), never a name guessed per component.
+    repo="${COMP_REPO[$component]:-}"
+    if [[ -z "$repo" ]]; then
+        report_check 3 "(a) ${component}" "no pushed repo recorded for this component" a
+        continue
+    fi
 
     IFS=',' read -r -a arch_list <<<"$platforms"
 

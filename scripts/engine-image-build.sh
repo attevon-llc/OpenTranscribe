@@ -4,6 +4,7 @@
 # the build by `cargo xtask upstream vendor`), so by default no host path is involved.
 #
 #     scripts/engine-image-build.sh [--tag <image:tag>] [--dry-run] [-- <extra buildx args>]
+#     scripts/engine-image-build.sh --print-build-args
 #
 # While a patch is being developed, a local clone can replace a crate's committed patches:
 #
@@ -19,6 +20,10 @@
 # BuildKit cache that holds cargo's target dir; default "engine-target-<this checkout's path>", so
 # no two checkouts or worktrees share one and a stale crate cannot cross between them).
 #
+# --print-build-args prints only the --build-context/--build-arg words (one per line) and runs
+# nothing: scripts/docker-build-push.sh builds the release legs with them, so the published
+# image and a local one are built from the same arguments.
+#
 # --dry-run prints the docker command and runs nothing. Docs: engine/README.md, "Patched upstream
 # crates".
 set -euo pipefail
@@ -30,6 +35,7 @@ usage() {
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tag="opentranscribe-engine:dev"
 dry_run=0
+print_args=0
 extra=()
 while (($#)); do
     case "$1" in
@@ -42,6 +48,9 @@ while (($#)); do
         --dry-run)
             dry_run=1; shift
             ;;
+        --print-build-args)
+            print_args=1; shift
+            ;;
         --)
             shift
             extra=("$@"); break
@@ -52,7 +61,7 @@ while (($#)); do
     esac
 done
 
-cmd=(docker buildx build -f engine/docker/Dockerfile --tag "$tag" --load)
+cmd=()
 patched=()
 for crate in scriptrs speakrs cudakit; do
     var="ENGINE_PATCH_${crate^^}"
@@ -78,7 +87,11 @@ fi
 cmd+=(--build-arg "ENGINE_TARGET_CACHE_ID=${ENGINE_TARGET_CACHE_ID:-engine-target-${REPO_ROOT}}")
 [[ -z "${ENGINE_FEATURES:-}" ]] || cmd+=(--build-arg "ENGINE_FEATURES=${ENGINE_FEATURES}")
 [[ -z "${ENGINE_BUILD_JOBS:-}" ]] || cmd+=(--build-arg "ENGINE_BUILD_JOBS=${ENGINE_BUILD_JOBS}")
-cmd+=("${extra[@]}" .)
+if ((print_args)); then
+    printf '%s\n' "${cmd[@]}"
+    exit 0
+fi
+cmd=(docker buildx build -f engine/docker/Dockerfile --tag "$tag" --load "${cmd[@]}" "${extra[@]}" .)
 
 if ((dry_run)); then
     printf '%s ' "${cmd[@]}"

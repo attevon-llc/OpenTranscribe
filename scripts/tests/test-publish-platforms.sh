@@ -46,8 +46,10 @@ SUBJECT_FILES=(
     backend/Dockerfile.lite
     backend/app/services/asr/factory.py
     scripts/docker-build-push.sh
+    scripts/engine-image-build.sh
     scripts/security-scan.sh
     scripts/lib/manifest_platform_check.py
+    scripts/lib/component-builds.sh
     scripts/release/80-publish.sh
     scripts/release/85-smoke.sh
     scripts/release/90-promote.sh
@@ -780,6 +782,51 @@ if [ "$(echo "$help_out" | grep -c -- '--lite')" -gt 0 ]; then
     ok "--help advertises --lite"
 else
     bad "--lite is undocumented in --help, so nobody will find it"
+fi
+
+echo "== 26. the engine is built, pushed, indexed and :latest-copied like the backend =="
+# The scan stage lists `engine`; a release whose build/push never produced
+# opentranscribe-engine:<v> would stop at scan. A fake `docker` on PATH records every call,
+# so the real script runs end to end with no daemon and nothing built or pushed.
+SHIM_DIR="$TMP_ROOT/shim"
+mkdir -p "$SHIM_DIR"
+cat >"$SHIM_DIR/docker" <<'SHIM'
+#!/bin/bash
+echo "$*" >>"$SHIM_LOG"
+[ "$1" = version ] && echo linux/amd64
+exit 0
+SHIM
+chmod +x "$SHIM_DIR/docker"
+engine_run() { # <mode> <target>
+    : >"$TMP_ROOT/docker.log"
+    (cd "$REPO_ROOT" && PATH="$SHIM_DIR:$PATH" SHIM_LOG="$TMP_ROOT/docker.log" BUILD_MODE="$1" \
+        VERSION=dev-abc1234 SKIP_SECURITY_SCAN=true ./scripts/docker-build-push.sh "$2" >"$TMP_ROOT/run.out" 2>&1)
+}
+if engine_run push engine; then
+    ok "engine is an accepted build target"
+else
+    bad "docker-build-push.sh engine failed: $(tail -3 "$TMP_ROOT/run.out")"
+fi
+if grep -qE 'buildx build --platform linux/amd64 --file engine/docker/Dockerfile .*--build-arg ENGINE_TARGET_CACHE_ID=.* --tag davidamacey/opentranscribe-engine:dev-abc1234-cuda-amd64 .*--push \.$' "$TMP_ROOT/docker.log"; then
+    ok "the engine leg is built from engine/docker/Dockerfile with its cache id, tagged -cuda-amd64, and pushed"
+else
+    bad "no engine leg build with the expected arguments: $(grep 'buildx build' "$TMP_ROOT/docker.log")"
+fi
+if grep -q 'imagetools create --tag davidamacey/opentranscribe-engine:dev-abc1234 davidamacey/opentranscribe-engine:dev-abc1234-cuda-amd64' "$TMP_ROOT/docker.log"; then
+    ok "the engine index is assembled from the engine's own leg (a dev tag, which is never signed and never moves :latest)"
+else
+    bad "engine index/:latest not assembled from the leg: $(grep imagetools "$TMP_ROOT/docker.log")"
+fi
+engine_run local all
+if grep -q 'opentranscribe-engine:dev-abc1234-cuda-amd64' "$TMP_ROOT/docker.log"; then
+    ok "'all' builds the engine too"
+else
+    bad "'all' does not build the engine"
+fi
+if grep -qE 'repo="\$\{DOCKERHUB_USERNAME[^}]*\}/opentranscribe-' "$REPO_ROOT/scripts/release/80-publish.sh"; then
+    bad "80-publish.sh guesses a repo name per component (the engine fell through to the backend repo)"
+else
+    ok "80-publish.sh takes each component's repo from the build record"
 fi
 
 echo ""

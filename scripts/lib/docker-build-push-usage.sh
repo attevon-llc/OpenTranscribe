@@ -16,7 +16,8 @@ Options:
     lite           Build and push only the lite/CPU backend image (amd64 + arm64)
     frontend       Build and push only frontend image
     docs           Build and push only docs image (nginx:alpine + Docusaurus static)
-    all            Build and push backend, lite, frontend, and docs (default)
+    engine         Build and push only the native engine image (CUDA, amd64)
+    all            Build and push backend, lite, frontend, docs, and engine (default)
     auto           Auto-detect changes and build only changed components
     scan           Security scan only (pull latest images, scan, push reports)
     cleanup        Delete old partial version tags (vX, vX.X) from Docker Hub

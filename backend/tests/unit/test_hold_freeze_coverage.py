@@ -330,6 +330,10 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "voiceprint_upgrade.py::set_upgrade_throttle",
         )
     },
+    _r("files/playback.py::hls_release"): (
+        "ends one playback session and frees its engine slot; it writes no file content, "
+        "storage object or row, so a legal hold has nothing to freeze"
+    ),
     **{
         _r(k): _SETTINGS
         for k in (

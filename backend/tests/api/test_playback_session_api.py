@@ -415,6 +415,22 @@ def test_the_playlist_init_and_segments_stream_through_with_the_authorisation_hi
     assert all(r.headers["authorization"] == "Bearer test-secret" for r in forwarded)
 
 
+def test_leaving_the_page_releases_the_engine_slot_and_the_session_registers_again_on_return(
+    client, playing, engine
+):
+    row, base = playing
+    session_id = next(iter(engine.registered))
+
+    released = client.post(f"{base}/release")
+
+    assert released.status_code == 204
+    assert engine.purged == [session_id]
+    # The engine forgot it; the next request from a page that came back registers it from the token.
+    engine.registered.clear()
+    assert client.get(f"{base}/main.m3u8").status_code == 200
+    assert session_id in engine.registered
+
+
 def test_a_range_request_is_passed_through_and_answered_206(client, playing, engine):
     _row, base = playing
 

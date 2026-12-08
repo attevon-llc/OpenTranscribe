@@ -45772,6 +45772,52 @@
         ]
       }
     },
+    "/api/files/{file_uuid}/hls/{token}/release": {
+      "post": {
+        "description": "End the session now: the page is leaving, so its engine slot is free for the next viewer.\n\nThe signed token is the credential, as on the playlist and segment routes above (the browser's\n``sendBeacon`` and a ``keepalive`` fetch cannot carry an ``Authorization`` header); it names the\nsession, the file and its owner, and ends only that session. No database read is needed: a\nsession of a file since deleted or re-owned is ended all the more. A bad or expired token, or\none for another file, is the uniform 404. An engine that is unreachable already forgot the\nsession, so the answer is 204 regardless. A stored pre-render holds no engine session.",
+        "operationId": "hls_release_api_files__file_uuid__hls__token__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hls Release",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
     "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": {
       "get": {
         "description": "One media segment; ``Range`` is passed through.",

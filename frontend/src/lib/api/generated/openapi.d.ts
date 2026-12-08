@@ -6642,6 +6642,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{file_uuid}/hls/{token}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hls Release
+         * @description End the session now: the page is leaving, so its engine slot is free for the next viewer.
+         *
+         *     The signed token is the credential, as on the playlist and segment routes above (the browser's
+         *     ``sendBeacon`` and a ``keepalive`` fetch cannot carry an ``Authorization`` header); it names the
+         *     session, the file and its owner, and ends only that session. No database read is needed: a
+         *     session of a file since deleted or re-owned is ended all the more. A bad or expired token, or
+         *     one for another file, is the uniform 404. An engine that is unreachable already forgot the
+         *     session, so the answer is 204 regardless. A stored pre-render holds no engine session.
+         */
+        post: operations["hls_release_api_files__file_uuid__hls__token__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": {
         parameters: {
             query?: never;
@@ -36166,6 +36193,36 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hls_release_api_files__file_uuid__hls__token__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_uuid: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

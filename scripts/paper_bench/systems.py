@@ -19,7 +19,6 @@ NAS_ROOT = Path('/mnt/nas/datasets/speech')
 GPU_INDEX = 1
 #: The v0.7.0 commit A, B and B-fp16 run from (owner decision O-1; ML path equals the published image).
 V070_COMMIT = 'b4df535d1'
-FORBIDDEN_GPUS = (0,)
 
 
 def main_checkout() -> Path:

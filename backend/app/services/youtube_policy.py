@@ -2,7 +2,7 @@
 
 Replaces five environment variables (issue #566). The environment is read exactly once, by
 :func:`seed_from_env`, when a key has no stored value yet; from then on the stored value wins
-and the variable is ignored. The seed is removed in v0.8.0.
+and the variable is ignored. A later release removes the seed.
 """
 
 from __future__ import annotations
@@ -172,7 +172,7 @@ def seed_from_env(db: Session) -> list[str]:
         logger.warning(
             "%s is deprecated: its value (%s) was copied into the admin setting %s once. "
             "Change it under Settings > Recovery from now on and remove it from .env; "
-            "reading it is removed in v0.8.0.",
+            "a later release stops reading it.",
             env_name,
             value,
             key,

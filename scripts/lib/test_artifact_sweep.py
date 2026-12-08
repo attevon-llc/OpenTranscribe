@@ -265,6 +265,12 @@ TEST_BUCKET_SPECS: list[ArtifactSpec] = [
         TIER_A,
         'integration/test_storage_key_ownership.py',
     ),
+    _spec(
+        'live-archive-store',
+        rf'ot-archive-test-{_H12}',
+        TIER_A,
+        'integration/test_live_archive_store_live.py',
+    ),
 ]
 
 

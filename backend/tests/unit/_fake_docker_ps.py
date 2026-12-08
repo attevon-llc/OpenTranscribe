@@ -18,7 +18,7 @@ if a[0] == "ps":
         if "-q" in a:
             print(c["name"])
         elif "\t" in fmt:
-            print("\t".join([c["name"], c["project"], c["service"], "running", "/w", ""]))
+            print("\t".join([c["name"], c["project"], c["service"], "running", "/w", "", "1"]))
         else:
             print(c["service"], c["name"])
 """

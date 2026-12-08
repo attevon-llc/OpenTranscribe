@@ -25,6 +25,7 @@ https://docs.aws.amazon.com/boto3/latest/reference/services/s3/client/put_object
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import io
 import json
@@ -54,7 +55,7 @@ pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-BUCKET = "ot-archive-test"
+BUCKET = f"ot-archive-test-{uuid.uuid4().hex[:12]}"
 ROOT_USER = "ot-test-root"
 ROOT_PASSWORD = uuid.uuid4().hex + uuid.uuid4().hex
 ENGINE_USER = "ot-engine-archive"
@@ -116,12 +117,19 @@ class Store:
         return run_container(["exec", self.name, "sh", "-c", script]).stdout
 
 
+def _drop_bucket(s: Store) -> None:
+    for obj in s.root.list_objects(BUCKET, recursive=True):
+        s.root.remove_object(BUCKET, obj.object_name)
+    s.root.remove_bucket(BUCKET)
+
+
 @pytest.fixture(scope="module")
 def store():
     if shutil.which("docker") is None:
         pytest.skip("docker is not on PATH - cannot start a throwaway store")
     name = f"ot-test-silo-{uuid.uuid4().hex[:10]}"
     port = free_port()
+    s = None
     try:
         run_container(
             [
@@ -161,6 +169,11 @@ def store():
         s.mc("admin", "policy", "attach", "ot", "ot-engine-live-archive", "--user", ENGINE_USER)
         yield s
     finally:
+        if s is not None:
+            # The container takes the bucket with it; this keeps the failure path of a failed
+            # container removal from leaving a named bucket behind on a store that outlives it.
+            with contextlib.suppress(Exception):
+                _drop_bucket(s)
         remove_container(name)
 
 

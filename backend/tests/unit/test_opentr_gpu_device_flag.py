@@ -118,7 +118,21 @@ def _interpolated_device_vars() -> set[str]:
             if "device_ids" not in line or line.lstrip().startswith("#"):
                 continue
             found.update(re.findall(r"\$\{([A-Z][A-Z0-9_]*)", line))
-    return found
+    return found | _engine_scale_card_vars()
+
+
+def _engine_scale_card_vars() -> set[str]:
+    """Single-card ids `--gpu-scale` reads to pick the engines' cards.
+
+    The Python workers no longer reserve a GPU, so the second engine's card reaches compose only
+    as ENGINE_GPU_B_DEVICE_ID, which scripts/lib/engine-scale.sh derives from these. The plural
+    ENGINE_GPU_DEVICE_IDS is an explicit list that --gpu-device deliberately leaves alone.
+    """
+    body = _function_body(
+        (REPO_ROOT / "scripts/lib/engine-scale.sh").read_text(encoding="utf-8"),
+        "engine_scale_cards",
+    )
+    return set(re.findall(r"\$\{([A-Z][A-Z0-9_]*_DEVICE_ID)\b", body))
 
 
 def test_the_compose_scan_finds_the_device_ids_at_all():
@@ -126,7 +140,7 @@ def test_the_compose_scan_finds_the_device_ids_at_all():
     overlays = {path.name for path in _composed_overlays()}
     assert "docker-compose.gpu.yml" in overlays, overlays
     interpolated = _interpolated_device_vars()
-    assert "GPU_DEVICE_ID" in interpolated, interpolated
+    assert {"GPU_DEVICE_ID", "GPU_SCALE_DEVICE_ID", "ENGINE_GPU_DEVICE_ID"} <= interpolated
     assert len(interpolated) >= 3, interpolated
 
 

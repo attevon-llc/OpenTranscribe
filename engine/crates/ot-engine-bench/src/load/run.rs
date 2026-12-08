@@ -177,10 +177,10 @@ pub async fn run<T: BatchTarget>(
     };
     let sink = LagSink::new();
     let batch_side = async {
-        match (&batch_plan, batch) {
+        Ok::<_, String>(match (&batch_plan, batch) {
             (Some(plan), Some(target)) => Some(drive(target, plan, timing).await),
             _ => None,
-        }
+        })
     };
     let live_side = async {
         match &live_run {
@@ -198,19 +198,25 @@ pub async fn run<T: BatchTarget>(
                     vec![Box::new(sink.clone())],
                 )
                 .await;
-                Some((sessions, result))
+                // A run stopped at the session cap is not the mix asked for: it ends the load
+                // run (the batch side too) instead of becoming a smaller report.
+                let failed = match result {
+                    Ok(()) => Vec::new(),
+                    Err(e) if e.capped.is_some() => return Err(e.to_string()),
+                    Err(e) => e.sessions,
+                };
+                Ok(Some((sessions, failed)))
             }
-            None => None,
+            None => Ok(None),
         }
     };
-    let (stats, live_result) = tokio::join!(batch_side, live_side);
+    let (stats, live_result) = tokio::try_join!(batch_side, live_side)?;
     let mut report = LoadReport::new(mix, window);
     report.skipped_corpora = corpora.skipped;
     if let (Some(spec), Some(stats)) = (&mix.batch, stats) {
         report.batch = Some(BatchReport::new(spec.arrival.clone(), timing, &stats));
     }
-    if let Some((sessions, result)) = live_result {
-        let failed = result.err().map(|e| e.sessions).unwrap_or_default();
+    if let Some((sessions, failed)) = live_result {
         report.live = Some(LiveReport::new(sessions, failed, sink.lag().summary()));
     }
     Ok(report)

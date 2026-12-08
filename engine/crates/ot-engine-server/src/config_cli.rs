@@ -128,8 +128,12 @@ fn report(loaded: &Loaded, out: &mut dyn Write) -> std::io::Result<()> {
         )?;
     }
     for (key, source) in &loaded.config.gpu.class_sources {
-        if *source == ValueSource::Provisional {
-            writeln!(out, "provisional (derived, not measured): {key}")?;
+        if *source != ValueSource::Provisional {
+            continue;
+        }
+        match loaded.operator_values.get(key) {
+            Some(layer) => writeln!(out, "derived, set by the {layer}: {key}")?,
+            None => writeln!(out, "provisional (derived, not measured): {key}")?,
         }
     }
     Ok(())

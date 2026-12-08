@@ -31,7 +31,18 @@ pub enum MintError {
     /// The API refused or could not be reached.
     #[error("api: {0}")]
     Api(String),
+    /// The API refused the session because the user already holds as many unfinished sessions
+    /// as the application allows (`409 live_session_cap`).
+    #[error(
+        "api: 409 live_session_cap: the test user already holds `live.max_sessions_per_user` \
+         unfinished live sessions (a fresh stack allows 1); raise that system setting to at \
+         least the number of sessions the run plays at once, or play fewer ({0})"
+    )]
+    SessionCap(String),
 }
+
+/// The `code` of a refusal the application's API answers as `{"detail": {"code", "message"}}`.
+const SESSION_CAP: &str = "live_session_cap";
 
 /// Parses an Ed25519 private key in PKCS#8 PEM.
 ///
@@ -170,7 +181,8 @@ pub fn absolute_ws_url(api_url: &str, ws_url: &str) -> Result<String, MintError>
 ///
 /// # Errors
 ///
-/// [`MintError::Api`] for a refusal (`403`, `409`, `503`) or a malformed answer.
+/// [`MintError::SessionCap`] when the user is at the application's session cap;
+/// [`MintError::Api`] for another refusal (`403`, `409`, `503`) or a malformed answer.
 pub async fn mint_api(
     api_url: &str,
     cookie: &str,
@@ -200,6 +212,10 @@ pub async fn mint_api(
         .json()
         .await
         .map_err(|e| MintError::Api(e.to_string()))?;
+    if status.as_u16() == 409 && reply["detail"]["code"] == SESSION_CAP {
+        let message = reply["detail"]["message"].as_str().unwrap_or_default();
+        return Err(MintError::SessionCap(message.to_owned()));
+    }
     if status.as_u16() != 201 {
         return Err(MintError::Api(format!("{status}: {reply}")));
     }
@@ -382,6 +398,38 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(session.ws_url, format!("ws://{addr}/engine/e1/v1/live"));
+    }
+
+    /// A refusal at the user's session cap names the setting and how to raise it; another 409
+    /// stays a plain refusal.
+    #[tokio::test]
+    async fn mint_api_names_the_session_cap_setting_on_a_cap_refusal() {
+        let app = axum::Router::new().route(
+            "/api/live/sessions",
+            axum::routing::post(|body: String| async move {
+                let code = if body.contains("whisper") {
+                    "live_session_cap"
+                } else {
+                    "other"
+                };
+                (
+                    axum::http::StatusCode::CONFLICT,
+                    json!({"detail": {"code": code, "message": "at the cap"}}).to_string(),
+                )
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let url = format!("http://{addr}");
+        let cookie = "access_token=a; csrf_token=xyz";
+        let capped = mint_api(&url, cookie, "en", "whisper").await.unwrap_err();
+        assert!(matches!(capped, MintError::SessionCap(_)), "{capped}");
+        let text = capped.to_string();
+        assert!(text.contains("live.max_sessions_per_user"), "{text}");
+        assert!(text.contains("at the cap"), "{text}");
+        let other = mint_api(&url, cookie, "en", "parakeet").await.unwrap_err();
+        assert!(matches!(other, MintError::Api(_)), "{other}");
     }
 
     #[tokio::test]

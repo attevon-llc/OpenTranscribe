@@ -70,8 +70,8 @@ impl Minter {
     ///
     /// # Errors
     ///
-    /// A message when the API refuses or cannot be reached.
-    pub async fn mint(&self, s: &SessionPlan) -> Result<(String, String), String> {
+    /// The API's refusal, or why it cannot be reached.
+    pub async fn mint(&self, s: &SessionPlan) -> Result<(String, String), mint::MintError> {
         match &self.source {
             Source::Local {
                 key,
@@ -89,9 +89,7 @@ impl Minter {
                 Ok((ws_url.clone(), token))
             }
             Source::Api { api_url, cookie } => {
-                let made = mint::mint_api(api_url, cookie, &self.language, &s.engine)
-                    .await
-                    .map_err(|e| e.to_string())?;
+                let made = mint::mint_api(api_url, cookie, &self.language, &s.engine).await?;
                 Ok((made.ws_url, made.token))
             }
         }
@@ -163,16 +161,27 @@ impl<W: std::io::Write + Send> LineSink for RunLog<W> {
     }
 }
 
+/// Why a session did not play.
+enum Failure {
+    /// The application refused it at the user's session cap: the run cannot be the one planned.
+    Capped(String),
+    /// Anything else; the other sessions play on.
+    Failed(String),
+}
+
 async fn session(
     s: SessionPlan,
     minter: Minter,
     run: (RunClock, mpsc::Sender<Line>),
     opts: Options,
-) -> Result<(), String> {
+) -> Result<(), Failure> {
     tokio::time::sleep(Duration::from_secs_f64(s.start_delay_s)).await;
-    let audio =
-        Audio::from_wav(&s.audio, s.audio_offset_s, opts.max_seconds).map_err(|e| e.to_string())?;
-    let (ws_url, token) = minter.mint(&s).await?;
+    let audio = Audio::from_wav(&s.audio, s.audio_offset_s, opts.max_seconds)
+        .map_err(|e| Failure::Failed(e.to_string()))?;
+    let (ws_url, token) = minter.mint(&s).await.map_err(|e| match e {
+        mint::MintError::SessionCap(_) => Failure::Capped(e.to_string()),
+        other => Failure::Failed(other.to_string()),
+    })?;
     let cfg = Config {
         session: s.index,
         ws_url,
@@ -185,13 +194,16 @@ async fn session(
     run_session(&cfg, &audio, run.0, run.1)
         .await
         .map(|_| ())
-        .map_err(|e| format!("session {}: {e}", s.index))
+        .map_err(|e| Failure::Failed(format!("session {}: {e}", s.index)))
 }
 
 /// What went wrong in a run.
 #[derive(Debug, Default, PartialEq, Eq, thiserror::Error)]
 #[error("{}", self.message())]
 pub struct PlayError {
+    /// Set when the application refused a session at the user's session cap: the run was
+    /// stopped, as it could not be the one planned.
+    pub capped: Option<String>,
     /// One message per session that failed.
     pub sessions: Vec<String>,
     /// One message per sink that broke.
@@ -201,6 +213,7 @@ pub struct PlayError {
 impl PlayError {
     fn message(&self) -> String {
         let mut parts = Vec::new();
+        parts.extend(self.capped.iter().cloned());
         if !self.sessions.is_empty() {
             parts.push(format!(
                 "{} session(s) failed: {}",
@@ -216,10 +229,14 @@ impl PlayError {
 /// Plays every session of `plan` in real time. Every line goes to every sink; a sink that fails
 /// is dropped, the others keep their lines.
 ///
+/// A session the application refuses at the user's session cap stops the whole run at once
+/// (the sessions already playing are cancelled): fewer sessions than planned would be measured
+/// and reported as if they were the plan.
+///
 /// # Errors
 ///
 /// [`PlayError`] naming the sessions that failed and the sinks that broke, after all of them
-/// finished.
+/// finished; with [`PlayError::capped`] set when the run was stopped at the cap.
 pub async fn play_plan(
     plan: Plan,
     minter: &Minter,
@@ -246,6 +263,7 @@ pub async fn play_plan(
         }
         errors
     });
+    let planned = plan.sessions.len();
     let mut sessions = tokio::task::JoinSet::new();
     for s in plan.sessions {
         sessions.spawn(session(s, minter.clone(), (clock, tx.clone()), opts));
@@ -255,7 +273,16 @@ pub async fn play_plan(
     while let Some(done) = sessions.join_next().await {
         match done {
             Ok(Ok(())) => {}
-            Ok(Err(e)) => error.sessions.push(e),
+            Ok(Err(Failure::Capped(e))) => {
+                if error.capped.is_none() {
+                    sessions.abort_all();
+                    error.capped = Some(format!(
+                        "the run was stopped: it plans {planned} live sessions at once and {e}"
+                    ));
+                }
+            }
+            Ok(Err(Failure::Failed(e))) => error.sessions.push(e),
+            Err(e) if e.is_cancelled() && error.capped.is_some() => {}
             Err(e) => error.sessions.push(e.to_string()),
         }
     }

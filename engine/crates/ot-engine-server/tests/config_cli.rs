@@ -312,3 +312,33 @@ fn the_sweep_file_and_the_measured_3080ti_profile_pass_deny_pending() {
         text(&measured.stderr)
     );
 }
+
+/// A file over a derived profile that sets one of its derived keys: `config check` names the
+/// file for that key instead of calling it provisional, and still lists the others.
+#[test]
+fn check_names_the_operator_file_for_a_derived_key_it_sets() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = write(
+        &dir,
+        "sweep.toml",
+        "[gpu]\nprofile = \"a6000-48g\"\nvram_budget_mb = 11200\n",
+    );
+    let out = engine(&["config", "check", file.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let stdout = text(&out.stdout);
+    assert!(
+        stdout.contains(&format!(
+            "derived, set by the operator file {}: gpu.vram_budget_mb",
+            file.display()
+        )),
+        "{stdout}"
+    );
+    assert!(
+        !stdout.contains("provisional (derived, not measured): gpu.vram_budget_mb"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("provisional (derived, not measured): decode.concurrency"),
+        "{stdout}"
+    );
+}

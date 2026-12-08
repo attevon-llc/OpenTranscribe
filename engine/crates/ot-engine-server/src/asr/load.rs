@@ -125,9 +125,13 @@ mod real {
         }
     }
 
-    fn vad(cfg: &EngineConfig, pool: &Arc<Compute>) -> Result<VadPool, String> {
-        VadPool::new(Box::new(vad_source(cfg, pool)), VAD_IDLE)
-            .map_err(|e| format!("vad.model: {e}"))
+    fn vad(ctx: &RouteCtx<'_>) -> Result<VadPool, String> {
+        VadPool::new(
+            Box::new(vad_source(&ctx.settings.config, ctx.cpu_pool)),
+            VAD_IDLE,
+        )
+        .map(|pool| pool.timed(Arc::clone(ctx.metrics)))
+        .map_err(|e| format!("vad.model: {e}"))
     }
 
     /// The DevicePcm arena of the CUDA lane: `gpu.pcm_arena_mb` of 30 s PCM pages, or none (the
@@ -179,7 +183,7 @@ mod real {
             width: width("lane.width", m.native.lane.width)?,
             steps_per_check: width("steps_per_check", m.native.steps_per_check)?,
         };
-        let vad = vad(cfg, ctx.cpu_pool)?;
+        let vad = vad(ctx)?;
         let (device, card) = device(ctx, card)?;
         let budget = Budget {
             observer: Arc::new(EngineObserver::new(selected.label, Arc::clone(ctx.metrics))),

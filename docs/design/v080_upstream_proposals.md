@@ -560,6 +560,36 @@ Held until our end-to-end build passes, like every PR text here.
 - **v0.8.0 without it.** A live caption window waits behind the batch request in the scheduler, up
   to seconds while a batch queue runs.
 
+## U19: scriptrs, join the scheduler's threads when the last handle drops
+
+Held until our end-to-end build passes, like every PR text here.
+
+- **Problem.** Dropping the last `TranscriptionScheduler` clone (`src/scheduler.rs`, `Handle`'s
+  `Drop`) flags the scheduler closed and wakes its threads, which were spawned detached. Each
+  thread holds the shared state, model included, so the last one to exit frees the model: on
+  CUDA, its cuBLAS handles, streams and context. A program that drops its scheduler at the end of
+  `main` can therefore still be freeing the model on `scriptrs-scheduler` while `exit` runs the
+  CUDA libraries' exit handlers. Measured with OpenTranscribe's `asr_file` example (Parakeet v2,
+  one 25-minute file, RTX 3080 Ti): SIGSEGV after the output was written in 12 of 100 runs, and in
+  7 of 100 under gdb, every one with `scriptrs-scheduler` in `cublasDestroy_v2` (dropping
+  `Vec<Planner>`) while the main thread was in `__run_exit_handlers` unloading `libcublasLt`.
+- **Change** (local branch `ot/v080-join-scheduler` in a local clone of `scriptrs`, on top of U1
+  and U15; it applies with or without U17 before it): `Handle` keeps the threads' join handles
+  and joins them after the close, so the model is freed on the dropping thread before drop
+  returns. A scheduler thread that drops the last handle skips itself; a failed spawn joins the
+  threads already started. Drop now waits for the requests already submitted to finish, as the
+  threads already did.
+- **Evidence.** Host tests `scheduler::tests::closing_waits_for_the_scheduler_threads` (fails
+  when the handles are dropped instead of joined) and
+  `scheduler::tests::a_scheduler_thread_closing_it_does_not_wait_for_itself` (fails without the
+  self check: joining the current thread panics). On the GPU, the `asr_file` loop above with
+  the patch: 0 of 100 runs crash (`UPSTREAM_PRS.md`).
+- **Upstream may prefer** an explicit `TranscriptionScheduler::shutdown(self)` that returns once
+  the threads have exited, with drop still only closing. That fits the same tests, but every
+  caller has to remember it, and a drop at the end of `main` stays a crash.
+- **v0.8.0 without it.** A process that frees its Parakeet model just before exiting can crash at
+  exit after its work is done (the engine at shutdown, the `asr_file` tool).
+
 ---
 
 ## Opening sequence, once the hold lifts

@@ -4,6 +4,7 @@
 //! because its errors carry the provider (here the layer name) and the key path, which is what
 //! an operator needs when one layer of four is wrong.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use figment::Figment;
@@ -42,6 +43,10 @@ pub struct Loaded {
     pub sha256: String,
     /// The layers that were merged, lowest first.
     pub sources: Vec<String>,
+    /// The keys of `gpu.class_sources` whose value the operator file or the environment sets,
+    /// by the name of that layer (as in `sources`): a profile or class lists such a key as
+    /// derived, but the value in force is the operator's, not the derivation.
+    pub operator_values: BTreeMap<String, String>,
     /// Values still waiting for a measurement row.
     pub pending: Vec<PendingField>,
     /// The VRAM budget check.
@@ -77,7 +82,7 @@ impl Loaded {
 /// [`ConfigError`] naming the key path, the value and the layer of every problem found.
 pub fn load(inputs: &LoadInputs<'_>) -> Result<Loaded, ConfigError> {
     let operator = match inputs.operator_file {
-        Some(path) => Some(read_operator(path)?),
+        Some(path) => Some(read_operator(path)?.by_operator()),
         None => None,
     };
     let env = Layer::from_env(dict_from_env(inputs.env).map_err(ConfigError::Invalid)?);
@@ -106,6 +111,13 @@ pub fn check_file(path: &Path) -> Result<Loaded, ConfigError> {
         .then(|| resolve(&requested, None))
         .transpose()?;
     let classes = requested_classes(Some(&file), &Layer::from_env(Default::default()))?;
+    // Over a profile it names, the file is an operator's; otherwise it may be a profile itself,
+    // whose derived keys are its own.
+    let file = if profile.is_some() {
+        file.by_operator()
+    } else {
+        file
+    };
     assemble(profile.as_deref(), &classes, Some(file), None, None)
 }
 
@@ -190,6 +202,11 @@ pub(crate) fn build(
     gpu: Option<&GpuFacts>,
 ) -> Result<Loaded, ConfigError> {
     let sources = layers.iter().map(|l| l.name().to_owned()).collect();
+    let operator_layers: Vec<String> = layers
+        .iter()
+        .filter(|l| l.is_operator())
+        .map(|l| l.name().to_owned())
+        .collect();
     let figment = layers.into_iter().fold(Figment::new(), Figment::merge);
     let mut config: EngineConfig = figment
         .extract()
@@ -199,11 +216,23 @@ pub(crate) fn build(
     let origin = |key: &str| layer_of(&figment, key);
     let budget = validate(&config, gpu, &origin).map_err(ConfigError::Invalid)?;
     let pending = pending_fields(&config, &origin);
+    let operator_values = config
+        .gpu
+        .class_sources
+        .keys()
+        .filter_map(|key| {
+            let layer = origin(key);
+            operator_layers
+                .contains(&layer)
+                .then(|| (key.clone(), layer))
+        })
+        .collect();
     Ok(Loaded {
         sha256: hash::sha256(&config),
         config,
         profile: resolved,
         sources,
+        operator_values,
         pending,
         budget,
     })

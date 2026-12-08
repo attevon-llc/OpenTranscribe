@@ -53,6 +53,13 @@ proposal = "U18"
 upstream_pr = ""
 fork_by = "release of v0.8.0"
 
+[[crate.patch]]
+file = "patches/scriptrs/0006-join-scheduler-threads.patch"
+sha256 = "440c1fe0f3b54849c85d766dd1bda145e8fbe6b5385bccb08e6eac8f2da37d53"
+proposal = "U19"
+upstream_pr = ""
+fork_by = "release of v0.8.0"
+
 # cudakit lives at crates/cudakit of its workspace repository; the patch also updates upstream's
 # CHANGELOG.md and docs/guide.md, which `vendor` leaves out (package_dir).
 [[crate]]

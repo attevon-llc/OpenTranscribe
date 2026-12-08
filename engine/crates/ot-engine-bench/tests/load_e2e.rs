@@ -170,3 +170,71 @@ async fn refusals_for_capacity_and_unreadable_media_are_counted_not_credited() {
         "{batch:?}"
     );
 }
+
+/// The application's session API: the first session is opened on the fake engine at `ws`, every
+/// later one is refused at the user's cap, as a fresh stack (`live.max_sessions_per_user = 1`)
+/// answers.
+async fn capped_api(ws: String) -> String {
+    let opened = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let app = axum::Router::new().route(
+        "/api/live/sessions",
+        axum::routing::post(move || {
+            let (opened, ws) = (Arc::clone(&opened), ws.clone());
+            async move {
+                if opened.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                    let body = serde_json::json!({"ws_url": ws, "token": "t"});
+                    (axum::http::StatusCode::CREATED, body.to_string())
+                } else {
+                    let body = serde_json::json!({"detail": {"code": "live_session_cap",
+                        "message": "You already have 1 live session(s) open."}});
+                    (axum::http::StatusCode::CONFLICT, body.to_string())
+                }
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    format!("http://{addr}")
+}
+
+/// A live side the application caps below the mix's sessions stops the load run with the cap
+/// named, at once, instead of reporting a run of fewer sessions as the mix.
+#[tokio::test]
+async fn a_live_side_refused_at_the_session_cap_stops_the_run_and_names_the_cap() {
+    let dir = tempfile::tempdir().unwrap();
+    let (manifest, root) = common::corpus(dir.path(), 2, 20);
+    let mix = mix(&manifest, &root, true);
+    let fake = Fake::new(SECRET.into(), Duration::from_millis(100));
+    let addr = grpc(&fake).await;
+    let live = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ws = format!("ws://{}/v1/live", live.local_addr().unwrap());
+    tokio::spawn(serve(live, Arc::new(script())));
+    let target = GrpcTarget::connect(&addr.to_string(), SECRET, mix.batch.as_ref().unwrap())
+        .await
+        .unwrap();
+    let endpoint = LiveEndpoint {
+        minter: Minter {
+            source: Source::Api {
+                api_url: capped_api(ws).await,
+                cookie: "access_token=a; csrf_token=x".into(),
+            },
+            language: "en".into(),
+            origin: None,
+        },
+    };
+    let opts = RunOptions {
+        window: Duration::from_secs(20),
+        grace: Duration::from_secs(5),
+        frame_ms: 40,
+    };
+    let started = std::time::Instant::now();
+    let err = run(&mix, dir.path(), Some(&target), Some(&endpoint), opts)
+        .await
+        .unwrap_err();
+    assert!(err.contains("plans 2 live sessions"), "{err}");
+    assert!(err.contains("live.max_sessions_per_user"), "{err}");
+    assert!(err.contains("You already have 1 live session"), "{err}");
+    // stopped when the second session was refused, not at the end of the 20 s window
+    assert!(started.elapsed() < Duration::from_secs(10), "{err}");
+}

@@ -9,9 +9,17 @@
 //! brings a lane, a batcher and a VRAM lease nobody measured on that model. Each lists those keys
 //! as `provisional` in `gpu.class_sources`, as a profile marks `live.capacity_source`. They still
 //! serve, but they are derivations: a measurement on the card or model replaces them.
+//!
+//! A key the operator file or the environment sets is the operator's value, not the derivation:
+//! it leaves the `provisional` list and is reported under `operator`, with the layer that set it,
+//! as `config check` names it.
+
+use std::collections::BTreeMap;
 
 use ot_engine_config::{EngineConfig, ValueSource, class_text, profile_text};
 use serde_json::{Map, Value, json};
+
+use crate::settings::Settings;
 
 /// The keys a layer's own text lists in `[gpu.class_sources]`.
 fn listed(text: Option<&str>) -> Vec<String> {
@@ -21,10 +29,47 @@ fn listed(text: Option<&str>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The provisional key paths of the applied classes and of the profile, in key order. A key both
-/// list belongs to the class, the layer applied later. A layer above them (an operator file) that
-/// sets a key `measured` takes it off both lists.
-fn provisional_keys(config: &EngineConfig) -> (Vec<&str>, Vec<&str>) {
+/// What one layer (the profile, or the applied classes together) derived, in key order.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Derived<'a> {
+    /// Keys whose derived value is in force.
+    pub provisional: Vec<&'a str>,
+    /// Keys the layer derives whose value the operator set instead, by the layer that set it.
+    pub operator: BTreeMap<&'a str, &'a str>,
+}
+
+impl<'a> Derived<'a> {
+    /// `provisional` while a derived value is in force, `operator` when the operator set every
+    /// derived key, `measured` otherwise.
+    fn values(&self) -> &'static str {
+        if !self.provisional.is_empty() {
+            "provisional"
+        } else if !self.operator.is_empty() {
+            "operator"
+        } else {
+            "measured"
+        }
+    }
+
+    fn push(&mut self, key: &'a str, operator: &'a BTreeMap<String, String>) {
+        match operator.get(key) {
+            Some(layer) => {
+                self.operator.insert(key, layer.as_str());
+            }
+            None => self.provisional.push(key),
+        }
+    }
+}
+
+/// What the applied classes and the profile derived. A key both list belongs to the class, the
+/// layer applied later. A layer above them (an operator file) that sets a key `measured` takes it
+/// off both; one that sets the key's value moves it to `operator` (`operator_values`, the
+/// [`ot_engine_config::Loaded`] field).
+#[must_use]
+pub fn derived<'a>(
+    config: &'a EngineConfig,
+    operator_values: &'a BTreeMap<String, String>,
+) -> (Derived<'a>, Derived<'a>) {
     let from_classes: Vec<String> = config
         .gpu
         .classes
@@ -32,15 +77,15 @@ fn provisional_keys(config: &EngineConfig) -> (Vec<&str>, Vec<&str>) {
         .flat_map(|c| listed(class_text(c)))
         .collect();
     let from_profile = listed(profile_text(&config.gpu.profile).as_deref());
-    let (mut classes, mut profile) = (Vec::new(), Vec::new());
+    let (mut classes, mut profile) = (Derived::default(), Derived::default());
     for (key, source) in &config.gpu.class_sources {
         if *source != ValueSource::Provisional {
             continue;
         }
         if from_classes.contains(key) {
-            classes.push(key.as_str());
+            classes.push(key, operator_values);
         } else if from_profile.contains(key) {
-            profile.push(key.as_str());
+            profile.push(key, operator_values);
         }
     }
     (classes, profile)
@@ -49,8 +94,9 @@ fn provisional_keys(config: &EngineConfig) -> (Vec<&str>, Vec<&str>) {
 /// The WARNs the provisional layers earn: the classes' and the profile's, each only when it has a
 /// provisional key.
 #[must_use]
-pub fn warnings(config: &EngineConfig) -> Vec<String> {
-    let (classes, profile) = provisional_keys(config);
+pub fn warnings(config: &EngineConfig, operator_values: &BTreeMap<String, String>) -> Vec<String> {
+    let (classes, profile) = derived(config, operator_values);
+    let (classes, profile) = (classes.provisional, profile.provisional);
     let mut out = Vec::new();
     if !config.gpu.classes.is_empty() && !classes.is_empty() {
         out.push(format!(
@@ -72,25 +118,28 @@ pub fn warnings(config: &EngineConfig) -> Vec<String> {
     out
 }
 
+/// [`report`] for the engine's settings.
+pub fn announce(settings: &Settings, health: &mut Map<String, Value>) {
+    report(&settings.config, &settings.operator_values, health);
+}
+
 /// Logs the WARNs and adds to the `/healthz` fields `health` the `profile_values` object (always)
 /// and the `classes` object (only when a class is applied).
-pub fn announce(config: &EngineConfig, health: &mut Map<String, Value>) {
-    for message in warnings(config) {
+pub fn report(
+    config: &EngineConfig,
+    operator_values: &BTreeMap<String, String>,
+    health: &mut Map<String, Value>,
+) {
+    for message in warnings(config, operator_values) {
         tracing::warn!("{message}");
     }
-    let (classes, profile) = provisional_keys(config);
-    let values = |keys: &[&str]| {
-        if keys.is_empty() {
-            "measured"
-        } else {
-            "provisional"
-        }
-    };
+    let (classes, profile) = derived(config, operator_values);
     health.insert(
         "profile_values".to_owned(),
         json!({
-            "values": values(&profile),
-            "provisional": profile,
+            "values": profile.values(),
+            "provisional": profile.provisional,
+            "operator": profile.operator,
         }),
     );
     if config.gpu.classes.is_empty() {
@@ -100,8 +149,9 @@ pub fn announce(config: &EngineConfig, health: &mut Map<String, Value>) {
         "classes".to_owned(),
         json!({
             "applied": config.gpu.classes,
-            "values": values(&classes),
-            "provisional": classes,
+            "values": classes.values(),
+            "provisional": classes.provisional,
+            "operator": classes.operator,
         }),
     );
 }
@@ -110,9 +160,16 @@ pub fn announce(config: &EngineConfig, health: &mut Map<String, Value>) {
 mod tests {
     use super::*;
 
-    fn config(profile: &str, classes: &str) -> EngineConfig {
+    const NONE: &BTreeMap<String, String> = &BTreeMap::new();
+
+    fn loaded(profile: &str, classes: &str, operator: Option<&str>) -> ot_engine_config::Loaded {
+        let file = operator.map(|text| {
+            let mut f = tempfile::NamedTempFile::new().unwrap();
+            std::io::Write::write_all(&mut f, text.as_bytes()).unwrap();
+            f
+        });
         ot_engine_config::load(&ot_engine_config::LoadInputs {
-            operator_file: None,
+            operator_file: file.as_ref().map(tempfile::NamedTempFile::path),
             env: &ot_engine_config::MapEnv::new([
                 ("OT_ENGINE__GPU__PROFILE", profile),
                 ("OT_ENGINE__GPU__CLASSES", classes),
@@ -120,18 +177,73 @@ mod tests {
             gpu: None,
         })
         .unwrap()
-        .config
+    }
+
+    fn config(profile: &str, classes: &str) -> EngineConfig {
+        loaded(profile, classes, None).config
+    }
+
+    fn warnings_of(config: &EngineConfig) -> Vec<String> {
+        warnings(config, NONE)
     }
 
     fn health(config: &EngineConfig) -> Map<String, Value> {
+        health_with(config, NONE)
+    }
+
+    fn health_with(
+        config: &EngineConfig,
+        operator: &BTreeMap<String, String>,
+    ) -> Map<String, Value> {
         let mut h = Map::new();
-        announce(config, &mut h);
+        report(config, operator, &mut h);
         h
+    }
+
+    /// A key the operator file sets is the operator's value: `/healthz` names the file for it
+    /// and no longer counts it as provisional, and the WARN no longer names it.
+    #[test]
+    fn a_key_the_operator_file_sets_is_reported_as_the_operator_s() {
+        let l = loaded("a6000-48g", "[]", Some("[gpu]\nvram_budget_mb = 11200\n"));
+        let h = health_with(&l.config, &l.operator_values);
+        let values = &h["profile_values"];
+        let layer = values["operator"]["gpu.vram_budget_mb"].as_str().unwrap();
+        assert!(layer.starts_with("operator file "), "{values}");
+        let provisional = values["provisional"].as_array().unwrap();
+        assert!(
+            !provisional.contains(&json!("gpu.vram_budget_mb")),
+            "{values}"
+        );
+        // the profile's other derived keys still serve as derived
+        assert_eq!(values["values"], "provisional", "{values}");
+        assert!(
+            provisional.contains(&json!("decode.concurrency")),
+            "{values}"
+        );
+        let w = warnings(&l.config, &l.operator_values);
+        assert!(!w[0].contains("gpu.vram_budget_mb"), "{}", w[0]);
+    }
+
+    /// The environment is an operator layer too; with every derived key set by the operator,
+    /// the profile's values are the operator's.
+    #[test]
+    fn every_derived_key_set_by_the_operator_reports_operator() {
+        let l = loaded("a6000-48g", "[]", None);
+        let all: BTreeMap<String, String> = derived(&l.config, NONE)
+            .1
+            .provisional
+            .iter()
+            .map(|k| ((*k).to_owned(), "environment".to_owned()))
+            .collect();
+        let h = health_with(&l.config, &all);
+        assert_eq!(h["profile_values"]["values"], "operator");
+        assert_eq!(h["profile_values"]["provisional"], json!([]));
+        assert!(warnings(&l.config, &all).is_empty());
     }
 
     #[test]
     fn a_light_class_warns_once_and_names_its_provisional_keys() {
-        let w = warnings(&config("rtx3080ti-12g", r#"["light-tiny"]"#));
+        let w = warnings_of(&config("rtx3080ti-12g", r#"["light-tiny"]"#));
         assert_eq!(w.len(), 1, "{w:?}");
         assert!(w[0].contains("light-tiny"), "{}", w[0]);
         assert!(
@@ -148,18 +260,18 @@ mod tests {
 
     #[test]
     fn no_class_and_a_class_of_measured_values_do_not_warn() {
-        assert!(warnings(&config("rtx3080ti-12g", "[]")).is_empty());
+        assert!(warnings_of(&config("rtx3080ti-12g", "[]")).is_empty());
         let mut measured = config("rtx3080ti-12g", r#"["light-tiny"]"#);
         for source in measured.gpu.class_sources.values_mut() {
             *source = ValueSource::Measured;
         }
-        assert!(warnings(&measured).is_empty());
+        assert!(warnings_of(&measured).is_empty());
     }
 
     #[test]
     fn a_derived_profile_warns_and_healthz_says_provisional() {
         let c = config("a6000-48g", "[]");
-        let w = warnings(&c);
+        let w = warnings_of(&c);
         assert_eq!(w.len(), 1, "{w:?}");
         assert!(w[0].contains("gpu.profile a6000-48g"), "{}", w[0]);
         assert!(w[0].contains("gpu.vram_budget_mb"), "{}", w[0]);
@@ -179,7 +291,7 @@ mod tests {
     #[test]
     fn a_profile_derived_at_start_warns_and_healthz_says_provisional() {
         let c = config("derived-sm89-24564mib-128sm", "[]");
-        let w = warnings(&c);
+        let w = warnings_of(&c);
         assert_eq!(w.len(), 1, "{w:?}");
         assert!(
             w[0].contains("gpu.profile derived-sm89-24564mib-128sm"),
@@ -207,6 +319,6 @@ mod tests {
         assert!(classes.contains(&key));
         assert!(!profile.contains(&key));
         assert!(profile.contains(&json!("gpu.vram_budget_mb")));
-        assert_eq!(warnings(&c).len(), 2);
+        assert_eq!(warnings_of(&c).len(), 2);
     }
 }

@@ -1,6 +1,7 @@
 //! Reads the engine configuration (`ot-engine-config`) into the parameters of the core
 //! and the servers. The one place where config keys meet code, so a renamed key fails here.
 
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -73,6 +74,9 @@ pub struct Settings {
     pub cpu: CpuBudget,
     /// The whole effective configuration, for the lanes that build pipelines in `routes.rs`.
     pub config: EngineConfig,
+    /// The `gpu.class_sources` keys the operator file or the environment sets, by layer
+    /// ([`Loaded::operator_values`]).
+    pub operator_values: BTreeMap<String, String>,
 }
 
 fn addr(key: &'static str, value: &str) -> Result<SocketAddr, SettingsError> {
@@ -134,6 +138,7 @@ impl Settings {
             config_sha256: loaded.sha256.clone(),
             cpu: CpuBudget::for_this_host(&c.cpu),
             config: c.clone(),
+            operator_values: loaded.operator_values.clone(),
         })
     }
 }

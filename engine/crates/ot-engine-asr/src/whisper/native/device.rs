@@ -29,6 +29,7 @@ use ot_whisper::input::{PcmSource, PcmWindow, WindowSource};
 use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::{LaneConfig, LaneDevice, LaneRules, LaneShape, WhisperLane};
+use ot_whisper::manifest::Dims;
 use ot_whisper::mel::PadMode;
 use ot_whisper::mel::device::{DeviceMel, HOST_FEATURES_BATCH, host_features_padded};
 use ot_whisper::observe::{ModelObserver, NoObserver};
@@ -37,7 +38,8 @@ use ot_whisper::reference::mel::log_mel;
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::WindowSearch;
 use ot_whisper::residency::{
-    LaneLeaseError, LeasedLane, Leases, lease_lane, mel_bytes, weights_bytes,
+    LaneLeaseError, LeasedLane, Leases, fit_lane, lease_lane, mel_bytes, resident_bytes,
+    weights_bytes, with_groups,
 };
 use ot_whisper::weights::ModelWeights;
 
@@ -255,27 +257,63 @@ impl Device for WhisperDevice {
         budget: Option<u64>,
         serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
     ) -> Result<Exit, String> {
+        let shape = decode_shape(&self.setup, budget)?;
         match &self.setup.device {
-            NativeDevice::Cuda { graphs } => cuda(&self.setup, *graphs, budget, serve),
-            NativeDevice::Cpu { compute } => cpu(&self.setup, Arc::clone(compute), serve),
-            NativeDevice::Host => host(&self.setup, serve),
+            NativeDevice::Cuda { graphs } => cuda(&self.setup, (*graphs, shape), budget, serve),
+            NativeDevice::Cpu { compute } => cpu(&self.setup, Arc::clone(compute), shape, serve),
+            NativeDevice::Host => host(&self.setup, shape, serve),
         }
     }
 }
 
-/// Device bytes the model keeps while it is resident, which the card's registry leases before it
-/// loads: `ot_whisper::residency::resident_bytes` of this setup's lanes.
-pub(crate) fn resident_bytes(setup: &Setup) -> Result<u64, String> {
-    let (decode, detect) = shapes(setup);
-    let device_input =
-        setup.budget.pcm_arena.is_some() && matches!(setup.device, NativeDevice::Cuda { .. });
-    ot_whisper::residency::resident_bytes(
-        &setup.weights.manifest().dims,
-        (&decode, &detect),
-        device_input,
-        HOST_FEATURES_BATCH,
-    )
-    .map_err(|e| e.to_string())
+/// How the card's registry sizes the model: its resident bytes
+/// (`ot_whisper::residency::resident_bytes`) at the slot's decode lane and at one group, and the
+/// decode lane that fits a lease (`ot_whisper::residency::fit_lane`). The loader answers the
+/// registry with it and the device thread builds the lane with it, so both pick the same groups.
+#[derive(Debug, Clone)]
+pub(crate) struct LaneSizing {
+    dims: Dims,
+    decode: LaneShape,
+    detect: LaneShape,
+    device_input: bool,
+    /// Resident bytes at the slot's lane: the most the model leases.
+    pub(crate) largest: u64,
+    /// Resident bytes at a lane of one group: the least it can be served in.
+    pub(crate) smallest: u64,
+}
+
+impl LaneSizing {
+    pub(crate) fn new(setup: &Setup) -> Result<Self, String> {
+        let (decode, detect) = shapes(setup);
+        let device_input =
+            setup.budget.pcm_arena.is_some() && matches!(setup.device, NativeDevice::Cuda { .. });
+        let dims = setup.weights.manifest().dims;
+        let resident = |decode: &LaneShape| {
+            resident_bytes(&dims, (decode, &detect), device_input, HOST_FEATURES_BATCH)
+                .map_err(|e| e.to_string())
+        };
+        Ok(Self {
+            largest: resident(&decode)?,
+            smallest: resident(&with_groups(&decode, 1))?,
+            dims,
+            decode,
+            detect,
+            device_input,
+        })
+    }
+
+    /// The decode lane of the most groups, up to the slot's, whose resident model fits in
+    /// `room` bytes, and those bytes; `None` when one group does not fit.
+    pub(crate) fn fit(&self, room: u64) -> Result<Option<(LaneShape, u64)>, String> {
+        fit_lane(
+            &self.dims,
+            (&self.decode, &self.detect),
+            self.device_input,
+            HOST_FEATURES_BATCH,
+            room,
+        )
+        .map_err(|e| e.to_string())
+    }
 }
 
 fn shapes(setup: &Setup) -> (LaneShape, LaneShape) {
@@ -328,12 +366,12 @@ fn exec<D: LaneDevice, L: LaneDevice, F: Featurize>(
     )
 }
 
-/// The CUDA frame. With a `budget` (the registry's lease of the whole resident model) the
-/// lanes are built in what the weights and the log-mel batch leave of it ([`CoveredLeases`]);
-/// without one (`NativeResidence::Fixed`) nothing is counted.
+/// The CUDA frame over the decode lane of [`decode_shape`]. With a `budget` (the registry's lease
+/// of the whole resident model) the lanes are built in what the weights and the log-mel batch
+/// leave of it ([`CoveredLeases`]); without one (`NativeResidence::Fixed`) nothing is counted.
 fn cuda(
     setup: &Setup,
-    graphs: bool,
+    lane: (bool, LaneShape),
     budget: Option<u64>,
     serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
 ) -> Result<Exit, String> {
@@ -342,10 +380,23 @@ fn cuda(
             let dims = &setup.weights.manifest().dims;
             let fixed = weights_bytes(dims) + mel_bytes(dims.num_mel_bins, HOST_FEATURES_BATCH);
             let leases = CoveredLeases::new(bytes.saturating_sub(fixed));
-            cuda_in(setup, graphs, &leases, serve)
+            cuda_in(setup, lane, &leases, serve)
         }
-        None => cuda_in(setup, graphs, &Unbudgeted, serve),
+        None => cuda_in(setup, lane, &Unbudgeted, serve),
     }
+}
+
+/// The decode lane a frame builds: with a `budget` (the registry's lease of the whole resident
+/// model) the most groups that lease was sized for ([`LaneSizing::fit`]), so the lane never holds
+/// more windows than it leased for; without one, the slot's lane.
+fn decode_shape(setup: &Setup, budget: Option<u64>) -> Result<LaneShape, String> {
+    let Some(bytes) = budget else {
+        return Ok(shapes(setup).0);
+    };
+    let (shape, _) = LaneSizing::new(setup)?.fit(bytes)?.ok_or_else(|| {
+        format!("a lease of {bytes} bytes holds no lane of this model, not even one group")
+    })?;
+    Ok(shape)
 }
 
 /// The alignment a lane runs: the manifest's heads and their post-processing.
@@ -380,7 +431,7 @@ fn leased<'m, 'r, L: Leases>(
 
 fn cuda_in<L: Leases>(
     setup: &Setup,
-    graphs: bool,
+    (graphs, shape): (bool, LaneShape),
     leases: &L,
     serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
 ) -> Result<Exit, String> {
@@ -402,7 +453,7 @@ fn cuda_in<L: Leases>(
     } else {
         StepLaunch::Eager
     };
-    let (shape, lid_shape) = shapes(setup);
+    let lid_shape = shapes(setup).1;
     let heads = setup.weights.manifest().alignment_heads.clone();
     let post = setup.weights.manifest().word_timing.post();
     let arena = setup.budget.pcm_arena.clone();
@@ -448,10 +499,14 @@ fn cuda_in<L: Leases>(
     Ok(exit)
 }
 
-fn host(setup: &Setup, serve: &mut dyn FnMut(&mut dyn Resident) -> Exit) -> Result<Exit, String> {
+fn host(
+    setup: &Setup,
+    shape: LaneShape,
+    serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
+) -> Result<Exit, String> {
     let model =
         HostModel::new(&setup.weights).map_err(|e| format!("the host model did not load: {e}"))?;
-    let (shape, lid_shape) = shapes(setup);
+    let lid_shape = shapes(setup).1;
     let heads = setup.weights.manifest().alignment_heads.clone();
     let n_mels = setup.weights.manifest().dims.num_mel_bins;
     let decode = HostLane::new(
@@ -474,13 +529,14 @@ fn host(setup: &Setup, serve: &mut dyn FnMut(&mut dyn Resident) -> Exit) -> Resu
 fn cpu(
     setup: &Setup,
     compute: Arc<Compute>,
+    shape: LaneShape,
     serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
 ) -> Result<Exit, String> {
     let model =
         HostModel::new(&setup.weights).map_err(|e| format!("the CPU model did not load: {e}"))?;
     let model =
         CpuModel::new(model, compute).map_err(|e| format!("the CPU model did not load: {e}"))?;
-    let (shape, lid_shape) = shapes(setup);
+    let lid_shape = shapes(setup).1;
     let heads = setup.weights.manifest().alignment_heads.clone();
     let n_mels = setup.weights.manifest().dims.num_mel_bins;
     let decode = HostLane::new(

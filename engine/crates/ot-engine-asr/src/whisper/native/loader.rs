@@ -4,30 +4,33 @@
 //!
 //! The registry's lease is the whole resident footprint (weights, both lanes, a log-mel batch;
 //! section 6.4), so making room for Whisper evicts other models for all of it; the lanes are
-//! sub-leased inside it on the device thread, and the workspace per unit is 0.
+//! sub-leased inside it on the device thread, and the workspace per unit is 0. Where the slot's
+//! lane does not fit beside what cannot be evicted, the lease is the largest decode lane that
+//! does, down to one group ([`ModelLoader::fit`]), and the device thread builds exactly that lane.
 
 use std::any::Any;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use ot_engine_gpu::{Lease, LoadError, LoadedModel, ModelLoader};
+use ot_engine_gpu::{Fit, Lease, LoadError, LoadedModel, ModelLoader};
 
+use super::device::LaneSizing;
 use super::resident::{DeviceLink, LOAD_TIMEOUT, UNLOAD_TIMEOUT};
 
 /// The registry's adapter over the device thread.
 #[derive(Debug)]
 pub(crate) struct WhisperLoader {
     link: Arc<DeviceLink>,
-    resident_bytes: u64,
+    sizing: LaneSizing,
     generation: AtomicU64,
 }
 
 impl WhisperLoader {
-    /// An adapter leasing `resident_bytes` for the model ([`super::device::resident_bytes`]).
-    pub(crate) fn new(link: Arc<DeviceLink>, resident_bytes: u64) -> Self {
+    /// An adapter leasing the model's resident bytes as `sizing` fits them.
+    pub(crate) fn new(link: Arc<DeviceLink>, sizing: LaneSizing) -> Self {
         Self {
             link,
-            resident_bytes,
+            sizing,
             generation: AtomicU64::new(0),
         }
     }
@@ -48,9 +51,28 @@ impl LoadedModel for LoadedWhisper {
 }
 
 impl ModelLoader for WhisperLoader {
-    /// Everything that stays resident, not only the weights.
+    /// Everything that stays resident at the slot's lane, not only the weights.
     fn weights_bytes(&self) -> u64 {
-        self.resident_bytes
+        self.sizing.largest
+    }
+
+    /// Everything that stays resident at a lane of one group.
+    fn min_weights_bytes(&self) -> u64 {
+        self.sizing.smallest
+    }
+
+    /// The most decode groups whose resident model fits in `room`.
+    fn fit(&self, room: u64) -> Option<Fit> {
+        match self.sizing.fit(room) {
+            Ok(fit) => fit.map(|(shape, bytes)| Fit {
+                bytes,
+                batch: u32::try_from(shape.groups).ok(),
+            }),
+            Err(e) => {
+                tracing::error!(error = %e, "the Whisper lane could not be sized; the model is not loaded");
+                None
+            }
+        }
     }
 
     /// The lanes are sub-leased inside the resident lease; a unit needs nothing more.

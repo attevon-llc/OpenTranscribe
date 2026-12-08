@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use ot_engine_asr::{AsrBackend, Family, LanguageIdentifier};
 use ot_engine_config::{EngineConfig, LiveCompare, LiveConfig};
+use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{Admission, AudioSeconds, Class, FairnessKey, JobCtx, JobId, JobSpec};
 use ot_engine_live::asr::agreement::{AgreementConfig, Compare};
 use ot_engine_live::asr::backend_windows::JobSource;
@@ -53,6 +54,8 @@ pub struct LiveAsrDeps<'a> {
     pub admission: &'a Admission,
     /// The recognisers that are loaded.
     pub sources: &'a [LiveAsrSource],
+    /// Where the engines' latencies are recorded.
+    pub metrics: &'a EngineMetrics,
 }
 
 impl std::fmt::Debug for LiveAsrDeps<'_> {
@@ -63,8 +66,9 @@ impl std::fmt::Debug for LiveAsrDeps<'_> {
     }
 }
 
-/// One engine per loaded family that has live slots; a family that cannot start is left out,
-/// with the reason in the log, and the others still serve.
+/// One engine per loaded family that has live slots, and the NVIDIA streaming engine when it has
+/// slots and its set is provisioned ([`crate::live_stream`]); an engine that cannot start is left
+/// out, with the reason in the log, and the others still serve.
 pub(crate) fn engines(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Vec<Arc<dyn LiveAsr>> {
     let live = &cfg.live;
     let mut engines: Vec<Arc<dyn LiveAsr>> = Vec::new();
@@ -82,7 +86,55 @@ pub(crate) fn engines(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Vec<Arc<dyn 
             Err(e) => tracing::error!(error = %e, ?family, "live ASR is off for this model"),
         }
     }
+    if live.max_streams > 0 {
+        match streaming(cfg, deps) {
+            Ok(engine) => engines.push(engine),
+            Err(e) => tracing::warn!(error = %e, "the NVIDIA streaming live engine is off"),
+        }
+    }
     engines
+}
+
+/// The NVIDIA streaming engine on the converted set; its endpointer leases the VAD models of the
+/// first loaded recogniser.
+#[cfg(feature = "parakeet")]
+fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAsr>, String> {
+    use ot_engine_core::metrics::{EngineLabels, LiveEngine};
+    use ot_engine_live::asr::streaming::{StreamingEngine, TickObserver};
+
+    use crate::live_stream::{self, ScriptrsStreaming};
+
+    let source = deps
+        .sources
+        .first()
+        .ok_or("no recogniser is loaded, so there is no voice activity model to end utterances")?;
+    let settings = live_stream::settings(cfg)?;
+    live_stream::provisioned(&settings.dir)?;
+    let backend =
+        ScriptrsStreaming::load(&settings, scriptrs::Precision::Fp16).map_err(|e| e.to_string())?;
+    let histogram = deps
+        .metrics
+        .live
+        .chunk_latency_seconds
+        .get_or_create(&EngineLabels {
+            engine: LiveEngine::NvidiaStreaming,
+        })
+        .clone();
+    let observe: TickObserver = Arc::new(move |d| histogram.observe(d.as_secs_f64()));
+    let engine = StreamingEngine::start(
+        backend,
+        LanguageCover::only(["en"]),
+        speech_factory(&cfg.live, source),
+        Some(observe),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(Arc::new(engine))
+}
+
+/// A build without scriptrs (the CPU image) has no streaming backend.
+#[cfg(not(feature = "parakeet"))]
+fn streaming(_cfg: &EngineConfig, _deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAsr>, String> {
+    Err("this build has no streaming backend (feature `parakeet`)".to_owned())
 }
 
 fn start(
@@ -212,7 +264,6 @@ mod tests {
     use ot_engine_asr::{AsrError, LanguageScore, PcmSource, WindowSpec};
     use ot_engine_config::{LoadInputs, MapEnv};
     use ot_engine_core::admission::{AdmissionLimits, NoDeviceArena};
-    use ot_engine_core::metrics::EngineMetrics;
     use ot_engine_core::{Readiness, RejectReason};
     use ot_engine_live::protocol::LiveEngineKind;
     use ot_engine_vad::testing::ScriptedVad;
@@ -330,9 +381,11 @@ mod tests {
     fn a_loaded_family_with_slots_gets_an_engine_and_one_without_gets_none() {
         let (admission, _readiness) = admission();
         let sources = [source(2)];
+        let metrics = EngineMetrics::default();
         let deps = LiveAsrDeps {
             admission: &admission,
             sources: &sources,
+            metrics: &metrics,
         };
         let engines = engines(&config(2), deps);
         assert_eq!(engines.len(), 1);

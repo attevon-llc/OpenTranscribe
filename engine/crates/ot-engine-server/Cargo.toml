@@ -71,6 +71,8 @@ uuid = { workspace = true, features = ["v4"] }
 zip.workspace = true
 # The NeMo checkpoint a streaming model set converts from (`models convert`).
 tar.workspace = true
+# The NVIDIA streaming live engine (`StreamingModel`, src/live_stream.rs), with Parakeet's feature.
+scriptrs = { workspace = true, optional = true, features = ["cuda"] }
 
 # Backend features of the image (plan section 2.1), forwarded to the crates that own them. A CUDA
 # image embeds the kernels of every model it serves on the card: `ot-engine-diar/kernels` for the
@@ -83,7 +85,7 @@ cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "native-whisper", "int8-w
 cuda = ["ot-engine-diar/cuda", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels"]
 # Wave 2 (plan section 2.2). The VAD has no feature: it is native and in every image. Parakeet comes
 # with both CUDA images; CTranslate2 is chosen per image (`ct2` lite, `ct2-cuda` the -ct2 flavour).
-parakeet = ["ot-engine-asr/parakeet"]
+parakeet = ["ot-engine-asr/parakeet", "dep:scriptrs"]
 # The INT8 Whisper encoder (`native.weights = "i8"`): ot-whisper's `int8`, which needs cudakit's
 # U14 patch, so it comes with the CUDA images (which vendor it) and not with `kernels` (the gate's
 # legs, which do not).

@@ -1,0 +1,170 @@
+//! GPU parity of the NVIDIA streaming live engine (FU-09; prior-art plan B1-3): the words the live
+//! path finalises for a recording equal the words of NeMo's own cache-aware streaming tokens for
+//! it, at the same lookahead and FP32 (scriptrs: "streams give NeMo's streaming tokens exactly").
+//! The engine's tick, its batching and its catch-up must add no drift.
+//!
+//! The reference is scriptrs' `dev-tools/nemo/stream_ref.py --dump N` output: `r6.dump.safetensors`
+//! holds each dumped utterance's audio (`utt<i>.audio`, f32 at 16 kHz) and NeMo's final tokens
+//! (`utt<i>.tokens`). Needs a CUDA card, the converted set and the references, so it is ignored:
+//!
+//! ```text
+//! OT_NEMOTRON_DIR=<models root>/nemotron-speech-streaming-en-0_6b/<revision> \
+//! OT_NEMOTRON_STREAM_REF=<stream_ref.py --out>/nemotron-speech-streaming-en-0.6b \
+//! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<card> \
+//! cargo test -p ot-engine-server --features parakeet --test live_streaming_gpu -- --ignored
+//! ```
+
+#![cfg(feature = "parakeet")]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test helpers: a failure there is a failed test"
+)]
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
+use ot_engine_live::asr::streaming::StreamingEngine;
+use ot_engine_live::asr::window::SpeechPoll;
+use ot_engine_live::asr::{AsrSessionCfg, LanguageCover, LiveAsr};
+use ot_engine_live::clock::SessionTime;
+use ot_engine_live::protocol::{Captions, LiveEngineKind, ServerEvent};
+use ot_engine_live::ring::PcmRing;
+use ot_engine_live::sink::EventSink;
+use ot_engine_live::slots::SlotTable;
+use ot_engine_server::live_stream::{ScriptrsStreaming, StreamingSettings};
+use safetensors::SafeTensors;
+
+/// One 40 ms socket frame of 16 kHz audio.
+const FRAME: usize = 640;
+
+/// A voice activity source that never ends an utterance: the reference streams each recording
+/// whole.
+struct Never;
+
+impl SpeechSource for Never {
+    fn poll(&mut self, _ring: &PcmRing, _now: SessionTime) -> SpeechPoll {
+        SpeechPoll::default()
+    }
+}
+
+fn env_path(name: &str) -> PathBuf {
+    PathBuf::from(std::env::var_os(name).unwrap_or_else(|| panic!("{name} is not set")))
+}
+
+/// The vocabulary of the converted set, id to piece.
+fn vocab(dir: &std::path::Path) -> Vec<String> {
+    std::fs::read_to_string(dir.join("vocab.txt"))
+        .unwrap()
+        .lines()
+        .map(|line| line.rsplit_once(' ').unwrap().0.to_owned())
+        .collect()
+}
+
+/// NeMo's tokens as words: SentencePiece pieces joined, `▁` opening a word.
+fn reference_words(tokens: &[i64], pieces: &[String]) -> Vec<String> {
+    let text: String = tokens
+        .iter()
+        .map(|&t| pieces[usize::try_from(t).unwrap()].replace('\u{2581}', " "))
+        .collect();
+    text.split_whitespace().map(str::to_owned).collect()
+}
+
+fn f32s(bytes: &[u8]) -> Vec<f32> {
+    bytes
+        .chunks_exact(4)
+        .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+        .collect()
+}
+
+fn i64s(bytes: &[u8]) -> Vec<i64> {
+    bytes
+        .chunks_exact(8)
+        .map(|b| i64::from_le_bytes(b.try_into().unwrap()))
+        .collect()
+}
+
+/// The words the engine finalises for `audio`, fed as 40 ms frames as fast as they can be.
+fn live_words(engine: &StreamingEngine<ScriptrsStreaming>, id: &str, audio: &[f32]) -> Vec<String> {
+    let ring = Arc::new(PcmRing::new(audio.len() + FRAME));
+    let sink = EventSink::new();
+    let slots = SlotTable::new(
+        [(LiveEngineKind::NvidiaStreaming, 1)],
+        Duration::from_secs(60),
+    );
+    let lease = slots
+        .reserve(LiveEngineKind::NvidiaStreaming, id, Instant::now())
+        .unwrap();
+    let cfg = AsrSessionCfg {
+        session_uuid: id.to_owned(),
+        language: "en".to_owned(),
+        lookahead_ms: 560,
+        captions: Captions::Live,
+        sink: sink.clone(),
+        ring: Arc::clone(&ring),
+    };
+    let mut session = engine.open(&cfg, &lease).unwrap();
+    // LibriSpeech is 16-bit audio, so the PCM16 the socket carries is the reference's audio.
+    let pcm: Vec<i16> = audio
+        .iter()
+        .map(|s| (s * 32_768.0).round().clamp(-32_768.0, 32_767.0) as i16)
+        .collect();
+    for frame in pcm.chunks(FRAME) {
+        ring.write(ring.end(), frame, Instant::now()).unwrap();
+        session.on_audio(&ring, SessionTime(ring.end()));
+    }
+    session.on_stop();
+    let mut words = Vec::new();
+    let give_up = Instant::now() + Duration::from_secs(120);
+    loop {
+        assert!(Instant::now() < give_up, "no end of utterance for {id}");
+        for frame in sink.drain() {
+            if let ServerEvent::Final { words: w, eou, .. } = frame.event {
+                words.extend(w.into_iter().map(|w| w.w));
+                if eou {
+                    return words;
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+#[ignore = "needs a CUDA card, the converted Nemotron set and stream_ref.py references"]
+fn the_live_path_finalises_nemos_streaming_words_at_fp32() {
+    let dir = env_path("OT_NEMOTRON_DIR");
+    let reference =
+        std::fs::read(env_path("OT_NEMOTRON_STREAM_REF").join("r6.dump.safetensors")).unwrap();
+    let dump = SafeTensors::deserialize(&reference).unwrap();
+    let pieces = vocab(&dir);
+    let settings = StreamingSettings {
+        dir,
+        lookahead: 6,
+        max_streams: 1,
+        max_batch: 1,
+    };
+    let backend = ScriptrsStreaming::load(&settings, scriptrs::Precision::Fp32).unwrap();
+    let speech: SpeechFactory = Arc::new(|| Ok(Box::new(Never)));
+    let engine =
+        StreamingEngine::start(backend, LanguageCover::only(["en"]), speech, None).unwrap();
+    let mut compared = 0;
+    while let Ok(audio) = dump.tensor(&format!("utt{compared}.audio")) {
+        let tokens = i64s(
+            dump.tensor(&format!("utt{compared}.tokens"))
+                .unwrap()
+                .data(),
+        );
+        let id = format!("utt{compared}");
+        assert_eq!(
+            live_words(&engine, &id, &f32s(audio.data())),
+            reference_words(&tokens, &pieces),
+            "{id}"
+        );
+        compared += 1;
+    }
+    assert!(compared > 0, "the dump holds no utterance");
+}

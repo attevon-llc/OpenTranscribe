@@ -162,7 +162,11 @@ fn build(
         speaker_model,
         diar_runner,
     } = deps;
-    let asr = LiveAsrDeps { admission, sources };
+    let asr = LiveAsrDeps {
+        admission,
+        sources,
+        metrics,
+    };
     let cfg = &config.live;
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;

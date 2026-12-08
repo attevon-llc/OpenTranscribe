@@ -20,6 +20,7 @@ mod ring;
 mod sink;
 mod slots;
 mod speech;
+mod streaming;
 mod voiceprint_common;
 mod voiceprint_index;
 mod voiceprint_matcher;

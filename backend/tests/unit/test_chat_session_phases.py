@@ -40,6 +40,7 @@ from app.services.chat.retrieval import RetrievalResult
 from app.services.chat.settings import ChatSettings
 from app.services.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import ChunkHit
+from tests.fixtures.space_handles import original_space
 
 pytestmark = pytest.mark.unit
 
@@ -136,6 +137,8 @@ async def _run_turn(monkeypatch, *, file_uuids=None, history=None) -> tuple[_Led
     hits = [_hit(0), _hit(1)]
 
     monkeypatch.setattr("app.db.session_utils.session_scope", ledger.session_scope)
+    # The index a retrieval reads is the tenant's vector space, which is a Postgres read.
+    monkeypatch.setattr(context_prep, "resolve", lambda _org: original_space())
     monkeypatch.setattr(
         "app.services.opensearch_service.get_opensearch_client",
         lambda: _CountingClient(ledger),

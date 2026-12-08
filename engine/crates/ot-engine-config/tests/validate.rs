@@ -482,9 +482,12 @@ fn the_gate_card_profile_reserves_no_external_memory() {
     assert_eq!(c.gpu.reserved_external_mb.value(), Some(&0));
 }
 
-/// speakrs' lease covers the diarization path as it runs on the card: its own arenas (2214 MiB
-/// peak for a 66-minute file) plus the gender classifier beside it (456 MiB at peak), which leases
-/// nothing of its own (GPUM, 2026-12-06). 2593 MiB did not cover the 2670 MiB of the two.
+/// speakrs' lease covers what the diarization path takes on the card as the engine runs it: its
+/// own arenas (2214 MiB peak for a 66-minute file) plus the gender classifier beside it (456 MiB
+/// at peak), which leases nothing of its own (GPUM, 2026-12-06), and the allocations no lease
+/// names. The engine's own lease watch measured 3,536,135,420 B taken (3373 MiB) against the
+/// 3049 MiB lease when the full engine ran its role probe on the gate card (wave-9 gate run,
+/// 2026-12-08); the lease is that figure, rounded up to the MiB.
 #[test]
 fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
     let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -495,7 +498,11 @@ fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
         *vram.weights_mb.value().unwrap(),
         *vram.workspace_mb.value().unwrap(),
     );
-    assert_eq!((weights, workspace), (33, 3016));
+    assert_eq!((weights, workspace), (33, 3340));
+    assert!(
+        (weights + workspace) * 1024 * 1024 >= 3_536_135_420,
+        "what the lease watch measured taken"
+    );
     assert!(
         weights + workspace >= 2214 + 456,
         "the measured peak of speakrs and gender"

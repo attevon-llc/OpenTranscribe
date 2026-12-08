@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 from celery.exceptions import Retry
 
+from app.core.enums import LLMProvider
 from app.models.media import MediaFile
 from app.models.media import Task as TaskModel
 from app.models.media import TranscriptSegment
@@ -38,7 +39,8 @@ _REAL_CREATE_LLM_SERVICE = _sid_module._create_llm_service
 #    SELECT below as its last statement.
 # --------------------------------------------------------------------------- #
 class _FakeLLMConfig:
-    provider = "fake"
+    # A real provider id: topic extraction looks up the provider's stream dialect.
+    provider = LLMProvider.OPENAI
     model = "fake-1"
 
 
@@ -389,6 +391,7 @@ def topic_extraction_env(db_session, monkeypatch):
     return tracker
 
 
+@pytest.mark.usefixtures("fake_text_engine")
 def test_topic_extraction_calls_the_llm_outside_the_session(
     db_session, normal_user, topic_extraction_env
 ):
@@ -461,6 +464,7 @@ def test_topic_extraction_read_phase_returns_plain_data(
         assert not isinstance(value, (MediaFile, Speaker, TranscriptSegment, TopicSuggestion))
 
 
+@pytest.mark.usefixtures("fake_text_engine")
 def test_topic_extraction_releases_the_scope_when_the_provider_fails(
     db_session, normal_user, topic_extraction_env
 ):

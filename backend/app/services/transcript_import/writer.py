@@ -49,6 +49,8 @@ from app.services.ingest_artifacts.date_sources import from_filename
 from app.services.ingest_artifacts.recorded_date import DateCandidate
 from app.services.ingest_artifacts.recorded_date import resolve as resolve_recorded_date
 from app.services.ingest_artifacts.recorded_date_service import apply_resolution
+from app.utils.speaker_identity_detail import ORIGIN_CREATED
+from app.utils.speaker_identity_source import record_human_identity
 
 
 def refresh_recorded_date(
@@ -186,9 +188,13 @@ def get_or_create_speakers(
                 user_id=user_id,
                 media_file_id=media_file.id,
                 name=label,
-                display_name=(display_names or {}).get(label),
                 verified=False,
             )
+            stated = (display_names or {}).get(label)
+            if stated:
+                # The importing person states this name: record it like every typed name.
+                speaker.display_name = stated
+                record_human_identity(speaker, user_id=user_id, origin=ORIGIN_CREATED)
             db.add(speaker)
             db.flush()
         mapping[label] = speaker.id

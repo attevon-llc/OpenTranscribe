@@ -59,6 +59,10 @@ EXEMPT: dict[str, str] = {
     "ir_measures": "eval-only extra (requirements-eval.txt, unpinned there); pulls pytrec_eval",
     "pytrec_eval": "eval-only extra; compiles C code at install time",
     "pyannote": "pyannote-audio ships py.typed but pulls torch, lightning and speechbrain",
+    "transformers": (
+        "ships py.typed but is no direct dependency: it arrives with whisperx and gliner "
+        "(requirements-nodeps.txt) and no requirements file pins it; only host-venv tests import it"
+    ),
     "ragas": "eval-judge extra (requirements-eval-judge.txt), absent from the dev venv; pulls langchain",
     "google.cloud": "optional cloud-ASR SDK, installed in neither env (mypy: import-not-found in both)",
     "google.api_core": "same SDK family as google.cloud; installed in neither env",

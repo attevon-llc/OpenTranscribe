@@ -34,8 +34,11 @@ from app.services.search.search_types import SearchResponse
 SEARCH_PATH = "/api/search"
 
 # The summary leg reads the OpenSearch summary plane (#963), so every test here runs against
-# a throwaway index that the helpers below keep in step with Postgres.
-pytestmark = pytest.mark.usefixtures("summary_plane")
+# a throwaway index that the helpers below keep in step with Postgres. A summary document's
+# speaker roster comes from the file's facts, which split the transcript into sentences in the
+# engine's Text service; without an engine the indexer logs and writes no document, and the
+# search finds nothing.
+pytestmark = pytest.mark.usefixtures("summary_plane", "fake_text_engine")
 
 # The transcript-only shape. `query_match` (#1076 SQ-H, the parsed query view) and the
 # page-independent total fields `total_files_estimated` / `reachable_files` /

@@ -1,8 +1,8 @@
 """Gate G3: a bring-your-own transcript combined with the engine's diarization.
 
 An ``openai_compatible`` ASR server returns text and word times and NO speakers; the engine,
-told ``family=external`` with no transcript (``jobs.diarize``), reads the original media by
-object key and returns speaker turns; ``assign_speakers`` (the one merge) puts them on the
+told ``family=external`` with no transcript (``jobs.diarize``), reads the original media through
+a presigned URL of the object and returns speaker turns; ``assign_speakers`` (the one merge) puts them on the
 words. Reference for the ASR side: OpenAI "Create transcription"
 https://platform.openai.com/docs/api-reference/audio/createTranscription.
 
@@ -29,6 +29,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from engine_store import engine_store_presign
 
 from app.core.config import settings
 
@@ -120,6 +121,9 @@ def staged_media():
 def test_byo_transcript_plus_engine_diarization_labels_every_word(
     byo_server, staged_media, monkeypatch
 ):
+    # The gate runs on the host network, so the app signs for localhost; the engine fetches only
+    # its allow-listed store host (tests/engine_store.py).
+    monkeypatch.setattr("app.engine_client.media.get_internal_presigned_url", engine_store_presign)
     from app.services.asr.openai_compatible_provider import OpenAICompatibleProvider
     from app.services.asr.types import ASRConfig
     from app.services.diarization.engine_provider import EngineDiarizationProvider

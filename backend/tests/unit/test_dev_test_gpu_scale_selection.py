@@ -30,6 +30,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import textwrap
 from pathlib import Path
 
@@ -221,3 +222,51 @@ def test_the_marker_based_deselection_is_what_covers_the_multi_gpu_tests():
         "the deselection is no longer conditional on detecting the worker topology — an "
         "unconditional one hides real coverage on a host that CAN run these"
     )
+
+
+# ------------------------------------------- the count is the engines' cards (one engine per card)
+
+OVERLAYS_LIB = REPO_ROOT / "scripts" / "lib" / "dev-test-overlays.sh"
+
+
+def _count(tmp_path: Path, dotenv: str, **environ: str) -> str:
+    """Drive the REAL project_gpu_count against a .env of ``dotenv`` and ``environ``."""
+    (tmp_path / ".env").write_text(dotenv, encoding="utf-8")
+    harness = f"{_extract(OVERLAYS_LIB, 'project_gpu_count')}\nproject_gpu_count\n"
+    result = subprocess.run(
+        ["bash", "-c", harness],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+        env={
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "LC_ALL": "C",
+            "REPO_ROOT": str(tmp_path),
+            # The interpreter running this test has python-dotenv, as backend/venv does.
+            "VENV_PY": sys.executable,
+            **environ,
+        },
+    )
+    return result.stdout.strip()
+
+
+@pytest.mark.parametrize(
+    ("dotenv", "environ", "expected"),
+    [
+        # --gpu-scale's own default: ENGINE_GPU_DEVICE_ID (else GPU_DEVICE_ID, else 1), then
+        # GPU_SCALE_DEVICE_ID (else 2): two cards.
+        ("", {}, "2"),
+        ("ENGINE_GPU_DEVICE_ID=1\nGPU_SCALE_DEVICE_ID=1\n", {}, "1"),
+        # The engine's card is what counts, not the retired worker's GPU_DEVICE_ID.
+        ("GPU_DEVICE_ID=2\nENGINE_GPU_DEVICE_ID=1\nGPU_SCALE_DEVICE_ID=2\n", {}, "2"),
+        ("GPU_DEVICE_ID=1\nENGINE_GPU_DEVICE_ID=2\nGPU_SCALE_DEVICE_ID=2\n", {}, "1"),
+        # An explicit card list wins, de-duplicated, from .env or the environment.
+        ("ENGINE_GPU_DEVICE_IDS=1,2,1\n", {}, "2"),
+        ("ENGINE_GPU_DEVICE_IDS=1\n", {"ENGINE_GPU_DEVICE_IDS": "1,2,3"}, "3"),
+    ],
+)
+def test_the_project_gpu_count_is_the_cards_gpu_scale_runs_engines_on(
+    tmp_path: Path, dotenv: str, environ: dict[str, str], expected: str
+) -> None:
+    assert _count(tmp_path, dotenv, **environ) == expected

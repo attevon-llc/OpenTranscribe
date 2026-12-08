@@ -94,7 +94,7 @@ export interface GalleryActions {
   notifyHiddenChanged: () => void;
   /** Which of the caller's hidden files the gallery lists (issue #1102); reloads the list. */
   setHiddenMode: (mode: HiddenMode) => void;
-  /** Admin-only: place a legal hold on the selection (legal-hold plan, Lane D). */
+  /** Admin-only: place a legal hold on the selection (legal-hold design notes). */
   triggerPlaceHold: () => void;
   /**
    * Show only held files (the computed "Legal hold" tag and collection), or stop. The held set

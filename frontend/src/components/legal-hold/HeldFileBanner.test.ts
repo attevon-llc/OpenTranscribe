@@ -1,4 +1,4 @@
-/** The held-file banner says who holds the file, never why (legal-hold plan, Lane D). */
+/** The held-file banner says who holds the file, never why (legal-hold design notes). */
 import { describe, it, expect, vi } from 'vitest';
 import type { HoldAuthority } from '$lib/types/hold';
 import { render, screen } from '@testing-library/svelte';

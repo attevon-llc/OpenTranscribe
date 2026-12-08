@@ -1,5 +1,5 @@
 /**
- * The computed "Legal hold" collection in the gallery store (legal-hold plan, Lane D): it is a
+ * The computed "Legal hold" collection in the gallery store (legal-hold design notes): it is a
  * collection of its own, so turning it on clears a selected collection; the page hears the
  * change (to reload) unless the caller reloads itself; a filter reset turns it off.
  */

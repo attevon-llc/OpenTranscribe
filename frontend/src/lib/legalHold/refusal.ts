@@ -1,5 +1,5 @@
 /**
- * A `409 FILE_UNDER_LEGAL_HOLD` that arrives after the page loaded (legal-hold plan, Lane D).
+ * A `409 FILE_UNDER_LEGAL_HOLD` that arrives after the page loaded (legal-hold design notes).
  *
  * The file page renders frozen controls from `file.hold`, but a hold can be placed while the
  * page is open, so an edit can still be refused. `reportHoldRefusal` shows the translated

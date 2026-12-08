@@ -345,7 +345,7 @@ export const HOLD_BADGE_TITLE_KEYS: Record<string, string> = {
   'organization,platform': 'holds.badgeTitle.both',
 };
 
-/** Who placed the hold, on the held-file banner (legal-hold plan, Lane D). Never why. */
+/** Who placed the hold, on the held-file banner (legal-hold design notes). Never why. */
 export const HOLD_BANNER_KEYS: Record<string, string> = {
   organization: 'holds.banner.byOrganization',
   platform: 'holds.banner.byPlatform',

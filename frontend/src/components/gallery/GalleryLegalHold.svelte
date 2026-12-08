@@ -1,5 +1,5 @@
 <!--
-  GalleryLegalHold.svelte - "Place legal hold" on the gallery selection (legal-hold plan, Lane D).
+  GalleryLegalHold.svelte - "Place legal hold" on the gallery selection (legal-hold design notes).
 
   Listens for the Organize menu's trigger, opens the shared PlaceHoldDialog over the selected
   files with the caller's authority, and reports which files were held so the page can show

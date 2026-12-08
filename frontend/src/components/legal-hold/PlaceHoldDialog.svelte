@@ -1,5 +1,5 @@
 <!--
-  PlaceHoldDialog.svelte - the ONE "Place legal hold" dialog (legal-hold plan, Lane D).
+  PlaceHoldDialog.svelte - the ONE "Place legal hold" dialog (legal-hold design notes).
 
   Used by the gallery selection, the file page and the Settings holds panel. With `fileUuids`
   the target is fixed (the gallery selection); without it the person searches for files by

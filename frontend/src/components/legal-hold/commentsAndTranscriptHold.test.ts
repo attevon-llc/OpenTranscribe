@@ -1,6 +1,6 @@
 /**
  * On a held file a NEW comment can still be written (it is recorded as a hold annotation), with
- * a visible hint, and the speaker editor cannot be opened (legal-hold plan, Lane D).
+ * a visible hint, and the speaker editor cannot be opened (legal-hold design notes).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';

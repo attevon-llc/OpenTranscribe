@@ -17,7 +17,7 @@
   // tags read-only, since the server refuses their attach/detach anyway.
   export let canEdit = false;
 
-  // A held file's tags are part of its preserved record (legal-hold plan, Lane D): read-only,
+  // A held file's tags are part of its preserved record (legal-hold design notes): read-only,
   // with the reason printed under them.
   const frozen = fileFrozen();
   $: editable = canEdit && !$supportSessionGate.readOnly && !$frozen;

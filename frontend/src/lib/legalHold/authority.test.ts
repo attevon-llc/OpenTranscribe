@@ -1,5 +1,5 @@
 /**
- * Who may place a legal hold from the UI, and through which API (legal-hold plan, Lane D).
+ * Who may place a legal hold from the UI, and through which API (legal-hold design notes).
  * Regular users must never be offered a place or release control; an organization admin with
  * `org.legal_hold` acts for their organization; an instance admin places an operator hold.
  */

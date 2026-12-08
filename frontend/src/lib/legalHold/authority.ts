@@ -1,5 +1,5 @@
 /**
- * Who may place a legal hold from the UI, and through which API (legal-hold plan, Lane D).
+ * Who may place a legal hold from the UI, and through which API (legal-hold design notes).
  *
  * Only administrators place or release holds. In the managed edition an organization
  * administrator with `org.legal_hold` holds files of their organization (`/org-admin/holds`);

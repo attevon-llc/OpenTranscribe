@@ -1,4 +1,4 @@
-/** The plain-language "What does a legal hold do?" explainer (legal-hold plan, Lane D). */
+/** The plain-language "What does a legal hold do?" explainer (legal-hold design notes). */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';

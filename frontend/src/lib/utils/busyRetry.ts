@@ -12,7 +12,7 @@ const BUSY_RETRY_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const BUSY_RETRY_MAX_WAIT_S = 10;
 
 /**
- * Server busy (scale lane A2): a 503 carrying Retry-After means "overloaded, come back
+ * Server busy (scale foundations): a 503 carrying Retry-After means "overloaded, come back
  * shortly", NOT "your session is gone" (Retry-After forms, delay-seconds or HTTP-date:
  * https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After).
  * Read methods are replayed ONCE by re-sending error.config through `send`, tracked by a flag

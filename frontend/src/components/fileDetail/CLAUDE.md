@@ -57,7 +57,7 @@ Presentational children extracted from the file-detail route `src/routes/files/[
   label, and every non-`native` engine shown as PyAnnote); the backend's
   `processing_steps` is display-ready, so derive nothing here.
 
-- **Legal hold (Lane D):** the page calls `provideFileFrozen()` and sets it from `file.hold.held`;
+- **Legal hold:** the page calls `provideFileFrozen()` and sets it from `file.hold.held`;
   `FileActionButtons` (summary generate, reprocess) and `RedactionControls` (rescan) read
   `fileFrozen()` and render disabled with a `legal-hold/FrozenNote`. `FileHeader` renders the
   held-file banner BELOW the title row and nothing hold- or ID-related in it: no hold pill, no

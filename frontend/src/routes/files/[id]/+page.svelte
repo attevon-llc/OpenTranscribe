@@ -89,7 +89,7 @@
   $: id = data.id;
 
   let file: FileDetailState | null = null;
-  // Legal hold: every edit control below reads this through context (legal-hold plan, Lane D).
+  // Legal hold: every edit control below reads this through context (legal-hold design notes).
   const fileFrozenStore = provideFileFrozen();
   $: fileFrozenStore.set(file?.hold?.held === true);
   // A hold placed while this page is open: a refused edit switches the page to the frozen view.

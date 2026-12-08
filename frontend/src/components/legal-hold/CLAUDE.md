@@ -1,7 +1,7 @@
 # frontend/src/components/legal-hold
 
 The legal-hold UI shared by Settings, the gallery and the file page
-(the legal hold design notes, Lane D). Logic lives in `$lib/legalHold/`.
+(the legal hold design notes). Logic lives in `$lib/legalHold/`.
 
 ## Key files
 

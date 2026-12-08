@@ -260,7 +260,7 @@ export function markQuarantinedRows(files: MediaFile[], uuids: string[]): MediaF
   return files.map((f) => (changed.has(f.uuid) ? { ...f, is_quarantined: true } : f));
 }
 
-/** Rows for `uuids` badged with a hold placed from the selection (legal-hold plan, Lane D). */
+/** Rows for `uuids` badged with a hold placed from the selection (legal-hold design notes). */
 export function markHeldRows(
   files: MediaFile[],
   uuids: string[],

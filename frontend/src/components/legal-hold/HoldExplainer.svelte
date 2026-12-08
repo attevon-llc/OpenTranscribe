@@ -1,5 +1,5 @@
 <!--
-  HoldExplainer.svelte - what a legal hold does, in plain language (legal-hold plan, Lane D).
+  HoldExplainer.svelte - what a legal hold does, in plain language (legal-hold design notes).
 
   An info tip with the one-sentence summary, and a "What does a legal hold do?" disclosure:
   what is kept, what is blocked, what still works, who can release it, and how a hold differs

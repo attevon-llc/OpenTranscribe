@@ -335,7 +335,7 @@ hides and omits the VAD/accuracy fields; `transcription.diarization_source` make
 - **`QuarantinePanel`** (operator scope only) has **Quarantine files**: the gallery's
   `gallery/QuarantineModal` with `chooseFiles`, a `ui/FileSearchPicker` in place of the fixed
   selection. Organization scope does not offer it, matching the gallery's admin-only Quarantine.
-- **`LegalHoldsPanel` (issue #1276, legal-hold plan Lane D)** is ONE panel for two lazy sections
+- **`LegalHoldsPanel` (issue #1276)** is ONE panel for two lazy sections
   sharing the `legalHolds` loader: `org-holds` (`scope="organization"`, org admins, shown only on
   `orgAdminCapOn(capState, 'org.legal_hold')`) and `platform-holds` (`scope="platform"`, instance
   admins, Administration group, `/admin/holds`, no takedown; holds placed WITH a takedown stay on

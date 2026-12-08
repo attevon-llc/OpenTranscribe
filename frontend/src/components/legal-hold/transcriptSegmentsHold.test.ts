@@ -1,6 +1,6 @@
 /**
  * Segment Edit on a held file stays visible, disabled, pointing at the note above the
- * transcript (legal-hold plan, Lane D). A read-only support session, which is not a hold,
+ * transcript (legal-hold design notes). A read-only support session, which is not a hold,
  * still shows no Edit at all.
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';

@@ -10,7 +10,7 @@
 
 <script lang="ts">
   /**
-   * The mini player: the floating search and speaker preview (issue #1327, plan Lane D).
+   * The mini player: the floating search and speaker preview (issue #1327).
    *
    * Video.js 10 controls composed in our own markup and tokens, no packaged skin
    * (https://videojs.org/docs/framework/html/guides/build-your-own-skin). The app reaches it

@@ -59,7 +59,7 @@ pub fn word_of(lo: f32, hi: f32) -> u32 {
 }
 
 /// An activation element of a kernel that runs in either precision: FP16 bits (`u16`), the
-/// device's default, or FP32, the encoders' FP32 mode (GLiNER's backbone, lane RF-E4).
+/// device's default, or FP32, the encoders' FP32 mode (GLiNER's backbone).
 /// Arithmetic is FP32 either way; [`Act::store`] rounds once to FP16 or keeps the value.
 pub trait Act: Copy {
     /// A quiet NaN, the value a row an out-of-range index names gets.

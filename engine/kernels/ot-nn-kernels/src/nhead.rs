@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Activations of classifier logits (plan section 3.2, area `nhead`): the text-classification
+//! Activations of classifier logits (area `nhead`): the text-classification
 //! pipeline's `function_to_apply` (transformers 5.10.4 `pipelines/text_classification.py`,
 //! `sigmoid` and `softmax`), and wav2vec2's softmax over the gender labels. Logits are FP32, the
 //! classifier GEMM's output type; probabilities are FP32.

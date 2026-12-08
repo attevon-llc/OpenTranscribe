@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `wsearch_token_prob`: the probability of each forced next token in the alignment replay, a
 //! softmax over the text vocabulary (ids below `<|endoftext|>`) gathered at the token (WN plan
-//! section 2.4, row 24; WN-7).
+//! section 2.4, row 24).
 //!
 //! CTranslate2's `align` (`src/models/whisper.cc:494-502` at v4.8.4) softmaxes the logits with
 //! a length of `eot`, so an id at or past `eot` has probability 0, and gathers at the output id of

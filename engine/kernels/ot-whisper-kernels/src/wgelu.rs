@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Exact-erf GELU, `nn.GELU()` with its default `approximate="none"` (WN plan section 2.4, row 3).
+//! Exact-erf GELU, `nn.GELU()` with its default `approximate="none"` (kernel inventory row 3).
 //!
 //! Whisper's encoder applies GELU to both convolutions and to every MLP. cuBLASLt's GELU epilogue
 //! is the tanh approximation (plan F7), so the exact one is a kernel.

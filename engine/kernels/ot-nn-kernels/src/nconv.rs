@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! 1-D convolution glue of the wav2vec2 feature encoder and positional embedding (plan section
-//! 3.2, area `nconv`).
+//! 1-D convolution glue of the wav2vec2 feature encoder and positional embedding
+//! (area `nconv`).
 //!
 //! Activations are channel-last, `[batch · frames, channels]`, as every other encoder kernel
 //! here; weights are tap-major, `w[o][k · c_in + c]`, the layout `ot-whisper`'s exporter gives

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! cuda-oxide device kernels of OpenTranscribe's native Whisper runtime (`ot-whisper`).
 //!
-//! Plan: `docs/design/v080_opt_wn_native_whisper_plan.md`, section 2.4 (the kernel inventory) and
-//! WN-11 (the kernels are their own `cudakit_build::Project`, `whisper`, with tier crates
-//! `ot-whisper-ptx-sm75` and `-sm80`). Each area is a module behind its own feature, compiled by
+//! Guide: `docs-site/docs/developer-guide/engine-kernels.md` (the kernel inventory). The kernels
+//! are their own `cudakit_build::Project`, `whisper`, with tier crates
+//! `ot-whisper-ptx-sm75` and `-sm80`. Each area is a module behind its own feature, compiled by
 //! `cargo xtask kernels build --project whisper` into its own PTX module plus exact-architecture
 //! cubins. Entry names carry the area prefix, because the host looks kernels up by name;
 //! `engine/kernels/manifest.toml` lists every entry, and `cargo xtask kernels check` fails when
@@ -13,7 +13,7 @@
 //! on `tier-sm80`. Every variant of an area exports the same kernels with the same parameters.
 //!
 //! Storage is FP16, arithmetic FP32. A kernel rounds to FP16 exactly where PyTorch does (linear
-//! outputs, GELU, residual adds), as mimizuku does (WN-2); the host reference of every kernel is in
+//! outputs, GELU, residual adds), as mimizuku does; the host reference of every kernel is in
 //! `engine/crates/ot-whisper/src/reference/`, and its launcher in `src/kernels/`. FP16 tensors
 //! travel as `u16` bits.
 //!

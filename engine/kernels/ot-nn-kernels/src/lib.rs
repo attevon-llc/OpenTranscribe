@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! cuda-oxide device kernels of OpenTranscribe's shared encoder runtime (`ot-nn`).
 //!
-//! Plan: `docs/design/v080_rust_full_pipeline_plan.md`, section 3.2 (the `nn` kernel project).
+//! Guide: `docs-site/docs/developer-guide/engine-kernels.md` (the `nn` kernel project).
 //! Each area is a module behind its own feature, compiled by `cargo xtask kernels build
 //! --project nn` into its own PTX module plus exact-architecture cubins. Entry names carry the
 //! area prefix, because the host looks kernels up by name; `engine/kernels/manifest.toml` lists
 //! every entry, and `cargo xtask kernels check` fails when that list and the `#[kernel]`
 //! functions of an area differ.
 //!
-//! Only what no Whisper area does lives here (decision FD-1): the layer norms, the bias fill,
+//! Only what no Whisper area does lives here: the layer norms, the bias fill,
 //! the exact GELU and the uniform-length flash attention are the Whisper project's
 //! (`engine/kernels/ot-whisper-kernels`), loaded by `ot-nn` from that project's built PTX.
 //!

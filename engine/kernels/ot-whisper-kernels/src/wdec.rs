@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Decoder step kernels: embedding, KV write, self-attention, cross-attention, skinny GEMV and
-//! position advance (WN plan section 2.4, rows 11-18), on the lane device state of plan section
-//! 5.0.
+//! position advance, on the lane device state
+//! (`ot_whisper::lane::state`).
 //!
 //! # The step
 //!
@@ -9,7 +9,7 @@
 //! **live** when its `flags` have `ACTIVE` and not `DONE` and `0 <= pos[r] < positions`; every
 //! kernel skips the other rows, as mimizuku skips `done` ones. A live row feeds `tok[r][pos[r]]`
 //! at position `pos[r]` and its logits choose the token at `pos[r] + 1`. Everything that changes
-//! between steps is read from device memory (WN-3), so one captured graph replays every step.
+//! between steps is read from device memory, so one captured graph replays every step.
 //! For each decoder layer `l` the caller runs, around its own GEMMs and layer norms:
 //!
 //! 1. `wdec_embed` (before layer 0): `x[r] = tok_emb[tok[r][p]] + pos_emb[p]`;
@@ -17,7 +17,7 @@
 //! 3. `wdec_self_attn`: causal single-query attention over positions `0..=p`;
 //! 4. `wdec_cross_scores`, `wdec_cross_pv`, `wdec_cross_combine`: attention over the
 //!    window's 1,500 encoder frames, read from its K/V slot `xslot[r / W]` once per group of
-//!    `W` rows (WN-4);
+//!    `W` rows;
 //!
 //! and after the search kernels have written `tok[r][p + 1]`, `wdec_advance`: `pos[r] += 1`
 //! for every row still live. Search kernels never move `pos`; a row they activate takes the
@@ -30,14 +30,14 @@
 //! activations `[rows][d]` (QKV `[rows][3d]`), the cross K/V slots `[slot][layer][k|v][head]
 //! [frames][64]` (`ot_whisper::xkv`). Heads are 64 wide in every Whisper model.
 //!
-//! # Rounding (WN-2)
+//! # Rounding
 //!
 //! Storage is FP16, arithmetic FP32, and a kernel rounds where PyTorch's FP16 decoder does: the
 //! embedding sum, the scaled query, the attention scores and probabilities, and the attention
 //! output. The host references are `ot_whisper::reference::dec`.
 //!
 //! The decoder's projections are GEMMs of `rows × d` against the weights; for decode-sized row
-//! counts `wdec_gemv_{1,2,4,8}` do them, kept only where LN-H measures them faster than a tuned
+//! counts `wdec_gemv_{1,2,4,8}` do them, kept only where tuning measures them faster than a tuned
 //! cuBLASLt plan.
 //!
 //! Ported from mimizuku `kernels/whisper.cu:304-567` at `0a0aced` (`embed`, `kv_write`,
@@ -142,7 +142,7 @@ pub fn wdec_embed(
 
 /// The K and V of each live row's current position into the self-attention cache: words
 /// `[d, 3d)` and `[2d, 3d)` of `qkv[r]` to `kc`/`vc` slot `(layer, r, pos[r])`; at layer 0 also
-/// `hist[r][pos[r]] = r`, the row holding its own newest position (WN-6).
+/// `hist[r][pos[r]] = r`, the row holding its own newest position.
 ///
 /// `qkv` `[rows][3d]`, `kc`/`vc` `[layers][lane_rows][positions][d]`, as words; `hist`
 /// `[lane_rows][positions]`. One block per row, any multiple of 32 threads. M `kv_write`
@@ -190,8 +190,8 @@ pub fn wdec_kv_write(
 
 /// Causal single-query self-attention of each live row over its positions `0..=pos[r]`, one
 /// head per block: `out[r][head] = round(Σ_j p_j v_j)` with `p = round(softmax(round(round(q /
-/// 8) · k_j)))`, where position `j`'s key and value are read from the slot of row `hist[r][j]`
-/// (WN-6), so beams share prefixes without cache copies. An entry outside the lane gives NaNs.
+/// 8) · k_j)))`, where position `j`'s key and value are read from the slot of row `hist[r][j]`,
+/// so beams share prefixes without cache copies. An entry outside the lane gives NaNs.
 ///
 /// `qkv` `[rows][3d]` as FP16, `hist` `[lane_rows][positions]`, `kc`
 /// `[layers][lane_rows][positions][d]` as words, `vc` the same as FP16, `out` `[rows][d]` FP16. Grid `(rows, d / 64)`, [`ATTN_THREADS`] threads;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Alignment-head post-processing (WN plan section 2.4, row 25): what CTranslate2's `align`
+//! Alignment-head post-processing: what CTranslate2's `align`
 //! does to the captured cross-attention before DTW (`compute_alignments` and its caller,
 //! `src/models/whisper.cc:386-560` at v4.8.4), on the device, so one FP16 matrix of
-//! `(text tokens + 1) × num_frames` per window crosses to the host (WN plan section 5.9).
+//! `(text tokens + 1) × num_frames` per window crosses to the host.
 //!
 //! Per item (one replay row): the attention of each alignment head, cropped to the item's
 //! encoder frames and renormalised over them (upstream softmaxes the cropped scores; the decoder

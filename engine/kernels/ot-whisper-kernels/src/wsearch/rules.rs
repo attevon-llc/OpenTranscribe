@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `wsearch_rules`: CTranslate2's logit processors on each row that chooses in this step, in
-//! place, and the no-speech probability at the `<|startoftranscript|>` position (WN plan section
-//! 2.4, row 19).
+//! place, and the no-speech probability at the `<|startoftranscript|>` position
+//! of the window.
 //!
 //! Host reference: `ot_whisper::reference::search::LogitRules::apply` and `no_speech_prob`
-//! (LN-C3; CTranslate2 `src/decoding.cc:1090-1120`, `src/models/whisper.cc:129-143, 742-862`).
+//! (CTranslate2 `src/decoding.cc:1090-1120`, `src/models/whisper.cc:129-143, 742-862`).
 //! The order is the reference's: every logit rounded to the arithmetic's type, the repetition
 //! penalty from the rounded values, then the bans, written as one disabled value; the timestamp
 //! mass check reads the row with every earlier ban written. The temperature belongs to the

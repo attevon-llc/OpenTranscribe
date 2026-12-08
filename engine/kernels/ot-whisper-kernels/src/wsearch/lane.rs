@@ -2,8 +2,8 @@
 //! The lane device state as the search kernels read it: flag bits, the words of a group's `ctl`
 //! and `gstate` records, and the geometry every launch passes.
 //!
-//! These mirror `ot_whisper::lane::state` (`flag`, `ctl`, `gstate`; WN plan section 5.0, extended
-//! by LN-C2), and `ot-whisper`'s `tests/wsearch_contract.rs` fails when the two differ. Record
+//! These mirror `ot_whisper::lane::state` (`flag`, `ctl`, `gstate`, with the
+//! search fields), and `ot-whisper`'s `tests/wsearch_contract.rs` fails when the two differ. Record
 //! strides are launch arguments, so a longer record needs no kernel change.
 
 /// Bits of a row's `flags` word.

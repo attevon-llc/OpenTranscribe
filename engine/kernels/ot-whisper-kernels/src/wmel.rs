@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Device log-mel: framing, power and mel, range and padding (WN plan section 2.4, rows 26-28).
+//! Device log-mel: framing, power and mel, range and padding (kernel inventory rows 26-28).
 //!
-//! Whisper's features from s16 PCM that is already on the device (D16), in both padding modes of
+//! Whisper's features from s16 PCM that is already on the device, in both padding modes of
 //! plan F13. The host runtime (`ot_whisper::mel::device`) runs, per batch of windows:
 //!
 //! 1. [`wmel_frames`]: each window's frames of raw samples `[B · rows][400]` FP32, read through a
 //!    page table and reflected at the ends of the window's padded waveform, as numpy's
 //!    `pad(mode="reflect")` in faster-whisper's `stft(center=True)`;
-//! 2. an FP32 cuBLASLt product with the windowed DFT basis `[400][400]` (TF32 off, WN-8), giving
+//! 2. an FP32 cuBLASLt product with the windowed DFT basis `[400][400]` (TF32 off), giving
 //!    each one-sided bin's real and imaginary part;
 //! 3. [`wmel_power_mel_log`]: `re² + im²`, the sparse Slaney filters, `log10(max(·, 1e-10))`,
 //!    and each frame's maximum;
 //! 4. [`wmel_range`]: the window's maximum over the frames its mode names, the `max - 8` clamp,
 //!    `(x + 4) / 4`, FP16 `[B][n_mels][3000]`, and 0.0 past the audio in the features-zero mode.
 //!
-//! Each window's geometry is a row of four `u32` in device memory (WN-3), written by the host:
+//! Each window's geometry is a row of four `u32` in device memory, written by the host:
 //! `[samples, padded_len, max_frames, out_frames]` (`ot_whisper::mel::WindowFrames`). A frame
 //! row at or past `max_frames` is never read downstream, so the kernels skip it.
 //!

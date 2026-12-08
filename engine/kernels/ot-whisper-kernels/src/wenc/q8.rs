@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The two passes around the encoder's INT8 products (W8A8, quantization plan
-//! `docs/design/v080_quantization_plan.md` sections 5.2 and 5.7), in the `wenc` area because
+//! The two passes around the encoder's INT8 products (W8A8: INT8 weights and
+//! activations), in the `wenc` area because
 //! they are encoder glue around the cuBLASLt GEMMs (`wenc` already links libdevice).
 //!
 //! cuBLASLt's INT8 product takes INT8 operands into an INT32 output with no epilogue (cuBLAS 13.5
-//! docs, `cublasLtMatmul()` Table 1; plan section 5.2.1), so the activations are quantized here
+//! docs, `cublasLtMatmul()` Table 1), so the activations are quantized here
 //! before it and the INT32 sums turned back into FP16 here after it.
 //!
 //! Every floating-point step is one libdevice `_rn` operation (round to nearest even, never

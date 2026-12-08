@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Encoder glue around the cuBLASLt GEMMs (WN plan section 2.4, rows 1, 2, 4-7 and 9).
+//! Encoder glue around the cuBLASLt GEMMs (kernel inventory rows 1, 2, 4-7 and 9).
 //!
 //! Ported from mimizuku `kernels/whisper.cu` at `0a0aced` (lines cited per kernel), with two
 //! layout changes the runtime fixes (`ot_whisper::layout`): the convolutions' im2col is
@@ -259,8 +259,8 @@ pub const HEAD_DIM: usize = 64;
 /// `xkv[slot][layer][kv][h][t][e]` with `slot = slots[g]`. A copy, bit for bit.
 ///
 /// `src` is `[windows · frames, 2d]` (K columns, then V), `slots` holds one slot per window (read
-/// from device memory, WN-3), `xkv` is the slot buffer `[slots][layers][2][d / 64][frames][64]`;
-/// all FP16 as words. One thread per word of `src`. New (plan section 2.4 row 9); the layout is
+/// from device memory), `xkv` is the slot buffer `[slots][layers][2][d / 64][frames][64]`;
+/// all FP16 as words. One thread per word of `src`. New; the layout is
 /// `ot_whisper::xkv::XkvLayout`.
 #[kernel]
 #[expect(

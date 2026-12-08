@@ -8,12 +8,12 @@
 //! algorithm is mimizuku's `enc_flash` (`whisper.cu:164-302` at `0a0aced`), as PyTorch's SDPA
 //! runs it: FP32 scores from `mma.sync.m16n8k16`, an online softmax with `expf` as mimizuku, the
 //! probabilities rounded to FP16 for `P · V`, the output divided by the row sum and rounded once.
-//! It agrees with a plain softmax to accumulation order, not bit for bit (WN-2).
+//! It agrees with a plain softmax to accumulation order, not bit for bit.
 //!
 //! The cuda-oxide idioms are scriptrs' `attention_rel_pos_f16`: tiles staged with `cp.async`
 //! through macros (a shared-memory pointer cannot cross a function boundary), fragment loops
 //! unrolled with `seq!` so the accumulators stay in registers, and **dynamic** shared memory
-//! sized by [`shared_bytes`], so the warp count is a launch choice (LN-H tunes it). Grid
+//! sized by [`shared_bytes`], so the warp count is a launch choice (tuning picks it). Grid
 //! `(ceil(frames / (16 · warps)), heads, batch)`, `32 · warps` threads.
 //!
 //! The kernel needs `mma.sync` and `cp.async`, which cuda-oxide only emits for sm_80 and newer:

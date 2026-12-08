@@ -8,7 +8,7 @@
 //! block; each lane's partial is summed over the warp with a butterfly, and the bias is added in
 //! FP32 before the one rounding, as `torch.addmm` does. Decode reads every weight once per step
 //! for a handful of rows, so the kernel is bound by weight traffic; whether it beats a tuned
-//! cuBLASLt plan at a given row count is LN-H's measurement (plan section 2.4, row 17).
+//! cuBLASLt plan at a given row count is a tuning measurement.
 
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread, warp};
 use seq_macro::seq;

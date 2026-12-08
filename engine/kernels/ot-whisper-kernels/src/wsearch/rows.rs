@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `wsearch_argmax` and `wsearch_sample`: the rows of greedy and sampled groups choose their
-//! next token from the processed logits (WN plan section 2.4, rows 20 and 23).
+//! next token from the processed logits (kernel inventory rows 20 and 23).
 //!
 //! Host reference: `ot_whisper::reference::search::greedy` (CTranslate2 `GreedySearch`,
 //! `src/decoding.cc:733-945`) and `::sample`. The choice is the first maximum of the
@@ -281,7 +281,7 @@ struct Chooser<'a> {
 
 impl Chooser<'_> {
     /// Row `k` of the group chooses at position `p` from the processed `row` with log-softmax
-    /// `shift`, and its state is written (LN-C2's `row_decide`).
+    /// `shift`, and its state is written (the host lane's `row_decide`).
     ///
     /// # Safety
     ///

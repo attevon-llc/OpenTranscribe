@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Fused self-attention with a per-item key length, for the sm_80 tier (plan section 3.2, area
-//! `nattn`, rows marked K0).
+//! Fused self-attention with a per-item key length, for the sm_80 tier (kernel
+//! area `nattn`).
 //!
 //! The algorithm is `wattn_enc_flash_f16`'s (`ot-whisper-kernels/src/wattn/flash.rs`, itself
 //! mimizuku's `enc_flash`), with three changes a padded text batch needs:
@@ -20,14 +20,14 @@
 //! rounded once. Grid `(ceil(seq / (16 · warps)), d / head_dim, batch)`, `32 · warps` threads,
 //! dynamic shared memory [`shared_bytes`].
 //!
-//! `nattn_flash_relbias_h64` (lane RF-K1) is the width-64 kernel with MPNet's relative position
+//! `nattn_flash_relbias_h64` is the width-64 kernel with MPNet's relative position
 //! bias added to every scaled score in FP32 before the online softmax
 //! (`modeling_mpnet.py`, `MPNetSelfAttention`: scores `/ sqrt(d)`, `+= position_bias`, then the
 //! mask): `table[head][mpnet_bucket(query, key)]` from the `[heads][32]` FP32 table, the bucket
 //! computed in-kernel ([`mpnet_bucket`]). Positions are `0..seq` as `compute_position_bias`
 //! makes them, padding included.
 //!
-//! `nattn_deberta_rel` (lane RF-K1, [`deberta`]) is DeBERTa-v2's disentangled-attention
+//! `nattn_deberta_rel` ([`deberta`]) is DeBERTa-v2's disentangled-attention
 //! gather-add with the mask and the row softmax; it uses no `mma`, so it runs in both tiers,
 //! though the host loads the area at sm_80 only.
 //!

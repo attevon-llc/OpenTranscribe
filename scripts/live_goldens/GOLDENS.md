@@ -54,7 +54,7 @@ A golden proves the port equals the reference code. These compare with something
 | voiceprint (P7) | The batch matcher's real OpenSearch kNN on the same profiles (a stack run). | pending |
 
 <!-- manifest:begin -->
-Generated 2026-12-07 from `manifest.json` (do not edit between the markers).
+Generated 2026-12-08 from `manifest.json` (do not edit between the markers).
 
 - dependency lock: `requirements-goldens.txt`, sha256 `96a8ef24eb98bf09e8aa1348f08e46f8ac771077477040df7c1c7beab3e2368f`
 - container image: `python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`
@@ -177,4 +177,11 @@ Golden `engine/crates/ot-engine-live/tests/fixtures/diart/clustering_many.json`
 - generator `scripts/live_goldens/gen_voiceprint.py` sha256 `2c542825f77decdaab5ad6f027004da1b55a2745bfc5fccf6e0f2e288c46080d`
 - versions {"python": "3.12", "numpy": "2.4.6"}; seeds {"base": 20261206}
 - command `backend/venv/bin/python scripts/live_goldens/gen_voiceprint.py`
+
+### archive_keys_golden.json (no third-party reference)
+
+- `engine/crates/ot-engine-live/tests/fixtures/archive_keys_golden.json` sha256 `d062c06042bd8191f3885ff18c014a862e754de1288bc3e944c0c0bbd6ac42ae`
+- generator `scripts/live_goldens/gen_archive_keys.py` sha256 `252e0c18c65b2af16aed5c7df2658a5fee3c38fe0b9cfd8f494044ad38c3a84b`
+- versions {"python": "3.12"}; seeds {}
+- command `backend/venv/bin/python scripts/live_goldens/gen_archive_keys.py`
 <!-- manifest:end -->

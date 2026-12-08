@@ -8,6 +8,7 @@
 //! |---|---|
 //! | [`source`] | The two `LiveControl` voiceprint calls as a trait over plain types |
 //! | [`index`] | The matrix, `Q · Pᵀ`, top-2; a deleted row never matches |
+//! | [`device`] | The device copy of a large index: candidates the host re-scores |
 //! | [`store`] | The indexes held, shared by scope, bounded, LRU; the delete log |
 //! | [`sync`] | Load at session start, `voiceprint_changes`, 60 s validation |
 //! | [`matcher`] | One speaker's bands, hold ticks and hysteresis (pure) |
@@ -17,6 +18,7 @@
 //! unconfirmed, only under `name_unconfirmed`. Nothing is ever applied to a speaker without the
 //! user's click.
 
+pub mod device;
 pub mod index;
 pub mod matcher;
 mod session;
@@ -34,6 +36,7 @@ use ot_engine_core::metrics::{PhaseLabels, StartPhase};
 use tokio::runtime::Handle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+use self::device::DevicePlacement;
 use self::session::SessionCore;
 use self::source::ModelPin;
 use self::store::StoreLimits;
@@ -61,6 +64,9 @@ pub struct VoiceprintSettings {
     pub load: RetryPolicy,
     /// Longest wait for the next chunk of a stream.
     pub chunk_timeout: Duration,
+    /// When an index keeps a device copy (`[live.voiceprint] device_index_above_profiles`);
+    /// `None`, the default until the T10 measurement sets it, keeps every index on the host.
+    pub device: Option<DevicePlacement>,
 }
 
 impl VoiceprintSettings {
@@ -79,6 +85,7 @@ impl VoiceprintSettings {
                 backoff: Duration::from_millis(500),
             },
             chunk_timeout: Duration::from_secs(10),
+            device: None,
         }
     }
 }

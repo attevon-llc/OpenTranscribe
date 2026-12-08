@@ -11,6 +11,10 @@
 //! answer never depends on the zeroing having happened (a device copy applies its writes late;
 //! this is the host reference of that design).
 //!
+//! Above `[live.voiceprint] device_index_above_profiles` the index also keeps a device copy
+//! ([`super::device`]) that proposes candidate rows; the host re-scores those in f32 and the
+//! same selection runs over them, so the contract below holds for both paths.
+//!
 //! The product is `ndarray`'s `dot` (matrixmultiply's sgemm). The selection follows the contract
 //! of `ot_engine_gpu::topk` (L1-G): best score first, a tie to the lower row, a NaN never
 //! selected. This crate may not depend on `ot-engine-gpu` (the layering map), so a test holds the
@@ -21,9 +25,10 @@
 use std::collections::HashMap;
 use std::mem::size_of;
 
-use ndarray::ArrayView2;
+use ndarray::{ArrayView1, ArrayView2};
 use uuid::Uuid;
 
+use super::device::{DeviceCopy, DevicePlacement, HostRows};
 use super::source::{Bands, DIM, ModelPin, ProfileChunk, ProfileRow};
 
 /// How far a loaded row's norm may be from 1.
@@ -80,6 +85,12 @@ impl UnitQuery {
             *u = (f64::from(x) / norm) as f32;
         }
         Ok(Self(unit))
+    }
+
+    /// The unit vector.
+    #[must_use]
+    pub const fn as_slice(&self) -> &[f32; DIM] {
+        &self.0
     }
 }
 
@@ -195,6 +206,8 @@ pub struct VoiceprintIndex {
     meta: Vec<RowMeta>,
     by_uuid: HashMap<Uuid, u32>,
     free: Vec<u32>,
+    /// The device copy, when the placement asks for one.
+    device: DeviceCopy,
 }
 
 impl VoiceprintIndex {
@@ -211,7 +224,21 @@ impl VoiceprintIndex {
             meta: Vec::new(),
             by_uuid: HashMap::new(),
             free: Vec::new(),
+            device: DeviceCopy::default(),
         }
+    }
+
+    /// The same index, keeping a device copy as `placement` says (`None`: host only).
+    #[must_use]
+    pub fn placed(mut self, placement: Option<DevicePlacement>) -> Self {
+        self.device = DeviceCopy::new(placement);
+        self
+    }
+
+    /// Whether lookups go through a device copy now.
+    #[must_use]
+    pub fn on_device(&self) -> bool {
+        self.device.held()
     }
 
     /// `<owner>:<org>`, as Python names the scope.
@@ -309,6 +336,7 @@ impl VoiceprintIndex {
             state: RowState::Live,
         };
         self.by_uuid.insert(row.uuid, slot);
+        self.device.touched(slot as usize);
         Ok(())
     }
 
@@ -343,6 +371,7 @@ impl VoiceprintIndex {
         self.rows[at..at + DIM].fill(0.0);
         self.meta[slot as usize].state = RowState::Free;
         self.free.push(slot);
+        self.device.touched(slot as usize);
         if self.meta.len() >= COMPACT_MIN_SLOTS
             && self.free.len() * COMPACT_DIVISOR > self.meta.len()
         {
@@ -368,6 +397,7 @@ impl VoiceprintIndex {
         self.meta = meta;
         self.by_uuid = by_uuid;
         self.free = Vec::new();
+        self.device.touched_all();
     }
 
     /// The two best profiles of each query, by raw cosine.
@@ -379,6 +409,20 @@ impl VoiceprintIndex {
             return none;
         }
         let flat: Vec<f32> = queries.iter().flat_map(|q| q.0).collect();
+        let is_live = |slot: usize| self.meta[slot].state == RowState::Live;
+        let host = HostRows {
+            rows: &self.rows,
+            live_count: self.by_uuid.len(),
+            is_live: &is_live,
+        };
+        if let Some(found) = self.device.candidates(&host, &flat) {
+            let k = found.len() / nq;
+            return queries
+                .iter()
+                .zip(found.chunks_exact(k.max(1)))
+                .map(|(q, slots)| self.refine(q, slots))
+                .collect();
+        }
         let (Ok(q), Ok(p)) = (
             ArrayView2::from_shape((nq, DIM), &flat),
             ArrayView2::from_shape((n, DIM), &self.rows),
@@ -390,15 +434,35 @@ impl VoiceprintIndex {
         scores
             .rows()
             .into_iter()
-            .map(|row| self.best_two(row.iter().copied()))
+            .map(|row| self.best_two(row.iter().copied().enumerate()))
             .collect()
     }
 
-    /// The two best live rows of one query's scores: the contract of `topk`, restricted to rows
-    /// whose state is `Live`.
-    fn best_two(&self, scores: impl Iterator<Item = f32>) -> Top2 {
+    /// The two best of a device's candidate rows for `query`, scored on the host in f32. The
+    /// candidates are taken in row order, so the selection breaks ties as the host path does.
+    fn refine(&self, query: &UnitQuery, candidates: &[u32]) -> Top2 {
+        let mut slots: Vec<usize> = candidates
+            .iter()
+            .map(|&c| c as usize)
+            .filter(|&s| s < self.meta.len())
+            .collect();
+        slots.sort_unstable();
+        slots.dedup();
+        let q = ArrayView1::from(&query.0[..]);
+        self.best_two(slots.into_iter().map(|s| {
+            let row = ArrayView1::from(&self.rows[s * DIM..(s + 1) * DIM]);
+            (s, q.dot(&row))
+        }))
+    }
+
+    /// The two best live rows of `(row, score)` pairs in row order: the contract of `topk`,
+    /// restricted to rows whose state is `Live`.
+    fn best_two(&self, scores: impl Iterator<Item = (usize, f32)>) -> Top2 {
         let (mut first, mut second): (Option<Hit>, Option<Hit>) = (None, None);
-        for (meta, score) in self.meta.iter().zip(scores) {
+        for (slot, score) in scores {
+            let Some(meta) = self.meta.get(slot) else {
+                continue;
+            };
             if meta.state != RowState::Live || !score.is_finite() {
                 continue;
             }

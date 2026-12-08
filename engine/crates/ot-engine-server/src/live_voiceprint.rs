@@ -62,6 +62,7 @@ fn settings(cfg: &LiveVoiceprintConfig, model: ModelPin) -> VoiceprintSettings {
         call: retry(&cfg.call),
         load: retry(&cfg.load),
         chunk_timeout: Duration::from_millis(cfg.chunk_timeout_ms),
+        device: None,
     }
 }
 

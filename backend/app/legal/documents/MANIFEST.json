@@ -1,5 +1,5 @@
 {
-  "tag": "e7bb629",
+  "tag": "1ae79d4",
   "files": {
     "operator-acknowledgment.md": {
       "key": "opentranscribe-operator-acknowledgment",
@@ -18,8 +18,8 @@
     },
     "data-flows-annex.md": {
       "key": "opentranscribe-data-flows-annex",
-      "version": "0.1-draft",
-      "sha256": "3548cb9ecccfdd6ce4e3f342b379beaa3b6dd8c8fee55a6c33a82b9fad466354"
+      "version": "0.2-draft",
+      "sha256": "dc53ded134b8ad26007b5298d033233f58d58bff59b574bf7ae778eb43883cf5"
     }
   }
 }

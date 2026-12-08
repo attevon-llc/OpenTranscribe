@@ -44,7 +44,7 @@ def test_manifest_lists_exactly_the_four_documents():
         "privacy-notice.md",
         "terms-of-use.md",
     ]
-    assert manifest["tag"] == "e7bb629"
+    assert manifest["tag"] == "1ae79d4"
 
 
 def test_vendored_files_match_manifest():

@@ -33,3 +33,13 @@ export const recordingHlsSourceModule = (attachments: HlsAttachment[]) => ({
     return attachment;
   },
 });
+
+/**
+ * `$lib/player/hlsRelease` recording the playlist URL of every released session into `released`
+ * (a `vi.hoisted` array), so a player test neither reaches the network nor misses the release.
+ */
+export const recordingHlsReleaseModule = (released: string[]) => ({
+  releaseHlsSession: (playlistUrl: string) => {
+    released.push(playlistUrl);
+  },
+});

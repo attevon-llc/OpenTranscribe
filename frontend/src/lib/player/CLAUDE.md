@@ -21,6 +21,10 @@ library-neutral `PlayerHandle` here, so a library swap changes the adapter, not 
   `network`, media = `media`). API: github.com/video-dev/hls.js/blob/v1.7.4/docs/API.md.
 - `hlsPlayback.ts` — one player's HLS lifecycle (`createHlsPlayback`): attach at a position, re-attach on a new URL or
   element, a fatal failure becomes a transport state or a `reopen(reason)` request, at most once until `progressed()`.
+- `hlsRelease.ts` — `releaseHlsSession(playlistUrl)`: `POST <session>/release` as a `sendBeacon` (keepalive `fetch` when the
+  browser will not queue it), fire and forget, no `Authorization` (the path token is the credential). `hlsPlayback` calls it
+  when the player stops, when a different URL replaces the session, and on `pagehide` (not `visibilitychange`: a hidden tab
+  may still play audio). Without it a viewer who left held an engine slot for `playback.session_idle_s`.
 - `transport.ts` — `TransportState` (`ready`/`preparing`/`busy`/`unavailable`), the name set shared with the UX plan's
   `playerStatus.ts`; `outcomeOfFatal`, `createReopenGuard`, `directPlayFailed` (a direct original that will not decode
   asks for a `media_error` session once per file view).

@@ -29,8 +29,10 @@
 //!   succeed, cleared by the next one that does.
 //! - **A load waits instead of thrashing.** A model to evict that is still inside its minimum
 //!   residency is evicted only once the waiting request has waited more than twice the
-//!   measured load time of the model it needs. Past `admission.load_wait_s` the answer is
-//!   `RESOURCE_EXHAUSTED` with a retry hint.
+//!   measured load time of the model it needs, or `admission.load_wait_s` (a model that has
+//!   never loaded has no measured time): a load is never refused for memory an idle model
+//!   holds. Past the wait, with nothing idle to evict, the answer is `RESOURCE_EXHAUSTED` with
+//!   a retry hint.
 //! - **OOM is handled once** ([`ModelRegistry::run_unit`]): the model's batch-class cap shrinks,
 //!   idle memory is evicted and the unit is retried once; a second OOM fails that unit alone.
 //! - **Load order** (`registry.load_order`): a model listed earlier never loads after one listed

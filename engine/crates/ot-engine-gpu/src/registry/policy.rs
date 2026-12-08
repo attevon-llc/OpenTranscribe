@@ -129,7 +129,7 @@ pub(super) fn weights_with_room(
         if !can_evict_for(&shared.gov, least_need(e)) {
             return None;
         }
-        let waived = waived(e, waiting_since, now);
+        let waived = waived(shared, e, waiting_since, now);
         evict(shared, entries, need, Some(id), waived);
     }
     lease_fitting(&shared.gov, id, entries.get(id)?)
@@ -150,7 +150,7 @@ pub(super) fn evict_after_oom(
         return false;
     };
     let need = load_need(e);
-    let waived = waived(e, waiting_since, now);
+    let waived = waived(shared, e, waiting_since, now);
     let before = shared.gov.available_bytes();
     evict(
         shared,
@@ -195,11 +195,14 @@ pub(super) fn least_need(e: &Entry) -> u64 {
         .saturating_add(e.loader.load_bytes())
 }
 
-/// Whether the request has waited more than twice `e`'s measured load time, which lifts the
-/// minimum residency of the models it would evict.
-fn waived(e: &Entry, waiting_since: Instant, now: Instant) -> bool {
-    e.load_time
-        .is_some_and(|t| now.saturating_duration_since(waiting_since) > t.saturating_mul(2))
+/// Whether the request has waited long enough to lift the minimum residency of the models it
+/// would evict: more than twice `e`'s measured load time, or `admission.load_wait_s`, where it
+/// would otherwise be refused. A model that has never loaded has no measured time, and refusing
+/// its request while an idle model sits on the memory it needs starves it for as long as that
+/// model is used now and then.
+fn waived(shared: &Shared, e: &Entry, waiting_since: Instant, now: Instant) -> bool {
+    let waited = now.saturating_duration_since(waiting_since);
+    waited >= shared.settings.load_wait || e.load_time.is_some_and(|t| waited > t.saturating_mul(2))
 }
 
 /// A workspace for a `class`-item unit: the cached one if it is big enough, else a new lease,

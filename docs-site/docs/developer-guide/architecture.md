@@ -308,7 +308,7 @@ Tasks are separated into queues by resource type to prevent resource contention:
 | `utility` | shares the CPU worker's 8 | Maintenance tasks, error handlers, cleanup, waveforms |
 | `redaction` | 2 | PII / toxicity / profanity detection on a dedicated CPU service; isolates the redaction ML models from the GPU worker |
 
-Further queues exist for specific topologies: `gpu-transcribe` / `gpu-diarize` (the optional gpu-split workers) and the default `celery` queue (drained by the NLP worker). That makes eleven declared in `CeleryQueues` in `backend/app/core/queues.py`, the single source of truth.
+Three more queues: `engine` (the `transcription.engine_job` task that holds the engine's gRPC stream open; I/O-bound, consumed by the cloud-asr worker), `voiceprint-upgrade` (the voiceprint upgrade's continuation, consumed by the CPU worker) and the default `celery` queue (drained by the NLP worker). That makes eleven declared in `CeleryQueues` in `backend/app/core/queues.py`, the single source of truth.
 
 Besides the workers, `docker-compose.yml` also runs `celery-beat` (the scheduler for periodic tasks), `flower` (worker monitoring), `migrate` (the one-shot database migration that runs before the backend in production), `docs` (this documentation site) and `ot-engine`, the Rust engine that serves speaker detection and voiceprint embedding (and search embeddings). The engine is a service in `docker-compose.yml`, in every stack, with its GPU reservation in `docker-compose.engine-gpu.yml` and no fallback: a missing or unready engine fails jobs visibly.
 

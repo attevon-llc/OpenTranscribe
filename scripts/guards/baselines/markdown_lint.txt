@@ -50,7 +50,6 @@ docs-site/docs/authentication/email-delivery.md::MD025	1	Markdown written before
 docs-site/docs/authentication/overview.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/authentication/pki.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/configuration/embedding-migration.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs-site/docs/configuration/multi-gpu-scaling.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/developer-guide/architecture.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/developer-guide/diarization-boundary-correction.md::MD040	2	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/developer-guide/diarization-internals.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited

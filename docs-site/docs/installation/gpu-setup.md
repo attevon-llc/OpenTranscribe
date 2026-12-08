@@ -162,20 +162,20 @@ GPU_DEVICE_ID=1
 
 ### Multi-GPU Worker Scaling
 
-For high-throughput systems with multiple GPUs, enable parallel GPU workers:
+The engine runs on one card (`ENGINE_GPU_DEVICE_ID`). `--gpu-scale` adds a worker that hands it
+several files at once; it adds no GPU:
 
 ```bash
 # .env configuration (GPU_SCALE_ENABLED is not the switch -- see note below)
-GPU_SCALE_DEVICE_ID=2       # Which GPU to use for scaled workers
-GPU_SCALE_WORKERS=4         # Number of parallel workers (if unset, follows OT_ENGINE_MAX_INFLIGHT, default 2)
+GPU_SCALE_WORKERS=4         # Files handed to the engine at once (if unset, follows OT_ENGINE_MAX_INFLIGHT, default 2)
 
 # The --gpu-scale flag (source checkout) is what enables scaling, not an env var
 ./opentr.sh start dev --gpu-scale
 ```
 
-**Performance**: Process several transcriptions simultaneously. Throughput rises with the worker count but not linearly; see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md#performance) for measured figures.
+**Performance**: more files in flight keep the engine busy; it does not make one file faster. See [Worker Scaling](../configuration/multi-gpu-scaling.md#throughput).
 
-See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) for detailed configuration.
+See [Worker Scaling](../configuration/multi-gpu-scaling.md) for detailed configuration.
 
 ## Sharing the card
 

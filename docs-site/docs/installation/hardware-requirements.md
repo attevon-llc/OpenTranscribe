@@ -80,7 +80,7 @@ For maximum throughput and parallel processing:
 - **CPU**: High-end multi-core processor (16+ cores)
 - **RAM**: 64GB+ for optimal performance
 - **GPUs**: Multiple NVIDIA GPUs (2-4 recommended)
-  - Dedicated GPU for transcription workers
+  - One GPU for the engine (transcription, speaker detection, voiceprints, search embeddings)
   - Separate GPU for LLM inference (if using local LLM)
 - **Storage**: NVMe SSD with 200GB+ free space
 - **Network**: 1Gbps+ for bulk operations
@@ -89,15 +89,15 @@ For maximum throughput and parallel processing:
 ```bash
 # Example: 3 GPU setup
 GPU 0: RTX A6000 (49GB) - Local LLM inference
-GPU 1: RTX 3080 Ti (12GB) - Single transcription worker (default)
-GPU 2: RTX A6000 (49GB) - 4 parallel transcription workers (scaled)
+GPU 1: RTX 3080 Ti (12GB) - Spare, or a second service
+GPU 2: RTX A6000 (49GB) - The engine (ENGINE_GPU_DEVICE_ID=2), 4 files in flight with --gpu-scale
 ```
 
-See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) for configuration details.
+See [Worker Scaling](../configuration/multi-gpu-scaling.md) for configuration details.
 
 **Performance**:
-- With GPU scaling: Process 4+ videos simultaneously
-- Total throughput rises with more workers, sub-linearly; see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md#performance) for the measured scaling
+- With `--gpu-scale`: 4+ files in flight on the engine at once
+- One engine uses one card, so extra GPUs serve other work (a local LLM, for example); see [Worker Scaling](../configuration/multi-gpu-scaling.md#throughput)
 
 ## Cloud & Server Deployments
 
@@ -239,12 +239,11 @@ Simplest upgrade for dramatic performance improvement:
 
 For scaling throughput:
 
-1. Add second/third GPU to system
-2. Configure [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md)
-3. Update `.env` with GPU scaling settings
-4. Restart with `--gpu-scale` flag
+1. Put the engine on the largest card (`ENGINE_GPU_DEVICE_ID`)
+2. Give a second card to a local LLM, if you run one
+3. Raise the files in flight with [Worker Scaling](../configuration/multi-gpu-scaling.md) (`--gpu-scale`)
 
-**Performance gain**: higher total throughput (about 1.3x with 4 parallel workers in the measured run; see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md#performance))
+**Performance gain**: the engine stays busy with a queue of uploads; one engine still uses one card.
 
 ### Local Storage → NAS
 

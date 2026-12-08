@@ -1,113 +1,76 @@
 ---
 ---
 
-# Multi-GPU Worker Scaling
+# Worker Scaling (`--gpu-scale`)
 
-For systems with multiple GPUs, OpenTranscribe supports parallel GPU workers to dramatically increase transcription throughput.
+Transcription and speaker detection run in the engine (`ot-engine`), not in the Celery workers.
+The `--gpu-scale` overlay runs one more worker container, `celery-worker-gpu-scaled`, that hands
+**several files to the engine at once**. It is a way to keep the engine busy with a queue of
+uploads, not a way to add GPUs: the workers reserve no GPU, and the card the engine uses is
+`ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`; see [Engine](../operations/engine-preview.md)).
 
-## Overview
+## When to use
 
-**Standard Setup**: 1 GPU = 1 worker, about 39x realtime end to end (measured, RTX A6000, `large-v3-turbo`)
+- Batch processing many files, or many people uploading at the same time.
+- A card with room for more than the default number of jobs in flight.
 
-**Scaled Setup**: 1 GPU = several workers in one container, transcribing several files simultaneously. Total throughput rises with the worker count but sub-linearly (about 51x at 4 workers in the same measurement).
-
-## When to Use
-
-Multi-GPU scaling is ideal for:
-- Batch processing large numbers of files
-- High-throughput production systems
-- Systems with dedicated transcription GPU
-- Workflows with concurrent uploads
-
-## Example layout
-
-An illustrative layout; GPU numbers are host-specific.
-
-```
-GPU 0: NVIDIA RTX A6000 (49GB) - Local LLM (vLLM/Ollama)
-GPU 1: RTX 3080 Ti (12GB) - Default worker (disabled when scaling)
-GPU 2: NVIDIA RTX A6000 (49GB) - 4 parallel workers (scaled)
-```
+The engine admits work against its own VRAM budget and refuses or queues what does not fit, so more
+workers only help while the engine has spare capacity.
 
 ## Configuration
 
-### Step 1: Configure Environment
-
 :::warning[`GPU_SCALE_ENABLED` does not enable scaling]
-Scaling is turned on **only** by the `--gpu-scale` CLI flag in Step 2 -- no compose file or
-startup script reads `GPU_SCALE_ENABLED`. It's consulted in exactly one unrelated place
-(`tasks/utility.py`), to pick which GPU device IDs the system-stats task queries, so a stale
-value misreports which GPU is in use without changing any scheduling. Don't set it expecting it
-to turn scaling on or off.
+Scaling is turned on **only** by the `--gpu-scale` flag below. No compose file or startup script
+reads `GPU_SCALE_ENABLED`; it is consulted only by the admin GPU panel (`tasks/utility.py`) to pick
+which card to report. Leave it out of `.env`.
 :::
 
-Edit `.env` to configure which GPU the scaled workers use and how many run:
-
 ```bash
-# Which GPU to use for scaled workers
-GPU_SCALE_DEVICE_ID=2
-
-# Number of parallel workers. If left unset it follows OT_ENGINE_MAX_INFLIGHT (default 2),
-# so raise the engine's permits together with this value (see docker-compose.gpu-scale.yml)
+# Number of files the scaled worker hands the engine at once. Unset, it follows
+# OT_ENGINE_MAX_INFLIGHT (default 2), so the two agree without any setting.
 GPU_SCALE_WORKERS=4
 
-# Keep the default single-GPU worker running alongside the scaled workers (1) or disable it (0)
+# Keep the default worker running beside the scaled one (1) or replace it (0).
 # (.env.example ships 1; the compose default when unset is 0)
 GPU_SCALE_DEFAULT_WORKER=1
+
+# Only names the card the admin GPU panel reports in --gpu-scale mode (default 2).
+GPU_SCALE_DEVICE_ID=2
 ```
 
-Leave `GPU_SCALE_ENABLED` out. `GPU_SCALE_POOL` and `GPU_SCALE_MAX_TASKS` (default `threads` and 500) are advanced worker-pool knobs.
+If you raise `GPU_SCALE_WORKERS`, raise the engine's admission limits (its `[admission]`
+configuration) to match. Jobs above the engine's limits wait inside the engine, with no limit on
+the worker side. `GPU_SCALE_POOL` and `GPU_SCALE_MAX_TASKS` (default `threads` and 500) are
+advanced worker-pool settings.
 
-### Step 2: Start with Scaling
+Start with scaling:
 
 ```bash
-# Development
 ./opentr.sh start dev --gpu-scale
-
-# Production
 ./opentr.sh start prod --gpu-scale
 
 # Per run, instead of GPU_SCALE_DEFAULT_WORKER in .env (applied after .env)
 ./opentr.sh start dev --gpu-scale --gpu-scale-default-worker 0
-
-# Reset with scaling
-./opentr.sh reset dev --gpu-scale
 ```
 
-## Performance
+## Throughput
 
-| Workers | Measured throughput |
-|---------|---------------------|
-| 1 worker | 39.3x realtime |
-| 2 workers | 47.4x realtime |
-| 4 workers | 51.3x realtime |
-
-Figures are full-pipeline throughput (transcription, speaker detection, speaker assignment) on one RTX A6000 with `large-v3-turbo`, from `docs/BENCHMARK_RESULTS.md`; a 4-worker run is not 4x faster. Adding workers mainly improves GPU utilisation; per-file time rises as workers compete.
-
-## VRAM
-
-Size the worker count to the card's VRAM. Four workers were measured on a 48 GB card with `large-v3-turbo`; start lower on a smaller card and watch `nvidia-smi`.
+The worker count does not change how fast the engine processes one file. Figures for the engine
+are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration);
+the figures this page used to quote were measured on the Python pipeline of 0.6.x and do not apply.
 
 ## Monitoring
 
 ```bash
-# Watch GPU usage
-watch -n 1 nvidia-smi
-
-# View scaled worker logs
-./opentr.sh logs celery-worker-gpu-scaled
-
-# Monitor task queue
-# Open: http://localhost:5175/flower (or /flower/ behind NGINX)
+watch -n 1 nvidia-smi                          # the engine's memory on its card
+./opentr.sh logs celery-worker-gpu-scaled      # the scaled worker
+./opentr.sh logs ot-engine                     # admission and refusals
+# Queue: http://localhost:5175/flower (or /flower/ behind NGINX)
 ```
 
-## Troubleshooting
+## Next steps
 
-Out-of-memory errors: lower `GPU_SCALE_WORKERS`. Poor GPU utilisation with spare VRAM: raise it.
-
-## Next Steps
-
+- [Engine](../operations/engine-preview.md)
 - [GPU Setup](../installation/gpu-setup.md)
-- [Hardware Requirements](../installation/hardware-requirements.md)
 - [Environment Variables](./environment-variables.md)
-- [Deployment Configuration](../operations/deployment-configuration.md) -- all other deployment types
+- [Deployment Configuration](../operations/deployment-configuration.md)

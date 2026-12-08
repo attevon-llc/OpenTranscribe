@@ -115,6 +115,19 @@ pub struct LiveDiarConfig {
     /// Bound on each of a tick's two model calls, ms; a call past it is cancelled and the
     /// windows are tried again next tick.
     pub call_deadline_ms: u32,
+    /// Periodic consolidation: re-cluster the session's recent speech and join a speaker the
+    /// online clustering split, announced as `speaker_relabel`. Off by default until the online
+    /// DER and label-stability measurement on AMI dev asks for it.
+    pub consolidation: bool,
+    /// Stream time between two consolidation passes, ms.
+    pub consolidation_every_ms: u32,
+    /// Trailing stream time a pass re-clusters, ms; at least one pass interval.
+    pub consolidation_span_ms: u32,
+    /// Raw cosine at or above which two pieces of speech may share a cluster (complete linkage).
+    pub consolidation_min_cosine: f64,
+    /// How much closer, in raw cosine, a joined speaker must be to the one it joins than to any
+    /// other speaker; a join also needs two passes in a row to agree.
+    pub relabel_margin: f64,
 }
 
 /// The bounds of the live voiceprint matcher (L4-G1): the host indexes it holds, and how its

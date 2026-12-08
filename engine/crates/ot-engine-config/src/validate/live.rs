@@ -124,6 +124,32 @@ fn live_diar(k: &mut Checker<'_>, d: &LiveDiarConfig) {
         100,
         60_000,
     );
+    k.range(
+        "live.diar.consolidation_every_ms",
+        d.consolidation_every_ms.into(),
+        5_000,
+        3_600_000,
+    );
+    // The span bounds what a pass holds and clusters: one interval at least, one hour at most.
+    k.range(
+        "live.diar.consolidation_span_ms",
+        d.consolidation_span_ms.into(),
+        d.consolidation_every_ms.into(),
+        3_600_000,
+    );
+    positive(
+        k,
+        "live.diar.consolidation_min_cosine",
+        d.consolidation_min_cosine,
+        1.0,
+    );
+    if !(d.relabel_margin.is_finite() && (0.0..=1.0).contains(&d.relabel_margin)) {
+        k.fail(
+            "live.diar.relabel_margin",
+            d.relabel_margin,
+            "must be between 0 and 1",
+        );
+    }
 }
 
 /// A finite number in `(0, hi]`.

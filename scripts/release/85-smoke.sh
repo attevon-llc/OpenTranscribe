@@ -4,27 +4,19 @@
 # This is the first stage that tests what a user will actually pull, rather than
 # what was built locally. issue #680's whole point is that "the manifest exists"
 # and "reports a version string" are NOT the same claim as "has the capability its
-# repository/tag promises" — the broken arm64 backend would have passed the old
-# `$APP_VERSION` echo check. So this stage asserts CAPABILITY, per component:
+# repository/tag promises". This stage asserts CAPABILITY, per component:
 #
-#   lite  (CPU-only, opentranscribe-backend-lite): torch.version.cuda must be
-#         EMPTY — a non-empty value here means the "lite" image actually shipped
-#         CUDA wheels, which is the #680 failure mode in the other direction.
-#   full  (CUDA, opentranscribe-backend):          torch.version.cuda must be
-#         NON-EMPTY.
-#   both: record onnxruntime's available execution providers (informational —
-#         differs legitimately by arch/capability, not asserted equal), and run
-#         `diar-server provision-models --mode cpu --json` with no token to
-#         confirm the diar-native binary that was COPYed in is actually
-#         runnable on this architecture (exit 5 TOKEN_DENIED expected — anything
-#         else, especially "exec format error", is exactly what issue #680's
-#         Dockerfile.lite/.prod bug would have produced on arm64 before the
-#         per-TARGETARCH fix).
+#   backend, lite: torch is ABSENT. The backend no longer carries torch (every ML path runs in
+#         the engine), so a torch that is importable means a requirements file regressed. The old
+#         `torch.version.cuda` probe cannot run at all any more: `import torch` fails, which the
+#         probe correctly refuses to read as a capability.
+#   engine: the shipped native binary runs on this architecture (`ot-engine --version`, the
+#         wrong-arch-ELF detector diar-server used to be), and, once the install smoke stack is
+#         up, the engine's own `/healthz` reports its roles (read through the backend's engine
+#         client, which holds the bearer secret).
 #
-# `full` (opentranscribe-backend) ships amd64-only for v0.5.0 (see backend/
-# Dockerfile.prod's diar-native-bin-arm64 stage) — its capability check always
-# runs on amd64 here. `lite` ships both architectures, so its arm64 leg is
-# checked over the remote builder's docker context when available.
+# `lite` ships both architectures, so its arm64 leg is checked over the remote builder's docker
+# context when available. The engine ships amd64 only (`list-platforms`).
 #
 # Exit: 0 verified · 1 failed · 3 live stack running
 
@@ -60,26 +52,24 @@ fail=0
 
 # Per-criterion tallies. Three separate properties are asserted per image and they are NOT
 # interchangeable — a probe that could not RUN, a probe that ran and disagreed with the
-# declared capability, and a wrong-architecture diar-server binary are three different
+# declared capability, and a wrong-architecture engine binary are three different
 # findings. Collapsing them into `fail` is what would let criteria[] say only "smoke failed".
 probe_ran=0
 probe_unrunnable=()
 cap_checked=0
 cap_mismatch=()
-diar_checked=0
-diar_wrong=()
+engine_checked=0
+engine_wrong=()
 
 # --- BEGIN smoke-capability-probe ---
-# Run capability checks inside an image (optionally over a remote docker
-# context) and assert torch.version.cuda's emptiness matches this component's
-# declared capability.
-assert_cuda_capability() {
-    local label="$1" img="$2" ctx="$3" expect_nonempty="$4"
+# Run the torch-absence probe inside an image (optionally over a remote docker context).
+assert_no_torch() {
+    local label="$1" img="$2" ctx="$3"
 
     # `img` is the `repo@sha256:...` the signature check below verified, never a tag. A repo
     # whose digest could not be read or did not verify has no entry, and is not executed.
     if [[ -z "$img" ]]; then
-        echo -e "${RED}FAIL  ${label}: no verified digest to run — this is 'not verified', not 'CPU-only'${NC}" >&2
+        echo -e "${RED}FAIL  ${label}: no verified digest to run — this is 'not verified', not 'torch-free'${NC}" >&2
         probe_unrunnable+=("$label")
         fail=1
         return 1
@@ -88,53 +78,37 @@ assert_cuda_capability() {
     local ctx_args=()
     [[ -n "$ctx" ]] && ctx_args=(--context "$ctx")
 
-    # ⚠️ The exit code is load-bearing, and swallowing it was a fail-open: with
-    # `2>/dev/null` and no rc check, an image that could not run AT ALL (wrong-arch
-    # ELF, no python3, failed pull) yields an EMPTY string — which the lite branch
-    # below reads as "torch.version.cuda is empty, CPU-only confirmed" and PASSES.
-    # "could not check" must never look like "checked and correct" (issue #681's
-    # rule, applied here). So: capture rc, keep stderr, and fail on a bad run.
+    # ⚠️ The exit code is load-bearing: an image that could not run AT ALL (wrong-arch ELF, no
+    # python3, failed pull) prints nothing, and "could not check" must never look like "checked
+    # and correct" (issue #681's rule). Capture rc, keep stderr, fail on a bad run.
     #
-    # ⚠️ PULL SEPARATELY, and never merge docker's own chatter into the probe's answer.
-    # This previously ran `docker run --pull always ... 2>&1`, which puts docker's
-    # "Status: Downloaded newer image for <img>" into the SAME capture as the container's
-    # stdout. The CPU image prints an EMPTY torch.version.cuda, `$( )` strips the trailing
-    # newline, and `tail -n 1` then returns docker's status line AS THE VERSION. Two
-    # consequences, and the second is the dangerous one:
-    #   * lite  — a correct CPU-only image reports a non-empty "version" and FAILS. Noisy,
-    #             but safe, and it is what exposed this.
-    #   * full  — an image that shipped WITHOUT CUDA prints nothing, the status line
-    #             survives as the last line, `-n "$cuda_ver"` is TRUE, and the stage reports
-    #             "full/CUDA capability confirmed". That is issue #680's failure mode with a
-    #             green tick, in the function written to prevent exactly it.
-    # Caught on the real v0.5.0 publish: `lite` ships for the first time in v0.5.0, so this
-    # arm had never once run against a published image.
+    # ⚠️ PULL SEPARATELY, and never merge docker's own chatter into the probe's answer: with
+    # `--pull always ... 2>&1` docker's "Status: Downloaded newer image" landed in the same
+    # capture as the container's stdout and was read as the probe's value (v0.5.0 smoke run).
     local pull_out pull_rc=0
     pull_out=$(docker "${ctx_args[@]}" pull -q "$img" 2>&1) || pull_rc=$?
     if [[ $pull_rc -ne 0 ]]; then
-        echo -e "${RED}FAIL  ${label}: could NOT pull ${img} (docker rc=${pull_rc}) — this is 'not verified', not 'CPU-only'${NC}" >&2
+        echo -e "${RED}FAIL  ${label}: could NOT pull ${img} (docker rc=${pull_rc}) — this is 'not verified', not 'torch-free'${NC}" >&2
         echo "      ${pull_out}" >&2
         probe_unrunnable+=("$label")
         fail=1
         return 1
     fi
 
-    # stdout ONLY (stderr captured separately, for diagnostics), plus a SENTINEL prefix so
-    # that "torch.version.cuda is empty" and "the probe printed nothing at all" are different
-    # strings. Without the sentinel those two are identical, and the lite branch reads the
-    # second as a pass — the same collapse of "could not check" into "checked and correct"
-    # the paragraph above is about.
+    # stdout ONLY (stderr captured separately), plus a SENTINEL prefix so that "torch is
+    # absent" and "the probe printed nothing at all" are different strings. `find_spec` does
+    # not import the package, so a half-installed torch cannot crash the probe into a false "absent".
     local run_out run_rc=0 run_err err_file
     # Registered prefix (scripts/lib/test_artifact_sweep.py TEST_TMP_SPECS): removed two lines
     # down, swept if an interrupt lands inside the multi-minute docker run (issue #1195).
     err_file=$(mktemp -t ot-release-smoke-probe.XXXXXX)
-    run_out=$(docker "${ctx_args[@]}" run --rm "$img" \
-        python3 -c 'import torch; print("CUDAVER:" + (torch.version.cuda or ""))' \
+    run_out=$(docker "${ctx_args[@]}" run --rm -e NVIDIA_VISIBLE_DEVICES=void "$img" \
+        python3 -c 'import importlib.util as u; print("TORCH:" + ("present" if u.find_spec("torch") else "absent"))' \
         2>"$err_file") || run_rc=$?
     run_err=$(cat "$err_file")
     rm -f "$err_file"
     if [[ $run_rc -ne 0 ]]; then
-        echo -e "${RED}FAIL  ${label}: could NOT run the capability probe (docker rc=${run_rc}) — this is 'not verified', not 'CPU-only'${NC}" >&2
+        echo -e "${RED}FAIL  ${label}: could NOT run the capability probe (docker rc=${run_rc}) — this is 'not verified', not 'torch-free'${NC}" >&2
         echo "      ${run_err}" >&2
         probe_unrunnable+=("$label")
         fail=1
@@ -143,10 +117,10 @@ assert_cuda_capability() {
 
     # `tail` reads to EOF, so this pipeline cannot SIGPIPE its producer (scripts/CLAUDE.md's
     # pipefail rule). `grep` exiting 1 on no match is handled by the emptiness check below.
-    local cuda_line
-    cuda_line=$(printf '%s\n' "$run_out" | tr -d '\r' | grep '^CUDAVER:' | tail -n 1) || true
-    if [[ -z "$cuda_line" ]]; then
-        echo -e "${RED}FAIL  ${label}: probe exited 0 but printed no CUDAVER: line — 'not verified', not 'CPU-only'${NC}" >&2
+    local torch_line
+    torch_line=$(printf '%s\n' "$run_out" | tr -d '\r' | grep '^TORCH:' | tail -n 1) || true
+    if [[ -z "$torch_line" ]]; then
+        echo -e "${RED}FAIL  ${label}: probe exited 0 but printed no TORCH: line — 'not verified', not 'torch-free'${NC}" >&2
         echo "      stdout: ${run_out}" >&2
         echo "      stderr: ${run_err}" >&2
         probe_unrunnable+=("$label")
@@ -154,46 +128,76 @@ assert_cuda_capability() {
         return 1
     fi
     probe_ran=$((probe_ran + 1))
-    local cuda_ver="${cuda_line#CUDAVER:}"
 
     cap_checked=$((cap_checked + 1))
-    if [[ "$expect_nonempty" == "true" ]]; then
-        if [[ -n "$cuda_ver" ]]; then
-            echo -e "${GREEN}PASS  ${label}: torch.version.cuda='${cuda_ver}' (full/CUDA capability confirmed)${NC}" >&2
-        else
-            echo -e "${RED}FAIL  ${label}: torch.version.cuda is EMPTY — this is supposed to be the CUDA image${NC}" >&2
-            cap_mismatch+=("${label}: CUDA image reports no CUDA")
-            fail=1
-        fi
+    if [[ "${torch_line#TORCH:}" == "absent" ]]; then
+        echo -e "${GREEN}PASS  ${label}: torch is absent (the backend carries no ML framework)${NC}" >&2
     else
-        if [[ -z "$cuda_ver" ]]; then
-            echo -e "${GREEN}PASS  ${label}: torch.version.cuda is empty (CPU-only capability confirmed)${NC}" >&2
-        else
-            echo -e "${RED}FAIL  ${label}: torch.version.cuda='${cuda_ver}' — this is supposed to be the lite/CPU image (issue #680)${NC}" >&2
-            cap_mismatch+=("${label}: lite image reports CUDA ${cuda_ver}")
-            fail=1
-        fi
-    fi
-
-    local providers
-    providers=$(docker "${ctx_args[@]}" run --rm "$img" \
-        python3 -c 'import onnxruntime as ort; print(",".join(ort.get_available_providers()))' 2>/dev/null | tr -d '\r')
-    echo -e "${BLUE}      ${label}: onnxruntime providers = ${providers:-<none reported>}${NC}" >&2
-
-    # diar-server must be the RIGHT-ARCH binary. exit 5 = TOKEN_DENIED (expected,
-    # no token supplied) — anything else, especially a shell "exec format error"
-    # (rc 126) or "cannot execute binary file" (rc 127), means the COPY --from
-    # in this Dockerfile shipped a binary for the wrong architecture (#680).
-    local diar_rc=0
-    docker "${ctx_args[@]}" run --rm --entrypoint diar-server "$img" \
-        provision-models --models-dir /tmp/diar-smoke --mode cpu --json >/dev/null 2>&1 || diar_rc=$?
-    diar_checked=$((diar_checked + 1))
-    if [[ "$diar_rc" -eq 5 ]]; then
-        echo -e "${GREEN}PASS  ${label}: diar-server runs on this architecture (exit 5 TOKEN_DENIED, as expected)${NC}" >&2
-    else
-        echo -e "${RED}FAIL  ${label}: diar-server exited ${diar_rc}, expected 5 (TOKEN_DENIED) — possible wrong-arch binary (#680)${NC}" >&2
-        diar_wrong+=("${label}: rc=${diar_rc}")
+        echo -e "${RED}FAIL  ${label}: torch is importable — a requirements file reintroduced it${NC}" >&2
+        cap_mismatch+=("${label}: image ships torch")
         fail=1
+    fi
+}
+
+# The engine's shipped binary must execute on this architecture: the wrong-arch-ELF detector
+# (#680) that `diar-server provision-models` was before the engine replaced it. `--version` needs
+# no GPU, no models and no config; the GPU is hidden so a CUDA image cannot attach a card.
+assert_engine_binary_runs() {
+    local label="$1" img="$2"
+    if [[ -z "$img" ]]; then
+        echo -e "${RED}FAIL  ${label}: no verified digest to run${NC}" >&2
+        engine_wrong+=("${label}: no verified digest")
+        fail=1
+        return 1
+    fi
+    local pull_rc=0 out rc=0
+    docker pull -q "$img" >/dev/null 2>&1 || pull_rc=$?
+    if [[ $pull_rc -ne 0 ]]; then
+        echo -e "${RED}FAIL  ${label}: could NOT pull ${img} (docker rc=${pull_rc})${NC}" >&2
+        engine_wrong+=("${label}: pull rc=${pull_rc}")
+        fail=1
+        return 1
+    fi
+    out=$(docker run --rm -e NVIDIA_VISIBLE_DEVICES=void --entrypoint ot-engine "$img" --version 2>/dev/null) || rc=$?
+    engine_checked=$((engine_checked + 1))
+    if [[ $rc -eq 0 && "$out" == ot-engine* ]]; then
+        echo -e "${GREEN}PASS  ${label}: ${out//$'\r'/} runs on this architecture${NC}" >&2
+    else
+        echo -e "${RED}FAIL  ${label}: 'ot-engine --version' exited ${rc} — possible wrong-arch binary (#680)${NC}" >&2
+        engine_wrong+=("${label}: rc=${rc}")
+        fail=1
+    fi
+}
+
+# The engine reports its roles on `/healthz` once the install smoke stack is up. Read through the
+# backend container's own engine client (it holds the bearer secret and the engine's URL), so the
+# answer is the engine's, not this script's reading of a port. A role list that is empty, or a
+# body that does not name `ot-engine`, is a fail: "reachable" is not "capable".
+assert_engine_roles() {
+    local project="$1" backend_ctr out=""
+    backend_ctr=$(docker ps -q --filter "label=com.docker.compose.project=${project}" \
+        --filter "label=com.docker.compose.service=backend" | head -n 1) || true
+    if [[ -z "$backend_ctr" ]]; then
+        record engine-roles-reported not-measured "no backend container in project ${project}" \
+            "the install smoke stack was not up when the engine was probed"
+        fail=1
+        return 1
+    fi
+    # Bounded: the engine may still be loading when the stack reports up. 12 x 5 s.
+    for _ in $(seq 1 12); do
+        out=$(docker exec "$backend_ctr" python3 -c \
+            'import json; from app.engine_client.health import engine_health; h = engine_health(); print("ENGINE:" + json.dumps({"engine": h.get("engine"), "roles": sorted(h.get("roles") or {})}))' \
+            2>/dev/null | tr -d '\r' | grep '^ENGINE:' | tail -n 1) || true
+        [[ "$out" == *'"engine": "ot-engine"'* && "$out" != *'"roles": []'* ]] && break
+        sleep 5
+    done
+    if [[ "$out" == *'"engine": "ot-engine"'* && "$out" != *'"roles": []'* ]]; then
+        record engine-roles-reported pass "${out#ENGINE:}"
+    else
+        record engine-roles-reported fail "engine /healthz did not report roles: ${out:-<no answer>}" \
+            "docker logs the ot-engine container of ${project}; GET /healthz must name ot-engine and its roles"
+        fail=1
+        return 1
     fi
 }
 # --- END smoke-capability-probe ---
@@ -258,16 +262,19 @@ else
 fi
 # --- END verify-published-signatures ---
 
-echo -e "${BLUE}amd64: full/CUDA image capability${NC}" >&2
-assert_cuda_capability "full-amd64" "${smoke_verified_ref[backend]:-}" "" "true"
+echo -e "${BLUE}amd64: backend image carries no torch${NC}" >&2
+assert_no_torch "backend-amd64" "${smoke_verified_ref[backend]:-}" ""
 
-echo -e "${BLUE}amd64: lite/CPU image capability${NC}" >&2
-assert_cuda_capability "lite-amd64" "${smoke_verified_ref[lite]:-}" "" "false"
+echo -e "${BLUE}amd64: lite image carries no torch${NC}" >&2
+assert_no_torch "lite-amd64" "${smoke_verified_ref[lite]:-}" ""
+
+echo -e "${BLUE}amd64: engine binary runs${NC}" >&2
+assert_engine_binary_runs "engine-amd64" "${smoke_verified_ref[engine]:-}"
 
 if docker context inspect "$REMOTE_CTX" >/dev/null 2>&1; then
-    echo -e "${BLUE}arm64: lite/CPU image capability (over ${REMOTE_CTX})${NC}" >&2
+    echo -e "${BLUE}arm64: lite image carries no torch (over ${REMOTE_CTX})${NC}" >&2
     arm_rc=0
-    assert_cuda_capability "lite-arm64" "${smoke_verified_ref[lite]:-}" "$REMOTE_CTX" "false" || arm_rc=$?
+    assert_no_torch "lite-arm64" "${smoke_verified_ref[lite]:-}" "$REMOTE_CTX" || arm_rc=$?
     if ((arm_rc == 0)); then
         record lite-arm64-checked pass "probed over ${REMOTE_CTX}"
     else
@@ -283,8 +290,7 @@ else
         "docker context create ${REMOTE_CTX} --docker host=ssh://user@<arm64-host>"
     echo -e "${YELLOW}SKIP  no '${REMOTE_CTX}' docker context — lite arm64 unverified${NC}" >&2
 fi
-# full/CUDA has no arm64 leg for v0.5.0 (see backend/Dockerfile.prod) — nothing
-# to check there yet; do NOT probe the full image over $REMOTE_CTX.
+# backend and engine have no arm64 leg (`list-platforms`) — do NOT probe them over $REMOTE_CTX.
 
 # ── amd64: the documented one-liner, against Docker Hub ────────────────────
 # Filter by compose project label, not a name prefix -- see 10-preflight.sh's
@@ -417,16 +423,20 @@ USE_HUB_IMAGES=true LOCAL_IMAGE_TAG="$VERSION" \
     ./scripts/release-tests/test-fresh-install.sh --yes --force || install_rc=$?
 if ((install_rc == 0)); then
     record hub-fresh-install pass
+    # The stack is up and not yet torn down: the one moment the engine can be asked for its roles.
+    assert_engine_roles "${TEST_PROJECT_NAME:-ot-reltest-fresh}" || true
 else
     record hub-fresh-install fail "test-fresh-install.sh exited $install_rc against :$VERSION" \
+        "read the REPORT.md under its TEST_ROOT"
+    record engine-roles-reported not-measured "the install smoke stack did not come up" \
         "read the REPORT.md under its TEST_ROOT"
     fail=1
 fi
 cleanup_install_smoke
 
-# The three per-image properties, each its own criterion. `capability-probe-ran` is separate
+# The per-image properties, each its own criterion. `capability-probe-ran` is separate
 # from `declared-capability-matches` on purpose: an image that cannot execute at all prints an
-# empty string too, so folding them together turns "could not check" into "CPU-only
+# empty string too, so folding them together turns "could not check" into "torch-free
 # confirmed" — the #680 failure mode with a green tick, in the stage whose job is to catch it.
 if ((${#probe_unrunnable[@]})); then
     record capability-probe-ran fail "probe could not run for: ${probe_unrunnable[*]}" \
@@ -442,16 +452,16 @@ if ((${#cap_mismatch[@]})); then
 elif ((cap_checked == 0)); then
     record declared-capability-matches not-measured "no probe produced a value to compare"
 else
-    record declared-capability-matches pass "$cap_checked image(s) match their declared capability"
+    record declared-capability-matches pass "$cap_checked image(s) carry no torch"
 fi
 
-if ((${#diar_wrong[@]})); then
-    record diar-server-arch-correct fail "${diar_wrong[*]}" \
-        "expected exit 5 (TOKEN_DENIED); 126/127 means a wrong-architecture binary (#680)"
-elif ((diar_checked == 0)); then
-    record diar-server-arch-correct not-measured "diar-server was never executed"
+if ((${#engine_wrong[@]})); then
+    record engine-binary-runs fail "${engine_wrong[*]}" \
+        "expected 'ot-engine --version' to exit 0; 126/127 means a wrong-architecture binary (#680)"
+elif ((engine_checked == 0)); then
+    record engine-binary-runs not-measured "the engine binary was never executed"
 else
-    record diar-server-arch-correct pass "$diar_checked image(s) ran diar-server"
+    record engine-binary-runs pass "$engine_checked engine image(s) ran ot-engine"
 fi
 
 # Both halves of the contract. Reachable on both outcomes.

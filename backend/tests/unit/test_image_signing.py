@@ -698,7 +698,7 @@ done
 """
 
 #: Registry digests come from the fake `imagetools inspect` (a hash of the tag asked about);
-#: `pull` and `run` answer like a healthy CPU image so the capability probe can complete.
+#: `pull` and `run` answer like a healthy torch-free image so the capability probe can complete.
 _FAKE_SMOKE_DOCKER = r"""#!/bin/bash
 echo "$*" >> "${FAKE_DOCKER_LOG:?}"
 case "$1 $2 $3" in
@@ -707,9 +707,7 @@ case "$1 $2 $3" in
     printf 'sha256:%s\n' "$(printf '%s' "$4" | sha256sum | cut -c1-64)"; exit 0 ;;
 esac
 case "$*" in
-  *"--entrypoint diar-server"*) exit 5 ;;
-  *"import torch"*) echo "CUDAVER:${FAKE_CUDAVER:-}"; exit 0 ;;
-  *"import onnxruntime"*) echo CPUExecutionProvider; exit 0 ;;
+  *"find_spec"*) echo "TORCH:${FAKE_TORCH:-absent}"; exit 0 ;;
 esac
 exit 0
 """
@@ -802,9 +800,9 @@ def test_smoke_without_cosign_is_not_measured_and_fails_the_stage(tmp_path: Path
 _PROBE_HARNESS = """
 set -uo pipefail
 RED=; GREEN=; BLUE=; NC=
-fail=0; probe_ran=0; probe_unrunnable=(); cap_checked=0; cap_mismatch=(); diar_checked=0; diar_wrong=()
+fail=0; probe_ran=0; probe_unrunnable=(); cap_checked=0; cap_mismatch=()
 %(block)s
-assert_cuda_capability lite "$1" "" false
+assert_no_torch lite "$1" ""
 echo "FAIL=$fail UNRUNNABLE=${probe_unrunnable[*]:-} RAN=$probe_ran"
 """
 

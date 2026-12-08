@@ -1,0 +1,267 @@
+//! What a capacity run found: the result document (`ot-live-capacity/v1`) and the operator file an
+//! owner keeps, which sets the measured slots with the row, date and command that measured them
+//! (the same provenance every measured profile value carries).
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use ot_engine_config::LiveConfig;
+use serde::Serialize;
+
+use super::engine::Engine;
+use super::knee::{Knee, Trial, Verdict};
+
+/// `schema` of the result document.
+pub const REPORT_SCHEMA: &str = "ot-live-capacity/v1";
+
+/// One engine's search.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct EngineResult {
+    /// The engine.
+    pub engine: Engine,
+    /// The configuration key the capacity is written to.
+    pub key: &'static str,
+    /// The most sessions the search was allowed to try.
+    pub ceiling: u32,
+    /// The highest count that kept every bound; 0 when even one session broke one.
+    pub kept: u32,
+    /// The lowest count that broke a bound.
+    pub broke_at: Option<u32>,
+    /// Every count played.
+    pub trials: Vec<Trial>,
+}
+
+impl EngineResult {
+    /// The result of `engine`'s search `knee`.
+    #[must_use]
+    pub fn new(engine: Engine, ceiling: u32, knee: Knee) -> Self {
+        Self {
+            engine,
+            key: engine.key(),
+            ceiling,
+            kept: knee.kept,
+            broke_at: knee.broke_at,
+            trials: knee.trials,
+        }
+    }
+
+    /// Whether this is a capacity to write: at least one session kept every bound.
+    #[must_use]
+    pub const fn measured(&self) -> bool {
+        self.kept > 0
+    }
+
+    /// The reasons the first count that broke gave, one line each.
+    fn reasons(&self) -> Vec<&str> {
+        let broke = self
+            .broke_at
+            .and_then(|n| self.trials.iter().find(|t| t.sessions == n));
+        match broke.map(|t| &t.verdict) {
+            Some(Verdict::Broke { reasons }) => reasons.iter().map(String::as_str).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// One line saying what the search found.
+    #[must_use]
+    pub fn summary(&self) -> String {
+        let key = self.key;
+        let why = self.reasons().join("; ");
+        match (self.kept, self.broke_at) {
+            (0, _) => format!(
+                "{key}: even 1 session broke a bound ({why}); no capacity is written for it"
+            ),
+            (kept, None) => format!(
+                "{key}: {kept} sessions kept every bound, which is the ceiling: raise --max-sessions to find where it breaks"
+            ),
+            (kept, Some(broke)) => {
+                format!("{key}: {kept} sessions kept every bound; {broke} broke: {why}")
+            }
+        }
+    }
+}
+
+/// The result document.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Report {
+    /// [`REPORT_SCHEMA`].
+    pub schema: &'static str,
+    /// The shipped profile the run started from.
+    pub profile: String,
+    /// The UTC date of the run.
+    pub date: String,
+    /// The command line that was run.
+    pub command: String,
+    /// Length of one run, seconds.
+    pub seconds: u64,
+    /// Runs per count; a count is kept only when every run keeps every bound.
+    pub runs: u32,
+    /// The p95 bound of each row, milliseconds.
+    pub bounds_ms: BTreeMap<String, f64>,
+    /// One entry per engine measured.
+    pub engines: Vec<EngineResult>,
+}
+
+/// One line of a comment: line breaks in `text` cannot end the comment.
+fn line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The operator file for `report`: the capacity of every engine that kept at least one session,
+/// the starting configuration's value for the others.
+///
+/// # Errors
+///
+/// A message when no engine kept a session, so there is nothing to write.
+pub fn tune_file(report: &Report, start: &LiveConfig) -> Result<String, String> {
+    if !report.engines.iter().any(EngineResult::measured) {
+        return Err("no engine kept a session within the bounds".to_owned());
+    }
+    let value = |engine: Engine| {
+        report
+            .engines
+            .iter()
+            .find(|r| r.engine == engine && r.measured())
+            .map_or_else(|| engine.slots(start), |r| r.kept)
+    };
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "# Live capacity of profile {} measured on {} by `ot-engine-bench live-capacity`.",
+        report.profile, report.date
+    );
+    let _ = writeln!(out, "# measured by: {}", line(&report.command));
+    let _ = writeln!(
+        out,
+        "# {} s per run, {} run(s) per count; a count is kept when every run holds every bound:",
+        report.seconds, report.runs
+    );
+    for (row, bound) in &report.bounds_ms {
+        let _ = writeln!(out, "#   {row} p95 <= {bound} ms");
+    }
+    for r in &report.engines {
+        let _ = writeln!(out, "# {}", line(&r.summary()));
+    }
+    for engine in Engine::ALL {
+        if !report
+            .engines
+            .iter()
+            .any(|r| r.engine == engine && r.measured())
+        {
+            let _ = writeln!(
+                out,
+                "# {}: not measured here; the value is the starting configuration's.",
+                engine.key()
+            );
+        }
+    }
+    out.push_str("[live]\n");
+    let _ = writeln!(out, "max_streams = {}", value(Engine::NvidiaStreaming));
+    let _ = writeln!(
+        out,
+        "max_redecode_sessions = {{ parakeet = {}, whisper = {} }}",
+        value(Engine::Parakeet),
+        value(Engine::Whisper)
+    );
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use ot_engine_config::check_file;
+
+    use super::*;
+
+    fn knee(kept: u32, broke_at: Option<u32>) -> Knee {
+        let mut trials: Vec<Trial> = (1..=kept)
+            .map(|sessions| Trial {
+                sessions,
+                verdict: Verdict::Kept,
+            })
+            .collect();
+        if let Some(sessions) = broke_at {
+            trials.push(Trial {
+                sessions,
+                verdict: Verdict::Broke {
+                    reasons: vec!["live.streaming.chunk_ms p95 160.0 ms > 150.0 ms".to_owned()],
+                },
+            });
+        }
+        Knee {
+            kept,
+            broke_at,
+            trials,
+        }
+    }
+
+    fn report(engines: Vec<EngineResult>) -> Report {
+        Report {
+            schema: REPORT_SCHEMA,
+            profile: "rtx3080ti-12g".to_owned(),
+            date: "2026-12-09".to_owned(),
+            command: "ot-engine-bench live-capacity\n  --profile rtx3080ti-12g".to_owned(),
+            seconds: 120,
+            runs: 2,
+            bounds_ms: BTreeMap::from([("live.streaming.chunk_ms".to_owned(), 150.0)]),
+            engines,
+        }
+    }
+
+    fn start() -> LiveConfig {
+        crate::tune::testing::base_config().live
+    }
+
+    #[test]
+    fn the_operator_file_loads_and_carries_the_measured_slots_with_their_provenance() {
+        let engines = vec![
+            EngineResult::new(Engine::NvidiaStreaming, 64, knee(24, Some(25))),
+            EngineResult::new(Engine::Parakeet, 64, knee(3, Some(4))),
+        ];
+        let text = tune_file(&report(engines), &start()).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("live-capacity.toml");
+        std::fs::write(&path, &text).unwrap();
+        let live = check_file(&path).unwrap().config.live;
+        assert_eq!(live.max_streams, 24);
+        assert_eq!(live.max_redecode_sessions.parakeet, 3);
+        assert_eq!(
+            live.max_redecode_sessions.whisper,
+            start().max_redecode_sessions.whisper,
+            "an engine that was not measured keeps the starting value"
+        );
+        for needle in [
+            "measured on 2026-12-09",
+            "measured by: ot-engine-bench live-capacity --profile rtx3080ti-12g",
+            "live.max_streams: 24 sessions kept every bound; 25 broke: live.streaming.chunk_ms p95",
+            "live.max_redecode_sessions.whisper: not measured here",
+        ] {
+            assert!(text.contains(needle), "{needle}\n{text}");
+        }
+    }
+
+    #[test]
+    fn an_engine_that_could_not_keep_one_session_gets_no_value() {
+        let engines = vec![
+            EngineResult::new(Engine::NvidiaStreaming, 64, knee(0, Some(1))),
+            EngineResult::new(Engine::Whisper, 64, knee(2, Some(3))),
+        ];
+        let text = tune_file(&report(engines), &start()).unwrap();
+        assert!(
+            text.contains(&format!("max_streams = {}", start().max_streams)),
+            "{text}"
+        );
+        assert!(text.contains("even 1 session broke a bound"), "{text}");
+        let none = vec![EngineResult::new(Engine::Whisper, 64, knee(0, Some(1)))];
+        assert!(tune_file(&report(none), &start()).is_err());
+    }
+
+    #[test]
+    fn a_ceiling_that_held_says_to_raise_it() {
+        let r = EngineResult::new(Engine::Parakeet, 8, knee(8, None));
+        assert!(
+            r.summary().contains("raise --max-sessions"),
+            "{}",
+            r.summary()
+        );
+    }
+}

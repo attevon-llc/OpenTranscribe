@@ -1,0 +1,488 @@
+//! `ot-engine-bench live-capacity`: find, for each live engine, the highest session count the card
+//! keeps within the latency bounds while batch jobs run beside it, and write the slots.
+//!
+//! ```text
+//! ot-engine-bench live-capacity --profile rtx3080ti-12g --mix mix.json --vram nvml:1 \
+//!     --out runs/capacity --write-tune live-capacity.toml
+//! ```
+//!
+//! Each count is played by the cell runner (`ot-engine-bench cell`), one engine start per run, so
+//! a candidate is a real engine on the real card. Exit codes: 0 done, 1 a run or a file failed, 2
+//! bad input, 3 an engine could not keep even one session within the bounds.
+
+use std::ffi::OsString;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use clap::Args;
+use ot_engine_config::{EngineConfig, LoadInputs, MapEnv, load};
+
+use super::engine::Engine;
+use super::knee::{self, Verdict};
+use super::report::{EngineResult, REPORT_SCHEMA, Report, tune_file};
+use super::trial::{Bounds, CellError, LiveCell, ProcessCells, judge, lag_bounds, lag_key};
+use crate::load::mix::LoadMix;
+use crate::tune::constraints::Constraints;
+use crate::tune::measure::RunSpec;
+
+/// The row whose bound the client-side lag of a `partial` event is held to: the time to the first
+/// word of an utterance.
+const PARTIAL_LAG_BOUND_ROW: &str = "live.streaming.first_word_ms";
+
+/// Arguments of `live-capacity`.
+#[derive(Debug, Args)]
+pub struct CapacityArgs {
+    /// The shipped profile the card runs (`rtx3080ti-12g`, `a6000-48g`, ...).
+    #[arg(long)]
+    profile: String,
+    /// An operator file layered over the profile (the engine's binds, secret file, models).
+    #[arg(long)]
+    operator_file: Option<PathBuf>,
+    /// The `ot-load-mix/v1` file: the batch background and the recordings the live sessions replay.
+    #[arg(long)]
+    mix: PathBuf,
+    /// Where the result document and every run's files go.
+    #[arg(long)]
+    out: PathBuf,
+    /// Where the operator file with the measured slots goes.
+    #[arg(long)]
+    write_tune: Option<PathBuf>,
+    /// The engines to measure.
+    #[arg(long, value_enum, value_delimiter = ',', default_values_t = Engine::ALL)]
+    engines: Vec<Engine>,
+    /// The most sessions of one engine to try (the ceiling of the search).
+    #[arg(long, default_value_t = 64, value_parser = clap::value_parser!(u32).range(1..=1024))]
+    max_sessions: u32,
+    /// Length of one run, seconds; longer than the stagger plus a few utterances.
+    #[arg(long, default_value_t = 180)]
+    seconds: u64,
+    /// Runs per count; a count is kept only when every run keeps every bound.
+    #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u32).range(1..))]
+    runs: u32,
+    /// The thresholds file the latency bounds are read from.
+    #[arg(long, default_value = "docs/benchmark-corpus/parity_thresholds.json")]
+    thresholds: PathBuf,
+    /// A further server-side row whose p95 must hold; repeatable.
+    #[arg(long = "live-key")]
+    live_keys: Vec<String>,
+    /// A p95 bound, ms, on the lag of events of one type at the client (`partial=700`); repeatable.
+    /// The default holds `partial` to the first-word bound of the thresholds file.
+    #[arg(long = "lag-bound")]
+    lag_bounds: Vec<String>,
+    /// The cell runner; default: this binary's `cell` command.
+    #[arg(long)]
+    cell_runner: Option<PathBuf>,
+    /// A fixed argument for the cell runner; repeatable (the live token flags, for one).
+    #[arg(long = "cell-arg", allow_hyphen_values = true)]
+    cell_args: Vec<OsString>,
+    /// The card whose memory is sampled, `nvml:<index>` or `file:<path>`; for the default runner.
+    #[arg(long, required_unless_present = "cell_runner")]
+    vram: Option<String>,
+    /// The engine binary the default runner starts.
+    #[arg(long, default_value = "ot-engine")]
+    engine_bin: PathBuf,
+}
+
+/// Why a run could not finish, with the exit code it maps to.
+#[derive(Debug, thiserror::Error)]
+enum Failure {
+    #[error("{0}")]
+    Input(String),
+    #[error("{0}")]
+    Io(String),
+    #[error("{0}")]
+    NoCapacity(String),
+}
+
+impl Failure {
+    const fn code(&self) -> u8 {
+        match self {
+            Self::Io(_) => 1,
+            Self::Input(_) => 2,
+            Self::NoCapacity(_) => 3,
+        }
+    }
+}
+
+fn input(what: &str, e: impl std::fmt::Display) -> Failure {
+    Failure::Input(format!("{what}: {e}"))
+}
+
+fn io(path: &Path, e: impl std::fmt::Display) -> Failure {
+    Failure::Io(format!("{}: {e}", path.display()))
+}
+
+/// Run `live-capacity`.
+pub fn run(args: &CapacityArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
+    match capacity(args, out) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(failure) => {
+            let _ = writeln!(err, "live-capacity: {failure}");
+            ExitCode::from(failure.code())
+        }
+    }
+}
+
+/// How one engine's search is run.
+#[derive(Debug, Clone, Copy)]
+pub struct Plan {
+    /// The most sessions to try.
+    pub ceiling: u32,
+    /// Length of one run, seconds.
+    pub seconds: u64,
+    /// Runs per count.
+    pub runs: u32,
+}
+
+/// Searches `engine`'s capacity with `cells`.
+///
+/// # Errors
+///
+/// [`CellError`] when a count could not be measured.
+pub fn sweep(
+    cells: &mut dyn LiveCell,
+    engine: Engine,
+    bounds: &Bounds,
+    plan: Plan,
+) -> Result<EngineResult, CellError> {
+    let knee = knee::find::<CellError>(plan.ceiling, |sessions| {
+        for repeat in 0..plan.runs {
+            let run = RunSpec {
+                seconds: plan.seconds,
+                repeat,
+            };
+            let verdict = judge(bounds, &cells.measure(engine, sessions, run)?, sessions);
+            if verdict != Verdict::Kept {
+                return Ok(verdict);
+            }
+        }
+        Ok(Verdict::Kept)
+    })?;
+    Ok(EngineResult::new(engine, plan.ceiling, knee))
+}
+
+/// The bounds `engine` is judged by: its server-side rows, the extra rows asked for, the headroom,
+/// and the lag of its events at the client.
+fn bounds_for(
+    engine: Engine,
+    thresholds: &str,
+    extra: &[String],
+    lag: &std::collections::BTreeMap<String, f64>,
+    vram_budget_mb: u64,
+) -> Result<Bounds, Failure> {
+    let keys: Vec<&str> = engine
+        .server_keys()
+        .iter()
+        .copied()
+        .chain(extra.iter().map(String::as_str))
+        .collect();
+    let mut constraints =
+        Constraints::from_thresholds(thresholds, &keys).map_err(|e| input("thresholds", e))?;
+    constraints.live_p95_ms.extend(lag.clone());
+    Ok(Bounds {
+        constraints,
+        vram_budget_mb,
+    })
+}
+
+fn lag_for(
+    args: &CapacityArgs,
+    thresholds: &str,
+) -> Result<std::collections::BTreeMap<String, f64>, Failure> {
+    let first_word = Constraints::from_thresholds(thresholds, &[PARTIAL_LAG_BOUND_ROW])
+        .map_err(|e| input("thresholds", e))?
+        .live_p95_ms[PARTIAL_LAG_BOUND_ROW];
+    let mut lag = std::collections::BTreeMap::from([(lag_key("partial"), first_word)]);
+    lag.extend(lag_bounds(&args.lag_bounds).map_err(|e| input("--lag-bound", e))?);
+    Ok(lag)
+}
+
+fn start_config(args: &CapacityArgs) -> Result<EngineConfig, Failure> {
+    let env = MapEnv::new([("OT_ENGINE__GPU__PROFILE", args.profile.as_str())]);
+    let loaded = load(&LoadInputs {
+        operator_file: args.operator_file.as_deref(),
+        env: &env,
+        gpu: None,
+    })
+    .map_err(|e| input("configuration", e))?;
+    loaded
+        .require_resolved()
+        .map_err(|e| input("starting configuration still has pending values", e))?;
+    Ok(loaded.config)
+}
+
+fn runner(args: &CapacityArgs) -> Result<(PathBuf, Vec<OsString>), Failure> {
+    if let Some(runner) = &args.cell_runner {
+        return Ok((runner.clone(), args.cell_args.clone()));
+    }
+    let exe = std::env::current_exe().map_err(|e| Failure::Io(format!("this binary: {e}")))?;
+    let mut fixed: Vec<OsString> = vec!["cell".into(), "--engine-bin".into()];
+    fixed.push(args.engine_bin.clone().into());
+    fixed.push("--vram".into());
+    fixed.push(args.vram.clone().unwrap_or_default().into());
+    fixed.extend(args.cell_args.iter().cloned());
+    Ok((exe, fixed))
+}
+
+fn write_file(path: &Path, text: &str) -> Result<(), Failure> {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
+    }
+    std::fs::write(path, text).map_err(|e| io(path, e))
+}
+
+fn capacity(args: &CapacityArgs, out: &mut dyn Write) -> Result<(), Failure> {
+    let thresholds =
+        std::fs::read_to_string(&args.thresholds).map_err(|e| input("thresholds", e))?;
+    let template = LoadMix::from_file(&args.mix).map_err(|e| input("mix", e))?;
+    let start = start_config(args)?;
+    let budget = start
+        .gpu
+        .vram_budget_mb
+        .value()
+        .copied()
+        .ok_or_else(|| Failure::Input("gpu.vram_budget_mb is not resolved".to_owned()))?;
+    let lag = lag_for(args, &thresholds)?;
+    let (runner, runner_args) = runner(args)?;
+    let mut cells = ProcessCells {
+        runner,
+        runner_args,
+        template,
+        template_dir: args
+            .mix
+            .parent()
+            .map_or_else(PathBuf::new, Path::to_path_buf),
+        start: start.clone(),
+        work: args.out.clone(),
+    };
+    let plan = Plan {
+        ceiling: args.max_sessions,
+        seconds: args.seconds,
+        runs: args.runs,
+    };
+    let mut engines = Vec::new();
+    let mut bounds_ms = std::collections::BTreeMap::new();
+    for &engine in &args.engines {
+        let bounds = bounds_for(engine, &thresholds, &args.live_keys, &lag, budget)?;
+        bounds_ms.extend(bounds.constraints.live_p95_ms.clone());
+        let result =
+            sweep(&mut cells, engine, &bounds, plan).map_err(|e| Failure::Io(e.to_string()))?;
+        let _ = writeln!(out, "{}", result.summary());
+        engines.push(result);
+    }
+    let report = Report {
+        schema: REPORT_SCHEMA,
+        profile: args.profile.clone(),
+        date: chrono::Utc::now().date_naive().to_string(),
+        command: std::env::args().collect::<Vec<_>>().join(" "),
+        seconds: args.seconds,
+        runs: args.runs,
+        bounds_ms,
+        engines,
+    };
+    let json = serde_json::to_string_pretty(&report).map_err(|e| input("report", e))?;
+    write_file(&args.out.join("live-capacity.json"), &format!("{json}\n"))?;
+    let file = tune_file(&report, &start.live).map_err(Failure::NoCapacity)?;
+    match &args.write_tune {
+        Some(path) => {
+            write_file(path, &file)?;
+            let _ = writeln!(out, "wrote {}", path.display());
+        }
+        None => {
+            let _ = writeln!(out, "{file}");
+        }
+    }
+    if let Some(r) = report.engines.iter().find(|r| !r.measured()) {
+        return Err(Failure::NoCapacity(r.summary()));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use crate::tune::measure::{CELL_SCHEMA, LiveP95, Measurement};
+
+    /// A card whose chunk p95 grows with the sessions of the streaming engine and which refuses
+    /// the sessions past `slots`.
+    struct Card {
+        knee: u32,
+        calls: Vec<(Engine, u32, u32)>,
+    }
+
+    impl LiveCell for Card {
+        fn measure(
+            &mut self,
+            engine: Engine,
+            sessions: u32,
+            run: RunSpec,
+        ) -> Result<Measurement, CellError> {
+            self.calls.push((engine, sessions, run.repeat));
+            let p95 = 20.0 + 5.0 * f64::from(sessions) + if run.repeat == 1 { 1.0 } else { 0.0 };
+            Ok(Measurement {
+                schema: CELL_SCHEMA.to_owned(),
+                audio_s_per_s: 100.0,
+                live_sessions: sessions,
+                live: BTreeMap::from([(
+                    "live.streaming.chunk_ms".to_owned(),
+                    LiveP95 {
+                        p95_ms: p95,
+                        n: 400,
+                    },
+                )]),
+                vram_peak_mb: 5_000,
+                oom_events: 0,
+                resource_exhausted: u64::from(sessions > self.knee) * 3,
+            })
+        }
+    }
+
+    fn bounds() -> Bounds {
+        Bounds {
+            constraints: Constraints {
+                live_p95_ms: BTreeMap::from([("live.streaming.chunk_ms".to_owned(), 150.0)]),
+                min_headroom: 0.08,
+            },
+            vram_budget_mb: 10_000,
+        }
+    }
+
+    const PLAN: Plan = Plan {
+        ceiling: 64,
+        seconds: 60,
+        runs: 2,
+    };
+
+    /// 20 + 5 n <= 150 holds up to 26 sessions at run 0 and 25 at run 1 (+1 ms): the knee is 25
+    /// because a count is kept only when every run holds.
+    #[test]
+    fn the_search_finds_the_knee_where_the_latency_bound_breaks() {
+        let mut card = Card {
+            knee: 1_000,
+            calls: Vec::new(),
+        };
+        let r = sweep(&mut card, Engine::NvidiaStreaming, &bounds(), PLAN).unwrap();
+        assert_eq!((r.kept, r.broke_at), (25, Some(26)));
+        assert!(card.calls.iter().all(|c| c.0 == Engine::NvidiaStreaming));
+    }
+
+    #[test]
+    fn the_search_stops_where_the_engine_refuses_sessions_even_when_latency_is_fine() {
+        let mut card = Card {
+            knee: 10,
+            calls: Vec::new(),
+        };
+        let r = sweep(&mut card, Engine::NvidiaStreaming, &bounds(), PLAN).unwrap();
+        assert_eq!((r.kept, r.broke_at), (10, Some(11)));
+    }
+
+    #[test]
+    fn a_count_is_not_kept_on_one_good_run() {
+        let mut card = Card {
+            knee: 1_000,
+            calls: Vec::new(),
+        };
+        sweep(&mut card, Engine::NvidiaStreaming, &bounds(), PLAN).unwrap();
+        // 26 sessions hold at run 0 (150 ms) and break at run 1 (151 ms): both runs were played.
+        assert!(card.calls.contains(&(Engine::NvidiaStreaming, 26, 0)));
+        assert!(card.calls.contains(&(Engine::NvidiaStreaming, 26, 1)));
+    }
+
+    const MIX: &str = r#"{"schema":"ot-load-mix/v1","seed":1,
+      "batch":{"arrival":{"kind":"closed_loop","clients":1},"source":{"kind":"scratch_path"},
+        "class":"bulk","asr":{"family":"auto"},"corpora":[{"manifest":"b.json","root":"/r"}]},
+      "live":[{"engine":"auto","sessions":1,"stagger_s":1,"corpus":{"manifest":"l.json","root":"/r"}}]}"#;
+
+    /// A cell runner that reads the slots from the engine file it is given and reports a chunk
+    /// p95 of `20 + 5 * slots` ms, as a card whose latency grows with its sessions.
+    fn runner(dir: &Path, p95_expr: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("runner.sh");
+        let script = format!(
+            "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=\"$2\";; --config) cfg=\"$2\";; esac; shift; done\n\
+             n=$(sed -n 's/^max_streams = //p' \"$cfg\")\n\
+             p=$(({p95_expr}))\n\
+             printf '{{\"schema\":\"ot-tune-cell/v1\",\"audio_s_per_s\":100.0,\"live_sessions\":%s,\"live\":{{\"live.streaming.chunk_ms\":{{\"p95_ms\":%s.0,\"n\":99}},\"live.client.partial_lag_ms\":{{\"p95_ms\":10.0,\"n\":99}}}},\"vram_peak_mb\":5000,\"oom_events\":0,\"resource_exhausted\":0}}' \"$n\" \"$p\" > \"$out\"\n"
+        );
+        std::fs::write(&path, script).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    fn args(dir: &Path, runner: PathBuf) -> CapacityArgs {
+        std::fs::write(dir.join("mix.json"), MIX).unwrap();
+        CapacityArgs {
+            profile: "rtx3080ti-12g".to_owned(),
+            operator_file: None,
+            mix: dir.join("mix.json"),
+            out: dir.join("out"),
+            write_tune: Some(dir.join("live-capacity.toml")),
+            engines: vec![Engine::NvidiaStreaming],
+            max_sessions: 64,
+            seconds: 1,
+            runs: 1,
+            thresholds: Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../docs/benchmark-corpus/parity_thresholds.json"),
+            live_keys: Vec::new(),
+            lag_bounds: Vec::new(),
+            cell_runner: Some(runner),
+            cell_args: Vec::new(),
+            vram: None,
+            engine_bin: PathBuf::from("ot-engine"),
+        }
+    }
+
+    #[test]
+    fn a_whole_run_plays_the_cell_runner_and_writes_the_slots_it_found() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = args(dir.path(), runner(dir.path(), "20 + 5 * n"));
+        let mut stdout = Vec::new();
+        capacity(&a, &mut stdout).unwrap();
+        // 20 + 5 n <= 150 (the chunk bound of the thresholds file) up to 26 sessions.
+        let tuned = ot_engine_config::check_file(&dir.path().join("live-capacity.toml")).unwrap();
+        assert_eq!(tuned.config.live.max_streams, 26);
+        let report: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.path().join("out/live-capacity.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(report["schema"], "ot-live-capacity/v1");
+        assert_eq!(report["engines"][0]["kept"], 26);
+        assert!(
+            String::from_utf8(stdout)
+                .unwrap()
+                .contains("26 sessions kept")
+        );
+        // The mix each count was played with: one engine, that many sessions, batch kept.
+        let mix =
+            LoadMix::from_file(&dir.path().join("out/mixes/nvidia_streaming-26.json")).unwrap();
+        assert_eq!(
+            (mix.live[0].engine.as_str(), mix.live[0].sessions),
+            ("nvidia_streaming", 26)
+        );
+        assert!(mix.batch.is_some());
+    }
+
+    #[test]
+    fn an_engine_that_breaks_a_bound_at_one_session_is_exit_3_and_writes_no_slots() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = args(dir.path(), runner(dir.path(), "500"));
+        let err = capacity(&a, &mut Vec::new()).unwrap_err();
+        assert_eq!(err.code(), 3, "{err}");
+        assert!(!dir.path().join("live-capacity.toml").exists());
+        assert!(
+            dir.path().join("out/live-capacity.json").is_file(),
+            "the evidence is kept"
+        );
+    }
+
+    #[test]
+    fn a_runner_that_fails_is_a_broken_harness_not_a_count_that_broke() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = args(dir.path(), runner(dir.path(), "1"));
+        std::fs::write(dir.path().join("runner.sh"), "#!/bin/sh\nexit 4\n").unwrap();
+        assert_eq!(capacity(&a, &mut Vec::new()).unwrap_err().code(), 1);
+    }
+}

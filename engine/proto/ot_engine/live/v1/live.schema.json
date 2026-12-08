@@ -329,7 +329,7 @@
       ]
     },
     "IdentityDisplay": {
-      "description": "How a HIGH match is shown (D17; the token's `idp`).",
+      "description": "How a HIGH match is shown (the token's `idp`).",
       "oneOf": [
         {
           "description": "HIGH shows the name, marked unconfirmed.",
@@ -397,7 +397,7 @@
       "description": "A live ASR engine a session can run on.",
       "oneOf": [
         {
-          "description": "The NVIDIA streaming model (D3, opt-in).",
+          "description": "The NVIDIA streaming model (opt-in).",
           "type": "string",
           "const": "nvidia_streaming"
         },

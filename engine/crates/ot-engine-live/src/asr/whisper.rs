@@ -18,11 +18,18 @@
 //!   a window with too little speech ([`LanguageLock`]) is used for that window only: a moment of
 //!   speech, or none, is a poor basis for a language the whole session then keeps.
 //!   [`FamilyDecoder::end_session`] drops the lock.
+//!
+//! A window that carries AlignAtt state ([`DecodeRequest::alignatt`], `[live.redecode.whisper]
+//! commit_policy = "align_att"`) is decoded greedily under that policy instead
+//! ([`super::alignatt`]): no text prompt (the policy conditions on its own context and forced
+//! tokens), and the answer carries what the policy kept.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ot_engine_asr::{AsrBackend, AsrOptions, Family, LanguageIdentifier, PcmSource, VadOptions};
+use ot_engine_asr::{
+    AlignAttRequest, AsrBackend, AsrOptions, Family, LanguageIdentifier, PcmSource, VadOptions,
+};
 
 use super::backend_windows::{
     JobSource, WindowJob, WindowPcm, decoded, failed, primary_language, run_windows, seconds_of,
@@ -153,7 +160,20 @@ impl WhisperDecoder {
             .ok_or_else(|| LiveError::Failed("the language identification had no answer".into()))
     }
 
-    fn options(language: String, prompt: &str) -> AsrOptions {
+    fn options(language: String, prompt: &str, alignatt: Option<&AlignAttRequest>) -> AsrOptions {
+        if let Some(state) = alignatt {
+            return AsrOptions {
+                language: Some(language),
+                // The reference's default: `--beams 1`, the greedy decoder.
+                beam: 1,
+                vad: VadOptions {
+                    enabled: false,
+                    ..VadOptions::default()
+                },
+                alignatt: Some(state.clone()),
+                ..AsrOptions::default()
+            };
+        }
         let prompt = bounded_prompt(prompt);
         AsrOptions {
             language: Some(language),
@@ -210,7 +230,7 @@ impl FamilyDecoder for WhisperDecoder {
                 Ok(language) => {
                     windows.push(WindowJob {
                         samples: req.samples,
-                        opts: Self::options(language, req.prompt),
+                        opts: Self::options(language, req.prompt, req.alignatt),
                     });
                     at.push(i);
                 }
@@ -219,7 +239,10 @@ impl FamilyDecoder for WhisperDecoder {
         }
         let results = run_windows(&*self.backend, &self.jobs, &windows);
         for (i, result) in at.into_iter().zip(results) {
-            answers[i] = result.map(|r| decoded(r.segments.as_slice(), str::to_owned));
+            answers[i] = result.map(|r| Decoded {
+                alignatt: r.alignatt,
+                ..decoded(r.segments.as_slice(), str::to_owned)
+            });
         }
         answers
     }

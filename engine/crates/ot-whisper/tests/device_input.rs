@@ -136,6 +136,7 @@ fn decode(inputs: Vec<WindowSource>) -> TestResult<Vec<Vec<u32>>> {
                 prompt: prompt.clone(),
                 search: search.clone(),
                 align: None,
+                capture: false,
                 tag,
             };
             lane.admit(window).map_err(|r| r.error)?;

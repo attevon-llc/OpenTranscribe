@@ -78,6 +78,7 @@ fn run_case(case: &Value) {
                 .iter()
                 .map(num)
                 .collect(),
+            alignatt: None,
         };
         let update = la.update(&decoded, end_sample);
         assert_words(

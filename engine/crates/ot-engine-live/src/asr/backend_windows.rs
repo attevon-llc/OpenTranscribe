@@ -163,5 +163,6 @@ pub(super) fn decoded(segments: &[Segment], text: impl Fn(&str) -> String) -> De
     Decoded {
         words,
         segment_ends: segments.iter().map(|s| s.end_s).collect(),
+        alignatt: None,
     }
 }

@@ -6,6 +6,8 @@
 //! session loop ([`super::redecode`]) serve every family; a family is only a [`FamilyDecoder`].
 //! `parakeet.rs` (L4-B2a) and `whisper.rs` (L4-B2b) implement it.
 
+use ot_engine_asr::{AlignAttOutcome, AlignAttRequest};
+
 use crate::error::LiveError;
 use crate::protocol::LiveEngineKind;
 
@@ -33,6 +35,9 @@ pub struct Decoded {
     /// Where the decoder's own segments end, relative to the window start, in order. The commit
     /// policy trims the audio buffer only at one of these, and only inside committed text.
     pub segment_ends: Vec<f64>,
+    /// For a window decoded under AlignAtt ([`DecodeRequest::alignatt`]): what the policy kept;
+    /// the words are those tokens' words.
+    pub alignatt: Option<AlignAttOutcome>,
 }
 
 /// One window to decode. Borrowed from the batch the engine formed.
@@ -51,6 +56,9 @@ pub struct DecodeRequest<'a> {
     /// by the endpointer's reckoning, not the pre-roll before it. A decoder that must not decide
     /// on a few moments of speech (a language identification) reads it.
     pub voiced_s: f64,
+    /// Decode under AlignAtt ([`super::alignatt`]) with this state instead of re-decoding for
+    /// LocalAgreement-2; only a Whisper decoder takes it.
+    pub alignatt: Option<&'a AlignAttRequest>,
 }
 
 /// A model family served by re-decoding a window.

@@ -7,6 +7,7 @@
 //! model runners as class `Live`, above every batch class.
 
 pub mod agreement;
+pub mod alignatt;
 pub mod backend_windows;
 pub mod decoder;
 pub mod locales;

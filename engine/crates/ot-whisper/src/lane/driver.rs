@@ -6,12 +6,19 @@
 //! K/V slot still holds the window's encoder output (plan section 5.9). The replay rides in the
 //! same step graphs as the other groups' decoding; at the check that finds its row done, the
 //! device post-processes the capture and the window leaves with its matrix.
+//!
+//! A window that asks to capture its decode ([`LaneWindow::capture`]) decodes with `CAPTURE` on
+//! its row from the first prompt token: the step kernels write the alignment heads'
+//! probabilities at every position it feeds, and at the check that finds it done the lane reads
+//! them home unprocessed ([`crate::align::HeadAttention`]). A policy that decides from the
+//! attention where to stop trusting the tokens (AlignAtt, [`crate::alignatt`]) reads it there.
+//! A window without it runs exactly as before: the flag is the only difference.
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use super::LaneError;
-use super::admit::{AlignRequest, GroupCtl, LaneRules, LaneWindow, check_fit};
+use super::admit::{AlignRequest, GroupCtl, LaneRules, LaneWindow, check_capture, check_fit};
 use super::check::{group_result, soonest_finish, step_bound};
 use super::device::{
     GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch, ReplayStart,
@@ -19,7 +26,7 @@ use super::device::{
 use super::gate::Gate;
 use super::replay::{Replay, check_align, replay_of};
 use super::state::{LaneShape, flag, gstate};
-use crate::align::AlignMatrix;
+use crate::align::{AlignMatrix, HeadAttention};
 use crate::encoder::BATCH_CLASSES;
 use crate::input::WindowSource;
 use crate::observe::{ModelObserver, ModelOp, NoObserver};
@@ -53,6 +60,8 @@ pub struct Done<T> {
     pub result: Result<WindowResult, LaneError>,
     /// The best hypothesis's alignment matrix, when the window asked for one and decoded.
     pub alignment: Option<AlignMatrix>,
+    /// What the row captured while it decoded, when the window asked for it and decoded.
+    pub capture: Option<HeadAttention>,
 }
 
 /// What one [`WhisperLane::advance`] did.
@@ -94,6 +103,7 @@ struct Running<T> {
     prompt_len: usize,
     ctl: GroupCtl,
     align: Option<AlignRequest>,
+    capture: bool,
     steps_run: usize,
     bound: usize,
 }
@@ -213,6 +223,11 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             .align
             .as_ref()
             .and_then(|a| check_align(a, &self.shape))
+        {
+            return reject(window, e);
+        }
+        if window.capture
+            && let Err(e) = check_capture(&plan, window.align.is_some(), &self.shape)
         {
             return reject(window, e);
         }
@@ -338,13 +353,14 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                         slot: w.slot,
                         prompt: w.window.prompt.clone(),
                         timestamps: w.timestamps,
+                        capture: w.window.capture,
                         ctl: w.ctl.to_words(),
                     })
                 })
                 .collect();
             self.device.write_groups(&writes)?;
             for w in started {
-                self.mirror_start(w.group, w.timestamps);
+                self.mirror_start(w.group, w.timestamps, w.window.capture);
                 let prompt_len = w.window.prompt.len();
                 self.groups[w.group] = Group::Running(Running {
                     tag: w.window.tag,
@@ -352,6 +368,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                     prompt_len,
                     ctl: w.ctl,
                     align: w.window.align,
+                    capture: w.window.capture,
                     steps_run: 0,
                     bound: step_bound(prompt_len, w.step_limit),
                 });
@@ -361,13 +378,15 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
     }
 
     /// What the device holds after a start, without reading it back.
-    fn mirror_start(&mut self, group: usize, timestamps: bool) {
+    fn mirror_start(&mut self, group: usize, timestamps: bool, capture: bool) {
         let w = self.shape.width;
         for row in group * w..(group + 1) * w {
             self.mirror.flags[row] = 0;
             self.mirror.pos[row] = 0;
         }
-        self.mirror.flags[group * w] = flag::ACTIVE | if timestamps { flag::TIMESTAMPS } else { 0 };
+        self.mirror.flags[group * w] = flag::ACTIVE
+            | if timestamps { flag::TIMESTAMPS } else { 0 }
+            | if capture { flag::CAPTURE } else { 0 };
         self.mirror.gstate[group] = [0; gstate::WORDS];
     }
 
@@ -441,7 +460,16 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                     Some(Replay::Empty(matrix)) => Some(matrix),
                     _ => None,
                 };
-                self.finish(run.slot, run.tag, (result, alignment), check.out);
+                let capture = match &result {
+                    Ok(_) if run.capture => Some(self.read_capture(g)?),
+                    _ => None,
+                };
+                let ended = Ended {
+                    result,
+                    alignment,
+                    capture,
+                };
+                self.finish(run.slot, run.tag, ended, check.out);
             }
         }
         Ok(())
@@ -475,23 +503,36 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             check.writes.push(GroupWrite::Clear(g));
             (Err(LaneError::StepBound(bound)), None)
         };
-        self.finish(replay.slot, replay.tag, (result, alignment), check.out);
+        let ended = Ended {
+            result,
+            alignment,
+            capture: None,
+        };
+        self.finish(replay.slot, replay.tag, ended, check.out);
         Ok(())
     }
 
+    /// What the first row of finished group `g` captured: every position it fed, which is
+    /// through the position of its last decision (the device leaves `pos` there when the row is
+    /// done).
+    fn read_capture(&mut self, g: usize) -> Result<HeadAttention, LaneError> {
+        let fed = usize::try_from(self.mirror.pos[g * self.shape.width]).unwrap_or(0) + 1;
+        let mut out = HeadAttention::default();
+        let started = Instant::now();
+        self.device.read_capture(g, fed, &mut out)?;
+        self.observer
+            .exec(ModelOp::Align, 1, started.elapsed().as_secs_f64());
+        Ok(out)
+    }
+
     /// Frees a window's group and slot and reports it.
-    fn finish(
-        &mut self,
-        slot: usize,
-        tag: T,
-        (result, alignment): (Result<WindowResult, LaneError>, Option<AlignMatrix>),
-        out: &mut Advance<T>,
-    ) {
+    fn finish(&mut self, slot: usize, tag: T, ended: Ended, out: &mut Advance<T>) {
         self.free_slots.push(slot);
         out.finished.push(Done {
             tag,
-            result,
-            alignment,
+            result: ended.result,
+            alignment: ended.alignment,
+            capture: ended.capture,
         });
     }
 
@@ -505,6 +546,13 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         self.mirror.flags[group * w] = flag::ACTIVE | flag::FORCED | flag::CAPTURE;
         self.mirror.gstate[group] = [0; gstate::WORDS];
     }
+}
+
+/// How a window left its group.
+struct Ended {
+    result: Result<WindowResult, LaneError>,
+    alignment: Option<AlignMatrix>,
+    capture: Option<HeadAttention>,
 }
 
 /// One check's retirement: the steps run since the last, the writes it queues, and what left.

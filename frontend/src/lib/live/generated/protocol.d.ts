@@ -24,7 +24,7 @@ export type ServerFrame = {
       /**
        * How words are committed.
        */
-      commit_policy: "streaming" | "local_agreement2" | "none";
+      commit_policy: "streaming" | "local_agreement2" | "align_att" | "none";
       /**
        * The ASR engine, or `null` when the session is diarization only.
        */

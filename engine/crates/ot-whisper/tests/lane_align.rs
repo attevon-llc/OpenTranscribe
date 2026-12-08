@@ -96,6 +96,7 @@ fn run(loaded: &Loaded, (groups, width): (usize, usize), align: bool) -> TestRes
                     start_sequence: prompt[..prompt.len() - 1].to_vec(),
                     num_frames: NUM_FRAMES[i],
                 }),
+                capture: false,
                 prompt,
                 search: search.clone(),
                 tag: i,
@@ -268,6 +269,7 @@ fn a_lane_without_capture_refuses_an_alignment_request() -> TestResult {
             start_sequence: vec![536, 537, 542],
             num_frames: 3000,
         }),
+        capture: false,
         tag: 0,
     };
     let rejected = lane.admit(window).err().ok_or("admitted")?;

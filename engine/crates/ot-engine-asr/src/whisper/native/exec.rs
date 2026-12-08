@@ -18,7 +18,7 @@ use ot_engine_core::{Class, FairnessKey};
 use ot_engine_gpu::WorkGuard;
 use ot_engine_gpu::batcher::Batch;
 use ot_engine_gpu::runner::Continuous;
-use ot_whisper::align::AlignMatrix;
+use ot_whisper::align::{AlignMatrix, HeadAttention};
 use ot_whisper::input::WindowSource;
 use ot_whisper::lane::{AlignRequest, LaneDevice, LaneError, LaneWindow, OpenGate, WhisperLane};
 use ot_whisper::lid::{language_code, probability};
@@ -28,6 +28,7 @@ use ot_whisper::reference::model::ModelError;
 use ot_whisper::reference::search::{WindowResult as LaneResult, WindowSearch};
 use tokio_util::sync::CancellationToken;
 
+use super::alignatt::{self, AlignAttJob};
 use super::feed::Feed;
 use super::resident::Resident;
 use super::segments::{DecodedWindow, FileTimeline};
@@ -61,6 +62,8 @@ pub struct JobPlan {
     pub prompt: Prompt,
     /// The search.
     pub search: WindowSearch,
+    /// The one window of a live update decoded under AlignAtt, instead of a batch job.
+    pub alignatt: Option<AlignAttJob>,
     /// The language the windows decode in.
     pub language: LanguageScore,
     /// The model's timing offset, ms.
@@ -158,12 +161,12 @@ pub fn read_spans(pcm: &dyn PcmRead, spans: &[Range<u64>]) -> Result<Vec<i16>, P
 pub trait Featurize {
     /// Mel bins.
     fn n_mels(&self) -> usize;
-    /// The features of `pcm`.
+    /// The features of `pcm`, padded as `mode` says.
     ///
     /// # Errors
     ///
     /// The front end or the device failed.
-    fn features(&self, pcm: &[Vec<i16>]) -> Result<Vec<Vec<f32>>, AsrError>;
+    fn features(&self, pcm: &[Vec<i16>], mode: PadMode) -> Result<Vec<Vec<f32>>, AsrError>;
 
     /// The lane ran dry: a moment to persist what the run learnt (the tune file).
     fn idle(&self) {}
@@ -197,6 +200,9 @@ pub type OnFault = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The decode lane (windows tagged with their job) and the detection lane.
 pub type Lanes<D, L> = (WhisperLane<D, Tag>, WhisperLane<L, ()>);
+
+/// A window featurised on the host: its job, index, PCM and time queued.
+type HostWindow = (Arc<JobPlan>, u32, Vec<i16>, Duration);
 
 /// The decode lane, the detection lane and the jobs in flight.
 pub struct Exec<D: LaneDevice, L: LaneDevice, F: Featurize> {
@@ -259,7 +265,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             queued: Duration::ZERO,
             h2d_bytes: 0,
         };
-        self.push(tag, index, Err(error), None);
+        self.push(tag, index, Err(error), (None, None));
     }
 
     fn push(
@@ -267,7 +273,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         tag: Tag,
         index: u32,
         result: Result<LaneResult, LaneError>,
-        alignment: Option<AlignMatrix>,
+        (alignment, capture): (Option<AlignMatrix>, Option<HeadAttention>),
     ) {
         let last = index == tag.job.last_index();
         let job = tag.job.id;
@@ -279,6 +285,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
                 tag,
                 result,
                 alignment,
+                capture,
             },
             last,
         );
@@ -295,9 +302,13 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             } else if job.cancel.is_cancelled() {
                 self.fail(&job, index, LaneError::Fit("the job was cancelled".into()));
             } else {
+                // A live AlignAtt update is padded as the reference pads it, which the device
+                // front end of the batched pipeline does not do.
                 let device = match &audio {
-                    WindowAudio::Spans(spans) => self.features.device_window(&job, spans),
-                    WindowAudio::Read(_) => None,
+                    WindowAudio::Spans(spans) if job.alignatt.is_none() => {
+                        self.features.device_window(&job, spans)
+                    }
+                    WindowAudio::Spans(_) | WindowAudio::Read(_) => None,
                 };
                 match device {
                     Some((input, uploaded)) => {
@@ -310,12 +321,20 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
                 }
             }
         }
+        let (live, batch): (Vec<_>, Vec<_>) =
+            take.into_iter().partition(|t| t.0.alignatt.is_some());
+        self.featurise(batch, PadMode::FeaturesZero);
+        self.featurise(live, PadMode::AudioZero);
+        self.deliver();
+    }
+
+    /// Featurises the windows of `take` on the host, padded as `mode` says, and admits them.
+    fn featurise(&mut self, mut take: Vec<HostWindow>, mode: PadMode) {
         if take.is_empty() {
-            self.deliver();
             return;
         }
         let pcm: Vec<Vec<i16>> = take.iter_mut().map(|t| std::mem::take(&mut t.2)).collect();
-        match self.features.features(&pcm) {
+        match self.features.features(&pcm, mode) {
             Ok(features) => {
                 for ((job, index, _, queued), (feats, audio)) in
                     take.into_iter().zip(features.into_iter().zip(&pcm))
@@ -331,7 +350,6 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
                 }
             }
         }
-        self.deliver();
     }
 
     #[expect(
@@ -351,10 +369,13 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             input,
             prompt: job.prompt.tokens.clone(),
             search: job.search.clone(),
-            align: Some(AlignRequest {
+            // An AlignAtt update times its words by the attention it captured while decoding; a
+            // batch window replays its best hypothesis for the word alignment.
+            align: job.alignatt.is_none().then(|| AlignRequest {
                 start_sequence: job.prompt.start_sequence.clone(),
                 num_frames: (duration.ceil() * 100.0) as usize,
             }),
+            capture: job.alignatt.is_some(),
             tag: Tag {
                 job: Arc::clone(&job),
                 index,
@@ -366,7 +387,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         self.in_flight.insert((job.id, index), Arc::clone(&job));
         if let Err(rejected) = self.lane.admit(window) {
             let (tag, error) = (rejected.window.tag, rejected.error);
-            self.push(tag, index, Err(error), None);
+            self.push(tag, index, Err(error), (None, None));
         }
     }
 
@@ -401,6 +422,9 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         job: &Arc<JobPlan>,
         d: Delivered<Tag>,
     ) -> Result<WindowResult, AsrError> {
+        if let Some(live) = &job.alignatt {
+            return self.alignatt_result(job, live, d);
+        }
         let decoded = d.result.map_err(|e| AsrError::Backend(e.to_string()))?;
         let alignment = d.alignment.ok_or_else(|| {
             AsrError::Backend("the window came back without its alignment".into())
@@ -452,6 +476,57 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
                 h2d_bytes: d.tag.h2d_bytes,
                 d2h_bytes: features_d2h + alignment.d2h_bytes() as u64,
             },
+            alignatt: None,
+        })
+    }
+
+    /// The result of a live AlignAtt update: the words of the tokens the policy kept, timed by
+    /// the attention the row captured ([`alignatt::result`]).
+    fn alignatt_result(
+        &self,
+        job: &Arc<JobPlan>,
+        live: &AlignAttJob,
+        d: Delivered<Tag>,
+    ) -> Result<WindowResult, AsrError> {
+        let decoded = d.result.map_err(|e| AsrError::Backend(e.to_string()))?;
+        let capture = d.capture.ok_or_else(|| {
+            AsrError::Backend("the update came back without its attention".into())
+        })?;
+        let (_, duration_s) = job
+            .windows
+            .get(d.index as usize)
+            .copied()
+            .unwrap_or_default();
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "at most 30 s of samples"
+        )]
+        let samples = (duration_s * 16_000.0).round() as usize;
+        let update = alignatt::Update {
+            job: live,
+            prompt: &job.prompt.tokens,
+            language: &job.language.code,
+            samples,
+        };
+        let (segments, outcome) = alignatt::result(&self.text, &update, &decoded, &capture)?;
+        let mean_token_confidence = segments
+            .first()
+            .and_then(|s| s.words.first())
+            .map_or(0.0, |w| w.probability);
+        let features_d2h = (self.features.n_mels() * FRAMES * 2) as u64;
+        Ok(WindowResult {
+            index: d.index,
+            segments: finish_segments(segments, job.offset_ms, job.audio_len_s)?,
+            language: Some(job.language.clone()),
+            mean_token_confidence,
+            stats: WindowStats {
+                queue_s: d.tag.queued.as_secs_f64(),
+                compute_s: d.tag.admitted.elapsed().as_secs_f64(),
+                h2d_bytes: d.tag.h2d_bytes,
+                d2h_bytes: features_d2h + capture.d2h_bytes() as u64,
+            },
+            alignatt: Some(outcome),
         })
     }
 
@@ -459,7 +534,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         if let Some(reason) = &self.broken {
             return Err(AsrError::Backend(reason.clone()));
         }
-        let features = self.features.features(pcm)?;
+        let features = self.features.features(pcm, PadMode::FeaturesZero)?;
         let frames: Vec<usize> = pcm
             .iter()
             .map(|p| {
@@ -478,6 +553,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             prompt: ot_whisper::lid::language_prompt(self.text.manifest()),
             search: self.lid_search.clone(),
             align: None,
+            capture: false,
             tag: (),
         };
         self.lid
@@ -633,7 +709,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Continuous<Work, Kind> for Exec
             Ok(advance) => {
                 for done in advance.finished {
                     let index = done.tag.index;
-                    self.push(done.tag, index, done.result, done.alignment);
+                    self.push(done.tag, index, done.result, (done.alignment, done.capture));
                 }
                 self.deliver();
                 let busy = !self.lane.is_idle();

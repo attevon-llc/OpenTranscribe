@@ -57,3 +57,33 @@ impl AlignMatrix {
         })
     }
 }
+
+/// The alignment heads' cross-attention probabilities a decoding row fed, as the lane captured
+/// them while it decoded (a window admitted with [`crate::lane::LaneWindow::capture`]): no
+/// post-processing, every position from the first prompt token on.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct HeadAttention {
+    /// Positions the row fed: the prompt, then each generated token that was fed back.
+    pub positions: usize,
+    /// Alignment heads, in the manifest's order.
+    pub heads: usize,
+    /// Encoder frames of 20 ms (the lane's, the whole 30 s window).
+    pub frames: usize,
+    /// `[positions][heads][frames]`, row-major.
+    pub values: Vec<f32>,
+}
+
+impl HeadAttention {
+    /// The probabilities head `head` gave the frames when position `position` was fed.
+    #[must_use]
+    pub fn row(&self, position: usize, head: usize) -> &[f32] {
+        let at = (position * self.heads + head) * self.frames;
+        &self.values[at..at + self.frames]
+    }
+
+    /// Bytes the capture moves off the device as FP16.
+    #[must_use]
+    pub fn d2h_bytes(&self) -> usize {
+        self.values.len() * 2
+    }
+}

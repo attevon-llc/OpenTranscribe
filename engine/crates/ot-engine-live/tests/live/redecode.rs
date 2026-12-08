@@ -47,6 +47,7 @@ impl FamilyDecoder for Counting {
                         })
                         .collect(),
                     segment_ends: vec![n as f64 * 0.5],
+                    alignatt: None,
                 })
             })
             .collect()
@@ -374,6 +375,7 @@ impl FamilyDecoder for Flaky {
                         conf: 1.0,
                     }],
                     segment_ends: vec![0.4],
+                    alignatt: None,
                 })
             })
             .collect()

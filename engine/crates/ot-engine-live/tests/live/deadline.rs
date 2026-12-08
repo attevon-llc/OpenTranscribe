@@ -83,6 +83,7 @@ fn a_window_the_backend_never_answers_fails_at_its_deadline_and_is_cancelled() {
             samples: &samples,
             prompt: "",
             voiced_s: 1.0,
+            alignatt: None,
         }]);
         let _ = done.send(out);
     });
@@ -157,6 +158,7 @@ fn an_identification_past_its_deadline_fails_the_window_and_is_cancelled() {
             samples: &samples,
             prompt: "",
             voiced_s: 1.0,
+            alignatt: None,
         }]);
         let _ = done.send(out);
     });

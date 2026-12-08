@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::align::AlignMatrix;
+use crate::align::{AlignMatrix, HeadAttention};
 use crate::lane::LaneError;
 use crate::reference::search::WindowResult;
 
@@ -20,6 +20,8 @@ pub struct Delivered<T> {
     pub result: Result<WindowResult, LaneError>,
     /// The best hypothesis's alignment matrix, when the window asked for one.
     pub alignment: Option<AlignMatrix>,
+    /// What the row captured while it decoded, when the window asked for it.
+    pub capture: Option<HeadAttention>,
 }
 
 #[derive(Debug)]
@@ -89,6 +91,7 @@ mod tests {
             tag: (),
             result: Err(LaneError::StepBound(0)),
             alignment: None,
+            capture: None,
         }
     }
 

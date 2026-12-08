@@ -25,6 +25,7 @@ fn hypothesis(texts: &[u8], jitter: &[u8]) -> Decoded {
     Decoded {
         words,
         segment_ends: Vec::new(),
+        alignatt: None,
     }
 }
 

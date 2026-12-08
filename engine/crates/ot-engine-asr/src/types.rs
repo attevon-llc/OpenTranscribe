@@ -120,6 +120,21 @@ pub struct WindowResult {
     pub mean_token_confidence: f32,
     /// Queue, compute and transfer figures.
     pub stats: WindowStats,
+    /// What the AlignAtt policy kept, for a window decoded under it ([`crate::AlignAttRequest`]).
+    pub alignatt: Option<AlignAttOutcome>,
+}
+
+/// What a live update under AlignAtt leaves for the next: the segments of its [`WindowResult`]
+/// hold the words of `tokens`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AlignAttOutcome {
+    /// The new tokens the policy kept, which the next update forces after the earlier ones.
+    pub tokens: Vec<u32>,
+    /// The most attended frame of this update's last step.
+    pub last_attend_frame: i64,
+    /// The context after the retired tokens were added and the front trimmed: the next update's
+    /// [`crate::AlignAttRequest::context`].
+    pub context: String,
 }
 
 /// Segments that went through the one calibration step and passed [`crate::validate_words`].

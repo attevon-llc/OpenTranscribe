@@ -6,10 +6,17 @@
 //! is decoded; a new utterance's window starts `preroll_s` before the speech start (plan B2-7).
 //! At a speech end one last window decodes the audio that arrived since the previous hop, then
 //! the tentative tail is committed as the utterance's last words with `eou`.
+//!
+//! Which words a window commits is the engine's [`Policy`]: LocalAgreement-2 (two answers agree),
+//! or for Whisper AlignAtt (the decoder's attention says what it has heard); both see the same
+//! windows.
 
 use std::collections::VecDeque;
 
-use super::agreement::{AgreementConfig, LocalAgreement};
+use ot_engine_asr::AlignAttRequest;
+
+use super::agreement::{AgreementConfig, LocalAgreement, Update};
+use super::alignatt::{AlignAtt, AlignAttConfig};
 use super::decoder::{Decoded, TimedWord};
 use crate::clock::SessionTime;
 use crate::protocol::{SAMPLE_RATE, ServerEvent, Word};
@@ -30,8 +37,10 @@ pub struct RedecodeConfig {
     pub hop_ms: u32,
     /// Audio before the voice activity's speech start that the window includes, seconds.
     pub preroll_s: f64,
-    /// The commit policy's constants.
+    /// LocalAgreement-2's constants.
     pub agreement: AgreementConfig,
+    /// Which policy commits words.
+    pub policy: Policy,
 }
 
 impl Default for RedecodeConfig {
@@ -40,6 +49,92 @@ impl Default for RedecodeConfig {
             hop_ms: 1_000,
             preroll_s: 0.3,
             agreement: AgreementConfig::default(),
+            policy: Policy::LocalAgreement,
+        }
+    }
+}
+
+/// How a re-decode engine commits words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Policy {
+    /// LocalAgreement-2 ([`super::agreement`]): what two consecutive answers agree on.
+    #[default]
+    LocalAgreement,
+    /// AlignAtt ([`super::alignatt`]): what the decoder's attention says it has heard; Whisper
+    /// only.
+    AlignAtt(AlignAttConfig),
+}
+
+/// One utterance's commit state under the engine's [`Policy`].
+#[derive(Debug)]
+enum Commit {
+    Agreement(LocalAgreement),
+    AlignAtt(AlignAtt),
+}
+
+impl Commit {
+    fn new(cfg: &RedecodeConfig, sep: &'static str) -> Self {
+        match cfg.policy {
+            Policy::LocalAgreement => Self::Agreement(LocalAgreement::new(cfg.agreement, sep)),
+            Policy::AlignAtt(c) => Self::AlignAtt(AlignAtt::new(c)),
+        }
+    }
+
+    fn begin(&mut self, offset_s: f64, start_sample: u64) {
+        match self {
+            Self::Agreement(la) => la.begin(offset_s, start_sample),
+            Self::AlignAtt(aa) => aa.begin(offset_s, start_sample),
+        }
+    }
+
+    fn start_sample(&self) -> u64 {
+        match self {
+            Self::Agreement(la) => la.start_sample(),
+            Self::AlignAtt(aa) => aa.start_sample(),
+        }
+    }
+
+    /// The prompt and the AlignAtt state of a window up to `end_sample`. AlignAtt may trim the
+    /// buffer here: read [`Self::start_sample`] after it.
+    fn prepare(&mut self, end_sample: u64, endpoint: bool) -> (String, Option<AlignAttRequest>) {
+        match self {
+            Self::Agreement(la) => (la.prompt(), None),
+            Self::AlignAtt(aa) => (String::new(), Some(aa.request(end_sample, endpoint))),
+        }
+    }
+
+    fn update(&mut self, decoded: &Decoded, end_sample: u64) -> Update {
+        match self {
+            Self::Agreement(la) => la.update(decoded, end_sample),
+            Self::AlignAtt(aa) => aa.update(decoded, end_sample),
+        }
+    }
+
+    /// Whether an ended utterance is decoded once more even with no new audio: AlignAtt holds
+    /// back the words near the end of the audio until the last update
+    /// (`SimulWhisperOnline.finish`); LocalAgreement-2's tail is already in hand.
+    fn decodes_at_end(&self) -> bool {
+        matches!(self, Self::AlignAtt(_))
+    }
+
+    /// The window up to `end_sample` had no answer.
+    fn missed(&mut self, end_sample: u64) {
+        if let Self::AlignAtt(aa) = self {
+            aa.missed(end_sample);
+        }
+    }
+
+    fn tentative(&self) -> &[TimedWord] {
+        match self {
+            Self::Agreement(la) => la.tentative(),
+            Self::AlignAtt(_) => &[],
+        }
+    }
+
+    fn finish(&mut self, end_sample: u64) -> Vec<TimedWord> {
+        match self {
+            Self::Agreement(la) => la.finish(end_sample),
+            Self::AlignAtt(_) => Vec::new(),
         }
     }
 }
@@ -59,6 +154,8 @@ pub struct Window {
     pub endpoint: bool,
     /// Seconds of the window since the voice activity's speech start.
     pub voiced_s: f64,
+    /// The AlignAtt state the window decodes with, under [`Policy::AlignAtt`].
+    pub alignatt: Option<AlignAttRequest>,
 }
 
 /// What a poll or an answer produced.
@@ -75,7 +172,7 @@ struct Utterance {
     id: u64,
     /// The raw voice activity start, before the pre-roll.
     speech_start: u64,
-    la: LocalAgreement,
+    la: Commit,
     rev: u64,
     sent_words: u64,
     partial_shown: bool,
@@ -152,19 +249,23 @@ impl SessionCore {
                 words.extend(u.la.finish(window.end_sample));
                 Self::final_event(&mut u, words, true, &mut events);
             }
-        } else if let Some(d) = answer {
+        } else {
             let is_current = self.current.as_ref().is_some_and(|u| u.id == window.utt);
             let found = self
                 .current
                 .iter_mut()
                 .chain(self.closing.iter_mut())
                 .find(|u| u.id == window.utt);
-            if let Some(u) = found {
-                let committed = u.la.update(d, window.end_sample).committed;
-                Self::final_event(u, committed, false, &mut events);
-                if is_current {
-                    Self::partial_event(u, window.end_sample, &mut events);
+            match (found, answer) {
+                (Some(u), Some(d)) => {
+                    let committed = u.la.update(d, window.end_sample).committed;
+                    Self::final_event(u, committed, false, &mut events);
+                    if is_current {
+                        Self::partial_event(u, window.end_sample, &mut events);
+                    }
                 }
+                (Some(u), None) => u.la.missed(window.end_sample),
+                (None, _) => {}
             }
         }
         let mut step = self.dispatch(SessionTime(window.end_sample));
@@ -178,7 +279,7 @@ impl SessionCore {
     fn begin(&mut self, at: SessionTime) {
         let preroll = SessionTime::from_seconds(self.cfg.preroll_s).0;
         let start = at.0.saturating_sub(preroll);
-        let mut la = LocalAgreement::new(self.cfg.agreement, self.sep);
+        let mut la = Commit::new(&self.cfg, self.sep);
         la.begin(SessionTime(start).seconds(), start);
         self.next_utt += 1;
         self.current = Some(Utterance {
@@ -205,19 +306,23 @@ impl SessionCore {
         if self.in_flight {
             return step;
         }
-        // An ended utterance with no new audio since its last window needs no decode: its tail
-        // is the answer already in hand.
-        while let Some(front) = self.closing.front() {
+        // An ended utterance with no new audio since its last window needs no decode under
+        // LocalAgreement-2: its tail is the answer already in hand.
+        while let Some(front) = self.closing.front_mut() {
             let end = front.end_sample.unwrap_or(front.next_start);
-            if end > front.next_start {
+            let last_decode = front.la.decodes_at_end() && end > front.la.start_sample();
+            if end > front.next_start || last_decode {
                 self.in_flight = true;
+                let (prompt, alignatt) = front.la.prepare(end, true);
+                let start = front.la.start_sample();
                 step.window = Some(Window {
                     utt: front.id,
-                    start_sample: front.la.start_sample(),
+                    start_sample: start,
                     end_sample: end,
-                    prompt: front.la.prompt(),
+                    prompt,
                     endpoint: true,
-                    voiced_s: voiced_s(front.speech_start, front.la.start_sample(), end),
+                    voiced_s: voiced_s(front.speech_start, start, end),
+                    alignatt,
                 });
                 return step;
             }
@@ -235,13 +340,16 @@ impl SessionCore {
         {
             u.next_start = now.0;
             self.in_flight = true;
+            let (prompt, alignatt) = u.la.prepare(now.0, false);
+            let start = u.la.start_sample();
             step.window = Some(Window {
                 utt: u.id,
-                start_sample: u.la.start_sample(),
+                start_sample: start,
                 end_sample: now.0,
-                prompt: u.la.prompt(),
+                prompt,
                 endpoint: false,
-                voiced_s: voiced_s(u.speech_start, u.la.start_sample(), now.0),
+                voiced_s: voiced_s(u.speech_start, start, now.0),
+                alignatt,
             });
         }
         step
@@ -337,6 +445,7 @@ mod tests {
                 })
                 .collect(),
             segment_ends: ends.to_vec(),
+            alignatt: None,
         }
     }
 
@@ -526,5 +635,92 @@ mod tests {
         assert_eq!(texts(&step.events), ["final:one:eou"]);
         let next = c.poll(SpeechPoll::default(), SessionTime(3 * S + 1)).window;
         assert_eq!(next.map(|w| w.utt), Some(2), "the new utterance was begun");
+    }
+
+    fn aligned() -> SessionCore {
+        let cfg = RedecodeConfig {
+            policy: Policy::AlignAtt(AlignAttConfig::default()),
+            ..RedecodeConfig::default()
+        };
+        SessionCore::new(cfg, "")
+    }
+
+    fn kept(tokens: &[u32], words: &[(&str, f64, f64)]) -> Decoded {
+        Decoded {
+            alignatt: Some(ot_engine_asr::AlignAttOutcome {
+                tokens: tokens.to_vec(),
+                last_attend_frame: 30,
+                context: String::new(),
+            }),
+            ..hyp(words, &[])
+        }
+    }
+
+    #[test]
+    fn alignatt_commits_each_answer_at_once_and_forces_it_in_the_next_window() {
+        let mut c = aligned();
+        let w1 = c.poll(started(0), SessionTime(S)).window.expect("window");
+        let state = w1.alignatt.as_ref().expect("AlignAtt state");
+        assert!(state.forced.is_empty() && !state.is_last);
+        assert!(w1.prompt.is_empty(), "no text prompt");
+        let step = c.apply(&w1, Some(&kept(&[7, 8], &[(" one", 0.0, 0.4)])));
+        assert_eq!(
+            texts(&step.events),
+            ["final:one"],
+            "no partial, no second answer"
+        );
+        let w2 = c
+            .poll(SpeechPoll::default(), SessionTime(2 * S))
+            .window
+            .expect("window");
+        let state = w2.alignatt.as_ref().expect("AlignAtt state");
+        assert_eq!(state.forced, [7, 8]);
+        assert_eq!(state.last_attend_frame, 30);
+        assert_eq!(
+            w2.start_sample, w1.start_sample,
+            "the buffer is not trimmed"
+        );
+    }
+
+    #[test]
+    fn an_alignatt_utterance_is_decoded_once_more_at_its_end_even_with_no_new_audio() {
+        let mut c = aligned();
+        let w1 = c.poll(started(0), SessionTime(S)).window.expect("window");
+        c.apply(&w1, Some(&kept(&[7], &[(" one", 0.0, 0.4)])));
+        let end = SpeechPoll {
+            started_at: None,
+            ended_at: Some(SessionTime(S)),
+        };
+        let last = c
+            .poll(end, SessionTime(S + 4_000))
+            .window
+            .expect("last window");
+        assert!(last.endpoint);
+        let state = last.alignatt.as_ref().expect("AlignAtt state");
+        assert!(
+            state.is_last,
+            "the held-back tail is decoded with the last threshold"
+        );
+        assert_eq!(state.forced, [7]);
+        let step = c.apply(&last, Some(&kept(&[9], &[(" two", 0.6, 0.9)])));
+        assert_eq!(texts(&step.events), ["final:two:eou"]);
+        assert!(c.is_idle());
+    }
+
+    #[test]
+    fn a_failed_alignatt_window_leaves_the_forced_tokens_as_they_were() {
+        let mut c = aligned();
+        let w1 = c.poll(started(0), SessionTime(S)).window.expect("window");
+        c.apply(&w1, Some(&kept(&[7], &[(" one", 0.0, 0.4)])));
+        let w2 = c
+            .poll(SpeechPoll::default(), SessionTime(2 * S))
+            .window
+            .expect("window");
+        assert!(c.apply(&w2, None).events.is_empty());
+        let w3 = c
+            .poll(SpeechPoll::default(), SessionTime(3 * S))
+            .window
+            .expect("window");
+        assert_eq!(w3.alignatt.as_ref().expect("state").forced, [7]);
     }
 }

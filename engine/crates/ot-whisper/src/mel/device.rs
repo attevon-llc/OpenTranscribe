@@ -292,6 +292,22 @@ pub fn host_features(
     mel: &DeviceMel,
     windows: &[Vec<i16>],
 ) -> Result<Vec<Vec<f32>>, MelError> {
+    host_features_padded(runtime, mel, windows, PadMode::FeaturesZero)
+}
+
+/// [`host_features`] with the padding `mode` asks for: the batched pipeline's, or the audio
+/// zero-padded to 30 s as `openai/whisper` pads it (what a live AlignAtt update decodes, as the
+/// reference does).
+///
+/// # Errors
+///
+/// As [`host_features`].
+pub fn host_features_padded(
+    runtime: &WhisperRuntime,
+    mel: &DeviceMel,
+    windows: &[Vec<i16>],
+    mode: PadMode,
+) -> Result<Vec<Vec<f32>>, MelError> {
     let stream = runtime.stream();
     let per_window = mel.n_mels() * FRAMES;
     let mut out = Vec::with_capacity(windows.len());
@@ -320,7 +336,7 @@ pub fn host_features(
         let batch = MelBatch {
             pcm: &input,
             windows: &placed,
-            mode: PadMode::FeaturesZero,
+            mode,
         };
         mel.run(runtime, batch, &mut scratch, &mut features.as_view_mut())?;
         let bits = stream.clone_dtoh(&features)?;

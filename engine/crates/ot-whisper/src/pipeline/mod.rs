@@ -83,6 +83,7 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
                 prompt: jw.window.prompt,
                 search: jw.window.search,
                 align: jw.window.align,
+                capture: false,
                 tag: Origin {
                     job: jw.job,
                     index: jw.index,
@@ -105,6 +106,7 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
                         tag,
                         result,
                         alignment: None,
+                        capture: None,
                     },
                     last,
                 );
@@ -124,6 +126,7 @@ impl<D: LaneDevice, S: AdmissionSource<T>, T> Transcriber<D, S, T> {
                     tag,
                     result: done.result,
                     alignment: done.alignment,
+                    capture: done.capture,
                 },
                 last,
             );

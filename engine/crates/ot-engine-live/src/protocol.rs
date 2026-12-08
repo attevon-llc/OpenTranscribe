@@ -168,6 +168,8 @@ pub enum CommitPolicy {
     Streaming,
     /// Re-decode with LocalAgreement-2.
     LocalAgreement2,
+    /// Whisper, committing by AlignAtt (where the decoder's attention says it has heard).
+    AlignAtt,
     /// No ASR (diarization only).
     None,
 }

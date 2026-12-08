@@ -130,6 +130,7 @@ fn a_whisper_lane_reports_its_encodes_and_decode_rounds_as_engine_model_metrics(
             prompt: prompt.clone(),
             search: search.clone(),
             align: None,
+            capture: false,
             tag,
         };
         lane.admit(window).map_err(|r| r.error)?;

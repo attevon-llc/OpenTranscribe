@@ -73,6 +73,11 @@ required-features = ["native-kernels"]
 name = "native_concurrency_gpu"
 required-features = ["native-kernels"]
 
+# The real-card leg of AlignAtt parity with ufal/SimulStreaming (P8): the embedded CUDA kernels.
+[[test]]
+name = "native_alignatt_gpu"
+required-features = ["native-kernels"]
+
 # Backend features (Wave 2 plan section 2.2), all off by default; the server forwards them.
 [features]
 # Everything of the Parakeet path except scriptrs: the slice rotation, the runner and the

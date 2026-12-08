@@ -50,6 +50,7 @@ A golden proves the port equals the reference code. These compare with something
 | sherpa rules (P3) | The header's own prose ("rule1 times out after 2.4 seconds ...") must agree with the initialiser the defaults are read from; `gen_endpoint_rules.py` fails otherwise. The published documentation page for the endpoint options was not located in this pass. Endpoint decisions on a labelled clip (turn ends of the Karpathy hand-labelled set or AMI) need the recogniser and are measured in the L4-B2a wave run (T5). | partly; the clip run is pending |
 | diart clustering (P4) | The published hyper-parameters for AMI (README at the pin: tau 0.507, rho 0.006, delta 1.057) are one golden case. The published DER on AMI (arXiv:2109.06483, Table 1) against our port on the same small AMI set needs the segmentation and embedding models and audio: it is the L4-C1 wave run (T8, threshold sweep on AMI dev), not a lane run. | pending |
 | LocalAgreement-2 (P1) | The paper's streaming-latency and word-error results (arXiv:2307.14743) need a recogniser; measured by T5/T6. | pending |
+| AlignAtt (P8) | The golden itself needs a model and a card: `gen_alignatt.py` runs SimulStreaming's own command line (`--comp_unaware`, greedy, `--frame_threshold 25`) on the first 30 s of a licence-cleared recording with the openai-whisper turbo checkpoint, and `ot-engine-asr/tests/native_alignatt_gpu.rs` compares the tokens emitted per chunk. The policy's reduction is also checked against a direct two-pass reading of the reference's tensor code (`ot-whisper/src/alignatt/tests.rs`). | pending (wave run on the test card) |
 | voiceprint (P7) | The batch matcher's real OpenSearch kNN on the same profiles (a stack run). | pending |
 
 <!-- manifest:begin -->
@@ -135,6 +136,40 @@ Golden `engine/crates/ot-engine-live/tests/fixtures/diart/clustering_many.json`
 - versions {"python": "3.12", "numpy": "2.4.6", "scipy": "1.18.1", "torch": "2.11.0", "pyannote.core": "6.1.0"}; seeds {"base": 20261406}
 - inputs [{"path": "scripts/live_goldens/gen_diart.py", "sha256": "27a829f48d1c65c8c4bb31b93f0f176ceffdfe568e7157156b03b1d51c6d9695"}]
 - command `CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/live_goldens/gen_diart_many.py`
+
+### simulstreaming
+
+`ufal/SimulStreaming` at `077ea37d5ab4ff98bc567e4507f140dc4e5d5ad6` (MIT)
+
+- `simulstreaming/whisper/simul_whisper/__init__.py`: `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+- `simulstreaming/whisper/simul_whisper/beam.py`: `0a66746cf5ce0a87cc41db04c683cc3b46dc163ecac476814b8cbbf58c0e64d4`
+- `simulstreaming/whisper/simul_whisper/config.py`: `1d2adb35a157fb0170a575d5c80b53eacfd03720faa101b952d2c94187329698`
+- `simulstreaming/whisper/simul_whisper/eow_detection.py`: `8ed19809cad2deac85ccffcf755ad9e2149bb688b8c69b5736a57f9bd2e672da`
+- `simulstreaming/whisper/simul_whisper/generation_progress.py`: `5645d5230ac0ae847108f181cd805279f0df2814268a5a9c89eff2e12819dee9`
+- `simulstreaming/whisper/simul_whisper/simul_whisper.py`: `4ef961ebfedfc2efd9d7d075f274bf51acf7ad52b7969a436221ef185f47aea5`
+- `simulstreaming/whisper/simul_whisper/whisper/__init__.py`: `5d29eac539af801a1f925b960b806ecae1ce0cb3f26f968d74d40c957f100443`
+- `simulstreaming/whisper/simul_whisper/whisper/assets/gpt2.tiktoken`: `306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930`
+- `simulstreaming/whisper/simul_whisper/whisper/assets/mel_filters.npz`: `7450ae70723a5ef9d341e3cee628c7cb0177f36ce42c44b7ed2bf3325f0f6d4c`
+- `simulstreaming/whisper/simul_whisper/whisper/assets/multilingual.tiktoken`: `b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126`
+- `simulstreaming/whisper/simul_whisper/whisper/audio.py`: `36ed287b2de3eaf40207cd2a44a8d45d57ea5c212a39df07401d4fcb4d5a5a1a`
+- `simulstreaming/whisper/simul_whisper/whisper/decoding.py`: `ed64fabe1d58ef81d1d34ff78452f9039502ecb516feab0127ef2d79a1767393`
+- `simulstreaming/whisper/simul_whisper/whisper/model.py`: `1b7bb7a31b9f0424574a6ea8e6d2bf0b89ff82af27c0348597667d5481cdf81d`
+- `simulstreaming/whisper/simul_whisper/whisper/normalizers/__init__.py`: `f18fcdce4caee7f2e80e4c01ab0457d3a080a872a29489542c6d23c4b0bba572`
+- `simulstreaming/whisper/simul_whisper/whisper/normalizers/basic.py`: `ad567b3a0e1d03ccc0c35fc746fd6830c35290fe4ed7674eb61ce157ba3d380d`
+- `simulstreaming/whisper/simul_whisper/whisper/normalizers/english.py`: `2898e4672aeefc9f44cb4de38c115cdf286f5b35ae321433467a7674ce8841d0`
+- `simulstreaming/whisper/simul_whisper/whisper/timing.py`: `58bb71dbbfc9b0693ecb4a76606ace682cc9ce641956ca8c32cdd452f56c26d7`
+- `simulstreaming/whisper/simul_whisper/whisper/tokenizer.py`: `3b48e361a7e95b4ec0356ca6d72bba635778aa10269153136ee7bc34cae30b85`
+- `simulstreaming/whisper/simul_whisper/whisper/trans_nopad.py`: `4476ed967e61e036457b76c7e1eaa8f418ca1250b2d95874143bc633ea266bc8`
+- `simulstreaming/whisper/simul_whisper/whisper/transcribe.py`: `c2f81fadc59e325ab28faadec3fd6a7a30bd9aee21cbeb619dd9d22aeebdd839`
+- `simulstreaming/whisper/simul_whisper/whisper/triton_ops.py`: `26c5082f029bbd2b7ae77ecf5a3f7f196f220e5850e2c9d0ec42961caf0dde4c`
+- `simulstreaming/whisper/simul_whisper/whisper/utils.py`: `385afc0c9ce548580fc8f70d2c6777f41108148b58200ce5c00fdc7562041494`
+- `simulstreaming/whisper/simul_whisper/whisper/version.py`: `131e66535cc32e2772affab54a573728673532c08e8440c08ab9bbbb202ea1e3`
+- `simulstreaming/whisper/token_buffer.py`: `db43a7b657933efc897d5efd818ab72178388ba8e4e2fb86ad11e68464b35475`
+- `simulstreaming/whisper/whisper_streaming/base.py`: `b501be3e0742acde12241b10a2e975618a56d31fef75b1c445272a45662bd634`
+- `simulstreaming/whisper/whisper_streaming/silero_vad_iterator.py`: `553fd321c94f331cb7aed2d601776b6ee854e137b8ab305624c6abeed25f62be`
+- `simulstreaming/whisper/whisper_streaming/vac_online_processor.py`: `134da8788326c4b9abd163dc93f2ef3e936ff09ca9ef7847d372a32345694410`
+- `simulstreaming/whisper/whisper_streaming/whisper_online_main.py`: `1603996696f158b0f7ded9972e18f5158a357d2ae41e69c111002ec3b5d280a1`
+- `simulstreaming_whisper.py`: `f934421229d61ff998c4aef73f8c3af997d18c1fe6557c7ad7a8fd1757abb2cf`
 
 ### voiceprint.json (no third-party reference)
 

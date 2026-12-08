@@ -12,17 +12,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ot_engine_asr::{AsrBackend, Family, LanguageIdentifier};
-use ot_engine_config::{EngineConfig, LiveCompare, LiveConfig};
+use ot_engine_config::{EngineConfig, LiveCommitPolicy, LiveCompare, LiveConfig};
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{Admission, AudioSeconds, Class, FairnessKey, JobCtx, JobId, JobSpec};
 use ot_engine_live::asr::agreement::{AgreementConfig, Compare};
+use ot_engine_live::asr::alignatt::AlignAttConfig;
 use ot_engine_live::asr::backend_windows::JobSource;
 use ot_engine_live::asr::decoder::FamilyDecoder;
 use ot_engine_live::asr::parakeet::ParakeetDecoder;
 use ot_engine_live::asr::redecode::{RedecodeEngine, SpeechFactory};
 use ot_engine_live::asr::speech::EndpointSpeech;
 use ot_engine_live::asr::whisper::{LanguageLock, WhisperDecoder};
-use ot_engine_live::asr::window::RedecodeConfig;
+use ot_engine_live::asr::window::{Policy, RedecodeConfig};
 use ot_engine_live::asr::{LanguageCover, LiveAsr};
 use ot_engine_live::error::LiveError;
 use ot_engine_vad::endpoint::{EndpointConfig, VadIterParams};
@@ -214,7 +215,7 @@ fn start(
     };
     RedecodeEngine::start(
         decoder,
-        redecode_config(live),
+        redecode_config(live, family),
         cover,
         speech_factory(live, source),
     )
@@ -248,9 +249,18 @@ fn job_source(admission: &Admission, deadline: Duration) -> JobSource {
     })
 }
 
-fn redecode_config(live: &LiveConfig) -> RedecodeConfig {
+/// The re-decode loop of `family`: Whisper commits by the policy `[live.redecode.whisper]` names,
+/// Parakeet by LocalAgreement-2 (AlignAtt reads Whisper's cross-attention).
+fn redecode_config(live: &LiveConfig, family: Family) -> RedecodeConfig {
     let r = &live.redecode;
+    let policy = match (family, r.whisper.commit_policy) {
+        (Family::Whisper, LiveCommitPolicy::AlignAtt) => Policy::AlignAtt(AlignAttConfig {
+            frame_threshold: r.whisper.frame_threshold,
+        }),
+        _ => Policy::LocalAgreement,
+    };
     RedecodeConfig {
+        policy,
         hop_ms: r.hop_ms,
         preroll_s: r.preroll_s,
         agreement: AgreementConfig {
@@ -443,6 +453,42 @@ mod tests {
         assert_eq!(engines[0].kind(), LiveEngineKind::Whisper);
         assert!(engines[0].serves("auto") && engines[0].serves("ja"));
         assert!(super::engines(&config(0), deps).is_empty());
+    }
+
+    #[test]
+    fn live_whisper_commits_by_the_policy_the_configuration_names() {
+        use ot_engine_live::protocol::CommitPolicy;
+        let (admission, _readiness) = admission();
+        let sources = [source(2)];
+        let metrics = EngineMetrics::default();
+        let deps = LiveAsrDeps {
+            admission: &admission,
+            sources: &sources,
+            metrics: &metrics,
+            registry: None,
+            tick_latency: None,
+        };
+        let shipped = engines(&config(1), deps);
+        assert_eq!(
+            shipped[0].info().commit_policy,
+            CommitPolicy::LocalAgreement2,
+            "LocalAgreement-2 until T6 asks otherwise"
+        );
+        let mut cfg = config(1);
+        cfg.live.redecode.whisper.commit_policy = LiveCommitPolicy::AlignAtt;
+        assert_eq!(
+            engines(&cfg, deps)[0].info().commit_policy,
+            CommitPolicy::AlignAtt
+        );
+        let parakeet = redecode_config(&cfg.live, Family::Parakeet);
+        assert_eq!(parakeet.policy, Policy::LocalAgreement);
+        let whisper = redecode_config(&cfg.live, Family::Whisper);
+        assert_eq!(
+            whisper.policy,
+            Policy::AlignAtt(AlignAttConfig {
+                frame_threshold: 25
+            })
+        );
     }
 
     #[test]

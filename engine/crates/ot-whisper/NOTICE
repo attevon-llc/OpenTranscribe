@@ -8,12 +8,15 @@ faster-whisper 1.2.1 (https://github.com/SYSTRAN/faster-whisper, tag v1.2.1, 658
   faster_whisper/transcribe.py
 openai/whisper v20250625 (https://github.com/openai/whisper, 31243bad)
   whisper/decoding.py, whisper/utils.py (cited for comparison)
+SimulStreaming (https://github.com/ufal/SimulStreaming, 077ea37d5ab4)
+  simulstreaming/whisper/simul_whisper/simul_whisper.py (the AlignAtt policy, src/alignatt.rs)
 
 MIT License
 
 Copyright (c) 2019 The OpenNMT Authors (CTranslate2)
 Copyright (c) 2023 SYSTRAN (faster-whisper)
 Copyright (c) 2022 OpenAI (whisper)
+Copyright (c) 2025 Charles University (SimulStreaming)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

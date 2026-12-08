@@ -51,3 +51,11 @@ backend/tests/e2e/ldap_fixture_users.py:hashicorp-tf-password:36
 # carries a password field; no secret value is present on these lines.
 backend/app/api/endpoints/users_admin_edit.py:hashicorp-tf-password:180
 backend/app/api/endpoints/users_self_service.py:hashicorp-tf-password:189
+
+# False positive (generic-api-key): the sha256 pins of published reference files whose names
+# contain "token" (the Whisper tokenizer and its tiktoken vocabularies); a file hash, not a
+# credential (scripts/live_goldens/refs.toml, ref.simulstreaming).
+scripts/live_goldens/refs.toml:generic-api-key:71
+scripts/live_goldens/refs.toml:generic-api-key:73
+scripts/live_goldens/refs.toml:generic-api-key:81
+scripts/live_goldens/refs.toml:generic-api-key:87

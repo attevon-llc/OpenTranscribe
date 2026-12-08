@@ -829,6 +829,10 @@ fn the_live_redecode_and_endpoint_constants_are_checked() {
             "live.redecode.language_lock_voiced_s",
         ),
         (
+            "[live]\nmax_streams = 1\n[live.redecode.whisper]\nframe_threshold = 0\n",
+            "live.redecode.whisper.frame_threshold",
+        ),
+        (
             "[live]\nmax_streams = 1\n[live.endpoint]\nthreshold = 0.3\n",
             "live.endpoint.neg_threshold",
         ),

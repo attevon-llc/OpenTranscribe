@@ -9,6 +9,7 @@ pub mod align_span;
 pub mod asr;
 pub mod card_rules;
 pub mod catalog;
+pub mod class_provenance;
 pub mod cpu;
 pub mod decode_settings;
 pub mod diar;

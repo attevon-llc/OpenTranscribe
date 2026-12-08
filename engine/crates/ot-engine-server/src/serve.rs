@@ -153,6 +153,7 @@ pub async fn bind(
     register(&ctx, &mut components).map_err(ServeError::Register)?;
     crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;
     crate::live_capacity::announce(&settings.config, &mut components.health);
+    crate::class_provenance::announce(&settings.config, &mut components.health);
     let live = mount_live(&settings, &metrics, &secret, &admission, &mut components);
     let Components {
         job_pipeline,

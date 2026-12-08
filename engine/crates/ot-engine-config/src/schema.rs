@@ -2,6 +2,8 @@
 //! misspelt key fails at start instead of being ignored. There are no serde defaults: a missing
 //! key is an error, and `config/defaults.toml` is the one place that documents every field.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::resolvable::Resolvable;
@@ -332,6 +334,33 @@ pub struct GpuConfig {
     /// a VRAM-budget class (`vram-4g`) or the light Whisper model the engine serves in its
     /// Whisper slot (`light-small`, ...). Empty for none.
     pub classes: Vec<String>,
+    /// Where the values a class set come from, by key path
+    /// (`models.whisper-large-v3-turbo.native.lane.groups`): a class lists the keys whose value is
+    /// a derivation nobody measured as `provisional`. `/healthz` reports them and the engine logs
+    /// one WARN naming them at start. A class or operator file that replaces a key with a
+    /// measurement sets it `measured`, with the date and command beside it. Empty for none.
+    pub class_sources: BTreeMap<String, ValueSource>,
+}
+
+/// Where a configured number comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ValueSource {
+    /// Measured on this card, by a command and a row kept beside the value.
+    Measured,
+    /// A derivation nobody measured.
+    Provisional,
+}
+
+impl ValueSource {
+    /// The name `/healthz` and the configuration use.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Measured => "measured",
+            Self::Provisional => "provisional",
+        }
+    }
 }
 
 /// Which kernel artifact crate serves the card.

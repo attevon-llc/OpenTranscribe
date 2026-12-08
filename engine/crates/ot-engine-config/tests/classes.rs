@@ -9,7 +9,7 @@
 use std::io::Write;
 
 use ot_engine_config::{
-    GpuFacts, LoadInputs, Loaded, MapEnv, check_file, class_text, known_classes, load,
+    GpuFacts, LoadInputs, Loaded, MapEnv, ValueSource, check_file, class_text, known_classes, load,
 };
 use tempfile::NamedTempFile;
 
@@ -196,6 +196,13 @@ fn a_process_that_serves_no_diarization_does_not_commit_the_diarization_lease() 
     );
 }
 
+/// The values of a class that name what it serves; every other value is a number somebody
+/// measured or derived.
+const IDENTITY_KEYS: [&str; 2] = [
+    "models.whisper-large-v3-turbo.native.model",
+    "models.whisper-large-v3-turbo.native.dir",
+];
+
 /// The model each light class serves: its engine id in the model descriptors.
 fn served_model(class: &str) -> String {
     match class.strip_prefix("light-").unwrap() {
@@ -226,40 +233,90 @@ fn a_light_class_serves_the_model_it_is_named_for_and_the_default_serves_turbo()
 }
 
 /// Every key of a class says where its value comes from, as a profile's keys do: measured, with the
-/// row, the date and the command, or provisional, with its derivation. A class that says nothing
-/// would be read as measured.
+/// row, the date and the command, or provisional, listed in `[gpu.class_sources]` with its
+/// derivation written beside it. A class that says nothing would be read as measured.
 #[test]
 fn every_class_value_says_whether_it_was_measured_or_is_provisional() {
     for name in known_classes() {
+        let text = class_text(name).unwrap();
+        let sources: toml::Table = text.parse().unwrap();
+        let typed = |path: &str| {
+            sources
+                .get("gpu")
+                .and_then(|g| g.get("class_sources"))
+                .and_then(|t| t.get(path))
+                .and_then(toml::Value::as_str)
+                == Some("provisional")
+        };
+        let mut table = String::new();
         let mut comment = String::new();
-        for line in class_text(name).unwrap().lines() {
+        for line in text.lines() {
             let t = line.trim();
             if t.starts_with('#') {
                 comment.push_str(t);
                 comment.push('\n');
                 continue;
             }
-            if t.is_empty() || t.starts_with('[') {
+            if t.is_empty() {
                 comment.clear();
+                continue;
+            }
+            if let Some(header) = t.strip_prefix('[') {
+                table = header.trim_end_matches(']').to_owned();
+                comment.clear();
+                continue;
+            }
+            if table == "gpu.class_sources" {
                 continue;
             }
             let key = t.split('=').next().unwrap().trim();
-            if matches!(key, "model" | "dir") {
-                // What the class serves, not a number to measure.
-                comment.clear();
-                continue;
-            }
-            let provisional = comment.contains("PROVISIONAL") && comment.contains("derived");
+            let path = format!("{table}.{key}");
+            let provisional = typed(&path) && comment.contains("derived");
             let measured = comment.contains("GPUM")
                 && comment.contains("2026-")
                 && comment.contains("measured by");
             assert!(
-                provisional || measured,
-                "{name}: `{key}` is neither measured nor provisional:\n{comment}"
+                provisional || measured || IDENTITY_KEYS.contains(&path.as_str()),
+                "{name}: `{path}` is neither measured nor listed provisional in gpu.class_sources:\n{comment}"
             );
             comment.clear();
         }
     }
+}
+
+#[test]
+fn a_loaded_light_class_reports_its_derived_values_as_provisional() {
+    let l = loaded("rtx3080ti-12g", &["light-tiny"], None).unwrap();
+    let keys: Vec<&str> = l
+        .config
+        .gpu
+        .class_sources
+        .iter()
+        .filter(|(_, s)| **s == ValueSource::Provisional)
+        .map(|(k, _)| k.as_str())
+        .collect();
+    assert_eq!(keys.len(), 7, "{keys:?}");
+    assert!(keys.contains(&"models.whisper-large-v3-turbo.native.lane.groups"));
+    assert!(keys.contains(&"models.whisper-large-v3-turbo.vram.workspace_mb"));
+    let budget: toml::Table = class_text("vram-4g").unwrap().parse().unwrap();
+    assert!(
+        budget["gpu"].get("class_sources").is_none(),
+        "a class whose numbers were measured lists nothing"
+    );
+    let plain = loaded("rtx3080ti-12g", &[], None).unwrap();
+    assert!(plain.config.gpu.class_sources.is_empty());
+}
+
+#[test]
+fn a_class_source_must_name_a_key_the_configuration_has() {
+    let err = loaded(
+        "rtx3080ti-12g",
+        &[],
+        Some("[gpu.class_sources]\n\"models.whisper-large-v3-turbo.vram.workspace_mbb\" = \"provisional\"\n"),
+    )
+    .unwrap_err();
+    assert!(err.contains("gpu.class_sources"), "{err}");
+    assert!(err.contains("workspace_mbb"), "{err}");
 }
 
 #[test]

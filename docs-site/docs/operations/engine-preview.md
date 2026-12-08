@@ -129,7 +129,9 @@ are optional downloads: `OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/
 `/healthz`, the `model` metrics label and the card's registry; the Whisper slot's table stays
 `models.whisper-large-v3-turbo` whatever it serves, and `native.model` names the model, so existing
 operator files keep working. The export under `native.dir` must be that model's: a directory of
-another model is refused at load.
+another model is refused at load. The numbers a class sets are derived, not measured: `/healthz`
+lists them under `classes.provisional` and the engine logs one WARN at start that names them
+(`gpu.class_sources`).
 
 The in-network MinIO is a private address, which the engine's URL fence refuses unless the
 deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows

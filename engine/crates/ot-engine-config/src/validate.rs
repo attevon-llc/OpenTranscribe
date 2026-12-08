@@ -106,6 +106,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     k.at_least_one("pipeline.edges.decode_diar", e.decode_diar.into());
     k.at_least_one("pipeline.edges.diar_post", e.diar_post.into());
     decode(k, &c.decode);
+    class_sources(k, c);
     k.at_least_one("scratch.spool_max_bytes", c.scratch.spool_max_bytes);
     writable_outside_scratch_root(k, c);
     let s = &c.server;
@@ -607,6 +608,27 @@ fn registry(k: &mut Checker<'_>, c: &EngineConfig) {
             );
         } else if r.load_order[..i].contains(id) {
             k.fail("registry.load_order", id, "is listed twice");
+        }
+    }
+}
+
+/// `gpu.class_sources` names keys the configuration has, so a misspelt key cannot hide a value that
+/// is still provisional.
+fn class_sources(k: &mut Checker<'_>, c: &EngineConfig) {
+    let Ok(root) = toml::Value::try_from(c) else {
+        return;
+    };
+    for key in c.gpu.class_sources.keys() {
+        let found = key
+            .split('.')
+            .try_fold(&root, |node, part| node.as_table()?.get(part))
+            .is_some_and(|v| !v.is_table());
+        if !found {
+            k.fail(
+                "gpu.class_sources",
+                key,
+                "is not a key of the configuration with a value",
+            );
         }
     }
 }

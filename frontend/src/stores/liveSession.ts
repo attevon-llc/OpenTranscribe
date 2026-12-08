@@ -194,8 +194,7 @@ const FRAME_HANDLERS: FrameHandlers = {
         })
       : state,
   degraded: (state, frame) => {
-    // Typed as string until the generated protocol carries archive_delayed / archive_lost.
-    const what: string = frame.what;
+    const what = frame.what;
     const lost = state.archiveLost || what === 'archive_lost';
     return {
       ...state,
@@ -207,6 +206,8 @@ const FRAME_HANDLERS: FrameHandlers = {
       ],
     };
   },
+  recovered: (state, frame) =>
+    frame.what === 'archive_delayed' ? { ...state, archiveDelayed: false } : state,
   voiceprints: (state, frame) => ({
     ...state,
     voiceprints: { state: frame.state, profiles: frame.profiles },

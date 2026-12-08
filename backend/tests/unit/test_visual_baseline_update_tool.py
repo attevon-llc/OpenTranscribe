@@ -303,7 +303,7 @@ def test_a_baked_image_stack_is_refused(tmp_path: Path, fake_docker_dir: Path) -
 
 def test_a_bind_mount_of_another_checkout_is_refused(tmp_path: Path, fake_docker_dir: Path) -> None:
     proc = _observe(
-        tmp_path, _fresh_stack(bind_root="/mnt/nvm/repos/some-other-checkout"), fake_docker_dir
+        tmp_path, _fresh_stack(bind_root="/srv/checkouts/some-other-checkout"), fake_docker_dir
     )
     assert rc_of(proc) == 23, proc.stderr
 

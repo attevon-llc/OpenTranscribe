@@ -233,7 +233,7 @@ def test_bind_of_another_checkout_is_23_and_this_checkout_is_clean(
     docker: Callable, repo: Path
 ) -> None:
     rows = stacks()
-    rows[2]["inspect"] = mounted("/mnt/nvm/repos/transcribe-app-wt-cleanup-wavec/backend")
+    rows[2]["inspect"] = mounted("/srv/checkouts/other-checkout/backend")
     docker(rows)
     stack = st.resolve(repo, fresh="demo")
     assert code_of(lambda: st.check_bind(stack, ["backend"])) == st.STALE_CODE

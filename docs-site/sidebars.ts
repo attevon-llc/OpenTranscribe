@@ -32,6 +32,8 @@ const sidebars: SidebarsConfig = {
       label: 'User Guide',
       items: [
         'user-guide/uploading-files',
+        'user-guide/live-transcription',
+        'user-guide/playing-media',
         'user-guide/watch-sources',
         'user-guide/speaker-management',
         'user-guide/search-and-filters',

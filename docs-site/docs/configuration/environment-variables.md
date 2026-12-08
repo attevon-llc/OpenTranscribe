@@ -448,48 +448,31 @@ the deployment:
 ## GPU Configuration
 
 ```bash
-TORCH_DEVICE=auto  # or: cuda, mps, cpu
 USE_GPU=auto  # or: true, false
 GPU_DEVICE_ID=0  # Which GPU (0, 1, 2, etc.)
-COMPUTE_TYPE=auto  # or: float16, float32, int8
-BATCH_SIZE=auto  # or: 8, 16, 32
+FORCE_CPU_MODE=false  # true keeps a GPU host on the CPU path
 ```
+
+Precision, batch size and device placement are not settings: the engine reads the card it opens
+and picks them (see [Engine](../operations/engine-preview.md)). `TORCH_DEVICE`, `COMPUTE_TYPE`,
+`BATCH_SIZE`, `GPU_DEFAULT_BATCH_SIZE`, `WHISPER_COMPUTE_TYPE` and `ENABLE_VRAM_PROFILING` were
+read only by the Python ML paths that v0.8.0 removed; an old `.env` may still carry them, and they
+do nothing.
 
 ## GPU Concurrent Processing
 
+The engine does the GPU work; the Celery `gpu` worker only dispatches engine jobs and waits for
+them, so its threads hold no model.
+
 ```bash
-# GPU Concurrent Model Sharing (multiple Celery threads share one model copy)
-GPU_CONCURRENT_REQUESTS=1  # default 1; "auto" = min(VRAM-based, host-memory-based): (total VRAM - 7000 MB) // 4000 MB per task, capped at 12
-GPU_WORKER_POOL=threads    # Default: threads. Use "prefork" only for legacy single-threaded setups
-
-# Model preloading gate: set to true only on GPU workers to prevent CPU workers
-# from initializing CUDA contexts and causing memory leaks (default: false)
-PRELOAD_GPU_MODELS=false   # Set true in GPU worker compose service only
-
-# GPU Worker Max Tasks (restart after N tasks for memory safety)
-GPU_MAX_TASKS=100000       # Default: effectively never restart
-GPU_DEFAULT_BATCH_SIZE=auto  # Batch size for the GPU workers (default: auto-detected)
-
-# VRAM Profiling (temporary diagnostic tool)
-ENABLE_VRAM_PROFILING=false  # Captures per-step GPU memory usage and timing data
-
-# Host-memory admission (GPU threads workers): concurrent GPU tasks are capped at
-# min(--concurrency, (memory budget - GPU_HOST_BASELINE_MB) // GPU_PER_TASK_HOST_MB)
-GPU_HOST_MEMORY_ADMISSION=true  # Default: true. false = log the decision but do not enforce it
-GPU_HOST_BASELINE_MB=2560       # Default: 2560 — RAM the worker holds before any task runs
-GPU_PER_TASK_HOST_MB=2048       # Default: 2048 — RAM per concurrent task (4096+ for multi-hour files)
+GPU_CONCURRENT_REQUESTS=1  # Celery threads in the gpu worker, i.e. engine jobs it keeps in flight (default 1)
+GPU_WORKER_POOL=threads    # Default: threads. "prefork" is a legacy setting; models reload per task there
+GPU_MAX_TASKS=100000       # Restart the worker after N tasks (effectively never by default)
 ```
 
-Each GPU task holds whole decoded audio in host memory, so on small hosts RAM, not VRAM, limits
-how many can run at once: in a load test, 16 GB hosts were OOM-killed at 8 concurrent tasks and
-ran at 6, while 32 GB hosts ran 12. At startup a GPU worker reads its memory budget (the
-container's cgroup limit, else `MemTotal`), logs `GPU task admission by host memory: ...` with
-the result, and admits at most that many tasks at once; the rest wait (up to
-`GPU_VRAM_ADMISSION_TIMEOUT_S`, then they are requeued). With the defaults a 16 GiB budget admits
-6 and a 32 GiB budget 14. If the cap is below `--concurrency`, set `--concurrency` (and
-`GPU_CONCURRENT_REQUESTS`) to it, so the extra messages go to other workers instead of waiting.
-With `WORKER_METRICS_PORT` set, the decision is exported as `gpu_worker_concurrency_configured`,
-`gpu_worker_concurrency_host_memory_cap` and `gpu_worker_concurrency_effective`.
+How many jobs the engine runs at once on the card is the engine's admission and VRAM budget
+(`OT_ENGINE__*`), not these variables. With `WORKER_METRICS_PORT` set, a worker exports per-task
+metrics.
 
 ## Multi-GPU Scaling
 
@@ -510,9 +493,6 @@ Configure AI models, caching behavior, and model discovery.
 # Whisper Transcription Models
 WHISPER_MODEL=large-v3-turbo  # or: large-v3, large-v2, medium, small, base, tiny
 
-# PyAnnote Speaker Diarization — DIARIZATION_MODEL is fixed; there is no runtime version toggle
-DIARIZATION_MODEL=pyannote/speaker-diarization-community-1
-
 # Model Caching & Storage
 MODEL_CACHE_DIR=./models
 ```
@@ -527,13 +507,10 @@ models) and `docker-compose.embeddings.yml` (TEI) overlays.
 # Whisper beam_size: lower = faster but slightly less accurate (default: 5)
 # Set to 1 for greedy decoding, the fastest and least accurate setting
 WHISPER_BEAM_SIZE=5
-
-# Whisper compute_type: quantization for faster inference
-# Default: auto-detected from the GPU: int8_float16 on compute capability 7.5+ (Turing and
-# newer), float16 on 7.0 (Volta), float32 below that, int8 on CPU.
-# Options: float16, int8_float16, int8, float32. Detection: Performance Tuning.
-WHISPER_COMPUTE_TYPE=float16
 ```
+
+Precision is chosen by the engine (Whisper runs in half precision on the GPU; an INT8 encoder
+export exists behind a setting and is not the default).
 
 ### Model Recommendations
 
@@ -547,31 +524,20 @@ WHISPER_COMPUTE_TYPE=float16
 
 ### Whisper Model VRAM Requirements
 
-Peak device VRAM measured on an RTX A6000 by batch size (`docs/whisper-vram-profile/`, int8_float16, models plus the production baseline loaded). `large-v3` and `large-v2` have not been profiled separately and are sized with the `large-v3-turbo` figures here; `tiny` and `base` have not been profiled. The auto batch size is derived from these peaks, see [Performance Tuning](../operations/performance-tuning.md#batch-size-tuning).
-
-| Model | Batch 2 | Batch 4 | Batch 8 | Batch 16 |
-|-------|---------|---------|---------|----------|
-| `small` | 2.9 GB | 3.2 GB | 3.8 GB | 4.9 GB |
-| `medium` | 3.8 GB | 4.2 GB | 5.0 GB | 6.9 GB |
-| `large-v3-turbo` | 3.9 GB | 4.3 GB | 5.3 GB | 7.1 GB |
+The engine leases VRAM per model from one budget; the measured floors per card are in
+[Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).
 
 ## Speaker Diarization & Voiceprint Embeddings
 
 Configure speaker diarization and voice fingerprinting for speaker identification and tracking.
-The diarization pipeline is fixed to `DIARIZATION_MODEL=pyannote/speaker-diarization-community-1` (see
-[Model & Caching](#model--caching)); "v4" below is the `pyannote.audio` 4.x model generation the app uses, not a selectable value. The
-models are ungated, so there is nothing to accept on HuggingFace. See [Engine](#engine-diarization-and-embeddings) below for
-which process actually runs the pipeline.
+The diarization pipeline is the engine's implementation of `pyannote/speaker-diarization-community-1` and is not
+selectable. The models are ungated, so there is nothing to accept on HuggingFace. There is no speaker-count input:
+diarization detects any number of speakers itself. See [Engine](#engine-diarization-and-embeddings) below for
+which process runs the pipeline.
 
 ```bash
-# Where v4 (256-dim) voiceprints are computed. Default true: they come from the
-# diarizer's own centroids, or from the engine when a separate
-# extraction is needed — both run the same WeSpeaker ResNet34-LM weights the
-# in-process model does, so this is a deployment choice, not an accuracy one.
-# Set false to force the in-process PyAnnote model (the escape hatch; costs a
-# 40-60s model load and ~500MB VRAM per worker). v3 (512-dim) installs always use
-# the in-process model — `pyannote/embedding` is a different network that the
-# sidecar does not serve.
+# Take voiceprints from the diarizer's own centroids when they match the index (default true);
+# false makes the separate voiceprint stage compute them through the engine's Embed call.
 USE_NATIVE_SPEAKER_EMBEDDINGS=true
 
 MODEL_CACHE_DIR=./models
@@ -583,10 +549,6 @@ This is a per-user setting, not an environment variable: **Settings → Speaker 
 Speaker Detection** (Automatic by default, or this server, the pyannote.ai cloud service, or Off).
 It can also be skipped per file through the upload API (`disable_diarization`). To run without
 speaker detection, choose **Off**.
-
-### Model preloading
-
-To load a GPU worker's model at container start rather than on its first task, set `PRELOAD_GPU_MODELS=true` on that worker's compose service (see [GPU Concurrent Processing](#gpu-concurrent-processing)).
 
 ## Engine (diarization and embeddings)
 
@@ -660,7 +622,7 @@ stored encrypted in the database. The variables below are only the
 provisioned install. They are not listed in `.env.example` for that reason.
 :::
 
-`ASR_PROVIDER` selects the default engine: `local` (the bundled WhisperX on this server;
+`ASR_PROVIDER` selects the default engine: `local` (the engine on this server;
 fastest on a GPU, also runs on CPU, and refused on a lite deployment) or one of the cloud
 providers below.
 
@@ -1056,7 +1018,7 @@ stored encrypted rather than in a file.
 
 | Variable | Valid values / limits | Default | Description |
 |---|---|---|---|
-| `ASR_PROVIDER` | `local` \| `deepgram` \| `assemblyai` \| `openai` \| `google` \| `azure` \| `aws` \| `speechmatics` \| `gladia` \| `pyannote` | `local` | Engine used when a user has chosen nothing. `local` uses the bundled WhisperX on this server (fast on a GPU, slow on CPU) and is refused on a lite deployment. |
+| `ASR_PROVIDER` | `local` \| `deepgram` \| `assemblyai` \| `openai` \| `google` \| `azure` \| `aws` \| `speechmatics` \| `gladia` \| `pyannote` | `local` | Engine used when a user has chosen nothing. `local` uses the engine on this server (fast on a GPU, slow on CPU) and is refused on a lite deployment. |
 | `PYANNOTE_API_KEY` | string | *(empty)* | pyannote.ai credential (transcription plus premium speaker detection in one call). |
 | `PYANNOTE_MODEL` | `parakeet`, `whisper-large-v3-turbo` | `parakeet` | pyannote.ai transcription model. |
 | `DEEPGRAM_API_KEY` | string | *(empty)* | Deepgram credential. Empty disables the provider. |

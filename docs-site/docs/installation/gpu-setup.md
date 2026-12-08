@@ -2,18 +2,9 @@
 
 This page covers NVIDIA GPU setup and the GPU environment variables. Commands use `./opentranscribe.sh` (installed deployments); in a source checkout use `./opentr.sh`.
 
-## Performance Impact
+## Performance
 
-**GPU vs CPU Transcription Speed**:
-
-| Hardware | Speed | 1-Hour File | 3-Hour Meeting |
-|----------|-------|-------------|----------------|
-| **CPU Only** | 0.5-1x realtime | ~60-120 min | ~3-6 hours |
-| **NVIDIA GPU** | ~40x realtime | ~1.5 minutes | ~4.5 minutes |
-
-:::tip[About 40x faster]
-With GPU acceleration, OpenTranscribe processes audio/video roughly **40 times faster than realtime** end to end (transcription, speaker detection and speaker assignment). Measured on an RTX A6000 with `large-v3-turbo`: 37-40x for single files from 30 minutes to 4 hours, see [`docs/BENCHMARK_RESULTS.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/BENCHMARK_RESULTS.md). Your figure depends on the GPU, model and file length.
-:::
+A GPU makes the engine tens of times faster than realtime; the CPU path runs at roughly realtime on 8 cores. A preliminary single-pass measurement on a 12 GB RTX 3080 Ti (Whisper `large-v3-turbo`, one file at a time, transcription plus speaker detection plus word assignment) ran at roughly 80 to 130 times realtime, so a one-hour recording takes under a minute of processing. Treat it as an order of magnitude: your figure depends on the card, the model, the file and what else uses the card, and the numbers will be replaced by timing-grade ones.
 
 ## Prerequisites
 
@@ -31,7 +22,7 @@ OpenTranscribe supports NVIDIA GPUs with CUDA capability:
 - Tesla Series: T4 (16GB), P40 (24GB)
 - Data Center: V100 (16-32GB), A100 (40-80GB), H100 (80GB)
 
-**Minimum VRAM**: 6GB (transcription only), 8GB (with speaker diarization)
+**Minimum VRAM**: 8GB for everything at full speed. The engine runs with less VRAM using smaller Whisper lanes, down to about 6.2GB; below that it refuses transcription (speaker detection alone fits in about 4GB). See [Hardware Requirements](./hardware-requirements.md).
 
 :::warning[macOS Note]
 NVIDIA GPUs are not supported on macOS (Apple deprecated CUDA support). Docker on macOS has no GPU passthrough, so use the `--lite` image with cloud providers; see [Deployment Variants](./deployment-variants.md).
@@ -39,8 +30,8 @@ NVIDIA GPUs are not supported on macOS (Apple deprecated CUDA support). Docker o
 
 ### Software Requirements
 
-- **NVIDIA Driver**: 570 or newer (the image's CUDA 12.8 runtime needs it; see [Hardware Requirements](./hardware-requirements.md))
-- **CUDA Toolkit**: not needed on the host. The backend image bundles its own CUDA 12.8 runtime libraries (PyTorch `cu128`, cuDNN 9)
+- **NVIDIA Driver**: 570 or newer (see [Hardware Requirements](./hardware-requirements.md))
+- **CUDA Toolkit**: not needed on the host. The engine image bundles the CUDA libraries it needs (it uses the driver's CUDA, not PyTorch)
 - **Docker**: with the NVIDIA Container Toolkit
 - **Operating System**: Linux (best), Windows with WSL2
 
@@ -142,19 +133,15 @@ The installer will:
 The defaults detect the hardware at runtime; set a value only to override it. Edit `.env`:
 
 ```bash
-# auto (default) | cuda | mps | cpu
-TORCH_DEVICE=auto
-# auto (default) | float16 | float32 | int8
-COMPUTE_TYPE=auto
-# auto (default) | true | false  (not listed in .env.example)
-USE_GPU=auto
-# Which GPU (0 = first)
+# Which GPU (0 = first); ./opentr.sh start dev --gpu-device N overrides it for one run
 GPU_DEVICE_ID=0
-# auto (default) or a number such as 8, 16, 32
-BATCH_SIZE=auto
 # Default: large-v3-turbo
 WHISPER_MODEL=large-v3-turbo
+# true keeps a GPU host on the CPU path
+# FORCE_CPU_MODE=false
 ```
+
+Precision, batch size and device placement are not settings. The engine reads the card it opens, picks a profile from its name and memory (`gpu.profile = "auto"`), and leases VRAM to each model from one budget. To change the budget or a profile value, see [Engine](../operations/engine-preview.md#configuration-and-the-pending-values).
 
 ## Multi-GPU Configuration
 
@@ -190,53 +177,15 @@ GPU_SCALE_WORKERS=4         # Number of parallel workers (if unset, follows OT_E
 
 See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) for detailed configuration.
 
-## Performance Optimization
+## Sharing the card
 
-### VRAM Requirements by Model
-
-| Model | VRAM (Transcription) | VRAM (+ Diarization) |
-|-------|----------------------|----------------------|
-| tiny | 1-2GB | 3-4GB |
-| base | 1-2GB | 3-4GB |
-| small | 2-3GB | 4-5GB |
-| medium | 3-5GB | 5-7GB |
-| large-v2 | 5-6GB | 7-8GB |
-| large-v3-turbo (default) | 5-6GB | 7-8GB |
-| large-v3 | 5-6GB | 7-8GB |
+The engine samples what other processes hold on its card and takes only the rest of its VRAM budget, giving it back when they exit, so a local LLM or another service can share the GPU. Idle models are evicted (background work first, live sessions last) when a new one needs room. `ENGINE_RESERVED_EXTERNAL_MB` reserves more for a neighbour that bursts faster than the sample. A job that cannot fit is refused with its reason (`RESOURCE_EXHAUSTED`, `device_bytes`) before it decodes, instead of failing midway.
 
 :::tip[Recommended Settings]
-- **8GB GPU**: `large-v3-turbo` (the default), single worker
-- **12GB GPU**: `large-v3-turbo`, 2-3 parallel workers
-- **24GB+ GPU**: `large-v3-turbo`, 4-6 parallel workers
+- **8GB GPU**: `large-v3-turbo` (the default), the default lane
+- **12GB GPU**: the same, with several jobs at once
+- **24GB+ GPU**: leave room beside the engine for a local LLM, or use `--gpu-scale` for more parallel worker groups
 :::
-
-### Batch Size Tuning
-
-Larger batch sizes increase throughput but require more VRAM:
-
-```bash
-# Conservative (6GB+ GPU)
-BATCH_SIZE=8
-
-# Balanced (12GB+ GPU)
-BATCH_SIZE=16
-
-# Aggressive (24GB+ GPU)
-BATCH_SIZE=32
-
-# Auto-detect (recommended)
-BATCH_SIZE=auto
-```
-
-### Compute Type Selection
-
-| Compute Type | Precision | Speed | VRAM | Quality |
-|--------------|-----------|-------|------|---------|
-| float32 | Full | Slow | High | Best |
-| float16 | Half | Fast | Medium | Excellent |
-| int8 | Quantized | Fastest | Low | Good |
-
-**Recommendation**: `float16` for best balance (default on modern GPUs)
 
 ## Monitoring GPU Usage
 
@@ -261,7 +210,7 @@ nvidia-smi --query-gpu=memory.used,memory.total --format=csv -l 1
 
 ```bash
 # Check GPU usage by container
-docker stats opentranscribe-celery-worker
+docker stats $(docker compose ps -q ot-engine)
 ```
 
 ## Troubleshooting
@@ -278,8 +227,8 @@ nvidia-smi
 # 2. Check Docker GPU access
 docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi
 
-# 3. Check OpenTranscribe logs
-./opentranscribe.sh logs celery-worker | grep -i cuda
+# 3. Check the engine's log
+./opentranscribe.sh logs ot-engine | grep -i cuda
 ```
 
 **Solutions**:
@@ -288,27 +237,21 @@ docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi
 - Restart Docker daemon: `sudo systemctl restart docker`
 - Check `./opentranscribe.sh compose-files` lists `docker-compose.gpu.yml` and that `FORCE_CPU_MODE` in `.env` is not `true`
 
-### Out of Memory Errors
+### Out of Memory or Refused Jobs
 
-**Symptom**: `CUDA out of memory` errors in logs
+**Symptom**: a file fails with a message that the engine could not fit the job (`RESOURCE_EXHAUSTED`), or other programs on the card hold its memory.
 
 **Solutions**:
-1. Reduce batch size:
-   ```bash
-   BATCH_SIZE=8  # or smaller
-   ```
-
-2. Use smaller model:
+1. Check what else uses the card: `nvidia-smi`. Stop the other program, or move it to another GPU.
+2. Use a smaller model:
    ```bash
    WHISPER_MODEL=medium  # instead of large-v3
    ```
-
-3. Reduce concurrent workers (multi-GPU scaling):
+3. Reduce concurrent worker groups (multi-GPU scaling):
    ```bash
    GPU_SCALE_WORKERS=2  # instead of 4
    ```
-
-4. Close other GPU applications
+4. Check the engine's view (source checkout): `./opentr.sh engine config print --effective` shows the budget it is using.
 
 ### Slow Performance Despite GPU
 
@@ -319,26 +262,13 @@ nvidia-smi
 
 If GPU utilization is low (less than 50%):
 
-1. **Check compute type**:
-   ```bash
-   COMPUTE_TYPE=float16  # not float32
-   ```
+1. **Confirm the engine is on the GPU**: `./opentranscribe.sh logs ot-engine` shows the card it opened and its profile (source checkout: `./opentr.sh engine healthcheck --ready`). An engine without the GPU overlay runs on the CPU.
+2. **Check for contention**: another process on the card, or live sessions and playback transcodes sharing it (they take lower priority than batch jobs only where a queue class says so).
+3. **Check the driver**: `nvidia-smi | grep "Driver Version"` should report 570 or newer.
 
-2. **Increase batch size**:
-   ```bash
-   BATCH_SIZE=16  # or higher
-   ```
+### Low-VRAM cards
 
-3. **Verify CUDA version**:
-   ```bash
-   nvidia-smi | grep "CUDA Version"
-   # The backend image is built on CUDA 12.8 libraries; a driver that reports
-   # CUDA 12.x or newer is expected
-   ```
-
-### Mixed GPU/CPU Mode
-
-If the model does not fit the card, OpenTranscribe switches automatically to hybrid mode (transcription on CPU, speaker detection on GPU). See [Performance Tuning](../operations/performance-tuning.md#hybrid-mode).
+There is no hybrid mode. A card too small for Whisper is refused for transcription with the reason, rather than switching to a CPU model; speaker detection still fits in about 4GB. See [Hardware Requirements](./hardware-requirements.md) for the measured floors.
 
 ## Verification
 
@@ -349,25 +279,17 @@ If the model does not fit the card, OpenTranscribe switches automatically to hyb
    ./opentranscribe.sh start
    ```
 
-2. Upload a test file
-
-3. Check logs for GPU usage:
+2. Check the engine is ready and on the card:
    ```bash
-   ./opentranscribe.sh logs celery-worker | grep -i "cuda\|gpu"
+   ./opentranscribe.sh status
+   ./opentranscribe.sh logs ot-engine
+   nvidia-smi
    ```
+   In a source checkout, `./opentr.sh engine healthcheck --ready` is the readiness check.
 
-Success indicators:
-- The worker log contains `CUDA available with N device(s)` (not `Using CPU (no GPU acceleration available)`)
-- `nvidia-smi` shows memory in use by the worker while a file is transcribing
+3. Upload a test file. While it processes, `nvidia-smi` shows memory held by the `ot-engine` process.
 
-### Performance Benchmark
-
-Upload a 1-hour audio file and measure processing time:
-
-- **Expected with GPU**: roughly 1.5 minutes (about 40x realtime) on a high-end card with `large-v3-turbo`
-- **Expected with CPU**: 45-90 minutes (0.7-1.3x realtime)
-
-If GPU performance is significantly slower, review optimization settings.
+If the file stays in processing, the engine is probably not ready: its log says which model set is missing; run `./scripts/download-models.sh` to provision it (source checkout: `./opentr.sh engine models status` shows each set).
 
 ## Next Steps
 

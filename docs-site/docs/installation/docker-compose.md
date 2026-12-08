@@ -129,8 +129,6 @@ MINIO_ROOT_PASSWORD=strong-minio-password
 # GPU Settings (auto-detected by installer)
 USE_GPU=true                  # not in .env.example (default: auto); false for CPU-only
 WHISPER_MODEL=large-v3-turbo  # large-v3-turbo, large-v3, medium, base
-COMPUTE_TYPE=auto             # auto (default), float16, float32 or int8
-BATCH_SIZE=auto               # auto (default) or an integer
 
 # Model Cache (where AI models are stored)
 MODEL_CACHE_DIR=./models

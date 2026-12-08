@@ -5,7 +5,7 @@ description: How the speakers alias points at one versioned OpenSearch index, ho
 
 # Speaker index aliases and consistency repair
 
-The operator procedure is in [Speaker voiceprint migration](../configuration/embedding-migration.md).
+The operator procedure is in [Speaker voiceprint upgrade](../configuration/embedding-migration.md).
 
 ## Alias-based indices
 

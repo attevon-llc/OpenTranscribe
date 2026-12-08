@@ -3,17 +3,19 @@
 ``evaluate`` is pure (observed values and a ruleset in, verdict out), so it is unit-tested with
 synthetic readings; ``observe`` reads the real host. Timing sessions need a quiet host (the plan's
 exclusive-window rules); accuracy legs only need the host rules for shared jobs (1-minute load at most
-40, GPU 0 never touched).
+40, no forbidden GPU).
 """
 
 from __future__ import annotations
 
 import fcntl
+import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from bench_parallel import gpu_telemetry as gt
+from bench_parallel.gpu_policy import forbidden_gpus_from_env
 
 HOST_COORD = Path.home() / 'host-coord'
 OWNER_FILE = HOST_COORD / 'heavy.lock.owner'
@@ -65,9 +67,13 @@ class Verdict:
     problems: list[str] = field(default_factory=list)
 
 
-def evaluate(obs: Observation, rules: Rules, forbidden_gpus: tuple[int, ...] = (0,)) -> Verdict:
+def evaluate(
+    obs: Observation, rules: Rules, forbidden_gpus: frozenset[int] | None = None
+) -> Verdict:
     """Every rule that fails is named; ``ok`` only when none does."""
     problems: list[str] = []
+    if forbidden_gpus is None:
+        forbidden_gpus = forbidden_gpus_from_env(os.environ)
     if obs.gpu_index in forbidden_gpus:
         problems.append(f'GPU {obs.gpu_index} is forbidden for this project')
     if obs.load1 is None or obs.load1 > rules.max_load1:

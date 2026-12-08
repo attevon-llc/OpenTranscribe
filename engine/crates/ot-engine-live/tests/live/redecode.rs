@@ -86,6 +86,7 @@ fn cfg(captions: Captions, ring: &Arc<PcmRing>, sink: &EventSink) -> AsrSessionC
         session_uuid: "s1".into(),
         language: "en".into(),
         lookahead_ms: 160,
+        lookahead: None,
         captions,
         sink: sink.clone(),
         ring: Arc::clone(ring),

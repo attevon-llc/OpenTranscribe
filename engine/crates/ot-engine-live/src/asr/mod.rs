@@ -49,6 +49,9 @@ pub struct AsrSessionCfg {
     pub language: String,
     /// Look-ahead the client accepts, ms.
     pub lookahead_ms: u32,
+    /// Encoder frames of lookahead the streaming engine runs the session at; `None` for its
+    /// configured value. The re-decode engines ignore it.
+    pub lookahead: Option<u32>,
     /// When `after_session`, no `partial` or `final` is emitted.
     pub captions: Captions,
     /// Where events go.
@@ -63,6 +66,12 @@ pub trait LiveAsr: Send + Sync {
     fn kind(&self) -> LiveEngineKind;
     /// What `ready` reports.
     fn info(&self) -> AsrInfo;
+    /// What `ready` reports for a session opened with `cfg` (the streaming engine's tick follows
+    /// the session's lookahead); [`Self::info`] for an engine whose answer is the same for every
+    /// session.
+    fn session_info(&self, _cfg: &AsrSessionCfg) -> AsrInfo {
+        self.info()
+    }
     /// Whether the engine transcribes `language` (a BCP-47 tag, or `auto` for language
     /// identification). An engine that is not usable now (licence not accepted) serves none.
     fn serves(&self, language: &str) -> bool;

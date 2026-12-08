@@ -7,10 +7,10 @@
 //! reason in the log, and `auto` falls through to the re-decode engines; nothing advertises a
 //! streaming slot that cannot be served.
 //!
-//! The model is a lazy model of the card's registry ([`RegistryStreaming`]): it loads when the first
-//! session's first audio needs it, its weights leased from the card's VRAM governor like every
-//! other model's, and is given back once no session holds it and it has been idle (the card's
-//! idle reaper, or another model needing the room).
+//! Each lookahead sessions run at is a lazy model of the card's registry ([`RegistryStreaming`]):
+//! it loads when a session's first audio needs it, its weights leased from the card's VRAM
+//! governor like every other model's, and is given back once no session holds it and it has been
+//! idle (the card's idle reaper, or another model needing the room).
 //!
 //! Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingModel.html>,
 //! <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html>.

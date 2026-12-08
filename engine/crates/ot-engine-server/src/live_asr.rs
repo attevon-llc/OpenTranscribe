@@ -98,15 +98,18 @@ pub(crate) fn engines(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Vec<Arc<dyn 
     engines
 }
 
-/// The NVIDIA streaming engine on the converted set, its model a lazy model of the card's registry
-/// held loaded while sessions use it and given back by the card's idle reaper
-/// (`text.idle_evict_s`, the one idle limit of the card) or when another model needs the room. Its
-/// endpointer leases the VAD models of the first loaded recogniser.
+/// The NVIDIA streaming engine on the converted set. Each lookahead sessions run at is a lazy
+/// model of the card's registry, registered the first time a session asks for it, held loaded
+/// while sessions use it and given back by the card's idle reaper (`text.idle_evict_s`, the one
+/// idle limit of the card) or when another model needs the room. Its endpointer leases the VAD
+/// models of the first loaded recogniser.
 #[cfg(feature = "parakeet")]
 fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAsr>, String> {
     use ot_engine_core::metrics::{EngineLabels, LiveEngine};
     use ot_engine_gpu::LoadError;
-    use ot_engine_live::asr::streaming::{StreamingEngine, TickObserver};
+    use ot_engine_live::asr::streaming::{
+        BackendFactory, Lookaheads, StreamingEngine, TickObserver,
+    };
 
     use crate::live_stream::{self, ScriptrsStreaming};
 
@@ -123,10 +126,20 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         .then(|| registry.idle_reaper(Duration::from_secs(cfg.text.idle_evict_s)))
         .transpose()
         .map_err(|e| format!("the idle reaper cannot start: {e}"))?;
-    let load = settings.clone();
-    let backend = live_stream::register(registry, &settings, reaper, move || {
-        ScriptrsStreaming::load(&load).map_err(|e| LoadError::Failed(e.to_string()))
-    })?;
+    let lookaheads = Lookaheads {
+        default: cfg.live.streaming.lookahead,
+        offered: ot_engine_config::STREAMING_LOOKAHEADS.to_vec(),
+    };
+    let registry = registry.clone();
+    let make: BackendFactory<_> = Box::new(move |lookahead| {
+        let mut at = settings.clone();
+        at.lookahead = usize::try_from(lookahead).unwrap_or(usize::MAX);
+        let load = at.clone();
+        live_stream::register(&registry, &at, reaper.clone(), move || {
+            ScriptrsStreaming::load(&load).map_err(|e| LoadError::Failed(e.to_string()))
+        })
+        .map_err(LiveError::Failed)
+    });
     let histogram = deps
         .metrics
         .live
@@ -137,7 +150,8 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         .clone();
     let observe: TickObserver = Arc::new(move |d| histogram.observe(d.as_secs_f64()));
     let engine = StreamingEngine::start(
-        backend,
+        make,
+        lookaheads,
         LanguageCover::only(["en"]),
         speech_factory(&cfg.live, source),
         Some(observe),
@@ -357,6 +371,14 @@ mod tests {
         .config;
         cfg.live.max_redecode_sessions.whisper = whisper_slots;
         cfg
+    }
+
+    #[test]
+    fn the_protocol_offers_the_lookaheads_the_configuration_accepts() {
+        assert_eq!(
+            ot_engine_live::protocol::STREAMING_LOOKAHEADS,
+            ot_engine_config::STREAMING_LOOKAHEADS
+        );
     }
 
     #[test]

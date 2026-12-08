@@ -106,7 +106,7 @@ WHITELIST = (
     _.trigger_arguments,
     _.find_missing_pieces,
     _.ChatWarningCode,
-    # [extension-seam] Vector-space layer of #978 phase 2, lane SM-A: built, unit-tested and (for the SQL) query-plan-tested here, but the callers are the next lanes of the same plan (the search phase 2 design notes): SM-B routing calls resolve_tenant_space, space_by_key, pick_url and mismatched_spaces; SM-C tenant moves call insert_space, update_space, tenant_count, ensure_organization_row, assign_pending and flip; SM-E admin UI and API call language_mix, set_allowed_models, effective_allow_list and select_model. Delete each entry as its caller lands.
+    # [extension-seam] Vector-space layer of #978 phase 2: built, unit-tested and (for the SQL) query-plan-tested here, but the callers are later steps of the same plan (the search phase 2 design notes): SM-B routing calls resolve_tenant_space, space_by_key, pick_url and mismatched_spaces; SM-C tenant moves call insert_space, update_space, tenant_count, ensure_organization_row, assign_pending and flip; SM-E admin UI and API call language_mix, set_allowed_models, effective_allow_list and select_model. Delete each entry as its caller lands.
     _.resolve_tenant_space,
     _.space_by_key,
     _.pick_url,

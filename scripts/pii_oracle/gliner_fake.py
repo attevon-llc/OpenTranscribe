@@ -1,6 +1,6 @@
 """A deterministic stand-in for the GLiNER model, for parity of everything around it.
 
-The GLiNER model itself is lane RF-E4. What Presidio's ``GLiNERRecognizer`` does around the
+The GLiNER model itself is ported in the engine (`ot-engine-text`). What Presidio's ``GLiNERRecognizer`` does around the
 model (the label list, the 250/50 character chunker, the overlap de-duplication, the entity
 mapping and filter) and what the analyzer then does with its results (context, threshold,
 ``remove_duplicates`` against spaCy's and the pattern recognizers' results) is ot-pii's job, so

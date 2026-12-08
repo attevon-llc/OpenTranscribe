@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lane-check.sh: the fast whole-tree guards, in one command, before a lane reports.
+# lane-check.sh: the fast whole-tree guards, in one command, before a change is handed in.
 #
 # Runs every FAST whole-tree ratchet/auditor this repo gates on, in parallel, and prints one
 # PASS/FAIL line per guard plus the tail of each failing guard's output. Exits 1 if any guard

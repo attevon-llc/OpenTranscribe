@@ -5,7 +5,7 @@
     python -I scripts/model_parity/convert_for_mirror.py convert MODEL_ID --out DIR
     python -I scripts/model_parity/convert_for_mirror.py verify DIR
 
-Owner decision FD-4 (2026-12-05): a converted model is hosted in the project's Hugging Face org only
+Project decision (2026-12-05): a converted model is hosted in the project's Hugging Face org only
 where its licence permits redistributing modified weights (the manifest's ``redistribution`` and
 ``hosting`` fields); otherwise the installer downloads the original and runs this same conversion on
 the user's machine. Both paths run this code, so both produce the same bytes and the same sha256,

@@ -1,6 +1,6 @@
 # GPU Pipeline Optimization Plan
 
-> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+> **Historical (v0.6.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.7.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
 
 **Discovered:** 2026-04-26 during upload-speed A/B benchmark
 **Updated:** 2026-04-26 — expanded after pipeline architecture review

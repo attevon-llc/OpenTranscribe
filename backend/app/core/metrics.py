@@ -520,7 +520,7 @@ def _register() -> None:
         "redaction_llm_detector_skipped_total",
         "Redaction scans in which the opt-in LLM detector did not run, by reason. "
         "remote_provider: the owner's LLM is not local, and that detector sends raw "
-        "transcript text, so it is local-only (v0.10.0 plan 6.4).",
+        "transcript text, so it is local-only.",
         ["reason"],
     )
     search_query_vector_cache_total = Counter(

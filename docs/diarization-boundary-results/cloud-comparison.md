@@ -16,9 +16,9 @@ This is the "bar to beat" measurement: can a fully local/offline stack match the
   permutation) is reported. **Bleed-island count** = short (≤3-word) wrong-speaker runs flanked by
   the same speaker — the literal boundary-bleed signature.
 - **Speed**: wall-clock to result and **realtime factor** (`audio_seconds / wall_seconds`).
-- **Harness**: `backend/scripts/compare_cloud_boundaries.py` of v0.7.0 (reproduce command at the
-  bottom). It drove the in-process Python engine, which v0.8.0 removed (37fa6fa25), so these are
-  v0.7.0 measurements and the harness exists only in that release.
+- **Harness**: `backend/scripts/compare_cloud_boundaries.py` of v0.6.1 (reproduce command at the
+  bottom). It drove the in-process Python engine, which v0.7.0 removed (37fa6fa25), so these are
+  v0.6.1 measurements and the harness exists only in that release.
 
 ## Results — local vs all six cloud providers
 
@@ -130,7 +130,7 @@ All cloud providers below were verified end-to-end against live APIs (catalog `s
 
 ## Reproduce
 
-On a **v0.7.0** checkout and image (the harness and the Python engine it calls are not in v0.8.0).
+On a **v0.6.1** checkout and image (the harness and the Python engine it calls are not in v0.7.0).
 
 The test clips + how to stage them into the worker (and rebuild from MinIO if missing) are
 documented in **`benchmark/diarization-boundary/README.md` → "Cloud-provider testing"**. In

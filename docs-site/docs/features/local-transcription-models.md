@@ -54,6 +54,10 @@ The two Parakeet models and their languages, as NVIDIA's model cards list them:
 - **Parakeet TDT 0.6B v3** ([model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)): 25 European languages: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish, Swedish, Russian and Ukrainian. It is the model used when you choose Parakeet or Auto.
 - **Parakeet TDT 0.6B v2** ([model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)): English only. Choose it for one file from the model list on upload or reprocess.
 
+A third, smaller Parakeet model, **Parakeet TDT-CTC 110M** (English), is built into the engine
+but **not offered** yet: it appears in no list and is not downloaded until its word times,
+accuracy and speed have been measured. The two Parakeet models above are the ones you can use.
+
 Both are CC-BY-4.0.
 
 An administrator can set the deployment default under the transcription defaults; your own choice wins.

@@ -384,7 +384,7 @@ Only the seven models listed under Available Models can be selected. A model tha
 
 ### Computing Embeddings Outside OpenSearch
 
-`SEARCH_EMBEDDING_PROVIDER` chooses where vectors are computed. Since v0.8.0 the default is
+`SEARCH_EMBEDDING_PROVIDER` chooses where vectors are computed. Since v0.7.0 the default is
 `remote`, and with `SEARCH_EMBEDDING_REMOTE_URLS` left blank the server is the engine's own
 OpenAI-compatible `POST /v1/embeddings` (the engine at `OT_ENGINE_URL`, authenticated with the
 engine's internal secret file; no ML Commons model is registered and no libtorch model is
@@ -398,7 +398,7 @@ the OpenSearch node. A server on the same host or compose network is the normal 
 
 Switching an existing index between `opensearch` and `remote` needs no re-embedding, and the app checks that: at startup (and on every bootstrap tick until it passes) it embeds
 a fixed probe set with the new provider and with the deployed OpenSearch model, and uses the new
-provider only if every pair reaches cosine 0.9999. So an install upgraded from v0.7.x keeps its ML
+provider only if every pair reaches cosine 0.9999. So an install upgraded from v0.6.x keeps its ML
 Commons model until the engine's vectors are accepted, then switches on its own; otherwise it
 stays on `opensearch` and logs an error. A fresh install has no ML Commons model, so there is
 nothing to compare and the engine is used from the first file. With text-embeddings-inference, run it with `--dtype float32`; the app truncates each text

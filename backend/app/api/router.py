@@ -592,7 +592,7 @@ include_router_with_consistency(
     capability="speaker_attributes.migration",
     platform_admin_bypass=False,
 )
-# The voiceprint upgrade (v0.8.0 Wave E): the admin run page, every user's banner, and the
+# The voiceprint upgrade: the admin run page, every user's banner, and the
 # review queue. A support grant never answers a review (an identity write on a person's behalf).
 include_router_with_consistency(
     voiceprint_upgrade.admin_router, prefix="/admin/voiceprint-upgrade", tags=["admin"]

@@ -1,6 +1,6 @@
 # PyAnnote v4 GPU Optimization Patches
 
-> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+> **Historical (v0.6.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.7.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
 
 These patches contain GPU and MPS optimization improvements for pyannote-audio v4, benchmarked on NVIDIA RTX A6000 (48GB) and Mac Studio M2 Max (32GB).
 

@@ -344,7 +344,7 @@ export BATCH_SIZE=32
 
 ### Hardware Detection Module
 
-Historical (v0.7.x): the Python hardware-detection module was removed in v0.8.0; the Rust engine reads per-GPU profiles from `engine/config/profiles/`. The old API looked like this:
+Historical (v0.6.x): the Python hardware-detection module was removed in v0.7.0; the Rust engine reads per-GPU profiles from `engine/config/profiles/`. The old API looked like this:
 
 ```python
 from app.utils.hardware_detection import detect_hardware

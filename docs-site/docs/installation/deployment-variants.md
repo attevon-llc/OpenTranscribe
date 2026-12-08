@@ -157,7 +157,7 @@ starts: the file is marked as failed with that message and nothing is sent to a 
 
 <ValidityMatrix />
 
-The "This server" engine is the one the administrator chose (always the engine in v0.8.0); users see it but do not choose it. A deployment can also lock speaker detection for
+The "This server" engine is the one the administrator chose (always the engine in v0.7.0); users see it but do not choose it. A deployment can also lock speaker detection for
 everyone; users then see that their administrator manages speaker detection.
 
 ## When audio leaves your server

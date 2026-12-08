@@ -1,0 +1,90 @@
+---
+description: How many live transcription sessions a card can serve, why the shipped numbers are provisional, and how to measure your own card with ot-engine-bench live-capacity.
+---
+
+# Live capacity
+
+Each live engine has a number of **slots**: how many live sessions it serves at once on one card.
+One more session is told **No free slot right now**. The slots are engine settings:
+
+| Live engine | Setting | Shipped value |
+|---|---|---|
+| NVIDIA streaming | `live.max_streams` | `0` (off until a streaming model set is installed) |
+| Parakeet | `live.max_redecode_sessions.parakeet` | `2` on every GPU profile, `0` on `cpu` |
+| Whisper | `live.max_redecode_sessions.whisper` | `1` on every GPU profile, `0` on `cpu` |
+
+## The shipped values are provisional
+
+Nobody has measured live capacity on any card yet. Every profile in `engine/config/profiles/`
+(`rtx3080ti-12g`, `a6000-48g`, `a10g-24g`, `l4-24g`, `t4-16g`, `cpu`) carries
+`capacity_source = "provisional"`: conservative slot counts derived from the batch measurements of
+the RTX 3080 Ti, with the derivation written in `engine/config/defaults.toml`. A derived value can
+be too high (sessions fall behind while batch jobs run) or too low (capacity left unused).
+
+The engine says so where you look:
+
+- At start it logs one warning: `live capacity is provisional: ... run ot-engine-bench
+  live-capacity --profile <profile> once and keep the operator file it writes`.
+- The engine's `GET /healthz` (port 8710, internal network) carries
+  `"live": {"capacity_source": "provisional"}`, or `"measured"`.
+
+## Measure your card
+
+`ot-engine-bench live-capacity` finds, for each live engine, the highest number of sessions the
+card keeps within the latency bounds **while batch jobs run beside them**, and writes the slots.
+Each candidate count is a real engine started on the real card, so run it on the machine and card
+that will serve live sessions, with the stack's own engine stopped
+(`./opentr.sh stop`) so the two do not share the card.
+
+It runs from a source checkout, because the benchmark binary is not part of the engine image:
+
+```bash
+cd engine
+cargo build --release -p ot-engine-server -p ot-engine-bench
+./target/release/ot-engine-bench live-capacity \
+    --profile rtx3080ti-12g \
+    --engine-bin ./target/release/ot-engine \
+    --operator-file my-engine.toml \
+    --mix ../docs/benchmark-corpus/load_mix_g5.json \
+    --vram nvml:1 \
+    --thresholds ../docs/benchmark-corpus/parity_thresholds.json \
+    --out runs/live-capacity \
+    --write-tune live-capacity.toml
+```
+
+| Option | Meaning |
+|---|---|
+| `--profile` | The shipped profile your card runs (the engine log names it at start). |
+| `--operator-file` | Your operator file: where the models are, the secret file and the binds. |
+| `--mix` | The `ot-load-mix/v1` file: the batch background and the recordings the live sessions replay. `docs/benchmark-corpus/load_mix_g5.json` is the project's; use recordings you are allowed to use. |
+| `--vram` | The card whose memory is sampled: `nvml:<index>`, the same index the engine opens. |
+| `--engines` | Which live engines to measure (`nvidia_streaming`, `parakeet`, `whisper`; default all). The streaming engine is measured only when its model set is installed. |
+| `--max-sessions`, `--seconds`, `--runs` | Search ceiling (64), length of one run (180 s), and runs per count (2; a count is kept only when every run keeps every bound). |
+| `--lag-bound` | A p95 bound on the client-side lag of one event type, for example `partial=700`. By default `partial` is held to the first-word bound in the thresholds file. |
+
+It writes the result document (`ot-live-capacity/v1`) and every run's files under `--out`, and,
+with `--write-tune`, an operator file with the measured slots, `capacity_source = "measured"`,
+and the date and command beside them. Exit codes: `0` done, `1` a run or a file failed, `2` bad
+input, `3` an engine could not keep even one session within the bounds.
+
+## Use the result
+
+Keep the file `--write-tune` wrote and give its values to the engine, in one of two ways:
+
+- Layer it as an operator file (`ot-engine serve --operator-file <file>`, the same mechanism the
+  engine's other operator overrides use), or
+- copy its values into `.env` as engine variables, which override every file:
+
+  ```bash
+  OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET=3
+  OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__WHISPER=1
+  OT_ENGINE__LIVE__MAX_STREAMS=4
+  OT_ENGINE__LIVE__CAPACITY_SOURCE=measured
+  ```
+
+Restart the engine (`./opentr.sh restart-backend --only ot-engine` in a source checkout). The start
+warning is gone and `/healthz` reports `"capacity_source": "measured"`. Measure again after you
+change the card, the engine's VRAM budget or the models it serves.
+
+See also [Engine, live sessions](./engine-preview.md#live-sessions) and
+[Live transcription](../user-guide/live-transcription.md).

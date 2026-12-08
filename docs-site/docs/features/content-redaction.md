@@ -52,9 +52,9 @@ ML** (for things rules can't catch, like names). You can enable/disable each det
 | **Toxicity** | Text classification | [`unitary/toxic-bert`](https://huggingface.co/unitary/toxic-bert) (English), [`unitary/multilingual-toxic-xlm-roberta`](https://huggingface.co/unitary/multilingual-toxic-xlm-roberta) (multilingual) | ~8 ms/seg (batched) | Segment-level flag (toxic / obscene / threat / insult / identity-hate) |
 | **LLM (optional)** | Generative | Your configured LLM provider | provider-dependent | Catches context-dependent cases; off by default |
 
-**Where the models run (v0.8.0).** Every model in this table except the LLM runs in the
+**Where the models run (v0.7.0).** Every model in this table except the LLM runs in the
 engine, OpenTranscribe's Rust inference service: the Presidio recognizers and the spaCy
-`en_core_web_sm` pipeline are ported to Rust and return the same spans v0.7.0's Python
+`en_core_web_sm` pipeline are ported to Rust and return the same spans v0.6.x's Python
 analyzer did (measured span-for-span on the parity sets), GLiNER is the engine's span model,
 and the toxicity classifiers are engine encoders. The backend sends text and caches the spans;
 nothing is loaded in the API or the `celery-redaction` worker. If the engine does not serve a
@@ -65,7 +65,7 @@ than sending it on unexamined. It never falls back to a weaker detector silently
 ## Performance
 
 Measured **CPU-only** on v0.7.0's in-process Python detectors, ~12-word segments
-(representative of diarized speech); the engine's own numbers are being measured for v0.8.0.
+(representative of diarized speech); the engine's own numbers are still being measured.
 Redaction runs in the background on a dedicated, horizontally-scalable service, so it never
 blocks transcription.
 
@@ -97,7 +97,7 @@ and batching are the engine's configuration (`[text]` in the engine config), not
 
 - **No GPU for the worker.** The `REDACTION_DEVICE`, `REDACTION_GPU_DEVICE_ID`,
   `REDACTION_MIN_FREE_VRAM_GB`, `REDACTION_TORCH_THREADS` and `REDACTION_PII_WORKERS` variables
-  were removed in v0.8.0; remove them from an existing `.env` (they are ignored).
+  were removed in v0.7.0; remove them from an existing `.env` (they are ignored).
 - **Fast versus enhanced names.** Structured PII is always exact regex. GLiNER (admin opt-in, Settings,
   Privacy & Redaction, Redaction Policy) improves recall on diverse and uncommon names and also
   detects addresses; it affects new transcripts, and **Re-scan all files** applies it to existing ones.

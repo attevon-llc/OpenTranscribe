@@ -313,7 +313,7 @@ on every host, CPU and GPU alike. A, B and C all passed, for two independent rea
 with `OPENTRANSCRIBE_UNATTENDED=1`, and `setup-opentranscribe.sh`'s `download_ai_models` returns at
 its first line under that flag; and each then seeds its model cache from a warm shared copy. The
 one command an interactive installer runs straight after install had never executed under any
-gate. Provisioning is engine-only in v0.8.0 (`scripts/download-models.sh` runs `ot-engine models
+gate. Provisioning is engine-only in v0.7.0 (`scripts/download-models.sh` runs `ot-engine models
 pull | convert | export-whisper | verify` for every set of `engine/models/manifest.toml`, then
 fetches the NLTK corpora), and the same hole would reopen if nothing ran it from an empty cache.
 

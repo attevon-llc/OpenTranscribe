@@ -11,7 +11,7 @@ This guide covers tuning OpenTranscribe for maximum throughput on your hardware.
 
 ### What the engine decides for you
 
-In v0.8.0 the Rust engine owns batching, precision and device placement. There are no `BATCH_SIZE`, `COMPUTE_TYPE`, `TORCH_DEVICE` or `WHISPER_COMPUTE_TYPE` settings any more (they were read by the removed Python paths). The engine reads the card it opens, picks a GPU profile from its name and memory (`gpu.profile = "auto"`), and the profile and `engine/config/defaults.toml` set the VRAM budget, the Whisper lane size and the batch classes. See [Engine](./engine-preview.md#configuration-and-the-pending-values) to read or change them (`./opentr.sh engine config print --effective`).
+In v0.7.0 the Rust engine owns batching, precision and device placement. There are no `BATCH_SIZE`, `COMPUTE_TYPE`, `TORCH_DEVICE` or `WHISPER_COMPUTE_TYPE` settings any more (they were read by the removed Python paths). The engine reads the card it opens, picks a GPU profile from its name and memory (`gpu.profile = "auto"`), and the profile and `engine/config/defaults.toml` set the VRAM budget, the Whisper lane size and the batch classes. See [Engine](./engine-preview.md#configuration-and-the-pending-values) to read or change them (`./opentr.sh engine config print --effective`).
 
 What you can still choose:
 
@@ -367,9 +367,9 @@ MODEL_CACHE_DIR=/path/to/fast/ssd/models
 
 For NFS/NAS model storage: the initial model load will be slower (~30s vs ~5s on local SSD). This only affects cold starts and engine restarts; a loaded model stays resident until the governor evicts it.
 
-## Benchmark Reference (v0.7.x baseline)
+## Benchmark Reference (v0.6.x baseline)
 
-These figures are from the v0.7.x Python pipeline (faster-whisper and in-process pyannote), kept as the baseline the v0.8.0 engine is compared against. They are not the engine's numbers; the preliminary engine figures are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration). All use a 3.3-hour podcast (11,893s) on an NVIDIA RTX A6000 (49 GB).
+These figures are from the v0.6.x Python pipeline (faster-whisper and in-process pyannote), kept as the baseline the v0.7.0 engine is compared against. They are not the engine's numbers; the preliminary engine figures are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration). All use a 3.3-hour podcast (11,893s) on an NVIDIA RTX A6000 (49 GB).
 
 ### Pipeline Performance
 

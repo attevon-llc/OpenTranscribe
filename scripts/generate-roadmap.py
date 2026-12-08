@@ -77,12 +77,13 @@ RELEASES: dict[str, tuple[str, str]] = {
     'v0.7.0': (
         'Run it in public',
         'The inert public demo, spend limits, alerting, signed images and data-safety '
-        'controls. Ships together with v0.8.0 and v0.10.0.',
+        'controls, released together with the v0.8.0 and v0.10.0 themes.',
     ),
     'v0.8.0': (
         'Native inference, and small GPUs',
         'One native engine replaces the Python/PyTorch inference stack, with live '
-        'transcription and on-demand playback, measured on the cards people actually have.',
+        'transcription and on-demand playback, measured on the cards people actually have. '
+        'Released as part of v0.7.0.',
     ),
     'v0.9.0': (
         'Federal government and FIPS',
@@ -92,7 +93,7 @@ RELEASES: dict[str, tuple[str, str]] = {
     'v0.10.0': (
         'Bring your own model, and your own format',
         'Use the LLM you already pay for, and move transcripts in and out in the shape '
-        'your workflow wants. Ships together with v0.8.0.',
+        'your workflow wants. Released as part of v0.7.0.',
     ),
     'v0.11.0': (
         'Document ingestion',
@@ -117,10 +118,10 @@ RELEASES: dict[str, tuple[str, str]] = {
 
 RELEASE_ORDER = list(RELEASES)
 
-#: Milestones that ship inside another version's tag. v0.7.0 and v0.10.0 are built and released
-#: on the v0.8.0 branch, so they are never tagged on their own; without this they could only ever
+#: Milestones that ship inside another version's tag. The v0.8.0 and v0.10.0 milestones are
+#: released as v0.7.0, so they are never tagged on their own; without this they could only ever
 #: read "complete", never "shipped".
-ROLLED_INTO: dict[str, str] = {'v0.7.0': 'v0.8.0', 'v0.10.0': 'v0.8.0'}
+ROLLED_INTO: dict[str, str] = {'v0.8.0': 'v0.7.0', 'v0.10.0': 'v0.7.0'}
 
 #: now/next/later rather than dates. Immich's own community asked for exactly this
 #: (immich-app/immich discussion #27924): it says what is being worked on without

@@ -304,7 +304,7 @@ def init_db(db: Session) -> None:
 def _seed_deprecated_env_settings(db: Session) -> None:
     """Copy settings that moved from ``.env`` to the admin UI into the database, once (D15).
 
-    Removed in v0.8.0 together with the environment read.
+    Removed in a later release, together with the environment read.
     """
     from app.services import youtube_policy
 

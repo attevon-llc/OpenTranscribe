@@ -221,7 +221,8 @@ pub(crate) fn run(args: &Args) -> Result<String, TranscribeError> {
         Device::Cpu { threads } => {
             let model = HostModel::new(&weights).map_err(|e| input(&args.model, e))?;
             let compute = Compute::new(threads.get()).map_err(|e| input(&args.model, e))?;
-            let model = CpuModel::new(model, Arc::new(compute));
+            let model =
+                CpuModel::new(model, Arc::new(compute)).map_err(|e| input(&args.model, e))?;
             let backend = Backend {
                 device: CPU_DEVICE,
                 arithmetic: Arithmetic::F32,

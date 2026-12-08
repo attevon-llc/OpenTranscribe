@@ -10,9 +10,11 @@
 //! - `attention`: per-head attention on `ot_cpu::gemm`'s two products.
 //! - `encoder`: features to the encoder output and the cross K/V.
 //! - [`CpuStepper`]: the decoder step for the host decode lane, the rows of a step batched.
+//! - `packed`: the decoder step's weights, packed once at load.
 //!
-//! Every product is `matrixmultiply`'s sgemm through `ot_cpu` (one GEMM for every CPU model of
-//! the engine), and every parallel pass runs on one [`Compute`] pool, so a model shares the
+//! Every product goes through `ot_cpu`: the encoder's on `matrixmultiply`'s sgemm, the decoder
+//! step's on weights packed at load (rten-gemm, the same bits on x86-64 FMA), and every parallel
+//! pass runs on one [`Compute`] pool, so a model shares the
 //! `[cpu]` budget's threads with whatever else is given the same pool. A row's result does not
 //! depend on the other rows of its product or on how the pool splits them (`ot_cpu::gemm`), which
 //! is what lets a window decode to the same bits solo and in a batch.
@@ -20,6 +22,7 @@
 mod attention;
 mod encoder;
 mod ops;
+mod packed;
 mod stepper;
 
 use std::sync::Arc;
@@ -36,19 +39,30 @@ impl From<CpuError> for ModelError {
     }
 }
 
-/// The model on the CPU: the reference's weights and the pool its passes run on.
+/// The model on the CPU: the reference's weights, the decoder's packed for the step, and the
+/// pool its passes run on.
 #[derive(Debug)]
 pub struct CpuModel {
     model: HostModel,
+    decoder: packed::Decoder,
     compute: Arc<Compute>,
 }
 
 impl CpuModel {
     /// The model `model` on `compute`'s pool: the engine's one CPU pool, which the server builds
-    /// from the `[cpu]` budget and hands to every CPU model.
-    #[must_use]
-    pub fn new(model: HostModel, compute: Arc<Compute>) -> Self {
-        Self { model, compute }
+    /// from the `[cpu]` budget and hands to every CPU model. The decoder's step weights are
+    /// packed here, once.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::Shape`] when a decoder weight does not fit the model's dimensions.
+    pub fn new(mut model: HostModel, compute: Arc<Compute>) -> Result<Self, ModelError> {
+        let decoder = packed::Decoder::take(&mut model, &compute)?;
+        Ok(Self {
+            model,
+            decoder,
+            compute,
+        })
     }
 
     /// The model's dimensions.

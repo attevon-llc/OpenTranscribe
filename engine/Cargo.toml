@@ -204,6 +204,14 @@ ndarray = { version = "=0.17.2", default-features = false, features = ["std"] }
 # ot-cpu: the CPU backends' thread pool (already in the tree through gemm, which candle-core, a
 # speakrs dependency, brings). https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPoolBuilder.html
 rayon = "=1.12.0"
+# ot-cpu: the decode products on weights packed once at load (FU-20). matrixmultiply has no
+# pre-packed input; rten-gemm's `GemmExecutor::prepack_b` does, with FMA/AVX-512/NEON kernels
+# chosen at run time and the same per-element summation order as matrixmultiply's on x86-64 FMA
+# (ot-cpu/src/packed.rs). rten-tensor gives the strided matrix views it takes. MIT OR Apache-2.0.
+# Docs: https://docs.rs/rten-gemm/0.28.0/rten_gemm/struct.GemmExecutor.html ;
+# https://docs.rs/rten-tensor/0.28.0/rten_tensor/type.NdTensorView.html
+rten-gemm = "=0.28.0"
+rten-tensor = "=0.28.0"
 # RC-2: complete linkage for the cross-file speaker clustering (ot-cluster): the same crate speakrs
 # brings in for its own AHC, so the lock file gains no new package. Nearest-neighbour chain, O(n^2).
 # Docs: https://docs.rs/kodama/0.3.0/kodama/fn.linkage.html ; https://docs.rs/kodama/0.3.0/kodama/struct.Dendrogram.html
@@ -363,6 +371,17 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.matrixmultiply]
+opt-level = 3
+
+# ot-cpu's packed products (rten-gemm's packing and kernels, rten-simd's vector types, which are
+# only fast inlined): unoptimised, its packed tests take minutes.
+[profile.dev.package.rten-gemm]
+opt-level = 3
+
+[profile.dev.package.rten-simd]
+opt-level = 3
+
+[profile.dev.package.rten-tensor]
 opt-level = 3
 
 [profile.dev.package.kodama]

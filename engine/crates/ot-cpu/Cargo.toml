@@ -20,6 +20,10 @@ ndarray.workspace = true
 # The thread pool: one pool of the budgeted size, shared by every caller (work stealing, so a
 # nested call cannot deadlock it). Docs: https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPoolBuilder.html
 rayon.workspace = true
+# The packed products (src/packed.rs): a weight packed once at load, multiplied on the pool.
+# Docs: https://docs.rs/rten-gemm/0.28.0/rten_gemm/struct.GemmExecutor.html#method.prepack_b
+rten-gemm.workspace = true
+rten-tensor.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

@@ -67,7 +67,7 @@ impl CpuModel {
     }
 
     /// `x · wᵀ + b` for a projection's `(w, b)`, rows split across the pool.
-    pub(super) fn linear(
+    fn linear(
         &self,
         x: &[f32],
         inputs: usize,
@@ -94,13 +94,30 @@ impl CpuModel {
         self.mlp(block, x, self.dims().encoder_ffn_dim)
     }
 
-    /// `x += fc2(gelu(fc1(layer_norm(x))))`.
-    pub(super) fn mlp(&self, block: &Block, x: &mut [f32], ffn: usize) -> Result<(), CpuError> {
+    /// `x += fc2(gelu(fc1(layer_norm(x))))` on an encoder layer's weights.
+    fn mlp(&self, block: &Block, x: &mut [f32], ffn: usize) -> Result<(), CpuError> {
         let d = self.dims().d_model;
-        let h = layer_norm(&self.compute, x, d, &block.mlp_ln)?;
-        let mut f = self.linear(&h, d, &block.fc1)?;
+        self.mlp_through(
+            &block.mlp_ln,
+            x,
+            |h| self.linear(h, d, &block.fc1),
+            |f| self.linear(f, ffn, &block.fc2),
+        )
+    }
+
+    /// `x += fc2(gelu(fc1(layer_norm(x))))` with the two products given: the encoder's on its
+    /// weights, the decoder step's on its packed ones.
+    pub(super) fn mlp_through(
+        &self,
+        ln: &(Vec<f32>, Vec<f32>),
+        x: &mut [f32],
+        fc1: impl Fn(&[f32]) -> Result<Vec<f32>, CpuError>,
+        fc2: impl Fn(&[f32]) -> Result<Vec<f32>, CpuError>,
+    ) -> Result<(), CpuError> {
+        let h = layer_norm(&self.compute, x, self.dims().d_model, ln)?;
+        let mut f = fc1(&h)?;
         self.compute.map_in_place(&mut f, gelu);
-        add_inplace(x, &self.linear(&f, ffn, &block.fc2)?);
+        add_inplace(x, &fc2(&f)?);
         Ok(())
     }
 }

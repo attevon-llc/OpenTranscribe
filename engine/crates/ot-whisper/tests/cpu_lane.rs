@@ -43,12 +43,7 @@ fn cpu(threads: usize) -> TestResult<&'static CpuModel> {
     let models = MODELS.get_or_init(|| {
         [1, 2, 4]
             .into_iter()
-            .filter_map(|n| {
-                Some(CpuModel::new(
-                    model.clone(),
-                    Arc::new(Compute::new(n).ok()?),
-                ))
-            })
+            .filter_map(|n| CpuModel::new(model.clone(), Arc::new(Compute::new(n).ok()?)).ok())
             .collect()
     });
     models

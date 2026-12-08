@@ -9,6 +9,10 @@
 //! - [`Compute`]: the bounded thread pool sized by the `[cpu]` budget, the linear layer split by
 //!   rows across it, and the row-wise helpers the models' other operations use.
 //!
+//! - [`PackedWeight`]: a linear layer's weight packed once at load (`rten-gemm`), for the
+//!   decode products, which read a large weight for a few rows: the same bits as the unpacked
+//!   [`Compute::linear`].
+//!
 //! The crate knows no model. `ot-encoder` builds the encoders on it, and the CPU Whisper path
 //! (lane CPU-W) uses the same products.
 
@@ -17,6 +21,8 @@
 mod compute;
 mod error;
 pub mod gemm;
+mod packed;
 
 pub use compute::{Compute, INLINE_MACS};
 pub use error::CpuError;
+pub use packed::PackedWeight;

@@ -21,7 +21,6 @@ from app.engine_client._gen import engine_pb2_grpc as pb_grpc
 from app.engine_client.http_auth import engine_secret
 from app.internal_rpc.auth import InternalSecretInterceptor
 from app.internal_rpc.servicer import LiveControlServicer
-from app.services.live.engine_pick import engine_name
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +69,7 @@ async def serve() -> None:
     )
     server = build_server(
         secret,
-        LiveControlServicer(engine_name(), executor),
+        LiveControlServicer(executor),
         MAX_CONCURRENT_RPCS,
     )
     server.add_insecure_port(f"0.0.0.0:{PORT}")

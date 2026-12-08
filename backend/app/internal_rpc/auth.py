@@ -7,6 +7,10 @@ Two checks, in this order, and a call must pass both:
    (``hmac.compare_digest``). With no secret configured nothing is allowed.
 2. :func:`require_session`: the live token the call carries is one this deployment signed, names
    a session still in a state the engine may talk about, and names the engine that is calling.
+   The caller is the engine the call's ``ot-engine-name`` metadata names (:func:`caller_engine`,
+   the engine's ``live.engine_name``): one API serves every engine of a deployment, and a token
+   minted for one engine is refused when another presents it. Every engine holds the same
+   internal secret, so the name binds a token to its engine; it does not authenticate the engine.
 
 gRPC docs: https://grpc.github.io/grpc/python/grpc_asyncio.html (``ServerInterceptor``).
 """
@@ -33,7 +37,18 @@ if TYPE_CHECKING:
 
 #: One message for every token failure: a caller learns nothing about which check failed.
 REFUSAL_DETAIL = "live token rejected"
+#: The call metadata naming the calling engine (``ENGINE_NAME_HEADER`` in the engine's live.rs).
+ENGINE_NAME_HEADER = "ot-engine-name"
 UNAUTHENTICATED_MESSAGE = "internal secret missing or wrong"
+
+
+def caller_engine(metadata: Any) -> str | None:
+    """The engine a call comes from, as its ``ot-engine-name`` metadata names it; ``None`` if unnamed."""
+    for key, value in metadata or ():
+        if key == ENGINE_NAME_HEADER:
+            name = value.decode() if isinstance(value, bytes) else str(value)
+            return name or None
+    return None
 
 
 def require_session(
@@ -47,7 +62,7 @@ def require_session(
     Args:
         db: A session for the one state lookup.
         token: The call's ``session_token``.
-        engine_id: The engine this API serves.
+        engine_id: The engine making the call (:func:`caller_engine`).
         states: The session states that count as alive for this call.
 
     Raises:

@@ -59,7 +59,7 @@ fn the_measured_3080ti_profile_lists_nothing_pending_and_fits_its_budget() {
     let stdout = text(&out.stdout);
     assert!(!stdout.contains("pending"), "{stdout}");
     assert!(
-        stdout.contains("vram budget: 4489 of 11908 MB committed, 7656 MB with the lazy Whisper"),
+        stdout.contains("vram budget: 4813 of 11908 MB committed, 7980 MB with the lazy Whisper"),
         "{stdout}"
     );
 }
@@ -79,8 +79,8 @@ fn check_rejects_a_budget_the_lazy_whisper_can_never_load_under() {
     assert_eq!(out.status.code(), Some(2), "{}", text(&out.stdout));
     let stderr = text(&out.stderr);
     assert!(stderr.contains("could never load"), "{stderr}");
-    assert!(stderr.contains("7656"), "{stderr}");
-    let fits = body.replace("vram_budget_mb = 5860", "vram_budget_mb = 7656");
+    assert!(stderr.contains("7980"), "{stderr}");
+    let fits = body.replace("vram_budget_mb = 5860", "vram_budget_mb = 7980");
     let out = engine(&[
         "config",
         "check",

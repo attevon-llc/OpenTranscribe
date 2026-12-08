@@ -372,6 +372,16 @@ function normalizeProvider(p: RawASRProvider): ASRProviderInfo {
   };
 }
 
+/**
+ * A stored or configured local model the engine does not serve. `upgrade`: the v0.7.0 upgrade
+ * replaced the saved default (the notice can be dismissed). `configuration`: the server's
+ * configuration still names it.
+ */
+export interface LocalModelReplacement {
+  replaced_model: string;
+  source: 'upgrade' | 'configuration';
+}
+
 export class ASRSettingsApi {
   private static readonly BASE_PATH = '/asr-settings';
 
@@ -551,9 +561,16 @@ export class ASRSettingsApi {
       vram_hint_gb?: number | null;
       is_default?: boolean;
     };
+    /** A configured model the engine does not serve, read as `active_model` instead. */
+    model_replacement?: LocalModelReplacement | null;
   }> {
     const response = await axiosInstance.get(`${this.BASE_PATH}/local-model/active`);
     return response.data;
+  }
+
+  /** Mark the upgrade's model replacement notice as seen (super administrator only). */
+  static async dismissLocalModelReplacement(): Promise<void> {
+    await axiosInstance.post(`${this.BASE_PATH}/local-model/replacement-notice/dismiss`);
   }
 
   /**

@@ -12,12 +12,14 @@
     type UserASRSettingsResponse,
     type ASRProviderInfo,
     type ASRProvider,
+    type LocalModelReplacement,
   } from '$lib/api/asrSettings';
   import ConfirmationModal from '$components/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import ASRConfigModal from './ASRConfigModal.svelte';
   import CloudProviderPolicy from './asr/CloudProviderPolicy.svelte';
   import LocalModelLibrary from './localModels/LocalModelLibrary.svelte';
+  import LocalModelReplacedNotice from './localModels/LocalModelReplacedNotice.svelte';
   import CapabilityBadges from './CapabilityBadges.svelte';
   import { modelCapability } from '$lib/settings/asrCapabilities';
   import { changeMessages, type ChangeMessage } from '$lib/settings/asrOutcome';
@@ -95,6 +97,7 @@
 
   // Local model state (visible to all users; admin can change)
   let activeLocalModel = '';
+  let localModelReplacement: LocalModelReplacement | null = null;
   let localModelInfo: {
     display_name: string;
     description: string;
@@ -152,6 +155,7 @@
       if (loaded.localModel) {
         activeLocalModel = loaded.localModel.active_model;
         localModelInfo = loaded.localModel.model_info || null;
+        localModelReplacement = loaded.localModel.model_replacement ?? null;
       }
     } catch (err: unknown) {
       console.error('Error loading ASR settings:', err);
@@ -401,6 +405,7 @@
     if (!resp) return;
     activeLocalModel = resp.active_model;
     localModelInfo = resp.model_info || null;
+    localModelReplacement = resp.model_replacement ?? null;
   }
 
   let _asrModalWasOpen = false;
@@ -468,7 +473,14 @@
             {/if}
           </div>
         </div>
-
+        {#if isAdmin && localModelReplacement}
+          <LocalModelReplacedNotice
+            replacement={localModelReplacement}
+            activeModel={localModelInfo?.display_name || activeLocalModel}
+            canDismiss={isSuperAdmin}
+            on:dismissed={() => (localModelReplacement = null)}
+          />
+        {/if}
       </div>
       {#if isAdmin}
         <LocalModelLibrary locked={!isSuperAdmin} on:activated={refreshLocalModel} />

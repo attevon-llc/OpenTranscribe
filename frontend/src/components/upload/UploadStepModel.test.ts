@@ -22,18 +22,17 @@
  * (`transcription.model_choice` off; the server ignores a requested model then).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/svelte';
+import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 // The picker reads the ASR catalog and status for its capability flags; a failed read is the
 // documented "options without flags" path, so these tests state it rather than reach the network.
-vi.mock('$lib/api/asrSettings', () => ({
-  ASRSettingsApi: {
-    getProviders: vi.fn().mockRejectedValue(new Error('catalog not under test')),
-    getStatus: vi.fn().mockRejectedValue(new Error('status not under test')),
-  },
+const asrApi = vi.hoisted(() => ({
+  getProviders: vi.fn().mockRejectedValue(new Error('catalog not under test')),
+  getStatus: vi.fn().mockRejectedValue(new Error('status not under test')),
 }));
+vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
 
 import UploadStepModel from './UploadStepModel.svelte';
 
@@ -92,13 +91,20 @@ describe('UploadStepModel — AI summary toggle polarity (#751 item 3)', () => {
     expect(container.textContent).not.toContain('upload.skipSummary');
   });
 
-  it('gives each model option one self-contained string, not a concatenated suffix (#751 item 2, #1220)', () => {
+  it('gives each model option one self-contained string, not a concatenated suffix (#751 item 2, #1220)', async () => {
+    // The Fast option is offered only while the catalog lists its model as downloaded.
+    const fast = { id: 'base', name: 'b', display_name: 'Base', downloaded: true };
+    asrApi.getProviders.mockResolvedValueOnce({ providers: [{ id: 'local', models: [fast] }] });
+    asrApi.getStatus.mockResolvedValueOnce({ deployment_mode: 'full', is_cloud_provider: false });
     const { container } = render(UploadStepModel, {
       props: { adminDefaultModel: 'large-v3-turbo' },
     });
-    const options = Array.from(container.querySelectorAll('option')).map((o) => o.textContent);
+    const texts = () => Array.from(container.querySelectorAll('option')).map((o) => o.textContent);
+    await waitFor(() =>
+      expect(texts().some((t) => t?.includes('uploader.fastProcessingOption'))).toBe(true)
+    );
+    const options = texts();
     expect(options.some((t) => t?.includes('uploader.highQualityOption'))).toBe(true);
-    expect(options.some((t) => t?.includes('uploader.fastProcessingOption'))).toBe(true);
     for (const text of options) {
       expect(text).not.toContain('Suffix');
       expect(text?.includes(' – ')).toBe(false);

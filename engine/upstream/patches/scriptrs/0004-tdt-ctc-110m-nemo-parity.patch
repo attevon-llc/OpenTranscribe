@@ -1,0 +1,310 @@
+From c1063eb628b9ea7b14c57afdd04870dbc54b622b Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Tue, 8 Dec 2026 07:27:53 -0500
+Subject: [PATCH] Check the TDT-CTC 110M encoder against NeMo references
+
+The 110M deployment had no NeMo parity test: `gpu_encoder_matches_nemo_layer_by_layer`
+covers v2 and v3 only, and `dump_ref.py` could not write 110M references.
+
+- `dev-tools/nemo/dump_ref.py --version tdt-ctc-110m` writes the `b1` and `b8` sets
+  from the hybrid checkpoint, tracing its TDT head. The fully captured layers are now
+  the first and the last of the model (0 and 23 for the 0.6B models, as before; 0 and
+  16 for the 110M).
+- `gpu_110m_encoder_matches_nemo_layer_by_layer` holds the biased FP32 encoder against
+  NeMo FP32 stage by stage, at the 0.6B models' bound. The per-version body of the
+  0.6B test moves into `encoder_parity`, which both tests call.
+---
+ dev-tools/nemo/README.md   |   6 +-
+ dev-tools/nemo/dump_ref.py |  19 ++--
+ src/cuda/encoder.rs        | 180 +++++++++++++++++++++----------------
+ 3 files changed, 118 insertions(+), 87 deletions(-)
+
+diff --git a/dev-tools/nemo/README.md b/dev-tools/nemo/README.md
+index 66a2091..83b0166 100644
+--- a/dev-tools/nemo/README.md
++++ b/dev-tools/nemo/README.md
+@@ -53,8 +53,10 @@ the only sets where the two attention modes differ. Each is about 3.5 GB. NeMo r
+ off, so run it through the homebased `gpu0` queue.
+ 
+ The v3 sets at `/shared/datasets/parakeet-ref/` came from the profile's original
+-script, which this one ports with an unchanged key layout; v2 sets are in `v2/`
+-and Silero's in `silero-v5/` and `silero-v6/`. `just parity` in the repository root checks the
++script, which this one ports with an unchanged key layout; v2 sets are in `v2/`,
++the TDT-CTC 110M's (`--version tdt-ctc-110m`, `b1` and `b8` only) in `tdt-ctc-110m/`,
++and Silero's in `silero-v5/` and `silero-v6/`. The 110M has 17 layers, so its fully
++captured layers are 0 and 16 rather than 0 and 23. `just parity` in the repository root checks the
+ Rust side against them.
+ 
+ ## `stream_ref.py`
+diff --git a/dev-tools/nemo/dump_ref.py b/dev-tools/nemo/dump_ref.py
+index 5d47aa5..dd9fbfe 100644
+--- a/dev-tools/nemo/dump_ref.py
++++ b/dev-tools/nemo/dump_ref.py
+@@ -1,4 +1,4 @@
+-"""Dump NeMo reference activations for Parakeet TDT 0.6B v2/v3 and Silero VAD v5 and v6
++"""Dump NeMo reference activations for Parakeet TDT 0.6B v2/v3, TDT-CTC 110M and Silero VAD v5 and v6
+ 
+ Writes <out>/b1.safetensors and <out>/b8.safetensors (plus .json metadata): per-stage
+ encoder activations (fp32, TF32 off), a step-by-step greedy TDT decode trace per
+@@ -24,6 +24,8 @@ LS_MANIFEST = "/shared/datasets/librispeech-test-clean/manifest.jsonl"
+ NEMO_PATHS = {
+     "v2": "/shared/models/parakeet-tdt-0.6b-v2/parakeet-tdt-0.6b-v2.nemo",
+     "v3": "/shared/models/parakeet-tdt-0.6b-v3/parakeet-tdt-0.6b-v3.nemo",
++    # the hybrid TDT-CTC checkpoint; its decoding config is the TDT head, which these sets trace
++    "tdt-ctc-110m": "/shared/models/parakeet-tdt_ctc-110m/parakeet-tdt_ctc-110m.nemo",
+ }
+ 
+ 
+@@ -46,8 +48,12 @@ def load_manifest(n=None):
+     rows = [json.loads(line) for line in open(LS_MANIFEST)]
+     return rows[:n] if n else rows
+ 
+-# layers whose every submodule input/output is captured; all other layers only record their output
+-FULL_LAYERS = (0, 23)
++def full_layers(model):
++    """Layers whose every submodule input/output is captured: the first and the last
++
++    All other layers only record their output. The 0.6B models' last layer is 23, the 110M's 16
++    """
++    return (0, len(model.encoder.layers) - 1)
+ 
+ 
+ def pick_sets(rows):
+@@ -79,9 +85,10 @@ class Recorder:
+         for name, mod in enc.pre_encode.named_modules():
+             if name:
+                 targets[f"encoder.pre_encode.{name}"] = mod
++        full = full_layers(model)
+         for i, layer in enumerate(enc.layers):
+             targets[f"encoder.layers.{i}"] = layer
+-            if i in FULL_LAYERS:
++            if i in full:
+                 for name, mod in layer.named_modules():
+                     if name:
+                         targets[f"encoder.layers.{i}.{name}"] = mod
+@@ -151,7 +158,7 @@ def trace_tdt(model, enc_bt, length):
+     durations = list(model.cfg.decoding.durations)
+     max_symbols = model.cfg.decoding.greedy.max_symbols
+     blank = dec.blank_idx
+-    enc_proj = joint.project_encoder(enc_bt[:length].unsqueeze(0))  # (1, T, 640)
++    enc_proj = joint.project_encoder(enc_bt[:length].unsqueeze(0))  # (1, T, joint hidden)
+     decoder = {"state": None, "last": None}
+     rec = {k: [] for k in ("t", "label_in", "token", "dur", "pred_out", "logits")}
+     tokens, stamps, durs = [], [], []
+@@ -161,7 +168,7 @@ def trace_tdt(model, enc_bt, length):
+         label = torch.tensor([[blank if last is None else last]], device=enc_bt.device)
+         # SOS is the blank index; with blank_as_pad its embedding is zero
+         g_new, state_new = dec.predict(None if last is None else label, decoder["state"], add_sos=False, batch_size=1)
+-        pred_proj = joint.project_prednet(g_new)  # (1, 1, 640)
++        pred_proj = joint.project_prednet(g_new)  # (1, 1, joint hidden)
+         logits = joint.joint_after_projection(enc_proj[:, t : t + 1], pred_proj)[0, 0, 0]
+         tok = int(logits[: -len(durations)].argmax())
+         skip = durations[int(logits[-len(durations) :].argmax())]
+diff --git a/src/cuda/encoder.rs b/src/cuda/encoder.rs
+index a6d98fc..1205539 100644
+--- a/src/cuda/encoder.rs
++++ b/src/cuda/encoder.rs
+@@ -1388,99 +1388,121 @@ mod tests {
+         );
+     }
+ 
+-    /// Runs the encoder stage by stage and holds every stage against NeMo FP32
+-    ///
+-    /// Needs a CUDA GPU: run it through the shared queue with `just gpu-parity`
+-    #[test]
+-    #[ignore = "needs a CUDA GPU and the NeMo references; `just gpu-parity` runs it on gpu0"]
+-    fn gpu_encoder_matches_nemo_layer_by_layer() {
+-        let runtime = CudaRuntime::open(0, Options::default()).expect("CUDA runtime");
+-        runtime.prepare(Library::Cublas).expect("cuBLAS");
++    /// Runs `version`'s encoder stage by stage over each reference set and holds every stage
++    /// against NeMo FP32; returns the worst relative L2 of the encoder output
++    fn encoder_parity(runtime: &CudaRuntime, version: ParakeetVersion, sets: &[&str]) -> f64 {
+         let mut worst = 0f64;
+-        for version in [ParakeetVersion::V2, ParakeetVersion::V3] {
+-            let file = weights(version);
+-            let spec = file.parakeet_spec(&deployment(version)).expect("spec");
+-            let encoder = CudaEncoder::load(
+-                &runtime,
+-                &file,
+-                spec.encoder,
+-                EncoderMath::Single(Math::Fp32),
+-            )
+-            .expect("encoder");
+-
+-            for set in ["b1", "b8", "long-full"] {
+-                let reference = NemoReference::open(version, set);
+-                let mel = reference
+-                    .f32("mel")
+-                    .into_dimensionality::<Ix3>()
+-                    .expect("[batch, features, frames]");
+-                let (batch, mel_frames) = (mel.shape()[0], mel.shape()[2]);
+-                let lens: Vec<usize> = reference
+-                    .i64("mel_len")
+-                    .iter()
+-                    .map(|len| *len as usize)
+-                    .collect();
+-                // NeMo's featurizer is feature-major; the encoder takes time-major rows
+-                let time_major: Vec<f32> = mel.permuted_axes([0, 2, 1]).iter().copied().collect();
+-
+-                let mut ws = encoder
+-                    .workspace(&runtime, batch, mel_frames)
+-                    .expect("workspace");
+-                encoder
+-                    .set_input(&runtime, &mut ws, &lens, |mel| {
+-                        mel.copy_from_slice(&time_major)
+-                    })
+-                    .expect("input");
+-                let out_lens: Vec<usize> = reference
+-                    .i64("encoder.out_len")
+-                    .iter()
+-                    .map(|len| *len as usize)
+-                    .collect();
+-                assert_eq!(
+-                    ws.output_lens(),
+-                    out_lens.as_slice(),
+-                    "{version:?} {set} encoder lengths"
+-                );
++        let file = weights(version);
++        let spec = file.parakeet_spec(&deployment(version)).expect("spec");
++        let encoder = CudaEncoder::load(
++            runtime,
++            &file,
++            spec.encoder,
++            EncoderMath::Single(Math::Fp32),
++        )
++        .expect("encoder");
++
++        for set in sets {
++            let reference = NemoReference::open(version, set);
++            let mel = reference
++                .f32("mel")
++                .into_dimensionality::<Ix3>()
++                .expect("[batch, features, frames]");
++            let (batch, mel_frames) = (mel.shape()[0], mel.shape()[2]);
++            let lens: Vec<usize> = reference
++                .i64("mel_len")
++                .iter()
++                .map(|len| *len as usize)
++                .collect();
++            // NeMo's featurizer is feature-major; the encoder takes time-major rows
++            let time_major: Vec<f32> = mel.permuted_axes([0, 2, 1]).iter().copied().collect();
++
++            let mut ws = encoder
++                .workspace(runtime, batch, mel_frames)
++                .expect("workspace");
++            encoder
++                .set_input(runtime, &mut ws, &lens, |mel| {
++                    mel.copy_from_slice(&time_major)
++                })
++                .expect("input");
++            let out_lens: Vec<usize> = reference
++                .i64("encoder.out_len")
++                .iter()
++                .map(|len| *len as usize)
++                .collect();
++            assert_eq!(
++                ws.output_lens(),
++                out_lens.as_slice(),
++                "{version:?} {set} encoder lengths"
++            );
+ 
+-                let download = |ws: &super::EncoderWorkspace| {
+-                    runtime.stream().clone_dtoh(ws.output()).expect("download")
+-                };
++            let download = |ws: &super::EncoderWorkspace| {
++                runtime.stream().clone_dtoh(ws.output()).expect("download")
++            };
++            encoder
++                .enqueue_subsampling(runtime, &mut ws)
++                .expect("subsampling");
++            let (rel, max_abs) = compare(
++                &download(&ws),
++                &reference.f32("encoder.pre_encode.out"),
++                &out_lens,
++            );
++            println!("{version:?} {set} pre_encode rel {rel:.2e} max {max_abs:.2e}");
++            for index in 0..spec.encoder.layers {
+                 encoder
+-                    .enqueue_subsampling(&runtime, &mut ws)
+-                    .expect("subsampling");
++                    .enqueue_layer(runtime, &mut ws, index)
++                    .expect("layer");
+                 let (rel, max_abs) = compare(
+                     &download(&ws),
+-                    &reference.f32("encoder.pre_encode.out"),
++                    &reference.f32(&format!("encoder.layers.{index}.out")),
+                     &out_lens,
+                 );
+-                println!("{version:?} {set} pre_encode rel {rel:.2e} max {max_abs:.2e}");
+-                for index in 0..spec.encoder.layers {
+-                    encoder
+-                        .enqueue_layer(&runtime, &mut ws, index)
+-                        .expect("layer");
+-                    let (rel, max_abs) = compare(
+-                        &download(&ws),
+-                        &reference.f32(&format!("encoder.layers.{index}.out")),
+-                        &out_lens,
+-                    );
+-                    println!("{version:?} {set} layer {index:2} rel {rel:.2e} max {max_abs:.2e}");
+-                }
+-
+-                let expected = reference.f32("encoder.out").permuted_axes(vec![0, 2, 1]);
+-                let (rel, max_abs) = compare(
+-                    &download(&ws),
+-                    &expected.as_standard_layout().into_owned(),
+-                    &out_lens,
+-                );
+-                println!("{version:?} {set} encoder.out rel {rel:.2e} max {max_abs:.2e}");
+-                worst = worst.max(rel);
++                println!("{version:?} {set} layer {index:2} rel {rel:.2e} max {max_abs:.2e}");
+             }
++
++            let expected = reference.f32("encoder.out").permuted_axes(vec![0, 2, 1]);
++            let (rel, max_abs) = compare(
++                &download(&ws),
++                &expected.as_standard_layout().into_owned(),
++                &out_lens,
++            );
++            println!("{version:?} {set} encoder.out rel {rel:.2e} max {max_abs:.2e}");
++            worst = worst.max(rel);
+         }
++        worst
++    }
++
++    /// Runs the encoder stage by stage and holds every stage against NeMo FP32
++    ///
++    /// Needs a CUDA GPU: run it through the shared queue with `just gpu-parity`
++    #[test]
++    #[ignore = "needs a CUDA GPU and the NeMo references; `just gpu-parity` runs it on gpu0"]
++    fn gpu_encoder_matches_nemo_layer_by_layer() {
++        let runtime = CudaRuntime::open(0, Options::default()).expect("CUDA runtime");
++        runtime.prepare(Library::Cublas).expect("cuBLAS");
++        let worst = [ParakeetVersion::V2, ParakeetVersion::V3]
++            .into_iter()
++            .map(|version| encoder_parity(&runtime, version, &["b1", "b8", "long-full"]))
++            .fold(0f64, f64::max);
+ 
+         // NeMo FP32 with TF32 off against cuBLAS FP32: summation order differs only
+         assert!(worst < 1e-4, "encoder output relative L2 {worst:.2e}");
+     }
+ 
++    /// The 110M's biased encoder, stage by stage against NeMo FP32. Its references are
++    /// `b1` and `b8` only: `long-full` exists to separate full from local attention, which
++    /// the 0.6B sets already cover
++    #[test]
++    #[ignore = "needs a CUDA GPU and the NeMo references; `just gpu-parity` runs it on gpu0"]
++    fn gpu_110m_encoder_matches_nemo_layer_by_layer() {
++        let runtime = CudaRuntime::open(0, Options::default()).expect("CUDA runtime");
++        runtime.prepare(Library::Cublas).expect("cuBLAS");
++        let worst = encoder_parity(&runtime, ParakeetVersion::TdtCtc110m, &["b1", "b8"]);
++
++        // the biases add one FP32 product per row, so the bound is the 0.6B models'
++        assert!(worst < 1e-4, "110M encoder output relative L2 {worst:.2e}");
++    }
++
+     /// Runs the TF32 and FP16 encoders end to end and holds each near NeMo FP32 and
+     /// finite, which an FP16 overflow would break. Each output must differ from
+     /// the FP32 encoder's, or its GEMMs never left the FP32 path
+-- 
+2.43.0
+

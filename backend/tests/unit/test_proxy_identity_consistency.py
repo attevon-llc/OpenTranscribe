@@ -721,3 +721,13 @@ class TestTheLifecycleGateAppliesTheCheck:
             )
 
         assert exc.value.status_code == 400
+
+
+class TestAnAccountObjectWithoutAnAuthType:
+    def test_it_is_not_a_proxy_account_and_is_left_alone(self, db_session, proxy_enabled):
+        """An object that carries no ``auth_type`` is not a proxy account: the check
+        returns without raising or reading the header, rather than failing with
+        AttributeError on every request that reaches it."""
+        from types import SimpleNamespace
+
+        assert _enforce(SimpleNamespace(), _request(asserted=OTHER_IDENTITY), db_session) is None

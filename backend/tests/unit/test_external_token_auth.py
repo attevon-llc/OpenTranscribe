@@ -191,6 +191,24 @@ class TestASuccessfulExternalAuthentication:
         assert request.state.org_id is None
 
 
+class TestAProvisionedAccountWithoutAnOrgAttribute:
+    def test_a_stand_in_user_lacking_external_org_id_stamps_none(self, db_session, monkeypatch):
+        """The access-log contract reads ``request.state.org_id``; an account object
+        that carries no ``external_org_id`` must stamp None, not raise."""
+        from types import SimpleNamespace
+
+        stand_in: Any = SimpleNamespace(id=41, is_active=True)
+        monkeypatch.setattr(external_sync, "sync_external_user_to_db", lambda _db, _i: stand_in)
+        register_verifier(PROVIDER, _Verifier(TOKEN, _identity()))
+        request = _request()
+
+        returned = _authenticate(request, TOKEN, db_session)
+
+        assert returned is stand_in
+        assert request.state.user_id == 41
+        assert request.state.org_id is None
+
+
 class TestARefusedLinkIsACleanRefusal:
     """``ExternalIdentityLinkRefusedError`` is ``account_linking``'s refusal, not a fault."""
 

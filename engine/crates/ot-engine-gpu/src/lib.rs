@@ -59,9 +59,9 @@ pub use governor::{
 pub use nvml::{GpuIdentity, GpuMetricsSink, GpuSample, NvmlLib, NvmlSampler, NvmlSource};
 pub use pcm::{ConsumerId, DevicePcm, PcmArena, PcmView};
 pub use registry::{
-    FailureReason, LoadError, LoadFailure, LoadedModel, ModelHandle, ModelHealth, ModelLoader,
-    ModelRegistry, ModelSpec, ModelState, RegistryError, RegistrySettings, RunError, UnitError,
-    WorkGuard,
+    FailureReason, IdleReaper, LoadError, LoadFailure, LoadedModel, ModelHandle, ModelHealth,
+    ModelLoader, ModelRegistry, ModelSpec, ModelState, RegistryError, RegistrySettings, RunError,
+    UnitError, WorkGuard,
 };
 pub use select::{DeviceSelection, SelectedDevice, VisibleDevices};
 pub use staging::{Download, Mode, PinnedBlock, PinnedPool, TransferSink, Upload};

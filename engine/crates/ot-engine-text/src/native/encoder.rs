@@ -32,8 +32,9 @@ use ot_engine_core::{AudioSeconds, Class, EngineError, FairnessKey, RejectReason
 use ot_engine_gpu::batcher::{Batch, BatcherConfig, BatcherCore, Submission};
 use ot_engine_gpu::runner::{ModelRunner, RunnerHandle, SubmitError};
 use ot_engine_gpu::{
-    Clock, EvictingGovernor, Lease, LoadError, LoadedModel, ModelHandle, ModelId, ModelLoader,
-    ModelRegistry, ModelSpec, RegistryError, Residency, RunError, UnitError, WorkGuard,
+    Clock, EvictingGovernor, IdleReaper, Lease, LoadError, LoadedModel, ModelHandle, ModelId,
+    ModelLoader, ModelRegistry, ModelSpec, RegistryError, Residency, RunError, UnitError,
+    WorkGuard,
 };
 
 use super::metrics::{BatchFacts, ModelMetrics};
@@ -99,45 +100,6 @@ pub struct PoolSettings {
     /// A model unused this long is unloaded (`text.idle_evict_s`); `None` keeps it until
     /// another model needs the room.
     pub idle_evict: Option<Duration>,
-}
-
-/// How often the idle reaper looks at the registry.
-const REAP_EVERY: Duration = Duration::from_secs(30);
-
-/// The thread that unloads idle models; it stops when the last model holding it is dropped.
-pub(super) struct Reaper {
-    stop: Mutex<Option<mpsc::Sender<()>>>,
-}
-
-impl Reaper {
-    fn spawn(registry: ModelRegistry, idle: Duration) -> std::io::Result<Self> {
-        let (stop, stopped) = mpsc::channel::<()>();
-        std::thread::Builder::new()
-            .name("ot-text-reaper".into())
-            .spawn(move || {
-                while let Err(mpsc::RecvTimeoutError::Timeout) =
-                    stopped.recv_timeout(REAP_EVERY.min(idle))
-                {
-                    for id in registry.evict_idle(idle) {
-                        tracing::info!(model = %id, idle_s = idle.as_secs(), "idle text model unloaded");
-                    }
-                }
-            })?;
-        Ok(Self {
-            stop: Mutex::new(Some(stop)),
-        })
-    }
-}
-
-impl Drop for Reaper {
-    fn drop(&mut self) {
-        drop(
-            self.stop
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take(),
-        );
-    }
 }
 
 /// A loaded encoder, as the registry holds it.
@@ -213,7 +175,6 @@ pub struct EncoderPool {
     pub(super) clock: Arc<dyn Clock>,
     pub(super) batching: PoolSettings,
     pub(super) metrics: Arc<EngineMetrics>,
-    reaper: Mutex<Option<Arc<Reaper>>>,
 }
 
 impl std::fmt::Debug for EncoderPool {
@@ -240,22 +201,16 @@ impl EncoderPool {
             clock,
             batching,
             metrics,
-            reaper: Mutex::new(None),
         }
     }
 
-    /// The idle reaper every model of the pool holds, started with the first model.
-    pub(super) fn reaper(&self) -> Result<Option<Arc<Reaper>>, std::io::Error> {
-        let Some(idle) = self.batching.idle_evict else {
-            return Ok(None);
-        };
-        let mut slot = self.reaper.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(r) = slot.as_ref() {
-            return Ok(Some(Arc::clone(r)));
-        }
-        let r = Arc::new(Reaper::spawn(self.registry.clone(), idle)?);
-        *slot = Some(Arc::clone(&r));
-        Ok(Some(r))
+    /// The card registry's idle reaper ([`ModelRegistry::idle_reaper`]), which every model of the
+    /// pool holds; `None` when `text.idle_evict_s` is 0.
+    pub(super) fn reaper(&self) -> Result<Option<Arc<IdleReaper>>, std::io::Error> {
+        self.batching
+            .idle_evict
+            .map(|idle| self.registry.idle_reaper(idle))
+            .transpose()
     }
 
     /// Where the pool's models run.
@@ -365,7 +320,7 @@ pub struct EncoderModel {
     handle: RunnerHandle<Job, usize>,
     runner: Mutex<Option<ModelRunner<Job, usize>>>,
     metrics: ModelMetrics,
-    _reaper: Option<Arc<Reaper>>,
+    _reaper: Option<Arc<IdleReaper>>,
 }
 
 impl std::fmt::Debug for EncoderModel {

@@ -21,6 +21,9 @@ engine_patched_cargo() {
     local staging vendor saved status=0 crate
     local -a patch_args=()
     mkdir -p "$scratch"
+    # Vendoring runs from inside the engine dir; a relative path would land there instead.
+    scratch="$(cd "$scratch" && pwd)"
+    engine="$(cd "$engine" && pwd)"
     staging="$(mktemp -d "${scratch%/}/vendor.XXXXXX")"
     (cd "$engine" && cargo fetch --locked -q &&
         cargo run --locked --offline -q -p xtask -- upstream vendor \

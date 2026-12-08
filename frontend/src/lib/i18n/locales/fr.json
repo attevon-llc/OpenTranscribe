@@ -7040,6 +7040,6 @@
   "settings.localModels.error.model_install_in_progress": "Un autre modèle est en cours d'installation. Attendez-le ou annulez-le d'abord.",
   "settings.localModels.error.local_model_already_installed": "Ce modèle est déjà installé.",
   "settings.localModels.error.no_model_install": "Ce modèle n'est pas en cours d'installation.",
-  "settings.localModels.error.local_model_not_installed": "Installez d'abord ce modèle dans la bibliothèque de modèles. Un modèle installé depuis le démarrage du moteur est utilisé après son redémarrage.",
+  "settings.localModels.error.local_model_not_installed": "Installez d'abord ce modèle dans la bibliothèque de modèles.",
   "settings.localModels.error.licence_not_recorded": "L'acceptation de la licence n'a pas pu être enregistrée. Réessayez dans un instant."
 }

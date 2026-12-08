@@ -7129,6 +7129,6 @@
   "settings.localModels.error.model_install_in_progress": "Уже устанавливается другая модель. Дождитесь её или сначала отмените.",
   "settings.localModels.error.local_model_already_installed": "Эта модель уже установлена.",
   "settings.localModels.error.no_model_install": "Эта модель не устанавливается.",
-  "settings.localModels.error.local_model_not_installed": "Сначала установите эту модель в библиотеке моделей. Модель, установленная после запуска движка, используется после его перезапуска.",
+  "settings.localModels.error.local_model_not_installed": "Сначала установите эту модель в библиотеке моделей.",
   "settings.localModels.error.licence_not_recorded": "Не удалось записать принятие лицензии. Повторите попытку чуть позже."
 }

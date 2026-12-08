@@ -7040,6 +7040,6 @@
   "settings.localModels.error.model_install_in_progress": "Se está instalando otro modelo. Espere a que termine o cancélelo primero.",
   "settings.localModels.error.local_model_already_installed": "Este modelo ya está instalado.",
   "settings.localModels.error.no_model_install": "Este modelo no se está instalando.",
-  "settings.localModels.error.local_model_not_installed": "Instale primero este modelo en la biblioteca de modelos. Un modelo instalado después de iniciarse el motor se usa tras reiniciarlo.",
+  "settings.localModels.error.local_model_not_installed": "Instale primero este modelo en la biblioteca de modelos.",
   "settings.localModels.error.licence_not_recorded": "No se pudo registrar la aceptación de la licencia. Inténtelo de nuevo en breve."
 }

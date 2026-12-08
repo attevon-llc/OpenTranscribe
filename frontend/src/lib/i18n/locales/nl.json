@@ -6951,6 +6951,6 @@
   "settings.localModels.error.model_install_in_progress": "Er wordt al een ander model geïnstalleerd. Wacht erop of annuleer het eerst.",
   "settings.localModels.error.local_model_already_installed": "Dit model is al geïnstalleerd.",
   "settings.localModels.error.no_model_install": "Dit model wordt niet geïnstalleerd.",
-  "settings.localModels.error.local_model_not_installed": "Installeer dit model eerst in de modelbibliotheek. Een model dat na de start van de engine is geïnstalleerd, wordt gebruikt na een herstart van de engine.",
+  "settings.localModels.error.local_model_not_installed": "Installeer dit model eerst in de modelbibliotheek.",
   "settings.localModels.error.licence_not_recorded": "De acceptatie van de licentie kon niet worden vastgelegd. Probeer het straks opnieuw."
 }

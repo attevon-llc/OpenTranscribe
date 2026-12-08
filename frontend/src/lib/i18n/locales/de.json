@@ -6951,6 +6951,6 @@
   "settings.localModels.error.model_install_in_progress": "Ein anderes Modell wird gerade installiert. Warten Sie darauf oder brechen Sie es zuerst ab.",
   "settings.localModels.error.local_model_already_installed": "Dieses Modell ist bereits installiert.",
   "settings.localModels.error.no_model_install": "Dieses Modell wird nicht installiert.",
-  "settings.localModels.error.local_model_not_installed": "Installieren Sie dieses Modell zuerst in der Modellbibliothek. Ein Modell, das seit dem Start der Engine installiert wurde, wird nach einem Neustart der Engine verwendet.",
+  "settings.localModels.error.local_model_not_installed": "Installieren Sie dieses Modell zuerst in der Modellbibliothek.",
   "settings.localModels.error.licence_not_recorded": "Die Annahme der Lizenz konnte nicht gespeichert werden. Versuchen Sie es in Kürze erneut."
 }

@@ -6862,6 +6862,6 @@
   "settings.localModels.error.model_install_in_progress": "別のモデルをインストール中です。完了を待つか、先にキャンセルしてください。",
   "settings.localModels.error.local_model_already_installed": "このモデルはすでにインストールされています。",
   "settings.localModels.error.no_model_install": "このモデルはインストール中ではありません。",
-  "settings.localModels.error.local_model_not_installed": "まずモデルライブラリでこのモデルをインストールしてください。エンジンの起動後にインストールしたモデルは、エンジンの再起動後に使用されます。",
+  "settings.localModels.error.local_model_not_installed": "まずモデルライブラリでこのモデルをインストールしてください。",
   "settings.localModels.error.licence_not_recorded": "ライセンスへの同意を記録できませんでした。しばらくしてからもう一度お試しください。"
 }

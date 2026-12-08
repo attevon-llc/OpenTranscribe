@@ -7307,6 +7307,6 @@
   "settings.localModels.error.model_install_in_progress": "يجري تثبيت نموذج آخر. انتظر انتهاءه أو ألغِه أولًا.",
   "settings.localModels.error.local_model_already_installed": "هذا النموذج مثبّت بالفعل.",
   "settings.localModels.error.no_model_install": "هذا النموذج ليس قيد التثبيت.",
-  "settings.localModels.error.local_model_not_installed": "ثبّت هذا النموذج أولًا من مكتبة النماذج. النموذج المثبّت بعد بدء المحرك يُستخدم بعد إعادة تشغيله.",
+  "settings.localModels.error.local_model_not_installed": "ثبّت هذا النموذج أولًا من مكتبة النماذج.",
   "settings.localModels.error.licence_not_recorded": "تعذّر تسجيل قبول الترخيص. حاول مرة أخرى بعد قليل."
 }

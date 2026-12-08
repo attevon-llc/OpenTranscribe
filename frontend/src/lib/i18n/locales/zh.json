@@ -6862,6 +6862,6 @@
   "settings.localModels.error.model_install_in_progress": "另一个模型正在安装。请等待其完成或先取消。",
   "settings.localModels.error.local_model_already_installed": "此模型已安装。",
   "settings.localModels.error.no_model_install": "此模型未在安装。",
-  "settings.localModels.error.local_model_not_installed": "请先在模型库中安装此模型。引擎启动后安装的模型会在引擎重启后使用。",
+  "settings.localModels.error.local_model_not_installed": "请先在模型库中安装此模型。",
   "settings.localModels.error.licence_not_recorded": "无法记录许可证接受。请稍后重试。"
 }

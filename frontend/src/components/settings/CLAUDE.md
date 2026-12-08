@@ -281,8 +281,9 @@ picker and the content router all read it, so a nav entry cannot disagree with t
   chosen by `detail.code`, never server text; keys are literal maps, not built from variables). Install goes
   through the engine (`POST /admin/local-models/install`; the engine pulls with the pinned sha256, converts, exports
   and verifies), and its progress is part of the catalog: while one runs (`catalog.installing`) the catalog is re-read
-  every 3 s (this also covers a reload mid-install). A model installed since the engine started reads
-  `installedNotServed` and shows the restart hint; the NVIDIA streaming rows (`StreamingModelList`) install the same way
+  every 3 s (this also covers a reload mid-install). A GPU engine serves an installed Whisper or Parakeet set at
+  once; a row the engine does not serve reads `installedNotServed` and shows the restart hint (a streaming set
+  always does until the engine restarts: live slots are fixed at start); the NVIDIA streaming rows (`StreamingModelList`) install the same way
   once their licence is accepted. Activation is one `POST /asr-settings/local-model/set`: the engine loads models per job, so there is
   no restart, no confirmation dialog and no polling; the library says the model is used from the next file.
   `ASRSettings` refreshes only its model card on `activated` (a page-level `loadData` would unmount the library mid-message).

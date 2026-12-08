@@ -6951,6 +6951,6 @@
   "settings.localModels.error.model_install_in_progress": "Another model is installing. Wait for it or cancel it first.",
   "settings.localModels.error.local_model_already_installed": "This model is already installed.",
   "settings.localModels.error.no_model_install": "This model is not installing.",
-  "settings.localModels.error.local_model_not_installed": "Install this model in the model library first. A model installed since the engine started is used after the engine restarts.",
+  "settings.localModels.error.local_model_not_installed": "Install this model in the model library first.",
   "settings.localModels.error.licence_not_recorded": "The licence acceptance could not be recorded. Try again shortly."
 }

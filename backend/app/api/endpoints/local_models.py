@@ -2,7 +2,8 @@
 
 - ``GET  /admin/local-models``                  - the catalog, what is on disk, the download in flight
 - ``POST /admin/local-models/download``         - download one catalog model (one at a time)
-- ``POST /admin/local-models/licence-acceptances`` - accept the current licence of a model (D15)
+- ``POST /admin/local-models/licence-acceptances`` - accept the current licence of a model (D15):
+  a catalog model or an NVIDIA streaming model of the live engine
 - ``POST /admin/local-models/download/cancel``  - stop the download in flight
 
 Only catalog ids are accepted: the repository and every filesystem path are derived from the
@@ -38,6 +39,7 @@ from app.api.rate_limit import user_or_ip_key
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.core import live_streaming_catalog
 from app.core import local_asr_catalog as catalog
 from app.core.redis import get_request_redis
 from app.db.base import get_db
@@ -51,6 +53,7 @@ from app.services.local_models import cache
 from app.services.local_models import catalog_profile
 from app.services.local_models import licence_acceptance
 from app.services.local_models import licence_acknowledgement
+from app.services.local_models import streaming_models
 from app.services.local_models.downloader import ERROR_MESSAGES
 from app.services.local_models.state import ACTIVE_STATUSES
 from app.services.local_models.state import DownloadStore
@@ -130,7 +133,9 @@ def list_local_models(
     active = catalog.canonical_id(_active_model())
     profile = catalog_profile.catalog_profile(db)
     offered = catalog.offered_models(profile)
-    accepted = licence_acceptance.accepted_map(db, offered)
+    accepted = licence_acceptance.accepted_map(
+        db, (*offered, *live_streaming_catalog.STREAMING_MODELS)
+    )
     entries = [
         LocalModelEntry(
             id=m.id,
@@ -161,6 +166,7 @@ def list_local_models(
     ]
     return LocalModelCatalogResponse(
         models=entries,
+        streaming_models=streaming_models.entries(accepted),
         profile=profile,
         download=_current_download(),
         free_bytes=cache.free_bytes(),
@@ -253,7 +259,10 @@ def accept_model_licence(
     administrator was shown: a licence that changed in between is refused, never accepted blind.
     """
     refuse_on_lite("local_asr_unavailable")
-    entry = catalog.get(catalog.canonical_id(body.model_id.strip()) or "")
+    model_id = body.model_id.strip()
+    entry: licence_acceptance.LicensedModel | None = catalog.get(
+        catalog.canonical_id(model_id) or ""
+    ) or live_streaming_catalog.get(model_id)
     if entry is None or not entry.acceptance_required:
         raise _error(400, "unknown_local_model")
     if body.licence_version != entry.licence_sha256:

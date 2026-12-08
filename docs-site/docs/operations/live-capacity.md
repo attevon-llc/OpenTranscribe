@@ -9,15 +9,15 @@ One more session is told **No free slot right now**. The slots are engine settin
 
 | Live engine | Setting | Shipped value |
 |---|---|---|
-| NVIDIA streaming | `live.max_streams` | `0` (off until a streaming model set is installed) |
+| NVIDIA streaming | `live.max_streams` | `4` on every GPU profile, `0` on `cpu` (counted only once a streaming model set is installed) |
 | Parakeet | `live.max_redecode_sessions.parakeet` | `2` on every GPU profile, `0` on `cpu` |
 | Whisper | `live.max_redecode_sessions.whisper` | `1` on every GPU profile, `0` on `cpu` |
 
 ## The shipped values are mostly provisional
 
-Only the RTX A6000 has been measured (see below). Every other profile in `engine/config/profiles/`
-(`rtx3080ti-12g`, `a10g-24g`, `l4-24g`, `t4-16g`, `cpu`) carries
-`capacity_source = "provisional"`: conservative slot counts derived from the batch measurements of
+The re-decode slots of the RTX A6000 have been measured (see below); its streaming slots have
+not, so like every other profile in `engine/config/profiles/` (`rtx3080ti-12g`, `a10g-24g`,
+`l4-24g`, `t4-16g`, `cpu`) it carries `capacity_source = "provisional"`: conservative slot counts derived from the batch measurements of
 the RTX 3080 Ti, with the derivation written in `engine/config/defaults.toml`. A derived value can
 be too high (sessions fall behind while batch jobs run) or too low (capacity left unused).
 

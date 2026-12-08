@@ -37,12 +37,13 @@ EXPECTED_IDS = {
     "nyrahealth/faster_CrisperWhisper",
     "parakeet-tdt-0.6b-v3",
     "parakeet-tdt-0.6b-v2",
+    "parakeet-tdt-ctc-110m",
 }
 
 
-def test_catalog_holds_the_eighteen_whisper_models_and_two_parakeet():
+def test_catalog_holds_the_eighteen_whisper_models_and_three_parakeet():
     assert {m.id for m in catalog.LOCAL_ASR_MODELS} == EXPECTED_IDS
-    assert len(catalog.LOCAL_ASR_MODELS) == 20
+    assert len(catalog.LOCAL_ASR_MODELS) == 21
 
 
 def test_per_file_validator_set_is_the_catalog():

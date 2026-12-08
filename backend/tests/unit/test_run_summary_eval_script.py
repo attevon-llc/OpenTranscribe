@@ -27,14 +27,35 @@ def _closed_port() -> int:
         return int(sock.getsockname()[1])
 
 
+def _idle_gpus(tmp_path: Path) -> str:
+    """A directory holding an `nvidia-smi` that reports three idle cards and no compute process.
+
+    The GPU check reads the real device otherwise, so a unit test would pass or fail on whatever
+    this host is running (the real GPU 2 hosts a model server).
+    """
+    bindir = tmp_path / "idle-gpus"
+    bindir.mkdir(exist_ok=True)
+    smi = bindir / "nvidia-smi"
+    smi.write_text(
+        "#!/bin/bash\n"
+        'case "$*" in\n'
+        "  *--query-gpu*) printf '0, 0, 0\\n1, 0, 0\\n2, 0, 0\\n' ;;\n"
+        "esac\n"
+        "exit 0\n"
+    )
+    smi.chmod(0o755)
+    return str(bindir)
+
+
 def _run(tmp_path: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
     environment = {
-        "PATH": os.environ["PATH"],
+        "PATH": env.pop("PATH", os.environ["PATH"]),
         "HOME": str(tmp_path),
         "SUMMARY_EVAL_WORK_DIR": str(tmp_path / "work"),
         "LLM_TEST_PORT": str(_closed_port()),
         **env,
     }
+    environment["PATH"] = f"{_idle_gpus(tmp_path)}:{environment['PATH']}"
     return subprocess.run(
         ["bash", str(SCRIPT), *args],
         capture_output=True,
@@ -161,7 +182,7 @@ def _fake_docker(tmp_path: Path, project: str, port: int) -> str:
     """A `docker` whose only container is in `project` and publishes `port`; returns PATH."""
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    row = f"x-llm\\t{project}\\tllm-test-vllm\\trunning\\t/w\\t127.0.0.1:{port}->8000/tcp"
+    row = f"x-llm\\t{project}\\tllm-test-vllm\\trunning\\t/w\\t127.0.0.1:{port}->8000/tcp\\t1"
     (bindir / "docker").write_text(
         f"#!/bin/bash\n[[ \"$1\" == ps ]] && printf '{row}\\n'\nexit 0\n"
     )

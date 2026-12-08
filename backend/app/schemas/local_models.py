@@ -67,10 +67,37 @@ class LocalModelEntry(BaseModel):
     is_active: bool = Field(description="The model the transcription workers are set to use.")
 
 
+class StreamingModelEntry(BaseModel):
+    """One NVIDIA streaming model the live engine can run, and its licence.
+
+    These are installed on the engine host (``scripts/download-models.sh``), not downloaded here;
+    the page shows the licence, records its acceptance and says which one the engine serves.
+    """
+
+    id: str = Field(description="The engine's model set name.")
+    display_name: str
+    approx_bytes: int
+    multilingual: bool
+    language_count: int = Field(description="How many languages live sessions can use it for.")
+    licence_id: str
+    licence_name: str
+    licence_url: str
+    model_card_url: str
+    licence_acceptance_required: bool
+    licence_accepted: bool
+    licence_version: str = Field(description="sha256 of the model card the acceptance must name.")
+    serving: bool | None = Field(
+        description="The engine runs live sessions on this model now; null when it cannot be asked."
+    )
+
+
 class LocalModelCatalogResponse(BaseModel):
     """The catalog, the download in flight (if any) and the cache's free space."""
 
     models: list[LocalModelEntry]
+    streaming_models: list[StreamingModelEntry] = Field(
+        default_factory=list, description="The NVIDIA streaming models of the live engine."
+    )
     profile: Literal["self_hosted", "hosted"] = Field(
         description="The deployment's catalog profile; the list holds only models it offers."
     )

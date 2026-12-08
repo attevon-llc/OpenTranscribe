@@ -100,7 +100,7 @@ fn v2_has_its_own_table_and_directory() {
     assert_eq!(c.weights_mb, 1200);
     assert_eq!(
         models(&loaded.config),
-        [V3, V2],
+        [V3, V2, LIGHT],
         "the default model is first"
     );
     let err = parakeet_config(&loaded.config, "parakeet-tdt-0_6b-v9").unwrap_err();
@@ -146,7 +146,7 @@ fn the_stage_is_under_the_writable_spool_and_never_the_read_only_scratch_root() 
 
 const LIGHT: &str = "parakeet-tdt-ctc-110m";
 
-/// The operator file that turns the 110M model on: its whole table, as no default carries one.
+/// An operator file with the 110M model's whole table, overriding the shipped one.
 const LIGHT_TABLE: &str = r#"
 [models.parakeet-tdt-ctc-110m]
 residency = "lazy"
@@ -178,21 +178,25 @@ in_flight_per_job = 2
 max_in_flight = 4
 "#;
 
-/// The 110M is built and tested but not offered until the light-model measurement decides: no
-/// shipped config has its table, so no profile serves it, and a table in the operator file turns
-/// it on through the same mapping as the others.
+/// The 110M is offered: the shipped config serves it (after v3 and v2, which stay the family's
+/// default) from the directory its model set is pulled and converted into, with every value
+/// resolved, and an operator file's table replaces the shipped one through the same mapping.
 #[test]
-fn the_110m_is_served_only_when_its_table_is_configured() {
-    let off = load(&LoadInputs {
+fn the_shipped_config_serves_the_110m_and_an_operator_table_overrides_it() {
+    let shipped = load(&LoadInputs {
         operator_file: None,
         env: &MapEnv::default(),
         gpu: card(),
     })
     .unwrap();
-    assert!(off.config.models.parakeet_tdt_ctc_110m.is_none());
-    assert!(!models(&off.config).contains(&LIGHT));
-    let err = model_table(&off.config, LIGHT).err().unwrap();
-    assert!(err.contains("is not configured"), "{err}");
+    assert_eq!(models(&shipped.config), [V3, V2, LIGHT]);
+    let c = parakeet_config(&shipped.config, LIGHT).unwrap();
+    assert!(
+        c.model_dir
+            .ends_with("parakeet-tdt-ctc-110m/431a349f3051ab85c22b9b7a2741b5fe77065665")
+    );
+    assert_eq!((c.weights_mb, c.scheduler.max_batch), (230, 32));
+    c.validate().unwrap();
 
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("operator.toml");
@@ -205,12 +209,9 @@ fn the_110m_is_served_only_when_its_table_is_configured() {
     .unwrap();
     assert_eq!(models(&on.config), [V3, V2, LIGHT]);
     let c = parakeet_config(&on.config, LIGHT).unwrap();
-    assert!(
-        c.model_dir
-            .ends_with("parakeet-tdt-ctc-110m/431a349f3051ab85c22b9b7a2741b5fe77065665")
-    );
     assert_eq!((c.weights_mb, c.scheduler.max_batch), (300, 16));
     c.validate().unwrap();
+    assert!(model_table(&on.config, "parakeet-tdt-1b").is_err());
 }
 
 /// The 110M's table is checked as the other Parakeet tables are: a decoder narrower than the

@@ -8,12 +8,12 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
-  import { acceptModelLicence, type LocalModelEntry } from '$lib/api/localModels';
+  import { acceptModelLicence, type LicensedEntry } from '$lib/api/localModels';
   import { apiErrorCode, errorKeyFor } from '$lib/settings/localModelView';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
 
-  export let entry: LocalModelEntry | null = null;
+  export let entry: LicensedEntry | null = null;
 
   const dispatch = createEventDispatcher<{ accepted: string; close: void }>();
   let confirmed = false;

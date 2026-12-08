@@ -22,3 +22,4 @@
 | Tiny (English) (`tiny.en`) | [MIT](https://huggingface.co/openai/whisper-tiny.en) | Yes | Yes | 1 GB | English | 20 ms | none |
 | Parakeet TDT 0.6B v3 (`parakeet-tdt-0.6b-v3`) | [CC-BY-4.0](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | Yes | Yes | 4 GB | 25 | 80 ms | speed |
 | Parakeet TDT 0.6B v2 (`parakeet-tdt-0.6b-v2`) | [CC-BY-4.0](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) | Yes | Yes | 4 GB | English | 80 ms | none |
+| Parakeet TDT-CTC 110M (English) (`parakeet-tdt-ctc-110m`) | [CC-BY-4.0](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) | Yes | Yes | 1 GB | English | 80 ms | none |

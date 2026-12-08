@@ -45,13 +45,13 @@ from typing import Any
 import pytest
 from celery.app.task import Task
 
+import app.services.file_created_event as file_created_event
 import app.services.notification_service as notification_service
 from app.core.constants import DEFAULT_AUDIO_QUALITY
 from app.core.constants import DEFAULT_VIDEO_QUALITY
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
-from app.tasks import media_playlist_processing
 from app.tasks import youtube_processing
 from app.tasks.media_playlist_processing import _dispatch_playlist_video_task
 from app.tasks.media_playlist_processing import _handle_playlist_result
@@ -517,9 +517,7 @@ def test_handle_playlist_result_dispatches_every_video_with_no_source_url_filter
     identified directly on ``_dispatch_playlist_video_task`` also reaches the playlist path
     that is its only production caller.
     """
-    monkeypatch.setattr(
-        media_playlist_processing, "send_ws_event_for_file", lambda *_a, **_kw: None
-    )
+    monkeypatch.setattr(file_created_event, "send_ws_event_for_file", lambda *_a, **_kw: None)
     monkeypatch.setattr(notification_service, "send_ws_event", lambda *_a, **_kw: None)
 
     good = _make_media_file(db_session, normal_user, source_url="https://youtu.be/good")
@@ -594,9 +592,7 @@ def _yield(db):
 def test_every_video_of_a_playlist_is_stamped_with_the_requested_options(
     monkeypatch, db_session, normal_user, dispatch_recorder
 ):
-    monkeypatch.setattr(
-        media_playlist_processing, "send_ws_event_for_file", lambda *_a, **_kw: None
-    )
+    monkeypatch.setattr(file_created_event, "send_ws_event_for_file", lambda *_a, **_kw: None)
     monkeypatch.setattr(notification_service, "send_ws_event", lambda *_a, **_kw: None)
     first = _make_media_file(db_session, normal_user, source_url="https://youtu.be/one")
     second = _make_media_file(db_session, normal_user, source_url="https://youtu.be/two")

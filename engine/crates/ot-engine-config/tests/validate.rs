@@ -588,10 +588,11 @@ fn live_slots_without_a_key_directory_are_rejected() {
         .unwrap_or_else(|| panic!("{err}"));
     assert!(issue.layer.contains("operator file"), "{issue}");
     // With no slot configured the same empty directory is fine: live is off. (The defaults give
-    // re-decode slots to every GPU profile, so "no slot" is spelled out.)
+    // re-decode and streaming slots to every GPU profile, so "no slot" is spelled out.)
     check_file(
         operator(
-            "[live]\nkeys_dir = \"\"\nmax_redecode_sessions = { parakeet = 0, whisper = 0 }\n",
+            "[live]\nkeys_dir = \"\"\nmax_streams = 0\n\
+             max_redecode_sessions = { parakeet = 0, whisper = 0 }\n",
         )
         .path(),
     )
@@ -685,7 +686,7 @@ fn the_live_streaming_table_is_checked() {
         );
     }
     // With streaming off an empty directory is not used, so it is not an error.
-    check_file(operator("[live.streaming]\ndir = \"\"\n").path()).unwrap();
+    check_file(operator("[live]\nmax_streams = 0\n[live.streaming]\ndir = \"\"\n").path()).unwrap();
     for text in [
         "[live.streaming]\nprecision = \"bf16\"\n",
         "[live.streaming]\nchunk_ms = 560\n",
@@ -1009,19 +1010,20 @@ fn live_control_is_static_by_default_with_the_loop_values_ready() {
 }
 
 /// "aimd" on an engine where no watched engine has a slot would watch nothing; the defaults
-/// budget only the streaming engine, which has no slot. A budget for a re-decode engine with
-/// slots (its window latency) gives the loop something to watch.
+/// budget only the streaming engine, so with its slots off there is nothing to watch. A budget for
+/// a re-decode engine with slots (its window latency) gives the loop something to watch.
 #[test]
 fn live_control_that_would_watch_nothing_is_rejected() {
-    let err = check_file(operator("[live]\ncontrol = \"aimd\"\n").path()).unwrap_err();
+    let off = "[live]\ncontrol = \"aimd\"\nmax_streams = 0\n";
+    let err = check_file(operator(off).path()).unwrap_err();
     assert!(
         err.issues().iter().any(|i| i.key_path == "live.control"),
         "{err}"
     );
     check_file(operator("[live]\nmax_streams = 1\ncontrol = \"aimd\"\n").path()).unwrap();
-    let parakeet = "[live]\ncontrol = \"aimd\"\n[live.aimd]\nbudget_ms = { parakeet = 1500 }\n";
+    let parakeet = "[live]\ncontrol = \"aimd\"\nmax_streams = 0\n[live.aimd]\nbudget_ms = { parakeet = 1500 }\n";
     check_file(operator(parakeet).path()).unwrap();
-    let no_slot = "[live]\ncontrol = \"aimd\"\nmax_redecode_sessions = { parakeet = 0, whisper = 1 }\n\
+    let no_slot = "[live]\ncontrol = \"aimd\"\nmax_streams = 0\nmax_redecode_sessions = { parakeet = 0, whisper = 1 }\n\
                    [live.aimd]\nbudget_ms = { parakeet = 1500 }\n";
     let err = check_file(operator(no_slot).path()).unwrap_err();
     assert!(

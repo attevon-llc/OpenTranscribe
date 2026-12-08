@@ -101,6 +101,18 @@ def test_mfa_verify_exemption_does_not_leak_to_its_siblings():
     assert _is_exempt("/api/auth/mfa/verify-setup") is False
 
 
+def test_the_playback_release_beacon_is_exempt_and_nothing_beside_it():
+    """The release is a ``sendBeacon`` (cookies, no header) authenticated by the path token."""
+    release = "/api/files/0b5c3c1e-7f7e-4c55-9a39-8f7a3c2d1e00/hls/tok.en-_1/release"
+    assert _is_exempt(release) is True
+    assert _is_exempt(release + "/") is True
+    assert _is_exempt(release + "/x") is False
+    assert _is_exempt("/api/files/abc/hls/tok/main.m3u8") is False
+    assert _is_exempt("/api/files/abc/release") is False
+    assert _is_exempt("/api/files/abc/x/hls/tok/release") is False
+    assert _is_exempt("/x/api/files/abc/hls/tok/release") is False
+
+
 def test_token_exemption_does_not_leak_to_refresh():
     assert _is_exempt("/api/auth/token") is True
     assert _is_exempt("/api/auth/token/refresh") is False

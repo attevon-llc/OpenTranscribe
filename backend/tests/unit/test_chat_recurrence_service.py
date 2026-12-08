@@ -503,6 +503,7 @@ def _share_with(db, owner, recipient, media_file) -> None:
     db.commit()
 
 
+@pytest.mark.usefixtures("fake_text_engine")  # grouping tokenizes with the engine's stopwords
 def test_shared_a_group_spanning_owned_and_shared_files_is_reported_not_split(
     db_session, normal_user, other_user
 ):

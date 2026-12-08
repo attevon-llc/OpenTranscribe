@@ -48,6 +48,7 @@ def test_the_engine_serves_the_whisper_family_and_both_parakeet_models_and_nothi
         "large-v3-turbo",
         "parakeet-tdt-0.6b-v3",
         "parakeet-tdt-0.6b-v2",
+        "parakeet-tdt-ctc-110m",
     }
     assert CRISPER not in served
     assert catalog.DEFAULT_MODEL_ID == "large-v3-turbo"

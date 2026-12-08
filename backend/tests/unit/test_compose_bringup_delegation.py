@@ -82,6 +82,13 @@ HAND_BUILT_EXEMPTIONS = {
         "The files are appended to opentr.sh's own COMPOSE_FILES; the engine is not part of the "
         "shipped opentranscribe.sh yet. Pinned by test_opentr_engine_overlay.py."
     ),
+    "lib/engine-scale.sh": (
+        "not a second front end: like lib/engine-overlay.sh it is a piece OF ./opentr.sh, "
+        "sourced by it alone, and the single home of the `--gpu-scale` overlay selection "
+        "(docker-compose.gpu-scale.yml plus docker-compose.engine-scale.yml, one engine per "
+        "card). The files are appended to opentr.sh's own COMPOSE_FILES; the shipped "
+        "opentranscribe.sh has no engine scale-out."
+    ),
     "lib/bench-stack.sh": (
         "not a second front end: like lib/lite-demo-overlay.sh it is a piece OF ./opentr.sh, "
         "sourced by it alone, and bench_stack_env is the single home of the `opentr.sh bench` "

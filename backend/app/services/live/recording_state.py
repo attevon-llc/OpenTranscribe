@@ -17,10 +17,10 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.core.enums import FileStatus
+from app.core.pipeline_constants import SAMPLE_RATE
 from app.models.live_session import CONTROL_STATES
 from app.schemas.live import LiveRecordingState
 from app.services.live import session_queries as q
-from app.services.live.archive_keys import SAMPLE_RATE
 from app.services.live.archive_keys import is_archive_key
 
 if TYPE_CHECKING:

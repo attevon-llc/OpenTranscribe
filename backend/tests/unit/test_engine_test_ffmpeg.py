@@ -120,9 +120,16 @@ def test_the_image_ships_the_engine_profile_never_the_test_one() -> None:
     builds = re.findall(r"ot-ffmpeg build (\w+)", text)
     assert sorted(builds) == ["engine", "test"], builds
     stages = re.split(r"(?m)^FROM ", text)[1:]
-    runtime = next(s for s in stages if re.search(r" AS runtime$", s.split("\n", 1)[0]))
-    assert "ffmpeg-test" not in runtime
-    assert "ot-ffmpeg verify engine" in runtime
+    # The shipped images are `runtime` (CUDA) and `runtime-cpu`; both build FROM `runtime-base`,
+    # which installs the engine FFmpeg and verifies it, so neither re-verifies or sees the test one.
+    base = next(s for s in stages if re.search(r" AS runtime-base$", s.split("\n", 1)[0]))
+    assert "ffmpeg-test" not in base
+    assert "ot-ffmpeg verify engine" in base
+    assert "COPY --from=ffmpeg /opt/ffmpeg/bin" in base
+    for name in ("runtime", "runtime-cpu"):
+        shipped = next(s for s in stages if re.search(rf" AS {name}$", s.split("\n", 1)[0]))
+        assert shipped.startswith("runtime-base AS "), name
+        assert "ffmpeg-test" not in shipped, name
     export = next(s for s in stages if "AS ffmpeg-test-export" in s.split("\n", 1)[0])
     assert export.startswith("scratch AS ffmpeg-test-export")
     assert "COPY --from=ffmpeg-test /opt/ffmpeg /" in export

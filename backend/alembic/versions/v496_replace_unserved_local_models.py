@@ -4,7 +4,7 @@ Why
 ---
 From v0.7.0 every local transcription runs in the engine, which serves the Whisper family
 faster-whisper 1.2.1 names (tiny to large-v3 and their English builds, large-v3-turbo and the
-distil-whisper builds) on its own runtime, and Parakeet TDT 0.6B v3 and v2. Releases before it
+distil-whisper builds) on its own runtime, and Parakeet TDT 0.6B v3 and v2 and TDT-CTC 110M. Releases before it
 ran Whisper in a Python worker, so an upgraded install can hold a choice the engine cannot run:
 CrisperWhisper (any of its names) or a repository name outside the catalog, as the deployment
 default (``system_settings`` ``asr.local_model``), a user's local ASR configuration (``user_asr_settings.model_name`` where
@@ -83,6 +83,7 @@ SERVED_MODEL_IDS = (
     "tiny.en",
     "parakeet-tdt-0.6b-v3",
     "parakeet-tdt-0.6b-v2",
+    "parakeet-tdt-ctc-110m",
 )
 #: faster-whisper's short names of served models, which the application resolves (``large`` is
 #: large-v3, ``turbo`` large-v3-turbo); a choice stored under one is kept.

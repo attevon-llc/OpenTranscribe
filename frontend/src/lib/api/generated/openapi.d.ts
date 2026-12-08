@@ -18569,6 +18569,11 @@ export interface components {
              * @enum {string}
              */
             profile: "self_hosted" | "hosted";
+            /**
+             * Streaming Models
+             * @description The NVIDIA streaming models of the live engine.
+             */
+            streaming_models?: components["schemas"]["StreamingModelEntry"][];
         };
         /**
          * LocalModelDownloadRequest
@@ -23611,6 +23616,53 @@ export interface components {
             last_run?: components["schemas"]["StorageSweepLastRun"] | null;
             /** Running */
             running: boolean;
+        };
+        /**
+         * StreamingModelEntry
+         * @description One NVIDIA streaming model the live engine can run, and its licence.
+         *
+         *     These are installed on the engine host (``scripts/download-models.sh``), not downloaded here;
+         *     the page shows the licence, records its acceptance and says which one the engine serves.
+         */
+        StreamingModelEntry: {
+            /** Approx Bytes */
+            approx_bytes: number;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Id
+             * @description The engine's model set name.
+             */
+            id: string;
+            /**
+             * Language Count
+             * @description How many languages live sessions can use it for.
+             */
+            language_count: number;
+            /** Licence Acceptance Required */
+            licence_acceptance_required: boolean;
+            /** Licence Accepted */
+            licence_accepted: boolean;
+            /** Licence Id */
+            licence_id: string;
+            /** Licence Name */
+            licence_name: string;
+            /** Licence Url */
+            licence_url: string;
+            /**
+             * Licence Version
+             * @description sha256 of the model card the acceptance must name.
+             */
+            licence_version: string;
+            /** Model Card Url */
+            model_card_url: string;
+            /** Multilingual */
+            multilingual: boolean;
+            /**
+             * Serving
+             * @description The engine runs live sessions on this model now; null when it cannot be asked.
+             */
+            serving: boolean | null;
         };
         /**
          * SubtitleValidationResult

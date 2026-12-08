@@ -191,7 +191,8 @@
       },
       "repo_id": "Systran/faster-whisper-small",
       "runtimes": [
-        "ct2"
+        "ct2",
+        "native"
       ],
       "tasks": [
         "transcribe",
@@ -242,7 +243,8 @@
       },
       "repo_id": "Systran/faster-whisper-base",
       "runtimes": [
-        "ct2"
+        "ct2",
+        "native"
       ],
       "tasks": [
         "transcribe",
@@ -293,7 +295,8 @@
       },
       "repo_id": "Systran/faster-whisper-tiny",
       "runtimes": [
-        "ct2"
+        "ct2",
+        "native"
       ],
       "tasks": [
         "transcribe",

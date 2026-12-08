@@ -14,6 +14,7 @@ REPO_BACKEND="${DOCKERHUB_USERNAME}/opentranscribe-backend"
 REPO_BACKEND_LITE="${DOCKERHUB_USERNAME}/opentranscribe-backend-lite"
 REPO_FRONTEND="${DOCKERHUB_USERNAME}/opentranscribe-frontend"
 REPO_DOCS="${DOCKERHUB_USERNAME}/opentranscribe-docs"
+REPO_ENGINE="${DOCKERHUB_USERNAME}/opentranscribe-engine"
 SCAN_TARGET="${1:-all}"
 OUTPUT_DIR="${OUTPUT_DIR:-./security-reports}"
 SEVERITY_THRESHOLD="${SEVERITY_THRESHOLD:-MEDIUM}"
@@ -108,12 +109,14 @@ declare -A SCAN_COMPONENT_DOCKERFILE=(
     [lite]="backend/Dockerfile.lite"
     [frontend]="frontend/Dockerfile.prod"
     [docs]="docs-site/Dockerfile"
+    [engine]="engine/docker/Dockerfile"
 )
 declare -A SCAN_COMPONENT_REPO=(
     [backend]="${REPO_BACKEND}"
     [lite]="${REPO_BACKEND_LITE}"
     [frontend]="${REPO_FRONTEND}"
     [docs]="${REPO_DOCS}"
+    [engine]="${REPO_ENGINE}"
 )
 
 # One-line description per component, for the usage text only. show_usage fails loudly (rather
@@ -123,6 +126,7 @@ declare -A SCAN_COMPONENT_DESC=(
     [lite]="CPU-only backend image (opentranscribe-backend-lite)"
     [frontend]="frontend image"
     [docs]="docs image"
+    [engine]="native engine image (opentranscribe-engine)"
 )
 
 # Usage-text lines for the Options block, derived from the component table.

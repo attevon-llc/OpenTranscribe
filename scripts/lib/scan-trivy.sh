@@ -3,8 +3,26 @@
 # print_success/print_warning/print_error, OUTPUT_DIR, SEVERITY_THRESHOLD, FAIL_ON_CRITICAL and
 # EXIT_COULD_NOT_SCAN from the caller, and scan_report_count (lib/scan-verdict.sh).
 
-# Function to scan vulnerabilities with Trivy (optimized - single scan, multiple outputs)
+# Each scan runs on its own cache dir holding the pinned DB (lib/scan-db.sh), so parallel scans
+# never contend for trivy's exclusive cache lock; the dir is removed whatever the outcome.
 scan_trivy() {
+    local cache rc=0
+    cache="$(trivy_private_cache)" || {
+        print_error "no private trivy cache with the pinned DB for $1 - NOT SCANNED, not a pass (run pin-dbs first)"
+        return "${EXIT_COULD_NOT_SCAN}"
+    }
+    # The Java DB is only linked when the host already holds one; otherwise trivy fetches it into
+    # this scan's own cache if (and only if) the image has jars.
+    local skip_java=false
+    [ -d "${cache}/java-db" ] && skip_java=true
+    TRIVY_CACHE_DIR="${cache}" TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE="${skip_java}" \
+        scan_trivy_in_cache "$@" || rc=$?
+    rm -rf "${cache}"
+    return "${rc}"
+}
+
+# Function to scan vulnerabilities with Trivy (optimized - single scan, multiple outputs)
+scan_trivy_in_cache() {
     local image=$1
     local component=$2
 

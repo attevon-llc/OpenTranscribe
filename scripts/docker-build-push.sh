@@ -26,35 +26,8 @@ REPO_DOCS="${DOCKERHUB_USERNAME}/opentranscribe-docs"
 COMMIT_SHA=$(git rev-parse --short HEAD)
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
-# --- Per-component platform + capability table (issue #680) -----------------
-#
-# Capability lives in the REPOSITORY (opentranscribe-backend is CUDA,
-# opentranscribe-backend-lite is CPU), and is RESTATED in the tag as the
-# `-<cap>-<arch>` leg (e.g. v0.5.0-cuda-amd64, v0.5.0-cpu-arm64). The vX.Y.Z tag
-# on each repo is a multi-arch INDEX assembled from that repo's own legs only —
-# never mixed across repos/capabilities.
-#
-# v0.5.0 ships exactly THREE artifacts: backend cuda-amd64, lite cpu-amd64,
-# lite cpu-arm64. A `cuda-arm64` backend leg is RESERVED in this table (empty
-# platform list) but not built — diar-native publishes no CUDA arm64 artifact
-# (see backend/Dockerfile.prod's diar-native-bin-arm64 stage).
-#
-# `frontend` and `docs` carry no GPU/CPU capability distinction, so their
-# "capability" is the literal string `multiarch` and they get no `-<cap>-<arch>`
-# leg tags — they keep the historical single multi-platform `buildx build --push`
-# under one tag, exactly as before this table existed.
-declare -A COMPONENT_CAPABILITY=(
-    [backend]="cuda"
-    [lite]="cpu"
-    [frontend]="multiarch"
-    [docs]="multiarch"
-)
-declare -A COMPONENT_PLATFORMS=(
-    [backend]="linux/amd64"
-    [lite]="linux/amd64,linux/arm64"
-    [frontend]="linux/amd64,linux/arm64"
-    [docs]="linux/amd64,linux/arm64"
-)
+# shellcheck source=scripts/lib/component-platforms.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/component-platforms.sh"
 
 # PLATFORMS is an explicit OVERRIDE, not the default any more (issue #680 —
 # the old unconditional "linux/amd64,linux/arm64" default is exactly what let a
@@ -1224,6 +1197,7 @@ main() {
     if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|all|auto)$ ]] \
         && [[ ! "${SEMVER}" =~ ^dev- ]]; then
         SIGN_PUSHED_IMAGES=true
+        # shellcheck disable=SC2034  # read by imgsign_dry_run in lib/image-signing.sh
         IMGSIGN_DRY_RUN="${DRY_RUN}"
         if ! imgsign_preflight; then
             print_error "Cannot sign the images, refusing to push: ${IMGSIGN_PROBLEMS[*]}"

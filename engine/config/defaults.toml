@@ -118,6 +118,20 @@ compat_routes_require_secret = true
 # Time given to in-flight work; keep it below the compose stop_grace_period.
 drain_s = 25
 
+[fleet]
+# Several engines in one deployment (one per card, docker-compose.engine-scale.yml): each writes a
+# record `engine:<id>` to the Redis at live.redis_url, with a TTL, and the API and the workers
+# route across the records (backend/app/engine_client/fleet.py). On SIGTERM the record says
+# `draining` before admission stops, so no new work is routed to an engine that is leaving.
+# The base URL the API and the workers reach this engine at, e.g. "http://ot-engine-b:8710".
+# Empty: no record; the backend calls the one engine at OT_ENGINE_URL.
+advertise_url = ""
+# The kernel family of this build ("cpu", "cuda-rtx30", ...), reported for capacity planning;
+# empty when the deployment does not say.
+family = ""
+# Seconds a record outlives its last refresh; it is refreshed every third of that.
+heartbeat_ttl_s = 15
+
 [observability]
 # NVML sampling period, milliseconds.
 nvml_sample_ms = 1000

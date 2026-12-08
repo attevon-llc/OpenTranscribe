@@ -220,7 +220,7 @@ fn build(
     })
 }
 
-fn redis_client(cfg: &LiveConfig) -> Result<redis::Client, String> {
+pub(crate) fn redis_client(cfg: &LiveConfig) -> Result<redis::Client, String> {
     let mut info = redis::IntoConnectionInfo::into_connection_info(cfg.redis_url.as_str())
         .map_err(|e| format!("live.redis_url: {e}"))?;
     if !cfg.redis_password_file.is_empty() {

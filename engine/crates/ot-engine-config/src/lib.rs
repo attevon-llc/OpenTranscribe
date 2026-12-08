@@ -11,6 +11,7 @@
 
 mod env;
 mod error;
+mod fleet_schema;
 mod hash;
 mod layer;
 mod live_schema;

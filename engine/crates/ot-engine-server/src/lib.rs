@@ -24,6 +24,7 @@ mod live_diar;
 mod live_voiceprint;
 pub mod logging;
 pub mod media;
+pub mod mirror;
 pub mod models;
 pub mod oip;
 pub mod parakeet;

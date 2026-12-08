@@ -3228,6 +3228,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "mime",
+ "object_store",
  "ot-cluster",
  "ot-cpu",
  "ot-engine-align",

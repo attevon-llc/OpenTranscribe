@@ -1,0 +1,399 @@
+% References of opentranscribe_engine.tex. Only works the text cites.
+% Every entry was checked on 2026-12-08 (UTC) against the publisher's record (Crossref, by DOI),
+% the arXiv API, the PMLR / NeurIPS proceedings page, or, for software and specifications, by
+% resolving the URL. Holm (1979) has no resolving DOI; its JSTOR stable URL is given instead.
+
+% ---- Speech recognition and alignment ----
+
+@inproceedings{radford2023whisper,
+  author    = {Radford, Alec and Kim, Jong Wook and Xu, Tao and Brockman, Greg and McLeavey, Christine and Sutskever, Ilya},
+  title     = {Robust Speech Recognition via Large-Scale Weak Supervision},
+  booktitle = {Proceedings of the 40th International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {202},
+  pages     = {28492--28518},
+  publisher = {PMLR},
+  year      = {2023},
+  url       = {https://proceedings.mlr.press/v202/radford23a.html},
+  eprint    = {2212.04356},
+  archiveprefix = {arXiv}
+}
+
+@inproceedings{bain2023whisperx,
+  author    = {Bain, Max and Huh, Jaesung and Han, Tengda and Zisserman, Andrew},
+  title     = {{WhisperX}: Time-Accurate Speech Transcription of Long-Form Audio},
+  booktitle = {Proc. Interspeech 2023},
+  pages     = {4489--4493},
+  year      = {2023},
+  doi       = {10.21437/Interspeech.2023-78}
+}
+
+@inproceedings{xu2023tdt,
+  author    = {Xu, Hainan and Jia, Fei and Majumdar, Somshubra and Huang, He and Watanabe, Shinji and Ginsburg, Boris},
+  title     = {Efficient Sequence Transduction by Jointly Predicting Tokens and Durations},
+  booktitle = {Proceedings of the 40th International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {202},
+  pages     = {38462--38484},
+  publisher = {PMLR},
+  year      = {2023},
+  url       = {https://proceedings.mlr.press/v202/xu23g.html},
+  eprint    = {2304.06795},
+  archiveprefix = {arXiv}
+}
+
+@misc{nvidia2025parakeetv3,
+  author       = {{NVIDIA}},
+  title        = {parakeet-tdt-0.6b-v3 (model card)},
+  howpublished = {\url{https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3}},
+  year         = {2025},
+  note         = {Accessed 2026-12-08}
+}
+
+@misc{systran2023fasterwhisper,
+  author       = {{SYSTRAN}},
+  title        = {faster-whisper: Faster {Whisper} transcription with {CTranslate2}},
+  howpublished = {\url{https://github.com/SYSTRAN/faster-whisper}},
+  year         = {2023},
+  note         = {Version 1.2.1 used by OpenTranscribe v0.7.0. Accessed 2026-12-08}
+}
+
+@misc{opennmt2019ctranslate2,
+  author       = {{OpenNMT}},
+  title        = {{CTranslate2}: Fast inference engine for Transformer models},
+  howpublished = {\url{https://github.com/OpenNMT/CTranslate2}},
+  year         = {2019},
+  note         = {Version 4.8.4 used by OpenTranscribe v0.7.0. Accessed 2026-12-08}
+}
+
+@misc{silero2020vad,
+  author       = {{Silero Team}},
+  title        = {Silero {VAD}: pre-trained enterprise-grade Voice Activity Detector},
+  howpublished = {\url{https://github.com/snakers4/silero-vad}},
+  year         = {2020},
+  note         = {Version 6 weights. Accessed 2026-12-08}
+}
+
+% ---- Diarization ----
+
+@inproceedings{bredin2023pyannote,
+  author    = {Bredin, Herv{\'e}},
+  title     = {pyannote.audio 2.1 speaker diarization pipeline: principle, benchmark, and recipe},
+  booktitle = {Proc. Interspeech 2023},
+  pages     = {1983--1987},
+  year      = {2023},
+  doi       = {10.21437/Interspeech.2023-105}
+}
+
+@inproceedings{plaquet2023powerset,
+  author    = {Plaquet, Alexis and Bredin, Herv{\'e}},
+  title     = {Powerset multi-class cross entropy loss for neural speaker diarization},
+  booktitle = {Proc. Interspeech 2023},
+  pages     = {3222--3226},
+  year      = {2023},
+  doi       = {10.21437/Interspeech.2023-205}
+}
+
+@misc{pyannote2025community1,
+  author       = {{pyannote}},
+  title        = {speaker-diarization-community-1 (model card)},
+  howpublished = {\url{https://huggingface.co/pyannote/speaker-diarization-community-1}},
+  year         = {2025},
+  note         = {Accessed 2026-12-08}
+}
+
+@inproceedings{wang2023wespeaker,
+  author    = {Wang, Hongji and Liang, Chengdong and Wang, Shuai and Chen, Zhengyang and Zhang, Binbin and Xiang, Xu and Deng, Yanlei and Qian, Yanmin},
+  title     = {{WeSpeaker}: A Research and Production Oriented Speaker Embedding Learning Toolkit},
+  booktitle = {Proc. IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  pages     = {1--5},
+  year      = {2023},
+  doi       = {10.1109/ICASSP49357.2023.10096626}
+}
+
+@article{landini2022vbx,
+  author  = {Landini, Federico and Profant, J{\'a}n and Diez, Mireia and Burget, Luk{\'a}{\v{s}}},
+  title   = {Bayesian {HMM} clustering of x-vector sequences ({VBx}) in speaker diarization: Theory, implementation and analysis on standard tasks},
+  journal = {Computer Speech \& Language},
+  volume  = {71},
+  pages   = {101254},
+  year    = {2022},
+  doi     = {10.1016/j.csl.2021.101254}
+}
+
+@inproceedings{coria2021diart,
+  author    = {Coria, Juan M. and Bredin, Herv{\'e} and Ghannay, Sahar and Rosset, Sophie},
+  title     = {Overlap-Aware Low-Latency Online Speaker Diarization Based on End-to-End Local Segmentation},
+  booktitle = {Proc. IEEE Automatic Speech Recognition and Understanding Workshop (ASRU)},
+  pages     = {1139--1146},
+  year      = {2021},
+  doi       = {10.1109/ASRU51503.2021.9688044}
+}
+
+@misc{avencera2026speakrs,
+  author       = {{avencera}},
+  title        = {speakrs: Speaker diarization in {Rust}},
+  howpublished = {\url{https://github.com/avencera/speakrs}},
+  year         = {2026},
+  note         = {Version 0.8.1 (engine/Cargo.lock). Accessed 2026-12-08}
+}
+
+@misc{avencera2026scriptrs,
+  author       = {{avencera}},
+  title        = {scriptrs: {NVIDIA} {Parakeet} {TDT} speech-to-text in {Rust}},
+  howpublished = {\url{https://github.com/avencera/scriptrs}},
+  year         = {2026},
+  note         = {Version as pinned in engine/Cargo.lock. Accessed 2026-12-08}
+}
+
+@misc{but2020amisetup,
+  author       = {{Brno University of Technology Speech@FIT}},
+  title        = {{AMI-diarization-setup}},
+  howpublished = {\url{https://github.com/BUTSpeechFIT/AMI-diarization-setup}},
+  year         = {2020},
+  note         = {Source of the ``only\_words'' reference construction. Accessed 2026-12-08}
+}
+
+% ---- Serving, determinism, resource management ----
+
+@misc{he2025nondeterminism,
+  author       = {He, Horace and {Thinking Machines Lab}},
+  title        = {Defeating Nondeterminism in {LLM} Inference},
+  howpublished = {Thinking Machines Lab: Connectionism, \url{https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/}},
+  year         = {2025},
+  month        = sep,
+  doi          = {10.64434/tml.20250910}
+}
+
+@inproceedings{kwon2023vllm,
+  author    = {Kwon, Woosuk and Li, Zhuohan and Zhuang, Siyuan and Sheng, Ying and Zheng, Lianmin and Yu, Cody Hao and Gonzalez, Joseph and Zhang, Hao and Stoica, Ion},
+  title     = {Efficient Memory Management for Large Language Model Serving with {PagedAttention}},
+  booktitle = {Proceedings of the 29th Symposium on Operating Systems Principles (SOSP)},
+  pages     = {611--626},
+  year      = {2023},
+  doi       = {10.1145/3600006.3613165}
+}
+
+@misc{vllm2025batchinvariance,
+  author       = {{vLLM Project}},
+  title        = {Batch Invariance},
+  howpublished = {vLLM documentation, \url{https://docs.vllm.ai/en/latest/features/batch_invariance.html}},
+  year         = {2025},
+  note         = {Accessed 2026-12-08}
+}
+
+@inproceedings{zheng2024sglang,
+  author    = {Zheng, Lianmin and Yin, Liangsheng and Xie, Zhiqiang and Sun, Chuyue and Huang, Jeff and Yu, Cody Hao and Cao, Shiyi and Kozyrakis, Christos and Stoica, Ion and Gonzalez, Joseph E. and Barrett, Clark and Sheng, Ying},
+  title     = {{SGLang}: Efficient Execution of Structured Language Model Programs},
+  booktitle = {Advances in Neural Information Processing Systems 37 (NeurIPS 2024)},
+  pages     = {62557--62583},
+  year      = {2024},
+  doi       = {10.52202/079017-2000}
+}
+
+@misc{lmsys2025sglangdeterministic,
+  author       = {{The SGLang Team}},
+  title        = {Towards Deterministic Inference in {SGLang} and Reproducible {RL} Training},
+  howpublished = {LMSYS Org blog, \url{https://lmsys.org/blog/2025-09-22-sglang-deterministic/}},
+  year         = {2025},
+  month        = sep,
+  note         = {Accessed 2026-12-08}
+}
+
+@misc{nvidia2026cublas,
+  author       = {{NVIDIA}},
+  title        = {{cuBLAS} documentation: Results Reproducibility},
+  howpublished = {\url{https://docs.nvidia.com/cuda/cublas/index.html}},
+  year         = {2026},
+  note         = {Accessed 2026-12-08}
+}
+
+@misc{nvidia2026tritonratelimiter,
+  author       = {{NVIDIA}},
+  title        = {Triton Inference Server user guide: Rate Limiter},
+  howpublished = {\url{https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/user_guide/rate_limiter.html}},
+  year         = {2026},
+  note         = {Accessed 2026-12-08}
+}
+
+@misc{kserve2023oip,
+  author       = {{KServe}},
+  title        = {Open Inference Protocol ({V2} Inference Protocol) specification},
+  howpublished = {\url{https://github.com/kserve/open-inference-protocol}},
+  year         = {2023},
+  note         = {Accessed 2026-12-08}
+}
+
+@inproceedings{reddi2020mlperf,
+  author    = {Reddi, Vijay Janapa and Cheng, Christine and Kanter, David and Mattson, Peter and Schmuelling, Guenther and Wu, Carole-Jean and others},
+  title     = {{MLPerf} Inference Benchmark},
+  booktitle = {Proc. ACM/IEEE 47th Annual International Symposium on Computer Architecture (ISCA)},
+  pages     = {446--459},
+  year      = {2020},
+  doi       = {10.1109/ISCA45697.2020.00045}
+}
+
+% ---- Data ----
+
+@inproceedings{carletta2005ami,
+  author    = {Carletta, Jean and Ashby, Simone and Bourban, Sebastien and Flynn, Mike and Guillemot, Mael and Hain, Thomas and Kadlec, Jaroslav and Karaiskos, Vasilis and Kraaij, Wessel and Kronenthal, Melissa and Lathoud, Guillaume and Lincoln, Mike and Lisowska, Agnes and McCowan, Iain and Post, Wilfried and Reidsma, Dennis and Wellner, Pierre},
+  title     = {The {AMI} Meeting Corpus: A Pre-announcement},
+  booktitle = {Machine Learning for Multimodal Interaction (MLMI 2005)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {3869},
+  pages     = {28--39},
+  publisher = {Springer},
+  year      = {2006},
+  doi       = {10.1007/11677482_3}
+}
+
+@inproceedings{janin2003icsi,
+  author    = {Janin, Adam and Baron, Don and Edwards, Jane and Ellis, Dan and Gelbart, David and Morgan, Nelson and Peskin, Barbara and Pfau, Thilo and Shriberg, Elizabeth and Stolcke, Andreas and Wooters, Chuck},
+  title     = {The {ICSI} Meeting Corpus},
+  booktitle = {Proc. IEEE International Conference on Acoustics, Speech, and Signal Processing (ICASSP)},
+  volume    = {1},
+  pages     = {I-364--I-367},
+  year      = {2003},
+  doi       = {10.1109/ICASSP.2003.1198793}
+}
+
+% ---- Metrics ----
+
+@inproceedings{fiscus2006rt,
+  author    = {Fiscus, Jonathan G. and Ajot, Jerome and Michel, Martial and Garofolo, John S.},
+  title     = {The Rich Transcription 2006 Spring Meeting Recognition Evaluation},
+  booktitle = {Machine Learning for Multimodal Interaction (MLMI 2006)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {4299},
+  pages     = {309--322},
+  publisher = {Springer},
+  year      = {2006},
+  doi       = {10.1007/11965152_28}
+}
+
+@inproceedings{bredin2017metrics,
+  author    = {Bredin, Herv{\'e}},
+  title     = {pyannote.metrics: A Toolkit for Reproducible Evaluation, Diagnostic, and Error Analysis of Speaker Diarization Systems},
+  booktitle = {Proc. Interspeech 2017},
+  pages     = {3587--3591},
+  year      = {2017},
+  doi       = {10.21437/Interspeech.2017-411}
+}
+
+@inproceedings{ryant2019dihard,
+  author    = {Ryant, Neville and Church, Kenneth and Cieri, Christopher and Cristia, Alejandrina and Du, Jun and Ganapathy, Sriram and Liberman, Mark},
+  title     = {The Second {DIHARD} Diarization Challenge: Dataset, Task, and Baselines},
+  booktitle = {Proc. Interspeech 2019},
+  pages     = {978--982},
+  year      = {2019},
+  doi       = {10.21437/Interspeech.2019-1268}
+}
+
+@inproceedings{watanabe2020chime6,
+  author    = {Watanabe, Shinji and Mandel, Michael and Barker, Jon and Vincent, Emmanuel and Arora, Ashish and Chang, Xuankai and Khudanpur, Sanjeev and Manohar, Vimal and Povey, Daniel and Raj, Desh and Snyder, David and Subramanian, Aswin Shanmugam and Trmal, Jan and Ben Yair, Bar and Boeddeker, Christoph and Ni, Zhaoheng and Fujita, Yusuke and Horiguchi, Shota and Kanda, Naoyuki and Yoshioka, Takuya and Ryant, Neville},
+  title     = {{CHiME-6} Challenge: Tackling Multispeaker Speech Recognition for Unsegmented Recordings},
+  booktitle = {Proc. 6th International Workshop on Speech Processing in Everyday Environments (CHiME 2020)},
+  pages     = {1--7},
+  year      = {2020},
+  doi       = {10.21437/CHiME.2020-1}
+}
+
+@inproceedings{vonneumann2023meeteval,
+  author    = {von Neumann, Thilo and Boeddeker, Christoph and Delcroix, Marc and Haeb-Umbach, Reinhold},
+  title     = {{MeetEval}: A Toolkit for Computation of Word Error Rates for Meeting Transcription Systems},
+  booktitle = {Proc. 7th International Workshop on Speech Processing in Everyday Environments (CHiME 2023)},
+  pages     = {27--32},
+  year      = {2023},
+  doi       = {10.21437/CHiME.2023-6}
+}
+
+% ---- Statistics and benchmarking method ----
+
+@book{efron1993bootstrap,
+  author    = {Efron, Bradley and Tibshirani, Robert J.},
+  title     = {An Introduction to the Bootstrap},
+  publisher = {Chapman \& Hall},
+  year      = {1993},
+  doi       = {10.1201/9780429246593}
+}
+
+@article{efron1987bca,
+  author  = {Efron, Bradley},
+  title   = {Better Bootstrap Confidence Intervals},
+  journal = {Journal of the American Statistical Association},
+  volume  = {82},
+  number  = {397},
+  pages   = {171--185},
+  year    = {1987},
+  doi     = {10.1080/01621459.1987.10478410}
+}
+
+@inproceedings{bisani2004bootstrap,
+  author    = {Bisani, Maximilian and Ney, Hermann},
+  title     = {Bootstrap estimates for confidence intervals in {ASR} performance evaluation},
+  booktitle = {Proc. IEEE International Conference on Acoustics, Speech, and Signal Processing (ICASSP)},
+  volume    = {1},
+  pages     = {I-409--I-412},
+  year      = {2004},
+  doi       = {10.1109/ICASSP.2004.1326009}
+}
+
+@article{schuirmann1987tost,
+  author  = {Schuirmann, Donald J.},
+  title   = {A comparison of the Two One-Sided Tests Procedure and the Power Approach for assessing the equivalence of average bioavailability},
+  journal = {Journal of Pharmacokinetics and Biopharmaceutics},
+  volume  = {15},
+  number  = {6},
+  pages   = {657--680},
+  year    = {1987},
+  doi     = {10.1007/BF01068419}
+}
+
+@article{holm1979,
+  author  = {Holm, Sture},
+  title   = {A Simple Sequentially Rejective Multiple Test Procedure},
+  journal = {Scandinavian Journal of Statistics},
+  volume  = {6},
+  number  = {2},
+  pages   = {65--70},
+  year    = {1979},
+  url     = {https://www.jstor.org/stable/4615733}
+}
+
+@inproceedings{hoefler2015benchmarking,
+  author    = {Hoefler, Torsten and Belli, Roberto},
+  title     = {Scientific benchmarking of parallel computing systems: twelve ways to tell the masses when reporting performance results},
+  booktitle = {Proceedings of the International Conference for High Performance Computing, Networking, Storage and Analysis (SC '15)},
+  pages     = {1--12},
+  year      = {2015},
+  doi       = {10.1145/2807591.2807644}
+}
+
+@inproceedings{kalibera2013rigorous,
+  author    = {Kalibera, Tomas and Jones, Richard},
+  title     = {Rigorous benchmarking in reasonable time},
+  booktitle = {Proceedings of the 2013 International Symposium on Memory Management (ISMM '13)},
+  pages     = {63--74},
+  year      = {2013},
+  doi       = {10.1145/2464157.2464160}
+}
+
+@inproceedings{georges2007rigorous,
+  author    = {Georges, Andy and Buytaert, Dries and Eeckhout, Lieven},
+  title     = {Statistically rigorous {Java} performance evaluation},
+  booktitle = {Proceedings of the 22nd Annual ACM SIGPLAN Conference on Object-Oriented Programming, Systems, Languages and Applications (OOPSLA '07)},
+  pages     = {57--76},
+  year      = {2007},
+  doi       = {10.1145/1297027.1297033}
+}
+
+@article{henderson2020energy,
+  author  = {Henderson, Peter and Hu, Jieru and Romoff, Joshua and Brunskill, Emma and Jurafsky, Dan and Pineau, Joelle},
+  title   = {Towards the Systematic Reporting of the Energy and Carbon Footprints of Machine Learning},
+  journal = {Journal of Machine Learning Research},
+  volume  = {21},
+  number  = {248},
+  pages   = {1--43},
+  year    = {2020},
+  url     = {https://www.jmlr.org/papers/v21/20-312.html}
+}

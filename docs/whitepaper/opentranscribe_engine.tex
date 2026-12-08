@@ -11,14 +11,19 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage[round]{natbib}
+\usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 \emergencystretch=2em
 \newcommand{\todo}[1]{\textbf{[TODO: #1]}}
 \InputIfFileExists{numbers.tex}{}{\typeout{numbers.tex not generated yet: scripts/paper_benchmark.py numbers}}
 
 \title{OpenTranscribe v0.8.0: a single-process Rust engine for meeting transcription and diarization}
-\author{}
-\date{Draft, 2026-12-07. Not for citation: measurements pending.}
+% Author block: placeholders for the owner (plan decision O-8: venue, licence and authorship).
+\author{\todo{author name(s)}\\
+  \todo{affiliation, city, country}\\
+  \texttt{\todo{contact e-mail}}}
+\date{Draft, 2026-12-08. Not for citation: measurements pending.}
 
 \begin{document}
 \maketitle
@@ -31,14 +36,15 @@ inside Celery workers, with diarization optionally moved to a Rust sidecar. Vers
 every model path with one Rust process per GPU that owns the card: native Whisper and Parakeet
 speech recognition, speakrs diarization, CTC forced alignment, text encoders, live sessions and
 on-demand playback transcoding, all under one VRAM governor; Python keeps only the control plane.
-We compare the two releases on the AMI and ICSI meeting corpora and a hand-labelled recording under
-a pre-registered protocol.
+We compare the two releases on the AMI test split and an eight-meeting ICSI sample (24 meetings,
+17.1 hours) under a pre-registered protocol.
 \todo{headline speedup with CI, accuracy equivalence (H2), peak VRAM (H3) and determinism (H5),
 from numbers.tex}
 \end{abstract}
 
 \paragraph{Status of this draft.} The architecture sections describe the code as built on
-2026-12-07. The engine is not yet frozen (the freeze is the first green integration wave, owner
+2026-12-07; the datasets, the pre-registration amendments and the review apparatus were brought up to
+date on 2026-12-08. The engine is not yet frozen (the freeze is the first green integration wave, owner
 decision O-6), so no number in this draft is a result of the pre-registered benchmark. Section
 \ref{sec:prelim} reports preliminary measurements from a shared host; they are not timing-grade
 and are not used for any hypothesis.
@@ -63,17 +69,47 @@ will claim, each only if its pre-registered bar is met (Section~\ref{sec:method}
 \end{enumerate}
 
 \section{Background and related work}
-% Prior art list: plan section 9.3. Every entry is verified online (DOI or arXiv id) in the review
-% pass before it enters references.bib; until then the names stand without \cite.
-The baseline builds on Whisper (Radford et al., 2023), its CTranslate2 port faster-whisper, WhisperX
-word alignment by CTC forced alignment (Bain et al., 2023), and pyannote.audio powerset segmentation
-with WeSpeaker embeddings and VBx clustering (Bredin; Plaquet and Bredin; Landini et al.). The engine
-uses the Rust crates speakrs (a port of the pyannote community-1 pipeline) and scriptrs (Parakeet TDT
-and Silero VAD), a Rust port of diart for online diarization, and the batch-invariance technique of
-fixing one GEMM algorithm per product shape described by Thinking Machines Lab (2025) and adopted by
-vLLM and SGLang. Its resource model follows the Triton Inference Server rate limiter, and its
-inference contract vendors the KServe Open Inference Protocol v2.
-\todo{references.bib with verified entries (plan 9.3), then \textbackslash cite every name above}
+\label{sec:related}
+% Every entry in references.bib was checked against the publisher's record on 2026-12-08.
+\paragraph{Speech recognition and word timing.} Whisper \citep{radford2023whisper} is a sequence-to-sequence
+recogniser trained on weakly supervised web audio; faster-whisper \citep{systran2023fasterwhisper}
+runs it on the CTranslate2 inference engine \citep{opennmt2019ctranslate2} with quantised weights and
+batched long-form decoding. WhisperX \citep{bain2023whisperx} adds voice activity segmentation and
+re-times words by CTC forced alignment against a wav2vec2-style phoneme or character model. Parakeet
+TDT models \citep{xu2023tdt,nvidia2025parakeetv3} use a token-and-duration transducer, which predicts how many
+frames each emission covers and so lets the decoder skip frames. Silero VAD \citep{silero2020vad} is
+the voice activity model that faster-whisper ships.
+
+\paragraph{Speaker diarization.} pyannote.audio \citep{bredin2023pyannote} combines a local
+segmentation model trained with a powerset loss \citep{plaquet2023powerset}, WeSpeaker ResNet speaker
+embeddings \citep{wang2023wespeaker} and, in its community-1 pipeline \citep{pyannote2025community1},
+VBx clustering \citep{landini2022vbx}. diart \citep{coria2021diart} runs the same segmentation and
+embedding models online with incremental clustering. speakrs \citep{avencera2026speakrs} is a Rust port
+of the community-1 pipeline and scriptrs \citep{avencera2026scriptrs} a Rust runtime for Parakeet TDT;
+both are used by the v0.8.0 engine.
+
+\paragraph{Serving, batching and determinism.} General inference servers separate model execution from
+the application: Triton Inference Server schedules models under declared resources with a rate
+limiter \citep{nvidia2026tritonratelimiter}, and the Open Inference Protocol \citep{kserve2023oip}
+standardises the request contract. LLM servers share one weight copy across requests through
+continuous batching and paged memory \citep{kwon2023vllm,zheng2024sglang}. Batching makes results
+depend on batch composition unless every kernel is batch-invariant; \citet{he2025nondeterminism}
+traced LLM non-determinism to this and fixed one reduction strategy per shape, and vLLM and SGLang
+adopted the technique \citep{vllm2025batchinvariance,lmsys2025sglangdeterministic}. cuBLAS documents
+when its results are reproducible \citep{nvidia2026cublas}.
+
+\paragraph{Benchmarking practice.} We follow the recommendations of \citet{hoefler2015benchmarking},
+\citet{georges2007rigorous} and \citet{kalibera2013rigorous} on warm-up, repetition and reporting of
+variability; MLPerf Inference \citep{reddi2020mlperf} motivates separating single-stream latency from
+offline throughput; \citet{bisani2004bootstrap} introduced bootstrap confidence intervals for ASR error
+rates; \citet{henderson2020energy} discuss how energy should be reported.
+
+\paragraph{What is different here.} Published systems either serve one model family per server or
+compose separate servers per stage. We are not aware of a published description of a single-owner GPU
+process that runs the whole meeting pipeline (decoding, VAD, recognition, alignment, diarization,
+speaker embeddings, text models, live sessions and playback) under one memory accounting, nor of an
+equivalence-tested comparison of such a process with its library-based predecessor on the same
+models. The contribution is engineering and measurement, not a new model.
 
 \section{The v0.7.0 pipeline (baseline)}
 \label{sec:v070}
@@ -84,12 +120,13 @@ inference contract vendors the KServe Open Inference Protocol v2.
 % backend/app/transcription/transcriber.py: BatchedInferencePipeline, word_timestamps=True;
 % audio.py: faster_whisper.decode_audio; `git grep "import whisperx"` over backend/app: no hit.
 A user uploads a file; the API stores it and a Celery chain runs on a GPU worker. Audio is decoded
-by faster-whisper's \texttt{decode\_audio} (PyAV) and transcribed by faster-whisper large-v3-turbo's
+by faster-whisper's \texttt{decode\_audio} (PyAV) and transcribed by faster-whisper
+\citep{systran2023fasterwhisper} large-v3-turbo's
 batched pipeline on CTranslate2 (compute type \texttt{int8\_float16} picked automatically on Turing
 and later cards) with its own cross-attention word timestamps. WhisperX is pinned in the image but no
 application module imports it, so its CTC alignment is not on v0.7.0's path. The audio is then
-diarized either in process by the pyannote.audio community-1 pipeline on PyTorch (system
-A below) or, by default, by the \texttt{diar-native} sidecar, a separate container running the
+diarized either in process by the pyannote.audio community-1 pipeline
+\citep{bredin2023pyannote,pyannote2025community1} on PyTorch (system A below) or, by default, by the \texttt{diar-native} sidecar, a separate container running the
 speakrs-based \texttt{diar-server} 0.3.3 (system B). Speaker assignment, voiceprints, gender,
 search indexing and the text models run in further Python workers. ASR and diarization run as
 parallel chains joined before finalisation, so stage times overlap.
@@ -104,7 +141,7 @@ parallel chains joined before finalisation, so stage times overlap.
 % ctranslate2, faster-whisper, whisperx, pyannote.audio or av (only pyannote-metrics in
 % requirements-test.txt, for scoring).
 One \texttt{ot-engine} process (Rust; tonic gRPC and axum HTTP) owns each GPU. Its contract is a
-versioned gRPC service plus the KServe Open Inference Protocol v2. The Python application (FastAPI
+versioned gRPC service plus the KServe Open Inference Protocol v2 \citep{kserve2023oip}. The Python application (FastAPI
 and Celery) keeps users, permissions, storage, the database, search and orchestration, and calls the
 engine through a generated client; no model runtime remains in the Python images. The engine refuses
 to open a card other than the one it is declared for, matched by PCI bus id
@@ -123,7 +160,7 @@ version, or one missing a required muxer or encoder, puts the engine in a fault 
 
 \subsection{Voice activity detection}
 % engine/crates/ot-engine-vad/src/lib.rs; engine/README.md "The VAD".
-Silero VAD v6 runs natively on the CPU in safe Rust, reading the same weight file faster-whisper
+Silero VAD v6 \citep{silero2020vad} runs natively on the CPU in safe Rust, reading the same weight file faster-whisper
 1.2.1 ships, so the speech probabilities are those of v0.7.0. Both ASR families and the live
 endpointer read one probability stream.
 
@@ -144,9 +181,12 @@ never from a second copy.
 \paragraph{Batch invariance (contract BI-1).} cuBLASLt chooses an algorithm per full product
 shape, including the row count, and a different tile or split-K count changes the summation order.
 The engine keys each product by a shape that excludes the row count and gives every row count the
-same algorithm, so a file's transcript does not depend on which other files share its batch.
+same algorithm, so a file's transcript does not depend on which other files share its batch. This
+is the batch-invariance technique of \citet{he2025nondeterminism}, applied to cuBLASLt matrix
+products \citep{nvidia2026cublas}.
 
-\paragraph{Parakeet and routing.} Parakeet TDT 0.6B (v3 and v2) runs through scriptrs. A job that
+\paragraph{Parakeet and routing.} Parakeet TDT 0.6B (v3 and v2) \citep{xu2023tdt} runs through
+scriptrs \citep{avencera2026scriptrs}. A job that
 asks for the \emph{auto} family is routed by a language-identification table: English audio,
 identified with confidence, goes to Parakeet; translation, unsupported or uncertain languages go to
 Whisper. \textbf{The v0.8.0 default for English is therefore Parakeet}, not Whisper. System C of this
@@ -158,7 +198,7 @@ is the optional arm C-pk (Section~\ref{sec:deviations}).
 % path); ot-engine-server/src/align/.
 Whisper's own word times (cross-attention dynamic time warping) are the default. On request, and
 when a wav2vec2 CTC model is served for the transcript's language, words are re-timed by CTC forced
-alignment ported from WhisperX 3.8.6 and torchaudio: each segment is cut into short chunks, run
+alignment ported from WhisperX 3.8.6 \citep{bain2023whisperx} and torchaudio: each segment is cut into short chunks, run
 through the wav2vec2 model on the device, and its characters Viterbi-aligned to the emissions. A chunk
 that cannot be aligned keeps Whisper's times.
 
@@ -166,8 +206,8 @@ that cannot be aligned keeps Whisper's times.
 % engine/crates/ot-engine-diar/src/lib.rs ("loads one weight copy that serves diarization and
 % Embed"); engine/models/manifest.toml set diar = avencera/speakrs-models@67f963b6...;
 % engine/Cargo.lock speakrs 0.8.1; ot-engine-server/src/diar/{speakrs,embedder,gender}.rs.
-Diarization is speakrs 0.8.1 on the community-1 conversion (segmentation-3.0, WeSpeaker ResNet34,
-PLDA and VBx), loaded once per card. The same weight copy serves batch diarization, the
+Diarization is speakrs 0.8.1 \citep{avencera2026speakrs} on the community-1 conversion
+(segmentation-3.0, WeSpeaker ResNet34 \citep{wang2023wespeaker}, PLDA and VBx \citep{landini2022vbx}), loaded once per card. The same weight copy serves batch diarization, the
 \texttt{Embed} call that produces voiceprints, and live diarization, so a live speaker centroid and a
 stored voiceprint share one embedding space. An optional wav2vec2 gender classifier runs on the same
 card. Cross-file speaker clustering is a CPU crate that reproduces v0.7.0's complete-linkage flat
@@ -189,7 +229,7 @@ shrinks by whatever other processes hold on the card, measured through NVML, and
 checked against what the device reports free; a lease beyond the budget is refused, never
 over-committed. A model registry evicts to make room: idle cached workspaces first, then idle
 \emph{lazy} models with no work in flight, never a \emph{pinned} model. The model follows the
-resource and lease scheme of Triton's rate limiter. A job whose model cannot be leased within a
+resource and lease scheme of Triton's rate limiter \citep{nvidia2026tritonratelimiter}. A job whose model cannot be leased within a
 bounded wait is refused cleanly rather than failing with an out-of-memory error.
 
 \subsection{Live sessions}
@@ -199,7 +239,7 @@ The browser streams PCM directly to the engine over \texttt{/v1/live} with a sho
 minted by the API. Live capacity is a fixed number of sequence slots; a session that finds none is
 refused at once, never queued behind batch work. Each live window is a job of a \emph{Live} class,
 admitted like any job and given a deadline, re-decoded on the same model the batch path loaded.
-Online diarization is a Rust port of diart running on the speakrs models.
+Online diarization is a Rust port of diart \citep{coria2021diart} running on the speakrs models.
 
 \subsection{On-demand playback}
 % engine/crates/ot-engine-playback/src/lib.rs; ot-engine-server/src/playback_gpu.rs.
@@ -224,8 +264,9 @@ They are not measured in this paper beyond their presence on the card.
 ID & System and pin \\
 \midrule
 A & v0.7.0, faster-whisper (CTranslate2 \texttt{int8\_float16}) and in-process PyTorch pyannote
-    community-1; \texttt{release/v0.7.0} at \texttt{b4df535d1}, published image \texttt{fba117751168}
-    (revision \texttt{14b9d1aec}) \\
+    community-1; development build of \texttt{release/v0.7.0} at \texttt{b4df535d1}, whose ML path
+    equals revision \texttt{14b9d1aec} of the published image \texttt{fba117751168}; the built image id
+    is recorded in every run file (pre-registration amendment A-2) \\
 B & as A, diarization by the \texttt{diar-native} 0.3.3 sidecar (v0.7.0 default) \\
 B-fp16 & B with \texttt{WHISPER\_COMPUTE\_TYPE=float16} (precision ablation) \\
 C & v0.8.0 engine, native Whisper FP16, speakrs, Silero; annotated tag
@@ -235,22 +276,36 @@ C-pk & optional, exploratory: C with the Parakeet TDT 0.6B v3 family (no hypothe
 \end{tabular}
 \end{center}
 
-\paragraph{Data.} AMI Mix-Headset test meetings and ICSI meetings (CC BY 4.0), and one hand-labelled
-two-speaker recording (Karpathy, 66.5 min) reported alone as an acceptance row. No audio or text enters
-the repository; references are rebuilt from the dataset copies and verified against committed sha256
-manifests before every leg. \todo{final set sizes after the pre-T-1 decision on AMI-8/ICSI-4 vs the full
-splits, Section~\ref{sec:deviations}}
+\paragraph{Data.} The accuracy family is the AMI Meeting Corpus \citep{carletta2005ami} test split of
+the Full-corpus-ASR partition (16 meetings, 9.06 h, Mix-Headset audio, 3--4 speakers) and eight ICSI
+Meeting Corpus \citep{janin2003icsi} meetings chosen by a fixed rule (sorted by meeting id, every
+ninth; 8.03 h, 6--7 speakers), 24 recordings in all (pre-registration amendment A-1, made before any
+run). Both are the University of Edinburgh releases under CC BY 4.0 (Section~\ref{sec:data}). The
+timing set T3 is IS1009a and ES2004a (AMI) and Bro011 (ICSI), 1.15 h. No audio or text enters the
+repository; references are rebuilt from the corpus annotations and verified against committed sha256
+manifests before every leg. A third-party podcast recording used during development was excluded
+because no licence covers it (Section~\ref{sec:data}).
 
-\paragraph{Metrics.} WER and cpWER (MeetEval), DER at collars 0 and 0.25 and JER (pyannote.metrics),
-pooled as ratios of sums over recordings. The primary DER reference is built from reference word times
-(the BUT AMI-diarization-setup \emph{only\_words} construction, owner decision O-10); segment-level
-references are reported beside it for continuity with the repository's gates.
+\paragraph{Metrics.} WER, cpWER \citep{watanabe2020chime6} and time-constrained tcpWER with a 5\,s collar,
+computed with MeetEval \citep{vonneumann2023meeteval}; WSER, the share of words matched between
+reference and hypothesis whose speaker label differs from the reference after the optimal label
+mapping (the repository's own metric, \path{backend/tests/diarization_scoring.py}); DER \citep{fiscus2006rt} at collars 0 and 0.25\,s
+and JER \citep{ryant2019dihard}, computed with pyannote.metrics \citep{bredin2017metrics}. Every rate is
+pooled as a ratio of sums over recordings. The primary DER reference is built from reference word times
+(the \emph{only\_words} construction of the BUT AMI-diarization-setup \citep{but2020amisetup}, owner
+decision O-10), so absolute DER is comparable with published AMI numbers; segment-level references are
+reported beside it for continuity with the repository's gates.
 
 \paragraph{Protocol and statistics.} Accuracy legs run under a shared host lock; timing runs only in
 exclusive windows of at most 60 minutes on the RTX 3080 Ti (GPU 1), one system at a time, an untimed
-warm-up pass, then timed passes in seeded random order. Bootstrap over recordings (BCa, 10{,}000
-resamples), two one-sided tests for equivalence, Holm correction. Hypotheses, margins and the
-procedure on a failed bar are fixed in the pre-registration.
+warm-up pass, then timed passes in seeded random order \citep{georges2007rigorous,kalibera2013rigorous}.
+Confidence intervals are bootstrap intervals over recordings \citep{efron1993bootstrap,bisani2004bootstrap},
+bias-corrected and accelerated \citep{efron1987bca}, 10{,}000 resamples; H1 resamples recordings and
+then passes. Equivalence (H2) is two one-sided tests \citep{schuirmann1987tost}, read as a 90\,\% paired
+interval inside the margin. A ``better'' claim additionally needs a paired permutation test, Monte Carlo
+with 10{,}000 within-pair swaps for the 24 recordings, below 0.05 after Holm's correction
+\citep{holm1979} over the pre-registered family. Hypotheses, margins and the procedure on a failed bar
+are fixed in the pre-registration (\path{docs/whitepaper/preregistration.md}).
 \todo{commit hash of preregistration.md at T-1}
 
 \section{Preliminary measurements (Wave 9, shared host)}
@@ -290,7 +345,7 @@ Image sizes (amd64) & v0.8.0: backend 1.03 GB, engine 1.01 GB, backend-lite 734 
 \todo{Table: WER, cpWER, WSER, DER (collar 0 and 0.25; word-derived and segment references), JER per
 system and set with CIs, from numbers.tex}
 \todo{Table: H2 equivalence tests C minus B with margins and verdicts}
-\todo{Figure: figures/accuracy.pdf; word timing on Karpathy}
+\todo{Figure: figures/accuracy.pdf; word timing on AMI test word times}
 
 \section{Results: speed, memory and determinism}
 \label{sec:f3}
@@ -316,39 +371,127 @@ F3-7 & playback transcode: segment wait p95 and transcription slowdown & \todo{F
 
 \section{Deviations from the pre-registration and the plan}
 \label{sec:deviations}
-% Mirrors docs/whitepaper/preregistration.md "Open items before T-1" and the RUNBOOK gaps list.
-None of H1--H7 is changed. The following are recorded, not silently applied:
+% Mirrors docs/whitepaper/preregistration.md (amendment log, open items) and the RUNBOOK gaps list.
+None of H1--H7, their margins or their bars is changed. The pre-registration records three dated
+amendments, all made on 2026-12-08, before any timing window or accuracy leg had run:
 \begin{enumerate}
-  \item \emph{Evaluation sets.} The pre-registration fixes AMI-8 and ICSI-4 (the one-night compressed
-        design). The owner has since approved the full AMI test split (16 meetings) and ICSI (8
-        meetings), and the run was moved to after all v0.8.0 coding, which removes the one-night
-        constraint. Which family H2 is tested on is decided and written into the pre-registration
-        before the first timing window; the other sets are then reported as secondary.
-  \item \emph{v0.7.0 image.} A and B are pinned to the published image \texttt{fba117751168}, but the
-        benchmark driver starts a development build of \texttt{b4df535d1} (same ML path); the run
-        records that build's image id. Either the driver gains a path that runs the published image or
-        the pin is restated as ``dev build of \texttt{b4df535d1}'' before T-1.
-  \item \emph{Parakeet arm.} C-pk (owner decision O-9) is not in the pre-registration and has no
-        hypothesis; any result is exploratory. The driver does not define it yet.
+  \item \emph{A-1, evaluation sets.} The first design tested H2 on half of each set (AMI-8 and ICSI-4)
+        to fit one night. The owner approved the full AMI test split and ICSI s8 (O-2), and the run was
+        moved to after all v0.8.0 coding, so H2 is tested on all 24 meetings. The same amendment removes a
+        hand-labelled podcast recording that had been the acceptance row and word-timing anchor: it was
+        obtained from a video platform whose terms do not permit the download or non-personal use, so it
+        is not used (Section~\ref{sec:data}). Word timing is reported on AMI word times instead.
+  \item \emph{A-2, v0.7.0 pin.} A and B were to run the published image \texttt{fba117751168}; the
+        benchmark driver builds a development image of \texttt{b4df535d1} (same ML path), so that build is
+        the pin and its image id is recorded in every run file.
+  \item \emph{A-3, energy.} Energy is the difference of the device's NVML energy counter over a window
+        (falling back to sampled power, labelled in each run file), not the sampled-power trapezoid first
+        written. No hypothesis uses energy.
+\end{enumerate}
+Recorded without an amendment because they add no claim:
+\begin{enumerate}
+  \item \emph{Parakeet arm.} C-pk (owner decision O-9) has no hypothesis; any result is exploratory.
   \item \emph{Default ASR family.} v0.8.0 routes confident English audio to Parakeet by default; C pins
-        Whisper. ``v0.8.0 as shipped'' for English is therefore C-pk, not C.
+        Whisper so that A, B and C share the recognition model. ``v0.8.0 as shipped'' for English is
+        therefore C-pk, not C, and this paper does not call C ``as shipped''.
   \item \emph{Live and playback.} The plan excluded live transcription. Live first-word latency,
         concurrent live sessions and playback transcoding (slots F3-5 to F3-7) are added as
         descriptive results with no hypothesis.
-  \item \emph{Sampling.} The approved NVML binding (O-7) is not installed; VRAM and power are sampled
-        through \texttt{nvidia-smi} at about 0.3 s, as the pre-registration already states.
 \end{enumerate}
 
 \section{Threats to validity and limitations}
-\todo{compressed or full design per the pre-T-1 decision: n recordings, timing set size, windows}
-Shared host with another project (mitigated by exclusive windows and preflight checks); unlocked
-clocks; a 2014 dual-socket host CPU; same model weights in all systems, so training-data overlap
-affects absolute numbers but not deltas; segment-level AMI/ICSI references inflate missed speech,
-which the word-derived references address.
+\label{sec:threats}
+\paragraph{Internal validity.} The host is shared with another project. Timing runs only in exclusive
+windows behind a host lock with a preflight (load, GPU temperature, no other compute process on the
+card, no throttle reason); a pass that breaks a condition during the run is kept, flagged, and every
+timing statistic is reported with and without flagged passes. Clocks are not locked, so thermal and
+boost behaviour vary between passes; the seeded random pass order spreads that drift over systems
+rather than onto one. The host CPU is a 2014 dual-socket machine, which penalises the CPU-bound parts
+of both releases (decoding, clustering, assembly); absolute real-time factors are therefore specific to
+this host. System C is a development snapshot frozen at a tag, not a published release image.
+
+\paragraph{Construct validity.} The AMI and ICSI references are aligned annotations, not hand-timed
+to 10\,ms, so word-timing errors below that scale are not measurable here. Segment-level reference
+turns count pauses inside a segment as speech and inflate missed speech; the word-derived reference
+removes most of that and is primary, but it is still derived from aligned word times. Peak VRAM is
+sampled about every 0.3\,s through \texttt{nvidia-smi}, so a shorter peak can be missed; energy is
+device-level, not per process. Speed is measured end to end through the application (upload to
+finished transcript), which includes queueing and storage overheads common to both releases.
+
+\paragraph{Statistical conclusion validity.} The unit of independence is the recording, and there are
+24 meetings from two corpora; recordings from the same AMI scenario series share participants, so the
+effective sample size is smaller than 24. The timing set T3 has three recordings, so H1's interval
+describes these files on this host, not a population of recordings. Holm's correction covers only the
+pre-registered family; descriptive results (live, playback, cold start, concurrency) carry no error
+control and support no claim.
+
+\paragraph{External validity.} Both corpora are English meetings recorded in 2000--2005 with headset
+mixes; far-field audio, other languages, telephone audio and broadcast speech are not tested, and a
+second domain that had been planned was dropped because its audio has no stated licence. The
+pyannote segmentation model was trained on the training sets of nine corpora including AMI, which is why only the AMI test
+split is used; Whisper's training data is undisclosed, so overlap with either corpus cannot be ruled
+out. All systems use the same model weights, so such overlap affects absolute accuracy but not the
+differences H2 tests. Results are for one 12\,GB consumer card; the 8\,GB and multi-card behaviour
+(RQ4) is not measured.
+
+\section{Data availability and licences}
+\label{sec:data}
+\paragraph{Data used.} Audio and transcripts from the AMI Meeting Corpus \citep{carletta2005ami} and
+the ICSI Meeting Corpus \citep{janin2003icsi}, University of Edinburgh, licensed under CC BY 4.0
+(\url{https://creativecommons.org/licenses/by/4.0/}); licence pages
+\url{https://groups.inf.ed.ac.uk/ami/corpus/license.shtml} and
+\url{https://groups.inf.ed.ac.uk/ami/icsi/license.shtml}, accessed 2026-12-08. Changes: reference
+transcripts and RTTMs were reformatted from the NXT annotations, and diarization reference turns were
+rebuilt from reference word times. No endorsement by the corpus creators is implied. The study uses the
+Edinburgh releases only, not the fee-based LDC distribution of ICSI or mirrors that carry an older
+non-commercial licence.
+
+\paragraph{Data not used.} A podcast recording from a video platform (excluded: the platform's terms do
+not permit downloading or non-personal use, and no licence was granted) and the Earnings-21 and
+Earnings-22 corpora (excluded: their transcripts are CC BY-SA 4.0, but no licence is stated for the
+audio). The audit with official sources and access dates is \path{docs/whitepaper/datasets.md}.
+
+\paragraph{What is published.} No audio, transcript text or speaker embedding derived from either
+corpus is published. The repository holds the evaluation manifests (meeting ids, durations, sha256 of
+the audio), sha256 manifests of the rebuilt references, the scoring code, per-recording scores, run
+facts and the statistics from which every number in this paper is generated
+(\path{docs/benchmark-results/v080/paper/}). Anyone with the two corpora can rebuild the references and
+check them against the manifests.
+
+\section{Ethics}
+\label{sec:ethics}
+Both corpora are recordings of real meetings collected for research with the participants' consent.
+AMI participants signed a consent form whose blank copy is published with the corpus's ethics
+documentation (\url{https://groups.inf.ed.ac.uk/ami/corpus/ethicsandconsent.shtml}); ICSI participants
+signed an approval form, could review the transcripts and audio, and had material removed on request
+\citep[Section~4.2]{janin2003icsi}. We use the recordings only to measure the systems, report results by
+public meeting id, make no attempt to identify any participant, and publish nothing that could be used
+to (no audio, text or voiceprints; Section~\ref{sec:data}). Uploads are deleted after each benchmark leg,
+and raw outputs stay on the benchmark host, outside the repository.
+
+The software measured here transcribes and attributes speech to speakers, and its voiceprints can
+recognise a speaker across recordings. OpenTranscribe is self-hosted, so recordings stay on the
+deployer's hardware, and speaker names suggested by its language-model feature are never applied
+without a person confirming them; obtaining the consent of the people recorded remains the deployer's responsibility under their
+jurisdiction.
+
+\paragraph{Competing interests.} \todo{the authors' relationship to the company that publishes
+OpenTranscribe}. Both systems compared are releases of the same project; no third-party product is
+compared.
 
 \section{Reproducibility}
-Every command, pin and output location is in \path{docs/whitepaper/RUNBOOK.md}; the measurement plan is
-\path{docs/design/v080_research_benchmark_plan.md}.
-\todo{freeze commit, image digests, model sha256s from scripts/paper\_benchmark.py manifest}
+\label{sec:repro}
+Every command, pin and output location is in \path{docs/whitepaper/RUNBOOK.md}; the hypotheses and
+amendments are in \path{docs/whitepaper/preregistration.md}; the measurement plan is
+\path{docs/design/v080_research_benchmark_plan.md}; the dataset audit is \path{docs/whitepaper/datasets.md}.
+Numbers and figures are generated from the committed results by \path{scripts/paper_benchmark.py}
+(\texttt{stats}, \texttt{numbers}, \texttt{figures}), and \path{scripts/paper_bench/build.sh} refuses to
+build while a result slot is empty or a reference is undefined. System C is pinned by the annotated tag
+\texttt{paper/v080-sut-<date>} \todo{freeze tag, its commit, and the engine image digest}; systems A and B
+by \texttt{b4df535d1} and the image ids in the run files.
+\todo{model sha256s from scripts/paper\_benchmark.py manifest --latex}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
 
 \end{document}

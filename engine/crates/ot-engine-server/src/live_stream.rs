@@ -1,5 +1,6 @@
 //! The NVIDIA streaming live engine of this process (FU-09): Nemotron Speech Streaming EN 0.6B on
-//! scriptrs' `StreamingModel`, served by [`StreamingEngine`].
+//! scriptrs' `StreamingModel`, served by
+//! [`StreamingEngine`](ot_engine_live::asr::streaming::StreamingEngine).
 //!
 //! The engine exists only when `live.max_streams` gives it slots **and** its model set is
 //! provisioned: the NVIDIA Open Model License accepted, the set pulled, converted and verified

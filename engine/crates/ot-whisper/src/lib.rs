@@ -57,6 +57,11 @@
 //! - [`align`]: word-timing alignment, the teacher-forced replay's matrix and its host DTW, in
 //!   CTranslate2's `align` result shape.
 //!
+//! From the AlignAtt follow-up (`docs/design/v080_followups_plan.md`, FU-22):
+//!
+//! - [`alignatt`]: the AlignAtt streaming policy over a decode's captured cross-attention
+//!   ([`lane::LaneWindow::capture`]): which of a live update's tokens to commit.
+//!
 //! From lane CPU-W (`docs/design/v080_cpu_whisper_plan.md`):
 //!
 //! - [`cpu`]: the native CPU backend, the reference graph on `ot-cpu`'s products and pool,
@@ -71,6 +76,7 @@
 #![deny(unsafe_code)]
 
 pub mod align;
+pub mod alignatt;
 pub mod cpu;
 pub mod cuda;
 pub mod encoder;

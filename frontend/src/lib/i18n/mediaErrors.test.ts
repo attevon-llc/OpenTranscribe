@@ -25,6 +25,7 @@ const ALL_MEDIA_ERROR_REASONS: MediaErrorReason[] = [
   'interrupted',
   'diarization_not_configured',
   'pipeline_not_runnable',
+  'live_recording_failed',
   'unclassified',
 ];
 

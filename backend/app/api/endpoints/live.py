@@ -190,8 +190,10 @@ def recover_session(
     """End a session the engine could not finish, with the browser's backup recording.
 
     The backup is stored as the file's recording, the engine's archive is discarded, and the
-    batch pass starts. 404 for a session that is not the caller's, 409 when it has nothing to
-    recover (not opened yet) or already has its own recording.
+    batch pass starts. It may also replace the engine's own recording of an ended session when
+    that recording is incomplete (holes, or an assembly that failed). 404 for a session that is
+    not the caller's, 409 when it has nothing to recover (not opened yet), already has a complete
+    recording, or its file is still being processed.
     """
     _pass_gates(db, ctx)
     _store_backup(db, ctx, session_uuid, file)

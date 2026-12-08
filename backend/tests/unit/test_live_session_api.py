@@ -609,3 +609,136 @@ def test_a_held_file_is_not_recovered(
     assert backup.stored == [] and backup.dispatched == [] and backup.discarded == []
     db_session.refresh(row)
     assert row.state == state
+
+
+# --- an incomplete engine recording may be replaced by the backup (owner decision O-4) ------
+# Pending wave run: these need Postgres (``scripts/run-backend-tests.sh --throwaway-db``).
+
+INCOMPLETE = {"layout": "segments", "complete": False, "holes": [[0, 16000]]}
+
+
+def _ended_with_engine_recording(client, auth_headers, db_session, engine, archive):
+    from app.services.live.archive_keys import archive_key
+
+    created, row = _open_with_text(client, auth_headers, db_session, engine, state="ended")
+    media = db_session.get(MediaFile, row.media_file_id)
+    media.storage_path = archive_key(str(media.uuid))
+    media.file_size = 1234
+    media.status = FileStatus.COMPLETED
+    row.archive = archive
+    row.end_reason = "client_stop"
+    db_session.flush()
+    return created, row, media
+
+
+def test_an_incomplete_engine_recording_is_replaced_by_the_backup(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 200, response.text
+    db_session.refresh(row)
+    db_session.refresh(media)
+    assert (row.state, media.storage_path) == ("recovered", backup.stored[0])
+    assert backup.dispatched == [str(media.uuid)]
+    assert backup.discarded == [str(media.uuid)]
+
+
+def test_a_complete_engine_recording_is_not_replaced(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, {"layout": "segments", "complete": True}
+    )
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409
+    assert backup.stored == [] and backup.dispatched == [] and backup.discarded == []
+
+
+def test_a_recording_still_being_processed_is_not_replaced(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+    media.status = FileStatus.PROCESSING
+    db_session.flush()
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409
+    assert backup.stored == [] and backup.dispatched == []
+
+
+def test_a_held_file_keeps_its_incomplete_recording(
+    client, auth_headers, db_session, engine, backup, monkeypatch
+) -> None:
+    monkeypatch.setattr(audit_logger, "log", lambda **kw: None)
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+    media.legal_hold = True
+    db_session.flush()
+    before = media.storage_path
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["error"] == "FILE_UNDER_LEGAL_HOLD"
+    assert backup.stored == [] and backup.dispatched == [] and backup.discarded == []
+    db_session.refresh(media)
+    assert media.storage_path == before
+
+
+def test_a_failed_dispatch_puts_the_engine_recording_back(
+    client, auth_headers, db_session, engine, backup, monkeypatch
+) -> None:
+    from app.api.endpoints import live as live_endpoint
+    from app.services.live import finalise
+
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+    before = (media.storage_path, media.file_size, row.end_reason)
+
+    def broken(file_uuid: str) -> str:
+        raise RuntimeError("broker down")
+
+    monkeypatch.setattr(
+        live_endpoint,
+        "PORTS",
+        finalise.Ports(live_endpoint.PORTS.save_draft, broken, live_endpoint.PORTS.assemble),
+    )
+
+    with pytest.raises(RuntimeError):
+        _recover(client, auth_headers, created["session_uuid"])
+
+    db_session.refresh(row)
+    db_session.refresh(media)
+    assert (media.storage_path, media.file_size, row.end_reason) == before
+    assert row.state == "ended"
+
+
+def test_the_file_page_is_told_when_the_recording_is_incomplete_and_replaceable(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    from app.services.live import recording_state
+
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+
+    state = recording_state.describe(db_session, int(row.user_id), media)
+
+    assert state is not None
+    assert (state.incomplete, state.recoverable, state.assembly_failed) == (True, True, False)
+    assert state.missing_s == pytest.approx(1.0)
+    assert str(state.session_uuid) == created["session_uuid"]
+    # Only the owner is offered the backup.
+    assert recording_state.describe(db_session, int(row.user_id) + 1, media) is None

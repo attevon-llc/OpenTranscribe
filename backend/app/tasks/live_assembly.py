@@ -8,9 +8,11 @@ Routing is in ``core/celery_routing.py`` (the utility queue); none is set here.
 ``acks_late`` so a worker that dies mid-assembly hands the task back (Celery docs, task options:
 https://docs.celeryq.dev/en/stable/userguide/tasks.html#Task.acks_late), and a storage outage
 retries with exponential backoff and jitter (``autoretry_for`` / ``retry_backoff`` /
-``retry_backoff_max`` / ``max_retries``); a final failure leaves the parts for the next sweep to
-find (a file whose session is over keeps them) and the file ``PROCESSING``, as it already is
-until the batch pass. The soft time limit bounds a stalled transfer.
+``retry_backoff_max`` / ``max_retries``); a final failure leaves the parts for the re-dispatch
+sweep to find (a file whose session is over keeps them) and the file as it was. A refusal that no
+retry can fix (an overlap, a recording no WAV can hold) is not a retry at all: the file goes to
+``ERROR`` and its owner is told (``assembly_run``). The soft time limit bounds a stalled
+transfer.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from app.db.session_utils import session_scope
 from app.services.live import assembly_run
 from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
 from app.tasks.live_handoff import PORTS
+from app.tasks.live_handoff import notify_assembly_failed
 
 logger = logging.getLogger(__name__)
 
@@ -47,5 +50,5 @@ TIME_LIMIT_S = 2100
 )
 def assemble_live_archive(session_uuid: str) -> dict[str, Any]:
     """Assemble one session's archive and start the batch pass; arguments are ids only."""
-    outcome = assembly_run.run(session_scope, session_uuid, PORTS.dispatch)
+    outcome = assembly_run.run(session_scope, session_uuid, PORTS.dispatch, notify_assembly_failed)
     return {"outcome": outcome}

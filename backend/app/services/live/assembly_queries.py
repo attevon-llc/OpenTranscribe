@@ -1,20 +1,26 @@
 """The statements the archive assembly needs over ``live_session`` and its file (repository layer).
 
-Nothing here commits: the caller owns the transaction. Each read is one row by a unique key
-(``live_session.uuid``, ``media_file.id``), so there is no plan to read.
+Nothing here commits: the caller owns the transaction. Each single read is one row by a unique key
+(``live_session.uuid``, ``media_file.id``), so there is no plan to read; :func:`pending_assemblies`
+is a lookup by ``media_file.uuid`` (unique index) and ``live_session.media_file_id`` (unique
+index), pinned by ``test_live_session_query_plans.py``.
 """
 
 from __future__ import annotations
 
 import uuid as uuid_pkg
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING
 from typing import Any
 
+from sqlalchemy import func
 from sqlalchemy import select
 
 from app.models.live_session import LiveSession
 from app.models.media import MediaFile
+from app.services.hold_guard import not_held_pred
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -26,6 +32,7 @@ class AssemblyTarget:
 
     session_id: int
     media_file_id: int
+    user_id: int
     file_uuid: str
     state: str
     end_reason: str | None
@@ -39,6 +46,7 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
         select(
             LiveSession.id,
             LiveSession.media_file_id,
+            MediaFile.user_id,
             MediaFile.uuid,
             LiveSession.state,
             LiveSession.end_reason,
@@ -50,10 +58,11 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
     ).one_or_none()
     if row is None:
         return None
-    session_id, file_id, file_uuid, state, reason, storage_path, archive = row
+    session_id, file_id, user_id, file_uuid, state, reason, storage_path, archive = row
     return AssemblyTarget(
         int(session_id),
         int(file_id),
+        int(user_id),
         str(file_uuid),
         str(state),
         reason,
@@ -81,6 +90,29 @@ def attach_assembled(db: Session, media_file_id: int, object_key: str, size_byte
     return True
 
 
+def mark_file_failed(db: Session, media_file_id: int, message: str, category: str) -> None:
+    """Take the file out of ``PROCESSING`` into ``ERROR`` with a fixed user-facing ``message``.
+
+    The same columns the pipeline's failure sites write (``last_error_message``, the retry
+    ``error_category``), through the takedown-aware status writer so a quarantined or held file
+    keeps its verdict.
+    """
+    from datetime import UTC
+
+    from app.models.media import FileStatus
+    from app.services.takedown_service import apply_processing_status
+    from app.services.takedown_service import stamp_completion_time
+
+    media = db.execute(
+        select(MediaFile).where(MediaFile.id == media_file_id).with_for_update()
+    ).scalar_one()
+    media.last_error_message = message
+    media.error_category = category
+    apply_processing_status(media, FileStatus.ERROR)
+    stamp_completion_time(media, datetime.now(UTC))
+    db.flush()
+
+
 def merge_archive(db: Session, live_session_id: int, fields: dict[str, Any]) -> None:
     """Add ``fields`` to the session's ``archive`` document (a new dict, so the change is seen)."""
     row = db.execute(
@@ -88,3 +120,39 @@ def merge_archive(db: Session, live_session_id: int, fields: dict[str, Any]) -> 
     ).scalar_one()
     row.archive = {**(row.archive or {}), **fields}
     db.flush()
+
+
+@dataclass(frozen=True)
+class PendingAssembly:
+    """An over session whose recording the assembly has not written yet, as plain data."""
+
+    session_id: int
+    session_uuid: uuid_pkg.UUID
+    ended_at: datetime | None
+    archive: dict[str, Any] | None
+
+
+def pending_assemblies(db: Session, file_uuids: Sequence[uuid_pkg.UUID]) -> list[PendingAssembly]:
+    """Of ``file_uuids``, the sessions ``ended``/``abandoned`` (never revoked) with no recording.
+
+    The files a hold freezes are left out: the assembly is not a content change (it creates the
+    recording), but a held file's parts are kept untouched until the hold is released, and the
+    next tick picks the session up then.
+    """
+    if not file_uuids:
+        return []
+    rows = db.execute(
+        select(LiveSession.id, LiveSession.uuid, LiveSession.ended_at, LiveSession.archive)
+        .join(MediaFile, MediaFile.id == LiveSession.media_file_id)
+        .where(
+            MediaFile.uuid.in_(list(file_uuids)),
+            LiveSession.state.in_(("ended", "abandoned")),
+            func.coalesce(LiveSession.end_reason, "") != "revoked",
+            func.coalesce(MediaFile.storage_path, "") == "",
+            not_held_pred(),
+        )
+    )
+    return [
+        PendingAssembly(int(i), u, ended_at, dict(archive) if archive else None)
+        for i, u, ended_at, archive in rows
+    ]

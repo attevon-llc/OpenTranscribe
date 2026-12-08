@@ -16,7 +16,9 @@ Route `/live` (`routes/live/+page.svelte`, route-scoped: nothing here is in the 
   Captions view button: dark tokens on a black stage, two rolling lines (`$lib/live/captionLines`), the speaker label in
   its tone, size in three steps remembered in `localStorage` (`$lib/live/captionPrefs`), Escape or Exit returns focus.
 - `LiveNotice` (busy countdown, refusals), `LiveEndCard` (no automatic navigation after Stop), `LiveRecoverDialog`
-  (upload or download the browser's backup after a lost socket).
+  (upload or download the browser's backup after a lost socket), `LiveRecordingRecovery` (NOT on the `/live` route: the file page
+  mounts it under the header when `file.live_recording.recoverable` and `incomplete`; replaces the engine's recording with this tab's
+  backup of that session, or a saved copy chosen from disk, after a confirmation).
 
 After the session hands off (`refining`), the view writes the identities the user confirmed onto the saved draft
 (`$lib/live/applyIdentities` through `$lib/api/liveSpeakers`: `PUT /api/speakers/{uuid}`, `display_name` only). A

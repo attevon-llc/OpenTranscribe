@@ -24,6 +24,8 @@ Error reasons include:
 - DIARIZATION_NOT_CONFIGURED: pyannote.ai speaker detection chosen with no usable key
 - PIPELINE_NOT_RUNNABLE: the user's transcription and speaker detection choices cannot run
   together (a pipeline-plan refusal, ``services/pipeline_plan.py``)
+- LIVE_RECORDING_FAILED: a live session's audio could not be assembled into a recording on
+  the server (``services/live/assembly_run.py``); the browser's own backup can replace it
 - UNCLASSIFIED: Unclassified errors with fallback handling
 
 ⚠️ No-raw-echo contract: every ``user_message`` and suggestion this service returns is a
@@ -87,6 +89,7 @@ class UserErrorReason(StrEnum):
     PERMISSION_ERROR = "permission_error"
     DIARIZATION_NOT_CONFIGURED = "diarization_not_configured"
     PIPELINE_NOT_RUNNABLE = "pipeline_not_runnable"
+    LIVE_RECORDING_FAILED = "live_recording_failed"
     UNCLASSIFIED = "unclassified"
 
 
@@ -102,6 +105,9 @@ INPUT_ERROR_REASONS: frozenset[UserErrorReason] = frozenset(
         UserErrorReason.EMPTY_FILE,
         UserErrorReason.NO_SPEECH,
         UserErrorReason.FORMAT_ISSUE,
+        # The stored audio of a live session cannot be laid out as one recording: running the
+        # pipeline again has nothing to read.
+        UserErrorReason.LIVE_RECORDING_FAILED,
     }
 )
 
@@ -183,6 +189,15 @@ DIARIZATION_PROVIDER_FAILED_MESSAGE = (
 CLOUD_ASR_UNUSABLE_MESSAGE = (
     "The cloud transcription provider chosen for this file could not be started. Check its "
     "settings under Transcription, then retry."
+)
+
+#: Stored when a live session's segments cannot be assembled into its recording (an overlap, a
+#: recording no WAV can hold, segments that are gone). The transcript made while it ran stays;
+#: the recording is what is missing. Must not contain any substring the retry classifier treats
+#: as transient.
+LIVE_RECORDING_FAILED_MESSAGE = (
+    "The audio of this live recording could not be put together on the server. If your "
+    "browser kept a backup, you can use it to replace the recording."
 )
 
 #: User-facing reasons caused by the user's own settings, not the input or the
@@ -499,6 +514,19 @@ class ErrorCategorizationService:
         )
 
     @staticmethod
+    def _handle_live_recording_failed() -> tuple[UserErrorReason, str, list[str]]:
+        """Handle a live session whose audio could not be assembled into a recording."""
+        return (
+            UserErrorReason.LIVE_RECORDING_FAILED,
+            LIVE_RECORDING_FAILED_MESSAGE,
+            [
+                "Use the browser backup of this recording to replace it, if this browser kept one",
+                "The transcript made while you spoke is kept",
+                "If there is no backup, ask your administrator to check the live recording storage",
+            ],
+        )
+
+    @staticmethod
     def _pipeline_not_runnable(message: str) -> tuple[UserErrorReason, str, list[str]]:
         """A run the pipeline plan refused: the sentence already names what to change."""
         return (
@@ -639,6 +667,7 @@ _FIXED_MESSAGE_HANDLERS: tuple[Callable[[], tuple[UserErrorReason, str, list[str
     ErrorCategorizationService._handle_permission_error,
     ErrorCategorizationService._handle_interrupted_error,
     ErrorCategorizationService._handle_diarization_not_configured,
+    ErrorCategorizationService._handle_live_recording_failed,
     ErrorCategorizationService._handle_generic_error,
 )
 

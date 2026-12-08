@@ -190,6 +190,7 @@ TASK_EXEMPT: dict[str, str] = {
         )
     },
     "tasks/live_assembly.py::assemble_live_archive": _T_LIVE_RECORDING,
+    "tasks/live_sweeper.py::redispatch_live_assembly": _T_LIVE_RECORDING,
     **{
         k: _T_DESTROY
         for k in (

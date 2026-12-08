@@ -13,6 +13,7 @@ from app.core.enums import FileStatus
 from app.schemas.base import UUIDBaseSchema
 from app.schemas.collection import Collection
 from app.schemas.content_hold import HoldSummary
+from app.schemas.live import LiveRecordingState
 from app.schemas.processing_provenance import ProcessingStepOut
 from app.schemas.speaker import Speaker
 from app.schemas.tag import Tag
@@ -270,6 +271,10 @@ class MediaFileDetail(MediaFile):
     #: For an imported transcript (``source_kind == "import"``): the display name of the format it
     #: was read from (``SubRip (SRT)``), for the provenance panel. ``None`` otherwise.
     import_format: str | None = None
+
+    #: For a live recording the caller owns: whether its audio is whole and whether the browser's
+    #: backup may replace it (``POST /live/sessions/{uuid}/recover``). ``None`` otherwise.
+    live_recording: LiveRecordingState | None = None
 
     #: True when the detected language differs from the language tagged on the transcribed
     #: audio track (issue #1263). A calm notice, never an error; false when either side is unknown.

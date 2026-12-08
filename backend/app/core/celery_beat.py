@@ -56,6 +56,17 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
             "expires": 840,
         },  # UtilityPriority.OPERATIONAL
     },
+    # Queues the assembly again for a live session whose recording was never written (services/
+    # live/assembly_redispatch.py): a lost message or a spent retry budget must not strand it.
+    "live-assembly-redispatch": {
+        "task": "live.redispatch_assembly",
+        "schedule": 600.0,
+        "options": {
+            "queue": "utility",
+            "priority": 3,
+            "expires": 540,
+        },  # UtilityPriority.OPERATIONAL
+    },
     "search-index-maintenance": {
         "task": "search_index_maintenance",
         "schedule": crontab(minute=0, hour="*/6"),  # Every 6 hours
@@ -298,6 +309,7 @@ BEAT_ENTRY_EFFECT: dict[str, BeatEffect] = {
     "reclaim-lost-tasks": BeatEffect.MUTATING,  # replays tasks a dead worker lost
     "live-session-sweep": BeatEffect.MUTATING,  # ends stale live sessions, removes empty files
     "live-archive-orphan-sweep": BeatEffect.MUTATING,  # deletes orphaned live/ archives
+    "live-assembly-redispatch": BeatEffect.MUTATING,  # queues assembly of a stranded recording
     "search-index-maintenance": BeatEffect.MUTATING,  # dispatches reindexing
     "search-index-sweep": BeatEffect.MUTATING,  # re-dispatches failed indexing
     "chunk-index-maintain": BeatEffect.MUTATING,  # migrates / retires chunk indices

@@ -170,3 +170,22 @@ def test_the_kept_parts_check_reads_the_media_file_uuid_index_and_the_session_un
 
     assert "Seq Scan on media_file" not in plan, plan
     assert "Seq Scan on live_session" not in plan, plan
+
+
+def test_the_pending_assembly_lookup_reads_the_unique_uuid_and_session_indexes(db_session, seeded):
+    asked = [r[0] for r in db_session.execute(text("SELECT uuid FROM media_file LIMIT 50")).all()]
+
+    plan = plan_of(db_session, lambda: aq.pending_assemblies(db_session, asked))
+
+    assert "Seq Scan on media_file" not in plan, plan
+    assert "Seq Scan on live_session" not in plan, plan
+
+
+def test_a_files_own_session_is_read_through_the_unique_media_file_index(db_session, seeded):
+    file_id = db_session.execute(
+        text("SELECT media_file_id FROM live_session LIMIT 1")
+    ).scalar_one()
+
+    plan = plan_of(db_session, lambda: q.get_owned_session_of_file(db_session, seeded.id, file_id))
+
+    assert "Seq Scan on live_session" not in plan, plan

@@ -4,13 +4,11 @@
 //! Field references: `WhisperConfig` and `GenerationConfig` in the `transformers` 5.10.4 docs
 //! (<https://huggingface.co/docs/transformers/v5.10.4/en/model_doc/whisper>).
 
-use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
+use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
 use super::ExportError;
-use super::snapshot::read_json;
 use crate::manifest::{Dims, TokenIds};
 
 /// `config.json`, the fields the runtime needs.
@@ -102,18 +100,6 @@ pub(super) struct HfGeneration {
     prev_sot_token_id: Option<u32>,
 }
 
-#[derive(Debug, Deserialize)]
-struct HfTokenizer {
-    #[serde(default)]
-    added_tokens: Vec<AddedToken>,
-}
-
-#[derive(Debug, Deserialize)]
-struct AddedToken {
-    id: u32,
-    content: String,
-}
-
 /// The cross-attention heads word timing reads: `generation_config.json`'s `alignment_heads` when
 /// it lists some and every one is a head of this decoder, else every head of the decoder's second
 /// half (layers `decoder_layers / 2` up). The fallback is what CTranslate2's Whisper converter
@@ -144,20 +130,17 @@ pub(super) fn languages(generation: &HfGeneration) -> BTreeMap<String, u32> {
         .collect()
 }
 
-/// The special ids, from `generation_config.json` first and the tokenizer's added tokens for the
-/// ids it does not carry.
-pub(super) fn token_ids(dir: &Path, generation: &HfGeneration) -> Result<TokenIds, ExportError> {
-    let tokenizer: HfTokenizer = read_json(&dir.join("tokenizer.json"))?;
-    let added: HashMap<&str, u32> = tokenizer
-        .added_tokens
-        .iter()
-        .map(|t| (t.content.as_str(), t.id))
-        .collect();
+/// The special ids, from `generation_config.json` first and the tokenizer's added tokens
+/// (`content -> id`) for the ids it does not carry.
+pub(super) fn token_ids(
+    added: &BTreeMap<String, u32>,
+    generation: &HfGeneration,
+) -> Result<TokenIds, ExportError> {
     let find = |names: &[&str]| -> Result<u32, ExportError> {
         names
             .iter()
-            .find_map(|n| added.get(n).copied())
-            .ok_or_else(|| ExportError::Invalid(format!("tokenizer.json has none of {names:?}")))
+            .find_map(|n| added.get(*n).copied())
+            .ok_or_else(|| ExportError::Invalid(format!("the tokenizer has none of {names:?}")))
     };
     let task = |name: &str, token: &str| -> Result<u32, ExportError> {
         match generation.task_to_id.get(name) {

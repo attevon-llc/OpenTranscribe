@@ -31,7 +31,7 @@ use super::text::{Prompt, WhisperText};
 use crate::error::AsrError;
 use crate::options::AlignAttRequest;
 use crate::types::{AlignAttOutcome, Segment, Task, Word};
-use crate::whisper::split_to_word_tokens;
+use crate::whisper::{WordSpacing, join_pauses, split_to_word_tokens};
 
 /// The decoder's positions (`n_text_ctx`).
 const MAX_TEXT: usize = 448;
@@ -102,7 +102,8 @@ fn trim_context(
     let mut l = fixed + c;
     while c > MAX_TEXT || l > MAX_TEXT - ROOM {
         let ids = text.encode(&context)?;
-        let (words, groups) = split_to_word_tokens(&ids, eot, language, |t| text.decode(t))?;
+        let (words, groups) =
+            split_to_word_tokens(&ids, eot, language, text.spacing(), |t| text.decode(t))?;
         let Some(first) = groups.first() else {
             break;
         };
@@ -211,7 +212,8 @@ fn timed_words(
     probability: f32,
 ) -> Result<Vec<Word>, AsrError> {
     let eot = text.manifest().tokens.eot;
-    let (words, groups) = split_to_word_tokens(tokens, eot, language, |t| text.decode(t))?;
+    let (words, groups) =
+        split_to_word_tokens(tokens, eot, language, text.spacing(), |t| text.decode(t))?;
     let frame_s = 1.0 / f64::from(FRAMES_PER_SECOND);
     let mut out: Vec<Word> = Vec::with_capacity(words.len());
     let mut at = 0;
@@ -229,5 +231,8 @@ fn timed_words(
             probability,
         });
     }
-    Ok(out)
+    Ok(match text.spacing() {
+        WordSpacing::Separate => join_pauses(out, |w| &mut w.text),
+        WordSpacing::Attached => out,
+    })
 }

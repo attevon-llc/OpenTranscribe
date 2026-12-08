@@ -15,8 +15,8 @@
 //! first-word-after-a-pause rule early in such a file.
 
 use ot_engine_asr::whisper::{
-    Alignment, SpeechTimestampsMap, Subsegment, WindowSegments, add_word_timestamps,
-    split_to_word_tokens, word_timings,
+    Alignment, SpeechTimestampsMap, Subsegment, WindowSegments, WordSpacing, add_word_timestamps,
+    join_pauses, split_to_word_tokens, word_timings,
 };
 use ot_whisper::lane::AlignRequest;
 use ot_whisper::parity::HypothesisWord;
@@ -124,6 +124,7 @@ pub(crate) fn file_words(
     let mut segments = Vec::with_capacity(windows.len());
     let mut alignments = Vec::with_capacity(windows.len());
     let mut d2h = 0;
+    let spacing = WordSpacing::of_vocab(cx.tokenizer.get_vocab(false).keys());
     for (k, (window, d)) in windows.iter().zip(decoded).enumerate() {
         let matrix = d.alignment.as_ref().ok_or(WordsError::Missing(k))?;
         d2h += matrix.d2h_bytes();
@@ -135,12 +136,17 @@ pub(crate) fn file_words(
         let mut text: Vec<u32> = d.tokens.iter().copied().filter(|t| *t < cx.eot).collect();
         let mut with_eot = text.clone();
         with_eot.push(cx.eot);
-        let (words, word_tokens) = split_to_word_tokens(&with_eot, cx.eot, cx.language, |ids| {
-            cx.tokenizer
-                .decode(ids, true)
-                .map_err(|e| WordsError::Tokenizer(e.to_string()))
-        })?;
-        alignments.push(word_timings(&words, &word_tokens, &alignment));
+        let (words, word_tokens) =
+            split_to_word_tokens(&with_eot, cx.eot, cx.language, spacing, |ids| {
+                cx.tokenizer
+                    .decode(ids, true)
+                    .map_err(|e| WordsError::Tokenizer(e.to_string()))
+            })?;
+        let timings = word_timings(&words, &word_tokens, &alignment);
+        alignments.push(match spacing {
+            WordSpacing::Separate => join_pauses(timings, |w| &mut w.word),
+            WordSpacing::Attached => timings,
+        });
         segments.push(WindowSegments {
             seek: (window.offset * FRAMES_PER_SECOND) as i64,
             subsegments: vec![Subsegment {

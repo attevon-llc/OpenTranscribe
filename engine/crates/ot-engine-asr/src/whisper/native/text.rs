@@ -14,7 +14,7 @@ use ot_whisper::manifest::Manifest;
 
 use crate::error::AsrError;
 use crate::types::Task;
-use crate::whisper::py_strip;
+use crate::whisper::{WordSpacing, py_strip};
 
 /// faster-whisper's `max_length // 2`: hotwords and previous text are cut to one token less.
 const HALF_CONTEXT: usize = 448 / 2;
@@ -23,6 +23,7 @@ const HALF_CONTEXT: usize = 448 / 2;
 pub struct WhisperText {
     tokenizer: tokenizers::Tokenizer,
     manifest: Manifest,
+    spacing: WordSpacing,
 }
 
 impl std::fmt::Debug for WhisperText {
@@ -79,10 +80,18 @@ impl WhisperText {
                 tokenizer_json.display()
             )));
         }
+        let spacing = WordSpacing::of_vocab(tokenizer.get_vocab(false).keys());
         Ok(Self {
             tokenizer,
             manifest,
+            spacing,
         })
+    }
+
+    /// How the tokenizer writes the space before a word, which the word split follows.
+    #[must_use]
+    pub fn spacing(&self) -> WordSpacing {
+        self.spacing
     }
 
     /// The model's manifest.

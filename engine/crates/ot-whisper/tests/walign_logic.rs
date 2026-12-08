@@ -276,3 +276,80 @@ fn a_window_of_fewer_than_two_mel_frames_has_an_empty_alignment() {
     assert!(alignment.pairs.is_empty());
     assert_eq!(alignment.text_token_probs, [0.5, 0.25]);
 }
+
+/// Captured probabilities of `tokens` rows and `heads` heads over `stride` frames: each row a
+/// peak that walks with the token over the first `frames` frames, rounded to FP16.
+fn walking_peaks(tokens: usize, heads: usize, stride: usize, frames: usize) -> Vec<f32> {
+    let mut probs = Vec::with_capacity(tokens * heads * stride);
+    for i in 0..tokens {
+        for h in 0..heads {
+            let centre = (i * frames / tokens + h) as f32;
+            let row: Vec<f32> = (0..stride)
+                .map(|f| (-0.5 * ((f as f32 - centre) / 3.0).powi(2)).exp() + 1e-3)
+                .collect();
+            let sum: f32 = row.iter().sum();
+            probs.extend(row.iter().map(|v| half::f16::from_f32(v / sum).to_f32()));
+        }
+    }
+    probs
+}
+
+#[test]
+fn a_head_whose_cropped_attention_rounds_to_zero_is_left_out_of_the_mean() {
+    // distil-large-v3.5 on a short window: a layer-1 head puts a token's attention on the
+    // padded frames past the window, every in-window FP16 probability of that token is 0, the
+    // renormalisation divides by 0 and the head is NaN at every frame. The matrix is the mean of
+    // the other heads, not NaN everywhere (which left the window's words untimed and dropped).
+    let (tokens, heads, stride, frames) = (12, 3, 64, 40);
+    let item = AlignItem {
+        tokens,
+        first: 3,
+        frames,
+    };
+    let clean = walking_peaks(tokens, heads, stride, frames);
+    let mut lost = clean.clone();
+    let (token, head) = (6, 1);
+    let at = (token * heads + head) * stride;
+    for f in 0..stride {
+        lost[at + f] = if f < frames { 0.0 } else { 1.0 / 24.0 };
+    }
+    for arithmetic in [Arithmetic::F16, Arithmetic::F32] {
+        let out = post(
+            &lost,
+            (heads, stride),
+            item,
+            AlignPost::default(),
+            arithmetic,
+        )
+        .unwrap();
+        assert_eq!(out.len(), item.rows() * frames);
+        assert!(out.iter().all(|v| v.is_finite()), "{arithmetic:?}: {out:?}");
+        // The same matrix as the two healthy heads alone give.
+        let keep = |p: &[f32]| -> Vec<f32> {
+            p.chunks(stride)
+                .enumerate()
+                .filter(|(k, _)| k % heads != head)
+                .flat_map(|(_, row)| row.to_vec())
+                .collect()
+        };
+        let two = post(
+            &keep(&lost),
+            (heads - 1, stride),
+            item,
+            AlignPost::default(),
+            arithmetic,
+        )
+        .unwrap();
+        assert_eq!(out, two, "{arithmetic:?}");
+    }
+    // Every head finite: the plain mean of all of them, unchanged.
+    let all = post(
+        &clean,
+        (heads, stride),
+        item,
+        AlignPost::default(),
+        Arithmetic::F16,
+    )
+    .unwrap();
+    assert!(all.iter().all(|v| v.is_finite()));
+}

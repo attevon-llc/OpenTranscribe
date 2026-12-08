@@ -2,7 +2,8 @@
 //! [`crate::reference::align`] in FP16 arithmetic.
 //!
 //! - `walign_post` (through `walign_norm`): three items of turbo's six alignment heads with the
-//!   lane arena's 1,504-element pitch: a full window, a cropped one, and one of three frames
+//!   lane arena's 1,504-element pitch: a full window, a cropped one (one head of one token
+//!   attending only past its frames, which the head mean leaves out), and one of three frames
 //!   (the median filter passes it through); then the same items without the normalisation and
 //!   with the width-3 filter (CrisperWhisper's word timing), `walign_norm` not launched.
 //! - `wsearch_token_prob`: forced rows replayed to their end, every probability against the
@@ -92,7 +93,17 @@ fn post_row(
             frames: 3,
         },
     ];
-    let probs = captured(items.len());
+    let mut probs = captured(items.len());
+    // Head 2 of the cropped item's token 5 attends only past its 911 frames, so every in-window
+    // FP16 probability is 0 (distil-large-v3.5 on a short window): the head mean leaves it out.
+    let lost = (POSITIONS * HEADS + 5 * HEADS + 2) * PITCH;
+    for (f, p) in probs[lost..lost + PITCH].iter_mut().enumerate() {
+        *p = if (911..1500).contains(&f) {
+            1.0 / 589.0
+        } else {
+            0.0
+        };
+    }
     let (placed, out_len) = pack(&items);
     let records = stream.clone_htod(&encode_items(&placed)?)?;
     let mut align = stream.clone_htod(&super::bits(&probs))?;
@@ -130,7 +141,8 @@ fn post_row(
         );
     }
     let case = format!(
-        "{} items of {HEADS} heads, frames 1500, 911 and 3, normalised {}, median width {}",
+        "{} items of {HEADS} heads, frames 1500, 911 (one head of one token outside them) and 3, \
+         normalised {}, median width {}",
         items.len(),
         settings.normalise,
         settings.median_width

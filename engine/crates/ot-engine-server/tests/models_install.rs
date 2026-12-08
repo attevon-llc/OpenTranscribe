@@ -1,7 +1,8 @@
 //! A model set installed from the admin surface (`models::install::Installer`): the hashes the
 //! manifest pins are enforced, a set whose licence has no acceptance is refused before anything is
 //! fetched, a second install resumes from the files on disk, and a finished install leaves the
-//! set verified. A local server stands in for the Hub; no GPU, no stack.
+//! set verified. An optional set is removed only once the engine stops serving it, and only its own
+//! files go. A local server stands in for the Hub; no GPU, no stack.
 
 #![expect(
     clippy::unwrap_used,
@@ -10,12 +11,12 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ot_engine_config::NativeWeights;
 use ot_engine_server::models::acceptance::{self, AcceptedBy, Method, Record};
-use ot_engine_server::models::install::{Activate, Failure, Installer, Phase, Refused};
+use ot_engine_server::models::install::{Activate, Failure, Installer, Kept, Phase, Refused};
 use ot_engine_server::models::manifest::Manifest;
 use ot_engine_server::models::provision::{MARKER, State};
 use ot_engine_server::models::pull::PullOptions;
@@ -39,16 +40,20 @@ fn file(set: &str, name: &str, body: &[u8]) -> String {
     )
 }
 
-/// `plain`: two ungated files. `licensed`: a licence to accept, then one file.
+/// `plain`: two ungated files, optional. `licensed`: a licence to accept, then one file. `base`:
+/// one file a default install provisions.
 fn manifest() -> Manifest {
     let text = format!(
         "schema = 1\n\
+         [sets.base]\nrepository = \"acme/base\"\nrevision = \"{REVISION}\"\ndir = \"base\"\n\
+         license = \"MIT\"\ngated = false\n{}\
          [sets.plain]\nrepository = \"acme/plain\"\nrevision = \"{REVISION}\"\ndir = \"plain\"\n\
-         license = \"MIT\"\ngated = false\n{}{}\
+         license = \"MIT\"\ngated = false\noptional = true\n{}{}\
          [sets.licensed]\nrepository = \"acme/licensed\"\nrevision = \"{REVISION}\"\n\
          dir = \"licensed\"\nlicense = \"LicenseRef-Example\"\ngated = false\n\
          [sets.licensed.acceptance]\nlicence_id = \"example-model-licence\"\nfile = \"LICENSE\"\n\
          url = \"https://example.com/licence\"\n{}{}",
+        file("base", "a.bin", A),
         file("plain", "a.bin", A),
         file("plain", "b.bin", B),
         file("licensed", "LICENSE", LICENCE),
@@ -233,6 +238,10 @@ async fn one_install_runs_at_a_time_and_a_cancel_stops_it_without_a_partial_file
         inst.start("plain").unwrap_err(),
         Refused::Busy("plain".into())
     );
+    assert!(
+        matches!(inst.uninstall("licensed", &[]).await, Err(Kept::Busy(_))),
+        "nothing is removed while an install runs"
+    );
     assert!(inst.cancel("plain"));
     gate.notify_one();
     handle.await.unwrap();
@@ -257,9 +266,10 @@ async fn an_unknown_set_is_refused() {
     );
 }
 
-/// An activation hook that records the sets it was handed, serves `plain` and fails `licensed`.
+/// An activation hook that records the sets it was handed, serves `plain` and fails `licensed`;
+/// it withdraws `plain` unless `busy`.
 #[derive(Default)]
-struct Recorder(Mutex<Vec<String>>);
+struct Recorder(Mutex<Vec<String>>, AtomicBool);
 
 impl Activate for Recorder {
     fn activate(&self, set: &str) -> Result<Option<String>, String> {
@@ -267,6 +277,14 @@ impl Activate for Recorder {
         match set {
             "plain" => Ok(Some("plain-model".to_owned())),
             _ => Err("the card refused it".to_owned()),
+        }
+    }
+
+    fn deactivate(&self, set: &str) -> Result<Option<String>, String> {
+        match set {
+            "plain" if self.1.load(Ordering::Relaxed) => Err("plain-model has work".to_owned()),
+            "plain" => Ok(Some("plain-model".to_owned())),
+            _ => Ok(None),
         }
     }
 }
@@ -338,4 +356,79 @@ async fn a_set_that_does_not_verify_is_never_handed_to_the_hooks() {
 
     assert!(hook.0.lock().unwrap().is_empty());
     assert!(inst.activated().is_empty());
+}
+
+#[tokio::test]
+async fn a_removed_set_is_withdrawn_first_then_its_files_and_marker_line_go() {
+    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let hook = Arc::new(Recorder::default());
+    let inst = activating(root.path(), &endpoint, &hook);
+    assert_eq!(install(&inst, "plain").await.phase, Phase::Installed);
+    let served = inst.activated();
+
+    assert!(inst.uninstall("plain", &served).await.unwrap());
+
+    assert!(inst.activated().is_empty());
+    assert_eq!(inst.withdrawn(), vec!["plain-model".to_owned()]);
+    assert_eq!(inst.state("plain").state, State::Unverified);
+    assert!(!root.path().join("plain").exists());
+    assert!(root.path().join(MARKER).is_file());
+    assert!(
+        inst.job("plain").is_none(),
+        "the ended install is not shown for a removed set"
+    );
+    assert!(
+        !inst.uninstall("plain", &[]).await.unwrap(),
+        "nothing left to remove"
+    );
+
+    assert_eq!(install(&inst, "plain").await.phase, Phase::Installed);
+    assert_eq!(inst.activated(), vec!["plain-model".to_owned()]);
+    assert!(
+        inst.withdrawn().is_empty(),
+        "installed again, it is served again"
+    );
+}
+
+#[tokio::test]
+async fn a_model_the_engine_cannot_stop_serving_keeps_its_files() {
+    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let hook = Arc::new(Recorder::default());
+    let inst = activating(root.path(), &endpoint, &hook);
+    assert_eq!(install(&inst, "plain").await.phase, Phase::Installed);
+    hook.1.store(true, Ordering::Relaxed);
+
+    let refused = inst.uninstall("plain", &inst.activated()).await;
+
+    assert_eq!(refused, Err(Kept::InUse("plain-model has work".to_owned())));
+    assert_eq!(inst.state("plain").state, State::Verified);
+    assert_eq!(inst.activated(), vec!["plain-model".to_owned()]);
+
+    // Served from the start with no hook to withdraw it (a live streaming model).
+    let unhooked = installer(root.path(), &endpoint);
+    assert!(matches!(
+        unhooked.uninstall("plain", &["plain".to_owned()]).await,
+        Err(Kept::InUse(_))
+    ));
+    assert_eq!(unhooked.state("plain").state, State::Verified);
+}
+
+#[tokio::test]
+async fn a_default_or_unknown_set_is_never_removed() {
+    let (endpoint, _hub) = serve(&[("a.bin", A)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let inst = installer(root.path(), &endpoint);
+    assert_eq!(install(&inst, "base").await.phase, Phase::Installed);
+
+    assert_eq!(
+        inst.uninstall("base", &[]).await,
+        Err(Kept::Required("base".to_owned()))
+    );
+    assert_eq!(
+        inst.uninstall("nope", &[]).await,
+        Err(Kept::UnknownSet("nope".to_owned()))
+    );
+    assert_eq!(inst.state("base").state, State::Verified);
 }

@@ -84,7 +84,8 @@ pub struct EngineInfo {
 
 impl Shared {
     /// The models loaded and ready: those the registrations loaded at start, and those an install
-    /// from the admin surface registered since (`models::install::Installer::activated`).
+    /// from the admin surface registered since (`models::install::Installer::activated`), less
+    /// those whose set was removed since (`Installer::withdrawn`).
     #[must_use]
     pub fn loaded_models(&self) -> Vec<String> {
         let mut models = self.loaded_models.clone();
@@ -94,6 +95,8 @@ impl Shared {
                     models.push(model);
                 }
             }
+            let withdrawn = installer.withdrawn();
+            models.retain(|m| !withdrawn.contains(m));
         }
         models
     }

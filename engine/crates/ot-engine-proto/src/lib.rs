@@ -53,7 +53,8 @@ pub const CONTRACT_VERSION: (u32, u32) = (1, 5);
 /// whose tests check it against this list).
 pub const FEATURES: &[&str] = &[
     "admin.capacity",
-    // ListModelSets, InstallModelSet and CancelModelInstall: model sets installed from the API.
+    // ListModelSets, InstallModelSet, CancelModelInstall and UninstallModelSet: model sets
+    // installed and removed from the API.
     "admin.models",
     "embed.gender",
     "embed.quality",

@@ -146,6 +146,12 @@ service AdminService {
   // Stops the install of one set at its next file chunk or step; the files already verified on
   // disk stay, so a later install resumes. Feature `admin.models`.
   rpc CancelModelInstall(CancelModelInstallRequest) returns (CancelModelInstallResponse);
+  // Removes an optional model set's files from the models directory (the set, and the Whisper
+  // export a `<model>-native` set made) and its provisioning record. FAILED_PRECONDITION with
+  // reason MODEL_REQUIRED for a set a default install provisions, MODEL_IN_USE for a set whose
+  // model the engine serves now, INSTALL_IN_PROGRESS while the set installs; INVALID_ARGUMENT for
+  // a set the manifest does not name. Feature `admin.models`.
+  rpc UninstallModelSet(UninstallModelSetRequest) returns (UninstallModelSetResponse);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -569,6 +575,10 @@ enum ErrorReason {
   ERROR_REASON_LICENCE_NOT_ACCEPTED = 14;
   // Another model set is installing; one install runs at a time.
   ERROR_REASON_INSTALL_IN_PROGRESS = 15;
+  // The model set's model is served now (registered with the running engine), so its files stay.
+  ERROR_REASON_MODEL_IN_USE = 16;
+  // The model set is part of a default install; only an optional set can be removed.
+  ERROR_REASON_MODEL_REQUIRED = 17;
 }
 
 // Why a job failed after it was accepted.
@@ -1486,6 +1496,18 @@ message CancelModelInstallRequest {
 message CancelModelInstallResponse {
   // False when the set was not installing.
   bool found = 1;
+}
+
+// Remove one model set.
+message UninstallModelSetRequest {
+  // The set's name in the manifest.
+  string set = 1;
+}
+
+// The set's files are gone.
+message UninstallModelSetResponse {
+  // False when nothing of the set was on disk.
+  bool removed = 1;
 }
 
 // ---------------------------------------------------------------------------------------------

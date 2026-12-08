@@ -215,6 +215,9 @@ pub enum RegistryError {
         /// The pinned model listed after it.
         loaded_after: ModelId,
     },
+    /// The model is loading, unloading, pinned, or has queued or running work, so it stays.
+    #[error("model {0} is loading, pinned or in use")]
+    InUse(ModelId),
     /// The adapter's loader failed.
     #[error("loading {model}: {error}")]
     Load {
@@ -260,7 +263,9 @@ impl From<RegistryError> for EngineError {
                 reason: RejectReason::DeviceBytes,
                 retry_after: policy::MIN_RETRY,
             },
-            RegistryError::LoadOrder { .. } => Self::FailedPrecondition(e.to_string()),
+            RegistryError::LoadOrder { .. } | RegistryError::InUse(_) => {
+                Self::FailedPrecondition(e.to_string())
+            }
             RegistryError::Load { .. } | RegistryError::UnitOutOfMemory { .. } => {
                 Self::Unavailable(e.to_string())
             }
@@ -452,6 +457,33 @@ impl ModelRegistry {
                 failure: None,
             },
         );
+        Ok(())
+    }
+
+    /// Forget a model whose files are being removed: an idle lazy model on the card is unloaded
+    /// first (its leases given back), a model off the card is dropped at once. A later
+    /// [`Self::acquire`] of the id is [`RegistryError::Unknown`] until it is registered again.
+    /// Blocking: the adapter frees its memory on the calling thread.
+    ///
+    /// # Errors
+    ///
+    /// [`RegistryError::Unknown`] for an unregistered id; [`RegistryError::InUse`] while it
+    /// loads or unloads, is pinned, or has queued or running work.
+    pub fn unregister(&self, id: &ModelId) -> Result<(), RegistryError> {
+        let shared = &self.0;
+        let mut entries = shared.lock();
+        let e = entries
+            .get(id)
+            .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
+        match e.state {
+            ModelState::Absent if e.work == 0 => {}
+            ModelState::Ready if e.work == 0 && e.residency == Residency::Lazy => {
+                policy::unload(shared, &mut entries, id);
+            }
+            _ => return Err(RegistryError::InUse(id.clone())),
+        }
+        entries.remove(id);
+        tracing::info!(model = %id, "model unregistered");
         Ok(())
     }
 

@@ -69,7 +69,7 @@ impl Recogniser {
     #[must_use]
     pub fn on_demand_ids(&self) -> Vec<String> {
         self.on_demand
-            .snapshot()
+            .live()
             .iter()
             .map(|m| m.engine_id().to_owned())
             .collect()
@@ -84,11 +84,12 @@ impl Recogniser {
         self.on_demand.position(|m| m.engine_id() == model)
     }
 
-    /// The on-demand model at `index` (the list only grows, so an index stays valid).
+    /// The on-demand model at `index` (the list is never reordered, so an index stays valid; a
+    /// model removed since the job was accepted is not served).
     pub(super) fn on_demand_model(&self, index: usize) -> Result<Arc<WhisperModel>, EngineError> {
-        self.on_demand
-            .get(index)
-            .ok_or_else(|| EngineError::Internal(format!("no on-demand model {index}")))
+        self.on_demand.get(index).ok_or_else(|| {
+            EngineError::FailedPrecondition(format!("on-demand model {index} was removed"))
+        })
     }
 
     /// Runs the on-demand model at `index`: its windows planned from the job's VAD frames, the

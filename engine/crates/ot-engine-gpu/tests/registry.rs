@@ -392,3 +392,49 @@ fn a_waiting_acquire_ends_at_the_load_wait() {
     );
     assert_eq!(w.state("a"), Some(ModelState::Ready));
 }
+
+#[test]
+fn unregister_unloads_an_idle_lazy_model_and_forgets_it() {
+    let w = World::new(&[]).unwrap();
+    w.model("a", Residency::Lazy, 4_000, 1);
+    w.model("b", Residency::Lazy, 2_000, 1);
+    w.load("a").unwrap();
+    let before = w.gov.available_bytes();
+
+    w.reg.unregister(&ModelId::new("a")).unwrap();
+    w.reg.unregister(&ModelId::new("b")).unwrap();
+
+    assert_eq!(w.state("a"), None);
+    assert_eq!(w.state("b"), None);
+    assert_eq!(w.gov.available_bytes(), before + 4_000 * MIB);
+    assert!(w.log().contains(&"unload a".to_owned()));
+    assert!(matches!(
+        w.reg.acquire(&ModelId::new("a"), w.clock.now()),
+        Err(RegistryError::Unknown(_))
+    ));
+}
+
+#[test]
+fn unregister_keeps_a_model_with_work_or_pinned() {
+    let w = World::new(&[]).unwrap();
+    w.model("a", Residency::Lazy, 4_000, 1);
+    w.model("p", Residency::Pinned, 2_000, 1);
+    w.reg.load_pinned().unwrap();
+    let queued = w.reg.work(&ModelId::new("a")).unwrap();
+
+    assert!(matches!(
+        w.reg.unregister(&ModelId::new("a")),
+        Err(RegistryError::InUse(_))
+    ));
+    assert!(matches!(
+        w.reg.unregister(&ModelId::new("p")),
+        Err(RegistryError::InUse(_))
+    ));
+    assert!(matches!(
+        w.reg.unregister(&ModelId::new("nope")),
+        Err(RegistryError::Unknown(_))
+    ));
+    drop(queued);
+    w.reg.unregister(&ModelId::new("a")).unwrap();
+    assert_eq!(w.state("p"), Some(ModelState::Ready));
+}

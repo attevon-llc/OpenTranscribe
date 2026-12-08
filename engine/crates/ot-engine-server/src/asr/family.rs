@@ -127,7 +127,11 @@ fn choice(target: Target, reason: &str) -> Choice {
     }
 }
 
-fn not_served(what: &str, whisper: &ModelDescriptor, reroute: bool) -> Result<First, EngineError> {
+pub(super) fn not_served(
+    what: &str,
+    whisper: &ModelDescriptor,
+    reroute: bool,
+) -> Result<First, EngineError> {
     if reroute {
         Ok(First::Done(choice(
             Target::Whisper,

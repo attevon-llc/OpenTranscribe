@@ -83,6 +83,8 @@ class ErrorReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ERROR_REASON_MODEL_NOT_OFFERED: _ClassVar[ErrorReason]
     ERROR_REASON_LICENCE_NOT_ACCEPTED: _ClassVar[ErrorReason]
     ERROR_REASON_INSTALL_IN_PROGRESS: _ClassVar[ErrorReason]
+    ERROR_REASON_MODEL_IN_USE: _ClassVar[ErrorReason]
+    ERROR_REASON_MODEL_REQUIRED: _ClassVar[ErrorReason]
 
 class SkipReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -211,6 +213,8 @@ ERROR_REASON_MODEL_NOT_SERVED: ErrorReason
 ERROR_REASON_MODEL_NOT_OFFERED: ErrorReason
 ERROR_REASON_LICENCE_NOT_ACCEPTED: ErrorReason
 ERROR_REASON_INSTALL_IN_PROGRESS: ErrorReason
+ERROR_REASON_MODEL_IN_USE: ErrorReason
+ERROR_REASON_MODEL_REQUIRED: ErrorReason
 SKIP_REASON_UNSPECIFIED: SkipReason
 SKIP_REASON_NO_WINDOWS: SkipReason
 SKIP_REASON_TOO_SHORT: SkipReason
@@ -1287,6 +1291,18 @@ class CancelModelInstallResponse(_message.Message):
     FOUND_FIELD_NUMBER: _ClassVar[int]
     found: bool
     def __init__(self, found: _Optional[bool] = ...) -> None: ...
+
+class UninstallModelSetRequest(_message.Message):
+    __slots__ = ("set",)
+    SET_FIELD_NUMBER: _ClassVar[int]
+    set: str
+    def __init__(self, set: _Optional[str] = ...) -> None: ...
+
+class UninstallModelSetResponse(_message.Message):
+    __slots__ = ("removed",)
+    REMOVED_FIELD_NUMBER: _ClassVar[int]
+    removed: bool
+    def __init__(self, removed: _Optional[bool] = ...) -> None: ...
 
 class ClassifyRequest(_message.Message):
     __slots__ = ("model_id", "texts", "priority", "fairness_key", "required_features")

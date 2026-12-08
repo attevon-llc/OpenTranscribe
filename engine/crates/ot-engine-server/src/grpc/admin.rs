@@ -91,4 +91,13 @@ impl pb::admin_service_server::AdminService for AdminService {
     ) -> Result<Response<pb::CancelModelInstallResponse>, Status> {
         super::admin_models::cancel(&self.shared, &request.into_inner().set).map(Response::new)
     }
+
+    async fn uninstall_model_set(
+        &self,
+        request: Request<pb::UninstallModelSetRequest>,
+    ) -> Result<Response<pb::UninstallModelSetResponse>, Status> {
+        super::admin_models::uninstall(&self.shared, &request.into_inner().set)
+            .await
+            .map(Response::new)
+    }
 }

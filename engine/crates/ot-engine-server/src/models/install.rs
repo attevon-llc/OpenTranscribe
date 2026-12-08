@@ -16,8 +16,11 @@
 //! served at once ([`Installer::activated`]). A set no hook serves (a live streaming set, whose
 //! slots are sized at start) is on disk and served from the next start. [`Installer::state`] says
 //! what is on disk.
+//!
+//! [`Installer::uninstall`] removes an optional set: the hooks withdraw its model from the running
+//! engine first (refused while it loads or has work), then its files and its line in the marker go.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -31,8 +34,16 @@ use super::provision::{self, State, Status};
 use super::pull::{self, PullOptions, Watch};
 use super::{ModelsError, acceptance, convert};
 
+mod uninstall;
+
+pub use uninstall::Kept;
+
 /// The suffix of a set holding a Whisper checkpoint the native runtime exports from.
 const NATIVE_SUFFIX: &str = "-native";
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// The step an install is at, or how it ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +122,16 @@ pub trait Activate: Send + Sync {
     ///
     /// The reason the model could not be registered (its files, the card).
     fn activate(&self, set: &str) -> Result<Option<String>, String>;
+
+    /// Stops serving the model of `set`, whose files are about to be removed: `Ok(Some(model
+    /// id))` when this hook served it and no longer does, `Ok(None)` when the set is not this
+    /// hook's or it does not serve it, `Err` with the reason it must stay (loading, in use, the
+    /// family's default). Called on the blocking pool.
+    ///
+    /// # Errors
+    ///
+    /// Why the model cannot be withdrawn now.
+    fn deactivate(&self, set: &str) -> Result<Option<String>, String>;
 }
 
 /// An install as a reader sees it.
@@ -138,6 +159,9 @@ pub enum Refused {
     /// Another set is installing.
     #[error("model set `{0}` is installing; one install runs at a time")]
     Busy(String),
+    /// A set is being removed.
+    #[error("a model set is being removed; install it once that is done")]
+    Removing,
 }
 
 struct Job {
@@ -182,7 +206,9 @@ pub struct Installer {
     weights: NativeWeights,
     jobs: Mutex<BTreeMap<String, Arc<Job>>>,
     activators: Vec<Arc<dyn Activate>>,
-    activated: Mutex<std::collections::BTreeSet<String>>,
+    activated: Mutex<BTreeSet<String>>,
+    withdrawn: Mutex<BTreeSet<String>>,
+    removing: AtomicBool,
 }
 
 impl Installer {
@@ -202,7 +228,9 @@ impl Installer {
             weights,
             jobs: Mutex::new(BTreeMap::new()),
             activators: Vec::new(),
-            activated: Mutex::new(std::collections::BTreeSet::new()),
+            activated: Mutex::new(BTreeSet::new()),
+            withdrawn: Mutex::new(BTreeSet::new()),
+            removing: AtomicBool::new(false),
         }
     }
 
@@ -216,12 +244,13 @@ impl Installer {
     /// The model ids registered with the running engine by an install since it started.
     #[must_use]
     pub fn activated(&self) -> Vec<String> {
-        self.activated
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .cloned()
-            .collect()
+        lock(&self.activated).iter().cloned().collect()
+    }
+
+    /// The model ids the running engine stopped serving because their set was removed.
+    #[must_use]
+    pub fn withdrawn(&self) -> Vec<String> {
+        lock(&self.withdrawn).iter().cloned().collect()
     }
 
     /// The installer of `root` for the embedded manifest, downloading as `ot-engine models pull`
@@ -308,6 +337,9 @@ impl Installer {
             if let Some((name, _)) = jobs.iter().find(|(_, j)| !j.phase().ended()) {
                 return Err(Refused::Busy(name.clone()));
             }
+            if self.removing.load(Ordering::Acquire) {
+                return Err(Refused::Removing);
+            }
             let job = Arc::new(Job {
                 progress: Mutex::new((Phase::Pulling, None)),
                 bytes_done: AtomicU64::new(0),
@@ -387,10 +419,8 @@ impl Installer {
         match served {
             Ok(Some(model)) => {
                 tracing::info!(set = %name, %model, "an installed model set is served now");
-                self.activated
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .insert(model);
+                lock(&self.withdrawn).remove(&model);
+                lock(&self.activated).insert(model);
             }
             Ok(None) => {}
             Err(e) => {

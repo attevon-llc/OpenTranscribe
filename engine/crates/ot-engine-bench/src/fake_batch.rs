@@ -257,4 +257,11 @@ impl pb::admin_service_server::AdminService for Fake {
     ) -> Result<Response<pb::CancelModelInstallResponse>, Status> {
         Err(Status::unimplemented("the fake installs no model sets"))
     }
+
+    async fn uninstall_model_set(
+        &self,
+        _request: Request<pb::UninstallModelSetRequest>,
+    ) -> Result<Response<pb::UninstallModelSetResponse>, Status> {
+        Err(Status::unimplemented("the fake installs no model sets"))
+    }
 }

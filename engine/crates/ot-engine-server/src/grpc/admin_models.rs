@@ -1,5 +1,6 @@
-//! `AdminService.ListModelSets`, `InstallModelSet` and `CancelModelInstall`: the model sets an
-//! administrator installs from the API, over [`crate::models::install::Installer`].
+//! `AdminService.ListModelSets`, `InstallModelSet`, `CancelModelInstall` and `UninstallModelSet`:
+//! the model sets an administrator installs and removes from the API, over
+//! [`crate::models::install::Installer`].
 //!
 //! The catalog floor applies here as it does to a job: under `hosted` a set whose model the
 //! catalog does not offer is listed as not offered and refused (`MODEL_NOT_OFFERED`), the same
@@ -12,7 +13,7 @@ use tonic::{Code, Status};
 
 use super::status::status_with_reason;
 use crate::models::acceptance;
-use crate::models::install::{Failure, Installer, JobView, Phase, Refused};
+use crate::models::install::{Failure, Installer, JobView, Kept, Phase, Refused};
 use crate::models::provision::State;
 use crate::state::Shared;
 
@@ -149,7 +150,7 @@ pub fn install(shared: &Shared, set: &str) -> Result<pb::InstallModelSetResponse
             pb::ErrorReason::LicenceNotAccepted,
             None,
         )),
-        Err(e @ Refused::Busy(_)) => Err(status_with_reason(
+        Err(e @ (Refused::Busy(_) | Refused::Removing)) => Err(status_with_reason(
             Code::FailedPrecondition,
             &e.to_string(),
             pb::ErrorReason::InstallInProgress,
@@ -167,4 +168,32 @@ pub fn cancel(shared: &Shared, set: &str) -> Result<pb::CancelModelInstallRespon
     Ok(pb::CancelModelInstallResponse {
         found: installer(shared)?.cancel(set),
     })
+}
+
+/// Removes the optional set `set`.
+///
+/// # Errors
+///
+/// `INVALID_ARGUMENT` for an unknown set; `FAILED_PRECONDITION` with `MODEL_REQUIRED`,
+/// `MODEL_IN_USE` or `INSTALL_IN_PROGRESS`, or without an installer; `INTERNAL` when a file could
+/// not be removed.
+pub async fn uninstall(
+    shared: &Shared,
+    set: &str,
+) -> Result<pb::UninstallModelSetResponse, Status> {
+    let served = shared.loaded_models();
+    let reason = |e: &Kept, reason| {
+        status_with_reason(Code::FailedPrecondition, &e.to_string(), reason, None)
+    };
+    match installer(shared)?.uninstall(set, &served).await {
+        Ok(removed) => Ok(pb::UninstallModelSetResponse { removed }),
+        Err(e @ Kept::UnknownSet(_)) => Err(Status::invalid_argument(e.to_string())),
+        Err(e @ Kept::Required(_)) => Err(reason(&e, pb::ErrorReason::ModelRequired)),
+        Err(e @ Kept::InUse(_)) => Err(reason(&e, pb::ErrorReason::ModelInUse)),
+        Err(e @ Kept::Busy(_)) => Err(reason(&e, pb::ErrorReason::InstallInProgress)),
+        Err(e @ Kept::Io { .. }) => {
+            tracing::warn!(%set, error = %e, "a model set could not be removed");
+            Err(Status::internal(e.to_string()))
+        }
+    }
 }

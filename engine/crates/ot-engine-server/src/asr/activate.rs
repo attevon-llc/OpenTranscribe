@@ -9,6 +9,11 @@
 //! with `device_bytes`, and the registry evicts it once idle. The hooks exist only on the card: the
 //! CPU backend serves the slot's model alone. A live streaming set has no hook: its slots and the
 //! live engine kinds are fixed when the live route mounts, so it is served from the next start.
+//!
+//! Removing a set runs the other way ([`withdraw`]): its entry is withdrawn from the list so no new
+//! job finds it, then the registry forgets the model, unloading it if it sits idle on the card. A
+//! model that is loading or has work stays, and its entry is put back. The default Parakeet model
+//! stays too: live sessions were given it when the live route mounted.
 
 #[cfg(any(feature = "parakeet", feature = "whisper-cpu"))]
 use std::sync::Arc;
@@ -53,6 +58,26 @@ pub(super) fn register(recogniser: &Recogniser, ctx: &RouteCtx<'_>, components: 
     let _ = (recogniser, ctx, card);
 }
 
+/// Withdraws the entry at `index` of `models` and forgets the model `id` in the card's registry;
+/// the entry is put back when the registry keeps the model.
+#[cfg(any(feature = "parakeet", feature = "whisper-cpu"))]
+fn withdraw<T>(
+    models: &super::hot_list::HotList<T>,
+    index: usize,
+    card: &CardLedger,
+    id: &str,
+) -> Result<Option<String>, String> {
+    use ot_engine_gpu::{ModelId, RegistryError};
+    models.withdraw(index);
+    match card.registry.unregister(&ModelId::new(id)) {
+        Ok(()) | Err(RegistryError::Unknown(_)) => Ok(Some(id.to_owned())),
+        Err(e) => {
+            models.restore(index);
+            Err(e.to_string())
+        }
+    }
+}
+
 #[cfg(feature = "parakeet")]
 mod parakeet {
     use super::{Activate, Arc, CardLedger};
@@ -81,6 +106,17 @@ mod parakeet {
                 self.models.push_unless(model, |m| m.engine_id() == set);
             }
             Ok(Some(set.to_owned()))
+        }
+
+        fn deactivate(&self, set: &str) -> Result<Option<String>, String> {
+            match self.models.position(|m| m.engine_id() == set) {
+                None => Ok(None),
+                Some(0) => Err(format!(
+                    "`{set}` is the default Parakeet model, which live sessions use, so it stays \
+                     while the engine runs"
+                )),
+                Some(index) => super::withdraw(&self.models, index, &self.card, set),
+            }
         }
     }
 }
@@ -120,6 +156,16 @@ mod whisper {
                 self.models.push_unless(model, |m| m.engine_id() == id);
             }
             Ok(Some(id.to_owned()))
+        }
+
+        fn deactivate(&self, set: &str) -> Result<Option<String>, String> {
+            let Some(id) = native_model(set) else {
+                return Ok(None);
+            };
+            match self.models.position(|m| m.engine_id() == id) {
+                None => Ok(None),
+                Some(index) => super::withdraw(&self.models, index, &self.card, id),
+            }
         }
     }
 }

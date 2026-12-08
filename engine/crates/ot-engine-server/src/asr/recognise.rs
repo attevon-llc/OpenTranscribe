@@ -237,7 +237,8 @@ impl Recogniser {
         self.backend.descriptor()
     }
 
-    /// The Parakeet models loaded, the default first.
+    /// The Parakeet models loaded, the default first; a model removed while the engine runs keeps
+    /// its place, so an index into this list names the same model (`accept` refuses it by name).
     #[must_use]
     pub fn parakeet_descriptors(&self) -> Vec<ModelDescriptor> {
         self.parakeet
@@ -264,6 +265,13 @@ impl Recogniser {
                 let model = self.on_demand_model(index)?;
                 model.backend.admit()?;
                 family::on_demand(&want, model.backend.descriptor(), index)?
+            }
+            None if self.parakeet.is_withdrawn(|m| m.engine_id() == want.model) => {
+                family::not_served(
+                    &format!("model {:?}", want.model),
+                    self.descriptor(),
+                    want.reroute,
+                )?
             }
             None => {
                 self.backend.admit()?;
@@ -389,11 +397,11 @@ impl Recogniser {
     }
 
     /// The Parakeet model at `index`; `first` only names an index of the models it was given,
-    /// and the list only grows.
+    /// and the list is never reordered (a model removed since the job was accepted is not served).
     fn parakeet_model(&self, index: usize) -> Result<Arc<ParakeetModel>, EngineError> {
-        self.parakeet
-            .get(index)
-            .ok_or_else(|| EngineError::Internal(format!("no Parakeet model {index}")))
+        self.parakeet.get(index).ok_or_else(|| {
+            EngineError::FailedPrecondition(format!("Parakeet model {index} was removed"))
+        })
     }
 
     /// Whether probes spread over the recording say the language is not the model's.

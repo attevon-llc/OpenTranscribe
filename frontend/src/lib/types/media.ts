@@ -390,6 +390,8 @@ export interface TranscriptSourceFile {
   status?: string;
   user_id?: string;
   voiceprint_consent?: FileVoiceprintConsentState;
+  /** `import`: a transcript with no media, so no voiceprints. */
+  source_kind?: string | null;
   transcript_segments?: TranscriptSegment[];
   grouped_segments?: GroupedTranscriptSegment[];
   [key: string]: unknown;

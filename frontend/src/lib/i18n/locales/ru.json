@@ -7095,5 +7095,9 @@
   "fileDetail.imported.title": "Импортированный транскрипт",
   "fileDetail.imported.noMedia": "У этого файла нет аудио и видео, поэтому воспроизводить нечего. Транскрипт доступен для поиска, может быть кратко пересказан и экспортирован.",
   "fileDetail.imported.source": "Источник: {{format}}, импортирован {{date}}.",
-  "importTranscript.failedLater": "Импорт «{{filename}}» не удалось завершить. Импортируйте файл ещё раз."
+  "importTranscript.failedLater": "Импорт «{{filename}}» не удалось завершить. Импортируйте файл ещё раз.",
+  "importTranscript.collectionLabel": "Добавить в коллекцию",
+  "importTranscript.collectionNone": "Без коллекции",
+  "importTranscript.duplicateCues": "Строки, повторяющие время и текст предыдущей строки: {{count}}. Все они сохраняются.",
+  "transcript.importedNoVoiceprint": "Эта расшифровка импортирована без звука, поэтому для её говорящих нет голосового отпечатка."
 }

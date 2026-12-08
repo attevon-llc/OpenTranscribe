@@ -6917,5 +6917,9 @@
   "fileDetail.imported.title": "Geïmporteerd transcript",
   "fileDetail.imported.noMedia": "Dit bestand heeft geen audio of video, dus er is niets om af te spelen. Het transcript is doorzoekbaar en kan worden samengevat en geëxporteerd.",
   "fileDetail.imported.source": "Bron: {{format}}, geïmporteerd op {{date}}.",
-  "importTranscript.failedLater": "De import van “{{filename}}” kon niet worden voltooid. Importeer het bestand opnieuw."
+  "importTranscript.failedLater": "De import van “{{filename}}” kon niet worden voltooid. Importeer het bestand opnieuw.",
+  "importTranscript.collectionLabel": "Toevoegen aan een collectie",
+  "importTranscript.collectionNone": "Geen collectie",
+  "importTranscript.duplicateCues": "Regels die tijd en tekst van een eerdere regel herhalen: {{count}}. Ze blijven allemaal behouden.",
+  "transcript.importedNoVoiceprint": "Dit transcript is zonder audio geïmporteerd, dus er is geen stemafdruk voor de sprekers."
 }

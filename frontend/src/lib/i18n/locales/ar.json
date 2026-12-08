@@ -7273,5 +7273,9 @@
   "fileDetail.imported.title": "نص مفرغ مستورد",
   "fileDetail.imported.noMedia": "ليس لدى هذا الملف صوت أو فيديو، لذا لا شيء لتشغيله. يمكن البحث في النص وتلخيصه وتصديره.",
   "fileDetail.imported.source": "المصدر: {{format}}، استُورد في {{date}}.",
-  "importTranscript.failedLater": "تعذّر إكمال استيراد «{{filename}}». يرجى استيراده مرة أخرى."
+  "importTranscript.failedLater": "تعذّر إكمال استيراد «{{filename}}». يرجى استيراده مرة أخرى.",
+  "importTranscript.collectionLabel": "إضافة إلى مجموعة",
+  "importTranscript.collectionNone": "بدون مجموعة",
+  "importTranscript.duplicateCues": "الأسطر التي تكرر وقت سطر سابق ونصه: {{count}}. يتم الاحتفاظ بها جميعًا.",
+  "transcript.importedNoVoiceprint": "تم استيراد هذا النص دون صوت، لذلك لا توجد بصمة صوتية لمتحدثيه."
 }

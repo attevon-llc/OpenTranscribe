@@ -7006,5 +7006,9 @@
   "fileDetail.imported.title": "Transcrição importada",
   "fileDetail.imported.noMedia": "Este arquivo não tem áudio nem vídeo, portanto não há nada para reproduzir. A transcrição pode ser pesquisada, resumida e exportada.",
   "fileDetail.imported.source": "Origem: {{format}}, importado em {{date}}.",
-  "importTranscript.failedLater": "Não foi possível concluir a importação de “{{filename}}”. Importe-o novamente."
+  "importTranscript.failedLater": "Não foi possível concluir a importação de “{{filename}}”. Importe-o novamente.",
+  "importTranscript.collectionLabel": "Adicionar a uma coleção",
+  "importTranscript.collectionNone": "Nenhuma coleção",
+  "importTranscript.duplicateCues": "Linhas que repetem o tempo e o texto de uma linha anterior: {{count}}. Todas são mantidas.",
+  "transcript.importedNoVoiceprint": "Esta transcrição foi importada sem áudio, portanto não há impressão de voz para os seus falantes."
 }

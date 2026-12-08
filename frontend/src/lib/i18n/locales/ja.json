@@ -6828,5 +6828,9 @@
   "fileDetail.imported.title": "インポートした文字起こし",
   "fileDetail.imported.noMedia": "このファイルには音声も動画もないため、再生するものがありません。文字起こしは検索でき、要約やエクスポートもできます。",
   "fileDetail.imported.source": "元: {{format}}、{{date}} にインポート。",
-  "importTranscript.failedLater": "「{{filename}}」のインポートを完了できませんでした。もう一度インポートしてください。"
+  "importTranscript.failedLater": "「{{filename}}」のインポートを完了できませんでした。もう一度インポートしてください。",
+  "importTranscript.collectionLabel": "コレクションに追加",
+  "importTranscript.collectionNone": "コレクションなし",
+  "importTranscript.duplicateCues": "前の行と時刻とテキストが同じ行: {{count}}。すべて保持されます。",
+  "transcript.importedNoVoiceprint": "この文字起こしは音声なしでインポートされたため、話者の声紋はありません。"
 }

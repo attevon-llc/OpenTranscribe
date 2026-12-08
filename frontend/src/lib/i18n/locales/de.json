@@ -6917,5 +6917,9 @@
   "fileDetail.imported.title": "Importiertes Transkript",
   "fileDetail.imported.noMedia": "Diese Datei hat kein Audio und kein Video, daher gibt es nichts abzuspielen. Das Transkript ist durchsuchbar und kann zusammengefasst und exportiert werden.",
   "fileDetail.imported.source": "Quelle: {{format}}, importiert am {{date}}.",
-  "importTranscript.failedLater": "Der Import von „{{filename}}“ konnte nicht abgeschlossen werden. Bitte importieren Sie die Datei erneut."
+  "importTranscript.failedLater": "Der Import von „{{filename}}“ konnte nicht abgeschlossen werden. Bitte importieren Sie die Datei erneut.",
+  "importTranscript.collectionLabel": "Zu einer Sammlung hinzufügen",
+  "importTranscript.collectionNone": "Keine Sammlung",
+  "importTranscript.duplicateCues": "Zeilen, die Zeit und Text einer früheren Zeile wiederholen: {{count}}. Sie bleiben alle erhalten.",
+  "transcript.importedNoVoiceprint": "Dieses Transkript wurde ohne Audio importiert, daher gibt es keinen Stimmabdruck für seine Sprecher."
 }

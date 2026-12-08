@@ -6828,5 +6828,9 @@
   "fileDetail.imported.title": "가져온 녹취록",
   "fileDetail.imported.noMedia": "이 파일에는 오디오나 비디오가 없어 재생할 수 있는 것이 없습니다. 녹취록은 검색하고 요약하고 내보낼 수 있습니다.",
   "fileDetail.imported.source": "출처: {{format}}, {{date}}에 가져옴.",
-  "importTranscript.failedLater": "“{{filename}}” 가져오기를 완료하지 못했습니다. 다시 가져와 주세요."
+  "importTranscript.failedLater": "“{{filename}}” 가져오기를 완료하지 못했습니다. 다시 가져와 주세요.",
+  "importTranscript.collectionLabel": "컬렉션에 추가",
+  "importTranscript.collectionNone": "컬렉션 없음",
+  "importTranscript.duplicateCues": "앞선 줄과 시간·텍스트가 같은 줄: {{count}}. 모두 그대로 유지됩니다.",
+  "transcript.importedNoVoiceprint": "이 스크립트는 오디오 없이 가져왔으므로 화자의 음성 지문이 없습니다."
 }

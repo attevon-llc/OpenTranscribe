@@ -6828,5 +6828,9 @@
   "fileDetail.imported.title": "已导入的转录文本",
   "fileDetail.imported.noMedia": "此文件没有音频或视频，因此没有可播放的内容。其转录文本可搜索、可生成摘要并可导出。",
   "fileDetail.imported.source": "来源：{{format}}，导入于 {{date}}。",
-  "importTranscript.failedLater": "无法完成“{{filename}}”的导入，请重新导入。"
+  "importTranscript.failedLater": "无法完成“{{filename}}”的导入，请重新导入。",
+  "importTranscript.collectionLabel": "添加到合集",
+  "importTranscript.collectionNone": "不加入合集",
+  "importTranscript.duplicateCues": "与前一行时间和文本相同的行数：{{count}}。这些行全部保留。",
+  "transcript.importedNoVoiceprint": "此转录稿是在没有音频的情况下导入的，因此其说话人没有声纹。"
 }

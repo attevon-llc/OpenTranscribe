@@ -3074,6 +3074,8 @@
   "liveRecording.errBusy": "目前无法替换录音。请等待处理完成后再试。",
   "liveRecording.errNotAudio": "该文件不是服务器接受的音频。",
   "liveRecording.errGeneric": "上传失败。请重试。",
+  "liveRecording.assemblingTitle": "正在准备这段实时录音",
+  "liveRecording.assemblingBody": "转录文本已保存。音频仍在服务器上合并，暂时无法播放。请稍后再来查看。",
   "live.end.title": "会话已保存",
   "live.end.done": "转录已优化",
   "live.end.refining": "正在优化转录：说话人、标点和时间轴将做最后一轮处理。",

@@ -3197,6 +3197,8 @@
   "liveRecording.errBusy": "Al momento la registrazione non può essere sostituita. Attendi la fine dell'elaborazione e riprova.",
   "liveRecording.errNotAudio": "Quel file non è un audio accettato dal server.",
   "liveRecording.errGeneric": "Caricamento non riuscito. Riprova.",
+  "liveRecording.assemblingTitle": "Questa registrazione dal vivo è in preparazione",
+  "liveRecording.assemblingBody": "La trascrizione è già salvata. L'audio è ancora in fase di assemblaggio sul server e non può ancora essere riprodotto. Riprova tra poco.",
   "live.end.title": "Sessione salvata",
   "live.end.done": "Trascrizione rifinita",
   "live.end.refining": "Rifinitura della trascrizione: parlanti, punteggiatura e tempi ricevono un ultimo passaggio.",

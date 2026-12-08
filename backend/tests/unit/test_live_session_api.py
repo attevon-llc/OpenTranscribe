@@ -738,6 +738,7 @@ def test_the_file_page_is_told_when_the_recording_is_incomplete_and_replaceable(
 
     assert state is not None
     assert (state.incomplete, state.recoverable, state.assembly_failed) == (True, True, False)
+    assert state.assembling is False
     assert state.missing_s == pytest.approx(1.0)
     assert str(state.session_uuid) == created["session_uuid"]
     # Only the owner is offered the backup.

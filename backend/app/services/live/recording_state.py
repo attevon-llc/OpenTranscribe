@@ -58,6 +58,23 @@ def missing_seconds(archive: Mapping[str, Any] | None) -> float | None:
     return sum(int(samples) for _, samples in holes) / SAMPLE_RATE
 
 
+def is_assembling(
+    state: str, end_reason: str | None, storage_path: str, archive: Mapping[str, Any] | None
+) -> bool:
+    """Whether the engine's segments are still being made into the file's recording.
+
+    The session is over, the segments layout stored a report that lists audio (an unknown count
+    gets the benefit, as ``EngineReport.recorded_audio`` does), no assembly refused it, and the
+    file has no recording yet. The transcript draft is already saved, so the file reads
+    ``COMPLETED`` with nothing to play; this is what tells the page why.
+    """
+    if state not in FINISHED_STATES or end_reason == "revoked" or storage_path:
+        return False
+    if not archive or archive.get("layout") != "segments" or archive.get("assembly_error"):
+        return False
+    return archive.get("segments") != 0
+
+
 def recoverable(
     state: str,
     storage_path: str,
@@ -104,6 +121,9 @@ def describe(db: Session, user_id: int, media: MediaFile) -> LiveRecordingState 
         incomplete=is_incomplete(archive),
         missing_s=missing_seconds(archive),
         assembly_failed=bool(archive.get("assembly_error")),
+        assembling=is_assembling(
+            str(row.state), row.end_reason, str(media.storage_path or ""), archive
+        ),
         recoverable=recoverable(
             str(row.state), str(media.storage_path or ""), str(media.uuid), archive, media.status
         ),

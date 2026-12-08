@@ -18,6 +18,7 @@ const holes: LiveRecordingState = {
   incomplete: true,
   missing_s: 12.4,
   assembly_failed: false,
+  assembling: false,
   recoverable: true,
 };
 const failed: LiveRecordingState = { ...holes, missing_s: null, assembly_failed: true };

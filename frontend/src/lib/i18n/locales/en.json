@@ -3151,6 +3151,8 @@
   "liveRecording.errBusy": "The recording cannot be replaced right now. Wait until processing has finished, then try again.",
   "liveRecording.errNotAudio": "That file is not audio the server accepts.",
   "liveRecording.errGeneric": "The upload failed. Try again.",
+  "liveRecording.assemblingTitle": "This live recording is being prepared",
+  "liveRecording.assemblingBody": "The transcript is already saved. The audio is still being put together on the server and cannot be played yet. Check back in a moment.",
   "live.end.title": "Session saved",
   "live.end.done": "Transcript refined",
   "live.end.refining": "Refining the transcript: speakers, punctuation and timing get a final pass.",

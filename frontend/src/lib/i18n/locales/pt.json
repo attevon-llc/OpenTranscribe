@@ -3166,6 +3166,8 @@
   "liveRecording.errBusy": "A gravação não pode ser substituída agora. Aguarde o fim do processamento e tente novamente.",
   "liveRecording.errNotAudio": "Esse arquivo não é um áudio aceito pelo servidor.",
   "liveRecording.errGeneric": "O envio falhou. Tente novamente.",
+  "liveRecording.assemblingTitle": "Esta gravação ao vivo está sendo preparada",
+  "liveRecording.assemblingBody": "A transcrição já foi salva. O áudio ainda está sendo montado no servidor e ainda não pode ser reproduzido. Volte em instantes.",
   "live.end.title": "Sessão salva",
   "live.end.done": "Transcrição refinada",
   "live.end.refining": "Refinando a transcrição: falantes, pontuação e tempos recebem uma passagem final.",

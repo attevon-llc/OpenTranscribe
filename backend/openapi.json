@@ -9976,6 +9976,10 @@
       "LiveRecordingState": {
         "description": "What a finished live session says about its file's recording (the file page's offer).\n\n``recoverable`` is the server's own answer to \"would ``POST /live/sessions/{uuid}/recover``\naccept the browser's backup now\", so the page offers it only when it can succeed.",
         "properties": {
+          "assembling": {
+            "title": "Assembling",
+            "type": "boolean"
+          },
           "assembly_failed": {
             "title": "Assembly Failed",
             "type": "boolean"
@@ -10010,6 +10014,7 @@
           "incomplete",
           "missing_s",
           "assembly_failed",
+          "assembling",
           "recoverable"
         ],
         "title": "LiveRecordingState",

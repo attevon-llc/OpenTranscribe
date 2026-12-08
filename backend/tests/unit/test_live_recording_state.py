@@ -94,3 +94,37 @@ def test_the_states_of_a_session_still_on_the_engine_are_unchanged() -> None:
     assert _ok(state="ending", path="")
     assert not _ok(state="minted", path="")
     assert not _ok(state="recovered", path="")
+
+
+_WHOLE_REPORT = {"layout": "segments", "segments": 12, "complete": True, "holes": []}
+
+
+@pytest.mark.parametrize(
+    ("state", "reason", "path", "archive", "expected"),
+    [
+        ("ended", "client_stop", "", _WHOLE_REPORT, True),
+        ("abandoned", None, "", {"layout": "segments", "segments": None}, True),
+        ("ended", "client_stop", OWN, _WHOLE_REPORT, False),
+        ("open", None, "", _WHOLE_REPORT, False),
+        ("ended", "revoked", "", _WHOLE_REPORT, False),
+        ("ended", "client_stop", "", {**_WHOLE_REPORT, "segments": 0}, False),
+        ("ended", "client_stop", "", {**_WHOLE_REPORT, "assembly_error": True}, False),
+        ("ended", "client_stop", "", {"object_key": "x", "bytes": 1}, False),
+        ("ended", "client_stop", "", None, False),
+    ],
+    ids=[
+        "ended, parts to assemble",
+        "abandoned, report unknown",
+        "recording attached",
+        "still on the engine",
+        "revoked",
+        "engine wrote no segment",
+        "assembly refused",
+        "legacy archive",
+        "no archive",
+    ],
+)
+def test_a_recording_is_being_assembled_only_between_the_end_and_its_attachment(
+    state, reason, path, archive, expected
+) -> None:
+    assert rs.is_assembling(state, reason, path, archive) is expected

@@ -3074,6 +3074,8 @@
   "liveRecording.errBusy": "現在は録音を置き換えられません。処理が終わるまで待ってから、もう一度お試しください。",
   "liveRecording.errNotAudio": "そのファイルはサーバーが受け付ける音声ではありません。",
   "liveRecording.errGeneric": "アップロードに失敗しました。もう一度お試しください。",
+  "liveRecording.assemblingTitle": "このライブ録音を準備しています",
+  "liveRecording.assemblingBody": "文字起こしはすでに保存されています。音声はサーバー上でまだ結合中のため、再生できません。しばらくしてからもう一度ご確認ください。",
   "live.end.title": "セッションを保存しました",
   "live.end.done": "文字起こしの仕上げが完了",
   "live.end.refining": "文字起こしを仕上げています。話者、句読点、タイミングを最終処理します。",

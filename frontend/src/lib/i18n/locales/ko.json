@@ -3105,6 +3105,8 @@
   "liveRecording.errBusy": "지금은 녹음을 교체할 수 없습니다. 처리가 끝날 때까지 기다린 다음 다시 시도하세요.",
   "liveRecording.errNotAudio": "서버가 허용하는 오디오 파일이 아닙니다.",
   "liveRecording.errGeneric": "업로드에 실패했습니다. 다시 시도하세요.",
+  "liveRecording.assemblingTitle": "이 라이브 녹음을 준비하는 중입니다",
+  "liveRecording.assemblingBody": "텍스트 변환은 이미 저장되었습니다. 오디오는 서버에서 아직 합치는 중이라 재생할 수 없습니다. 잠시 후 다시 확인하세요.",
   "live.end.title": "세션이 저장되었습니다",
   "live.end.done": "받아쓰기 정리 완료",
   "live.end.refining": "받아쓰기를 정리하는 중입니다. 화자, 문장 부호, 타이밍을 마지막으로 다듬습니다.",

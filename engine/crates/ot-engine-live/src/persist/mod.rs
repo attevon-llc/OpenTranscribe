@@ -8,8 +8,8 @@
 //! session the API assembles `live/<file_uuid>/audio.wav` with the true WAV header (the
 //! concatenation pipeline of Amazon Chime SDK media pipelines) and deletes the segments.
 //!
-//! [`segmenter`] cuts frames into segments and keeps every sample at its index (a gap longer
-//! than a second is a hole, never a shift); [`uploader`] holds the bounded pending queue, the
+//! `segmenter` cuts frames into segments and keeps every sample at its index (a gap longer
+//! than a second is a hole, never a shift); `uploader` holds the bounded pending queue, the
 //! PUTs, their retries and the `degraded` events. The engine needs `s3:PutObject` on
 //! `live-parts/*` and nothing else: it never reads, lists or deletes. A revoked session stops
 //! writing at once ([`ArchiveSession::abort`]); the API removes what it wrote.

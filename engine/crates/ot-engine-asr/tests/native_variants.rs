@@ -414,3 +414,60 @@ fn the_word_after_a_pause_starts_where_the_speech_does() -> Res {
     );
     Ok(())
 }
+
+#[test]
+fn a_window_whose_alignment_holds_no_finite_value_keeps_its_words_spread_over_it() -> Res {
+    // The device's FP16 alignment of distil-large-v3.5 came back NaN in every cell on short AMI
+    // windows; counted as 0, the DTW path put every word on the first frame, each word ended
+    // where it started and the window's segment was dropped with all its text.
+    let out = tempfile::tempdir()?;
+    let options = ExportOptions {
+        dtype: WeightDtype::F32,
+        repository: Some("opentranscribe/synthetic-whisper".into()),
+        revision: Some("fixture".into()),
+        license: "NOASSERTION".into(),
+    };
+    let manifest = export_whisper(&synth(), out.path(), &options)?;
+    let text = WhisperText::new(&out.path().join(TOKENIZER_FILE), manifest)?;
+    let tokens = text.encode(" so it is the end of the day")?;
+    let frames = 200;
+    let alignment = AlignMatrix {
+        rows: tokens.len() + 1,
+        frames,
+        values: vec![f32::NAN; (tokens.len() + 1) * frames],
+        text_token_probs: vec![0.9; tokens.len()],
+    };
+    let (offset_s, duration_s) = (1.0, 4.0);
+    let mut timeline = FileTimeline::new(&[[0, 16_000 * 6]], 6.0);
+    let segments = timeline.window(
+        &text,
+        "en",
+        &DecodedWindow {
+            tokens: &tokens,
+            alignment: &alignment,
+            offset_s,
+            duration_s,
+            avg_logprob: -0.2,
+            no_speech_prob: 0.0,
+        },
+    )?;
+    assert_eq!(segments.len(), 1, "the window's text is kept: {segments:?}");
+    let words = &segments[0].words;
+    let texts: Vec<&str> = words.iter().map(|w| w.text.trim()).collect();
+    assert_eq!(texts, ["so", "it", "is", "the", "end", "of", "the", "day"]);
+    let mut previous = offset_s;
+    for w in words {
+        assert!(
+            w.start_s >= previous - 1e-9 && w.start_s < w.end_s,
+            "{words:?}"
+        );
+        assert!(w.end_s <= offset_s + duration_s + 1e-9, "{words:?}");
+        previous = w.end_s;
+    }
+    assert!(
+        (words[0].start_s - offset_s).abs() < 1e-6
+            && (previous - (offset_s + duration_s)).abs() < 1e-6,
+        "spread over the whole window: {words:?}"
+    );
+    Ok(())
+}

@@ -264,7 +264,7 @@ def install(monkeypatch, db_session, user_id: int) -> World:
     engine = FakeEngine(tracker)
     world = World(db_session, user_id, tracker, fake_os, engine)
     monkeypatch.setattr(_db, "session_scope", tracker.scope)
-    monkeypatch.setattr(source_index, "_client", lambda: fake_os)
+    monkeypatch.setattr(source_index, "client", lambda: fake_os)
     monkeypatch.setattr(embed_file, "_default_writer", fake_os.write)
     monkeypatch.setattr(embed_mod, "get_client", lambda: engine)
 

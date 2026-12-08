@@ -14,6 +14,7 @@ from sqlalchemy import text
 
 from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v4
+from app.core.embedding_models import get_speaker_index_v5_retired
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import detect
 from app.services.voiceprint_upgrade import repository as repo
@@ -26,8 +27,21 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture
 def world(monkeypatch, db_session):
-    """``migrated_from``, the legacy indices present, and the step messages sent."""
-    state = SimpleNamespace(migrated_from=None, legacy=[], sent=[])
+    """``migrated_from``, the legacy indices present, the step messages sent, and a stale v5.
+
+    ``stale_v5`` makes the retirement seam behave as ``retire.retire_stale_v5`` does on a v5 of
+    an older voiceprint identity: the copy appears and v5 records it as ``migrated_from``.
+    """
+    state = SimpleNamespace(migrated_from=None, legacy=[], sent=[], stale_v5=False)
+
+    def retire_stale_v5():
+        if not state.stale_v5:
+            return None
+        state.stale_v5 = False
+        state.legacy = [get_speaker_index_v5_retired(), *state.legacy]
+        state.migrated_from = get_speaker_index_v5_retired()
+        return get_speaker_index_v5_retired()
+
     monkeypatch.setattr(_db, "session_scope", ScopeTracker(db_session).scope)
     monkeypatch.setattr(
         detect,
@@ -35,6 +49,7 @@ def world(monkeypatch, db_session):
         lambda: SimpleNamespace(meta={"migrated_from": state.migrated_from}),
     )
     monkeypatch.setattr(detect.source_index, "present_legacy_indices", lambda: list(state.legacy))
+    monkeypatch.setattr(detect.retire, "retire_stale_v5", retire_stale_v5)
     monkeypatch.setattr(
         detect.celery_app,
         "send_task",
@@ -109,3 +124,38 @@ def test_no_opensearch_client_starts_nothing(world, db_session, monkeypatch):
     world.legacy = [get_speaker_index_v4()]
     assert detect.detect_and_start() is Detection.NO_INDEX
     assert _runs(db_session) == [] and world.sent == []
+
+
+def _complete_the_open_run(db) -> None:
+    run = repo.open_run(db)
+    assert run is not None
+    db.execute(
+        text("UPDATE voiceprint_upgrade_run SET state = :s, finished_at = now() WHERE id = :r"),
+        {"s": RunState.COMPLETE.value, "r": run.id},
+    )
+
+
+def test_a_v5_of_an_older_voiceprint_recipe_starts_a_run_even_after_a_complete_one(
+    world, db_session
+):
+    """FU-25: the 0.7 upgrade completed under the old recipe; the retired v5 still re-embeds."""
+    world.legacy = [get_speaker_index_v4()]
+    detect.detect_and_start()
+    _complete_the_open_run(db_session)
+    world.legacy, world.sent = [], []
+    world.stale_v5 = True
+    assert detect.detect_and_start() is Detection.STARTED
+    runs = _runs(db_session)
+    assert runs[-1] == ("v4", get_speaker_index_v5_retired(), "running")
+    run = repo.open_run(db_session)
+    assert run is not None and world.sent == [("voiceprint_upgrade.step", [run.uuid])]
+
+
+def test_a_finished_retirement_is_not_started_again(world, db_session):
+    """After its run completes the retired copy is gone, though v5 still names it."""
+    world.stale_v5 = True
+    assert detect.detect_and_start() is Detection.STARTED
+    _complete_the_open_run(db_session)
+    world.legacy, world.sent = [], []
+    assert detect.detect_and_start() is Detection.ALREADY_COMPLETE
+    assert world.sent == []

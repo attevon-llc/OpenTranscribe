@@ -82,6 +82,7 @@ revisions `v473` to `v495`.
 - A file that a caller cannot open answers 404 on every file route; a recovery pass never marks a file completed without its transcript; unbounded ingest downloads are bounded by the tenant byte ceiling.
 - Browser audio extraction (FFmpeg.wasm) loads again: the core is linked optimised and a stale or unloadable core is rebuilt (also backported to the 0.7.x branch).
 - A stored waveform is served and media is never decoded in the request; thumbnails encode as WebP; the engine's playback cache is purged when a file's media is deleted.
+- A speaker heard only in a recording's last partial 10 s chunk, or in a recording shorter than 10 s, got a distorted voiceprint: the speaker embedding averaged the chunk's zero padding into its filterbank normalization (a held speakrs patch, U16, normalizes over the real audio only). The engine reports a new voiceprint identity, and voiceprints stored by an earlier 0.8.0 build are re-computed by the voiceprint upgrade.
 
 ### Security
 - `GET /api/llm-settings/config/{uuid}/api-key` is removed: it returned a saved LLM API key in the clear to the configuration's owner, and the config modal used it only to pre-fill the field. Discovery, the connection test and real use read the stored key on the server. The key is write-only: editing shows "API key saved" with **Replace key**, and a blank key leaves the stored one. The admin protected-media-source responses return `has_password` instead of the password. A script that read keys back must keep its own copy.

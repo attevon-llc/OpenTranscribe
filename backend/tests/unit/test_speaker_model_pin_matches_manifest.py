@@ -1,13 +1,15 @@
-"""The speaker-model pin in Python is the engine's provisioning manifest, never a hand copy.
+"""The speaker-model pin in Python is the engine's manifest and recipe, never a hand copy.
 
 ``core/embedding_models.SPEAKER_EMBEDDING_MODEL`` is what ``speakers_v5`` ``_meta`` records and
 what the voiceprint upgrade compares every ``Embed`` reply against. The engine reports its model
-as ``<repository>@<revision>`` of the manifest's ``diar`` set (``ot-engine-diar`` ``load.rs``), so
-the pin must be exactly that string. A hash may only be pinned once the manifest has locked one.
+as ``<repository>@<revision>+<recipe>``: the manifest's ``diar`` set and the voiceprint recipe of
+the build (``ot-engine-diar`` ``recipe.rs``, ``VOICEPRINT_RECIPE``), so the pin must be exactly
+that string. A hash may only be pinned once the manifest has locked one.
 """
 
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -18,7 +20,9 @@ from app.core.embedding_models import SPEAKER_EMBEDDING_MODEL
 
 pytestmark = pytest.mark.unit
 
-MANIFEST = Path(__file__).resolve().parents[3] / "engine" / "models" / "manifest.toml"
+ENGINE = Path(__file__).resolve().parents[3] / "engine"
+MANIFEST = ENGINE / "models" / "manifest.toml"
+RECIPE = ENGINE / "crates" / "ot-engine-diar" / "src" / "recipe.rs"
 
 
 def _diar() -> dict[str, Any]:
@@ -26,9 +30,20 @@ def _diar() -> dict[str, Any]:
     return diar
 
 
-def test_the_pinned_revision_is_the_manifests_repository_at_revision():
+def _recipe() -> str:
+    found = re.search(
+        r'^pub const VOICEPRINT_RECIPE: &str = "([^"]+)";$',
+        RECIPE.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    assert found, f"{RECIPE} no longer declares VOICEPRINT_RECIPE"
+    return found.group(1)
+
+
+def test_the_pinned_revision_is_the_manifests_repository_at_revision_plus_the_recipe():
     diar = _diar()
-    assert SPEAKER_EMBEDDING_MODEL.model_revision == f"{diar['repository']}@{diar['revision']}"
+    expected = f"{diar['repository']}@{diar['revision']}+{_recipe()}"
+    assert SPEAKER_EMBEDDING_MODEL.model_revision == expected
 
 
 def test_no_hash_is_pinned_that_the_manifest_has_not_locked():

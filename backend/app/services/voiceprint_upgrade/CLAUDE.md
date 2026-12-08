@@ -17,6 +17,15 @@ what you must know before changing the package. Admin guide (no rollback):
 source index once the alias has moved. No matching gate exists: an unmigrated profile simply has
 no document in v5.
 
+**A new voiceprint recipe reuses the same run** (FU-25, `retire.py`). The pin
+`SPEAKER_EMBEDDING_MODEL.model_revision` is `<repository>@<revision>+<recipe>` (the engine's
+`ot-engine-diar` `recipe.rs`). When v5 `_meta.model_revision` is another identity, boot detection
+clones v5 to `speakers_v5_retired` (write block, clone, unblock), empties v5 in place (the alias
+never moves) and re-pins its `_meta` with `migrated_from = speakers_v5_retired`. The run reads the
+retired copy as a `v4`-kind source (same 256-d layout) and `finish.py` deletes it with the legacy
+indexes; erasure covers it (`speaker_embedding_indices`). A complete run from v3/v4 does not
+block a retired copy that exists. Never add a second re-embed path for a recipe change.
+
 ## Start, phases, single flight
 
 - **Start:** `detect.detect_and_start`, called once per boot window by

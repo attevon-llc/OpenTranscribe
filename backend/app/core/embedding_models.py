@@ -47,6 +47,15 @@ def get_speaker_index_v3_backup() -> str:
     return f"{get_speaker_index()}_v3_backup"
 
 
+def get_speaker_index_v5_retired() -> str:
+    """Get the index a ``speakers_v5`` written under an older voiceprint identity is copied to.
+
+    The voiceprint upgrade reads it as its source and deletes it when the run completes
+    (``services/voiceprint_upgrade/retire.py``).
+    """
+    return f"{get_speaker_index()}_v5_retired"
+
+
 #: The one speaker-embedding dimension from v0.8.0: pyannote community-1 (WeSpeaker ResNet34).
 SPEAKER_EMBEDDING_DIMENSION = 256
 
@@ -75,11 +84,15 @@ class SpeakerEmbeddingModelPin:
 #: Read, never copied: every consumer (the index ``_meta``, the write guard) takes it from here.
 SPEAKER_EMBEDDING_MODEL = SpeakerEmbeddingModelPin(
     embedding_model="pyannote/wespeaker-voxceleb-resnet34-LM",
-    # ``<repository>@<revision>`` of the manifest's ``diar`` set: the exact string the engine
-    # reports as ``Provenance.diarization_model`` (ot-engine-diar ``load.rs``).
-    # ``test_speaker_model_pin_matches_manifest.py`` holds it equal to the manifest. The sha256
-    # stays ``None`` until ``ot-engine models lock`` fills the manifest's hashes.
-    model_revision="avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8",
+    # ``<repository>@<revision>+<recipe>``: the manifest's ``diar`` set and the engine's voiceprint
+    # recipe, the exact string the engine reports as ``Provenance.diarization_model``
+    # (ot-engine-diar ``recipe.rs``). ``test_speaker_model_pin_matches_manifest.py`` holds it equal
+    # to both. A new recipe (``real-frame-cmn``: FU-25, short windows normalized over their real
+    # frames) re-embeds an index written under the old one (``voiceprint_upgrade/retire.py``). The
+    # sha256 stays ``None`` until ``ot-engine models lock`` fills the manifest's hashes.
+    model_revision=(
+        "avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8+real-frame-cmn"
+    ),
     model_sha256=None,
 )
 

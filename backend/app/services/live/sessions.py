@@ -142,7 +142,9 @@ def create_session(
     default = get_setting(
         db, constants.LIVE_DEFAULT_ENGINE_KEY, constants.DEFAULT_LIVE_DEFAULT_ENGINE
     )
-    resolved = engine_pick.choose_engine(request.engine, default or "auto", capacity)
+    resolved = engine_pick.choose_engine(
+        request.engine, default or "auto", capacity, request.language
+    )
 
     title = request.title or f"Live recording {datetime.now(UTC):%Y-%m-%d %H:%M}"
     media_file = q.create_live_file(

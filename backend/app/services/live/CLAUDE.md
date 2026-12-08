@@ -11,7 +11,7 @@ the row that says whether the session is alive.
 | Token: mint (`EdDSA`, `typ ot-live+jwt`), decode, `verify_live_token_for_control` | `tokens.py` |
 | Start / re-issue / `mark_open` / `mark_ending`, the gate order | `sessions.py` |
 | The engine's `Heartbeat` (open on the first, refuse past `max_s` or when live is off); served by `app/internal_rpc` | `heartbeat.py` |
-| Which engine kind, from `AdminService.Capacity` (`live_slots_free`, `live.<kind>` features); the session is bound to the engine's HOST NAME (`DIAR_NATIVE_URL`), never `CapacityResponse.engine_id` (a per-process uuid nginx cannot route) | `engine_pick.py` |
+| Which engine kind, from `AdminService.Capacity` (`live_slots_free_by_kind`, `live.<kind>` features; a kind is admitted on its own count); the session is bound to the engine's HOST NAME (`DIAR_NATIVE_URL`), never `CapacityResponse.engine_id` (a per-process uuid nginx cannot route) | `engine_pick.py` |
 | The engine selector's rows | `engine_catalog.py` |
 | `vp`, `idp`, `txt`, `max_s` claims | `claims_policy.py` |
 | `voiceprint_changes` (Redis pub/sub, no vectors): `upsert` / `delete` / `scope_changed`, the HMACs that name an owner or org | `voiceprint_events.py` |

@@ -281,6 +281,30 @@ def test_no_free_slot_answers_503_with_retry_after_and_writes_nothing(
     assert _session_count(db_session) == 0
 
 
+def test_a_full_kind_answers_503_while_another_kind_still_has_a_slot(
+    client, auth_headers, db_session, engine
+):
+    engine.reply.live_slots_free = 1
+    engine.reply.live_slots_free_by_kind["parakeet"] = 0
+    engine.reply.live_slots_free_by_kind["whisper"] = 1
+
+    parakeet = _start(client, auth_headers, engine="parakeet")
+    whisper = _start(client, auth_headers, engine="whisper")
+
+    assert parakeet.status_code == 503
+    assert whisper.status_code == 201
+    assert _session_count(db_session) == 1
+
+
+def test_a_named_engine_cannot_take_automatic_language_detection(
+    client, auth_headers, db_session, engine
+):
+    response = _start(client, auth_headers, engine="parakeet", language="auto")
+
+    assert response.status_code == 422
+    assert _session_count(db_session) == 0
+
+
 def test_an_engine_the_catalog_does_not_offer_answers_422(client, auth_headers, db_session, engine):
     response = _start(client, auth_headers, engine="nvidia_streaming")
 
@@ -420,6 +444,18 @@ def test_the_engine_list_marks_what_the_engine_offers(client, auth_headers, engi
     assert rows["parakeet"]["capacity_free"] == 2
     assert rows["nvidia_streaming"]["installed"] is False
     assert rows["nvidia_streaming"]["capacity_free"] == 0
+
+
+def test_the_engine_list_reports_each_kinds_own_free_slots(client, auth_headers, engine):
+    engine.reply.live_slots_free_by_kind["parakeet"] = 0
+    engine.reply.live_slots_free_by_kind["whisper"] = 1
+
+    rows = {
+        row["engine"]: row for row in client.get("/api/live/engines", headers=auth_headers).json()
+    }
+
+    assert rows["parakeet"]["capacity_free"] == 0
+    assert rows["whisper"]["capacity_free"] == 1
 
 
 # --- the transitions the engine's calls drive ----------------------------------------------

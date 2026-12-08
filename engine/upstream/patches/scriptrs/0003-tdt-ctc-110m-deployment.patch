@@ -1,4 +1,4 @@
-From 1154e7e3ab195564c21d77d64eaeef48eb836afe Mon Sep 17 00:00:00 2001
+From c49bcc2ecda2790b1407f745408b1e68764154b5 Mon Sep 17 00:00:00 2001
 From: davidamacey <davidamacey@gmail.com>
 Date: Mon, 7 Dec 2026 23:53:57 -0500
 Subject: [PATCH] Add the Parakeet TDT-CTC 110M deployment
@@ -31,7 +31,7 @@ the deployment refuses, the BatchNorm fold. GPU test (ignored): the bias add.
  dev-tools/nemo/export_native.py        |  24 ++-
  examples/cuda_bench.rs                 |   1 +
  src/constants.rs                       |   4 +
- src/cuda/encoder.rs                    | 200 ++++++++++++++++++++++++-
+ src/cuda/encoder.rs                    | 201 ++++++++++++++++++++++++-
  src/cuda/encoder/attention.rs          |  16 ++
  src/cuda/test_support.rs               |   1 +
  src/deployment.rs                      | 114 +++++++++++++-
@@ -41,7 +41,7 @@ the deployment refuses, the BatchNorm fold. GPU test (ignored): the bias add.
  src/native/weights.rs                  |  57 +++++++
  src/test_support.rs                    |   2 +
  src/vocab.rs                           |   2 +-
- 16 files changed, 532 insertions(+), 23 deletions(-)
+ 16 files changed, 533 insertions(+), 23 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
 index 8eab8a6..069c72e 100644
@@ -199,7 +199,7 @@ index b034326..b4298a0 100644
      not(any(target_os = "macos", feature = "cuda")),
      allow(dead_code, reason = "only a backend decodes")
 diff --git a/src/cuda/encoder.rs b/src/cuda/encoder.rs
-index b83ced6..5f88c52 100644
+index b83ced6..a6d98fc 100644
 --- a/src/cuda/encoder.rs
 +++ b/src/cuda/encoder.rs
 @@ -136,6 +136,8 @@ struct Norm {
@@ -479,7 +479,7 @@ index b83ced6..5f88c52 100644
          Ok(())
      }
  }
-@@ -1159,15 +1296,64 @@ fn position_rows(highest: usize, rows: usize, d_model: usize) -> Vec<f32> {
+@@ -1159,15 +1296,65 @@ fn position_rows(highest: usize, rows: usize, d_model: usize) -> Vec<f32> {
  
  #[cfg(test)]
  mod tests {
@@ -523,6 +523,7 @@ index b83ced6..5f88c52 100644
 +    #[ignore = "needs a CUDA GPU; `just gpu-parity` runs it on gpu0"]
 +    fn gpu_add_bias_adds_the_scaled_bias_to_every_row() {
 +        let runtime = CudaRuntime::open(0, Options::default()).expect("CUDA runtime");
++        runtime.prepare(Library::Cublas).expect("cuBLAS");
 +        let stream = runtime.stream();
 +        let (rows, out) = (5, 3);
 +        let ones = stream.clone_htod(&vec![1.0_f32; rows + 2]).expect("ones");

@@ -32,7 +32,7 @@ fork_by = "wave-2"
 
 [[crate.patch]]
 file = "patches/scriptrs/0003-tdt-ctc-110m-deployment.patch"
-sha256 = "c6fd808a02de14ac3b7c45d41f1312b2b518730710f47925122b23519830d6ac"
+sha256 = "b823b02243568e48614c7c73e08c8f5f98f4be9e8418d1b9d4d91653f303e4e8"
 proposal = "U15"
 upstream_pr = ""
 fork_by = "start of Wave 3"

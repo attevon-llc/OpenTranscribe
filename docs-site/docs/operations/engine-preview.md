@@ -145,8 +145,8 @@ the session ends, the API points the file at that object and starts the normal b
 replaces the live draft with a full transcript.
 
 The engine does **not** hold MinIO's root credential. It signs as its own user,
-`ot-engine-archive`, whose only policy (`ot-engine-live-archive`, the `ot_engine_archive_policy`
-config in `docker-compose.yml`) is:
+`ot-engine-archive`, whose only policy (`ot-engine-live-archive`, the policy the `minio-init`
+service writes in `docker-compose.yml`) is:
 
 | Grant | Why |
 |---|---|

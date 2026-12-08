@@ -111,6 +111,9 @@ def _own_sessions_are_the_test_session(db_session, monkeypatch):
         yield _SavepointSession(db_session)
 
     monkeypatch.setattr("app.db.session_utils.session_scope", scope)
+    # The task module binds the name at import, so patching the origin alone leaves it on the
+    # real engine: its "mark failed" write never reached the test's rows.
+    monkeypatch.setattr("app.tasks.summarization.session_scope", scope)
     monkeypatch.setattr("app.db.base.SessionLocal", lambda: _SavepointSession(db_session))
     monkeypatch.setattr(
         "app.utils.prompt_manager.SessionLocal", lambda: _SavepointSession(db_session)

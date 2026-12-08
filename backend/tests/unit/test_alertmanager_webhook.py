@@ -82,7 +82,8 @@ def _render_https_server() -> str:
         "NGINX_HTTPS_REDIRECT_SUFFIX": "",
         "FLOWER_AUTH_B64": "x",
     }
-    return re.sub(r"\$\{(\w+)\}", lambda m: values[m.group(1)], text)
+    # Only the names envsubst owns: ``${ot_req_head}`` and friends are nginx's own variables.
+    return re.sub(r"\$\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text)
 
 
 def _locations(rendered: str) -> list[tuple[str, str, str]]:

@@ -476,6 +476,7 @@ def _handle_task_error(
             "failed",
             f"AI summary generation failed: {friendly}",
             0,
+            extra=notification_extra(refusal) if refusal is not None else None,
         )
 
     if refusal is not None:

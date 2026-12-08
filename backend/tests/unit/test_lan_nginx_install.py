@@ -85,6 +85,24 @@ def _http_redirect(rendered: str) -> str:
     return match.group(1)
 
 
+def _nginx_variables(template: str) -> set[str]:
+    """Variables nginx itself defines in the template (``(?<name>...)`` map captures).
+
+    ``envsubst`` must leave these alone: the container runs it with an explicit variable list
+    (the documented docker-nginx mechanism, https://hub.docker.com/_/nginx "Using environment
+    variables in nginx configuration"), so only listed names are replaced and ``${name}`` reaches
+    nginx intact. Listing one would blank it.
+    """
+    return set(re.findall(r"\(\?<(\w+)>", template))
+
+
+def _unsubstituted(rendered: str) -> set[str]:
+    """``${NAME}`` left in a rendered config that nginx does not define itself."""
+    return set(re.findall(r"\$\{(\w+)\}", rendered)) - _nginx_variables(
+        TEMPLATE.read_text(encoding="utf-8")
+    )
+
+
 @needs_envsubst
 @pytest.mark.parametrize(
     ("https_port", "expected"),
@@ -103,7 +121,13 @@ def test_http_redirect_keeps_a_non_default_https_port(tmp_path, https_port, expe
     rendered = _render_site_conf(tmp_path, env)
 
     assert _http_redirect(rendered) == expected
-    assert "${" not in rendered, "a template variable was not substituted"
+    assert _unsubstituted(rendered) == set(), "a template variable was not substituted"
+    template = TEMPLATE.read_text(encoding="utf-8")
+    nginx_used = set(re.findall(r"\$\{(\w+)\}", template)) & _nginx_variables(template)
+    assert nginx_used, "the template no longer uses an nginx variable: update this check"
+    assert nginx_used <= set(re.findall(r"\$\{(\w+)\}", rendered)), (
+        "envsubst blanked a variable that belongs to nginx"
+    )
     assert "server_name 192.0.2.10;" in rendered
 
 
@@ -114,11 +138,13 @@ def test_every_template_variable_is_in_the_envsubst_whitelist():
         "command"
     ]
     assert "$$NGINX_HTTPS_REDIRECT_SUFFIX" in command
-    template_vars = set(re.findall(r"\$\{(\w+)\}", TEMPLATE.read_text(encoding="utf-8")))
+    template = TEMPLATE.read_text(encoding="utf-8")
+    template_vars = set(re.findall(r"\$\{(\w+)\}", template)) - _nginx_variables(template)
     whitelisted = set(re.findall(r"\$\$(\w+)", command.split("envsubst", 1)[1].split("<")[0]))
     assert template_vars <= whitelisted, (
         f"template uses {sorted(template_vars - whitelisted)} but envsubst would leave them literal"
     )
+    assert not _nginx_variables(template) & whitelisted, "envsubst would blank an nginx variable"
 
 
 def _san(cert: Path) -> str:

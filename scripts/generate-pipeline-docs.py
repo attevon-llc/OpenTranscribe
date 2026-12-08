@@ -76,7 +76,12 @@ _IMAGE_ROLE = {
     'lite': 'Backend, Lite (cloud-only)',
     'frontend': 'Web app (every variant)',
     'docs': 'This documentation site',
-    'engine': 'Native engine (transcription, diarization, live; every variant)',
+    'engine': 'Native engine, NVIDIA RTX 30 / Ampere and Ada (the default)',
+    'engine-lite': 'Native engine, CPU only',
+    'engine-rtx40': 'Native engine, NVIDIA RTX 40 / Ada',
+    'engine-rtx50': 'Native engine, NVIDIA RTX 50 / Blackwell',
+    'engine-sm90': 'Native engine, NVIDIA H100 / Hopper',
+    'engine-sm75': 'Native engine, NVIDIA RTX 20 / Turing',
 }
 
 

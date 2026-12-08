@@ -4,7 +4,7 @@
 # and engine/; engine/docker/Dockerfile.dockerignore keeps everything else out):
 #
 #   docker build -f engine/docker/Dockerfile -t opentranscribe-engine:dev .
-#   docker build -f engine/docker/Dockerfile --build-arg ENGINE_FEATURES=cpu .   # CPU-only
+#   docker build -f engine/docker/Dockerfile --target runtime-cpu --build-arg ENGINE_FEATURES=cpu .   # CPU image
 #
 # The default features build the driver-only CUDA backend (speakrs `cuda-rtx30`, exact sm_86
 # cubins) beside the CPU one: no CUDA toolkit or cuDNN is installed in any stage, only the one
@@ -165,9 +165,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 # -----------------------------------------------------------------------------
 # Stage 3: runtime. No shell tools beyond what the base ships; the engine is its own
-# health check.
+# health check. `runtime-base` is everything both images share; `runtime-cpu` is the CPU image
+# (no cuBLAS, no CUDA library of any kind; build with --target runtime-cpu and ENGINE_FEATURES=cpu)
+# and `runtime`, the last stage and so the default target, adds cuBLAS for the CUDA images.
 # -----------------------------------------------------------------------------
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime-base
 
 # OCI annotations for container metadata and compliance: the same block, and the same SPDX
 # identifier, as the other production Dockerfiles (issue #886; the licence label is the only
@@ -194,14 +196,6 @@ COPY --from=ffmpeg /opt/ffmpeg/bin /opt/ffmpeg/bin
 COPY --from=ffmpeg /opt/ffmpeg/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /opt/ffmpeg/share/doc/ffmpeg /opt/ffmpeg/share/doc/ffmpeg
 RUN ot-ffmpeg register && ot-ffmpeg verify engine
-COPY --from=cublas /opt/cublas /opt/cublas
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-RUN echo /opt/cublas/lib > /etc/ld.so.conf.d/ot-cublas.conf \
-    && ldconfig \
-    && for lib in libcublas.so.13 libcublasLt.so.13; do \
-         ldconfig -p | grep -q "${lib} " || { echo "${lib} is not in the ldconfig cache" >&2; exit 1; }; \
-       done \
-    && ! ldd /opt/cublas/lib/libcublas.so.13 | grep -q 'not found'
 
 # 1000:999, the same non-root identity as the backend image, so a shared volume is writable by
 # both (root CLAUDE.md, "Model Caching").
@@ -229,4 +223,21 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD ["ot-engine", "healthcheck"]
 ENTRYPOINT ["ot-engine"]
 CMD ["serve"]
+
+FROM runtime-base AS runtime-cpu
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+# The CPU image carries no CUDA library: a build with a cuda feature (or a stray link) fails here.
+RUN ! ldd /usr/local/bin/ot-engine | grep -Eiq 'cuda|cublas|cudnn|nvidia' \
+    && ! ldconfig -p | grep -Eiq 'libcuda|libcublas|libcudnn'
+USER 1000:999
+
+FROM runtime-base AS runtime
+COPY --from=cublas /opt/cublas /opt/cublas
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN echo /opt/cublas/lib > /etc/ld.so.conf.d/ot-cublas.conf \
+    && ldconfig \
+    && for lib in libcublas.so.13 libcublasLt.so.13; do \
+         ldconfig -p | grep -q "${lib} " || { echo "${lib} is not in the ldconfig cache" >&2; exit 1; }; \
+       done \
+    && ! ldd /opt/cublas/lib/libcublas.so.13 | grep -q 'not found'
 USER 1000:999

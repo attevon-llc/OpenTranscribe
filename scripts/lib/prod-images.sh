@@ -2,7 +2,8 @@
 # Sourced by opentr.sh: build_prod_images (backend + frontend + docs, concurrently).
 # Needs APP_VERSION and GIT_SHA exported by the caller.
 
-# Build production images locally (backend + frontend + docs; plus backend-lite when $1 is --lite).
+# Build production images locally (backend + frontend + engine + docs; plus backend-lite and the
+# CPU engine instead of the CUDA one when $1 is --lite).
 # A --lite stack runs davidamacey/opentranscribe-backend-lite, not the full backend, so without
 # building it here that image is whatever was pulled earlier and reports GIT_SHA=unknown (S6v3).
 build_prod_images() {
@@ -51,7 +52,11 @@ build_prod_images() {
 
   # The engine is in every stack (v0.8.0), so a local prod build builds it too. The script owns
   # the patched-crate contexts and the ENGINE_FEATURES / ENGINE_BUILD_JOBS build args.
-  scripts/engine-image-build.sh --tag "davidamacey/opentranscribe-engine:${tag}" \
+  # A --lite stack runs the CPU engine image (docker-compose.lite.yml) instead.
+  local engine_component=engine
+  [ -n "$lite_flag" ] && engine_component=engine-lite
+  scripts/engine-image-build.sh --component "$engine_component" \
+    --tag "davidamacey/opentranscribe-${engine_component}:${tag}" \
     >"$logdir/engine.log" 2>&1 &
   pids+=("$!")
 

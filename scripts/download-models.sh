@@ -150,13 +150,21 @@ nltk_data_present() {
 # published image at the deployment's tag when one is pinned > the local dev build when it exists
 # > the published :latest.
 resolve_engine_image() {
-    local image="${OT_ENGINE_IMAGE:-}" tag="${OT_IMAGE_TAG:-}"
+    local image="${OT_ENGINE_IMAGE:-}" tag="${OT_IMAGE_TAG:-}" mode="${DEPLOYMENT_MODE:-}"
     local env_file
     for env_file in "$REPO_ROOT/.env" ./.env; do
         [ -f "$env_file" ] || continue
         [ -n "$image" ] || image=$(read_env_value OT_ENGINE_IMAGE "$env_file")
         [ -n "$tag" ] || tag=$(read_env_value OT_IMAGE_TAG "$env_file")
+        [ -n "$mode" ] || mode=$(read_env_value DEPLOYMENT_MODE "$env_file")
     done
+    # A lite deployment runs the CPU engine image (docker-compose.lite.yml), the only one with an
+    # arm64 manifest; it pulls the same model sets.
+    if [ "$mode" = "lite" ]; then
+        image="${OT_ENGINE_LITE_IMAGE:-}"
+        echo "${image:-${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-engine-lite:${tag:-latest}}"
+        return 0
+    fi
     if [ -z "$image" ] && [ -z "$tag" ] && docker image inspect opentranscribe-engine:dev >/dev/null 2>&1; then
         image="opentranscribe-engine:dev"
     fi

@@ -100,29 +100,33 @@ build_backend_lite() {
     printf '%s\n' "${legs[@]}" | sed 's/^/  - /'
 }
 
-# Function to build and push the native engine (no scan - scan runs separately). Capability
-# cuda, amd64 only (see COMPONENT_PLATFORMS); same leg/index scheme as the backend. The build
-# arguments (patched-crate contexts, ENGINE_TARGET_CACHE_ID, ENGINE_BUILD_JOBS, ENGINE_FEATURES)
-# come from scripts/engine-image-build.sh, so a published engine is built the way a local one is.
-# The build context is the repository root (engine/docker/Dockerfile copies from it).
+# Function to build and push one native engine image (no scan - scan runs separately). $1 is an
+# engine component from ENGINE_COMPONENTS (default `engine`); each is its own repository
+# (component_repo) with its own capability and platforms in COMPONENT_PLATFORMS, and the same
+# leg/index scheme as the backend. The build arguments (patched-crate contexts,
+# ENGINE_TARGET_CACHE_ID, ENGINE_BUILD_JOBS, the component's cargo features and Dockerfile stage)
+# come from scripts/engine-image-build.sh --component, so a published engine is built the way a
+# local one is. The build context is the repository root (engine/docker/Dockerfile copies from it).
 build_engine() {
-    local component="engine"
-    build_announce "Building engine image" "${component}" || return 0
+    local component="${1:-engine}"
+    local repo
+    repo="$(component_repo "${component}")" || return 1
+    build_announce "Building ${component} image" "${component}" || return 0
 
     local engine_build_args
-    mapfile -t engine_build_args < <(./scripts/engine-image-build.sh --print-build-args) || return 1
+    mapfile -t engine_build_args < <(./scripts/engine-image-build.sh --component "${component}" --print-build-args) || return 1
 
     local legs=()
     local arch leg_tag
     while IFS= read -r arch; do
         [ -n "${arch}" ] || continue
-        leg_tag="$(build_one_leg "${component}" "${REPO_ENGINE}" "." "engine/docker/Dockerfile" "${arch}" "${engine_build_args[@]}")" || return 1
+        leg_tag="$(build_one_leg "${component}" "${repo}" "." "engine/docker/Dockerfile" "${arch}" "${engine_build_args[@]}")" || return 1
         legs+=("${leg_tag}")
     done < <(build_platform_list "${component}")
 
-    assemble_capability_index "${REPO_ENGINE}" "${legs[@]}"
+    assemble_capability_index "${repo}" "${legs[@]}"
 
-    print_success "Engine image built (${BUILD_MODE} mode)"
+    print_success "${component} image built (${BUILD_MODE} mode)"
     printf '%s\n' "${legs[@]}" | sed 's/^/  - /'
 }
 

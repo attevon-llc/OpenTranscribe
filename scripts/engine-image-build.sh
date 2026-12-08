@@ -3,8 +3,13 @@
 # crates.io package plus the patch files committed under engine/upstream/patches/ (applied inside
 # the build by `cargo xtask upstream vendor`), so by default no host path is involved.
 #
-#     scripts/engine-image-build.sh [--tag <image:tag>] [--dry-run] [-- <extra buildx args>]
-#     scripts/engine-image-build.sh --print-build-args
+#     scripts/engine-image-build.sh [--component <name>] [--tag <image:tag>] [--dry-run] [-- <extra buildx args>]
+#     scripts/engine-image-build.sh [--component <name>] --print-build-args
+#
+# --component picks one image leg from scripts/lib/component-platforms.sh (engine, engine-lite,
+# engine-rtx40, engine-rtx50, engine-sm90, engine-sm75): its cargo features and Dockerfile stage
+# come from that table (ENGINE_FEATURES is ignored), its cache id carries the component name so
+# two legs never share a cargo target dir, and the default tag is opentranscribe-<component>:dev.
 #
 # While a patch is being developed, a local clone can replace a crate's committed patches:
 #
@@ -33,7 +38,11 @@ usage() {
 }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-tag="opentranscribe-engine:dev"
+# shellcheck source=scripts/lib/component-platforms.sh
+source "${REPO_ROOT}/scripts/lib/component-platforms.sh"
+component="engine"
+explicit_component=0
+tag=""
 dry_run=0
 print_args=0
 extra=()
@@ -44,6 +53,10 @@ while (($#)); do
             ;;
         --tag)
             tag="${2:?--tag needs a value}"; shift 2
+            ;;
+        --component)
+            component="${2:?--component needs a value}"
+            explicit_component=1; shift 2
             ;;
         --dry-run)
             dry_run=1; shift
@@ -60,6 +73,22 @@ while (($#)); do
             ;;
     esac
 done
+
+is_engine_component "$component" ||
+    {
+        echo "engine-image-build: unknown component '$component' (${ENGINE_COMPONENTS[*]})" >&2; exit 2
+    }
+tag="${tag:-opentranscribe-${component}:dev}"
+cache_id="${ENGINE_TARGET_CACHE_ID:-engine-target-${REPO_ROOT}}"
+features="${ENGINE_FEATURES:-}"
+target=""
+if [[ "$component" != engine ]]; then
+    cache_id="${cache_id}-${component}"
+fi
+if ((explicit_component)); then
+    features="${ENGINE_FEATURES_FOR[$component]}"
+    target="${ENGINE_TARGET_FOR[$component]}"
+fi
 
 cmd=()
 patched=()
@@ -84,8 +113,9 @@ if ((${#patched[@]})); then
     )"
     cmd+=(--build-arg "ENGINE_PATCHED_CRATES=${joined}")
 fi
-cmd+=(--build-arg "ENGINE_TARGET_CACHE_ID=${ENGINE_TARGET_CACHE_ID:-engine-target-${REPO_ROOT}}")
-[[ -z "${ENGINE_FEATURES:-}" ]] || cmd+=(--build-arg "ENGINE_FEATURES=${ENGINE_FEATURES}")
+cmd+=(--build-arg "ENGINE_TARGET_CACHE_ID=${cache_id}")
+[[ -z "$features" ]] || cmd+=(--build-arg "ENGINE_FEATURES=${features}")
+[[ -z "$target" ]] || cmd+=(--target "$target")
 [[ -z "${ENGINE_BUILD_JOBS:-}" ]] || cmd+=(--build-arg "ENGINE_BUILD_JOBS=${ENGINE_BUILD_JOBS}")
 if ((print_args)); then
     printf '%s\n' "${cmd[@]}"

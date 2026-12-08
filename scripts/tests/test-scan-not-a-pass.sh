@@ -148,12 +148,12 @@ fi
 
 # MUST-STAY-CLEAN: the machine-readable component contract other scripts derive
 # their lists from must actually list the published images (issue #680 added
-# `lite` alongside the original three).
+# `lite`; v0.8.0 added the engine image and one engine image per capability).
 known="$( (cd "$REPO_ROOT" && OUTPUT_DIR="$REPORTS_DIR" ./scripts/security-scan.sh list-components 2>/dev/null) | tr '\n' ' ')"
-if [ "$known" = "backend docs engine frontend lite " ]; then
+if [ "$known" = "backend docs engine engine-lite engine-rtx40 engine-rtx50 engine-sm75 engine-sm90 frontend lite " ]; then
     ok "list-components reports the published components: ${known% }"
 else
-    bad "list-components reported '${known:0:120}'; expected 'backend docs engine frontend lite '"
+    bad "list-components reported '${known:0:200}'; expected 'backend docs engine engine-lite engine-rtx40 engine-rtx50 engine-sm75 engine-sm90 frontend lite '"
 fi
 
 echo "== parallel trivy scans never share a cache dir (\"cache may be in use\") =="

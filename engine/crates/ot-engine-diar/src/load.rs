@@ -144,7 +144,7 @@ fn lease_error(governor: &dyn Governor, spec: &LoadSpec) -> Result<(Lease, Lease
     Ok((weights, workspace))
 }
 
-#[cfg(any(feature = "cuda-rtx30", feature = "cuda"))]
+#[cfg(feature = "cuda-device")]
 fn runtime(spec: &LoadSpec) -> RuntimeConfig {
     use speakrs::inference::{CudaGraphs, CudaMath};
     let math = |m: Math| match m {
@@ -163,7 +163,7 @@ fn runtime(spec: &LoadSpec) -> RuntimeConfig {
     }
 }
 
-#[cfg(not(any(feature = "cuda-rtx30", feature = "cuda")))]
+#[cfg(not(feature = "cuda-device"))]
 fn runtime(_spec: &LoadSpec) -> RuntimeConfig {
     RuntimeConfig::default()
 }

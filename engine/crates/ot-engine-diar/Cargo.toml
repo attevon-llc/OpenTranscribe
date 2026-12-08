@@ -56,8 +56,16 @@ required-features = ["gender"]
 # The backend features of the server (plan section 2.1) each select speakrs' matching backend.
 [features]
 cpu = ["backend", "speakrs/cpu"]
-cuda-rtx30 = ["backend", "dep:cudakit", "speakrs/cuda-rtx30"]
-cuda = ["backend", "dep:cudakit", "speakrs/cuda"]
+# Every CUDA backend (a driver-only build: no toolkit). Each family feature below selects the PTX
+# tiers speakrs embeds for that card family (speakrs' own `cuda-*` features: rtx20 = sm_75,
+# rtx30 and rtx40 = sm_80, sm90, rtx50 = sm_120); `cuda` is every tier.
+cuda-device = ["backend", "dep:cudakit"]
+cuda-rtx20 = ["cuda-device", "speakrs/cuda-rtx20"]
+cuda-rtx30 = ["cuda-device", "speakrs/cuda-rtx30"]
+cuda-rtx40 = ["cuda-device", "speakrs/cuda-rtx40"]
+cuda-sm90 = ["cuda-device", "speakrs/cuda-sm90"]
+cuda-rtx50 = ["cuda-device", "speakrs/cuda-rtx50"]
+cuda = ["cuda-device", "speakrs/cuda"]
 # Internal: the real model code (`load`, `speakrs_backend`); every backend feature enables it.
 backend = ["dep:speakrs"]
 # The production gender classifier over `ot-encoder`'s wav2vec2 (src/gender_model.rs). The trait

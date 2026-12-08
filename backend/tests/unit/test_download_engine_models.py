@@ -179,6 +179,17 @@ def test_the_engine_image_is_resolved_like_the_compose_files(tmp_path: Path) -> 
     )
     assert image({}, dev_present=True) == "opentranscribe-engine:dev"
     assert image({}, dev_present=False) == "davidamacey/opentranscribe-engine:latest"
+    # Lite runs the CPU engine image (docker-compose.lite.yml): neither the local CUDA dev build
+    # nor a CUDA OT_ENGINE_IMAGE may provision it, because the CUDA image has no arm64 manifest.
+    lite = {"DEPLOYMENT_MODE": "lite"}
+    assert image(lite, dev_present=True) == "davidamacey/opentranscribe-engine-lite:latest"
+    assert image({**lite, "OT_ENGINE_IMAGE": "x/y:z"}, dev_present=True) == (
+        "davidamacey/opentranscribe-engine-lite:latest"
+    )
+    assert image({**lite, "OT_IMAGE_TAG": "v0.8.0"}, dev_present=False) == (
+        "davidamacey/opentranscribe-engine-lite:v0.8.0"
+    )
+    assert image({**lite, "OT_ENGINE_LITE_IMAGE": "x/cpu:z"}, dev_present=True) == "x/cpu:z"
 
 
 def test_models_false_skips_the_engine_and_says_so(tmp_path: Path) -> None:

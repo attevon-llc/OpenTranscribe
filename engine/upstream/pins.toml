@@ -15,6 +15,9 @@ name = "scriptrs"
 upstream_repo = "https://github.com/avencera/scriptrs"
 upstream_tag = "v0.5.1"
 upstream_commit = "859cea0ec49e8de73c8acf69007b2c39645c477a"
+# The crates.io package does not ship the Python bindings or the developer tools, which the U15
+# patch also changes (the bindings match on ParakeetVersion).
+outside_package = ["crates/scriptrs-python", "dev-tools"]
 local_clone = "/mnt/nvm/repos/scriptrs"
 local_branch = "ot/v080-parakeet-110m"
 fork_repo = ""

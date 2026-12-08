@@ -213,7 +213,7 @@ residency = "lazy"
 backend = "native"
 
 [models.whisper-large-v3-turbo.native]
-# The exported model, `ot-engine models export-whisper --set whisper-large-v3-turbo` writes it:
+# The exported model, `ot-engine models export-whisper --model whisper-large-v3-turbo` writes it:
 # <models root>/whisper-native/<engine id>/<revision of the Hugging Face snapshot>.
 dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
 # "cuda" (the engine's card) or "cpu" (the native CPU backend: the same model graph on the
@@ -221,7 +221,8 @@ dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2f
 # CPU-only image run, set in the operator file).
 device = "cuda"
 # "f16" (every tensor FP16) or "i8" (the encoder's linear layers INT8 W8A8, CUDA only; `dir` must
-# hold an `export-whisper --dtype i8` export, which the engine checks at load).
+# hold an `export-whisper --dtype i8` export, which the engine checks at load; that export is
+# written beside the FP16 one, at <revision>-i8).
 weights = "f16"
 # The volume the tuned GEMM algorithms persist under (<volume>/engine/tune/, one file per card,
 # cuBLASLt version and weights); "" takes cuBLASLt's first heuristic at every start. It defaults to

@@ -7,6 +7,11 @@ written. The unfinished upload is found by listing the object's uploads, never f
 checkpoint: the checkpoint is at most 30 s old, the bucket is the truth (the same rule
 ``multipart_upload.list_uploaded_parts`` states for the browser's uploads).
 
+MinIO removes an unfinished upload once it is older than ``api stale_uploads_expiry`` (24 h,
+pinned in compose; lifecycle rules do not act on multipart uploads), so recovery has that
+deadline on the bundled store; on AWS S3 only a bucket ``AbortIncompleteMultipartUpload`` rule
+ends one (docs-site ``operations/engine-preview.md``).
+
 Plan ``v080_opt_wave4_plan.md`` 13.3 names boto3 for this; the repository has one storage client
 (``minio_service.minio_client``) and a multipart module over it, so this uses that
 (``multipart_upload``'s module docstring gives the reason).

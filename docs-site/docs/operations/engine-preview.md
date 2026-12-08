@@ -175,6 +175,44 @@ transcript is kept, but no recording is stored and no batch pass follows ("ended
 archive" in the API log); the browser's backup can still be attached with
 `POST /api/live/sessions/{uuid}/recover`.
 
+#### What is stored, and how a crash is survived
+
+- **What:** the session's audio as 16 kHz mono 16-bit PCM in a WAV container, one object per
+  session at `live/<file uuid>/audio.wav`, about 115 MB per hour. It becomes the file's recording
+  when the session ends. The WAV header keeps a placeholder data length (`0xFFFFFFFF`); the
+  engine's decoder reads to the end of the file.
+- **Crash-loss window:** the engine uploads in 5 MiB parts, which is 163.84 s of audio, with two
+  in flight. If the engine dies, up to about 8 minutes of audio that was not yet in a finished part
+  is lost. Parts already uploaded are kept: the API's sweeper lists the key's unfinished uploads
+  (the bucket, not the checkpoint, is the truth), completes the longest run of parts numbered
+  from 1, and aborts the rest. The browser's own backup (`POST /api/live/sessions/{uuid}/recover`)
+  covers a session the engine could not finish.
+- **Bundled MinIO deadline:** MinIO removes an unfinished multipart upload once it is older than
+  `api stale_uploads_expiry`, counted from when the upload started, and lifecycle rules do not act
+  on multipart uploads ([MinIO lifecycle patterns](https://docs.min.io/aistor/administration/object-lifecycle-management/lifecycle-rule-patterns/)).
+  Compose pins it to 24 h (`MINIO_API_STALE_UPLOADS_EXPIRY`, default `24h`). It must stay above the
+  longest allowed recording (8 h) plus the time the sweeper might be down; a unit test fails if the
+  default drops below that. After the deadline a crashed session's audio is gone.
+- **AWS S3 deployers must add a rule.** S3 never aborts an unfinished upload by itself and bills
+  its parts ([PutBucketLifecycle](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketLifecycle.html),
+  [abort-incomplete-MPU rule](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html)).
+  Apply to the media bucket (the rule also covers the browser's chunked uploads):
+
+  ```json
+  {
+    "Rules": [
+      {
+        "ID": "abort-incomplete-multipart",
+        "Status": "Enabled",
+        "Filter": { "Prefix": "" },
+        "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 2 }
+      }
+    ]
+  }
+  ```
+
+  Two days is longer than any session plus a weekend of sweeper downtime.
+
 ## Check it
 
 ```bash

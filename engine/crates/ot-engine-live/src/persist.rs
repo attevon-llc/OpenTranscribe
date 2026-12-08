@@ -13,6 +13,11 @@
 //! engine's decoder reads to the end of file). Re-uploading part 1 with the true length is L4-E2's,
 //! after the wave's MinIO test proves part overwrite.
 //!
+//! An unfinished upload does not live forever: the bundled MinIO removes it once it is older than
+//! `api stale_uploads_expiry` (24 h, pinned in compose; lifecycle rules do not act on multipart
+//! uploads), and AWS S3 keeps it, billed, until a bucket `AbortIncompleteMultipartUpload` rule
+//! ends it. A crashed session's audio is therefore recoverable only until that deadline.
+//!
 //! Docs: <https://docs.rs/object_store/0.14.2/object_store/struct.WriteMultipart.html> (`abort`),
 //! <https://docs.rs/object_store/0.14.2/object_store/trait.MultipartUpload.html#tymethod.abort>,
 //! S3 multipart limits <https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html>.

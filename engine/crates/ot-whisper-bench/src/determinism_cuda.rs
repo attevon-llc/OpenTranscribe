@@ -145,7 +145,7 @@ fn beam_rows(
             &LaneRules::of(&search.rules),
             StepLaunch::Graphs,
         )?
-        .with_alignment(heads)?
+        .with_alignment(heads, manifest.word_timing.post())?
         .with_device_input()?;
         let order = order_of(v.order, n);
         let windows = Windows {

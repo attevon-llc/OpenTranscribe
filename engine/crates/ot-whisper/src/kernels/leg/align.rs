@@ -3,7 +3,8 @@
 //!
 //! - `walign_post` (through `walign_norm`): three items of turbo's six alignment heads with the
 //!   lane arena's 1,504-element pitch: a full window, a cropped one, and one of three frames
-//!   (the median filter passes it through).
+//!   (the median filter passes it through); then the same items without the normalisation and
+//!   with the width-3 filter (CrisperWhisper's word timing), `walign_norm` not launched.
 //! - `wsearch_token_prob`: forced rows replayed to their end, every probability against the
 //!   reference's.
 
@@ -22,7 +23,7 @@ use crate::kernels::search::{
 };
 use crate::lane::state::{ctl, flag, gstate};
 use crate::parity::{Scale, ToleranceFile};
-use crate::reference::align::{AlignItem, post, token_prob};
+use crate::reference::align::{AlignItem, AlignPost, post, token_prob};
 use crate::reference::search::Arithmetic;
 
 /// Turbo's alignment heads.
@@ -38,7 +39,12 @@ const PITCH: usize = 1504;
 ///
 /// A device error.
 pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
-    let mut rows = vec![post_row(runtime, tolerances)?];
+    let mut rows = vec![post_row(runtime, tolerances, AlignPost::default())?];
+    let crisper = AlignPost {
+        normalise: false,
+        median_width: 3,
+    };
+    rows.push(post_row(runtime, tolerances, crisper)?);
     rows.push(token_prob_row(runtime, tolerances)?);
     Ok(rows)
 }
@@ -62,7 +68,11 @@ fn captured(items: usize) -> Vec<f32> {
         .collect()
 }
 
-fn post_row(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<LegRow, LegError> {
+fn post_row(
+    runtime: &WhisperRuntime,
+    tolerances: &ToleranceFile,
+    settings: AlignPost,
+) -> Result<LegRow, LegError> {
     let stream = runtime.stream();
     let kernels = AlignKernels::load(runtime)?;
     let items = [
@@ -97,6 +107,7 @@ fn post_row(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<LegR
         geo,
         items: &records.as_view(),
         placed: &placed,
+        post: settings,
     };
     kernels.post(
         stream,
@@ -110,15 +121,19 @@ fn post_row(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<LegR
         let start = a * POSITIONS * HEADS * PITCH;
         let rows = &probs[start..start + item.tokens * HEADS * PITCH];
         want.extend(
-            post(rows, HEADS, PITCH, *item, Arithmetic::F16).map_err(|e| LegError::Oracle {
-                path: "walign leg".into(),
-                reason: e.to_string(),
+            post(rows, (HEADS, PITCH), *item, settings, Arithmetic::F16).map_err(|e| {
+                LegError::Oracle {
+                    path: "walign leg".into(),
+                    reason: e.to_string(),
+                }
             })?,
         );
     }
     let case = format!(
-        "{} items of {HEADS} heads, frames 1500, 911 and 3",
-        items.len()
+        "{} items of {HEADS} heads, frames 1500, 911 and 3, normalised {}, median width {}",
+        items.len(),
+        settings.normalise,
+        settings.median_width
     );
     judge_f16(
         "walign_post",

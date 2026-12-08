@@ -1,8 +1,8 @@
 //! The alignment kernels' logic and host reference on a CPU.
 //!
 //! - `walign_post`'s median-of-7 sorting network (the kernel's own file, included) on all 5,040
-//!   orderings of seven distinct values and on every multiset of three values, and its reflect
-//!   padding against CTranslate2's formula.
+//!   orderings of seven distinct values and on every multiset of three values, its median of
+//!   three on every ordering and tie, and its reflect padding against CTranslate2's formula.
 //! - `reference::align` against O-synth-C (`fixtures/synth/ct2/align.json`, CTranslate2 4.8.4
 //!   FP32 `align` on the synthetic model): the host model's teacher-forced attention through
 //!   [`post`] and the runtime's DTW ([`negative_dtw`]) gives the same path, and [`token_prob`]
@@ -23,7 +23,7 @@ use ot_whisper::align::AlignMatrix;
 use ot_whisper::align::dtw::negative_dtw;
 use ot_whisper::export::{ExportOptions, export_whisper};
 use ot_whisper::manifest::WeightDtype;
-use ot_whisper::reference::align::{AlignItem, post, token_prob};
+use ot_whisper::reference::align::{AlignItem, AlignPost, post, token_prob};
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::Arithmetic;
 use ot_whisper::st::MappedSafetensors;
@@ -39,6 +39,19 @@ fn permutations(items: &mut Vec<f32>, k: usize, out: &mut Vec<Vec<f32>>) {
         items.swap(k, i);
         permutations(items, k + 1, out);
         items.swap(k, i);
+    }
+}
+
+#[test]
+fn the_median_of_three_is_the_middle_value_of_every_ordering_and_tie() {
+    assert_eq!(median::NARROW, 3);
+    for code in 0..4usize.pow(3) {
+        let v: Vec<f32> = (0..3)
+            .map(|d| [-2.0, 0.0, 0.5, 9.0][code / 4usize.pow(d) % 4])
+            .collect();
+        let mut sorted = v.clone();
+        sorted.sort_by(f32::total_cmp);
+        assert_eq!(median::median3(v[0], v[1], v[2]), sorted[1], "{v:?}");
     }
 }
 
@@ -172,7 +185,14 @@ fn the_reference_gives_ctranslate2s_alignment_path_and_token_probabilities() {
             first: case.start_sequence.len(),
             frames: case.num_frames / 2,
         };
-        let matrix = post(&probs, heads, frames_total, item, Arithmetic::F32).unwrap();
+        let matrix = post(
+            &probs,
+            (heads, frames_total),
+            item,
+            manifest.word_timing.post(),
+            Arithmetic::F32,
+        )
+        .unwrap();
         assert_eq!(item.rows(), case.text_tokens.len() + 1);
         let path = negative_dtw(&matrix, item.rows(), item.frames).unwrap();
         let differing = path
@@ -226,12 +246,19 @@ fn a_window_without_frames_aligns_nothing_and_a_short_one_skips_the_filter() {
         frames: 0,
     };
     assert_eq!(
-        post(&vec![0.5; 5 * 2 * 8], 2, 8, item, Arithmetic::F32).unwrap(),
+        post(
+            &vec![0.5; 5 * 2 * 8],
+            (2, 8),
+            item,
+            AlignPost::default(),
+            Arithmetic::F32
+        )
+        .unwrap(),
         Vec::<f32>::new()
     );
     let item = AlignItem { frames: 3, ..item };
     let probs: Vec<f32> = (0..5 * 2 * 8).map(|i| ((i * 7 % 11) + 1) as f32).collect();
-    let out = post(&probs, 2, 8, item, Arithmetic::F32).unwrap();
+    let out = post(&probs, (2, 8), item, AlignPost::default(), Arithmetic::F32).unwrap();
     assert_eq!(out.len(), item.rows() * 3);
 }
 

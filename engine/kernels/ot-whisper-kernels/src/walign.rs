@@ -9,9 +9,11 @@
 //! captured probabilities over all frames, so dividing by the cropped sum is the same
 //! distribution); z-normalised over the tokens (`LayerNorm(-2, 0)`: mean and
 //! `max(E[x²] - mean², 0)`, epsilon 0, as `src/cpu/kernels.cc:499-530`); median-filtered over
-//! frames ([`median`]); averaged over the heads; rows `first ..= first + text` kept. Every stage
-//! is stored as FP16, as upstream's FP16 tensors are. Two kernels, because the normalisation
-//! needs every token of a head and the head mean needs every head of a token.
+//! frames ([`median`], width 7, or 3 for a model that says so); averaged over the heads; rows
+//! `first ..= first + text` kept. Every stage is stored as FP16, as upstream's FP16 tensors are.
+//! Two kernels, because the normalisation needs every token of a head and the head mean needs
+//! every head of a token; a model aligned without the normalisation (and so without the
+//! renormalisation) skips the first.
 //!
 //! Host reference: `ot_whisper::reference::align::post`. mimizuku's `src/align.rs:8-62` (at
 //! `0a0aced`) is the CPU form of the same steps.
@@ -21,7 +23,7 @@ pub mod median;
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread, warp};
 
 use crate::common::{f16_of, f32_of};
-use median::{RANK, WIDTH, median7, reflect};
+use median::{NARROW, RANK, WIDTH, median3, median7, reflect};
 
 /// Tokens a replayed sequence holds at most (`max_target_positions`); sizes the shared sums.
 pub const MAX_POSITIONS: usize = 448;
@@ -116,8 +118,9 @@ pub fn walign_norm(
 }
 
 /// The median-filtered head mean of rows `first .. tokens - 1` of each item, after
-/// [`walign_norm`], into `out` at the item's offset, `[rows][frames]` FP16: grid
-/// `(max rows, A)`, a multiple of 32 threads.
+/// [`walign_norm`], into `out` at the item's offset, `[rows][frames]` FP16, median-filtered
+/// with `width` 7 or [`NARROW`] (any other value is 7): grid `(max rows, A)`, a multiple of 32
+/// threads.
 #[kernel]
 #[expect(
     clippy::too_many_arguments,
@@ -130,6 +133,7 @@ pub fn walign_post(
     heads: u32,
     positions: u32,
     pitch: u32,
+    width: u32,
 ) {
     let (o, a) = (thread::blockIdx_x() as usize, thread::blockIdx_y() as usize);
     let (heads, t, pitch) = (heads as usize, positions as usize, pitch as usize);
@@ -147,13 +151,20 @@ pub fn walign_post(
         thread::blockDim_x() as usize,
     );
     let at = |h: usize, f: usize| ((a * t + i) * heads + h) * pitch + f;
+    let narrow = width as usize == NARROW;
     let dst = out.as_mut_ptr();
     let mut f = tid;
     while f < nf {
         let mut acc = 0.0f32;
         let mut h = 0;
         while h < heads {
-            acc += if nf > RANK {
+            acc += if narrow && nf > NARROW / 2 {
+                median3(
+                    f32_of(align[at(h, reflect(f, -1, nf))]),
+                    f32_of(align[at(h, f)]),
+                    f32_of(align[at(h, reflect(f, 1, nf))]),
+                )
+            } else if !narrow && nf > RANK {
                 let mut window = [0.0f32; WIDTH];
                 let mut d = 0;
                 while d < WIDTH {

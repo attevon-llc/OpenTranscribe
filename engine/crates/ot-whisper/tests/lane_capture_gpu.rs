@@ -81,8 +81,8 @@ fn run(
     let search = search(loaded)?;
     let rules = LaneRules::of(&search.rules);
     let heads = loaded.weights.manifest().alignment_heads.clone();
-    let device =
-        CudaLane::new(model, shape(loaded), &rules, StepLaunch::Graphs)?.with_alignment(&heads)?;
+    let device = CudaLane::new(model, shape(loaded), &rules, StepLaunch::Graphs)?
+        .with_alignment(&heads, loaded.weights.manifest().word_timing.post())?;
     let config = LaneConfig {
         steps_per_check: 8,
         rules,

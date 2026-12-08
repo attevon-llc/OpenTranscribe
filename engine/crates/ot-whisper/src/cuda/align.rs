@@ -26,7 +26,7 @@ use crate::align::{AlignMatrix, HeadAttention};
 use crate::kernels::search::align::{ITEM_WORDS, encode_items};
 use crate::kernels::search::{AlignBatch, AlignGeometry, AlignKernels, PlacedItem};
 use crate::lane::LaneShape;
-use crate::reference::align::AlignItem;
+use crate::reference::align::{AlignItem, AlignPost};
 
 /// FP16 values per captured line: the frames rounded up to 16 bytes (plan F7).
 #[must_use]
@@ -38,6 +38,7 @@ pub fn capture_pitch(frames: usize) -> usize {
 #[derive(Debug)]
 pub struct DeviceAligner {
     kernels: AlignKernels,
+    post: AlignPost,
     /// Capture heads per position.
     pub(super) heads: usize,
     /// FP16 values per captured line.
@@ -60,7 +61,8 @@ pub struct DeviceAligner {
 
 impl DeviceAligner {
     /// The buffers of a lane of `shape` over `model` that captures `heads`, the manifest's
-    /// `(layer, head)` alignment heads.
+    /// `(layer, head)` alignment heads, and post-processes them as `post` says (the manifest's
+    /// [`crate::manifest::WordTiming::post`]).
     ///
     /// # Errors
     ///
@@ -71,6 +73,7 @@ impl DeviceAligner {
         model: &DeviceModel<'_>,
         shape: &LaneShape,
         heads: &[[usize; 2]],
+        post: AlignPost,
     ) -> Result<Self, DeviceError> {
         let dims = model.dims();
         let layer_heads = dims.decoder_attention_heads;
@@ -94,6 +97,7 @@ impl DeviceAligner {
         let align_len = element_count("align", &[shape.replay_rows, t, heads.len(), pitch])?;
         Ok(Self {
             kernels: AlignKernels::load(runtime)?,
+            post,
             heads: heads.len(),
             pitch,
             frames: shape.frames,
@@ -145,6 +149,7 @@ impl DeviceAligner {
             },
             items: &items,
             placed: &placed,
+            post: self.post,
         };
         let cells = item.rows() * item.frames;
         let mut matrix = self.out.slice_mut(..cells);

@@ -1,7 +1,8 @@
 //! One decoded window to its segments on the file's timeline, as faster-whisper 1.2.1's batched
 //! pipeline does it with `word_timestamps=True` and v0.7.0 then cleans it:
 //!
-//! 1. the alignment matrix through the DTW (`ot_whisper::align`) into `find_alignment`'s word
+//! 1. the alignment matrix through the model's DTW (`ot_whisper::align`, CTranslate2's unless
+//!    the manifest's `word_timing` says otherwise) into `find_alignment`'s word
 //!    timings ([`crate::whisper::word_timings`]), over the tokenizer's word split (a model whose
 //!    spaces are tokens of their own has its pauses timed, then dropped:
 //!    [`crate::whisper::join_pauses`]);
@@ -84,15 +85,15 @@ impl FileTimeline {
         w: &DecodedWindow<'_>,
     ) -> Result<Vec<Segment>, AsrError> {
         let eot = text.manifest().tokens.eot;
+        let text_tokens: Vec<u32> = w.tokens.iter().copied().filter(|t| *t < eot).collect();
         let native = w
             .alignment
-            .alignment()
+            .alignment_for(&text.manifest().word_timing, &text_tokens)
             .map_err(|e| AsrError::Backend(format!("alignment: {e}")))?;
         let alignment = Alignment {
             pairs: native.pairs,
             text_token_probs: native.text_token_probs,
         };
-        let text_tokens: Vec<u32> = w.tokens.iter().copied().filter(|t| *t < eot).collect();
         let mut with_eot = text_tokens.clone();
         with_eot.push(eot);
         let (words, word_tokens) =

@@ -25,7 +25,7 @@ use super::device::{
 use super::state::{LaneShape, ctl, flag, gstate};
 use crate::align::{AlignMatrix, HeadAttention};
 use crate::input::WindowSource;
-use crate::reference::align::{AlignItem, post, token_prob};
+use crate::reference::align::{AlignItem, AlignPost, post, token_prob};
 
 /// The lane state as host arrays, one field per buffer (the K/V caches
 /// live in the [`RowStepper`]).
@@ -162,6 +162,8 @@ impl LaneArrays {
 struct HostCapture {
     /// `(layer, head)` of each captured head, in capture order.
     heads: Vec<[usize; 2]>,
+    /// The model's post-processing of a replay's capture.
+    post: AlignPost,
     /// Per replay row, `[tokens][heads][frames]`, written as the row feeds (a replay's
     /// sequence, or every position a capturing row can reach).
     align: Vec<Vec<f32>>,
@@ -199,11 +201,13 @@ impl<S: RowStepper> HostLane<S> {
         }
     }
 
-    /// Captures the cross-attention of `heads`, `(layer, head)` pairs, for alignment replays;
-    /// the lane's [`LaneShape::capture_heads`] must count them.
+    /// Captures the cross-attention of `heads`, `(layer, head)` pairs, for alignment replays,
+    /// and post-processes it as `post` says; the lane's [`LaneShape::capture_heads`] must count
+    /// them.
     #[must_use]
-    pub fn with_alignment_heads(mut self, heads: Vec<[usize; 2]>) -> Self {
+    pub fn with_alignment_heads(mut self, heads: Vec<[usize; 2]>, post: AlignPost) -> Self {
         self.capture.heads = heads;
+        self.capture.post = post;
         self
     }
 
@@ -457,8 +461,14 @@ impl<S: RowStepper> LaneDevice for HostLane<S> {
             .map(std::mem::take)
             .filter(|p| p.len() == item.tokens * heads * shape.frames)
             .ok_or_else(|| LaneError::Device(format!("group {group} has no finished replay")))?;
-        out.values = post(&probs, heads, shape.frames, item, self.rules.arithmetic)
-            .map_err(|e| LaneError::Device(e.to_string()))?;
+        out.values = post(
+            &probs,
+            (heads, shape.frames),
+            item,
+            self.capture.post,
+            self.rules.arithmetic,
+        )
+        .map_err(|e| LaneError::Device(e.to_string()))?;
         out.rows = item.rows();
         out.frames = item.frames;
         let text = item.rows().saturating_sub(1);

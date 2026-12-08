@@ -38,7 +38,7 @@ use crate::lane::host::LaneArrays;
 use crate::lane::state::LaneShape;
 use crate::lane::{LaneError, LaneRules};
 use crate::observe::{Direction, TransferKind};
-use crate::reference::align::AlignItem;
+use crate::reference::align::{AlignItem, AlignPost};
 use crate::xkv::XkvLayout;
 
 /// Planning throughputs of the gate's estimates: FP16 tensor-core TFLOP/s on
@@ -125,13 +125,23 @@ impl<'m, 'r> CudaLane<'m, 'r> {
     }
 
     /// The lane with alignment replays: it captures `heads`, the manifest's `(layer, head)`
-    /// alignment heads, on replay rows. Call before the lane's graphs are prepared.
+    /// alignment heads, on replay rows and post-processes them as `post` says. Call before the
+    /// lane's graphs are prepared.
     ///
     /// # Errors
     ///
     /// As [`DeviceAligner::new`].
-    pub fn with_alignment(mut self, heads: &[[usize; 2]]) -> Result<Self, DeviceError> {
-        self.aligner = Some(DeviceAligner::new(self.model, &self.buffers.shape, heads)?);
+    pub fn with_alignment(
+        mut self,
+        heads: &[[usize; 2]],
+        post: AlignPost,
+    ) -> Result<Self, DeviceError> {
+        self.aligner = Some(DeviceAligner::new(
+            self.model,
+            &self.buffers.shape,
+            heads,
+            post,
+        )?);
         self.model.runtime().stream().synchronize()?;
         Ok(self)
     }

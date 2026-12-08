@@ -10,7 +10,10 @@
 
 pub mod dtw;
 
-pub use dtw::{DtwError, negative_dtw};
+pub use dtw::{DtwError, negative_dtw, negative_dtw_without_vertical};
+
+use crate::manifest::WordTiming;
+use dtw::index;
 
 /// One window's alignment: the DTW path as `(row, frame)` pairs, row 0 being
 /// `<|notimestamps|>` and row `k` text token `k - 1`, frames of 20 ms; and the probability of
@@ -63,21 +66,96 @@ impl AlignMatrix {
     ///
     /// [`DtwError`] for a matrix of the wrong length.
     pub fn alignment(&self) -> Result<Alignment, DtwError> {
-        let pairs = if self.non_finite() == 0 {
-            negative_dtw(&self.values, self.rows, self.frames)?
+        self.alignment_for(&WordTiming::default(), &[])
+    }
+
+    /// [`Self::alignment`] under a model's [`WordTiming`]: the DTW its authors walk, over the
+    /// rows of the tokens it does not ignore. `text_tokens` are the window's text tokens (row
+    /// `k` predicts token `k`, the last row the end token); they are read only when the model
+    /// ignores some ids. An ignored row is not walked: the path enters it at the frame it
+    /// enters the next walked row, or at its last frame when no walked row follows, as the
+    /// CrisperWhisper fork inserts `jump_times[index]` for each ignored token
+    /// (`generation_whisper.py`, `_extract_token_timestamps`). Every row stays on the path, so
+    /// the word assembly reads it as it reads CTranslate2's.
+    ///
+    /// # Errors
+    ///
+    /// [`DtwError`] for a matrix of the wrong length, or text tokens that are not one fewer
+    /// than its rows when the model ignores some ids.
+    pub fn alignment_for(
+        &self,
+        timing: &WordTiming,
+        text_tokens: &[u32],
+    ) -> Result<Alignment, DtwError> {
+        let finite: Vec<f32>;
+        let values = if self.non_finite() == 0 {
+            &self.values
         } else {
-            let finite: Vec<f32> = self
+            finite = self
                 .values
                 .iter()
                 .map(|v| if v.is_finite() { *v } else { 0.0 })
                 .collect();
-            negative_dtw(&finite, self.rows, self.frames)?
+            &finite
+        };
+        let walk = if timing.dtw_vertical_moves {
+            negative_dtw
+        } else {
+            negative_dtw_without_vertical
+        };
+        let pairs = if timing.dtw_ignore_tokens.is_empty() {
+            walk(values, self.rows, self.frames)?
+        } else {
+            if text_tokens.len() + 1 != self.rows {
+                return Err(DtwError::Tokens {
+                    rows: self.rows,
+                    tokens: text_tokens.len(),
+                });
+            }
+            let walked: Vec<usize> = (0..self.rows)
+                .filter(|k| {
+                    text_tokens
+                        .get(*k)
+                        .is_some_and(|t| !timing.dtw_ignore_tokens.contains(t))
+                })
+                .collect();
+            let frames = self.frames;
+            let matrix: Vec<f32> = walked
+                .iter()
+                .flat_map(|k| &values[k * frames..(k + 1) * frames])
+                .copied()
+                .collect();
+            let path = walk(&matrix, walked.len(), frames)?;
+            with_ignored_rows(&path, &walked, self.rows)
         };
         Ok(Alignment {
             pairs,
             text_token_probs: self.text_token_probs.clone(),
         })
     }
+}
+
+/// The path over the walked rows, renumbered to the matrix's rows, with each ignored row
+/// entered at the frame its next walked row is entered (the path's last frame after the last
+/// walked row). A path without pairs stays empty.
+fn with_ignored_rows(path: &[(u32, u32)], walked: &[usize], rows: usize) -> Vec<(u32, u32)> {
+    let Some(&(_, last_frame)) = path.last() else {
+        return Vec::new();
+    };
+    let mut out = Vec::with_capacity(path.len() + rows - walked.len());
+    let mut next_row = 0usize;
+    let mut previous = None;
+    for &(r, f) in path {
+        let row = walked[r as usize];
+        if previous != Some(r) {
+            out.extend((next_row..row).map(|k| (index(k), f)));
+            next_row = row + 1;
+        }
+        previous = Some(r);
+        out.push((index(row), f));
+    }
+    out.extend((next_row..rows).map(|k| (index(k), last_frame)));
+    out
 }
 
 /// The alignment heads' cross-attention probabilities a decoding row fed, as the lane captured

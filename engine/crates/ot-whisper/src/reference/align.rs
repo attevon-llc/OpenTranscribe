@@ -9,9 +9,14 @@
 //!    renormalised over them: `q = round(p · (1 / Σ p))` (upstream softmaxes the cropped
 //!    scores; the decoder captures probabilities over every frame, the same distribution);
 //! 2. z-normalised over the tokens per head and frame, `LayerNorm(-2, 0)`: mean and
-//!    `max(E[q²] - mean², 0)` with epsilon 0 (`src/cpu/kernels.cc:499-530`);
-//! 3. a width-7 median filter over frames with reflect padding, passed through when the window
-//!    has at most 3 frames (`src/ops/median_filter_cpu.cc`);
+//!    `max(E[q²] - mean², 0)` with epsilon 0 (`src/cpu/kernels.cc:499-530`). A model whose
+//!    [`AlignPost::normalise`] is off skips step 2 and step 1's renormalisation: its authors'
+//!    transformers fork crops the captured attention and filters it as it is
+//!    (`generation_whisper.py`, `_extract_token_timestamps`: `weights[..., : num_frames // 2]`,
+//!    the z-normalisation only `if self.generation_config.legacy`);
+//! 3. a median filter of [`AlignPost::median_width`] (7 for Whisper) over frames with reflect
+//!    padding, passed through when the window has at most `width / 2` frames
+//!    (`src/ops/median_filter_cpu.cc`);
 //! 4. the mean over the heads, `round(Σ / heads)` (`src/ops/mean_cpu.cc`);
 //! 5. rows `first ..= tokens - 2` kept: `<|notimestamps|>` and every text token, the rows DTW
 //!    reads (`compute_alignments`).
@@ -23,6 +28,29 @@ use super::search::Arithmetic;
 
 /// The filter width Whisper aligns with (`median_filter_width=7`).
 pub const MEDIAN_WIDTH: usize = 7;
+
+/// The median filter widths the `walign_post` kernel runs.
+pub const MEDIAN_WIDTHS: [usize; 2] = [3, MEDIAN_WIDTH];
+
+/// The per-model steps of the post-processing; the default is CTranslate2's, which every model
+/// but a fine-tune with word-timing settings of its own aligns with
+/// ([`crate::manifest::WordTiming`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AlignPost {
+    /// Step 2, the z-normalisation over the tokens.
+    pub normalise: bool,
+    /// Step 3's filter width, one of [`MEDIAN_WIDTHS`].
+    pub median_width: usize,
+}
+
+impl Default for AlignPost {
+    fn default() -> Self {
+        Self {
+            normalise: true,
+            median_width: MEDIAN_WIDTH,
+        }
+    }
+}
 
 /// One replayed window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,9 +87,9 @@ pub enum AlignError {
 /// [`AlignError::Shape`] for a buffer or item that does not fit.
 pub fn post(
     probs: &[f32],
-    heads: usize,
-    stride: usize,
+    (heads, stride): (usize, usize),
     item: AlignItem,
+    settings: AlignPost,
     arithmetic: Arithmetic,
 ) -> Result<Vec<f32>, AlignError> {
     let AlignItem {
@@ -79,22 +107,32 @@ pub fn post(
             "frames past the stride or no row to keep",
         ));
     }
+    if !MEDIAN_WIDTHS.contains(&settings.median_width) {
+        return Err(AlignError::Shape(
+            "a median filter width the kernel does not run",
+        ));
+    }
     if nf == 0 {
         return Ok(Vec::new());
     }
-    let z = normalise(probs, heads, stride, item, arithmetic);
+    let z = if settings.normalise {
+        normalise(probs, heads, stride, item, arithmetic)
+    } else {
+        probs.iter().map(|p| arithmetic.round(*p)).collect()
+    };
     let at = |i: usize, h: usize, f: usize| (i * heads + h) * stride + f;
+    let (width, rank) = (settings.median_width, settings.median_width / 2);
     let mut out = Vec::with_capacity(item.rows() * nf);
     for i in item.first..item.first + item.rows() {
         for f in 0..nf {
             let mut acc = 0.0f32;
             for h in 0..heads {
-                acc += if nf > MEDIAN_WIDTH / 2 {
-                    let mut window: Vec<f32> = (0..MEDIAN_WIDTH)
-                        .map(|d| z[at(i, h, reflect(f + d, nf))])
+                acc += if nf > rank {
+                    let mut window: Vec<f32> = (0..width)
+                        .map(|d| z[at(i, h, reflect(f + d, rank, nf))])
                         .collect();
                     window.sort_by(f32::total_cmp);
-                    window[MEDIAN_WIDTH / 2]
+                    window[rank]
                 } else {
                     z[at(i, h, f)]
                 };
@@ -131,7 +169,7 @@ fn normalise(
         reason = "a token count is far below 2^24"
     )]
     let count = n as f32;
-    let mut z = vec![0.0f32; probs.len()];
+    let mut out = vec![0.0f32; probs.len()];
     for h in 0..heads {
         for f in 0..nf {
             let (mut s, mut ss) = (0.0f32, 0.0f32);
@@ -143,17 +181,17 @@ fn normalise(
             let mean = s / count;
             let rstd = 1.0 / (ss / count - mean * mean).max(0.0).sqrt();
             for i in 0..n {
-                z[at(i, h, f)] = arithmetic.round((q(i, h, f) - mean) * rstd);
+                out[at(i, h, f)] = arithmetic.round((q(i, h, f) - mean) * rstd);
             }
         }
     }
-    z
+    out
 }
 
-/// Tap `j - 3` of an axis of `depth > 3` frames for `j` in `f .. f + 7`, reflected at both ends
-/// without repeating the edge (`src/ops/median_filter_cpu.cc`).
-fn reflect(j: usize, depth: usize) -> usize {
-    let read = j.abs_diff(MEDIAN_WIDTH / 2);
+/// Tap `j - rank` of an axis of `depth > rank` frames for `j` in `f .. f + 2 rank + 1`,
+/// reflected at both ends without repeating the edge (`src/ops/median_filter_cpu.cc`).
+fn reflect(j: usize, rank: usize, depth: usize) -> usize {
+    let read = j.abs_diff(rank);
     if read >= depth {
         2 * depth - read - 2
     } else {

@@ -2,7 +2,7 @@
 
 The shipped compose left ``[live.archive]`` empty, so a live session ended "without an archive"
 and finalise started no batch pass. The fix gives the engine a dedicated MinIO user that may only
-write under ``live/`` in the media bucket, created by the one-shot ``minio-init`` service with
+write under ``live-parts/`` in the media bucket, created by the one-shot ``minio-init`` service with
 the root credential that never reaches the engine. These tests pin that shape: what the engine
 gets (scoped credentials, as files, read-only), what it does not (any root credential), the
 policy's exact grants, and the init script's behaviour (idempotent, never prints the secret).
@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 import yaml
 
-from app.services.live.archive_keys import ARCHIVE_ROOT
+from app.services.live.archive_keys import PARTS_ROOT
 
 pytestmark = pytest.mark.unit
 
@@ -138,8 +138,8 @@ def test_the_policy_allows_only_writing_under_the_archive_prefix() -> None:
     [statement] = policy["Statement"]
     assert set(statement) == {"Effect", "Action", "Resource"}
     assert statement["Effect"] == "Allow"
-    assert sorted(statement["Action"]) == ["s3:AbortMultipartUpload", "s3:PutObject"]
-    assert statement["Resource"] == [f"arn:aws:s3:::opentranscribe/{ARCHIVE_ROOT}/*"]
+    assert statement["Action"] == ["s3:PutObject"]
+    assert statement["Resource"] == [f"arn:aws:s3:::opentranscribe/{PARTS_ROOT}/*"]
     raw = _base()["configs"]["ot_engine_archive_policy"]["content"]
     assert f"arn:aws:s3:::{BUCKET_EXPR}/" in raw, "the policy and the engine name one bucket"
 
@@ -166,7 +166,19 @@ def _script() -> str:
     return script.replace("$$", "$")
 
 
-LOGGING_MC = '#!/bin/sh\nprintf "%s\\n" "$*" >> "$MC_LOG"\n'
+# Logs every call and plays a bucket's lifecycle rules from $MC_RULES (absent = none), in the
+# shape `mc ilm rule ls --json` prints (sorted keys, checked against the pinned image).
+LOGGING_MC = """#!/bin/sh
+printf "%s\\n" "$*" >> "$MC_LOG"
+case "$*" in
+  "ilm rule ls --json "*)
+    if [ -f "$MC_RULES" ]; then cat "$MC_RULES"; else
+      echo '{"status":"error","error":{"message":"Unable to get lifecycle","cause":{"error":{"Code":"NoSuchLifecycleConfiguration"}}}}'; exit 1
+    fi ;;
+  "ilm rule add "*)
+    printf '%s' '{"status":"success","config":{"Rules":[{"Expiration":{"Days":14},"ID":"r1","Filter":{"Prefix":"live-parts/"},"NoncurrentVersionExpiration":{"NoncurrentDays":1},"Status":"Enabled"}]}}' > "$MC_RULES" ;;
+esac
+"""
 
 
 def _run(
@@ -182,11 +194,16 @@ def _run(
     env = {
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "MC_LOG": str(tmp_path / "mc.log"),
+        "MC_RULES": str(tmp_path / "rules.json"),
         "OT_MINIO_URL": "http://minio:9000",
         "OT_ARCHIVE_USER": "ot-engine-archive",
         "OT_ARCHIVE_POLICY_NAME": "ot-engine-live-archive",
         "OT_ARCHIVE_POLICY": "/ot_engine_archive_policy.json",
         "OT_ARCHIVE_CRED_DIR": str(creds),
+        "OT_MEDIA_BUCKET": "opentranscribe",
+        "OT_PARTS_PREFIX": "live-parts/",
+        "OT_PARTS_EXPIRE_DAYS": "14",
+        "OT_PARTS_NONCURRENT_DAYS": "1",
         "OT_ENGINE_UID_GID": f"{os.getuid()}:{os.getgid()}",
         **(extra or {}),
     }
@@ -213,13 +230,42 @@ def test_the_init_script_creates_the_user_once_and_never_prints_the_secret(
     assert secret_file.read_text(encoding="utf-8") == secret, "a restart keeps the secret"
 
     calls = (tmp_path / "mc.log").read_text(encoding="utf-8").splitlines()
-    assert calls[:4] == [
+    assert calls[:5] == [
         "alias set ot http://minio:9000 minioadmin minioadmin",
         "admin policy create ot ot-engine-live-archive /ot_engine_archive_policy.json",
         f"admin user add ot ot-engine-archive {secret}",
         "admin policy attach ot ot-engine-live-archive --user ot-engine-archive",
+        "mb --ignore-existing ot/opentranscribe",
     ]
-    assert calls[4:] == calls[:4]
+    assert calls[5:] == [
+        "ilm rule ls --json ot/opentranscribe",
+        "ilm rule add --prefix live-parts/ --expire-days 14 --noncurrent-expire-days 1 "
+        "ot/opentranscribe",
+    ] + calls[:5] + ["ilm rule ls --json ot/opentranscribe"]
+
+
+def test_the_parts_rule_is_added_once_and_corrected_in_place(tmp_path: Path) -> None:
+    rules = tmp_path / "rules.json"
+    stale = (
+        '{"status":"success","config":{"Rules":[{"Expiration":{"Days":30},"ID":"keep-me",'
+        '"Filter":{"Prefix":"live-parts/"},"NoncurrentVersionExpiration":{"NoncurrentDays":1},'
+        '"Status":"Enabled"}]}}'
+    )
+    rules.write_text(stale, encoding="utf-8")
+    assert _run(tmp_path).returncode == 0
+    calls = (tmp_path / "mc.log").read_text(encoding="utf-8").splitlines()
+    assert [c for c in calls if c.startswith("ilm rule add")] == []
+    assert (
+        "ilm rule edit --id keep-me --prefix live-parts/ --expire-days 14 "
+        "--noncurrent-expire-days 1 ot/opentranscribe"
+    ) in calls
+
+
+def test_an_unreadable_rule_list_fails_instead_of_stacking_a_duplicate(tmp_path: Path) -> None:
+    broken = '#!/bin/sh\ncase "$*" in "ilm rule ls"*) echo boom; exit 1 ;; esac\n'
+    failed = _run(tmp_path, mc=broken)
+    assert failed.returncode != 0
+    assert "cannot read the lifecycle rules" in failed.stderr
 
 
 def test_the_init_script_uses_the_deployments_root_credential_and_fails_loudly(

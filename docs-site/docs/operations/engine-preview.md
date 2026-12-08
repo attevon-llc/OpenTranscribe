@@ -139,10 +139,18 @@ running.
 
 ### The session archive
 
-The engine writes every session's audio to `live/<file uuid>/audio.wav` in the media bucket
-(`MEDIA_BUCKET_NAME`, the bucket the API reads) by multipart upload while the session runs. When
-the session ends, the API points the file at that object and starts the normal batch pass, which
-replaces the live draft with a full transcript.
+The engine writes every session's audio to the media bucket (`MEDIA_BUCKET_NAME`, the bucket the API
+reads) as raw segments, `live-parts/<file uuid>/<first sample>.s16le`, about `live.archive.segment_s`
+(10) seconds each, while the session runs. When the session ends, the API assembles them into
+`live/<file uuid>/audio.wav`, points the file at that object and starts the normal batch pass, which
+replaces the live draft with a full transcript. A crash loses at most one segment and the queue of
+segments not yet stored.
+
+If the store is slow, up to `live.archive.max_pending_s` (120) seconds of audio queue in the engine
+and the live page shows that saving is delayed. A segment that still fails after
+`live.archive.segment_retries` (5) re-queues, or that no longer fits the queue, becomes a hole in
+the recording: the page says part of it could not be saved, keeps the browser's own recording and
+offers it for download. Captions continue either way.
 
 The engine does **not** hold MinIO's root credential. It signs as its own user,
 `ot-engine-archive`, whose only policy (`ot-engine-live-archive`, the `ot_engine_archive_policy`
@@ -150,12 +158,11 @@ config in `docker-compose.yml`) is:
 
 | Grant | Why |
 |---|---|
-| `s3:PutObject` on `arn:aws:s3:::<media bucket>/live/*` | Covers `CreateMultipartUpload`, `UploadPart` and `CompleteMultipartUpload` ([S3 multipart permissions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html#mpuAndPermissions)) |
-| `s3:AbortMultipartUpload` on the same prefix | A revoked session's upload is discarded, never completed |
+| `s3:PutObject` on `arn:aws:s3:::<media bucket>/live-parts/*` | One object per audio segment |
 
-Nothing else: the engine cannot read, list or delete anything, nor write outside `live/`. The
+Nothing else: the engine cannot read, list, delete or run multipart uploads, nor write outside `live-parts/`. The
 one-shot `minio-init` service creates the user and policy on every start, before the engine
-(`mc admin policy create`, `mc admin user add`, `mc admin policy attach`, all idempotent). It is
+(`mc admin policy create`, `mc admin user add`, `mc admin policy attach`, all idempotent). It also keeps exactly one lifecycle rule on `live-parts/` (segments of a session that was never assembled expire after 14 days, noncurrent versions after 1; [`mc ilm rule add`](https://docs.min.io/enterprise/aistor-object-store/reference/cli/mc-ilm-rule/mc-ilm-rule-add/) has no rule id, so the script reads the rule list first and edits the rule it finds). It is
 the only container besides MinIO that sees the root credential, read from the same `.env` MinIO
 reads. On first start it generates the user's secret (32 random bytes) into the
 `engine_archive_credentials` volume as `access_key` and `secret_key` (mode 0600, owned by the
@@ -169,7 +176,7 @@ generated and set on the user.
 
 With `STORAGE_BACKEND=s3` the media bucket is not the bundled MinIO, so this wiring does not
 apply: point `OT_ENGINE__LIVE__ARCHIVE__ENDPOINT`, `__BUCKET`, `__ACCESS_KEY_FILE` and
-`__SECRET_KEY_FILE` at your bucket and an IAM identity with the same two grants, or the engine
+`__SECRET_KEY_FILE` at your bucket and an IAM identity with the same one grant (`s3:PutObject` on `live-parts/*`; with SSE-KMS also `kms:GenerateDataKey`) and a lifecycle rule on `live-parts/`, or the engine
 writes to the bundled MinIO, where the API does not look. Without an archive a session's
 transcript is kept, but no recording is stored and no batch pass follows ("ended without an
 archive" in the API log); the browser's backup can still be attached with

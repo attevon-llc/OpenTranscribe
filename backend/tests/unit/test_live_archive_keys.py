@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core.pipeline_constants import SAMPLE_RATE
 from app.services.live import archive_keys
 
 _GOLDEN = json.loads(
@@ -22,7 +23,7 @@ def test_golden_constants_match() -> None:
     assert _GOLDEN["parts_root"] == archive_keys.PARTS_ROOT
     assert _GOLDEN["archive_root"] == archive_keys.ARCHIVE_ROOT
     assert _GOLDEN["segment_extension"] == archive_keys.SEGMENT_EXTENSION
-    assert _GOLDEN["sample_rate"] == archive_keys.SAMPLE_RATE
+    assert _GOLDEN["sample_rate"] == SAMPLE_RATE
     assert _GOLDEN["digits"] == archive_keys.SEGMENT_DIGITS
 
 

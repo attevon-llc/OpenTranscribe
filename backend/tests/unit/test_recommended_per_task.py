@@ -23,9 +23,13 @@ def test_each_task_has_exactly_one_recommendation(task):
 
 @pytest.mark.parametrize("profile", catalog.PROFILES)
 @pytest.mark.parametrize("task", catalog.RECOMMENDED_TASKS)
-def test_each_task_keeps_its_pick_in_every_profile(profile, task):
+def test_every_profile_offers_each_served_pick(profile, task):
+    """A pick on a model the engine does not serve is offered nowhere; a served one everywhere."""
+    served = [
+        m.id for m in catalog.LOCAL_ASR_MODELS if m.engine_served and task in m.recommended_for
+    ]
     picks = [m.id for m in catalog.offered_models(profile) if task in m.recommended_for]
-    assert len(picks) == 1, (profile, task, picks)
+    assert picks == served, (profile, task, picks)
 
 
 @pytest.mark.parametrize("model_id", IDS)

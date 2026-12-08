@@ -106,11 +106,13 @@ def get_providers(
 @router.get("/local-models")
 def get_local_models(
     current_user: models.User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
 ) -> Any:
-    """Return locally downloaded Whisper models discovered from the cache directory."""
+    """Return the downloaded local models in the cache directory that this deployment offers."""
     from app.services.asr.model_discovery import discover_local_models
 
-    return {"models": discover_local_models()}
+    offered = {m.id for m in catalog_profile.offered_models(db)}
+    return {"models": [m for m in discover_local_models() if m["short_name"] in offered]}
 
 
 @router.get("/status")

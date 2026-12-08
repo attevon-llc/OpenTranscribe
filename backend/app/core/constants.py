@@ -642,6 +642,11 @@ ASR_USERS_OWN_KEYS_KEY = "asr.users_may_add_own_keys"
 #: (commercially usable models only). Absent means ``self_hosted``; the cloud edition is always
 #: ``hosted`` whatever is stored (``services/local_models/catalog_profile``).
 ASR_MODEL_CATALOG_PROFILE_KEY = "asr.model_catalog_profile"
+#: ``SystemSettings`` key: JSON record of the stored local-model choices the v0.7.0 upgrade
+#: (``v496_replace_unserved_local_models``) rewrote to the default model because the engine does
+#: not serve them, and whether an administrator has dismissed its notice
+#: (``services/local_models/model_replacement``).
+ASR_MODEL_REPLACEMENT_RECORD_KEY = "asr.unserved_model_replacement"
 
 # --- DOCX / PDF transcript export (issue #1278) ------------------------------------------
 # Safety bounds, not tuning: a document export that exceeds one of them is refused, so none of

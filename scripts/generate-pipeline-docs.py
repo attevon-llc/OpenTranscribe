@@ -288,13 +288,17 @@ def _matrix_rows(mode: str) -> list[list[str]]:
 
 
 def render_model_licences() -> str:
-    """The local model catalog as a licence table: what each model allows and recommends."""
+    """The offered local models as a licence table: what each model allows and recommends.
+
+    Only models a self-hosted deployment offers (those the engine serves) are rows; a catalog row
+    the engine does not serve can be neither downloaded nor chosen, so it has no licence to show.
+    """
     _prepare_environment()
     from app.core import local_asr_catalog as catalog
 
     hosted = {m.id for m in catalog.offered_models('hosted')}
     rows = []
-    for m in catalog.LOCAL_ASR_MODELS:
+    for m in catalog.offered_models('self_hosted'):
         languages = 'English' if m.language_support == 'english_only' else str(m.language_count)
         rows.append(
             [
@@ -318,7 +322,7 @@ def render_model_licences() -> str:
         'Word-time step',
         'Recommended for',
     ]
-    return HEADER.format(source='core/local_asr_catalog.LOCAL_ASR_MODELS') + _table(header, rows)
+    return HEADER.format(source='core/local_asr_catalog.offered_models') + _table(header, rows)
 
 
 def render_validity_matrix() -> str:

@@ -1,7 +1,8 @@
 """Which local ASR models this deployment may offer: the catalog profile (D4).
 
-Two profiles (``core/local_asr_catalog.offered_models``): ``self_hosted`` offers every compatible
-model, restricted ones included; ``hosted`` only commercially usable models with word times.
+Two profiles (``core/local_asr_catalog.offered_models``): ``self_hosted`` offers every model the
+engine serves, restricted ones included; ``hosted`` only the commercially usable ones with word
+times. A catalog row the engine does not serve is offered by neither.
 
 The profile is derived, never a second "edition" setting: the cloud edition
 (``DEPLOYMENT_EDITION=cloud``) is always ``hosted``, and a community deployment reads the
@@ -23,6 +24,7 @@ from app.core import local_asr_catalog as catalog
 from app.core.capabilities import edition
 from app.core.constants import ASR_MODEL_CATALOG_PROFILE_KEY
 from app.core.exceptions import AccessDeniedError
+from app.core.exceptions import InvalidInputError
 from app.services import system_settings_service
 
 if TYPE_CHECKING:
@@ -32,6 +34,10 @@ logger = logging.getLogger(__name__)
 
 NOT_OFFERED_CODE = "model_not_offered_in_profile"
 NOT_OFFERED_MESSAGE = "This model is not offered by this deployment's licence profile."
+NOT_SERVED_CODE = "local_model_not_served"
+NOT_SERVED_MESSAGE = (
+    "This model is not served by this server's transcription engine. Choose another model."
+)
 HOSTED = "hosted"
 _CLOUD_EDITION = "cloud"
 
@@ -69,7 +75,15 @@ def offered_models(db: Session | None = None) -> tuple[catalog.LocalAsrModel, ..
 def require_offered(
     entry: catalog.LocalAsrModel, db: Session | None = None
 ) -> catalog.LocalAsrModel:
-    """Return ``entry``, or raise a 403 ``model_not_offered_in_profile`` when the profile hides it."""
+    """Return ``entry`` when this deployment offers it, else raise.
+
+    Raises:
+        InvalidInputError: 400 ``local_model_not_served``, the engine does not serve the model, so
+            no profile offers it.
+        AccessDeniedError: 403 ``model_not_offered_in_profile``, the profile hides it.
+    """
     if entry.id not in {m.id for m in offered_models(db)}:
+        if not entry.engine_served:
+            raise InvalidInputError({"code": NOT_SERVED_CODE, "message": NOT_SERVED_MESSAGE})
         raise AccessDeniedError({"code": NOT_OFFERED_CODE, "message": NOT_OFFERED_MESSAGE})
     return entry

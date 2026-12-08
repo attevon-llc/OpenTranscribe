@@ -38421,7 +38421,7 @@
     },
     "/api/asr-settings/local-model/active": {
       "get": {
-        "description": "Return the active local Whisper model name and available downloaded models.",
+        "description": "Return the active local model, the downloaded models it may be, and any replacement.\n\nThe stored (or environment) name is read as the model the engine runs\n(``local_asr_catalog.served_model_id``): a model the engine does not serve reads as the\ndefault, and ``model_replacement`` names what was asked for so the panel can say so.",
         "operationId": "get_active_local_model_api_asr_settings_local_model_active_get",
         "responses": {
           "200": {
@@ -38441,6 +38441,26 @@
           }
         ],
         "summary": "Get Active Local Model",
+        "tags": [
+          "asr-settings"
+        ]
+      }
+    },
+    "/api/asr-settings/local-model/replacement-notice/dismiss": {
+      "post": {
+        "description": "Mark the upgrade's model replacement notice as seen (admin only).",
+        "operationId": "dismiss_local_model_replacement_notice_api_asr_settings_local_model_replacement_notice_dismiss_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Dismiss Local Model Replacement Notice",
         "tags": [
           "asr-settings"
         ]
@@ -38495,7 +38515,7 @@
     },
     "/api/asr-settings/local-models": {
       "get": {
-        "description": "Return locally downloaded Whisper models discovered from the cache directory.",
+        "description": "Return the downloaded local models in the cache directory that this deployment offers.",
         "operationId": "get_local_models_api_asr_settings_local_models_get",
         "responses": {
           "200": {

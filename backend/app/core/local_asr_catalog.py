@@ -568,9 +568,12 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
 def offered_models(profile: str) -> tuple[LocalAsrModel, ...]:
     """The models a deployment profile may list, download, select and run.
 
-    ``self_hosted`` offers every compatible model, restricted ones included (the operator
-    downloads those themselves and sees the licence). ``hosted`` offers only commercially usable
-    models that return word times.
+    Only models the engine serves (``engine_served``) are offered: the engine is the only local
+    runtime, so a row it does not serve could be downloaded and chosen but never run. The other
+    rows stay in the catalog for the engine descriptors and for reading what older installs
+    stored (:func:`served_model_id`). ``self_hosted`` then offers every served model, restricted
+    ones included (the operator downloads those themselves and sees the licence). ``hosted``
+    offers only commercially usable models that return word times.
 
     Raises:
         ValueError: ``profile`` is not one of :data:`PROFILES`; an unknown name is never read as
@@ -578,12 +581,16 @@ def offered_models(profile: str) -> tuple[LocalAsrModel, ...]:
     """
     if profile not in PROFILES:
         raise ValueError(f"unknown catalog profile {profile!r}; expected one of {PROFILES}")
+    served = tuple(m for m in LOCAL_ASR_MODELS if m.engine_served)
     if profile == "self_hosted":
-        return LOCAL_ASR_MODELS
-    return tuple(m for m in LOCAL_ASR_MODELS if m.commercial_use and m.timestamp_grid_ms > 0)
+        return served
+    return tuple(m for m in served if m.commercial_use and m.timestamp_grid_ms > 0)
 
 
 LOCAL_ASR_MODEL_IDS: frozenset[str] = frozenset(m.id for m in LOCAL_ASR_MODELS)
+
+#: The model a fresh deployment uses, and what a stored name the engine does not serve runs as.
+DEFAULT_MODEL_ID: str = next(m.id for m in LOCAL_ASR_MODELS if m.is_default)
 
 _BY_ID: dict[str, LocalAsrModel] = {m.id: m for m in LOCAL_ASR_MODELS}
 
@@ -619,6 +626,25 @@ def find(name: str) -> LocalAsrModel | None:
     if canonical is not None:
         return _BY_ID[canonical]
     return next((m for m in LOCAL_ASR_MODELS if m.engine_id == name), None)
+
+
+def served_model_id(name: str) -> str:
+    """The catalog id a stored model name runs as: itself when the engine serves it, else the default.
+
+    For a value saved before the engine became the only runtime (an admin default, a per-file
+    request replayed by a retry, an env value): a name the engine does not serve, or that is not
+    in the catalog at all, would otherwise be sent to the engine, which reruns it on its own
+    model or, for a per-file choice, refuses the job. Reading it as :data:`DEFAULT_MODEL_ID`
+    makes what the UI shows and what the engine is asked for the same model.
+
+    Args:
+        name: A catalog id, alias or engine id.
+
+    Returns:
+        The served catalog id ``name`` designates, else :data:`DEFAULT_MODEL_ID`.
+    """
+    entry = find(name)
+    return entry.id if entry is not None and entry.engine_served else DEFAULT_MODEL_ID
 
 
 def provider_model_dicts() -> list[dict]:

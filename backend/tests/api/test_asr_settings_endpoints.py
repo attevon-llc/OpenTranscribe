@@ -116,7 +116,7 @@ def test_the_key_reveal_route_is_removed_for_every_kind_of_config(client, user_t
     cloud = _create_cloud_config(client, user_token_headers, name="NoReveal").json()
     local = client.post(
         _BASE,
-        json={"name": "Local NoKey", "provider": "local", "model_name": "tiny"},
+        json={"name": "Local NoKey", "provider": "local", "model_name": "large-v3-turbo"},
         headers=user_token_headers,
     ).json()
     for ident in (cloud["uuid"], local["uuid"], "not-a-uuid"):

@@ -1,7 +1,13 @@
-"""The hosted profile offers only commercially usable models with word times (D4)."""
+"""The hosted profile offers only commercially usable models with word times (D4).
+
+Every model the engine serves today is commercially usable, so the hosted filter is exercised on
+CrisperWhisper made engine-served for the test (``crisper_served``): a served model the hosted
+profile must still hide.
+"""
 
 from __future__ import annotations
 
+import dataclasses
 from types import SimpleNamespace
 from typing import Any
 from typing import cast
@@ -24,14 +30,35 @@ NO_DB = cast(Any, None)
 NO_USER = cast(Any, None)
 
 
-def test_self_hosted_offers_every_model():
-    assert {m.id for m in catalog.offered_models("self_hosted")} == catalog.LOCAL_ASR_MODEL_IDS
+@pytest.fixture
+def crisper_served(monkeypatch):
+    """CrisperWhisper as if the engine served it: a served model that is not commercial."""
+    models = tuple(
+        dataclasses.replace(m, engine_served=True) if m.id == CRISPER else m
+        for m in catalog.LOCAL_ASR_MODELS
+    )
+    monkeypatch.setattr(catalog, "LOCAL_ASR_MODELS", models)
+    monkeypatch.setattr(catalog, "_BY_ID", {m.id: m for m in models})
 
 
+def _served_ids() -> set[str]:
+    return {m.id for m in catalog.LOCAL_ASR_MODELS if m.engine_served}
+
+
+def test_self_hosted_offers_every_served_model():
+    assert {m.id for m in catalog.offered_models("self_hosted")} == _served_ids()
+
+
+@pytest.mark.usefixtures("crisper_served")
+def test_self_hosted_offers_a_served_restricted_model():
+    assert CRISPER in {m.id for m in catalog.offered_models("self_hosted")}
+
+
+@pytest.mark.usefixtures("crisper_served")
 def test_hosted_does_not_offer_crisperwhisper():
     offered = {m.id for m in catalog.offered_models("hosted")}
     assert CRISPER not in offered
-    assert offered == catalog.LOCAL_ASR_MODEL_IDS - {CRISPER}
+    assert offered == _served_ids() - {CRISPER}
 
 
 def test_hosted_offers_only_models_with_word_times():
@@ -66,15 +93,15 @@ def library_env(monkeypatch):
     monkeypatch.setattr(local_models, "refuse_on_lite", lambda _code: None)
 
 
-@pytest.mark.usefixtures("library_env", "hosted")
+@pytest.mark.usefixtures("library_env", "hosted", "crisper_served")
 def test_the_model_library_does_not_list_crisperwhisper_when_hosted():
     response = local_models.list_local_models(db=NO_DB, current_user=NO_USER)
     assert response.profile == "hosted"
     assert CRISPER not in {m.id for m in response.models}
-    assert "large-v3" in {m.id for m in response.models}
+    assert "large-v3-turbo" in {m.id for m in response.models}
 
 
-@pytest.mark.usefixtures("library_env", "self_hosted")
+@pytest.mark.usefixtures("library_env", "self_hosted", "crisper_served")
 def test_the_model_library_lists_crisperwhisper_as_restricted_when_self_hosted():
     response = local_models.list_local_models(db=NO_DB, current_user=NO_USER)
     crisper = next(m for m in response.models if m.id == CRISPER)
@@ -84,6 +111,7 @@ def test_the_model_library_lists_crisperwhisper_as_restricted_when_self_hosted()
     assert crisper.recommended_for == []
 
 
+@pytest.mark.usefixtures("crisper_served")
 def test_the_provider_catalog_hides_crisperwhisper_when_hosted(monkeypatch, hosted):
     monkeypatch.setattr(
         asr_provider_policy,
@@ -96,9 +124,10 @@ def test_the_provider_catalog_hides_crisperwhisper_when_hosted(monkeypatch, host
     local = next(p for p in body["providers"] if p["id"] == "local")
     ids = {m["id"] for m in local["models"]}
     assert CRISPER not in ids
-    assert "large-v3" in ids
+    assert "large-v3-turbo" in ids
 
 
+@pytest.mark.usefixtures("crisper_served")
 def test_a_hosted_per_file_choice_of_crisperwhisper_is_a_403(monkeypatch, hosted):
     monkeypatch.setattr("app.utils.lite_mode.refuse_on_lite", lambda _code: None)
     with pytest.raises(AccessDeniedError) as err:
@@ -109,6 +138,7 @@ def test_a_hosted_per_file_choice_of_crisperwhisper_is_a_403(monkeypatch, hosted
     assert detail["code"] == "model_not_offered_in_profile"
 
 
+@pytest.mark.usefixtures("crisper_served")
 def test_the_alias_of_crisperwhisper_is_refused_too(monkeypatch, hosted):
     monkeypatch.setattr("app.utils.lite_mode.refuse_on_lite", lambda _code: None)
     with pytest.raises(AccessDeniedError):

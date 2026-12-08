@@ -37,9 +37,7 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
 - `local_provider.py` — a **stub**: `transcribe()` raises `NotImplementedError`. Local transcription
   runs through `app/transcription/`; this class exists for `validate_connection()` and so
   `provider_name == "local"` can be the routing signal.
-- `model_discovery.py` — `resolve_loadable_model_name()` remaps `nyrahealth/CrisperWhisper` (PyTorch
-  `model.safetensors`) → `nyrahealth/faster_CrisperWhisper` (CT2); CTranslate2 cannot load the former.
-  `discover_local_models()` only surfaces repos present in its short-name map **and complete**
+- `model_discovery.py` — `discover_local_models()` only surfaces repos present in its short-name map **and complete**
   (`services/local_models/cache.is_complete`: `refs/main` -> snapshot with `config.json` and
   `model.bin`, no `*.incomplete` blob). The short-name map is not an allow-list.
 - `core/local_asr_catalog.py` (#1246, #366) is the ONE list of local ASR models, both families:
@@ -55,12 +53,21 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   `/local-model/set` accepts only a catalog **Whisper** id (or an alias such as `crisperwhisper`)
   whose repo is complete in the hub cache: 400 `unknown_local_model` / 400 `local_model_not_pinnable`
   (Parakeet is served by the engine, not the Python worker) / 409 `local_model_not_downloaded`.
-  A model already configured outside the catalog keeps loading; it just cannot be newly selected.
+  A stored or env model name is read through `local_asr_catalog.served_model_id` (default model,
+  per-file replay in `requested_options`, the engine job in `engine_task._job_inputs`, the
+  `/local-model/active` card): an alias becomes its catalog id, and anything the engine does not
+  serve (or not in the catalog) reads as `DEFAULT_MODEL_ID` (`large-v3-turbo`). `v496` rewrote the
+  stored copies once and keeps its record in `system_settings` `asr.unserved_model_replacement`,
+  which drives the model card's one-time notice (`services/local_models/model_replacement.py`).
 - **Licence, recommendation and profile (L2-L).** Each entry also carries `commercial_use`,
   `licence_id`/`licence_url` and `recommended_for` (tasks `speed`, `multilingual`, `translation`,
   `light_gpu`, `cpu`; exactly one pick per task, never a restricted model: the dataclass refuses
-  both at construction). `offered_models(profile)` is the one filter: `self_hosted` offers
-  everything, `hosted` only commercially usable models with word times. The profile is
+  both at construction). `offered_models(profile)` is the one filter: only `engine_served` rows are
+  offered at all (the other Whisper rows stay for the descriptors and for reading old stored
+  values), then `self_hosted` offers every served row, `hosted` only commercially usable ones with
+  word times. `require_offered` answers 400 `local_model_not_served` for an unserved row and 403
+  `model_not_offered_in_profile` for a served one the profile hides; local ASR configurations go
+  through `model_choice.require_offered_local_model`. The profile is
   `services/local_models/catalog_profile.py` (cloud edition = hosted; else `asr.model_catalog_profile`,
   default `self_hosted`, an unreadable value fails closed to hosted). Every surface that lists,
   downloads, selects or runs a model calls `offered_models`/`require_offered` (403

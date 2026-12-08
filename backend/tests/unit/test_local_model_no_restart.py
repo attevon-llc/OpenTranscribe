@@ -8,14 +8,18 @@ from fastapi.routing import APIRoute
 from app.api.endpoints import asr_local_model
 
 
-def test_local_model_routes_are_active_and_set_only() -> None:
+def test_local_model_routes_are_active_set_and_the_notice_only() -> None:
     """A restart route would promise a worker restart that nothing performs any more."""
     routes = asr_local_model.router.routes
     paths = {route.path for route in routes if isinstance(route, APIRoute)}
 
     assert len(paths) == len(routes)
 
-    assert paths == {"/local-model/active", "/local-model/set"}
+    assert paths == {
+        "/local-model/active",
+        "/local-model/set",
+        "/local-model/replacement-notice/dismiss",
+    }
 
 
 def test_active_local_model_reports_no_worker_state() -> None:

@@ -33,6 +33,7 @@ from app.services.asr.catalog import ASR_PROVIDER_CATALOG
 from app.services.local_models import cache as local_model_cache
 from app.services.local_models import catalog_profile
 from app.services.local_models import licence_acceptance
+from app.services.local_models import model_replacement
 from app.services.system_setting_queries import find_system_setting
 from app.utils.client_ip import known_client_ip
 from app.utils.lite_mode import refuse_on_lite
@@ -46,13 +47,19 @@ def get_active_local_model(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """Return the active local Whisper model name and available downloaded models."""
+    """Return the active local model, the downloaded models it may be, and any replacement.
+
+    The stored (or environment) name is read as the model the engine runs
+    (``local_asr_catalog.served_model_id``): a model the engine does not serve reads as the
+    default, and ``model_replacement`` names what was asked for so the panel can say so.
+    """
     from app.services.asr.model_discovery import discover_local_models
 
     setting = find_system_setting(db, "asr.local_model")
-    active_model = setting.value if setting and setting.value else settings.WHISPER_MODEL
+    configured = str(setting.value) if setting and setting.value else settings.WHISPER_MODEL
+    active_model = local_asr_catalog.served_model_id(configured)
+    offered = {m.id for m in catalog_profile.offered_models(db)}
 
-    # Look up catalog info for the active model
     local_models = ASR_PROVIDER_CATALOG.get("local", {}).get("models", [])
     model_info: dict[str, Any] = {}
     for m in local_models:
@@ -69,39 +76,26 @@ def get_active_local_model(
                 "is_default": bool(m.get("is_default", False)),
             }
             break
-    # English-only ".en" variants (tiny.en, base.en, …) are not in the catalog but are
-    # English-only. Resolve them before the substring loop so they are not mis-matched to
-    # the multilingual base entry (e.g. "tiny.en" -> "tiny").
-    if not model_info and active_model.endswith(".en"):
-        model_info = {
-            "display_name": active_model,
-            "description": "English-only Whisper model",
-            "supports_translation": False,
-            "supports_diarization": True,
-            "language_support": "english_only",
-        }
-    # Substring match for models like "large-v3-turbo" in custom repo names
-    if not model_info:
-        sorted_models = sorted(local_models, key=lambda x: len(x["id"]), reverse=True)
-        for m in sorted_models:
-            if m["id"] in active_model:
-                model_info = {
-                    "display_name": m.get("display_name", active_model),
-                    "description": m.get("description", ""),
-                    "supports_translation": m.get("supports_translation", True),
-                    "supports_diarization": m.get("supports_diarization", True),
-                    "language_support": m.get("language_support", "multilingual"),
-                    "vram_hint_gb": m.get("vram_hint_gb"),
-                    "is_default": bool(m.get("is_default", False)),
-                }
-                break
 
     return {
         "active_model": active_model,
         "source": "database" if (setting and setting.value) else "environment",
-        "available_models": discover_local_models(),
+        "available_models": [m for m in discover_local_models() if m["short_name"] in offered],
         "model_info": model_info,
+        "model_replacement": model_replacement.replacement_notice(db, configured),
     }
+
+
+@router.post("/local-model/replacement-notice/dismiss", status_code=204)
+@limiter.limit(get_api_rate_limit(), key_func=user_or_ip_key)
+def dismiss_local_model_replacement_notice(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_active_superuser),
+) -> None:
+    """Mark the upgrade's model replacement notice as seen (admin only)."""
+    model_replacement.dismiss_notice(db)
 
 
 class _SetLocalModelRequest(BaseModel):
@@ -178,6 +172,9 @@ def set_active_local_model(
         )
         db.add(setting)
     db.commit()
+
+    # Picking a model answers the upgrade's replacement notice.
+    model_replacement.dismiss_notice(db)
 
     logger.info("Admin %s set local ASR model to '%s'", current_user.email, model_name)
     audit_logger.log(

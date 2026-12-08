@@ -1,0 +1,246 @@
+From 2607c4d96c99fa6c7d183872605d6f521c415442 Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Tue, 8 Dec 2026 18:04:14 -0500
+Subject: [PATCH] Let a runtime's stream run at the device's greatest priority
+
+Gpu::open creates its stream with no priority, so a latency-bound consumer sharing the
+device's primary context with batch work waits for the batch grids already queued. Add
+StreamPriority with Gpu::open_with_priority and Runtime::open_with_priority, which create
+the stream with cuStreamCreateWithPriority at the greatest value of the context's range;
+Gpu::open and Runtime::open keep creating it as before.
+---
+ CHANGELOG.md                  |  5 +++
+ crates/cudakit/src/gpu.rs     | 69 ++++++++++++++++++++++++++++++++++-
+ crates/cudakit/src/lib.rs     |  2 +-
+ crates/cudakit/src/runtime.rs | 13 ++++++-
+ crates/cudakit/tests/gpu.rs   | 32 +++++++++++++++-
+ 5 files changed, 116 insertions(+), 5 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 3c43936..c586496 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -12,6 +12,11 @@ Added:
+   (a `Linear`'s "TN" layout; `n`, `k` and row strides multiples of 4; no epilogue) and
+   passes `alpha` and `beta` as the INT32 scalars that scale type takes, 0 or 1.
+   `MatmulElement` covers `i8` and `i32`
++- `StreamPriority`, `Gpu::open_with_priority` and `Runtime::open_with_priority`: a
++  runtime whose stream runs at the device's greatest priority, so latency-bound work is
++  not queued behind the grids other runtimes in the process have launched.
++  `Gpu::stream_priority_range` reports the device's range. `Gpu::open` and
++  `Runtime::open` are unchanged
+ 
+ ## 0.3.0
+ 
+diff --git a/crates/cudakit/src/gpu.rs b/crates/cudakit/src/gpu.rs
+index bf8d6dd..7cdb0ae 100644
+--- a/crates/cudakit/src/gpu.rs
++++ b/crates/cudakit/src/gpu.rs
+@@ -33,6 +33,33 @@ pub struct Gpu {
+     profile: &'static Profile,
+ }
+ 
++/// The scheduling priority of the stream a [`Gpu`] runs its work on
++///
++/// The GPU's block scheduler starts pending blocks of a higher-priority stream before those
++/// of lower-priority streams in the same context, so latency-bound work on one runtime is
++/// not queued behind the large grids another runtime has launched. A CUDA graph launched
++/// into the stream runs at the stream's priority
++#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
++pub enum StreamPriority {
++    /// The priority `cuStreamCreate` gives
++    #[default]
++    Default,
++    /// The greatest priority the device offers
++    Greatest,
++}
++
++impl StreamPriority {
++    /// The value `cuStreamCreateWithPriority` takes for this priority, given the context's
++    /// `(least, greatest)` range as `cuCtxGetStreamPriorityRange` reports it; `None` for
++    /// [`Self::Default`], which creates the stream without one
++    pub fn value(self, (_least, greatest): (i32, i32)) -> Option<i32> {
++        match self {
++            Self::Default => None,
++            Self::Greatest => Some(greatest),
++        }
++    }
++}
++
+ impl Gpu {
+     /// Opens device `ordinal` and creates a stream without loading optional libraries
+     ///
+@@ -46,6 +73,16 @@ impl Gpu {
+         ordinal: usize,
+         profile: &'static Profile,
+         requested: Option<PtxTier>,
++    ) -> Result<Self, Error> {
++        Self::open_with_priority(ordinal, profile, requested, StreamPriority::Default)
++    }
++
++    /// [`Gpu::open`] with its stream at `priority`
++    pub fn open_with_priority(
++        ordinal: usize,
++        profile: &'static Profile,
++        requested: Option<PtxTier>,
++        priority: StreamPriority,
+     ) -> Result<Self, Error> {
+         ensure_driver()?;
+ 
+@@ -81,7 +118,10 @@ impl Gpu {
+ 
+         // a dedicated stream rather than the legacy default stream, so workers on
+         // separate runtimes do not serialize against each other
+-        let stream = context.new_stream()?;
++        let stream = match priority.value(stream_priority_range(&context)?) {
++            Some(value) => context.new_stream_with_priority(value)?,
++            None => context.new_stream()?,
++        };
+         debug!(
+             device_name = device.name(),
+             sm_count = device.multiprocessors(),
+@@ -131,6 +171,12 @@ impl Gpu {
+         &self.stream
+     }
+ 
++    /// The `(least, greatest)` stream priorities of the device, as
++    /// `cuCtxGetStreamPriorityRange` reports them; numerically smaller is higher
++    pub fn stream_priority_range(&self) -> Result<(i32, i32), Error> {
++        stream_priority_range(&self.context)
++    }
++
+     /// Loads and checks `library` and creates its handle on this stream
+     ///
+     /// Call it while building a plan, never during forward or graph capture. Fails with
+@@ -388,6 +434,12 @@ fn ensure_driver() -> Result<(), Error> {
+     Ok(())
+ }
+ 
++/// The context's `(least, greatest)` stream priorities; the query reads the current context
++fn stream_priority_range(context: &Arc<CudaContext>) -> Result<(i32, i32), Error> {
++    context.bind_to_thread()?;
++    Ok(cudarc::driver::result::stream::get_priority_range()?)
++}
++
+ fn device_count() -> Result<usize, Error> {
+     match CudaContext::device_count() {
+         Ok(count) => Ok(usize::try_from(count).unwrap_or(0)),
+@@ -396,3 +448,18 @@ fn device_count() -> Result<usize, Error> {
+         Err(error) => Err(error.into()),
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::StreamPriority;
++
++    #[test]
++    fn the_greatest_priority_is_the_numerically_smallest_end_of_the_range() {
++        // cuCtxGetStreamPriorityRange's order: (least, greatest), greatest the smaller number
++        assert_eq!(StreamPriority::Greatest.value((0, -5)), Some(-5));
++        // a device without priorities reports (0, 0), and the stream gets 0
++        assert_eq!(StreamPriority::Greatest.value((0, 0)), Some(0));
++        assert_eq!(StreamPriority::Default.value((0, -5)), None);
++        assert_eq!(StreamPriority::default(), StreamPriority::Default);
++    }
++}
+diff --git a/crates/cudakit/src/lib.rs b/crates/cudakit/src/lib.rs
+index 8e191f7..002b170 100644
+--- a/crates/cudakit/src/lib.rs
++++ b/crates/cudakit/src/lib.rs
+@@ -61,7 +61,7 @@ pub use device::DeviceAttributes;
+ pub use device::DeviceAttributesBuilder;
+ pub use error::{Error, Library, check_len, element_count, to_c_int};
+ pub use gemm::{Math, Sgemm, SgemmBatched};
+-pub use gpu::Gpu;
++pub use gpu::{Gpu, StreamPriority};
+ pub use graph::Graph;
+ #[cfg(feature = "libraries")]
+ pub use libraries::{BlasGuard, LibraryVersions, MATMUL_WORKSPACE_BYTES};
+diff --git a/crates/cudakit/src/runtime.rs b/crates/cudakit/src/runtime.rs
+index 49782f0..1710dcb 100644
+--- a/crates/cudakit/src/runtime.rs
++++ b/crates/cudakit/src/runtime.rs
+@@ -9,7 +9,7 @@ use tracing::debug;
+ use crate::artifact::{
+     ArtifactHash, ArtifactLoadError, KernelArea, LoadedArtifact, ModuleRequest, load_artifact,
+ };
+-use crate::{Error, Gpu, PtxTier};
++use crate::{Error, Gpu, PtxTier, StreamPriority};
+ 
+ /// How to open a [`Runtime`]; consumers fill it from their own environment variables
+ #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+@@ -36,10 +36,19 @@ pub struct Runtime<K: KernelArea> {
+ impl<K: KernelArea> Runtime<K> {
+     /// Opens device `ordinal` with `K`'s profile; see [`Gpu::open`]
+     pub fn open(ordinal: usize, options: Options) -> Result<Self, Error> {
++        Self::open_with_priority(ordinal, options, StreamPriority::Default)
++    }
++
++    /// [`Self::open`] with the runtime's stream at `priority`; see [`Gpu::open_with_priority`]
++    pub fn open_with_priority(
++        ordinal: usize,
++        options: Options,
++        priority: StreamPriority,
++    ) -> Result<Self, Error> {
+         Ok(Self {
+             modules: Mutex::new(HashMap::new()),
+             force_ptx_jit: options.force_ptx_jit,
+-            gpu: Gpu::open(ordinal, K::PROFILE, options.tier)?,
++            gpu: Gpu::open_with_priority(ordinal, K::PROFILE, options.tier, priority)?,
+         })
+     }
+ 
+diff --git a/crates/cudakit/tests/gpu.rs b/crates/cudakit/tests/gpu.rs
+index 8594b72..5cc3fc1 100644
+--- a/crates/cudakit/tests/gpu.rs
++++ b/crates/cudakit/tests/gpu.rs
+@@ -10,7 +10,7 @@ use cudakit::dnn::{ConvPlanner, Residual};
+ use cudakit::{
+     AreaPtx, Conv2d, Error, ExtraSymbols, Gpu, KernelArea, Library, LibraryPolicy, LoadedArtifact,
+     Math, Matmul, ModuleRequest, Operands, Options, Profile, PtxTier, Runtime, Scale, Sgemm,
+-    SgemmBatched, TierSet,
++    SgemmBatched, StreamPriority, TierSet,
+ };
+ 
+ const BASE: Profile = Profile {
+@@ -74,6 +74,36 @@ fn runtime() -> Option<Runtime<Area>> {
+     opened(|| Runtime::open(0, Options::default()))
+ }
+ 
++/// The priority the driver gives `gpu`'s stream
++fn priority_of(gpu: &Gpu) -> i32 {
++    let mut priority = 0;
++    // SAFETY: the stream is alive while `gpu` is, and the pointer is to a local
++    unsafe {
++        cudakit::cudarc::driver::sys::cuStreamGetPriority(gpu.stream().cu_stream(), &mut priority)
++    }
++    .result()
++    .expect("cuStreamGetPriority");
++    priority
++}
++
++#[test]
++fn a_greatest_priority_runtime_runs_on_the_greatest_priority_stream() {
++    let Some(greatest) = opened(|| {
++        Runtime::<Area>::open_with_priority(0, Options::default(), StreamPriority::Greatest)
++    }) else {
++        return;
++    };
++    let normal = runtime().expect("the GPU opened above");
++    let (least, top) = greatest.stream_priority_range().unwrap();
++    assert_eq!(priority_of(&greatest), top);
++    assert_eq!(normal.stream_priority_range().unwrap(), (least, top));
++    // the default stream is created without a priority, which the driver reads as the least
++    assert_eq!(priority_of(&normal), least);
++    if least != top {
++        assert_ne!(priority_of(&greatest), priority_of(&normal));
++    }
++}
++
+ /// Row-major `op(a) · op(b)` on the host
+ fn reference(spec: Sgemm, a: &[f32], b: &[f32]) -> Vec<f32> {
+     let (m, n, k) = (spec.m, spec.n, spec.k);
+-- 
+2.43.0
+

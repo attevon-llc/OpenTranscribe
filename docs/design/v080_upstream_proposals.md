@@ -29,6 +29,7 @@
 | U12 | figment (not avencera) | `escape()` slices a quoted string at a character index | patch ready (local branch), **held** | none: found by our property test | yes: our loader rejects the trigger |
 | U15 | scriptrs | Parakeet TDT-CTC 110M deployment, and encoders with `use_bias` | patch ready, **held** | the model's own config | yes: the 110M is optional |
 | U17 | scriptrs | NeMo references and a GPU parity test for the 110M encoder | patch ready, **held** | the GPU parity run | yes: the 110M is optional |
+| U21 | cudakit, scriptrs | the streaming engine on a greatest-priority stream | patch ready, **held** | M-4 live capacity (RTX 3080 Ti) | no: one streaming session misses its chunk bound beside batch work |
 
 ---
 
@@ -623,6 +624,48 @@ Held until our end-to-end build passes, like every PR text here.
   next window waits for, so the caller who knows when an interactive session is open sets it.
 - **v0.8.0 without it.** A live caption window waits for a six-window encoder batch while a batch
   queue runs (p95 1.8 s on an RTX 3080 Ti).
+
+## U21: cudakit and scriptrs, the streaming engine on a greatest-priority stream
+
+Held until our end-to-end build passes, like every PR text here. This is the stream-priority part
+of U2b, cut down to what the streaming model needs; U2b's runtime injection stays a design issue.
+
+- **Problem.** `cudakit::Gpu::open` creates its stream with no priority (`src/gpu.rs:84`), and
+  scriptrs' `StreamEngine::load` opens its runtime that way (`src/cuda/streaming.rs:146`). A
+  streaming chunk is a run of small dependent kernels and a few host waits
+  (`CudaDecoder::run_with`, `output`); beside batch work in the same process (speaker
+  diarization, offline transcription), each of them waits behind the grids that work has queued.
+  U18 and U20 do not reach it: the streaming model has no scheduler queue, it has its own runtime
+  and thread, so the only place its work and the batch work meet is the device. Measured on an RTX
+  3080 Ti (OpenTranscribe, `ot-engine-bench live-capacity`, one Nemotron EN stream at lookahead 6,
+  FP16, four batch jobs with diarization beside it): `process` took 400 ms at p95 for a 560 ms
+  chunk (Nemotron 3.5: 429 ms); the same engine alone runs a whole meeting at about 67 times real
+  time on an RTX A6000, under 10 ms a chunk.
+- **Change.** cudakit: `StreamPriority { Default, Greatest }`, `Gpu::open_with_priority` and
+  `Runtime::open_with_priority`, which create the stream with `cuStreamCreateWithPriority` at the
+  greatest value `cuCtxGetStreamPriorityRange` reports (cudarc's `new_stream_with_priority`);
+  `Gpu::stream_priority_range`. `open` is unchanged, and `Options` keeps its fields, so callers
+  that build it by struct literal (speakrs) still compile. scriptrs: the streaming engine opens its
+  runtime at `StreamPriority::Greatest`. Its captured graphs launch into that stream and run at
+  its priority (CUDA Runtime API, `cudaGraphInstantiateFlagUseNodePriority`: without the flag a
+  graph runs at the priority of the stream it is launched into).
+- **Why a stream priority.** CUDA's documented mechanism for this: "work in a higher priority
+  stream may preempt work already executing in a low priority stream" (CUDA Runtime API,
+  `cudaStreamCreateWithPriority`); the block scheduler starts pending blocks of the higher-priority
+  stream first. U18's reasoning against priorities (one model thread, a second stream would need
+  a second copy of the weights) does not apply: the streaming model already has its own runtime.
+- **Evidence.** Host: `gpu::tests::the_greatest_priority_is_the_numerically_smallest_end_of_the_range`
+  (cudakit). GPU: cudakit `a_greatest_priority_runtime_runs_on_the_greatest_priority_stream`
+  (`CUDAKIT_REQUIRE_GPU=1`) and scriptrs `gpu_streaming_runs_on_the_greatest_priority_stream`
+  read the driver's priority of the stream back (`cuStreamGetPriority`). The latency itself is
+  only measured on the card: `live.streaming.chunk_ms` p95 of the capacity run above, against
+  its 150 ms bound. Checked on the patched trees, no GPU: `cargo fmt`, `cargo clippy
+  --all-targets --all-features -D warnings`, `cargo doc` with `-D warnings`, `cargo test`
+  (cudakit all features; scriptrs `--lib --all-features`, 150 passed).
+- **Upstream may prefer** a `priority` field on `StreamingConfig` (default greatest) so a caller
+  can opt out, or `Options::stream_priority` in a release that may break struct literals.
+- **v0.8.0 without it.** One live streaming session misses its chunk bound (p95 400 ms against
+  150 ms) whenever batch work runs on the card, so the streaming capacity of a shared card is 0.
 
 ---
 

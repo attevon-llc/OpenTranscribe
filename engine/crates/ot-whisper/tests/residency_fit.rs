@@ -1,0 +1,133 @@
+//! The decode lane a resident Whisper model is loaded with when the card has less room than the
+//! slot's lane needs (`ot_whisper::residency::fit_lane`).
+//!
+//! The figures are the refusals measured on an RTX 3080 Ti 12 GB (profile `rtx3080ti-12g`,
+//! 2026-12-08): `need_bytes 9304453120` (large-v3) and `9918331996` (large-v2) for the slot's
+//! lane of eight groups of five, against `budget_bytes 10976493568` with `leased 4108320768`
+//! pinned and nothing evictable. Dimensions and alignment-head counts are the exported
+//! manifests' (`models export-whisper`).
+
+use ot_whisper::cuda::DeviceError;
+use ot_whisper::lane::state::LaneShape;
+use ot_whisper::manifest::Dims;
+use ot_whisper::mel::device::HOST_FEATURES_BATCH;
+use ot_whisper::residency::{fit_lane, resident_bytes};
+
+/// What the pinned models left of the 3080 Ti's budget when the large models were refused.
+const ROOM_3080TI: u64 = 10_976_493_568 - 4_108_320_768;
+
+/// A Whisper of `layers` encoder and decoder layers, width `d_model`, `mels` mel bins.
+fn whisper(d_model: usize, (encoder, decoder): (usize, usize), mels: usize) -> Dims {
+    Dims {
+        num_mel_bins: mels,
+        vocab_size: if mels == 128 { 51_866 } else { 51_865 },
+        d_model,
+        encoder_layers: encoder,
+        encoder_attention_heads: d_model / 64,
+        encoder_ffn_dim: 4 * d_model,
+        decoder_layers: decoder,
+        decoder_attention_heads: d_model / 64,
+        decoder_ffn_dim: 4 * d_model,
+        max_source_positions: 1500,
+        max_target_positions: 448,
+    }
+}
+
+/// (dims, alignment heads) of each model.
+fn large_v3() -> (Dims, usize) {
+    (whisper(1280, (32, 32), 128), 10)
+}
+fn large_v2() -> (Dims, usize) {
+    (whisper(1280, (32, 32), 80), 23)
+}
+fn large_v1() -> (Dims, usize) {
+    (whisper(1280, (32, 32), 80), 9)
+}
+fn medium() -> (Dims, usize) {
+    (whisper(1024, (24, 24), 80), 6)
+}
+fn turbo() -> (Dims, usize) {
+    (whisper(1280, (32, 4), 128), 6)
+}
+
+/// The slot's lanes (`native.lane`: eight groups of five, aligning) and the detection lane, as
+/// `native::device::shapes` builds them.
+fn lanes((dims, heads): &(Dims, usize)) -> (LaneShape, LaneShape) {
+    (
+        LaneShape::of_model(dims, 8, 5).aligning(*heads),
+        LaneShape::of_model(dims, 1, 1),
+    )
+}
+
+/// The on-demand model's resident bytes at `groups` (host features: no device front end).
+fn resident(model: &(Dims, usize), groups: usize) -> Result<u64, DeviceError> {
+    let (decode, detect) = lanes(model);
+    let decode = ot_whisper::residency::with_groups(&decode, groups);
+    resident_bytes(&model.0, (&decode, &detect), false, HOST_FEATURES_BATCH)
+}
+
+fn fit(model: &(Dims, usize), room: u64) -> Result<Option<(LaneShape, u64)>, DeviceError> {
+    let (decode, detect) = lanes(model);
+    fit_lane(
+        &model.0,
+        (&decode, &detect),
+        false,
+        HOST_FEATURES_BATCH,
+        room,
+    )
+}
+
+/// The groups `model` is loaded with in `room`, held to the rule: its lease fits, and one more
+/// group would not.
+fn fitted_groups(model: &(Dims, usize), room: u64) -> Result<usize, DeviceError> {
+    let (shape, bytes) = fit(model, room)?
+        .ok_or_else(|| DeviceError::Shape(format!("no lane fits in {room} bytes")))?;
+    assert_eq!(
+        bytes,
+        resident(model, shape.groups)?,
+        "the lease is the lane's own"
+    );
+    assert!(bytes <= room, "{bytes} bytes leased in {room}");
+    assert_eq!(
+        shape.replay_rows,
+        shape.replay_rows_needed(),
+        "every group aligns"
+    );
+    if shape.groups < 8 {
+        assert!(
+            resident(model, shape.groups + 1)? > room,
+            "a larger lane fits"
+        );
+    }
+    Ok(shape.groups)
+}
+
+#[test]
+fn the_measured_refusals_are_the_slot_lane_of_eight_groups() -> Result<(), DeviceError> {
+    assert_eq!(resident(&large_v3(), 8)?, 9_304_453_120);
+    assert_eq!(resident(&large_v2(), 8)?, 9_918_331_996);
+    Ok(())
+}
+
+#[test]
+fn the_large_models_are_loaded_with_fewer_groups_on_a_12_gb_card() -> Result<(), DeviceError> {
+    assert_eq!(fitted_groups(&large_v3(), ROOM_3080TI)?, 4);
+    assert_eq!(fitted_groups(&large_v2(), ROOM_3080TI)?, 4);
+    assert_eq!(fitted_groups(&large_v1(), ROOM_3080TI)?, 4);
+    Ok(())
+}
+
+#[test]
+fn medium_and_turbo_keep_the_slot_lane_where_it_fits() -> Result<(), DeviceError> {
+    assert_eq!(fitted_groups(&medium(), ROOM_3080TI)?, 8);
+    assert_eq!(fitted_groups(&turbo(), ROOM_3080TI)?, 8);
+    Ok(())
+}
+
+#[test]
+fn a_lane_of_one_group_is_the_least_and_less_room_refuses() -> Result<(), DeviceError> {
+    let one = resident(&large_v3(), 1)?;
+    assert_eq!(fitted_groups(&large_v3(), one)?, 1);
+    assert!(fit(&large_v3(), one - 1)?.is_none());
+    Ok(())
+}

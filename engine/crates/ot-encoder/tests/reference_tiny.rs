@@ -12,8 +12,10 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::{TINY, TestResult, export_tiny, options, tiny_batch, tiny_dir};
-use ot_encoder::cpu::Cpu;
+use ot_encoder::cpu::{Compute, Cpu};
 use ot_encoder::export::{describe_encoder, export_encoder};
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::parity::row_cosines;
@@ -91,7 +93,7 @@ fn check_abs(model: &str, what: &str, ours: &[f32], want: &[f32]) -> TestResult 
 
 /// `name` on the reference and on the CPU backend (a pool of three threads).
 fn check_model(name: &str) -> TestResult {
-    let cpu = Cpu::with_threads(3)?;
+    let cpu = Cpu::new(Arc::new(Compute::new(3)?));
     check_run(name, Run { cpu: None })?;
     check_run(name, Run { cpu: Some(&cpu) })
 }
@@ -196,7 +198,7 @@ fn row_of(output: &Output, r: usize) -> Option<Vec<f32>> {
 #[test]
 fn a_cpu_row_is_the_same_bits_alone_and_in_a_batch() -> TestResult {
     for threads in [1, 4] {
-        let cpu = Cpu::with_threads(threads)?;
+        let cpu = Cpu::new(Arc::new(Compute::new(threads)?));
         for name in TINY {
             let exported = export_tiny(name)?;
             let host = cpu.encoder(&exported)?;

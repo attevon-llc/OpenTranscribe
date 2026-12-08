@@ -9,10 +9,10 @@
 )]
 mod common;
 
-use std::num::NonZeroUsize;
+use std::sync::Arc;
 
 use common::{Loaded, TestResult, features, fixtures, loaded};
-use ot_whisper::cpu::CpuModel;
+use ot_whisper::cpu::{Compute, CpuModel};
 use ot_whisper::parity::compare_f32;
 use ot_whisper::st::MappedSafetensors;
 
@@ -26,8 +26,10 @@ const STAGE_REL_L2: f64 = 2e-4;
 
 fn cpu(threads: usize) -> TestResult<CpuModel> {
     let Loaded { model, .. } = loaded()?;
-    let threads = NonZeroUsize::new(threads).ok_or("zero threads")?;
-    Ok(CpuModel::with_threads(model.clone(), threads)?)
+    Ok(CpuModel::new(
+        model.clone(),
+        Arc::new(Compute::new(threads)?),
+    ))
 }
 
 fn within(name: &str, ours: &[f32], want: &[f32], bound: f64) -> TestResult {

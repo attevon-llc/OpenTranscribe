@@ -4,8 +4,13 @@
 //! - **Threads.** `cores` is `cpu.<profile>.cores_share` of the cores the process may run on
 //!   (`std::thread::available_parallelism`, which honours the cgroup CPU quota and the affinity
 //!   mask), at least one. It sizes the async runtime's workers
-//!   (`tokio::runtime::Builder::worker_threads`) and caps the engine's CPU pools: the `Text`
-//!   CPU pool (`text.cpu_threads`) and diarization clustering.
+//!   (`tokio::runtime::Builder::worker_threads`), sizes the one compute pool every CPU model runs
+//!   on ([`CpuBudget::pool`]: Whisper, the text encoders, the gender classifier) and caps the
+//!   `Text` CPU pool of spaCy and the PII analyzer (`text.cpu_threads`).
+//! - **One compute pool.** A model given a pool of its own would take the whole budget again
+//!   beside every other model's; with one rayon pool the models' work queues on the same
+//!   `cores` threads (rayon's work stealing runs a call made from inside the pool, so a model
+//!   calling into it from a pool thread cannot deadlock it).
 //! - **Priority.** [`CpuBudget::lower_priority`] raises the calling thread's niceness to
 //!   `cpu.<profile>.nice` before the runtime starts. Under Linux/NPTL the nice value is a
 //!   per-thread attribute that a new thread inherits from the one creating it (setpriority(2),
@@ -16,12 +21,16 @@
 //!   once, always; without it backfill is throttled only while audio work is in flight.
 //!
 //! Docs: <https://docs.rs/tokio/1.54.1/tokio/runtime/struct.Builder.html#method.worker_threads>,
+//! <https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPool.html>,
+//! <https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPoolBuilder.html#method.build>,
 //! <https://doc.rust-lang.org/std/thread/fn.available_parallelism.html>,
 //! <https://docs.rs/rustix/1.1.6/rustix/process/fn.setpriority_process.html>,
 //! <https://man7.org/linux/man-pages/man2/setpriority.2.html>.
 
 use std::num::NonZeroUsize;
+use std::sync::Arc;
 
+use ot_cpu::{Compute, CpuError};
 use ot_engine_config::{CpuBudgetConfig, CpuConfig, CpuProfile};
 
 /// The budget in force.
@@ -92,6 +101,17 @@ impl CpuBudget {
         Ok(self.nice)
     }
 
+    /// The compute pool of every CPU model: one thread per budgeted core. Build it once, after
+    /// [`Self::lower_priority`]: its threads are created by the calling thread and inherit its
+    /// niceness.
+    ///
+    /// # Errors
+    ///
+    /// [`CpuError::Pool`] when the operating system refuses a thread.
+    pub fn pool(&self) -> Result<Arc<Compute>, CpuError> {
+        Compute::new(self.cores.get()).map(Arc::new)
+    }
+
     /// The multi-threaded runtime with one worker per budgeted core.
     ///
     /// # Errors
@@ -151,6 +171,30 @@ mod tests {
         assert_eq!(b.cap(32), 8, "a configured pool is capped at the budget");
         let one = CpuBudget::from_config(&config(CpuProfile::Desktop), cores(1));
         assert_eq!(one.cores.get(), 1, "a one-core host still gets a thread");
+    }
+
+    #[test]
+    fn the_compute_pool_has_a_thread_per_budgeted_core_at_the_budgets_niceness() {
+        // On a thread of its own, as below: the pool's threads inherit the niceness of the
+        // thread that builds it, after `lower_priority`.
+        let b = CpuBudget::from_config(&config(CpuProfile::Desktop), cores(8));
+        let (nice, threads, pool_nice) = std::thread::spawn(move || {
+            let nice = b.lower_priority().unwrap();
+            let pool = b.pool().unwrap();
+            let pool_nice = pool
+                .collect(pool.threads(), |_| {
+                    Ok(rustix::process::getpriority_process(None).unwrap())
+                })
+                .unwrap();
+            (nice, pool.threads(), pool_nice)
+        })
+        .join()
+        .unwrap();
+        assert_eq!(threads, 4, "half of eight cores");
+        assert!(
+            pool_nice.iter().all(|n| *n == nice),
+            "{pool_nice:?} vs {nice}"
+        );
     }
 
     #[test]

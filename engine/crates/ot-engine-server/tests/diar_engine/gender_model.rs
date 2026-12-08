@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ot_cpu::Compute;
 use ot_engine_diar::gender_model::{GenderDevice, GenderProvenance, Wav2vec2Gender};
 use serde_json::{Value, json};
 
@@ -40,8 +41,14 @@ async fn a_loaded_gender_set_is_reported_advertised_and_used() {
         license: "Apache-2.0".into(),
     };
     let dir = gender_set(root.path()).expect("the set is laid out");
-    let model = Wav2vec2Gender::load(&dir, &provenance, GenderDevice::Cpu { threads: 2 })
-        .expect("the set loads");
+    let model = Wav2vec2Gender::load(
+        &dir,
+        &provenance,
+        GenderDevice::Cpu {
+            compute: Arc::new(Compute::new(2).expect("the pool starts")),
+        },
+    )
+    .expect("the set loads");
     let e = start(Options {
         gender: Some(Arc::new(model)),
         ..Options::default()

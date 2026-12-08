@@ -250,8 +250,8 @@ pub struct TextConfig {
     /// An encoder unused this long gives its memory back, in seconds; 0 keeps it until another
     /// model needs the room.
     pub idle_evict_s: u64,
-    /// Threads of the CPU pool spaCy and the PII analyzer run on, and of the encoders' pool when
-    /// `device` is `cpu`.
+    /// Threads of the CPU pool spaCy and the PII analyzer run on. With `device` = `cpu` the
+    /// encoders run on the engine's one CPU compute pool, sized by `[cpu]`.
     pub cpu_threads: u32,
 }
 

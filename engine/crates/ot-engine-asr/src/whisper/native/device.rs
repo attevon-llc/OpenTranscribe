@@ -4,7 +4,7 @@
 //!   storage, FP32 accumulation, CTranslate2's FP16 search arithmetic, as the GPU baseline
 //!   runs), its features from the device log-mel (D16).
 //! - [`NativeDevice::Cpu`]: the native CPU backend (`ot_whisper::cpu`, lane CPU-W): the
-//!   reference's graph and weights on `ot-cpu` with a pool of the `[cpu]` budget's threads, on the
+//!   reference's graph and weights on `ot-cpu`, on the engine's one CPU pool, on the
 //!   host decode lane, with the f64 host log-mel. What CPU-only hosts and the lite image serve.
 //! - [`NativeDevice::Host`]: the FP32 host reference lane and the f64 host log-mel. Exact and
 //!   slow; the oracle the CPU backend is judged against, for tests and checks.
@@ -15,13 +15,12 @@
 //! thread: every job's windows share these weights and this lane.
 
 use std::cell::RefCell;
-use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 
 use ot_engine_gpu::pcm::PcmArena;
-use ot_whisper::cpu::{CpuModel, CpuStepper};
+use ot_whisper::cpu::{Compute, CpuModel, CpuStepper};
 use ot_whisper::cuda::DeviceError;
 use ot_whisper::cuda::footprint::LaneFootprint;
 use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
@@ -50,7 +49,7 @@ use super::text::WhisperText;
 use crate::error::AsrError;
 
 /// Where the model runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum NativeDevice {
     /// The CUDA lane.
     Cuda {
@@ -59,8 +58,9 @@ pub enum NativeDevice {
     },
     /// The native CPU backend.
     Cpu {
-        /// Threads of the model's pool.
-        threads: NonZeroUsize,
+        /// The pool the model computes on: the engine's one CPU pool, which the server built
+        /// from the `[cpu]` budget and every other CPU model shares.
+        compute: Arc<Compute>,
     },
     /// The FP32 host reference.
     Host,
@@ -254,9 +254,9 @@ impl Device for WhisperDevice {
         budget: Option<u64>,
         serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
     ) -> Result<Exit, String> {
-        match self.setup.device {
-            NativeDevice::Cuda { graphs } => cuda(&self.setup, graphs, budget, serve),
-            NativeDevice::Cpu { threads } => cpu(&self.setup, threads, serve),
+        match &self.setup.device {
+            NativeDevice::Cuda { graphs } => cuda(&self.setup, *graphs, budget, serve),
+            NativeDevice::Cpu { compute } => cpu(&self.setup, Arc::clone(compute), serve),
             NativeDevice::Host => host(&self.setup, serve),
         }
     }
@@ -468,12 +468,12 @@ fn host(setup: &Setup, serve: &mut dyn FnMut(&mut dyn Resident) -> Exit) -> Resu
 /// The CPU frame: one model and one pool, shared by the decode and detection lanes.
 fn cpu(
     setup: &Setup,
-    threads: NonZeroUsize,
+    compute: Arc<Compute>,
     serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
 ) -> Result<Exit, String> {
     let model =
         HostModel::new(&setup.weights).map_err(|e| format!("the CPU model did not load: {e}"))?;
-    let model = CpuModel::with_threads(model, threads).map_err(|e| e.to_string())?;
+    let model = CpuModel::new(model, compute);
     let (shape, lid_shape) = shapes(setup);
     let heads = setup.weights.manifest().alignment_heads.clone();
     let n_mels = setup.weights.manifest().dims.num_mel_bins;

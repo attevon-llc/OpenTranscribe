@@ -20,10 +20,12 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::{RELPOS, TINY, TestResult, export_tiny, tiny_batch, tiny_dir};
 use ot_encoder::Output;
 use ot_encoder::config::{Family, Relative};
-use ot_encoder::cpu::Cpu;
+use ot_encoder::cpu::{Compute, Cpu};
 use ot_encoder::head::Head;
 use ot_encoder::parity::row_cosines;
 use ot_encoder::reference::Stages;
@@ -61,7 +63,7 @@ fn check(model: &str, run: Run<'_>, stage: &str, (ours, want): (&[f32], &[f32]))
 
 /// `name` on the reference and on the CPU backend (a pool of three threads).
 fn check_model(name: &str) -> TestResult {
-    let cpu = Cpu::with_threads(3)?;
+    let cpu = Cpu::new(Arc::new(Compute::new(3)?));
     check_run(name, None)?;
     check_run(name, Some(&cpu))
 }
@@ -197,7 +199,7 @@ fn sigmoid(x: f32) -> f32 {
 
 #[test]
 fn the_span_model_matches_gliner_on_the_tiny_model() -> TestResult {
-    let cpu = Cpu::with_threads(3)?;
+    let cpu = Cpu::new(Arc::new(Compute::new(3)?));
     span_matches_gliner(None)?;
     span_matches_gliner(Some(&cpu))
 }

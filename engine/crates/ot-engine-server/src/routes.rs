@@ -34,6 +34,8 @@ pub struct RouteCtx<'a> {
     /// The internal secret, for routes that require it whatever
     /// `auth.compat_routes_require_secret` says (playback).
     pub secret: &'a crate::secret::Secret,
+    /// The engine's one CPU compute pool: every model that runs on the CPU computes on it.
+    pub cpu_pool: &'a Arc<ot_cpu::Compute>,
 }
 
 /// What the registrations contribute.

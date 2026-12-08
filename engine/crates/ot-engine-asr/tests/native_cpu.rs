@@ -10,7 +10,6 @@
 
 #![cfg(feature = "native")]
 
-use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -19,6 +18,7 @@ use ot_engine_asr::whisper::native::{
     Budget, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper,
 };
 use ot_engine_asr::{AsrBackend, Segment, WindowResult};
+use ot_whisper::cpu::Compute;
 
 mod native_support;
 
@@ -50,7 +50,7 @@ fn backend(dir: &Path, device: NativeDevice) -> Res<NativeWhisper> {
 
 fn cpu() -> Res<NativeDevice> {
     Ok(NativeDevice::Cpu {
-        threads: NonZeroUsize::new(2).ok_or("zero")?,
+        compute: Arc::new(Compute::new(2)?),
     })
 }
 

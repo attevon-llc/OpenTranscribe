@@ -9,11 +9,10 @@
 
 mod common;
 
-use std::num::NonZeroUsize;
 use std::sync::{Arc, OnceLock};
 
 use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
-use ot_whisper::cpu::{CpuModel, CpuStepper};
+use ot_whisper::cpu::{Compute, CpuModel, CpuStepper};
 use ot_whisper::lane::host::{HostLane, ModelStepper, RowStep, RowStepper};
 use ot_whisper::lane::{
     LaneConfig, LaneDevice, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane,
@@ -44,8 +43,12 @@ fn cpu(threads: usize) -> TestResult<&'static CpuModel> {
     let models = MODELS.get_or_init(|| {
         [1, 2, 4]
             .into_iter()
-            .filter_map(NonZeroUsize::new)
-            .filter_map(|n| CpuModel::with_threads(model.clone(), n).ok())
+            .filter_map(|n| {
+                Some(CpuModel::new(
+                    model.clone(),
+                    Arc::new(Compute::new(n).ok()?),
+                ))
+            })
             .collect()
     });
     models

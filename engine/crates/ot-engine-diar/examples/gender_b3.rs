@@ -18,9 +18,11 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
 use clap::Parser;
+use ot_encoder::cpu::Compute;
 use ot_engine_diar::gender::{
     GenderClassifier, GenderPolicy, Probabilities, SAMPLE_RATE, select_windows, vote,
 };
@@ -77,7 +79,9 @@ fn read_turns(path: &PathBuf) -> Result<BTreeMap<String, Vec<(f64, f64)>>> {
 
 fn device(name: &str) -> Result<GenderDevice> {
     match name {
-        "cpu" => Ok(GenderDevice::Cpu { threads: 8 }),
+        "cpu" => Ok(GenderDevice::Cpu {
+            compute: Arc::new(Compute::new(8)?),
+        }),
         "cuda" => Ok(GenderDevice::Cuda { ordinal: 0 }),
         other => Err(format!("unknown backend `{other}`").into()),
     }

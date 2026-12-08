@@ -42,6 +42,7 @@ window is closed.
 | B-5 | Parakeet stages its model under the read-only `pipeline_scratch` mount | `ot-engine-server/src/asr/load_parakeet.rs:71`, `docker-compose.yml` | default English jobs (auto family) never finish: the C-pk arm (A-pk, T-C-pk) and the batch background of W4 (the g5 mix asks for `auto`) hang; C itself pins Whisper | ENG-default lane |
 | B-6 | speakrs community-1 takes 4.47 GB against a 2.72 GB lease in `rtx3080ti-12g` | `engine/config/profiles/rtx3080ti-12g.toml` | the governor under-counts; the 8 GB legs (W12, M-1) are invalid until fixed. H3 is unaffected (NVML per-process memory) | VRAM-governor lane |
 | B-7 | `preregistration.md` is still a draft and has open items | `docs/whitepaper/preregistration.md` "Open items before T-1" | its commit hash is what the paper quotes; it must be final before W1 | coordinator / owner |
+| B-8 | The driver's defaults still name the excluded Karpathy recording: `ACCURACY_SETS` and the `A-Bfp16` default in `systems.py`, and `karpathy_full` in `paper_timing_t8.json` | `scripts/paper_bench/systems.py`, `docs/benchmark-corpus/paper_timing_t8.json` | a leg run without `--set` reads unlicensed audio; every T8 window (W7 to W12) and M-1 does today | code lane before T-1: drop it from the defaults; replace it in T8 with the licensed two-speaker file of `datasets.md` (or drop T8 to 7 files) by a pre-T-1 amendment |
 
 Fixed (lane W9R-LSIM): `--mint api --cookie-file` used to send only a `Cookie` header, which the CSRF
 middleware (`backend/app/middleware/csrf.py`) refuses. `mint_api` now echoes the cookie's `csrf_token`
@@ -85,13 +86,17 @@ in-process pyannote; the driver's `provenance-*` step still voids a B run whose 
 | AMI-8 (pre-registered subset), 4.23 h | `paper_tonight_ami8.json` | same | same |
 | ICSI s8, 8 meetings, 8.03 h | `parity_icsi_s8.json` | `/mnt/nas/datasets/speech/icsi/audio/<id>.interaction.wav` | `build_word_refs.py --corpus icsi`, same manifest |
 | ICSI-4 (pre-registered subset), 3.65 h | `paper_tonight_icsi4.json` | same | same |
-| Karpathy (acceptance row, never pooled), 1.11 h | `parity_karpathy.json` | main checkout `benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav` (git-ignored; `download.sh` beside it) | hand-labelled `reference.words.json` / `reference.rttm` there, verified against `parity_refs_karpathy.sha256` |
 | T3 timing set, 1.15 h | `paper_timing_t3.json` | IS1009a, ES2004a (AMI), Bro011 (ICSI) | not scored in timing legs |
+| ~~Karpathy~~ (**excluded**, `datasets.md`) | `parity_karpathy.json` | not to be read by any paper leg | no licence: YouTube Terms; see `datasets.md` |
 
-Licences: AMI and ICSI CC BY 4.0 (`/mnt/nas/datasets/speech/LICENSE-CCBY4.0.txt`; every table built on
-them carries the attribution line of `/mnt/nas/datasets/speech/README.md`). Karpathy is a third-party
-recording: publish metrics only. Owner decision O-2 approved the full AMI test and ICSI s8 sets;
-which family carries H2 is pre-registration open item 1.
+Licences: the audit is `docs/whitepaper/datasets.md` (official sources, access dates, verdicts).
+AMI and ICSI (Edinburgh releases) are CC BY 4.0 (`/mnt/nas/datasets/speech/LICENSE-CCBY4.0.txt`); every
+table built on them carries the attribution line of `datasets.md`. The Karpathy recording is
+**excluded** (no licence; the YouTube Terms forbid the download and non-personal use): no leg reads it,
+and the driver's defaults that still name it (`ACCURACY_SETS`, `A-Bfp16`, `paper_timing_t8.json`) are
+pre-T-1 open items, so every command below passes `--set` explicitly. Earnings-21/22 audio has no stated
+licence and is excluded (O-5 not approved on these terms). Owner decision O-2: H2 is tested on the
+full AMI test split and ICSI s8 (pre-registration amendment A-1).
 
 ## 4. Metrics (what the scorers compute)
 
@@ -168,8 +173,8 @@ Order C, B, A, B-fp16 (C first so the paper's subject has a result if the night 
 
 ```bash
 cd $REPO   # the results checkout, see section 5
-SETS=paper_tonight_ami8,paper_tonight_icsi4,parity_karpathy          # pre-registered H2 family
-# SETS=parity_ami_test16,parity_icsi_s8,parity_karpathy             # O-2 full sets (open item 1)
+SETS=parity_ami_test16,parity_icsi_s8      # H2 family (O-2, pre-registration amendment A-1)
+# never parity_karpathy: excluded by the licence audit (datasets.md, amendment A-1)
 # a leg with CTC forced alignment on (results go to <leg>-align, never into the statistics):
 #   ... run --leg A-C --forced-alignment en --set $SETS --freeze-tag $FT
 flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-C --set $SETS \
@@ -177,12 +182,13 @@ flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py ru
 flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-B --set $SETS
 flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-A --set $SETS
 flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-Bfp16 \
-    --set paper_tonight_ami8,parity_karpathy
+    --set parity_ami_test16
 ```
 
-Optional Parakeet arm (after B-5): `... run --leg A-pk --freeze-tag $FT` with the same sets.
+Optional Parakeet arm (after B-5): `... run --leg A-pk --set $SETS --freeze-tag $FT`.
 
-Without `--set` a leg runs its pre-registered default (`ACCURACY_LEGS` in `systems.py`). The ASR scorer
+Without `--set` a leg runs the default in `ACCURACY_LEGS` (`systems.py`), which is still the superseded
+AMI-8/ICSI-4/Karpathy design: **always pass `--set`** until a code lane updates it. The ASR scorer
 always writes the repo-normalised WER, the Whisper-normalised `wer_whisper` (the pinned spelling map,
 `scripts/parity/data/whisper_normalizer/`, openai/whisper at `ea1c266`, MIT) and `tcpwer` (collar 5 s,
 meeteval).
@@ -194,7 +200,7 @@ references, one sequential upload pass (`benchmark_parallel.py --upload --keep-u
 pipeline timing from the DB, delete the uploads, score; then the run file, stack down, leftover check.
 
 Estimated time (plan 11.0.3, shared rates): C 0.34 h, B 0.49 h, A 0.59 h, B-fp16 0.31 h on the
-pre-registered sets; about twice that on the full sets. Timing numbers of these legs are never used.
+AMI-8/ICSI-4 design; about twice that on the full sets of amendment A-1. Timing numbers of these legs are never used.
 
 Outputs:
 
@@ -226,19 +232,19 @@ below means the whole window was listed with exit 0; **nothing was run for real*
 | W4 | stepped live load on C (F3-6): `ot-engine-bench load run` over the g5 mix at 1/4, 1/2 and all of its live sessions with a closed-loop batch background, 300 s + 120 s grace per step (~42 min) | F3-6 (descriptive) | `ot-engine-bench` built | dry-run ok; blocked by B-3, B-4, B-5 (the mix's batch family is `auto`) |
 | W5 | playback beside a transcription on C (F3-7): `playback_matrix.py` builds `load_long.avi`, `playback-load-test.py --sessions 2 --max-sessions 2` against the stack (~32 min) | F3-7 (descriptive) | pinned ffmpeg for the video | dry-run ok; blocked by B-3, B-4. Exit 1 of the tool (a gate failed) is recorded as a result |
 | W6 | C on T3 with CTC forced alignment on (`T-C-align`: `--forced-alignment en`, 1 warm-up + 1 timed), then cold start of C (`K-C`: 5 warm and 5 emptied-kernel-cache rounds, each followed by an ES2004a upload; ~43 min) | F3-4 (descriptive), RQ8 | none | dry-run ok; ready after B-3, B-4 |
-| W7 | T8 ABBA first half: C, B (1 warm-up + 1 timed pass each; ~48 min) | full-programme H1 | none | dry-run ok; ready after B-3, B-4, B-7 |
-| W8 | T8 ABBA second half: B, C (~48 min) | same | none | dry-run ok; ready after B-3, B-4, B-7 |
-| W9 | T8 at concurrency 4 and 8 on A (leg `C-A`; 1 warm-up at 4, 1 timed pass per level; ~50 min) | RQ6 / H6 | none | dry-run ok; ready after B-3, B-7 |
-| W10 | same on B (`C-B`; ~37 min) | RQ6 / H6 | none | dry-run ok; ready after B-3, B-7 |
-| W11 | same on C (`C-C`; ~28 min) | RQ6 / H6 | none | dry-run ok; ready after B-3, B-4, B-7 |
-| W12 | M-2: C on T8 solo and at 4, first with the profile budget (`M-2-12g`), then 7812 MiB emulated (`M-2-8g`: starts the engine with `OT_ENGINE__GPU__VRAM_BUDGET_MB`, `config check`, fails the leg if any file's VRAM exceeds the cap; ~56 min) | RQ4 | the compose passthrough in the freeze | dry-run ok; blocked by B-3, B-4, B-6 |
+| W7 | T8 ABBA first half: C, B (1 warm-up + 1 timed pass each; ~48 min) | full-programme H1 | none | dry-run ok; ready after B-3, B-4, B-7, B-8 |
+| W8 | T8 ABBA second half: B, C (~48 min) | same | none | dry-run ok; ready after B-3, B-4, B-7, B-8 |
+| W9 | T8 at concurrency 4 and 8 on A (leg `C-A`; 1 warm-up at 4, 1 timed pass per level; ~50 min) | RQ6 / H6 | none | dry-run ok; ready after B-3, B-7, B-8 |
+| W10 | same on B (`C-B`; ~37 min) | RQ6 / H6 | none | dry-run ok; ready after B-3, B-7, B-8 |
+| W11 | same on C (`C-C`; ~28 min) | RQ6 / H6 | none | dry-run ok; ready after B-3, B-4, B-7, B-8 |
+| W12 | M-2: C on T8 solo and at 4, first with the profile budget (`M-2-12g`), then 7812 MiB emulated (`M-2-8g`: starts the engine with `OT_ENGINE__GPU__VRAM_BUDGET_MB`, `config check`, fails the leg if any file's VRAM exceeds the cap; ~56 min) | RQ4 | the compose passthrough in the freeze | dry-run ok; blocked by B-3, B-4, B-6, B-8 |
 | W13 | cold start of B (`K-B`: 5 GPU-worker restarts, each followed by an ES2004a upload; ~22 min), then components (`U`: `run-pipeline-leg.sh --with-sweep --sets ami-test16` and `spike-speakrs-diarize` on T3, no stack; ~32 min) | RQ8, U rows | `WN_MODELS_DIR`, `WN_FW_MODELS_DIR`, `WN_ORACLE_DIR` exported; `spike-speakrs-diarize` built (the sweep's own binaries: see the header of `run-pipeline-leg.sh`) | dry-run ok; ready after B-3 (U's sweep needs exported models and the oracle) |
 
 Shared-lock legs outside the 13 windows (`flock -o -s ~/host-coord/heavy.lock nice -n 19 ...`):
 
 | Leg | Command | Notes |
 |---|---|---|
-| M-1 | `$PY scripts/paper_benchmark.py run --leg M-1 --freeze-tag $FT` | 8 GB emulated, T8 solo and at 4, correctness and hashes only (compare `result_sha256` with the W7 and W11 runs); blocked by B-6 |
+| M-1 | `$PY scripts/paper_benchmark.py run --leg M-1 --freeze-tag $FT` | 8 GB emulated, T8 solo and at 4, correctness and hashes only (compare `result_sha256` with the W7 and W11 runs); blocked by B-6, B-8 |
 | B-1 | `$PY scripts/paper_benchmark.py run --leg B-1 --det-model DIR --det-windows DIR --det-recording ID --engine-bin-dir DIR` | `ot-whisper-bench determinism --device cuda`, groups 1 and 8, beams 1 and 5; needs the exported model and the oracle's `windows/` directory |
 
 Not driven: the full programme asks for 7 timing windows of T8 (T-A, T-A, T-B, T-B, T-B-fp16, T-C,

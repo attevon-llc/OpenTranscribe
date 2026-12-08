@@ -911,13 +911,20 @@ def test_push_mode_signs_each_built_repo_once_per_digest_and_never_by_tag(signin
         '#!/bin/bash\nr="${4%%:*}"\nprintf \'sha256:%s\\n\' "$(printf \'%s\' "$r" | sha256sum | cut -c1-64)"\n'
     )
     docker.chmod(0o755)
+    # sign_pushed_images maps a component to its repository through component_repo, which reads
+    # the REPO_* variables the harness sets below.
     function = subprocess.run(
-        ["sed", "-n", "/^sign_pushed_images()/,/^}/p", str(BUILD_PUSH_SH)],
+        [
+            "sed",
+            "-n",
+            "/^component_repo()/,/^}/p;/^sign_pushed_images()/,/^}/p",
+            str(BUILD_PUSH_SH),
+        ],
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    assert function.strip()
+    assert "component_repo()" in function and "sign_pushed_images()" in function
     harness = (
         "set -uo pipefail\n"
         'print_info() { :; }; print_success() { :; }; print_warning() { :; }; print_error() { echo "$1" >&2; }\n'

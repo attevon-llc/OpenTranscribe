@@ -194,7 +194,11 @@ def test_the_alpine_upgrade_layer_cannot_be_frozen_by_the_build_cache(rel: Path)
 
 
 def test_the_build_script_passes_a_changing_apk_refresh_to_both_alpine_images():
-    source = (REPO_ROOT / "scripts" / "docker-build-push.sh").read_text(encoding="utf-8")
+    source = "".join(
+        (REPO_ROOT / "scripts" / rel).read_text(encoding="utf-8")
+        for rel in ("docker-build-push.sh", "lib/component-builds.sh")
+    )
 
-    # frontend (via its identity args) and docs (inline): one occurrence each.
+    # frontend (via its identity args, in the script) and docs (inline, in the component
+    # build functions it sources): one occurrence each.
     assert source.count("${OT_APK_SECURITY_REFRESH:-$(date -u +%Y-%m-%d)}") == 2

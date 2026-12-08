@@ -26,8 +26,12 @@ use ot_whisper::reference::search::{Strategy, WindowResult, WindowSearch};
 use ot_whisper::search::step_limit;
 
 /// The largest share of captured lines whose most attended frame differs from the FP32 host
-/// reference's. Provisional until the first GPU run records the measured share here.
-const ARGMAX_DIFFERING: f64 = 0.05;
+/// reference's. Measured 2026-12-08 on an RTX A6000 (sm_86): 26 of 510 lines (5.098 %), the same
+/// count in 3 runs, every earlier assertion holding (the capturing decode bit-identical to the
+/// plain one, every line summing to 1). The share is deterministic: FP16 cross-attention K/V
+/// near-ties on this nearly one-hot synthetic model. The bound is that measurement plus a margin
+/// of 0.9 points; an RTX 3080 Ti (also sm_86) should give the same count.
+const ARGMAX_DIFFERING: f64 = 0.06;
 
 /// How far a captured line's sum may be from 1: 1500 FP16 probabilities.
 const SUM_SLACK: f32 = 1e-2;

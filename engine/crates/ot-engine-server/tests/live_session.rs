@@ -244,7 +244,11 @@ async fn a_session_streams_partial_and_final_words_and_ends_on_stop() {
     assert!(seen.contains(&"final"), "{seen:?}");
     assert!(!seen.contains(&"degraded"), "{events:?}");
     assert_eq!(code, Some(1000));
-    assert_eq!(events.last().unwrap()["reason"], "client_stop");
+    assert_eq!(
+        events.last().unwrap()["reason"],
+        "client_stop",
+        "{events:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

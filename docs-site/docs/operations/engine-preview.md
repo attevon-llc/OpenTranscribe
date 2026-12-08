@@ -129,7 +129,7 @@ Parakeet and Whisper models it already loaded for batch jobs. Nothing extra is i
 | Setting | Shipped value | Notes |
 |---|---|---|
 | `live.max_redecode_sessions` | `{ parakeet = 2, whisper = 1 }` on every GPU profile, `0` on `cpu` | Sessions open at once per engine; one more is told `busy`. **Provisional, not measured:** the per-card capacity run (G0 row S6b) has not been made, so these are conservative figures derived from the batch measurements of the `rtx3080ti-12g` profile (the derivation is in `engine/config/defaults.toml`). Raise them with `OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET=<n>` (and `__WHISPER`) or the operator file. |
-| `live.max_streams` | `0` | The NVIDIA streaming engine. This build has no streaming backend and no streaming model set, so it is never offered. |
+| `live.max_streams` | `0` | The NVIDIA streaming engine (Nemotron Speech Streaming). The backend is built in, and its model set is provisioned on demand: it needs the NVIDIA Open Model License accepted, then `ot-engine models pull --set nemotron-speech-streaming-en-0_6b --accept-license`; a default install never pulls it, and the engine is not offered until the set is pulled, converted and verified. **Provisional, not measured:** every shipped profile keeps `0` until a card's capacity is measured, so set it (`OT_ENGINE__LIVE__MAX_STREAMS=<n>`) after installing the set. |
 | `live.allowed_origins` | the API's `CORS_ORIGINS` (empty when unset) | The page's own origin is always allowed, so a same-origin deployment on any host or port needs nothing. List a page only when the SPA is served from another origin, in `CORS_ORIGINS`: the API and the engine read the same list. |
 | `live.enabled` (admin setting) | on | The user-facing switch, stored in the database. |
 

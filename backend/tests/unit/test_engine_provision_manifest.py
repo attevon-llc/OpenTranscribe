@@ -147,6 +147,28 @@ def test_the_live_engines_with_slots_are_served_by_sets_provisioning_pulls():
         assert "acceptance" not in sets[name], f"{name} is gated: a default install never pulls it"
 
 
+def test_the_parakeet_110m_set_is_optional_and_converted_from_its_nemo_checkpoint():
+    """The 110M model is NVIDIA's `.nemo` only, so it is pulled and converted like the streaming
+    set, and its CC-BY-4.0 card is an acceptance, which keeps a default install from pulling
+    ~900 MB for a model the light-model measurement (S9) has not yet decided to offer."""
+    model_set = _manifest()["sets"]["parakeet-tdt-ctc-110m"]
+    assert model_set["license"] == "CC-BY-4.0"
+    assert model_set["acceptance"]["licence_id"] == "cc-by-4.0"
+    names = {f["name"] for f in model_set["files"]}
+    assert model_set["acceptance"]["file"] in names
+    assert {c["name"]: c["kind"] for c in model_set["converted"]} == {
+        "vocab.txt": "nemo-tdt-vocab",
+        "model.safetensors": "nemo-tdt-weights",
+    }
+    assert all(c["from"] == ["parakeet-tdt_ctc-110m.nemo"] for c in model_set["converted"])
+    assert (
+        "parakeet-tdt-ctc-110m"
+        not in tomllib.loads((ENGINE / "config" / "defaults.toml").read_text(encoding="utf-8"))[
+            "models"
+        ]
+    ), "no default config serves it until S9 decides"
+
+
 def test_the_streaming_set_is_gated_and_no_shipped_config_gives_it_slots_yet():
     """`max_streams` is the NVIDIA streaming engine's. Its model set needs the NVIDIA Open Model
     License accepted, so a default install never pulls it, and the engine offers the engine only once

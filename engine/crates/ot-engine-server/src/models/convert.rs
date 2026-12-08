@@ -41,7 +41,7 @@ use candle_core::pickle;
 
 use super::ModelsError;
 use super::manifest::{ConvertedFile, Manifest, ModelSet, PICKLE_TO_SAFETENSORS, ZIP_MEMBER};
-use super::nemo::{self, STREAMING_VOCAB, STREAMING_WEIGHTS};
+use super::nemo::{self, STREAMING_VOCAB, STREAMING_WEIGHTS, TDT_VOCAB, TDT_WEIGHTS};
 use super::provision::{file_digest, file_matches};
 
 /// What a conversion did for one output.
@@ -169,7 +169,21 @@ fn write_pinned(
         (STREAMING_VOCAB, [source]) => {
             nemo::streaming_vocab(&dir.join(source), pinned(source), partial)?;
         }
-        (kind @ (PICKLE_TO_SAFETENSORS | ZIP_MEMBER | STREAMING_WEIGHTS | STREAMING_VOCAB), _) => {
+        (TDT_WEIGHTS, [source]) => {
+            nemo::tdt_weights(&dir.join(source), pinned(source), partial)?;
+        }
+        (TDT_VOCAB, [source]) => {
+            nemo::tdt_vocab(&dir.join(source), pinned(source), partial)?;
+        }
+        (
+            kind @ (PICKLE_TO_SAFETENSORS
+            | ZIP_MEMBER
+            | STREAMING_WEIGHTS
+            | STREAMING_VOCAB
+            | TDT_WEIGHTS
+            | TDT_VOCAB),
+            _,
+        ) => {
             return Err(failed(format!(
                 "{}: `{kind}` converts exactly one file",
                 entry.name

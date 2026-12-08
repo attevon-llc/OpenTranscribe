@@ -214,6 +214,34 @@ fn an_unknown_conversion_kind_is_a_manifest_error() {
 }
 
 #[test]
+fn the_110m_set_converts_its_nemo_checkpoint_and_is_optional_until_accepted() {
+    let manifest = Manifest::embedded().unwrap();
+    let set = manifest.set("parakeet-tdt-ctc-110m").unwrap();
+    let kinds: Vec<(&str, &str)> = set
+        .converted
+        .iter()
+        .map(|c| (c.name.as_str(), c.kind.as_str()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("vocab.txt", "nemo-tdt-vocab"),
+            ("model.safetensors", "nemo-tdt-weights")
+        ]
+    );
+    assert!(
+        set.converted
+            .iter()
+            .all(|c| c.from == ["parakeet-tdt_ctc-110m.nemo"])
+    );
+    // optional: a default install leaves it out (`models list`) until it is asked for
+    let acceptance = set.acceptance.as_ref().expect("the card is the licence");
+    assert_eq!(acceptance.licence_id, "cc-by-4.0");
+    assert_eq!(acceptance.file, "README.md");
+    assert!(set.acceptance_token().is_some());
+}
+
+#[test]
 fn the_streaming_set_converts_its_nemo_checkpoint_and_needs_an_acceptance() {
     let manifest = Manifest::embedded().unwrap();
     let set = manifest.set("nemotron-speech-streaming-en-0_6b").unwrap();

@@ -187,13 +187,20 @@ fn the_vad_set_pins_the_file_the_vad_checks_where_the_config_reads_it() {
 /// `models list` names every set of the manifest, one per line, so provisioning
 /// (scripts/download-models.sh) pulls and verifies each without keeping its own list.
 #[test]
-fn list_names_every_set_of_the_manifest() {
+fn list_names_every_set_a_default_install_pulls() {
     let out = engine(&["models", "list"], &[]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
     let listed: Vec<String> = text(&out.stdout).lines().map(str::to_owned).collect();
     let m = Manifest::embedded().unwrap();
-    let names: Vec<String> = m.sets.keys().cloned().collect();
+    // a set with an acceptance table is optional: `models list --gated` names it instead
+    let names: Vec<String> = m
+        .sets
+        .iter()
+        .filter(|(_, set)| set.acceptance.is_none())
+        .map(|(name, _)| name.clone())
+        .collect();
     assert_eq!(listed, names);
+    assert!(!listed.iter().any(|l| l == "parakeet-tdt-ctc-110m"));
     for set in [
         "diar",
         "gender",

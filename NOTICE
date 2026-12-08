@@ -49,6 +49,10 @@ the Local Transcription Models documentation page, generated from the model cata
   license (CC-BY-4.0): https://creativecommons.org/licenses/by/4.0/
   (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3). The files OpenTranscribe downloads are
   the safetensors builds published at avencera/parakeet-tdt-0.6b-v3-cuda and -v2-cuda.
+- NVIDIA Parakeet TDT-CTC 110M (parakeet-tdt_ctc-110m), Copyright NVIDIA Corporation, licensed
+  under CC-BY-4.0 (https://huggingface.co/nvidia/parakeet-tdt_ctc-110m, revision
+  431a349f3051ab85c22b9b7a2741b5fe77065665). An optional download: the operator's deployment pulls
+  the .nemo from NVIDIA and converts it locally; OpenTranscribe does not redistribute it.
 - OpenAI Whisper weights (tiny to large-v3 and the turbo build), MIT license.
 - CrisperWhisper (nyrahealth/faster_CrisperWhisper) is CC-BY-NC-4.0, non-commercial use only. It is
   never bundled: an administrator of a self-hosted deployment may download it after

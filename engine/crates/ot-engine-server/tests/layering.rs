@@ -81,9 +81,11 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             ),
         ),
         // Wave 2 (plan section 2.2): the VAD scan, the ASR traits and backends, post-processing.
+        // The Silero scan encodes its windows on the engine's one CPU pool (ot-cpu, a leaf crate
+        // with no engine or GPU dependency), so it runs inside the [cpu] budget.
         (
             "ot-engine-vad",
-            Some(&["ot-engine-core", "ot-engine-audio"][..]),
+            Some(&["ot-engine-core", "ot-engine-audio", "ot-cpu"][..]),
         ),
         (
             "ot-engine-asr",

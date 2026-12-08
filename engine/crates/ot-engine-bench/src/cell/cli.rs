@@ -156,6 +156,7 @@ async fn cell(args: &CellArgs) -> Result<(), Failure> {
     let probe = probe(&args.vram)?;
     let mut mint = args.mint.clone();
     mint.default_ws_url(&http);
+    mint.default_engine_name(&loaded.config.live.engine_name);
     let live = if mix.live.is_empty() {
         None
     } else {

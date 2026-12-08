@@ -58,19 +58,36 @@ pub fn kid(key: &SigningKey) -> String {
     })
 }
 
-/// A signed token for session `sid`, valid for [`LIFETIME_S`] from `now_unix_s`.
+/// The engine instance name the shipped configuration gives (`live.engine_name`).
+pub const DEFAULT_ENGINE_NAME: &str = "ot-engine";
+
+/// What a locally minted token says about its session.
+#[derive(Debug, Clone, Copy)]
+pub struct LocalSession<'a> {
+    /// Session id (`sid` and `fid`).
+    pub sid: &'a str,
+    /// The engine instance the token is for: the engine's `live.engine_name`, which it compares
+    /// with the `eng` claim.
+    pub engine_name: &'a str,
+    /// The live engine kind asked for; it goes in `engs`, as the API mints it.
+    pub engine: &'a str,
+    /// Language requested.
+    pub language: &'a str,
+}
+
+/// A signed token for `session`, valid for [`LIFETIME_S`] from `now_unix_s`.
 #[must_use]
-pub fn mint_local(
-    key: &SigningKey,
-    sid: &str,
-    engine: &str,
-    language: &str,
-    now_unix_s: u64,
-) -> String {
+pub fn mint_local(key: &SigningKey, session: &LocalSession<'_>, now_unix_s: u64) -> String {
+    let LocalSession {
+        sid,
+        engine_name,
+        engine,
+        language,
+    } = *session;
     let header = json!({"alg": "EdDSA", "kid": kid(key), "typ": "ot-live+jwt"});
     let claims = json!({
         "iss": "opentranscribe-api", "aud": "ot-engine-live", "sub": "load-harness",
-        "sid": sid, "fid": sid, "eng": engine, "jti": uuid::Uuid::new_v4().to_string(),
+        "sid": sid, "fid": sid, "eng": engine_name, "jti": uuid::Uuid::new_v4().to_string(),
         "iat": now_unix_s, "nbf": now_unix_s, "exp": now_unix_s + LIFETIME_S,
         "lang": language, "engs": [engine], "max_s": 7200, "vp": false,
         "idp": "name_unconfirmed", "txt": "live", "fk": "load-harness",
@@ -209,7 +226,16 @@ mod tests {
 
     #[test]
     fn the_token_is_a_compact_eddsa_jws_the_public_key_verifies() {
-        let token = mint_local(&key(), "sid-1", "parakeet", "en", 1_000);
+        let token = mint_local(
+            &key(),
+            &LocalSession {
+                sid: "sid-1",
+                engine_name: "ot-engine",
+                engine: "parakeet",
+                language: "en",
+            },
+            1_000,
+        );
         let parts: Vec<&str> = token.split('.').collect();
         assert_eq!(parts.len(), 3);
         let header: Value =
@@ -223,6 +249,9 @@ mod tests {
                 .unwrap_or_default();
         assert_eq!(claims["aud"], "ot-engine-live");
         assert_eq!(claims["sid"], "sid-1");
+        // The engine compares `eng` with its own `live.engine_name`; the kind is in `engs`.
+        assert_eq!(claims["eng"], "ot-engine");
+        assert_eq!(claims["engs"], json!(["parakeet"]));
         assert_eq!(
             claims["exp"].as_u64().unwrap_or(0) - claims["iat"].as_u64().unwrap_or(0),
             LIFETIME_S
@@ -247,8 +276,14 @@ mod tests {
 
     #[test]
     fn every_token_has_its_own_jti_and_kid_is_sixteen_hex() {
-        let a = mint_local(&key(), "s", "e", "en", 1);
-        let b = mint_local(&key(), "s", "e", "en", 1);
+        let session = LocalSession {
+            sid: "s",
+            engine_name: "n",
+            engine: "e",
+            language: "en",
+        };
+        let a = mint_local(&key(), &session, 1);
+        let b = mint_local(&key(), &session, 1);
         assert_ne!(a, b);
         assert_eq!(kid(&key()).len(), 16);
     }

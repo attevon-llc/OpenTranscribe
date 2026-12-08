@@ -59,7 +59,16 @@ async fn run(delay_ms: u64) -> (Vec<Line>, bool) {
     let cfg = Config {
         session: 0,
         ws_url: format!("ws://{addr}/v1/live"),
-        token: mint::mint_local(&key, "sim-0", "auto", "en", mint::now_unix_s()),
+        token: mint::mint_local(
+            &key,
+            &mint::LocalSession {
+                sid: "sim-0",
+                engine_name: "ot-engine",
+                engine: "auto",
+                language: "en",
+            },
+            mint::now_unix_s(),
+        ),
         language: "en".into(),
         engine: "auto".into(),
         frame_ms: 40,
@@ -192,8 +201,9 @@ async fn a_played_plan_feeds_every_sink_and_a_broken_sink_is_reported_not_fatal(
     let plan = Plan::from_seed(1, &meetings, 2, 0.1, &["auto"]).unwrap();
     let minter = Minter {
         source: Source::Local {
-            key: ed25519_dalek::SigningKey::from_bytes(&[7_u8; 32]),
+            key: Box::new(ed25519_dalek::SigningKey::from_bytes(&[7_u8; 32])),
             ws_url: format!("ws://{addr}/v1/live"),
+            engine_name: "ot-engine".into(),
         },
         language: "en".into(),
         origin: None,

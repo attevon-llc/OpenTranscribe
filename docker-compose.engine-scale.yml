@@ -19,9 +19,13 @@
 # (OT_ENGINE_FLEET, backend/app/engine_client/fleet.py and dispatch.py): capability and free
 # capacity, never a draining engine, back to OT_ENGINE_URL when the registry has nothing.
 #
-# The extra engines are batch engines: their live slots are 0, so live sessions, which the API
-# binds to `ot-engine` by name, stay on the first engine and no card holds live models it never
-# serves. They share the models directory (weights are read-only; the CUDA JIT cache is keyed by
+# Every engine serves live sessions too, with the live slots its configuration gives it (the
+# card's profile, its operator file), as the first engine does. The API places a session on a
+# ready engine with a free slot from the registry (backend/app/services/live/engine_pick.py) and
+# names it in the token; the browser connects through /engine/<name>/v1/live, which nginx's
+# `$live_upstream` map and the Vite proxy route by that name, and the engine reports to the API
+# under its `live.engine_name`.
+# The engines share the models directory (weights are read-only; the CUDA JIT cache is keyed by
 # architecture) and each has its own spool and playback cache, which an engine empties at start.
 #
 # Each slot `extends` the base `ot-engine` service (Compose `extends`,
@@ -39,9 +43,6 @@ x-engine-slot-env: &engine-slot-env
   SPEAKRS_CUDA_TUNE_FILE: /models/engine/tune/speakrs.json
   CUDA_CACHE_PATH: /models/engine/cuda-cache
   NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
-  OT_ENGINE__LIVE__MAX_STREAMS: "0"
-  OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET: "0"
-  OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__WHISPER: "0"
 
 x-engine-slot: &engine-slot
   extends:

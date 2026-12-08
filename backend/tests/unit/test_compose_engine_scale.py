@@ -65,13 +65,12 @@ def test_each_slot_is_an_engine_on_one_card_with_state_of_its_own(slot: str) -> 
     assert env["OT_ENGINE__FLEET__ADVERTISE_URL"] == f"http://{name}:8710"
     assert env["OT_ENGINE__LIVE__ENGINE_NAME"] == name
     assert env["OT_ENGINE__GPU__DECLARED"] == f"${{ENGINE_GPU_{slot.upper()}_DECLARED:-}}"
-    for key in (
-        "OT_ENGINE__LIVE__MAX_STREAMS",
-        "OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET",
-        "OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__WHISPER",
-    ):
-        assert env[key] == "0", key
-    targets = {v.split(":", 1)[1]: v.split(":", 1)[0] for v in svc["volumes"]}
+    # Live slots come from the engine's configuration (profile, operator file), as for the
+    # first engine: nothing here forces them to 0.
+    assert not [k for k in env if k.startswith("OT_ENGINE__LIVE__MAX_")]
+    targets = {
+        v.split(":", 1)[1]: v.split(":", 1)[0] for v in svc["volumes"] if not v.endswith(":ro")
+    }
     assert targets == {
         "/var/lib/ot-engine/spool": f"engine_spool_{slot}",
         "/scratch/playback": f"playback_cache_{slot}",

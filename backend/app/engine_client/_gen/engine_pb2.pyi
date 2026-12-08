@@ -115,6 +115,12 @@ class SubtitleContainer(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     SUBTITLE_CONTAINER_UNSPECIFIED: _ClassVar[SubtitleContainer]
     SUBTITLE_CONTAINER_MP4: _ClassVar[SubtitleContainer]
     SUBTITLE_CONTAINER_MKV: _ClassVar[SubtitleContainer]
+
+class ArchiveLayout(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ARCHIVE_LAYOUT_UNSPECIFIED: _ClassVar[ArchiveLayout]
+    ARCHIVE_LAYOUT_MULTIPART_WAV: _ClassVar[ArchiveLayout]
+    ARCHIVE_LAYOUT_SEGMENTS: _ClassVar[ArchiveLayout]
 PRIORITY_UNSPECIFIED: Priority
 PRIORITY_INTERACTIVE: Priority
 PRIORITY_BULK: Priority
@@ -182,6 +188,9 @@ AUDIO_EXPORT_FORMAT_ORIGINAL: AudioExportFormat
 SUBTITLE_CONTAINER_UNSPECIFIED: SubtitleContainer
 SUBTITLE_CONTAINER_MP4: SubtitleContainer
 SUBTITLE_CONTAINER_MKV: SubtitleContainer
+ARCHIVE_LAYOUT_UNSPECIFIED: ArchiveLayout
+ARCHIVE_LAYOUT_MULTIPART_WAV: ArchiveLayout
+ARCHIVE_LAYOUT_SEGMENTS: ArchiveLayout
 
 class S3Object(_message.Message):
     __slots__ = ("bucket", "key", "version_id")
@@ -1512,7 +1521,7 @@ class ArchivePart(_message.Message):
     def __init__(self, number: _Optional[int] = ..., etag: _Optional[str] = ..., bytes: _Optional[int] = ...) -> None: ...
 
 class SessionEndedRequest(_message.Message):
-    __slots__ = ("session_token", "reason", "duration_s", "object_key", "bytes", "sha256", "archive_complete", "tail_live_segments", "provenance", "pins")
+    __slots__ = ("session_token", "reason", "duration_s", "object_key", "bytes", "sha256", "archive_complete", "tail_live_segments", "provenance", "pins", "archive_layout", "total_samples", "segments", "pcm_sha256", "holes")
     SESSION_TOKEN_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     DURATION_S_FIELD_NUMBER: _ClassVar[int]
@@ -1523,6 +1532,11 @@ class SessionEndedRequest(_message.Message):
     TAIL_LIVE_SEGMENTS_FIELD_NUMBER: _ClassVar[int]
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     PINS_FIELD_NUMBER: _ClassVar[int]
+    ARCHIVE_LAYOUT_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    SEGMENTS_FIELD_NUMBER: _ClassVar[int]
+    PCM_SHA256_FIELD_NUMBER: _ClassVar[int]
+    HOLES_FIELD_NUMBER: _ClassVar[int]
     session_token: str
     reason: str
     duration_s: float
@@ -1533,7 +1547,20 @@ class SessionEndedRequest(_message.Message):
     tail_live_segments: _containers.RepeatedCompositeFieldContainer[LiveSegment]
     provenance: Provenance
     pins: _containers.RepeatedCompositeFieldContainer[LivePin]
-    def __init__(self, session_token: _Optional[str] = ..., reason: _Optional[str] = ..., duration_s: _Optional[float] = ..., object_key: _Optional[str] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ..., archive_complete: _Optional[bool] = ..., tail_live_segments: _Optional[_Iterable[_Union[LiveSegment, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., pins: _Optional[_Iterable[_Union[LivePin, _Mapping]]] = ...) -> None: ...
+    archive_layout: ArchiveLayout
+    total_samples: int
+    segments: int
+    pcm_sha256: str
+    holes: _containers.RepeatedCompositeFieldContainer[ArchiveHole]
+    def __init__(self, session_token: _Optional[str] = ..., reason: _Optional[str] = ..., duration_s: _Optional[float] = ..., object_key: _Optional[str] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ..., archive_complete: _Optional[bool] = ..., tail_live_segments: _Optional[_Iterable[_Union[LiveSegment, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., pins: _Optional[_Iterable[_Union[LivePin, _Mapping]]] = ..., archive_layout: _Optional[_Union[ArchiveLayout, str]] = ..., total_samples: _Optional[int] = ..., segments: _Optional[int] = ..., pcm_sha256: _Optional[str] = ..., holes: _Optional[_Iterable[_Union[ArchiveHole, _Mapping]]] = ...) -> None: ...
+
+class ArchiveHole(_message.Message):
+    __slots__ = ("first_sample", "samples")
+    FIRST_SAMPLE_FIELD_NUMBER: _ClassVar[int]
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    first_sample: int
+    samples: int
+    def __init__(self, first_sample: _Optional[int] = ..., samples: _Optional[int] = ...) -> None: ...
 
 class SessionEndedResponse(_message.Message):
     __slots__ = ()

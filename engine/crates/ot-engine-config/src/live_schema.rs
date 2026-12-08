@@ -243,6 +243,12 @@ pub struct LiveArchiveConfig {
     pub request_timeout_s: u64,
     /// Retries `object_store` makes before it gives up.
     pub max_retries: u32,
+    /// Seconds of audio in one segment object (`live-parts/<file_uuid>/<first_sample>.s16le`).
+    pub segment_s: u32,
+    /// Seconds of audio the uploader holds while the store is slow; past it the oldest is dropped.
+    pub max_pending_s: u32,
+    /// Times a segment that still fails is re-queued before it becomes a hole.
+    pub segment_retries: u32,
 }
 
 impl LiveArchiveConfig {

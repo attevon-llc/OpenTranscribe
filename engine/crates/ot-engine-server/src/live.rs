@@ -452,6 +452,8 @@ fn ended_to_pb(token: &str, e: &SessionEnd) -> pb::SessionEndedRequest {
             ..pb::Provenance::default()
         }),
         pins: Vec::new(),
+        // Lane B1 sets the segments layout; until then the legacy multipart layout (0) stands.
+        ..pb::SessionEndedRequest::default()
     }
 }
 

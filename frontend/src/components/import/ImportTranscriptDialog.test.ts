@@ -120,6 +120,7 @@ describe('ImportTranscriptDialog', () => {
       duration_seconds: 8,
       word_count: 20,
       warnings: {},
+      duplicate_cues: 0,
     });
     const view = await open();
     await pick(view, new File(['1'], 'a.srt'));

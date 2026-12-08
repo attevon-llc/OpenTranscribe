@@ -153,4 +153,5 @@ async def import_transcript(
         duration_seconds=preview.duration,
         word_count=preview.word_count,
         warnings=preview.warnings,
+        duplicate_cues=preview.duplicate_cues,
     )

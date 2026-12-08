@@ -15,6 +15,7 @@
 #   OT_GC_GIT_COMMON_DIR   shared git dir of a worktree (same path), so `git` works in tests
 #   OT_GC_DOCKER_GID       group of /var/run/docker.sock, for the tests that drive docker
 #   OT_GC_EXTRA_MOUNTS     ':'-separated extra same-path dirs (a GATE_ARTIFACT_DIR elsewhere)
+#   OT_SPEAKER_BANK_ROOT   the speaker bank, when outside the checkout (else the main checkout's)
 #   OT_GC_GPU              set per phase, ONLY on GPU phases: device ids for `--gpus`. Never 0.
 #
 # Why each docker flag (scripts/notes/dev-test-gate.md has the long form):
@@ -138,6 +139,17 @@ if [[ -n "${OT_ENGINE_TEST_FFMPEG:-}" && -x "$OT_ENGINE_TEST_FFMPEG" ]]; then
     _gc_ffmpeg_tree="$(dirname "$(dirname "$OT_ENGINE_TEST_FFMPEG")")"
     [[ "$_gc_ffmpeg_tree" == "$root"/* ]] ||
         args+=(--mount "type=bind,src=$_gc_ffmpeg_tree,dst=$_gc_ffmpeg_tree,readonly")
+fi
+# The pinned speaker bank is git-ignored data in the MAIN checkout's benchmark/ (or wherever
+# OT_SPEAKER_BANK_ROOT names): a gate run from a worktree reads it by that absolute path, which
+# the container does not otherwise see. Read-only; an absent bank is not mounted, so the tests that
+# need it fail on a missing path instead of reading an empty root-owned stub.
+_gc_bank="${OT_SPEAKER_BANK_ROOT:-}"
+if [[ -z "$_gc_bank" && -n "${OT_GC_GIT_COMMON_DIR:-}" ]]; then
+    _gc_bank="$(dirname "$OT_GC_GIT_COMMON_DIR")/benchmark/speaker_bank"
+fi
+if [[ -n "$_gc_bank" && -d "$_gc_bank" && "$_gc_bank" != "$root"/* ]]; then
+    args+=(--mount "type=bind,src=$_gc_bank,dst=$_gc_bank,readonly")
 fi
 if [[ -n "${OT_GC_EXTRA_MOUNTS:-}" ]]; then
     IFS=: read -r -a _gc_extra <<<"$OT_GC_EXTRA_MOUNTS"

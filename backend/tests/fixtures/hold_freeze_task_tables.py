@@ -82,6 +82,10 @@ _T_INITIAL = (
     "part of a file's initial processing run (status pending/processing): not frozen by "
     "definition (plan §3.1); a re-run is refused at its entry point"
 )
+_T_LIVE_RECORDING = (
+    "writes the recording of a live session that has none yet (its file's storage_path is empty "
+    "until the segments are assembled): the file's own initial processing, nothing to freeze"
+)
 _T_DESTROY = "a destroy sweep that never selects a held file (retention, trash, erasure)"
 _T_EXPORT = "prepares an export or download: reading a held file stays allowed"
 _T_SYSTEM = "system bookkeeping with no file's content (audit, sessions, backups, settings)"
@@ -185,6 +189,7 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/transcription/preprocess.py::preprocess_for_transcription",
         )
     },
+    "tasks/live_assembly.py::assemble_live_archive": _T_LIVE_RECORDING,
     **{
         k: _T_DESTROY
         for k in (

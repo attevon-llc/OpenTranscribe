@@ -48,7 +48,9 @@
 # Env: LOCAL_IMAGE_TAG (default: VERSION), DOWNLOADER_IMAGE (the backend image; overrides it
 #      outright, provenance is then recorded UNVERIFIED and the run can never report a pass),
 #      OT_ENGINE_IMAGE (the engine image; same), DOWNLOADER_SH (a different download-models.sh,
-#      e.g. an unmerged fix; also UNVERIFIED), TEST_ROOT, OT_COLD_CACHE_PROVISION_TIMEOUT_S
+#      e.g. an unmerged fix; also UNVERIFIED), OT_ENGINE_OPTIONAL_SETS (passed to the script and to
+#      the artifact check: the optional and licensed sets it names, or `all`, are provisioned and
+#      checked, every other one is neither), TEST_ROOT, OT_COLD_CACHE_PROVISION_TIMEOUT_S
 #      (the provisioning run, default 3600), OT_COLD_CACHE_DEADLINE_S (whole run, default 5400). A run that hits a
 #      deadline is a failure (rc 124) or, if never started, missing from groups.tsv
 #      (not-measured); a deadline can never produce a pass.
@@ -256,7 +258,8 @@ provision() {
         return 0
     fi
     PATH="$SHIM_DIR:$PATH" OT_ENGINE_IMAGE="$ENGINE_IMAGE" DOWNLOADER_IMAGE="$DOWNLOADER_IMAGE" \
-        OT_ENGINE_MODELS=true CONTAINER_UID_GID="$(id -u):$(id -g)" OPENTRANSCRIBE_UNATTENDED=1 \
+        OT_ENGINE_MODELS=true OT_ENGINE_OPTIONAL_SETS="${OT_ENGINE_OPTIONAL_SETS:-}" \
+        CONTAINER_UID_GID="$(id -u):$(id -g)" OPENTRANSCRIBE_UNATTENDED=1 \
         timeout --kill-after=30 "$PROVISION_TIMEOUT_S" \
         bash "$DOWNLOADER_SH" "$CACHE" >"$TEST_ROOT/groups/provision.log" 2>&1 || rc=$?
     if ((rc == 124 || rc == 137)); then
@@ -286,6 +289,7 @@ fi
 # ─── 2. Independent artifact check ──────────────────────────────────────────
 verify_rc=0
 python3 "$ORACLE" verify --cache "$CACHE" --manifest "$MANIFEST" --units engine,nltk \
+    --optional-sets "${OT_ENGINE_OPTIONAL_SETS:-}" \
     >"$TEST_ROOT/artifacts.tsv" || verify_rc=$?
 while IFS=$'\t' read -r g verdict detail; do
     if [[ "$verdict" == "pass" ]]; then gr_ok "artifacts: $g"; else gr_warn "artifacts: $g — $detail"; fi

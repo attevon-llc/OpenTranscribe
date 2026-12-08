@@ -86,11 +86,25 @@ def _sparse(path: Path, size: int) -> None:
         handle.truncate(size)
 
 
-def _provision_engine(cache: Path, manifest: dict) -> None:
-    """What pull, convert, export-whisper and verify leave under <cache>/engine."""
+def _default_set_names(manifest: dict) -> list[str]:
+    """The sets `ot-engine models list` names: not optional and no acceptance table."""
+    return [
+        name
+        for name, model_set in manifest["sets"].items()
+        if not model_set.get("optional") and "acceptance" not in model_set
+    ]
+
+
+def _provision_engine(cache: Path, manifest: dict, only: list[str] | None = None) -> None:
+    """What pull, convert, export-whisper and verify leave under <cache>/engine.
+
+    ``only`` names the sets a run provisioned; none means every set of the manifest.
+    """
     root = cache / "engine"
     marker: dict = {"schema": 1, "sets": {}}
     for name, model_set in manifest["sets"].items():
+        if only is not None and name not in only:
+            continue
         directory = root / model_set["dir"] / model_set["revision"]
         for entry in [*model_set["files"], *model_set.get("converted", [])]:
             _sparse(directory / entry["name"], entry["size"])
@@ -107,10 +121,10 @@ def _provision_engine(cache: Path, manifest: dict) -> None:
     (root / "engine-provision.json").write_text(json.dumps(marker))
 
 
-def _complete_cache(root: Path) -> Path:
+def _complete_cache(root: Path, only: list[str] | None = None) -> Path:
     oracle = _oracle_module()
     cache = root / "cache"
-    _provision_engine(cache, _manifest())
+    _provision_engine(cache, _manifest(), only)
     for res in oracle.NLTK_RESOURCES:
         d = cache / "nltk_data" / res
         d.mkdir(parents=True)
@@ -118,9 +132,17 @@ def _complete_cache(root: Path) -> Path:
     return cache
 
 
-def _verify(cache: Path, units: list[str]) -> tuple[int, dict]:
+def _verify(cache: Path, units: list[str], optional_sets: str = "") -> tuple[int, dict]:
     proc = _oracle(
-        "verify", "--cache", str(cache), "--manifest", str(MANIFEST), "--units", ",".join(units)
+        "verify",
+        "--cache",
+        str(cache),
+        "--manifest",
+        str(MANIFEST),
+        "--units",
+        ",".join(units),
+        "--optional-sets",
+        optional_sets,
     )
     rows = {}
     for line in proc.stdout.splitlines():
@@ -135,6 +157,40 @@ def test_a_complete_cache_passes_every_unit(tmp_path: Path) -> None:
     assert {v for v, _ in rows.values()} == {"pass"}
 
 
+def test_a_default_install_is_checked_for_exactly_the_sets_it_provisions(tmp_path: Path) -> None:
+    manifest = _manifest()
+    default = _default_set_names(manifest)
+    left_out = sorted(set(manifest["sets"]) - set(default))
+    assert "whisper-tiny-native" in left_out, "an optional set is not provisioned by default"
+    assert "nemotron-speech-streaming-en-0_6b" in left_out, "a licensed set is not either"
+    rc, rows = _verify(_complete_cache(tmp_path, only=default), ["engine", "nltk"])
+    assert rc == 0, rows
+    assert rows["engine"] == ("pass", "")
+
+
+def test_a_set_named_in_the_optional_sets_variable_is_checked_too(tmp_path: Path) -> None:
+    default = _default_set_names(_manifest())
+    cache = _complete_cache(tmp_path, only=default)
+    rc, rows = _verify(cache, ["engine"], optional_sets="whisper-tiny-native")
+    assert rc == 1, rows
+    assert "whisper-tiny-native" in rows["engine"][1], rows
+    assert "whisper-base-native" not in rows["engine"][1], "only the named set is demanded"
+    named = _complete_cache(tmp_path / "named", only=[*default, "whisper-tiny-native"])
+    rc, rows = _verify(named, ["engine"], optional_sets="whisper-tiny-native")
+    assert rc == 0, rows
+
+
+def test_all_demands_every_optional_and_licensed_set(tmp_path: Path) -> None:
+    manifest = _manifest()
+    default = _default_set_names(manifest)
+    rc, rows = _verify(_complete_cache(tmp_path, only=default), ["engine"], optional_sets="all")
+    assert rc == 1, rows
+    for name in sorted(set(manifest["sets"]) - set(default)):
+        assert name in rows["engine"][1], (name, rows)
+    rc, rows = _verify(_complete_cache(tmp_path / "all"), ["engine"], optional_sets="all")
+    assert rc == 0, rows
+
+
 def test_the_oracle_knows_exactly_the_units_the_scenario_checks() -> None:
     oracle = _oracle_module()
     assert set(oracle.KNOWN_UNITS) == {"engine", "nltk"}
@@ -142,7 +198,9 @@ def test_the_oracle_knows_exactly_the_units_the_scenario_checks() -> None:
 
 
 def _first_set(manifest: dict, suffix: str = "") -> tuple[str, dict]:
-    return next((n, s) for n, s in manifest["sets"].items() if n.endswith(suffix))
+    """The first set a default install provisions whose name ends in ``suffix``."""
+    default = _default_set_names(manifest)
+    return next((n, s) for n, s in manifest["sets"].items() if n in default and n.endswith(suffix))
 
 
 def _truncate_a_pulled_file(cache: Path) -> None:
@@ -306,6 +364,9 @@ def test_the_scenario_checks_the_manifest_the_engine_image_embeds() -> None:
     code = SCENARIO.read_text()
     assert 'MANIFEST="$REPO_ROOT/engine/models/manifest.toml"' in code
     assert '--manifest "$MANIFEST" --units engine,nltk' in code
+    assert '--optional-sets "${OT_ENGINE_OPTIONAL_SETS:-}"' in code, (
+        "the oracle must be told which optional sets the provisioning run was asked for"
+    )
 
 
 def test_rehearse_declares_and_records_every_scenario_d_criterion() -> None:
@@ -500,7 +561,16 @@ if "models" in a:
         print("[engine] simulated failure", file=sys.stderr); sys.exit(1)
     root = mounts["/models/engine"]
     if sub == "list":
-        print("\n".join(manifest["sets"]))
+        flag = a[k + 2] if len(a) > k + 2 else ""
+        sets = manifest["sets"]
+        licensed = [n for n, v in sets.items() if "acceptance" in v]
+        optional = [n for n, v in sets.items() if v.get("optional") and "acceptance" not in v]
+        if flag == "--gated":
+            print("\n".join(f"{n}\tlicence@000000000000\tpending" for n in licensed))
+        elif flag == "--optional":
+            print("\n".join(optional))
+        else:
+            print("\n".join(n for n in sets if n not in licensed and n not in optional))
         sys.exit(0)
     if sub == "export-whisper":
         revision = manifest["sets"][arg + "-native"]["revision"]
@@ -569,10 +639,25 @@ def test_a_cold_run_provisions_every_set_and_its_evidence_is_a_clean_pass_modulo
     artifacts = (root / "artifacts.tsv").read_text()
     assert artifacts == "engine\tpass\t\nnltk\tpass\t\n", artifacts
     calls = (tmp_path / "docker.log").read_text().splitlines()
-    for name in _manifest()["sets"]:
+    manifest = _manifest()
+    default = _default_set_names(manifest)
+    for name in default:
         for sub in ("pull", "convert", "verify"):
             assert f"models {sub} {name}" in calls, (sub, name)
+    for name in set(manifest["sets"]) - set(default):
+        assert f"models pull {name}" not in calls, f"{name} is not part of a default install"
     assert "models export-whisper whisper-large-v3-turbo" in calls
+    assert "models export-whisper whisper-tiny" not in calls
+
+
+def test_an_optional_set_the_run_was_asked_for_is_provisioned_and_checked(tmp_path: Path) -> None:
+    rc, root, out = _run_scenario(tmp_path, OT_ENGINE_OPTIONAL_SETS="whisper-tiny-native")
+    assert rc == 3, out
+    assert (root / "artifacts.tsv").read_text() == "engine\tpass\t\nnltk\tpass\t\n"
+    calls = (tmp_path / "docker.log").read_text().splitlines()
+    assert "models pull whisper-tiny-native" in calls
+    assert "models export-whisper whisper-tiny" in calls
+    assert "models pull whisper-base-native" not in calls
 
 
 def test_a_set_that_fails_to_pull_fails_the_run_and_is_named(tmp_path: Path) -> None:

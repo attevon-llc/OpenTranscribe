@@ -214,7 +214,11 @@ def test_find_matching_profiles_scores_every_centroid_at_its_raw_cosine(corpus, 
 
 
 def test_the_raw_index_score_is_not_a_cosine(corpus, index):
-    """Control: comparing the baseline with an unconverted ``_score`` is detectably wrong."""
+    """Control: comparing the baseline with an unconverted ``_score`` is detectably wrong.
+
+    The query speaker is left out of the search. Its own vector scores cosine 1.0, and the
+    index's ``(1 + cos) / 2`` is also 1.0 there, so the two readings could not differ.
+    """
     client, name = index
     q = _queries(corpus)[0]
     body = {
@@ -224,14 +228,23 @@ def test_the_raw_index_score_is_not_a_cosine(corpus, index):
                 "embedding": {
                     "vector": corpus.speakers[q].vector.tolist(),
                     "k": 1,
-                    "filter": {"bool": {"must_not": [{"exists": {"field": "document_type"}}]}},
+                    "filter": {
+                        "bool": {
+                            "must_not": [
+                                {"exists": {"field": "document_type"}},
+                                {"term": {"speaker_id": q}},
+                            ]
+                        }
+                    },
                 }
             }
         },
     }
     top = client.search(index=name, body=body)["hits"]["hits"][0]
+    assert top["_source"]["speaker_id"] != q, "the control must score a different speaker"
     cosine = float(corpus.speaker_cosines[q, top["_source"]["speaker_id"]])
 
+    assert cosine < 1.0 - 10 * SCORE_TOLERANCE, "a cosine of 1.0 is the one point the readings meet"
     assert abs(top["_score"] - cosine) > 10 * SCORE_TOLERANCE
 
 

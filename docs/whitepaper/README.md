@@ -16,9 +16,9 @@ the amended sets (AMI test 16 + ICSI s8; none run; A-C needs B-3 and B-4, the v0
 open blocker); (5) windows W1 and W2 (H1, H3,
 H5, H7; dry-run ok, ready after B-3, B-4, B-7) and W3 to W6 for the descriptive slots F3-4 to F3-7
 (W3 and W4 also blocked by B-5, W5 and W6 ready after B-3 and B-4); (6) the generated numbers and
-figures, and removal of the hand-typed preliminary section; (7) from the owner: authors, affiliation,
-competing-interests statement and venue (O-8), and a decision on the excluded podcast recording
-(`datasets.md`). W7 to W13 (T8, concurrency, 8 GB, cold start, components) serve research questions
+figures, and removal of the hand-typed preliminary section; (7) the venue (O-8: arXiv preprint plus the project docs site unless decided otherwise). Author,
+affiliation and competing interests are set, and the podcast recording stays excluded from the
+paper (it remains a local development test only). W7 to W13 (T8, concurrency, 8 GB, cold start, components) serve research questions
 this paper does not claim; they also wait on B-8 (the driver defaults and T8 still name the excluded
 recording) and, for W12, on B-6.
 

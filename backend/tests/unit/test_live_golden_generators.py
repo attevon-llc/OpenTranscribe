@@ -59,6 +59,33 @@ def test_a_missing_reference_stops_the_generator_before_it_writes(generator, tmp
     assert not out.exists()
 
 
+def test_the_alignatt_generator_checks_its_reference_before_running_anything(tmp_path):
+    out = tmp_path / "out"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(GOLDENS / "gen_alignatt.py"),
+            "--refs-dir",
+            str(tmp_path / "no-refs"),
+            "--out",
+            str(out),
+            "--model",
+            str(tmp_path / "no-model.pt"),
+            "--audio",
+            str(tmp_path / "no-audio.wav"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=TIMEOUT_S,
+        check=False,
+        cwd=REPO,
+    )
+
+    assert result.returncode == EXIT_REFERENCE
+    assert "is missing" in result.stderr
+    assert not out.exists()
+
+
 def test_a_tampered_reference_stops_the_generator(tmp_path):
     tampered = tmp_path / "refs" / "sherpa_onnx" / "sherpa-onnx" / "csrc"
     tampered.mkdir(parents=True)

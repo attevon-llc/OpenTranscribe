@@ -6,18 +6,8 @@ use ot_cpu::gemm::{Beta, Mat, MatMut, gemm_nn, gemm_nt};
 use ot_cpu::{Compute, CpuError, INLINE_MACS};
 use proptest::prelude::*;
 
-/// Deterministic values in (-1, 1): a linear congruential generator, so no test needs a dependency.
-fn values(n: usize, seed: u64) -> Vec<f32> {
-    let mut state = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
-    (0..n)
-        .map(|_| {
-            state = state
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407);
-            ((state >> 40) as f32 / (1u64 << 23) as f32) - 1.0
-        })
-        .collect()
-}
+mod common;
+use common::values;
 
 fn naive(x: &[f32], inputs: usize, w: &[f32], bias: Option<&[f32]>) -> Vec<f64> {
     let outputs = w.len() / inputs;
@@ -278,5 +268,55 @@ fn a_decoder_step_split_by_columns_is_the_same_bits_as_on_one_thread() -> Result
             }
         }
     }
+    Ok(())
+}
+
+#[test]
+fn produced_items_are_made_on_the_pool_and_used_in_order_on_the_caller() -> Result<(), CpuError> {
+    let caller = std::thread::current().id();
+    for threads in [1, 2, 5] {
+        let compute = Compute::new(threads)?;
+        let mut seen = Vec::new();
+        compute.produce_in_order(
+            40,
+            |i| {
+                // Later items finish first, so the order is the consumer's doing.
+                std::thread::sleep(std::time::Duration::from_micros(((40 - i) * 50) as u64));
+                (i, std::thread::current().name().map(str::to_owned))
+            },
+            |(i, worker)| {
+                assert_eq!(
+                    std::thread::current().id(),
+                    caller,
+                    "item {i} consumed elsewhere"
+                );
+                let worker = worker.unwrap_or_default();
+                assert!(worker.starts_with("ot-cpu-"), "item {i} made on {worker:?}");
+                seen.push(i);
+                Ok::<_, CpuError>(())
+            },
+        )?;
+        assert_eq!(seen, (0..40).collect::<Vec<_>>(), "{threads} threads");
+    }
+    Ok(())
+}
+
+#[test]
+fn producing_in_order_stops_consuming_at_the_first_error() -> Result<(), CpuError> {
+    let compute = Compute::new(3)?;
+    let mut consumed = Vec::new();
+    let result = compute.produce_in_order(
+        20,
+        |i| i,
+        |i| {
+            if i == 7 {
+                return Err(CpuError::Shape(format!("item {i}")));
+            }
+            consumed.push(i);
+            Ok(())
+        },
+    );
+    assert!(matches!(result, Err(CpuError::Shape(m)) if m == "item 7"));
+    assert_eq!(consumed, (0..7).collect::<Vec<_>>());
     Ok(())
 }

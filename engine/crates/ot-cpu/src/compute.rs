@@ -39,10 +39,18 @@ const ELEMENT_BLOCK: usize = 8192;
 const ELEMENT_COST: usize = 64;
 
 /// A bounded pool of CPU threads and the products that run on it.
-#[derive(Debug)]
 pub struct Compute {
-    pool: ThreadPool,
+    pub(crate) pool: ThreadPool,
     threads: usize,
+}
+
+impl std::fmt::Debug for Compute {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Compute")
+            .field("threads", &self.threads)
+            .field("gemm_kernel", &self.gemm_kernel())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Compute {

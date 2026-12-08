@@ -29,7 +29,7 @@ fn cpu(threads: usize) -> TestResult<CpuModel> {
     Ok(CpuModel::new(
         model.clone(),
         Arc::new(Compute::new(threads)?),
-    ))
+    )?)
 }
 
 fn within(name: &str, ours: &[f32], want: &[f32], bound: f64) -> TestResult {

@@ -12,7 +12,8 @@
 #   1. The engine's pinned model sets (engine/models/manifest.toml): `ot-engine models list` names
 #      them, then one-shot containers of the engine image run `models pull` for each, `models
 #      convert` (a set whose upstream publishes only a PyTorch pickle, GLiNER-PII, is written as the
-#      manifest's pinned safetensors), `models export-whisper` for each `<model>-native` set, and
+#      manifest's pinned safetensors), `models export-whisper` for each `<model>-native` set (the
+#      FP16 export, plus the INT8 one when the engine's built-in `native.weights` is "i8"), and
 #      `models verify`, which writes the provisioning marker the engine reads at start. Every set is
 #      ungated and pinned by sha256; a re-run skips what is already on disk and verified.
 #   2. The NLTK corpora the backend's sentence splitting and keyphrase extraction read (the

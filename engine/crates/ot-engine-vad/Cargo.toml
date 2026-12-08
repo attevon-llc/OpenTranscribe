@@ -18,6 +18,12 @@ thiserror.workspace = true
 # products go through ndarray's matrixmultiply. Docs: https://docs.rs/prost/0.14.6/prost/trait.Message.html ;
 # https://docs.rs/ndarray/0.17.2/ndarray/linalg/fn.general_mat_mul.html
 ndarray.workspace = true
+# The engine's one CPU pool, on which each push's passes are encoded (src/silero.rs, "Threads").
+# Docs: https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPool.html#method.in_place_scope_fifo
+ot-cpu.workspace = true
+# The LSTM's recurrent product, vectorised for the CPU's widest ISA at run time (src/silero.rs).
+# Docs: https://docs.rs/rten-simd/0.28.0/rten_simd/trait.SimdOp.html
+rten-simd.workspace = true
 prost.workspace = true
 sha2.workspace = true
 

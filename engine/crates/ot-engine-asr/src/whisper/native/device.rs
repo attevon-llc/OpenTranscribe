@@ -473,7 +473,8 @@ fn cpu(
 ) -> Result<Exit, String> {
     let model =
         HostModel::new(&setup.weights).map_err(|e| format!("the CPU model did not load: {e}"))?;
-    let model = CpuModel::new(model, compute);
+    let model =
+        CpuModel::new(model, compute).map_err(|e| format!("the CPU model did not load: {e}"))?;
     let (shape, lid_shape) = shapes(setup);
     let heads = setup.weights.manifest().alignment_heads.clone();
     let n_mels = setup.weights.manifest().dims.num_mel_bins;

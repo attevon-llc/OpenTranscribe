@@ -22,6 +22,11 @@ graphs = false
 weights_mb = 0
 workspace_mb = 0
 
+[models.whisper-large-v3-turbo.native]
+# The CPU backend computes in FP32 from the FP16 export; the INT8 encoder is CUDA only, so a
+# change of the built-in default to "i8" does not apply here.
+weights = "f16"
+
 [models.whisper-large-v3-turbo.vram]
 weights_mb = 0
 workspace_mb = 0

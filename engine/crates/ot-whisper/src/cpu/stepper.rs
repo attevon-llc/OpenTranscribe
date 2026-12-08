@@ -3,7 +3,8 @@
 //! cache of [`ModelStepper`](crate::lane::host::ModelStepper)'s layout and self-attention read
 //! through the history table.
 //!
-//! The graph is [`HostModel::step`](crate::reference::model::HostModel::step)'s. Each row's
+//! The graph is [`HostModel::step`](crate::reference::model::HostModel::step)'s, its projections
+//! on the weights packed at load (`super::packed`). Each row's
 //! result is the one it would get alone: the products are row-invariant (`ot_cpu::gemm`) and
 //! attention runs per row (self) or per window (cross), never across windows.
 
@@ -15,6 +16,7 @@ use ot_cpu::CpuError;
 use super::CpuModel;
 use super::attention::{Attention, Operand};
 use super::ops::layer_norm;
+use super::packed::Layer;
 use crate::lane::LaneError;
 use crate::lane::host::{RowOut, RowStep, RowStepper};
 use crate::reference::model::{Block, CrossKv, ModelError};
@@ -104,19 +106,24 @@ impl<'m> CpuStepper<'m> {
         let d = m.dims.d_model;
         let mut x = self.embed(rows);
         let mut cross: Vec<Vec<Vec<f32>>> = vec![Vec::new(); rows.len()];
-        for (l, block) in m.dec_blocks.iter().enumerate() {
-            self.self_attention(l, block, rows, &mut x)?;
-            let probs = self.cross_attention(l, block, rows, &mut x)?;
+        for (l, (block, layer)) in m.dec_blocks.iter().zip(&cpu.decoder.layers).enumerate() {
+            self.self_attention(l, (block, layer), rows, &mut x)?;
+            let probs = self.cross_attention(l, (block, layer), rows, &mut x)?;
             for (row, p) in cross.iter_mut().zip(probs) {
                 row.extend(p);
             }
-            cpu.mlp(block, &mut x, m.dims.decoder_ffn_dim)
-                .map_err(model_error)?;
+            cpu.mlp_through(
+                &block.mlp_ln,
+                &mut x,
+                |h| layer.fc1.apply(&cpu.compute, h),
+                |f| layer.fc2.apply(&cpu.compute, f),
+            )
+            .map_err(model_error)?;
         }
         let dec_out = layer_norm(&cpu.compute, &x, d, &m.dec_ln).map_err(model_error)?;
         let logits = cpu
             .compute
-            .linear(&dec_out, d, &m.embed, None)
+            .linear_packed(&dec_out, &cpu.decoder.logits, None)
             .map_err(model_error)?;
         let vocab = m.dims.vocab_size;
         Ok(rows
@@ -134,7 +141,7 @@ impl<'m> CpuStepper<'m> {
     fn self_attention(
         &mut self,
         l: usize,
-        block: &Block,
+        (block, layer): (&Block, &Layer),
         rows: &Rows<'_>,
         x: &mut [f32],
     ) -> Result<(), LaneError> {
@@ -144,7 +151,7 @@ impl<'m> CpuStepper<'m> {
         );
         let cpu = self.model;
         let h = layer_norm(&cpu.compute, x, d, &block.attn_ln).map_err(model_error)?;
-        let qkv = cpu.linear(&h, d, &block.qkv).map_err(model_error)?;
+        let qkv = layer.qkv.apply(&cpu.compute, &h).map_err(model_error)?;
         for (i, r) in rows.iter().enumerate() {
             let at = self.at(l, r.row, r.hist.len() - 1);
             let fused = &qkv[i * 3 * d..(i + 1) * 3 * d];
@@ -181,7 +188,10 @@ impl<'m> CpuStepper<'m> {
             })
             .map_err(model_error)?
             .concat();
-        let out = cpu.linear(&attended, d, &block.out).map_err(model_error)?;
+        let out = layer
+            .out
+            .apply(&cpu.compute, &attended)
+            .map_err(model_error)?;
         add_inplace(x, &out);
         Ok(())
     }
@@ -192,7 +202,7 @@ impl<'m> CpuStepper<'m> {
     fn cross_attention(
         &self,
         l: usize,
-        block: &Block,
+        (block, layer): (&Block, &Layer),
         rows: &Rows<'_>,
         x: &mut [f32],
     ) -> Result<Vec<Option<Vec<f32>>>, LaneError> {
@@ -204,7 +214,7 @@ impl<'m> CpuStepper<'m> {
         );
         let cpu = self.model;
         let h = layer_norm(&cpu.compute, x, d, &block.xattn_ln).map_err(model_error)?;
-        let xq = cpu.linear(&h, d, &block.xq).map_err(model_error)?;
+        let xq = layer.xq.apply(&cpu.compute, &h).map_err(model_error)?;
         let windows = by_window(rows);
         let per_window =
             cpu.compute
@@ -251,7 +261,10 @@ impl<'m> CpuStepper<'m> {
                 }
             }
         }
-        let out = cpu.linear(&attended, d, &block.xout).map_err(model_error)?;
+        let out = layer
+            .xout
+            .apply(&cpu.compute, &attended)
+            .map_err(model_error)?;
         add_inplace(x, &out);
         Ok(probs)
     }

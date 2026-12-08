@@ -260,15 +260,20 @@ backend = "native"
 
 [models.whisper-large-v3-turbo.native]
 # The exported model, `ot-engine models export-whisper --model whisper-large-v3-turbo` writes it:
-# <models root>/whisper-native/<engine id>/<revision of the Hugging Face snapshot>.
+# <models root>/whisper-native/<engine id>/<revision of the Hugging Face snapshot> (the FP16
+# export; `weights = "i8"` serves the INT8 export written beside it, <revision>-i8, or this
+# directory itself when it holds an INT8 export).
 dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
 # "cuda" (the engine's card) or "cpu" (the native CPU backend: the same model graph on the
 # engine's CPU threads, cpu.<profile>.cores_share of the cores; what a host without a card and the
 # CPU-only image run, set in the operator file).
 device = "cuda"
-# "f16" (every tensor FP16) or "i8" (the encoder's linear layers INT8 W8A8, CUDA only; `dir` must
-# hold an `export-whisper --dtype i8` export, which the engine checks at load; that export is
-# written beside the FP16 one, at <revision>-i8).
+# "f16" (every tensor FP16) or "i8" (the encoder's linear layers INT8 W8A8, CUDA only: with
+# device = "cpu" set "f16"), checked against the export at load. The one switch for the shipped
+# default: provisioning (`models export-whisper` without `--dtype`, scripts/download-models.sh)
+# also writes the INT8 export when this default is "i8", and the default `dir` then serves it.
+# "f16" until INT8's accuracy rows pass (FU-20a; pinned by ot-engine-config's tests/validate.rs
+# `the_whisper_model_selects_the_native_runtime_by_default`).
 weights = "f16"
 # The volume the tuned GEMM algorithms persist under (<volume>/engine/tune/, one file per card,
 # cuBLASLt version and weights); "" takes cuBLASLt's first heuristic at every start. It defaults to

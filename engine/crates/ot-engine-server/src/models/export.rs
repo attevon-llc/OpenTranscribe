@@ -13,8 +13,9 @@
 
 use std::path::{Path, PathBuf};
 
+use ot_engine_config::NativeWeights;
 use ot_whisper::export::{ExportOptions, export_whisper as convert};
-use ot_whisper::manifest::WeightDtype;
+use ot_whisper::manifest::{Manifest as ExportManifest, WeightDtype};
 use ot_whisper::weights::ModelWeights;
 
 use super::ModelsError;
@@ -35,15 +36,71 @@ pub fn native_set(model: &str) -> String {
 }
 
 /// Where the native layout of `model` at `revision`, stored as `dtype`, lives under `root`; the
-/// engine's `models.<id>.native.dir` names this directory. An INT8 export goes beside the FP16
-/// one (`<revision>-i8`), so both can be provisioned and `native.weights` picks between them.
+/// engine's `models.<id>.native.dir` names the FP16 one. An INT8 export goes beside it
+/// (`<revision>-i8`), so both can be provisioned and `native.weights` picks between them
+/// ([`served_dir`]).
 #[must_use]
 pub fn native_dir(root: &Path, model: &str, revision: &str, dtype: WeightDtype) -> PathBuf {
-    let leaf = match dtype {
-        WeightDtype::I8 => format!("{revision}-i8"),
-        WeightDtype::F16 | WeightDtype::F32 => revision.to_owned(),
+    let fp16 = root.join(NATIVE_DIR).join(model).join(revision);
+    match dtype {
+        WeightDtype::I8 => int8_beside(&fp16),
+        WeightDtype::F16 | WeightDtype::F32 => fp16,
+    }
+}
+
+/// The INT8 export's directory beside the FP16 export at `fp16` (`<fp16>-i8`).
+fn int8_beside(fp16: &Path) -> PathBuf {
+    let mut leaf = fp16.as_os_str().to_owned();
+    leaf.push("-i8");
+    PathBuf::from(leaf)
+}
+
+/// The exports provisioning writes (`models export-whisper` without `--dtype`) when the engine
+/// serves `default` out of the box: always the FP16 one, which the CPU backend and
+/// `native.weights = "f16"` serve, and the INT8 one beside it when the default is `"i8"`.
+#[must_use]
+pub fn provisioned_dtypes(default: NativeWeights) -> Vec<WeightDtype> {
+    match default {
+        NativeWeights::F16 => vec![WeightDtype::F16],
+        NativeWeights::I8 => vec![WeightDtype::F16, WeightDtype::I8],
+    }
+}
+
+/// The export the engine serves for `native.weights = weights` and `native.dir = dir`: `dir`
+/// itself when it holds that storage, or, for `"i8"` and a `dir` holding the FP16 export (the
+/// default), the INT8 export provisioning writes beside it. So `weights` alone switches a
+/// deployment that keeps the default `dir`.
+///
+/// # Errors
+///
+/// A message naming the directory when `dir` holds no export, when `"f16"` is asked of an INT8
+/// export, or when `"i8"` finds no INT8 export in or beside `dir`.
+pub fn served_dir(dir: &Path, weights: NativeWeights) -> Result<PathBuf, String> {
+    let dtype = |d: &Path| {
+        ExportManifest::load(d)
+            .map(|m| m.dtype)
+            .map_err(|e| format!("native.dir {}: {e}", d.display()))
     };
-    root.join(NATIVE_DIR).join(model).join(leaf)
+    match (weights, dtype(dir)?) {
+        (NativeWeights::F16, WeightDtype::F16 | WeightDtype::F32)
+        | (NativeWeights::I8, WeightDtype::I8) => Ok(dir.to_owned()),
+        (NativeWeights::F16, WeightDtype::I8) => Err(format!(
+            "native.weights = \"f16\" but native.dir {} holds a I8 export",
+            dir.display()
+        )),
+        (NativeWeights::I8, held) => {
+            let beside = int8_beside(dir);
+            match dtype(&beside) {
+                Ok(WeightDtype::I8) => Ok(beside),
+                _ => Err(format!(
+                    "native.weights = \"i8\" but native.dir {} holds a {held:?} export and {} no \
+                     INT8 one (`ot-engine models export-whisper --dtype i8` writes it there)",
+                    dir.display(),
+                    beside.display()
+                )),
+            }
+        }
+    }
 }
 
 fn failed(what: impl std::fmt::Display) -> ModelsError {

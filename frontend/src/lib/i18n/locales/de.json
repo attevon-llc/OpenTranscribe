@@ -3079,6 +3079,7 @@
   "live.error.refused": "Die Live-Transkription ist für Ihr Konto nicht verfügbar.",
   "live.error.sessionCap": "Sie haben bereits die maximale Anzahl an Live-Sitzungen geöffnet.",
   "live.error.engineNotOffered": "Diese Engine ist nicht verfügbar. Wählen Sie eine andere.",
+  "live.error.engineLanguage": "Diese Engine kann die gewählte Sprache nicht transkribieren. Wählen Sie Whisper oder eine bestimmte Sprache.",
   "live.error.engine": "Die Live-Engine hat einen Fehler gemeldet.",
   "live.error.tokenInvalid": "Die Sitzung konnte nicht überprüft werden. Versuchen Sie es erneut.",
   "live.error.revoked": "Die Sitzung wurde von einem Administrator beendet.",

@@ -3118,6 +3118,7 @@
   "live.error.refused": "Live transcription isn't available for your account.",
   "live.error.sessionCap": "You already have the maximum number of live sessions open.",
   "live.error.engineNotOffered": "That engine isn't available. Choose another.",
+  "live.error.engineLanguage": "That engine cannot transcribe the chosen language. Choose Whisper or a specific language.",
   "live.error.engine": "The live engine reported an error.",
   "live.error.tokenInvalid": "The session could not be verified. Try again.",
   "live.error.revoked": "The session was ended by an administrator.",

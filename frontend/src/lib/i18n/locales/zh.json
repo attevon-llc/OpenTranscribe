@@ -3041,6 +3041,7 @@
   "live.error.refused": "您的账户无法使用实时转录。",
   "live.error.sessionCap": "您已打开的实时会话数量达到上限。",
   "live.error.engineNotOffered": "该引擎不可用，请选择其他引擎。",
+  "live.error.engineLanguage": "该引擎无法转写所选语言。请选择 Whisper 或指定一种语言。",
   "live.error.engine": "实时引擎报告了错误。",
   "live.error.tokenInvalid": "无法验证会话，请重试。",
   "live.error.revoked": "会话已被管理员结束。",

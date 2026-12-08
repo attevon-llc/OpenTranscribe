@@ -3125,6 +3125,7 @@
   "live.error.refused": "La transcription en direct n'est pas disponible pour votre compte.",
   "live.error.sessionCap": "Vous avez déjà ouvert le nombre maximal de sessions en direct.",
   "live.error.engineNotOffered": "Ce moteur n'est pas disponible. Choisissez-en un autre.",
+  "live.error.engineLanguage": "Ce moteur ne peut pas transcrire la langue choisie. Choisissez Whisper ou une langue précise.",
   "live.error.engine": "Le moteur en direct a signalé une erreur.",
   "live.error.tokenInvalid": "La session n'a pas pu être vérifiée. Réessayez.",
   "live.error.revoked": "La session a été terminée par un administrateur.",

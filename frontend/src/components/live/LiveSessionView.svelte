@@ -425,6 +425,7 @@
   {#if showRecover}
     <LiveRecoverDialog
       backup={state.backup}
+      {failure}
       {uploading}
       outcome={recoverOutcome}
       on:upload={uploadBackup}

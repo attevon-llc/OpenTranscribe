@@ -11,16 +11,21 @@
   import BaseModal from '$components/ui/BaseModal.svelte';
   import Button from '$components/ui/Button.svelte';
   import type { RecoverOutcome } from '$lib/live/recoverBackup';
+  import { failureCopy } from '$lib/live/failureCopy';
+  import type { LiveFailure } from '$stores/liveSession';
 
   export let backup: Blob | null;
   export let uploading = false;
   /** What the last recover attempt came to; null until one finishes. */
   export let outcome: RecoverOutcome | null = null;
+  /** What ended the session; its own title is shown, not a blanket "connection lost". */
+  export let failure: LiveFailure | null = null;
 
   const dispatch = createEventDispatcher<{ upload: void; download: void; close: void }>();
 </script>
 
-<BaseModal isOpen={true} title={$t('live.recover.title')} role="alertdialog" size="sm" onClose={() => dispatch('close')}>
+<BaseModal isOpen={true} title={$t(failure ? failureCopy(failure).titleKey : 'live.recover.title')} role="alertdialog" size="sm" onClose={() => dispatch('close')}>
+  {#if failure?.kind === 'engine_error'}<p data-testid="live-recover-reason">{failure.message}</p>{/if}
   <p>{$t('live.recover.body')}</p>
   {#if !backup}
     <p data-testid="live-recover-nobackup">{$t('live.recover.noBackup')}</p>

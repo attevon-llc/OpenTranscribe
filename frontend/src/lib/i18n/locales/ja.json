@@ -3041,6 +3041,7 @@
   "live.error.refused": "お使いのアカウントではライブ文字起こしを利用できません。",
   "live.error.sessionCap": "開いているライブセッションが上限に達しています。",
   "live.error.engineNotOffered": "そのエンジンは利用できません。別のエンジンを選んでください。",
+  "live.error.engineLanguage": "このエンジンは選択した言語を文字起こしできません。Whisper か特定の言語を選んでください。",
   "live.error.engine": "ライブエンジンがエラーを報告しました。",
   "live.error.tokenInvalid": "セッションを確認できませんでした。もう一度お試しください。",
   "live.error.revoked": "セッションは管理者によって終了されました。",

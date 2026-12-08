@@ -157,13 +157,8 @@ fn start(src: &Path, engine_id: &str) -> Res<(tempfile::TempDir, NativeWhisper, 
 /// Every window answers, with words timed in order inside the recording (the validator every
 /// result passes checks the rest), and the job has words at all.
 fn words_are_timed(whisper: &NativeWhisper, opts: &AsrOptions) -> Res<usize> {
-    let (pcm, mut chunks) = audio()?;
+    let (pcm, chunks) = audio()?;
     let end = chunks.last().map_or(0, |c| c.end);
-    // The synthetic decoder writes hundreds of tokens for any window; in the clip's last chunk
-    // (0.3 s) that is more tokens than frames, which no alignment path covers (faster-whisper's
-    // NaN word times), whatever the architecture. Windows of a second or more keep the check
-    // about the architecture.
-    chunks.retain(|c| c.end - c.start >= 16_000);
     #[expect(clippy::cast_precision_loss, reason = "sample count of a short clip")]
     let audio_s = end as f64 / 16_000.0;
     let specs = windows(&chunks, 1);
@@ -269,5 +264,47 @@ fn a_distilled_decoder_without_listed_heads_times_its_words_on_its_second_half()
     assert_eq!(manifest.dims.decoder_layers, 1);
     assert_eq!(manifest.alignment_heads, vec![[0, 0], [0, 1]]);
     assert!(words_are_timed(&whisper, &english())? > 0);
+    Ok(())
+}
+
+#[test]
+fn a_window_shorter_than_its_tokens_still_times_every_word() -> Res {
+    // The clip's last chunk is 0.3 s (15 encoder frames); the synthetic one-layer decoder writes
+    // far more tokens than that. Every word must still come back with a valid time.
+    let src = variant(
+        |c| c["decoder_layers"] = Value::from(1),
+        |g| {
+            g.as_object_mut().map(|o| o.remove("alignment_heads"));
+        },
+        one_layer,
+    )?;
+    let (_dir, whisper, _manifest) = start(src.path(), "whisper-distil-large-v3")?;
+    let (pcm, chunks) = audio()?;
+    let last = chunks.last().ok_or("no chunk")?.clone();
+    assert!(last.end - last.start < 16_000, "{last:?}");
+    let specs = vec![ot_engine_asr::WindowSpec {
+        index: 0,
+        spans: vec![last],
+    }];
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let (sink, stream) = window_channel(1);
+    whisper.submit(
+        &ctx,
+        PcmSource::Host(&*pcm),
+        &english(),
+        Submission {
+            windows: specs,
+            sink,
+        },
+    )?;
+    let results = collect(stream).into_iter().collect::<Result<Vec<_>, _>>()?;
+    let segments = results.first().ok_or("no result")?.segments.as_slice();
+    assert!(segments.iter().any(|s| !s.text.trim().is_empty()));
+    for s in segments {
+        assert!(s.text.trim().is_empty() || !s.words.is_empty(), "{s:?}");
+        for w in &s.words {
+            assert!(w.start_s.is_finite() && w.end_s.is_finite() && w.start_s <= w.end_s);
+        }
+    }
     Ok(())
 }

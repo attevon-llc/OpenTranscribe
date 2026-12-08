@@ -20,7 +20,7 @@ use crate::types::{Segment, Word};
 use crate::whisper::post::collect_segments;
 use crate::whisper::words::FRAMES_PER_SECOND;
 use crate::whisper::{
-    Alignment, SpeechTimestampsMap, Subsegment, WindowSegments, add_word_timestamps,
+    Alignment, SpeechTimestampsMap, Subsegment, TimedWord, WindowSegments, add_word_timestamps,
     split_to_word_tokens, word_timings,
 };
 
@@ -109,6 +109,19 @@ impl FileTimeline {
         let [window] = segments;
         let mut out = Vec::with_capacity(window.subsegments.len());
         for mut sub in window.subsegments {
+            let decoded = text.decode(&sub.tokens)?;
+            if sub.words.is_empty() && !decoded.trim().is_empty() {
+                // The tokenizer's split gave no word to time (its bytes never formed one
+                // complete character before the end token): the text is one word over the
+                // window, so the segment keeps its text with a valid time.
+                sub.words.push(TimedWord {
+                    word: decoded.clone(),
+                    start: f64::NAN,
+                    end: f64::NAN,
+                    probability: f64::NAN,
+                });
+            }
+            repair_word_times(&mut sub, w.offset_s, w.offset_s + w.duration_s);
             let (start, end) = (round3(sub.start), round3(sub.end));
             self.map.restore_words(&mut sub.words);
             let (start_s, end_s) = match (sub.words.first(), sub.words.last()) {
@@ -123,17 +136,12 @@ impl FileTimeline {
                 }
             };
             out.push(Segment {
-                text: text.decode(&sub.tokens)?,
+                text: decoded,
                 start_s,
                 end_s,
-                // A window the DTW path does not cover gives NaN times (faster-whisper keeps
-                // them); a time that is not a number cannot be returned, so such a word is not.
                 words: sub
                     .words
                     .into_iter()
-                    .filter(|tw| {
-                        tw.start.is_finite() && tw.end.is_finite() && tw.probability.is_finite()
-                    })
                     .map(|tw| Word {
                         text: tw.word,
                         start_s: tw.start,
@@ -146,5 +154,53 @@ impl FileTimeline {
             });
         }
         Ok(collect_segments(out, self.audio_len_s))
+    }
+}
+
+/// Gives every word of `sub` a finite time inside `[from, to]` (the window on the speech
+/// timeline) and a finite probability. A word the DTW path does not reach (more tokens than the
+/// window has frames) has NaN times in faster-whisper, which keeps them; a time that is not a
+/// number cannot be returned, and dropping the word would leave text without words, which fails
+/// the job. So each run of such words shares the time between the last timed word's end (or
+/// `from`) and the next timed word's start (or `to`) evenly, in order, and an unknown
+/// probability is 0. The segment's bounds follow its words.
+fn repair_word_times(sub: &mut Subsegment, from: f64, to: f64) {
+    let words = &mut sub.words;
+    let timed = |w: &TimedWord| w.start.is_finite() && w.end.is_finite();
+    let mut i = 0;
+    while i < words.len() {
+        if timed(&words[i]) {
+            i += 1;
+            continue;
+        }
+        let run_end = (i..words.len())
+            .find(|&k| timed(&words[k]))
+            .unwrap_or(words.len());
+        let lo = if i == 0 { from } else { words[i - 1].end }.clamp(from, to);
+        let hi = words.get(run_end).map_or(to, |w| w.start).clamp(lo, to);
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a window has far fewer than 2^52 words"
+        )]
+        let step = (hi - lo) / (run_end - i) as f64;
+        for (n, w) in words[i..run_end].iter_mut().enumerate() {
+            #[expect(clippy::cast_precision_loss, reason = "as above")]
+            let start = lo + step * n as f64;
+            (w.start, w.end) = (start, start + step);
+        }
+        i = run_end;
+    }
+    for w in words.iter_mut() {
+        if !w.probability.is_finite() {
+            w.probability = 0.0;
+        }
+    }
+    if let (Some(first), Some(last)) = (words.first(), words.last()) {
+        if !sub.start.is_finite() {
+            sub.start = first.start;
+        }
+        if !sub.end.is_finite() {
+            sub.end = last.end;
+        }
     }
 }

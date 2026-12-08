@@ -442,6 +442,16 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         // faster-whisper: cum_logprob = score * len ^ length_penalty, avg = cum / (len + 1).
         let length_penalty = job.search.length_penalty;
         let avg_logprob = best.score * n.powf(length_penalty) / (n + 1.0);
+        let non_finite = alignment.non_finite();
+        if non_finite > 0 {
+            tracing::warn!(
+                job = job.id,
+                window = d.index,
+                model = %self.text.manifest().source.repository,
+                values = non_finite,
+                "the window's alignment matrix has values that are not finite; they count as 0"
+            );
+        }
         let timeline = self
             .timelines
             .entry(job.id)

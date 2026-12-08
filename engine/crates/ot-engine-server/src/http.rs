@@ -116,7 +116,7 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
         "profile": s.info.profile,
         "config_sha256": s.info.config_sha256,
         "features": s.features.names(),
-        "loaded_models": s.loaded_models,
+        "loaded_models": s.loaded_models(),
         "roles": RoleHealth::json(&s.roles.report()),
     });
     if let Some(fields) = body.as_object_mut() {

@@ -38,7 +38,7 @@ pub(super) fn load(
 }
 
 #[cfg(feature = "parakeet")]
-pub(super) use real::load;
+pub(super) use real::{load, load_one};
 
 #[cfg(feature = "parakeet")]
 mod real {
@@ -70,7 +70,8 @@ mod real {
         Ok(())
     }
 
-    fn load_one(
+    /// Registers the Parakeet model `id` of the configuration with the card's registry.
+    pub(in crate::asr) fn load_one(
         cfg: &EngineConfig,
         card: &CardLedger,
         id: &str,

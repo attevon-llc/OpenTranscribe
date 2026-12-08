@@ -63,7 +63,7 @@ impl pb::admin_service_server::AdminService for AdminService {
             config_sha256: s.info.config_sha256.clone(),
             free_audio_seconds: s.admission.snapshot().free_audio_s,
             queue_depth,
-            loaded_models: s.loaded_models.clone(),
+            loaded_models: s.loaded_models(),
             live_slots_free: s.live_slots.as_ref().map_or(0, |t| t.free_total()),
             live_slots_free_by_kind,
         }))

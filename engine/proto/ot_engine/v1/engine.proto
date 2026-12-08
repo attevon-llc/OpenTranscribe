@@ -1404,8 +1404,9 @@ message ModelSetStatus {
   string reason = 8;
   // The install in progress, or the last one that ended since the engine started.
   ModelInstallJob job = 9;
-  // The engine serves the set's model now (it is in `CapacityResponse.loaded_models`). A set
-  // installed after the engine started is served from its next start.
+  // The engine serves the set's model now (it is in `CapacityResponse.loaded_models`). A GPU
+  // engine serves a Whisper or Parakeet set it installs once the set verifies; a live streaming
+  // set is served from the engine's next start.
   bool served = 10;
 }
 

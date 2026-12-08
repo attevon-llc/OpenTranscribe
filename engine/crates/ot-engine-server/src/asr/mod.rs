@@ -10,7 +10,9 @@
 //! load only leaves that model out (`parakeet_state` in `/healthz`), and the engine routes every
 //! job to Whisper.
 
+mod activate;
 mod family;
+mod hot_list;
 mod load;
 #[cfg(feature = "whisper-cpu")]
 mod load_on_demand;
@@ -79,10 +81,7 @@ pub fn install(components: &mut Components, wiring: AsrWiring) {
         align,
     } = wiring;
     let engine_id = recogniser.descriptor().engine_id.clone();
-    let on_demand: Vec<String> = recogniser
-        .on_demand_descriptors()
-        .map(|d| d.engine_id.clone())
-        .collect();
+    let on_demand = recogniser.on_demand_ids();
     components.transcription_models.push(engine_id.clone());
     components
         .transcription_models
@@ -242,6 +241,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
             let recogniser = with_parakeet(recogniser, cfg, components, ctx.metrics);
             #[cfg(feature = "whisper-cpu")]
             let recogniser = with_on_demand(recogniser, ctx, components);
+            activate::register(&recogniser, ctx, components);
             components.roles.served_by(
                 RoleLabel::JobsAsr,
                 recogniser.descriptor().engine_id.as_str(),

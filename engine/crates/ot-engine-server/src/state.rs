@@ -82,6 +82,23 @@ pub struct EngineInfo {
     pub config_sha256: String,
 }
 
+impl Shared {
+    /// The models loaded and ready: those the registrations loaded at start, and those an install
+    /// from the admin surface registered since (`models::install::Installer::activated`).
+    #[must_use]
+    pub fn loaded_models(&self) -> Vec<String> {
+        let mut models = self.loaded_models.clone();
+        if let Some(installer) = &self.installer {
+            for model in installer.activated() {
+                if !models.contains(&model) {
+                    models.push(model);
+                }
+            }
+        }
+        models
+    }
+}
+
 /// Everything a request handler reads.
 pub struct Shared {
     /// Readiness.

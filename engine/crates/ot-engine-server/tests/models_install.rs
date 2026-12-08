@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 
 use ot_engine_config::NativeWeights;
 use ot_engine_server::models::acceptance::{self, AcceptedBy, Method, Record};
-use ot_engine_server::models::install::{Failure, Installer, Phase, Refused};
+use ot_engine_server::models::install::{Activate, Failure, Installer, Phase, Refused};
 use ot_engine_server::models::manifest::Manifest;
 use ot_engine_server::models::provision::{MARKER, State};
 use ot_engine_server::models::pull::PullOptions;
@@ -255,4 +255,87 @@ async fn an_unknown_set_is_refused() {
         inst.start("nope").unwrap_err(),
         Refused::UnknownSet("nope".into())
     );
+}
+
+/// An activation hook that records the sets it was handed, serves `plain` and fails `licensed`.
+#[derive(Default)]
+struct Recorder(Mutex<Vec<String>>);
+
+impl Activate for Recorder {
+    fn activate(&self, set: &str) -> Result<Option<String>, String> {
+        self.0.lock().unwrap().push(set.to_owned());
+        match set {
+            "plain" => Ok(Some("plain-model".to_owned())),
+            _ => Err("the card refused it".to_owned()),
+        }
+    }
+}
+
+fn activating(root: &Path, endpoint: &str, hook: &Arc<Recorder>) -> Arc<Installer> {
+    let inst = Installer::new(
+        root.to_owned(),
+        manifest(),
+        PullOptions {
+            endpoint: endpoint.to_owned(),
+            token: None,
+        },
+        NativeWeights::F16,
+    )
+    .with_activators(vec![Arc::clone(hook) as Arc<dyn Activate>]);
+    Arc::new(inst)
+}
+
+#[tokio::test]
+async fn a_verified_set_is_handed_to_the_hooks_and_served_without_a_restart() {
+    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let hook = Arc::new(Recorder::default());
+    let inst = activating(root.path(), &endpoint, &hook);
+    assert!(inst.activated().is_empty());
+
+    let job = install(&inst, "plain").await;
+
+    assert_eq!(job.phase, Phase::Installed, "{job:?}");
+    assert_eq!(*hook.0.lock().unwrap(), vec!["plain".to_owned()]);
+    assert_eq!(inst.activated(), vec!["plain-model".to_owned()]);
+}
+
+#[tokio::test]
+async fn a_hook_that_cannot_register_the_set_leaves_it_installed_for_the_next_start() {
+    let (endpoint, _hub) = serve(&[("LICENSE", LICENCE), ("w.bin", A)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let hook = Arc::new(Recorder::default());
+    let inst = activating(root.path(), &endpoint, &hook);
+    let set = inst.manifest().set("licensed").unwrap().clone();
+    let by = AcceptedBy {
+        kind: "app_user".into(),
+        os_user: None,
+        host: None,
+        user_uuid: Some("00000000-0000-0000-0000-000000000001".into()),
+    };
+    acceptance::append(
+        root.path(),
+        &Record::now("licensed", &set, by, Method::AdminUi).unwrap(),
+    )
+    .unwrap();
+
+    let job = install(&inst, "licensed").await;
+
+    assert_eq!(job.phase, Phase::Installed, "{job:?}");
+    assert_eq!(*hook.0.lock().unwrap(), vec!["licensed".to_owned()]);
+    assert!(inst.activated().is_empty());
+    assert_eq!(inst.state("licensed").state, State::Verified);
+}
+
+#[tokio::test]
+async fn a_set_that_does_not_verify_is_never_handed_to_the_hooks() {
+    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", b"tampered")], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let hook = Arc::new(Recorder::default());
+    let inst = activating(root.path(), &endpoint, &hook);
+
+    assert_eq!(install(&inst, "plain").await.phase, Phase::Failed);
+
+    assert!(hook.0.lock().unwrap().is_empty());
+    assert!(inst.activated().is_empty());
 }

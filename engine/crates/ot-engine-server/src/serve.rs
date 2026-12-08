@@ -185,19 +185,18 @@ pub async fn bind(
         live_jti: _,
         speaker_model: _,
         live_diar: _,
+        activators,
     } = components;
     let sampler = nvml_sampler(card.as_ref(), &settings, &metrics);
     let roles = RoleHealth::new(roles, card.map(|c| c.registry));
     let served = served_features(features, job_pipeline.is_some(), live.as_ref());
-    let jobs = job_pipeline.map(|pipeline| {
-        let deps = RegistryDeps {
-            admission: admission.clone(),
-            readiness: readiness.clone(),
-            metrics: Arc::clone(&metrics),
-            forgetters,
-        };
-        JobRegistry::start(settings.registry.clone(), deps, pipeline)
-    });
+    let deps = RegistryDeps {
+        admission: admission.clone(),
+        readiness: readiness.clone(),
+        metrics: Arc::clone(&metrics),
+        forgetters,
+    };
+    let jobs = job_pipeline.map(|p| JobRegistry::start(settings.registry.clone(), deps, p));
     let shared = Arc::new(Shared {
         readiness,
         metrics,
@@ -213,7 +212,7 @@ pub async fn bind(
         roles,
         catalog: crate::catalog::CatalogPolicy::new(settings.config.catalog.profile)?,
         live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
-        installer: model_installer(&settings),
+        installer: model_installer(&settings, activators),
     });
     let http_router = secured_http_routes(
         &shared,
@@ -249,15 +248,18 @@ fn with_live(router: axum::Router, live: Option<&crate::live::LiveMount>) -> axu
 }
 
 /// The installer of model sets started from the API, over `text.models_dir` (the models root every
-/// set is pulled into) and the embedded manifest.
-fn model_installer(settings: &Settings) -> Option<Arc<crate::models::install::Installer>> {
+/// set is pulled into) and the embedded manifest, with the hooks that serve an installed set now.
+fn model_installer(
+    settings: &Settings,
+    activators: Vec<Arc<dyn crate::models::install::Activate>>,
+) -> Option<Arc<crate::models::install::Installer>> {
     crate::models::install::Installer::from_env(
         std::path::PathBuf::from(&settings.config.text.models_dir),
         settings.config.models.whisper_large_v3_turbo.native.weights,
     )
     .inspect_err(|e| tracing::warn!(error = %e, "no model set can be installed"))
     .ok()
-    .map(Arc::new)
+    .map(|i| Arc::new(i.with_activators(activators)))
 }
 
 /// The fleet registry's store: Redis at `live.redis_url` when `fleet.advertise_url` is set.

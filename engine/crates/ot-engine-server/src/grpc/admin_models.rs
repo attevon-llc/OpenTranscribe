@@ -94,6 +94,7 @@ pub async fn list(shared: &Arc<Shared>) -> Result<pb::ListModelSetsResponse, Sta
 
 fn list_now(shared: &Shared) -> Result<pb::ListModelSetsResponse, Status> {
     let inst = installer(shared)?;
+    let loaded = shared.loaded_models();
     let sets = inst
         .manifest()
         .sets
@@ -111,7 +112,7 @@ fn list_now(shared: &Shared) -> Result<pb::ListModelSetsResponse, Status> {
                 state: state(status.state).into(),
                 reason: status.reason,
                 job: inst.job(name).as_ref().map(job),
-                served: shared.loaded_models.iter().any(|m| m == model),
+                served: loaded.iter().any(|m| m == model),
             }
         })
         .collect();

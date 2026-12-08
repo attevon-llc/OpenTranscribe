@@ -10,9 +10,12 @@
 //! API appends when an administrator accepts the licence ([`acceptance::is_accepted`]), never one
 //! this module writes. One install runs at a time, as one download did in the API before.
 //!
-//! The serving process registers its models at start, so a set installed here is served from the
-//! engine's next start; [`Installer::state`] says what is on disk, `CapacityResponse.loaded_models`
-//! what is served.
+//! Once a set verifies, the installer hands it to the [`Activate`] hooks the registrations left
+//! (`asr::activate`): one that serves the set's model registers it with the running engine, under
+//! the card's model registry and its VRAM budget like a model found at start, and the model is
+//! served at once ([`Installer::activated`]). A set no hook serves (a live streaming set, whose
+//! slots are sized at start) is on disk and served from the next start. [`Installer::state`] says
+//! what is on disk.
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -98,6 +101,18 @@ impl Failure {
     }
 }
 
+/// Registers a newly installed set with the running engine.
+pub trait Activate: Send + Sync {
+    /// Serves the model of `set` now: `Ok(Some(model id))` when this hook serves it (also when it
+    /// already did), `Ok(None)` when the set is not this hook's, `Err` with the reason it could
+    /// not be registered. Called on the blocking pool after the set verified.
+    ///
+    /// # Errors
+    ///
+    /// The reason the model could not be registered (its files, the card).
+    fn activate(&self, set: &str) -> Result<Option<String>, String>;
+}
+
 /// An install as a reader sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobView {
@@ -166,6 +181,8 @@ pub struct Installer {
     options: PullOptions,
     weights: NativeWeights,
     jobs: Mutex<BTreeMap<String, Arc<Job>>>,
+    activators: Vec<Arc<dyn Activate>>,
+    activated: Mutex<std::collections::BTreeSet<String>>,
 }
 
 impl Installer {
@@ -184,7 +201,27 @@ impl Installer {
             options,
             weights,
             jobs: Mutex::new(BTreeMap::new()),
+            activators: Vec::new(),
+            activated: Mutex::new(std::collections::BTreeSet::new()),
         }
+    }
+
+    /// The installer with the hooks that register an installed set with the running engine.
+    #[must_use]
+    pub fn with_activators(mut self, activators: Vec<Arc<dyn Activate>>) -> Self {
+        self.activators = activators;
+        self
+    }
+
+    /// The model ids registered with the running engine by an install since it started.
+    #[must_use]
+    pub fn activated(&self) -> Vec<String> {
+        self.activated
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .cloned()
+            .collect()
     }
 
     /// The installer of `root` for the embedded manifest, downloading as `ot-engine models pull`
@@ -328,7 +365,38 @@ impl Installer {
         self.step(job, Phase::Verifying, name, |root, m, set, _| {
             provision::verify(root, m, set).map(|_| ())
         })
-        .await
+        .await?;
+        self.activate(name).await;
+        Ok(())
+    }
+
+    /// Hands a verified set to the hooks. A hook's failure does not fail the install: the files are
+    /// verified, and the next start serves them.
+    async fn activate(&self, name: &str) {
+        let (hooks, set) = (self.activators.clone(), name.to_owned());
+        let served = tokio::task::spawn_blocking(move || {
+            hooks.iter().find_map(|h| match h.activate(&set) {
+                Ok(served) => served,
+                Err(reason) => {
+                    tracing::warn!(%set, %reason, "an installed model set is served from the next start");
+                    None
+                }
+            })
+        })
+        .await;
+        match served {
+            Ok(Some(model)) => {
+                tracing::info!(set = %name, %model, "an installed model set is served now");
+                self.activated
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .insert(model);
+            }
+            Ok(None) => {}
+            Err(e) => {
+                tracing::warn!(set = %name, error = %e, "registering an installed set failed")
+            }
+        }
     }
 
     /// Runs one blocking step off the runtime's workers, after a last look at the cancel flag.

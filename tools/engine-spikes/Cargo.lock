@@ -2237,6 +2237,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "spike-contention"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "cudakit",
+ "serde",
+ "serde_json",
+ "spike-common",
+]
+
+[[package]]
 name = "spike-coresidency"
 version = "0.0.0"
 dependencies = [

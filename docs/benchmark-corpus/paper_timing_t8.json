@@ -1,6 +1,6 @@
 {
   "version": "parity-2026-12-07",
-  "name": "Paper run, timing set T8 (8 recordings)",
+  "name": "Paper run, timing set T8 (7 recordings)",
   "gate_tier": "P",
   "tiers": {
     "1": {
@@ -8,24 +8,11 @@
       "range": "see gate_tier"
     }
   },
-  "total_audio_h": 4.924,
-  "rule": "docs/design/v080_research_benchmark_plan.md section 3.1: Karpathy full; session a of four AMI test series (ES2004a, IS1009a, EN2002a, TS3003a); one ICSI s8 meeting of each of three meeting types (Bro011, Bmr013, Bdb001). Entries are copied unchanged from parity_karpathy, parity_ami_test16 and parity_icsi_s8.",
-  "licence": "AMI and ICSI CC BY 4.0; the Karpathy recording is a third-party video, metrics only (never audio or text)",
+  "total_audio_h": 3.815,
+  "rule": "Session a of four AMI test series (ES2004a, IS1009a, EN2002a, TS3003a); one ICSI s8 meeting of each of three meeting types (Bro011, Bmr013, Bdb001). Entries are copied unchanged from parity_ami_test16 and parity_icsi_s8.",
+  "licence": "AMI and ICSI CC BY 4.0",
   "citation": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); full references in /mnt/nas/datasets/speech/README.md.",
   "files": [
-    {
-      "uuid": "bcaecb8c-1048-5a4f-8ada-3aaebdb73aaf",
-      "recording_id": "karpathy_full",
-      "dataset": "karpathy",
-      "split": "-",
-      "filename": "audio.wav",
-      "duration_s": 3991.243,
-      "size_mb": 122,
-      "sha256": "e3a6deb0992e8fb59b1e93d89e29d72520935820d53858b21bbe7bc527b71e16",
-      "reference_rttm": "reference.rttm",
-      "reference_words": "reference.words.json",
-      "tier": 1
-    },
     {
       "uuid": "7bb6270a-0344-5b44-b3ff-fb795f406c32",
       "recording_id": "ES2004a",

@@ -48,7 +48,7 @@ def _first_transcript_steps(where: Where, number: int) -> tuple[list[Step], Path
     (group,) = plan.groups_of(COLD_SET, [COLD_RECORDING])
     gdir = where.raw / f'first-{number}'
     corpus, bench = gdir / 'corpus.json', gdir / 'bench'
-    audio, link = plan.audio_root([group], main_checkout(), gdir / 'audio')
+    audio, link = plan.audio_root([group], gdir / 'audio')
     total = sum(e['duration_s'] for e in group.entries)
     steps = [
         Step(
@@ -148,7 +148,7 @@ def component_plan(where: Where) -> ToolPlan:
         opts.spike_bin_dir or where.worktree / 'tools' / 'engine-spikes' / 'target' / 'release'
     )
     groups = plan.groups_of(COLD_SET)
-    audio, link = plan.audio_root(groups, main_checkout(), where.raw / 'audio')
+    audio, link = plan.audio_root(groups, where.raw / 'audio')
     spike_out = where.raw / 'spike-diar'
     return ToolPlan(
         stack=False,

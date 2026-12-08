@@ -256,7 +256,6 @@ def _group_steps(
     group: plan.Group,
     paths: plan.LegPaths,
     opts: Options,
-    main: Path,
     commit: str,
     state: _Pass,
     *,
@@ -268,13 +267,13 @@ def _group_steps(
     corpus, bench, hyp = gdir / 'corpus.json', gdir / 'bench', gdir / 'hyp'
     refs = paths.raw / 'refs'
     total = sum(e['duration_s'] for e in group.entries)
-    audio = plan.dataset_spec(group.dataset, main).audio_root
+    audio = plan.dataset_spec(group.dataset).audio_root
     state.groups.append(group)
     state.bench_dirs.append(bench)
     state.hyp_dirs.append(hyp)
     steps = [_corpus_step(corpus, group, order)]
     if score:
-        steps += plan.refs_steps(group, refs, main)
+        steps += plan.refs_steps(group, refs)
     steps += [
         plan.bench_step(spec, corpus, audio, bench, label=label, total_audio_s=total, gpu=opts.gpu),
         plan.export_step(spec, corpus, bench, hyp, commit),
@@ -283,7 +282,7 @@ def _group_steps(
         plan.cleanup_step(spec, bench / 'metrics.json'),
     ]
     if score:
-        steps += plan.score_steps(spec, group, hyp, refs, paths, main, opts.whisper_spelling)
+        steps += plan.score_steps(spec, group, hyp, refs, paths, opts.whisper_spelling)
     return steps
 
 
@@ -413,7 +412,6 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
             group,
             paths,
             opts,
-            main,
             commit,
             state,
             score=True,
@@ -484,7 +482,7 @@ def timing_session(
         else {}
     )
     merged = plan.Group(win.set_name, 'mixed', tuple(e for g in groups for e in g.entries))
-    audio, link_step = plan.audio_root(groups, main, paths.raw / 'audio')
+    audio, link_step = plan.audio_root(groups, paths.raw / 'audio')
     body: list[Step] = [
         *prepare_steps(spec, worktree, main, opts),
         *([link_step] if link_step else []),

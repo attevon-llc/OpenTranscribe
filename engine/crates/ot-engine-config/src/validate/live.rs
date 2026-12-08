@@ -264,6 +264,9 @@ pub(super) fn live(k: &mut Checker<'_>, l: &LiveConfig) {
     live_endpoint(k, &l.endpoint);
     live_voiceprint(k, &l.voiceprint);
     live_diar(k, &l.diar);
+    for (key, value, message) in l.control_problems() {
+        k.fail(&key, value, message);
+    }
     let routable = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
     if !l.engine_name.chars().all(routable) {
         k.fail(

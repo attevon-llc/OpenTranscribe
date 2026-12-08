@@ -3146,6 +3146,7 @@ version = "0.8.0"
 dependencies = [
  "cudakit",
  "half",
+ "hdrhistogram",
  "nvml-wrapper",
  "ot-engine-config",
  "ot-engine-core",

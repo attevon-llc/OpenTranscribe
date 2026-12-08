@@ -212,6 +212,10 @@ rayon = "=1.12.0"
 # https://docs.rs/rten-tensor/0.28.0/rten_tensor/type.NdTensorView.html
 rten-gemm = "=0.28.0"
 rten-tensor = "=0.28.0"
+# ot-engine-vad: Silero's recurrent product in vectors of the widest ISA the CPU has (AVX-512,
+# AVX2, NEON, else 128-bit), picked at run time through a safe API; already in the tree through
+# rten-gemm. MIT OR Apache-2.0. Docs: https://docs.rs/rten-simd/0.28.0/rten_simd/
+rten-simd = "=0.28.0"
 # RC-2: complete linkage for the cross-file speaker clustering (ot-cluster): the same crate speakrs
 # brings in for its own AHC, so the lock file gains no new package. Nearest-neighbour chain, O(n^2).
 # Docs: https://docs.rs/kodama/0.3.0/kodama/fn.linkage.html ; https://docs.rs/kodama/0.3.0/kodama/struct.Dendrogram.html

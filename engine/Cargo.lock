@@ -3328,6 +3328,7 @@ dependencies = [
  "ot-engine-audio",
  "ot-engine-vad",
  "prost",
+ "rten-simd",
  "serde",
  "serde_json",
  "sha2 0.11.3",

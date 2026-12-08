@@ -43,6 +43,8 @@ use ndarray::linalg::general_mat_mul;
 use ndarray::{ArrayView2, ArrayViewMut2};
 use ot_cpu::Compute;
 use prost::Message;
+use rten_simd::ops::{BitOps, NumOps};
+use rten_simd::{Isa, SimdOp};
 use sha2::{Digest, Sha256};
 
 use crate::error::VadError;
@@ -505,20 +507,25 @@ fn lstm_step(
     let (input, rest) = gates.split_at_mut(HIDDEN);
     let (forget, rest) = rest.split_at_mut(HIDDEN);
     let (cell, output) = rest.split_at_mut(HIDDEN);
-    for gate in input
-        .iter_mut()
-        .chain(forget.iter_mut())
-        .chain(output.iter_mut())
-    {
-        *gate = sigmoid(*gate);
+    // One plain loop per gate (a chained iterator kept the compiler from vectorising them).
+    for gates in [&mut *input, &mut *forget, &mut *output] {
+        for gate in gates.iter_mut() {
+            *gate = sigmoid(*gate);
+        }
     }
     for gate in cell.iter_mut() {
         *gate = tanh(*gate);
     }
-    for unit in 0..HIDDEN {
-        let next = forget[unit] * c[unit] + input[unit] * cell[unit];
-        c[unit] = next;
-        h[unit] = output[unit] * tanh(next);
+    for ((((c, h), forget), input), (cell, output)) in c
+        .iter_mut()
+        .zip(h.iter_mut())
+        .zip(&*forget)
+        .zip(&*input)
+        .zip(cell.iter().zip(&*output))
+    {
+        let next = forget * *c + input * cell;
+        *c = next;
+        *h = output * tanh(next);
     }
     // The head reads ReLU(h); the state keeps h itself.
     let mut logit = 0.0;
@@ -528,19 +535,69 @@ fn lstm_step(
     logit
 }
 
-/// `gates += W_hh · h`, one tile of gates at a time. Keeping a tile in registers saves storing
-/// the gates back once per hidden unit.
+/// `gates += W_hh · h`, one tile of gates at a time ([`Recurrent`]).
 fn recurrent(gates: &mut [f32], h: &[f32], recurrent_tiles: &[f32]) {
-    for (tile_index, tile) in gates.as_chunks_mut::<TILE>().0.iter_mut().enumerate() {
-        let mut sums = [0.0f32; TILE];
-        sums.copy_from_slice(tile);
-        let tile_weights = &recurrent_tiles[tile_index * HIDDEN * TILE..][..HIDDEN * TILE];
-        for (h, weights) in h.iter().zip(tile_weights.as_chunks::<TILE>().0) {
-            for (sum, weight) in sums.iter_mut().zip(weights) {
-                *sum += h * weight;
+    Recurrent {
+        gates,
+        h,
+        tiles: recurrent_tiles,
+    }
+    .dispatch();
+}
+
+/// Accumulators per group of a tile: four vectors in flight hide the add's latency.
+const GROUP_VECTORS: usize = 4;
+
+/// The recurrent product in vectors of the widest ISA this CPU has (AVX-512, AVX2, NEON, else
+/// 128-bit), chosen at run time by `rten-simd`: each lane is one gate, and each gate adds
+/// `h[k] · w` for `k` in hidden-unit order with a separate multiply and add, so the result is the
+/// same bits as the scalar loop at any vector width. A tile's gates are summed in groups of
+/// [`GROUP_VECTORS`] vectors held in registers while the hidden units stream past.
+///
+/// Docs: <https://docs.rs/rten-simd/0.28.0/rten_simd/trait.SimdOp.html>,
+/// <https://docs.rs/rten-simd/0.28.0/rten_simd/ops/trait.NumOps.html>.
+struct Recurrent<'a> {
+    gates: &'a mut [f32],
+    h: &'a [f32],
+    /// `W_hh` as `[GATES / TILE, HIDDEN, TILE]`.
+    tiles: &'a [f32],
+}
+
+impl SimdOp for Recurrent<'_> {
+    type Output = ();
+
+    #[inline(always)]
+    fn eval<I: Isa>(self, isa: I) {
+        let ops = isa.f32();
+        let group = GROUP_VECTORS * ops.len();
+        for (gates, weights) in self
+            .gates
+            .chunks_exact_mut(TILE)
+            .zip(self.tiles.chunks_exact(HIDDEN * TILE))
+        {
+            if !TILE.is_multiple_of(group) {
+                // A vector wider than a tile's groups: the scalar loop, same order.
+                for (h, row) in self.h.iter().zip(weights.chunks_exact(TILE)) {
+                    for (sum, weight) in gates.iter_mut().zip(row) {
+                        *sum += h * weight;
+                    }
+                }
+                continue;
+            }
+            for (g, sums) in gates.chunks_exact_mut(group).enumerate() {
+                let mut acc = ops.load_many::<GROUP_VECTORS>(sums);
+                for (h, row) in self.h.iter().zip(weights.chunks_exact(TILE)) {
+                    let h = ops.splat(*h);
+                    let w = ops.load_many::<GROUP_VECTORS>(&row[g * group..]);
+                    for (a, w) in acc.iter_mut().zip(w) {
+                        *a = ops.add(*a, ops.mul(h, w));
+                    }
+                }
+                for (a, out) in acc.into_iter().zip(sums.chunks_exact_mut(ops.len())) {
+                    ops.store(a, out);
+                }
             }
         }
-        tile.copy_from_slice(&sums);
     }
 }
 
@@ -770,6 +827,31 @@ mod tests {
             worst <= 1e-6,
             "a block split changed a probability by {worst}"
         );
+    }
+
+    #[test]
+    fn the_vectorised_recurrent_product_is_the_scalar_sum_bit_for_bit() {
+        let mut rng = Lcg(5);
+        let tiles: Vec<f32> = (0..GATES * HIDDEN).map(|_| rng.next()).collect();
+        let h: Vec<f32> = (0..HIDDEN).map(|_| rng.next() * 3.0).collect();
+        let start: Vec<f32> = (0..GATES).map(|_| rng.next()).collect();
+        // Gate j of tile t sums h[k] * tiles[(t, k, j)] in hidden-unit order.
+        let mut want = start.clone();
+        for (t, tile) in want.chunks_exact_mut(TILE).enumerate() {
+            for (k, h) in h.iter().enumerate() {
+                for (j, sum) in tile.iter_mut().enumerate() {
+                    *sum += h * tiles[(t * HIDDEN + k) * TILE + j];
+                }
+            }
+        }
+        let mut got = start;
+        recurrent(&mut got, &h, &tiles);
+        let differing = got
+            .iter()
+            .zip(&want)
+            .filter(|(a, b)| a.to_bits() != b.to_bits())
+            .count();
+        assert_eq!(differing, 0, "{differing} of {GATES} gates differ");
     }
 
     #[test]

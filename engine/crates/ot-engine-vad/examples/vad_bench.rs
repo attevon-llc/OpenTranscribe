@@ -7,7 +7,8 @@
 //! ```
 //!
 //! `0` is the scan on the calling thread alone. Each cell is the median of three scans; timings on
-//! a shared host are indicative only.
+//! a shared host are indicative only. The hash of the calling thread's probabilities compares
+//! two builds.
 
 use std::error::Error;
 use std::ops::Range;
@@ -98,6 +99,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         let audio = Whole(read_wav(Path::new(file))?);
         let seconds_audio = audio.0.len() as f64 / 16_000.0;
         let (_, reference) = scan(&model, &audio, 0)?;
+        // FNV-1a over the probabilities' bits: equal across builds means the same probabilities.
+        let fnv = reference.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, p| {
+            p.to_bits()
+                .to_le_bytes()
+                .iter()
+                .fold(h, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+        });
+        println!("{file}: probabilities fnv1a {fnv:016x}");
         let want = regions(
             &VadFrames::from_parts(reference.clone(), audio.watermark(), true),
             &PARAMS,

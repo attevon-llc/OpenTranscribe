@@ -1688,10 +1688,11 @@ update_print_model_cache_note() {
     if [ -f scripts/download-models.sh ]; then
         echo ""
         echo -e "${BLUE}🧠 Model cache${NC}"
-        echo "  This release may require models your cache does not have yet."
-        echo "  Online: they download on first use (one slow request)."
-        echo "  Offline/air-gapped: pre-fetch them now, or the feature will fail:"
-        echo "    bash scripts/download-models.sh \"\${MODEL_CACHE_DIR:-./models}\""
+        echo "  This release may need engine models your cache does not have yet."
+        echo "  The engine never downloads a model on first use: until its models are fetched"
+        echo "  and verified it is not ready, and uploads stay in processing. Fetch them now:"
+        echo "    ./opentranscribe.sh download-models"
+        echo "  Air-gapped: copy the models/ directory of a new offline package instead."
     fi
 }
 

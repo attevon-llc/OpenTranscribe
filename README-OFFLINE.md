@@ -51,7 +51,7 @@ System where OpenTranscribe will be installed:
 - NVIDIA GPU with CUDA support (recommended)
   - Minimum: 8GB VRAM
   - Recommended: 16GB+ VRAM
-- NVIDIA GPU drivers (525.60.13 or later; 570+ for Blackwell / RTX 50-series). The CUDA 12.8 runtime ships inside the images, so no host CUDA toolkit is needed
+- NVIDIA GPU driver 570 or newer. The engine image bundles its CUDA runtime libraries, so no host CUDA toolkit is needed
 - NVIDIA Container Toolkit
 - 80GB free disk space
 - 16GB RAM minimum (32GB recommended)
@@ -248,27 +248,26 @@ The `.env` file contains auto-detected settings. You may customize:
 - `JWT_SECRET_KEY` - JWT signing key (auto-generated)
 
 **AI Model Settings:**
-- `WHISPER_MODEL` - Transcription model size (default: large-v3-turbo)
-  - Options: tiny, base, small, medium, large-v1, large-v2, large-v3, large-v3-turbo
-  - **Note:** `large-v3-turbo` is 6x faster than `large-v3` with excellent accuracy for English and most languages. Use `large-v3` for translation tasks or maximum accuracy on low-resource languages.
+- `WHISPER_MODEL` - Whisper model (default and the one the package provisions: `large-v3-turbo`).
+  Under the default **Auto** engine setting, files in a language Parakeet covers go to Parakeet
+  and the rest to Whisper; both run in the engine.
 
 **Hardware Settings (auto-detected).** Batch size, precision and device placement are not settings: the engine derives them from the card it opens (see the Engine page of the documentation).
-- `USE_GPU` - Enable GPU acceleration
-- `GPU_DEVICE_ID` - GPU to use (default: 0)
+- `GPU_DEVICE_ID` - GPU to use (default: 0); the engine takes `ENGINE_GPU_DEVICE_ID`, which defaults to it
+- `FORCE_CPU_MODE=true` - keep a GPU host on the engine's CPU path
 
 **LLM Integration (optional):**
 For AI summarization and speaker identification features:
 - `LLM_PROVIDER` - Provider (openai, anthropic, openrouter)
 - Provider-specific API keys and settings
 
-**Note:** LLM features require internet access. Leave `LLM_PROVIDER` empty for offline transcription-only mode.
+**Note:** LLM features need a reachable LLM server. On an air-gapped network that means a local one (for example vLLM or Ollama); leave `LLM_PROVIDER` empty for transcription only.
 
 **Neural Search Settings:**
-- OpenSearch neural search is included in the offline package with pre-downloaded embedding models
-- Uses `sentence-transformers/all-MiniLM-L6-v2` for semantic search (~80MB model)
+- The engine computes search embeddings (`all-MiniLM-L6-v2`, part of its pinned model sets), so
+  neural search works offline with no OpenSearch model download (`SEARCH_EMBEDDING_PROVIDER=remote`, the default)
 - Supports both full-text and neural/semantic search queries
 - No additional configuration needed for offline neural search support
-- Requires 2GB additional memory per OpenSearch container for embeddings
 
 ### Port Configuration
 
@@ -430,14 +429,10 @@ http://localhost:5175/flower
 
 ### Out of Memory
 
-**For systems with limited VRAM:**
-
-Edit `/opt/opentranscribe/.env`:
-```bash
-WHISPER_MODEL=medium    # or small, base
-```
-
-Restart services:
+**For systems with limited VRAM:** the engine leases VRAM to each model from one budget, evicts
+idle models and refuses a job that cannot fit, with the reason in the file's error. Read it with
+`sudo ./opentr.sh logs ot-engine`. A card too small for Whisper is refused for transcription; set
+`FORCE_CPU_MODE=true` in `/opt/opentranscribe/.env` to run on the CPU instead, then:
 ```bash
 sudo ./opentr.sh restart-backend
 ```
@@ -475,8 +470,6 @@ sudo ./opentr.sh restart
 
 **GPU Optimization:**
 - Precision and batch size are chosen by the engine from the card it opens; there is nothing to tune in `.env`
-- Use `large-v3-turbo` (default) for balanced speed/accuracy (requires 6GB+ VRAM)
-- Use `large-v3` for maximum accuracy or translation tasks (requires 10GB+ VRAM)
 
 **System Resources:**
 - Monitor with: `docker stats`
@@ -535,8 +528,9 @@ docker system prune -a
 To update AI models, you need internet access or a new model package:
 
 1. Stop services: `sudo ./opentr.sh stop`
-2. Replace model files in `/opt/opentranscribe/models/`
-3. Start services: `sudo ./opentr.sh start`
+2. Replace `/opt/opentranscribe/models/` with the `models/` directory of the new package (the
+   engine's sets are pinned by sha256 in its manifest, so loose files from elsewhere fail verification)
+3. Start services: `sudo ./opentr.sh start`, then `sudo ./opentr.sh engine healthcheck --ready`
 
 ## Uninstallation
 

@@ -14,7 +14,8 @@ same pinned release and configure flags plus the lavfi device and the few encode
 filters the fixtures name (never shipped). `scripts/engine-test-ffmpeg.sh` builds it through the
 image's own FFmpeg stage, once per version of `ffmpeg.sh`, and prints its path;
 `scripts/engine-cargo-hook.sh test` and CI export that as `OT_ENGINE_TEST_FFMPEG`. Running a
-single test by hand: `OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)" cargo test ...`.
+single test by hand: `OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)" cargo test ...`. A host FFmpeg (even a 9.1 snapshot build such as `n9.1-12-g...`) is not the pin: the engine
+refuses any version string but the exact release, and the real-ingest tests stop with a message naming this script.
 The host's own ffmpeg is never used.
 
 ## Which GPU the engine opens

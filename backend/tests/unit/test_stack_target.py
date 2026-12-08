@@ -40,7 +40,7 @@ if argv[0] == "ps":
     for c in cs:
         labels = {"com.docker.compose.project": c["project"], "com.docker.compose.service": c["service"]}
         if all(w.split("=", 1)[0] in labels and labels[w.split("=", 1)[0]] == w.split("=", 1)[1] for w in wanted):
-            print("\t".join([c["name"], c["project"], c["service"], c.get("state", "running"), c.get("working_dir", ""), c.get("ports", "")]))
+            print("\t".join([c["name"], c["project"], c["service"], c.get("state", "running"), c.get("working_dir", ""), c.get("ports", ""), c.get("container_number", "1")]))
 elif argv[0] == "inspect":
     c = next(x for x in cs if x["name"] == argv[1])
     print(json.dumps([c.get("inspect", {})]))
@@ -179,6 +179,27 @@ def test_a_container_not_named_after_the_project_breaks_isolation(
 ) -> None:
     rows = stacks()
     rows.append(mk("opentranscribe-redis", "otfresh-demo", "redis"))
+    docker(rows)
+    assert code_of(lambda: st.resolve(repo, fresh="demo")) == st.WRONG_PROJECT
+
+
+def test_a_one_off_container_that_only_inherited_image_labels_is_not_a_member(
+    docker: Callable, repo: Path
+) -> None:
+    """`docker run <stack image>` inherits project/service labels from the image, but compose
+    stamps container-number only on containers it creates."""
+    rows = stacks()
+    rows.append(mk("eager_curie", "otfresh-demo", "ot-engine", container_number=""))
+    docker(rows)
+    stack = st.resolve(repo, fresh="demo")
+    assert "eager_curie" not in [c.name for c in stack.containers]
+
+
+def test_a_compose_container_of_this_project_with_a_foreign_name_still_breaks_isolation(
+    docker: Callable, repo: Path
+) -> None:
+    rows = stacks()
+    rows.append(mk("eager_curie", "otfresh-demo", "ot-engine", container_number="1"))
     docker(rows)
     assert code_of(lambda: st.resolve(repo, fresh="demo")) == st.WRONG_PROJECT
 

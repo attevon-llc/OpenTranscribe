@@ -42,6 +42,40 @@ pin_vuln_dbs() {
     export TRIVY_SKIP_DB_UPDATE=true GRYPE_DB_AUTO_UPDATE=false SCAN_DB_PINNED=1
 }
 
+# Trivy keeps its vulnerability DB and scan cache in bbolt files behind an exclusive file lock,
+# so two trivy processes on one cache dir fail with "cache may be in use by another process".
+# Official fix for parallel runs: "give each one its own --cache-dir"
+# (https://trivy.dev/latest/docs/references/troubleshooting/, "cache may be in use"). That would
+# download the DB once per process, so the DB fetched once by pin_vuln_dbs is hard-linked (copied
+# where a link is impossible) into each scan's own cache dir, which then runs with
+# --skip-db-update (https://trivy.dev/latest/docs/configuration/db/): one download, no shared
+# lock. The DB file is only ever read, so linking it is safe; layer caches stay private.
+trivy_base_cache_dir() {
+    printf '%s\n' "${TRIVY_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/trivy}"
+}
+
+# trivy_private_cache: print a fresh cache dir holding the pinned DB(s). The caller removes it.
+# Created beside the base cache so the hard links stay on one filesystem.
+trivy_private_cache() {
+    local base private sub
+    base="$(trivy_base_cache_dir)"
+    mkdir -p "${base}" || return 1
+    private="$(mktemp -d "${base}/scan.XXXXXX")" || return 1
+    for sub in db java-db; do
+        [ -d "${base}/${sub}" ] || continue
+        cp -al "${base}/${sub}" "${private}/${sub}" 2>/dev/null ||
+            cp -a "${base}/${sub}" "${private}/${sub}" || {
+                rm -rf "${private}"
+                return 1
+            }
+    done
+    [ -f "${private}/db/trivy.db" ] || {
+        rm -rf "${private}"
+        return 1
+    }
+    printf '%s\n' "${private}"
+}
+
 # Vulnerability DB versions, as JSON fields for the verdict. Empty string when unreadable
 # (recorded as such rather than failing a finished scan).
 trivy_db_version() {

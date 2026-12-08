@@ -127,9 +127,8 @@ if ! SCAN_SOURCE=local "$REPO_ROOT/scripts/security-scan.sh" pin-dbs; then
     exit 1
 fi
 export TRIVY_SKIP_DB_UPDATE=true GRYPE_DB_AUTO_UPDATE=false SCAN_DB_PINNED=1
-# Trivy's default fs cache is one bbolt file with an exclusive lock; concurrent processes
-# must not share it. Overridable; the coordinator proves it (R5 step 4).
-((${SCAN_JOBS:-3} > 1)) && export TRIVY_CACHE_BACKEND="${TRIVY_CACHE_BACKEND:-memory}"
+# Trivy's cache is a bbolt file with an exclusive lock; scan_trivy (lib/scan-trivy.sh) gives
+# every scan its own cache dir holding the DB pinned above, so parallel scans never contend.
 
 # Components run as background jobs, at most SCAN_JOBS at a time, each with its own log that
 # is replayed in component order. Every exit code is collected exactly as the serial loop did.

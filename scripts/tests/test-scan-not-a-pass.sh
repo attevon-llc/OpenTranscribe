@@ -149,10 +149,32 @@ fi
 # their lists from must actually list the published images (issue #680 added
 # `lite` alongside the original three).
 known="$( (cd "$REPO_ROOT" && OUTPUT_DIR="$REPORTS_DIR" ./scripts/security-scan.sh list-components 2>/dev/null) | tr '\n' ' ')"
-if [ "$known" = "backend docs frontend lite " ]; then
+if [ "$known" = "backend docs engine frontend lite " ]; then
     ok "list-components reports the published components: ${known% }"
 else
-    bad "list-components reported '${known:0:120}'; expected 'backend docs frontend lite '"
+    bad "list-components reported '${known:0:120}'; expected 'backend docs engine frontend lite '"
+fi
+
+echo "== parallel trivy scans never share a cache dir (\"cache may be in use\") =="
+
+# MUST-FIRE: each private cache is its own directory holding the pinned DB; with no pinned DB
+# there is no cache to scan on (COULD NOT SCAN, never a download in the middle of a scan).
+cache_case() (
+    # shellcheck source=scripts/lib/scan-db.sh
+    source "$REPO_ROOT/scripts/lib/scan-db.sh"
+    export TRIVY_CACHE_DIR="$TMP_ROOT/trivy-base"
+    mkdir -p "$TRIVY_CACHE_DIR"
+    trivy_private_cache >/dev/null && return 1 # no DB yet
+    mkdir -p "$TRIVY_CACHE_DIR/db" && echo db >"$TRIVY_CACHE_DIR/db/trivy.db"
+    a="$(trivy_private_cache)" && b="$(trivy_private_cache)" || return 2
+    [ "$a" != "$b" ] && [ -f "$a/db/trivy.db" ] && [ -f "$b/db/trivy.db" ] || return 3
+)
+rc=0
+cache_case || rc=$?
+if [ "$rc" -eq 0 ]; then
+    ok "each scan gets its own cache dir with the pinned DB; none without a DB"
+else
+    bad "trivy_private_cache contract broken (case rc=$rc)"
 fi
 
 echo "== run_security_scan: the policy flag tolerates findings, never the absence of a scan =="

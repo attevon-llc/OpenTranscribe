@@ -125,6 +125,25 @@ def test_an_audio_export_asks_for_its_format_and_returns_the_engines_name_for_it
     assert request.audio_stream_index == 1
 
 
+def test_a_flac_export_needs_the_flac_feature_not_only_the_export(fake_media_engine):
+    fake_media_engine.features.discard("media.audio_export.flac")
+    with pytest.raises(media.MediaUnavailableError):
+        media.render_audio_export(
+            SOURCE, io.BytesIO(), audio_format="flac", audio_stream_index=None, timeout_s=5
+        )
+    assert fake_media_engine.requests == []
+
+    fake_media_engine.features.add("media.audio_export.flac")
+    fake_media_engine.export_extension = "flac"
+    fake_media_engine.export_content_type = "audio/flac"
+    exported = media.render_audio_export(
+        SOURCE, io.BytesIO(), audio_format="flac", audio_stream_index=None, timeout_s=5
+    )
+
+    assert (exported.extension, exported.content_type) == ("flac", "audio/flac")
+    assert fake_media_engine.requests[0].audio_format == pb.AUDIO_EXPORT_FORMAT_FLAC
+
+
 def test_a_subtitle_mux_sends_the_text_and_the_container(fake_media_engine):
     out = io.BytesIO()
 

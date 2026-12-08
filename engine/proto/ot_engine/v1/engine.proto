@@ -1147,6 +1147,8 @@ enum AudioExportFormat {
   AUDIO_EXPORT_FORMAT_WAV = 2;
   // The source's own codec copied into a matching container; a codec without one becomes MP3.
   AUDIO_EXPORT_FORMAT_ORIGINAL = 3;
+  // Lossless FLAC at the source's rate and channels (feature `media.audio_export.flac`).
+  AUDIO_EXPORT_FORMAT_FLAC = 4;
 }
 
 // The container of a subtitle mux.

@@ -109,6 +109,7 @@ class AudioExportFormat(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     AUDIO_EXPORT_FORMAT_MP3: _ClassVar[AudioExportFormat]
     AUDIO_EXPORT_FORMAT_WAV: _ClassVar[AudioExportFormat]
     AUDIO_EXPORT_FORMAT_ORIGINAL: _ClassVar[AudioExportFormat]
+    AUDIO_EXPORT_FORMAT_FLAC: _ClassVar[AudioExportFormat]
 
 class SubtitleContainer(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -185,6 +186,7 @@ AUDIO_EXPORT_FORMAT_UNSPECIFIED: AudioExportFormat
 AUDIO_EXPORT_FORMAT_MP3: AudioExportFormat
 AUDIO_EXPORT_FORMAT_WAV: AudioExportFormat
 AUDIO_EXPORT_FORMAT_ORIGINAL: AudioExportFormat
+AUDIO_EXPORT_FORMAT_FLAC: AudioExportFormat
 SUBTITLE_CONTAINER_UNSPECIFIED: SubtitleContainer
 SUBTITLE_CONTAINER_MP4: SubtitleContainer
 SUBTITLE_CONTAINER_MKV: SubtitleContainer

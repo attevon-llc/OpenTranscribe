@@ -71,6 +71,7 @@ pub const FEATURES: &[&str] = &[
     "live.whisper",
     "media.align",
     "media.audio_export",
+    "media.audio_export.flac",
     "media.probe",
     "media.redact",
     "media.rendition",

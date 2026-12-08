@@ -265,6 +265,17 @@ def test_a_render_needs_the_feature_of_its_kind_not_its_neighbours() -> None:
     assert contract.required_features(mux) == ["media.subtitle_mux"]
 
 
+def test_a_flac_export_needs_its_own_feature_so_an_old_engine_refuses_it() -> None:
+    """An engine that predates FLAC would read the unknown format as ``original``."""
+    flac = pb.RenderRequest(
+        source=pb.Source(presigned_url="http://minio/a"),
+        kind=pb.RENDER_KIND_AUDIO_EXPORT,
+        audio_format=pb.AUDIO_EXPORT_FORMAT_FLAC,
+    )
+
+    assert contract.required_features(flac) == ["media.audio_export", "media.audio_export.flac"]
+
+
 def test_a_stitch_and_a_waveform_each_need_their_own_feature() -> None:
     stitch = pb.StitchRequest(parts=[pb.Source(scratch_path="/scratch/a.mp4")], extension="mp4")
     wave = pb.WaveformRequest(source=pb.Source(scratch_path="/scratch/a.wav"))

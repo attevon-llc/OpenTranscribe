@@ -317,6 +317,37 @@ fn refuse_engine_language(sink: &EventSink) -> Ending {
     )
 }
 
+/// Refuses a `start.lookahead` the resolved engine's model does not run at, before a slot is
+/// taken.
+fn check_lookahead(
+    svc: &LiveService,
+    kind: LiveEngineKind,
+    start: &Start,
+    sink: &EventSink,
+) -> Result<(), Ending> {
+    let engine = svc.parts.asr.iter().find(|a| a.kind() == kind);
+    match (engine, start.lookahead) {
+        (Some(e), Some(lookahead)) if !e.offers_lookahead(lookahead) => Err(refuse_lookahead(sink)),
+        _ => Ok(()),
+    }
+}
+
+fn refuse_lookahead(sink: &EventSink) -> Ending {
+    sink.emit(
+        ServerEvent::Error {
+            code: "lookahead".to_owned(),
+            message: "the engine's model does not run at the lookahead asked for".to_owned(),
+            fatal: true,
+        },
+        SessionTime::default(),
+    );
+    Ending::new(
+        EndReason::ClientLost,
+        CloseCode::Protocol,
+        "lookahead not offered",
+    )
+}
+
 /// Resolves the engine, reserves its slot, opens the parts and sends `ready`.
 fn open_session(
     svc: &LiveService,
@@ -342,6 +373,7 @@ fn open_session(
         Err(asr::ResolveError::EngineLanguage) => return Err(refuse_engine_language(sink)),
         Err(_) => return Err(busy(BusyReason::LiveSlots)),
     };
+    check_lookahead(svc, kind, start, sink)?;
     let lease = svc
         .slots
         .reserve(kind, &claims.sid, Instant::now())
@@ -878,7 +910,12 @@ mod tests {
             let asked = parse_start(&start(&format!(r#","lookahead":{l}"#))).unwrap();
             assert_eq!(asked.lookahead, Some(l));
         }
-        for l in [2, 3, 7, 14] {
+        assert_eq!(
+            STREAMING_LOOKAHEADS,
+            [0, 1, 3, 6, 13],
+            "every set's, together"
+        );
+        for l in [2, 4, 7, 14] {
             assert!(
                 parse_start(&start(&format!(r#","lookahead":{l}"#))).is_none(),
                 "{l} is refused"

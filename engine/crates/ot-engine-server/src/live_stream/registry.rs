@@ -28,13 +28,13 @@ use ot_engine_live::asr::streaming::StreamingBackend;
 use ot_engine_live::error::LiveError;
 use ot_engine_live::protocol::BusyReason;
 
-use super::{SET, StreamingSettings, chunk_samples};
+use super::{StreamingSettings, chunk_samples};
 
-/// The registry id of the streaming model at `lookahead` encoder frames: each lookahead a
+/// The registry id of the streaming model of `set` at `lookahead` encoder frames: each lookahead a
 /// session runs at is its own model on the card.
 #[must_use]
-pub fn model_id(lookahead: usize) -> ModelId {
-    ModelId::new(&format!("{SET}-lookahead-{lookahead}"))
+pub fn model_id(set: &str, lookahead: usize) -> ModelId {
+    ModelId::new(&format!("{set}-lookahead-{lookahead}"))
 }
 
 /// The loader a model is opened with: blocking, on the thread that asked for it first.
@@ -108,7 +108,7 @@ pub fn register<M: Send + Sync + 'static>(
     reaper: Option<Arc<IdleReaper>>,
     load: impl Fn() -> Result<M, LoadError> + Send + Sync + 'static,
 ) -> Result<RegistryStreaming<M>, String> {
-    let id = model_id(settings.lookahead);
+    let id = model_id(settings.set.name(), settings.lookahead);
     registry
         .register_as(
             ModelSpec {
@@ -127,7 +127,7 @@ pub fn register<M: Send + Sync + 'static>(
         registry: registry.clone(),
         id,
         chunk: chunk_samples(settings.lookahead),
-        name: SET.to_owned(),
+        name: settings.set.name().to_owned(),
         _reaper: reaper,
         _model: PhantomData,
     })
@@ -262,7 +262,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
-    use ot_engine_config::LiveStreamingPrecision;
+    use ot_engine_config::{LiveStreamingPrecision, LiveStreamingSet};
     use ot_engine_gpu::fake::FakeProbe;
     use ot_engine_gpu::{
         EvictingGovernor, Governor, ModelState, RegistrySettings, SystemClock, VramBudget,
@@ -344,6 +344,7 @@ mod tests {
 
     fn settings(lookahead: usize, weights_mb: u64) -> StreamingSettings {
         StreamingSettings {
+            set: LiveStreamingSet::NemotronEn,
             dir: PathBuf::from("/nowhere"),
             lookahead,
             precision: LiveStreamingPrecision::Fp16,
@@ -375,7 +376,11 @@ mod tests {
         assert_eq!(s.chunk_samples(), 8_960, "560 ms at lookahead 6");
         let claim = s.hold().unwrap();
         assert_eq!(card.loads.load(Ordering::SeqCst), 0);
-        assert_eq!(card.registry.state(&model_id(6)), Some(ModelState::Absent));
+        assert_eq!(
+            card.registry
+                .state(&model_id("nemotron-speech-streaming-en-0_6b", 6)),
+            Some(ModelState::Absent)
+        );
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
 
         let mut a = s.open_stream(&claim).unwrap();
@@ -397,9 +402,16 @@ mod tests {
         drop(s.open_stream(&claim).unwrap());
         // Between two utterances the session still holds the model.
         assert!(card.registry.evict_idle(Duration::ZERO).is_empty());
-        assert_eq!(card.registry.state(&model_id(6)), Some(ModelState::Ready));
+        assert_eq!(
+            card.registry
+                .state(&model_id("nemotron-speech-streaming-en-0_6b", 6)),
+            Some(ModelState::Ready)
+        );
         drop(claim);
-        assert_eq!(card.registry.evict_idle(Duration::ZERO), [model_id(6)]);
+        assert_eq!(
+            card.registry.evict_idle(Duration::ZERO),
+            [model_id("nemotron-speech-streaming-en-0_6b", 6)]
+        );
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
         // The next session loads it again.
         let claim = s.hold().unwrap();

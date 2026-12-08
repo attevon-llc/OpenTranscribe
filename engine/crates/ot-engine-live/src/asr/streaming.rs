@@ -471,6 +471,10 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
         self.languages.covers(language)
     }
 
+    fn offers_lookahead(&self, lookahead: u32) -> bool {
+        self.lookaheads.offered.contains(&lookahead)
+    }
+
     fn open(
         &self,
         cfg: &AsrSessionCfg,

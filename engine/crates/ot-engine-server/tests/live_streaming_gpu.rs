@@ -25,7 +25,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ot_engine_config::LiveStreamingPrecision;
+use ot_engine_config::{LiveStreamingPrecision, LiveStreamingSet};
 use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
 use ot_engine_live::asr::streaming::{BackendFactory, Lookaheads, StreamingEngine};
 use ot_engine_live::asr::window::SpeechPoll;
@@ -143,6 +143,7 @@ fn the_live_path_finalises_nemos_streaming_words_at_fp32() {
     let dump = SafeTensors::deserialize(&reference).unwrap();
     let pieces = vocab(&dir);
     let settings = StreamingSettings {
+        set: LiveStreamingSet::NemotronEn,
         dir,
         lookahead: 6,
         precision: LiveStreamingPrecision::Fp32,

@@ -8,8 +8,7 @@
 use std::io::Write;
 
 use ot_engine_config::{
-    CpuProfile, EngineRole, GpuFacts, LiveStreamingPrecision, LoadInputs, MapEnv,
-    STREAMING_LOOKAHEADS, check_file, load,
+    CpuProfile, EngineRole, GpuFacts, LiveStreamingPrecision, LoadInputs, MapEnv, check_file, load,
 };
 use tempfile::NamedTempFile;
 
@@ -591,9 +590,23 @@ fn the_live_streaming_table_is_checked() {
         (s.lookahead, s.precision, s.max_batch, s.weights_mb),
         (6, LiveStreamingPrecision::Fp16, 32, 2358)
     );
-    for lookahead in STREAMING_LOOKAHEADS {
-        let text = format!("[live.streaming]\nlookahead = {lookahead}\n");
-        check_file(operator(&text).path()).unwrap();
+    // Each set takes the lookaheads its model was trained with (scriptrs `StreamingConfig`).
+    for (set, lookaheads, refused) in [
+        ("nemotron-speech-streaming-en-0_6b", [0, 1, 6, 13], 3),
+        ("nemotron-3_5-asr-streaming-0_6b", [0, 3, 6, 13], 1),
+    ] {
+        for lookahead in lookaheads {
+            let text = format!("[live.streaming]\nset = \"{set}\"\nlookahead = {lookahead}\n");
+            check_file(operator(&text).path()).unwrap();
+        }
+        let text = format!("[live.streaming]\nset = \"{set}\"\nlookahead = {refused}\n");
+        let err = check_file(operator(&text).path()).unwrap_err();
+        assert!(
+            err.issues()
+                .iter()
+                .any(|i| i.key_path == "live.streaming.lookahead"),
+            "{set} at {refused}: {err}"
+        );
     }
     check_file(operator("[live.streaming]\nprecision = \"fp32\"\n").path()).unwrap();
     for (text, key) in [
@@ -625,6 +638,7 @@ fn the_live_streaming_table_is_checked() {
     for text in [
         "[live.streaming]\nprecision = \"bf16\"\n",
         "[live.streaming]\nchunk_ms = 560\n",
+        "[live.streaming]\nset = \"nemotron-speech-streaming-de\"\n",
     ] {
         assert!(check_file(operator(text).path()).is_err(), "{text}");
     }

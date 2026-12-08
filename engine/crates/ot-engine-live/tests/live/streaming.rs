@@ -462,6 +462,9 @@ fn a_session_runs_at_the_lookahead_it_asks_for_on_a_model_made_for_it() {
         open_at(&rig, "narrowest", Some(0)).map(|_| ()),
         Err(LiveError::Failed(_))
     ));
+    // What the socket checks before it takes a slot: the offered lookaheads, and no other.
+    assert!([1, 6, 13].iter().all(|l| rig.engine.offers_lookahead(*l)));
+    assert!(!rig.engine.offers_lookahead(0) && !rig.engine.offers_lookahead(3));
     assert_eq!(
         *rig.fake.made.lock().unwrap(),
         [6, 13],

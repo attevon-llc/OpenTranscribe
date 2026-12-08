@@ -248,14 +248,12 @@ pub(super) fn live(k: &mut Checker<'_>, l: &LiveConfig) {
 }
 
 fn live_streaming(k: &mut Checker<'_>, s: &LiveStreamingConfig, serving: bool) {
-    if !crate::STREAMING_LOOKAHEADS.contains(&s.lookahead) {
+    let trained = s.set.lookaheads();
+    if !trained.contains(&s.lookahead) {
         k.fail(
             "live.streaming.lookahead",
             s.lookahead,
-            format!(
-                "must be one the model was trained with: {:?}",
-                crate::STREAMING_LOOKAHEADS
-            ),
+            format!("must be one {} was trained with: {trained:?}", s.set.name()),
         );
     }
     k.range("live.streaming.max_batch", s.max_batch.into(), 1, 1024);

@@ -23,10 +23,12 @@ pub const MIN_PAYLOAD_BYTES: usize = 640;
 pub const MAX_PAYLOAD_BYTES: usize = 6_400;
 
 /// Encoder frames of lookahead (80 ms each) a session may ask the NVIDIA streaming engine for:
-/// the values Nemotron Speech Streaming EN was trained with, chunks of 80, 160, 560 or 1120 ms
-/// (scriptrs `StreamingConfig::lookahead`). The engine configuration's
-/// `ot_engine_config::STREAMING_LOOKAHEADS` is the same set; a server test holds them equal.
-pub const STREAMING_LOOKAHEADS: [u32; 4] = [0, 1, 6, 13];
+/// every value a streaming model set was trained with (scriptrs `StreamingConfig::lookahead`),
+/// 0, 1, 6 or 13 for Nemotron Speech Streaming EN and 0, 3, 6 or 13 for Nemotron 3.5 ASR
+/// Streaming, chunks of 80, 160, 320, 560 or 1120 ms. The engine serves one set and runs a session
+/// only at that set's (`ot_engine_config::LiveStreamingSet::lookaheads`); a server test holds this
+/// list to the sets' together.
+pub const STREAMING_LOOKAHEADS: [u32; 5] = [0, 1, 3, 6, 13];
 
 /// A live ASR engine a session can run on.
 #[derive(
@@ -107,9 +109,12 @@ pub enum ClientMsg {
         /// Look-ahead the client accepts for partials, ms.
         lookahead_ms: u32,
         /// Encoder frames (80 ms each) of lookahead the NVIDIA streaming engine runs the session
-        /// at: 0, 1, 6 or 13, chunks of 80, 160, 560 or 1120 ms (more is more accurate and later).
-        /// Absent for the engine's configured value (`live.streaming.lookahead`); any other value
-        /// closes the socket 4400. The re-decode engines ignore it.
+        /// at, one its model was trained with: 0, 1, 6 or 13 for the English model (chunks of 80,
+        /// 160, 560 or 1120 ms), 0, 3, 6 or 13 for the multilingual one (80, 320, 560 or
+        /// 1120 ms); more is more accurate and later. Absent for the engine's configured value
+        /// (`live.streaming.lookahead`). Any other value closes the socket 4400: one no model
+        /// takes at once, one the served model does not take with an `error` (`lookahead`) when
+        /// the session resolves to it. The re-decode engines ignore it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lookahead: Option<u32>,
         /// Must be [`SAMPLE_RATE`].

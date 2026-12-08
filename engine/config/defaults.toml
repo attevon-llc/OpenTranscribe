@@ -656,12 +656,16 @@ nice = 10
 # compose network, which the API reads from OT_ENGINE_URL and nginx resolves.
 engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
-# told `busy`). NVIDIA streaming ([live.streaming]): 0 in every shipped config until S7 and the G4
-# streaming rows measure a card's capacity (G0 row S6). The engine serves streaming slots only once
-# the set `live.streaming.set` names is accepted, pulled, converted and verified (`ot-engine models
-# pull --set <set>`, which shows the licence and asks; `--accept-licence <token>` unattended);
-# without it the slots are not counted and `auto` falls through to the re-decode engines.
-max_streams = 0
+# told `busy`). NVIDIA streaming ([live.streaming]): PROVISIONAL, NOT MEASURED, derived: 4 on every
+# GPU profile (the cpu profile sets 0). A stream holds ~15 MiB of state and the model encodes every
+# open stream's chunk in one batch per chunk (560 ms at the shipped lookahead), so 4 streams are one
+# small encoder batch per chunk; `ot-engine-bench live-capacity --engines nvidia_streaming` replaces it
+# per card. The engine serves streaming slots only once a streaming model set is accepted, pulled,
+# converted and verified (`ot-engine models pull --set <set>`, which shows the licence and asks;
+# `--accept-licence <token>` unattended, or the licence accepted in the model settings first);
+# without one the slots are not counted, nothing advertises them and `auto` falls through to the
+# re-decode engines, so a default install that has no streaming set is unchanged.
+max_streams = 4
 # Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
 # session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
 # streaming state at FP16, S10 in the live transcription prior-art notes); S7 re-measures it.
@@ -723,6 +727,9 @@ redis_password_file = ""
 #   set = "nemotron-3_5-asr-streaming-0_6b"
 #   dir = "/models/engine/nemotron-3_5-asr-streaming-0_6b/ea30d66debe3740a08b573244286791d423d6b3e"
 #   weights_mb = 2434
+# When the set named here is not provisioned and the other one is, under the same models root, the
+# engine serves the other one (at the directory `pull` fills, leased for its converted weights file,
+# at this lookahead or the nearest one that set offers): installing either model is enough.
 set = "nemotron-speech-streaming-en-0_6b"
 # The converted set: <models root>/<set dir>/<revision>, where `ot-engine models pull` and
 # `convert` put it.

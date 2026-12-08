@@ -125,14 +125,13 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
     let registry = deps
         .registry
         .ok_or("the process has no card, so there is no registry to load the model through")?;
-    let settings = live_stream::settings(cfg);
-    live_stream::provisioned(settings.set, &settings.dir)?;
+    let settings = live_stream::served(cfg)?;
     let reaper = (cfg.text.idle_evict_s > 0)
         .then(|| registry.idle_reaper(Duration::from_secs(cfg.text.idle_evict_s)))
         .transpose()
         .map_err(|e| format!("the idle reaper cannot start: {e}"))?;
     let lookaheads = Lookaheads {
-        default: cfg.live.streaming.lookahead,
+        default: u32::try_from(settings.lookahead).unwrap_or(cfg.live.streaming.lookahead),
         offered: settings.set.lookaheads().to_vec(),
         timing_offsets_ms: settings
             .set

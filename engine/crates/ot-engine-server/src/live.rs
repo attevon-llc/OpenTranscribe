@@ -248,7 +248,9 @@ fn build(
         redis,
         cap,
         voiceprints: voiceprints.map(|(sync, _)| sync),
-        streaming_set: config.live.streaming.set,
+        // The set the streaming engine runs on: the configured one, or the one installed instead.
+        streaming_set: crate::live_stream::served(config)
+            .map_or(config.live.streaming.set, |s| s.set),
     })
 }
 

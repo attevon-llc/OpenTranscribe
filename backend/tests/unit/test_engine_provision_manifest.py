@@ -177,13 +177,13 @@ def test_the_parakeet_110m_set_is_optional_and_converted_from_its_nemo_checkpoin
     ), "no default config serves it until S9 decides"
 
 
-def test_the_streaming_sets_are_gated_and_no_shipped_config_gives_them_slots_yet():
+def test_the_streaming_sets_are_gated_and_every_gpu_config_gives_them_slots():
     """`max_streams` is the NVIDIA streaming engine's, on one of two model sets: English
     (NVIDIA Open Model License) or multilingual (OpenMDW-1.1). Each needs its own licence accepted,
-    so a default install never pulls it, and the engine offers the engine only once the set it is
-    configured with is accepted, pulled, converted and verified. No shipped profile gives it slots
-    until its capacity is measured on that card; an operator who installs a set sets
-    `live.max_streams`."""
+    so a default install never pulls it, and the engine offers the engine only once a set is
+    accepted, pulled, converted and verified. The shipped GPU configs give it provisional slots,
+    which count only then, so installing a set is all an operator does; the CPU profile, whose
+    build has no streaming backend, gives none."""
     streaming = {n: s for n, s in _manifest()["sets"].items() if "streaming" in n}
     assert sorted(streaming) == sorted(STREAMING_SETS)
     for name, licence_id in STREAMING_SETS.items():
@@ -196,10 +196,12 @@ def test_the_streaming_sets_are_gated_and_no_shipped_config_gives_them_slots_yet
             "vocab.txt": "nemo-streaming-vocab",
             "model.safetensors": "nemo-streaming-weights",
         }
-    assert _live_slots()["max_streams"] == 0
+    shipped = _live_slots()["max_streams"]
+    assert shipped > 0
     for profile in sorted((ENGINE / "config" / "profiles").glob("*.toml")):
         text = tomllib.loads(profile.read_text(encoding="utf-8"))
-        assert text.get("live", {}).get("max_streams", 0) == 0, profile.name
+        slots = text.get("live", {}).get("max_streams", shipped)
+        assert (slots == 0) == (profile.stem == "cpu"), profile.name
 
 
 def test_every_engine_served_catalog_row_has_a_manifest_set():

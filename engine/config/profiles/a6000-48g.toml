@@ -112,8 +112,12 @@ max_redecode_sessions = { parakeet = 2, whisper = 1 }
 # bound. Parakeet: 2 sessions kept every bound, 3 broke (live.client.partial_lag_ms p95 1842.2 ms
 # against the 1500 ms bound). Whisper: 1 session kept every bound, 2 broke (p95 1640.4 ms). Both
 # equal the counts defaults.toml derived, so the measurement confirms them. `max_streams` is not
-# measured here (the streaming model set is not provisioned): it stays 0.
-capacity_source = "measured"
+# measured here (the streaming model set was not provisioned).
+# PROVISIONAL as a whole: `max_streams` is derived in defaults.toml, not measured on this card, so the
+# card's live capacity stays provisional until `ot-engine-bench live-capacity --profile a6000-48g
+# --engines nvidia_streaming,parakeet,whisper` measures every engine with a streaming set installed.
+# The two re-decode counts above are marked measured in `[gpu.class_sources]`.
+capacity_source = "provisional"
 
 [gpu.class_sources]
 # Typed provenance of the derived values above (see the header).

@@ -184,16 +184,42 @@ fn the_vad_set_pins_the_file_the_vad_checks_where_the_config_reads_it() {
     );
 }
 
-/// `models list` names every set of the manifest, one per line, so provisioning
-/// (scripts/download-models.sh) pulls and verifies each without keeping its own list.
+/// `models list` names every set of the manifest that needs no licence acceptance, one per line,
+/// so provisioning (scripts/download-models.sh) pulls and verifies each without keeping its own
+/// list; `models list --gated` names the others (the streaming sets), each with its acceptance
+/// token, and a default install never pulls them.
 #[test]
-fn list_names_every_set_of_the_manifest() {
+fn list_names_every_ungated_set_and_list_gated_the_others() {
     let out = engine(&["models", "list"], &[]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
     let listed: Vec<String> = text(&out.stdout).lines().map(str::to_owned).collect();
     let m = Manifest::embedded().unwrap();
-    let names: Vec<String> = m.sets.keys().cloned().collect();
+    let (gated, names): (Vec<_>, Vec<_>) = m
+        .sets
+        .iter()
+        .partition(|(_, set)| set.acceptance_token().is_some());
+    let names: Vec<String> = names.into_iter().map(|(n, _)| n.clone()).collect();
     assert_eq!(listed, names);
+    let root = tempfile::tempdir().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_ot-engine"))
+        .args(["models", "list", "--gated", "--models-dir"])
+        .arg(root.path())
+        .env_clear()
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let gated_listed: Vec<String> = text(&out.stdout)
+        .lines()
+        .map(|l| l.split('\t').next().unwrap_or_default().to_owned())
+        .collect();
+    let gated: Vec<String> = gated.into_iter().map(|(n, _)| n.clone()).collect();
+    assert_eq!(gated_listed, gated);
+    for set in [
+        "nemotron-speech-streaming-en-0_6b",
+        "nemotron-3_5-asr-streaming-0_6b",
+    ] {
+        assert!(gated.iter().any(|g| g == set), "{set} is gated");
+    }
     for set in [
         "diar",
         "gender",

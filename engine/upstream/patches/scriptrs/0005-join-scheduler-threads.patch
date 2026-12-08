@@ -1,0 +1,197 @@
+From a4cecf45e03b7174150718d12f1480de51a69450 Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Tue, 8 Dec 2026 07:30:40 -0500
+Subject: [PATCH] Join the scheduler's threads when the last handle drops
+
+Dropping the last TranscriptionScheduler only flagged the scheduler closed and
+woke its threads, which were detached. The last thread to exit dropped the
+shared state and with it the model: on CUDA, cuBLAS handles, streams and the
+context. A process that dropped its scheduler at the end of `main` could
+therefore still be freeing the model on the scheduler thread while the exit
+handlers of the CUDA libraries unloaded them; about 1 run in 20 of a short
+program crashed in `cublasDestroy_v2` after writing its output.
+
+The handle now keeps the threads' join handles and joins them after the close,
+so the model is freed on the dropping thread before drop returns. A thread of
+the scheduler that drops the last handle skips itself. A failed spawn joins the
+threads already started.
+
+Host tests: closing waits for the threads; a scheduler thread closing it does
+not wait for itself.
+---
+ CHANGELOG.md     |  8 +++++
+ src/scheduler.rs | 92 ++++++++++++++++++++++++++++++++++++++++++------
+ 2 files changed, 90 insertions(+), 10 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 069c72e..1945fa0 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -33,6 +33,14 @@ one version.
+   `SchedulerConfig` with `..SchedulerConfig::default()` is unaffected; a struct
+   literal that names every field needs `cache_budget: None`.
+ 
++### Fixed
++
++- Dropping the last `TranscriptionScheduler` clone now waits for the scheduler's threads
++  to exit, so the model is freed on the dropping thread. The threads used to be left
++  detached, and the last one to exit freed the model, CUDA handles included; when that
++  ran after `main` returned, it raced the CUDA libraries' own exit handlers and could
++  crash the process (SIGSEGV in `cublasDestroy`) after its work was done.
++
+ ## [0.5.1] - 2026-11-23
+ 
+ ### Fixed
+diff --git a/src/scheduler.rs b/src/scheduler.rs
+index 26d19cb..6dab307 100644
+--- a/src/scheduler.rs
++++ b/src/scheduler.rs
+@@ -345,8 +345,10 @@ impl crate::long_form::LongFormTranscriptionPipeline {
+ 
+ /// Transcribes requests from any number of threads, batching their windows together
+ ///
+-/// Clones submit to the same scheduler. Once every clone is dropped, the scheduler
+-/// finishes the requests already submitted and its threads exit
++/// Clones submit to the same scheduler. Dropping the last clone lets the scheduler
++/// finish the requests already submitted, waits for its threads to exit and frees
++/// the model on the dropping thread, so a process that drops its scheduler before
++/// it exits frees no GPU state while its CUDA libraries unload
+ ///
+ /// ```no_run
+ /// use scriptrs::{SchedulerConfig, TranscriptionPipeline};
+@@ -383,9 +385,11 @@ impl fmt::Debug for TranscriptionScheduler {
+     }
+ }
+ 
+-/// Closes the scheduler when the last [`TranscriptionScheduler`] clone drops
++/// Closes the scheduler when the last [`TranscriptionScheduler`] clone drops, and
++/// waits for its threads
+ struct Handle {
+     shared: Arc<Shared>,
++    threads: Threads,
+ }
+ 
+ impl Drop for Handle {
+@@ -394,6 +398,33 @@ impl Drop for Handle {
+         state.closed = true;
+         drop(state);
+         self.shared.wake_all();
++        self.threads.join();
++    }
++}
++
++/// The scheduler's threads, joined when it closes
++///
++/// Each thread holds the shared state, model included, until it exits. Left
++/// detached, the last one to exit frees the model on its own thread, which can run
++/// after the process's `main` has returned and the CUDA libraries' exit handlers
++/// have begun unloading them
++#[derive(Default)]
++struct Threads(Vec<thread::JoinHandle<()>>);
++
++impl Threads {
++    fn push(&mut self, handle: thread::JoinHandle<()>) {
++        self.0.push(handle);
++    }
++
++    /// Waits for every thread but the calling one, which cannot wait for itself
++    fn join(&mut self) {
++        let current = thread::current().id();
++        for handle in self.0.drain(..) {
++            if handle.thread().id() != current {
++                // a panic already failed every request (StopOnExit); nothing is left to report
++                let _ = handle.join();
++            }
++        }
+     }
+ }
+ 
+@@ -425,8 +456,9 @@ impl TranscriptionScheduler {
+             next_request: AtomicU64::new(0),
+         });
+ 
++        let mut threads = Threads::default();
+         let model_shared = Arc::clone(&shared);
+-        thread::Builder::new()
++        let model_thread = thread::Builder::new()
+             .name("scriptrs-scheduler".to_owned())
+             .spawn(move || {
+                 let _stop = StopOnExit(&model_shared);
+@@ -438,6 +470,7 @@ impl TranscriptionScheduler {
+                 .run();
+             })
+             .map_err(TranscriptionError::Io)?;
++        threads.push(model_thread);
+         for worker in 0..config.workers {
+             let worker_shared = Arc::clone(&shared);
+             let spawned = thread::Builder::new()
+@@ -446,16 +479,20 @@ impl TranscriptionScheduler {
+                     let _stop = StopOnExit(&worker_shared);
+                     prepare_windows(&worker_shared);
+                 });
+-            if let Err(error) = spawned {
+-                // the threads already started see the close and exit
+-                shared.lock().closed = true;
+-                shared.wake_all();
+-                return Err(TranscriptionError::Io(error));
++            match spawned {
++                Ok(handle) => threads.push(handle),
++                Err(error) => {
++                    // the threads already started see the close and exit
++                    shared.lock().closed = true;
++                    shared.wake_all();
++                    threads.join();
++                    return Err(TranscriptionError::Io(error));
++                }
+             }
+         }
+ 
+         Ok(Self {
+-            handle: Arc::new(Handle { shared }),
++            handle: Arc::new(Handle { shared, threads }),
+         })
+     }
+ 
+@@ -1116,4 +1153,39 @@ mod tests {
+         assert!(request.finished());
+         assert!(!request.deliver(1, RawTranscription::empty()));
+     }
++
++    /// Closing the scheduler returns only after its threads have exited, so what
++    /// they hold is freed before the closing thread goes on
++    #[test]
++    fn closing_waits_for_the_scheduler_threads() {
++        let exited = Arc::new(AtomicUsize::new(0));
++        let mut threads = Threads::default();
++        for _ in 0..3 {
++            let exited = Arc::clone(&exited);
++            threads.push(thread::spawn(move || {
++                thread::sleep(Duration::from_millis(50));
++                exited.fetch_add(1, Ordering::SeqCst);
++            }));
++        }
++        threads.join();
++        assert_eq!(exited.load(Ordering::SeqCst), 3);
++    }
++
++    /// A scheduler thread that drops the last handle does not wait for itself
++    #[test]
++    fn a_scheduler_thread_closing_it_does_not_wait_for_itself() {
++        let (send_set, receive_set) = std::sync::mpsc::channel::<Threads>();
++        let (send_done, receive_done) = std::sync::mpsc::channel();
++        let own = thread::spawn(move || {
++            let mut threads = receive_set.recv().expect("the set arrives");
++            threads.join();
++            send_done.send(()).expect("the test waits");
++        });
++        let mut threads = Threads::default();
++        threads.push(own);
++        send_set.send(threads).expect("the thread runs");
++        receive_done
++            .recv_timeout(Duration::from_secs(10))
++            .expect("the thread skips itself and finishes");
++    }
+ }
+-- 
+2.43.0
+

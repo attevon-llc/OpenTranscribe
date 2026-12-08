@@ -21,7 +21,7 @@ upstream_commit = "859cea0ec49e8de73c8acf69007b2c39645c477a"
 # patch also changes (the bindings match on ParakeetVersion).
 outside_package = ["crates/scriptrs-python", "dev-tools"]
 local_clone = "scriptrs"
-local_branch = "ot/v080-parakeet-110m"
+local_branch = "ot/v080-join-scheduler"
 fork_repo = ""
 fork_rev = ""
 
@@ -36,6 +36,13 @@ fork_by = "release of v0.8.0"
 file = "patches/scriptrs/0003-tdt-ctc-110m-deployment.patch"
 sha256 = "b823b02243568e48614c7c73e08c8f5f98f4be9e8418d1b9d4d91653f303e4e8"
 proposal = "U15"
+upstream_pr = ""
+fork_by = "release of v0.8.0"
+
+[[crate.patch]]
+file = "patches/scriptrs/0005-join-scheduler-threads.patch"
+sha256 = "440c1fe0f3b54849c85d766dd1bda145e8fbe6b5385bccb08e6eac8f2da37d53"
+proposal = "U18"
 upstream_pr = ""
 fork_by = "release of v0.8.0"
 

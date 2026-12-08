@@ -208,8 +208,9 @@ pub fn load(
         &runtime,
     )
     .map_err(|e| DiarError::Load(format!("segmentation model: {e}")))?;
-    let emb = EmbeddingModel::with_mode_and_config(bundle.embedding_path(), mode, &runtime)
+    let mut emb = EmbeddingModel::with_mode_and_config(bundle.embedding_path(), mode, &runtime)
         .map_err(|e| DiarError::Load(format!("embedding model: {e}")))?;
+    crate::recipe::check_recipe(&mut emb)?;
     let plda = PldaTransform::from_dir(bundle.plda_dir())
         .map_err(|e| DiarError::Load(format!("PLDA parameters: {e}")))?;
 
@@ -226,11 +227,7 @@ pub fn load(
         mode: spec.mode.as_str().to_owned(),
         segmentation_math: spec.segmentation_math.as_str().to_owned(),
         embedding_math: spec.embedding_math.as_str().to_owned(),
-        model_revision: format!(
-            "{}@{}",
-            speakrs::models::MODEL_REPOSITORY,
-            speakrs::models::MODEL_REVISION
-        ),
+        model_revision: crate::recipe::model_identity(),
         min_embed_samples: emb.min_num_samples(),
         step_samples: (step * 16_000.0) as usize,
         // speakrs' segmentation runs its primary batch of 32 windows (`PRIMARY_BATCH_SIZE`,

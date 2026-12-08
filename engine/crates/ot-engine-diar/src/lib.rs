@@ -22,6 +22,8 @@ pub mod lease_watch;
 pub mod live;
 #[cfg(feature = "backend")]
 pub mod load;
+#[cfg(feature = "backend")]
+pub mod recipe;
 pub mod result;
 pub mod runner;
 #[cfg(feature = "backend")]

@@ -101,6 +101,12 @@ build time.
   A path patch changes that crate's source in `Cargo.lock`, so do not use `--locked` while
   patched, and do not commit the lock file change. `cargo tree -i scriptrs` shows which source
   was used.
+- **Loading the speakrs models** needs the patched speakrs too: U16 (FU-25) changes how a short
+  window is embedded, and `ot-engine-diar` refuses a speakrs without it at load
+  (`src/recipe.rs`), so the engine never reports the new voiceprint identity for vectors of the
+  old space. The model tests and the bank producer therefore run through
+  `scripts/lib/engine-patched-cargo.sh <engine dir> <scratch dir> <cargo args...>`, which
+  vendors the patches, passes them as command-line `[patch]`es and restores `Cargo.lock`.
 - **CI** builds and tests against crates.io with `--locked` and skips the features that need a
   patched API; the checker's `--online` mode proves that the patch files alone reproduce the
   branch from `upstream_commit`, and the image build proves they apply to the crates.io package.

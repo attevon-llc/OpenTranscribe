@@ -69,3 +69,15 @@ fn embed_equals_inline_centroid_direction() {
 fn the_smoke_run_passes_on_the_loaded_models() {
     common::the_smoke_run_passes(Mode::Cpu);
 }
+
+#[test]
+#[ignore = "needs OT_ENGINE_TEST_MODELS (speakrs model files)"]
+fn a_short_file_embeds_like_the_same_voice_in_a_long_one() {
+    common::a_short_file_embeds_like_the_same_voice_in_a_long_one(Mode::Cpu);
+}
+
+#[test]
+#[ignore = "needs OT_ENGINE_TEST_MODELS (speakrs model files)"]
+fn the_identity_names_the_voiceprint_recipe() {
+    common::the_identity_names_the_voiceprint_recipe(Mode::Cpu);
+}

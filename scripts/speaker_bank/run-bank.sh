@@ -141,8 +141,10 @@ for p in "${plist[@]}"; do
             mkdir -p "$(dirname "$tsv")"
             ((LEG_DRY_RUN)) || "${bank[@]}" recordings --set "$set_name" >"$tsv"
             export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$LEG_REPO/.claude/tmp/cargo-target/bank}"
-            leg_step "$step_timeout" cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" \
-                -p ot-engine-diar --features "$rust_features" --example diar_bank -- export \
+            # The patched upstream crates, as the engine image builds them (ot-engine-diar refuses
+            # a speakrs without the U16 patch): scripts/lib/engine-patched-cargo.sh.
+            leg_step "$step_timeout" "$LEG_REPO/scripts/lib/engine-patched-cargo.sh" "$LEG_REPO/engine" "$LEG_REPO/.claude/tmp/engine-patched" \
+                run --release -p ot-engine-diar --features "$rust_features" --example diar_bank -- export \
                 --models-dir "$models_dir" --recordings "$tsv" --bank-root "$OT_SPEAKER_BANK_ROOT" \
                 --mode "$([[ "$rust_features" == cpu ]] && echo cpu || echo cuda)" \
                 --code-commit "$(git -C "$LEG_REPO" rev-parse HEAD)"

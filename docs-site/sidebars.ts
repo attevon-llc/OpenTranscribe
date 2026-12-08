@@ -123,6 +123,7 @@ const sidebars: SidebarsConfig = {
         'operations/monitoring',
         'operations/embeddings-server',
         'operations/engine-preview',
+        'operations/live-capacity',
         'operations/embedding-spaces',
         'operations/performance-tuning',
         'operations/scaling-and-sizing',

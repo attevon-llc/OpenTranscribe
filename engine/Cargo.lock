@@ -3235,6 +3235,7 @@ dependencies = [
  "cargo_metadata",
  "chrono",
  "clap",
+ "flate2",
  "futures-util",
  "http-body-util",
  "hyper",

@@ -1,9 +1,10 @@
 //! A NeMo cache-aware streaming checkpoint (`.nemo`) written in scriptrs' native layout, the one
 //! `scriptrs::StreamingModel::from_native_dir` loads: `model.safetensors` and `vocab.txt`.
 //!
-//! NVIDIA publishes the streaming models as `.nemo` archives (a tar of `model_config.yaml`, the
-//! SentencePiece tokenizer and `model_weights.ckpt`, a PyTorch pickle of the state dict). scriptrs
-//! reads only its native files, which its own exporter writes from that archive
+//! NVIDIA publishes the streaming models as `.nemo` archives (a tar, gzipped for some models, of
+//! `model_config.yaml`, the SentencePiece tokenizer and `model_weights.ckpt`, a PyTorch pickle of
+//! the state dict). scriptrs reads only its native files, which its own exporter writes from that
+//! archive
 //! (`dev-tools/nemo/export_native.py`, scriptrs 0.5.1: `export_streaming`, `float_tensors`,
 //! `streaming_config`, `write_vocab`). This module is the same conversion, run on the operator's
 //! machine by `ot-engine models convert` (FD-4: download the original, convert locally):
@@ -14,7 +15,14 @@
 //!   metadata, whose `config` is the model's settings with NeMo's defaults filled in. The tensors
 //!   are not changed: layout work (folding, transposes) is the runtime's, at load.
 //! - **vocabulary** ([`STREAMING_VOCAB`]): the SentencePiece pieces in id order, `<piece> <id>` per
-//!   line, then the RNNT blank `<blk> <vocab_size>`.
+//!   line, then the RNNT blank `<blk> <vocab_size>`. The pieces are read from the archive's
+//!   `_tokenizer.model` (SentencePiece's `ModelProto`, whose `pieces` are in id order), the file
+//!   the exporter's `write_vocab` reads through `SentencePieceProcessor.id_to_piece`; not every
+//!   archive also carries the text `_tokenizer.vocab` (Nemotron 3.5 ASR Streaming has none).
+//! - **language prompts**: a multilingual checkpoint (Nemotron 3.5 ASR Streaming) also keeps its
+//!   prompt projector (`prompt_kernel.`), and its config its prompt table (`prompt`: the
+//!   `model_defaults.num_prompts` and `prompt_dictionary` of its YAML, the exporter's
+//!   `streaming_config`), from which scriptrs opens a stream in a language.
 //!
 //! The exporter resolves the defaults by importing NeMo and reading each module's constructor; a
 //! Rust process cannot. The resolved `config` of each supported checkpoint is therefore kept here,
@@ -27,11 +35,15 @@
 //! exporter pins (`dev-tools/nemo/uv.lock`); scriptrs validates every one of them at load.
 //!
 //! Docs: <https://docs.rs/tar/0.4.46/tar/struct.Archive.html>,
+//! <https://docs.rs/flate2/1.1.11/flate2/bufread/struct.MultiGzDecoder.html>,
+//! <https://www.zlib.net/zlib_tech.html> (deflate's 1032:1 limit),
+//! <https://github.com/google/sentencepiece/blob/v0.2.0/src/sentencepiece_model.proto>,
+//! <https://docs.rs/prost/0.14.6/prost/trait.Message.html>,
 //! <https://docs.rs/candle-core/0.11.1/candle_core/pickle/fn.read_all.html>,
 //! <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingModel.html>.
 
 use std::collections::{BTreeMap, HashMap};
-use std::io::{BufRead, Read, Seek, SeekFrom, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use candle_core::{DType, Tensor, pickle};
@@ -97,7 +109,69 @@ const NEMOTRON_EN: Checkpoint = Checkpoint {
     ),
 };
 
-const CHECKPOINTS: [Checkpoint; 1] = [NEMOTRON_EN];
+/// Nemotron 3.5 ASR Streaming 0.6B, `nvidia/nemotron-3.5-asr-streaming-0.6b` at
+/// `ea30d66debe3740a08b573244286791d423d6b3e` (`nemo_version: 2.8.0rc0` in its config), with its
+/// language prompt table.
+const NEMOTRON_35: Checkpoint = Checkpoint {
+    sha256: "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74",
+    model: "nemotron-3.5-asr-streaming-0.6b",
+    source: "nvidia/nemotron-3.5-asr-streaming-0.6b",
+    config: concat!(
+        r#"{"decoder": {"blank_as_pad": true, "normalization_mode": null, "pred_hidden": 640, "#,
+        r#""pred_rnn_layers": 2, "rnn_hidden_size": -1, "vocab_size": 13087}, "#,
+        r#""decoding": {"durations": [], "max_symbols": 10, "model_type": "rnnt"}, "#,
+        r#""encoder": {"att_context_size": [[56, 3], [56, 0], [56, 6], [56, 13]], "#,
+        r#""att_context_style": "chunked_limited", "causal_downsampling": true, "#,
+        r#""conv_context_size": "causal", "conv_kernel_size": 9, "conv_norm_type": "layer_norm", "#,
+        r#""d_model": 1024, "feat_in": 128, "feat_out": -1, "ff_expansion_factor": 4, "#,
+        r#""global_tokens": 0, "n_heads": 8, "n_layers": 24, "pos_emb_max_len": 5000, "#,
+        r#""reduction": null, "self_attention_model": "rel_pos", "subsampling": "dw_striding", "#,
+        r#""subsampling_conv_channels": 256, "subsampling_factor": 8, "untie_biases": true, "#,
+        r#""use_bias": false, "xscaling": false}, "joint": {"activation": "relu", "#,
+        r#""joint_hidden": 640, "num_classes": 13087, "num_extra_outputs": 0}, "#,
+        r#""model": "nemotron-3.5-asr-streaming-0.6b", "preprocessor": {"exact_pad": false, "#,
+        r#""features": 128, "frame_splicing": 1, "highfreq": null, "log": true, "#,
+        r#""log_zero_guard_type": "add", "log_zero_guard_value": 5.960464477539063e-08, "#,
+        r#""lowfreq": 0, "mag_power": 2.0, "mel_norm": "slaney", "n_fft": 512, "#,
+        r#""normalize": "NA", "pad_to": 0, "pad_value": 0.0, "preemph": 0.97, "#,
+        r#""sample_rate": 16000, "window": "hann", "window_size": 0.025, "window_stride": 0.01}, "#,
+        r#""prompt": {"dictionary": {"af-ZA": 54, "am-ET": 49, "ar": 7, "ar-AR": 7, "auto": 101, "#,
+        r#""ay-BO": 81, "az-AZ": 66, "bg": 30, "bg-BG": 30, "bn-IN": 36, "cs": 22, "cs-CZ": 22, "#,
+        r#""da": 25, "da-DK": 25, "de": 9, "de-DE": 9, "el": 21, "el-GR": 21, "en": 0, "#,
+        r#""en-GB": 1, "en-US": 0, "enGB": 1, "es": 3, "es-ES": 2, "es-US": 3, "esES": 2, "#,
+        r#""et": 60, "et-EE": 60, "fa-IR": 38, "fi": 26, "fi-FI": 26, "fr": 8, "fr-CA": 100, "#,
+        r#""fr-FR": 8, "gn-PY": 82, "gu-IN": 42, "ha-NG": 50, "haw-US": 97, "he-IL": 64, "#,
+        r#""hi": 6, "hi-HI": 6, "hi-IN": 6, "hr": 29, "hr-HR": 29, "hu": 23, "hu-HU": 23, "#,
+        r#""hy-AM": 68, "id-ID": 34, "ig-NG": 53, "it": 15, "it-IT": 15, "ja-JA": 10, "#,
+        r#""ja-JP": 10, "ka-GE": 67, "km-KH": 47, "kn-IN": 43, "ko": 14, "ko-KO": 14, "#,
+        r#""ko-KR": 14, "ku-TR": 65, "ky-KG": 71, "ln-CD": 58, "lt": 31, "lt-LT": 31, "lv": 61, "#,
+        r#""lv-LV": 61, "mi-NZ": 96, "ml-IN": 44, "mr-IN": 41, "ms-MY": 35, "mt-MT": 102, "#,
+        r#""nah-MX": 83, "nb": 103, "nb-NO": 103, "ne-NP": 46, "nl": 16, "nl-NL": 16, "nn": 104, "#,
+        r#""nn-NO": 104, "no": 27, "no-NO": 27, "ny-MW": 57, "or-KE": 59, "pl": 17, "pl-PL": 17, "#,
+        r#""pt": 13, "pt-BR": 12, "pt-PT": 13, "qu-PE": 80, "ro": 20, "ro-RO": 20, "ru": 11, "#,
+        r#""ru-RU": 11, "rw-RW": 55, "si-LK": 45, "sk": 28, "sk-SK": 28, "sl": 62, "sl-SI": 62, "#,
+        r#""sm-WS": 98, "so-SO": 56, "sv": 24, "sv-SE": 24, "sw-KE": 48, "ta-IN": 39, "#,
+        r#""te-IN": 40, "tg-TJ": 70, "th-TH": 32, "to-TO": 99, "tr": 18, "tr-TR": 18, "uk": 19, "#,
+        r#""uk-UA": 19, "ur-PK": 37, "uz-UZ": 69, "vi-VN": 33, "yo-NG": 52, "zh-CN": 4, "#,
+        r#""zh-TW": 5, "zh-ZH": 4, "zu-ZA": 51}, "num_prompts": 128}}"#,
+    ),
+};
+
+const CHECKPOINTS: [Checkpoint; 2] = [NEMOTRON_EN, NEMOTRON_35];
+
+/// SentencePiece's `ModelProto`, only its `pieces` (field 1); prost skips every other field.
+#[derive(Clone, PartialEq, prost::Message)]
+struct TokenizerModel {
+    #[prost(message, repeated, tag = "1")]
+    pieces: Vec<TokenizerPiece>,
+}
+
+/// One `ModelProto.SentencePiece`, only its `piece` (field 1).
+#[derive(Clone, PartialEq, prost::Message)]
+struct TokenizerPiece {
+    #[prost(string, optional, tag = "1")]
+    piece: Option<String>,
+}
 
 fn failed(what: impl std::fmt::Display) -> ModelsError {
     ModelsError::Convert(what.to_string())
@@ -125,17 +199,38 @@ fn declared(c: &Checkpoint) -> Result<(usize, bool), ModelsError> {
     Ok((vocab, config.get("prompt").is_some()))
 }
 
-/// Copies the one member of `archive` whose path ends with `suffix` into `out`, reading at most
-/// `limit` bytes of it.
-fn copy_member(
-    archive: &Path,
-    suffix: &str,
-    limit: u64,
-    out: &mut impl Write,
-) -> Result<(), ModelsError> {
-    let file = std::fs::File::open(archive)
-        .map_err(|e| ModelsError::io(format!("opening {}", archive.display()), e))?;
-    let mut tar = tar::Archive::new(std::io::BufReader::new(file));
+/// The two bytes every gzip member starts with (RFC 1952, section 2.3.1).
+const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
+/// The most bytes deflate expands one byte to (zlib's technical details: "the limit is 1032:1").
+const DEFLATE_MAX_RATIO: u64 = 1_032;
+
+/// The tar stream of the archive at `path` and the most bytes a member of it can hold: the file's
+/// length for a plain tar, deflate's maximum expansion of it for a gzipped one (NeMo writes
+/// either: `tarfile.open` reads both, and Nemotron 3.5 ASR Streaming's `.nemo` is gzipped). Every
+/// gzip member is read, as Python's `gzip` reads them.
+fn open_archive(path: &Path) -> Result<(Box<dyn Read>, u64), ModelsError> {
+    let io = |e| ModelsError::io(format!("reading {}", path.display()), e);
+    let mut file = std::fs::File::open(path).map_err(io)?;
+    let len = file.metadata().map_err(io)?.len();
+    let mut magic = [0_u8; 2];
+    let gzipped = file.read_exact(&mut magic).is_ok() && magic == GZIP_MAGIC;
+    file.seek(SeekFrom::Start(0)).map_err(io)?;
+    let file = std::io::BufReader::new(file);
+    Ok(if gzipped {
+        (
+            Box::new(flate2::bufread::MultiGzDecoder::new(file)),
+            len.saturating_mul(DEFLATE_MAX_RATIO),
+        )
+    } else {
+        (Box::new(file), len)
+    })
+}
+
+/// Copies the one member of `archive` whose path ends with `suffix` into `out`, reading no more
+/// than the archive can hold ([`open_archive`]).
+fn copy_member(archive: &Path, suffix: &str, out: &mut impl Write) -> Result<(), ModelsError> {
+    let (stream, limit) = open_archive(archive)?;
+    let mut tar = tar::Archive::new(stream);
     let entries = tar
         .entries()
         .map_err(|e| ModelsError::io(format!("reading {}", archive.display()), e))?;
@@ -183,7 +278,8 @@ fn copy_member(
 /// # Errors
 ///
 /// [`ModelsError::Convert`] for an unknown checkpoint, an archive without exactly one
-/// `_tokenizer.vocab`, or a piece count that is not the model's vocabulary; an I/O error.
+/// `_tokenizer.model`, a tokenizer that is not a SentencePiece model, or a piece count that is
+/// not the model's vocabulary; an I/O error.
 pub fn streaming_vocab(
     source: &Path,
     source_sha256: &str,
@@ -195,26 +291,17 @@ pub fn streaming_vocab(
 fn vocab_from(c: &Checkpoint, source: &Path, target: &Path) -> Result<(), ModelsError> {
     let (vocab_size, _) = declared(c)?;
     let mut raw = Vec::new();
-    let limit = source
-        .metadata()
-        .map_err(|e| ModelsError::io(format!("reading {}", source.display()), e))?
-        .len();
-    copy_member(source, "_tokenizer.vocab", limit, &mut raw)?;
-    // SentencePiece's `.vocab`: one `<piece>\t<score>` line per id, in id order.
+    copy_member(source, "_tokenizer.model", &mut raw)?;
+    let model = <TokenizerModel as prost::Message>::decode(raw.as_slice())
+        .map_err(|e| failed(format!("{}: tokenizer model: {e}", c.model)))?;
     let mut text = String::new();
     let mut count = 0_usize;
-    for line in raw.lines() {
-        let line = line.map_err(|e| failed(format!("{}: tokenizer vocab: {e}", c.model)))?;
-        let piece = line
-            .split('\t')
-            .next()
+    for piece in &model.pieces {
+        let piece = piece
+            .piece
+            .as_deref()
             .filter(|p| !p.is_empty())
-            .ok_or_else(|| {
-                failed(format!(
-                    "{}: tokenizer vocab line {count} is empty",
-                    c.model
-                ))
-            })?;
+            .ok_or_else(|| failed(format!("{}: tokenizer piece {count} is empty", c.model)))?;
         text.push_str(&format!("{piece} {count}\n"));
         count += 1;
     }
@@ -258,15 +345,11 @@ fn extract_and_write(
     ckpt: &Path,
     target: &Path,
 ) -> Result<(), ModelsError> {
-    let limit = source
-        .metadata()
-        .map_err(|e| ModelsError::io(format!("reading {}", source.display()), e))?
-        .len();
     let mut out = std::io::BufWriter::new(
         std::fs::File::create(ckpt)
             .map_err(|e| ModelsError::io(format!("creating {}", ckpt.display()), e))?,
     );
-    copy_member(source, "model_weights.ckpt", limit, &mut out)?;
+    copy_member(source, "model_weights.ckpt", &mut out)?;
     out.flush()
         .map_err(|e| ModelsError::io(format!("writing {}", ckpt.display()), e))?;
     drop(out);
@@ -394,9 +477,54 @@ mod tests {
             let config: serde_json::Value = serde_json::from_str(c.config).unwrap();
             assert_eq!(config["model"], c.model);
             assert_eq!(c.sha256.len(), 64);
-            let (vocab, prompted) = declared(c).unwrap();
-            assert!(vocab > 0 && !prompted, "{}", c.model);
+            let (vocab, _) = declared(c).unwrap();
+            assert!(vocab > 0, "{}", c.model);
         }
+    }
+
+    /// sha256 of `nvidia/nemotron-3.5-asr-streaming-0.6b`'s `.nemo` at
+    /// `ea30d66debe3740a08b573244286791d423d6b3e`.
+    const MULTILINGUAL_SHA: &str =
+        "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74";
+
+    #[test]
+    fn the_multilingual_checkpoint_is_resolved_with_its_language_prompts() {
+        let c = checkpoint(MULTILINGUAL_SHA).unwrap();
+        assert_eq!(c.model, "nemotron-3.5-asr-streaming-0.6b");
+        assert_eq!(c.source, "nvidia/nemotron-3.5-asr-streaming-0.6b");
+        let config: serde_json::Value = serde_json::from_str(c.config).unwrap();
+        assert_eq!(config["prompt"]["num_prompts"], 128);
+        let prompts = &config["prompt"]["dictionary"];
+        assert_eq!(
+            (&prompts["en-US"], &prompts["auto"]),
+            (&0.into(), &101.into())
+        );
+        assert_eq!(
+            config["encoder"]["att_context_size"],
+            serde_json::json!([[56, 3], [56, 0], [56, 6], [56, 13]])
+        );
+        assert_eq!(declared(c).unwrap(), (13_087, true));
+    }
+
+    #[test]
+    fn a_prompted_checkpoint_keeps_its_prompt_projector_and_needs_it() {
+        let c = checkpoint(MULTILINGUAL_SHA).unwrap();
+        let joint = || {
+            (
+                "joint.joint_net.2.weight".to_owned(),
+                t(&[13_088, 4], DType::F32),
+            )
+        };
+        let state = vec![
+            joint(),
+            ("prompt_kernel.0.weight".to_owned(), t(&[2], DType::F16)),
+        ];
+        let out = native_tensors(c, state).unwrap();
+        assert!(
+            out.iter()
+                .any(|(n, t)| n == "prompt_kernel.0.weight" && t.dtype() == DType::F32)
+        );
+        assert!(native_tensors(c, vec![joint()]).is_err());
     }
 
     #[test]
@@ -454,7 +582,23 @@ mod tests {
         config: r#"{"decoder": {"vocab_size": 3}, "model": "tiny"}"#,
     };
     const TINY_CKPT: &[u8] = include_bytes!("../../tests/fixtures/pickle/nemo_tiny.ckpt");
-    const TOKENIZER_VOCAB: &str = "<unk>\t0\n\u{2581}a\t-0\nb\t-1\n";
+
+    /// A SentencePiece `ModelProto` holding `pieces`, its wire bytes written out by hand
+    /// (sentencepiece_model.proto: `pieces` = 1, and in each piece `piece` = 1, `score` = 2),
+    /// then a `trainer_spec` (2) the reader must skip. Every length is under 128 bytes.
+    fn tokenizer_model(pieces: &[&str]) -> Vec<u8> {
+        let mut out = Vec::new();
+        for (i, piece) in pieces.iter().enumerate() {
+            let mut inner = vec![0x0a, u8::try_from(piece.len()).unwrap()];
+            inner.extend_from_slice(piece.as_bytes());
+            inner.push(0x15);
+            inner.extend_from_slice(&(-(i as f32)).to_le_bytes());
+            out.extend([0x0a, u8::try_from(inner.len()).unwrap()]);
+            out.extend(inner);
+        }
+        out.extend([0x12, 0x02, 0x08, 0x01]);
+        out
+    }
 
     /// A `.nemo` in `dir` holding `members` (name, bytes), as NeMo writes them under `./`.
     fn archive(dir: &Path, members: &[(&str, &[u8])]) -> std::path::PathBuf {
@@ -472,10 +616,12 @@ mod tests {
     }
 
     fn tiny_archive(dir: &Path) -> std::path::PathBuf {
+        let tokenizer = tokenizer_model(&["<unk>", "\u{2581}a", "b"]);
         archive(
             dir,
             &[
-                ("./1a_tokenizer.vocab", TOKENIZER_VOCAB.as_bytes()),
+                ("./1a_tokenizer.model", &tokenizer),
+                ("./1a_vocab.txt", b"##a\nb\n"),
                 ("./model_config.yaml", b"sample_rate: 16000\n"),
                 ("./model_weights.ckpt", TINY_CKPT),
             ],
@@ -497,7 +643,8 @@ mod tests {
     #[test]
     fn a_tokenizer_of_another_size_is_refused() {
         let dir = tempfile::tempdir().unwrap();
-        let source = archive(dir.path(), &[("./x_tokenizer.vocab", b"<unk>\t0\n")]);
+        let one = tokenizer_model(&["<unk>"]);
+        let source = archive(dir.path(), &[("./x_tokenizer.model", &one)]);
         let err = vocab_from(&TINY, &source, &dir.path().join("v")).unwrap_err();
         assert!(err.to_string().contains("1 pieces, the model 3"), "{err}");
     }
@@ -508,8 +655,8 @@ mod tests {
         let two = archive(
             dir.path(),
             &[
-                ("./a_tokenizer.vocab", b"x\t0\n"),
-                ("./b_tokenizer.vocab", b"y\t0\n"),
+                ("./a_tokenizer.model", &tokenizer_model(&["x"])),
+                ("./b_tokenizer.model", &tokenizer_model(&["y"])),
             ],
         );
         let err = vocab_from(&TINY, &two, &dir.path().join("v")).unwrap_err();
@@ -554,6 +701,32 @@ mod tests {
                 file.tensor(name).unwrap().dtype(),
                 safetensors::Dtype::F32,
                 "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_gzipped_archive_converts_to_the_same_files_as_a_plain_one() {
+        use std::io::Write as _;
+
+        let dir = tempfile::tempdir().unwrap();
+        let plain = tiny_archive(dir.path());
+        let gzipped = dir.path().join("tiny.nemo.gz");
+        let mut encoder = flate2::write::GzEncoder::new(
+            std::fs::File::create(&gzipped).unwrap(),
+            flate2::Compression::default(),
+        );
+        encoder.write_all(&std::fs::read(&plain).unwrap()).unwrap();
+        encoder.finish().unwrap();
+        for (name, source) in [("plain", &plain), ("gzipped", &gzipped)] {
+            vocab_from(&TINY, source, &dir.path().join(format!("{name}.txt"))).unwrap();
+            weights_from(&TINY, source, &dir.path().join(format!("{name}.st"))).unwrap();
+        }
+        for ext in ["txt", "st"] {
+            assert_eq!(
+                std::fs::read(dir.path().join(format!("plain.{ext}"))).unwrap(),
+                std::fs::read(dir.path().join(format!("gzipped.{ext}"))).unwrap(),
+                "{ext}"
             );
         }
     }

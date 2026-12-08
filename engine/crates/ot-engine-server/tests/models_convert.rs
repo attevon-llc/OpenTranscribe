@@ -213,31 +213,43 @@ fn an_unknown_conversion_kind_is_a_manifest_error() {
     assert!(err.contains("unknown kind `pickle-to-gguf`"), "{err}");
 }
 
+/// Each streaming set (English, and the multilingual one) converts its own `.nemo` into the two
+/// files scriptrs reads, and needs its own licence accepted, read from its model card.
 #[test]
-fn the_streaming_set_converts_its_nemo_checkpoint_and_needs_an_acceptance() {
+fn each_streaming_set_converts_its_nemo_checkpoint_and_needs_its_own_acceptance() {
     let manifest = Manifest::embedded().unwrap();
-    let set = manifest.set("nemotron-speech-streaming-en-0_6b").unwrap();
-    let kinds: Vec<(&str, &str)> = set
-        .converted
-        .iter()
-        .map(|c| (c.name.as_str(), c.kind.as_str()))
-        .collect();
-    assert_eq!(
-        kinds,
-        [
-            ("vocab.txt", "nemo-streaming-vocab"),
-            ("model.safetensors", "nemo-streaming-weights")
-        ]
-    );
-    assert!(
-        set.converted
+    for (name, nemo, licence_id) in [
+        (
+            "nemotron-speech-streaming-en-0_6b",
+            "nemotron-speech-streaming-en-0.6b.nemo",
+            "nvidia-open-model-license",
+        ),
+        (
+            "nemotron-3_5-asr-streaming-0_6b",
+            "nemotron-3.5-asr-streaming-0.6b.nemo",
+            "openmdw-1.1",
+        ),
+    ] {
+        let set = manifest.set(name).unwrap();
+        let kinds: Vec<(&str, &str)> = set
+            .converted
             .iter()
-            .all(|c| c.from == ["nemotron-speech-streaming-en-0.6b.nemo"])
-    );
-    let acceptance = set
-        .acceptance
-        .as_ref()
-        .expect("the model is under its own licence");
-    assert_eq!(acceptance.licence_id, "nvidia-open-model-license");
-    assert_eq!(acceptance.file, "README.md");
+            .map(|c| (c.name.as_str(), c.kind.as_str()))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                ("vocab.txt", "nemo-streaming-vocab"),
+                ("model.safetensors", "nemo-streaming-weights")
+            ],
+            "{name}"
+        );
+        assert!(set.converted.iter().all(|c| c.from == [nemo]), "{name}");
+        let acceptance = set
+            .acceptance
+            .as_ref()
+            .expect("the model is under its own licence");
+        assert_eq!(acceptance.licence_id, licence_id);
+        assert_eq!(acceptance.file, "README.md");
+    }
 }

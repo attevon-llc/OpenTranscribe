@@ -8,9 +8,23 @@ import logging
 import subprocess
 from subprocess import SubprocessError
 
+from app.core.config import settings
+from app.core.env import env_int
+from app.core.env import env_is_set
 from app.utils.stats_helpers import format_bytes
 
 logger = logging.getLogger(__name__)
+
+
+def engine_gpu_device_id() -> int:
+    """The card the engine runs on: ``ENGINE_GPU_DEVICE_ID``, else ``GPU_DEVICE_ID``.
+
+    The engine is the only service that loads models, so its card is the one the admin GPU panel
+    describes (``opentr.sh`` exports the same fallback to the engine overlay).
+    """
+    if env_is_set("ENGINE_GPU_DEVICE_ID"):
+        return env_int("ENGINE_GPU_DEVICE_ID", int(settings.GPU_DEVICE_ID), minimum=0)
+    return int(settings.GPU_DEVICE_ID)
 
 
 def _safe_float(value: str | None) -> float | None:

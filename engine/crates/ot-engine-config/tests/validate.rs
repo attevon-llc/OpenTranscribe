@@ -7,7 +7,9 @@
 
 use std::io::Write;
 
-use ot_engine_config::{CpuProfile, EngineRole, GpuFacts, LoadInputs, MapEnv, check_file, load};
+use ot_engine_config::{
+    CpuProfile, EngineRole, GpuFacts, LiveControl, LoadInputs, MapEnv, check_file, load,
+};
 use tempfile::NamedTempFile;
 
 fn operator(text: &str) -> NamedTempFile {
@@ -839,4 +841,66 @@ fn the_upload_directory_defaults_under_the_spool_directory() {
     );
     let set = check_file(operator("[openai]\nupload_dir = \"/data/up\"\n").path()).unwrap();
     assert_eq!(set.config.openai_upload_dir(), "/data/up");
+}
+
+/// The live control loop ships off (`live.control = "static"`), with the plan's loop values ready
+/// for an operator who opts in; they wait for the live-under-batch-load rows.
+#[test]
+fn live_control_is_static_by_default_with_the_loop_values_ready() {
+    let live = load(&LoadInputs {
+        operator_file: None,
+        env: &MapEnv::default(),
+        gpu: None,
+    })
+    .unwrap()
+    .config
+    .live;
+    assert_eq!(live.control, LiveControl::Static);
+    let a = &live.aimd;
+    assert_eq!(
+        (a.window_ms, a.steps, a.recover_windows, a.min_samples),
+        (2_000, 16, 1, 10)
+    );
+    assert_eq!(a.budget_ms.get("nvidia_streaming"), Some(&150));
+    assert_eq!(a.budget_ms.len(), 1);
+}
+
+/// "aimd" on an engine where no watched engine has a slot would watch nothing; the defaults give
+/// only re-decode slots, whose latency the loop cannot see yet.
+#[test]
+fn live_control_that_would_watch_nothing_is_rejected() {
+    let err = check_file(operator("[live]\ncontrol = \"aimd\"\n").path()).unwrap_err();
+    assert!(
+        err.issues().iter().any(|i| i.key_path == "live.control"),
+        "{err}"
+    );
+    check_file(operator("[live]\nmax_streams = 1\ncontrol = \"aimd\"\n").path()).unwrap();
+    assert!(check_file(operator("[live]\ncontrol = \"fast\"\n").path()).is_err());
+}
+
+#[test]
+fn live_control_loop_values_out_of_range_are_rejected() {
+    for (text, key) in [
+        ("[live.aimd]\nwindow_ms = 10\n", "live.aimd.window_ms"),
+        ("[live.aimd]\nsteps = 0\n", "live.aimd.steps"),
+        (
+            "[live.aimd]\nrecover_windows = 0\n",
+            "live.aimd.recover_windows",
+        ),
+        ("[live.aimd]\nmin_samples = 0\n", "live.aimd.min_samples"),
+        (
+            "[live.aimd]\nbudget_ms = { nvidia_streaming = 0 }\n",
+            "live.aimd.budget_ms.nvidia_streaming",
+        ),
+        (
+            "[live.aimd]\nbudget_ms = { nvidia_streaming = 150, whisper = 900 }\n",
+            "live.aimd.budget_ms.whisper",
+        ),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
 }

@@ -2,8 +2,9 @@
 //! one WARN per layer when the engine starts, and the `profile_values` and `classes` objects of
 //! `/healthz` (`profile` there is the profile's name).
 //!
-//! A profile for a card the project has not measured (`engine/config/profiles/`) derives its
-//! budget, decoder count and model rows from the measured RTX 3080 Ti profile so the engine starts;
+//! A profile for a card the project has not measured (`engine/config/profiles/`, or the one derived
+//! at start for a card no shipped profile names) derives its budget, decoder count and model rows
+//! from the measured RTX 3080 Ti profile so the engine starts;
 //! a class (`gpu.classes`, `engine/config/classes/`) that points the Whisper slot at a light model
 //! brings a lane, a batcher and a VRAM lease nobody measured on that model. Each lists those keys
 //! as `provisional` in `gpu.class_sources`, as a profile marks `live.capacity_source`. They still
@@ -30,7 +31,7 @@ fn provisional_keys(config: &EngineConfig) -> (Vec<&str>, Vec<&str>) {
         .iter()
         .flat_map(|c| listed(class_text(c)))
         .collect();
-    let from_profile = listed(profile_text(&config.gpu.profile));
+    let from_profile = listed(profile_text(&config.gpu.profile).as_deref());
     let (mut classes, mut profile) = (Vec::new(), Vec::new());
     for (key, source) in &config.gpu.class_sources {
         if *source != ValueSource::Provisional {
@@ -171,6 +172,22 @@ mod tests {
                 .contains(&json!("decode.concurrency"))
         );
         assert!(h.get("classes").is_none());
+    }
+
+    /// A card no shipped profile names starts on a derived profile, which warns and reports
+    /// provisional like a shipped derived one.
+    #[test]
+    fn a_profile_derived_at_start_warns_and_healthz_says_provisional() {
+        let c = config("derived-sm89-24564mib-128sm", "[]");
+        let w = warnings(&c);
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(
+            w[0].contains("gpu.profile derived-sm89-24564mib-128sm"),
+            "{}",
+            w[0]
+        );
+        assert!(w[0].contains("gpu.vram_budget_mb"), "{}", w[0]);
+        assert_eq!(health(&c)["profile_values"]["values"], "provisional");
     }
 
     #[test]

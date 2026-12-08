@@ -1,14 +1,24 @@
-//! The shipped profiles and automatic selection.
+//! The shipped profiles, automatic selection, and the profile derived for a card no shipped
+//! profile names.
 
 use ot_engine_config::{
-    GpuFacts, LoadInputs, MapEnv, ValueSource, check_file, known_profiles, load, resolve_profile,
+    DerivedProfile, GpuFacts, KernelTier, LoadInputs, MapEnv, MathMode, ValueSource, check_file,
+    known_profiles, load, resolve_profile,
 };
 
-fn card(name: &str, total_mb: u64) -> Option<GpuFacts> {
+/// A card as the engine reads it: name, NVML total MiB, compute capability, SM count.
+fn gpu(name: &str, total_mb: u64, cc: (u32, u32), sm_count: u32) -> Option<GpuFacts> {
     Some(GpuFacts {
         name: name.into(),
         total_mb,
+        compute_capability: cc,
+        sm_count,
     })
+}
+
+/// An Ampere card of the 3080 Ti's shape under another name and size.
+fn card(name: &str, total_mb: u64) -> Option<GpuFacts> {
+    gpu(name, total_mb, (8, 6), 80)
 }
 
 #[test]
@@ -32,25 +42,142 @@ fn auto_selection_table() {
 }
 
 #[test]
-fn an_unknown_card_is_an_error_that_lists_the_profiles() {
-    let err = resolve_profile("auto", card("NVIDIA H100", 81_559).as_ref())
-        .unwrap_err()
-        .to_string();
-    for name in known_profiles() {
-        assert!(err.contains(name), "{err}");
+fn compute_capability_maps_to_the_cubin_tier() {
+    for (cc, tier) in [
+        ((7, 5), KernelTier::Sm75),
+        ((8, 0), KernelTier::Sm80),
+        ((8, 6), KernelTier::Sm86),
+        ((8, 7), KernelTier::Sm86),
+        ((8, 9), KernelTier::Sm89),
+        ((9, 0), KernelTier::Sm90),
+        ((12, 0), KernelTier::Sm120),
+        ((12, 1), KernelTier::Sm120),
+    ] {
+        assert_eq!(KernelTier::from_capability(cc), Some(tier), "{cc:?}");
     }
-    assert!(err.contains("gpu.profile"), "{err}");
+    for cc in [(6, 1), (7, 0), (7, 2), (10, 0), (11, 0)] {
+        assert_eq!(KernelTier::from_capability(cc), None, "{cc:?}");
+    }
+}
+
+/// The card's load, with `gpu.classes` from the environment when given.
+fn load_on(facts: Option<GpuFacts>, classes: &str) -> Result<ot_engine_config::Loaded, String> {
+    load(&LoadInputs {
+        operator_file: None,
+        env: &MapEnv::new([("OT_ENGINE__GPU__CLASSES", classes)]),
+        gpu: facts,
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// A card no shipped profile names starts on a profile derived from its own memory, SM count and
+/// compute capability by the rules the shipped derived profiles follow, every derived value typed
+/// provisional.
+#[test]
+fn an_rtx_4090_starts_on_a_derived_provisional_profile() {
+    let loaded = load_on(gpu("NVIDIA GeForce RTX 4090", 24_564, (8, 9), 128), "[]").unwrap();
+    assert_eq!(loaded.profile, "derived-sm89-24564mib-128sm");
+    loaded.require_resolved().unwrap();
+    let c = &loaded.config;
+    assert_eq!(c.gpu.kernel_tier, KernelTier::Sm89);
+    // 24564 less ceil(24564 x 380 / 12288) = 760.
+    assert_eq!(c.gpu.vram_budget_mb.value(), Some(&23_804));
+    // ceil(3 x 128 / 80).
+    assert_eq!(c.decode.concurrency.value(), Some(&5));
+    assert!(!c.gpu.class_sources.is_empty());
+    assert!(
+        c.gpu
+            .class_sources
+            .values()
+            .all(|s| *s == ValueSource::Provisional),
+        "{:?}",
+        c.gpu.class_sources
+    );
+    let (committed, budget) = (
+        loaded.budget.committed_mb.unwrap(),
+        loaded.budget.budget_mb.unwrap(),
+    );
+    assert!(committed <= budget, "{committed} of {budget} MB");
 }
 
 #[test]
-fn a_right_name_on_the_wrong_size_is_an_error() {
-    assert!(resolve_profile("auto", card("NVIDIA GeForce RTX 3080 Ti", 8_192).as_ref()).is_err());
+fn an_h100_and_an_rtx_5090_derive_on_their_own_tiers() {
+    let h100 = load_on(gpu("NVIDIA H100 80GB HBM3", 81_559, (9, 0), 132), "[]").unwrap();
+    assert_eq!(h100.config.gpu.kernel_tier, KernelTier::Sm90);
+    assert_eq!(h100.profile, "derived-sm90-81559mib-132sm");
+    let rtx5090 = load_on(gpu("NVIDIA GeForce RTX 5090", 32_607, (12, 0), 170), "[]").unwrap();
+    assert_eq!(rtx5090.config.gpu.kernel_tier, KernelTier::Sm120);
+    let rtx3090 = load_on(gpu("NVIDIA GeForce RTX 3090", 24_576, (8, 6), 82), "[]").unwrap();
+    assert_eq!(rtx3090.config.gpu.kernel_tier, KernelTier::Sm86);
+}
+
+/// A Turing card has no TF32, so its derived profile computes the embedding in FP32, as the
+/// shipped T4 profile does.
+#[test]
+fn a_turing_card_derives_fp32_embedding_math() {
+    let quadro = load_on(gpu("Quadro RTX 8000", 48_601, (7, 5), 72), "[]").unwrap();
+    assert_eq!(quadro.config.gpu.kernel_tier, KernelTier::Sm75);
+    assert_eq!(
+        quadro
+            .config
+            .models
+            .speakrs_community1
+            .embedding_math
+            .value(),
+        Some(&MathMode::Fp32)
+    );
+}
+
+#[test]
+fn a_card_of_no_known_tier_is_refused_naming_its_capability() {
+    for (name, cc) in [("Tesla V100-SXM2-32GB", (7, 0)), ("NVIDIA B200", (10, 0))] {
+        let err = resolve_profile("auto", gpu(name, 32_000, cc, 80).as_ref())
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains(&format!("{}.{}", cc.0, cc.1)), "{name}: {err}");
+        assert!(err.contains("gpu.profile"), "{err}");
+        for profile in known_profiles() {
+            assert!(err.contains(profile), "{err}");
+        }
+    }
+}
+
+/// Below the memory the models need the derived profile does not fit, and the budget check that
+/// guards every profile refuses it; the 4 GB class with a light Whisper makes the same card start.
+/// An 8 GB card fits.
+#[test]
+fn a_card_too_small_for_the_models_is_refused_by_the_budget_check() {
+    load_on(gpu("NVIDIA GeForce RTX 4060", 7_940, (8, 9), 24), "[]").unwrap();
+    let rtx3050 = || gpu("NVIDIA GeForce RTX 3050", 6_144, (8, 6), 18);
+    let err = load_on(rtx3050(), "[]").unwrap_err();
+    assert!(err.contains("gpu.vram_budget_mb"), "{err}");
+    assert!(err.contains("derived-sm86-6144mib-18sm"), "{err}");
+    load_on(rtx3050(), r#"["vram-4g","light-small"]"#).unwrap();
+}
+
+#[test]
+fn a_right_name_on_the_wrong_size_derives_instead_of_taking_the_shipped_profile() {
+    assert_eq!(
+        resolve_profile("auto", card("NVIDIA GeForce RTX 3080 Ti", 8_192).as_ref()).unwrap(),
+        "derived-sm86-8192mib-80sm"
+    );
+}
+
+/// A derived profile's name describes the card, so `gpu.profile` can name it on any host (and
+/// `config check` can check it) and it loads the same values.
+#[test]
+fn a_derived_profile_can_be_named_explicitly() {
+    let by_card = load_on(gpu("NVIDIA GeForce RTX 4090", 24_564, (8, 9), 128), "[]").unwrap();
+    let by_name = shipped("derived-sm89-24564mib-128sm").unwrap();
+    assert_eq!(by_name.config, by_card.config);
+    assert!(resolve_profile("derived-sm88-1mib-1sm", None).is_err());
+    assert!(resolve_profile("derived-sm89-24564mib", None).is_err());
 }
 
 #[test]
 fn an_explicit_name_always_wins_and_unknown_names_fail() {
     assert_eq!(
-        resolve_profile("t4-16g", card("NVIDIA H100", 81_559).as_ref()).unwrap(),
+        resolve_profile("t4-16g", gpu("NVIDIA H100", 81_559, (9, 0), 132).as_ref()).unwrap(),
         "t4-16g"
     );
     assert!(
@@ -233,54 +360,51 @@ fn every_derived_profile_value_is_typed_provisional() {
     }
 }
 
-/// The derivation rules of the provisional profiles, checked against the measured 3080 Ti rows,
-/// so a derived number cannot drift from its rule: the VRAM budget scales with the card's memory
-/// (the driver's measured share of the 3080 Ti, 380 of 12288 MiB, off the NVML total), the decoder
-/// count with the card's SMs (3 decoders feed the 3080 Ti's 80 SMs, rounded up), and the
-/// model-intrinsic rows (weights, lane workspaces, batch knees, headroom) are copied.
+/// The shipped provisional profiles are the derivation for their card: each loads exactly the
+/// configuration `DerivedProfile` derives from the card's NVML total, SM count and tier (the VRAM
+/// budget is the NVML total less the 3080 Ti's measured driver share, 380 of 12288 MiB, scaled
+/// and rounded up; the decoder count is the 3080 Ti's 3 scaled by SMs from its 80, rounded up;
+/// Turing computes the embedding in FP32; every other derived row is copied). So a shipped file
+/// cannot drift from the rule the engine applies to a card it has no file for.
 #[test]
 fn derived_profiles_follow_their_rules() {
     let base = shipped("rtx3080ti-12g").unwrap().config;
-    // (profile, NVML total MiB, SM count)
-    for (name, total, sms) in [
-        ("a6000-48g", 49_140_u64, 84_u64),
-        ("l4-24g", 23_034, 58),
-        ("a10g-24g", 22_731, 72),
-        ("t4-16g", 15_360, 40),
+    // (profile, NVML total MiB, SM count, tier)
+    for (name, total, sms, tier) in [
+        ("a6000-48g", 49_140_u64, 84_u32, KernelTier::Sm86),
+        ("l4-24g", 23_034, 58, KernelTier::Sm89),
+        ("a10g-24g", 22_731, 72, KernelTier::Sm86),
+        ("t4-16g", 15_360, 40, KernelTier::Sm75),
     ] {
-        let c = shipped(name).unwrap().config;
-        let reserved = (total * 380).div_ceil(12_288);
+        let rule = DerivedProfile {
+            tier,
+            total_mb: total,
+            sm_count: sms,
+        };
+        let mut want = shipped(&rule.name()).unwrap().config;
+        let mut have = shipped(name).unwrap().config;
         assert_eq!(
-            c.gpu.vram_budget_mb.value(),
-            Some(&(total - reserved)),
-            "{name}"
-        );
-        assert_eq!(c.gpu.headroom_mb, base.gpu.headroom_mb, "{name}");
-        assert_eq!(
-            c.gpu.reserved_external_mb, base.gpu.reserved_external_mb,
-            "{name}"
-        );
-        assert_eq!(
-            c.decode.concurrency.value(),
-            Some(&u32::try_from((3 * sms).div_ceil(80)).unwrap()),
+            have.gpu.vram_budget_mb.value(),
+            Some(&rule.vram_budget_mb()),
             "{name}"
         );
         assert_eq!(
-            c.models.whisper_large_v3_turbo.vram, base.models.whisper_large_v3_turbo.vram,
+            have.decode.concurrency.value(),
+            Some(&rule.decoders()),
             "{name}"
         );
-        assert_eq!(
-            c.models.whisper_large_v3_turbo.batching, base.models.whisper_large_v3_turbo.batching,
-            "{name}"
-        );
-        assert_eq!(
-            c.models.speakrs_community1.diar, base.models.speakrs_community1.diar,
-            "{name}"
-        );
-        assert_eq!(
-            c.models.speakrs_community1.embed, base.models.speakrs_community1.embed,
-            "{name}"
-        );
+        if name == "a6000-48g" {
+            // The one value the file takes from an observation on the card instead of the
+            // rule (its comment gives the lease watch it came from).
+            assert_eq!(
+                want.models.speakrs_community1.vram.workspace_mb,
+                base.models.speakrs_community1.vram.workspace_mb
+            );
+            want.models.speakrs_community1.vram.workspace_mb =
+                have.models.speakrs_community1.vram.workspace_mb.clone();
+        }
+        have.gpu.profile.clone_from(&want.gpu.profile);
+        assert_eq!(have, want, "{name} is not the derivation for its card");
     }
 }
 
@@ -393,7 +517,7 @@ fn capacity_source(text: &str) -> Option<(String, String)> {
 fn every_profile_marks_its_live_capacity_measured_or_provisional() {
     for name in known_profiles() {
         let text = ot_engine_config::profile_text(name).unwrap();
-        let (value, comment) = capacity_source(text)
+        let (value, comment) = capacity_source(&text)
             .unwrap_or_else(|| panic!("{name}: [live] capacity_source is not set in the profile"));
         match value.as_str() {
             "provisional" => assert!(

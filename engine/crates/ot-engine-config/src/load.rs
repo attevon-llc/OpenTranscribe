@@ -14,7 +14,7 @@ use crate::error::{ConfigError, Issue};
 use crate::hash;
 use crate::layer::Layer;
 use crate::pending::{PendingField, pending_fields};
-use crate::profile::{GpuFacts, profile_text, resolve};
+use crate::profile::{GpuFacts, layer_text, resolve};
 use crate::schema::EngineConfig;
 use crate::validate::{BudgetSummary, validate};
 
@@ -85,7 +85,7 @@ pub fn load(inputs: &LoadInputs<'_>) -> Result<Loaded, ConfigError> {
     let name = resolve(&requested, inputs.gpu.as_ref())?;
     let classes = requested_classes(operator.as_ref(), &env)?;
     assemble(
-        Some(name),
+        Some(&name),
         &classes,
         operator,
         Some(env),
@@ -106,7 +106,7 @@ pub fn check_file(path: &Path) -> Result<Loaded, ConfigError> {
         .then(|| resolve(&requested, None))
         .transpose()?;
     let classes = requested_classes(Some(&file), &Layer::from_env(Default::default()))?;
-    assemble(profile, &classes, Some(file), None, None)
+    assemble(profile.as_deref(), &classes, Some(file), None, None)
 }
 
 /// The built-in defaults alone (no profile, operator file or environment): what provisioning,
@@ -158,7 +158,7 @@ fn defaults_layer() -> Result<Layer, ConfigError> {
 }
 
 fn assemble(
-    profile: Option<&'static str>,
+    profile: Option<&str>,
     classes: &[String],
     operator: Option<Layer>,
     env: Option<Layer>,
@@ -166,9 +166,9 @@ fn assemble(
 ) -> Result<Loaded, ConfigError> {
     let mut layers = vec![defaults_layer()?];
     if let Some(name) = profile {
-        let text = profile_text(name).unwrap_or_default();
+        let text = layer_text(name)?;
         layers.push(
-            Layer::from_toml(format!("profile {name}"), text)
+            Layer::from_toml(format!("profile {name}"), &text)
                 .map_err(|i| ConfigError::Invalid(vec![i]))?,
         );
     }

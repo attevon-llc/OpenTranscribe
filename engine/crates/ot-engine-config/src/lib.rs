@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 mod classes;
+mod derived;
 mod env;
 mod error;
 mod fleet_schema;
@@ -25,6 +26,7 @@ mod schema;
 mod validate;
 
 pub use classes::{class_text, known_classes};
+pub use derived::DerivedProfile;
 pub use env::{EnvSource, MapEnv, PREFIX as ENV_PREFIX, ProcessEnv};
 pub use error::{ConfigError, Issue};
 pub use hash::{canonical, sha256};

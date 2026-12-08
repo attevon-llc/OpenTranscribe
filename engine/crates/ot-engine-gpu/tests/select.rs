@@ -34,6 +34,7 @@ fn cuda_card(host: u32) -> CudaCard {
         pci: pci(bus),
         uuid: uuid.to_owned(),
         name: name.to_owned(),
+        sm_count: 80,
     }
 }
 

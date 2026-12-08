@@ -10,7 +10,8 @@
 # name a model id, so OT_ENGINE__MODELS__* is rejected.
 
 [gpu]
-# "auto" picks a profile from the NVML device name and total memory; a profile name wins.
+# "auto" picks a shipped profile from the NVML device name and total memory, or derives a
+# provisional one from the card's memory, SM count and compute capability; a profile name wins.
 profile = "auto"
 # VRAM the engine may use: the card minus what other processes hold.
 vram_budget_mb = { pending = "GPU-BUDGET" }
@@ -22,7 +23,7 @@ reserved_external_mb = { pending = "GPU-BUDGET" }
 # job's windows from them and uploads no features. 0 = no arena, every window is featurised on
 # the host. A window whose pages do not fit is featurised on the host too.
 pcm_arena_mb = 0
-# Cubin tier: sm75, sm80, sm86, sm89, sm120 or none.
+# Cubin tier: sm75, sm80, sm86, sm89, sm90, sm120 or none.
 kernel_tier = "sm86"
 # The card this engine must run on: a PCI bus id (00000000:04:00.0), a GPU- UUID or a host
 # index (nvidia-smi's); "" declares none. The engine reads the identity of the card it opened

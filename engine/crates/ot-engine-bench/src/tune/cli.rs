@@ -182,8 +182,12 @@ fn sha256_hex(bytes: &[u8]) -> String {
 fn tune(args: &TuneArgs, out: &mut dyn Write) -> Result<(), Failure> {
     let constraints = constraints(args)?;
     let mix_id = sha256_hex(&std::fs::read(&args.mix).map_err(|e| input("mix", e))?);
-    let text = profile_text(&args.profile)
-        .ok_or_else(|| Failure::Input(format!("`{}` is not a shipped profile", args.profile)))?;
+    let text = profile_text(&args.profile).ok_or_else(|| {
+        Failure::Input(format!(
+            "`{}` is not a shipped or derived profile",
+            args.profile
+        ))
+    })?;
     let shipped = load_with(profile_env(args, false), None)?;
     let start = load_with(profile_env(args, true), args.operator_file.as_deref())?;
     start
@@ -219,7 +223,7 @@ fn tune(args: &TuneArgs, out: &mut dyn Write) -> Result<(), Failure> {
     let changes = proposal::changes(&shipped.config, &outcome.best_config)
         .map_err(|e| input("proposal", e))?;
     let profile_path = args.out.join(format!("{name}.toml"));
-    write_profile(&profile_path, text, &changes, &outcome.best_config)?;
+    write_profile(&profile_path, &text, &changes, &outcome.best_config)?;
     let budget_mb = start
         .config
         .gpu
@@ -329,7 +333,7 @@ mod tests {
         let path = dir.path().join("proposed.toml");
         write_profile(
             &path,
-            profile_text("rtx3080ti-12g").unwrap(),
+            &profile_text("rtx3080ti-12g").unwrap(),
             &changes,
             &tuned,
         )
@@ -364,7 +368,7 @@ mod tests {
         changes.retain(|c| !c.key().ends_with("preferred_batch_sizes"));
         let err = write_profile(
             &dir.path().join("p.toml"),
-            profile_text("rtx3080ti-12g").unwrap(),
+            &profile_text("rtx3080ti-12g").unwrap(),
             &changes,
             &tuned,
         );

@@ -18,6 +18,8 @@ fn card() -> Option<GpuFacts> {
     Some(GpuFacts {
         name: "NVIDIA GeForce RTX 3080 Ti".into(),
         total_mb: 12_288,
+        compute_capability: (8, 6),
+        sm_count: 80,
     })
 }
 

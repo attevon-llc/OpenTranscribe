@@ -115,6 +115,8 @@ pub struct CudaCard {
     pub uuid: String,
     /// Marketing name.
     pub name: String,
+    /// Streaming multiprocessors (`CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT`).
+    pub sm_count: u32,
 }
 
 /// What NVML says the card at a PCI address is.

@@ -127,7 +127,10 @@ def test_the_draft_of_a_finished_session_is_its_checkpoints_then_its_tail(
         asr_model="parakeet",
     )
     finalise.finalise_session(
-        db_session, session_row, ended, finalise.Ports(PORTS.save_draft, lambda _uuid: "task")
+        db_session,
+        session_row,
+        ended,
+        finalise.Ports(PORTS.save_draft, lambda _uuid: "task", lambda _uuid: "task"),
     )
     texts = db_session.scalars(
         select(TranscriptSegment.text)

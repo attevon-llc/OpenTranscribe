@@ -10,6 +10,7 @@ import uuid as uuid_pkg
 from collections.abc import Iterable
 from datetime import datetime
 from typing import TYPE_CHECKING
+from typing import Any
 
 from sqlalchemy import delete
 from sqlalchemy import func
@@ -278,3 +279,8 @@ def store_archive(
         .where(LiveSession.id == live_session_id)
         .values(archive={"object_key": object_key, "bytes": size_bytes, "sha256": sha256})
     )
+
+
+def store_segments_report(db: Session, live_session_id: int, report: dict[str, Any]) -> None:
+    """Record the engine's report of a segmented archive (the assembly adds its own result)."""
+    db.execute(update(LiveSession).where(LiveSession.id == live_session_id).values(archive=report))

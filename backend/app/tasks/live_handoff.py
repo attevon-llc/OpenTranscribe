@@ -1,4 +1,4 @@
-"""The two writers a finished live session needs from above the service layer (issue #69).
+"""The three writers a finished live session needs from above the service layer (issue #69).
 
 ``services/live/finalise.py`` may not import ``app.tasks`` (a service never reaches up), so it
 takes these as :class:`~app.services.live.finalise.Ports`. Both callers of ``finalise_session``
@@ -53,4 +53,10 @@ def _dispatch(file_uuid: str) -> str:
     return dispatch_transcription_pipeline(file_uuid)
 
 
-PORTS = finalise.Ports(save_draft=save_draft, dispatch=_dispatch)
+def _assemble(session_uuid: str) -> str:
+    from app.tasks.live_assembly import assemble_live_archive
+
+    return str(assemble_live_archive.delay(session_uuid).id)
+
+
+PORTS = finalise.Ports(save_draft=save_draft, dispatch=_dispatch, assemble=_assemble)

@@ -4,6 +4,8 @@ no row carries a profile (issue #69). Real Postgres (``scripts/run-backend-tests
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from sqlalchemy import select
 
@@ -11,6 +13,7 @@ from app.models.live_session import LiveSession
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.services.live import archive_assembly as aa
 from app.services.live import finalise
 from app.services.live import session_queries as q
 from app.services.live.draft import DraftSegment
@@ -60,6 +63,7 @@ class _Recorder:
     def __init__(self, fail_dispatch: int = 0) -> None:
         self.saved = 0
         self.dispatched: list[str] = []
+        self.assembled: list[str] = []
         self.fail_dispatch = fail_dispatch
 
     def ports(self) -> finalise.Ports:
@@ -74,7 +78,11 @@ class _Recorder:
             self.dispatched.append(file_uuid)
             return "task"
 
-        return finalise.Ports(save_draft=save, dispatch=dispatch)
+        def assemble(session_uuid: str) -> str:
+            self.assembled.append(session_uuid)
+            return "task"
+
+        return finalise.Ports(save_draft=save, dispatch=dispatch, assemble=assemble)
 
 
 def test_session_ended_twice_finalises_once(db_session, session_row) -> None:
@@ -139,3 +147,57 @@ def test_a_session_already_over_is_left_alone(db_session, session_row) -> None:
     rec = _Recorder()
     assert finalise.finalise_session(db_session, session_row, _ended(), rec.ports()) is False
     assert rec.saved == 0
+
+
+def _segmented(report: aa.EngineReport | None = None) -> finalise.SessionEnd:
+    return replace(
+        _ended(""),
+        archive_complete=True,
+        report=report or aa.EngineReport(480_000, 3, "ab" * 32, (), True),
+    )
+
+
+def test_a_segmented_archive_queues_the_assembly_and_not_the_batch_pass(
+    db_session, session_row
+) -> None:
+    rec = _Recorder()
+    assert finalise.finalise_session(db_session, session_row, _segmented(), rec.ports())
+    assert rec.assembled == [str(session_row.uuid)]
+    assert rec.dispatched == []
+    db_session.refresh(session_row)
+    assert session_row.archive == aa.EngineReport(480_000, 3, "ab" * 32, (), True).as_json()
+    media = db_session.get(MediaFile, session_row.media_file_id)
+    assert (media.storage_path, media.duration) == ("", 7.5)  # the assembly writes the path
+
+
+def test_a_segmented_session_ended_twice_queues_one_assembly(db_session, session_row) -> None:
+    rec = _Recorder()
+    finalise.finalise_session(db_session, session_row, _segmented(), rec.ports())
+    assert not finalise.finalise_session(db_session, session_row, _segmented(), rec.ports())
+    assert len(rec.assembled) == 1
+
+
+def test_a_segmented_archive_with_no_segments_starts_nothing(db_session, session_row) -> None:
+    rec = _Recorder()
+    empty = _segmented(aa.EngineReport(0, 0, "", (), True))
+    finalise.finalise_session(db_session, session_row, empty, rec.ports())
+    assert rec.assembled == [] and rec.dispatched == []
+
+
+def test_a_failed_assembly_queue_is_retried_by_the_next_session_ended(
+    db_session, session_row
+) -> None:
+    rec = _Recorder()
+    ports = rec.ports()
+
+    def broken(_uuid: str) -> str:
+        raise RuntimeError("broker down")
+
+    with pytest.raises(RuntimeError):
+        finalise.finalise_session(
+            db_session, session_row, _segmented(), replace(ports, assemble=broken)
+        )
+    db_session.refresh(session_row)
+    assert session_row.state == "ending"
+    assert finalise.finalise_session(db_session, session_row, _segmented(), ports) is True
+    assert rec.assembled == [str(session_row.uuid)]

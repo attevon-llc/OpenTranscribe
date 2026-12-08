@@ -6,9 +6,11 @@ Two kinds, found by the one index ``ix_live_session_state_heartbeat``:
   the engine. The empty file is removed, which also frees the user's ``max_sessions_per_user``
   slot (an unopened session counts against it until now).
 * ``open`` or ``ending`` with no heartbeat or checkpoint for ``live.abandon_after_s``: the engine
-  or the connection died. The multipart archive is completed (or aborted), the draft is built
-  from the stored checkpoints, the batch pass is started, and the session ends ``abandoned``.
-  Nothing recorded at all (no audio, no checkpoint) removes the empty file instead.
+  or the connection died. Segments the engine wrote (``live-parts/``) are handed to the assembly
+  with an empty report (the listing is the truth); with none, a legacy multipart archive is
+  completed or aborted. The draft is built from the stored checkpoints, the session ends
+  ``abandoned``, and the assembly (or the batch pass for a legacy object) is started. Nothing
+  recorded at all (no audio, no checkpoint) removes the empty file instead.
 
 A sweep is bounded (``batch`` sessions per kind per tick), pages by keyset cursor, and handles
 each session in transactions of its own: no transaction is held across the object-store calls
@@ -30,11 +32,13 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from app.models.live_session import CONTROL_STATES
+from app.services.live import archive_assembly
 from app.services.live import archive_recovery
 from app.services.live import checkpoints
 from app.services.live import finalise
 from app.services.live import session_queries as q
 from app.services.live import sweeper_queries as sq
+from app.services.live.archive_keys import PARTS_ROOT
 from app.services.live.archive_keys import archive_key
 
 if TYPE_CHECKING:
@@ -151,12 +155,18 @@ def _abandon(
         row = sq.lock_if_stale(db, stale.id, state, cutoff)
         if row is None:
             return "skipped"
-        key = stale.archive_key or archive_key(str(q.file_uuid_of(db, stale.media_file_id)))
+        file_uuid = str(q.file_uuid_of(db, stale.media_file_id))
+        legacy_key = _legacy_key(stale.archive_key, file_uuid)
         duration_s = checkpoints.last_duration_s(db, stale.id)
         has_text = checkpoints.has_checkpoints(db, stale.id)
         db.commit()  # releases the row lock before the object store is touched
-    recovered = archive_recovery.complete_or_abort(key)
-    if not recovered.object_key and not has_text:
+    has_parts = archive_assembly.has_segments(file_uuid)
+    # Removed in the release after v0.8.0: the legacy multipart archive (a rolling upgrade's
+    # last engine). A session with parts never has one.
+    recovered = (
+        archive_recovery.NO_ARCHIVE if has_parts else archive_recovery.complete_or_abort(legacy_key)
+    )
+    if not has_parts and not recovered.object_key and not has_text:
         return "discarded" if _discard(factory, discard_file, stale, state, cutoff) else "skipped"
     ended = finalise.SessionEnd(
         reason="abandoned",
@@ -168,6 +178,7 @@ def _abandon(
         tail=(),
         asr_provider="ot-engine",
         asr_model="",
+        report=archive_assembly.EngineReport() if has_parts else None,
     )
     with factory() as db:
         live = q.get_session_by_uuid_in_states(db, stale.uuid, CONTROL_STATES)
@@ -175,3 +186,10 @@ def _abandon(
             return "skipped"
         done = finalise.finalise_session(db, live, ended, ports, final_state="abandoned")
     return "abandoned" if done else "skipped"
+
+
+def _legacy_key(checkpointed_key: str | None, file_uuid: str) -> str:
+    """The legacy multipart object's key: the checkpoint's, unless it names the parts prefix."""
+    if checkpointed_key and not checkpointed_key.startswith(f"{PARTS_ROOT}/"):
+        return checkpointed_key
+    return archive_key(file_uuid)

@@ -57,6 +57,12 @@ impl CatalogPolicy {
         })
     }
 
+    /// Whether the floor alone offers `model`: what a listing may advertise.
+    #[must_use]
+    pub fn offers(&self, model: &str) -> bool {
+        self.check(pb::CatalogProfile::Unspecified, model).is_ok()
+    }
+
     /// Whether `model` may run for a job that asks for `job`. The floor and the job's own
     /// profile combine to the stricter one. An empty name is the family's default, which the
     /// engine's own configuration chose; a name no descriptor knows is left to the recogniser,

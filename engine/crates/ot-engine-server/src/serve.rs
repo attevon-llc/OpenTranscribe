@@ -317,7 +317,13 @@ async fn secured_http_routes(
     registered: axum::Router,
     [transcription_models, embedding_models]: [Vec<String>; 2],
 ) -> Result<axum::Router, RouteError> {
-    let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
+    // A hosted engine must not advertise a model it will refuse.
+    let offered: Vec<String> = transcription_models
+        .iter()
+        .filter(|m| shared.catalog.offers(m))
+        .cloned()
+        .collect();
+    let openai_models = [offered.as_slice(), embedding_models.as_slice()].concat();
     let facade = Facade {
         shared: Arc::clone(shared),
         upload_dir: settings.config.openai_upload_dir().into(),

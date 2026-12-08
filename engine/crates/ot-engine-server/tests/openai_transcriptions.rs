@@ -459,6 +459,37 @@ async fn models_lists_what_the_openai_routes_serve() {
 const RESTRICTED: &str = "whisper-crisperwhisper";
 
 #[tokio::test]
+async fn a_hosted_engine_lists_only_the_models_it_offers() {
+    let f = facade_serving(1 << 20, false, 72_000.0, &[MODEL, RESTRICTED], |s| {
+        s.config.catalog.profile = ot_engine_config::CatalogProfile::Hosted;
+    })
+    .await;
+    let auth = format!("Bearer {SECRET}");
+    let (status, list) = common::http_get(f.e.http, "/v1/models", Some(&auth)).await;
+    assert_eq!(status, 200, "{list}");
+    let list: Value = serde_json::from_str(&list).unwrap();
+    let ids: Vec<&str> = list["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, [MODEL]);
+    let (status, _) =
+        common::http_get(f.e.http, &format!("/v1/models/{RESTRICTED}"), Some(&auth)).await;
+    assert_eq!(status, 404);
+}
+
+#[tokio::test]
+async fn a_self_hosted_engine_lists_every_model_it_serves() {
+    let f = facade_serving(1 << 20, false, 72_000.0, &[MODEL, RESTRICTED], |_| {}).await;
+    let auth = format!("Bearer {SECRET}");
+    let (_, list) = common::http_get(f.e.http, "/v1/models", Some(&auth)).await;
+    let list: Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(list["data"].as_array().unwrap().len(), 2, "{list}");
+}
+
+#[tokio::test]
 async fn a_hosted_engine_refuses_a_model_whose_licence_forbids_commercial_use() {
     let f = facade_serving(1 << 20, false, 72_000.0, &[MODEL, RESTRICTED], |s| {
         s.config.catalog.profile = ot_engine_config::CatalogProfile::Hosted;

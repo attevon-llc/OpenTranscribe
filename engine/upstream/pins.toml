@@ -46,6 +46,13 @@ proposal = "U17"
 upstream_pr = ""
 fork_by = "release of v0.8.0"
 
+[[crate.patch]]
+file = "patches/scriptrs/0005-urgent-requests.patch"
+sha256 = "b0835cb335dda2b76d564afcdd19b44052b4b727eea011ea0b0bcee86c427542"
+proposal = "U18"
+upstream_pr = ""
+fork_by = "release of v0.8.0"
+
 # cudakit lives at crates/cudakit of its workspace repository; the patch also updates upstream's
 # CHANGELOG.md and docs/guide.md, which `vendor` leaves out (package_dir).
 [[crate]]

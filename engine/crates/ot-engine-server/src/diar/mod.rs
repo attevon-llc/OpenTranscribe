@@ -33,6 +33,8 @@ use crate::routes::{Components, RouteCtx, RouteError};
 
 /// The model id of the one diarization and embedding model.
 pub const MODEL_ID: &str = "speakrs-community1";
+/// The ledger id of the live diarizer's own copy of it (`live.diar.workspace_mb`).
+pub const LIVE_MODEL_ID: &str = "speakrs-community1-live";
 /// `Provenance.diarization_provider`.
 pub const PROVIDER: &str = "ot-engine/speakrs";
 /// The features the diarization wiring serves.

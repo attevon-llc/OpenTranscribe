@@ -528,6 +528,38 @@ Held until our end-to-end build passes, like every PR text here.
 - **Upstream may prefer** this folded into U15's PR, since it only tests U15.
 - **v0.8.0 without it.** The optional 110M ships without a measured encoder parity.
 
+## U18: scriptrs, urgent requests that a scheduler serves ahead of its backlog
+
+Held until our end-to-end build passes, like every PR text here.
+
+- **Problem.** `TranscriptionScheduler` prepares windows oldest request first
+  (`src/scheduler.rs`, `next_window`) and the model thread starts the bucket whose oldest window
+  has waited longest (`ModelLoop::choose`). For a batch of files that is the right order. A short
+  interactive request submitted beside a long-form backlog waits for every window of every older
+  request. Measured on an RTX A6000 (OpenTranscribe's live captions beside a 60-file batch, one
+  600 s batch request in the scheduler at a time): a live re-decode window that takes 30 ms alone
+  (p95) came back after 1.9 s (p95), up to 8 s.
+- **Change** (local branch `ot/v080-urgent-requests` on top of U1, U15 and U17):
+  `TranscriptionScheduler::submit_urgent(audio)`. An urgent request goes in the pending queue
+  behind earlier urgent requests and ahead of the rest, and its windows go into their bucket
+  without waiting for room, behind earlier urgent windows. `choose` becomes a pure `pick` over a
+  summary of each bucket: a bucket with urgent windows at its front starts them alone, at once (no
+  `batch_wait`, no company), in as many rows as are free; while an urgent window waits for a row or
+  decodes, no other window starts. With no urgent request, `pick` makes the same choice `choose`
+  made (the oldest window first, the same number of windows per batch).
+- **Why not CUDA stream priorities.** The scheduler runs the model on one thread that launches one
+  batch at a time, so the wait is in the scheduler's queue, not in the GPU's; a second stream
+  would need a second model thread and a second copy of the weights.
+- **Evidence.** Host tests in `scheduler::tests`: the choice with no urgent window (unchanged), an
+  urgent window ahead of older full batches, nothing else starting while an urgent window waits
+  for a row or decodes, and the order urgent requests queue in. Checked on the patched package
+  tree, no GPU: `cargo fmt --check`; `cargo clippy --lib --tests -D warnings` with features
+  `long-form` and `long-form,cuda`; `cargo test --lib --features long-form scheduler` (6 passed).
+- **Upstream may prefer** a priority level on `submit` (several classes, not one), or a cap on how
+  long urgent windows may hold the backlog back. Both fit the same tests.
+- **v0.8.0 without it.** A live caption window waits behind the batch request in the scheduler, up
+  to seconds while a batch queue runs.
+
 ---
 
 ## Opening sequence, once the hold lifts

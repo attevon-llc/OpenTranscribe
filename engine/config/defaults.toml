@@ -884,6 +884,15 @@ backoff_ms = 500
 # Wall time between two ticks, ms. Every tick runs one segmentation call and one embedding call
 # for every session's due windows.
 tick_ms = 500
+# The live diarizer's own copy of the speakrs models (33 MB of weights), on a CUDA stream of its own:
+# the VRAM it leases beyond the weights, MB. A batch diarization unit is a whole recording and
+# cannot be interrupted (speakrs has no step hook), so on the batch runner's copy a tick waits for
+# the unit in flight (up to ~4 s per unit, p95 tick 587 ms beside a batch queue on an RTX A6000).
+# On its own copy a tick only shares the card. Live ticks run 10 s windows of the open sessions
+# and their speakers' masked embeddings, far smaller than a batch unit's 3.8 GB: PROVISIONAL,
+# from those shapes, until the live-beside-batch run reads the copy's VRAM. 0 shares the batch
+# runner's copy (one copy of the weights, ticks wait for batch units). CPU mode always shares.
+workspace_mb = 512
 # Audio between two windows of a session, ms (diart step 0.5 s).
 step_ms = 500
 # How far behind a window's end the region it answers for lies, ms (diart latency; plan C-3).

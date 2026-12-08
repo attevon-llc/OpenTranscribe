@@ -93,6 +93,7 @@ fn live_voiceprint(k: &mut Checker<'_>, v: &LiveVoiceprintConfig) {
 
 fn live_diar(k: &mut Checker<'_>, d: &LiveDiarConfig) {
     k.range("live.diar.tick_ms", d.tick_ms.into(), 20, 5_000);
+    k.range("live.diar.workspace_mb", d.workspace_mb.into(), 0, 16_384);
     k.range("live.diar.step_ms", d.step_ms.into(), 100, 5_000);
     // The latency is a whole number of steps inside the 10 s window (diart rounds it to one).
     k.range(

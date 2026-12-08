@@ -175,9 +175,13 @@ struct Scriptrs(TranscriptionScheduler);
 struct Pending(PendingTranscription);
 
 impl SliceScheduler for Scriptrs {
-    fn submit(&self, audio: Arc<[f32]>) -> Result<Box<dyn PendingSlice>, SliceError> {
-        self.0
-            .submit(audio)
+    fn submit(&self, audio: Arc<[f32]>, urgent: bool) -> Result<Box<dyn PendingSlice>, SliceError> {
+        let pending = if urgent {
+            self.0.submit_urgent(audio)
+        } else {
+            self.0.submit(audio)
+        };
+        pending
             .map(|p| Box::new(Pending(p)) as Box<dyn PendingSlice>)
             .map_err(|e| slice_error(&e))
     }

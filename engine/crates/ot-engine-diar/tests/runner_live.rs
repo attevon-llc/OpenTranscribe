@@ -239,3 +239,56 @@ async fn live_ticks_run_whole_between_batch_units_and_batch_keeps_its_share() {
     );
     runner.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_live_runner_of_its_own_ticks_while_a_batch_unit_runs() {
+    // A batch unit cannot be interrupted, so on a shared runner a tick waits for the whole unit
+    // in flight (seconds for a long recording). With a runner of its own over a second copy of
+    // the models, live never queues behind batch: the tick is answered while the unit runs.
+    let script = FakeScript {
+        infer_delay: Duration::from_secs(3),
+        ..FakeScript::default()
+    };
+    let (batch, batch_log, admission) = start_with(script, config());
+    let live_log = FakeLog::new();
+    let readiness = Readiness::new();
+    let live = Runner::spawn(
+        FakeBackend::new(FakeScript::default(), Arc::clone(&live_log)),
+        config(),
+        Arc::new(EngineMetrics::default()),
+        readiness.fault_latch(),
+        tokio::runtime::Handle::current(),
+    )
+    .unwrap();
+    let runner = batch.with_live_runner(live);
+    let handle = runner.handle();
+    let (ctx, permit) = job_of(&admission, Class::Bulk);
+    let h = handle.clone();
+    let unit = tokio::spawn(async move {
+        let _permit = permit;
+        let req = DiarRequest {
+            audio: Arc::new(vec![0.0_f32; 16_000]),
+            file_id: "long".into(),
+            opts: DiarOptions::default(),
+        };
+        h.diarize(&ctx, req).await
+    });
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while batch_log.infers().is_empty() {
+        assert!(Instant::now() < deadline, "the batch unit never started");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let (live_ctx, _live_permit) = live_job(&admission);
+    let started = Instant::now();
+    tick(&handle, &live_ctx).await;
+    let waited = started.elapsed();
+    assert!(
+        waited < Duration::from_secs(1),
+        "the tick waited {waited:?} for the batch unit"
+    );
+    assert!(!unit.is_finished(), "the batch unit was still running");
+    assert_eq!(calls(&live_log), ["segment", "embed_masked"]);
+    assert_eq!(calls(&batch_log), ["infer"]);
+    unit.await.unwrap().unwrap();
+    runner.shutdown().await;
+}

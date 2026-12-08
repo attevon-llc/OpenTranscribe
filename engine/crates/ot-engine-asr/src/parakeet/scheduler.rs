@@ -34,11 +34,14 @@ pub trait PendingSlice: Send {
 pub trait SliceScheduler: Send + Sync {
     /// Queues `audio` (mono 16 kHz samples), waiting while the scheduler holds its
     /// `max_requests`; the backend keeps its in-flight slices below that, so it does not wait.
+    /// An `urgent` slice (a live window) is served ahead of every slice that is not: it waits
+    /// for the encoder batch on the device, not for the batch slices queued before it (scriptrs'
+    /// `submit_urgent`, patch U17).
     ///
     /// # Errors
     ///
     /// [`SliceError`] when the audio is refused (empty, not finite) or the scheduler stopped.
-    fn submit(&self, audio: Arc<[f32]>) -> Result<Box<dyn PendingSlice>, SliceError>;
+    fn submit(&self, audio: Arc<[f32]>, urgent: bool) -> Result<Box<dyn PendingSlice>, SliceError>;
 }
 
 /// Builds a model's scheduler when the registry loads it.

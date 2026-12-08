@@ -44,6 +44,8 @@ const WAIT: Duration = Duration::from_secs(20);
 struct Call {
     job: u32,
     slice: u32,
+    /// Submitted to be served ahead of the slices that are not.
+    urgent: bool,
 }
 
 /// A scheduler that records its calls and answers each only when the test says so.
@@ -69,7 +71,7 @@ impl PendingSlice for FakePending {
 }
 
 impl SliceScheduler for FakeScheduler {
-    fn submit(&self, audio: Arc<[f32]>) -> Result<Box<dyn PendingSlice>, SliceError> {
+    fn submit(&self, audio: Arc<[f32]>, urgent: bool) -> Result<Box<dyn PendingSlice>, SliceError> {
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
@@ -78,6 +80,7 @@ impl SliceScheduler for FakeScheduler {
         let call = Call {
             job: (audio[0] * 100.0).round() as u32,
             slice: (audio.len() as u64 / RATE) as u32 - 1,
+            urgent,
         };
         let (tx, rx) = mpsc::channel();
         let mut recorded = lock(&self.recorded);
@@ -585,8 +588,8 @@ struct DropProbe {
 }
 
 impl SliceScheduler for DropProbe {
-    fn submit(&self, audio: Arc<[f32]>) -> Result<Box<dyn PendingSlice>, SliceError> {
-        self.inner.submit(audio)
+    fn submit(&self, audio: Arc<[f32]>, urgent: bool) -> Result<Box<dyn PendingSlice>, SliceError> {
+        self.inner.submit(audio, urgent)
     }
 }
 
@@ -693,6 +696,27 @@ fn a_live_window_is_dispatched_while_batch_holds_every_slot() {
     r.scheduler.answer(2);
     assert_eq!(next(&mut window).unwrap().index, 0);
     settled(&r, 3, "the answered live window freed no batch slot");
+}
+
+#[test]
+fn a_live_window_is_submitted_urgent_and_a_batch_slice_is_not() {
+    // scriptrs serves its requests oldest first: a live window submitted plainly behind a
+    // 600 s batch slice already in the scheduler waits for all of that slice's windows. Only
+    // an urgent submission puts it ahead, so every live window must be one and no batch slice.
+    let r = rig();
+    r.registry.live_gate().set_live_open(true);
+    let _batch = submit(&r, 1, 1, 2, 1);
+    r.scheduler.wait_for_calls(1);
+    let mut window = live(&r, 2, 50);
+    r.scheduler.wait_for_calls(2);
+    let calls = r.scheduler.calls();
+    assert_eq!(
+        calls.iter().map(|c| (c.job, c.urgent)).collect::<Vec<_>>(),
+        [(1, false), (50, true)],
+        "{calls:?}"
+    );
+    r.scheduler.answer(1);
+    assert_eq!(next(&mut window).unwrap().index, 0);
 }
 
 #[test]

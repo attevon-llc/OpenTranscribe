@@ -509,4 +509,46 @@ describe('LiveSessionView announcements (one quiet voice)', () => {
       )
     );
   });
+
+  it('rings the badge of the speaker a relabel merged into, briefly', async () => {
+    render(LiveSessionView);
+    toLive();
+    frames(
+      { type: 'speaker', speaker: 1, first_heard: 0 },
+      { type: 'speaker', speaker: 2, first_heard: 2 },
+      { type: 'turn', start: 2, end: 5, speaker: 2, provisional: false },
+      {
+        type: 'final',
+        utt: 1,
+        idx: 0,
+        words: [{ w: 'Hello', start: 2, end: 2.4, conf: 1 }],
+        speaker: null,
+        eou: true,
+      }
+    );
+    await screen.findByText(/Hello/);
+    const badge = () => screen.getByTestId('live-transcript').querySelector('.speaker-badge');
+    expect(badge()?.classList.contains('ring')).toBe(false);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      dispatchLive({
+        type: 'frame',
+        frame: {
+          type: 'speaker_relabel',
+          seq: 10,
+          t: 6,
+          from: 2,
+          to: 1,
+          reason: 'consolidation',
+        } as never,
+      });
+      await vi.waitFor(() => expect(badge()?.textContent).toMatch(/speaker 1/i));
+      await vi.waitFor(() => expect(badge()?.classList.contains('ring')).toBe(true));
+      await vi.advanceTimersByTimeAsync(1300);
+      await vi.waitFor(() => expect(badge()?.classList.contains('ring')).toBe(false));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

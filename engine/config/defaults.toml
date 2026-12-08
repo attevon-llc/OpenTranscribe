@@ -754,6 +754,21 @@ max_speakers = 0
 max_windows_per_tick = 4
 # Bound on each model call of a tick, ms; a call past it is cancelled and retried next tick.
 call_deadline_ms = 2000
+# Consolidation: re-cluster the session's recent speech and join a speaker the online clustering
+# split; the client sees speaker_relabel. A confirmed identity is never relabelled. Off until the
+# online DER and label-stability rows (M4 T8/T9, AMI dev) decide; the batch pass replaces live
+# labels anyway.
+consolidation = false
+# Stream time between two consolidation passes, ms.
+consolidation_every_ms = 60000
+# Trailing stream time a pass re-clusters, ms (at least one pass interval).
+consolidation_span_ms = 600000
+# Raw cosine at or above which two pieces of speech share a cluster (complete linkage, the
+# cross-file speaker clustering's threshold).
+consolidation_min_cosine = 0.75
+# Raw cosine by which a joined speaker must be closer to the one it joins than to any other; a join
+# also needs two passes in a row to agree.
+relabel_margin = 0.1
 
 [live.endpoint]
 # Speech start and end are Silero's VADIterator; an utterance's end is sherpa-onnx's three endpoint

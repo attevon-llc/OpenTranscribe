@@ -19,7 +19,8 @@ use ot_engine_core::{Admission, AudioSeconds, Class, FairnessKey, JobCtx, JobId,
 use ot_engine_diar::types::EMBEDDING_DIM;
 use ot_engine_diar::{DiarError, MaskedItem, RunnerHandle};
 use ot_engine_live::diar::{
-    ClusterConfig, LiveDiarModels, LocalSegmentation, MaskRequest, OnlineDiarizer, OnlineSettings,
+    ClusterConfig, ConsolidationSettings, LiveDiarModels, LocalSegmentation, MaskRequest,
+    OnlineDiarizer, OnlineSettings,
 };
 use ot_engine_live::error::LiveError;
 use ot_engine_live::parts::LiveDiarizer;
@@ -38,6 +39,17 @@ pub(crate) fn settings(cfg: &LiveDiarConfig) -> OnlineSettings {
             max_speakers: (cfg.max_speakers > 0).then_some(cfg.max_speakers as usize),
         },
         max_windows_per_tick: cfg.max_windows_per_tick as usize,
+        consolidation: cfg.consolidation.then(|| consolidation(cfg)),
+    }
+}
+
+/// The consolidation settings of `[live.diar]`, whether or not it is on.
+fn consolidation(cfg: &LiveDiarConfig) -> ConsolidationSettings {
+    ConsolidationSettings {
+        every_s: f64::from(cfg.consolidation_every_ms) / 1_000.0,
+        span_s: f64::from(cfg.consolidation_span_ms) / 1_000.0,
+        min_cosine: cfg.consolidation_min_cosine,
+        margin: cfg.relabel_margin,
     }
 }
 
@@ -189,6 +201,24 @@ mod tests {
     #[test]
     fn the_shipped_defaults_are_the_diarizers_coded_ones() {
         assert_eq!(settings(&shipped()), OnlineSettings::new());
+        assert_eq!(consolidation(&shipped()), ConsolidationSettings::new());
+    }
+
+    #[test]
+    fn turning_consolidation_on_hands_the_diarizer_its_settings() {
+        let cfg = LiveDiarConfig {
+            consolidation: true,
+            consolidation_every_ms: 30_000,
+            ..shipped()
+        };
+        let got = settings(&cfg).consolidation.unwrap();
+        assert_eq!(
+            got,
+            ConsolidationSettings {
+                every_s: 30.0,
+                ..ConsolidationSettings::new()
+            }
+        );
     }
 
     /// The adapter over a runner on the scripted backend, and the runner (keep it alive).

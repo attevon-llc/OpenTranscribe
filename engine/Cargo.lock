@@ -3173,6 +3173,7 @@ dependencies = [
  "jsonwebtoken",
  "ndarray",
  "object_store",
+ "ot-cluster",
  "ot-diart",
  "ot-engine-asr",
  "ot-engine-assemble",

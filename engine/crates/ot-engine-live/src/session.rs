@@ -577,6 +577,9 @@ impl<'a> Running<'a> {
                     speaker,
                     profile_uuid,
                 }) => {
+                    if let Some(d) = self.open.diar.as_mut() {
+                        d.on_pin(speaker, profile_uuid.is_some());
+                    }
                     if let Some(id) = self.open.ident.as_mut() {
                         id.on_pin(speaker, profile_uuid.as_deref());
                     }

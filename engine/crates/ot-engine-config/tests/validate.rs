@@ -839,6 +839,12 @@ fn live_diar_settings_load_from_defaults_and_out_of_range_ones_are_rejected() {
         (0.507, 0.006, 1.057)
     );
     assert_eq!(d.max_speakers, 0, "no cap on speakers by default");
+    assert!(!d.consolidation, "consolidation is off until measured");
+    assert_eq!(
+        (d.consolidation_every_ms, d.consolidation_span_ms),
+        (60_000, 600_000)
+    );
+    assert_eq!((d.consolidation_min_cosine, d.relabel_margin), (0.75, 0.1));
     for (layer, key) in [
         ("tick_ms = 5", "live.diar.tick_ms"),
         ("step_ms = 50", "live.diar.step_ms"),
@@ -850,6 +856,23 @@ fn live_diar_settings_load_from_defaults_and_out_of_range_ones_are_rejected() {
         ("delta_new = 2.5", "live.diar.delta_new"),
         ("max_windows_per_tick = 0", "live.diar.max_windows_per_tick"),
         ("call_deadline_ms = 10", "live.diar.call_deadline_ms"),
+        (
+            "consolidation_every_ms = 1000",
+            "live.diar.consolidation_every_ms",
+        ),
+        (
+            "consolidation_span_ms = 30000",
+            "live.diar.consolidation_span_ms",
+        ),
+        (
+            "consolidation_span_ms = 7200000",
+            "live.diar.consolidation_span_ms",
+        ),
+        (
+            "consolidation_min_cosine = 0.0",
+            "live.diar.consolidation_min_cosine",
+        ),
+        ("relabel_margin = 1.5", "live.diar.relabel_margin"),
     ] {
         let f = operator(&format!("[live]\nmax_streams = 1\n[live.diar]\n{layer}\n"));
         let err = check_file(f.path()).unwrap_err();

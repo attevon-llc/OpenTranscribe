@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! GLiNER's span glue (plan section 3.2, area `nspan`): the two gathers between cuBLASLt
+//! GLiNER's span glue (area `nspan`): the two gathers between cuBLASLt
 //! products of gliner 0.2.30's `UniEncoderSpanModel` (`modeling/utils.py`,
 //! `modeling/span_rep.py`).
 //!

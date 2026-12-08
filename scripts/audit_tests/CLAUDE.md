@@ -166,7 +166,7 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/audit-tests.py` (th
     cosmic-ray-style distributed execution is specifically that "every mutant's tests share the
     one live Postgres, and cross-worker concurrency on it is exactly what must not happen here"
     (the #389/#431 deadlock shapes) — that is a statement about many workers contending on one
-    shared DB, and it does not forbid running the six `MODULE_TESTS` modules in parallel *lanes*
+    shared DB, and it does not forbid running the six `MODULE_TESTS` modules in parallel *runs*
     each pointed at its **own** throwaway stack. Serial `--all` is hours (`lockout` ~30-90 min,
     `dependencies` ~20-60 min, `session` ~15-45 min); this host is 48 cores and mostly idle, so
     running the slow modules concurrently — each isolated, never sharing a DB — collapses the
@@ -178,24 +178,24 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/audit-tests.py` (th
       git worktree add ".claude/worktrees/mutate-$m" -b "mutate/$m" HEAD
     done
     # in each worktree: its OWN --fresh deployment (own Postgres/Redis, own ports) —
-    ./opentr.sh start dev --fresh "mutate-$m" --port-offset <unique-per-lane>
+    ./opentr.sh start dev --fresh "mutate-$m" --port-offset <unique-per-run>
     # then, inside that worktree, against ITS OWN stack:
     ./scripts/run-mutation-tests.sh --fresh "mutate-$m" --module "$m"   # resolves that stack (ports included)
     ```
 
-    ⚠️ **`-n0` still applies WITHIN each lane — the parallelism is ACROSS lanes, never inside
+    ⚠️ **`-n0` still applies WITHIN each run — the parallelism is ACROSS runs, never inside
     one.** `run-mutation-tests.sh` already forces `-n0` via `PYTEST_ADDOPTS` (the trap two
     paragraphs up: without it, every mutant forks one xdist worker per core against whatever DB
-    that lane owns). Running six lanes of `-n0` on a 48-core host is the parallel design; running
-    one lane at `-n auto` against a shared DB is the exact deadlock this was built to avoid.
+    that run owns). Running six runs of `-n0` on a 48-core host is the parallel design; running
+    one run at `-n auto` against a shared DB is the exact deadlock this was built to avoid.
 
     🔴 **Copy the evidence back into the MAIN checkout, or the whole exercise measures nothing
     for the gate.** `OUT_DIR` defaults to `$REPO_ROOT/.mutation` — and in a worktree,
-    `REPO_ROOT` is *the worktree*. So each lane's `<module>.{log,meta,testhash}` lands there and
-    the main checkout's `--check-baseline` still reports NOT MEASURED. **Merging the lane's
+    `REPO_ROOT` is *the worktree*. So each run's `<module>.{log,meta,testhash}` lands there and
+    the main checkout's `--check-baseline` still reports NOT MEASURED. **Merging the run's
     `mutation-baselines.tsv` row does not fix this**: the `.meta` sidecar is what makes a `.log`
     admissible (see this script's own EVIDENCE header), and the TSV is only the ratchet's
-    threshold. After each lane finishes:
+    threshold. After each run finishes:
 
     ```bash
     cp .claude/worktrees/mutate-$m/.mutation/$m.{log,meta,testhash} .mutation/
@@ -216,9 +216,9 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/audit-tests.py` (th
       it was root-caused. The live stack's Redis is password-protected — match its *failure mode*,
       not merely its port number.
     - **Each worktree needs its own venv**, so a first parallel run pays a full
-      `pip install -r requirements.txt` (CUDA wheels, multi-GB) per lane before a single mutant
+      `pip install -r requirements.txt` (CUDA wheels, multi-GB) per run before a single mutant
       runs. Budget for it; subsequent runs in the same worktree are much faster. Two specifics
-      that cost a lane a wasted cycle: build it with **Python 3.12**, not 3.11 (`scipy==1.18.1`
+      that cost a run a wasted cycle: build it with **Python 3.12**, not 3.11 (`scipy==1.18.1`
       in `requirements.txt` requires >=3.12 and will not resolve), and install
       **`requirements-dev.txt` as well** — `pytest-cov` lives only there, and without it the
       coverage pre-flight fails as `could not measure coverage ... NOT a measurement` (exit 4)
@@ -232,7 +232,7 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/audit-tests.py` (th
       `MODULE_TESTS` entry — so editing any test file belonging to a module mid-wave sends that
       module's next run to NOT MEASURED (stale fingerprint) rather than silently reusing old
       verdicts; it needs a fresh `--module` run (and often `--clean`) before its numbers count
-      again, exactly like any other lane's baseline after a test edit.
+      again, exactly like any other run's baseline after a test edit.
   - `frontend/scripts/audit-frontend-tests.mjs` (`npm run test:audit`) — the vitest sibling,
     10 detectors, TypeScript compiler API. Run `test:audit:selftest` after ANY detector change:
     its 32 cases caught two detectors matching **nothing**, which reports 0 findings and reads

@@ -1,4 +1,4 @@
-# Pinned model sets of the engine (plan D2): which repository, which revision, and every file
+# Pinned model sets of the engine: which repository, which revision, and every file
 # with its size and sha256. `ot-engine models pull --set <name>` downloads a set into
 # <models root>/<dir>/<revision>/ and refuses a file whose hash differs; `ot-engine models
 # verify` re-hashes and writes the marker `engine-provision.json`; `serve` reads the marker.
@@ -8,7 +8,7 @@
 # native modes; a test (tests/models_cli.rs) fails when this file and the pinned crate disagree.
 #
 # `size = 0` and `sha256 = ""` mean "not locked yet": `pull` still downloads (so the hashes can
-# be taken), `verify` fails closed. The coordinator runs `./opentr.sh engine models lock --set
+# be taken), `verify` fails closed. A maintainer runs `./opentr.sh engine models lock --set
 # diar` once after a pull and commits the result (`chore(engine): lock the speakrs model hashes`).
 #
 # A file of a Hub set may name its own `repository` and `revision` (a 40-hex commit): it is
@@ -29,7 +29,7 @@
 # the operator's own deployment and never redistributed by this project.
 
 # A model published under its own licence (not a plain SPDX permissive one) adds an acceptance
-# table to its set (plan D15), for example:
+# table to its set, for example:
 #
 #   [sets.<name>.acceptance]
 #   licence_id = "nvidia-open-model-license"   # lower-case id written into every record
@@ -99,7 +99,7 @@ name = "wespeaker-multimask-tail.safetensors"
 size = 26527656
 sha256 = "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
 
-# The native Whisper runtime's source weights (LN-D, WN plan section 5.11): the Hugging Face
+# The native Whisper runtime's source weights: the Hugging Face
 # checkpoint OpenAI publishes, at a pinned commit. `ot-engine models pull --set
 # whisper-large-v3-turbo-native` downloads it from the Hub's documented resolve URL (MIT, ungated: the
 # documented download is allowed, so nothing is converted from another source), `verify` hashes
@@ -134,7 +134,7 @@ name = "model.safetensors"
 size = 1617824864
 sha256 = "542566a422ae4f3fd23f1ba11add198fca01bbf82e66e6a2857b3f608b1eb9d1"
 
-# The light Whisper tier's source checkpoints (FU-02): tiny, base and small with their `.en`
+# The light Whisper tier's source checkpoints: tiny, base and small with their `.en`
 # builds (OpenAI's Hugging Face repositories, whose cards say Apache-2.0) and distil-large-v3
 # (distil-whisper, MIT). Same shape as the large-v3-turbo set above: `pull` downloads the
 # checkpoint from the Hub's documented resolve URL, and `models export-whisper --model
@@ -370,7 +370,7 @@ name = "preprocessor_config.json"
 size = 215
 sha256 = "8cdfd65ff4115423185a1512bdae100e2e0cd744f5b322417429944aaafd0827"
 
-# The English word aligner (lane RF-AL, docs/design/v080_alignment_flag_plan.md section 4):
+# The English word aligner (docs/design/v080_alignment_flag_plan.md section 4):
 # `facebook/wav2vec2-base-960h`, a Wav2Vec2ForCTC from its authors, Apache-2.0, ungated; the same
 # fairseq checkpoint as torchaudio's WAV2VEC2_ASR_BASE_960H, WhisperX's English default. No
 # conversion: ot-encoder reads the safetensors, the configs and vocab.json as published.
@@ -427,7 +427,7 @@ sha256 = "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2"
 
 # spaCy en_core_web_sm 3.8.0 (the Rust pipeline design notes item 1):
 # the original wheel, which ot-spacy reads natively (no conversion, nothing hosted by this
-# project; FD-4). Published by Explosion as a GitHub release asset, so the set is fetched by URL
+# project). Published by Explosion as a GitHub release asset, so the set is fetched by URL
 # and pinned by its size and sha256 (the same hash pip recorded in the backend venv's
 # en_core_web_sm-3.8.0.dist-info/direct_url.json). MIT; meta.json lists OntoNotes 5, the ClearNLP
 # conversion and WordNet 3.0 as sources (crates/ot-spacy/NOTICE).
@@ -445,21 +445,21 @@ url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_s
 size = 12806118
 sha256 = "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"
 
-# ---- Text models (RF-T1; the Rust pipeline design notes) ----
+# ---- Text models (the Rust pipeline design notes) ----
 #
 # One set per model, named as in docs/benchmark-corpus/model_parity_sets.json, whose repository,
 # revision and licence a test (tests/models_cli.rs) keeps equal to these. All Apache-2.0 and
-# ungated; that file records each licence verdict and NOTICE (FD-4). Locked by RF-T2 from
+# ungated; that file records each licence verdict and NOTICE. Locked from
 # `ot-engine models pull` of the pinned revisions, then `models lock --write` (2026-12-06), so
 # `pull` checks every file it downloads. Where a set needs a conversion
 # (safetensors weights, tokenizer.json), the files listed are the upstream inputs the conversion
-# reads; FD-4 decides whether the set then points at the project's mirror of the converted files
+# reads; a policy decision is whether the set then points at the project's mirror of the converted files
 # or provisioning converts on the user's machine, with the same pinned sha256 either way.
 
 # Text.Classify, toxicity EN. unitary/toxic-bert publishes no tokenizer.json (only BERT's slow
 # vocab.txt, `name_or_path = bert-base-uncased` in its tokenizer_config.json), so the set takes
 # the one its base model publishes: google-bert/bert-base-uncased's tokenizer.json at its pinned
-# commit (FD-4: download what upstream publishes, nothing converted). A3 checked it against the
+# commit (download what upstream publishes, nothing converted). A3 checked it against the
 # tokenizer transformers 5.10.4 builds from toxic-bert's own vocab.txt (the project mirror's
 # convert_for_mirror.py output): same vocabulary, normalizer, pre-tokenizer and post-processor,
 # and identical ids, offsets and type ids on 409 texts in 12 scripts, singles and pairs.
@@ -552,7 +552,7 @@ sha256 = "a898ea75433890f6610f4e470b8ebeb0c21dce5c8dd61f892eb09eb5919d2e2c"
 # The pickle as safetensors, written on the operator's machine by `ot-engine models convert`. The
 # pin is the project mirror's bytes (`convert_for_mirror.py convert toxicity-multi`: torch 2.11.0,
 # safetensors 0.8.0), which the Rust conversion reproduces byte for byte on the real 1.1 GB pickle
-# (A3, as RF-PROV did for gliner-pii).
+# (A3, as for gliner-pii).
 [[sets.toxicity-multi.converted]]
 name = "model.safetensors"
 from = ["pytorch_model.bin"]
@@ -606,7 +606,7 @@ size = 1691
 sha256 = "3ec8a90d8758fbc56d50831990c3a3a65660f020c5b06534adf43b04091ffa9e"
 
 # The native runtime reads safetensors; upstream publishes only the pickle. Converted on the
-# operator's machine after the pull (FD-4: download the original, convert locally), by
+# operator's machine after the pull (download the original, convert locally), by
 # `ot-engine models convert --set gliner-pii` (run by scripts/download-models.sh, in the engine
 # image, no Python or torch). It re-hashes the pickle against the pin above before reading it,
 # reads it with candle's pickle reader (data only, nothing in it is executed), writes
@@ -758,7 +758,7 @@ name = "vocab.txt"
 size = 231508
 sha256 = "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
 
-# Parakeet TDT 0.6B for scriptrs' native CUDA kernels (L2-A, Wave 2 plan section 10.3): the
+# Parakeet TDT 0.6B for scriptrs' native CUDA kernels: the
 # weights scriptrs documents (README, "CUDA"), the same repository and revision it pins in
 # src/models/hub.rs (NATIVE_V3_SOURCE / NATIVE_V2_SOURCE). They are NVIDIA's CC-BY-4.0 checkpoints
 # re-exported to safetensors by scriptrs' dev-tools/nemo/export_native.py, so nothing is converted
@@ -803,7 +803,7 @@ sha256 = "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
 
 # Live captions on the NVIDIA streaming engine (`nvidia_streaming`): Nemotron Speech Streaming
 # EN 0.6B, a cache-aware FastConformer-RNNT run by scriptrs' `StreamingModel`. NVIDIA publishes it
-# under the NVIDIA Open Model License, so the set needs the operator's acceptance (D15) and a
+# under the NVIDIA Open Model License, so the set needs the operator's acceptance and a
 # default install never pulls it; the engine offers the streaming engine only once the set is
 # accepted, pulled, converted and verified. The licence file is the model card: its front matter
 # names the licence and its "License/Terms of Use" section is the governing-terms line, so a

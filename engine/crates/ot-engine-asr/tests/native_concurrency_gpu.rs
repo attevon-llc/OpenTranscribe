@@ -1,8 +1,7 @@
-//! Solo and concurrent output of native Whisper on a real card are bit-identical (owner rule;
-//! contract BI-1 of plan `v080_whisper_loader_and_batch_invariance` section 4): a job decoded
-//! alone and the same job decoded while other jobs share the decode lane give the same
-//! [`WindowResult`]s, compared whole (tokens' text, segment and word times, probabilities,
-//! scores and language; only the run's timings are left out).
+//! Solo and concurrent output of native Whisper on a real card are bit-identical (batch
+//! invariance): a job decoded alone and the same job decoded while other jobs share the decode
+//! lane give the same [`WindowResult`]s, compared whole (tokens' text, segment and word times,
+//! probabilities, scores and language; only the run's timings are left out).
 //!
 //! What changes between the runs is everything the contract says must not matter: the lane's
 //! batch neighbours and row counts, the order windows are admitted in, and where a window's
@@ -169,7 +168,7 @@ fn neighbour(samples: &[f32]) -> Arc<FakePcm> {
 }
 
 #[test]
-#[ignore = "pending wave: needs a real GPU, the turbo export and its tokenizer"]
+#[ignore = "needs a real GPU, the turbo export and its tokenizer"]
 fn a_job_decodes_bit_identically_alone_and_beside_other_jobs() -> Res {
     let counts = Arc::new(TransferCounts::default());
     let (whisper, _dir) = backend(Arc::clone(&counts))?;

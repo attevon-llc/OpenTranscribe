@@ -1,7 +1,7 @@
 /**
  * On a held file every edit control the freeze refuses stays VISIBLE, disabled, with the
  * reason printed beside it (not only in a tooltip a disabled button never shows), and the
- * things a hold allows (a new comment) stay enabled (legal-hold plan, Lane D). Each case has
+ * things a hold allows (a new comment) stay enabled (legal-hold design notes). Each case has
  * an unfrozen control so "disabled" cannot pass on a control that is always disabled.
  */
 import { describe, it, expect, vi } from 'vitest';

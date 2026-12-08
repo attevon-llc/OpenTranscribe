@@ -4,7 +4,7 @@
 //! LocalAgreement-2 treats the recogniser as a black box (whisper_streaming, Machacek, Dabre and
 //! Bojar, arXiv:2307.14743, section 3), so one commit policy ([`super::agreement`]) and one
 //! session loop ([`super::redecode`]) serve every family; a family is only a [`FamilyDecoder`].
-//! `parakeet.rs` (L4-B2a) and `whisper.rs` (L4-B2b) implement it.
+//! `parakeet.rs` and `whisper.rs` implement it.
 
 use ot_engine_asr::{AlignAttOutcome, AlignAttRequest};
 

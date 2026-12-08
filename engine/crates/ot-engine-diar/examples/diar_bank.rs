@@ -11,7 +11,7 @@
 //! Run it through `scripts/speaker_bank/run-bank.sh` (host lock, GPU guard, verify before and
 //! after). A recording whose files already exist is skipped; a partial set stops the run; nothing
 //! is ever overwritten. The `cluster` subcommand (stored artifacts through Rust clustering) is
-//! added by RC-3.
+//! added with the cross-file clustering.
 //!
 //! Stored per recording (`sets/<key_id>/<dataset>/<recording_id>.*`): `safetensors` with
 //! `segmentation_u8 [chunks, frames, 3]`, `embeddings [chunks, 3, 256]` (as the model emits),

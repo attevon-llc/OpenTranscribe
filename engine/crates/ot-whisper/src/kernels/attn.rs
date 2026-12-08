@@ -1,4 +1,4 @@
-//! Launchers of the `wattn` area: the fused encoder self-attention (WN plan section 2.4, row 10).
+//! Launchers of the `wattn` area: the fused encoder self-attention (row 10).
 //! Host reference: [`crate::reference::attn`].
 
 use cudakit::cudarc::driver::sys::CUfunction_attribute;
@@ -34,7 +34,7 @@ const DEFAULT_SHARED_LIMIT: usize = 48 * 1024;
 
 /// The fused encoder self-attention, `softmax(q kᵀ / 8) v` per head, over the fused QKV
 /// projection. sm_80 and newer: on an older device [`Self::load`] fails with cudakit's typed
-/// error, which selects the unfused path (LN-K).
+/// error, which selects the unfused path.
 #[derive(Debug)]
 pub struct EncoderAttention {
     function: CudaFunction,

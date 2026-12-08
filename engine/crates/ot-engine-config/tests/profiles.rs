@@ -180,7 +180,7 @@ fn every_3080ti_value_cites_its_row_date_and_command() {
             "S4b",
             "S8",
             "S14",
-            "L0-G item 3a",
+            "GPU-BUDGET",
             "S3",
             "S7",
             "N3",

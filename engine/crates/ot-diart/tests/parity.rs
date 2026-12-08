@@ -1,6 +1,6 @@
-//! Parity with diart at its pinned commit (live prior-art plan section 3, rows P4 and P5).
+//! Parity with diart at its pinned commit (checks P4 and P5).
 //!
-//! The goldens are written by lane L4-PV's `scripts/live_goldens/gen_diart.py`, which imports the
+//! The goldens are written by `scripts/live_goldens/gen_diart.py`, which imports the
 //! unmodified reference (`OnlineSpeakerClustering.identify`, `DelayedAggregation`, `Binarize`)
 //! under CPU torch in a throwaway container, and sit in
 //! `engine/crates/ot-engine-live/tests/fixtures/diart/{clustering,clustering_many,aggregation}.json`. The model
@@ -42,12 +42,12 @@
 //! un-ignored by the merge that brings them in (a missing directory is then a failure, not a
 //! skip).
 //!
-//! # The second, independent check (a wave run)
+//! # The second, independent check (a GPU test run)
 //!
-//! Parity on synthetic windows does not show that the port is *useful*. The wave also scores the
-//! port's online DER on AMI test-16 against diart's published numbers for the same configuration
-//! and against our batch speakrs diarization on the same clips; the commands are in the L4-C1
-//! report and the live plan's rows T8 and T9.
+//! Parity on synthetic windows does not show that the port is *useful*. The GPU test run also
+//! scores the port's online DER on AMI test-16 against diart's published numbers for the same
+//! configuration and against our batch speakrs diarization on the same clips; those are checks T8 and T9
+//! of the live diarization benchmark.
 
 #![expect(
     clippy::unwrap_used,
@@ -185,7 +185,7 @@ fn pairs(v: &Value) -> Vec<(usize, usize)> {
 }
 
 #[test]
-#[ignore = "goldens are on L4-PV's branch, not this one yet; un-ignore when they merge"]
+#[ignore = "needs the diart goldens from scripts/live_goldens/gen_diart.py"]
 fn clustering_matches_diart() {
     let cases = ["clustering.json", "clustering_many.json"].map(load);
     for case in cases.iter().flat_map(|g| g["cases"].as_array().unwrap()) {
@@ -274,7 +274,7 @@ fn check_clustering_case(case: &Value, max_speakers: Option<usize>) {
 }
 
 #[test]
-#[ignore = "goldens are on L4-PV's branch, not this one yet; un-ignore when they merge"]
+#[ignore = "needs the diart goldens from scripts/live_goldens/gen_diart.py"]
 fn aggregation_and_binarise_match_diart() {
     let golden = load("aggregation.json");
     let (window_s, step_s) = (f(&golden["window_s"]), f(&golden["step_s"]));

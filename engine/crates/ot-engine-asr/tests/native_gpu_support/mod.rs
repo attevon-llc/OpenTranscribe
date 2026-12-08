@@ -12,8 +12,7 @@ use ot_engine_gpu::{CudaDevice, DeviceSelection};
 use crate::native_support::Res;
 
 /// Why a real-card test cannot run without its environment.
-pub(crate) const PENDING: &str =
-    "pending wave: needs a real GPU, the turbo export and its tokenizer";
+pub(crate) const PENDING: &str = "needs a real GPU, the turbo export and its tokenizer";
 
 /// The environment variable `name`, or the test's failure naming it.
 pub(crate) fn var(name: &str) -> Res<String> {

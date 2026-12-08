@@ -2,9 +2,11 @@
 # in the order they apply. Checked by `cargo xtask upstream check` (see UPSTREAM_PRS.md).
 #
 # The patched source is a local clone at `local_clone`, branch `local_branch` = `upstream_tag`
-# plus exactly the listed patches (owner rule of 2026-12-05: no published fork, no push, no PR
-# to avencera until our end-to-end build passes). `fork_repo` and `fork_rev` are reserved for a
-# possible later fork and must stay empty: the checker rejects them.
+# plus exactly the listed patches (no published fork and no upstream PR until the engine's
+# end-to-end build passes). `local_clone` is relative to the clones directory:
+# $OT_UPSTREAM_CLONES, or by default the directory that holds this repository (clones checked
+# out beside it). `fork_repo` and `fork_rev` are reserved for a possible later fork and must
+# stay empty: the checker rejects them.
 #
 # Each patch's `proposal` is its id in docs/design/v080_upstream_proposals.md, whose `## <id>:`
 # heading holds the held PR text. Fill `upstream_pr` when the PR is opened. If a patch is
@@ -18,7 +20,7 @@ upstream_commit = "859cea0ec49e8de73c8acf69007b2c39645c477a"
 # The crates.io package does not ship the Python bindings or the developer tools, which the U15
 # patch also changes (the bindings match on ParakeetVersion).
 outside_package = ["crates/scriptrs-python", "dev-tools"]
-local_clone = "/mnt/nvm/repos/scriptrs"
+local_clone = "scriptrs"
 local_branch = "ot/v080-parakeet-110m"
 fork_repo = ""
 fork_rev = ""
@@ -28,14 +30,14 @@ file = "patches/scriptrs/0001-explicit-cache-budget.patch"
 sha256 = "2f77a8de0f8e61e7fa2bc0c75d24600af54ed9981463071b83eb77eda2117daf"
 proposal = "U1"
 upstream_pr = ""
-fork_by = "wave-2"
+fork_by = "release of v0.8.0"
 
 [[crate.patch]]
 file = "patches/scriptrs/0003-tdt-ctc-110m-deployment.patch"
 sha256 = "c6fd808a02de14ac3b7c45d41f1312b2b518730710f47925122b23519830d6ac"
 proposal = "U15"
 upstream_pr = ""
-fork_by = "start of Wave 3"
+fork_by = "release of v0.8.0"
 
 # cudakit lives at crates/cudakit of its workspace repository; the patch also updates upstream's
 # CHANGELOG.md and docs/guide.md, which `vendor` leaves out (package_dir).
@@ -45,7 +47,7 @@ upstream_repo = "https://github.com/avencera/cudakit"
 upstream_tag = "v0.3.0"
 upstream_commit = "ba44686394c7a030f617b11e79a186a6844ff865"
 package_dir = "crates/cudakit"
-local_clone = "/mnt/nvm/repos/cudakit"
+local_clone = "cudakit"
 local_branch = "ot/v080-int8-operands"
 fork_repo = ""
 fork_rev = ""
@@ -55,7 +57,7 @@ file = "patches/cudakit/0001-int8-operands.patch"
 sha256 = "c04d1e92f02289c733fa4aba375ad06007da8c86a7cc61e43e1b51dfaa9508b2"
 proposal = "U14"
 upstream_pr = ""
-fork_by = "start of Wave 3"
+fork_by = "release of v0.8.0"
 
 # speakrs: the crates.io package is the repository's root crate; the patch changes only src/.
 [[crate]]
@@ -63,7 +65,7 @@ name = "speakrs"
 upstream_repo = "https://github.com/avencera/speakrs"
 upstream_tag = "v0.8.1"
 upstream_commit = "f359ab16a9c5f6fe4af423801c9f9a5bfd09c691"
-local_clone = "/mnt/nvm/repos/speakrs"
+local_clone = "speakrs"
 local_branch = "ot/v080-real-frame-cmn"
 fork_repo = ""
 fork_rev = ""

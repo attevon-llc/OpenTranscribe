@@ -1,7 +1,7 @@
 //! The VRAM governor: one accounting of what the engine holds on the card.
 //!
-//! [`Governor`] is the interface of the v0.8.0 engine foundation design notes section 2.3.
-//! [`EvictingGovernor`] is its Wave 2 implementation (wave-2 plan section 5.3): leases are summed
+//! [`Governor`] is the interface models lease device memory through.
+//! [`EvictingGovernor`] is its implementation: leases are summed
 //! against the profile's budget, which shrinks by whatever other processes hold beyond
 //! `gpu.reserved_external_mb` (NVML, fed by [`crate::NvmlSampler`]), and each lease is also
 //! checked against what the device reports free. A lease beyond the budget is refused, never
@@ -56,7 +56,7 @@ impl fmt::Display for ModelId {
 pub enum Residency {
     /// Loaded at start and never evicted.
     Pinned,
-    /// Loaded on first use; evictable when idle (wave-2 plan section 3.2 rule 3).
+    /// Loaded on first use; evictable when idle.
     Lazy,
 }
 
@@ -226,7 +226,7 @@ impl VramSnapshot {
     }
 }
 
-/// Leases device memory to models (section 2.3 of the Wave 1 plan).
+/// Leases device memory to models.
 pub trait Governor: Send + Sync {
     /// Lease memory for a model's weights.
     ///
@@ -431,7 +431,7 @@ fn info(model: &ModelId, kind: LeaseKind, residency: Option<Residency>, bytes: u
     }
 }
 
-/// The Wave 2 governor (module docs). Cheap to share behind an `Arc`.
+/// The evicting governor (module docs). Cheap to share behind an `Arc`.
 pub struct EvictingGovernor {
     usable: u64,
     reserved_external: u64,
@@ -529,7 +529,7 @@ impl EvictingGovernor {
     }
 
     /// Lease `declared_bytes` for an allocator the engine does not own (CTranslate2, the
-    /// scriptrs caches, speakrs), and watch it with `probe` (wave-2 plan section 5.3).
+    /// scriptrs caches, speakrs), and watch it with `probe`.
     ///
     /// # Errors
     ///

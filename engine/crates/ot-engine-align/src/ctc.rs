@@ -1,6 +1,5 @@
 //! CTC forced alignment: the most likely path of a known target sequence through a model's
-//! per-frame log-probabilities (`docs/design/v080_alignment_flag_plan.md` section 2.2, steps
-//! 2-4).
+//! per-frame log-probabilities.
 //!
 //! A port of `torchaudio.functional.forced_align` (torchaudio 2.11.0,
 //! `src/libtorchaudio/forced_align/cpu/compute.cpp`, BSD-2-Clause; API and tutorial:

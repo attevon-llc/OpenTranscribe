@@ -1,4 +1,4 @@
-//! Device input (D16, WN plan section 5.10): a job's PCM goes to the device once, through the
+//! Device input: a job's PCM goes to the device once, through the
 //! engine's DevicePcm arena (`ot-engine-gpu`, on its fake device), and the lane decodes windows
 //! cut from it, several ranges each and across page boundaries, with no feature upload.
 //!

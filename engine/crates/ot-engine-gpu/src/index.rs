@@ -2,7 +2,7 @@
 //! `k` best rows of each query, `Q · Pᵀ` by cuBLASLt then the engine's top-k kernels.
 //!
 //! The live voiceprint matcher uses it above `[live.voiceprint] device_index_above_profiles`
-//! (prior-art plan §2.6, G-1) as a candidate generator; the host re-scores the candidates in f32,
+//! as a candidate generator; the host re-scores the candidates in f32,
 //! so precision here decides which rows are looked at, never the score a session sees.
 //!
 //! - The matrix is `capacity × dim` FP16 (`u16` bit patterns, cudakit's `Operands::F16`), the

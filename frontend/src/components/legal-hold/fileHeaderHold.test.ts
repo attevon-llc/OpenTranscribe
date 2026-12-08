@@ -1,5 +1,5 @@
 /**
- * The file page header under a legal hold (legal-hold plan, Lane D): the title area shows the
+ * The file page header under a legal hold (legal-hold design notes): the title area shows the
  * file and nothing about holds or IDs (no Copy file ID, no Place legal hold, no hold pill beside
  * the title, owner feedback 2026-11-08); the held-file banner below it says the file is held,
  * the title edit is disabled with its reason, and a title save refused by a hold placed after

@@ -1,5 +1,5 @@
-//! Which model family transcribes a job: the language-ID routing table of the wave-2 plan
-//! (section 12.3, L2-K), as pure functions the recogniser calls.
+//! Which model family transcribes a job: the language-ID routing table, as pure functions the
+//! recogniser calls.
 //!
 //! Parakeet has no "none of my languages" answer: given Japanese it writes fluent wrong text. So
 //! whenever Parakeet could run, the language is identified first, and Parakeet runs only when

@@ -16,7 +16,7 @@
 //! # Deviations
 //!
 //! The thresholds are inputs ([`Rules::new`]), not constants: the live engines set rule 2 per
-//! engine (plan section 2.2, V-2). Where the reference derives "contains non-silence" from its
+//! engine. Where the reference derives "contains non-silence" from its
 //! decoder's blank frames, the caller says it ([`RuleInput`]); the endpointer passes whether the
 //! recogniser has produced a word.
 

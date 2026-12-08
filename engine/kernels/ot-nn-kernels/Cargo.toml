@@ -13,8 +13,8 @@ license = "Apache-2.0"
 # its own Cargo.lock and no path dependencies: the source hash of each area manifest covers this
 # directory only. The project's pins live in engine/xtask/src/kernels/projects.rs (`NN`).
 #
-# Only kernels no Whisper area already has live here (plan
-# docs/design/v080_rust_full_pipeline_plan.md section 3.2, decision FD-1): the encoders reuse
+# Only kernels no Whisper area already has live here (see
+# docs-site/docs/developer-guide/engine-kernels.md): the encoders reuse
 # `wenc_layernorm`, `wenc_add_layernorm`, `wenc_fill_bias`, `wgelu_erf` and `wattn_enc_flash_f16`
 # from the Whisper project's built PTX through `ot-nn`'s area enum.
 [workspace]
@@ -22,7 +22,7 @@ license = "Apache-2.0"
 [lib]
 path = "src/lib.rs"
 
-# One feature per kernel area (plan section 3.2, rows marked K0). `cargo xtask kernels build
+# One feature per kernel area. `cargo xtask kernels build
 # --project nn` compiles the crate once per area and tier, so each area is its own PTX module.
 [features]
 # Embedding gather (word, position, token type) fused with the layer norm.

@@ -1,4 +1,4 @@
-//! Parity of the whole `en_core_web_sm` pipeline with Python spaCy (RF-S3, plan §4.3).
+//! Parity of the whole `en_core_web_sm` pipeline with Python spaCy.
 //!
 //! Goldens come from `scripts/spacy_oracle/dump_pipeline.py` (CPU, the backend venv's spaCy
 //! 3.8.18). `pipeline_inhouse.golden.jsonl` holds only in-house strings and is committed. Each
@@ -192,7 +192,7 @@ fn the_pipeline_matches_spacy_on_the_in_house_goldens() -> TestResult {
     Ok(())
 }
 
-/// Leg S-1 / P-n gate (plan §4.3): every Earnings-21 turn and transcript, every baseline-3
+/// Leg S-1 / P-n gate: every Earnings-21 turn and transcript, every baseline-3
 /// document and the 10,000 TOK-ADV strings identical to Python spaCy.
 #[test]
 #[ignore = "needs OT_SPACY_PACKAGE and the pipeline dumps outside git (OT_SPACY_PARITY_DIR)"]

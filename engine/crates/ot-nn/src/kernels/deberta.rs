@@ -13,7 +13,7 @@
 //! 2. `nattn_deberta_rel` over every item and head: the gathers, `1 / sqrt(3 · head_dim)`, the
 //!    mask and the row softmax into FP16 probabilities (FP32 in the FP32 mode, whose products
 //!    all take FP32 operands) (the softmax stays in this kernel until
-//!    `wenc_softmax_rows` from LN-K merges, plan section 7.1);
+//!    `wenc_softmax_rows` from the Whisper kernels);
 //! 3. `P · V`: the same batching with FP16 output, each head writing its columns of the
 //!    context `[batch · seq, d]` (row stride `d`).
 //!

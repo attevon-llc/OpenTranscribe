@@ -60,14 +60,14 @@ pub struct ModelSet {
     /// needs the licence accepted first), so it never sets this too.
     #[serde(default, skip_serializing_if = "is_false")]
     pub optional: bool,
-    /// The licence the operator must accept before the set is pulled or loaded (D15). A set
+    /// The licence the operator must accept before the set is pulled or loaded. A set
     /// with this table is optional: `models list` leaves it out until it is asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub acceptance: Option<Acceptance>,
     /// Every file of the set.
     pub files: Vec<ModelFile>,
     /// Files made from the pulled ones at provisioning, where the runtime cannot read what
-    /// upstream publishes (FD-4: download the original, convert locally): pinned like the
+    /// upstream publishes (download the original, convert locally): pinned like the
     /// pulled files, never downloaded.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub converted: Vec<ConvertedFile>,

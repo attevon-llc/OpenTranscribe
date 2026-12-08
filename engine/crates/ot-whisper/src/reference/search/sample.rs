@@ -7,7 +7,7 @@
 //! from their softmax, and the score **kept** for the hypothesis is the untempered log
 //! probability (`:100`). This module draws with Philox4x32-10 (Salmon et al., "Parallel random
 //! numbers: as easy as 1, 2, 3", SC 2011) keyed on `(seed, window, row, step)`, so the draw of a
-//! row never depends on which other rows share its batch (plan section 2.4, entry 23).
+//! row never depends on which other rows share its batch (entry 23).
 
 /// Philox multipliers and Weyl constants (Salmon et al. 2011, table 2; Random123 `philox.h`).
 const M0: u32 = 0xD251_1F53;

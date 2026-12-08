@@ -1,4 +1,4 @@
-//! The embedding metric of the parity sets (plan section 3.1, row 14: cosine per chunk).
+//! The embedding metric of the parity sets (row 14: cosine per chunk).
 //!
 //! Element-wise agreement (relative L2, max-abs, ulp) is `ot_whisper::parity`'s and is used from
 //! there; what it does not have is the per-row cosine an embedding is judged by.

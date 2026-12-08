@@ -8,26 +8,26 @@
 # baseline-3 files (Karpathy full 3991 s, AMI ES2004a 1049 s, AMI IS1009a 839 s;
 # docs/benchmark-corpus/parity_baseline3.json) and two real videos from benchmark/test_audio/.
 # Two figures come from the repo's own VRAM study on the RTX A6000 (docs/whisper-vram-profile/,
-# 2026-04-26) because GPU 1 was held by other stacks when their rerun here was due; their
+# 2026-04-26) because this card was busy when their rerun was due; their
 # comments say so. Each comment names its row, the command and the figure. SHARED LOAD: every row ran under
-# `flock -s` beside other lanes (1-minute load 24 to 41, the wave-7 stack resident on the card),
+# a shared host lock beside other work (1-minute load 24 to 41, another stack resident on the card),
 # so the timing-derived values are re-checked in the quiet timing window (M0 phase B); the VRAM
 # and accuracy values do not depend on load.
 
 [gpu]
 kernel_tier = "sm86"
-# L0-G item 3a, 2026-12-05, measured by `nvidia-smi -i 1 --query-gpu=memory.total,memory.reserved`:
+# Row GPU-BUDGET, 2026-12-05, measured by `nvidia-smi -i 1 --query-gpu=memory.total,memory.reserved`:
 # 12288 MiB total minus 380 MiB the driver reserves = 11908 MiB the processes on the card can
 # use. No display runs on this card.
 vram_budget_mb = 11908
-# L0-G item 3a, 2026-12-05, measured by the whisper_batch_diag sweep of the Python worker:
+# Row GPU-BUDGET, 2026-12-05, measured by the whisper_batch_diag sweep of the Python worker:
 # one batch class more in the worker (8 -> 12) adds 928 MiB at peak. This card reports 11.77 GiB,
 # just under the 12 GB step of hardware_detection._batch_for_model, so a worker that reads it as
 # 12 GB or sets BATCH_SIZE takes the next class; the headroom absorbs it. speakrs' own peak did
 # not move between runs (S1), so the engine's leases add no fragmentation slack of their own.
 headroom_mb = 928
-# A3 (wave-8 fix), 2026-12-06: 0. The 5270 MiB measured by L0-G item 3a (the whisper_batch_diag
-# sweep) was the Python GPU worker that ran Whisper beside the engine in Waves 1-2; v0.8.0 has no
+# A3, 2026-12-06: 0. The 5270 MiB measured by row GPU-BUDGET (the whisper_batch_diag sweep)
+# was the Python GPU worker that ran Whisper beside the engine in earlier builds; v0.8.0 has no
 # Python ML process, so the figure reserved memory for nobody and left the engine a 5198 MiB
 # budget on a card with 7 GB free (the search embedder then answered "out of device memory while
 # loading" for hours). What other processes hold is now measured, not declared: the engine's NVML
@@ -82,7 +82,7 @@ weights_mb = 33
 # 2,718,957,568 B was the card-wide fall including the Whisper and text-encoder leases loaded
 # after speakrs; the lease watch now subtracts those (ot-engine-diar lease_watch).
 # Raised to 3340, 2026-12-08, from the lease watch itself: the full engine on this card, running
-# its role probe (transcribe_diarize, then gender) in the wave-9 gate run, logged 3,536,135,420 B
+# its role probe (transcribe_diarize, then gender) in a full gate run, logged 3,536,135,420 B
 # taken (3372.3 MiB) against the 3049 MiB lease (3,197,108,224 B), 10.6 % over, with the
 # other models' leases already subtracted. 3373 MiB (33 + 3340) is that figure rounded up.
 workspace_mb = 3340

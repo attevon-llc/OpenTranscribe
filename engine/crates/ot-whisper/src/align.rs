@@ -1,11 +1,11 @@
-//! Word-timing alignment of a decoded window (WN plan section 5.9, LN-C4).
+//! Word-timing alignment of a decoded window.
 //!
 //! The device replays a window's best hypothesis as a teacher-forced sequence, captures the
 //! alignment heads' cross-attention and post-processes it into one matrix per window
 //! ([`crate::reference::align::post`] is its host reference). The host then walks the matrix
 //! with [`dtw::negative_dtw`]. The result has the shape of CTranslate2's
 //! `WhisperAlignmentResult` (`include/ctranslate2/models/whisper.h`), which is the shape of
-//! `ot-engine-asr`'s `Alignment` (wave-2 plan section 2.4), so the one word-assembly module takes
+//! `ot-engine-asr`'s `Alignment`, so the one word-assembly module takes
 //! the native engine's alignments and the CTranslate2 bridge's alike.
 
 pub mod dtw;

@@ -1,5 +1,5 @@
 //! The wav2vec2 device path against the FP32 host reference and `transformers` on the three
-//! baseline-3 clips of `scripts/encoder_oracle/wav2vec2_refs.py real` (plan section 3.1 row 6:
+//! baseline-3 clips of `scripts/encoder_oracle/wav2vec2_refs.py real` (
 //! per-clip |Δp| ≤ 2e-3, identical label). Needs a GPU of sm_80 or newer, the built `nn` kernel
 //! artifacts with the `kernels` feature (without them the load fails with cudakit's typed
 //! `AreaTierNotCompiledIn`), and the oracle outside git, so it is ignored by default; it compiles
@@ -30,7 +30,7 @@ use serde::Deserialize;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-/// Per-clip probability (plan section 3.1 row 6).
+/// Per-clip probability.
 const PROB_ABS: f64 = 2e-3;
 
 #[derive(Debug, Deserialize)]

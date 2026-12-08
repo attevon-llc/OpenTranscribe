@@ -15,7 +15,7 @@ TIERS = {'A', 'B', 'in-house'}
 STATUSES = {'ready', 'owned-elsewhere'}
 VERDICTS = {'permitted', 'not-clearly-permitted', 'as-published-by-upstream'}
 HOSTING = {'hf-mirror', 'install-time-conversion', 'read-from-upstream-wheel', 'not-hosted'}
-# Which hosting path each verdict allows (FD-4 as the owner answered on 2026-12-05).
+# Which hosting path each verdict allows (project decision of 2026-12-05).
 _HOSTING_FOR = {
     'permitted': {'hf-mirror', 'not-hosted'},
     'not-clearly-permitted': {'install-time-conversion'},

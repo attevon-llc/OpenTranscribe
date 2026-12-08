@@ -1,6 +1,6 @@
 """Where the transcript-chunk plane lives: versioned indices behind a read and a write alias.
 
-the search and embeddings design notes (#1232 Lane A, #978's migration rule):
+the search and embeddings design notes (#1232, #978's migration rule):
 
 | Name | Kind | Points at |
 |---|---|---|

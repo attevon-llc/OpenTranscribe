@@ -1,5 +1,5 @@
 //! One decode step of the lane on the device: the decoder over the span's rows, then the search
-//! (WN plan sections 2.4 rows 11-24, 5.0, 5.6 and 5.7).
+//! (5.0, 5.6 and 5.7).
 //!
 //! The decoder is [`crate::reference::dec_step::LaneState::step`] on the device, in its order
 //! (mimizuku `Model::step`, `src/model.rs:650-737` at `0a0aced`): `wdec_embed`, then per layer
@@ -14,7 +14,7 @@
 //! step of a row that fed a token (`ot-whisper-kernels/src/wsearch.rs`), as the host reference
 //! lane does ([`crate::lane::host::search`]).
 //!
-//! Every value that changes between steps is read from [`LaneBuffers`] (WN-3) and every buffer
+//! Every value that changes between steps is read from [`LaneBuffers`] and every buffer
 //! here is allocated once, so [`DeviceDecoder::enqueue`] is what a step graph captures.
 
 use cudakit::cudarc::driver::{CudaSlice, CudaView};

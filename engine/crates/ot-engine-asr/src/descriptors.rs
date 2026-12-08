@@ -1,12 +1,12 @@
 //! Model descriptors: what each ASR model is (family, runtimes, languages, tasks, timing
 //! constants, licence), read from `engine/config/models.gen.json` (schema `ot-engine-models/v1`).
 //!
-//! The file is generated from the Python catalog (`backend/app/core/local_asr_catalog.py`, L2-H),
+//! The file is generated from the Python catalog (`backend/app/core/local_asr_catalog.py`),
 //! so the engine and the app never keep two lists. It is parsed with `serde_json` and every
 //! object rejects unknown keys (`deny_unknown_fields`), so a generator that writes a field this
 //! reader does not know fails here instead of being ignored. Where the files are pinned
-//! (repository, revision, sha256) is a different file, `engine/models/manifest.toml`
-//! (Wave 2 plan section 2.5).
+//! (repository, revision, sha256) is a different file, `engine/models/manifest.toml`.
+//!
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -42,11 +42,11 @@ pub enum DescriptorError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Runtime {
-    /// CTranslate2 through `ct2rs-sys` (L2-B).
+    /// CTranslate2 through `ct2rs-sys`.
     Ct2,
     /// The engine's own Whisper runtime, `ot-whisper` (track WN).
     Native,
-    /// scriptrs (Parakeet, L2-A).
+    /// scriptrs (Parakeet).
     Scriptrs,
 }
 
@@ -56,9 +56,9 @@ pub enum Runtime {
 pub enum Tier {
     /// Offered by default.
     Default,
-    /// The lightweight tier (L2-I).
+    /// The lightweight tier.
     Light,
-    /// Downloaded by the operator after a licence acknowledgement (L2-L).
+    /// Downloaded by the operator after a licence acknowledgement.
     Restricted,
 }
 
@@ -68,7 +68,7 @@ pub enum Tier {
 pub enum WordNormaliser {
     /// Words are used as the model writes them.
     None,
-    /// CrisperWhisper's verbatim marks are normalised (L2-B).
+    /// CrisperWhisper's verbatim marks are normalised.
     Crisperwhisper,
 }
 
@@ -90,13 +90,13 @@ pub struct Licence {
     pub id: String,
     /// Whether commercial use is allowed.
     pub commercial_use: bool,
-    /// Whether the operator must accept the licence before the download (L4-I).
+    /// Whether the operator must accept the licence before the download.
     pub acceptance_required: bool,
     /// Where the licence text is.
     pub url: String,
 }
 
-/// What one model is (Wave 2 plan section 2.5, the descriptor field table).
+/// What one model is (the descriptor field table).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelDescriptor {
@@ -131,7 +131,7 @@ pub struct ModelDescriptor {
 impl ModelDescriptor {
     /// The hub-cache snapshot directory of this model at `revision`:
     /// `<hub_cache>/models--<org>--<name>/snapshots/<revision>`, the layout `huggingface_hub`
-    /// writes. The revision is the manifest set's pinned commit (plan section 2.5), never a
+    /// writes. The revision is the manifest set's pinned commit, never a
     /// branch name, so a moved branch cannot change which files are loaded.
     ///
     /// # Errors

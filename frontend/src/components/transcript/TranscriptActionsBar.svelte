@@ -74,7 +74,7 @@
     dispatch('exportTranscript', { format });
   }
 
-  // Speaker edits on a held file are refused (legal-hold plan, Lane D): the editor stays
+  // Speaker edits on a held file are refused (legal-hold design notes): the editor stays
   // reachable to close, never to open, and the reason is printed under the bar.
   const frozen = fileFrozen();
 

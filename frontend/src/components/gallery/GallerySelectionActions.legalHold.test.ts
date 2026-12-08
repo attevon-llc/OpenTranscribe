@@ -1,5 +1,5 @@
 /**
- * "Place legal hold" in the Organize menu (legal-hold plan, Lane D): offered to the people who
+ * "Place legal hold" in the Organize menu (legal-hold design notes): offered to the people who
  * may place a hold (instance admins; organization admins with `org.legal_hold` in the managed
  * edition), never to a regular user, enabled once something is selected.
  */

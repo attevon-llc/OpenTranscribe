@@ -2,12 +2,12 @@
 //! span model: its DeBERTa backbone and span head) to the runtime's layout and manifest.
 //!
 //! [`export_encoder`] is the one exporter: `ot-encoder-bench export` calls it, and the engine's
-//! provisioning (FD-4) will. It reads `config.json`, the safetensors weights (one file or an
+//! provisioning will. It reads `config.json`, the safetensors weights (one file or an
 //! index of shards) and, for a sentence-transformers model, `modules.json` and its module
 //! folders; applies [`crate::layout`]; rounds to the requested type (`half::f16::from_f32`,
 //! round to nearest even); and returns an [`Exported`] model that is written with
 //! [`Exported::write`] or used in memory through [`TensorSource`]. Pickle-only checkpoints are
-//! refused with the conversion to run first (FD-4).
+//! refused with the conversion to run first.
 //!
 //! It is `ot_whisper::export`'s pattern for this crate's layout; the options, the provenance
 //! (`ot_whisper::export::snapshot`) and the hash helper are `ot-whisper`'s.

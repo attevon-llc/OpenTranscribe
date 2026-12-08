@@ -1,6 +1,6 @@
 # cargo-fuzz targets (https://rust-fuzz.github.io/book/cargo-fuzz.html). Outside the engine
-# workspace (`exclude = ["fuzz"]`) because they need nightly and libFuzzer; run in CI and by the
-# coordinator with `cargo +nightly fuzz run <target>` from engine/.
+# workspace (`exclude = ["fuzz"]`) because they need nightly and libFuzzer; run in CI and by
+# hand with `cargo +nightly fuzz run <target>` from engine/.
 [package]
 name = "ot-engine-fuzz"
 version = "0.0.0"

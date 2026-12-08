@@ -1,5 +1,5 @@
 /**
- * The computed "Legal hold" tag chip (legal-hold plan §5, Lane D): shown only while the caller
+ * The computed "Legal hold" tag chip (legal-hold design notes): shown only while the caller
  * can see a held file (`held_count > 0`), it drives `held=true` through the gallery store, and
  * it offers nothing to rename, delete or remove.
  */

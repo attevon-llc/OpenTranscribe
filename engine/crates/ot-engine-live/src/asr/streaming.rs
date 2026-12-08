@@ -1,4 +1,4 @@
-//! [`StreamingEngine`]: live captions on a cache-aware streaming model (L4-B1, FU-09), NVIDIA's
+//! [`StreamingEngine`]: live captions on a cache-aware streaming model, NVIDIA's
 //! Nemotron Speech Streaming on scriptrs' `StreamingModel` in the engine.
 //!
 //! Served the way Triton serves a stateful model with the Direct strategy: each session holds one
@@ -14,7 +14,7 @@
 //! there and not on the session task; the claim keeps it loaded until the session ends.
 //!
 //! A stream ends, and the session's next audio opens a fresh one, at a speech end of the shared
-//! endpointer (its silence rule; prior-art plan B1-1: the stream's transcript is decoded from its
+//! endpointer (its silence rule: the stream's transcript is decoded from its
 //! start on every read, so a stream is kept to one utterance), at audio the ring lost (the stream's
 //! clock would no longer be the session's), and at the session's stop. A rule-3 cut of a long
 //! utterance (an end and a start at one sample) does not end the stream: restarting mid-speech

@@ -1,11 +1,11 @@
-//! The CUDA lane device (WN plan sections 5.6 and 5.7) on the synthetic Whisper of O-synth-T:
+//! The CUDA lane device on the synthetic Whisper:
 //! the device encoder, the decoder step and the search kernels driven by the same
 //! [`WhisperLane`] as the host reference lane (`tests/lane_synth.rs`).
 //!
 //! - The encoder stage: every window's cross K/V on the device against the FP32 host encoder's
-//!   (relative L2, the stage rows of plan section 3.2).
+//!   (relative L2).
 //! - The decode path: the host reference of the device step (`reference::dec_step` with FP16
-//!   rounding where the kernels store, WN-2) is run on the device's own cross K/V, so the
+//!   rounding where the kernels store) is run on the device's own cross K/V, so the
 //!   encoder's FP16 noise is held equal. Greedy choices must be that reference's but for a few
 //!   near-ties of accumulation order. A beam 5 result's reported score must be the reference's
 //!   score of its tokens, which pins `wsearch_beam_apply`'s scores, lengths, finished store and
@@ -19,7 +19,7 @@
 //! model's weights are wide (`init_std` 0.4), its cross-attention nearly one-hot, and its K/V
 //! values reach 20, so the encoder's FP16 rounding (relative L2 about 6e-3) moves a later choice
 //! by more than a nat (measured: input 1, token 19, 0.52 nats one way on the FP32 encoder's K/V,
-//! 0.54 the other way on the device's). The real-model rows of plan section 3.2 (token identity
+//! 0.54 the other way on the device's). The real-model checks (token identity
 //! against faster-whisper, WER) are measured by `scripts/wn_oracle/run-baseline3.sh`.
 //!
 //! GPU only, under the guard of `tests/gpu` (`OT_WHISPER_REQUIRE_GPU=1`, never GPU 0):

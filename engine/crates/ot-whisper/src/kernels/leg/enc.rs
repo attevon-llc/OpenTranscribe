@@ -24,7 +24,7 @@ const FRAMES: usize = 3000;
 /// Encoder positions of a window.
 pub const POSITIONS: usize = 1500;
 
-/// `wgelu_erf` over all 65,536 FP16 inputs against PyTorch's table (WN plan section 5.2, step 2).
+/// `wgelu_erf` over all 65,536 FP16 inputs against PyTorch's table (step 2).
 ///
 /// NaN inputs must give NaN; they are compared by NaN-ness, not bits, since both sides only
 /// promise a NaN. Every other input is compared bit for bit under the kernel's tolerance.

@@ -1,5 +1,5 @@
 //! Whisper's log-mel front end: the geometry both padding modes share, the filterbank and the DFT
-//! basis (WN plan section 5.4, decisions WN-8 and D16).
+//! basis.
 //!
 //! Whisper features are `log10` mel energies of a 400-sample periodic-Hann STFT with a 160-sample
 //! hop over 16 kHz audio, clamped to `max - 8` and mapped by `(x + 4) / 4`, `[n_mels][3000]` per

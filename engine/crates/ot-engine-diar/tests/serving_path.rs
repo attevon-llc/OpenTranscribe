@@ -1,5 +1,5 @@
 //! The serving path has no download code and none of the speakrs APIs that hide the models or
-//! load a second weight copy (wave-1 plan section 7.9; each has its reason in section 2.6).
+//! load a second weight copy (each has its reason in section 2.6).
 
 use std::path::{Path, PathBuf};
 
@@ -37,7 +37,7 @@ fn speakrs_is_built_without_its_download_feature() {
         .expect("speakrs is in the graph");
     assert!(
         !node.features.iter().any(|f| f.as_str() == "online"),
-        "speakrs' `online` feature is on: the serving path could download models (D2): {:?}",
+        "speakrs' `online` feature is on: the serving path could download models: {:?}",
         node.features
     );
     assert!(

@@ -1,8 +1,8 @@
 //! [`AlignKernels`]: the alignment matrix of each replayed window, `walign_norm` then
-//! `walign_post` (WN plan section 2.4, row 25; section 5.9). Host reference:
+//! `walign_post` (row 25; section 5.9). Host reference:
 //! [`crate::reference::align::post`].
 //!
-//! The items' records live on the device (WN-3), written by the caller from [`encode_items`]
+//! The items' records live on the device, written by the caller from [`encode_items`]
 //! through its pinned staging; the launcher is given the same records on the host to check that
 //! every read and write stays inside the buffers. Each item's matrix is packed at its offset in
 //! `out`, so one copy of `Σ (text + 1) × frames` FP16 values brings every window's matrix home.

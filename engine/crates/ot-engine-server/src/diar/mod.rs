@@ -1,4 +1,4 @@
-//! Diarization and `Embed` in the engine server (L1-E): the pipelines built over the model
+//! Diarization and `Embed` in the engine server: the pipelines built over the model
 //! runner and the two ways in: `JobsService.Submit` for diarization-only jobs and the `Embed` RPC.
 //!
 //! [`install`] takes a running [`RunnerHandle`] (a real speakrs runner in production, the
@@ -31,7 +31,7 @@ use crate::jobs;
 use crate::models::provision::{self, State};
 use crate::routes::{Components, RouteCtx, RouteError};
 
-/// The model id of the one diarization and embedding model of Wave 1.
+/// The model id of the one diarization and embedding model.
 pub const MODEL_ID: &str = "speakrs-community1";
 /// `Provenance.diarization_provider`.
 pub const PROVIDER: &str = "ot-engine/speakrs";
@@ -76,7 +76,7 @@ pub struct Wiring {
     /// The runner thread's owner, kept for the life of the server (dropping it stops the
     /// thread). `None` when the caller keeps the runner itself, as the tests do.
     pub owner: Option<Runner>,
-    /// Fetch and decode (L1-D), when one is registered.
+    /// Fetch and decode, when one is registered.
     pub ingest: Option<Arc<dyn Ingest>>,
     /// What is loaded, for `/healthz` and provenance.
     pub info: ModelInfo,
@@ -199,7 +199,7 @@ pub fn install(
 /// Registration failures other than a model that cannot be made ready.
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     // Models are only loaded from a set `ot-engine models verify` has hashed against the
-    // manifest; anything else is reported with the command that fixes it (plan D2).
+    // manifest; anything else is reported with the command that fixes it.
     let provisioned = provision::serve_status(
         provision::SERVED_SET,
         "models.speakrs-community1.dir",

@@ -102,7 +102,7 @@ with `--refs` each cell's DER and JER. A cell is `engine[:rule[:dtype]]`: `pyann
 `root-height`) and `dtype` the centroid-linkage width (`f64` scipy, `f32` the kodama restatement in
 `centroid_ahc.py`), both swapped in by replacing the fork's `linkage` and `fcluster` module names for
 the run (`cluster_cells._ahc_primitives`); `rust` runs `diar_bank cluster --artifacts <bank file> --out
-<file>` (lane RC-3 builds it) and reads `hard_clusters` back. Traps:
+<file>` (the bank builder) and reads `hard_clusters` back. Traps:
 
 - A different AHC numbering gives a different dendrogram child order, and VBx and the reconstruction
   break ties by index, so a cell can score a DER a few 1e-4 away from another with an **identical
@@ -150,7 +150,7 @@ this layout; `examples/diar_bank.rs` (`export`) writes the `rust-speakrs` `chunk
 needs the speakrs native weights (`segmentation-3.0.safetensors`, `wespeaker-multimask-tail.safetensors`,
 the PLDA `.npy` files) in `--models-dir`.
 
-## Legs (coordinator, GPU 1, shared lock; `run-bank.sh` takes the lock and pins the new files)
+## Legs (GPU 1, shared lock; `run-bank.sh` takes the lock and pins the new files)
 
 ```bash
 # BK-1: while a v0.7.0 diar-native sidecar and the v0.7.0 backend image are still up

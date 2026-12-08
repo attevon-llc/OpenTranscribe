@@ -82,7 +82,7 @@ fn the_manifest_pins_the_repository_revision_and_files_the_speakrs_crate_loads()
     assert_eq!(have, want);
 }
 
-/// The Text model sets (RF-T1; locked by RF-T2), named by their id in the parity manifest.
+/// The Text model sets named by their id in the parity manifest.
 const TEXT_SETS: [&str; 6] = [
     "toxicity-en",
     "toxicity-multi",
@@ -108,12 +108,12 @@ fn the_text_sets_pin_the_repository_revision_and_licence_the_parity_manifest_rec
         assert_eq!(set.license, model["licence"].as_str().unwrap(), "{id}");
         assert_eq!(set.dir, id);
         assert!(!set.gated, "{id}");
-        // Locked from a pull of the pinned revision (RF-T2): `pull` checks what it downloads.
+        // Locked from a pull of the pinned revision: `pull` checks what it downloads.
         assert!(set.is_locked(), "{id}");
     }
 }
 
-/// The Parakeet sets (L2-A): the repository and revision scriptrs 0.5.1 pins for its native
+/// The Parakeet sets: the repository and revision scriptrs 0.5.1 pins for its native
 /// weights (`src/models/hub.rs`, NATIVE_V2_SOURCE / NATIVE_V3_SOURCE), the files it loads, and the
 /// Hub's own sha256 of each (the LFS object id for the weights).
 #[test]
@@ -413,7 +413,7 @@ fn a_changed_manifest_reads_stale_and_a_removed_file_reads_failed() {
     assert!(failed.reason.contains("a.bin"), "{}", failed.reason);
 }
 
-/// A set whose runtime file is made at provisioning (FD-4): `verify` and the serve-time read
+/// A set whose runtime file is made at provisioning: `verify` and the serve-time read
 /// both refuse the set until the converted file is there with its pinned hash, and name the
 /// conversion command, not `pull` (which never downloads it).
 #[test]

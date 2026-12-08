@@ -1,4 +1,4 @@
-//! The encoders on CUDA (plan section 7.3, RF-E2): the `nn` and Whisper kernels and cuBLASLt
+//! The encoders on CUDA: the `nn` and Whisper kernels and cuBLASLt
 //! products assembled into an [`EncoderBackend`](crate::EncoderBackend).
 //!
 //! - [`EncoderDevice`]: one GPU's runtime, the loaded kernels, the product plans and the shared

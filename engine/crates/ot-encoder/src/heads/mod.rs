@@ -1,4 +1,4 @@
-//! Host references of the heads (plan section 3.3, `src/heads/`).
+//! Host references of the heads (`src/heads/`).
 //!
 //! - [`classify`]: sequence classification and the cross-encoder logit.
 //! - [`pool`]: sentence-transformers pooling, `Dense` and `Normalize`.

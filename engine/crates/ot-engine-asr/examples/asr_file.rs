@@ -14,7 +14,7 @@
 //!
 //! Real backends register in [`backend_for`]: Parakeet behind the feature `parakeet`
 //! (`--backend parakeet-tdt-0_6b-v3`, with `--model-dir`: the pinned `model.safetensors` and its
-//! vocabulary), Whisper behind `ct2` / `ct2-cuda`. Parakeet is loaded through L2-C's registry
+//! vocabulary), Whisper behind `ct2` / `ct2-cuda`. Parakeet is loaded through the model registry
 //! under a VRAM governor whose budget is `--vram-budget-mb`; it needs the patched scriptrs
 //! (engine/README.md, "Patched upstream crates"). `--vad silero` needs `--silero-model`
 //! (faster-whisper 1.2.1's `silero_vad_v6.onnx`); the VAD is native Rust, nothing else is needed.

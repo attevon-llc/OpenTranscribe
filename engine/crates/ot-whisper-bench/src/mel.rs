@@ -1,6 +1,6 @@
 //! `ot-whisper-bench mel`: the device log-mel of windows of a raw s16 file, checked against the f64
-//! host reference (WN plan section 5.4). It uploads the PCM as pages itself, which is what the
-//! engine's DevicePcm arena will hand the front end (L1-G2b).
+//! host reference. It uploads the PCM as pages itself, which is what the
+//! engine's DevicePcm arena will hand the front end.
 //! `ot_whisper::mel::device::host_features` is the same path for `transcribe --device-mel`.
 
 use std::path::{Path, PathBuf};

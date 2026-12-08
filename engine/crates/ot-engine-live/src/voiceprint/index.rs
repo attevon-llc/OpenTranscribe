@@ -16,7 +16,7 @@
 //! same selection runs over them, so the contract below holds for both paths.
 //!
 //! The product is `ndarray`'s `dot` (matrixmultiply's sgemm). The selection follows the contract
-//! of `ot_engine_gpu::topk` (L1-G): best score first, a tie to the lower row, a NaN never
+//! of `ot_engine_gpu::topk`: best score first, a tie to the lower row, a NaN never
 //! selected. This crate may not depend on `ot-engine-gpu` (the layering map), so a test holds the
 //! two equal on random data with that crate's `topk_reference` as the oracle.
 //!

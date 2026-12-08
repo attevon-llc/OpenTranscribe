@@ -43,7 +43,7 @@ port 8720, **no published port**).
   or a checkpoint was never acknowledged, the tail re-sends every segment from the first such
   one, and `draft.merge_tail` drops the stored segments that start at or after the tail's first
   start (the relabel rule, `engine/crates/ot-engine-live/src/segments.rs`).
-- **Voiceprint scope (contract for the engine's host index, L4-G1, and the checkpoint lane).**
+- **Voiceprint scope (contract for the engine's host index and the session checkpoints).**
   The scope is derived from the session row the token names; the request's `profile_uuids` can
   only narrow it (empty = the whole scope). `GetProfileCentroids` streams messages that all carry
   `scope_key`, `scope_version`, `embedding_model`, `model_revision`, `math`; `bands` is on the

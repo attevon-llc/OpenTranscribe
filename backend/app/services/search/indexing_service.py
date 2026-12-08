@@ -36,7 +36,7 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
     If neural search is not available, documents are indexed without embeddings
     and search falls back to BM25-only (keyword search).
 
-    ``target_index`` (#1232 Lane A): ``None`` (every ordinary caller) writes through the write
+    ``target_index`` (#1232): ``None`` (every ordinary caller) writes through the write
     alias into the live index. A rebuild passes the concrete index it is building, and every
     write, delete and orphan probe of this instance then names that index, with vectors made
     in ITS spec (``indexing/target.py``).

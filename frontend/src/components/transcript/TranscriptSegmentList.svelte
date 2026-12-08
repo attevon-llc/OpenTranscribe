@@ -48,7 +48,7 @@
   export let editable: boolean = false;
   /** Grow into the height the parent gives (focus mode) instead of the 600px cap. */
   export let fill: boolean = false;
-  // A held file's segments are frozen (legal-hold plan, Lane D): Edit stays visible, disabled,
+  // A held file's segments are frozen (legal-hold design notes): Edit stays visible, disabled,
   // pointing at the note above the transcript that says why.
   const frozen = fileFrozen();
 

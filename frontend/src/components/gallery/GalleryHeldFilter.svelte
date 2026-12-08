@@ -1,5 +1,5 @@
 <!--
-  GalleryHeldFilter.svelte - the computed "Legal hold" tag chip (legal-hold plan §5, Lane D).
+  GalleryHeldFilter.svelte - the computed "Legal hold" tag chip (legal-hold design notes).
 
   Not a real tag: the server computes which files are held (`held=true`), so there is nothing
   to rename, delete or remove from a file, and no menu offers it. Shown only while the caller

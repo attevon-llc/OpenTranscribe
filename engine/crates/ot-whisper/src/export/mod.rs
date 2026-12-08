@@ -1,6 +1,6 @@
-//! Export a Hugging Face Whisper snapshot to the runtime's layout and manifest (plan section 5.6).
+//! Export a Hugging Face Whisper snapshot to the runtime's layout and manifest.
 //!
-//! [`export_whisper`] is the one exporter: `ot-whisper-bench export-whisper` calls it, and LN-D
+//! [`export_whisper`] is the one exporter: `ot-whisper-bench export-whisper` calls it, and the engine
 //! calls it at provisioning. It reads `config.json`, `generation_config.json`, `tokenizer.json`
 //! and the safetensors weights (one file or an index of shards), applies the layout of
 //! [`crate::layout`], rounds to the requested type (`half::f16::from_f32`, round to nearest
@@ -90,7 +90,7 @@ pub struct ExportOptions {
     pub repository: Option<String>,
     /// Hub revision; inferred from a Hub cache path when `None`.
     pub revision: Option<String>,
-    /// SPDX licence id of the weights (the catalog is licence-aware, plan D4).
+    /// SPDX licence id of the weights (the catalog is licence-aware).
     pub license: String,
 }
 

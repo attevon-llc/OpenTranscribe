@@ -13,8 +13,8 @@ use prost::Message;
 
 use super::status::to_job_error;
 
-/// Deadline of a job that asks for none (`deadline_s = 0`): the Celery visibility timeout
-/// [MP §3.8], which every job finishes well inside at engine speeds.
+/// Deadline of a job that asks for none (`deadline_s = 0`): the Celery visibility timeout,
+/// which every job finishes well inside at engine speeds.
 pub const DEFAULT_DEADLINE: Duration = Duration::from_secs(6 * 3600);
 
 fn invalid(msg: impl Into<String>) -> EngineError {

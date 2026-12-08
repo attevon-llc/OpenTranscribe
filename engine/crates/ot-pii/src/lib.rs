@@ -1,4 +1,4 @@
-//! Presidio-compatible PII analysis on the CPU (`ot-pii`, v0.8.0 lanes RF-P1 and RF-P2).
+//! Presidio-compatible PII analysis on the CPU (`ot-pii`, v0.8.0).
 //!
 //! Plan: the Rust pipeline design notes §3.1 row 9 and §11.6. This crate
 //! reproduces what v0.7.0's Presidio 2.2.366 analyzer (`pii_presidio._build_analyzer`) returns
@@ -15,7 +15,7 @@
 //! - `ner`: `SpacyRecognizer` and the entity mapping of `SpacyNlpEngine` (PERSON, LOCATION,
 //!   ORGANIZATION, NRP at 0.85).
 //! - [`gliner`]: the optional `GLiNERRecognizer` around a [`SpanModel`] (the model is lane
-//!   RF-E4's), with Presidio's chunker (`chunker`).
+//!   the encoder runtime's), with Presidio's chunker (`chunker`).
 //! - [`context`]: the lemma context enhancer and [`NlpArtifacts`].
 //! - `dedup`: `EntityRecognizer.remove_duplicates`, also public as [`remove_duplicates`].
 //! - [`Pipeline`]: `ot-spacy`'s `en_core_web_sm` and the [`Analyzer`] together, which is what

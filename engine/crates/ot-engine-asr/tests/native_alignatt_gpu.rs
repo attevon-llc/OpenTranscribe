@@ -1,6 +1,6 @@
-//! AlignAtt parity on a real card (plan the live transcription prior-art notes section 3, row
-//! P8): the native backend's live AlignAtt updates emit, chunk by chunk, exactly the tokens
-//! `ufal/SimulStreaming` emits in its computationally unaware simulation of the same recording
+//! AlignAtt parity on a real card: the native backend's live AlignAtt updates emit, chunk by
+//! chunk, exactly the tokens `ufal/SimulStreaming` emits in its computationally unaware
+//! simulation of the same recording
 //! (`tests/fixtures/alignatt/alignatt.json`, written by `scripts/live_goldens/gen_alignatt.py`).
 //!
 //! The updates are driven as the reference's simulation drives its processor: one utterance from
@@ -166,7 +166,7 @@ fn backend() -> Res<(NativeWhisper, tempfile::TempDir)> {
 }
 
 #[test]
-#[ignore = "pending wave: a real GPU, the turbo export, the recording and the golden"]
+#[ignore = "needs a real GPU, the turbo export, the recording and the golden"]
 fn alignatt_updates_emit_the_references_tokens_chunk_by_chunk() -> Res {
     let golden = golden()?;
     let pcm = clip(&golden)?;

@@ -188,7 +188,7 @@ fn the_cli_converts_and_names_the_step_when_it_has_not_run() {
 
 /// The shipped GLiNER-PII entry is the conversion the project mirror built
 /// (`convert_for_mirror.py convert gliner-pii`: torch 2.11.0, safetensors 0.8.0), and the Rust
-/// conversion reproduced those bytes on the real 664 MB pickle (RF-PROV), so one pin serves both.
+/// conversion reproduced those bytes on the real 664 MB pickle, so one pin serves both.
 #[test]
 fn the_shipped_manifest_pins_the_mirrors_gliner_conversion() {
     let manifest = Manifest::embedded().unwrap();

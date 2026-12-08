@@ -195,7 +195,7 @@ featurise on the host, where INT8's speed was not measured.
 ## Pending: the GPU-session runs that decide (c) and (d)
 
 Both on GPU 1 (`CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1`), one engine at a time, under
-`flock -o -s ~/host-coord/heavy.lock`, with the host's load recorded.
+a shared host lock, with the host's load recorded.
 
 **VAD under load** (does a GPU Silero still pay?). Build `ot-engine` with `--features cuda-rtx30` at
 the commit before the VAD change and at this branch's head, serve each in turn with the GPUM operator

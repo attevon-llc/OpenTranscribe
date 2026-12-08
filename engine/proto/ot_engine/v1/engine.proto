@@ -1,7 +1,7 @@
 // OpenTranscribe engine contract, version 1.
 //
 // This one file is the whole contract between the Python backend (FastAPI and the Celery tasks,
-// which stay the API and job layer, owner ruling D8) and `ot-engine`, the Rust ML and media
+// which stay the API and job layer) and `ot-engine`, the Rust ML and media
 // layer. Specification: the v0.8.0 engine design notes, as refined by
 // the v0.8.0 engine foundation design notes (section 4.4, and the deviations of section 21).
 //
@@ -1344,7 +1344,7 @@ message CapacityResponse {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
+// Text
 // ---------------------------------------------------------------------------------------------
 
 // Text models: classification, reranking, embeddings, span NER, PII and sentence splitting.

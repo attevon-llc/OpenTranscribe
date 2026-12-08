@@ -182,7 +182,7 @@ impl Recipe {
     /// Decodes audio stream `audio_stream` (`-map 0:a:N`, the numbering `audio_processor` used) to
     /// s16le 16 kHz mono on stdout. Video, subtitle and data streams are discarded at the demuxer
     /// (`-vn -sn -dn` as input options) and never mapped, so no decoder but the one audio
-    /// decoder is opened (plan §3.11.2).
+    /// decoder is opened.
     pub fn audio_decode(audio_stream: u32) -> Self {
         Self::pcm_decode(audio_stream, None)
     }

@@ -1,4 +1,4 @@
-//! Leases for allocators the engine does not own (wave-2 plan section 5.3,
+//! Leases for allocators the engine does not own (
 //! `register_external`): CTranslate2's pool, the scriptrs caches and speakrs' activations.
 //!
 //! The engine cannot ask those allocators what they hold, so the adapter declares a figure,

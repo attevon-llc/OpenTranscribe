@@ -4,8 +4,8 @@
 //! outputs, GELU, residual sums, attention scores and probabilities); everything between is
 //! computed in `f64`, so a difference from `transformers` is that side's rounding, not ours.
 //! Layouts are the device's: row-major, channel-last activations `[rows][d]`, weights
-//! `[outputs][inputs]` ([`crate::layout`]). These are what the per-kernel references of LN-B1
-//! and LN-B2 check their kernels against; the model in [`super::model`] is built from them.
+//! `[outputs][inputs]` ([`crate::layout`]). These are what the per-kernel references of the
+//! kernel tests check their kernels against; the model in [`super::model`] is built from them.
 
 /// Layer-norm epsilon of every Whisper `nn.LayerNorm`.
 pub const LAYER_NORM_EPS: f64 = 1e-5;

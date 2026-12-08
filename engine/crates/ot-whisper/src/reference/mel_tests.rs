@@ -244,7 +244,7 @@ fn device_order(pcm: &[i16], n_mels: usize, mode: PadMode) -> Vec<f64> {
 
 #[test]
 fn the_device_order_in_f32_stays_inside_the_front_end_class() {
-    // The GEMM DFT's accuracy before any GPU runs (plan section 2.4: the in-kernel FFT is the
+    // The GEMM DFT's accuracy before any GPU runs (the in-kernel FFT is the
     // fallback if it misses the class). The class is max-abs 1e-3 in the normalised domain,
     // against this f64 reference; FP16 storage adds up to half an FP16 ulp on top.
     assert_eq!(ROWS_PER_WINDOW, FRAMES + 1);

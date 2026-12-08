@@ -1,8 +1,8 @@
-//! What a window is decoded from (D16, WN plan section 5.10): host features, or the window's
+//! What a window is decoded from: host features, or the window's
 //! sample ranges of PCM that is already on the device.
 //!
 //! [`WindowSource::Pcm`] is the serving path. The audio crossed PCIe once, into the engine's
-//! DevicePcm arena (`ot-engine-gpu`'s `pcm.rs`, L1-G2b); the CUDA lane orders its stream after the
+//! DevicePcm arena (`ot-engine-gpu`'s `pcm.rs`); the CUDA lane orders its stream after the
 //! arena's upload event (a stream wait, never a host sync), gathers each window's ranges into a
 //! 30 s slot with device-to-device copies, runs the `wmel` kernels into the encoder's input and
 //! encodes. No feature crosses PCIe. A window may be several ranges because faster-whisper's
@@ -12,7 +12,7 @@
 //! [`WindowSource::Features`] is the oracle path (`ot-whisper-bench transcribe` without
 //! `--device-pcm`, every host-lane test): FP32 log-mel the device converts and uploads.
 //!
-//! This crate depends on no engine crate (WN-10), so the arena reaches it through
+//! This crate depends on no engine crate, so the arena reaches it through
 //! [`PcmSource`]: the engine wraps its `DevicePcm`, the bench its own pages.
 
 use std::fmt;

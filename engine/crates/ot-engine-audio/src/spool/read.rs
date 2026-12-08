@@ -1,8 +1,8 @@
 //! [`PcmRead`]: bounded, random-access reads of a job's PCM behind the writer's watermark.
 //!
-//! The VAD scan and the ASR backends read ranges from the one host copy of a recording (Wave 2
-//! plan section 3.3) while the decoder may still be writing it. Nothing here hands out the
-//! whole recording: a reader asks for a range below [`PcmRead::watermark`] into its own buffer.
+//! The VAD scan and the ASR backends read ranges from the one host copy of a recording while the
+//! decoder may still be writing it. Nothing here hands out the whole recording: a reader asks for
+//! a range below [`PcmRead::watermark`] into its own buffer.
 
 use std::io;
 use std::ops::Range;

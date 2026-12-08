@@ -1,4 +1,4 @@
-//! Results back in window order per job (master plan section 3.11.3: Triton's
+//! Results back in window order per job (Triton's
 //! `preserve_ordering`, kept per job rather than across jobs).
 
 use std::collections::BTreeMap;

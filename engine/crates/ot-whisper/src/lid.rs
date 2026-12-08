@@ -1,4 +1,4 @@
-//! Spoken-language identification on the decode lane (WN plan sections 2.3 and 5.11).
+//! Spoken-language identification on the decode lane.
 //!
 //! faster-whisper 1.2.1 detects the language with CTranslate2's `detect_language`
 //! (`transcribe.py:detect_language`, `src/models/whisper.cc` at v4.8.4): one decoder step over

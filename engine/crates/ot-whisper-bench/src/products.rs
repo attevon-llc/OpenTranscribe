@@ -1,4 +1,4 @@
-//! `ot-whisper-bench products`: what batch invariance costs per product (plan section 7.4, the
+//! `ot-whisper-bench products`: what batch invariance costs per product (the
 //! cost table of section 11).
 //!
 //! Every Whisper product is timed at the rows a serving lane presents it with, twice: with the
@@ -10,7 +10,7 @@
 //!
 //! With the `int8` feature the encoder's layer products and the cross K/V projection are timed
 //! again as INT8 × INT8 → INT32 (cudakit `Operands::I8`, the U14 patch), the W8A8 scheme of the
-//! quantization plan (§5.2), and an `encoder pass i8` total swaps them in. That is the IMMA
+//! quantization plan, and an `encoder pass i8` total swaps them in. That is the IMMA
 //! product alone: the activation quantize pass and the dequantize epilogue are not in it.
 
 use std::path::PathBuf;

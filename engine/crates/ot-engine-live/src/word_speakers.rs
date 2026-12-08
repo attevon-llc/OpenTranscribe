@@ -1,6 +1,6 @@
 //! Which speaker said each word: the session's diarization turns, and the batch assembly's rule
 //! applied to them (`ot_engine_assemble::assign_speakers` at word granularity, then
-//! `resegment_by_speaker`). There is no live rule of its own (Wave 4 plan section 9.3: "words
+//! `resegment_by_speaker`). There is no live rule of its own ("words
 //! get their speaker by time overlap through `ot-engine-assemble`").
 //!
 //! **Settled time.** diart's ticks tile the time axis and a tick's output for its region never

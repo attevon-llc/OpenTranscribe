@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Device beam search: `wsearch_logsoftmax_topk` ranks each alive beam's candidates,
-//! `wsearch_beam_apply` decides the group's step and writes it to the history table (WN plan
-//! section 2.4, rows 21 and 22; WN-5, WN-6).
+//! `wsearch_beam_apply` decides the group's step and writes it to the history table (kernel
+//! inventory rows 21 and 22).
 //!
-//! Host reference: `ot_whisper::reference::search::beam` (LN-C3; CTranslate2
+//! Host reference: `ot_whisper::reference::search::beam` (CTranslate2
 //! `src/decoding.cc:425-720`). A row's candidate key is its cumulative score after the token,
 //! `round(score + round(x + shift))`, so the per-row top `2W` by key with ties to the lower token,
 //! merged with ties to the lower beam, is the reference's top `2W` over the flat
@@ -112,7 +112,7 @@ pub fn wsearch_logsoftmax_topk(
         // Each warp's best `wanted`, merged from its lanes' lists by shuffles alone, then the
         // block's from the warps' lists by the first warp. The order (key, then the lower id) is
         // total over distinct ids, so this is the same list a block-wide merge finds, with no
-        // block barrier per round (FU-20b: those rounds were a third of the kernel).
+        // block barrier per round (those rounds were a third of the kernel).
         let (warp_index, lane) = (tid / 32, warp::lane_id() as usize);
         let mut head = 0;
         let mut n = 0;

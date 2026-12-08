@@ -5,7 +5,7 @@ use std::future::Future;
 use crate::error::StageError;
 use crate::job::JobCtx;
 
-/// Every pipeline stage [MP §3.9]. Metric labels and `stage_timings` keys come from here.
+/// Every pipeline stage. Metric labels and `stage_timings` keys come from here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum StageName {
     /// Waiting in the admission queue.
@@ -70,7 +70,7 @@ impl StageName {
 }
 
 /// One step of the pipeline. Stages are connected by bounded channels; a full channel blocks
-/// the stage before it [MP §3.11.3].
+/// the stage before it.
 ///
 /// `run` is called on a tokio worker: a CPU-bound body moves its work to `spawn_blocking` or a
 /// bounded pool it owns, and a GPU stage hands a unit to its model runner and awaits a

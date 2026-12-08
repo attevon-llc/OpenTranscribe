@@ -1,4 +1,4 @@
-//! The types every ASR family shares (Wave 2 plan section 2.3).
+//! The types every ASR family shares.
 
 use std::ops::Range;
 
@@ -94,7 +94,7 @@ pub struct LanguageScore {
     pub probability: f32,
 }
 
-/// What one window cost (Wave 2 plan section 3.3: transfers are counted, not assumed).
+/// What one window cost (transfers are counted, not assumed).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct WindowStats {
     /// Seconds the window waited in its batcher.
@@ -157,7 +157,7 @@ impl CheckedSegments {
     }
 }
 
-/// What a loaded backend can do (Wave 2 plan section 2.3).
+/// What a loaded backend can do.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AsrCapabilities {
     /// The model family.

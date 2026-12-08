@@ -437,7 +437,7 @@
     files = markQuarantinedRows(files, event.detail.uuids);
   }
 
-  // A hold placed from the selection: badge the rows now (legal-hold plan, Lane D).
+  // A hold placed from the selection: badge the rows now (legal-hold design notes).
   function handleHoldPlaced(event: CustomEvent<{ uuids: string[]; authority: 'organization' | 'platform' }>) {
     files = markHeldRows(files, event.detail.uuids, event.detail.authority);
   }
@@ -755,7 +755,7 @@
   onclose={() => (tagDialogOpen = false)}
 />
 
-<!-- Place legal hold on the selection — admins only (legal-hold plan, Lane D) -->
+<!-- Place legal hold on the selection — admins only (legal-hold design notes) -->
 <GalleryLegalHold {files} on:placed={handleHoldPlaced} />
 
 <!-- Quarantine (takedown) Modal — admin-only (issue #576) -->

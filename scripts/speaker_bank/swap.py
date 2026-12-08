@@ -7,7 +7,7 @@ wrote, never recomputed) and runs each requested *cell* over every recording of 
     pyannote                      the PyAnnote fork's VBxClustering (scipy linkage, float64)
     pyannote:root-height          same, flat cut by speakrs' root-height rule      (W-4)
     pyannote:scipy:f32            same, centroid linkage in float32                (W-5)
-    rust                          speakrs, through `diar_bank cluster` (lane RC-3)  (W-3)
+    rust                          speakrs, through `diar_bank cluster`             (W-3)
 
 Run with ``backend/venv/bin/python``; CPU only (CUDA is hidden before torch loads). Reports, per
 recording and pooled: each cell's cluster count; the agreement of every pair of cells' hard

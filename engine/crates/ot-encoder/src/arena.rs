@@ -1,8 +1,8 @@
-//! The one transient activation arena every encoder on a GPU shares (plan section 6).
+//! The one transient activation arena every encoder on a GPU shares.
 //!
 //! Weights stay resident per model; activations do not. The `Text` and gender executors run one
 //! encoder pass at a time per stream, so one set of buffers sized for the largest pass of any
-//! loaded model serves them all, and the governor leases it once (plan section 6: "Shared
+//! loaded model serves them all, and the governor leases it once ("Shared
 //! encoder arena ... 0.50 GB"). Its size is the elementwise maximum of the loaded models'
 //! [`ArenaSizes`], each the maximum over every pass shape the model may run
 //! ([`crate::runner::Programs::arena_sizes`]), so a pass never outgrows it.
@@ -19,7 +19,7 @@ use ot_nn::reference::deberta::{DebertaAttention, RelPositions};
 
 use crate::program::{ArenaSizes, Buf};
 
-/// The arena budget of plan section 6 for every encoder on one GPU, in bytes.
+/// The arena budget for every encoder on one GPU, in bytes.
 pub const BUDGET_BYTES: usize = 512 << 20;
 
 /// The arena's device buffers.
@@ -174,7 +174,7 @@ mod tests {
     #[test]
     fn the_largest_bert_family_pass_fits_the_budget() {
         // bge-reranker-v2-m3 (XLM-R large: d 1024, MLP 4096) at 8,192 tokens is the largest pass
-        // of the plan's BERT-family models (section 3.1, row 13).
+        // of the supported BERT-family models.
         let tokens = crate::graph::MAX_PASS_TOKENS;
         let sizes = ArenaSizes {
             rel: [0, 0],

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// Deployment bounds of the playback service (plan sections 3 and 4).
+/// Deployment bounds of the playback service.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlaybackSettings {
     /// The cache root (`/scratch/playback`); wiped when the service starts.
@@ -56,7 +56,7 @@ pub struct PlaybackSettings {
 
 impl PlaybackSettings {
     /// Sessions the table holds (active or idle) before it evicts the least recently used idle
-    /// one: eight per job slot (plan section 3.1).
+    /// one: eight per job slot.
     #[must_use]
     pub fn max_registered(&self) -> usize {
         self.max_sessions.saturating_mul(8).max(1)

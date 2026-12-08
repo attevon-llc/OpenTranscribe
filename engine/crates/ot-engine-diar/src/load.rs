@@ -1,7 +1,7 @@
 //! Loading speakrs once, through the VRAM ledger.
 //!
 //! This builds what speakrs' `PipelineBuilder::build` builds, but **keeps the models**, so one
-//! weight copy serves diarization and `Embed` (wave-1 plan F4). There is no download path: the
+//! weight copy serves diarization and `Embed`. There is no download path: the
 //! models come from a provisioned directory (`ModelBundle::from_dir`), never `from_pretrained`,
 //! and `speakrs` is built with its `online` feature off. `clone_shared` is never called: on CUDA
 //! it loads a second copy.

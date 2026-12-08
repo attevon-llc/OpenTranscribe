@@ -1,4 +1,4 @@
-//! The FP32 mode's kernels (lane RF-E4) in their arithmetic against the unrounded references,
+//! The FP32 mode's kernels in their arithmetic against the unrounded references,
 //! judged in FP32. The defect each must catch is the one the mode exists to remove: a value
 //! rounded to FP16 where the kernel stores it. Planted besides: the residual left out of the
 //! layer norm, the tanh GELU, a gather of the wrong precision's row, DeBERTa's flipped index.

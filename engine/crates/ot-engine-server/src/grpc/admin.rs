@@ -57,7 +57,7 @@ impl pb::admin_service_server::AdminService for AdminService {
             features: s.features.names(),
             engine_id: s.info.engine_id.clone(),
             engine_version: s.info.engine_version.to_owned(),
-            // Filled by the GPU host layer (L1-G2a) once it reports the card.
+            // Filled by the GPU host layer once it reports the card.
             gpu: None,
             config_sha256: s.info.config_sha256.clone(),
             free_audio_seconds: s.admission.snapshot().free_audio_s,

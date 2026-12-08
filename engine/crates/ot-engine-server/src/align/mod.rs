@@ -1,7 +1,6 @@
-//! Word timing by CTC forced alignment (lane RF-AL, `docs/design/v080_alignment_flag_plan.md`
-//! section 6): the alignment models of `[models.align]`, one per language whose set is verified,
-//! and the pass the job pipeline runs after recognition when a job lists the transcript's
-//! language in `AsrOptions.align_languages`.
+//! Word timing by CTC forced alignment: the alignment models of `[models.align]`, one per language
+//! whose set is verified, and the pass the job pipeline runs after recognition when a job lists
+//! the transcript's language in `AsrOptions.align_languages`.
 //!
 //! Alignment is optional. A language whose set is not verified at its `dir` is not served (the
 //! reason is logged and `/healthz` lists only the served ones). The model runs where the Whisper

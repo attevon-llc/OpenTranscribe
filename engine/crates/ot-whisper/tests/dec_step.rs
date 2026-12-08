@@ -1,6 +1,6 @@
 //! The decoder step on the lane state ([`LaneState::step`], built from the `wdec_*` references)
-//! against `transformers` 5.10.4 FP32 on the synthetic Whisper (O-synth-T, plan sections 3.1
-//! and 5.3), and against the host model's teacher-forced pass.
+//! against `transformers` 5.10.4 FP32 on the synthetic Whisper,
+//! and against the host model's teacher-forced pass.
 //!
 //! Three windows decode in one lane, each in its own group, starting at different steps, so one
 //! call holds rows at different positions. Each row is fed its window's prompt and greedy tokens
@@ -211,8 +211,8 @@ fn fp16_steps_choose_the_fp32_greedy_token_at_every_decision() -> TestResult {
     Ok(())
 }
 
-/// A beam that continues another's hypothesis reads the shared prefix through the history table
-/// (WN-6): row 1 of a group starts at position `K` with `hist[1][j] = 0` for `j < K`, no cache
+/// A beam that continues another's hypothesis reads the shared prefix through the history table:
+/// row 1 of a group starts at position `K` with `hist[1][j] = 0` for `j < K`, no cache
 /// copied, and from there its logits equal the teacher-forced pass while row 0 retires.
 #[test]
 fn a_row_continuing_another_rows_prefix_through_the_history_table_equals_the_forward_pass()

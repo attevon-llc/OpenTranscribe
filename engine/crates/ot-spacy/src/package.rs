@@ -1,4 +1,4 @@
-//! The original `en_core_web_sm` 3.8.0 package, read natively (plan §4.2 item 1).
+//! The original `en_core_web_sm` 3.8.0 package, read natively.
 //!
 //! A package is the directory spaCy's `to_disk` writes (`<site-packages>/en_core_web_sm/
 //! en_core_web_sm-3.8.0/`) or the pinned wheel that holds it. Formats, as spaCy writes them:
@@ -20,7 +20,7 @@ use crate::config::Config;
 use crate::lexeme::Vocab;
 use crate::strings::StringStore;
 
-/// The only model this crate reproduces (plan §4.4, scope).
+/// The only model this crate reproduces (scope).
 pub const MODEL: (&str, &str, &str) = ("en", "core_web_sm", "3.8.0");
 
 /// `ORTH` and `NORM`, the only attributes a tokenizer exception may set

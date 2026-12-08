@@ -1,5 +1,4 @@
-//! A transcript's words as CTC targets (`docs/design/v080_alignment_flag_plan.md` section 2.2,
-//! step 1).
+//! A transcript's words as CTC targets.
 //!
 //! WhisperX v3.8.6 (`whisperx/alignment.py`, `align()`) lowercases the text, writes spaces as the
 //! model's word delimiter `|`, keeps the characters the model's dictionary has and maps every other

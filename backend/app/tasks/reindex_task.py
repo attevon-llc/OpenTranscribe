@@ -249,7 +249,7 @@ def reindex_transcripts_task(
 
     if model_id:
         # A Celery signature is a wire contract: a message queued by an older release may
-        # still carry a model id. A model switch is a rebuild now (#1232 Lane A,
+        # still carry a model id. A model switch is a rebuild now (#1232,
         # services/search/model_switch.py), never a side effect of a reindex.
         logger.warning(f"Ignoring model_id={model_id!r} on reindex; switch models instead")
 

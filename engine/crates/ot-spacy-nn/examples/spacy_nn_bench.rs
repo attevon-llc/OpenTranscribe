@@ -1,5 +1,5 @@
 //! Runs `ot-spacy-nn` over oracle dumps of `scripts/spacy_oracle/dump_nn.py` (any `--detail`)
-//! and reports parity, speed and the decision-margin report of plan section 4.3.
+//! and reports parity, speed and the decision-margin report.
 //!
 //! ```text
 //! cargo run --release -p ot-spacy-nn --example spacy_nn_bench -- \

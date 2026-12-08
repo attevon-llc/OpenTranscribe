@@ -1,4 +1,4 @@
-//! The live ASR engines of this process (L4-W): each loaded recogniser that has live slots
+//! The live ASR engines of this process: each loaded recogniser that has live slots
 //! configured becomes a [`RedecodeEngine`] over the family's decoder, on the backend batch
 //! transcription already loaded, so live and batch share one model copy.
 //!

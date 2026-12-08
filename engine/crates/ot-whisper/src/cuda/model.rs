@@ -38,7 +38,7 @@ pub struct DeviceModel<'r> {
 pub struct ModelOptions {
     /// Where the model reports its copies.
     pub observer: Arc<dyn ModelObserver>,
-    /// Persisted GEMM algorithms (WN-9); `None` takes the heuristic's first and stores nothing.
+    /// Persisted GEMM algorithms; `None` takes the heuristic's first and stores nothing.
     pub tune: Option<TuneOptions>,
 }
 

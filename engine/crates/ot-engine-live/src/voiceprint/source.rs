@@ -1,5 +1,5 @@
 //! What the voiceprint index asks of the API: the two voiceprint calls of `LiveControl`
-//! (§3.5) as a trait over plain types.
+//! as a trait over plain types.
 //!
 //! Only `ot-engine-server` may name the generated proto types (plan W1 §2.1), so the server
 //! implements [`ProfileControl`] over its tonic client and this crate never sees a message. The

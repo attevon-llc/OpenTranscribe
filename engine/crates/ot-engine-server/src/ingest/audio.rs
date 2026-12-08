@@ -1,10 +1,10 @@
-//! [`Ingest`] over L1-D's fetch and decode stages.
+//! [`Ingest`] over the audio crate's fetch and decode stages.
 //!
-//! A small adapter: it turns a request's `Source` into L1-D's `SourceSpec`, runs `FetchStage` and
-//! `DecodeStage` with the job's own context (so their timings, decode facts, cancellation and
-//! duration correction land where every other stage's do), asks for an **f32** spool (speakrs
-//! takes the whole recording as host `&[f32]`, so the spool is mapped, never copied: plan §21
-//! V6), and hands the mapped file on as host PCM.
+//! A small adapter: it turns a request's `Source` into the audio crate's `SourceSpec`, runs
+//! `FetchStage` and `DecodeStage` with the job's own context (so their timings, decode facts,
+//! cancellation and duration correction land where every other stage's do), asks for an **f32**
+//! spool (speakrs takes the whole recording as host `&[f32]`, so the spool is mapped, never
+//! copied), and hands the mapped file on as host PCM.
 //!
 //! Media that is not a canonical scratch WAV is decoded by the sandboxed ffmpeg child
 //! ([`FfmpegDecoder`], decision record DR-4). Before the first decode the configured ffmpeg is
@@ -77,7 +77,7 @@ impl Deref for Recording {
     }
 }
 
-/// Fetch and decode through L1-D's stages.
+/// Fetch and decode through the audio crate's stages.
 pub struct AudioIngest {
     fetch: FetchStage,
     decode: DecodeStage,
@@ -279,7 +279,7 @@ fn standalone(deadline: Duration) -> JobHandle {
     }
 }
 
-/// `Source` to L1-D's `SourceSpec`.
+/// `Source` to the audio crate's `SourceSpec`.
 fn spec_of(source: &pb::Source) -> Result<SourceSpec, EngineError> {
     match &source.location {
         Some(pb::source::Location::ScratchPath(p)) => Ok(SourceSpec::ScratchPath(p.into())),

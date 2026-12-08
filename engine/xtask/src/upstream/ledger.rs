@@ -2,14 +2,19 @@
 //!
 //! One `[[crate]]` per avencera crate we patch, each with an ordered `[[crate.patch]]` list.
 //! The patched source is a local clone (`local_clone`, branch `local_branch`) that Docker takes
-//! as a build context; `fork_repo` and `fork_rev` are reserved for a published fork and must stay
-//! empty until the owner allows one. Parsing follows the `toml` crate's serde support
+//! as a build context. `local_clone` is relative to the clones directory, [`CLONES_ENV`] or by
+//! default the directory holding the repository, so the ledger names no machine's paths.
+//! `fork_repo` and `fork_rev` are reserved for a published fork and must stay empty until the
+//! project publishes one. Parsing follows the `toml` crate's serde support
 //! (<https://docs.rs/toml/1.2.3/toml/>), and unknown keys are rejected so a typo cannot hide.
 
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
+
+/// The environment variable naming the directory the `local_clone` paths are relative to.
+pub(super) const CLONES_ENV: &str = "OT_UPSTREAM_CLONES";
 
 /// The whole ledger file.
 #[derive(Debug, Deserialize)]
@@ -43,7 +48,8 @@ pub(super) struct CrateEntry {
     /// whole; `vendor` skips those changes, as it skips the files outside `package_dir`.
     #[serde(default)]
     pub outside_package: Vec<String>,
-    /// Path of the local clone holding the patched branch (empty: no local clone).
+    /// Path of the local clone holding the patched branch, relative to the clones directory
+    /// ([`Layout::clones`]; empty: no local clone).
     #[serde(default)]
     pub local_clone: String,
     /// The branch in that clone: `upstream_tag` plus the patches.
@@ -86,6 +92,9 @@ pub(super) struct Layout {
     pub deny: PathBuf,
     /// `docs/design/v080_upstream_proposals.md`.
     pub proposals: PathBuf,
+    /// The directory the `local_clone` paths are relative to: [`CLONES_ENV`] when set, else
+    /// the directory holding the repository (clones sit beside it).
+    pub clones: PathBuf,
 }
 
 impl Layout {
@@ -93,11 +102,24 @@ impl Layout {
     #[must_use]
     pub(super) fn new(engine: &Path) -> Self {
         let repo = engine.parent().unwrap_or(engine);
+        let clones = std::env::var_os(CLONES_ENV)
+            .filter(|dir| !dir.is_empty())
+            .map_or_else(
+                || repo.parent().unwrap_or(repo).to_path_buf(),
+                PathBuf::from,
+            );
         Self {
             upstream: engine.join("upstream"),
             deny: engine.join("deny.toml"),
             proposals: repo.join("docs/design/v080_upstream_proposals.md"),
+            clones,
         }
+    }
+
+    /// Where an entry's local clone is.
+    #[must_use]
+    pub(super) fn clone_dir(&self, entry: &CrateEntry) -> PathBuf {
+        self.clones.join(&entry.local_clone)
     }
 }
 
@@ -158,6 +180,13 @@ fn crate_problems(entry: &CrateEntry, layout: &Layout, proposals: &str) -> Vec<S
             "{name}: package_dir {:?} must be a relative path inside the repository, without \
              `..` or a trailing slash",
             entry.package_dir
+        ));
+    }
+    if Path::new(&entry.local_clone).is_absolute() {
+        problems.push(format!(
+            "{name}: local_clone must be a relative path under the clones directory \
+             (${CLONES_ENV}, default: the directory holding the repository), not {:?}",
+            entry.local_clone
         ));
     }
     for path in &entry.outside_package {

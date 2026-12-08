@@ -1,4 +1,4 @@
-//! diart's online speaker diarization, ported to Rust (`ot-diart`, v0.8.0 lane L4-C1).
+//! diart's online speaker diarization, ported to Rust (`ot-diart`, v0.8.0).
 //!
 //! Plan: the live transcription prior-art notes section 2.5 and the v0.8.0 live transcription design notes
 //! section 9. Reference: <https://github.com/juanmc2005/diart> at commit

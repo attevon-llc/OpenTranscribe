@@ -1,11 +1,11 @@
 //! The step API: what a Whisper model gives the bench and the engine, on whatever device.
 //!
 //! [`WindowDecoder`] decodes a batch of windows, each its features and its prompt token ids
-//! (WN-10: ids, never text). The FP32 host reference implements it now, so the bench and the
+//! (ids, never text). The FP32 host reference implements it now, so the bench and the
 //! tests run the whole path on a CPU; the device model (encoder graphs per batch class, K/V
 //! slots, a step graph over a fixed set of `W = 1` rows) implements the same trait once the
-//! encoder and decoder kernels land (LN-B1, LN-B2, LN-B4), and `ot-whisper-bench stages` and
-//! `transcribe` take either. LN-C2's lane serves the same trait with refill and beams.
+//! encoder and decoder kernels land, and `ot-whisper-bench stages` and
+//! `transcribe` take either. The decode lane serves the same trait with refill and beams.
 
 use crate::reference::model::{HostDecoder, HostModel, ModelError};
 use crate::reference::search::{WindowResult, WindowSearch, decode_window};

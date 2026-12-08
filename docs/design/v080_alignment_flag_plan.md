@@ -1,4 +1,4 @@
-# v0.8.0: optional wav2vec2 CTC forced alignment for word timestamps (lane RF-AL)
+# v0.8.0: optional wav2vec2 CTC forced alignment for word timestamps
 
 Status: **plan** (2026-12-06, branch `v080/rf-al-alignment-flag`, cut from `release/v0.8.0` at
 `748d2d78e`). Owner request: Whisper's own word timestamps (cross-attention DTW, `ot-whisper`'s

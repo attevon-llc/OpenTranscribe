@@ -1,22 +1,22 @@
 //! The Whisper model on CUDA: the kernels of [`crate::kernels`] and cuBLASLt products assembled
-//! into a running encoder and a decode lane (WN plan sections 5.6 and 5.7).
+//! into a running encoder and a decode lane.
 //!
 //! - [`weights`]: every tensor of an exported model as FP16 on the device, uploaded once.
 //! - [`model`]: [`model::DeviceModel`], the weights, the product plans and the kernels the
 //!   encoder and the decoder share.
 //! - [`invariant`]: the model's product plans: one persisted cuBLASLt algorithm per product for
-//!   every row count, so a result does not depend on its batch (contract BI-1, WN-9).
+//!   every row count, so a result does not depend on its batch (contract BI-1).
 //! - [`rows`]: the row counts each product site can present, which the algorithms are chosen over.
 //! - [`tune`]: product plans with one algorithm per row count, for models that need not be batch
 //!   invariant.
 //! - [`gemm`]: the linear layers as cuBLASLt products, each at its [`rows::Site`].
-//! - [`input`]: the device front end: device PCM gathered per window and its log-mel (D16).
+//! - [`input`]: the device front end: device PCM gathered per window and its log-mel.
 //! - [`footprint`]: the device bytes of a lane by part, what it leases before it allocates.
 //! - [`encoder`]: the encoder pass over a batch of windows and the cross K/V slots it fills.
-//! - [`state`]: the lane's device state of plan section 5.0 and the copies of a check.
+//! - [`state`]: the lane's device state and the copies of a check.
 //! - [`decoder`]: one decode step over a span of groups, decoder then search.
 //! - [`lane`]: [`CudaLane`], the [`crate::lane::LaneDevice`] on CUDA, with a step graph per span.
-//! - [`align`]: the alignment replay's capture buffers and their post-processing (LN-C4).
+//! - [`align`]: the alignment replay's capture buffers and their post-processing.
 //!
 //! The layout follows scriptrs' `src/cuda/` (`fdc42fd`): one module per piece of device work, the
 //! launchers' checks before every launch, and graph captures confined to the lane.

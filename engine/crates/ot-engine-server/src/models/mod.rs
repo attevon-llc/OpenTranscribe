@@ -1,4 +1,4 @@
-//! Pinned model provisioning (plan D2): the manifest of repositories, revisions and hashes, the
+//! Pinned model provisioning: the manifest of repositories, revisions and hashes, the
 //! one download path, and the marker the serving process reads at start.
 //!
 //! - [`acceptance`]: the licence a set's manifest entry asks the operator to accept, and the log

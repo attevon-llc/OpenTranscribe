@@ -2,8 +2,8 @@
 //!
 //! Hashes are not here: cudakit-build writes them per area (`<area>.manifest` in the project's
 //! `manifest_dir`) and checks them, so they have one home. This file holds what cudakit-build has
-//! no notion of: whether an area has been built yet (lanes commit source only; the coordinator
-//! builds in the pinned image) and the entry points the host relies on.
+//! no notion of: whether an area has been built yet (a change may commit source only; the
+//! pinned image builds it) and the entry points the host relies on.
 //!
 //! Parsed and edited with `toml_edit`, which keeps comments and layout when `build` flips an
 //! area to `built` (<https://docs.rs/toml_edit/0.25.21>).

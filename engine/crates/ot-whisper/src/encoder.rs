@@ -1,15 +1,15 @@
-//! The encoder's batch classes and GEMM shapes (plan section 5.6).
+//! The encoder's batch classes and GEMM shapes.
 //!
 //! The device encoder captures one CUDA graph per batch class and builds one cuBLASLt
 //! `MatmulPlan` per distinct GEMM shape through a `MatmulCache` (cudakit guide sections 5 and
 //! 6: run once eagerly so every shape is planned, then capture). [`gemms`] lists those shapes
 //! for a class, so the plans a model needs are known before anything is captured, and the
-//! cost model of plan section 2.5 is computed from the same list.
+//! cost model is computed from the same list.
 
 use crate::manifest::Dims;
 
 /// Window counts the encoder captures a graph for. A batch is padded up to the next class,
-/// and the preferred batch sizes of the scheduler equal these (master plan section 3.11.3).
+/// and the preferred batch sizes of the scheduler equal these.
 pub const BATCH_CLASSES: [usize; 5] = [1, 2, 4, 8, 16];
 
 /// The smallest class that holds `windows`, or `None` above the largest (split the batch).
@@ -142,7 +142,7 @@ mod tests {
         let dims = turbo();
         let total: u64 =
             gemms(&dims, 1).iter().map(Gemm::flops).sum::<u64>() + attention_flops(&dims, 1);
-        // plan 2.5: "2.3 TFLOP" per window.
+        // About 2.3 TFLOP per window.
         assert!((2.2e12..2.4e12).contains(&(total as f64)), "{total}");
         let conv1 = gemms(&dims, 8)[0];
         assert_eq!(

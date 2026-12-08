@@ -1,5 +1,5 @@
 //! `ot-engine client capacity|diarize|embed`: measurement and smoke commands that run inside the engine's container and
-//! call its own gRPC port with the internal secret (wave-1 plan §7.10, rows E2, E3, E4).
+//! call its own gRPC port with the internal secret (rows E2, E3, E4).
 //!
 //! ```text
 //! ot-engine client capacity

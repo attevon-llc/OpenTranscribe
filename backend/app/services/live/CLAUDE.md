@@ -1,6 +1,6 @@
 # app/services/live — live transcription sessions (issue #69)
 
-The v0.8.0 live transcription design notes (§3 contracts, §4 this lane). The browser sends audio
+The v0.8.0 live transcription design notes (contracts and this package's part). The browser sends audio
 straight to the engine; Python only decides whether a session may start, mints the token and keeps
 the row that says whether the session is alive.
 
@@ -76,4 +76,4 @@ the row that says whether the session is alive.
 - **MinIO deletes an unfinished multipart upload after `api stale_uploads_expiry` (24 h, counted from initiation; lifecycle rules cannot act on multipart uploads), so `archive_recovery` has a deadline.** Compose pins `MINIO_API_STALE_UPLOADS_EXPIRY`; `test_minio_stale_upload_expiry.py` keeps it above the longest recording. On AWS S3 an `AbortIncompleteMultipartUpload` bucket rule is required (`docs-site/docs/operations/engine-preview.md`, "The session archive"). `integration/test_live_archive_store_live.py` proves prefix-scoped listing and completion on the real store.
 - **Erasure** reaches the engine's archive through `archive_keys.archive_prefixes` (`live-parts/<file uuid>/` and `live/<file uuid>/`, outside `user_<uid>/file_<fid>/`): `services/erasure_receipt` counts both (`s3.media.live`), removes them and aborts unfinished uploads, and counts the checkpoint rows (`pg.live_session_checkpoint`); a failure is a `live_archive` error, so the receipt is not `verified`.
 - A live `media_file` is `PROCESSING` with `live = true` and no storage path until the session
-  ends (persistence lane); recovery selectors AND in `exclude_open_live_files()`.
+  ends (the persistence step); recovery selectors AND in `exclude_open_live_files()`.

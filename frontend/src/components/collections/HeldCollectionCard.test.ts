@@ -1,5 +1,5 @@
 /**
- * The computed "Legal hold" collection (legal-hold plan §5, Lane D): rendered only while
+ * The computed "Legal hold" collection (legal-hold design notes): rendered only while
  * `held_count > 0`, chosen as a whole, with no share, edit or delete control.
  */
 import { describe, it, expect, vi } from 'vitest';

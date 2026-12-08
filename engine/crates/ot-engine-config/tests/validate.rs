@@ -87,7 +87,7 @@ fn a_pending_term_leaves_the_sum_unknown_and_listed() {
         "{rows:?}"
     );
     assert!(
-        rows.contains(&("gpu.vram_budget_mb", "L0-G item 3a")),
+        rows.contains(&("gpu.vram_budget_mb", "GPU-BUDGET")),
         "{rows:?}"
     );
     assert!(
@@ -313,8 +313,8 @@ fn the_whisper_model_selects_the_native_runtime_by_default() {
             .dir
             .ends_with("41f01f3fe87f28c78e2fbf8b568835947dd65ed9")
     );
-    // The shipped default storage. INT8 becomes the default only when its accuracy rows pass
-    // (FU-20a): then this line and `weights` in config/defaults.toml change, nothing else
+    // The shipped default storage. INT8 becomes the default only when its accuracy rows pass,
+    // then this line and `weights` in config/defaults.toml change, nothing else
     // (provisioning and the served directory follow the default: ot-engine-server's
     // tests/export_whisper.rs).
     assert_eq!(w.native.weights, ot_engine_config::NativeWeights::F16);
@@ -512,7 +512,7 @@ fn the_gate_card_profile_reserves_no_external_memory() {
 /// own arenas (2214 MiB peak for a 66-minute file) plus the gender classifier beside it (456 MiB
 /// at peak), which leases nothing of its own (GPUM, 2026-12-06), and the allocations no lease
 /// names. The engine's own lease watch measured 3,536,135,420 B taken (3373 MiB) against the
-/// 3049 MiB lease when the full engine ran its role probe on the gate card (wave-9 gate run,
+/// 3049 MiB lease when the full engine ran its role probe on the gate card (gate run,
 /// 2026-12-08); the lease is that figure, rounded up to the MiB.
 #[test]
 fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {

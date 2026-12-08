@@ -1,6 +1,6 @@
 //! Sources, range cache, decoder supervision, sandbox, PcmSpool and waveform peaks.
 //!
-//! Owned by L1-D (the v0.8.0 engine foundation design notes section 6). Media comes in through a
+//! Media comes in through a
 //! [`source::MediaSource`], is decoded audio-only in a child process, and lands once on the host
 //! in a file-backed PCM spool.
 

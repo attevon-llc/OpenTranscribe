@@ -1,4 +1,4 @@
-//! NVML identity and sampling on a fake NVML (plan section 10.5, part a).
+//! NVML identity and sampling on a fake NVML (part a).
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;

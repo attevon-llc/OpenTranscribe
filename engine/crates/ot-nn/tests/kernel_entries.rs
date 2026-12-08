@@ -63,7 +63,7 @@ fn the_manifest_lists_every_entry_point_the_host_looks_up() {
 
 #[test]
 fn the_shared_areas_are_built_whisper_areas_with_their_own_names() {
-    // FD-1: the nn runtime loads the Whisper project's modules, so their names and entries are
+    // The nn runtime loads the Whisper project's modules, so their names and entries are
     // the Whisper manifest's, and they are built (a source-only area would embed nothing).
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../kernels/manifest.toml");
     let doc: toml::Table = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();

@@ -1,10 +1,10 @@
 # Machine-local overrides, not committed (see engine/README.md, "Patched upstream crates"):
-# a command-line-style [patch] pointing at a clone in /mnt/nvm/repos/<crate>.
+# a command-line-style [patch] pointing at a local clone of the crate.
 include = [{ path = "patches.local.toml", optional = true }]
 
 [build]
 # Incremental caches are the largest part of a target dir and are of no use to a gate run or a
-# lane that builds once (owner rule, 2026-12-05).
+# one-off build.
 incremental = false
 
 [alias]

@@ -1,6 +1,6 @@
 //! The Whisper kernels on cudakit: the kernel areas, the build policy and the launchers.
 //!
-//! The device code is `engine/kernels/ot-whisper-kernels` (WN-11), built offline by
+//! The device code is `engine/kernels/ot-whisper-kernels`, built offline by
 //! `cargo xtask kernels build --project whisper` into the `ot-whisper-ptx-<tier>` crates and
 //! embedded through the generated `embedded` module when the `kernels-*` features are on. [`WhisperRuntime`] is
 //! `cudakit::Runtime<WhisperKernels>`: it retains the device's primary context (the one every
@@ -9,10 +9,9 @@
 //! silent substitute (cudakit's guide, section 4). An area that is still source-only embeds
 //! nothing, so loading it fails with cudakit's typed `AreaTierNotCompiledIn`.
 //!
-//! One launcher file per area, so the kernel lanes never share a file (WN plan section 6):
+//! One launcher file per area, so the kernel lanes never share a file:
 //! [`enc`] (`wenc`, `wgelu`; [`q8`] holds `wenc`'s INT8 passes), [`attn`] (`wattn`), [`dec`] (`wdec`), [`search`] (`wsearch`,
-//! `walign`) and [`mel`] (`wmel`). Launchers are the only `unsafe` of the crate (plan section
-//! 5.0, rule 7): each launch states the kernel's parameter list it follows in a `// SAFETY:`
+//! `walign`) and [`mel`] (`wmel`). Launchers are the only `unsafe` of the crate: each launch states the kernel's parameter list it follows in a `// SAFETY:`
 //! note, and checks every buffer against the shape first, because kernels index unchecked.
 //! cuda-oxide passes every `&[T]` and `DisjointSlice<T>` parameter as a device pointer followed
 //! by its `u64` element count, so a launcher pushes both.
@@ -161,7 +160,7 @@ fn embedded_variants(area: WhisperKernels) -> AreaPtx {
         WhisperKernels::Gelu => embedded::wgelu(),
         // The sm75 variant of `wattn` exists only because cudakit-build requires every area to
         // ship the baseline; its kernels trap. Dropping it makes an sm_75 device fail to load
-        // the area with a typed error, which selects the unfused path (LN-K), as scriptrs
+        // the area with a typed error, which selects the unfused path, as scriptrs
         // declares its attention area.
         WhisperKernels::Attn => {
             AreaPtx::EMPTY.with(PtxTier::Sm80, embedded::wattn().embedded(PtxTier::Sm80))
@@ -179,7 +178,7 @@ pub type WhisperRuntime = cudakit::Runtime<WhisperKernels>;
 /// An area enum that carries the Whisper areas, so a launcher of a shared area (`wenc`, `wgelu`,
 /// `wattn`) loads through any runtime whose areas embed them: [`WhisperRuntime`] itself, or
 /// another kernel project's runtime that reuses the Whisper kernels instead of building a second
-/// copy (`ot-nn`, decision FD-1 of the Rust pipeline design notes).
+/// copy (`ot-nn`).
 ///
 /// The implementation must return an area whose `variants()` are the Whisper area's own, so the
 /// module a launcher loads holds the entry points it looks up (cudakit's guide, section 3:

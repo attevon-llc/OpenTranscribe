@@ -1,4 +1,4 @@
-//! FU-25 match-quality measurement: does a speaker heard only at the end of a short clip get a
+//! Short-clip match-quality measurement: does a speaker heard only at the end of a short clip get a
 //! voiceprint that matches the same speaker's voiceprint from the whole meeting?
 //!
 //! For each recording of a manifest (licence-cleared AMI test split), every reference speaker

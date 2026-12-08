@@ -7,7 +7,7 @@ A *cell* pairs embeddings (a ``chunk`` key set of the bank, from any producer) w
   PLDA and parameters (``config.yaml``: threshold 0.6, Fa 0.07, Fb 0.8). Its two AHC primitives can
   be swapped for the variants of plan rows W-4 and W-5 (:mod:`speaker_bank.centroid_ahc`); every
   other step is the fork's code.
-* ``rust``: the engine's speakrs clustering, run by the ``diar_bank cluster`` example (lane RC-3)
+* ``rust``: the engine's speakrs clustering, run by the ``diar_bank cluster`` example
   on the same stored file.
 
 Both return ``hard_clusters [chunks, 3]``; :func:`turns_from_clusters` turns them into speaker
@@ -196,7 +196,7 @@ def python_cell(art: Artifacts, spec: CellSpec, plda_dir: Path) -> CellOutput:
 def rust_cell(art: Artifacts, command: str, work_dir: Path) -> CellOutput:
     """Run ``<command> --artifacts <bank file> --out <file>`` and read ``hard_clusters`` back.
 
-    The command is the ``diar_bank cluster`` example of lane RC-3; the bank's own safetensors file
+    The command is the ``diar_bank cluster`` example; the bank's own safetensors file
     is its input, so Rust reads exactly the bytes Python reads.
     """
     out = work_dir / f'{art.path.stem}.rust.safetensors'

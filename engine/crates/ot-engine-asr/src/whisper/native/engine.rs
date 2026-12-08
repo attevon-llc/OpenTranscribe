@@ -1,4 +1,4 @@
-//! The bindings of `ot-whisper`'s engine-neutral traits to the engine (WN plan section 5.10):
+//! The bindings of `ot-whisper`'s engine-neutral traits to the engine:
 //!
 //! - [`EngineObserver`]: each encode, decode round and alignment as
 //!   `ot_engine_model_*{model="whisper-large-v3-turbo",op}`, each copy as

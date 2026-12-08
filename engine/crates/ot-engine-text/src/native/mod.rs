@@ -1,4 +1,4 @@
-//! The real backends of the `Text` service (lane RF-T2, full-pipeline plan sections 3.3 and 6).
+//! The real backends of the `Text` service.
 //!
 //! - [`encoder`]: every encoder (toxicity, reranker, embedder) loaded **once per card** through
 //!   the engine's model registry, with its weights leased from the VRAM governor before they

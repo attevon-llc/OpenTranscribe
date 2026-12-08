@@ -4,7 +4,7 @@ description = "Native encoder runtime for the text and audio models (BERT, RoBER
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# FD-6 (the Rust pipeline design notes section 10, approved 2026-12-05): Apache-2.0,
+# Apache-2.0,
 # like ot-whisper, so it can go upstream with the kernels. NOTICE credits the Apache-2.0 code
 # whose semantics are ported here.
 license = "Apache-2.0"
@@ -15,18 +15,18 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-# The device paths (RF-E2 BERT family, RF-E5 wav2vec2): the CUDA driver through cudakit (graphs,
+# The device paths (BERT family, wav2vec2): the CUDA driver through cudakit (graphs,
 # cuBLASLt plans; guide sections 2-6), loaded at run time, so the crate builds and its CPU tests
 # run without a toolkit or GPU. Docs: https://docs.rs/cudakit/0.3.0
 cudakit = { workspace = true, features = ["libraries"] }
 half.workspace = true
-# The shared encoder kernels, their launchers and host references (plan section 3.2): the host
+# The shared encoder kernels, their launchers and host references: the host
 # emulation of the device pass and the FP32 wav2vec2 reference run the references (im2col, group
 # norm, grouped convolution), the CUDA paths launch the kernels; one implementation of each.
 ot-nn.workspace = true
-# The CPU backend (RF-E6, FD-3): f32 products on one maintained GEMM and the budgeted thread pool.
+# The CPU backend: f32 products on one maintained GEMM and the budgeted thread pool.
 ot-cpu.workspace = true
-# Reused, not copied (plan section 3.3): the mapped safetensors reader (`st`), the manifest's
+# Reused, not copied: the mapped safetensors reader (`st`), the manifest's
 # provenance and tensor types, the operation references (`reference::ops`) and the parity
 # metrics. Its `kernels` features stay off.
 ot-whisper.workspace = true

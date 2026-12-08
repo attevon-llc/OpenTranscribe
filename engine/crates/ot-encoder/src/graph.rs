@@ -1,6 +1,5 @@
-//! Pass shapes and the graph cache keyed by them (plan section 7.3, RF-E2: "graphs per (batch
-//! class, length bucket 64/128/256/512)", and 1024 for GLiNER's rows past 512 tokens, lane
-//! RF-E4).
+//! Pass shapes and the graph cache keyed by them ("graphs per (batch
+//! class, length bucket 64/128/256/512)", and 1024 for GLiNER's rows past 512 tokens.
 //!
 //! A device pass runs `class` rows of `bucket` tokens. Rows are padded up to the bucket and the
 //! batch up to the class, so a model needs at most one CUDA graph per [`PassKey`], captured on

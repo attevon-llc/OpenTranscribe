@@ -1,5 +1,4 @@
-//! A segment cut into chunks no longer than the aligner's limit
-//! (`docs/design/v080_alignment_flag_plan.md` section 2.3).
+//! A segment cut into chunks no longer than the aligner's limit.
 //!
 //! WhisperX aligns one whole segment per pass. A segment longer than the limit is cut between
 //! words, at the midpoint of the Whisper (DTW) gap where the next word would carry the chunk past

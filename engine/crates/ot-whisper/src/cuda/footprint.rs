@@ -1,6 +1,6 @@
 //! Device bytes a CUDA lane allocates, by part, computed from the shapes its constructors
-//! allocate (no device needed): what the lane leases from the VRAM governor before it allocates
-//! (WN plan section 5.10; [MP §3.3]).
+//! allocate (no device needed): what the lane leases from the VRAM governor before it allocates.
+//!
 //!
 //! | Part | Allocated by |
 //! |---|---|
@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn turbo_at_eight_groups_of_five_matches_the_plan_s_cost_model() -> Result<(), DeviceError> {
-        // Plan section 2.5: at G = 8, W = 5 the K/V slots and KV rows take about 0.25 + 0.37 GB
+        // At G = 8, W = 5 the K/V slots and KV rows take about 0.25 + 0.37 GB
         // and the capture about 8 MB per replay row (36 rows: each group's first). The encoder's scratch reuses four buffers
         // (`encoder::tests`: about a quarter gigabyte for eight windows), below the plan's
         // 0.46 GB estimate of separate buffers.

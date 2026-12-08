@@ -6,7 +6,7 @@
 //! criterion `distance`: "Forms flat clusters so that the original observations in each flat
 //! cluster have no greater a cophenetic distance than t"). speakrs instead tests the node's own
 //! height; for a monotone dendrogram (complete linkage) the two agree, for centroid linkage
-//! they do not (plan section A.3.3), and this is the rule the oracle applies.
+//! they do not, and this is the rule the oracle applies.
 
 use kodama::Dendrogram;
 
@@ -89,7 +89,7 @@ mod tests {
 
     /// Three points A, B, C where C lies 0.8746 from the A-B centroid and A-B are 1.0 apart:
     /// centroid linkage merges A-B at 1.0, then C at 0.8746, an inversion. scipy 1.18.1 gives
-    /// `fcluster(Z, 0.9, "distance") == [1, 2, 3]` (plan section A.3.3).
+    /// `fcluster(Z, 0.9, "distance") == [1, 2, 3]`.
     fn inversion() -> Dendrogram<f32> {
         dendrogram(3, &[(0, 1, 1.0, 2), (2, 3, 0.8746, 3)])
     }

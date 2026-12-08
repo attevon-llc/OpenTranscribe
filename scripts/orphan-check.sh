@@ -3,8 +3,8 @@
 # repo. REPORTS ONLY: it never signals anything; it prints a SIGTERM command for a human to run.
 #
 # Incident, 2026-12-05: two spike-harness children spun at 96% CPU for 16.5 hours after their
-# worktree was deleted, and nothing noticed. Every lane and every coordinator wave runs this at
-# start and end and reports what it finds (docs/agent-workflow/where-files-live.md).
+# worktree was deleted, and nothing noticed. Run it at the start and end of a
+# work session or test run and report what it finds (docs/agent-workflow/where-files-live.md).
 #
 # Lists this user's processes that belong to the repo (cwd, exe or command line under the main
 # checkout) and trip any one rule:

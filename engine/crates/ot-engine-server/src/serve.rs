@@ -1,4 +1,4 @@
-//! `ot-engine serve`: bind, register, serve, drain [MP §3.8].
+//! `ot-engine serve`: bind, register, serve, drain.
 //!
 //! 1. Bind both listeners, build the core (metrics, readiness, admission) and the one CPU
 //!    compute pool every CPU model shares, run the registrations of `routes.rs`, start the job

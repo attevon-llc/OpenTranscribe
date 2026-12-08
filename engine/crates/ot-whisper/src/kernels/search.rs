@@ -1,16 +1,16 @@
 //! Launchers of the `wsearch` and `walign` areas: logit rules, the greedy, sampled and beam
-//! choices, token probabilities and alignment post-processing (WN plan section 2.4, rows 19-25).
+//! choices, token probabilities and alignment post-processing (rows 19-25).
 //!
 //! - [`step`]: [`SearchKernels`], the search of one decode step over the lane's device state
-//!   (LN-C2 captures [`SearchKernels::step`] after the decoder step in each span's graph) and the
-//!   token probabilities of the alignment replay (LN-C4).
-//! - [`align`]: [`AlignKernels`], the alignment matrix of each replayed window (LN-C4).
+//!   (the lane captures [`SearchKernels::step`] after the decoder step in each span's graph) and the
+//!   token probabilities of the alignment replay.
+//! - [`align`]: [`AlignKernels`], the alignment matrix of each replayed window.
 //!
-//! Host references: [`crate::reference::search`] (LN-C3) for every `wsearch` kernel, whose
+//! Host references: [`crate::reference::search`] for every `wsearch` kernel, whose
 //! decisions the kernels share as plain functions (`tests/wsearch_logic.rs`), and
 //! [`crate::reference::align`] for `walign` and `wsearch_token_prob`.
 //!
-//! The lane buffers are LN-C1's table (plan section 5.0) as LN-C2 extends it: the kernels read the
+//! The lane buffers are the lane's table as the search extends it: the kernels read the
 //! `flag`, `ctl` and `gstate` words of [`crate::lane::state`] (`tests/wsearch_contract.rs` keeps
 //! the kernel source equal to it), and a lane checks its buffers against [`SearchGeometry`] once,
 //! so a captured step cannot index outside them.
@@ -56,7 +56,7 @@ pub struct SearchGeometry {
     pub ctl_words: usize,
     /// Words per `gstate` record.
     pub gstate_words: usize,
-    /// Finished-hypothesis slots per group, `C + W - 1` (LN-C2's `finished_slots`).
+    /// Finished-hypothesis slots per group, `C + W - 1` (the lane's `finished_slots`).
     pub finished_slots: usize,
 }
 
@@ -104,7 +104,7 @@ pub struct SearchLane<'a> {
     pub rules: SearchRules<'a>,
 }
 
-/// The lane-wide rules: what every group of a lane shares (LN-C2's `LaneRules`).
+/// The lane-wide rules: what every group of a lane shares (the lane's `LaneRules`).
 #[derive(Debug, Clone, Copy)]
 pub struct SearchRules<'a> {
     /// Ids banned at every step.
@@ -123,7 +123,7 @@ pub struct SearchRules<'a> {
     pub f16_scores: bool,
 }
 
-/// The lane state buffers the search kernels read and write (plan section 5.0), and the beam
+/// The lane state buffers the search kernels read and write, and the beam
 /// step's candidate workspace.
 #[derive(Debug)]
 pub struct SearchBuffers<'a> {

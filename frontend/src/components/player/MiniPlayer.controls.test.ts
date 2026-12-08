@@ -1,5 +1,5 @@
 /**
- * The mini player's controls (issue #1327, plan Lane D), against the REAL Video.js 10 elements.
+ * The mini player's controls (issue #1327), against the REAL Video.js 10 elements.
  *
  * jsdom upgrades the custom elements and runs their store, so labels, translations, the status
  * live region and the keyboard wiring are checked here without a browser. What jsdom cannot

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! DeBERTa-v2's disentangled attention terms, the mask and the row softmax (plan section 3.2,
-//! area `nattn`, row marked K1): the body of [`super::nattn_deberta_rel`].
+//! DeBERTa-v2's disentangled attention terms, the mask and the row softmax (kernel
+//! area `nattn`): the body of [`super::nattn_deberta_rel`].
 //!
 //! The unfused path (transformers 5.10.4 `modeling_deberta_v2.py`, `DisentangledSelfAttention`
 //! with `pos_att_type = [p2c, c2p]` and shared keys) runs per item and head:
@@ -19,7 +19,7 @@
 //!    that is the same `c` (the host reference keeps the literal form and tests the identity);
 //! 3. the `P · V` GEMM into the context.
 //!
-//! The softmax lives here, not in `wenc_softmax_rows`, until LN-K merges (plan section 7.1); it
+//! The softmax lives here, not in `wenc_softmax_rows`, until the two are merged; it
 //! also saves writing and re-reading the score row. One block per `(query, head, item)`; the
 //! row's logits stay in shared memory between the passes. Rows of the content scores and the
 //! probabilities are `ld >= seq` elements apart (the launcher rounds `seq` up to 8, so every

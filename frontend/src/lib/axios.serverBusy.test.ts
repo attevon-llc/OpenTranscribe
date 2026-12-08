@@ -1,5 +1,5 @@
 /**
- * 503 + `Retry-After` handling in `$lib/axios` (scale foundations lane A2).
+ * 503 + `Retry-After` handling in `$lib/axios` (scale foundations).
  *
  * Contract: an overloaded server answers 503 with `Retry-After`. Idempotent requests
  * (GET/HEAD/OPTIONS) are retried ONCE after the advertised wait plus jitter, capped;

@@ -3,7 +3,7 @@
 //!
 //! CTranslate2 takes the first maximum (`std::max_element`) for a greedy choice and, for beam
 //! search, the top `2W` candidates with ties to the lower flat index (`src/decoding.cc:539-580`;
-//! LN-C3's `reference::search::beam` pins the tie rule). A short sorted list per thread and a
+//! the host `reference::search::beam` pins the tie rule). A short sorted list per thread and a
 //! block-wide merge of the list heads give the same top `k` as a stable sort of the whole row.
 
 /// The longest list kept: `2W` for the widest beam the device supports (`W = 8`).

@@ -1,4 +1,4 @@
-//! Cross-file speaker clustering on the CPU (`ot-cluster`, v0.8.0 lane RC-2).
+//! Cross-file speaker clustering on the CPU (`ot-cluster`).
 //!
 //! Plan: the speaker clustering design notes section A.3.2. This crate returns
 //! the flat clusters that v0.7.0's `compute_similarity_groups` returns (unit-normalise, full

@@ -1,4 +1,4 @@
-"""Admin control of the versioned chunk-index rebuild (#1232 Lane A): status, start, cancel,
+"""Admin control of the versioned chunk-index rebuild (#1232): status, start, cancel,
 roll back, finish.
 
 Thin handlers over ``services/search/chunk_rebuild*.py``; the long work (copying the corpus,

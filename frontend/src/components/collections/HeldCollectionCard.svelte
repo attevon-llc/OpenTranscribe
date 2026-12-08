@@ -1,5 +1,5 @@
 <!--
-  HeldCollectionCard.svelte - the computed "Legal hold" collection (legal-hold plan §5, Lane D).
+  HeldCollectionCard.svelte - the computed "Legal hold" collection (legal-hold design notes).
 
   Not a stored collection: the server computes which files are held. Choosing it shows the
   gallery filtered to held files (`held=true`). It has no share, edit or delete control, and

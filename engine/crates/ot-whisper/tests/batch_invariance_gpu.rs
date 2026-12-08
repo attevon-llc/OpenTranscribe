@@ -18,7 +18,7 @@
 //! - `int8` (feature `int8`, turbo's INT8 export, `OT_WHISPER_TURBO_I8_DIR`): each W8A8 product
 //!   of one window equals its host emulation (`ot_whisper::quant::linear_w8a8`) bit for bit and
 //!   the same window inside batches of 2, 5 and 8, and the INT8 encoder pass is batch-invariant
-//!   as the FP16 one (OD-1, quantization plan section 5.4).
+//!   as the FP16 one (OD-1).
 //! - `lanes`: windows decoded alone and together, in reversed and rotated orders and in a lane
 //!   that refills, in the decode lane (beam 5 and greedy, with word alignment) and in the
 //!   language-detection lane: tokens, scores and alignment matrices.

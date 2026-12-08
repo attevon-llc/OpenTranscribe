@@ -44,7 +44,7 @@ Rust side: `ot-whisper::parity` (FP16 ulp, relative L2, max-abs, token edit rate
 
 Every threshold has one home, `docs/benchmark-corpus/parity_thresholds.json`. Native Whisper rows are
 keyed `wn.<group>.<metric>` with family `whisper`; the leg gates one group at a time with
-`--key-prefix`. Without a prefix `--family whisper` still means the Wave 0 baseline rows
+`--key-prefix`. Without a prefix `--family whisper` still means the v0.7.0 baseline rows
 (`whisper.*`).
 
 | Group | Plan row | Produced by |
@@ -61,7 +61,7 @@ keyed `wn.<group>.<metric>` with family `whisper`; the leg gates one group at a 
 Rows of plan 3.2 that are recorded and not gated here: the stage-parity relative L2 against the
 `.cu` oracle (K-n.json), the RTF and throughput curves with their knees (`sweep.json`), the
 fallback throughput cost (DN-4 reads it) and the `G2` rows through the engine (`whisper.*` rows of
-the Wave 0 baseline family). A missing metric, a missing baseline or a `null` value is an input
+the v0.7.0 baseline family). A missing metric, a missing baseline or a `null` value is an input
 error (exit 2) in the gate, never a pass.
 
 ## Oracle outputs

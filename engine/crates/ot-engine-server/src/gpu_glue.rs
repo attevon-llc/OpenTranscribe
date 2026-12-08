@@ -1,4 +1,4 @@
-//! The GPU host layer's seams (L1-G2a's `GpuMetricsSink`, `TransferSink`, `Governor`) bound to
+//! The GPU host layer's seams (`GpuMetricsSink`, `TransferSink`, `Governor`) bound to
 //! the core's metrics, transfer meter and admission. `ot-engine-gpu` codes against its own
 //! traits so it does not need the core's types; the binary joins them here.
 
@@ -307,7 +307,7 @@ mod tests {
         ));
     }
 
-    /// Wave 8: the budget never followed the card because nothing sampled NVML in the server.
+    /// The budget never followed the card because nothing sampled NVML in the server.
     /// The sampler the server starts moves the budget with what other processes hold, and back.
     #[test]
     fn the_sampler_moves_the_budget_with_other_processes_and_back() {

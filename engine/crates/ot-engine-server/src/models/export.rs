@@ -1,4 +1,4 @@
-//! `ot-engine models export-whisper` (LN-D, WN plan DN-7): a pulled Whisper set converted into
+//! `ot-engine models export-whisper` (WN plan DN-7): a pulled Whisper set converted into
 //! the native runtime's layout at provisioning.
 //!
 //! 1. Every source file is re-hashed against the manifest ([`provision::verify`]), so an export

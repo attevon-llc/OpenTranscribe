@@ -1,6 +1,5 @@
 //! wav2vec2 sequence classification and CTC on the device: the `nn` kernels, the reused Whisper
-//! areas and cuBLASLt products (plan section 3.1 row 6, lane RF-E5; the CTC head is lane RF-AL,
-//! `docs/design/v080_alignment_flag_plan.md` section 5).
+//! areas and cuBLASLt products (the CTC head is in the word aligner).
 //!
 //! One clip at a time, in the order of the host reference ([`crate::reference::wav2vec2`]) with
 //! FP16 storage between operations and FP32 accumulation inside every product and norm:

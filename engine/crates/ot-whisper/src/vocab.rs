@@ -1,6 +1,6 @@
 //! The special token ids the search rules need.
 //!
-//! The ids come from the model manifest (LN-C1). The derived ids follow CTranslate2, which is
+//! The ids come from the model manifest. The derived ids follow CTranslate2, which is
 //! what the baseline runs: the first timestamp token is `<|notimestamps|>` + 1 and the last is
 //! the last id of the vocabulary (`src/models/whisper.cc:333-334` at v4.8.4).
 

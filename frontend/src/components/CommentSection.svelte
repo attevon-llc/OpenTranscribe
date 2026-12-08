@@ -40,7 +40,7 @@
 
   // Confirmation modal state
   // A held file keeps taking NEW comments (recorded as hold annotations); existing ones are
-  // frozen (legal-hold plan, Lane D).
+  // frozen (legal-hold design notes).
   const frozen = fileFrozen();
 
   const confirmDialog = createConfirmDialog();

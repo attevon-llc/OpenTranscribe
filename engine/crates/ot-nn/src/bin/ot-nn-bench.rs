@@ -1,9 +1,9 @@
-//! `ot-nn-bench`: the measurement binary of `ot-nn` (full-pipeline plan section 3.2: the caller
-//! of every `nn` kernel until the model lanes land).
+//! `ot-nn-bench`: the measurement binary of `ot-nn` (the caller
+//! of every `nn` kernel outside the model crates).
 //!
-//! `kernels` runs the kernel leg (E-1) on one GPU and writes a JSON report; the coordinator runs
-//! it, lanes never do. It refuses to start unless `CUDA_VISIBLE_DEVICES` names allowed cards only
-//! (never GPU 0; plan section 1, rule 4) and uses ordinal 0 of the visible set:
+//! `kernels` runs the kernel leg (E-1) on one GPU and writes a JSON report; it belongs to the GPU
+//! test run. It refuses to start unless `CUDA_VISIBLE_DEVICES` names allowed cards only
+//! (the forbidden card never) and uses ordinal 0 of the visible set:
 //!
 //!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
 //!     cargo run -p ot-nn --features kernels --bin ot-nn-bench -- kernels --all --report kernels.json

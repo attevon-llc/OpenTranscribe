@@ -1,27 +1,27 @@
 //! The native Whisper runtime (`ot-whisper`, track WN of v0.8.0).
 //!
 //! Plan: the native Whisper design notes. This crate takes **token ids**, never
-//! text: the prompt builder, tokenizer and window planner belong to `ot-engine-asr` (WN-10).
+//! text: the prompt builder, tokenizer and window planner belong to `ot-engine-asr`.
 //!
 //! What lives here so far:
 //!
-//! - [`parity`] (lane LN-A, plan section 5.1): the comparison helpers every kernel, stage and
+//! - [`parity`]: the comparison helpers every kernel, stage and
 //!   pipeline test is judged with: FP16 ulp, relative L2, max-abs, token edit rate, the tolerance
 //!   classes of `tests/kernel_tolerances.toml`, and writers for the Python scorers' documents.
 //!
-//! From lane LN-C3 (plan section 5.8):
+//! Decode search:
 //!
 //! - [`search`]: the host side of decoding. Validated decode options, hypothesis selection,
 //!   the quality rules (compression ratio, log probability, no-speech), temperature fallback,
 //!   segment splitting by timestamp tokens and the hallucination-silence rule.
 //! - [`reference::search`]: the host reference of the logit rules, the beam step, the greedy
 //!   choice and the sampler, given logits. It is the specification the device search kernels
-//!   (LN-B4) are checked against, and it was checked against CTranslate2 4.8.4 itself.
+//!   are checked against, and it was checked against CTranslate2 4.8.4 itself.
 //!
-//! From lane LN-C1 (plan section 5.6):
+//! Export, weights and the host reference:
 //!
 //! - [`export`]: a Hugging Face snapshot to the runtime's layout ([`layout`]) and manifest
-//!   ([`manifest`]), the one exporter (`ot-whisper-bench export-whisper`, and LN-D at
+//!   ([`manifest`]), the one exporter (`ot-whisper-bench export-whisper`, and the engine at
 //!   provisioning).
 //! - [`weights`]: the loader; it verifies every tensor against the manifest and uploads a model
 //!   once per process.
@@ -32,9 +32,9 @@
 //!   host reference now and by the device model when the kernels land), [`encoder`] (batch
 //!   classes and GEMM shapes), [`xkv`] (cross K/V slots) and [`lane`] (the lane's device state).
 //!
-//! From the kernel lanes (LN-B1..B4, plan sections 5.2-5.5):
+//! Kernels:
 //!
-//! - [`mel`] (LN-B3): Whisper's log-mel front end in both padding modes (plan F13), its
+//! - [`mel`]: Whisper's log-mel front end in both padding modes, its
 //!   filterbank and DFT basis; [`reference::mel`] is its f64 reference, checked against
 //!   faster-whisper and `transformers` on the CPU.
 //! - [`kernels`]: the kernel areas of `engine/kernels/ot-whisper-kernels`, their cudakit
@@ -42,7 +42,7 @@
 //! - [`mod@reference`]: the host reference of every kernel, which its kernel-leg parity test is
 //!   judged against.
 //!
-//! From lane LN-C2 (plan section 5.7):
+//! Decode lane and pipeline:
 //!
 //! - [`lane`]: the decode lane, `G` groups × `W` rows with refill between checks. A finished
 //!   window's group takes the next window while the others keep decoding; beams share prefixes
@@ -52,17 +52,17 @@
 //! - [`pipeline`]: the standalone window pipeline (`Transcriber`): windows of many jobs from a
 //!   bounded source, admitted in preferred batch sizes, results back in window order per job.
 //!
-//! From lane LN-C4 (plan section 5.9):
+//! Alignment:
 //!
 //! - [`align`]: word-timing alignment, the teacher-forced replay's matrix and its host DTW, in
 //!   CTranslate2's `align` result shape.
 //!
-//! From the AlignAtt follow-up (`docs/design/v080_followups_plan.md`, FU-22):
+//! Streaming policy:
 //!
 //! - [`alignatt`]: the AlignAtt streaming policy over a decode's captured cross-attention
 //!   ([`lane::LaneWindow::capture`]): which of a live update's tokens to commit.
 //!
-//! From lane CPU-W (the CPU Whisper design notes):
+//! CPU backend:
 //!
 //! - [`cpu`]: the native CPU backend, the reference graph on `ot-cpu`'s products and pool,
 //!   for CPU-only hosts and the lite image.

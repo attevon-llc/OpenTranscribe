@@ -1,9 +1,10 @@
-//! The live ASR seam (§3.7) and the `auto` engine resolution.
+//! The live ASR seam and the `auto` engine resolution.
 //!
 //! One [`LiveAsr`] per engine kind, shared by all its sessions; it owns an OS thread (GPU work
 //! never runs on a tokio worker) and each [`AsrSession`] hands it ticks over a bounded channel.
-//! `on_audio` and `on_stop` are called from the session task and must not block. L4-B1
-//! ([`streaming`], FU-09) and L4-B2 (`redecode.rs`, `parakeet.rs`, `whisper.rs`) implement it; their model launches enter the
+//! `on_audio` and `on_stop` are called from the session task and must not block. The streaming
+//! engine ([`streaming`]) and the re-decode engines (`redecode.rs`, `parakeet.rs`, `whisper.rs`)
+//! implement it; their model launches enter the
 //! model runners as class `Live`, above every batch class.
 
 pub mod agreement;
@@ -172,7 +173,7 @@ pub enum ResolveError {
     NoSlot,
 }
 
-/// The `auto` table (Wave 4 plan section 8.3): the engine for a session language, given which
+/// The `auto` table: the engine for a session language, given which
 /// engines are usable for it. `serves(kind)` is true when the engine is installed, accepted and
 /// covers the language.
 ///

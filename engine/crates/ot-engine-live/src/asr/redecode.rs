@@ -30,7 +30,7 @@ use crate::ring::PcmRing;
 use crate::sink::EventSink;
 use crate::slots::SlotLease;
 
-/// The voice activity of one session (the endpointer, L4-V): which speech started or ended in
+/// The voice activity of one session (the endpointer): which speech started or ended in
 /// the audio that arrived since the last poll.
 pub trait SpeechSource: Send {
     /// Looks at the ring up to `now`.

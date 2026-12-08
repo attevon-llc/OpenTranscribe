@@ -1,5 +1,5 @@
 //! A whole window decoded on the host from any [`LogitSource`]: the semantic reference the
-//! device lane (LN-C2) and the search kernels (LN-B4) are compared with.
+//! device lane and the search kernels are compared with.
 //!
 //! The prompt is read as CTranslate2's `WhisperReplica::generate` reads it
 //! (`src/models/whisper.cc:146-190, 233-371`): the tokens up to `<|startoftranscript|>` and its

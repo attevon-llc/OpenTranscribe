@@ -1,4 +1,4 @@
-//! Speech recognition in the engine server (LN-D): the native Whisper model of the
+//! Speech recognition in the engine server: the native Whisper model of the
 //! configuration, one copy on the card (placed by the card's model registry) shared by every job,
 //! the Silero VAD its windows are planned from, and the [`Recogniser`] the job pipeline runs.
 //!
@@ -40,7 +40,7 @@ use crate::settings::need;
 /// `native.model`.
 pub const SLOT: &str = "whisper-large-v3-turbo";
 /// `Provenance.asr_provider`: `ot-engine/<runtime>`, the runtime as the model catalog names it
-/// (`native`; wave-2 plan, "Provenance"), which the app and the benchmark check.
+/// (`native`), which the app and the benchmark check.
 pub const PROVIDER: &str = "ot-engine/native";
 
 /// A loaded recogniser and what the job pipeline needs with it.

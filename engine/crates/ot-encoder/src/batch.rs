@@ -1,7 +1,7 @@
 //! The input of every backend: right-padded token ids with a valid length per row.
 //!
-//! Lengths, not a mask, because the device kernels take a length per row (`nattn_flash_lens_*`,
-//! plan section 3.2) and every tokenizer the app uses pads on the right, where a length and
+//! Lengths, not a mask, because the device kernels take a length per row (`nattn_flash_lens_*`)
+//! and every tokenizer the app uses pads on the right, where a length and
 //! `transformers`' attention mask say the same thing. Ids past a row's length are padding: the
 //! reference reads them only where `transformers` does (RoBERTa's position ids), and no valid
 //! position attends to them.

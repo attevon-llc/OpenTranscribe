@@ -1,10 +1,10 @@
-//! Launchers of the `wdec` area: the decoder step kernels (WN plan section 2.4, rows 11-18).
+//! Launchers of the `wdec` area: the decoder step kernels (rows 11-18).
 //! Host references: [`crate::reference::dec`]; the whole step they make:
 //! [`crate::reference::dec_step`].
 //!
-//! The kernels work on the lane device state of plan section 5.0 ([`crate::lane::state`]): the
+//! The kernels work on the lane device state ([`crate::lane::state`]): the
 //! caller passes views of the lane's buffers, and every value that changes between steps is read
-//! from them, so a captured step graph replays unchanged (WN-3). The step order is in the kernel
+//! from them, so a captured step graph replays unchanged. The step order is in the kernel
 //! source's docs (`engine/kernels/ot-whisper-kernels/src/wdec.rs`): [`DecoderStep::embed`], then
 //! per layer [`DecoderStep::kv_write`], [`DecoderStep::self_attn`], [`DecoderStep::cross_attn`]
 //! around the GEMMs and layer norms, and after the search kernels [`DecoderStep::advance`]. The
@@ -100,7 +100,7 @@ pub struct Cache<'a> {
     pub kc: &'a CudaView<'a, u16>,
     /// Values.
     pub vc: &'a CudaView<'a, u16>,
-    /// The history table `hist` `[lane_rows][positions]` (WN-6).
+    /// The history table `hist` `[lane_rows][positions]`.
     pub hist: &'a CudaView<'a, i32>,
 }
 

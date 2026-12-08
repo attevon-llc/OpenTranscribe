@@ -1,4 +1,4 @@
-//! The segment plan and the VOD media playlist (plan section 3.5).
+//! The segment plan and the VOD media playlist.
 //!
 //! Every segment is listed up front, as Jellyfin's `GetSegmentLengthsInternal` does: `count =
 //! ceil(duration / seg)`, all of length `seg` but the last, which is `duration - (count-1)·seg`.

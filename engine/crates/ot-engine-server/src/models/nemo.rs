@@ -11,7 +11,7 @@
 //! archive
 //! (`dev-tools/nemo/export_native.py`, scriptrs 0.5.1: `export_streaming`, `float_tensors`,
 //! `streaming_config`, `write_vocab`). This module is the same conversion, run on the operator's
-//! machine by `ot-engine models convert` (FD-4: download the original, convert locally):
+//! machine by `ot-engine models convert` (download the original, convert locally):
 //!
 //! - **weights** ([`STREAMING_WEIGHTS`]): every tensor under the prefixes the native runtime reads
 //!   (`encoder.`, `decoder.`, `joint.`, `preprocessor.featurizer.`, `prompt_kernel.`) except

@@ -64,8 +64,8 @@ pub struct OnlineSettings {
 }
 
 impl OnlineSettings {
-    /// diart's 0.5 s step on a 0.5 s tick, a 1 s latency (prior-art plan C-3), diart's AMI
-    /// thresholds (`tau_active` 0.507, `rho_update` 0.006, `delta_new` 1.057, plan C-6), no cap
+    /// diart's 0.5 s step on a 0.5 s tick, a 1 s latency, diart's AMI
+    /// thresholds (`tau_active` 0.507, `rho_update` 0.006, `delta_new` 1.057), no cap
     /// on speakers, up to four windows of catch-up per tick, and no consolidation.
     #[must_use]
     pub fn new() -> Self {

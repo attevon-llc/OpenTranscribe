@@ -1,5 +1,5 @@
-//! `ModelRunner`: one OS thread per model that turns its batcher's batches into executor calls
-//! (wave-2 plan section 5.3).
+//! `ModelRunner`: one OS thread per model that turns its batcher's batches into executor calls.
+//!
 //!
 //! - **One thread per model.** Model execution blocks (CTranslate2 and the CUDA driver are
 //!   synchronous), so it never runs on a tokio worker; one thread per model also gives one
@@ -68,7 +68,7 @@ impl Gate {
         self.live_open.load(Ordering::Acquire)
     }
 
-    /// Open or close the live gate (L4-A).
+    /// Open or close the live gate.
     pub fn set_live_open(&self, open: bool) {
         self.live_open.store(open, Ordering::Release);
     }

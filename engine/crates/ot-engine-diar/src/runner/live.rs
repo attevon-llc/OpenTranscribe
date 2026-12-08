@@ -1,4 +1,4 @@
-//! The runner's live units (L4-C): one tick of live diarization, the segmentation of every
+//! The runner's live units: one tick of live diarization, the segmentation of every
 //! session's window or the masked embeddings of their local speakers, as one backend call. The
 //! caller has already batched every session into the unit, so it never waits for company.
 

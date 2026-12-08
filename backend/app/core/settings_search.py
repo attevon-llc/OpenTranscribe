@@ -58,7 +58,7 @@ class SearchSettings(BaseSettings):
     # docs-site/docs/operations/deployment-configuration.md's AWS profile section.
     OPENSEARCH_CHUNKS_INDEX_SHARDS: int = 1
     OPENSEARCH_CHUNKS_INDEX_REPLICAS: int = 0
-    # Versioned chunk indices (#1232 Lane A): after a rebuild swaps, the previous index stays
+    # Versioned chunk indices (#1232): after a rebuild swaps, the previous index stays
     # reachable for rewrites and a rollback for this many hours, then it is deleted (owner D7).
     SEARCH_INDEX_ROLLBACK_RETENTION_HOURS: int = Field(default=168, ge=1)
 

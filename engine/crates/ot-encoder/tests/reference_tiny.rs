@@ -1,11 +1,11 @@
 //! The FP32 host reference **and the native CPU backend** against `transformers` 5.10.4 and
 //! sentence-transformers 5.7.0 FP32 on seven seeded tiny models
 //! (`scripts/encoder_oracle/tiny_bert.py`), layer by layer. Each test runs both: the reference
-//! to the bounds below, the CPU backend (`f32` products, RF-E6) to [`CPU_REL_L2`].
+//! to the bounds below, the CPU backend (`f32` products) to [`CPU_REL_L2`].
 //!
 //! The models are exported in FP32 by the real exporter, so these tests check the layout (fused
 //! QKV, head renames) as well as the arithmetic. Every layer's output and the embedding must
-//! agree to a relative L2 of [`REL_L2`] (plan section 11.3), the embedding also row by row by
+//! agree to a relative L2 of [`REL_L2`], the embedding also row by row by
 //! cosine; logits and scores, a handful of values each, to [`LOGIT_ABS`], the brief's logit
 //! bound (a relative L2 over three logits is one relative error, and PyTorch's own FP32
 //! accumulation reaches 1.0e-6 of it on `bert-ce` while every layer stays under 5e-7).
@@ -32,7 +32,7 @@ use ot_whisper::st::MappedSafetensors;
 /// RoBERTa positions without the `pad + 1` offset 0.64 to 0.74 at the embeddings.
 const REL_L2: f64 = 1e-6;
 /// The CPU backend's per-stage bound: `f32` accumulation instead of `f64`, so two orders over
-/// the reference's, still far under the order-one errors a logic fault gives (RF-E6, plan
+/// the reference's, still far under the order-one errors a logic fault gives (plan
 /// section 3.4: the FP32 mode's old 1e-5 bar).
 const CPU_REL_L2: f64 = 1e-5;
 /// Logits and scores: absolute difference.

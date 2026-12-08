@@ -1,4 +1,4 @@
-//! The model descriptor reader (Wave 2 plan section 2.5) on the committed three-model fixture.
+//! The model descriptor reader on the committed three-model fixture.
 
 use std::path::Path;
 

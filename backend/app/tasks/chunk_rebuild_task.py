@@ -1,4 +1,4 @@
-"""Celery side of a chunk-index rebuild (#1232 Lane A): start, copy, swap, roll back, retire.
+"""Celery side of a chunk-index rebuild (#1232): start, copy, swap, roll back, retire.
 
 Decisions and cluster calls live in ``services/search/chunk_rebuild.py``; this module moves
 the corpus. Queues follow the plan (section 3.3): the copy batches run on ``embedding`` (they

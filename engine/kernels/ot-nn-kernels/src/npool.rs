@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Pooling of encoder outputs (plan section 3.2, area `npool`).
+//! Pooling of encoder outputs (area `npool`).
 //!
 //! - [`npool_mean`]: sentence-transformers 5.7.0 `models/Pooling.py` mean mode
 //!   (`sum(token · mask) / clamp(sum(mask), 1e-9)`) and wav2vec2's sequence-classification mean

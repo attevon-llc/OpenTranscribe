@@ -1,4 +1,4 @@
-//! A job's PCM on the device for native Whisper's front end (D16, WN plan section 5.10): each
+//! A job's PCM on the device for native Whisper's front end: each
 //! 30 s page of the job's spool crosses PCIe once, as s16, and every window cut from it is
 //! featurised on the device ([`ot_whisper::input::WindowSource::Pcm`]), so no feature is uploaded.
 //!

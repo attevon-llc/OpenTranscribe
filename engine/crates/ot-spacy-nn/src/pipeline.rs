@@ -2,7 +2,7 @@
 //! `tok2vec` → `tagger` → `parser` (+ `deprojectivize`) → `ner`. The attribute ruler and the
 //! lemmatizer, which sit between the parser and the NER, set POS, morphology and lemmas only and
 //! touch nothing the NER reads (it reads its own tok2vec, IS_SPACE and the parser's sentence
-//! starts), so they live in `ot-spacy` (RF-S3) and run on this crate's output.
+//! starts), so they live in `ot-spacy` and run on this crate's output.
 
 use std::path::Path;
 

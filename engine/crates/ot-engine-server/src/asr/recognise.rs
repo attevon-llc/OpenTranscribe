@@ -516,7 +516,7 @@ impl Recogniser {
 ///
 /// `AsrBackend::submit` sends results "in any order, tagged with their index", and Parakeet
 /// does (its waiter threads finish slices as the device does), so this is the job's reorder
-/// buffer (Wave 2 plan section 3.1, "Results reorder on the host"). It holds at most `n`
+/// buffer ("Results reorder on the host"). It holds at most `n`
 /// results, the capacity the channel already has. An index that is out of range or arrives
 /// twice breaks the backend's contract and fails the job.
 async fn in_window_order(

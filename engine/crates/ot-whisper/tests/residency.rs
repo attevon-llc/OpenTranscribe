@@ -1,5 +1,5 @@
-//! Whisper under the engine's one VRAM governor (WN plan section 5.10; [MP §3.3, §3.4]), on
-//! L2-C's governor, registry and fakes (`ot-engine-gpu`, `test-support`):
+//! Whisper under the engine's one VRAM governor, on
+//! the governor, registry and fakes (`ot-engine-gpu`, `test-support`):
 //!
 //! - a lane leases its parts before it allocates; a refused lease or an out-of-memory build
 //!   shrinks it to half the groups and retries once, and a failure leaves no lease;
@@ -10,7 +10,7 @@
 //!   model, never a pinned one).
 //!
 //! The adapters here (`GovernorLeases`, `WhisperLoader`) are what the engine's native backend
-//! puts over `ot-whisper`; their shape is the contract LN-D wires.
+//! puts over `ot-whisper`; their shape is the contract the engine wires.
 
 use std::any::Any;
 use std::sync::atomic::{AtomicUsize, Ordering};

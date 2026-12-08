@@ -302,7 +302,7 @@ mod tests {
         }])
     }
 
-    /// The wave-7 engine read `auto` as `cpu` on the 3080 Ti because serve passed no card.
+    /// An earlier engine build read `auto` as `cpu` on the 3080 Ti because serve passed no card.
     #[test]
     fn the_facts_are_the_card_cuda_opens_as_nvml_reports_it() {
         let nvml = FakeNvml::new(vec![

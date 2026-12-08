@@ -4,7 +4,7 @@
 //! [`SearchKernels::step`] queues, in order, `wsearch_rules`, `wsearch_argmax`,
 //! `wsearch_sample`, `wsearch_logsoftmax_topk` and `wsearch_beam_apply`. Each kernel serves the
 //! groups of its own `ctl` mode and returns at once for the rest, so one sequence (one captured
-//! graph) serves any mix of greedy, sampled and beam groups (WN-3); only the last kernel of a
+//! graph) serves any mix of greedy, sampled and beam groups; only the last kernel of a
 //! group's mode writes `pos`. Every argument but the buffers' addresses is fixed for the lane.
 
 use cudakit::cudarc::driver::{

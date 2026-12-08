@@ -19,7 +19,7 @@
   export let canGenerate: boolean = true;
   export let summaryEnabledSystem: boolean = true;
 
-  // A held file's summary is frozen (legal-hold plan, Lane D): generate, retry and regenerate
+  // A held file's summary is frozen (legal-hold design notes): generate, retry and regenerate
   // stay visible, disabled, with the reason printed in this row.
   const frozen = fileFrozen();
 

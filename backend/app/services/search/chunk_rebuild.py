@@ -1,4 +1,4 @@
-"""Rebuild the chunk plane into a new versioned index, swap atomically, roll back (#1232 Lane A).
+"""Rebuild the chunk plane into a new versioned index, swap atomically, roll back (#1232).
 
 The steps of the search and embeddings design notes. A model switch, a
 schema-version bump and a window change are all "rebuild to a spec, then swap"; nothing deletes

@@ -401,7 +401,7 @@ fn a_failed_load_leaves_no_lease_fails_its_window_and_the_next_load_works() -> R
 
 #[test]
 fn jobs_and_evictions_churning_from_two_threads_never_deadlock() -> Res {
-    // Plan section 6.6 names 200 rounds; one round decodes a whole 30 s window on the FP32 host
+    // 200 rounds is the full soak; one round decodes a whole 30 s window on the FP32 host
     // reference and reloads the model, so 200 took 8 minutes on a loaded host. 50 rounds still
     // evict and reload Whisper tens of times under the stand-in's pressure.
     const ROUNDS: usize = 50;

@@ -1,11 +1,11 @@
-//! The two model calls online (live) diarization makes on the loaded speakrs models every tick
-//! (Wave 4 plan section 9.3, prior-art plan section 2.5): the local segmentation of a batch of
-//! windows, and one masked embedding per local speaker of those windows. The clustering that
-//! follows is `ot-diart`'s, on the live side; this crate only runs the models.
+//! The two model calls online (live) diarization makes on the loaded speakrs models every tick:
+//! the local segmentation of a batch of windows, and one masked embedding per local speaker of
+//! those windows. The clustering that follows is `ot-diart`'s, on the live side; this crate only
+//! runs the models.
 //!
 //! Both are units on the model runner like `Embed`: one call per unit, one weight copy shared
 //! with batch diarization and the voiceprints, so live centroids and stored voiceprints share
-//! one embedding space (plan C-4, D-C1).
+//! one embedding space.
 
 use crate::error::DiarError;
 

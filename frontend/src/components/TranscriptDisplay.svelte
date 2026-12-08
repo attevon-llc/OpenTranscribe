@@ -54,7 +54,7 @@
   export let initialSearchQuery: string = '';
 
   const dispatch = createEventDispatcher();
-  // A held file's transcript is read-only (legal-hold plan, Lane D); the note above says why.
+  // A held file's transcript is read-only (legal-hold design notes); the note above says why.
   const frozen = fileFrozen();
 
   // Reactive transcript segments (passed to search + segment list children)

@@ -1,5 +1,5 @@
 //! Launchers of the `wenc` and `wgelu` areas: the encoder glue around the GEMMs and the exact
-//! GELU (WN plan section 2.4, rows 1-7 and 9). Host references: [`crate::reference::enc`].
+//! GELU (rows 1-7 and 9). Host references: [`crate::reference::enc`].
 
 use cudakit::cudarc::driver::{
     CudaFunction, CudaStream, CudaView, CudaViewMut, LaunchConfig, PushKernelArg,
@@ -64,7 +64,7 @@ pub struct Norm<'a> {
 /// One `wenc_xkv_pack` call: which decoder layer goes to which slots.
 #[derive(Debug, Clone, Copy)]
 pub struct XkvPack<'a> {
-    /// The slot of each window, on the device (the lane's `xslot`, WN-3).
+    /// The slot of each window, on the device (the lane's `xslot`).
     pub slots: &'a CudaView<'a, i32>,
     /// The slot buffer's geometry.
     pub layout: XkvLayout,

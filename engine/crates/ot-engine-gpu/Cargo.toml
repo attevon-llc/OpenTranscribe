@@ -36,7 +36,7 @@ tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 [lints]
 workspace = true
 
-# The engine's own kernels (plan section 9.4). `kernels-<tier>` embeds the artifacts each GPU
+# The engine's own kernels. `kernels-<tier>` embeds the artifacts each GPU
 # tier selects, as cudakit's guide lays out (`cuda-sm75` etc.); a higher tier needs the lower
 # tiers' crates because an area's best variant may be an older one. `kernels` is every tier.
 # Off by default: `cargo xtask kernels check` fails if a default build or the image turns them on

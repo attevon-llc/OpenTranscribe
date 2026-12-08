@@ -53,8 +53,8 @@ impl TopKShape {
 ///
 /// [`TopK::new`] allocates the chunk scratch and the `[q, k]` result pairs on the device, so a
 /// selection allocates nothing. The kernels run on the runtime's stream; the result comes back
-/// with one copy of `8 · q · k` bytes through a block of the engine's download pool (L1-G2a's
-/// [`PinnedPool`]), on the copy stream of the [`CudaDevice`], ordered after the kernels by an
+/// with one copy of `8 · q · k` bytes through a block of the engine's download pool
+/// ([`PinnedPool`]), on the copy stream of the [`CudaDevice`], ordered after the kernels by an
 /// event, and reported to the caller's [`TransferSink`] like every other engine copy. A score
 /// matrix written on another stream must be ordered before [`TopK::launch`] by the caller.
 pub struct TopK {

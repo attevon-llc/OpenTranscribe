@@ -1,6 +1,6 @@
 //! `JobRegistry`: submit, reattach, cancel, get, forget, and the bounded result cache.
 //!
-//! Wave-1 plan §5.4 and [MP §3.8]. One job per `job_id` (the Celery task id):
+//! One job per `job_id` (the Celery task id):
 //!
 //! - **Submit** with a new id admits the job, queues it in the [`ClassQueue`] and spawns its
 //!   driver. With an id that is queued or running it **attaches**: the caller gets `Accepted`
@@ -139,7 +139,7 @@ enum Phase<R> {
 }
 
 /// Something besides the result cache that holds data of a file and must drop it on
-/// `Forget` (L1-D's spool registers here).
+/// `Forget` (the PCM spool registers here).
 pub trait Forgettable: Send + Sync + 'static {
     /// Removes what is held for `file_ref`; returns how many files were removed.
     fn forget(&self, file_ref: uuid::Uuid) -> u32;

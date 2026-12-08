@@ -1,4 +1,4 @@
-//! The exporter on the synthetic Whisper of LN-A's fixtures (plan section 5.6, LN-C1 tests).
+//! The exporter on the synthetic Whisper of the test fixtures.
 //!
 //! The expected values are computed here from the checkpoint by an independent route (direct
 //! indexing of the Hugging Face tensors), not through `ot_whisper::layout`.

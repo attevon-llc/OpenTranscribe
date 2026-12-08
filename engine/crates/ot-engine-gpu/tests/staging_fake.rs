@@ -1,4 +1,4 @@
-//! Pinned staging on the fake device (plan section 10.5, part a).
+//! Pinned staging on the fake device (part a).
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;

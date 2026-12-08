@@ -385,7 +385,7 @@ axiosInstance.interceptors.response.use(
     await reportDemoReadOnlyRefusal(error);
     attachRetryAfter(error);
 
-    // Server busy (scale lane A2): a 503 with Retry-After never reaches the 401 refresh /
+    // Server busy (scale foundations): a 503 with Retry-After never reaches the 401 refresh /
     // sign-out paths below. The policy lives in $lib/utils/busyRetry, loaded on first use.
     if (error.response?.status === 503) {
       const { handleBusy } = await import('$lib/utils/busyRetry');

@@ -6,7 +6,7 @@
 //! norms on rows with a mean of 60 (8 and 7 ulp), decoder self attention at W = 5 and 8 (14 and
 //! 222), cross attention (50, 167, 49) and the 5,120-long GEMV (5). The emulations reproduce those
 //! figures; each worst element is a value that cancels to near zero, so its error is judged
-//! against the magnitude of the terms it sums (`reference::scale`, WN plan section 3.2). The
+//! against the magnitude of the terms it sums (`reference::scale`). The
 //! class also bounds the relative L2 error and the share of differing elements, from the K-1
 //! measurements, so small systematic defects fail: each planted one below must exceed a limit by
 //! at least [`MARGIN`].

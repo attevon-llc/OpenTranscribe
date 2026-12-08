@@ -1,4 +1,4 @@
-//! Kernel parity on the GPU (P1 of the kernel leg, WN plan section 3.4): every case of
+//! Kernel parity on the GPU: every case of
 //! `ot_whisper::kernels::leg` inside its tolerance from `tests/kernel_tolerances.toml`.
 //!
 //! Runs only with `OT_WHISPER_REQUIRE_GPU=1`, and then fails rather than skips without a GPU or

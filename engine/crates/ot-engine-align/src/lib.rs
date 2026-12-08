@@ -1,4 +1,4 @@
-//! Word timing by CTC forced alignment (lane RF-AL, `docs/design/v080_alignment_flag_plan.md`).
+//! Word timing by CTC forced alignment.
 //!
 //! Whisper's own word times (cross-attention DTW, `ot-whisper`'s `align`) are the engine's
 //! default. When a job asks for it and a model is served for the transcript's language, this
@@ -10,7 +10,7 @@
 //! Sources: WhisperX v3.8.6 `whisperx/alignment.py` (BSD-2-Clause), torchaudio 2.11.0
 //! `forced_align` / `merge_tokens` (BSD-2-Clause), transformers 5.10.4 `Wav2Vec2ForCTC`
 //! (Apache-2.0); `NOTICE` names them. No crate on crates.io does CTC forced alignment without
-//! bringing a second model runtime (survey in the plan, section 3).
+//! bringing a second model runtime.
 
 #![forbid(unsafe_code)]
 

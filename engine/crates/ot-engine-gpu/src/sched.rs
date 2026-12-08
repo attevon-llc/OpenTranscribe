@@ -1,4 +1,4 @@
-//! The live-open cap (L4-D1, wave-4 plan section 12.3 and live prior-art plan section 2.8).
+//! The live-open cap.
 //!
 //! Capacity is a hard slot count and a refusal, as in WhisperLive's `max_clients` and
 //! WhisperLiveKit's 403 when full: a new live session is either admitted or refused with a
@@ -14,7 +14,7 @@
 //! the batcher reads when it forms a batch (so a batch already dispatched is never touched).
 //! Priority follows from that order: live is admitted first, batch shrinks around it.
 //!
-//! **The live control loop (L4-D2, optional).** When the static cap alone does not hold live
+//! **The live control loop (optional).** When the static cap alone does not hold live
 //! latency under batch load, [`drive_control`] shrinks batches further: once a window it judges
 //! the p95 of each live latency it is fed ([`Aimd`]) and sets every gate's [`LiveShare`] of
 //! `live_open_max_batch`. The rule is TCP congestion avoidance's (RFC 5681 section 3.1):
@@ -201,9 +201,9 @@ pub struct Signal {
 
 /// The live control loop's settings (module docs).
 ///
-/// The defaults are the plan's: a 2 s window, recovery after one healthy window, and the
+/// The defaults are a 2 s window, recovery after one healthy window, and the
 /// streaming chunk target of p95 at most 150 ms. They hold until the live-under-batch-load
-/// rows (T14, T15) measure them.
+/// rows measure them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AimdConfig {
     /// How often the loop judges, and the span of samples one judgement reads.

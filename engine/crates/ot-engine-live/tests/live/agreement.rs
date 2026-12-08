@@ -1,4 +1,4 @@
-//! LocalAgreement-2 against the reference's own output (plan section 3, P1): every update of
+//! LocalAgreement-2 against the reference's own output: every update of
 //! every case in `fixtures/la2/la2.json` must reproduce what `whisper_online.py` did.
 
 use ot_engine_live::asr::agreement::{AgreementConfig, LocalAgreement};

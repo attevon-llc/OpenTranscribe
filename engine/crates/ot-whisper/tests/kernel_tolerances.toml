@@ -1,4 +1,4 @@
-# Kernel tolerances of ot-whisper (WN plan section 3.2, "Kernel tolerances").
+# Kernel tolerances of ot-whisper ("Kernel tolerances").
 #
 # `[classes.*]` are the provisional classes of the plan. Each kernel is listed under `[kernels.*]`
 # at the first kernel leg, with the class that fits and, only if the measured agreement of its host
@@ -16,8 +16,7 @@ max_ulp = 0
 max_ulp = 1
 max_differing_fraction = 0.0001
 
-# Accumulation order differs: layer norms, decoder attention, GEMV, log-softmax. Plan section
-# 3.2. Elements are judged per element against the sum of their terms' magnitudes
+# Accumulation order differs: layer norms, decoder attention, GEMV, log-softmax. Elements are judged per element against the sum of their terms' magnitudes
 # (`reference::scale`): `max_scaled_excess` is the error beyond one FP16 step over that scale,
 # the `γ` of the comparison. The plain `max_ulp = 2` of the first leg counted values that cancel
 # to near zero in their own fine steps and read up to 222 ulp of errors far below one step at
@@ -38,7 +37,7 @@ max_rel_l2 = 0.002
 [classes.front_end]
 max_abs = 0.001
 
-# Search semantics against the recorded CTranslate2 4.8.4 runs (plan section 3.2): `differing` counts
+# Search semantics against the recorded CTranslate2 4.8.4 runs: `differing` counts
 # windows whose token sequences differ; `max_abs` is over the scores of the windows that agree.
 # Greedy must agree on every window.
 [classes.search_greedy]
@@ -54,7 +53,7 @@ max_abs = 1e-4
 [classes.probability]
 max_abs = 1e-4
 
-# Kernels, with the class that fits (plan section 3.2). The first kernel leg records the measured
+# Kernels, with the class that fits. The first kernel leg records the measured
 # agreement; a limit tighter than the class may follow from it, a looser one needs a reason.
 
 # Judged against PyTorch's CUDA table of all 65,536 FP16 inputs (oracle_gelu_table.py); the
@@ -194,7 +193,7 @@ max_scaled_excess = 7.5e-9
 max_rel_l2 = 3e-5
 max_differing_fraction = 3.4e-3
 
-# The search kernels (LN-B4), judged by replaying ct2_search.json on the device
+# The search kernels, judged by replaying ct2_search.json on the device
 # (kernels::leg::search). The rules are judged through every replayed window and directly on the
 # no-speech probability; the top-k through the beam windows.
 [kernels.wsearch_rules]

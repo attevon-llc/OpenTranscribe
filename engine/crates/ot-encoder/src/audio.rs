@@ -50,8 +50,8 @@ pub struct AudioDims {
 }
 
 /// The longest clip an exported audio model takes, in seconds: the Python service's centre crop
-/// (`speaker_attribute_service.DEFAULT_MAX_CLIP_SECONDS`, issue #1066), kept by owner decision O-6
-/// (plan section 10.1). The crop itself is the caller's window policy (RF-G); the runtime refuses
+/// (`speaker_attribute_service.DEFAULT_MAX_CLIP_SECONDS`, issue #1066), kept by owner decision O-6.
+/// The crop itself is the caller's window policy; the runtime refuses
 /// a longer clip, which also bounds the device scratch.
 pub const MAX_CLIP_SECONDS: usize = 20;
 

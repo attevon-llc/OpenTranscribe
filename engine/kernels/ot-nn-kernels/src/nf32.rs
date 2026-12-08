@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The FP32 mode's layer glue (area `nf32`, lane RF-E4): what the FP16 encoder pass takes from
-//! the Whisper project (`wenc_add_layernorm`, `wgelu_erf`, decision FD-1), over FP32 rows.
+//! The FP32 mode's layer glue (area `nf32`): what the FP16 encoder pass takes from
+//! the Whisper project (`wenc_add_layernorm`, `wgelu_erf`), over FP32 rows.
 //!
 //! GLiNER-PII's DeBERTa backbone runs in FP32 on the device by default: at FP16 storage its span
-//! probabilities miss the plan's 2e-3 bound against gliner's FP32 model (lane RF-E4), and FP32
+//! probabilities miss the plan's 2e-3 bound against gliner's FP32 model, and FP32
 //! products (cuBLAS with FP32 operands and compute) plus these kernels and the FP32 entries of
 //! `nembed` and `nattn` keep every activation in FP32, as PyTorch's FP32 model does.
 //!

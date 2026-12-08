@@ -1,7 +1,6 @@
-//! The engine's CPU compute layer (`ot-cpu`, lane RF-E6 of v0.8.0's full Rust pipeline).
+//! The engine's CPU compute layer (`ot-cpu`, part of v0.8.0's full Rust pipeline).
 //!
-//! Plan: the Rust pipeline design notes RF-E6 and owner answer FD-3 (section
-//! 10.1): the lite image and every host without a card run the models on native Rust CPU code,
+//! The lite image and every host without a card run the models on native Rust CPU code,
 //! with no C++ ML runtime, on one maintained GEMM kernel.
 //!
 //! - [`gemm`]: single-threaded `f32` products over strided views (`matrixmultiply`'s sgemm
@@ -17,7 +16,7 @@
 //!   (a recurrence fed by a parallel encoder).
 //!
 //! The crate knows no model. `ot-encoder` builds the encoders on it, and the CPU Whisper path
-//! (lane CPU-W) uses the same products.
+//! uses the same products.
 
 #![forbid(unsafe_code)]
 

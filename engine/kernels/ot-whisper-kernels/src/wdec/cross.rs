@@ -4,10 +4,10 @@
 //!
 //! mimizuku `cross_scores` and `cross_pv` (`whisper.cu:368-441` at `0a0aced`): FP16 scores and
 //! per-chunk `(max, Σ exp)` statistics, then the global softmax from the statistics and the
-//! chunk's share of `P · V`. Widened to a group (WN-4): the `W` rows of a group are one window's
+//! chunk's share of `P · V`. Widened to a group: the `W` rows of a group are one window's
 //! beams, so the block stages the chunk's keys or values in shared memory **once** and every row
 //! of the group reads them from there, instead of each row reading the window's K and V from
-//! memory, which is the dominant traffic of a decode step (plan section 2.5). Staged rows are
+//! memory, which is the dominant traffic of a decode step. Staged rows are
 //! padded to 33 words, so the threads reading one column of 32 rows hit 32 banks.
 
 use cuda_device::{DisjointSlice, thread, warp};

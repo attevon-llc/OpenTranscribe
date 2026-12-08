@@ -11,7 +11,7 @@
 //! CLAUDE.md). `CUDA_DEVICE_ORDER=PCI_BUS_ID` is required with a numeric
 //! `CUDA_VISIBLE_DEVICES`: CUDA's default order is `FASTEST_FIRST`, and on the development host
 //! `CUDA_VISIBLE_DEVICES=1` without it is nvidia-smi's card 2. The JSON records the card's name,
-//! PCI bus id and UUID, and goes to `--out` or stdout; the coordinator stores it as
+//! PCI bus id and UUID, and goes to `--out` or stdout; a maintainer stores it as
 //! `docs/benchmark-results/v080/wave1/topk.json`.
 
 use std::path::PathBuf;

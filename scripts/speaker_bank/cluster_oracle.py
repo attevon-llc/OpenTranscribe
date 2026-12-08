@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""scipy's answer for the Rust cross-file clustering (``engine/crates/ot-cluster``), plan lane RC-2.
+r"""scipy's answer for the Rust cross-file clustering (``engine/crates/ot-cluster``).
 
 The oracle is the app's batch rule (``speaker_bank.app_clustering``: float32 unit rows, ``1 - cos``
 clipped to [0, 2], scipy complete linkage, ``fcluster(t = 1 - threshold, "distance")``). Two files:

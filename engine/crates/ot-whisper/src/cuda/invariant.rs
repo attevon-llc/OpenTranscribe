@@ -1,4 +1,4 @@
-//! One cuBLASLt algorithm per product, for every row count (plan section 7.2, contract BI-1).
+//! One cuBLASLt algorithm per product, for every row count (contract BI-1).
 //!
 //! cuBLASLt's heuristic picks an algorithm per full product spec, the row count `m` included, and
 //! a different tile, stage count or split-K count changes the summation order of every output
@@ -35,7 +35,7 @@ use crate::tune::{Origin, TuneError, TuneTable};
 /// Candidates the heuristic is asked for at each timing row. An algorithm is costed only when it
 /// is among the top candidates of every timing row, so a short list leaves the choice to the
 /// heuristic's first (measured: 8 candidates left the decoder at split-K 4 and 1.3 times the
-/// per-row best, plan section 7.6 step 1).
+/// per-row best).
 const CANDIDATES: usize = 32;
 
 /// A product shape without its row count: where it runs, its output and input widths, and its

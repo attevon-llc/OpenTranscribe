@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The cross-attention kernels of a decoder step (WN plan section 2.4, rows 14-16): scores and
+//! The cross-attention kernels of a decoder step (kernel inventory rows 14-16): scores and
 //! chunk statistics, probabilities times values per chunk, and the sum of the chunks. One block
-//! per 64-frame chunk, head and group reads the chunk's K or V once for the group's rows (WN-4);
+//! per 64-frame chunk, head and group reads the chunk's K or V once for the group's rows;
 //! the bodies are in `super::cross`.
 
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
@@ -12,7 +12,7 @@ use crate::common::f16_of;
 /// Cross-attention scores of each live row of a group against one 64-frame chunk of its
 /// window's keys, one head per block: `S[r][head][j] = round(round(q / 8) · k_j)`, and the
 /// chunk's `(max, Σ exp(S - max))` in `stat[r][head][chunk]`. The chunk's keys are read once for
-/// the group's `width <= MAX_WIDTH` rows (WN-4).
+/// the group's `width <= MAX_WIDTH` rows.
 ///
 /// `q` `[rows][d]` FP16; `xslot` `[groups]`; `xkv` `[slots][layers][2][heads][frames][64]` as
 /// words; `scores` `[rows][heads][frames]` and `stat` `[rows][heads][chunks][2]` FP32. Grid
@@ -77,7 +77,7 @@ pub fn wdec_cross_scores(
 
 /// The probabilities of one chunk from every chunk's statistics, `p = round(exp(S - m) / Σ)`,
 /// and their weighted sum of the chunk's values into `part[r][head][chunk]` `[64]` FP32, for each
-/// live row of a group, the chunk's values read once for the group (WN-4). When a
+/// live row of a group, the chunk's values read once for the group. When a
 /// row has `CAPTURE`, `r < replay_rows` and `aslot[layer · heads + head] = k >= 0`, the
 /// probabilities also go to row `(r · positions + pos[r]) · capture_heads + k` of `align`, rows
 /// of `align_pitch` FP16 values.

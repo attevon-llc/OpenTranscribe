@@ -1,23 +1,23 @@
 //! Decode options: v0.7.0's option surface, validated.
 //!
-//! LN-D maps the engine's `DecodeOptions` ([W2 §2.4]) onto [`DecodeOptions`]. Values are kept in
+//! The engine maps its `DecodeOptions` onto [`DecodeOptions`]. Values are kept in
 //! the types the Python API receives them in (`f64`) and narrowed to `f32` exactly where
 //! CTranslate2's pybind layer narrows them, so a threshold such as 2.4 compares as faster-whisper
 //! compares it.
 //!
 //! Options this runtime does not implement are **rejected** by [`DecodeOptions::validate`], never
-//! dropped: a hard `prefix` and `condition_on_previous_text` (plan section 2.1; sequential
+//! dropped: a hard `prefix` and `condition_on_previous_text` (sequential
 //! seek-based long-form is not in v0.8.0).
 //!
 //! `no_repeat_ngram_size` is **accepted**: the reference implements it and the device rules
-//! kernel (`wsearch_rules`, LN-B4) runs it, as a lane-wide rule, so it is supported end to end
-//! (LN-B4's decision of 2026-12-05, which supersedes plan section 2.1's exclusion).
+//! kernel (`wsearch_rules`) runs it, as a lane-wide rule, so it is supported end to end
+//! (a decision of 2026-12-05 that reversed an earlier exclusion).
 
 use super::DecodeError;
 use crate::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
 use crate::vocab::SpecialTokens;
 
-/// The widest beam the device search supports (plan section 2.1).
+/// The widest beam the device search supports.
 pub const MAX_BEAM_SIZE: u32 = 8;
 
 /// Whisper's decoder context, `max_target_positions`.

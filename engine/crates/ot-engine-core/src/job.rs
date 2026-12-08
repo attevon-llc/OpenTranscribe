@@ -14,8 +14,7 @@ use crate::class::{AudioSeconds, Class, FairnessKey};
 use crate::stage::StageName;
 use crate::transfer::{Direction, HostMemory};
 
-/// A job's id: the Celery task id, so a redelivered task reattaches instead of re-running
-/// [MP §3.8].
+/// A job's id: the Celery task id, so a redelivered task reattaches instead of re-running.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct JobId(pub uuid::Uuid);
 
@@ -53,7 +52,7 @@ pub struct Progress {
     pub fraction: f32,
 }
 
-/// The least time between two progress events of one job [wave-1 plan §5.4].
+/// The least time between two progress events of one job.
 pub const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Reports progress: rate-limited to one event per [`PROGRESS_INTERVAL`] and lossy (a report
@@ -166,7 +165,7 @@ impl JobMeter {
         self.copies.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Records the decoder's facts (L1-D).
+    /// Records the decoder's facts.
     pub fn set_decode(&self, facts: DecodeFacts) {
         *self.decode.lock().unwrap_or_else(PoisonError::into_inner) = facts;
     }
@@ -245,13 +244,14 @@ impl JobCtx {
     }
 
     /// A hold for a GPU unit that cannot be interrupted: the job's audio-seconds stay charged
-    /// until the unit drops it, even if the job was cancelled meanwhile (§7.5).
+    /// until the unit drops it, even if the job was cancelled meanwhile.
     #[must_use]
     pub fn defer_release(&self) -> PermitHold {
         self.hold.clone()
     }
 
-    /// Replaces the charged duration with the decoded one (L1-D calls this once it knows).
+    /// Replaces the charged duration with the decoded one (the decode stage calls this once it
+    /// knows).
     pub fn correct_duration(&self, actual: AudioSeconds) {
         self.hold.correct(actual);
     }

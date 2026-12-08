@@ -1,7 +1,7 @@
 //! Temperature fallback: which attempt a window gets next, and which result it keeps.
 //!
 //! A port of faster-whisper's `generate_with_fallback` (`transcribe.py:1402-1530`). The lane
-//! (LN-C2) asks [`FallbackPlan::first`] how to admit a window, decodes it, reports the
+//! asks [`FallbackPlan::first`] how to admit a window, decodes it, reports the
 //! attempt's [`Quality`] to [`FallbackPlan::record`] and either re-admits the window with the
 //! returned [`Attempt`] or keeps the result the plan names.
 //!

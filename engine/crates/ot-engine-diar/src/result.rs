@@ -1,6 +1,6 @@
 //! Mapping a speakrs result onto the engine's [`Diarization`], and the overlap regions.
 //!
-//! Two facts from the speakrs 0.8.1 source shape this file (wave-1 plan section 2.6):
+//! Two facts from the speakrs 0.8.1 source shape this file:
 //! F11, `speaker_centroids()` returns L2-normalised vectors and **may omit a label**, so
 //! centroids are keyed by label and never by position; and the old client's dense "row `i` is
 //! `SPEAKER_{i:02d}`" form is built only at the compat edge ([`dense_centroid_rows`]).
@@ -142,7 +142,7 @@ pub fn overlap_regions(overlapping: &[Turn], min_duration: f64) -> OverlapInfo {
 
 /// The centroid rows of the old `/diarize` reply: row `i` is the centroid of `SPEAKER_{i:02d}`,
 /// and a speaker without a centroid gets a **row of zeros**. The old Python client skips a
-/// zero-norm row (wave-1 plan F18), so no row is ever mislabelled.
+/// zero-norm row, so no row is ever mislabelled.
 ///
 /// The row count is one past the highest speaker index seen in the turns or the centroids.
 #[must_use]

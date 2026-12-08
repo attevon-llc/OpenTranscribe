@@ -46,6 +46,6 @@ first timing window; the plan is the research benchmark design notes.
 | `references.bib` | every work the draft cites, each checked against the publisher's record (natbib, `plainnat`) |
 
 One exception to "never typed": the draft's **Preliminary measurements** section quotes
-`docs/benchmark-results/v080/wave9-preliminary.md` (Wave 9 correctness-test by-products from a
+`docs/benchmark-results/v080/wave9-preliminary.md` (correctness-test by-products of the 2026-12-07 integration run on a
 shared host). It is not timing-grade, supports no hypothesis, and is removed or replaced by
 generated numbers before the review pass.

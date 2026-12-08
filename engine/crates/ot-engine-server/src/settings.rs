@@ -1,4 +1,4 @@
-//! Reads the engine configuration (L1-K's `ot-engine-config`) into the parameters of the core
+//! Reads the engine configuration (`ot-engine-config`) into the parameters of the core
 //! and the servers. The one place where config keys meet code, so a renamed key fails here.
 
 use std::net::SocketAddr;

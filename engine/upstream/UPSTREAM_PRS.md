@@ -2,38 +2,39 @@
 
 Every change OpenTranscribe offers to `avencera/scriptrs`, `avencera/speakrs` or
 `avencera/cudakit` is listed here, one row per patch. The patches are **Apache-2.0**, the licence
-of the crates they change (owner ruling D18; `LICENSE` in this directory), so upstream can take
+of the crates they change (`LICENSE` in this directory), so upstream can take
 them as they are.
 
 - **Why each patch exists, and the PR or issue text:** `docs/design/v080_upstream_proposals.md`.
-- **Machine check:** L1-J's `engine/upstream/pins.toml` and `cargo xtask upstream check`. The
+- **Machine check:** `engine/upstream/pins.toml` and `cargo xtask upstream check`. The
   values it needs for each patch are in the "pins.toml values" section below.
-- **Who opens them:** the coordinator, with the owner's approval. A lane never pushes and never
-  opens a PR or issue. The URL column is filled when one is opened.
-- **Held (owner rule of 2026-12-05).** No PR, issue or push goes to avencera until our own engine
+- **Who opens them:** a maintainer, once the hold below is lifted. The URL column is filled when
+  one is opened.
+- **Held (project rule of 2026-12-05).** No PR, issue or push goes to avencera until our own engine
   has been built and tested end to end on the patched code, so upstream never gets early or wrong
   code. Every PR text in the proposals document is marked "held until our end-to-end build passes".
-- **Where the patched source lives (owner rule of 2026-12-05).** Each crate is a proper clone at
-  `/mnt/nvm/repos/<crate>` (`origin` = avencera's GitHub, never pushed), with one local branch per
-  topic named `ot/v080-<topic>`. The crate's own fmt, clippy and tests run there, with
-  `CARGO_TARGET_DIR` pointed at the lane's target dir and `CARGO_INCREMENTAL=0`. Our engine and
+- **Where the patched source lives.** Each crate is a proper clone (`origin` = avencera's GitHub,
+  never pushed), by default `../<crate>` beside this repository (the `local_clone` of `pins.toml`,
+  relative to `$OT_UPSTREAM_CLONES`), with one local branch per topic named `ot/v080-<topic>`.
+  The crate's own fmt, clippy and tests run there, with `CARGO_TARGET_DIR` outside the clone and
+  `CARGO_INCREMENTAL=0`. Our engine and
   the spikes consume the branch through a Cargo `[patch]` (below). The patch file here is the
   durable copy: the branch can always be rebuilt from it.
-- **Fork rule** (D6a, D16): a patch not merged upstream by its "fork by" date is carried in a
-  pinned fork under L1-J's check. Its row then gets the fork repository and revision.
+- **Fork rule:** a patch not merged upstream by its "fork by" date is carried in a
+  pinned fork under the ledger check. Its row then gets the fork repository and revision.
 
 ## Ledger
 
 | ID | Crate | Base tag (commit) | Patch file | sha256 | Test that fails without it | Upstream PR / issue | Status | Fork by |
 |---|---|---|---|---|---|---|---|---|
-| U1 | scriptrs | `v0.5.1` (`859cea0ec49e8de73c8acf69007b2c39645c477a`) | `patches/scriptrs/0001-explicit-cache-budget.patch` (commit `fdc42fde99fd5b5b33845818c4888c78cd906a68`, branch `ot/v080-explicit-cache-budget`) | `2f77a8de0f8e61e7fa2bc0c75d24600af54ed9981463071b83eb77eda2117daf` | host: `models::tests::default_cache_budget_is_half_of_free_memory`, `cuda::model::tests::the_kept_shape_survives_its_own_eviction` (and 8 more, below); GPU: `cuda::model::tests::gpu_caches_keep_a_byte_budget` | — | patch ready; **held** until our end-to-end build passes | start of Wave 2 |
-| U2a | scriptrs | `v0.5.1` | `patches/scriptrs/0002-device-ordinal.patch` | — | — | — | not written; opens at G0 | start of Wave 3 |
-| U2a | speakrs | `v0.8.1` | `patches/speakrs/0001-device-ordinal.patch` | — | — | — | not written; opens at G0 | start of Wave 3 |
-| U2b | scriptrs, speakrs | — | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
-| U3 | speakrs | `v0.8.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
-| U4 | scriptrs | `v0.5.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
-| U14 | cudakit | `v0.3.0` (`ba44686394c7a030f617b11e79a186a6844ff865`) | `patches/cudakit/0001-int8-operands.patch` (commit `7d99658961d9838df0b70a1451f01a357840f3c3`, branch `ot/v080-int8-operands`; `package_dir = "crates/cudakit"`) | `c04d1e92f02289c733fa4aba375ad06007da8c86a7cc61e43e1b51dfaa9508b2` | host: `matmul::tests::int8_specs_follow_the_cublaslt_imma_rules`; GPU (`CUDAKIT_REQUIRE_GPU=1`): `int8_products_are_exact_for_every_candidate`, `int8_products_accumulate_and_refuse_other_scales` | — | patch ready; **held** until our end-to-end build passes | start of Wave 3 |
-| U15 | scriptrs | `v0.5.1` (`859cea0ec49e8de73c8acf69007b2c39645c477a`), after U1 | `patches/scriptrs/0003-tdt-ctc-110m-deployment.patch` (commit `1154e7e3ab195564c21d77d64eaeef48eb836afe`, branch `ot/v080-parakeet-110m`, on top of U1's) | `c6fd808a02de14ac3b7c45d41f1312b2b518730710f47925122b23519830d6ac` | host: `deployment::tests::deployment_loads_0_6b_and_110m_layouts`, `native::spec::tests::exported_110m_config_loads_for_the_110m_deployment_only`; `cuda::encoder::tests::the_folded_norm_absorbs_the_bias_of_the_convolution_before_it`; GPU: `cuda::encoder::tests::gpu_add_bias_adds_the_scaled_bias_to_every_row`; with the converted weights (`SCRIPTRS_NATIVE_MODELS`): `native::weights::tests::exported_110m_weights_hold_every_tensor_a_biased_encoder_reads` | — | patch ready; **held** until our end-to-end build passes | start of Wave 3 |
+| U1 | scriptrs | `v0.5.1` (`859cea0ec49e8de73c8acf69007b2c39645c477a`) | `patches/scriptrs/0001-explicit-cache-budget.patch` (commit `fdc42fde99fd5b5b33845818c4888c78cd906a68`, branch `ot/v080-explicit-cache-budget`) | `2f77a8de0f8e61e7fa2bc0c75d24600af54ed9981463071b83eb77eda2117daf` | host: `models::tests::default_cache_budget_is_half_of_free_memory`, `cuda::model::tests::the_kept_shape_survives_its_own_eviction` (and 8 more, below); GPU: `cuda::model::tests::gpu_caches_keep_a_byte_budget` | — | patch ready; **held** until our end-to-end build passes | release of v0.8.0 |
+| U2a | scriptrs | `v0.5.1` | `patches/scriptrs/0002-device-ordinal.patch` | — | — | — | not written; opens at G0 | release of v0.8.0 |
+| U2a | speakrs | `v0.8.1` | `patches/speakrs/0001-device-ordinal.patch` | — | — | — | not written; opens at G0 | release of v0.8.0 |
+| U2b | scriptrs, speakrs | — | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | release of v0.8.0 |
+| U3 | speakrs | `v0.8.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | release of v0.8.0 |
+| U4 | scriptrs | `v0.5.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | release of v0.8.0 |
+| U14 | cudakit | `v0.3.0` (`ba44686394c7a030f617b11e79a186a6844ff865`) | `patches/cudakit/0001-int8-operands.patch` (commit `7d99658961d9838df0b70a1451f01a357840f3c3`, branch `ot/v080-int8-operands`; `package_dir = "crates/cudakit"`) | `c04d1e92f02289c733fa4aba375ad06007da8c86a7cc61e43e1b51dfaa9508b2` | host: `matmul::tests::int8_specs_follow_the_cublaslt_imma_rules`; GPU (`CUDAKIT_REQUIRE_GPU=1`): `int8_products_are_exact_for_every_candidate`, `int8_products_accumulate_and_refuse_other_scales` | — | patch ready; **held** until our end-to-end build passes | release of v0.8.0 |
+| U15 | scriptrs | `v0.5.1` (`859cea0ec49e8de73c8acf69007b2c39645c477a`), after U1 | `patches/scriptrs/0003-tdt-ctc-110m-deployment.patch` (commit `1154e7e3ab195564c21d77d64eaeef48eb836afe`, branch `ot/v080-parakeet-110m`, on top of U1's) | `c6fd808a02de14ac3b7c45d41f1312b2b518730710f47925122b23519830d6ac` | host: `deployment::tests::deployment_loads_0_6b_and_110m_layouts`, `native::spec::tests::exported_110m_config_loads_for_the_110m_deployment_only`; `cuda::encoder::tests::the_folded_norm_absorbs_the_bias_of_the_convolution_before_it`; GPU: `cuda::encoder::tests::gpu_add_bias_adds_the_scaled_bias_to_every_row`; with the converted weights (`SCRIPTRS_NATIVE_MODELS`): `native::weights::tests::exported_110m_weights_hold_every_tensor_a_biased_encoder_reads` | — | patch ready; **held** until our end-to-end build passes | release of v0.8.0 |
 | U16 | speakrs | `v0.8.1` (`f359ab16a9c5f6fe4af423801c9f9a5bfd09c691`) | `patches/speakrs/0001-real-frame-cmn.patch` (commit `6d7106e5216578264d66c8f6bbd737ccea02dc7c`, branch `ot/v080-real-frame-cmn`) | `15258068199465d089a7c66982f8963083490ac7e470b045869d37bb07006d26` | host: `inference::cpu::fbank::tests::a_short_row_normalizes_over_its_real_frames_and_zeroes_its_padding`, `inference::cpu::fbank::tests::full_partial_short_waveforms_match_independent_f64_recipe`; GPU (`SPEAKRS_REQUIRE_GPU=1`): `inference::cuda::tests::fbank::fbank_input_paths_agree`; engine: `ot-engine-diar` `a_short_file_embeds_like_the_same_voice_in_a_long_one` | — | patch ready; **held** until our end-to-end build passes | release of v0.8.0 |
 
 U16 changes the voiceprint space of every short row, so the engine reports a new speaker-model
@@ -55,8 +56,8 @@ layout and config tests fail; with the BatchNorm fold ignoring the convolution b
 the encoder against NeMo for this model (U15's parity test runs in the GPU test pass).
 
 U5–U11 and U13 (scriptrs: per-request config on `submit`, a language in the result, a cancel
-handle; L2-A) are proposals with no patch yet. Each opens only on the trigger named in the proposals
-document, §15.5 of the Wave 1 plan.
+handle) are proposals with no patch yet. Each opens only on the trigger named in the proposals
+document.
 
 ## U1: how it was checked
 
@@ -106,13 +107,12 @@ from `ModelBundle::with_cache_budget`, and the scheduler's encoder cache by inhe
 
 ## U1: how M0's S7 leg uses the patched branch
 
-S7's third load order runs against U1 (Wave 0 plan §6.2, `spike-residency`). It builds against
-the local branch in `/mnt/nvm/repos/scriptrs`. If that clone does not exist yet, it is rebuilt
-from the patch file:
+S7's third load order runs against U1 (`spike-residency`). It builds against the local branch in
+the scriptrs clone. If that clone does not exist yet, it is rebuilt from the patch file:
 
 ```bash
-REPO=/mnt/nvm/repos/transcribe-app
-U1=/mnt/nvm/repos/scriptrs
+REPO=$(git rev-parse --show-toplevel)
+U1=${OT_UPSTREAM_CLONES:-$REPO/..}/scriptrs
 export CARGO_TARGET_DIR=$REPO/.claude/tmp/cargo-target/<session> CARGO_INCREMENTAL=0
 [ -d "$U1" ] || git clone https://github.com/avencera/scriptrs "$U1"
 git -C "$U1" switch -c ot/v080-explicit-cache-budget v0.5.1   # skip if the branch exists
@@ -120,7 +120,7 @@ git -C "$U1" am "$REPO/engine/upstream/patches/scriptrs/0001-explicit-cache-budg
 
 # 1. The patch's own GPU test, on GPU 1 (CUDA_VISIBLE_DEVICES remaps it to ordinal 0;
 #    GPU 0 is never used). The index is nvidia-smi's only under CUDA_DEVICE_ORDER=PCI_BUS_ID:
-#    CUDA's default FASTEST_FIRST makes "1" the A6000 at 84:00 on this host.
+#    CUDA's default FASTEST_FIRST may number the cards differently.
 #    SCRIPTRS_NATIVE_MODELS is the Parakeet native-weights directory S2 uses.
 (cd "$U1" && CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
   SCRIPTRS_NATIVE_MODELS=<native weights dir> \
@@ -140,9 +140,9 @@ The command-line `[patch]` was checked on 2026-12-05 against a copy of `tools/en
 `cargo tree --all-features -i scriptrs` resolved scriptrs to the local path for `spike-asr`,
 `spike-coresidency` and `spike-transfer`.
 
-**What the spike still needs (owner of `tools/engine-spikes`, before S7's third order).**
+**What the spike still needs (before S7's third order).**
 `spike-residency` (`crates/spike-asr/src/bin/spike_residency.rs`) today records "cache-budget
-patch order: not run, needs the L1-I item 1 branch". It needs:
+patch order: not run, needs the U1 branch". It needs:
 
 - a `scriptrs-cache-budget` feature on `spike-asr`;
 - with that feature, the Parakeet load calls
@@ -154,14 +154,14 @@ Without the feature, the spike builds against crates.io `0.5.1`. That covers loa
 That feature compiles **only** against the patched crate, so `--all-features` on the spike
 workspace against crates.io would fail. Its hooks must leave it out (for example, list features
 explicitly instead of `--all-features`), or build it only with the `[patch]` above.
-`cache_budget_mb` comes from the provisional `rtx3080ti-12g` profile (L0-G item 3a). Until that
+`cache_budget_mb` comes from the provisional `rtx3080ti-12g` profile. Until that
 profile exists, S7 passes it on the command line and records the value.
 
 **What S7 records for the PR.** For each load order, VRAM after each load and the peak in the
 30-minute mixed run. For the third order, also the two budgets the GPU test asserts. These fill
 the evidence table of the U1 PR text.
 
-## The pin ledger and its checker (L1-J)
+## The pin ledger and its checker
 
 `engine/upstream/pins.toml` is the machine-readable form of the ledger above: per crate, the
 upstream tag and commit, the local clone and branch, and the patches in apply order, each with its
@@ -180,8 +180,8 @@ cargo xtask upstream check --online    # + each patch applies, in order, to a fr
                                        # upstream tag (needs network)
 ```
 
-Local runs use `--offline --local`. CI (`.github/workflows/engine.yml`) cannot see
-`/mnt/nvm/repos/<crate>`, so it runs `--offline` and `--online`; the second needs network access
+Local runs use `--offline --local`. CI (`.github/workflows/engine.yml`) has no local
+clones, so it runs `--offline` and `--online`; the second needs network access
 to github.com, which GitHub-hosted runners have. `--local` checks the working tree too, because
 Docker takes the clone as a build context: the branch must be checked out and clean.
 
@@ -191,14 +191,15 @@ Docker takes the clone as a build context: the branch must be checked out and cl
    2026-12-05; the image changed to the committed patch files, 2026-12-06.** The engine image
    applies the patch files in `patches/` to the crates.io package itself (`cargo xtask upstream
    vendor`, in `engine/docker/Dockerfile`), so `docker build`, `scripts/engine-image-build.sh` and
-   compose build it on any machine with no host path. A local clone at `/mnt/nvm/repos/<crate>`
+   compose build it on any machine with no host path. A local clone of the crate
    is only for developing a patch: `ENGINE_PATCH_<CRATE>=<clone>` passes it as a named build
    context instead, and the image label records its branch and commit. No fork is published and
    nothing is pushed. CI builds against crates.io and skips anything that needs a patched API;
    the checker's `--online` mode proves in CI that the patch files alone reproduce the branch
    from `upstream_commit`. How: `engine/README.md`, "Patched upstream crates". The fork rule
    above still applies if a patch is unmerged by its "fork by" date.
-2. **The clone location.** Resolved: the clone is at `/mnt/nvm/repos/scriptrs`, branch
-   `ot/v080-explicit-cache-budget`, commit `fdc42fd`, the same commit and so the same patch sha256.
+2. **The clone location.** Resolved: `pins.toml` names each clone relative to the clones
+   directory (`$OT_UPSTREAM_CLONES`, default: the directory holding this repository); the
+   scriptrs clone's U1 branch is `ot/v080-explicit-cache-budget`, commit `fdc42fd`, the same commit and so the same patch sha256.
    The clone must have that branch checked out for `cargo xtask upstream check --local` (and for
    an image built from it with `ENGINE_PATCH_SCRIPTRS`).

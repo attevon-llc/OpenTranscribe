@@ -1,6 +1,6 @@
 # v0.8.0 preliminary speed numbers (preliminary, not timing-grade)
 
-Measured in Wave 9b on `integration/v0100` at `b7032e1c5` (v0.7.0 + v0.8.0 + v0.10.0), 2026-12-07,
+Measured in a follow-up integration run on `integration/v0100` at `b7032e1c5` (v0.7.0 + v0.8.0 + v0.10.0), 2026-12-07,
 fresh dev stack `otfresh-w9b`, engine on GPU 1 (RTX 3080 Ti 12 GB), profile `rtx3080ti-12g`.
 
 **Conditions, read before quoting anything.** The host was quiet (no other heavy job, 1-minute load

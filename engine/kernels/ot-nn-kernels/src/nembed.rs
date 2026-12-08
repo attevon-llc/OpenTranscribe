@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Embedding gather fused with the layer norm (plan section 3.2, area `nembed`).
+//! Embedding gather fused with the layer norm (area `nembed`).
 //!
 //! `nembed_ln` is the embedding block of the BERT family: `BertEmbeddings` (word + token type +
 //! absolute position, then `LayerNorm`), the RoBERTa / XLM-R variant (positions start after

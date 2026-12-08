@@ -1,4 +1,4 @@
-//! The alignment replay (LN-C4, plan section 5.9) through the decode lane on the synthetic
+//! The alignment replay through the decode lane on the synthetic
 //! Whisper, on the FP32 host reference device.
 //!
 //! A window that asks for alignment replays its best hypothesis in its own group, teacher-forced

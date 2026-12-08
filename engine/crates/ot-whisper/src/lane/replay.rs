@@ -1,4 +1,4 @@
-//! What a decoded window's alignment replay takes (plan section 5.9): the teacher-forced
+//! What a decoded window's alignment replay takes: the teacher-forced
 //! sequence CTranslate2's `align` feeds, the item `walign_post` processes, and whether a window's
 //! request fits the lane.
 

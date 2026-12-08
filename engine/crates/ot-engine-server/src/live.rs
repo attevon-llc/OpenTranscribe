@@ -1,4 +1,4 @@
-//! Live sessions on this engine (Wave 4 plan §4.3): the `/v1/live` route, the parts sessions
+//! Live sessions on this engine: the `/v1/live` route, the parts sessions
 //! are built from, the `LiveControl` client, and the background work (revocations, key reload,
 //! idle-slot sweep).
 //!
@@ -61,8 +61,8 @@ struct Speakers {
     ident: Option<Arc<dyn IdentityMatcher>>,
 }
 
-/// The parts this engine builds sessions from. Each Wave 4 lane adds its part here: the ASR
-/// engines (L4-B1, L4-B2 in [`crate::live_asr`]), the diarizer (L4-C), the matcher (L4-G). The
+/// The parts this engine builds sessions from. Each live part is added here: the ASR
+/// engines ([`crate::live_asr`]), the diarizer, the matcher. The
 /// archive is mounted only when `[live.archive]` names a store; without one, or when the store
 /// cannot be built, sessions run with no archive and `SessionEnded` says so.
 fn parts(config: &EngineConfig, asr: LiveAsrDeps<'_>, speakers: Speakers) -> LiveParts {

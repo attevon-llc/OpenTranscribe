@@ -159,12 +159,12 @@ fn main_centroid<B: DiarBackend>(backend: &mut B, audio: &[f32]) -> Vec<f32> {
 }
 
 /// The lowest cosine accepted between the voice of the 3 s fixture and the same voice in a 30 s
-/// recording (FU-25). Measured on the CPU: 0.027 with speakrs 0.8.1, whose filterbank averaged
+/// recording. Measured on the CPU: 0.027 with speakrs 0.8.1, whose filterbank averaged
 /// the 7 s of zero padding of the only chunk into its mean, and 0.994 with the U16 patch.
 const SHORT_FILE_COSINE: f32 = 0.9;
 
 /// A speaker heard only in a short file, whose one chunk is mostly zero padding, gets the
-/// voiceprint the same voice gets in a long recording (FU-25, the U16 speakrs patch).
+/// voiceprint the same voice gets in a long recording (the U16 speakrs patch).
 pub(crate) fn a_short_file_embeds_like_the_same_voice_in_a_long_one(mode: Mode) {
     let dir = models_dir().expect("OT_ENGINE_TEST_MODELS");
     let (mut backend, _) = load(&spec(&dir, mode), None, None).unwrap();

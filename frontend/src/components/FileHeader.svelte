@@ -14,7 +14,7 @@
   import { resolveMediaErrorI18nKey } from '$lib/i18n/mediaErrors';
 
   const dispatch = createEventDispatcher();
-  // A held file's title is frozen (legal-hold plan, Lane D); the banner below says why.
+  // A held file's title is frozen (legal-hold design notes); the banner below says why.
   const frozen = fileFrozen();
 
   export let file: MediaFileDetail | null = null;

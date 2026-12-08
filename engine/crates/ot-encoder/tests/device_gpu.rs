@@ -1,5 +1,4 @@
-//! The CUDA backend on the real models against their Python oracles (the E-n leg, plan
-//! section 5.3; thresholds of section 3.1 rows 7, 11, 12 and 14): toxic-bert's scores within
+//! The CUDA backend on the real models against their Python oracles: toxic-bert's scores within
 //! 2e-3, the ms-marco cross-encoder's logits within 2e-2, all-MiniLM-L6-v2's and
 //! all-mpnet-base-v2's rows at cosine 0.9999 or better, GLiNER-PII's DeBERTa backbone at every
 //! layer within [`GLINER_TOKEN_COSINE`] / [`GLINER_REL_L2`] (in the FP32 mode within
@@ -327,7 +326,7 @@ fn all_mpnet_rows_at_its_384_token_limit_reach_the_cosine_bar() {
 }
 
 /// GLiNER-PII's backbone, every layer at every valid token against `DebertaV2Model` FP32: the
-/// smallest token cosine. Plan section 3.1's rule for a first leg, the measured agreement times
+/// smallest token cosine. The rule for a first measurement is the measured agreement times
 /// two: on GPU 1 (RTX 3080 Ti, 2026-12-06) the worst stage of both sets was the last layer of
 /// `gliner-backbone`, 1 - 1.6e-6 (`gliner-long` 1 - 1.4e-6), so the bound is 1 - 4e-6.
 const GLINER_TOKEN_COSINE: f64 = 0.999_996;

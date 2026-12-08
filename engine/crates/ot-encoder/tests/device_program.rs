@@ -1,4 +1,4 @@
-//! The device pass's bookkeeping on the CPU (plan section 7.3, RF-E2): the program the CUDA
+//! The device pass's bookkeeping on the CPU: the program the CUDA
 //! backend runs, executed by the host emulation ([`ot_encoder::emulate`]), against the FP32
 //! host reference ([`HostEncoder`]) on the seven tiny BERT-family models and the two tiny
 //! relative-attention ones (MPNet, the DeBERTa-v2 GLiNER backbone).

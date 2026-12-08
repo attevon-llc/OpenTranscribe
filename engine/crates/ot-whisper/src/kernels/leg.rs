@@ -1,8 +1,8 @@
-//! Kernel parity on the device (P1, WN plan section 3.3): every kernel against its oracle, judged
+//! Kernel parity on the device (P1): every kernel against its oracle, judged
 //! with its tolerance from `tests/kernel_tolerances.toml`.
 //!
-//! The coordinator's kernel leg runs these through `tests/kernels_gpu.rs` (and the bench's
-//! `kernels` subcommand may call [`run`]); lanes never do, because they run no GPU. Each area's
+//! The GPU test run drives these through `tests/kernels_gpu.rs` (and the bench's
+//! `kernels` subcommand may call [`run`]); CPU-only tests never do, because they have no GPU. Each area's
 //! cases are in their own file: [`enc`] for `wenc` and `wgelu`, [`attn`] for `wattn`, [`dec`]
 //! for `wdec`, [`mel`] for `wmel`, [`search`] for `wsearch` (the recorded CTranslate2 runs
 //! replayed on the device, [`goldens`], [`lane_image`]) and [`align`] for `walign` and

@@ -7,7 +7,7 @@
 //! | Method | CUDA lane | Kernels |
 //! |---|---|---|
 //! | [`LaneDevice::prepare`] | capture one step graph per span (cudakit `Gpu::capture`) | — |
-//! | [`LaneDevice::encode_segment`] | one encoder layer segment (WN-12); the last packs K/V into the slots | `wenc_*`, `wattn_*` |
+//! | [`LaneDevice::encode_segment`] | one encoder layer segment; the last packs K/V into the slots | `wenc_*`, `wattn_*` |
 //! | [`LaneDevice::write_groups`] | one pinned upload of the admitted groups' rows | — |
 //! | [`LaneDevice::launch`] | replay the span's graph: `steps` × (step, then search) | `wdec_*`, `wsearch_*` |
 //! | [`LaneDevice::read_state`] | pinned download of `flags`, `pos`, `gstate` | — |
@@ -21,7 +21,7 @@ use crate::align::{AlignMatrix, HeadAttention};
 use crate::input::WindowSource;
 use crate::reference::align::AlignItem;
 
-/// A window starting in a group: everything admission writes (plan section 5.0, "admission").
+/// A window starting in a group: everything admission writes ("admission").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupStart {
     /// The group.
@@ -39,7 +39,7 @@ pub struct GroupStart {
     pub ctl: [u32; ctl::WORDS],
 }
 
-/// A finished window's alignment replay in its own group (plan section 5.9): the group's first
+/// A finished window's alignment replay in its own group: the group's first
 /// row feeds `sequence` one token per step, flags `ACTIVE | FORCED | CAPTURE`, while the window's
 /// encoder output is still in `slot`; the search kernels skip it and `wsearch_token_prob` moves
 /// it on.

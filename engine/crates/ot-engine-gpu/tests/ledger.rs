@@ -1,5 +1,5 @@
-//! The Wave 1 ledger tests, kept and run against the evicting governor (wave-2 plan section 5.3:
-//! the governor that replaces `StaticLedger` must still pass them).
+//! The ledger tests, kept and run against the evicting governor: the governor that replaces
+//! `StaticLedger` must still pass them.
 
 use std::sync::Arc;
 

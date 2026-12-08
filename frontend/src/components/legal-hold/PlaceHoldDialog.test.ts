@@ -1,5 +1,5 @@
 /**
- * The one "Place legal hold" dialog (legal-hold plan, Lane D): validation the server would
+ * The one "Place legal hold" dialog (legal-hold design notes): validation the server would
  * apply, the organization or operator API by who is placing it, the 500-file cap, and the
  * server's answer.
  */

@@ -1,4 +1,4 @@
-//! Device selection on fakes of this host's three cards (plan section 10, incident of
+//! Device selection on fakes of this host's three cards (incident of
 //! 2026-12-05): nvidia-smi 0 is the A6000 at 03:00 that runs unrelated work, 1 the 3080 Ti at
 //! 04:00, 2 the A6000 at 84:00. CUDA's default `FASTEST_FIRST` order puts both A6000s ahead of
 //! the 3080 Ti, so `CUDA_VISIBLE_DEVICES=1` with the order unset is the card at 84:00.

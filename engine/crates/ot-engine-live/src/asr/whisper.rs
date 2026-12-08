@@ -38,7 +38,7 @@ use super::decoder::{DecodeRequest, Decoded, FamilyDecoder};
 use crate::error::LiveError;
 use crate::protocol::LiveEngineKind;
 
-/// The longest prompt, in characters (`prompt_chars = 200`, plan section 2.4, B2-4).
+/// The longest prompt, in characters (`prompt_chars = 200`).
 pub const MAX_PROMPT_CHARS: usize = 200;
 
 /// The beam of a live decode: whisper_streaming's `beam_size=5` at its pin. T6 measures it

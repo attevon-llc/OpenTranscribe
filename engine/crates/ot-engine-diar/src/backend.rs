@@ -68,7 +68,7 @@ pub trait DiarBackend: Send + 'static {
 
     /// GPU work for one or more recordings; one result per input, in order. A call over several
     /// recordings that fails as a whole reports the failure for each of them; the runner then
-    /// re-runs them one by one (speakrs' own queue does the same, wave-1 plan F9).
+    /// re-runs them one by one (speakrs' own queue does the same).
     fn infer(&mut self, inputs: &[DiarInput<'_>]) -> Vec<Result<Self::Inference, DiarError>>;
 
     /// One embedding per window (each already cut by the window rule); one result per window.

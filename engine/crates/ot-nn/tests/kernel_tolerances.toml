@@ -1,5 +1,5 @@
-# Kernel tolerances of ot-nn (full-pipeline plan section 3.1: "the first leg records the measured
-# agreement x 2", as ot-whisper's file does; WN plan section 3.2).
+# Kernel tolerances of ot-nn ("the first leg records the measured
+# agreement x 2", as ot-whisper's file does).
 #
 # Loaded by `ot_whisper::parity::ToleranceFile`: the same classes, metric (scaled excess, K-1) and
 # rules as ot-whisper/tests/kernel_tolerances.toml. A kernel that is not listed has no tolerance
@@ -114,7 +114,7 @@ max_abs = 1.2e-7
 class = "probability"
 max_abs = 1.2e-7
 
-# Relative-position attention (lane RF-K1), provisional until E-1 like every row above.
+# Relative-position attention, provisional until E-1 like every row above.
 
 # MPNet: the length-masked kernel with the bucketed bias added to each scaled FP32 score; same
 # rounding points, so the same class.
@@ -135,7 +135,7 @@ reason = "FP32 softmax over up to 512 keys against f64: 1-ulp FP16 rounding flip
 [kernels.nattn_deberta_unfused]
 class = "fused"
 
-# The LSTM recurrence (RF-K2): an FP32 recurrence against the f64 reference, the hidden output
+# The LSTM recurrence: an FP32 recurrence against the f64 reference, the hidden output
 # rounded once to FP16. Most outputs equal the reference rounded; the rest sit one FP16 step away
 # where the FP32 error crosses a rounding boundary. No ulp limit: outputs near zero are FP16
 # subnormals, where one FP32 rounding is several steps. Twice the largest of (2026-12-06):
@@ -164,13 +164,13 @@ max_rel_l2 = 5.1e-5
 max_differing_fraction = 1.13e-2
 reason = "the projection GEMM's FP32 accumulation order over 768 inputs moves more outputs across an FP16 rounding boundary than the recurrence alone (measured 5.6e-3 differing, rel L2 2.5e-5 on sm_86)"
 
-# Not an entry point (RF-K2's open item, lane RF-E4): the same layer captured as one CUDA graph
+# Not an entry point (still open): the same layer captured as one CUDA graph
 # (projection, side-stream fork and join, both cooperative recurrences) and replayed, against the
 # eager run's bits: a replay must be bit-equal.
 [kernels.nlstm_bilstm_graph]
 class = "exact"
 
-# GLiNER's span glue (lane RF-E4; GPU 1, RTX 3080 Ti, 2026-12-06, kernel built offline).
+# GLiNER's span glue (GPU 1, RTX 3080 Ti, 2026-12-06, kernel built offline).
 
 # A row gather. E-1 and emulated: bit-equal (0 of 197,376).
 [kernels.nspan_first_subtoken]
@@ -183,7 +183,7 @@ class = "exact"
 [kernels.nspan_markerv0]
 class = "one_rounding"
 
-# The FP32 mode (lane RF-E4): GLiNER-PII's backbone with FP32 activations, each entry judged in
+# The FP32 mode: GLiNER-PII's backbone with FP32 activations, each entry judged in
 # FP32 against the unrounded reference. Limits are twice the larger of the E-1 leg (GPU 1, RTX
 # 3080 Ti, sm_86, 2026-12-06, `ot-nn-bench kernels --area nf32`) and the host emulation of the
 # kernel as written (tests/kernel_numerics/fp32.rs); every planted defect there, FP16 rounding at

@@ -3,7 +3,7 @@
 //! when the stream ends. Pure and deterministic; [`super::streaming`] runs it on its tick.
 //!
 //! A greedy transducer never revises a token it emitted, so a word is complete as soon as the
-//! next word's first token arrives (Wave 4 plan section 7.3, `StreamWords`): it is sent as
+//! next word's first token arrives (`StreamWords`): it is sent as
 //! `final` at once and never appears in a later `partial`. Tokens become words by the batch
 //! Parakeet rule ([`ot_engine_asr::parakeet::words::words_from_tokens`]), not a second copy of it.
 

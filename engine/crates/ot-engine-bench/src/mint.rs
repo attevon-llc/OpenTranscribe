@@ -1,10 +1,11 @@
 //! The session token of a simulated stream.
 //!
 //! - `local`: a compact JWS signed with a test key (`alg` `EdDSA`, Ed25519, RFC 8037; header
-//!   `{alg, kid, typ: "ot-live+jwt"}`, claims as plan section 3.3), for an engine started with the
-//!   matching public key in its `live.keys_dir`. Only for engine-only runs against a fake control
-//!   service; the signing is the compact serialisation of RFC 7515 section 7.1 over
-//!   `ed25519-dalek`, and the engine's verifier is the one that decides what is valid.
+//!   `{alg, kid, typ: "ot-live+jwt"}`, claims as the engine's live token contract), for an engine
+//!   started with the matching public key in its `live.keys_dir`. Only for engine-only runs
+//!   against a fake control service; the signing is the compact serialisation of RFC 7515
+//!   section 7.1 over `ed25519-dalek`, and the engine's verifier is the one that decides what
+//!   is valid.
 //! - `api`: a token minted by the application (`POST /api/live/sessions`), for runs through the
 //!   whole product. The caller supplies the `Cookie` header of a logged-in test user; the backend's
 //!   CSRF middleware (double-submit cookie) also needs that cookie's `csrf_token` echoed in an
@@ -18,7 +19,7 @@ use ed25519_dalek::pkcs8::DecodePrivateKey;
 use ed25519_dalek::{Signer, SigningKey};
 use serde_json::{Value, json};
 
-/// Token lifetime the engine accepts (plan section 3.3: `exp - iat <= 60`).
+/// Token lifetime the engine accepts (`exp - iat <= 60`).
 pub const LIFETIME_S: u64 = 60;
 
 /// What minting can go wrong with.
@@ -41,8 +42,8 @@ pub fn signing_key_from_pem(pem: &str) -> Result<SigningKey, MintError> {
     SigningKey::from_pkcs8_pem(pem).map_err(|e| MintError::Key(e.to_string()))
 }
 
-/// `kid` of a key: the first 16 hex of the SHA-256 of the public key DER (plan section 3.3 keys
-/// the public file by it).
+/// `kid` of a key: the first 16 hex of the SHA-256 of the public key DER
+/// (the public file is keyed by it).
 #[must_use]
 pub fn kid(key: &SigningKey) -> String {
     use ed25519_dalek::pkcs8::EncodePublicKey;

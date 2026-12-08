@@ -1,10 +1,10 @@
-//! The standalone window pipeline (LN-C2, plan section 5.7) on the host lane, with a model
+//! The standalone window pipeline on the host lane, with a model
 //! whose every window decodes token 1 until its step limit, so each window's length says which
 //! window it is.
 //!
 //! - Results come back in window order per job while windows of different lengths refill the
 //!   lane, with a producer thread blocked by a full queue.
-//! - The engine's admission runs the pipeline unchanged: L1-C's `ClassQueue` gives class
+//! - The engine's admission runs the pipeline unchanged: the engine's `ClassQueue` gives class
 //!   priority and round-robin between fairness keys, and each window holds its job's `Permit`
 //!   budget until its result is delivered.
 
@@ -215,7 +215,7 @@ fn a_full_queue_refuses_a_push_until_a_window_is_taken() -> TestResult {
     Ok(())
 }
 
-/// The engine's source: one `ClassQueue`, the one ordering implementation (wave-1 plan 2.3).
+/// The engine's source: one `ClassQueue`, the one ordering implementation.
 struct Classed(ClassQueue<JobWindow<PermitHold>>);
 
 impl AdmissionSource<PermitHold> for Classed {

@@ -1,10 +1,10 @@
 //! The FP32 host reference model against O-synth-T, `transformers` 5.10.4 FP32 on the synthetic
-//! Whisper (plan section 3.1; fixtures from `scripts/wn_oracle/oracle_synth_transformers.py`).
+//! Whisper (fixtures from `scripts/wn_oracle/oracle_synth_transformers.py`).
 //!
 //! The model is loaded from an FP32 export of the fixture checkpoint, so these tests check the
 //! exporter's layout as well as the arithmetic. Every stage of input 1 must agree to a relative
 //! L2 of [`STAGE_REL_L2`]; the encoder outputs of inputs 2 to 4 likewise; and the greedy tokens
-//! of all eight inputs must be identical (plan section 5.6: "100% identical greedy tokens").
+//! of all eight inputs must be identical ("100% identical greedy tokens").
 
 mod common;
 
@@ -17,7 +17,7 @@ use ot_whisper::step::{WindowDecoder, WindowInput};
 
 /// Twice the largest relative L2 measured on 2026-12-05 (9.6e-5, the last layer's
 /// cross-attention probabilities; the encoder stages are at 3e-7 to 6e-6), the rule the kernel
-/// tolerances follow (plan section 3.2). A layout or arithmetic error gives order one.
+/// tolerances follow. A layout or arithmetic error gives order one.
 const STAGE_REL_L2: f64 = 2e-4;
 
 fn oracle() -> TestResult<MappedSafetensors> {

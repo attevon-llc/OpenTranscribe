@@ -33,7 +33,7 @@
   // `backend/app/services/search/summary_search.py::SummarySectionMatch`.
   export let scrollToKeyPath: string | null = null;
 
-  // A held file's summary cannot be regenerated (legal-hold plan, Lane D).
+  // A held file's summary cannot be regenerated (legal-hold design notes).
   const frozen = fileFrozen();
 
   const dispatch = createEventDispatcher<{

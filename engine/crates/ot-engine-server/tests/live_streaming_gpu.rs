@@ -1,4 +1,4 @@
-//! GPU parity of the NVIDIA streaming live engine (FU-09; prior-art plan B1-3): the words the live
+//! GPU parity of the NVIDIA streaming live engine: the words the live
 //! path finalises for a recording equal the words of NeMo's own cache-aware streaming tokens for
 //! it, at the same lookahead and FP32 (scriptrs: "streams give NeMo's streaming tokens exactly").
 //! The engine's tick, its batching and its catch-up must add no drift.

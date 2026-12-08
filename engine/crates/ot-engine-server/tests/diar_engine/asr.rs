@@ -1,6 +1,6 @@
 //! Speech recognition through `JobsService.Submit`: a Whisper request reaches the native backend (the
 //! synthetic Whisper of `ot-whisper`'s fixtures on the FP32 host lane, its VAD the Silero
-//! probabilities recorded for the same audio), alone and beside diarization, through L1-D's real
+//! probabilities recorded for the same audio), alone and beside diarization, through the real
 //! ingest of `backend/tests/fixtures/media/sample_short.wav`. The synthetic model's words are not
 //! language; what is checked is the routing, the result and its provenance.
 
@@ -221,7 +221,7 @@ fn assert_transcript(r: &pb::JobResult) {
     }
     assert!(r.segments.iter().any(|s| !s.words.is_empty()));
     let p = r.provenance.as_ref().expect("provenance");
-    // `ot-engine/<runtime>`, the runtime as the catalog names it (wave-2 plan, "Provenance").
+    // `ot-engine/<runtime>`, the runtime as the catalog names it ("Provenance").
     assert_eq!(p.asr_provider, "ot-engine/native");
     assert_eq!(p.asr_model, "whisper-large-v3-turbo@fixture");
     let t = r.stage_timings.as_ref().expect("timings");
@@ -423,7 +423,7 @@ fn words(r: &pb::JobResult) -> Vec<(String, f64, f64)> {
         .collect()
 }
 
-/// Lane RF-AL: a job that lists the transcript's language gets its words re-timed by the
+/// Word alignment: a job that lists the transcript's language gets its words re-timed by the
 /// aligner (the tiny CTC fixture on the host reference: its times mean nothing, the contract
 /// does), stamped in the provenance and timed as `align`; a job that does not, or lists another
 /// language, keeps Whisper's times.
@@ -476,7 +476,7 @@ async fn listed_languages_are_retimed_by_the_aligner_and_others_keep_whisper_tim
     f.engine.stop().await;
 }
 
-/// Lane ALN-E: `MediaService.Align` decodes only the span of a scratch WAV and re-times the text
+/// `MediaService.Align` decodes only the span of a scratch WAV and re-times the text
 /// with the alignment model the jobs share (the tiny CTC fixture on the host reference: its times
 /// mean nothing, the contract does). The words are the text's tokens, in order, inside the span,
 /// on the recording's timeline, stamped with the model.

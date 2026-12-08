@@ -1,5 +1,5 @@
 /**
- * The file-detail player's controls, with the REAL Video.js 10 elements (plan #1327, lane C).
+ * The file-detail player's controls, with the REAL Video.js 10 elements (issue #1327).
  *
  * jsdom runs the custom elements and their store (it cannot decode media, so playback state is
  * driven through the element's own events), which lets these pin what the replacement adds over

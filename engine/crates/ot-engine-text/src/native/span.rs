@@ -1,4 +1,4 @@
-//! GLiNER's span model in the engine (lane RF-E4): registered once per card like every text
+//! GLiNER's span model in the engine: registered once per card like every text
 //! encoder ([`super::encoder`]), so it gets the same lifecycle.
 //!
 //! - **Leases.** Its weights (the FP32 mode's 4 bytes a value, [`Placement::span_precision`])

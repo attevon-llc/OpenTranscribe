@@ -184,9 +184,9 @@ label_enum!(
         Segmentation => "segmentation",
         /// Embedding network.
         Embedding => "embedding",
-        /// One diarization unit: segmentation, embedding, clustering (L1-E's runner).
+        /// One diarization unit: segmentation, embedding, clustering (the diarization runner).
         Diarize => "diarize",
-        /// One embed unit: a batch of windows (L1-E's runner).
+        /// One embed unit: a batch of windows (the embed runner).
         Embed => "embed",
         /// A Whisper encoder pass over a batch of windows, its device front end included.
         Encode => "encode",
@@ -380,7 +380,7 @@ label_enum!(
         Verify => "verify",
         /// Slot reservation and opening the parts.
         Slot => "slot",
-        /// Voiceprint index load (L4-G).
+        /// Voiceprint index load.
         Index => "index",
     }
 );

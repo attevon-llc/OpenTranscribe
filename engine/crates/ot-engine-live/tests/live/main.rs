@@ -1,4 +1,4 @@
-//! The live crate's tests (Wave 4 plan §4.4), one binary sharing `common`.
+//! The live crate's tests, one binary sharing `common`.
 
 #![expect(
     clippy::unwrap_used,

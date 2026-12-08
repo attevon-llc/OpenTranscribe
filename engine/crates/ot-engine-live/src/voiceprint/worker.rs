@@ -1,7 +1,7 @@
 //! The matcher's one OS thread: it takes the sessions' ticks off a bounded queue, groups them
 //! by index, and answers each group with a single lookup.
 //!
-//! Model-adjacent work never runs on a tokio worker (Wave 4 plan §3.7), so a session hands its
+//! Model-adjacent work never runs on a tokio worker, so a session hands its
 //! centroids over and returns at once. The queue is bounded; a tick that finds it full is
 //! dropped and counted, which is safe because a centroid is a running sum and the next tick
 //! carries a newer one. The thread ends when every sender is gone.

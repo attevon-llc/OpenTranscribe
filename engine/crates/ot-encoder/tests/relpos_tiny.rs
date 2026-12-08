@@ -8,8 +8,8 @@
 //!   c2p, 8 log buckets, `norm_rel_ebd`, no absolute positions), stored in GLiNER's snapshot
 //!   layout, so the GLiNER exporter is exercised too (its span head: `tests/relpos_tiny.rs`).
 //!
-//! Every stage must agree to a relative L2 of [`REL_L2`] (plan section 11.3), as the BERT
-//! family's (`tests/reference_tiny.rs`); the native CPU backend (RF-E6) runs the same checks at
+//! Every stage must agree to a relative L2 of [`REL_L2`], as the BERT
+//! family's (`tests/reference_tiny.rs`); the native CPU backend runs the same checks at
 //! [`CPU_REL_L2`].
 //!
 //! GLiNER's span model on the host ([`HostSpan`]) is checked against gliner 0.2.30's own
@@ -38,7 +38,7 @@ use ot_whisper::parity::compare_f32;
 use ot_whisper::st::MappedSafetensors;
 use serde::Deserialize;
 
-/// The brief's bound (plan section 11.3).
+/// The brief's bound.
 const REL_L2: f64 = 1e-6;
 /// The CPU backend's: `f32` accumulation (see `tests/reference_tiny.rs`).
 const CPU_REL_L2: f64 = 1e-5;

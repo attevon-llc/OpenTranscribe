@@ -1,7 +1,7 @@
 //! The one place where pipelines, services and routes are registered.
 //!
-//! A lane that adds a model or a service adds **one line** to [`register`] (L1-E: diarization
-//! jobs, `Embed`; L1-K and later lanes likewise). Everything
+//! A feature that adds a model or a service adds **one line** to [`register`] (diarization
+//! jobs, `Embed`, and so on). Everything
 //! a registration needs is in [`RouteCtx`]; everything it contributes goes into [`Components`].
 
 use std::sync::Arc;
@@ -94,11 +94,11 @@ pub struct Components {
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: the media child
-/// whenever a part that reads recordings is served (L1-D); speakrs diarization and `Embed` (L1-E); native Whisper speech recognition and its alignment models (LN-D);
-/// the `Text` service by role (RF-T1); the `MediaService` RPCs, which share the alignment
-/// models; and last on-demand HLS playback (PB-E), which leases the card an earlier
-/// registration opened. A part that is not served loads no model, so it neither holds VRAM nor
-/// keeps `/readyz` at 503.
+/// whenever a part that reads recordings is served; speakrs diarization and `Embed`; native
+/// Whisper speech recognition and its alignment models; the `Text` service by role; the
+/// `MediaService` RPCs, which share the alignment models; and last on-demand HLS playback,
+/// which leases the card an earlier registration opened. A part that is not served loads no model,
+/// so it neither holds VRAM nor keeps `/readyz` at 503.
 ///
 /// # Errors
 ///

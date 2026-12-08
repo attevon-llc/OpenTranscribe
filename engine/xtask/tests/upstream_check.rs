@@ -12,6 +12,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+/// The variable naming the directory the ledger's `local_clone` paths are under.
+const CLONES_ENV: &str = "OT_UPSTREAM_CLONES";
+
 struct World {
     root: PathBuf,
     /// The crate's directory in the upstream repo, `""` for the root (`package_dir`).
@@ -152,6 +155,11 @@ impl World {
     }
 
     fn write_ledger(&self) {
+        self.write_ledger_with_clone("clone");
+    }
+
+    /// The ledger with `local_clone = "{clone}"`, a path under the clones directory.
+    fn write_ledger_with_clone(&self, clone: &str) {
         let patch = self.patch();
         let name = patch.file_name().and_then(|n| n.to_str()).expect("name");
         let commit = git(&self.root.join("upstream"), &["rev-parse", "v1^{commit}"]);
@@ -161,9 +169,8 @@ impl World {
                 "[[crate]]\nname = \"demo\"\nupstream_repo = \"file://{up}\"\nupstream_tag = \"v1\"\n\
                  upstream_commit = \"{commit}\"\npackage_dir = \"{dir}\"\noutside_package = [{outside}]\nlocal_clone = \"{clone}\"\n\
                  local_branch = \"ot/x\"\n\n\
-                 [[crate.patch]]\nfile = \"patches/demo/{name}\"\nsha256 = \"{sha}\"\nproposal = \"U1\"\nfork_by = \"wave-2\"\n",
+                 [[crate.patch]]\nfile = \"patches/demo/{name}\"\nsha256 = \"{sha}\"\nproposal = \"U1\"\nfork_by = \"v1.1\"\n",
                 up = self.root.join("upstream").display(),
-                clone = self.root.join("clone").display(),
                 dir = self.package_dir,
                 outside = if self.outside.is_empty() {
                     String::new()
@@ -176,7 +183,7 @@ impl World {
     }
 
     fn check(&self, flags: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_xtask"))
+        self.xtask()
             .args(["upstream", "check", "--engine-dir"])
             .arg(self.root.join("engine"))
             .args(flags)
@@ -215,8 +222,15 @@ impl World {
         self.root.join("registry")
     }
 
+    /// The `xtask` binary with this world's root as the clones directory.
+    fn xtask(&self) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_xtask"));
+        command.env(CLONES_ENV, &self.root);
+        command
+    }
+
     fn vendor(&self, registry: &Path) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_xtask"))
+        self.xtask()
             .args(["upstream", "vendor", "--engine-dir"])
             .arg(self.root.join("engine"))
             .arg("--registry-src")
@@ -246,6 +260,32 @@ impl World {
 fn a_faithful_clone_passes_every_mode() {
     let world = World::new("faithful");
     world.passes(&["--offline", "--local", "--online"]);
+}
+
+#[test]
+fn the_clones_directory_defaults_to_the_one_holding_the_repository() {
+    let world = World::new("default-clones");
+    world.write_ledger_with_clone("default-clones/clone");
+    let out = world
+        .xtask()
+        .env_remove(CLONES_ENV)
+        .args(["upstream", "check", "--engine-dir"])
+        .arg(world.root.join("engine"))
+        .args(["--offline", "--local"])
+        .output()
+        .expect("xtask runs");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn an_absolute_local_clone_fails() {
+    let world = World::new("absolute-clone");
+    world.write_ledger_with_clone(&world.root.join("clone").display().to_string());
+    world.fails_with(&["--offline"], "local_clone must be a relative path");
 }
 
 #[test]
@@ -425,7 +465,8 @@ fn vendor_into_a_git_ignored_directory_inside_a_repository_still_applies_the_pat
         write(&world.root.join(".gitignore"), "vendored/\n");
         let registry = world.registry();
         // A relative `--out`, as a developer types it from the repository root.
-        let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        let out = world
+            .xtask()
             .current_dir(&world.root)
             .args([
                 "upstream",

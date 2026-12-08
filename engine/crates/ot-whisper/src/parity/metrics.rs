@@ -65,7 +65,7 @@ fn fp16_step_at(magnitude: f64) -> f64 {
     2f64.powi(exponent - 10)
 }
 
-/// How an FP16 comparison scales each element's error (WN plan section 3.2, "scaled excess")
+/// How an FP16 comparison scales each element's error ("scaled excess")
 #[derive(Debug, Clone, Copy)]
 pub enum Scale<'a> {
     /// No scale: plain ulp distance only; [`Agreement::max_scaled_excess`] is `None`

@@ -7,7 +7,7 @@ use crate::types::Segment;
 /// round past the final sample.
 pub const END_SLACK_S: f64 = 0.5;
 
-/// Checks the words of `segments` ([MP §3.7]: words are mandatory for every engine):
+/// Checks the words of `segments` (words are mandatory for every engine):
 ///
 /// - a segment whose text is not blank has at least one word;
 /// - every word has finite times and `0 <= start < end <= audio_len_s + 0.5`;

@@ -1,4 +1,4 @@
-"""Repository layer of ``search_index_run`` (#1232 Lane A, owner D7). All of its SQL lives here.
+"""Repository layer of ``search_index_run`` (#1232). All of its SQL lives here.
 
 Each function takes the caller's session and never commits; ``chunk_rebuild_run`` opens one
 short session per call. Every query names the index it uses

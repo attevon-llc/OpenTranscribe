@@ -1,4 +1,4 @@
-//! Online diarization of live sessions on this engine (L4-C): the live crate's
+//! Online diarization of live sessions on this engine: the live crate's
 //! [`OnlineDiarizer`] over the speakrs runner that batch diarization, `Embed` and the
 //! voiceprints already use, so a live centroid and a stored voiceprint share one embedding
 //! space and one weight copy. Built only while the diarization models are loaded (the same

@@ -1,6 +1,6 @@
 //! Host reference of the fused encoder self-attention (`wattn_enc_flash_f16`).
 //!
-//! [`plain`] is the oracle: [`super::ops::Attention`] (LN-C1's, `softmax((q / 8) kᵀ) v` per
+//! [`plain`] is the oracle: [`super::ops::Attention`] (the host model's, `softmax((q / 8) kᵀ) v` per
 //! head, checked against `transformers`) on each window of the fused QKV. [`tiled`] computes
 //! what the kernel computes, in the kernel's order (sums in f64, so only the order is the
 //! kernel's): keys in tiles of [`KEY_TILE`], an online

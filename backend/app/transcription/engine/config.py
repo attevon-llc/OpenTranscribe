@@ -46,7 +46,7 @@ class EngineConfig:
     boundary_acoustic_cosine_margin: float = DEFAULT_BOUNDARY_ACOUSTIC_COSINE_MARGIN
     boundary_acoustic_max_word_dur: float = DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR
 
-    # Languages whose word times the engine re-times by CTC forced alignment (lane RF-AL).
+    # Languages whose word times the engine re-times by CTC forced alignment.
     # DB-controlled via engine.forced_alignment_languages (admin Engine panel); empty = off.
     forced_alignment_languages: tuple[str, ...] = ()
 

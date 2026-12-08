@@ -1,5 +1,5 @@
 //! The registry tests' world: fake loaders on a fake probe and a manual clock, over a
-//! 10 000 MiB budget (wave-2 plan section 5.4; policy in section 3.2).
+//! 10 000 MiB budget (policy in section 3.2).
 
 use std::any::Any;
 use std::sync::{Arc, Mutex, PoisonError};

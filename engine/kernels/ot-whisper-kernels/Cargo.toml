@@ -17,25 +17,25 @@ license = "Apache-2.0"
 [lib]
 path = "src/lib.rs"
 
-# One feature per kernel area (WN plan section 2.4). `cargo xtask kernels build --project whisper`
+# One feature per kernel area (see the kernel guide). `cargo xtask kernels build --project whisper`
 # compiles the crate once per area and tier, so each area is its own PTX module and the host
 # looks entries up by name inside it.
 [features]
-# Encoder glue: conv im2col, positions, layer norms, bias fill, cross K/V packing (LN-B1).
+# Encoder glue: conv im2col, positions, layer norms, bias fill, cross K/V packing.
 wenc = []
 # Exact-erf GELU through libdevice's `__nv_erff`, its own area because a libdevice call moves an
-# area from `llc` to the libdevice link path (WN plan F9, LN-B1).
+# area from `llc` to the libdevice link path.
 wgelu = []
 # Fused encoder self-attention; its kernels need `mma.sync` and `cp.async`, so the sm75
-# variant only traps and the host never loads it (LN-B1).
+# variant only traps and the host never loads it.
 wattn = []
-# Decoder step kernels (LN-B2).
+# Decoder step kernels.
 wdec = []
-# Logit rules, greedy choice, beam search, sampling, token probabilities (LN-B4).
+# Logit rules, greedy choice, beam search, sampling, token probabilities.
 wsearch = []
-# Alignment-head post-processing (LN-B4).
+# Alignment-head post-processing.
 walign = []
-# Device log-mel (LN-B3).
+# Device log-mel.
 wmel = []
 # The sm_80 PTX tier, above the sm_75 baseline.
 tier-sm80 = []

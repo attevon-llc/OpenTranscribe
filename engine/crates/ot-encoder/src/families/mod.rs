@@ -1,8 +1,8 @@
-//! Device passes per model family (plan section 3.3, `src/families/`).
+//! Device passes per model family (`src/families/`).
 //!
 //! - [`bert`]: BERT, RoBERTa/XLM-R and DistilBERT on the `nn` and Whisper kernels.
-//! - [`mpnet`]: MPNet, the BERT block with `nattn_flash_relbias_h64` (RF-E3).
-//! - [`deberta`]: DeBERTa-v2/v3, the BERT block with the unfused disentangled attention (RF-E3).
+//! - [`mpnet`]: MPNet, the BERT block with `nattn_flash_relbias_h64`.
+//! - [`deberta`]: DeBERTa-v2/v3, the BERT block with the unfused disentangled attention.
 //! - [`wav2vec2`]: the gender model on the `nn` kernels, the reused Whisper areas and cuBLASLt
 //!   products, judged against [`crate::reference::wav2vec2`] (`tests/device_wav2vec2.rs`).
 //!

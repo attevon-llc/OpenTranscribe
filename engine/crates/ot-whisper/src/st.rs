@@ -4,7 +4,7 @@
 //! scriptrs uses in `src/native/weights.rs`: map the file read-only, parse the header once, and
 //! hand out borrowed tensor views. A real checkpoint is 1.6 to 3.1 GB, so reading it into a heap
 //! buffer would double the host memory of a load. This is the only `unsafe` outside the kernel
-//! launchers and graph captures (plan section 5.0, rule 7), and it is one call.
+//! launchers and graph captures (rule 7), and it is one call.
 
 use std::fs::File;
 use std::path::{Path, PathBuf};

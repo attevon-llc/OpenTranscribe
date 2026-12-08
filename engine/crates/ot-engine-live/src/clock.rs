@@ -1,4 +1,4 @@
-//! Session time and the client clock offset behind `ot_engine_live_ingress_seconds` (§3.8).
+//! Session time and the client clock offset behind `ot_engine_live_ingress_seconds`.
 //!
 //! The ingress metric is "ring write time − (`send_unix_us` + clock offset)". The server sees
 //! the client's `clock` probes as one-way samples `d = t1 − t0 = offset + one-way delay`, and

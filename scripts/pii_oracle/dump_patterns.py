@@ -23,7 +23,7 @@ Duplicate removal is per entity type and the enhancer per result, so a dropped r
 only matter through an entity type it shares, and the proof would catch one that does.
 
 The ``gliner`` set runs ``_build_analyzer(use_gliner=True)`` with ``gliner_fake.FakeGliner`` in
-place of the model (lane RF-E4 ports the model), over in-house texts long enough for GLiNER's
+place of the model (the engine ports the model), over in-house texts long enough for GLiNER's
 chunker; its rows also carry ``labels``, every label the fake was asked for.
 
 With ``--gliner real`` the sets run through ``_build_analyzer(use_gliner=True)`` with the real
@@ -258,7 +258,7 @@ def analyse_gliner() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     ``GLiNERRecognizer`` asks the model for its mapping's labels plus every entity the analyzer
     supports that the mapping does not name, in ``AnalyzerEngine.get_supported_entities`` order,
     which is ``list(set(...))``: string-hash order, different in every process. The fake's output
-    does not depend on that order; the real model's may (lane RF-E4).
+    does not depend on that order; the real model's may.
     """
     import gliner_fake
     import v070_analyzer

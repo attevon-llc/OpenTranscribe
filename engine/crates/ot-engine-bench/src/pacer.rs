@@ -5,7 +5,7 @@
 //! (a 2 ms send over 10 minutes is half a minute); here a slow send only makes the next frames
 //! late by that much and the clock never moves. After a stall the missed frames are sent
 //! back-to-back until the stream is on schedule again (the engine accepts audio faster than real
-//! time up to its ring, plan section 3.4), and the frame after that is on its own deadline.
+//! time up to its ring), and the frame after that is on its own deadline.
 //!
 //! Docs: <https://docs.rs/tokio/1.54.1/tokio/time/fn.sleep_until.html>; tokio's `interval` with
 //! `MissedTickBehavior::Burst` has the same catch-up, but its first tick is immediate and the

@@ -13,7 +13,7 @@
 //! Clustering is the CPU half. After a unit's GPU work the runner hands each recording to a
 //! small bounded pool of CPU threads and takes the next unit at once, so clustering of file N
 //! overlaps the GPU work of file N+1 (the documented `run_inference_only` / `post_inference`
-//! split, wave-1 plan F5). A full pool blocks the runner: that is the `diar_post` edge.
+//! split). A full pool blocks the runner: that is the `diar_post` edge.
 //!
 //! speakrs has no cancel or step hook, so a job cancelled while it is on the GPU cannot be
 //! interrupted. Its result is dropped, its clustering is skipped, and its admission budget
@@ -641,7 +641,7 @@ impl<B: DiarBackend> Loop<B> {
     }
 
     /// Runs the GPU half for the unit; a unit of several files that fails is re-run file by
-    /// file (speakrs' own queue does the same, wave-1 plan F9).
+    /// file (speakrs' own queue does the same).
     fn infer(&mut self, unit: &[(DiarWork, Instant)]) -> Vec<Result<B::Inference, DiarError>> {
         if self.faulted {
             return unit.iter().map(|_| Err(self.fault_error())).collect();

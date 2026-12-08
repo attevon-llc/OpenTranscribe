@@ -1,4 +1,4 @@
-//! The model manifest, `ot-whisper-manifest/v1` (plan section 5.6).
+//! The model manifest, `ot-whisper-manifest/v1`.
 //!
 //! Everything about a Whisper variant that the runtime reads is data in this file, written once
 //! by [`crate::export`] beside the weights: dimensions, mel bins, layer counts, the vocabulary
@@ -149,7 +149,7 @@ pub struct TokenIds {
 
 /// The log-mel front end, as parameters: the filterbank is Slaney-scale and Slaney-normalised
 /// (`transformers.audio_utils.mel_filter_bank(norm="slaney", mel_scale="slaney")`), so these
-/// numbers determine it and the device log-mel (LN-B3) builds it from them.
+/// numbers determine it and the device log-mel builds it from them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MelSpec {
     /// Mel bins.

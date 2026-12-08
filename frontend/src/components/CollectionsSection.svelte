@@ -14,7 +14,7 @@
   export let aiCollectionSuggestions: Array<{name: string, confidence: number, rationale?: string, description?: string}> = [];
 
   const dispatch = createEventDispatcher();
-  // A held file's collections are part of its preserved record (legal-hold plan, Lane D).
+  // A held file's collections are part of its preserved record (legal-hold design notes).
   const frozen = fileFrozen();
 
   function toggleExpanded() {

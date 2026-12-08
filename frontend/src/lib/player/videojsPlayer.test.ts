@@ -1,5 +1,5 @@
 /**
- * `createVideojsPlayer`: the adapter a host calls for its media element (plan #1327, lane C).
+ * `createVideojsPlayer`: the adapter a host calls for its media element (issue #1327).
  *
  * The player element here is a plain `<video-player>` carrying the fake store, so these tests
  * pin what the adapter adds (prefs, the `L` key, `onReady`, teardown) without the library's

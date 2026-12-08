@@ -1,7 +1,7 @@
-//! `BatcherCore<T, K>`: the per-model dynamic batcher (wave-2 plan section 5.3), a pure state
+//! `BatcherCore<T, K>`: the per-model dynamic batcher, a pure state
 //! machine over the time its caller passes in.
 //!
-//! **Order is not decided here.** Items wait in L1-C's [`ClassQueue`], which already orders them
+//! **Order is not decided here.** Items wait in the [`ClassQueue`], which already orders them
 //! (class, the backfill share, round-robin over `FairnessKey`, FIFO inside a key); this type only
 //! decides *when* a batch leaves and *how big* it is, with the semantics of Triton's dynamic
 //! batcher (`docs/user_guide/batcher.md`):

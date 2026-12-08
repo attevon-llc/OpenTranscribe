@@ -1,4 +1,4 @@
-"""Vector spaces and which tenant uses which (``v476``, issue #978 phase 2, lane SM-A).
+"""Vector spaces and which tenant uses which (``v476``, issue #978 phase 2).
 
 ``search_embedding_space`` is one row per vector space (one model fingerprint, one index family
 in OpenSearch). ``search_tenant_space`` says which space a tenant reads and writes: one row per

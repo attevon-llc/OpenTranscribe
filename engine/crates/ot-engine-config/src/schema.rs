@@ -1,4 +1,4 @@
-//! The typed engine configuration (plan section 2.4). Every struct rejects unknown keys, so a
+//! The typed engine configuration. Every struct rejects unknown keys, so a
 //! misspelt key fails at start instead of being ignored. There are no serde defaults: a missing
 //! key is an error, and `config/defaults.toml` is the one place that documents every field.
 
@@ -54,7 +54,7 @@ pub struct EngineConfig {
     pub openai: OpenAiConfig,
     /// On-demand HLS playback: cache and session bounds.
     pub playback: PlaybackConfig,
-    /// Live sessions (Wave 4).
+    /// Live sessions.
     pub live: LiveConfig,
     /// Which models this engine offers.
     pub catalog: CatalogConfig,
@@ -143,7 +143,7 @@ pub struct CpuBudgetConfig {
     pub backfill_max_running: u32,
 }
 
-/// On-demand HLS playback (v0.8.0 media playback plan sections 3 and 4).
+/// On-demand HLS playback.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlaybackConfig {
@@ -210,7 +210,7 @@ pub struct VadConfig {
     pub model: String,
 }
 
-/// Language-ID routing (wave-2 plan section 12): Parakeet runs only for a language it has, so a
+/// Language-ID routing: Parakeet runs only for a language it has, so a
 /// job that could run on it is first checked with Whisper's language identification.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -223,7 +223,7 @@ pub struct LidConfig {
     pub verify_probes: u32,
 }
 
-/// The `Text` service (full-pipeline plan sections 3.4 and 10.1).
+/// The `Text` service.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextConfig {
@@ -303,7 +303,7 @@ pub enum TextRole {
     Lexical,
 }
 
-/// The model registry (wave-2 plan section 3.2, rules 3 and 6).
+/// The model registry (rules 3 and 6).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RegistryConfig {
@@ -617,7 +617,7 @@ impl ModelsConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AsrRuntime {
-    /// CTranslate2 through the bridge (Whisper, Wave 2).
+    /// CTranslate2 through the bridge (Whisper).
     Ct2,
     /// The native Whisper runtime (track WN).
     Native,
@@ -657,7 +657,7 @@ pub struct WhisperModelConfig {
     pub native: NativeWhisperConfig,
 }
 
-/// The native Whisper runtime of a model (WN plan section 5.11): where its exported weights
+/// The native Whisper runtime of a model: where its exported weights
 /// are and the decode lane's geometry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -671,8 +671,7 @@ pub struct NativeWhisperConfig {
     pub dir: String,
     /// Where the model runs.
     pub device: NativeDevice,
-    /// The storage of the exported weights `dir` holds: FP16, or the INT8 encoder products of
-    /// the quantization plan (the quantization design notes section 5).
+    /// The storage of the exported weights `dir` holds: FP16, or the INT8 encoder products.
     pub weights: NativeWeights,
     /// The volume the tuned GEMM algorithms persist under (`<volume>/engine/tune/`); it must be
     /// writable by the engine and survive a restart (`scratch.spool_dir`'s volume by default).
@@ -692,7 +691,7 @@ pub struct NativeWhisperConfig {
 pub enum NativeDevice {
     /// The CUDA lane on the engine's card (FP16 weights, the GPU baseline's arithmetic).
     Cuda,
-    /// The native CPU backend (lane CPU-W) on the `[cpu]` budget's threads: hosts without a
+    /// The native CPU backend on the `[cpu]` budget's threads: hosts without a
     /// card and the CPU-only image.
     Cpu,
 }
@@ -720,7 +719,7 @@ pub struct NativeLaneConfig {
 }
 
 /// A Parakeet model table: what every ASR model has, scriptrs' own scheduler and the way a
-/// recording is cut into slices (wave-2 plan section 10.3).
+/// recording is cut into slices.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ParakeetModelConfig {
@@ -791,7 +790,7 @@ pub struct BatchingConfig {
     pub max_queue_delay_us: Resolvable<u32>,
     /// Items each class may queue before a submission is refused.
     pub max_queue_size: u32,
-    /// Largest batch while a live session is open (the gate L4-A sets).
+    /// Largest batch while a live session is open (set by the live-open cap).
     pub live_open_max_batch: u32,
 }
 
@@ -878,7 +877,7 @@ pub struct GenderModelConfig {
 }
 
 /// The word aligners (`models.align`): wav2vec2 CTC models that re-time Whisper's words when a
-/// job asks for it (`docs/design/v080_alignment_flag_plan.md`). One table per language with a
+/// job asks for it. One table per language with a
 /// pinned set, so a misspelt language is an unknown key.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

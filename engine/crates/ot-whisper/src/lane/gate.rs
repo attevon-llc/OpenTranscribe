@@ -1,10 +1,10 @@
-//! The scheduler gate, asked before every launch group (plan section 5.7; master plan section
-//! 3.5, "Native `ot-whisper` checks the gate between decode step groups").
+//! The scheduler gate, asked before every launch group; native `ot-whisper`
+//! checks it between decode step groups.
 //!
-//! A launch group is one step graph or one encoder layer segment (WN-12), so the longest piece
+//! A launch group is one step graph or one encoder layer segment, so the longest piece
 //! of work that can start while a live session waits is one of those, not a whole window batch
-//! as with CTranslate2's `generate`. The engine adapter (LN-D) maps this trait onto L2-C's
-//! `gate.checkpoint()`; this crate depends on no engine crate (WN-10).
+//! as with CTranslate2's `generate`. The engine adapter maps this trait onto the engine's
+//! `gate.checkpoint()`; this crate depends on no engine crate.
 
 use super::device::Launch;
 

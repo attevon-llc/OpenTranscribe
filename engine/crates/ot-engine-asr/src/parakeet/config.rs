@@ -1,5 +1,5 @@
 //! What the Parakeet backend is built with: scriptrs' scheduler shape, the slice rules and the
-//! two in-flight bounds, all checked once at load (Wave 2 plan section 10.3, "Profile mapping").
+//! two in-flight bounds, all checked once at load ("Profile mapping").
 
 use std::path::PathBuf;
 use std::time::Duration;

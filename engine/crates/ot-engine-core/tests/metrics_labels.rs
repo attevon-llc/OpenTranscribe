@@ -1,6 +1,6 @@
 //! `metrics_have_fixed_label_sets`: the rendered metric names and label keys match the
 //! committed snapshot `tests/metrics_labels.snapshot`, so a renamed metric or a new label is a
-//! reviewed change (wave-1 plan §2.5, §5.5). `metric_names_follow_the_prometheus_practices`:
+//! reviewed change. `metric_names_follow_the_prometheus_practices`:
 //! every name follows Prometheus' naming practices.
 
 use std::collections::BTreeSet;
@@ -130,7 +130,7 @@ fn every_metric_of_the_plan_is_registered() {
         .into_iter()
         .filter_map(|l| l.split(' ').next().map(str::to_owned))
         .collect();
-    // Wave-1 plan §2.5, in table order.
+    // The engine's metric names, in table order.
     for name in [
         "ot_engine_jobs_total",
         "ot_engine_stage_seconds",

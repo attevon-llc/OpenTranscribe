@@ -1,4 +1,4 @@
-//! The real ingest (L1-D's fetch and decode) behind the diarization wiring, on the scripted
+//! The real ingest (fetch and decode) behind the diarization wiring, on the scripted
 //! backend: a canonical WAV under the scratch root goes through the WAV handoff into an f32
 //! spool, which the runner reads as mapped host PCM.
 

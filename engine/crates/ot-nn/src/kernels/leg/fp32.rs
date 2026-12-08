@@ -1,4 +1,4 @@
-//! Kernel-leg cases of the FP32 mode (lane RF-E4): the FP32 entries of `nembed`, `nattn` and
+//! Kernel-leg cases of the FP32 mode: the FP32 entries of `nembed`, `nattn` and
 //! `nspan`, the unfused DeBERTa path with FP32 operands, and the `nf32` area, each against its
 //! host reference with no rounding. FP32 values are judged in `rel_l2` and `max_abs` (an FP32
 //! result has no FP16 ulp).

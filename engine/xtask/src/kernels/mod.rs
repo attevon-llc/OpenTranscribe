@@ -6,8 +6,8 @@
 //! hash, generates the `ot-ptx-<tier>` crates, and checks all of it without a GPU. This module
 //! declares the projects (`projects.rs`) and adds what cudakit-build has no notion of:
 //!
-//! - an area's state in `kernels/manifest.toml`: lanes commit source only and the coordinator
-//!   builds in the pinned image, so an area is `source-only` until its first build;
+//! - an area's state in `kernels/manifest.toml`: a change may commit source only and the
+//!   pinned image builds it, so an area is `source-only` until its first build;
 //! - the generated embed module (`embeds.rs`), so a build changes no hand-written code;
 //! - a project whose built and source-only areas coexist (`scope.rs`): cudakit-build sees only
 //!   the built areas, with each area's source hash independent of the others' state;

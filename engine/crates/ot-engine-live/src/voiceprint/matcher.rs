@@ -4,7 +4,7 @@
 //! Each tick the caller gives the top two profiles of the speaker's **L2-normalised** running
 //! centroid (the normalisation is [`super::index::UnitQuery`], which is the only way to ask the
 //! index, so a score here is always a raw cosine) and the speaker's clean speech seconds. The
-//! rules, from the Wave 4 plan §10.3 with Python's bands (`LiveBands`):
+//! rules, with Python's bands (`LiveBands`):
 //!
 //! - a *candidate* has `s1 >= medium`, `s1 - s2 >= margin` and enough evidence; its band is
 //!   HIGH from `high` up, MEDIUM below;

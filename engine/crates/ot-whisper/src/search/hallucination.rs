@@ -11,7 +11,7 @@
 //! faster-whisper's batched pipeline, which v0.7.0 runs, never applies it (it overwrites the
 //! option with `None`, plan F12), so turning it on changes output against the baseline; how a
 //! re-seek maps onto the engine's VAD windows (re-admitting a window from the new offset) is the
-//! engine adapter's decision (LN-D). All arithmetic is `f64`, and Python's `round` (half to
+//! engine adapter's decision. All arithmetic is `f64`, and Python's `round` (half to
 //! even) is reproduced.
 
 /// One word with its timing, as the word module produces it.

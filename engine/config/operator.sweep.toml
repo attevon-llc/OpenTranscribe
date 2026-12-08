@@ -32,11 +32,11 @@ declared = "00000000:04:00.0"
 # runs unrelated work. A host index cannot be proven inside a container (NVML numbers only the
 # cards it was given), so it is named by PCI bus id; the default `["0"]` fails closed there.
 forbidden = ["00000000:03:00.0"]
-# SWEEP-ONLY (L0-G item 3a): the card is 12288 MB; 1088 MB is left to the driver and the display.
+# SWEEP-ONLY (GPU-BUDGET): the card is 12288 MB; 1088 MB is left to the driver and the display.
 vram_budget_mb = 11200
-# SWEEP-ONLY (L0-G item 3a): slack for fragmentation, counted inside the budget.
+# SWEEP-ONLY (GPU-BUDGET): slack for fragmentation, counted inside the budget.
 headroom_mb = 1000
-# SWEEP-ONLY (L0-G item 3a): 0, as the rtx3080ti-12g profile since A3 (2026-12-06). The 6000 MB
+# SWEEP-ONLY (GPU-BUDGET): 0, as the rtx3080ti-12g profile since A3 (2026-12-06). The 6000 MB
 # this row once guessed was the Python GPU worker that ran Whisper beside the engine; v0.8.0 has
 # no such process, and what other processes hold is taken off the budget from NVML at every
 # sample, so a declared reservation would count it twice (and, with the lazy Whisper's lease,
@@ -87,7 +87,7 @@ workspace_mb = 1700
 [models.whisper-large-v3-turbo.batching]
 # SWEEP-ONLY (S14): powers of two up to the cap; a preferred size changes latency, never results.
 preferred_batch_sizes = [4, 8]
-# SWEEP-ONLY (S14): the plan's batch class 8 on the 3080 Ti (wave-2 plan section 3.2).
+# SWEEP-ONLY (S14): the plan's batch class 8 on the 3080 Ti.
 max_batch = 8
 # SWEEP-ONLY (S14): the plan's sample delay.
 max_queue_delay_us = 2000
@@ -95,7 +95,7 @@ max_queue_delay_us = 2000
 [models.parakeet-tdt-0_6b-v3.batching]
 # SWEEP-ONLY (S14): powers of two up to the cap; a preferred size changes latency, never results.
 preferred_batch_sizes = [4, 8]
-# SWEEP-ONLY (S14): the plan's batch class 8 on the 3080 Ti (wave-2 plan section 3.2).
+# SWEEP-ONLY (S14): the plan's batch class 8 on the 3080 Ti.
 max_batch = 8
 # SWEEP-ONLY (S14): the plan's sample delay.
 max_queue_delay_us = 2000
@@ -109,7 +109,7 @@ workspace_mb = 1700
 [models.parakeet-tdt-0_6b-v2.batching]
 # SWEEP-ONLY (S14): powers of two up to the cap; a preferred size changes latency, never results.
 preferred_batch_sizes = [4, 8]
-# SWEEP-ONLY (S14): the plan's batch class 8 on the 3080 Ti (wave-2 plan section 3.2).
+# SWEEP-ONLY (S14): the plan's batch class 8 on the 3080 Ti.
 max_batch = 8
 # SWEEP-ONLY (S14): the plan's sample delay.
 max_queue_delay_us = 2000

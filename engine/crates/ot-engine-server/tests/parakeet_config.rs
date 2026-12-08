@@ -1,4 +1,4 @@
-//! The Parakeet backend's configuration from the engine config (L2-A, wave-2 plan section 10.3,
+//! The Parakeet backend's configuration from the engine config (
 //! "Profile mapping").
 
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! Admission of GPU playback sessions (plan section 5): a session that encodes on the card needs
+//! Admission of GPU playback sessions: a session that encodes on the card needs
 //! one of `nvenc_max_sessions` NVENC slots (consumer GeForce drivers cap concurrent NVENC
 //! sessions, per NVIDIA's Video Encode and Decode GPU Support Matrix) and `nvenc_session_mib` of
 //! VRAM; one that only decodes (NVDEC, then libx264) needs `nvdec_session_mib`. Memory is granted
@@ -7,7 +7,7 @@
 //! (`ot_engine_playback::pipeline`).
 //!
 //! The memory is leased as an external allocation of the declared size (measured by the GPU
-//! wave): the codecs live in a child process the governor cannot see into, so the probe reports
+//! test run): the codecs live in a child process the governor cannot see into, so the probe reports
 //! the declaration and never an overrun.
 
 use std::sync::Arc;

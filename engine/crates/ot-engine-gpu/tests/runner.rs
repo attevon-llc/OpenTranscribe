@@ -1,5 +1,5 @@
-//! The model runner thread: dispatch, the live gate, panics and graceful shutdown (wave-2 plan
-//! section 5.3). Real threads on the system clock, with short bounded waits.
+//! The model runner thread: dispatch, the live gate, panics and graceful shutdown. Real threads on
+//! the system clock, with short bounded waits.
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, SyncSender};

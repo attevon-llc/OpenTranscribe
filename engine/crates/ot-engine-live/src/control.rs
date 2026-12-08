@@ -1,14 +1,14 @@
-//! The engine's side of `LiveControl` (§3.5): engine → Python calls.
+//! The engine's side of `LiveControl`: engine → Python calls.
 //!
-//! Only `ot-engine-server` may depend on the generated proto types (plan W1 §2.1 layering), so
+//! Only `ot-engine-server` may depend on the generated proto types (a layering rule), so
 //! this crate defines the calls as a trait and the server implements it over the tonic client.
 //! Every call carries the session's live token; Python checks it and answers `refused` once the
 //! session row is no longer `minted`, `open` or `ending`, which ends the session `revoked`.
 //!
 //! [`with_retry`] is the one timeout-and-retry policy every call goes through: a timeout per
-//! attempt (2 s by default, 10 s for the centroid stream of L4-G) and a bounded number of
+//! attempt (2 s by default, 10 s for the centroid stream) and a bounded number of
 //! attempts with doubling backoff, retrying only what may succeed on a second try. Any error type
-//! that is [`Retryable`] can use it; the voiceprint calls (L4-G) do.
+//! that is [`Retryable`] can use it; the voiceprint calls do.
 
 use std::future::Future;
 use std::time::Duration;
@@ -30,7 +30,7 @@ pub enum ControlError {
     Unavailable(String),
 }
 
-/// What `SessionEnded` carries (plan W4 §3.5).
+/// What `SessionEnded` carries.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionEnd {
     /// Why the session ended.
@@ -50,7 +50,7 @@ pub struct SessionEnd {
     pub engine_version: String,
 }
 
-/// What a `Checkpoint` carries (plan W4 §13.3). The archive's upload state is not sent: the API
+/// What a `Checkpoint` carries. The archive's upload state is not sent: the API
 /// reads unfinished uploads from the bucket, which is the truth (`archive_recovery.py`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Checkpoint {
@@ -71,7 +71,7 @@ pub const CHECKPOINT_RETRY: RetryPolicy = RetryPolicy {
     backoff: Duration::from_millis(200),
 };
 
-/// The engine → Python calls the session loop makes. L4-E and L4-G add theirs.
+/// The engine → Python calls the session loop makes. More calls are added here.
 #[async_trait]
 pub trait LiveControl: Send + Sync {
     /// `Heartbeat`: the session is open, `duration_s` long.

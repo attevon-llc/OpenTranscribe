@@ -1,4 +1,4 @@
-//! Persisted cuBLASLt algorithms (WN-9; cudakit guide section 5).
+//! Persisted cuBLASLt algorithms (cudakit guide section 5).
 //!
 //! A cuBLASLt algorithm fixes a product's summation order and so its output bits; timing picks
 //! one per process, and a near-tie can flip between processes, so run-to-run token identity

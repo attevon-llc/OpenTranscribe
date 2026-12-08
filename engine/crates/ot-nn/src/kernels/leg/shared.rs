@@ -1,4 +1,4 @@
-//! Kernel-leg cases of the reused Whisper areas, loaded through [`NnRuntime`] (decision FD-1):
+//! Kernel-leg cases of the reused Whisper areas, loaded through [`NnRuntime`]:
 //! the launchers are `ot-whisper`'s, unchanged, at the parameters the encoders use, judged with
 //! `ot-whisper`'s own tolerances.
 

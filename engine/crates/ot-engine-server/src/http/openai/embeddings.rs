@@ -1,7 +1,7 @@
 //! OpenAI-compatible embeddings on the engine's HTTP listener: `POST /v1/embeddings`, and TEI's
 //! `GET /info`, so the backend's `remote` embedding provider
 //! (`backend/app/services/embeddings/remote_adapter.py`) points at the engine with no Python
-//! change (full-pipeline plan section 3.4; RF-R4 changes only defaults and compose).
+//! change (only defaults and compose change).
 //!
 //! Shapes:
 //! - request: `{"input": "text" | ["text", ...], "model": "<repo id>", "encoding_format":

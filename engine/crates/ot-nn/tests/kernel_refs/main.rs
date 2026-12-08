@@ -1,6 +1,6 @@
 //! Each `nn` host reference against PyTorch CPU on the same inputs, judged with its kernel's
 //! tolerance class (`tests/kernel_tolerances.toml`). The fixtures are written by
-//! `scripts/encoder_oracle/kernel_refs.py` (CPU only, the backend venv, plan section 7.0 rule 4)
+//! `scripts/encoder_oracle/kernel_refs.py` (CPU only, the backend venv)
 //! into `tests/fixtures/kernel_refs/`.
 
 #![expect(

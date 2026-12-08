@@ -1,6 +1,5 @@
 //! The deployment's internal secret: read once from `auth.internal_secret_file`, compared in
-//! constant time, never logged and never taken from an environment variable (wave-1 plan §5.4,
-//! security plan §1.2 T4).
+//! constant time, never logged and never taken from an environment variable.
 //!
 //! Callers send `authorization: Bearer <secret>`. The comparison uses `subtle::ConstantTimeEq`,
 //! so the time it takes does not depend on how many leading bytes matched.

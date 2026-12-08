@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The counter-based draws of `wsearch_sample`: Philox4x32-10 (Salmon et al., "Parallel random
 //! numbers: as easy as 1, 2, 3", SC 2011; Random123 `philox.h`) keyed on `(seed, window, row,
-//! step)`, so a row's draws never depend on which rows share its batch (WN plan section 2.4,
-//! row 23).
+//! step)`, so a row's draws never depend on which rows share its batch
+//! (row 23 of the kernel inventory).
 //!
 //! The counter, key and word layout, the uniform's `(2m + 1) / 2^24` mapping and the Gumbel
 //! transform are those of `ot_whisper::reference::search::sample`, the host reference; a host

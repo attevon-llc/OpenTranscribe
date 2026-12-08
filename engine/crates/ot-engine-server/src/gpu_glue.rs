@@ -145,6 +145,7 @@ impl GpuMetricsSink for MetricsSink {
             (VramKind::NvmlTotal, s.nvml_total_bytes),
             (VramKind::LeasedWeights, s.leased_weights_bytes),
             (VramKind::LeasedWorkspace, s.leased_workspace_bytes),
+            (VramKind::LeasedIndex, s.leased_index_bytes),
             (VramKind::External, s.external_bytes),
         ] {
             m.vram_bytes
@@ -258,12 +259,14 @@ mod tests {
             nvml_total_bytes: 12000,
             leased_weights_bytes: 1000,
             leased_workspace_bytes: 500,
+            leased_index_bytes: 200,
             external_bytes: 700,
             utilization: 0.5,
         });
         let text = metrics.render().unwrap();
         assert!(text.contains("ot_engine_vram_bytes{kind=\"nvml_used\"} 3000"));
         assert!(text.contains("ot_engine_vram_bytes{kind=\"external\"} 700"));
+        assert!(text.contains("ot_engine_vram_bytes{kind=\"leased_index\"} 200"));
         assert!(text.contains("ot_engine_gpu_utilization_ratio 0.5"));
         assert!(text.contains("ot_engine_gpu_memory_used_bytes 3000"));
     }

@@ -311,6 +311,8 @@ label_enum!(
         LeasedWeights => "leased_weights",
         /// Leased for workspaces.
         LeasedWorkspace => "leased_workspace",
+        /// Leased for device-resident indexes (the live voiceprint matrix).
+        LeasedIndex => "leased_index",
         /// Held by other processes.
         External => "external",
     }

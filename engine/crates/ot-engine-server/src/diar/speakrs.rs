@@ -6,10 +6,10 @@
 //! or `CUDA_VISIBLE_DEVICES` picks the host card), with host card 0 refused, and lease the
 //! model's VRAM from the ledger before loading.
 
-#[cfg(not(any(feature = "cpu", feature = "cuda-rtx30", feature = "cuda")))]
+#[cfg(not(feature = "diar-backend"))]
 pub use none::load_from_config;
 
-#[cfg(not(any(feature = "cpu", feature = "cuda-rtx30", feature = "cuda")))]
+#[cfg(not(feature = "diar-backend"))]
 mod none {
     use super::super::Wiring;
     use crate::routes::RouteCtx;
@@ -24,17 +24,17 @@ mod none {
         _media: Option<std::sync::Arc<crate::ingest::audio::AudioIngest>>,
     ) -> Result<Wiring, String> {
         Err(
-            "this build has no diarization backend: build ot-engine-server with the cpu, \
-             cuda-rtx30 or cuda feature"
+            "this build has no diarization backend: build ot-engine-server with the cpu \
+             or a cuda feature"
                 .into(),
         )
     }
 }
 
-#[cfg(any(feature = "cpu", feature = "cuda-rtx30", feature = "cuda"))]
+#[cfg(feature = "diar-backend")]
 pub use real::load_from_config;
 
-#[cfg(any(feature = "cpu", feature = "cuda-rtx30", feature = "cuda"))]
+#[cfg(feature = "diar-backend")]
 mod real {
     use std::path::PathBuf;
     use std::sync::Arc;

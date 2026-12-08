@@ -26,10 +26,15 @@ pub(crate) struct KernelProject {
 }
 
 /// The feature lists the CUDA images build `ot-engine-server` with (engine/docker/Dockerfile's
-/// `ENGINE_FEATURES`: `cuda-rtx30` by default, `cuda` for the portable flavour). Each is checked
+/// `ENGINE_FEATURES`: `cuda-rtx30` by default, one per card family in
+/// scripts/lib/component-platforms.sh, `cuda` for the portable flavour). Each is checked
 /// on its own against every project's `launched_by`.
 pub(crate) const CUDA_IMAGES: &[(&str, &str)] = &[
+    ("ot-engine-server", "cuda-rtx20"),
     ("ot-engine-server", "cuda-rtx30"),
+    ("ot-engine-server", "cuda-rtx40"),
+    ("ot-engine-server", "cuda-sm90"),
+    ("ot-engine-server", "cuda-rtx50"),
     ("ot-engine-server", "cuda"),
 ];
 

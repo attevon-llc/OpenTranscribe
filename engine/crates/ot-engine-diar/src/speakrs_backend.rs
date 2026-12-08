@@ -52,7 +52,7 @@ pub struct SpeakrsBackend {
 /// unit and may be retried; any other driver error marks the context unusable (the process
 /// restarts); everything else fails the unit.
 pub(crate) fn classify(e: &PipelineError) -> DiarError {
-    #[cfg(any(feature = "cuda-rtx30", feature = "cuda"))]
+    #[cfg(feature = "cuda-device")]
     if let PipelineError::Inference(speakrs::inference::InferenceError::Cuda(
         speakrs::inference::CudaError::Driver(d),
     )) = e

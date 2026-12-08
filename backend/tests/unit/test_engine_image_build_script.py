@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -120,3 +121,99 @@ def test_every_patchable_crate_has_a_default_stage_in_the_dockerfile() -> None:
         assert f"from={crate}-src" in text, crate
         # the build stage's loop names the crate (`crate:` or `crate:<dir in its clone>`)
         assert f" {crate}:" in text, crate
+
+
+# --- the image legs (scripts/lib/component-platforms.sh is the single home of the table) ---------
+
+SERVER_TOML = REPO_ROOT / "engine" / "crates" / "ot-engine-server" / "Cargo.toml"
+PLATFORMS_SH = REPO_ROOT / "scripts" / "lib" / "component-platforms.sh"
+
+
+def _table(name: str) -> dict[str, str]:
+    """One of the table's associative arrays, read by bash itself, as ``{component: value}``."""
+    script = f'source "{PLATFORMS_SH}"; for k in "${{!{name}[@]}}"; do printf "%s=%s\\n" "$k" "${{{name}[$k]}}"; done'
+    done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+    return dict(line.split("=", 1) for line in done.stdout.splitlines())
+
+
+def _component_args(component: str) -> list[str]:
+    done = subprocess.run(
+        [str(SCRIPT), "--component", component, "--print-build-args"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={k: v for k, v in os.environ.items() if not k.startswith("ENGINE_")},
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout.splitlines()
+
+
+def test_the_engine_components_are_the_tables_keys() -> None:
+    components = set(_table("ENGINE_FEATURES_FOR"))
+    assert components == set(_table("ENGINE_TARGET_FOR"))
+    assert {
+        "engine",
+        "engine-lite",
+        "engine-rtx40",
+        "engine-rtx50",
+        "engine-sm90",
+        "engine-sm75",
+    } == components
+
+
+@pytest.mark.parametrize("component", sorted(_table("ENGINE_FEATURES_FOR")))
+def test_each_component_builds_with_its_tables_features_and_stage(component: str) -> None:
+    args = _component_args(component)
+    assert f"ENGINE_FEATURES={_table('ENGINE_FEATURES_FOR')[component]}" in args
+    assert args[args.index("--target") + 1] == _table("ENGINE_TARGET_FOR")[component]
+
+
+def test_the_cpu_leg_builds_the_cpu_stage_with_the_cpu_feature_only() -> None:
+    args = _component_args("engine-lite")
+    assert "ENGINE_FEATURES=cpu" in args
+    assert args[args.index("--target") + 1] == "runtime-cpu"
+
+
+def test_every_leg_has_its_own_cargo_target_cache() -> None:
+    ids = [
+        next(a for a in _component_args(c) if a.startswith("ENGINE_TARGET_CACHE_ID="))
+        for c in sorted(_table("ENGINE_FEATURES_FOR"))
+    ]
+    assert len(set(ids)) == len(ids), ids
+
+
+@pytest.mark.parametrize("component", sorted(_table("ENGINE_FEATURES_FOR")))
+def test_every_table_feature_exists_in_the_server_crate(component: str) -> None:
+    features = tomllib.loads(SERVER_TOML.read_text(encoding="utf-8"))["features"]
+    listed = _table("ENGINE_FEATURES_FOR")[component].split(",")
+    assert listed
+    for feature in listed:
+        assert feature in features, f"{component}: ot-engine-server has no feature {feature}"
+
+
+def test_an_unknown_component_is_refused() -> None:
+    done = subprocess.run(
+        [str(SCRIPT), "--component", "engine-nope", "--dry-run"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 2
+    assert "unknown component" in done.stderr
+
+
+def _stage(text: str, name: str) -> str:
+    """The Dockerfile text from ``FROM ... AS <name>`` up to the next ``FROM``."""
+    body = text.split(f" AS {name}\n", 1)[1]
+    return body.split("\nFROM ", 1)[0]
+
+
+def test_the_cpu_stage_carries_no_cuda_library_and_the_cuda_stage_does() -> None:
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    assert "cublas" not in _stage(text, "runtime-base").replace("ldd", "")
+    assert "from=cublas" not in _stage(text, "runtime-cpu")
+    assert "from=cublas" in _stage(text, "runtime")
+    last_from = [ln for ln in text.splitlines() if ln.startswith("FROM ")][-1]
+    assert last_from.endswith(" AS runtime"), (
+        "a plain `docker build` must still build the CUDA image"
+    )

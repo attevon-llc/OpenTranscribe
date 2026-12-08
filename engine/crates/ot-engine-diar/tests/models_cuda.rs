@@ -4,7 +4,7 @@
 //! visible (`CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<n>`). A guard test fails when the
 //! variable is set and a required file is missing, so a skip is never silent.
 
-#![cfg(any(feature = "cuda", feature = "cuda-rtx30"))]
+#![cfg(feature = "cuda-device")]
 
 mod common;
 

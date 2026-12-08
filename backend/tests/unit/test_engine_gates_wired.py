@@ -137,9 +137,16 @@ def test_engine_image_is_non_root_and_pinned() -> None:
     assert re.fullmatch(r"[1-9]\d*(:\d+)?", users[-1]), (
         f"last USER must be numeric non-root, got {users[-1]}"
     )
-    assert lines.index(f"USER {users[-1]}") > max(
-        i for i, ln in enumerate(lines) if ln.startswith("FROM ")
-    ), "the last USER must sit in the last stage"
+    last_user = max(i for i, ln in enumerate(lines) if ln.startswith("USER "))
+    assert last_user > max(i for i, ln in enumerate(lines) if ln.startswith("FROM ")), (
+        "the last USER must sit in the last stage"
+    )
+    for stage in ("runtime-cpu", "runtime"):
+        start = next(i for i, ln in enumerate(lines) if ln.endswith(f" AS {stage}"))
+        end = next(
+            (i for i in range(start + 1, len(lines)) if lines[i].startswith("FROM ")), len(lines)
+        )
+        assert any(ln.startswith("USER ") for ln in lines[start:end]), f"{stage} has no USER"
 
 
 def test_deny_has_an_explicit_licence_list_and_bans_a_second_cudarc() -> None:

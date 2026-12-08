@@ -18,11 +18,13 @@
     STATUS_KEYS,
     type RowStatus,
   } from '$lib/settings/localModelView';
-  import type { LocalModelDownloadState, LocalModelEntry } from '$lib/api/localModels';
+  import type { LocalModelEntry } from '$lib/api/localModels';
 
   export let entry: LocalModelEntry;
-  export let download: LocalModelDownloadState | null = null;
-  export let cacheWritable = true;
+  /** The model whose install runs now (one at a time), or null. */
+  export let installing: string | null = null;
+  /** The engine answered the catalog read; Install is disabled when it did not. */
+  export let engineReachable = true;
   export let locale = 'en';
   /** An activation is under way: switching is refused until it ends. */
   export let switching = false;
@@ -30,39 +32,42 @@
   export let errorText = '';
 
   const dispatch = createEventDispatcher<{
-    download: string;
-    cancel: void;
+    install: string;
+    cancel: string;
     activate: string;
+    uninstall: string;
     licenceAccepted: void;
   }>();
 
   let reviewing = false;
   let acknowledging = false;
 
-  function startDownload() {
-    if (view.acknowledgeBeforeDownload) acknowledging = true;
-    else dispatch('download', entry.id);
+  function startInstall() {
+    if (view.acknowledgeBeforeInstall) acknowledging = true;
+    else dispatch('install', entry.id);
   }
 
-  $: view = rowView(entry, download, { cacheWritable });
+  $: view = rowView(entry, installing, { engineReachable });
+  $: job = entry.install ?? null;
   $: variant = (
     {
       active: 'success',
-      downloaded: 'info',
-      partial: 'warning',
-      notDownloaded: 'default',
-      downloading: 'info',
-      queued: 'info',
+      installed: 'info',
+      installedNotServed: 'warning',
+      notInstalled: 'default',
+      pulling: 'info',
+      converting: 'info',
+      exporting: 'info',
       verifying: 'info',
     } as Record<RowStatus, 'success' | 'info' | 'warning' | 'default'>
   )[view.status];
   $: statusText =
-    view.status === 'downloading' && view.percent !== null
+    view.status === 'pulling' && view.percent !== null
       ? $t('settings.localModels.status.downloadingPercent', { percent: Math.round(view.percent) })
       : $t(STATUS_KEYS[view.status]);
   // Screen readers hear progress in 10% steps, not every tick.
   $: announced =
-    view.status === 'downloading' && view.percent !== null
+    view.status === 'pulling' && view.percent !== null
       ? $t('settings.localModels.status.downloadingPercent', {
           percent: Math.floor(view.percent / 10) * 10,
         })
@@ -107,8 +112,13 @@
 
   <div class="actions">
     {#if view.showCancel}
-      <button type="button" class="btn btn-secondary" on:click={() => dispatch('cancel')}>
-        {$t('settings.localModels.cancel')}
+      <button
+        type="button"
+        class="btn btn-secondary"
+        aria-label="{$t('settings.localModels.cancelInstall')} - {entry.display_name}"
+        on:click={() => dispatch('cancel', entry.id)}
+      >
+        {$t('settings.localModels.cancelInstall')}
       </button>
     {/if}
     {#if view.showReviewLicence}
@@ -121,15 +131,15 @@
         {$t('settings.localModels.licence.review')}
       </button>
     {/if}
-    {#if view.showDownload}
+    {#if view.showInstall}
       <button
         type="button"
         class="btn btn-primary"
-        disabled={view.downloadDisabled}
-        aria-label="{entry.partial ? $t('settings.localModels.resume') : $t('settings.localModels.download')} - {entry.display_name}"
-        on:click={startDownload}
+        disabled={view.installDisabled}
+        aria-label="{$t('settings.localModels.install')} - {entry.display_name}"
+        on:click={startInstall}
       >
-        {entry.partial ? $t('settings.localModels.resume') : $t('settings.localModels.download')}
+        {$t('settings.localModels.install')}
       </button>
     {/if}
     {#if view.showActivate}
@@ -143,6 +153,17 @@
         {$t('settings.localModels.activate')}
       </button>
     {/if}
+    {#if view.showUninstall}
+      <button
+        type="button"
+        class="btn btn-secondary"
+        disabled={view.uninstallDisabled || switching}
+        aria-label="{$t('settings.localModels.uninstall')} - {entry.display_name}"
+        on:click={() => dispatch('uninstall', entry.id)}
+      >
+        {$t('settings.localModels.uninstall')}
+      </button>
+    {/if}
   </div>
 
   {#if view.inFlight}
@@ -151,15 +172,21 @@
         percent={view.percent}
         ariaLabel={$t('settings.localModels.progressAria', { model: entry.display_name })}
       />
-      {#if download && download.bytes_total}
+      {#if job && job.status === 'pulling' && job.bytes_total}
         <span class="bytes">
           {$t('settings.localModels.ofBytes', {
-            done: formatModelBytes(download.bytes_done, locale),
-            total: formatModelBytes(download.bytes_total, locale),
+            done: formatModelBytes(job.bytes_done, locale),
+            total: formatModelBytes(job.bytes_total, locale),
           })}
         </span>
       {/if}
     </div>
+  {/if}
+
+  {#if view.showRestartHint}
+    <p class="row-hint" data-testid="local-model-restart-{entry.id}">
+      {$t('settings.localModels.restartHint')}
+    </p>
   {/if}
 
   {#if shownError}
@@ -171,7 +198,7 @@
   entry={acknowledging ? entry : null}
   on:confirm={(e) => {
     acknowledging = false;
-    dispatch('download', e.detail);
+    dispatch('install', e.detail);
   }}
   on:close={() => (acknowledging = false)}
 />
@@ -226,9 +253,14 @@
     justify-content: flex-end;
   }
   .progress,
-  .row-error {
+  .row-error,
+  .row-hint {
     grid-column: 1 / -1;
     margin: 0;
+  }
+  .row-hint {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
   }
   .bytes {
     display: block;

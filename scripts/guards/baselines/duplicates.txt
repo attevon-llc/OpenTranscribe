@@ -107,7 +107,6 @@ backend/tests/unit/test_guard_vulture.py	1	pre-existing duplicated blocks of 100
 backend/tests/unit/test_handler_and_ws_hardening.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_hold_guard_single_source.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_llm_reasoning_capability.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/test_local_model_downloader.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_lockout_atomicity.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_lockout_survivor_mutants.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_migration_progress_service.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

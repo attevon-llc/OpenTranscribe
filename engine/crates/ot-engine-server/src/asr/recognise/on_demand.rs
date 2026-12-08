@@ -4,12 +4,13 @@
 
 use std::sync::Arc;
 
-use ot_engine_asr::{AsrBackend, AsrOptions, LanguageIdentifier, ModelDescriptor, Task};
+use ot_engine_asr::{AsrBackend, AsrOptions, LanguageIdentifier, Task};
 use ot_engine_core::EngineError;
 use ot_engine_proto::v1 as pb;
 use ot_engine_vad::VadFrames;
 
 use super::{Recogniser, Run, Served, Transcript, Verdict, blocking, identify_with};
+use crate::asr::hot_list::HotList;
 
 /// A loaded on-demand Whisper model.
 pub struct WhisperModel {
@@ -53,13 +54,25 @@ impl Recogniser {
     /// Adds the on-demand Whisper models.
     #[must_use]
     pub fn with_on_demand(mut self, models: Vec<WhisperModel>) -> Self {
-        self.on_demand = models;
+        self.on_demand = Arc::new(HotList::new(models));
         self
     }
 
-    /// The on-demand Whisper models served.
-    pub fn on_demand_descriptors(&self) -> impl Iterator<Item = &ModelDescriptor> {
-        self.on_demand.iter().map(|m| m.backend.descriptor())
+    /// The on-demand Whisper models, which an install from the admin surface appends to while
+    /// the engine runs (`asr::activate`).
+    #[must_use]
+    pub fn on_demand_models(&self) -> Arc<HotList<WhisperModel>> {
+        Arc::clone(&self.on_demand)
+    }
+
+    /// The engine ids of the on-demand Whisper models served.
+    #[must_use]
+    pub fn on_demand_ids(&self) -> Vec<String> {
+        self.on_demand
+            .live()
+            .iter()
+            .map(|m| m.engine_id().to_owned())
+            .collect()
     }
 
     /// The index of the on-demand model a request names; `None` for the family's default or a
@@ -68,7 +81,15 @@ impl Recogniser {
         if model.is_empty() {
             return None;
         }
-        self.on_demand.iter().position(|m| m.engine_id() == model)
+        self.on_demand.position(|m| m.engine_id() == model)
+    }
+
+    /// The on-demand model at `index` (the list is never reordered, so an index stays valid; a
+    /// model removed since the job was accepted is not served).
+    pub(super) fn on_demand_model(&self, index: usize) -> Result<Arc<WhisperModel>, EngineError> {
+        self.on_demand.get(index).ok_or_else(|| {
+            EngineError::FailedPrecondition(format!("on-demand model {index} was removed"))
+        })
     }
 
     /// Runs the on-demand model at `index`: its windows planned from the job's VAD frames, the
@@ -81,10 +102,7 @@ impl Recogniser {
         index: usize,
         verdict: Verdict,
     ) -> Result<Transcript, EngineError> {
-        let model = self
-            .on_demand
-            .get(index)
-            .ok_or_else(|| EngineError::Internal(format!("no on-demand model {index}")))?;
+        let model = self.on_demand_model(index)?;
         let (planner_frames, planner_pcm) = (Arc::clone(frames), Arc::clone(&run.pcm));
         let mut planner = model.backend.planner(&run.opts);
         let windows = blocking(move || {

@@ -22,7 +22,8 @@ use ot_engine_core::{EngineError, JobCtx, StageName};
 use ot_engine_proto::v1 as pb;
 use ot_engine_vad::VadFrames;
 
-use super::family::{self, Choice, First, Probe, Target, Want};
+use super::family::{self, Choice, First, Target, Want};
+use super::hot_list::HotList;
 use super::route::{self, Ask};
 use super::vad::VadPool;
 use crate::ingest::JobPcm;
@@ -143,8 +144,8 @@ pub struct Recogniser {
     backend: Arc<dyn AsrBackend>,
     lid: Arc<dyn LanguageIdentifier>,
     vad: Arc<VadPool>,
-    parakeet: Vec<ParakeetModel>,
-    on_demand: Vec<WhisperModel>,
+    parakeet: Arc<HotList<ParakeetModel>>,
+    on_demand: Arc<HotList<WhisperModel>>,
     settings: LidSettings,
 }
 
@@ -192,8 +193,8 @@ impl Recogniser {
             backend,
             lid,
             vad,
-            parakeet: Vec::new(),
-            on_demand: Vec::new(),
+            parakeet: Arc::default(),
+            on_demand: Arc::default(),
             settings: LidSettings::default(),
         }
     }
@@ -201,9 +202,16 @@ impl Recogniser {
     /// Adds Parakeet models, the default first, and the language-ID settings that route to them.
     #[must_use]
     pub fn with_parakeet(mut self, models: Vec<ParakeetModel>, settings: LidSettings) -> Self {
-        self.parakeet = models;
+        self.parakeet = Arc::new(HotList::new(models));
         self.settings = settings;
         self
+    }
+
+    /// The Parakeet models, which an install from the admin surface appends to while the engine
+    /// runs (`asr::activate`).
+    #[must_use]
+    pub fn parakeet_models(&self) -> Arc<HotList<ParakeetModel>> {
+        Arc::clone(&self.parakeet)
     }
 
     /// What live sessions need of this recogniser, one source per family: the Whisper model,
@@ -212,10 +220,11 @@ impl Recogniser {
     /// sessions' endpointers lease models from.
     #[must_use]
     pub fn live_sources(&self) -> Vec<crate::live_asr::LiveAsrSource> {
-        std::iter::once(&self.backend)
-            .chain(self.parakeet.first().map(|m| &m.backend))
+        let parakeet = self.parakeet.first().map(|m| Arc::clone(&m.backend));
+        std::iter::once(Arc::clone(&self.backend))
+            .chain(parakeet)
             .map(|backend| crate::live_asr::LiveAsrSource {
-                backend: Arc::clone(backend),
+                backend,
                 identifier: Arc::clone(&self.lid),
                 vad: Arc::clone(&self.vad),
             })
@@ -228,9 +237,15 @@ impl Recogniser {
         self.backend.descriptor()
     }
 
-    /// The Parakeet models loaded, the default first.
-    pub fn parakeet_descriptors(&self) -> impl Iterator<Item = &ModelDescriptor> {
-        self.parakeet.iter().map(|m| m.backend.descriptor())
+    /// The Parakeet models loaded, the default first; a model removed while the engine runs keeps
+    /// its place, so an index into this list names the same model (`accept` refuses it by name).
+    #[must_use]
+    pub fn parakeet_descriptors(&self) -> Vec<ModelDescriptor> {
+        self.parakeet
+            .snapshot()
+            .iter()
+            .map(|m| m.backend.descriptor().clone())
+            .collect()
     }
 
     /// Reads a request and settles what the request alone settles.
@@ -247,13 +262,21 @@ impl Recogniser {
         let Ask { opts, want } = route::ask(req)?;
         let first = match self.on_demand_index(&want.model) {
             Some(index) => {
-                let model = &self.on_demand[index];
+                let model = self.on_demand_model(index)?;
                 model.backend.admit()?;
                 family::on_demand(&want, model.backend.descriptor(), index)?
             }
+            None if self.parakeet.is_withdrawn(|m| m.engine_id() == want.model) => {
+                family::not_served(
+                    &format!("model {:?}", want.model),
+                    self.descriptor(),
+                    want.reroute,
+                )?
+            }
             None => {
                 self.backend.admit()?;
-                let parakeet: Vec<&ModelDescriptor> = self.parakeet_descriptors().collect();
+                let parakeet = self.parakeet_descriptors();
+                let parakeet: Vec<&ModelDescriptor> = parakeet.iter().collect();
                 family::first(&want, self.descriptor(), &parakeet)?
             }
         };
@@ -356,7 +379,7 @@ impl Recogniser {
             return Ok((choice, None));
         }
         let lid = self.identify(ctx, pcm, windows.to_vec()).await?;
-        let model = self.parakeet_model(&probe);
+        let model = self.parakeet_model(probe.parakeet())?;
         let min = self.settings.min_confidence;
         let mut choice = family::after_probe(&probe, &lid, model.backend.descriptor(), min)?;
         if matches!(choice.target, Target::Parakeet(_))
@@ -373,9 +396,12 @@ impl Recogniser {
         Ok((choice, Some(lid)))
     }
 
-    fn parakeet_model(&self, probe: &Probe) -> &ParakeetModel {
-        // `first` only names an index of the models it was given.
-        &self.parakeet[probe.parakeet()]
+    /// The Parakeet model at `index`; `first` only names an index of the models it was given,
+    /// and the list is never reordered (a model removed since the job was accepted is not served).
+    fn parakeet_model(&self, index: usize) -> Result<Arc<ParakeetModel>, EngineError> {
+        self.parakeet.get(index).ok_or_else(|| {
+            EngineError::FailedPrecondition(format!("Parakeet model {index} was removed"))
+        })
     }
 
     /// Whether probes spread over the recording say the language is not the model's.
@@ -459,7 +485,7 @@ impl Recogniser {
         verdict: Verdict,
     ) -> Result<Transcript, EngineError> {
         let Verdict { reason, lid, named } = verdict;
-        let model = &self.parakeet[index];
+        let model = self.parakeet_model(index)?;
         // The language the request named, else the one identified.
         let language = named
             .or_else(|| lid.map(|found| found.code))

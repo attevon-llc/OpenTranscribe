@@ -38,8 +38,8 @@ export const localModelsApiMock = () => ({
     cache_writable: true,
     active_model: 'large-v3-turbo',
   }),
-  startLocalModelDownload: vi.fn(),
-  cancelLocalModelDownload: vi.fn(),
+  installLocalModel: vi.fn(),
+  cancelLocalModelInstall: vi.fn(),
 });
 
 /** `$lib/api/transcriptionSettings` with the provider as diarization source. */

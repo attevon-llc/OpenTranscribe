@@ -74,10 +74,9 @@ def test_every_entry_states_what_the_engine_needs():
         assert m.licence_id and m.licence_url.startswith("https://"), m.id
         assert m.timestamp_grid_ms > 0, m.id
         assert m.languages, m.id
-        assert m.tasks and m.files, m.id
+        assert m.tasks, m.id
         assert bool(m.runtimes) is m.engine_served, m.id
         assert re.fullmatch(r"[0-9a-f]{40}", m.revision), m.id
-        assert set(m.required_files) <= set(m.files) or m.family == "whisper", m.id
 
 
 def test_parakeet_v3_serves_exactly_the_25_languages_of_its_model_card():
@@ -94,16 +93,6 @@ def test_parakeet_v2_is_english_only():
     assert v2 is not None
     assert v2.languages == ("en",)
     assert v2.english_only
-
-
-def test_a_parakeet_snapshot_needs_its_weights_and_vocabulary():
-    for model_id, vocab in (
-        ("parakeet-tdt-0.6b-v3", "parakeet_vocab.json"),
-        ("parakeet-tdt-0.6b-v2", "vocab.txt"),
-    ):
-        entry = catalog.get(model_id)
-        assert entry is not None
-        assert set(entry.required_files) == {"model.safetensors", vocab}
 
 
 def test_translation_flag_and_task_list_agree():

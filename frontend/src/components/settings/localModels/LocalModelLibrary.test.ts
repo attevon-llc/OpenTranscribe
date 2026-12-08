@@ -3,8 +3,9 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/sve
 
 const api = vi.hoisted(() => ({
   getLocalModelCatalog: vi.fn(),
-  startLocalModelDownload: vi.fn(),
-  cancelLocalModelDownload: vi.fn(),
+  installLocalModel: vi.fn(),
+  cancelLocalModelInstall: vi.fn(),
+  uninstallLocalModel: vi.fn(),
 }));
 const asr = vi.hoisted(() => ({
   setLocalModel: vi.fn(),
@@ -41,9 +42,9 @@ const model = (id: string, over: Record<string, unknown> = {}) => ({
   licence_acceptance_required: false,
   licence_accepted: true,
   licence_version: null,
-  downloaded: false,
-  partial: false,
-  present_bytes: 0,
+  installed: false,
+  served: false,
+  install: null,
   is_active: false,
   ...over,
 });
@@ -51,30 +52,35 @@ const model = (id: string, over: Record<string, unknown> = {}) => ({
 const catalog = (over: Record<string, unknown> = {}) => ({
   models: [
     model('large-v3'),
-    model('tiny', { approx_bytes: 75_000_000, downloaded: true }),
-    model('small', { downloaded: true, is_active: true }),
+    model('tiny', { approx_bytes: 75_000_000, installed: true, served: true }),
+    model('small', { installed: true, served: true, is_active: true }),
   ],
   profile: 'self_hosted',
-  download: null,
-  free_bytes: 50_000_000_000,
-  cache_writable: true,
+  engine_reachable: true,
+  installing: null,
   active_model: 'small',
   ...over,
 });
 
-const state = (over: Record<string, unknown> = {}) => ({
+const job = (over: Record<string, unknown> = {}) => ({
   model_id: 'large-v3',
-  status: 'downloading',
-  bytes_done: 400,
-  bytes_total: 1000,
+  status: 'pulling',
+  bytes_done: 400_000_000,
+  bytes_total: 1_000_000_000,
   percent: 40,
   error_code: null,
-  updated_at: '2026-10-15T10:00:00Z',
   ...over,
 });
 
-const socket = (payload: Record<string, unknown>) =>
-  window.dispatchEvent(new CustomEvent('local-model-download', { detail: payload }));
+/** The catalog while the engine installs large-v3 (`over` changes its job). */
+const installing = (over: Record<string, unknown> = {}) =>
+  catalog({
+    installing: 'large-v3',
+    models: [
+      model('large-v3', { install: job(over) }),
+      model('tiny', { installed: true, served: true }),
+    ],
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -88,95 +94,98 @@ describe('LocalModelLibrary', () => {
     render(LocalModelLibrary, { props: { locked: true } });
     expect(await screen.findByTestId('local-model-locked-hint')).toBeInTheDocument();
     expect(api.getLocalModelCatalog).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: /settings.localModels.download/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /settings.localModels.install/ })).toBeNull();
   });
 
-  it('lists every catalog model with its state and free disk space', async () => {
+  it("lists every catalog model with the engine's install state", async () => {
     render(LocalModelLibrary, { props: { locked: false } });
-    expect(await screen.findByTestId('local-model-large-v3')).toBeInTheDocument();
-    expect(screen.getByTestId('local-model-tiny')).toBeInTheDocument();
-    expect(screen.getByText(/settings\.localModels\.freeSpace.*50 GB/)).toBeInTheDocument();
-    // The active model offers no "Set active"; a model that is not on disk can only be downloaded.
+    const large = await screen.findByTestId('local-model-large-v3');
+    expect(within(large).getAllByText('settings.localModels.status.notInstalled')).not.toHaveLength(
+      0
+    );
+    expect(
+      within(large).getByRole('button', { name: /settings.localModels.install/ })
+    ).toBeEnabled();
+    // A model the engine does not serve cannot be set active.
+    expect(
+      within(large).getByRole('button', { name: /settings.localModels.activate/ })
+    ).toBeDisabled();
+    const tiny = screen.getByTestId('local-model-tiny');
+    expect(within(tiny).getAllByText('settings.localModels.status.installed')).not.toHaveLength(0);
+    expect(within(tiny).queryByRole('button', { name: /settings.localModels.install/ })).toBeNull();
     const small = screen.getByTestId('local-model-small');
     expect(
       within(small).queryByRole('button', { name: /settings.localModels.activate/ })
     ).toBeNull();
-    const large = screen.getByTestId('local-model-large-v3');
-    expect(
-      within(large).getByRole('button', { name: /settings.localModels.activate/ })
-    ).toBeDisabled();
   });
 
-  it('starts the download of the chosen model', async () => {
-    api.startLocalModelDownload.mockResolvedValue(state({ status: 'queued', percent: null }));
+  it('asks the engine to install the chosen model and shows its progress', async () => {
+    api.installLocalModel.mockResolvedValue(job({ percent: 0, bytes_done: 0 }));
     render(LocalModelLibrary, { props: { locked: false } });
     const row = await screen.findByTestId('local-model-large-v3');
+    api.getLocalModelCatalog.mockResolvedValue(installing());
+
     await fireEvent.click(
-      within(row).getByRole('button', { name: /settings.localModels.download/ })
+      within(row).getByRole('button', { name: /settings.localModels.install/ })
     );
-    expect(api.startLocalModelDownload).toHaveBeenCalledWith('large-v3');
-    expect(
-      await within(row).findByRole('button', { name: 'settings.localModels.cancel' })
-    ).toBeVisible();
-  });
 
-  it('shows socket progress with a progressbar and a Cancel that calls the API', async () => {
-    api.cancelLocalModelDownload.mockResolvedValue(state());
-    render(LocalModelLibrary, { props: { locked: false } });
-    const row = await screen.findByTestId('local-model-large-v3');
-
-    socket({
-      model_id: 'large-v3',
-      status: 'downloading',
-      bytes_done: 400_000_000,
-      bytes_total: 1_000_000_000,
-      percent: 40,
-      error_code: null,
-    });
-
+    expect(api.installLocalModel).toHaveBeenCalledWith('large-v3');
     const bar = await within(row).findByRole('progressbar');
     expect(bar).toHaveAttribute('aria-valuenow', '40');
     expect(within(row).getByText(/settings.localModels.ofBytes.*400 MB.*1 GB/)).toBeInTheDocument();
-    // Only one download at a time: the other rows cannot start one.
-    const tiny = screen.getByTestId('local-model-small');
+    // One install at a time: the other rows' Install is disabled while it runs.
     expect(
-      within(tiny).queryByRole('button', { name: /settings.localModels.download/ })
+      within(screen.getByTestId('local-model-tiny')).queryByRole('button', {
+        name: /settings.localModels.install/,
+      })
     ).toBeNull();
-
-    await fireEvent.click(within(row).getByRole('button', { name: 'settings.localModels.cancel' }));
-    expect(api.cancelLocalModelDownload).toHaveBeenCalledTimes(1);
   });
 
-  it('renders a refused start as a fixed sentence with formatted numbers, not server text', async () => {
-    api.startLocalModelDownload.mockRejectedValue({
+  it('disables Install on the other rows while an install runs, and Cancel stops it', async () => {
+    api.getLocalModelCatalog.mockResolvedValue(
+      catalog({
+        installing: 'large-v3',
+        models: [model('large-v3', { install: job() }), model('base')],
+      })
+    );
+    api.cancelLocalModelInstall.mockResolvedValue({ model_id: 'large-v3', cancelled: true });
+    render(LocalModelLibrary, { props: { locked: false } });
+    const row = await screen.findByTestId('local-model-large-v3');
+    expect(
+      within(screen.getByTestId('local-model-base')).getByRole('button', {
+        name: /settings.localModels.install/,
+      })
+    ).toBeDisabled();
+
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /settings.localModels.cancelInstall/ })
+    );
+    expect(api.cancelLocalModelInstall).toHaveBeenCalledWith('large-v3');
+  });
+
+  it('renders a refused install as a fixed sentence, not server text', async () => {
+    api.installLocalModel.mockRejectedValue({
       response: {
         status: 409,
         data: {
-          detail: {
-            code: 'insufficient_disk_space',
-            message: 'SERVER TEXT MUST NOT APPEAR',
-            required_bytes: 3_100_000_000,
-            free_bytes: 300_000_000,
-          },
+          detail: { code: 'model_install_in_progress', message: 'SERVER TEXT MUST NOT APPEAR' },
         },
       },
     });
     render(LocalModelLibrary, { props: { locked: false } });
     const row = await screen.findByTestId('local-model-large-v3');
     await fireEvent.click(
-      within(row).getByRole('button', { name: /settings.localModels.download/ })
+      within(row).getByRole('button', { name: /settings.localModels.install/ })
     );
 
     const alert = await within(row).findByRole('alert');
-    expect(alert).toHaveTextContent(
-      'settings.localModels.error.insufficient_disk_space:{"required":"3.1 GB","free":"300 MB"}'
-    );
+    expect(alert).toHaveTextContent('settings.localModels.error.model_install_in_progress');
     expect(screen.queryByText(/SERVER TEXT/)).toBeNull();
   });
 
-  it('re-reads the catalog every few seconds while a download runs and the socket is quiet, then stops', async () => {
+  it('re-reads the catalog every few seconds while an install runs, toasts the finish, then stops', async () => {
     vi.useFakeTimers();
-    api.getLocalModelCatalog.mockResolvedValue(catalog({ download: state() }));
+    api.getLocalModelCatalog.mockResolvedValue(installing());
     render(LocalModelLibrary, { props: { locked: false } });
     await vi.advanceTimersByTimeAsync(0);
     expect(api.getLocalModelCatalog).toHaveBeenCalledTimes(1);
@@ -185,46 +194,103 @@ describe('LocalModelLibrary', () => {
     expect(api.getLocalModelCatalog).toHaveBeenCalledTimes(2);
 
     api.getLocalModelCatalog.mockResolvedValue(
-      catalog({ download: state({ status: 'completed', percent: 100 }) })
+      catalog({
+        models: [
+          model('large-v3', {
+            installed: true,
+            install: job({ status: 'installed', percent: 100 }),
+          }),
+        ],
+      })
     );
     await vi.advanceTimersByTimeAsync(3000);
     const callsAtFinish = api.getLocalModelCatalog.mock.calls.length;
     expect(toast.success).toHaveBeenCalledWith(
-      'settings.localModels.toast.completed:{"model":"large-v3"}'
+      'settings.localModels.toast.installed:{"model":"large-v3"}'
     );
 
     await vi.advanceTimersByTimeAsync(10_000);
     expect(api.getLocalModelCatalog.mock.calls.length).toBe(callsAtFinish);
   });
 
-  it('toasts and refreshes the catalog when the socket reports a failure', async () => {
+  it("shows a failed install by the engine's code and toasts it", async () => {
+    vi.useFakeTimers();
+    api.getLocalModelCatalog.mockResolvedValue(installing());
     render(LocalModelLibrary, { props: { locked: false } });
-    const row = await screen.findByTestId('local-model-large-v3');
-    socket({
-      model_id: 'large-v3',
-      status: 'downloading',
-      bytes_done: 1,
-      bytes_total: 10,
-      percent: 10,
-      error_code: null,
-    });
-    await within(row).findByRole('progressbar');
-    const before = api.getLocalModelCatalog.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(0);
+    api.getLocalModelCatalog.mockResolvedValue(
+      catalog({
+        models: [
+          model('large-v3', {
+            install: job({ status: 'failed', error_code: 'install_hash_mismatch' }),
+          }),
+        ],
+      })
+    );
+    await vi.advanceTimersByTimeAsync(3100);
+    vi.useRealTimers();
 
-    socket({
-      model_id: 'large-v3',
-      status: 'failed',
-      bytes_done: 1,
-      bytes_total: 10,
-      percent: 10,
-      error_code: 'hf_unreachable',
+    const row = screen.getByTestId('local-model-large-v3');
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      'settings.localModels.error.install_hash_mismatch'
+    );
+    expect(toast.error).toHaveBeenCalledWith(
+      'settings.localModels.toast.failed:{"model":"large-v3"}'
+    );
+  });
+
+  it('says when a model needs an engine restart and when the engine cannot be asked', async () => {
+    api.getLocalModelCatalog.mockResolvedValue(
+      catalog({
+        engine_reachable: false,
+        models: [model('large-v3', { installed: true, served: false })],
+      })
+    );
+    render(LocalModelLibrary, { props: { locked: false } });
+    expect(await screen.findByTestId('local-model-restart-large-v3')).toHaveTextContent(
+      'settings.localModels.restartHint'
+    );
+    expect(screen.getByTestId('local-model-engine-unreachable')).toBeInTheDocument();
+  });
+});
+
+describe('LocalModelLibrary removal', () => {
+  it('removes an installed model after confirmation, toasts it and re-reads the catalog', async () => {
+    api.uninstallLocalModel.mockResolvedValue({ model_id: 'tiny', removed: true });
+    render(LocalModelLibrary);
+    const row = await screen.findByTestId('local-model-tiny');
+    expect(
+      within(screen.getByTestId('local-model-small')).queryByRole('button', {
+        name: /settings.localModels.uninstall/,
+      })
+    ).toBeNull();
+
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /settings.localModels.uninstall/ })
+    );
+    expect(api.uninstallLocalModel).not.toHaveBeenCalled();
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+    await waitFor(() => expect(api.uninstallLocalModel).toHaveBeenCalledWith('tiny'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(api.getLocalModelCatalog).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a refused removal as the fixed sentence of its code', async () => {
+    api.uninstallLocalModel.mockRejectedValue({
+      response: { data: { detail: { code: 'local_model_in_use', message: 'server text' } } },
     });
+    render(LocalModelLibrary);
+    const row = await screen.findByTestId('local-model-tiny');
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /settings.localModels.uninstall/ })
+    );
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
 
     expect(await within(row).findByRole('alert')).toHaveTextContent(
-      'settings.localModels.error.hf_unreachable'
+      'settings.localModels.error.local_model_in_use'
     );
-    expect(toast.error).toHaveBeenCalled();
-    await waitFor(() => expect(api.getLocalModelCatalog.mock.calls.length).toBeGreaterThan(before));
+    expect(screen.queryByText('server text')).toBeNull();
   });
 });
 
@@ -251,7 +317,7 @@ describe('LocalModelLibrary activation', () => {
     asr.setLocalModel.mockRejectedValue({
       response: {
         status: 409,
-        data: { detail: { code: 'local_model_not_downloaded', message: 'SERVER' } },
+        data: { detail: { code: 'local_model_not_installed', message: 'SERVER' } },
       },
     });
     render(LocalModelLibrary, { props: { locked: false } });
@@ -261,7 +327,7 @@ describe('LocalModelLibrary activation', () => {
     );
 
     expect(
-      await screen.findByText('settings.localModels.error.local_model_not_downloaded')
+      await screen.findByText('settings.localModels.error.local_model_not_installed')
     ).toBeInTheDocument();
     expect(screen.queryByText(/settings.localModels.activated/)).toBeNull();
   });
@@ -299,21 +365,21 @@ describe('LocalModelLibrary activation', () => {
       );
     });
 
-    it('downloads a restricted model only after the licence is acknowledged, and sends its id', async () => {
+    it('installs a restricted model only after the licence is acknowledged, and sends its id', async () => {
       api.getLocalModelCatalog.mockResolvedValue(catalog({ models: [crisper()] }));
-      api.startLocalModelDownload.mockResolvedValue(
-        state({ model_id: 'crisper', status: 'queued' })
-      );
+      api.installLocalModel.mockResolvedValue(job({ model_id: 'crisper' }));
       render(LocalModelLibrary, { props: { locked: false } });
       const row = await screen.findByTestId('local-model-crisper');
       await fireEvent.click(
-        within(row).getByRole('button', { name: /settings.localModels.download/ })
+        within(row).getByRole('button', { name: /settings.localModels.install/ })
       );
-      expect(api.startLocalModelDownload).not.toHaveBeenCalled();
+      expect(api.installLocalModel).not.toHaveBeenCalled();
 
       await fireEvent.click(await screen.findByTestId('restricted-confirm'));
       await fireEvent.click(screen.getByTestId('restricted-download'));
-      expect(api.startLocalModelDownload).toHaveBeenCalledWith('crisper', 'CC-BY-NC-4.0');
+      await waitFor(() =>
+        expect(api.installLocalModel).toHaveBeenCalledWith('crisper', 'CC-BY-NC-4.0')
+      );
     });
 
     it('cancelling the acknowledgement starts nothing', async () => {
@@ -321,10 +387,10 @@ describe('LocalModelLibrary activation', () => {
       render(LocalModelLibrary, { props: { locked: false } });
       const row = await screen.findByTestId('local-model-crisper');
       await fireEvent.click(
-        within(row).getByRole('button', { name: /settings.localModels.download/ })
+        within(row).getByRole('button', { name: /settings.localModels.install/ })
       );
       await fireEvent.click(await screen.findByTestId('restricted-cancel'));
-      expect(api.startLocalModelDownload).not.toHaveBeenCalled();
+      expect(api.installLocalModel).not.toHaveBeenCalled();
     });
   });
 });

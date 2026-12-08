@@ -1,13 +1,15 @@
 /**
- * Local Whisper model library (issue #1246): the catalog with what is on disk, plus the one
- * download. super_admin only; 409 `local_asr_unavailable` on lite. Mirrors
- * `backend/app/schemas/local_models.py`. Literal URLs on purpose (the route-has-a-caller scanner
- * reads them).
+ * Local model library (issue #1246): the catalog with what the engine has installed and serves,
+ * and the one install the engine runs. super_admin only; 409 `local_asr_unavailable` on lite.
+ * Mirrors `backend/app/schemas/local_models.py`. Literal URLs on purpose (the route-has-a-caller
+ * scanner reads them).
  */
 
 import axiosInstance from '$lib/axios';
+import type { components } from '$lib/api/generated/openapi';
 
-type DownloadStatus = 'queued' | 'downloading' | 'verifying' | 'completed' | 'failed' | 'cancelled';
+/** Where the engine's install of one model stands, or how the last one ended. */
+export type LocalModelInstallState = components['schemas']['LocalModelInstallState'];
 
 export type LanguageSupport = 'multilingual' | 'english_only' | 'english_optimized';
 
@@ -16,16 +18,6 @@ export type ModelFamily = 'whisper' | 'parakeet';
 export type RecommendedTask = 'speed' | 'multilingual' | 'translation' | 'light_gpu' | 'cpu';
 
 export type CatalogProfile = 'self_hosted' | 'hosted';
-
-export interface LocalModelDownloadState {
-  model_id: string;
-  status: DownloadStatus;
-  bytes_done: number;
-  bytes_total: number | null;
-  percent: number | null;
-  error_code: string | null;
-  updated_at: string;
-}
 
 export interface LocalModelEntry {
   id: string;
@@ -51,13 +43,16 @@ export interface LocalModelEntry {
   licence_accepted: boolean;
   /** sha256 of the licence file an acceptance must name; null when none is required. */
   licence_version: string | null;
-  downloaded: boolean;
-  partial: boolean;
-  present_bytes: number;
+  /** The engine has the model's set on disk, verified against its pinned hashes. */
+  installed: boolean;
+  /** The engine serves it now; a set installed since the engine started is served after a restart. */
+  served: boolean;
+  /** The install in progress, or the last one that ended. */
+  install?: LocalModelInstallState | null;
   is_active: boolean;
 }
 
-/** An NVIDIA streaming model of the live engine: installed on the server, licence accepted here. */
+/** An NVIDIA streaming model of the live engine: licence accepted and model installed here. */
 export interface StreamingModelEntry {
   /** The engine's model set name; also what an acceptance names. */
   id: string;
@@ -75,6 +70,9 @@ export interface StreamingModelEntry {
   licence_version: string;
   /** The engine runs live sessions on this model now; null when it could not be asked. */
   serving: boolean | null;
+  /** The engine has the model's set on disk, verified. */
+  installed: boolean;
+  install?: LocalModelInstallState | null;
 }
 
 /** What the licence dialog needs of a model (a catalog row or a streaming model). */
@@ -89,20 +87,11 @@ export interface LocalModelCatalog {
   streaming_models?: StreamingModelEntry[];
   /** The deployment's profile; the list holds only the models it offers. */
   profile: CatalogProfile;
-  download: LocalModelDownloadState | null;
-  free_bytes: number;
-  cache_writable: boolean;
+  /** The engine answered; when false no install state is known. */
+  engine_reachable: boolean;
+  /** The model whose install is in progress, if any. */
+  installing?: string | null;
   active_model: string;
-}
-
-/** The `local_model_download` WebSocket payload (no `updated_at`). */
-export interface LocalModelDownloadEvent {
-  model_id: string;
-  status: DownloadStatus;
-  bytes_done: number;
-  bytes_total: number | null;
-  percent: number | null;
-  error_code: string | null;
 }
 
 export async function getLocalModelCatalog(): Promise<LocalModelCatalog> {
@@ -111,19 +100,33 @@ export async function getLocalModelCatalog(): Promise<LocalModelCatalog> {
 }
 
 /** `acknowledgedLicenceId` is required for a restricted (non-commercial) model, else omitted. */
-export async function startLocalModelDownload(
+export async function installLocalModel(
   modelId: string,
   acknowledgedLicenceId?: string
-): Promise<LocalModelDownloadState> {
-  const response = await axiosInstance.post('/admin/local-models/download', {
+): Promise<LocalModelInstallState> {
+  const response = await axiosInstance.post('/admin/local-models/install', {
     model_id: modelId,
     ...(acknowledgedLicenceId ? { acknowledged_licence_id: acknowledgedLicenceId } : {}),
   });
   return response.data;
 }
 
-export async function cancelLocalModelDownload(): Promise<LocalModelDownloadState> {
-  const response = await axiosInstance.post('/admin/local-models/download/cancel');
+export async function cancelLocalModelInstall(
+  modelId: string
+): Promise<{ model_id: string; cancelled: boolean }> {
+  const response = await axiosInstance.post('/admin/local-models/install/cancel', {
+    model_id: modelId,
+  });
+  return response.data;
+}
+
+/** Removes an installed model's files through the engine; `removed` is false when none were left. */
+export async function uninstallLocalModel(
+  modelId: string
+): Promise<{ model_id: string; removed: boolean }> {
+  const response = await axiosInstance.post('/admin/local-models/uninstall', {
+    model_id: modelId,
+  });
   return response.data;
 }
 

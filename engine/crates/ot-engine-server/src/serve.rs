@@ -185,19 +185,18 @@ pub async fn bind(
         live_jti: _,
         speaker_model: _,
         live_diar: _,
+        activators,
     } = components;
     let sampler = nvml_sampler(card.as_ref(), &settings, &metrics);
     let roles = RoleHealth::new(roles, card.map(|c| c.registry));
     let served = served_features(features, job_pipeline.is_some(), live.as_ref());
-    let jobs = job_pipeline.map(|pipeline| {
-        let deps = RegistryDeps {
-            admission: admission.clone(),
-            readiness: readiness.clone(),
-            metrics: Arc::clone(&metrics),
-            forgetters,
-        };
-        JobRegistry::start(settings.registry.clone(), deps, pipeline)
-    });
+    let deps = RegistryDeps {
+        admission: admission.clone(),
+        readiness: readiness.clone(),
+        metrics: Arc::clone(&metrics),
+        forgetters,
+    };
+    let jobs = job_pipeline.map(|p| JobRegistry::start(settings.registry.clone(), deps, p));
     let shared = Arc::new(Shared {
         readiness,
         metrics,
@@ -213,8 +212,9 @@ pub async fn bind(
         roles,
         catalog: crate::catalog::CatalogPolicy::new(settings.config.catalog.profile)?,
         live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
+        installer: model_installer(&settings, activators),
     });
-    let mut http_router = secured_http_routes(
+    let http_router = secured_http_routes(
         &shared,
         &settings,
         &secret,
@@ -223,10 +223,7 @@ pub async fn bind(
     )
     .await
     .map_err(ServeError::Register)?;
-    if let Some(m) = &live {
-        // Not behind the internal secret: the live token authenticates the browser.
-        http_router = http_router.merge(m.router.clone());
-    }
+    let http_router = with_live(http_router, live.as_ref());
     Ok(Bound {
         fleet: fleet_store(&settings)?,
         settings,
@@ -239,6 +236,30 @@ pub async fn bind(
         sampler,
         live,
     })
+}
+
+/// `router` with the live route merged when live sessions are configured. Not behind the internal
+/// secret: the live token authenticates the browser.
+fn with_live(router: axum::Router, live: Option<&crate::live::LiveMount>) -> axum::Router {
+    match live {
+        Some(m) => router.merge(m.router.clone()),
+        None => router,
+    }
+}
+
+/// The installer of model sets started from the API, over `text.models_dir` (the models root every
+/// set is pulled into) and the embedded manifest, with the hooks that serve an installed set now.
+fn model_installer(
+    settings: &Settings,
+    activators: Vec<Arc<dyn crate::models::install::Activate>>,
+) -> Option<Arc<crate::models::install::Installer>> {
+    crate::models::install::Installer::from_env(
+        std::path::PathBuf::from(&settings.config.text.models_dir),
+        settings.config.models.whisper_large_v3_turbo.native.weights,
+    )
+    .inspect_err(|e| tracing::warn!(error = %e, "no model set can be installed"))
+    .ok()
+    .map(|i| Arc::new(i.with_activators(activators)))
 }
 
 /// The fleet registry's store: Redis at `live.redis_url` when `fleet.advertise_url` is set.
@@ -283,6 +304,7 @@ fn served_features(
 ) -> Vec<&'static str> {
     let mut served = vec![
         "admin.capacity",
+        "admin.models",
         "jobs.catalog_profile",
         "jobs.forget",
         "jobs.holdings",

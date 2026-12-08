@@ -114,7 +114,7 @@ def _stub_active(monkeypatch, stored: str | None, record: dict | None) -> None:
         lambda _db, _key: SimpleNamespace(value=stored) if stored else None,
     )
     monkeypatch.setattr(
-        "app.services.asr.model_discovery.discover_local_models", lambda: list(DISCOVERED)
+        "app.services.asr.model_discovery.served_local_models", lambda: list(DISCOVERED)
     )
     raw = json.dumps(record) if record is not None else None
     monkeypatch.setattr(
@@ -184,7 +184,7 @@ def test_dismissing_without_a_replaced_default_writes_nothing(monkeypatch):
 @pytest.mark.usefixtures("unserved_model")
 def test_the_downloaded_model_list_holds_only_offered_models(monkeypatch):
     monkeypatch.setattr(
-        "app.services.asr.model_discovery.discover_local_models", lambda: list(DISCOVERED)
+        "app.services.asr.model_discovery.served_local_models", lambda: list(DISCOVERED)
     )
     body = asr_provider_catalog.get_local_models(current_user=cast(Any, None), db=NO_DB)
     assert [m["short_name"] for m in body["models"]] == ["large-v3-turbo", "medium"]

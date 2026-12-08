@@ -82,6 +82,26 @@ pub struct EngineInfo {
     pub config_sha256: String,
 }
 
+impl Shared {
+    /// The models loaded and ready: those the registrations loaded at start, and those an install
+    /// from the admin surface registered since (`models::install::Installer::activated`), less
+    /// those whose set was removed since (`Installer::withdrawn`).
+    #[must_use]
+    pub fn loaded_models(&self) -> Vec<String> {
+        let mut models = self.loaded_models.clone();
+        if let Some(installer) = &self.installer {
+            for model in installer.activated() {
+                if !models.contains(&model) {
+                    models.push(model);
+                }
+            }
+            let withdrawn = installer.withdrawn();
+            models.retain(|m| !withdrawn.contains(m));
+        }
+        models
+    }
+}
+
 /// Everything a request handler reads.
 pub struct Shared {
     /// Readiness.
@@ -110,6 +130,8 @@ pub struct Shared {
     pub roles: crate::role_health::RoleHealth,
     /// The catalog profile floor and what it offers.
     pub catalog: crate::catalog::CatalogPolicy,
+    /// The installs of model sets started from the API, over the models root.
+    pub installer: Option<Arc<crate::models::install::Installer>>,
     /// The live sequence slots, when live sessions are configured.
     pub live_slots:
         Option<ot_engine_live::slots::SlotTable<ot_engine_live::protocol::LiveEngineKind>>,

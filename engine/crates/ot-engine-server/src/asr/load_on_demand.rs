@@ -54,8 +54,9 @@ pub(super) fn load(ctx: &RouteCtx<'_>, card: Option<&CardLedger>) -> Loaded {
         );
         return loaded;
     };
+    let deps = StartDeps::of(ctx);
     for (id, dir) in wanted {
-        match start(ctx, card, id, Path::new(dir)) {
+        match start(&deps, card, id, Path::new(dir)) {
             Ok(model) => loaded.models.push(model),
             Err(reason) => loaded.skipped.push(format!("{id}: {reason}")),
         }
@@ -63,14 +64,33 @@ pub(super) fn load(ctx: &RouteCtx<'_>, card: Option<&CardLedger>) -> Loaded {
     loaded
 }
 
+/// What starting an on-demand model reads beyond the card: owned, so a model set installed while
+/// the engine runs (`asr::activate`) starts the way one found at start does.
+#[derive(Clone)]
+pub(super) struct StartDeps {
+    pub(super) config: Arc<ot_engine_config::EngineConfig>,
+    pub(super) metrics: Arc<ot_engine_core::metrics::EngineMetrics>,
+    pub(super) readiness: ot_engine_core::Readiness,
+}
+
+impl StartDeps {
+    pub(super) fn of(ctx: &RouteCtx<'_>) -> Self {
+        Self {
+            config: Arc::new(ctx.settings.config.clone()),
+            metrics: Arc::clone(ctx.metrics),
+            readiness: ctx.readiness.clone(),
+        }
+    }
+}
+
 /// One on-demand model: its export verified, registered lazily with the card's registry.
-fn start(
-    ctx: &RouteCtx<'_>,
+pub(super) fn start(
+    deps: &StartDeps,
     card: &CardLedger,
     id: &str,
     dir: &Path,
 ) -> Result<WhisperModel, String> {
-    let cfg = &ctx.settings.config;
+    let cfg = &*deps.config;
     let slot = &cfg.models.whisper_large_v3_turbo;
     let selected = select_id(id)?;
     let dir = served_dir(dir, NativeWeights::F16)?;
@@ -82,13 +102,16 @@ fn start(
     )
     .map_err(|e| e.to_string())?;
     let budget = Budget {
-        observer: Arc::new(EngineObserver::new(selected.label, Arc::clone(ctx.metrics))),
+        observer: Arc::new(EngineObserver::new(
+            selected.label,
+            Arc::clone(&deps.metrics),
+        )),
         tune: (!slot.native.tune_volume.is_empty())
             .then(|| PathBuf::from(&slot.native.tune_volume)),
         // The slot's DevicePcm arena is its own; an on-demand model featurises on the host.
         pcm_arena: None,
     };
-    let latch = ctx.readiness.fault_latch();
+    let latch = deps.readiness.fault_latch();
     let name = id.to_owned();
     let whisper = NativeWhisper::start(
         selected.descriptor.clone(),

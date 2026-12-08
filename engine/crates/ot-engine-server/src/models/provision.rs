@@ -301,6 +301,21 @@ pub fn verify(root: &Path, manifest: &Manifest, set_name: &str) -> Result<Verifi
     Ok(verified)
 }
 
+/// Drops `set_name` from the marker, so the set reads `unverified` until it is verified again.
+///
+/// # Errors
+///
+/// An unreadable marker, or an I/O error writing it.
+pub fn forget(root: &Path, set_name: &str) -> Result<(), ModelsError> {
+    let Some(mut marker) = read_marker(root)? else {
+        return Ok(());
+    };
+    if marker.sets.remove(set_name).is_none() {
+        return Ok(());
+    }
+    write_marker(root, &marker)
+}
+
 fn write_marker(root: &Path, marker: &Marker) -> Result<(), ModelsError> {
     let path = root.join(MARKER);
     let tmp: PathBuf = root.join(format!("{MARKER}.tmp"));

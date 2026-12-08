@@ -238,7 +238,6 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/directory_sync_task.py::check_directory_sync_schedule",
             "tasks/directory_sync_task.py::run_directory_sync",
             "tasks/legal_retention.py::legal_acceptance_retention_sweep",
-            "tasks/local_model_download.py::download_local_model_task",
             "tasks/session_cap.py::run_session_cap_sweep_task",
             "tasks/token_cleanup.py::cleanup_expired_refresh_tokens_task",
             "tasks/telemetry.py::usage_report_task",

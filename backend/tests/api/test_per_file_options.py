@@ -13,7 +13,7 @@ import uuid
 
 import pytest
 from fastapi import status
-from fixtures.hf_cache import make_complete_repo
+from fixtures.engine_served import serve
 
 from app.models.media import MediaFile
 
@@ -82,14 +82,13 @@ def rediarize_calls(monkeypatch):
 
 
 @pytest.fixture
-def downloaded_models(hf_cache):
-    """A hub cache holding exactly ``DOWNLOADED``, whatever the host has downloaded.
+def downloaded_models(engine_serves):
+    """An engine serving exactly ``DOWNLOADED``, whatever the host has installed.
 
-    The engine honours any catalog model whose files are in the cache
-    (``services/local_models/model_choice.py``), so what is on disk decides the answer.
+    The pipeline honours any catalog model the engine serves now
+    (``services/local_models/model_choice.py``), so what it serves decides the answer.
     """
-    for repo in DOWNLOADED.values():
-        make_complete_repo(hf_cache, repo)
+    serve(engine_serves, *DOWNLOADED)
     return set(DOWNLOADED)
 
 
@@ -316,7 +315,7 @@ def test_complete_with_disable_diarization_dispatches_it(
 # ---------------------------------------------------------------------------
 
 
-def test_reprocess_rejects_a_catalog_model_that_is_not_downloaded(
+def test_reprocess_rejects_a_catalog_model_the_engine_does_not_serve(
     client, user_token_headers, normal_user, db_session, dispatch_calls, downloaded_models
 ):
     media_file = _make_file(db_session, normal_user)
@@ -326,7 +325,7 @@ def test_reprocess_rejects_a_catalog_model_that_is_not_downloaded(
         json={"whisper_model": "large-v2"},
     )
     assert response.status_code == status.HTTP_409_CONFLICT, response.text
-    assert response.json()["detail"]["code"] == "local_model_not_downloaded"
+    assert response.json()["detail"]["code"] == "local_model_not_installed"
     assert dispatch_calls == []
 
 
@@ -358,7 +357,7 @@ def test_prepare_and_complete_reject_an_unservable_model(
         },
     )
     assert response.status_code == status.HTTP_409_CONFLICT, response.text
-    assert response.json()["detail"]["code"] == "local_model_not_downloaded"
+    assert response.json()["detail"]["code"] == "local_model_not_installed"
 
     file_id = _prepare(client, user_token_headers)
     response = client.post(
@@ -367,5 +366,5 @@ def test_prepare_and_complete_reject_an_unservable_model(
         json={"file_id": file_id, "whisper_model": "medium"},
     )
     assert response.status_code == status.HTTP_409_CONFLICT, response.text
-    assert response.json()["detail"]["code"] == "local_model_not_downloaded"
+    assert response.json()["detail"]["code"] == "local_model_not_installed"
     assert dispatch_calls == []

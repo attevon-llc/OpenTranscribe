@@ -20,7 +20,7 @@ FILTER_NAMES = {"offered_models", "require_offered"}
 # (module path under app/, function that must call the filter)
 SURFACES = [
     ("api/endpoints/local_models.py", "list_local_models"),
-    ("api/endpoints/local_models.py", "start_local_model_download"),
+    ("api/endpoints/local_models.py", "start_local_model_install"),
     ("api/endpoints/asr_local_model.py", "set_active_local_model"),
     ("api/endpoints/asr_provider_catalog.py", "get_providers"),
     ("api/endpoints/asr_provider_catalog.py", "get_local_models"),

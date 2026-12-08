@@ -782,6 +782,26 @@ class AdminServiceStub:
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityRequest.SerializeToString,
                 response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityResponse.FromString,
                 _registered_method=True)
+        self.ListModelSets = channel.unary_unary(
+                '/ot_engine.v1.AdminService/ListModelSets',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ListModelSetsRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ListModelSetsResponse.FromString,
+                _registered_method=True)
+        self.InstallModelSet = channel.unary_unary(
+                '/ot_engine.v1.AdminService/InstallModelSet',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.InstallModelSetRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.InstallModelSetResponse.FromString,
+                _registered_method=True)
+        self.CancelModelInstall = channel.unary_unary(
+                '/ot_engine.v1.AdminService/CancelModelInstall',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelModelInstallRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelModelInstallResponse.FromString,
+                _registered_method=True)
+        self.UninstallModelSet = channel.unary_unary(
+                '/ot_engine.v1.AdminService/UninstallModelSet',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetResponse.FromString,
+                _registered_method=True)
 
 
 class AdminServiceServicer:
@@ -795,6 +815,46 @@ class AdminServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ListModelSets(self, request, context):
+        """Every model set of the engine's manifest and what this engine holds of it: installed or not,
+        the install in progress or the last one that ended, the licence, whether the catalog profile
+        offers it and whether the engine serves it now. Feature `admin.models`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def InstallModelSet(self, request, context):
+        """Starts installing one model set in the background, the steps `scripts/download-models.sh`
+        runs (pull with the pinned sha256, convert, export a Whisper checkpoint, verify), and answers
+        at once. One install runs at a time. FAILED_PRECONDITION with reason LICENCE_NOT_ACCEPTED for
+        a set whose licence has no acceptance on record, MODEL_NOT_OFFERED for a model the catalog
+        profile in force does not offer, INSTALL_IN_PROGRESS while another install runs;
+        INVALID_ARGUMENT for a set the manifest does not name. Feature `admin.models`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def CancelModelInstall(self, request, context):
+        """Stops the install of one set at its next file chunk or step; the files already verified on
+        disk stay, so a later install resumes. Feature `admin.models`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def UninstallModelSet(self, request, context):
+        """Removes an optional model set's files from the models directory (the set, and the Whisper
+        export a `<model>-native` set made) and its provisioning record. FAILED_PRECONDITION with
+        reason MODEL_REQUIRED for a set a default install provisions, MODEL_IN_USE for a set whose
+        model the engine serves now, INSTALL_IN_PROGRESS while the set installs; INVALID_ARGUMENT for
+        a set the manifest does not name. Feature `admin.models`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_AdminServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -802,6 +862,26 @@ def add_AdminServiceServicer_to_server(servicer, server):
                     servicer.Capacity,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityRequest.FromString,
                     response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityResponse.SerializeToString,
+            ),
+            'ListModelSets': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListModelSets,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ListModelSetsRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ListModelSetsResponse.SerializeToString,
+            ),
+            'InstallModelSet': grpc.unary_unary_rpc_method_handler(
+                    servicer.InstallModelSet,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.InstallModelSetRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.InstallModelSetResponse.SerializeToString,
+            ),
+            'CancelModelInstall': grpc.unary_unary_rpc_method_handler(
+                    servicer.CancelModelInstall,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelModelInstallRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.CancelModelInstallResponse.SerializeToString,
+            ),
+            'UninstallModelSet': grpc.unary_unary_rpc_method_handler(
+                    servicer.UninstallModelSet,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -832,6 +912,114 @@ class AdminService:
             '/ot_engine.v1.AdminService/Capacity',
             app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityRequest.SerializeToString,
             app_dot_engine__client_dot___gen_dot_engine__pb2.CapacityResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListModelSets(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.AdminService/ListModelSets',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ListModelSetsRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.ListModelSetsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def InstallModelSet(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.AdminService/InstallModelSet',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.InstallModelSetRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.InstallModelSetResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CancelModelInstall(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.AdminService/CancelModelInstall',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.CancelModelInstallRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.CancelModelInstallResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def UninstallModelSet(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.AdminService/UninstallModelSet',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetResponse.FromString,
             options,
             channel_credentials,
             insecure,

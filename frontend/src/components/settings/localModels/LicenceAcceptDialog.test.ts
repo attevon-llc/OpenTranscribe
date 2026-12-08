@@ -3,8 +3,8 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/sve
 
 const api = vi.hoisted(() => ({
   getLocalModelCatalog: vi.fn(),
-  startLocalModelDownload: vi.fn(),
-  cancelLocalModelDownload: vi.fn(),
+  installLocalModel: vi.fn(),
+  cancelLocalModelInstall: vi.fn(),
   acceptModelLicence: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
@@ -39,17 +39,16 @@ const model = (over: Record<string, unknown> = {}) => ({
   licence_acceptance_required: true,
   licence_accepted: false,
   licence_version: VERSION,
-  downloaded: false,
-  partial: false,
-  present_bytes: 0,
+  installed: false,
+  served: false,
+  install: null,
   is_active: false,
   ...over,
 });
 const catalog = (m = model()) => ({
   models: [m],
-  download: null,
-  free_bytes: 50_000_000_000,
-  cache_writable: true,
+  engine_reachable: true,
+  installing: null,
   active_model: 'small',
 });
 
@@ -67,10 +66,10 @@ async function openDialog() {
 }
 
 describe('model licence acceptance', () => {
-  it('offers Review licence instead of Download until the licence is accepted', async () => {
+  it('offers Review licence instead of Install until the licence is accepted', async () => {
     render(LocalModelLibrary, { props: { locked: false } });
     const row = await screen.findByTestId('local-model-streaming');
-    expect(within(row).queryByRole('button', { name: /settings.localModels.download/ })).toBeNull();
+    expect(within(row).queryByRole('button', { name: /settings.localModels.install/ })).toBeNull();
     expect(
       within(row).getByRole('button', { name: /settings.localModels.licence.review/ })
     ).toBeInTheDocument();
@@ -89,11 +88,11 @@ describe('model licence acceptance', () => {
     api.getLocalModelCatalog.mockResolvedValue(catalog(model({ licence_accepted: true })));
     await fireEvent.click(accept);
     await waitFor(() => expect(api.acceptModelLicence).toHaveBeenCalledWith('streaming', VERSION));
-    // The catalog is re-read and the row now offers Download.
+    // The catalog is re-read and the row now offers Install.
     const row = screen.getByTestId('local-model-streaming');
     await waitFor(() =>
       expect(
-        within(row).getByRole('button', { name: /settings.localModels.download/ })
+        within(row).getByRole('button', { name: /settings.localModels.install/ })
       ).toBeInTheDocument()
     );
     expect(toast.success).toHaveBeenCalled();

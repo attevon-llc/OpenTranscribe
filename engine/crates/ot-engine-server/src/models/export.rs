@@ -147,3 +147,31 @@ pub fn export_whisper(
         .map_err(|e| ModelsError::io(format!("moving the export to {}", out.display()), e))?;
     Ok(out)
 }
+
+/// Writes every export provisioning makes of `model` for an engine whose `native.weights` is
+/// `weights` ([`provisioned_dtypes`]): what `models export-whisper` without `--dtype` and an install
+/// from the admin surface both run. Returns each storage type with the directory written.
+///
+/// # Errors
+///
+/// As [`export_whisper`], for the first export that fails.
+pub fn export_provisioned(
+    root: &Path,
+    manifest: &Manifest,
+    model: &str,
+    weights: NativeWeights,
+) -> Result<Vec<(WeightDtype, PathBuf)>, ModelsError> {
+    provisioned_dtypes(weights)
+        .into_iter()
+        .map(|dtype| export_whisper(root, manifest, model, dtype).map(|dir| (dtype, dir)))
+        .collect()
+}
+
+/// Whether the FP16 export of `model` at `revision` is in place under `root` (its manifest is
+/// written last, by the move into place), which every native Whisper model is served from.
+#[must_use]
+pub fn is_exported(root: &Path, model: &str, revision: &str) -> bool {
+    native_dir(root, model, revision, WeightDtype::F16)
+        .join("manifest.json")
+        .is_file()
+}

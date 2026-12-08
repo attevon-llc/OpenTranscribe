@@ -10,6 +10,7 @@
 //! Message sizes are set on both directions from `server.max_message_bytes`.
 
 pub mod admin;
+pub mod admin_models;
 pub mod auth;
 pub mod convert;
 pub mod embed;

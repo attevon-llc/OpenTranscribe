@@ -309,6 +309,7 @@ async fn capacity_reports_contract_features_and_budget() {
         reply.features,
         vec![
             "admin.capacity",
+            "admin.models",
             "jobs.catalog_profile",
             "jobs.diarize",
             "jobs.forget",

@@ -1,7 +1,8 @@
 //! `ot-engine models pull | convert | verify | lock | status | list`.
 //!
 //! `pull` is the only subcommand that opens a network connection; it runs from the model-download
-//! step in a one-shot container. The others read and write files. Exit codes: 0 done, 1 the work failed (a
+//! step in a one-shot container. The others read and write files. An administrator's install from
+//! the admin surface runs the same library steps in the serving process (`models::install`). Exit codes: 0 done, 1 the work failed (a
 //! download, a mismatch, a state that is not `verified`), 2 bad input (a manifest that does not
 //! parse, an unknown set), 3 a set whose licence is not accepted.
 
@@ -15,7 +16,7 @@ use ot_engine_server::models::acceptance::{self, Method};
 use ot_engine_server::models::convert;
 use ot_engine_server::models::manifest::Manifest;
 use ot_engine_server::models::provision::{self, State};
-use ot_engine_server::models::pull::{self, DEFAULT_ENDPOINT, PullOptions};
+use ot_engine_server::models::pull::{self, PullOptions};
 
 use crate::licence_cli;
 
@@ -201,10 +202,7 @@ fn accepted_runtime(
     out: &mut dyn Write,
 ) -> Result<(tokio::runtime::Runtime, PullOptions), ModelsError> {
     let args = &pull_args.set;
-    let options = PullOptions {
-        endpoint: std::env::var("HF_ENDPOINT").unwrap_or_else(|_| DEFAULT_ENDPOINT.to_owned()),
-        token: std::env::var("HF_TOKEN").ok().filter(|t| !t.is_empty()),
-    };
+    let options = PullOptions::from_env();
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -330,8 +328,7 @@ fn lock_set(args: &LockArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
 
 #[cfg(feature = "whisper-cpu")]
 fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
-    use ot_engine_server::models::export::{export_whisper, provisioned_dtypes};
-    use ot_whisper::manifest::WeightDtype;
+    use ot_engine_server::models::export::{export_provisioned, export_whisper};
 
     let text = match &args.manifest {
         Some(path) => std::fs::read_to_string(path)
@@ -339,16 +336,26 @@ fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError>
         None => ot_engine_server::models::manifest::EMBEDDED.to_owned(),
     };
     let manifest = Manifest::parse(&text)?;
-    let dtypes: Vec<WeightDtype> = match args.dtype {
-        Some(d) => vec![d.into()],
+    let written = match args.dtype {
+        Some(d) => {
+            let dtype = d.into();
+            vec![(
+                dtype,
+                export_whisper(&args.models_dir, &manifest, &args.model, dtype)?,
+            )]
+        }
         None => {
             let defaults = ot_engine_config::built_in()
                 .map_err(|e| ModelsError::Export(format!("the built-in configuration: {e}")))?;
-            provisioned_dtypes(defaults.models.whisper_large_v3_turbo.native.weights)
+            export_provisioned(
+                &args.models_dir,
+                &manifest,
+                &args.model,
+                defaults.models.whisper_large_v3_turbo.native.weights,
+            )?
         }
     };
-    for dtype in dtypes {
-        let dir = export_whisper(&args.models_dir, &manifest, &args.model, dtype)?;
+    for (dtype, dir) in written {
         let _ = writeln!(
             out,
             "exported {} ({dtype:?}) to {}",

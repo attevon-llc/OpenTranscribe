@@ -1,32 +1,35 @@
-"""Wire contracts for the local Whisper model library (#1246).
+"""Wire contracts for the local model library (#1246).
 
-``/admin/local-models`` lists the catalog with what is on disk, starts and cancels the one
-download. Error codes are stable strings the SPA translates; the server's ``message`` is a fixed
-English sentence and never carries exception text or a token.
+``/admin/local-models`` lists the catalog with what the engine has installed and serves, and starts
+and cancels the one install, which the engine runs (``AdminService.InstallModelSet``). Error codes
+are stable strings the SPA translates; the server's ``message`` is a fixed English sentence and
+never carries exception text or a token.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel
 from pydantic import Field
 
-DownloadStatus = Literal["queued", "downloading", "verifying", "completed", "failed", "cancelled"]
+InstallStatus = Literal[
+    "pulling", "converting", "exporting", "verifying", "installed", "failed", "cancelled"
+]
 LanguageSupport = Literal["multilingual", "english_only", "english_optimized"]
 
 
-class LocalModelDownloadState(BaseModel):
-    """Where the (single) model download stands."""
+class LocalModelInstallState(BaseModel):
+    """Where the engine's install of one model stands, or how the last one ended."""
 
     model_id: str
-    status: DownloadStatus
+    status: InstallStatus
     bytes_done: int = 0
     bytes_total: int | None = None
     percent: float | None = None
-    error_code: str | None = None
-    updated_at: datetime
+    error_code: str | None = Field(
+        default=None, description="Why it failed: a code the SPA translates."
+    )
 
 
 class LocalModelEntry(BaseModel):
@@ -61,17 +64,24 @@ class LocalModelEntry(BaseModel):
     licence_version: str | None = Field(
         default=None, description="sha256 of the licence file the acceptance must name."
     )
-    downloaded: bool
-    partial: bool = Field(description="A download was interrupted and left partial files.")
-    present_bytes: int
+    installed: bool = Field(
+        description="The engine has the model's set on disk, verified against its pinned hashes."
+    )
+    served: bool = Field(
+        description="The engine serves the model now; a set installed since it started is served "
+        "from its next start."
+    )
+    install: LocalModelInstallState | None = Field(
+        default=None, description="The install in progress, or the last one that ended."
+    )
     is_active: bool = Field(description="The model the transcription workers are set to use.")
 
 
 class StreamingModelEntry(BaseModel):
     """One NVIDIA streaming model the live engine can run, and its licence.
 
-    These are installed on the engine host (``scripts/download-models.sh``), not downloaded here;
-    the page shows the licence, records its acceptance and says which one the engine serves.
+    The page shows the licence, records its acceptance, installs the model through the engine and
+    says which one the engine serves.
     """
 
     id: str = Field(description="The engine's model set name.")
@@ -89,10 +99,12 @@ class StreamingModelEntry(BaseModel):
     serving: bool | None = Field(
         description="The engine runs live sessions on this model now; null when it cannot be asked."
     )
+    installed: bool = Field(description="The engine has the model's set on disk, verified.")
+    install: LocalModelInstallState | None = None
 
 
 class LocalModelCatalogResponse(BaseModel):
-    """The catalog, the download in flight (if any) and the cache's free space."""
+    """The catalog with the engine's install state of each model."""
 
     models: list[LocalModelEntry]
     streaming_models: list[StreamingModelEntry] = Field(
@@ -101,14 +113,17 @@ class LocalModelCatalogResponse(BaseModel):
     profile: Literal["self_hosted", "hosted"] = Field(
         description="The deployment's catalog profile; the list holds only models it offers."
     )
-    download: LocalModelDownloadState | None = None
-    free_bytes: int
-    cache_writable: bool
+    engine_reachable: bool = Field(
+        description="The engine answered; when false no install state is known."
+    )
+    installing: str | None = Field(
+        default=None, description="The model whose install is in progress, if any."
+    )
     active_model: str
 
 
-class LocalModelDownloadRequest(BaseModel):
-    """Start downloading one catalog model."""
+class LocalModelInstallRequest(BaseModel):
+    """Install one catalog model or streaming model through the engine."""
 
     model_id: str = Field(max_length=100)
     acknowledged_licence_id: str | None = Field(
@@ -117,6 +132,32 @@ class LocalModelDownloadRequest(BaseModel):
         description="Required for a restricted (non-commercial) model: its licence id, echoed "
         "back to show the administrator was shown the licence.",
     )
+
+
+class LocalModelCancelRequest(BaseModel):
+    """Stop the install of one model."""
+
+    model_id: str = Field(max_length=100)
+
+
+class LocalModelCancelResponse(BaseModel):
+    """Whether an install was stopped."""
+
+    model_id: str
+    cancelled: bool
+
+
+class LocalModelUninstallRequest(BaseModel):
+    """Remove one installed model."""
+
+    model_id: str = Field(max_length=100)
+
+
+class LocalModelUninstallResponse(BaseModel):
+    """Whether files of the model were removed."""
+
+    model_id: str
+    removed: bool
 
 
 class LicenceAcceptanceRequest(BaseModel):

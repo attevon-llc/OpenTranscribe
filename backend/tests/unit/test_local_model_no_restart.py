@@ -26,7 +26,7 @@ def test_active_local_model_reports_no_worker_state() -> None:
     """``loaded_models`` was the per-worker report a restart was confirmed against."""
     with (
         patch.object(asr_local_model, "find_system_setting", return_value=None),
-        patch("app.services.asr.model_discovery.discover_local_models", return_value=[]),
+        patch("app.services.asr.model_discovery.served_local_models", return_value=[]),
     ):
         body = asr_local_model.get_active_local_model(db=MagicMock(), current_user=MagicMock())
 

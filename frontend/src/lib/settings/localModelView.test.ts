@@ -6,10 +6,10 @@ import {
   errorKeyFor,
   apiErrorCode,
   formatModelBytes,
-  isDownloadActive,
+  isInstallActive,
   LOCAL_MODEL_ERROR_CODES,
 } from './localModelView';
-import type { LocalModelDownloadState, LocalModelEntry } from '$lib/api/localModels';
+import type { LocalModelEntry, LocalModelInstallState } from '$lib/api/localModels';
 
 const entry = (over: Partial<LocalModelEntry> = {}): LocalModelEntry => ({
   id: 'small',
@@ -31,127 +31,160 @@ const entry = (over: Partial<LocalModelEntry> = {}): LocalModelEntry => ({
   licence_acceptance_required: false,
   licence_accepted: true,
   licence_version: null,
-  downloaded: false,
-  partial: false,
-  present_bytes: 0,
+  installed: false,
+  served: false,
+  install: null,
   is_active: false,
   ...over,
 });
 
-const dl = (over: Partial<LocalModelDownloadState> = {}): LocalModelDownloadState => ({
+const job = (over: Partial<LocalModelInstallState> = {}): LocalModelInstallState => ({
   model_id: 'small',
-  status: 'downloading',
+  status: 'pulling',
   bytes_done: 100,
   bytes_total: 400,
   percent: 25,
   error_code: null,
-  updated_at: '2026-10-15T00:00:00Z',
   ...over,
 });
 
 describe('rowView', () => {
-  it('offers Download and a disabled Set active for a model that is not on disk', () => {
+  it('offers Install and a disabled Set active for a model the engine has not installed', () => {
     const v = rowView(entry(), null);
-    expect(v.status).toBe('notDownloaded');
-    expect(v.showDownload).toBe(true);
-    expect(v.downloadDisabled).toBe(false);
+    expect(v.status).toBe('notInstalled');
+    expect(v.showInstall).toBe(true);
+    expect(v.installDisabled).toBe(false);
     expect(v.showActivate).toBe(true);
     expect(v.activateDisabled).toBe(true);
     expect(v.showCancel).toBe(false);
+    expect(v.showRestartHint).toBe(false);
   });
 
-  it('calls an interrupted download partial and still offers Download', () => {
-    const v = rowView(entry({ partial: true }), null);
-    expect(v.status).toBe('partial');
-    expect(v.showDownload).toBe(true);
-    expect(v.activateDisabled).toBe(true);
-  });
-
-  it('enables Set active for a downloaded model', () => {
-    const v = rowView(entry({ downloaded: true }), null);
-    expect(v.status).toBe('downloaded');
-    expect(v.showDownload).toBe(false);
+  it('enables Set active only for a model the engine serves', () => {
+    const v = rowView(entry({ installed: true, served: true }), null);
+    expect(v.status).toBe('installed');
+    expect(v.showInstall).toBe(false);
     expect(v.activateDisabled).toBe(false);
+  });
+
+  it('says a model installed since the engine started needs a restart, and cannot be set active', () => {
+    const v = rowView(entry({ installed: true, served: false }), null);
+    expect(v.status).toBe('installedNotServed');
+    expect(v.showRestartHint).toBe(true);
+    expect(v.showInstall).toBe(false);
+    expect(v.activateDisabled).toBe(true);
   });
 
   it('offers no Set active on a Parakeet model: only Whisper can be the pinned model', () => {
     const v = rowView(
-      entry({ id: 'parakeet-tdt-0.6b-v3', family: 'parakeet', downloaded: true }),
+      entry({ id: 'parakeet-tdt-0.6b-v3', family: 'parakeet', installed: true, served: true }),
       null
     );
     expect(v.showActivate).toBe(false);
-    expect(v.status).toBe('downloaded');
+    expect(v.status).toBe('installed');
   });
 
   it('marks the active model and offers nothing to activate', () => {
-    const v = rowView(entry({ downloaded: true, is_active: true }), null);
+    const v = rowView(entry({ installed: true, served: true, is_active: true }), null);
     expect(v.status).toBe('active');
     expect(v.showActivate).toBe(false);
   });
 
-  it('shows progress and Cancel on the model that is downloading', () => {
-    const v = rowView(entry(), dl());
-    expect(v.status).toBe('downloading');
+  it('shows download progress and Cancel on the model that is installing', () => {
+    const v = rowView(entry({ install: job() }), 'small');
+    expect(v.status).toBe('pulling');
     expect(v.percent).toBe(25);
     expect(v.showCancel).toBe(true);
-    expect(v.showDownload).toBe(false);
+    expect(v.showInstall).toBe(false);
     expect(v.activateDisabled).toBe(true);
   });
 
-  it.each(['queued', 'verifying'] as const)('treats %s as in flight', (status) => {
-    const v = rowView(entry(), dl({ status, percent: null }));
-    expect(v.status).toBe(status);
-    expect(v.showCancel).toBe(true);
-    expect(v.percent).toBeNull();
-  });
+  it.each(['converting', 'exporting', 'verifying'] as const)(
+    'treats %s as in flight with an indeterminate bar',
+    (status) => {
+      const v = rowView(entry({ install: job({ status, percent: 100 }) }), 'small');
+      expect(v.status).toBe(status);
+      expect(v.showCancel).toBe(true);
+      expect(v.percent).toBeNull();
+    }
+  );
 
-  it('disables Download on every other row while one download runs', () => {
-    const v = rowView(entry({ id: 'base' }), dl());
-    expect(v.showDownload).toBe(true);
-    expect(v.downloadDisabled).toBe(true);
+  it('disables Install on every other row while one install runs', () => {
+    const v = rowView(entry({ id: 'base' }), 'small');
+    expect(v.showInstall).toBe(true);
+    expect(v.installDisabled).toBe(true);
     expect(v.showCancel).toBe(false);
   });
 
-  it('lets a downloaded model be activated while another one downloads', () => {
-    expect(rowView(entry({ id: 'base', downloaded: true }), dl()).activateDisabled).toBe(false);
+  it('lets a served model be activated while another one installs', () => {
+    expect(
+      rowView(entry({ id: 'base', installed: true, served: true }), 'small').activateDisabled
+    ).toBe(false);
   });
 
-  it('shows a failed download as a fixed sentence key and lets the user retry', () => {
-    const v = rowView(entry(), dl({ status: 'failed', error_code: 'hf_unreachable' }));
-    expect(v.errorKey).toBe('settings.localModels.error.hf_unreachable');
-    expect(v.showDownload).toBe(true);
-    expect(v.downloadDisabled).toBe(false);
+  it("shows a failed install as the engine's code, translated, and lets the user retry", () => {
+    const v = rowView(
+      entry({ install: job({ status: 'failed', error_code: 'install_hash_mismatch' }) }),
+      null
+    );
+    expect(v.errorKey).toBe('settings.localModels.error.install_hash_mismatch');
+    expect(v.showInstall).toBe(true);
+    expect(v.installDisabled).toBe(false);
   });
 
-  it('does not show a stale failure on a different model', () => {
-    const v = rowView(entry({ id: 'base' }), dl({ status: 'failed', error_code: 'disk_full' }));
-    expect(v.errorKey).toBeNull();
+  it('shows no error for a cancelled or finished install', () => {
+    expect(rowView(entry({ install: job({ status: 'cancelled' }) }), null).errorKey).toBeNull();
+    expect(
+      rowView(entry({ installed: true, install: job({ status: 'installed' }) }), null).errorKey
+    ).toBeNull();
   });
 
-  it('shows no error for a cancelled or completed download', () => {
-    expect(rowView(entry(), dl({ status: 'cancelled' })).errorKey).toBeNull();
-    expect(rowView(entry({ downloaded: true }), dl({ status: 'completed' })).errorKey).toBeNull();
+  it('disables Install when the engine could not be asked', () => {
+    expect(rowView(entry(), null, { engineReachable: false }).installDisabled).toBe(true);
   });
 
-  it('disables Download when the cache is not writable', () => {
-    expect(rowView(entry(), null, { cacheWritable: false }).downloadDisabled).toBe(true);
+  it('offers Remove on an installed model that is neither the active nor the default one', () => {
+    const view = rowView(entry({ installed: true, served: true }), null);
+    expect(view.showUninstall).toBe(true);
+    expect(view.uninstallDisabled).toBe(false);
+    expect(rowView(entry({ installed: true }), 'large-v3').uninstallDisabled).toBe(true);
+    expect(
+      rowView(entry({ installed: true }), null, { engineReachable: false }).uninstallDisabled
+    ).toBe(true);
+  });
+
+  it('never offers Remove on the active, the default, an uninstalled or an installing model', () => {
+    expect(
+      rowView(entry({ installed: true, served: true, is_active: true }), null).showUninstall
+    ).toBe(false);
+    expect(rowView(entry({ installed: true, is_default: true }), null).showUninstall).toBe(false);
+    expect(rowView(entry(), null).showUninstall).toBe(false);
+    expect(rowView(entry({ installed: true, install: job() }), 'small').showUninstall).toBe(false);
+  });
+
+  it('offers Review licence instead of Install while the licence is not accepted', () => {
+    const v = rowView(entry({ licence_acceptance_required: true, licence_accepted: false }), null);
+    expect(v.showReviewLicence).toBe(true);
+    expect(v.showInstall).toBe(false);
   });
 });
 
-describe('isDownloadActive', () => {
+describe('isInstallActive', () => {
   it.each([
-    ['queued', true],
-    ['downloading', true],
+    ['pulling', true],
+    ['converting', true],
+    ['exporting', true],
     ['verifying', true],
-    ['completed', false],
+    ['installed', false],
     ['failed', false],
     ['cancelled', false],
   ] as const)('%s -> %s', (status, expected) => {
-    expect(isDownloadActive(dl({ status }))).toBe(expected);
+    expect(isInstallActive(job({ status }))).toBe(expected);
   });
 
-  it('is false with no download', () => {
-    expect(isDownloadActive(null)).toBe(false);
+  it('is false with no install', () => {
+    expect(isInstallActive(null)).toBe(false);
+    expect(isInstallActive(undefined)).toBe(false);
   });
 });
 
@@ -168,33 +201,35 @@ describe('errorKeyFor', () => {
     }
   });
 
-  it('lists the failed-state codes of the downloader', () => {
+  it("lists every code the engine install and the library's routes answer with", () => {
     for (const code of [
-      'hf_auth_failed',
-      'hf_repo_not_found',
-      'hf_unreachable',
+      'install_download_failed',
+      'install_hash_mismatch',
+      'install_convert_failed',
+      'install_failed',
       'disk_full',
-      'cache_not_writable',
+      'models_dir_not_writable',
       'downloads_disabled_offline',
-      'download_timed_out',
-      'download_failed',
-      'insufficient_disk_space',
-      'model_download_in_progress',
+      'engine_unavailable',
+      'model_install_in_progress',
       'unknown_local_model',
-      'local_model_not_downloaded',
-      'local_model_already_downloaded',
-      'no_model_download',
-      'model_download_unavailable',
+      'local_model_not_installed',
+      'local_model_already_installed',
+      'no_model_install',
+      'licence_not_recorded',
       'gpu_worker_not_found',
       'local_asr_unavailable',
+      'local_model_active',
+      'local_model_required',
+      'local_model_in_use',
     ]) {
       expect(LOCAL_MODEL_ERROR_CODES).toContain(code);
     }
   });
 
   it('falls back to the generic failure for an unknown or missing code', () => {
-    expect(errorKeyFor('something_new')).toBe('settings.localModels.error.download_failed');
-    expect(errorKeyFor(null)).toBe('settings.localModels.error.download_failed');
+    expect(errorKeyFor('something_new')).toBe('settings.localModels.error.install_failed');
+    expect(errorKeyFor(null)).toBe('settings.localModels.error.install_failed');
   });
 });
 
@@ -231,16 +266,16 @@ describe('rowView and a licence that needs accepting (D15)', () => {
       ...over,
     });
 
-  it('offers Review licence, not Download, until the licence is accepted', () => {
+  it('offers Review licence, not Install, until the licence is accepted', () => {
     const view = rowView(gated(), null);
     expect(view.showReviewLicence).toBe(true);
-    expect(view.showDownload).toBe(false);
+    expect(view.showInstall).toBe(false);
   });
 
-  it('offers Download once accepted, and nothing to review', () => {
+  it('offers Install once accepted, and nothing to review', () => {
     const view = rowView(gated({ licence_accepted: true }), null);
     expect(view.showReviewLicence).toBe(false);
-    expect(view.showDownload).toBe(true);
+    expect(view.showInstall).toBe(true);
   });
 
   it('never asks to review a licence for a model that needs none', () => {
@@ -261,14 +296,14 @@ describe('rowView and a restricted (non-commercial) model (D4)', () => {
   const restricted = (over: Partial<LocalModelEntry> = {}) =>
     entry({ commercial_use: false, restricted: true, licence_id: 'CC-BY-NC-4.0', ...over });
 
-  it('still offers Download, but asks for the licence to be acknowledged first', () => {
+  it('still offers Install, but asks for the licence to be acknowledged first', () => {
     const view = rowView(restricted(), null);
-    expect(view.showDownload).toBe(true);
-    expect(view.acknowledgeBeforeDownload).toBe(true);
+    expect(view.showInstall).toBe(true);
+    expect(view.acknowledgeBeforeInstall).toBe(true);
   });
 
   it('does not ask for an acknowledgement for a commercially usable model', () => {
-    expect(rowView(entry(), null).acknowledgeBeforeDownload).toBe(false);
+    expect(rowView(entry(), null).acknowledgeBeforeInstall).toBe(false);
   });
 
   it('knows the two refusal codes of the profile and the acknowledgement', () => {

@@ -18,7 +18,6 @@ const CASES: Array<[string, string | null, string[], boolean]> = [
   ['connection_established', null, [], true],
   ['echo', null, [], true],
   ['gpu_stats_update', 'gpu-stats-updated', [], true],
-  ['local_model_download', 'local-model-download', [], true],
   ['transcript_import_failed', 'transcript-import-failed', [], true],
   ['watch_source_scan', 'watch-source-scan', [], true],
   ['reindex_progress', 'reindex-progress', [], false],

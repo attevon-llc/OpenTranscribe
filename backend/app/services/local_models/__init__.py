@@ -1,5 +1,5 @@
-"""Local Whisper model library: cache inspection and the model downloader.
+"""Local model library: the engine install state of each catalog model, licences and model choice.
 
-Submodules are deliberately not imported here so that importing one (for example the cache
-scan in the API process) never pulls in another.
+Submodules are deliberately not imported here so that importing one (for example the licence
+log in the API process) never pulls in another.
 """

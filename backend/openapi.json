@@ -10299,30 +10299,63 @@
         "title": "LocalEndpointsResponse",
         "type": "object"
       },
+      "LocalModelCancelRequest": {
+        "description": "Stop the install of one model.",
+        "properties": {
+          "model_id": {
+            "maxLength": 100,
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "LocalModelCancelRequest",
+        "type": "object"
+      },
+      "LocalModelCancelResponse": {
+        "description": "Whether an install was stopped.",
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "boolean"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "cancelled"
+        ],
+        "title": "LocalModelCancelResponse",
+        "type": "object"
+      },
       "LocalModelCatalogResponse": {
-        "description": "The catalog, the download in flight (if any) and the cache's free space.",
+        "description": "The catalog with the engine's install state of each model.",
         "properties": {
           "active_model": {
             "title": "Active Model",
             "type": "string"
           },
-          "cache_writable": {
-            "title": "Cache Writable",
+          "engine_reachable": {
+            "description": "The engine answered; when false no install state is known.",
+            "title": "Engine Reachable",
             "type": "boolean"
           },
-          "download": {
+          "installing": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/LocalModelDownloadState"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
-          },
-          "free_bytes": {
-            "title": "Free Bytes",
-            "type": "integer"
+            ],
+            "description": "The model whose install is in progress, if any.",
+            "title": "Installing"
           },
           "models": {
             "items": {
@@ -10352,110 +10385,10 @@
         "required": [
           "models",
           "profile",
-          "free_bytes",
-          "cache_writable",
+          "engine_reachable",
           "active_model"
         ],
         "title": "LocalModelCatalogResponse",
-        "type": "object"
-      },
-      "LocalModelDownloadRequest": {
-        "description": "Start downloading one catalog model.",
-        "properties": {
-          "acknowledged_licence_id": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Required for a restricted (non-commercial) model: its licence id, echoed back to show the administrator was shown the licence.",
-            "title": "Acknowledged Licence Id"
-          },
-          "model_id": {
-            "maxLength": 100,
-            "title": "Model Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "model_id"
-        ],
-        "title": "LocalModelDownloadRequest",
-        "type": "object"
-      },
-      "LocalModelDownloadState": {
-        "description": "Where the (single) model download stands.",
-        "properties": {
-          "bytes_done": {
-            "default": 0,
-            "title": "Bytes Done",
-            "type": "integer"
-          },
-          "bytes_total": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bytes Total"
-          },
-          "error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Code"
-          },
-          "model_id": {
-            "title": "Model Id",
-            "type": "string"
-          },
-          "percent": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Percent"
-          },
-          "status": {
-            "enum": [
-              "queued",
-              "downloading",
-              "verifying",
-              "completed",
-              "failed",
-              "cancelled"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "model_id",
-          "status",
-          "updated_at"
-        ],
-        "title": "LocalModelDownloadState",
         "type": "object"
       },
       "LocalModelEntry": {
@@ -10473,10 +10406,6 @@
             "title": "Display Name",
             "type": "string"
           },
-          "downloaded": {
-            "title": "Downloaded",
-            "type": "boolean"
-          },
           "family": {
             "enum": [
               "whisper",
@@ -10488,6 +10417,22 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "install": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalModelInstallState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The install in progress, or the last one that ended."
+          },
+          "installed": {
+            "description": "The engine has the model's set on disk, verified against its pinned hashes.",
+            "title": "Installed",
+            "type": "boolean"
           },
           "is_active": {
             "description": "The model the transcription workers are set to use.",
@@ -10542,15 +10487,6 @@
             "description": "sha256 of the licence file the acceptance must name.",
             "title": "Licence Version"
           },
-          "partial": {
-            "description": "A download was interrupted and left partial files.",
-            "title": "Partial",
-            "type": "boolean"
-          },
-          "present_bytes": {
-            "title": "Present Bytes",
-            "type": "integer"
-          },
           "recommended_for": {
             "description": "The tasks this model is the recommended pick for.",
             "items": {
@@ -10566,6 +10502,11 @@
           "restricted": {
             "description": "Non-commercial weights: the download needs the licence acknowledged.",
             "title": "Restricted",
+            "type": "boolean"
+          },
+          "served": {
+            "description": "The engine serves the model now; a set installed since it started is served from its next start.",
+            "title": "Served",
             "type": "boolean"
           },
           "supports_translation": {
@@ -10601,12 +10542,140 @@
           "recommended_for",
           "licence_acceptance_required",
           "licence_accepted",
-          "downloaded",
-          "partial",
-          "present_bytes",
+          "installed",
+          "served",
           "is_active"
         ],
         "title": "LocalModelEntry",
+        "type": "object"
+      },
+      "LocalModelInstallRequest": {
+        "description": "Install one catalog model or streaming model through the engine.",
+        "properties": {
+          "acknowledged_licence_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for a restricted (non-commercial) model: its licence id, echoed back to show the administrator was shown the licence.",
+            "title": "Acknowledged Licence Id"
+          },
+          "model_id": {
+            "maxLength": 100,
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "LocalModelInstallRequest",
+        "type": "object"
+      },
+      "LocalModelInstallState": {
+        "description": "Where the engine's install of one model stands, or how the last one ended.",
+        "properties": {
+          "bytes_done": {
+            "default": 0,
+            "title": "Bytes Done",
+            "type": "integer"
+          },
+          "bytes_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes Total"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed: a code the SPA translates.",
+            "title": "Error Code"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "status": {
+            "enum": [
+              "pulling",
+              "converting",
+              "exporting",
+              "verifying",
+              "installed",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "status"
+        ],
+        "title": "LocalModelInstallState",
+        "type": "object"
+      },
+      "LocalModelUninstallRequest": {
+        "description": "Remove one installed model.",
+        "properties": {
+          "model_id": {
+            "maxLength": 100,
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "LocalModelUninstallRequest",
+        "type": "object"
+      },
+      "LocalModelUninstallResponse": {
+        "description": "Whether files of the model were removed.",
+        "properties": {
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model_id",
+          "removed"
+        ],
+        "title": "LocalModelUninstallResponse",
         "type": "object"
       },
       "LockedAccount": {
@@ -22964,7 +23033,7 @@
         "type": "object"
       },
       "StreamingModelEntry": {
-        "description": "One NVIDIA streaming model the live engine can run, and its licence.\n\nThese are installed on the engine host (``scripts/download-models.sh``), not downloaded here;\nthe page shows the licence, records its acceptance and says which one the engine serves.",
+        "description": "One NVIDIA streaming model the live engine can run, and its licence.\n\nThe page shows the licence, records its acceptance, installs the model through the engine and\nsays which one the engine serves.",
         "properties": {
           "approx_bytes": {
             "title": "Approx Bytes",
@@ -22978,6 +23047,21 @@
             "description": "The engine's model set name.",
             "title": "Id",
             "type": "string"
+          },
+          "install": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalModelInstallState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "installed": {
+            "description": "The engine has the model's set on disk, verified.",
+            "title": "Installed",
+            "type": "boolean"
           },
           "language_count": {
             "description": "How many languages live sessions can use it for.",
@@ -23043,7 +23127,8 @@
           "licence_acceptance_required",
           "licence_accepted",
           "licence_version",
-          "serving"
+          "serving",
+          "installed"
         ],
         "title": "StreamingModelEntry",
         "type": "object"
@@ -33862,7 +33947,7 @@
     },
     "/api/admin/local-models": {
       "get": {
-        "description": "The catalog with what is downloaded, the download in flight and the free disk space.",
+        "description": "The catalog with what the engine has installed and serves, and the install in progress.",
         "operationId": "list_local_models_api_admin_local_models_get",
         "responses": {
           "200": {
@@ -33887,15 +33972,15 @@
         ]
       }
     },
-    "/api/admin/local-models/download": {
+    "/api/admin/local-models/install": {
       "post": {
-        "description": "Queue the download of one catalog model. One download runs at a time, deployment-wide.",
-        "operationId": "start_local_model_download_api_admin_local_models_download_post",
+        "description": "Ask the engine to install one model. One install runs at a time, deployment-wide.",
+        "operationId": "start_local_model_install_api_admin_local_models_install_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LocalModelDownloadRequest"
+                "$ref": "#/components/schemas/LocalModelInstallRequest"
               }
             }
           },
@@ -33906,7 +33991,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LocalModelDownloadState"
+                  "$ref": "#/components/schemas/LocalModelInstallState"
                 }
               }
             },
@@ -33928,26 +34013,46 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Start Local Model Download",
+        "summary": "Start Local Model Install",
         "tags": [
           "admin"
         ]
       }
     },
-    "/api/admin/local-models/download/cancel": {
+    "/api/admin/local-models/install/cancel": {
       "post": {
-        "description": "Stop the download in flight; its partial files are removed and the lock is released.",
-        "operationId": "cancel_local_model_download_api_admin_local_models_download_cancel_post",
+        "description": "Stop the install of one model at its next file chunk or step.\n\nFiles already verified on disk stay, so the next install resumes.",
+        "operationId": "cancel_local_model_install_api_admin_local_models_install_cancel_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalModelCancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LocalModelDownloadState"
+                  "$ref": "#/components/schemas/LocalModelCancelResponse"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -33955,7 +34060,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Cancel Local Model Download",
+        "summary": "Cancel Local Model Install",
         "tags": [
           "admin"
         ]
@@ -34003,6 +34108,53 @@
           }
         ],
         "summary": "Accept Model Licence",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/local-models/uninstall": {
+      "post": {
+        "description": "Remove an installed model's files through the engine.\n\nRefused for the active model and the default one; the engine refuses a model it is loading or\nrunning, one every installation provisions, and any removal while an install runs.",
+        "operationId": "uninstall_local_model_api_admin_local_models_uninstall_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalModelUninstallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelUninstallResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Uninstall Local Model",
         "tags": [
           "admin"
         ]
@@ -38514,7 +38666,7 @@
     },
     "/api/asr-settings/local-model/active": {
       "get": {
-        "description": "Return the active local model, the downloaded models it may be, and any replacement.\n\nThe stored (or environment) name is read as the model the engine runs\n(``local_asr_catalog.served_model_id``): a model the engine does not serve reads as the\ndefault, and ``model_replacement`` names what was asked for so the panel can say so.",
+        "description": "Return the active local model, the served models it may be, and any replacement.\n\nThe stored (or environment) name is read as the model the engine runs\n(``local_asr_catalog.served_model_id``): a model the engine does not serve reads as the\ndefault, and ``model_replacement`` names what was asked for so the panel can say so.",
         "operationId": "get_active_local_model_api_asr_settings_local_model_active_get",
         "responses": {
           "200": {
@@ -38608,7 +38760,7 @@
     },
     "/api/asr-settings/local-models": {
       "get": {
-        "description": "Return the downloaded local models in the cache directory that this deployment offers.",
+        "description": "Return the local models the engine serves now that this deployment offers.",
         "operationId": "get_local_models_api_asr_settings_local_models_get",
         "responses": {
           "200": {

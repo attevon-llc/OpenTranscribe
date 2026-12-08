@@ -3,8 +3,8 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/sve
 
 const api = vi.hoisted(() => ({
   getLocalModelCatalog: vi.fn(),
-  startLocalModelDownload: vi.fn(),
-  cancelLocalModelDownload: vi.fn(),
+  installLocalModel: vi.fn(),
+  cancelLocalModelInstall: vi.fn(),
   acceptModelLicence: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
@@ -36,6 +36,8 @@ const streaming = (id: string, over: Record<string, unknown> = {}) => ({
   licence_accepted: false,
   licence_version: VERSION,
   serving: false,
+  installed: false,
+  install: null,
   ...over,
 });
 
@@ -43,9 +45,8 @@ const catalog = (rows: unknown[]) => ({
   models: [],
   streaming_models: rows,
   profile: 'self_hosted',
-  download: null,
-  free_bytes: 50_000_000_000,
-  cache_writable: true,
+  engine_reachable: true,
+  installing: null,
   active_model: 'large-v3-turbo',
 });
 
@@ -75,7 +76,7 @@ describe('live streaming models in the model library', () => {
     expect(within(multi).queryByRole('button')).toBeNull();
   });
 
-  it('accepts the licence version it showed, then says how to install the model', async () => {
+  it('accepts the licence version it showed, then offers Install through the engine', async () => {
     api.getLocalModelCatalog
       .mockResolvedValueOnce(catalog([streaming(EN)]))
       .mockResolvedValue(catalog([streaming(EN, { licence_accepted: true })]));
@@ -92,10 +93,24 @@ describe('live streaming models in the model library', () => {
     await fireEvent.click(within(dialog).getByTestId('licence-accept'));
 
     await waitFor(() => expect(api.acceptModelLicence).toHaveBeenCalledWith(EN, VERSION));
-    expect(await screen.findByTestId(`streaming-install-${EN}`)).toHaveTextContent(
-      'settings.localModels.streaming.install'
-    );
     expect(api.getLocalModelCatalog).toHaveBeenCalledTimes(2);
+    const accepted = await screen.findByTestId(`streaming-model-${EN}`);
+    const install = await within(accepted).findByRole('button', {
+      name: /settings.localModels.install/,
+    });
+    api.installLocalModel.mockResolvedValue({ model_id: EN, status: 'pulling' });
+    await fireEvent.click(install);
+    await waitFor(() => expect(api.installLocalModel).toHaveBeenCalledWith(EN));
+  });
+
+  it('says an installed model the engine does not run yet needs an engine restart', async () => {
+    api.getLocalModelCatalog.mockResolvedValue(
+      catalog([streaming(EN, { licence_accepted: true, installed: true })])
+    );
+    render(LocalModelLibrary, { props: { locked: false } });
+    expect(await screen.findByTestId(`streaming-restart-${EN}`)).toHaveTextContent(
+      'settings.localModels.restartHint'
+    );
   });
 
   it('shows no streaming section when the server lists none', async () => {

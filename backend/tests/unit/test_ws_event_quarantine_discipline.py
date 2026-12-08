@@ -75,11 +75,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         "the import failed, so no MediaFile exists (the write rolled back, or never started); the "
         "event carries the import id, the filename the same user uploaded and a fixed message",
     ),
-    "tasks/local_model_download.py::notify": (
-        1,
-        "super_admin model-download progress for the initiating admin (#1246); carries a "
-        "catalog model id and byte counts, never a MediaFile identity",
-    ),
     "tasks/storage_orphan_sweep_task.py::storage_orphan_sweep_task": (
         1,
         "admin data-integrity completion event for the storage orphan sweep (#1212); it "

@@ -91,6 +91,9 @@ pub struct Components {
     /// The runner of the loaded diarization models, set with `speaker_model`: live sessions'
     /// online diarization submits its segmentation and embedding calls to it.
     pub live_diar: Option<ot_engine_diar::RunnerHandle>,
+    /// The hooks that serve a model set installed from the admin surface without a restart
+    /// (`models::install::Activate`), left by the registrations that can take one.
+    pub activators: Vec<Arc<dyn crate::models::install::Activate>>,
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: the media child

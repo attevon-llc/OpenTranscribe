@@ -109,7 +109,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.media_playlist_processing",
         "app.tasks.media_download",
         "app.tasks.transcript_document",
-        "app.tasks.local_model_download",
         # Re-export shim for legacy imports; task names are explicit strings, so it
         # does not affect routing or registration.
         "app.tasks.speaker_tasks",

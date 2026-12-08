@@ -183,9 +183,10 @@ tasks should stay thin and call in here.
   settings is served, from storage through the same proxy with a `stored` token; a stale one is retired and re-rendered): purge, takedown tag/untag and the quarantine backfill handle it. Delete,
   erasure, takedown and a track change queue `media.purge_playback_cache` (`purge_service.queue_purge`);
   `tasks/playback_migration.py` retires old `.playback.m4a` objects (once the engine serves playback).
-- **No Hugging Face token.** Every catalog and engine model is ungated, so downloads are anonymous
-  (`local_models/downloader._ANONYMOUS`; the supervisor strips `HF_TOKEN` from the child). The
-  stored-token service and `/admin/hf-token` are gone; `HUGGINGFACE_TOKEN` is read only by the
+- **No Hugging Face token.** Every catalog and engine model is ungated, and the API downloads no
+  model: the engine installs every model set itself (`local_models/engine_install.py` asks it,
+  `AdminService.InstallModelSet`), sending `HF_TOKEN` only for a set its manifest marks gated (none
+  is). The stored-token service and `/admin/hf-token` are gone; `HUGGINGFACE_TOKEN` is read only by the
   optional `docker-compose.llm-test.yml` and `docker-compose.embeddings.yml` overlays. `v486` deletes the
   `transcription.hf_access_token_encrypted` row an upgraded install would otherwise keep unread.
 - **Ops** — backup/recovery, cleanup, migration lock+progress, task detection/filtering/recovery,

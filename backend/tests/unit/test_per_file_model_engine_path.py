@@ -1,10 +1,10 @@
-"""A per-file local model on the engine path: any downloaded model the engine serves (#366 P4).
+"""A per-file local model on the engine path: any model the engine serves now (#366 P4).
 
-The engine loads models lazily and any offered catalog model whose files are in the cache is
-honoured: a downloaded Parakeet id is accepted and reaches the request options, an unknown id is
-a 400 ``unknown_local_model``, a catalog model the engine does not serve a 400
-``local_model_not_served`` (never a job the engine refuses later) and a model that is not
-downloaded is a 409.
+Any offered catalog model the engine serves (its set installed and loaded) is honoured: a served
+Parakeet id is accepted and reaches the request options, an unknown id is a 400
+``unknown_local_model``, a catalog model no runtime of the engine serves a 400
+``local_model_not_served`` (never a job the engine refuses later) and a model the engine does not
+serve now (not installed, or installed since it started) a 409 ``local_model_not_installed``.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import pytest
 
 from app.core.exceptions import ConflictError
 from app.core.exceptions import InvalidInputError
-from app.services.local_models import cache
+from app.services.local_models import engine_install
 from app.services.local_models import model_choice as choice
 
 PARAKEET = "parakeet-tdt-0.6b-v3"
@@ -38,7 +38,15 @@ def engine_path(monkeypatch):
 
 
 def _downloaded(monkeypatch, *, complete: bool) -> None:
-    monkeypatch.setattr(cache, "is_complete", lambda repo_id, required=(): complete)
+    """The engine serves every catalog model (``complete``) or none."""
+    from app.core import local_asr_catalog
+
+    served = (
+        frozenset(m.engine_id for m in local_asr_catalog.LOCAL_ASR_MODELS)
+        if complete
+        else frozenset()
+    )
+    monkeypatch.setattr(engine_install, "served_engine_ids", lambda: served)
 
 
 def test_a_downloaded_parakeet_model_is_accepted(engine_path, monkeypatch):
@@ -69,7 +77,7 @@ def test_a_model_that_is_not_downloaded_is_a_409(engine_path, monkeypatch):
     with pytest.raises(ConflictError) as caught:
         choice.require_servable_whisper_model(PARAKEET)
     assert caught.value.status_code == 409
-    assert cast(dict[str, Any], caught.value.detail)["code"] == "local_model_not_downloaded"
+    assert cast(dict[str, Any], caught.value.detail)["code"] == "local_model_not_installed"
 
 
 def test_no_model_means_the_users_setting(engine_path):

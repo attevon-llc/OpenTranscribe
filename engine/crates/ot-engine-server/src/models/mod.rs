@@ -5,7 +5,10 @@
 //!   that records it.
 //! - [`manifest`]: `engine/models/manifest.toml`, compiled in, parsed strictly.
 //! - [`pull`]: `ot-engine models pull`, the only code of the engine that touches the network. It
-//!   runs from the model-download step in a one-shot container, never in the serving container.
+//!   runs from the model-download step in a one-shot container, and in the serving process only
+//!   for an install an administrator starts ([`install`]).
+//! - [`install`]: one set installed from the admin surface as a background job: pull, convert,
+//!   export, verify, the steps `scripts/download-models.sh` runs, through the same functions.
 //! - `export` (feature `whisper-cpu`): `ot-engine models export-whisper`, a pulled Whisper set
 //!   converted into the native runtime's layout.
 //! - [`convert`]: `ot-engine models convert`, the files a set makes at provisioning from pulled
@@ -18,6 +21,7 @@ pub mod acceptance;
 pub mod convert;
 #[cfg(feature = "whisper-cpu")]
 pub mod export;
+pub mod install;
 pub mod manifest;
 pub mod nemo;
 pub mod provision;
@@ -74,6 +78,9 @@ pub enum ModelsError {
         /// The value `--accept-licence` takes for the current version.
         token: String,
     },
+    /// An install was stopped by the administrator who started it.
+    #[error("cancelled")]
+    Cancelled,
     /// A download failed.
     #[error("download of {url}: {message}")]
     Download {

@@ -1238,8 +1238,9 @@ services:
   #
   # Models: `${MODEL_CACHE_DIR:-./models}/engine` at /models/engine. `./scripts/download-models.sh`
   # (or `./opentr.sh engine models pull --set <s>`, a one-shot container) puts the pinned sets
-  # there; the serving container never downloads. Read-write: the engine writes the speakrs tune
-  # file, the CUDA kernel cache and the `models verify` marker under it.
+  # there; the serving container downloads only a set a super admin installs from the model library
+  # (AdminService.InstallModelSet, the same pinned files and hashes). Read-write: the engine writes
+  # the speakrs tune file, the CUDA kernel cache, installed sets and the `models verify` marker.
   ot-engine:
     image: ${OT_ENGINE_IMAGE:-opentranscribe-engine:dev}
     # Built by `./opentr.sh build` / `start` in dev and `start prod --build`; prod pulls

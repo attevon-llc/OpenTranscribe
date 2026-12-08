@@ -118,8 +118,9 @@ services:
     pull_policy: never
     # No volumes needed - scheduler state lives in container only
 
-  # The engine (docker-compose.yml) from the image the package loaded. It never downloads a
-  # model: the package ships the verified sets under models/engine.
+  # The engine (docker-compose.yml) from the image the package loaded. The package ships the
+  # verified sets under models/engine; an install from the model library has no network here and
+  # fails with a download error, so optional sets are installed on a connected host instead.
   ot-engine:
     image: davidamacey/opentranscribe-engine:latest
     pull_policy: never

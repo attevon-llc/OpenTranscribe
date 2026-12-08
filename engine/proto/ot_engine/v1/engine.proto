@@ -132,6 +132,26 @@ service MediaService {
 service AdminService {
   // Contract version, features, identity and free capacity of this engine.
   rpc Capacity(CapacityRequest) returns (CapacityResponse);
+  // Every model set of the engine's manifest and what this engine holds of it: installed or not,
+  // the install in progress or the last one that ended, the licence, whether the catalog profile
+  // offers it and whether the engine serves it now. Feature `admin.models`.
+  rpc ListModelSets(ListModelSetsRequest) returns (ListModelSetsResponse);
+  // Starts installing one model set in the background, the steps `scripts/download-models.sh`
+  // runs (pull with the pinned sha256, convert, export a Whisper checkpoint, verify), and answers
+  // at once. One install runs at a time. FAILED_PRECONDITION with reason LICENCE_NOT_ACCEPTED for
+  // a set whose licence has no acceptance on record, MODEL_NOT_OFFERED for a model the catalog
+  // profile in force does not offer, INSTALL_IN_PROGRESS while another install runs;
+  // INVALID_ARGUMENT for a set the manifest does not name. Feature `admin.models`.
+  rpc InstallModelSet(InstallModelSetRequest) returns (InstallModelSetResponse);
+  // Stops the install of one set at its next file chunk or step; the files already verified on
+  // disk stay, so a later install resumes. Feature `admin.models`.
+  rpc CancelModelInstall(CancelModelInstallRequest) returns (CancelModelInstallResponse);
+  // Removes an optional model set's files from the models directory (the set, and the Whisper
+  // export a `<model>-native` set made) and its provisioning record. FAILED_PRECONDITION with
+  // reason MODEL_REQUIRED for a set a default install provisions, MODEL_IN_USE for a set whose
+  // model the engine serves now, INSTALL_IN_PROGRESS while the set installs; INVALID_ARGUMENT for
+  // a set the manifest does not name. Feature `admin.models`.
+  rpc UninstallModelSet(UninstallModelSetRequest) returns (UninstallModelSetResponse);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -551,6 +571,14 @@ enum ErrorReason {
   // The model exists but the catalog profile in force does not offer it (a `hosted` profile and
   // a model whose licence does not allow commercial use).
   ERROR_REASON_MODEL_NOT_OFFERED = 13;
+  // A model set's licence has no acceptance on record for the version the manifest pins.
+  ERROR_REASON_LICENCE_NOT_ACCEPTED = 14;
+  // Another model set is installing; one install runs at a time.
+  ERROR_REASON_INSTALL_IN_PROGRESS = 15;
+  // The model set's model is served now (registered with the running engine), so its files stay.
+  ERROR_REASON_MODEL_IN_USE = 16;
+  // The model set is part of a default install; only an optional set can be removed.
+  ERROR_REASON_MODEL_REQUIRED = 17;
 }
 
 // Why a job failed after it was accepted.
@@ -1341,6 +1369,145 @@ message CapacityResponse {
   // of one kind never serves another, so admission by the total alone offers a full kind.
   // Empty on an engine that predates it (contract 1.4); readers then fall back to the total.
   map<string, uint32> live_slots_free_by_kind = 11;
+}
+
+// List the model sets.
+message ListModelSetsRequest {}
+
+// The model sets of the manifest, by name.
+message ListModelSetsResponse {
+  // One entry per set of the engine's manifest, in name order.
+  repeated ModelSetStatus sets = 1;
+}
+
+// Whether a set's files are on disk as the manifest pins them.
+enum ModelSetState {
+  // Not set.
+  MODEL_SET_STATE_UNSPECIFIED = 0;
+  // Nothing was verified here (`models verify` never ran for the set).
+  MODEL_SET_STATE_NOT_INSTALLED = 1;
+  // Pulled, converted, exported where the set needs it, and verified.
+  MODEL_SET_STATE_INSTALLED = 2;
+  // Verified once, but the manifest entry changed since: install it again.
+  MODEL_SET_STATE_STALE = 3;
+  // A file is missing or not the pinned size, or the licence is not accepted.
+  MODEL_SET_STATE_FAILED = 4;
+}
+
+// One model set and this engine's hold of it.
+message ModelSetStatus {
+  // The set's name in the manifest (`whisper-tiny.en-native`, `parakeet-tdt-ctc-110m`).
+  string name = 1;
+  // A default install leaves it out (`optional = true`, or a licence to accept).
+  bool optional = 2;
+  // The set's licence must be accepted before it is installed or loaded.
+  bool licence_required = 3;
+  // An acceptance of the pinned licence version is on record (true when none is required).
+  bool licence_accepted = 4;
+  // The catalog profile in force offers the set's model.
+  bool offered = 5;
+  // Sum of the pinned sizes of the files the set downloads.
+  uint64 bytes_total = 6;
+  // What is on disk.
+  ModelSetState state = 7;
+  // Why the state is not INSTALLED, naming the step that fixes it; empty when installed.
+  string reason = 8;
+  // The install in progress, or the last one that ended since the engine started.
+  ModelInstallJob job = 9;
+  // The engine serves the set's model now (it is in `CapacityResponse.loaded_models`). A GPU
+  // engine serves a Whisper or Parakeet set it installs once the set verifies; a live streaming
+  // set is served from the engine's next start.
+  bool served = 10;
+}
+
+// Where an install stands.
+enum ModelInstallPhase {
+  // Not set.
+  MODEL_INSTALL_PHASE_UNSPECIFIED = 0;
+  // Downloading the files the set pins.
+  MODEL_INSTALL_PHASE_PULLING = 1;
+  // Making the files the set derives from its pulled ones.
+  MODEL_INSTALL_PHASE_CONVERTING = 2;
+  // Exporting a Whisper checkpoint into the native runtime's layout.
+  MODEL_INSTALL_PHASE_EXPORTING = 3;
+  // Re-hashing the set and writing the provisioning marker.
+  MODEL_INSTALL_PHASE_VERIFYING = 4;
+  // Done: the set is installed.
+  MODEL_INSTALL_PHASE_INSTALLED = 5;
+  // Ended with an error (`failure`).
+  MODEL_INSTALL_PHASE_FAILED = 6;
+  // Stopped by CancelModelInstall.
+  MODEL_INSTALL_PHASE_CANCELLED = 7;
+}
+
+// Why an install failed.
+enum ModelInstallFailure {
+  // Not set (the install did not fail).
+  MODEL_INSTALL_FAILURE_UNSPECIFIED = 0;
+  // A download failed (the network, the hub, an HTTP status).
+  MODEL_INSTALL_FAILURE_DOWNLOAD = 1;
+  // A file is not the size or sha256 the manifest pins.
+  MODEL_INSTALL_FAILURE_MISMATCH = 2;
+  // The licence has no acceptance on record.
+  MODEL_INSTALL_FAILURE_LICENCE = 3;
+  // The disk is full.
+  MODEL_INSTALL_FAILURE_DISK_FULL = 4;
+  // The models directory is not writable.
+  MODEL_INSTALL_FAILURE_NOT_WRITABLE = 5;
+  // A conversion or a Whisper export failed.
+  MODEL_INSTALL_FAILURE_CONVERT = 6;
+  // Anything else (an I/O error, a manifest error).
+  MODEL_INSTALL_FAILURE_OTHER = 7;
+}
+
+// One install, running or ended.
+message ModelInstallJob {
+  // The step it is at, or how it ended.
+  ModelInstallPhase phase = 1;
+  // Bytes of the set's files on disk with their pinned hash or downloaded so far.
+  uint64 bytes_done = 2;
+  // Sum of the pinned sizes of the set's files.
+  uint64 bytes_total = 3;
+  // Why it failed; UNSPECIFIED unless `phase` is FAILED.
+  ModelInstallFailure failure = 4;
+  // The error for logs. Never shown to users as is.
+  string message = 5;
+}
+
+// Install one model set.
+message InstallModelSetRequest {
+  // The set's name in the manifest.
+  string set = 1;
+}
+
+// The install, as it starts.
+message InstallModelSetResponse {
+  // Its state.
+  ModelInstallJob job = 1;
+}
+
+// Stop the install of one set.
+message CancelModelInstallRequest {
+  // The set's name in the manifest.
+  string set = 1;
+}
+
+// Whether there was an install to stop.
+message CancelModelInstallResponse {
+  // False when the set was not installing.
+  bool found = 1;
+}
+
+// Remove one model set.
+message UninstallModelSetRequest {
+  // The set's name in the manifest.
+  string set = 1;
+}
+
+// The set's files are gone.
+message UninstallModelSetResponse {
+  // False when nothing of the set was on disk.
+  bool removed = 1;
 }
 
 // ---------------------------------------------------------------------------------------------

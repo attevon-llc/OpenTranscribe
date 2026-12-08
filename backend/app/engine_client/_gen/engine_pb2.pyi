@@ -81,6 +81,10 @@ class ErrorReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ERROR_REASON_GPU_FAULT: _ClassVar[ErrorReason]
     ERROR_REASON_MODEL_NOT_SERVED: _ClassVar[ErrorReason]
     ERROR_REASON_MODEL_NOT_OFFERED: _ClassVar[ErrorReason]
+    ERROR_REASON_LICENCE_NOT_ACCEPTED: _ClassVar[ErrorReason]
+    ERROR_REASON_INSTALL_IN_PROGRESS: _ClassVar[ErrorReason]
+    ERROR_REASON_MODEL_IN_USE: _ClassVar[ErrorReason]
+    ERROR_REASON_MODEL_REQUIRED: _ClassVar[ErrorReason]
 
 class SkipReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -123,6 +127,36 @@ class SubtitleContainer(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     SUBTITLE_CONTAINER_UNSPECIFIED: _ClassVar[SubtitleContainer]
     SUBTITLE_CONTAINER_MP4: _ClassVar[SubtitleContainer]
     SUBTITLE_CONTAINER_MKV: _ClassVar[SubtitleContainer]
+
+class ModelSetState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MODEL_SET_STATE_UNSPECIFIED: _ClassVar[ModelSetState]
+    MODEL_SET_STATE_NOT_INSTALLED: _ClassVar[ModelSetState]
+    MODEL_SET_STATE_INSTALLED: _ClassVar[ModelSetState]
+    MODEL_SET_STATE_STALE: _ClassVar[ModelSetState]
+    MODEL_SET_STATE_FAILED: _ClassVar[ModelSetState]
+
+class ModelInstallPhase(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MODEL_INSTALL_PHASE_UNSPECIFIED: _ClassVar[ModelInstallPhase]
+    MODEL_INSTALL_PHASE_PULLING: _ClassVar[ModelInstallPhase]
+    MODEL_INSTALL_PHASE_CONVERTING: _ClassVar[ModelInstallPhase]
+    MODEL_INSTALL_PHASE_EXPORTING: _ClassVar[ModelInstallPhase]
+    MODEL_INSTALL_PHASE_VERIFYING: _ClassVar[ModelInstallPhase]
+    MODEL_INSTALL_PHASE_INSTALLED: _ClassVar[ModelInstallPhase]
+    MODEL_INSTALL_PHASE_FAILED: _ClassVar[ModelInstallPhase]
+    MODEL_INSTALL_PHASE_CANCELLED: _ClassVar[ModelInstallPhase]
+
+class ModelInstallFailure(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MODEL_INSTALL_FAILURE_UNSPECIFIED: _ClassVar[ModelInstallFailure]
+    MODEL_INSTALL_FAILURE_DOWNLOAD: _ClassVar[ModelInstallFailure]
+    MODEL_INSTALL_FAILURE_MISMATCH: _ClassVar[ModelInstallFailure]
+    MODEL_INSTALL_FAILURE_LICENCE: _ClassVar[ModelInstallFailure]
+    MODEL_INSTALL_FAILURE_DISK_FULL: _ClassVar[ModelInstallFailure]
+    MODEL_INSTALL_FAILURE_NOT_WRITABLE: _ClassVar[ModelInstallFailure]
+    MODEL_INSTALL_FAILURE_CONVERT: _ClassVar[ModelInstallFailure]
+    MODEL_INSTALL_FAILURE_OTHER: _ClassVar[ModelInstallFailure]
 
 class ArchiveLayout(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -177,6 +211,10 @@ ERROR_REASON_DURATION_LIMIT: ErrorReason
 ERROR_REASON_GPU_FAULT: ErrorReason
 ERROR_REASON_MODEL_NOT_SERVED: ErrorReason
 ERROR_REASON_MODEL_NOT_OFFERED: ErrorReason
+ERROR_REASON_LICENCE_NOT_ACCEPTED: ErrorReason
+ERROR_REASON_INSTALL_IN_PROGRESS: ErrorReason
+ERROR_REASON_MODEL_IN_USE: ErrorReason
+ERROR_REASON_MODEL_REQUIRED: ErrorReason
 SKIP_REASON_UNSPECIFIED: SkipReason
 SKIP_REASON_NO_WINDOWS: SkipReason
 SKIP_REASON_TOO_SHORT: SkipReason
@@ -201,6 +239,27 @@ AUDIO_EXPORT_FORMAT_FLAC: AudioExportFormat
 SUBTITLE_CONTAINER_UNSPECIFIED: SubtitleContainer
 SUBTITLE_CONTAINER_MP4: SubtitleContainer
 SUBTITLE_CONTAINER_MKV: SubtitleContainer
+MODEL_SET_STATE_UNSPECIFIED: ModelSetState
+MODEL_SET_STATE_NOT_INSTALLED: ModelSetState
+MODEL_SET_STATE_INSTALLED: ModelSetState
+MODEL_SET_STATE_STALE: ModelSetState
+MODEL_SET_STATE_FAILED: ModelSetState
+MODEL_INSTALL_PHASE_UNSPECIFIED: ModelInstallPhase
+MODEL_INSTALL_PHASE_PULLING: ModelInstallPhase
+MODEL_INSTALL_PHASE_CONVERTING: ModelInstallPhase
+MODEL_INSTALL_PHASE_EXPORTING: ModelInstallPhase
+MODEL_INSTALL_PHASE_VERIFYING: ModelInstallPhase
+MODEL_INSTALL_PHASE_INSTALLED: ModelInstallPhase
+MODEL_INSTALL_PHASE_FAILED: ModelInstallPhase
+MODEL_INSTALL_PHASE_CANCELLED: ModelInstallPhase
+MODEL_INSTALL_FAILURE_UNSPECIFIED: ModelInstallFailure
+MODEL_INSTALL_FAILURE_DOWNLOAD: ModelInstallFailure
+MODEL_INSTALL_FAILURE_MISMATCH: ModelInstallFailure
+MODEL_INSTALL_FAILURE_LICENCE: ModelInstallFailure
+MODEL_INSTALL_FAILURE_DISK_FULL: ModelInstallFailure
+MODEL_INSTALL_FAILURE_NOT_WRITABLE: ModelInstallFailure
+MODEL_INSTALL_FAILURE_CONVERT: ModelInstallFailure
+MODEL_INSTALL_FAILURE_OTHER: ModelInstallFailure
 ARCHIVE_LAYOUT_UNSPECIFIED: ArchiveLayout
 ARCHIVE_LAYOUT_MULTIPART_WAV: ArchiveLayout
 ARCHIVE_LAYOUT_SEGMENTS: ArchiveLayout
@@ -1160,6 +1219,90 @@ class CapacityResponse(_message.Message):
     live_slots_free: int
     live_slots_free_by_kind: _containers.ScalarMap[str, int]
     def __init__(self, contract_version: _Optional[_Union[ContractVersion, _Mapping]] = ..., features: _Optional[_Iterable[str]] = ..., engine_id: _Optional[str] = ..., engine_version: _Optional[str] = ..., gpu: _Optional[_Union[Gpu, _Mapping]] = ..., config_sha256: _Optional[str] = ..., free_audio_seconds: _Optional[float] = ..., queue_depth: _Optional[_Mapping[str, int]] = ..., loaded_models: _Optional[_Iterable[str]] = ..., live_slots_free: _Optional[int] = ..., live_slots_free_by_kind: _Optional[_Mapping[str, int]] = ...) -> None: ...
+
+class ListModelSetsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ListModelSetsResponse(_message.Message):
+    __slots__ = ("sets",)
+    SETS_FIELD_NUMBER: _ClassVar[int]
+    sets: _containers.RepeatedCompositeFieldContainer[ModelSetStatus]
+    def __init__(self, sets: _Optional[_Iterable[_Union[ModelSetStatus, _Mapping]]] = ...) -> None: ...
+
+class ModelSetStatus(_message.Message):
+    __slots__ = ("name", "optional", "licence_required", "licence_accepted", "offered", "bytes_total", "state", "reason", "job", "served")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    OPTIONAL_FIELD_NUMBER: _ClassVar[int]
+    LICENCE_REQUIRED_FIELD_NUMBER: _ClassVar[int]
+    LICENCE_ACCEPTED_FIELD_NUMBER: _ClassVar[int]
+    OFFERED_FIELD_NUMBER: _ClassVar[int]
+    BYTES_TOTAL_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    SERVED_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    optional: bool
+    licence_required: bool
+    licence_accepted: bool
+    offered: bool
+    bytes_total: int
+    state: ModelSetState
+    reason: str
+    job: ModelInstallJob
+    served: bool
+    def __init__(self, name: _Optional[str] = ..., optional: _Optional[bool] = ..., licence_required: _Optional[bool] = ..., licence_accepted: _Optional[bool] = ..., offered: _Optional[bool] = ..., bytes_total: _Optional[int] = ..., state: _Optional[_Union[ModelSetState, str]] = ..., reason: _Optional[str] = ..., job: _Optional[_Union[ModelInstallJob, _Mapping]] = ..., served: _Optional[bool] = ...) -> None: ...
+
+class ModelInstallJob(_message.Message):
+    __slots__ = ("phase", "bytes_done", "bytes_total", "failure", "message")
+    PHASE_FIELD_NUMBER: _ClassVar[int]
+    BYTES_DONE_FIELD_NUMBER: _ClassVar[int]
+    BYTES_TOTAL_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    phase: ModelInstallPhase
+    bytes_done: int
+    bytes_total: int
+    failure: ModelInstallFailure
+    message: str
+    def __init__(self, phase: _Optional[_Union[ModelInstallPhase, str]] = ..., bytes_done: _Optional[int] = ..., bytes_total: _Optional[int] = ..., failure: _Optional[_Union[ModelInstallFailure, str]] = ..., message: _Optional[str] = ...) -> None: ...
+
+class InstallModelSetRequest(_message.Message):
+    __slots__ = ("set",)
+    SET_FIELD_NUMBER: _ClassVar[int]
+    set: str
+    def __init__(self, set: _Optional[str] = ...) -> None: ...
+
+class InstallModelSetResponse(_message.Message):
+    __slots__ = ("job",)
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    job: ModelInstallJob
+    def __init__(self, job: _Optional[_Union[ModelInstallJob, _Mapping]] = ...) -> None: ...
+
+class CancelModelInstallRequest(_message.Message):
+    __slots__ = ("set",)
+    SET_FIELD_NUMBER: _ClassVar[int]
+    set: str
+    def __init__(self, set: _Optional[str] = ...) -> None: ...
+
+class CancelModelInstallResponse(_message.Message):
+    __slots__ = ("found",)
+    FOUND_FIELD_NUMBER: _ClassVar[int]
+    found: bool
+    def __init__(self, found: _Optional[bool] = ...) -> None: ...
+
+class UninstallModelSetRequest(_message.Message):
+    __slots__ = ("set",)
+    SET_FIELD_NUMBER: _ClassVar[int]
+    set: str
+    def __init__(self, set: _Optional[str] = ...) -> None: ...
+
+class UninstallModelSetResponse(_message.Message):
+    __slots__ = ("removed",)
+    REMOVED_FIELD_NUMBER: _ClassVar[int]
+    removed: bool
+    def __init__(self, removed: _Optional[bool] = ...) -> None: ...
 
 class ClassifyRequest(_message.Message):
     __slots__ = ("model_id", "texts", "priority", "fairness_key", "required_features")

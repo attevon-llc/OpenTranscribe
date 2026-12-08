@@ -1,6 +1,6 @@
 # GPU VRAM Profiling & Benchmarks
 
-> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+> **Historical (v0.6.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.7.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
 
 > **v0.4.0 Status:** GPU memory leaks are fully fixed. The worker pool default changed from `prefork` to `threads` (`GPU_WORKER_POOL=threads`), which shares model weights across concurrent tasks and eliminates the per-process VRAM duplication that caused the leaks. All benchmark data below reflects the current production configuration.
 

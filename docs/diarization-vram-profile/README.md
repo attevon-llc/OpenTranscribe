@@ -1,6 +1,6 @@
 # Diarization VRAM Profile — Phase A Findings
 
-> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+> **Historical (v0.6.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.7.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
 
 **Measured:** 2026-04-20 on GPU 0 (NVIDIA RTX A6000, 48 GB), benchmark container using the same image as `opentranscribe-celery-worker` (CUDA 12.8, torch 2.8.0+cu128, fork `davidamacey/pyannote-audio@gpu-optimizations`).
 

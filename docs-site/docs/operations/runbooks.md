@@ -39,7 +39,7 @@ recreated), or `./opentr.sh stop` then `./opentr.sh start dev|prod` in a checkou
 
 **Diagnosis**:
 1. Open the Flower dashboard at `http://localhost:5175/flower`
-2. Check the **Active** tab for tasks that have been running longer than expected (on a GPU, transcription runs far faster than real time; see [Performance Tuning](./performance-tuning.md#benchmark-reference-v07x-baseline) for measured figures)
+2. Check the **Active** tab for tasks that have been running longer than expected (on a GPU, transcription runs far faster than real time; see [Performance Tuning](./performance-tuning.md#benchmark-reference-v06x-baseline) for measured figures)
 3. Check the backend logs for errors:
    ```bash
    ./opentranscribe.sh logs celery-worker

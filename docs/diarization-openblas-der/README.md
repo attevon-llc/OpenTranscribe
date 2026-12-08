@@ -1,6 +1,6 @@
 # OpenBLAS / diar-server DER — measured on amd64 AND arm64, closed by bundling (issue #721)
 
-> **Historical (v0.7.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.8.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+> **Historical (v0.6.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.7.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
 
 `diar-server` is built `openblas-system`: it carries an ELF `NEEDED` entry for
 `libopenblas.so.0` and links whatever the **host image** provides, not what upstream

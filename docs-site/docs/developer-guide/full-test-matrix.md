@@ -272,7 +272,7 @@ questions a completed job does not answer. Run:
 
 Pass: the container has never restarted, `ot-engine healthcheck --ready` exits 0, every set
 `ot-engine models list` names reports `verified`, and on a GPU profile the engine's process
-holds non-zero device memory. There is no PyAnnote fallback to rehearse: v0.8.0 has no Python
+holds non-zero device memory. There is no PyAnnote fallback to rehearse: v0.7.0 has no Python
 diarization path, so an engine that is down fails the transcription instead of degrading it.
 
 ### Cycle 2D — lite / CPU-only (~20 min)

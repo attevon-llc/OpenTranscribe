@@ -337,7 +337,7 @@ ENGINE_SHARED_VOLUME_PATH=/scratch/opentranscribe/engine
 ```
 
 ```bash
-# the Python engine benchmark script was removed in v0.8.0; use the Rust engine benchmark
+# the Python engine benchmark script was removed in v0.7.0; use the Rust engine benchmark
 # (engine/crates/ot-engine-bench) on benchmark/test_audio/0.5h_1899s.wav, 3 runs
 ```
 

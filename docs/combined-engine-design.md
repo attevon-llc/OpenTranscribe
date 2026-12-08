@@ -1,6 +1,6 @@
 # OpenTranscribe Combined Engine — Design Reference
 
-> **Historical (v0.7.x).** The Python engine described here was replaced in v0.8.0 by the Rust engine (`engine/crates/`, configured by `engine/config/`).
+> **Historical (v0.6.x).** The Python engine described here was replaced in v0.7.0 by the Rust engine (`engine/crates/`, configured by `engine/config/`).
 
 This document describes the `backend/app/transcription/engine/` package introduced in Phase 1a/1b
 of the GPU pipeline optimization work. It is intended for contributors maintaining or extending the

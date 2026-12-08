@@ -131,7 +131,7 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
     (
         r"^\w+ /api/admin/voiceprint-upgrade",
         "platform-ops",
-        "the voiceprint upgrade run (v0.8.0 Wave E): state, counters, rate and ETA for admins; "
+        "the voiceprint upgrade run: state, counters, rate and ETA for admins; "
         "pause, resume, stop, throttle and a CSV of speaker and file uuids with reason codes "
         "for a super_admin, audited with the action only; no names, titles or transcript text",
     ),

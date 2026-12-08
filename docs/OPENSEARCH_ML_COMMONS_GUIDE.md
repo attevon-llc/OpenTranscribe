@@ -1,6 +1,6 @@
 # OpenSearch ML Commons Integration Guide
 
-> **v0.8.0 (FD-7):** the engine embeds search text by default (`SEARCH_EMBEDDING_PROVIDER=remote`). The app no longer downloads, mounts (`/ml-models`) or registers an ML Commons model itself: with `SEARCH_EMBEDDING_PROVIDER=opensearch` it only ADOPTS the model the cluster already has and deploys it if needed. `ensure_model_deployed`, `register_model_from_local`, `get_local_model_path` and `can_register_offline` were removed; the samples below use the adopt and register paths that remain. To put a model on a cluster, use the admin Register action (`ml_model_service.register_model`, then `deploy_model`).
+> **v0.7.0:** the engine embeds search text by default (`SEARCH_EMBEDDING_PROVIDER=remote`). The app no longer downloads, mounts (`/ml-models`) or registers an ML Commons model itself: with `SEARCH_EMBEDDING_PROVIDER=opensearch` it only ADOPTS the model the cluster already has and deploys it if needed. `ensure_model_deployed`, `register_model_from_local`, `get_local_model_path` and `can_register_offline` were removed; the samples below use the adopt and register paths that remain. To put a model on a cluster, use the admin Register action (`ml_model_service.register_model`, then `deploy_model`).
 
 ## Overview
 
@@ -192,7 +192,7 @@ OpenSearch ML Commons supports two modes for model discovery:
    - Automatic download on first use
    - Format: `huggingface/sentence-transformers/{model-name}`
 
-2. **Local Registration** (removed in v0.8.0)
+2. **Local Registration** (removed in v0.7.0)
    - Registering from a `file://` artifact under `/ml-models` is no longer supported; the mount and the downloader are gone.
 
 ### Model Registration Flow
@@ -294,7 +294,7 @@ OpenTranscribe supports 6 state-of-the-art embedding models, organized by qualit
 
 ### Custom Model Support
 
-Registration from a local artifact was removed in v0.8.0. A model that OpenSearch provides in its pretrained registry is registered by name with `ml_model_service.register_model(model_name)` (the admin Register action) and deployed with `deploy_model(model_id)`. A custom model is registered in the cluster by the operator (for example as a remote-model connector); the app then adopts it through `OPENSEARCH_NEURAL_MODEL_ID` with `SEARCH_EMBEDDING_PROVIDER=opensearch` and `OPENSEARCH_EMBEDDING_MODE=managed`.
+Registration from a local artifact was removed in v0.7.0. A model that OpenSearch provides in its pretrained registry is registered by name with `ml_model_service.register_model(model_name)` (the admin Register action) and deployed with `deploy_model(model_id)`. A custom model is registered in the cluster by the operator (for example as a remote-model connector); the app then adopts it through `OPENSEARCH_NEURAL_MODEL_ID` with `SEARCH_EMBEDDING_PROVIDER=opensearch` and `OPENSEARCH_EMBEDDING_MODE=managed`.
 
 ---
 

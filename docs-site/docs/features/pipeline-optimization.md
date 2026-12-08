@@ -8,7 +8,7 @@ description: Deep technical details on transcription and diarization performance
 OpenTranscribe invests heavily in pipeline performance engineering. This page documents the optimizations that make the transcription pipeline fast and memory-efficient, including upstream contributions to WhisperX and ongoing work on PyAnnote diarization speed.
 
 :::warning Historical page: the v0.4 to v0.7 Python pipeline
-Everything below describes the Python pipeline of v0.4.0 to v0.7.x (WhisperX, faster-whisper, in-process PyAnnote). v0.8.0 replaced it with the Rust engine, which has none of these components; the figures here are the baseline it is compared against, not the engine's performance. For the current design see [Engine](../operations/engine-preview.md) and [Hardware requirements](../installation/hardware-requirements.md).
+Everything below describes the Python pipeline of v0.4.0 to v0.6.x (WhisperX, faster-whisper, in-process PyAnnote). v0.7.0 replaced it with the Rust engine, which has none of these components; the figures here are the baseline it is compared against, not the engine's performance. For the current design see [Engine](../operations/engine-preview.md) and [Hardware requirements](../installation/hardware-requirements.md).
 :::
 
 :::note Historical performance record
@@ -113,7 +113,7 @@ The transcription pipeline produces both coarse VAD-chunked segments and fine-gr
 
 ## GPU Optimization Patches for PyAnnote
 
-These patches applied to the **in-process PyAnnote engine** of v0.7.x only (the Rust engine is a separate implementation). They target GPU utilization in diarization, which accounts for 50-60% of total processing time in the benchmark above.
+These patches applied to the **in-process PyAnnote engine** of v0.6.x only (the Rust engine is a separate implementation). They target GPU utilization in diarization, which accounts for 50-60% of total processing time in the benchmark above.
 
 ### The Problem
 
@@ -170,12 +170,12 @@ Combined testing of Patches 1 and 2 on an RTX A6000 (the VRAM figures are device
 
 **Result Accuracy**: Speaker counts identical in all cases. Small segment count differences (2 of 5 files) are due to PyAnnote's inherent non-determinism in VBx clustering, not the patches.
 
-The patches and their batch-size settings belong to the v0.7.x Python pyannote path, which v0.8.0 replaced with the Rust diarizer (`engine/crates/ot-engine-diar`).
+The patches and their batch-size settings belong to the v0.6.x Python pyannote path, which v0.7.0 replaced with the Rust diarizer (`engine/crates/ot-engine-diar`).
 Further ideas such as pinned-memory transfers and DataLoader prefetching are not implemented.
 
 ## Warm Model Caching
 
-The engine process keeps AI models loaded in GPU memory between jobs (it replaced the v0.7.x Python `ModelManager` singleton), so only the first job after a start pays the load.
+The engine process keeps AI models loaded in GPU memory between jobs (it replaced the v0.6.x Python `ModelManager` singleton), so only the first job after a start pays the load.
 
 | Scenario | Model Loading Overhead (2,500 files) |
 |----------|--------------------------------------|

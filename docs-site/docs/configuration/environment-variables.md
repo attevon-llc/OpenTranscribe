@@ -456,7 +456,7 @@ FORCE_CPU_MODE=false  # true keeps a GPU host on the CPU path
 Precision, batch size and device placement are not settings: the engine reads the card it opens
 and picks them (see [Engine](../operations/engine-preview.md)). `TORCH_DEVICE`, `COMPUTE_TYPE`,
 `BATCH_SIZE`, `GPU_DEFAULT_BATCH_SIZE`, `WHISPER_COMPUTE_TYPE` and `ENABLE_VRAM_PROFILING` were
-read only by the Python ML paths that v0.8.0 removed; an old `.env` may still carry them, and they
+read only by the Python ML paths that v0.7.0 removed; an old `.env` may still carry them, and they
 do nothing.
 
 ## GPU Concurrent Processing

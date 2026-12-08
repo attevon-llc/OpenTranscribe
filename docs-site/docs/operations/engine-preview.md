@@ -1,11 +1,11 @@
 ---
 title: Engine
-description: The v0.8.0 Rust engine that runs every stack, how it picks its GPU, its secret and models, and how to check it
+description: The v0.7.0 Rust engine that runs every stack, how it picks its GPU, its secret and models, and how to check it
 ---
 
 # Engine
 
-`ot-engine` is the v0.8.0 Rust service that does the media and ML work: decoding, transcription
+`ot-engine` is the v0.7.0 Rust service that does the media and ML work: decoding, transcription
 (Whisper and Parakeet), speaker detection and voiceprints, word alignment, the search embeddings,
 reranking, personal-data detection, live sessions and playback. It is the only processing path in every stack
 (dev, prod, nginx, PKI, offline, lite). There is no Python media or ML pipeline behind it and no
@@ -23,7 +23,7 @@ of being served by something else. The Python side keeps its APIs, routing and C
 
 `ot-engine` is a service in `docker-compose.yml`. There is no flag to turn it on or off
 (the `--with-engine` and `--no-engine` flags of earlier builds are removed, and so is the
-separate diarization sidecar of v0.5.0 to v0.7.x). The backend and every Celery worker carry
+separate diarization sidecar of v0.5.0 to v0.6.x). The backend and every Celery worker carry
 `OT_ENGINE_URL=http://ot-engine:8710`, `OT_ENGINE_INTERNAL_SECRET_FILE` and the compose secret `ot_engine_internal_secret`.
 `docker-compose.engine-gpu.yml` adds the GPU reservation whenever the NVIDIA runtime is present and
 the stack is not lite or `--cpu`; otherwise the engine runs on CPU.

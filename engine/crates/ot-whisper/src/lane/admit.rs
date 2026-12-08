@@ -20,7 +20,8 @@ use crate::vocab::SpecialTokens;
 pub struct LaneWindow<T> {
     /// What the window is decoded from: host features, or PCM already on the device.
     pub input: WindowSource,
-    /// Prompt token ids, from `<|startofprev|>` or `<|startoftranscript|>` to the last task token.
+    /// Prompt token ids, from `<|startofprev|>` or `<|startoftranscript|>` to the last task token,
+    /// then any text prefix the decode continues after.
     pub prompt: Vec<u32>,
     /// The search.
     pub search: WindowSearch,

@@ -232,3 +232,65 @@ fn a_beam_or_several_windows_are_refused() -> Res {
     whisper.shutdown(Duration::from_secs(30))?;
     Ok(())
 }
+
+#[test]
+fn an_update_decodes_after_the_tokens_earlier_updates_emitted() -> Res {
+    let dir = model()?;
+    let whisper = backend(dir.path())?;
+    let (pcm, chunks) = audio()?;
+    let span = speech(&chunks)?;
+    let half = span.start..span.start + (span.end - span.start) / 2;
+    let earlier = update(&whisper, &pcm, half, first(true))?;
+    let forced = earlier.alignatt.ok_or("no outcome")?.tokens;
+    assert!(!forced.is_empty(), "the first update keeps something");
+    let request = AlignAttRequest {
+        forced: forced.clone(),
+        ..first(true)
+    };
+    // The forced tokens are decoder input, not output: what comes back follows them.
+    let got = update(&whisper, &pcm, span, request)?;
+    let outcome = got.alignatt.ok_or("no outcome")?;
+    let words: String = got
+        .segments
+        .as_slice()
+        .iter()
+        .flat_map(|s| &s.words)
+        .map(|w| w.text.as_str())
+        .collect();
+    assert_eq!(words, whisper.text().decode(&outcome.tokens)?);
+    whisper.shutdown(Duration::from_secs(30))?;
+    Ok(())
+}
+
+/// A live utterance as the session drives it: an update per second of audio, each forcing the
+/// tokens every earlier update kept. Every update must decode, and the utterance must keep text.
+#[test]
+fn an_utterance_of_updates_keeps_text_through_its_last_update() -> Res {
+    let dir = model()?;
+    let whisper = backend(dir.path())?;
+    let (pcm, chunks) = audio()?;
+    let span = speech(&chunks)?;
+    let mut forced: Vec<u32> = Vec::new();
+    let mut last_attend_frame = -200;
+    let mut end = span.start;
+    let mut updates = 0;
+    while end < span.end {
+        end = (end + 16_000).min(span.end);
+        let request = AlignAttRequest {
+            forced: forced.clone(),
+            last_attend_frame,
+            is_last: end == span.end,
+            frame_threshold: 25,
+            ..AlignAttRequest::default()
+        };
+        let got = update(&whisper, &pcm, span.start..end, request)?;
+        let outcome = got.alignatt.ok_or("no outcome")?;
+        forced.extend(&outcome.tokens);
+        last_attend_frame = outcome.last_attend_frame;
+        updates += 1;
+    }
+    assert!(updates >= 3, "{updates} updates");
+    assert!(!forced.is_empty(), "the utterance kept nothing");
+    whisper.shutdown(Duration::from_secs(30))?;
+    Ok(())
+}

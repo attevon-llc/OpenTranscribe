@@ -3,10 +3,14 @@
 //!
 //! The prompt is read as CTranslate2's `WhisperReplica::generate` reads it
 //! (`src/models/whisper.cc:146-190, 233-371`): the tokens up to `<|startoftranscript|>` and its
-//! task tokens (every id from `<|startoftranscript|>` to `<|notimestamps|>`) are the prompt;
-//! anything after them would be a hard prefix, which this runtime rejects. Timestamp mode is on
-//! unless the prompt ends with `<|notimestamps|>`. The no-speech probability is read at the
-//! `<|startoftranscript|>` position.
+//! task tokens (every id from `<|startoftranscript|>` to `<|notimestamps|>`) are the prompt.
+//! Text tokens after the task tokens are a prefix, as faster-whisper's `get_prompt` appends its
+//! `prefix` (`faster_whisper/transcribe.py:1552-1563` at v1.2.1) and `openai/whisper`'s
+//! `DecodingTask._get_initial_tokens` appends `DecodingOptions.prefix`: the decoder is fed them
+//! with the rest of the prompt, the search starts after them (`sample_begin`, so the
+//! first-step rules apply to the first token after the prefix) and the hypotheses hold only what
+//! follows them. Timestamp mode is on unless the task tokens end with `<|notimestamps|>`. The
+//! no-speech probability is read at the `<|startoftranscript|>` position.
 
 use super::beam::{BeamGroup, BeamParams};
 use super::greedy::{Choice, Row};
@@ -90,8 +94,8 @@ pub struct PromptLayout {
 ///
 /// # Errors
 ///
-/// [`DecodeError::Invalid`] without `<|startoftranscript|>`; [`DecodeError::Unsupported`] when
-/// tokens follow the task tokens (a hard prefix).
+/// [`DecodeError::Invalid`] without `<|startoftranscript|>`, or with a special token other than
+/// a timestamp in the prefix after the task tokens.
 pub fn prompt_layout(prompt: &[u32], rules: &LogitRules) -> Result<PromptLayout, DecodeError> {
     let s = rules.special;
     let sot_index = prompt
@@ -105,14 +109,17 @@ pub fn prompt_layout(prompt: &[u32], rules: &LogitRules) -> Result<PromptLayout,
             .iter()
             .take_while(|t| (s.sot..=s.no_timestamps).contains(*t))
             .count();
-    if task_end != prompt.len() {
-        return Err(DecodeError::Unsupported(
-            "prefix: tokens after the task tokens form a hard prefix",
+    if prompt[task_end..]
+        .iter()
+        .any(|t| (s.eot..=s.no_timestamps).contains(t))
+    {
+        return Err(DecodeError::Invalid(
+            "the prefix after the task tokens holds a special token",
         ));
     }
     Ok(PromptLayout {
         sot_index,
-        timestamps: prompt.last() != Some(&s.no_timestamps),
+        timestamps: prompt[task_end - 1] != s.no_timestamps,
     })
 }
 
@@ -305,4 +312,89 @@ fn rows_window(
             row
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::reference::search::Arithmetic;
+    use crate::vocab::SpecialTokens;
+
+    /// eot 2, sot 3, nospeech 4, notimestamps 5, timestamps 6 and 7.
+    const VOCAB: u32 = 8;
+
+    fn rules() -> LogitRules {
+        LogitRules {
+            special: SpecialTokens::new(2, 3, 4, 5, VOCAB).unwrap_or_else(|e| panic!("{e}")),
+            suppress: Vec::new(),
+            suppress_begin: vec![1],
+            repetition_penalty: 1.0,
+            no_repeat_ngram_size: 0,
+            timestamps: None,
+            arithmetic: Arithmetic::F32,
+        }
+    }
+
+    /// Every next token is 1, then 0, then the end, whatever came before; records each input.
+    struct Counting(Vec<Vec<u32>>);
+
+    impl LogitSource for Counting {
+        fn logits(&mut self, tokens: &[u32]) -> Vec<f32> {
+            self.0.push(tokens.to_vec());
+            let mut logits = vec![-10.0; VOCAB as usize];
+            logits[1] = 0.0;
+            logits[0] = -1.0;
+            logits[2] = -2.0;
+            logits
+        }
+    }
+
+    fn greedy() -> WindowSearch {
+        WindowSearch {
+            rules: rules(),
+            strategy: Strategy::Beam {
+                width: 1,
+                patience: 1.0,
+            },
+            length_penalty: 1.0,
+            max_new_tokens: Some(2),
+            max_initial_timestamp_index: 50,
+            num_hypotheses: 1,
+            detect_language: false,
+        }
+    }
+
+    #[test]
+    fn text_after_the_task_tokens_is_a_prefix_the_decode_continues_after() {
+        let prompt = [3, 5, 1, 0];
+        let layout = prompt_layout(&prompt, &rules()).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(layout.sot_index, 0);
+        assert!(!layout.timestamps, "<|notimestamps|> ends the task tokens");
+        let mut source = Counting(Vec::new());
+        let got = decode_window(&mut source, &prompt, &greedy()).unwrap_or_else(|e| panic!("{e}"));
+        // The first-step suppression (token 1) applies after the prefix, and the hypothesis
+        // holds only what follows the prefix.
+        assert_eq!(got.hypotheses[0].tokens.first(), Some(&0));
+        assert!(source.0.iter().skip(1).all(|t| t.starts_with(&prompt)));
+    }
+
+    #[test]
+    fn a_prefix_after_timestamped_task_tokens_keeps_timestamp_mode() {
+        let layout = prompt_layout(&[3, 1, 0], &rules()).unwrap_or_else(|e| panic!("{e}"));
+        assert!(layout.timestamps);
+    }
+
+    #[test]
+    fn a_special_token_in_the_prefix_is_refused() {
+        for bad in [2, 3, 4, 5] {
+            assert!(
+                matches!(
+                    prompt_layout(&[3, 5, 1, bad], &rules()),
+                    Err(DecodeError::Invalid(_))
+                ),
+                "{bad}"
+            );
+        }
+        assert!(prompt_layout(&[3, 5, 1, 6], &rules()).is_ok());
+    }
 }

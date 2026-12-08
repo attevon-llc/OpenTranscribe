@@ -93,7 +93,7 @@ def test_an_engine_that_left_is_published_as_zero_not_its_last_value() -> None:
 
 
 def test_without_the_fleet_the_registry_is_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(fleet.FLEET_ENV, raising=False)
+    monkeypatch.delenv("OT_ENGINE_FLEET", raising=False)
 
     reads: list[int] = []
 

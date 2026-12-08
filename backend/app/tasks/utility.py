@@ -21,9 +21,6 @@ from app.utils.gpu_stats import query_gpu_stats
 
 logger = logging.getLogger(__name__)
 
-#: Set on this worker by docker-compose.gpu.yml (the one engine's card) and, with --gpu-scale,
-#: docker-compose.engine-scale.yml (every engine's card, in engine order).
-ENGINE_CARDS_ENV = "ENGINE_GPU_CARDS"
 #: The engines of docker-compose.engine-scale.yml, in card order (scripts/lib/engine-scale.sh).
 ENGINE_NAMES = ("ot-engine", "ot-engine-b", "ot-engine-c", "ot-engine-d")
 
@@ -31,17 +28,19 @@ ENGINE_NAMES = ("ot-engine", "ot-engine-b", "ot-engine-c", "ot-engine-d")
 def engine_cards() -> list[int]:
     """The host GPU indexes the stack's engines run on, first engine first, de-duplicated.
 
-    Without ``ENGINE_GPU_CARDS`` (no GPU overlay) or with a value that is not a list of card
-    indexes (logged), the configured ``GPU_DEVICE_ID``.
+    ``ENGINE_GPU_CARDS`` is set on this worker by docker-compose.gpu.yml (the one engine's card)
+    and, with --gpu-scale, docker-compose.engine-scale.yml (every engine's card, in engine
+    order). Without it (no GPU overlay) or with a value that is not a list of card indexes
+    (logged), the configured ``GPU_DEVICE_ID``.
     """
-    raw = env_str(ENGINE_CARDS_ENV).strip()
+    raw = env_str("ENGINE_GPU_CARDS").strip()
     cards: list[int] = []
     for item in (part.strip() for part in raw.split(",")):
         if not item:
             continue
         if not item.isdigit():
             logger.warning(
-                "%s=%r is not a list of GPU indexes; reporting GPU_DEVICE_ID", ENGINE_CARDS_ENV, raw
+                "ENGINE_GPU_CARDS=%r is not a list of GPU indexes; reporting GPU_DEVICE_ID", raw
             )
             return [settings.GPU_DEVICE_ID]
         if int(item) not in cards:

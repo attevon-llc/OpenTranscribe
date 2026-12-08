@@ -40,8 +40,6 @@ from app.engine_client._gen import engine_pb2 as pb
 
 logger = logging.getLogger(__name__)
 
-#: The switch the engine-scale overlay sets on the backend and every worker.
-FLEET_ENV: Final = "OT_ENGINE_FLEET"
 #: The engine writes ``engine:<engine id>`` (``registry_record::KEY_PREFIX``).
 KEY_PREFIX: Final = "engine:"
 #: The record layout this reader understands (``registry_record::RECORD_VERSION``).
@@ -102,7 +100,7 @@ class EngineRecord:
 
 def fleet_enabled() -> bool:
     """Whether this deployment routes across a fleet (``OT_ENGINE_FLEET``)."""
-    return env_bool(FLEET_ENV, default=False)
+    return env_bool("OT_ENGINE_FLEET", default=False)
 
 
 def parse_record(raw: bytes | str) -> EngineRecord | None:

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import TranscriptionStage
 from app.core.task_config import TaskRecoveryConfig
+from app.db.session_utils import end_read_transaction
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
@@ -146,6 +147,17 @@ class TaskRecoveryRetryMixin:
             logger.exception(f"Failed to schedule retry for file {media_file_id}: {e}")
             return False
 
+    def schedule_file_retry_after_release(self, db: Session, media_file_id: int) -> bool:
+        """Dispatch a retry for a caller that still holds an open ``db`` transaction.
+
+        A sweep or a request handler reads the file (``db.refresh`` after its status write
+        opens a new transaction) and then dispatches. The dispatch opens sessions of its own,
+        and a worker's pool is two connections with no overflow, so the caller's connection
+        is returned to the pool first. Objects loaded in ``db`` expire and reload on next use.
+        """
+        end_read_transaction(db)
+        return self.schedule_file_retry(media_file_id)
+
     def recover_user_files(self, db: Session, problem_files: list[MediaFile]) -> dict[str, int]:
         """
         Recover problem files for users.
@@ -215,7 +227,7 @@ class TaskRecoveryRetryMixin:
                         update_media_file_status(db, int(media_file.id), FileStatus.PENDING)
                         stats["files_recovered"] += 1
 
-                        if self.schedule_file_retry(int(media_file.id)):
+                        if self.schedule_file_retry_after_release(db, int(media_file.id)):
                             stats["tasks_retried"] += 1
 
                 elif media_file.status == FileStatus.PENDING and file_age > timedelta(
@@ -223,7 +235,7 @@ class TaskRecoveryRetryMixin:
                 ):
                     # File has been pending too long, retry it
                     media_file.retry_count = int(media_file.retry_count or 0) + 1
-                    if self.schedule_file_retry(int(media_file.id)):
+                    if self.schedule_file_retry_after_release(db, int(media_file.id)):
                         stats["tasks_retried"] += 1
 
             except Exception as e:  # boundary: per-item isolation in the recovery sweep
@@ -265,7 +277,7 @@ class TaskRecoveryRetryMixin:
                 stats["files_recovered"] += 1
 
                 # Schedule retry of the download task
-                if self.schedule_file_retry(int(media_file.id)):
+                if self.schedule_file_retry_after_release(db, int(media_file.id)):
                     stats["tasks_retried"] += 1
                     logger.info(f"Scheduled download retry for file {media_file.id}")
 
@@ -329,7 +341,7 @@ class TaskRecoveryRetryMixin:
                 update_media_file_status(db, int(media_file.id), FileStatus.PENDING)
 
                 # Schedule new transcription task
-                if self.schedule_file_retry(int(media_file.id)):
+                if self.schedule_file_retry_after_release(db, int(media_file.id)):
                     stats["files_retried"] += 1
 
                     # Send notification to user about retry attempt
@@ -410,7 +422,7 @@ class TaskRecoveryRetryMixin:
                 update_media_file_status(db, int(media_file.id), FileStatus.PENDING)
 
                 # Schedule the appropriate retry task
-                if self.schedule_file_retry(int(media_file.id)):
+                if self.schedule_file_retry_after_release(db, int(media_file.id)):
                     stats["files_retried"] += 1
                     logger.info(
                         f"Scheduled retry for ERROR file {media_file.id} "

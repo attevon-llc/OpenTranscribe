@@ -350,7 +350,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
                 stats["files_recovered"] += 1
 
                 # Schedule new transcription task
-                if self.schedule_file_retry(int(media_file.id)):
+                if self.schedule_file_retry_after_release(db, int(media_file.id)):
                     stats["tasks_retried"] += 1
                     logger.info(f"Successfully scheduled retry for stuck file {media_file.id}")
                 else:
@@ -386,7 +386,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
                 # `should_retry` call that gates this branch.
                 media_file.retry_count = int(media_file.retry_count or 0) + 1
                 update_media_file_status(db, int(media_file.id), FileStatus.PENDING)
-                if not self.schedule_file_retry(int(media_file.id)):
+                if not self.schedule_file_retry_after_release(db, int(media_file.id)):
                     logger.warning(
                         f"Retry dispatch failed for file {media_file.id}, reverting to ERROR"
                     )

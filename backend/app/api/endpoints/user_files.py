@@ -417,7 +417,7 @@ def retry_file_processing(
             )
 
         # Use recovery service to handle the retry
-        success = task_recovery_service.schedule_file_retry(file_id)
+        success = task_recovery_service.schedule_file_retry_after_release(db, file_id)
 
         if success:
             # Update file status to pending

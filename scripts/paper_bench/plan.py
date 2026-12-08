@@ -345,19 +345,11 @@ def cleanup_step(spec: SystemSpec, metrics: Path) -> Step:
     )
 
 
-def refs_steps(group: Group, refs_dir: Path, main: Path) -> list[Step]:
+def refs_steps(group: Group, refs_dir: Path) -> list[Step]:
     """Rebuild the references from the NAS and verify them against their pinned sha256 manifest."""
     builder = (sys.executable, str(SCRIPTS / 'parity' / 'build_word_refs.py'))
-    if group.dataset == 'karpathy':
-        args = (
-            '--corpus',
-            'karpathy',
-            '--karpathy-dir',
-            str(dataset_spec('karpathy', main).audio_root),
-        )
-    else:
-        ids = ','.join(e['recording_id'] for e in group.entries)
-        args = ('--corpus', group.dataset, '--meetings', ids)
+    ids = ','.join(e['recording_id'] for e in group.entries)
+    args = ('--corpus', group.dataset, '--meetings', ids)
     return [
         Step(
             f'verify-references-{group.dataset}',
@@ -373,12 +365,11 @@ def score_steps(
     hyp_dir: Path,
     refs_dir: Path,
     paths: LegPaths,
-    main: Path,
     whisper_spelling: Path | None,
 ) -> list[Step]:
     """ASR (repo normaliser, Whisper's on the pinned spelling map, tcpWER) and DER both ways."""
-    rttm_root = dataset_spec(group.dataset, main).rttm_root
-    ref = str(refs_dir / dataset_spec(group.dataset, main).refs_subdir)
+    rttm_root = dataset_spec(group.dataset).rttm_root
+    ref = str(refs_dir / dataset_spec(group.dataset).refs_subdir)
     common = ('--hyp', str(hyp_dir), '--ref', ref)
     asr_extra = (
         '--normalizer',
@@ -425,18 +416,17 @@ def score_steps(
     ]
 
 
-def audio_root(groups: Sequence[Group], main: Path, link_dir: Path) -> tuple[Path, Step | None]:
+def audio_root(groups: Sequence[Group], link_dir: Path) -> tuple[Path, Step | None]:
     """The ``--audio-dir`` for ``groups`` and the step that builds it when their roots differ.
 
-    One dataset has one root and is read in place. A set that spans datasets (T8 holds AMI, ICSI and
-    the Karpathy recording) gets ``link_dir``: one symlink per corpus ``filename`` to the real file,
-    so no audio is copied.
+    One audio root is read in place. A set spanning different roots gets ``link_dir``: one symlink
+    per corpus ``filename`` to the real file, so no audio is copied.
     """
-    roots = {dataset_spec(g.dataset, main).audio_root for g in groups}
+    roots = {dataset_spec(g.dataset).audio_root for g in groups}
     if len(roots) == 1:
         return next(iter(roots)), None
     links = {
-        entry['filename']: dataset_spec(g.dataset, main).audio_root / entry['filename']
+        entry['filename']: dataset_spec(g.dataset).audio_root / entry['filename']
         for g in groups
         for entry in g.entries
     }

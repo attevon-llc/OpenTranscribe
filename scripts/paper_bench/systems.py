@@ -141,13 +141,10 @@ class SetSpec:
     rttm_root: Path
 
 
-def dataset_spec(dataset: str, main: Path) -> SetSpec:
+def dataset_spec(dataset: str) -> SetSpec:
     """Audio and reference locations of a dataset; raises for an unknown one."""
     if dataset in ('ami', 'icsi'):
         return SetSpec(dataset, NAS_ROOT, NAS_ROOT)
-    if dataset == 'karpathy':
-        root = main / 'benchmark' / 'diarization-boundary' / 'karpathy' / 'karpathy_kwSVtQ7dziU'
-        return SetSpec('karpathy', root, root)
     raise ValueError(f'no audio and reference location known for dataset {dataset!r}')
 
 
@@ -159,12 +156,12 @@ class AccuracyLeg:
     sets: tuple[str, ...]
 
 
-ACCURACY_SETS = ('paper_tonight_ami8', 'paper_tonight_icsi4', 'parity_karpathy')
+ACCURACY_SETS = ('paper_tonight_ami8', 'paper_tonight_icsi4')
 ACCURACY_LEGS: dict[str, AccuracyLeg] = {
     'A-C': AccuracyLeg('C', ACCURACY_SETS),
     'A-B': AccuracyLeg('B', ACCURACY_SETS),
     'A-A': AccuracyLeg('A', ACCURACY_SETS),
-    'A-Bfp16': AccuracyLeg('B-fp16', ('paper_tonight_ami8', 'parity_karpathy')),
+    'A-Bfp16': AccuracyLeg('B-fp16', ('paper_tonight_ami8',)),
     'A-pk': AccuracyLeg('C-pk', ACCURACY_SETS),
 }
 TIMING_SET = 'paper_timing_t3'

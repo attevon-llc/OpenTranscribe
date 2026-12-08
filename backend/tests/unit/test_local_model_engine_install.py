@@ -207,3 +207,41 @@ def test_the_library_says_when_the_engine_cannot_be_asked(model_engine):
     assert response.engine_reachable is False
     assert response.installing is None
     assert not any(m.installed or m.served for m in response.models)
+
+
+class _CachingClient:
+    """An engine client whose served models were cached before a set finished installing."""
+
+    def __init__(self, cached: set[str], now: set[str]) -> None:
+        self.answer, self.now = frozenset(cached), frozenset(now)
+        self.invalidated = 0
+
+    def served_models(self) -> frozenset[str]:
+        return self.answer
+
+    def invalidate(self) -> None:
+        self.invalidated += 1
+        self.answer = self.now
+
+
+def test_a_model_served_since_the_cached_answer_is_asked_about_again(monkeypatch):
+    tiny_en = catalog.get("tiny.en")
+    assert tiny_en is not None
+    client = _CachingClient(cached=set(), now={tiny_en.engine_id})
+    monkeypatch.setattr(engine_install.engine_client, "get_client", lambda: client)
+
+    assert engine_install.is_served(tiny_en)
+    assert client.invalidated == 1
+
+
+def test_a_cached_served_model_is_not_asked_about_again(monkeypatch):
+    tiny_en = catalog.get("tiny.en")
+    small = catalog.get("small")
+    assert tiny_en is not None and small is not None
+    client = _CachingClient(cached={tiny_en.engine_id}, now={tiny_en.engine_id})
+    monkeypatch.setattr(engine_install.engine_client, "get_client", lambda: client)
+
+    assert engine_install.is_served(tiny_en)
+    assert client.invalidated == 0
+    assert not engine_install.is_served(small)
+    assert client.invalidated == 1

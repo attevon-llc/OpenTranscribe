@@ -29,6 +29,7 @@ def engine_serves(monkeypatch: pytest.MonkeyPatch) -> set[str]:
     """The engine ids the engine serves; empty until a test adds some."""
     served: set[str] = set()
     monkeypatch.setattr(engine_install, "served_engine_ids", lambda: frozenset(served))
+    monkeypatch.setattr(engine_install, "refresh_served", lambda: None)
     return served
 
 
@@ -36,6 +37,7 @@ def engine_serves(monkeypatch: pytest.MonkeyPatch) -> set[str]:
 def engine_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
     """The engine cannot be asked what it serves."""
     monkeypatch.setattr(engine_install, "served_engine_ids", lambda: None)
+    monkeypatch.setattr(engine_install, "refresh_served", lambda: None)
 
 
 class FakeModelEngine:

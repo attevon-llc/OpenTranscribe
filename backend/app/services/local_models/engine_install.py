@@ -7,8 +7,9 @@ converts or exports what the set needs and verifies it, the steps ``scripts/down
 runs. This module asks it what is installed (``ListModelSets``), starts and stops an install, and
 maps the engine's answers to the codes the SPA translates. Nothing here downloads a file.
 
-A set installed after the engine started is on disk but not served until the engine's next start;
-"served" is read from ``CapacityResponse.loaded_models`` (``EngineClient.served_models``).
+The engine serves a Whisper or Parakeet set it installed as soon as the set verifies; a live
+streaming set from its next start. "Served" is read from ``CapacityResponse.loaded_models``
+(``EngineClient.served_models``, cached), read again before a model is refused as not served.
 """
 
 from __future__ import annotations
@@ -142,11 +143,21 @@ def served_engine_ids() -> frozenset[str] | None:
         return None
 
 
+def refresh_served() -> None:
+    """Forget the cached served models, so the next read asks the engine."""
+    engine_client.get_client().invalidate()
+
+
 def is_served(model: LocalAsrModel) -> bool:
     """Whether the engine serves ``model`` now.
 
-    ``False`` when it cannot be asked, so a model is never offered on a guess.
+    A model missing from the cached answer is asked about again before it is refused: the engine
+    serves a set the moment its install verifies. ``False`` when the engine cannot be asked, so a
+    model is never offered on a guess.
     """
+    if model.engine_id in (served_engine_ids() or frozenset()):
+        return True
+    refresh_served()
     return model.engine_id in (served_engine_ids() or frozenset())
 
 

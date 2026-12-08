@@ -232,7 +232,14 @@ export type ServerFrame = {
       /**
        * What degraded.
        */
-      what: "partials_skipped" | "asr_skipped" | "no_engine_for_language";
+      what: "partials_skipped" | "asr_skipped" | "no_engine_for_language" | "archive_delayed" | "archive_lost";
+    }
+  | {
+      type: "recovered";
+      /**
+       * What recovered.
+       */
+      what: "partials_skipped" | "asr_skipped" | "no_engine_for_language" | "archive_delayed" | "archive_lost";
     }
   | {
       /**

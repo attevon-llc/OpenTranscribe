@@ -1273,6 +1273,9 @@ services:
     environment:
       # CPU unless docker-compose.engine-gpu.yml is loaded and sets `auto` (never in lite).
       - OT_ENGINE__GPU__PROFILE=${OT_ENGINE_GPU_PROFILE:-cpu}
+      # Bare on purpose, like the budget cap: unset means the key is absent. A JSON list of shipped
+      # classes (engine/config/classes/), e.g. '["vram-4g","light-small"]'.
+      - OT_ENGINE__GPU__CLASSES
       # "server" (every core, normal priority) or "desktop" (half the cores at niceness 10,
       # background Text work one call at a time) on a laptop or desktop someone is using.
       - OT_ENGINE__CPU__PROFILE=${OT_ENGINE_CPU_PROFILE:-server}

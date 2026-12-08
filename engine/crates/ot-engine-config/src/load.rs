@@ -1,4 +1,4 @@
-//! Layered loading: defaults < profile < operator file < environment.
+//! Layered loading: defaults < profile < classes < operator file < environment.
 //!
 //! Library: figment 0.10.19 (<https://docs.rs/figment/0.10.19/figment/>), chosen over `config`
 //! because its errors carry the provider (here the layer name) and the key path, which is what
@@ -8,6 +8,7 @@ use std::path::Path;
 
 use figment::Figment;
 
+use crate::classes;
 use crate::env::{EnvSource, dict_from_env};
 use crate::error::{ConfigError, Issue};
 use crate::hash;
@@ -82,7 +83,14 @@ pub fn load(inputs: &LoadInputs<'_>) -> Result<Loaded, ConfigError> {
     let env = Layer::from_env(dict_from_env(inputs.env).map_err(ConfigError::Invalid)?);
     let requested = requested_profile(operator.as_ref(), &env)?;
     let name = resolve(&requested, inputs.gpu.as_ref())?;
-    assemble(Some(name), operator, Some(env), inputs.gpu.as_ref())
+    let classes = requested_classes(operator.as_ref(), &env)?;
+    assemble(
+        Some(name),
+        &classes,
+        operator,
+        Some(env),
+        inputs.gpu.as_ref(),
+    )
 }
 
 /// Validate one file as a layer over the defaults (and over its own named profile, if it names
@@ -97,7 +105,8 @@ pub fn check_file(path: &Path) -> Result<Loaded, ConfigError> {
     let profile = (requested != "auto")
         .then(|| resolve(&requested, None))
         .transpose()?;
-    assemble(profile, Some(file), None, None)
+    let classes = requested_classes(Some(&file), &Layer::from_env(Default::default()))?;
+    assemble(profile, &classes, Some(file), None, None)
 }
 
 fn read_operator(path: &Path) -> Result<Layer, ConfigError> {
@@ -121,6 +130,19 @@ fn requested_profile(operator: Option<&Layer>, env: &Layer) -> Result<String, Co
         .map_err(|e| ConfigError::Invalid(issues_from(&probe, &e)))
 }
 
+/// `gpu.classes` as the defaults, the operator file and the environment set it (a profile or a
+/// class never names classes).
+fn requested_classes(operator: Option<&Layer>, env: &Layer) -> Result<Vec<String>, ConfigError> {
+    let mut probe = Figment::new().merge(defaults_layer()?);
+    if let Some(layer) = operator {
+        probe = probe.merge(layer.clone());
+    }
+    probe = probe.merge(env.clone());
+    probe
+        .extract_inner::<Vec<String>>("gpu.classes")
+        .map_err(|e| ConfigError::Invalid(issues_from(&probe, &e)))
+}
+
 fn defaults_layer() -> Result<Layer, ConfigError> {
     Layer::from_toml("built-in defaults".to_owned(), DEFAULTS)
         .map_err(|i| ConfigError::Invalid(vec![i]))
@@ -128,6 +150,7 @@ fn defaults_layer() -> Result<Layer, ConfigError> {
 
 fn assemble(
     profile: Option<&'static str>,
+    classes: &[String],
     operator: Option<Layer>,
     env: Option<Layer>,
     gpu: Option<&GpuFacts>,
@@ -137,6 +160,13 @@ fn assemble(
         let text = profile_text(name).unwrap_or_default();
         layers.push(
             Layer::from_toml(format!("profile {name}"), text)
+                .map_err(|i| ConfigError::Invalid(vec![i]))?,
+        );
+    }
+    for name in classes {
+        let (name, text) = classes::resolve(name)?;
+        layers.push(
+            Layer::from_toml(format!("class {name}"), text)
                 .map_err(|i| ConfigError::Invalid(vec![i]))?,
         );
     }

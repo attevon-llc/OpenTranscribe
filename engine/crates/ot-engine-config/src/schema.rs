@@ -328,6 +328,10 @@ pub struct GpuConfig {
     /// Cards the engine must never open, named the same way. A host index cannot be proven
     /// inside a container: name those cards by PCI bus id or UUID there.
     pub forbidden: Vec<String>,
+    /// Shipped preset layers (`engine/config/classes/`) applied over the profile, in this order:
+    /// a VRAM-budget class (`vram-4g`) or the light Whisper model the engine serves in its
+    /// Whisper slot (`light-small`, ...). Empty for none.
+    pub classes: Vec<String>,
 }
 
 /// Which kernel artifact crate serves the card.

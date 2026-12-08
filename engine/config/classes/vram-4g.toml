@@ -1,0 +1,29 @@
+# Class vram-4g: the budget of a 4 GB card, which holds speech recognition or diarization but not
+# both. It serves recognition only (`server.roles = ["asr"]`): diarization alone fits a 4 GB card
+# (GPUM), but speakrs's lease plus any Whisper does not, so a 4 GB host runs diarization in a
+# second process on the CPU profile, or not at all. Pair it with a light Whisper class (large-v3-turbo
+# is refused with the lazy-Whisper message of `config check`):
+#
+#   OT_ENGINE__GPU__PROFILE=rtx3080ti-12g OT_ENGINE__GPU__CLASSES='["vram-4g","light-small"]'
+#
+# The class describes no card, so the profile is the operator's: a card of the same cubin tier (sm86)
+# runs that profile's kernels, and the batch rows of the profile are those of an RTX 3080 Ti. There is
+# no 4 GB card on the development host; this is a budget emulation of the card's usable memory (the
+# card minus the 380 MiB the driver reserves), labelled as such wherever it is reported.
+
+[gpu]
+# GPUM, 2026-12-06, measured by `[gpu] vram_budget_mb` steps on the RTX 3080 Ti
+# (docs/benchmark-results/v080/gpum/closing-511.md, "Diarization alone runs on a 4 GB card's
+# budget"): 4096 MiB minus the 380 MiB the driver reserves (the card-reserved figure measured
+# there by `nvidia-smi -i 1 --query-gpu=memory.reserved`) is 3716 MiB.
+vram_budget_mb = 3716
+# GPUM, 2026-12-06, measured by the same budget steps: 3716 held with the PCM arena off; the arena
+# is 512 MiB on the 12 GB profile and would take a seventh of this budget for a lane this small.
+pcm_arena_mb = 0
+
+[server]
+# GPUM, 2026-12-06, measured by the same budget steps: Whisper needs more than 1.8 GiB beyond the
+# 4033 MiB pinned at start (speakrs, the arena, headroom) even with 2 groups, so a process on a 4 GB
+# card serves one part. Recognition is the part this class is for; "A part not listed loads no
+# model", and `config check` leaves speakrs's lease out of the sum when diarization is not served.
+roles = ["asr"]

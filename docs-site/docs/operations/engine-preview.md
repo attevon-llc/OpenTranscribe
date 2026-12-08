@@ -113,6 +113,20 @@ left: each value carries the measurement row, date, command and figure it came f
 file it overrides the profile, measured values included, so use it only for functional tests on a
 card whose profile still has pending values; numbers taken with it are not release numbers.
 
+### Classes: a 4 GB budget and the light Whisper models
+
+`gpu.classes` (`OT_ENGINE__GPU__CLASSES='["vram-4g","light-small"]'`) applies shipped presets over the
+profile and under the operator file. `vram-4g` is the budget of a 4 GB card (3716 MiB, no PCM arena,
+`server.roles = ["asr"]`): a 4 GB card holds recognition or diarization, not both, and `config check`
+refuses large-v3-turbo under it with the message that the lazy Whisper can never load. The
+`light-*` classes (`light-tiny`, `light-tiny-en`, `light-base`, `light-base-en`, `light-small`,
+`light-small-en`, `light-distil-large-v3`) point the Whisper slot at that model's export with its
+lane, batcher and VRAM lease. **Provisional, not measured:** the light-model measurement has not run,
+so the catalog does not offer these models yet and each class says so beside its values. The sets
+are optional downloads: `OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/download-models.sh`
+(or `all`) pulls and exports them. The engine still names the model it runs `whisper-large-v3-turbo`
+in provenance; `asr_model` carries the revision of the exported weights.
+
 The in-network MinIO is a private address, which the engine's URL fence refuses unless the
 deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows
 exactly `minio:9000`; link-local addresses (the cloud metadata address) stay refused.

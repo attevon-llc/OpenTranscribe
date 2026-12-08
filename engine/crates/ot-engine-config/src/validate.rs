@@ -684,11 +684,16 @@ fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> Budg
             ),
         );
     }
+    // A part the process does not serve loads no model (`server.roles`), so its lease is not
+    // committed: a 4 GB card serves recognition without holding speakrs's lease.
+    let diarization = EngineRole::Diarization.served_by(&c.server.roles);
     let pinned = c
         .models
         .placements()
         .into_iter()
-        .filter(|(_, residency, _)| *residency == Residency::Pinned)
+        .filter(|(id, residency, _)| {
+            *residency == Residency::Pinned && (diarization || *id != "speakrs-community1")
+        })
         .flat_map(|(_, _, vram)| {
             [
                 vram.weights_mb.value().copied(),

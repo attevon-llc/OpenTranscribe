@@ -87,6 +87,17 @@ A model must be served by the engine before it can be made active. Only Whisper 
 
 Choose **Set active** on a model the engine serves. The server stores the choice and the engine loads the model on demand: no restart is involved, jobs already running finish on the old model, and the new one is used from the next file.
 
+## Remove a model
+
+Choose **Remove** on an installed model to free its disk space; a confirmation is asked first. The engine stops serving the model, unloading it from the GPU if it is loaded and idle, then deletes the model's files from its models folder (and only those: nothing outside that folder is touched, and the licence acceptance record stays). **Install** brings it back.
+
+Some models stay:
+
+- the **active** model: set another one active first;
+- the **default** models every installation provisions (Whisper Large V3 Turbo, the two Parakeet TDT 0.6B models);
+- a model the engine is **loading or transcribing with** right now: try again when that work is done;
+- a **live streaming model** the engine serves, and the default Parakeet model live sessions use: the live sessions' model slots are fixed when the engine starts, so these keep their files while the engine runs.
+
 ## Cloud transcription providers
 
 Below the model list, **Cloud providers for users** controls which cloud transcription providers plain users may pick and whether they may add their own keys. Shared credentials are the administrator's ASR configurations; the panel shows only a "key set" indicator, never a key. Admins and the server's own default provider are never blocked.

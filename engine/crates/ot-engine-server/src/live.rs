@@ -42,7 +42,7 @@ use ot_engine_live::service::SessionAdmission;
 
 use crate::gpu_glue::CardLedger;
 use crate::live_asr::LiveAsrDeps;
-use crate::live_cap::CardCap;
+use crate::live_cap::{CardCap, slot_counts};
 use crate::secret::Secret;
 
 /// How often the key directory is re-read (also on SIGHUP).
@@ -175,7 +175,7 @@ fn build(
         admission,
         sources,
         metrics,
-        governor: card.map(|c| &*c.governor as &dyn Governor),
+        registry: card.map(|c| &c.registry),
     };
     let cfg = &config.live;
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
@@ -184,17 +184,25 @@ fn build(
     let voiceprints = speaker_model
         .and_then(|model| crate::live_voiceprint::mount(&control, &cfg.voiceprint, model, metrics));
     let idle = Duration::from_millis(cfg.max_session_idle_ms);
-    let slots = SlotTable::new(
-        [
-            (LiveEngineKind::NvidiaStreaming, cfg.max_streams),
-            (LiveEngineKind::Parakeet, cfg.max_redecode_sessions.parakeet),
-            (LiveEngineKind::Whisper, cfg.max_redecode_sessions.whisper),
-        ],
-        idle,
+    let parts = parts(
+        config,
+        asr,
+        Speakers {
+            diar: diar_runner.and_then(|runner| {
+                crate::live_diar::diarizer(&cfg.diar, runner, admission, metrics)
+            }),
+            ident: voiceprints.as_ref().map(|(_, matcher)| Arc::clone(matcher)),
+        },
     );
+    let streaming = parts
+        .asr
+        .iter()
+        .any(|a| a.kind() == LiveEngineKind::NvidiaStreaming);
+    let counts = slot_counts(cfg, streaming);
+    let slots = SlotTable::new(counts, idle);
     let cap = card.map(|c| {
         let governor: Arc<dyn Governor> = c.governor.clone();
-        Arc::new(CardCap::new(cfg, &governor))
+        Arc::new(CardCap::new(cfg, &counts, &governor))
     });
     let svc = Arc::new(LiveService {
         settings: LiveSettings::new(
@@ -209,16 +217,7 @@ fn build(
         admission: cap
             .as_ref()
             .map(|c| Arc::clone(c) as Arc<dyn SessionAdmission>),
-        parts: parts(
-            config,
-            asr,
-            Speakers {
-                diar: diar_runner.and_then(|runner| {
-                    crate::live_diar::diarizer(&cfg.diar, runner, admission, metrics)
-                }),
-                ident: voiceprints.as_ref().map(|(_, matcher)| Arc::clone(matcher)),
-            },
-        ),
+        parts,
         control: control as Arc<dyn LiveControl>,
         revocations: Revocations::default(),
         metrics: Arc::clone(metrics),

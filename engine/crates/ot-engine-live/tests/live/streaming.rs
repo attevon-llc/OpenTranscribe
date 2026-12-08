@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use ot_engine_asr::parakeet::words::Token;
 use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
-use ot_engine_live::asr::streaming::{StreamingBackend, StreamingEngine};
+use ot_engine_live::asr::streaming::{Lookaheads, StreamingBackend, StreamingEngine};
 use ot_engine_live::asr::window::SpeechPoll;
 use ot_engine_live::asr::{AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
 use ot_engine_live::clock::SessionTime;
@@ -34,36 +34,63 @@ impl Drop for FakeStream {
     }
 }
 
+/// A session's claim on the fake: counted while the session lives.
+struct Claim(Arc<AtomicUsize>);
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 #[derive(Default)]
 struct Fake {
+    /// Sessions holding the model.
+    held: Arc<AtomicUsize>,
     open: Arc<AtomicUsize>,
     cap: usize,
     /// For each `process` call, how many chunks each stream of it encoded.
     calls: Mutex<Vec<Vec<usize>>>,
+    /// The lookahead of every model made, in order.
+    made: Mutex<Vec<u32>>,
 }
 
-/// The fake as the engine holds it; the test keeps another handle to read what it did.
-struct Model(Arc<Fake>);
+/// The fake as the engine holds it, at one lookahead; the test keeps another handle to read what
+/// it did.
+struct Model {
+    fake: Arc<Fake>,
+    chunk: usize,
+}
 
 impl std::ops::Deref for Model {
     type Target = Fake;
     fn deref(&self) -> &Fake {
-        &self.0
+        &self.fake
     }
+}
+
+/// The fake's chunk at `lookahead`: [`CHUNK`] at the default 6, twice that at 13.
+fn chunk(lookahead: u32) -> usize {
+    if lookahead == 13 { 2 * CHUNK } else { CHUNK }
 }
 
 impl StreamingBackend for Model {
     type Stream = FakeStream;
+    type Hold = Claim;
     fn model(&self) -> &str {
         "fake-streaming"
     }
     fn chunk_samples(&self) -> usize {
-        CHUNK
+        self.chunk
     }
-    fn open_stream(&self) -> Result<FakeStream, LiveError> {
-        if self.open.load(Ordering::SeqCst) >= self.cap {
+    fn hold(&self) -> Result<Claim, LiveError> {
+        if self.held.load(Ordering::SeqCst) >= self.cap {
             return Err(LiveError::Busy(BusyReason::LiveSlots));
         }
+        self.held.fetch_add(1, Ordering::SeqCst);
+        Ok(Claim(Arc::clone(&self.held)))
+    }
+    fn open_stream(&self, _hold: &Claim) -> Result<FakeStream, LiveError> {
         self.open.fetch_add(1, Ordering::SeqCst);
         Ok(FakeStream {
             open: Arc::clone(&self.open),
@@ -84,7 +111,7 @@ impl StreamingBackend for Model {
         let mut ran = Vec::with_capacity(streams.len());
         for s in streams.iter_mut() {
             let mut n = 0;
-            while s.buffered >= CHUNK || (s.finished && s.buffered > 0) {
+            while s.buffered >= self.chunk || (s.finished && s.buffered > 0) {
                 let at = s.words.len() as f64 * 0.25;
                 s.words.push(Token {
                     text: format!(" w{}", s.words.len()),
@@ -92,7 +119,7 @@ impl StreamingBackend for Model {
                     end_s: at + 0.2,
                     confidence: 1.0,
                 });
-                s.buffered = s.buffered.saturating_sub(CHUNK);
+                s.buffered = s.buffered.saturating_sub(self.chunk);
                 n += 1;
             }
             ran.push(n);
@@ -133,8 +160,19 @@ fn rig(cap: usize) -> Rig {
     let voice = Voice::default();
     let v = voice.clone();
     let speech: SpeechFactory = Arc::new(move || Ok(Box::new(v.clone())));
+    let made = Arc::clone(&fake);
     let engine = StreamingEngine::start(
-        Model(Arc::clone(&fake)),
+        Box::new(move |lookahead| {
+            made.made.lock().unwrap().push(lookahead);
+            Ok(Model {
+                fake: Arc::clone(&made),
+                chunk: chunk(lookahead),
+            })
+        }),
+        Lookaheads {
+            default: 6,
+            offered: vec![1, 6, 13],
+        },
         LanguageCover::only(["en"]),
         speech,
         None,
@@ -170,6 +208,10 @@ impl Sess {
 }
 
 fn open(rig: &Rig, id: &str) -> Result<Sess, LiveError> {
+    open_at(rig, id, None)
+}
+
+fn open_at(rig: &Rig, id: &str, lookahead: Option<u32>) -> Result<Sess, LiveError> {
     let ring = Arc::new(PcmRing::new(16_000 * 60));
     let sink = EventSink::new();
     let lease = rig
@@ -180,6 +222,7 @@ fn open(rig: &Rig, id: &str) -> Result<Sess, LiveError> {
         session_uuid: id.into(),
         language: "en".into(),
         lookahead_ms: 560,
+        lookahead,
         captions: Captions::Live,
         sink: sink.clone(),
         ring: Arc::clone(&ring),
@@ -344,6 +387,24 @@ fn stop_flushes_with_eou_and_frees_the_stream_and_a_dropped_session_frees_it_too
 }
 
 #[test]
+fn a_session_claims_the_model_at_open_and_opens_its_stream_with_its_first_audio() {
+    let rig = rig(8);
+    let mut s = open(&rig, "s").unwrap();
+    assert_eq!(rig.fake.held.load(Ordering::SeqCst), 1);
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(
+        rig.fake.open.load(Ordering::SeqCst),
+        0,
+        "no stream before audio: a model loaded on demand loads on the tick thread"
+    );
+    s.audio(CHUNK);
+    collect_until(&s.sink, has_partial("w0"));
+    assert_eq!(rig.fake.open.load(Ordering::SeqCst), 1);
+    drop(s);
+    wait_for(|| rig.fake.held.load(Ordering::SeqCst) == 0);
+}
+
+#[test]
 fn a_model_with_every_stream_open_is_busy_and_only_english_is_served() {
     let rig = rig(1);
     let _first = open(&rig, "a").unwrap();
@@ -355,4 +416,55 @@ fn a_model_with_every_stream_open_is_busy_and_only_english_is_served() {
     assert!(!rig.engine.serves("de") && !rig.engine.serves("auto"));
     assert_eq!(rig.engine.kind(), LiveEngineKind::NvidiaStreaming);
     assert_eq!(rig.engine.info().tick_ms, 250);
+}
+
+#[test]
+fn a_session_runs_at_the_lookahead_it_asks_for_on_a_model_made_for_it() {
+    let rig = rig(8);
+    assert_eq!(
+        *rig.fake.made.lock().unwrap(),
+        [6],
+        "the default is made at start"
+    );
+    let mut default = open(&rig, "default").unwrap();
+    let mut wide = open_at(&rig, "wide", Some(13)).unwrap();
+    let mut wide_too = open_at(&rig, "wide-too", Some(13)).unwrap();
+    assert_eq!(
+        *rig.fake.made.lock().unwrap(),
+        [6, 13],
+        "a lookahead is made once, on first use"
+    );
+    let cfg = |lookahead| AsrSessionCfg {
+        session_uuid: "info".into(),
+        language: "en".into(),
+        lookahead_ms: 560,
+        lookahead,
+        captions: Captions::Live,
+        sink: EventSink::new(),
+        ring: Arc::new(PcmRing::new(16_000)),
+    };
+    assert_eq!(rig.engine.session_info(&cfg(Some(13))).tick_ms, 500);
+    assert_eq!(rig.engine.session_info(&cfg(None)).tick_ms, 250);
+
+    default.audio(CHUNK);
+    wide.audio(2 * CHUNK);
+    wide_too.audio(2 * CHUNK);
+    collect_until(&default.sink, has_partial("w0"));
+    collect_until(&wide.sink, has_partial("w0"));
+    collect_until(&wide_too.sink, has_partial("w0"));
+    let calls = rig.fake.calls.lock().unwrap().clone();
+    assert!(
+        calls.contains(&vec![1]) && calls.contains(&vec![1, 1]),
+        "one call per lookahead's tick, its sessions together: {calls:?}"
+    );
+
+    assert!(matches!(
+        open_at(&rig, "narrowest", Some(0)).map(|_| ()),
+        Err(LiveError::Failed(_))
+    ));
+    assert_eq!(
+        *rig.fake.made.lock().unwrap(),
+        [6, 13],
+        "an unoffered one is never made"
+    );
 }

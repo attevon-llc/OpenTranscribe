@@ -9,6 +9,10 @@
 //! caught up (scriptrs' `process`), so a late session catches up without a call of its own. Then
 //! each session's tokens become events ([`super::stream_words`]).
 //!
+//! A session claims the model when it opens ([`StreamingBackend::hold`], which never blocks) and
+//! opens its stream on the tick thread with its first audio, so a model loaded on demand loads
+//! there and not on the session task; the claim keeps it loaded until the session ends.
+//!
 //! A stream ends, and the session's next audio opens a fresh one, at a speech end of the shared
 //! endpointer (its silence rule; prior-art plan B1-1: the stream's transcript is decoded from its
 //! start on every read, so a stream is kept to one utterance), at audio the ring lost (the stream's
@@ -16,10 +20,14 @@
 //! utterance (an end and a start at one sample) does not end the stream: restarting mid-speech
 //! would drop the encoder's left context.
 //!
+//! A session may ask for its lookahead (`start.lookahead`, encoder frames): the chunk length is
+//! fixed when a model loads, so each lookahead in use is its own model and tick thread
+//! ([`Lookaheads`]), made the first time a session asks for it.
+//!
 //! Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingModel.html> (`process`, `Stream`),
 //! <https://github.com/triton-inference-server/server/blob/main/docs/user_guide/implicit_state_management.md#scheduling-strategies>.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
@@ -41,16 +49,28 @@ use crate::slots::SlotLease;
 pub trait StreamingBackend: Send + Sync + 'static {
     /// One session's stream (its device state).
     type Stream: Send + 'static;
+    /// What a session holds on the model for its whole life, between its streams too: a model
+    /// loaded on demand stays loaded while any session holds it.
+    type Hold: Send + 'static;
     /// The model id `ready` reports.
     fn model(&self) -> &str;
     /// Audio samples (16 kHz) of one chunk: the engine ticks once per chunk.
     fn chunk_samples(&self) -> usize;
-    /// Opens a stream.
+    /// Claims the model for a session as it opens, without loading it. Called from the session
+    /// task: must not block.
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError::Busy`] when the model cannot take the session (every slot taken, or a card
+    /// that can never hold the model), [`LiveError::Failed`] otherwise.
+    fn hold(&self) -> Result<Self::Hold, LiveError>;
+    /// Opens a stream for a session holding `hold`, loading the model first when it is not
+    /// loaded. Called only from the tick thread, which may block on the load.
     ///
     /// # Errors
     ///
     /// [`LiveError::Busy`] when every stream of the model is open, [`LiveError::Failed`] otherwise.
-    fn open_stream(&self) -> Result<Self::Stream, LiveError>;
+    fn open_stream(&self, hold: &Self::Hold) -> Result<Self::Stream, LiveError>;
     /// Appends mono 16 kHz audio in [-1, 1].
     ///
     /// # Errors
@@ -111,8 +131,10 @@ enum Ending {
 }
 
 /// One session as the tick thread holds it.
-struct Slot<S> {
+struct Slot<S, H> {
     shared: Arc<SessionShared>,
+    /// The session's claim on the model, held until the slot is dropped.
+    hold: H,
     stream: Option<S>,
     words: StreamWords,
     /// Session sample of the current stream's first sample, and of the sample after its last.
@@ -123,14 +145,14 @@ struct Slot<S> {
     stopped: bool,
 }
 
-struct Inbox<S> {
-    new: Vec<Slot<S>>,
+struct Inbox<S, H> {
+    new: Vec<Slot<S, H>>,
     closed: bool,
 }
 
 struct Engine<B: StreamingBackend> {
     backend: B,
-    inbox: Mutex<Inbox<B::Stream>>,
+    inbox: Mutex<Inbox<B::Stream, B::Hold>>,
     wake: Condvar,
     tick: Duration,
     calls: AtomicU64,
@@ -139,7 +161,7 @@ struct Engine<B: StreamingBackend> {
 
 impl<B: StreamingBackend> Engine<B> {
     fn work(&self) {
-        let mut slots: Vec<Slot<B::Stream>> = Vec::new();
+        let mut slots: Vec<Slot<B::Stream, B::Hold>> = Vec::new();
         let mut next = Instant::now() + self.tick;
         loop {
             {
@@ -170,7 +192,7 @@ impl<B: StreamingBackend> Engine<B> {
     }
 
     /// One tick: feed, one `process` call, events, stream ends.
-    fn tick_once(&self, slots: &mut Vec<Slot<B::Stream>>) {
+    fn tick_once(&self, slots: &mut Vec<Slot<B::Stream, B::Hold>>) {
         slots.retain(|s| !s.shared.closed.load(Ordering::Acquire));
         let mut touched = vec![false; slots.len()];
         for (slot, touched) in slots.iter_mut().zip(&mut touched) {
@@ -202,14 +224,14 @@ impl<B: StreamingBackend> Engine<B> {
 
     /// Moves the session's new pieces into its stream up to the first end; true when the stream
     /// took audio or an end (it belongs in this tick's batch).
-    fn feed(&self, slot: &mut Slot<B::Stream>) -> bool {
+    fn feed(&self, slot: &mut Slot<B::Stream, B::Hold>) -> bool {
         slot.backlog.extend(lock(&slot.shared.mailbox).drain(..));
         let mut touched = false;
         while let Some(piece) = slot.backlog.pop_front() {
             match piece {
                 Piece::Audio { start, samples } => {
                     if slot.stream.is_none() {
-                        match self.backend.open_stream() {
+                        match self.backend.open_stream(&slot.hold) {
                             Ok(s) => slot.stream = Some(s),
                             Err(e) => {
                                 tracing::warn!(error = %e, session = %slot.shared.uuid, "live stream not reopened");
@@ -254,7 +276,7 @@ impl<B: StreamingBackend> Engine<B> {
     }
 
     /// Sends what the stream now holds; ends the stream when this tick ended it or it failed.
-    fn answer(&self, slot: &mut Slot<B::Stream>) {
+    fn answer(&self, slot: &mut Slot<B::Stream, B::Hold>) {
         let Some(stream) = slot.stream.as_ref() else {
             return;
         };
@@ -278,36 +300,26 @@ impl<B: StreamingBackend> Engine<B> {
     }
 }
 
-/// A [`LiveAsr`] on a streaming model.
-pub struct StreamingEngine<B: StreamingBackend> {
+/// Makes the model of one lookahead (encoder frames) the first time a session asks for it.
+pub type BackendFactory<B> = Box<dyn Fn(u32) -> Result<B, LiveError> + Send + Sync>;
+
+/// The lookaheads (encoder frames) an engine runs sessions at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lookaheads {
+    /// A session whose `start` names none runs at this one.
+    pub default: u32,
+    /// Those a session may ask for; includes `default`.
+    pub offered: Vec<u32>,
+}
+
+/// One lookahead's model and the thread that ticks it once per its chunk.
+struct Lane<B: StreamingBackend> {
     engine: Arc<Engine<B>>,
-    languages: LanguageCover,
-    speech: SpeechFactory,
     worker: Mutex<Option<JoinHandle<()>>>,
 }
 
-impl<B: StreamingBackend> std::fmt::Debug for StreamingEngine<B> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("StreamingEngine")
-            .field("model", &self.engine.backend.model())
-            .field("tick", &self.engine.tick)
-            .field("languages", &self.languages)
-            .finish_non_exhaustive()
-    }
-}
-
-impl<B: StreamingBackend> StreamingEngine<B> {
-    /// Starts the tick thread over `backend`; it ticks once per chunk of the model.
-    ///
-    /// # Errors
-    ///
-    /// [`LiveError::Failed`] when the thread cannot start.
-    pub fn start(
-        backend: B,
-        languages: LanguageCover,
-        speech: SpeechFactory,
-        observe: Option<TickObserver>,
-    ) -> Result<Self, LiveError> {
+impl<B: StreamingBackend> Lane<B> {
+    fn start(backend: B, observe: Option<TickObserver>) -> Result<Self, LiveError> {
         let samples = u64::try_from(backend.chunk_samples().max(1)).unwrap_or(u64::MAX);
         let tick =
             Duration::from_micros(samples.saturating_mul(1_000_000) / u64::from(SAMPLE_RATE));
@@ -329,20 +341,21 @@ impl<B: StreamingBackend> StreamingEngine<B> {
             .map_err(|e| LiveError::Failed(format!("cannot start the streaming thread: {e}")))?;
         Ok(Self {
             engine,
-            languages,
-            speech,
             worker: Mutex::new(Some(worker)),
         })
     }
 
-    /// `process` calls so far: one per tick that had audio.
-    #[must_use]
-    pub fn process_calls(&self) -> u64 {
-        self.engine.calls.load(Ordering::Relaxed)
+    fn info(&self) -> AsrInfo {
+        AsrInfo {
+            model: self.engine.backend.model().to_owned(),
+            tick_ms: u32::try_from(self.engine.tick.as_millis()).unwrap_or(u32::MAX),
+            commit_policy: CommitPolicy::Streaming,
+            latency_class: LatencyClass::Low,
+        }
     }
 }
 
-impl<B: StreamingBackend> Drop for StreamingEngine<B> {
+impl<B: StreamingBackend> Drop for Lane<B> {
     fn drop(&mut self) {
         lock(&self.engine.inbox).closed = true;
         self.engine.wake.notify_all();
@@ -353,18 +366,105 @@ impl<B: StreamingBackend> Drop for StreamingEngine<B> {
     }
 }
 
+/// A [`LiveAsr`] on a streaming model. Each lookahead a session runs at is its own model (the
+/// chunk length is fixed when a model loads) with its own tick thread, made the first time a
+/// session asks for it; the default one is made at start.
+pub struct StreamingEngine<B: StreamingBackend> {
+    make: BackendFactory<B>,
+    lookaheads: Lookaheads,
+    lanes: Mutex<BTreeMap<u32, Arc<Lane<B>>>>,
+    languages: LanguageCover,
+    speech: SpeechFactory,
+    observe: Option<TickObserver>,
+}
+
+impl<B: StreamingBackend> std::fmt::Debug for StreamingEngine<B> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StreamingEngine")
+            .field("lookaheads", &self.lookaheads)
+            .field("languages", &self.languages)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<B: StreamingBackend> StreamingEngine<B> {
+    /// Starts the engine with the model of the default lookahead, made by `make`; each other
+    /// offered lookahead is made the first time a session asks for it.
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError::Failed`] when the default is not offered, its model cannot be made or its
+    /// thread cannot start.
+    pub fn start(
+        make: BackendFactory<B>,
+        lookaheads: Lookaheads,
+        languages: LanguageCover,
+        speech: SpeechFactory,
+        observe: Option<TickObserver>,
+    ) -> Result<Self, LiveError> {
+        let engine = Self {
+            make,
+            lookaheads,
+            lanes: Mutex::new(BTreeMap::new()),
+            languages,
+            speech,
+            observe,
+        };
+        engine.lane(None)?;
+        Ok(engine)
+    }
+
+    /// The lane of `lookahead` (the default for `None`), made now if no session asked for it
+    /// before.
+    fn lane(&self, lookahead: Option<u32>) -> Result<Arc<Lane<B>>, LiveError> {
+        let lookahead = lookahead.unwrap_or(self.lookaheads.default);
+        if !self.lookaheads.offered.contains(&lookahead) {
+            return Err(LiveError::Failed(format!(
+                "a lookahead of {lookahead} encoder frames is not offered (one of {:?})",
+                self.lookaheads.offered
+            )));
+        }
+        let mut lanes = lock(&self.lanes);
+        if let Some(lane) = lanes.get(&lookahead) {
+            return Ok(Arc::clone(lane));
+        }
+        let lane = Arc::new(Lane::start((self.make)(lookahead)?, self.observe.clone())?);
+        lanes.insert(lookahead, Arc::clone(&lane));
+        Ok(lane)
+    }
+
+    /// `process` calls so far, over every lookahead: one per tick that had audio.
+    #[must_use]
+    pub fn process_calls(&self) -> u64 {
+        lock(&self.lanes)
+            .values()
+            .map(|l| l.engine.calls.load(Ordering::Relaxed))
+            .sum()
+    }
+}
+
 impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
     fn kind(&self) -> LiveEngineKind {
         LiveEngineKind::NvidiaStreaming
     }
 
+    /// The default lookahead's.
     fn info(&self) -> AsrInfo {
-        AsrInfo {
-            model: self.engine.backend.model().to_owned(),
-            tick_ms: u32::try_from(self.engine.tick.as_millis()).unwrap_or(u32::MAX),
-            commit_policy: CommitPolicy::Streaming,
-            latency_class: LatencyClass::Low,
-        }
+        let lanes = lock(&self.lanes);
+        lanes.get(&self.lookaheads.default).map_or_else(
+            || AsrInfo {
+                model: String::new(),
+                tick_ms: 0,
+                commit_policy: CommitPolicy::Streaming,
+                latency_class: LatencyClass::Low,
+            },
+            |l| l.info(),
+        )
+    }
+
+    fn session_info(&self, cfg: &AsrSessionCfg) -> AsrInfo {
+        self.lane(cfg.lookahead)
+            .map_or_else(|_| self.info(), |l| l.info())
     }
 
     fn serves(&self, language: &str) -> bool {
@@ -379,7 +479,8 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
         if cfg.captions == Captions::AfterSession {
             return Ok(Box::new(Silent));
         }
-        let stream = self.engine.backend.open_stream()?;
+        let lane = self.lane(cfg.lookahead)?;
+        let hold = lane.engine.backend.hold()?;
         let speech = (self.speech)()?;
         let shared = Arc::new(SessionShared {
             uuid: cfg.session_uuid.clone(),
@@ -387,9 +488,10 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
             mailbox: Mutex::new(VecDeque::new()),
             closed: AtomicBool::new(false),
         });
-        lock(&self.engine.inbox).new.push(Slot {
+        lock(&lane.engine.inbox).new.push(Slot {
             shared: Arc::clone(&shared),
-            stream: Some(stream),
+            hold,
+            stream: None,
             words: StreamWords::new(),
             origin: None,
             end: 0,

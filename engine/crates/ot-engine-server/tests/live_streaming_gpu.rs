@@ -25,8 +25,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use ot_engine_config::LiveStreamingPrecision;
 use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
-use ot_engine_live::asr::streaming::StreamingEngine;
+use ot_engine_live::asr::streaming::{BackendFactory, Lookaheads, StreamingEngine};
 use ot_engine_live::asr::window::SpeechPoll;
 use ot_engine_live::asr::{AsrSessionCfg, LanguageCover, LiveAsr};
 use ot_engine_live::clock::SessionTime;
@@ -101,6 +102,7 @@ fn live_words(engine: &StreamingEngine<ScriptrsStreaming>, id: &str, audio: &[f3
         session_uuid: id.to_owned(),
         language: "en".to_owned(),
         lookahead_ms: 560,
+        lookahead: None,
         captions: Captions::Live,
         sink: sink.clone(),
         ring: Arc::clone(&ring),
@@ -143,14 +145,25 @@ fn the_live_path_finalises_nemos_streaming_words_at_fp32() {
     let settings = StreamingSettings {
         dir,
         lookahead: 6,
+        precision: LiveStreamingPrecision::Fp32,
         max_streams: 1,
         max_batch: 1,
         weights_bytes: 0,
     };
-    let backend = ScriptrsStreaming::load(&settings, scriptrs::Precision::Fp32, None).unwrap();
+    let make: BackendFactory<ScriptrsStreaming> =
+        Box::new(move |_| ScriptrsStreaming::load(&settings));
     let speech: SpeechFactory = Arc::new(|| Ok(Box::new(Never)));
-    let engine =
-        StreamingEngine::start(backend, LanguageCover::only(["en"]), speech, None).unwrap();
+    let engine = StreamingEngine::start(
+        make,
+        Lookaheads {
+            default: 6,
+            offered: vec![6],
+        },
+        LanguageCover::only(["en"]),
+        speech,
+        None,
+    )
+    .unwrap();
     let mut compared = 0;
     while let Ok(audio) = dump.tensor(&format!("utt{compared}.audio")) {
         let tokens = i64s(

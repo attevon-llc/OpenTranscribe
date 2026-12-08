@@ -22,6 +22,12 @@ pub const MIN_PAYLOAD_BYTES: usize = 640;
 /// Largest audio payload: 200 ms of PCM16 mono at 16 kHz.
 pub const MAX_PAYLOAD_BYTES: usize = 6_400;
 
+/// Encoder frames of lookahead (80 ms each) a session may ask the NVIDIA streaming engine for:
+/// the values Nemotron Speech Streaming EN was trained with, chunks of 80, 160, 560 or 1120 ms
+/// (scriptrs `StreamingConfig::lookahead`). The engine configuration's
+/// `ot_engine_config::STREAMING_LOOKAHEADS` is the same set; a server test holds them equal.
+pub const STREAMING_LOOKAHEADS: [u32; 4] = [0, 1, 6, 13];
+
 /// A live ASR engine a session can run on.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -100,6 +106,12 @@ pub enum ClientMsg {
         engine: EngineChoice,
         /// Look-ahead the client accepts for partials, ms.
         lookahead_ms: u32,
+        /// Encoder frames (80 ms each) of lookahead the NVIDIA streaming engine runs the session
+        /// at: 0, 1, 6 or 13, chunks of 80, 160, 560 or 1120 ms (more is more accurate and later).
+        /// Absent for the engine's configured value (`live.streaming.lookahead`); any other value
+        /// closes the socket 4400. The re-decode engines ignore it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lookahead: Option<u32>,
         /// Must be [`SAMPLE_RATE`].
         sample_rate: u32,
         /// Must be `pcm_s16le`.

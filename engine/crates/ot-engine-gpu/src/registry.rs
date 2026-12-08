@@ -45,11 +45,12 @@
 
 mod health;
 mod policy;
+mod reaper;
 
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use ot_engine_config::{EngineConfig, Residency as CfgResidency};
@@ -59,6 +60,7 @@ use crate::clock::Clock;
 use crate::governor::{EvictingGovernor, Governor, Lease, ModelId, Pressure, Residency, Room};
 
 pub use health::{FailureReason, LoadFailure, ModelHealth};
+pub use reaper::IdleReaper;
 
 /// Where a model is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -312,6 +314,8 @@ struct Shared {
     clock: Arc<dyn Clock>,
     settings: RegistrySettings,
     entries: Mutex<Entries>,
+    /// The idle reaper while anything holds it ([`ModelRegistry::idle_reaper`]).
+    reaper: Mutex<Weak<IdleReaper>>,
 }
 
 impl Shared {
@@ -396,6 +400,7 @@ impl ModelRegistry {
             clock,
             settings,
             entries: Mutex::default(),
+            reaper: Mutex::new(Weak::new()),
         }))
     }
 
@@ -718,6 +723,31 @@ impl ModelRegistry {
             policy::unload(shared, &mut entries, id);
         }
         ids
+    }
+
+    /// The registry's idle reaper ([`IdleReaper`]), started by the first caller and shared by
+    /// every later one while any of them holds it. The registry has one idle limit: a reaper that
+    /// runs keeps the limit it was started with, and a caller asking for another is told so in
+    /// the log.
+    ///
+    /// # Errors
+    ///
+    /// The reaper's thread cannot start.
+    pub fn idle_reaper(&self, idle: Duration) -> std::io::Result<Arc<IdleReaper>> {
+        let mut slot = self.0.reaper.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(running) = slot.upgrade() {
+            if running.idle() != idle {
+                tracing::warn!(
+                    running_s = running.idle().as_secs(),
+                    asked_s = idle.as_secs(),
+                    "the idle reaper already runs with another idle limit; it keeps its own"
+                );
+            }
+            return Ok(running);
+        }
+        let reaper = Arc::new(IdleReaper::spawn(self.clone(), idle)?);
+        *slot = Arc::downgrade(&reaper);
+        Ok(reaper)
     }
 
     /// Run one unit of `class` items on a ready model with a workspace leased for it, applying

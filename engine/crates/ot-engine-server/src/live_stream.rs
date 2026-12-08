@@ -1,5 +1,6 @@
 //! The NVIDIA streaming live engine of this process (FU-09): Nemotron Speech Streaming EN 0.6B on
-//! scriptrs' `StreamingModel`, served by [`StreamingEngine`].
+//! scriptrs' `StreamingModel`, served by
+//! [`StreamingEngine`](ot_engine_live::asr::streaming::StreamingEngine).
 //!
 //! The engine exists only when `live.max_streams` gives it slots **and** its model set is
 //! provisioned: the NVIDIA Open Model License accepted, the set pulled, converted and verified
@@ -7,37 +8,38 @@
 //! reason in the log, and `auto` falls through to the re-decode engines; nothing advertises a
 //! streaming slot that cannot be served.
 //!
+//! Each lookahead sessions run at is a lazy model of the card's registry ([`RegistryStreaming`]):
+//! it loads when a session's first audio needs it, its weights leased from the card's VRAM
+//! governor like every other model's, and is given back once no session holds it and it has been
+//! idle (the card's idle reaper, or another model needing the room).
+//!
 //! Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingModel.html>,
 //! <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html>.
 
 use std::path::{Path, PathBuf};
 
-use ot_engine_config::EngineConfig;
-use ot_engine_gpu::{Governor, Lease, ModelId, Residency};
+use ot_engine_config::{EngineConfig, LiveStreamingPrecision};
 
-use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
+
+mod registry;
+
+pub use registry::{Claim, Held, RegistryStreaming, model_id, register};
 
 /// The model set the streaming engine serves.
 pub const SET: &str = "nemotron-speech-streaming-en-0_6b";
-/// The models root `ot-engine models pull` fills in the shipped images.
-const MODELS_ROOT: &str = "/models/engine";
-/// Encoder frames of lookahead: 560 ms chunks, one of the English model's trained values (0, 1, 6,
-/// 13; scriptrs `StreamingConfig::lookahead`).
-const LOOKAHEAD: usize = 6;
-/// Most chunks encoded together (scriptrs' default `max_batch`).
-const MAX_BATCH: usize = 32;
 
-/// The converted weights file whose pinned size the weights lease takes.
-const WEIGHTS: &str = "model.safetensors";
+const MIB: u64 = 1024 * 1024;
 
-/// How the streaming model is loaded.
+/// How the streaming model is loaded (`[live.streaming]`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StreamingSettings {
     /// The set directory: `<models root>/<set dir>/<revision>`.
     pub dir: PathBuf,
     /// Encoder frames of lookahead.
     pub lookahead: usize,
+    /// Encoder GEMM precision.
+    pub precision: LiveStreamingPrecision,
     /// Streams open at once: the engine's streaming slots.
     pub max_streams: usize,
     /// Most chunks in one batch.
@@ -46,57 +48,27 @@ pub struct StreamingSettings {
     pub weights_bytes: u64,
 }
 
-/// The settings for `cfg`: the pinned set under the models root, the shipped lookahead, a stream
-/// per `live.max_streams` slot.
-///
-/// # Errors
-///
-/// The embedded manifest is unreadable or has no streaming set.
-pub fn settings(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
-    let manifest = Manifest::embedded().map_err(|e| e.to_string())?;
-    let set = manifest.set(SET).map_err(|e| e.to_string())?;
+/// The settings `[live.streaming]` gives, a stream per `live.max_streams` slot.
+#[must_use]
+pub fn settings(cfg: &EngineConfig) -> StreamingSettings {
+    let s = &cfg.live.streaming;
     let max_streams = usize::try_from(cfg.live.max_streams).unwrap_or(usize::MAX);
-    // Until S7 measures the model on the card, the lease is the pinned size of the FP32 weights
-    // file: an upper bound on what the device holds for them (FP16 keeps half of the linears).
-    let weights_bytes = set
-        .converted
-        .iter()
-        .find(|c| c.name == WEIGHTS)
-        .map(|c| c.size)
-        .ok_or_else(|| format!("set `{SET}` converts no {WEIGHTS}"))?;
-    Ok(StreamingSettings {
-        dir: set.path_under(Path::new(MODELS_ROOT)),
-        lookahead: LOOKAHEAD,
+    let max_batch = usize::try_from(s.max_batch).unwrap_or(usize::MAX);
+    StreamingSettings {
+        dir: PathBuf::from(&s.dir),
+        lookahead: usize::try_from(s.lookahead).unwrap_or(usize::MAX),
+        precision: s.precision,
         max_streams,
-        max_batch: MAX_BATCH.min(max_streams.max(1)),
-        weights_bytes,
-    })
+        max_batch: max_batch.min(max_streams.max(1)),
+        weights_bytes: s.weights_mb.saturating_mul(MIB),
+    }
 }
 
-/// Leases the model's weights from the card's governor before the model loads, pinned for the
-/// engine's life: a card that cannot hold them leaves the engine off instead of failing an
-/// allocation later. Each session's stream state is leased at admission by the live-open cap
-/// (`live.stream_vram_mb`), so a full card answers `busy`.
-///
-/// # Errors
-///
-/// The governor's refusal, saying how much was asked.
-pub fn lease_weights(
-    governor: &dyn Governor,
-    settings: &StreamingSettings,
-) -> Result<Lease, String> {
-    governor
-        .lease_weights(
-            &ModelId::new(SET),
-            settings.weights_bytes,
-            Residency::Pinned,
-        )
-        .map_err(|e| {
-            format!(
-                "the card cannot hold the {} weight bytes: {e}",
-                settings.weights_bytes
-            )
-        })
+/// Audio samples of one chunk at `lookahead`: `1 + lookahead` encoder frames of 80 ms at 16 kHz
+/// (scriptrs `StreamingConfig::lookahead`), known before the model loads.
+#[must_use]
+pub const fn chunk_samples(lookahead: usize) -> usize {
+    1_280 * (1 + lookahead)
 }
 
 /// Whether the set at `dir` may be served: accepted, pulled, converted and verified.
@@ -118,7 +90,7 @@ pub use backend::ScriptrsStreaming;
 #[cfg(feature = "parakeet")]
 mod backend {
     use ot_engine_asr::parakeet::words::Token;
-    use ot_engine_gpu::Lease;
+    use ot_engine_config::LiveStreamingPrecision;
     use ot_engine_live::asr::streaming::StreamingBackend;
     use ot_engine_live::error::LiveError;
     use ot_engine_live::protocol::BusyReason;
@@ -126,41 +98,37 @@ mod backend {
 
     use super::StreamingSettings;
 
-    /// scriptrs' streaming model as the live engine drives it.
-    #[derive(Debug)]
+    /// scriptrs' streaming model as the live engine drives it; the card's registry loads it
+    /// ([`super::RegistryStreaming`]) and clones share the one model.
+    #[derive(Debug, Clone)]
     pub struct ScriptrsStreaming {
         model: StreamingModel,
         name: String,
-        /// The governor's lease on the weights, held as long as the model.
-        _weights: Option<Lease>,
     }
 
     impl ScriptrsStreaming {
         /// Loads the converted set at `settings.dir` on CUDA device 0 of this process, with room
-        /// for `settings.max_streams` streams, at `precision` (FP16 serves; FP32 gives NeMo's
-        /// tokens exactly), holding `weights` (the governor's lease, when
-        /// the process has one) for as long as the model.
+        /// for `settings.max_streams` streams, at `settings.lookahead` and `settings.precision`
+        /// (FP16 serves; FP32 gives NeMo's tokens exactly). Blocking.
         ///
         /// # Errors
         ///
         /// [`LiveError::Failed`] when the weights cannot be read or the device refuses them.
-        pub fn load(
-            settings: &StreamingSettings,
-            precision: Precision,
-            weights: Option<Lease>,
-        ) -> Result<Self, LiveError> {
+        pub fn load(settings: &StreamingSettings) -> Result<Self, LiveError> {
             let config = StreamingConfig {
                 lookahead: settings.lookahead,
                 max_streams: settings.max_streams.max(1),
                 max_batch: settings.max_batch.max(1),
-                precision,
+                precision: match settings.precision {
+                    LiveStreamingPrecision::Fp16 => Precision::Fp16,
+                    LiveStreamingPrecision::Fp32 => Precision::Fp32,
+                },
             };
             let model = StreamingModel::from_native_dir(&settings.dir, &config)
                 .map_err(|e| LiveError::Failed(format!("{}: {e}", settings.dir.display())))?;
             Ok(Self {
                 model,
                 name: super::SET.to_owned(),
-                _weights: weights,
             })
         }
     }
@@ -171,6 +139,7 @@ mod backend {
 
     impl StreamingBackend for ScriptrsStreaming {
         type Stream = Stream;
+        type Hold = ();
 
         fn model(&self) -> &str {
             &self.name
@@ -180,7 +149,11 @@ mod backend {
             self.model.chunk_samples()
         }
 
-        fn open_stream(&self) -> Result<Stream, LiveError> {
+        fn hold(&self) -> Result<(), LiveError> {
+            Ok(())
+        }
+
+        fn open_stream(&self, (): &()) -> Result<Stream, LiveError> {
             // scriptrs refuses only when every slot is open (or the model is multilingual,
             // which this set is not): the session is told `busy`.
             self.model
@@ -226,6 +199,7 @@ mod tests {
 
     use super::*;
     use crate::models::acceptance;
+    use crate::models::manifest::Manifest;
 
     fn config(max_streams: u32) -> EngineConfig {
         let mut cfg = ot_engine_config::load(&LoadInputs {
@@ -240,49 +214,40 @@ mod tests {
     }
 
     #[test]
-    fn the_settings_point_at_the_pinned_set_with_a_stream_per_slot() {
-        let s = settings(&config(48)).unwrap();
-        assert_eq!(
-            s.dir,
-            Path::new(
-                "/models/engine/nemotron-speech-streaming-en-0_6b/ebe59e5a817142986528bbbee5dba8db7b38ed50"
-            )
-        );
+    fn the_default_settings_load_the_pinned_set_where_pull_puts_it() {
+        let s = settings(&config(48));
+        let manifest = Manifest::embedded().unwrap();
+        let set = manifest.set(SET).unwrap();
+        assert_eq!(s.dir, set.path_under(Path::new("/models/engine")));
         assert_eq!((s.lookahead, s.max_streams, s.max_batch), (6, 48, 32));
-        assert_eq!(s.weights_bytes, 2_472_549_324, "the pinned FP32 weights");
-        assert_eq!(settings(&config(4)).unwrap().max_batch, 4);
-    }
-
-    /// A governor with `usable_mb` of budget over a card with room to spare.
-    fn governor(usable_mb: u64) -> ot_engine_gpu::EvictingGovernor {
-        let budget = ot_engine_gpu::VramBudget {
-            vram_budget_mb: usable_mb,
-            headroom_mb: 0,
-            reserved_external_mb: 0,
-            pcm_arena_mb: 0,
-        };
-        let gib = 1024 * 1024 * 1024;
-        let probe = std::sync::Arc::new(ot_engine_gpu::fake::FakeProbe::new(64 * gib, 64 * gib));
-        ot_engine_gpu::EvictingGovernor::new(budget, probe).unwrap()
+        assert_eq!(s.precision, LiveStreamingPrecision::Fp16);
+        // The lease is the converted FP32 weights file's size, to the MiB.
+        let weights = set
+            .converted
+            .iter()
+            .find(|c| c.name == "model.safetensors")
+            .unwrap()
+            .size;
+        assert_eq!(s.weights_bytes, 2_358 * MIB);
+        assert!(weights.abs_diff(s.weights_bytes) < MIB, "{weights}");
+        assert_eq!(settings(&config(4)).max_batch, 4);
     }
 
     #[test]
-    fn the_weights_are_leased_pinned_for_the_engines_life_and_a_full_card_refuses_them() {
-        let s = settings(&config(8)).unwrap();
-        let small = governor(1_000);
-        let err = lease_weights(&small, &s).unwrap_err();
-        assert!(err.contains("2472549324"), "{err}");
-        assert_eq!(small.snapshot().leased_weights_bytes, 0);
-
-        let card = governor(4_000);
-        let lease = lease_weights(&card, &s).unwrap();
-        assert_eq!(card.snapshot().leased_weights_bytes, s.weights_bytes);
-        drop(lease);
-        assert_eq!(
-            card.snapshot().leased_weights_bytes,
-            0,
-            "an engine that ends gives it back"
-        );
+    fn the_settings_are_read_from_the_live_streaming_table() {
+        let mut cfg = config(8);
+        cfg.live.streaming = ot_engine_config::LiveStreamingConfig {
+            dir: "/elsewhere/set".to_owned(),
+            lookahead: 13,
+            precision: LiveStreamingPrecision::Fp32,
+            max_batch: 2,
+            weights_mb: 1_000,
+        };
+        let s = settings(&cfg);
+        assert_eq!(s.dir, Path::new("/elsewhere/set"));
+        assert_eq!((s.lookahead, s.max_streams, s.max_batch), (13, 8, 2));
+        assert_eq!(s.precision, LiveStreamingPrecision::Fp32);
+        assert_eq!(s.weights_bytes, 1_000 * MIB);
     }
 
     #[test]

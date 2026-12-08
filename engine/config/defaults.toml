@@ -444,7 +444,8 @@ device = "cuda"
 max_batch = 16
 # How long the oldest queued call waits for others to join its pass (us).
 max_queue_delay_us = 2000
-# An encoder unused this long gives its VRAM back (s); 0 keeps it until another needs the room.
+# An encoder unused this long gives its VRAM back (s); 0 keeps it until another needs the room. The
+# card has one idle reaper with this limit for every lazy model: the live streaming model too.
 idle_evict_s = 900
 # Threads of the CPU pool spaCy and the PII analyzer run on, and of the encoders' pool when
 # device = "cpu" (capped by the [cpu] budget).
@@ -570,9 +571,11 @@ nice = 10
 # compose network, which the API reads from OT_ENGINE_URL and nginx resolves.
 engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
-# told `busy`). NVIDIA streaming (G0 row S6): 0 in every shipped config, because this build has no
-# streaming backend and engine/models/manifest.toml no streaming model set, so a slot here would
-# advertise nothing and admit nothing (backend/tests/unit/test_engine_provision_manifest.py).
+# told `busy`). NVIDIA streaming ([live.streaming]): 0 in every shipped config until S7 and the G4
+# streaming rows measure a card's capacity (G0 row S6). The engine serves streaming slots only once
+# the nemotron-speech-streaming-en-0_6b set is accepted, pulled, converted and verified
+# (`ot-engine models pull --set nemotron-speech-streaming-en-0_6b --accept-license`); without it
+# the slots are not counted and `auto` falls through to the re-decode engines.
 max_streams = 0
 # Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
 # session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
@@ -615,6 +618,26 @@ control_url = "http://internal-rpc:8720"
 redis_url = "redis://redis:6379/0"
 # File holding the Redis password ("" for none).
 redis_password_file = ""
+
+[live.streaming]
+# The NVIDIA streaming model: Nemotron Speech Streaming EN 0.6B on scriptrs' StreamingModel
+# (https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html). Used only while
+# max_streams > 0. The converted set: <models root>/<set dir>/<revision>, where `ot-engine models
+# pull` and `convert` put the set pinned in engine/models/manifest.toml.
+dir = "/models/engine/nemotron-speech-streaming-en-0_6b/ebe59e5a817142986528bbbee5dba8db7b38ed50"
+# Encoder frames (80 ms each) the encoder looks past each chunk when a session's `start` names
+# none: 0, 1, 6 or 13, the values the model was trained with (chunks of 80, 160, 560 or 1120 ms;
+# more lookahead is more accurate and later). A session may ask for another of the four; each
+# lookahead in use is its own copy of the model on the card.
+lookahead = 6
+# Encoder GEMM precision: "fp16" (1.4 to 1.9 times as fast, WER within 0.003 points) or "fp32"
+# (NeMo's streaming tokens exactly).
+precision = "fp16"
+# Most chunks encoded together in one batch (scriptrs' default); capped by max_streams.
+max_batch = 32
+# Device memory the weights are leased for while the model is loaded, MiB: the size of the
+# converted FP32 weights file (2472549324 bytes), until S7 measures the model on a card.
+weights_mb = 2358
 
 [live.archive]
 # The S3-compatible store each session's audio is archived in, as raw segments live-parts/<file_uuid>/<first_sample>.s16le (the API assembles the WAV).

@@ -31,13 +31,11 @@ use ot_engine_core::{AudioSeconds, Class, EngineError, FairnessKey, RejectReason
 use ot_engine_gpu::batcher::{Batch, BatcherCore, Submission};
 use ot_engine_gpu::runner::{ModelRunner, RunnerHandle, SubmitError};
 use ot_engine_gpu::{
-    Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry, ModelSpec, Residency,
-    RunError, UnitError, WorkGuard,
+    IdleReaper, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry, ModelSpec,
+    Residency, RunError, UnitError, WorkGuard,
 };
 
-use super::encoder::{
-    EncoderPool, EncoderSpec, ExecCtx, NativeError, Reaper, acquire, label, unit_error,
-};
+use super::encoder::{EncoderPool, EncoderSpec, ExecCtx, NativeError, acquire, label, unit_error};
 use super::metrics::{BatchFacts, ModelMetrics};
 use super::placement::Placement;
 use crate::gliner::SpanRunner;
@@ -179,7 +177,7 @@ pub struct SpanModel {
     handle: RunnerHandle<Job, usize>,
     runner: Mutex<Option<ModelRunner<Job, usize>>>,
     metrics: ModelMetrics,
-    _reaper: Option<Arc<Reaper>>,
+    _reaper: Option<Arc<IdleReaper>>,
 }
 
 impl std::fmt::Debug for SpanModel {

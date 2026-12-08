@@ -7,7 +7,10 @@
 
 use std::io::Write;
 
-use ot_engine_config::{CpuProfile, EngineRole, GpuFacts, LoadInputs, MapEnv, check_file, load};
+use ot_engine_config::{
+    CpuProfile, EngineRole, GpuFacts, LiveStreamingPrecision, LoadInputs, MapEnv,
+    STREAMING_LOOKAHEADS, check_file, load,
+};
 use tempfile::NamedTempFile;
 
 fn operator(text: &str) -> NamedTempFile {
@@ -574,6 +577,56 @@ fn live_slots_without_a_key_directory_are_rejected() {
             err.issues().iter().any(|i| i.key_path == key),
             "{key}: {err}"
         );
+    }
+}
+
+/// The streaming model table: a lookahead the model was not trained with, an empty batch, an
+/// unknown precision or key, and a missing set directory while streaming slots are configured
+/// are each refused by name.
+#[test]
+fn the_live_streaming_table_is_checked() {
+    let loaded = check_file(operator("[live]\nmax_streams = 1\n").path()).unwrap();
+    let s = &loaded.config.live.streaming;
+    assert_eq!(
+        (s.lookahead, s.precision, s.max_batch, s.weights_mb),
+        (6, LiveStreamingPrecision::Fp16, 32, 2358)
+    );
+    for lookahead in STREAMING_LOOKAHEADS {
+        let text = format!("[live.streaming]\nlookahead = {lookahead}\n");
+        check_file(operator(&text).path()).unwrap();
+    }
+    check_file(operator("[live.streaming]\nprecision = \"fp32\"\n").path()).unwrap();
+    for (text, key) in [
+        (
+            "[live.streaming]\nlookahead = 2\n",
+            "live.streaming.lookahead",
+        ),
+        (
+            "[live.streaming]\nmax_batch = 0\n",
+            "live.streaming.max_batch",
+        ),
+        (
+            "[live.streaming]\nweights_mb = 0\n",
+            "live.streaming.weights_mb",
+        ),
+        (
+            "[live]\nmax_streams = 1\n[live.streaming]\ndir = \"\"\n",
+            "live.streaming.dir",
+        ),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
+    // With streaming off an empty directory is not used, so it is not an error.
+    check_file(operator("[live.streaming]\ndir = \"\"\n").path()).unwrap();
+    for text in [
+        "[live.streaming]\nprecision = \"bf16\"\n",
+        "[live.streaming]\nchunk_ms = 560\n",
+    ] {
+        assert!(check_file(operator(text).path()).is_err(), "{text}");
     }
 }
 

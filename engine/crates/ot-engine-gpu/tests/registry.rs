@@ -313,6 +313,39 @@ fn idle_eviction_unloads_only_idle_lazy_models_past_the_limit() {
     assert_eq!(w.state("pinned"), Some(ModelState::Ready));
 }
 
+/// One idle reaper per registry: every holder shares it, it unloads an idle lazy model on its own
+/// thread, and it stops once nothing holds it (the next caller starts a new one).
+#[test]
+fn the_registry_runs_one_shared_idle_reaper() {
+    let w = World::new(&[]).unwrap();
+    w.model("idle", Residency::Lazy, 1_000, 1);
+    w.load("idle").unwrap();
+    w.clock.advance(600 * SECOND);
+    let first = w.reg.idle_reaper(Duration::from_millis(1)).unwrap();
+    let second = w.reg.idle_reaper(Duration::from_secs(900)).unwrap();
+    assert!(Arc::ptr_eq(&first, &second), "one reaper per registry");
+    assert_eq!(
+        second.idle(),
+        Duration::from_millis(1),
+        "the running limit stays"
+    );
+    let give_up = std::time::Instant::now() + Duration::from_secs(5);
+    while w.state("idle") != Some(ModelState::Absent) {
+        assert!(
+            std::time::Instant::now() < give_up,
+            "the reaper did not unload it"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    drop((first, second));
+    let third = w.reg.idle_reaper(Duration::from_secs(900)).unwrap();
+    assert_eq!(
+        third.idle(),
+        Duration::from_secs(900),
+        "a stopped reaper is replaced"
+    );
+}
+
 #[test]
 fn a_waiting_acquire_asks_again_until_the_model_is_ready() {
     let w = World::new(&[]).unwrap();

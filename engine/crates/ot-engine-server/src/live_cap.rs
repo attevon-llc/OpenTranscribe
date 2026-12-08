@@ -10,12 +10,27 @@ use ot_engine_gpu::ModelId;
 use ot_engine_gpu::governor::Governor;
 use ot_engine_gpu::runner::Gate;
 use ot_engine_gpu::sched::{LiveOpenCap, LiveOpenCapConfig, LiveRefusal, drive_gates};
-use ot_engine_live::protocol::BusyReason;
+use ot_engine_live::protocol::{BusyReason, LiveEngineKind};
 use ot_engine_live::service::SessionAdmission;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
 const MIB: u64 = 1024 * 1024;
+
+/// The slots of each engine kind this engine serves: the configured counts, except that the
+/// NVIDIA streaming engine's `live.max_streams` count only while that engine runs
+/// (`streaming`). A set that is not provisioned leaves it out, and its slots must then be neither
+/// offered nor counted against the card.
+pub(crate) fn slot_counts(cfg: &LiveConfig, streaming: bool) -> [(LiveEngineKind, u32); 3] {
+    [
+        (
+            LiveEngineKind::NvidiaStreaming,
+            if streaming { cfg.max_streams } else { 0 },
+        ),
+        (LiveEngineKind::Parakeet, cfg.max_redecode_sessions.parakeet),
+        (LiveEngineKind::Whisper, cfg.max_redecode_sessions.whisper),
+    ]
+}
 
 /// The cap over the card's governor, with the gate of its runners.
 pub(crate) struct CardCap {
@@ -24,13 +39,16 @@ pub(crate) struct CardCap {
 }
 
 impl CardCap {
-    /// A cap admitting up to the configured slots in total, each leasing
+    /// A cap admitting up to `slots` sessions in total ([`slot_counts`]), each leasing
     /// `live.stream_vram_mb` from `governor`.
-    pub(crate) fn new(cfg: &LiveConfig, governor: &Arc<dyn Governor>) -> Self {
-        let max_sessions = cfg
-            .max_streams
-            .saturating_add(cfg.max_redecode_sessions.parakeet)
-            .saturating_add(cfg.max_redecode_sessions.whisper);
+    pub(crate) fn new(
+        cfg: &LiveConfig,
+        slots: &[(LiveEngineKind, u32)],
+        governor: &Arc<dyn Governor>,
+    ) -> Self {
+        let max_sessions = slots
+            .iter()
+            .fold(0_u32, |sum, (_, n)| sum.saturating_add(*n));
         Self {
             cap: LiveOpenCap::new(
                 LiveOpenCapConfig {
@@ -113,7 +131,8 @@ mod tests {
 
     #[test]
     fn the_cap_is_the_sum_of_the_slots_of_every_engine_kind_and_says_why_it_refuses() {
-        let cap = CardCap::new(&live(15), &governor(1_000));
+        let cfg = live(15);
+        let cap = CardCap::new(&cfg, &slot_counts(&cfg, true), &governor(1_000));
         let held: Vec<_> = (0..3).map(|_| cap.admit().unwrap()).collect();
         assert!(matches!(cap.admit(), Err(BusyReason::LiveSlots)));
         drop(held);
@@ -126,8 +145,29 @@ mod tests {
     #[test]
     fn a_session_the_card_cannot_hold_is_refused_for_its_memory() {
         // Three slots, but the budget holds one session of 40 MiB.
-        let cap = CardCap::new(&live(40), &governor(50));
+        let cfg = live(40);
+        let cap = CardCap::new(&cfg, &slot_counts(&cfg, true), &governor(50));
         let _first = cap.admit().unwrap();
         assert!(matches!(cap.admit(), Err(BusyReason::Vram)));
+    }
+
+    #[test]
+    fn streaming_slots_count_only_while_the_streaming_engine_runs() {
+        let cfg = live(15);
+        assert_eq!(
+            slot_counts(&cfg, true),
+            [
+                (LiveEngineKind::NvidiaStreaming, 1),
+                (LiveEngineKind::Parakeet, 1),
+                (LiveEngineKind::Whisper, 1),
+            ]
+        );
+        // `max_streams` set but the set not provisioned: no streaming slot is offered or counted.
+        let slots = slot_counts(&cfg, false);
+        assert_eq!(slots[0], (LiveEngineKind::NvidiaStreaming, 0));
+        let cap = CardCap::new(&cfg, &slots, &governor(1_000));
+        let held: Vec<_> = (0..2).map(|_| cap.admit().unwrap()).collect();
+        assert!(matches!(cap.admit(), Err(BusyReason::LiveSlots)));
+        drop(held);
     }
 }

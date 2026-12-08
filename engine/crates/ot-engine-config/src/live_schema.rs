@@ -16,6 +16,8 @@ pub struct LiveConfig {
     pub engine_name: String,
     /// Sequence slots of the NVIDIA streaming model.
     pub max_streams: u32,
+    /// The NVIDIA streaming model and how it is loaded.
+    pub streaming: LiveStreamingConfig,
     /// Device memory one live session holds (its streaming state), MiB. Each admitted session
     /// leases this from the VRAM governor; about 15 MiB per stream at FP16 (scriptrs, Wave 4
     /// prior-art plan S10).
@@ -51,6 +53,40 @@ pub struct LiveConfig {
     pub voiceprint: LiveVoiceprintConfig,
     /// Online diarization of live sessions.
     pub diar: LiveDiarConfig,
+}
+
+/// Encoder frames of lookahead the NVIDIA streaming model was trained with (scriptrs
+/// `StreamingConfig::lookahead`: 0, 1, 6 or 13 for Nemotron Speech Streaming EN, chunks of 80, 160,
+/// 560 or 1120 ms). `ot-engine-live`'s `protocol::STREAMING_LOOKAHEADS` is the same set; a server
+/// test holds the two equal.
+pub const STREAMING_LOOKAHEADS: [u32; 4] = [0, 1, 6, 13];
+
+/// Encoder GEMM precision of the NVIDIA streaming model (scriptrs `Precision`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LiveStreamingPrecision {
+    /// FP16 GEMMs: 1.4 to 1.9 times as fast as FP32, WER within 0.003 points of it (scriptrs).
+    Fp16,
+    /// FP32 GEMMs: NeMo's streaming tokens exactly.
+    Fp32,
+}
+
+/// The NVIDIA streaming model (FU-09): scriptrs' `StreamingModel` over the converted set at `dir`.
+/// Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html>.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveStreamingConfig {
+    /// The converted set's directory: `<models root>/<set dir>/<revision>`.
+    pub dir: String,
+    /// Encoder frames of lookahead a session gets when its `start` names none; one of
+    /// [`STREAMING_LOOKAHEADS`].
+    pub lookahead: u32,
+    /// Encoder GEMM precision.
+    pub precision: LiveStreamingPrecision,
+    /// Most chunks encoded together in one batch (scriptrs `max_batch`).
+    pub max_batch: u32,
+    /// Device memory the weights are leased for while the model is loaded, MiB.
+    pub weights_mb: u64,
 }
 
 /// `live.allowed_origins` as a list, or as the text the API's `CORS_ORIGINS` holds: an empty value

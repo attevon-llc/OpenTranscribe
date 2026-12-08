@@ -40,8 +40,8 @@ use crate::parts::{
 };
 use crate::protocol::{
     AudioFormat, AudioHeader, BusyReason, ClientMsg, CloseCode, CommitPolicy, DegradedWhat,
-    EndReason, LatencyClass, Limits, LiveEngineKind, SAMPLE_RATE, ServerEvent, VERSION,
-    VoiceprintState,
+    EndReason, LatencyClass, Limits, LiveEngineKind, SAMPLE_RATE, STREAMING_LOOKAHEADS,
+    ServerEvent, VERSION, VoiceprintState,
 };
 use crate::ring::PcmRing;
 use crate::segments::FinalSegment;
@@ -184,6 +184,7 @@ struct Start {
     language: String,
     engine: Option<LiveEngineKind>,
     lookahead_ms: u32,
+    lookahead: Option<u32>,
 }
 
 async fn await_start(rx: &mut SplitStream<WebSocket>, within: Duration) -> Result<Start, Ending> {
@@ -215,6 +216,7 @@ fn parse_start(text: &str) -> Option<Start> {
         language,
         engine,
         lookahead_ms,
+        lookahead,
         sample_rate,
         format: AudioFormat::PcmS16le,
         frame_ms,
@@ -222,11 +224,15 @@ fn parse_start(text: &str) -> Option<Start> {
     else {
         return None;
     };
-    let ok = v == VERSION && sample_rate == SAMPLE_RATE && (20..=MAX_FRAME_MS).contains(&frame_ms);
+    let ok = v == VERSION
+        && sample_rate == SAMPLE_RATE
+        && (20..=MAX_FRAME_MS).contains(&frame_ms)
+        && lookahead.is_none_or(|l| STREAMING_LOOKAHEADS.contains(&l));
     ok.then(|| Start {
         language,
         engine: engine.kind(),
         lookahead_ms,
+        lookahead,
     })
 }
 
@@ -352,12 +358,13 @@ fn open_session(
         session_uuid: claims.sid.clone(),
         language: start.language.clone(),
         lookahead_ms: start.lookahead_ms,
+        lookahead: start.lookahead,
         captions: claims.txt,
         sink: sink.clone(),
         ring: Arc::clone(&ring),
     };
     let engine = svc.parts.asr.iter().find(|a| a.kind() == kind);
-    let info = engine.map(|e| e.info());
+    let info = engine.map(|e| e.session_info(&cfg));
     let asr = match engine.map(|e| e.open(&cfg, &lease)).transpose() {
         Ok(a) => a,
         Err(crate::error::LiveError::Busy(r)) => return Err(busy(r)),
@@ -850,6 +857,32 @@ fn on_control(call: &'static str, r: Result<(), ControlError>) -> Option<Ending>
         Err(e @ ControlError::Unavailable(_)) => {
             tracing::warn!(error = %e, call, "LiveControl call failed; the session continues");
             None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn start(extra: &str) -> String {
+        format!(
+            r#"{{"type":"start","v":1,"language":"en","engine":"nvidia_streaming","lookahead_ms":560,"sample_rate":16000,"format":"pcm_s16le","frame_ms":40{extra}}}"#
+        )
+    }
+
+    #[test]
+    fn a_start_may_ask_for_a_lookahead_the_streaming_model_was_trained_with() {
+        assert_eq!(parse_start(&start("")).unwrap().lookahead, None);
+        for l in STREAMING_LOOKAHEADS {
+            let asked = parse_start(&start(&format!(r#","lookahead":{l}"#))).unwrap();
+            assert_eq!(asked.lookahead, Some(l));
+        }
+        for l in [2, 3, 7, 14] {
+            assert!(
+                parse_start(&start(&format!(r#","lookahead":{l}"#))).is_none(),
+                "{l} is refused"
+            );
         }
     }
 }

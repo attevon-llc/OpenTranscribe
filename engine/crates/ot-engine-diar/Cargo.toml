@@ -50,6 +50,10 @@ name = "diar_bank"
 required-features = ["backend"]
 
 [[example]]
+name = "short_clip_match"
+required-features = ["backend"]
+
+[[example]]
 name = "gender_b3"
 required-features = ["gender"]
 

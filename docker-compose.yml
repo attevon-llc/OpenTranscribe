@@ -713,8 +713,11 @@ services:
   celery-cpu-worker:
     container_name: opentranscribe-celery-cpu-worker
     restart: always
-    # CUDA-holding: `count: all` GPU reservation below. Same grace period as celery-worker
-    # — see the comment there for the full rationale (issue #782).
+    # Holds no CUDA context: its only GPU reservation is the `utility` driver capability
+    # (nvidia-smi for the stats collector, docker-compose.gpu.yml). Kept on the same grace
+    # period as celery-worker (issue #782, see the comment there): it is the one grace
+    # variable there is, and a `utility`/`cpu` task in flight (a backup, a sweep) is given the
+    # same window to finish before the stop.
     stop_grace_period: ${OT_STOP_GRACE_GPU:-30}s
     env_file:
       - path: .env

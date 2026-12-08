@@ -26,7 +26,7 @@ available depends on the variant you install.
 | | Full (GPU) | CPU-only | Lite (cloud-only) |
 |---|---|---|---|
 | Backend image | `opentranscribe-backend` | `opentranscribe-backend` (same image) | `opentranscribe-backend-lite` |
-| Where transcription runs | This server's GPU (Whisper), or a cloud provider per user | This server's CPU (Whisper, slow), or a cloud provider per user | A cloud provider only |
+| Where transcription runs | This server's GPU (Whisper or Parakeet), or a cloud provider per user | This server's CPU (Whisper, slow), or a cloud provider per user | A cloud provider only |
 | Where speaker detection runs | This server, pyannote.ai, or a cloud provider | This server (on the CPU, slow), pyannote.ai, or a cloud provider | pyannote.ai or a cloud provider only |
 | Where voiceprints run | This server | This server (CPU) | This server (CPU) |
 | Hardware | NVIDIA GPU with the NVIDIA container runtime | Any x86-64 host | Any x86-64 or arm64 host |
@@ -35,8 +35,7 @@ available depends on the variant you install.
 
 ### Full (GPU)
 
-The default install. Whisper (faster-whisper) transcribes on the GPU, and speaker detection on
-this server uses the Rust engine (`ot-engine`, [Engine](../operations/engine-preview.md)). Users can still pick a cloud provider for either step in Settings.
+The default install. The Rust engine (`ot-engine`, [Engine](../operations/engine-preview.md)) transcribes with Whisper or Parakeet on the GPU and detects speakers on this server. Users can still pick a cloud provider for either step in Settings.
 
 There is no fallback: if the engine cannot serve a file, the task fails with a clear error and is retried.
 

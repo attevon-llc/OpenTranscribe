@@ -9,75 +9,38 @@ This guide covers tuning OpenTranscribe for maximum throughput on your hardware.
 
 ## Transcription Performance
 
-### Batch Size Tuning
+### What the engine decides for you
 
-Batch size controls how many audio chunks the Whisper encoder processes simultaneously. It is the single most impactful transcription speed parameter. In v0.8.0 the Rust engine owns batching: per-model batch classes live in `engine/config/defaults.toml` and the per-GPU VRAM budget in `engine/config/profiles/`. The table below is the v0.7.x auto-detection (`HardwareConfig`, removed in v0.8.0), kept as a sizing guide for the VRAM-to-batch relationship, and you can override it.
+In v0.8.0 the Rust engine owns batching, precision and device placement. There are no `BATCH_SIZE`, `COMPUTE_TYPE`, `TORCH_DEVICE` or `WHISPER_COMPUTE_TYPE` settings any more (they were read by the removed Python paths). The engine reads the card it opens, picks a GPU profile from its name and memory (`gpu.profile = "auto"`), and the profile and `engine/config/defaults.toml` set the VRAM budget, the Whisper lane size and the batch classes. See [Engine](./engine-preview.md#configuration-and-the-pending-values) to read or change them (`./opentr.sh engine config print --effective`).
 
-| GPU VRAM | `large-v3-turbo` and other large models | `medium` | `small` |
-|----------|------------------------------------------|----------|---------|
-| 12 GB or more | 16 | 24 | 24 |
-| 8 GB | 8 | 8 | 16 |
-| 6 GB | 4 | 4 | 12 |
-| under 6 GB | 2 | 2 | 2 |
+What you can still choose:
 
-The ceilings come from a VRAM sweep on an RTX A6000 (raw data in `docs/whisper-vram-profile/`) using an 80% of VRAM rule. For `large-v3-turbo` speed stops improving at a batch of 8, so larger cards are capped at 16 because 24 or 32 only add VRAM. `large-v3` and `large-v2` are not profiled separately and use the turbo ceilings.
-
-Override via environment variable:
-
-```bash
-# In .env (default: auto)
-BATCH_SIZE=24
-```
-
-**Important:** Transcription VRAM is constant per batch -- it does not scale with audio duration. Longer files simply process more batches sequentially at the same peak VRAM.
-
-### Compute Type Selection
-
-The compute type (quantization) affects speed and quality. OpenTranscribe auto-selects based on GPU compute capability.
-
-| Compute Type | GPU Requirement | Speed | Quality Impact |
-|-------------|-----------------|-------|----------------|
-| `int8_float16` | Compute >= 7.5 (Turing+) | Fastest | -0.1 WER (negligible) |
-| `float16` | Compute >= 7.0 (Volta+) | Fast | Baseline |
-| `bfloat16` | Compute >= 8.0 (Ampere+) | Fast | Negligible loss |
-| `float32` | Any | Slowest | Baseline |
-| `int8` | Compute >= 6.1 | Fastest (CPU) | -0.1 WER |
-
-Auto-detection logic (from `hardware_detection.py`):
-- Compute 7.5+ (RTX 20xx, 30xx, 40xx, A-series): `int8_float16`
-- Compute 7.0 (V100): `float16`
-- Below 7.0: `float32`
-- CPU: `int8`
-
-Override (`WHISPER_COMPUTE_TYPE` wins for transcription; `COMPUTE_TYPE` overrides the detected hardware default; `.env.example` lists `auto | float16 | float32 | int8`):
+| Lever | Where | Effect |
+|---|---|---|
+| Model | `WHISPER_MODEL` or Settings, Transcription | `large-v3-turbo` (default) is much faster than `large-v3`; Parakeet (setting **Auto**) is faster still for the languages it covers |
+| Beam size | `WHISPER_BEAM_SIZE` (default 5) | `1` is greedy decoding: faster, slightly less accurate |
+| Jobs in parallel | `--gpu-scale`, `GPU_SCALE_WORKERS`, `OT_ENGINE_MAX_INFLIGHT` | More engine jobs in flight on one card |
+| VRAM budget and lane size | engine profile or operator file (`OT_ENGINE__GPU__VRAM_BUDGET_MB`, `models.whisper-large-v3-turbo.native.lane.groups`) | Smaller values fit smaller cards at lower speed |
+| Reserved memory | `ENGINE_RESERVED_EXTERNAL_MB` | Keeps VRAM free for a neighbour that bursts faster than the engine samples |
 
 ```bash
-WHISPER_COMPUTE_TYPE=float16
+WHISPER_BEAM_SIZE=1   # fastest, slightly less accurate
 ```
 
-### Beam Size
+**Low-VRAM cards.** There is no hybrid mode. On a 12 GB card the engine was measured with the budget lowered: 8 GB runs at full speed, about 6.2 to 6.6 GB runs with a smaller lane (10 to 30 percent slower for one job), and 6 GB or less refuses Whisper with the reason (speaker detection alone fits in about 4 GB). The figures and their conditions are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).
 
-| Beam Size | Speed | Quality Impact |
-|-----------|-------|----------------|
-| 1 (greedy) | 2-3x faster | -1-2% WER |
-| 2 | 1.5x faster | -0.5% WER |
-| 5 (default) | Baseline | Baseline |
-
-For batch processing where speed matters more than perfection, `beam_size=1` gives a significant speedup with minimal quality loss.
-
-```bash
-WHISPER_BEAM_SIZE=1
-```
+**Transcription VRAM is constant per batch**; it does not scale with audio duration. Longer files process more windows at the same peak.
 
 ### Model Selection Impact
 
-| Model | Speed | VRAM | English | Multilingual | Translation |
-|-------|-------|------|---------|--------------|-------------|
-| `large-v3-turbo` (default) | Much faster | ~6 GB | Excellent | Good | **No** |
-| `large-v3` | Slow | ~10 GB | Excellent | Best | Yes |
-| `large-v2` | Slow | ~10 GB | Excellent | Good | Yes |
+| Model | Speed | English | Multilingual | Translation |
+|-------|-------|---------|--------------|-------------|
+| `large-v3-turbo` (default) | Much faster | Excellent | Good | **No** |
+| `large-v3` | Slow | Excellent | Best | Yes |
+| `large-v2` | Slow | Excellent | Good | Yes |
+| Parakeet TDT 0.6B v3 | Fastest | Excellent | 25 European languages | **No** |
 
-Use `large-v3-turbo` unless you need translation to English or maximum non-English accuracy. The turbo model uses less VRAM and is much faster (upstream reports roughly 6-8x; not measured in this repository).
+Use `large-v3-turbo` unless you need translation to English or maximum non-English accuracy. The model list and the Whisper-or-Parakeet routing are in [Local transcription models](../features/local-transcription-models.md).
 
 ```bash
 WHISPER_MODEL=large-v3-turbo
@@ -85,80 +48,28 @@ WHISPER_MODEL=large-v3-turbo
 
 The local model can also be chosen in the admin UI, which takes precedence over the environment variable.
 
-### Hybrid Mode {/* #hybrid-mode */}
-
-For systems where the GPU cannot fit the full transcription model, OpenTranscribe auto-activates **hybrid mode**: transcription runs on CPU while speaker detection stays on the NVIDIA GPU. This requires only ~1.3 GB VRAM (measured for the in-process PyAnnote engine).
-
-**Auto-activation thresholds** (minimum batch=2 VRAM peak vs. 80% of GPU VRAM):
-
-| Model | Min Peak VRAM | Auto-hybrid if GPU &lt; |
-|-------|--------------|------------------------|
-| large-v3-turbo / large-v3 | 3,893 MB | ~4.9 GB |
-| medium | 3,829 MB | ~4.8 GB |
-| small | 2,933 MB | ~3.7 GB |
-
-macOS (Apple Silicon) is **not** a hybrid-mode platform: Docker Desktop has no Metal/GPU
-passthrough into the Linux VM, so a container there has no MPS device to place speaker detection on.
-The image built for Apple Silicon is the `--lite` image, which runs no local transcription and no
-local speaker detection: both go to cloud providers (see
-[Deployment Variants](../installation/deployment-variants.md)). The MPS branch in
-`HardwareConfig._detect_optimal_device` gates on `platform.system() == "darwin"`, which is never
-true inside the Linux container every install path runs — see
-`backend/app/transcription/CLAUDE.md`.
-
-```bash
-# Hybrid mode environment variables
-WHISPER_HYBRID_MODE=auto          # auto (default) | true | false
-WHISPER_HYBRID_CPU_MODEL=small    # CPU transcription model: small | medium | base
-```
-
-**Accuracy**: The `small` model (default for hybrid) gives good accuracy at 15–30× real-time on modern CPUs. Use `WHISPER_HYBRID_CPU_MODEL=medium` for better accuracy at ~half the speed.
-
-**Benchmark data**: See `docs/whisper-vram-profile/README.md` for full VRAM sweep results across models and batch sizes.
-
 ## GPU Optimization
 
-### VRAM Usage by Pipeline Stage
+### Memory on the card
 
-The transcription pipeline runs in sequential mode -- the transcriber is loaded, used, and released before the diarizer loads. This keeps peak VRAM manageable for consumer GPUs.
-
-| Stage | VRAM Usage | Scales With |
-|-------|-----------|-------------|
-| Model loading (both models) | ~5.5 GB | Fixed |
-| Transcription inference | +300-400 MB | Batch size (not duration) |
-| Diarization (PyAnnote) | +1-11 GB | Audio duration |
-| Speaker embeddings | +4.5-6.6 GB | Post-pipeline, separate step |
-| **Peak (sequential mode)** | **~9 GB typical** | Longest audio file |
-
-### Diarization VRAM Scaling
-
-Diarization is the primary VRAM consumer. In measurements on files from 0.5 to 4.7 hours its overhead
-ranged from about 1 GB to 11.5 GB and did not rise steadily with duration, because PyTorch's caching
-allocator holds freed memory as "reserved" until `torch.cuda.empty_cache()` is called, so the actual
-peak during processing is often higher than a post-stage snapshot. Plan VRAM headroom for the upper
-end of that range, not for the typical file.
+The engine leases VRAM to each model from one budget (Whisper, Parakeet, speaker detection, alignment, embeddings, the text models), evicts idle models (background work first, live sessions last) when another needs room, and gives memory back when another process on the card exits. A job that cannot fit is refused before it decodes, with the figures in the log. Playback transcodes on the card's hardware encoder lease their own small amounts through the same governor.
 
 ### Concurrent Processing
 
-For multi-GPU or high-VRAM systems, concurrent processing can multiply throughput:
-
-**Shared model weights** via thread pool mode (`GPU_WORKER_POOL=threads`, already the default):
-- 5 concurrent tasks share one copy of model weights (~5.5 GB)
-- vs. prefork mode: 5 separate copies = ~27.5 GB
-- Savings: ~22 GB VRAM for 5 concurrent tasks
+How many files the engine processes at once is its admission (`OT_ENGINE_MAX_INFLIGHT`, default 2) and VRAM budget. The Celery `gpu` worker threads only wait for engine jobs:
 
 ```bash
 # In .env
 GPU_WORKER_POOL=threads
-GPU_CONCURRENT_REQUESTS=5  # Number of concurrent transcription tasks
+GPU_CONCURRENT_REQUESTS=1  # engine jobs one gpu worker keeps in flight
 ```
 
-**Multi-GPU scaling** for systems with multiple GPUs:
+**Multi-GPU scaling** runs more worker groups against one card:
 
 ```bash
 # The --gpu-scale flag is what enables scaling (GPU_SCALE_ENABLED does not)
 GPU_SCALE_DEVICE_ID=2       # Which GPU to use
-GPU_SCALE_WORKERS=4         # Parallel workers
+GPU_SCALE_WORKERS=4         # Parallel workers; keep at or below OT_ENGINE_MAX_INFLIGHT
 ./opentr.sh start dev --gpu-scale
 ```
 
@@ -180,27 +91,6 @@ needs no restart.
 
 A run's priority is decided when it is queued, so lowering the limit does not reorder runs
 already waiting, and an automatic retry of an interrupted run always keeps its place at the front.
-
-### Auto-Detection Logic
-
-In v0.7.x the Python `HardwareConfig` class handled auto-detection; in v0.8.0 the engine does it from its GPU profile. The steps were:
-
-1. **Device detection**: CUDA > MPS > CPU — but the MPS arm is unreachable in a container
-   (it requires `platform.system() == "darwin"`), so on macOS this resolves to CPU
-2. **Compute type**: Based on GPU compute capability (see table above)
-3. **Batch size**: Based on total VRAM (see table above)
-4. **Environment overrides**: `TORCH_DEVICE`, `COMPUTE_TYPE`, `BATCH_SIZE` override auto-detection
-
-### Warm Model Caching
-
-The `ModelManager` singleton keeps AI models loaded between Celery tasks. This eliminates the ~15 second model loading overhead per file.
-
-| Scenario | Model Loading Overhead (2500 files) |
-|----------|-------------------------------------|
-| Without cache (load/unload per file) | 2500 x 15s = **10.4 hours** |
-| With warm cache (first load only) | 15s + 2500 x 0s = **15 seconds** |
-
-This is enabled by default. The GPU worker uses `--max-tasks-per-child=100000` to keep the process (and its cached models) alive across many tasks.
 
 ## PostgreSQL Tuning
 
@@ -468,18 +358,18 @@ The bundled object store (Silo, `minio` service) holds all uploaded media files.
 
 ### Model Cache Location
 
-AI models (~2.5 GB total) are cached on disk and loaded to GPU/RAM on first use. Place the cache on fast storage:
+The engine's models (several GB) are cached on disk and loaded to the card on first use. Place the cache on fast storage:
 
 ```bash
 # In .env
 MODEL_CACHE_DIR=/path/to/fast/ssd/models
 ```
 
-For NFS/NAS model storage: the initial model load will be slower (~30s vs ~5s on local SSD), but subsequent loads use warm caching in memory. This only affects cold starts and worker restarts.
+For NFS/NAS model storage: the initial model load will be slower (~30s vs ~5s on local SSD). This only affects cold starts and engine restarts; a loaded model stays resident until the governor evicts it.
 
-## Benchmark Reference
+## Benchmark Reference (v0.7.x baseline)
 
-All benchmarks use a 3.3-hour podcast (11,893s) on an NVIDIA RTX A6000 (49 GB).
+These figures are from the v0.7.x Python pipeline (faster-whisper and in-process pyannote), kept as the baseline the v0.8.0 engine is compared against. They are not the engine's numbers; the preliminary engine figures are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration). All use a 3.3-hour podcast (11,893s) on an NVIDIA RTX A6000 (49 GB).
 
 ### Pipeline Performance
 
@@ -487,9 +377,7 @@ All benchmarks use a 3.3-hour podcast (11,893s) on an NVIDIA RTX A6000 (49 GB).
 |--------------|-----------|---------------|-------------|-------------------|
 | Native pipeline (batch_size=32, beam=5) | **332s** | **105s** | **192s** | **0.5s** |
 
-The shipped pipeline runs no forced alignment and no wav2vec2 alignment model: local word timestamps
-come from Whisper's cross-attention (DTW), and speakers are matched to words with an interval-tree
-lookup.
+In that pipeline local word timestamps came from Whisper's cross-attention (DTW) and speakers were matched to words with an interval-tree lookup.
 
 ### Solo Processing Times by Duration (A6000)
 
@@ -505,9 +393,9 @@ lookup.
 
 | Symptom | Root Cause | Solution | Cost |
 |---------|-----------|----------|------|
-| `gpu` queue backing up, GPU utilization 100% | GPU is the bottleneck | Add a second GPU worker on another GPU | Hardware cost |
+| `gpu` queue backing up, GPU utilization 100% | GPU is the bottleneck | Add a second engine on another GPU or raise `GPU_SCALE_WORKERS` within the engine's admission | Hardware cost |
 | `gpu` queue backing up, GPU utilization under 50% | I/O or CPU bottleneck | Move model cache to SSD, increase CPU workers | Low |
-| Long diarization times on large files | VRAM pressure from PyAnnote | Upgrade to higher-VRAM GPU | Hardware cost |
+| Jobs refused or slow on a shared card | Another process holds the card's VRAM | Free the card or move the other program (`nvidia-smi`) | Hardware cost |
 | LLM tasks slow | vLLM concurrent request limit | Increase `--max-num-seqs` | Free (config change) |
 | LLM tasks slow, vLLM GPU at 100% | LLM GPU is the bottleneck | Add dedicated LLM GPU or use cloud API | Hardware/API cost |
 | Database queries slow | PostgreSQL needs tuning | Increase `shared_buffers`, `work_mem` | Free (config change) |

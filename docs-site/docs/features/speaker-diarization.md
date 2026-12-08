@@ -41,7 +41,7 @@ The speaker turns are merged onto the transcript in one place, by timing:
 - If it returns **segment timestamps only**, each segment gets one speaker. A speaker change inside a segment is then not detected, and the pipeline summary shows a warning.
 - If it returns **no timestamps at all**, speakers cannot be placed. Choosing speaker detection with such a model is refused with a clear message; pick a model with word or segment timing, or turn speaker detection off.
 
-There is no forced-alignment step. Word timestamps come from the transcription model itself (for the built-in model, from faster-whisper), and cloud timestamps are used as the provider returns them.
+Word timestamps come from the transcription model itself (for the built-in models, Whisper's alignment heads or Parakeet's token times), and cloud timestamps are used as the provider returns them. An optional forced-alignment pass can re-time words for the languages an administrator lists; see [Transcription](./transcription.md#where-word-times-come-from).
 
 ### Voiceprints are always computed on this server
 
@@ -195,7 +195,7 @@ Identifies when multiple speakers talk simultaneously:
 
 **Technical Details**:
 - **Confidence Scoring**: Each overlap includes `overlap_confidence` (0-100) indicating detection certainty
-- **Primary/Secondary Classification**: PyAnnote v4 automatically ranks speakers by acoustic dominance during overlap
+- **Primary/Secondary Classification**: the diarization model ranks speakers by acoustic dominance during overlap
 - **Overlap Duration**: Precise timing of when speakers overlap, measured in milliseconds
 
 **Use Cases**:
@@ -235,27 +235,11 @@ GPU-accelerated speaker clustering runs automatically after transcription:
 
 ### Alias-Based Speaker Indices
 
-```mermaid
-flowchart TD
-    subgraph Migration["Embedding Migration Flow"]
-        direction LR
-        V3["speakers_v3\n512-dim pyannote"] -->|Extract original audio| Extract[Re-extract with\nWeSpeaker model]
-        Extract --> V4["speakers_v4\n256-dim WeSpeaker"]
-        V4 --> Validate[Validate clusters]
-        Validate --> Swap["Atomic alias swap\nspeakers → speakers_v4"]
-    end
+Speaker embeddings (voiceprints) are stored in a versioned OpenSearch index behind the `speakers` alias, so a change of speaker model never needs downtime:
 
-    style V3 fill:#9E9E9E,color:#fff
-    style V4 fill:#4CAF50,color:#fff
-    style Swap fill:#2196F3,color:#fff
-```
-
-Speaker embeddings are stored in versioned OpenSearch indices with an alias system for zero-downtime migrations:
-
-- **speakers_v3**: 512-dimensional embeddings (PyAnnote v3 / embedding model)
-- **speakers_v4**: 256-dimensional embeddings (WeSpeaker / PyAnnote v4)
-- **speakers** alias: Points to the active versioned index
-- Atomic alias swap enables seamless migration between embedding versions
+- **speakers_v5**: the current index. Every voiceprint is computed by the engine with the pyannote community-1 speaker model, and the index records the model's fingerprint; a vector from any other model is refused.
+- **speakers_v3** (512-dimension) and **speakers_v4** (256-dimension): the indices of earlier releases. On the first start after an upgrade from 0.7.x the voiceprint upgrade re-computes every voiceprint into `speakers_v5` and deletes them when it finishes. See [Upgrading to 0.8.0](../operations/upgrading-to-0-8-0.md).
+- **speakers** alias: points to the active index, and is moved atomically.
 
 ### Speaker Embedding Consistency Self-Healing
 

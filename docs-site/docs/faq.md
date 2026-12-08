@@ -10,7 +10,7 @@ Common questions and answers about OpenTranscribe.
 
 ### What is OpenTranscribe?
 
-OpenTranscribe is an open-source, self-hosted AI-powered transcription and media analysis platform. It uses state-of-the-art AI models (Whisper via faster-whisper, a PyAnnote-based speaker engine, LLMs), or cloud providers you choose, to transcribe audio/video files, identify speakers, generate summaries, and enable powerful search across your media library.
+OpenTranscribe is an open-source, self-hosted AI-powered transcription and media analysis platform. It uses state-of-the-art AI models (Whisper and Parakeet speech recognition and speaker detection run by a Rust engine on your own hardware, plus LLMs you connect), or cloud providers you choose, to transcribe audio/video files, identify speakers, generate summaries, and enable powerful search across your media library.
 
 ### Is OpenTranscribe free?
 
@@ -38,7 +38,7 @@ Requirements depend on the variant (full on GPU, full on CPU, or lite). See [Har
 
 ### Do I need a GPU?
 
-No, but **highly recommended** for practical use when transcribing on your own server. CPU-only processing runs at roughly realtime or slower, against about 40x realtime on a high-end GPU; see [Hardware Requirements](./installation/hardware-requirements.md).
+No, but **highly recommended** for practical use when transcribing on your own server. CPU-only processing runs at roughly realtime or slower, against tens of times realtime on a GPU; see [Hardware requirements](./installation/hardware-requirements.md).
 
 Speaker detection on your own server also runs without a GPU, more slowly. On a CPU-only install nothing switches it off for you (the old `ENABLE_DIARIZATION` variable is gone): to skip it, choose **Off** under **Settings → Speaker Identification → Speaker Detection**.
 
@@ -57,7 +57,7 @@ for which providers return speakers.
 
 ### What GPUs are supported?
 
-Any NVIDIA GPU with CUDA support and at least 6GB of VRAM; see [GPU Setup](./installation/gpu-setup.md) for the list and VRAM per model. AMD GPUs are not supported.
+Any NVIDIA GPU with CUDA support; 8GB of VRAM runs the whole pipeline at full speed and less is measured in [Hardware requirements](./installation/hardware-requirements.md). See [GPU Setup](./installation/gpu-setup.md) for the list. AMD GPUs are not supported.
 
 ### Do I need a HuggingFace account or token?
 
@@ -286,18 +286,21 @@ Yes! The **TXT export** feature includes configurable options that let you contr
 ### How can I speed up processing?
 
 1. **Use a GPU** - Fastest option (required for practical use)
-2. **Use larger batch size** - If you have GPU memory (edit `BATCH_SIZE` in `.env`)
+2. **Let Parakeet take its languages** - the ASR engine setting `Auto` uses the faster Parakeet where it covers the file's language
 3. **Use smaller model** - `medium` or `base` (faster but less accurate)
 4. **Multi-GPU scaling** - Process 4+ files in parallel
 5. **SSD storage** - Faster disk I/O
 
 ### My GPU is running out of memory. What can I do?
 
-1. **Reduce batch size**: `BATCH_SIZE=8` (or lower)
+The engine leases VRAM from one budget and refuses a job that cannot fit, naming the reason, instead of crashing midway.
+
+1. **Close other GPU applications**, or move them to another card (`nvidia-smi` shows who holds the memory)
 2. **Use smaller model**: `WHISPER_MODEL=medium` or `base`
-3. **Use quantization**: `COMPUTE_TYPE=int8`
-4. **Close other GPU applications**
-5. **Upgrade GPU** (if feasible)
+3. **Run fewer jobs at once** (`GPU_SCALE_WORKERS`)
+4. **Upgrade GPU** (if feasible): 8 GB runs the whole engine at full speed, see [Hardware requirements](./installation/hardware-requirements.md)
+
+There is no batch-size or precision setting: the engine chooses them for the card.
 
 ### Can I use multiple GPUs?
 
@@ -319,7 +322,7 @@ Docker creates the directories as root, but containers run as a non-root user (U
 
 ### Transcription fails with "CUDA out of memory"
 
-See [GPU Setup](./installation/gpu-setup.md#troubleshooting): lower `BATCH_SIZE`, use `COMPUTE_TYPE=int8`, or a smaller `WHISPER_MODEL`.
+See [GPU Setup](./installation/gpu-setup.md#out-of-memory-or-refused-jobs): free the card, use a smaller `WHISPER_MODEL`, or run fewer jobs at once.
 
 ### Speaker diarization not working
 
@@ -457,11 +460,11 @@ See [Architecture](./developer-guide/architecture.md) for details.
 
 ### What AI models does it use?
 
-- **Whisper (faster-whisper)** - Speech recognition, with word timestamps produced during transcription (no separate alignment model)
-- **pyannote community-1** - Speaker diarization, reimplemented in the Rust engine (`ot-engine`)
-- **WeSpeaker** - Voiceprints for cross-file speaker matching
-- **Wav2Vec2 gender/age classifier** - Optional speaker attribute detection
-- **Sentence Transformers** - Semantic search embeddings
+- **Whisper** and **Parakeet** - Speech recognition, run natively by the engine, with word timestamps from the models
+- **pyannote community-1** - Speaker diarization, reimplemented in the Rust engine (`ot-engine`, speakrs)
+- **wav2vec2 CTC** - Optional forced alignment of word times, and the speaker gender classifier
+- **Speaker embeddings** - Voiceprints for cross-file speaker matching (pyannote community-1)
+- **Embedding, reranking, personal-data and toxicity models** - Search, chat and redaction, run by the engine
 - **LLMs** (optional) - Summarization and analysis
 
 ## Licensing & Legal
@@ -498,11 +501,7 @@ If you modify OpenTranscribe for internal use only (not as a network service), y
 
 ### What about the AI models' licenses?
 
-- **WhisperX**: Apache 2.0 License
-- **PyAnnote**: MIT License
-- **Wav2Vec2 gender/age classifier**: Apache 2.0 License
-
-All are permissive licenses compatible with commercial use.
+Every model has its own licence. The ones the engine runs are mostly permissive (MIT, Apache-2.0, CC-BY-4.0); the full list with links is in [Local transcription models](./features/local-transcription-models.md#licences-profiles-and-recommended-models) and the NOTICE file. One catalog model (CrisperWhisper) is published for non-commercial use only and is marked so before you download it.
 
 ## Still Have Questions?
 

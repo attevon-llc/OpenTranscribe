@@ -9,7 +9,7 @@ A super admin can download and switch the local Whisper model from **Settings â†
 
 ## The model list
 
-Fifteen models are offered in two families: thirteen faster-whisper (CTranslate2) **Whisper** models, from `tiny` to `large-v3` and the turbo and CrisperWhisper builds, and two NVIDIA **Parakeet** models (TDT 0.6B v3, 25 European languages, and v2, English only). Each row shows the model family, the download size, an estimated GPU memory need, whether the model is multilingual or English-only, how many languages it covers, how finely it times words (Whisper 20 ms, Parakeet 80 ms steps), whether it can translate to English, and its status (**In use**, **Downloaded**, **Downloading**, **Not downloaded** and so on). Every model downloads at a fixed Hugging Face revision, so two installations get the same files. The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
+Fifteen models are offered in two families: thirteen **Whisper** models, from `tiny` to `large-v3` and the turbo and CrisperWhisper builds, and two NVIDIA **Parakeet** models (TDT 0.6B v3, 25 European languages, and v2, English only). Each row shows the model family, the download size, an estimated GPU memory need, whether the model is multilingual or English-only, how many languages it covers, how finely it times words (Whisper 20 ms, Parakeet 80 ms steps), whether it can translate to English, and its status (**In use**, **Downloaded**, **Downloading**, **Not downloaded** and so on). Every model downloads at a fixed Hugging Face revision, so two installations get the same files. The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
 
 The default model is `large-v3-turbo`.
 
@@ -56,11 +56,11 @@ The two Parakeet models and their languages, as NVIDIA's model cards list them:
 
 Both are CC-BY-4.0.
 
-An administrator can set the deployment default under the transcription defaults; your own choice wins. The choice only takes effect where the engine backend serves transcription. On a server that still transcribes with the single Whisper model an administrator pinned, the options are disabled and say so.
+An administrator can set the deployment default under the transcription defaults; your own choice wins.
 
 ## Choose a model for one file
 
-Where the engine backend is active, the model choice on upload and reprocess lists every downloaded model, grouped by family (Whisper, Parakeet). Choosing a model that is not downloaded is refused with a message to download it first. On the Python path only the pinned model and the lightweight models can be chosen per file.
+The model choice on upload and reprocess lists every downloaded model, grouped by family (Whisper, Parakeet). Choosing a model that is not downloaded is refused with a message to download it first.
 
 ## Download a model
 
@@ -75,13 +75,9 @@ Errors are shown as fixed messages: authentication failed, repository not found,
 
 ## Switch the active model
 
-A model must be fully downloaded before it can be made active. Only Whisper models can be the active model of the Python worker; Parakeet models have no **Set active** button and are chosen with the ASR engine setting.
+A model must be fully downloaded before it can be made active. Only Whisper models can be the active model; Parakeet models have no **Set active** button and are chosen with the ASR engine setting.
 
-1. Choose **Set active** on a downloaded model and confirm. The dialog says the transcription worker restarts after running jobs finish.
-2. The server stores the choice, then asks only the Whisper workers to restart. Jobs already running finish on the old model; new jobs wait for the restarted worker.
-3. The panel shows the switch as complete once every restarted worker reports the new model. If no Whisper worker answers, nothing is restarted and you are told so.
-
-The stack itself stays up. Only the transcription worker restarts.
+Choose **Set active** on a downloaded model. The server stores the choice and the engine loads the model on demand: no restart is involved, jobs already running finish on the old model, and the new one is used from the next file.
 
 ## Cloud transcription providers
 

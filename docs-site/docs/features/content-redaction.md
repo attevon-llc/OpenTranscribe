@@ -128,7 +128,7 @@ Off by default (opt-in). Each user controls, for their **own** uploads:
 - **Mask style:** `[CATEGORY]` label (default), asterisks `****`, first-letter `f***`, or blurred text (hover to reveal)
 - Custom words to redact + an allowlist (never redact)
 - Toxicity sensitivity threshold
-- Whether to mask before sending to AI/LLM features. A model running on your own infrastructure receives unmasked text unless an administrator mandates masking; remote providers always receive masked text (see [LLM integration](./llm-integration.md#what-reaches-the-provider))
+- Whether to mask before sending to AI/LLM features. A model running on your own infrastructure receives unmasked text unless an administrator mandates masking; remote providers receive masked text even when you have redaction off, unless an administrator has switched that floor off (see [LLM integration](./llm-integration.md#what-reaches-the-provider))
 - Whether exports are censored by default
 
 ### Admin governance (Settings → Privacy & Redaction → Redaction Policy)
@@ -138,7 +138,8 @@ cannot be disabled by individual users — they may only add *more* redaction. A
 
 - Force PII / toxicity / profanity redaction org-wide (individually)
 - Mandate censored exports (no user can export the original)
-- Mandate masking before every LLM provider, including self-hosted ones. Without it, only remote providers receive masked text, and a model that runs on your own infrastructure receives the transcript unmasked
+- Switch the remote-provider masking floor (**Mask personal information before remote LLM providers**, on by default) off, which lets a remote provider receive text a user has not redacted
+- Mandate masking before every LLM provider, including self-hosted ones. Without it, remote providers receive masked text through the floor above, and a model that runs on your own infrastructure receives the transcript unmasked
 - Re-scan all existing files (e.g., after a model upgrade)
 
 Word and PDF exports follow the same rules as every other format, with one difference in

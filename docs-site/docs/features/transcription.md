@@ -3,26 +3,24 @@
 
 # Transcription Engine
 
-OpenTranscribe uses WhisperX 3.8.6 with the faster-whisper backend for state-of-the-art speech recognition. The pipeline separates CPU and GPU work (see [Architecture](../developer-guide/architecture.md)) and supports both local Whisper models and cloud ASR providers.
+OpenTranscribe transcribes with the **engine** (`ot-engine`), a Rust service that runs Whisper and NVIDIA Parakeet natively on your GPU (or on the CPU when there is none). The same engine detects speakers, times words and computes voiceprints. Cloud ASR providers are an alternative. See [Engine](../operations/engine-preview.md) for how it runs and [Local transcription models](./local-transcription-models.md) for the model list and the Whisper-or-Parakeet routing.
 
-## WhisperX Technology
+## How local transcription works
 
-**WhisperX** combines multiple AI models for superior transcription:
-
-- **Whisper**: OpenAI's robust speech recognition model
-- **Faster-Whisper**: Optimized inference engine with BatchedInferencePipeline
-- **Native Word Timestamps**: Cross-attention DTW for word-level timing (no separate alignment model needed)
-- **Voice Activity Detection**: Silero VAD for precise speech detection
+- **Whisper** (default `large-v3-turbo`) and **Parakeet** (TDT 0.6B v3, 25 European languages) are loaded by the engine through one VRAM governor; idle models are evicted to make room.
+- **Voice activity detection** (Silero) finds the speech and splits long audio into windows that are decoded in parallel batches, so timing does not drift across a long file.
+- **Word timestamps** come from the model itself: Whisper's cross-attention alignment heads, or Parakeet's token times. An optional per-language **forced alignment** pass (wav2vec2 CTC, off by default) re-times words more precisely; see [Word-level timestamps](#word-level-timestamps).
+- **Speaker detection** runs in the same engine and its turns are matched to the words; see [Speaker diarization](./speaker-diarization.md).
 
 ## Models and speed
 
 The default model is **large-v3-turbo**, much faster than large-v3 with excellent accuracy. Speed
-depends on your GPU and model; a measured benchmark of the pipeline (3.3-hour file on an RTX A6000)
-is in [Pipeline optimization](./pipeline-optimization.md).
+depends on your GPU, the model and the file; the preliminary figures for the engine and the VRAM
+floors per card are in [Hardware requirements](../installation/hardware-requirements.md).
 
 ## Model Selection
 
-Choose the right Whisper model for your use case:
+Choose the right Whisper model for your use case (with the engine setting **Auto**, Parakeet takes the languages it covers; see [Local transcription models](./local-transcription-models.md#choose-the-asr-engine)):
 
 | Use Case | Model | Speed | Accuracy | Why |
 |----------|-------|-------|----------|-----|
@@ -70,8 +68,8 @@ OpenTranscribe supports transcription in over 100 languages, including:
    - Useful when you need English output from foreign audio
 
 3. **Word-Level Timestamp Support**:
-   - All 100+ languages support native word-level timestamps via faster-whisper cross-attention DTW
-   - No separate alignment model (WAV2VEC2) required — timestamps are generated during transcription
+   - Every language has word-level timestamps from the model itself (Whisper's cross-attention alignment heads; Parakeet's token times)
+   - An optional forced-alignment model can refine them per language; see below
 
 **Language Settings Location**: Settings → Transcription → Language
 
@@ -94,50 +92,33 @@ Every word gets precise timing:
 - Accurate subtitle generation
 - Time-stamped comments
 
-### Cross-attention DTW instead of forced alignment
+### Where word times come from
 
-Word timestamps come from **cross-attention Dynamic Time Warping (DTW)** inside Whisper, not from a
-WAV2VEC2 forced-alignment model. **No forced alignment and no wav2vec2 alignment model runs at any
-point in the pipeline**, for local or cloud transcription. Local Whisper word times come from
-cross-attention DTW; a cloud model's times are whatever its provider returns, and speaker turns are
-matched to those (per word, or per segment when the model only returns segment times). This covers all
-100+ Whisper languages with no extra model. Silero VAD splits audio into independent chunks that are
-transcribed in parallel, so timestamps do not drift cumulatively across a long file. Raw segments are
-then validated (monotonic times, duration caps, interpolation for low-confidence words), split into
-sentences with NLTK, deduplicated and clamped so adjacent segments do not overlap. Benchmark numbers
-and the comparison with forced alignment are in
-[Pipeline optimization](./pipeline-optimization.md).
+Local Whisper word times come from cross-attention Dynamic Time Warping (DTW) inside the model, covering all of Whisper's languages with no extra model; Parakeet's come from its token times (80 ms steps). A cloud model's times are whatever its provider returns, and speaker turns are matched to those (per word, or per segment when the model only returns segment times). Raw segments are validated (monotonic times, duration caps), split into sentences in every language the engine has a splitter for, deduplicated and clamped so adjacent segments do not overlap.
+
+**Forced alignment (optional, off by default).** A super admin can list languages under **Settings → Speaker Identification → Speaker Engine → Word timing**. For a transcript in a listed language, the engine runs a wav2vec2 CTC model over each segment on the device and replaces the model's word times, keeping any chunk it cannot align on the model's own times. The file's **Processing** section records which method timed the words. When you edit a segment's text, its words are re-aligned in the same way; if they cannot be, the segment says that its word timings were not recomputed.
 
 ## Audio preprocessing
 
-Audio is converted to 16 kHz, mono, 16-bit PCM WAV with FFmpeg before transcription. Multi-channel
+The engine decodes the media in a sandboxed FFmpeg child process to 16 kHz, mono PCM before transcription. Multi-channel
 audio is mixed down to mono, and a chosen audio track is used when the file has several. No noise
 reduction or volume normalization is applied; the audio is transcribed as recorded.
 
 ## Other local models
 
-Thirteen local Whisper models are offered; the full list with download state is in
-[Local transcription models](./local-transcription-models.md). Beyond `large-v3-turbo` (default) and
-`large-v3` (translation, maximum accuracy), the ones people choose between are `small` and `medium`
-for CPU or low-VRAM systems and **CrisperWhisper**.
+The full list of local models, with download state, licence and recommended picks, is in [Local transcription models](./local-transcription-models.md). Beyond `large-v3-turbo` (default) and `large-v3` (translation, maximum accuracy), the ones people choose between are `small` and `medium` for CPU or low-VRAM systems and **CrisperWhisper**.
 
-CrisperWhisper (`nyrahealth/faster_CrisperWhisper`) is a local model tuned for verbatim
-transcription — it preserves disfluencies and word-level timing precision rather than
-smoothing them out, which is useful for captioning or other work that needs tight word timing. It is
-English-only and does not support translation. Select it via Settings → Transcription →
-Provider & Model (super admin) or `WHISPER_MODEL=nyrahealth/faster_CrisperWhisper`.
+CrisperWhisper is tuned for verbatim transcription: it preserves disfluencies and word-level timing precision rather than smoothing them out, which is useful for captioning or other work that needs tight word timing. It is English-only, does not support translation, and is published for non-commercial use (the download asks you to acknowledge its licence). Select it under Settings → Transcription → Provider & Model (super admin).
 
-:::info[Hybrid Mode (Low-VRAM NVIDIA GPU)]
-When the GPU cannot fit the transcription model, OpenTranscribe automatically switches to **hybrid mode**: the `small` model runs on CPU (int8) while speaker detection stays on the GPU. You still get speaker-separated transcripts — just at CPU transcription speeds (slower than GPU transcription; not benchmarked).
+:::info[Low-VRAM GPUs, CPU and macOS]
+There is no hybrid mode. A card too small for Whisper is refused for transcription with the reason (see [Hardware requirements](../installation/hardware-requirements.md)); with no GPU at all, the engine runs Whisper on the CPU, and a per-file lightweight model (tiny or base) can be chosen to make that practical. The model must be downloaded first.
 
-This is a Linux/WSL2-with-NVIDIA-GPU feature. **macOS is not a hybrid-mode platform**: Docker Desktop has no Metal/GPU passthrough, so a container on Apple Silicon has no MPS device to put speaker detection on. The image that runs natively there is the lite image, which has no local Whisper and no local speaker detection: it transcribes and detects speakers with cloud providers (see [Deployment Variants](../installation/deployment-variants.md)).
-
-Override with `WHISPER_HYBRID_MODE=true/false/auto` and `WHISPER_HYBRID_CPU_MODEL=small|medium|base`.
+On macOS (Apple Silicon), Docker Desktop has no Metal/GPU passthrough. The image that runs natively there is the lite image, which has no local Whisper and no local speaker detection: it transcribes and detects speakers with cloud providers (see [Deployment Variants](../installation/deployment-variants.md)).
 :::
 
 ## Cloud providers, formats and limits
 
-The processing stages (preprocess on CPU, transcribe and detect speakers on GPU, postprocess on CPU) are described in [Architecture](../developer-guide/architecture.md).
+The processing stages are described in [Architecture](../developer-guide/architecture.md).
 
 ### Cloud ASR Providers
 
@@ -145,10 +126,10 @@ The processing stages (preprocess on CPU, transcribe and detect speakers on GPU,
 flowchart TD
     NewFile([New File Uploaded]) --> CheckMode{Check ASR\nProvider Config}
 
-    CheckMode -->|Local Whisper| GPU["GPU Worker Queue"]
+    CheckMode -->|Local engine| GPU["Engine job"]
     CheckMode -->|Cloud Provider| Cloud["cloud-asr Worker Queue"]
 
-    GPU --> LocalWhisper[WhisperX Transcription]
+    GPU --> LocalWhisper[Engine transcription\nWhisper or Parakeet]
     LocalWhisper --> LocalDiarize[Speaker detection\non this server]
     LocalDiarize --> Segments[(Transcript Segments)]
 
@@ -203,7 +184,7 @@ You see these labels in Settings → Transcription → Provider & Model (this se
 
 **A model with no timestamps cannot receive speakers from any detector.** `gpt-4o-transcribe` returns text with no times, so there is nothing to line speaker turns up against. With that model, any speaker-detection choice other than Off is refused before the file is queued; pick a model with word or segment timing, or turn speaker detection off. A model with segment timing only (for example `whisper-1`) gets speakers per segment, so a speaker change inside a segment is not detected.
 
-**Configuration**: Set the ASR provider per-user in Settings, or via environment variables. The pipeline routes transcription to the matching queue: `gpu` for local Whisper, `cloud-asr` for cloud providers. Speaker detection by a cloud service also runs on `cloud-asr`.
+**Configuration**: Set the ASR provider per-user in Settings, or via environment variables. The pipeline routes a local file to the engine and a cloud file to the `cloud-asr` queue. Speaker detection by a cloud service also runs on `cloud-asr`.
 
 **A cloud plan never falls back to local Whisper.** If your chosen cloud provider cannot be set up when the file is processed (for example a saved key that no longer decrypts, or a configuration that was removed), the file fails with a configuration error instead of being transcribed on this server against your choice. A failure returned by the provider itself also fails the file; it is not retried automatically.
 
@@ -217,7 +198,7 @@ Cloud providers have vendor-specific quirks that are easy to trip over:
 - **AssemblyAI** — model selection is sent as a `speech_models` list, and only `universal-3-pro` and `universal-2` are currently accepted by the API.
 - **Google Cloud Speech and Azure** — `validate_connection()` makes no network call for either provider, so a bad credential still "validates" successfully; you only find out it's wrong when a real transcription job fails.
 
-**Lite mode (cloud only)**: Cloud providers require no GPU — the lite deployment runs on CPU-only hardware and does transcription and speaker detection with cloud providers only (no local Whisper and no local speaker detection). Speakers come from a transcription provider that returns them, from pyannote.ai, or from another saved provider configuration. Voiceprints are still computed on this server's CPU (the same WeSpeaker model), never taken from a vendor, so cross-file speaker matching works the same for local and cloud-transcribed files. See [Deployment Variants](../installation/deployment-variants.md) for what each image can do.
+**Lite mode (cloud only)**: Cloud providers require no GPU — the lite deployment runs on CPU-only hardware and does transcription and speaker detection with cloud providers only (no local transcription and no local speaker detection). Speakers come from a transcription provider that returns them, from pyannote.ai, or from another saved provider configuration. Voiceprints are still computed on this server (by the engine's `Embed`, the same speaker model), never taken from a vendor, so cross-file speaker matching works the same for local and cloud-transcribed files. See [Deployment Variants](../installation/deployment-variants.md) for what each image can do.
 
 ### Supported Formats
 
@@ -262,7 +243,7 @@ Enable this feature for cleaner transcripts, especially with noisy audio or musi
 
 ### Custom Vocabulary
 
-Improve transcription accuracy for domain-specific terminology by adding custom vocabulary terms. These are used as hotwords for faster-whisper (local transcription) and keyword boosting for cloud ASR providers that support it (Deepgram, AssemblyAI, Speechmatics).
+Improve transcription accuracy for domain-specific terminology by adding custom vocabulary terms. These are passed to the engine's decode as hotwords (local transcription) and keyword boosting for cloud ASR providers that support it (Deepgram, AssemblyAI, Speechmatics).
 
 **Supported Domains**: medical, legal, corporate, government, technical, general
 

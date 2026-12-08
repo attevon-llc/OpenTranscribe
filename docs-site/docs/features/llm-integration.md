@@ -74,7 +74,7 @@ global setting:
   or a compose service name) receives the text unmasked. It never leaves your machine, and masking
   would only cost answer quality.
 - A **remote** provider receives masked text, because sending unredacted personal data to a third
-  party is a data-egress event.
+  party is a data-egress event. This holds even when the user's own redaction is off (the **Mask personal information before remote LLM providers** setting, on by default; see [Bring your own model](./bring-your-own-model.md#the-masking-floor-for-cloud-providers)).
 - Anything ambiguous reads as remote.
 - A super admin can turn on **Mandate masking before every LLM provider (including self-hosted)** (Settings, Privacy & Redaction, Redaction Policy). It masks for every provider, local included.
 

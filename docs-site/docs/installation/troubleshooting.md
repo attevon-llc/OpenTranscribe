@@ -300,12 +300,12 @@ curl http://localhost:5174/health
 
 ### Slow Transcription (CPU Mode)
 
-**Expected**: 0.5-1x realtime (slower than playback)
+**Expected**: roughly realtime or slower on a CPU, against tens of times realtime on a GPU
 
 **Solutions**:
 1. Enable GPU: See [GPU Setup](./gpu-setup.md)
 2. Use smaller model: `WHISPER_MODEL=small`
-3. Reduce batch size: `BATCH_SIZE=1`
+3. Pick the per-file **Fast** (tiny or base) model, or a cloud provider
 4. Close other applications
 
 ### High Memory Usage
@@ -321,8 +321,6 @@ curl http://localhost:5174/health
 ```bash
 # Edit .env
 WHISPER_MODEL=medium  # instead of large-v3
-BATCH_SIZE=8  # instead of 16
-COMPUTE_TYPE=int8  # instead of float16
 ```
 
 **2. Increase system swap**:

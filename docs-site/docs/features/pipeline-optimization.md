@@ -7,6 +7,10 @@ description: Deep technical details on transcription and diarization performance
 
 OpenTranscribe invests heavily in pipeline performance engineering. This page documents the optimizations that make the transcription pipeline fast and memory-efficient, including upstream contributions to WhisperX and ongoing work on PyAnnote diarization speed.
 
+:::warning Historical page: the v0.4 to v0.7 Python pipeline
+Everything below describes the Python pipeline of v0.4.0 to v0.7.x (WhisperX, faster-whisper, in-process PyAnnote). v0.8.0 replaced it with the Rust engine, which has none of these components; the figures here are the baseline it is compared against, not the engine's performance. For the current design see [Engine](../operations/engine-preview.md) and [Hardware requirements](../installation/hardware-requirements.md).
+:::
+
 :::note Historical performance record
 This page records how the **local GPU path** (the built-in Whisper model with speakers detected on this server) was made fast, with the benchmarks measured at the time. It is not a description of every pipeline. Today each file follows a plan decided before processing starts: transcription and speaker detection are chosen separately and may run on this server or with a cloud provider, and voiceprints are always computed on this server. See [Speaker Diarization](./speaker-diarization.md#where-speakers-are-detected) and [Deployment variants](../installation/deployment-variants.md#which-combinations-are-valid).
 
@@ -109,7 +113,7 @@ The transcription pipeline produces both coarse VAD-chunked segments and fine-gr
 
 ## GPU Optimization Patches for PyAnnote
 
-These patches apply to the **in-process PyAnnote engine** only (the fallback; the default diar-native sidecar is a separate implementation). They target GPU utilization in diarization, which accounts for 50-60% of total processing time in the benchmark above.
+These patches applied to the **in-process PyAnnote engine** of v0.7.x only (the Rust engine is a separate implementation). They target GPU utilization in diarization, which accounts for 50-60% of total processing time in the benchmark above.
 
 ### The Problem
 

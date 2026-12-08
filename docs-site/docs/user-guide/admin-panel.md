@@ -123,9 +123,9 @@ You cannot change your own role or delete your own account here; your row shows 
 
 The **Speaker Engine** tab of **Settings → Speaker Identification** is visible to admins but locked; only a super admin can change it. Nothing on it affects the transcribed words.
 
-Admin-tunable, runtime-safe transcription engine settings. All changes apply live -- no worker restart required. Settings are DB-backed with environment-variable fallback.
+Admin-tunable, runtime-safe engine settings. All changes apply from the next file processed, with no restart. Settings are DB-backed with environment-variable fallback.
 
-The tab opens with the sidecar status and one line saying what the switch is; **How it works** expands the longer explanation. A badge and a **Reset** button appear beside a setting only when its value is overridden (in the database or by an environment variable); a value left at the server default shows neither.
+The tab opens with one line saying what it controls; **How it works** expands the longer explanation. A badge and a **Reset** button appear beside a setting only when its value is overridden (in the database or by an environment variable); a value left at the server default shows neither.
 
 ### Diarization Boundary Correction
 
@@ -135,26 +135,18 @@ The tab opens with the sidecar status and one line saying what the switch is; **
     - **Re-check Cosine Margin**: minimum cosine advantage required to relabel a word (default 0.05)
     - **Re-check Max Word Duration (s)**: only words shorter than this are eligible for re-check (default 1.0 s)
 
-### Speaker separation engine
+### Word timing
 
-These choose **which local engine** detects speakers when speakers are detected on this server.
-They do not decide *where* speakers are detected: each user chooses that under **Settings →
-Speaker Identification → Speaker Detection** (this server, the transcription provider, the
-pyannote.ai cloud service, or off).
+- **Forced alignment** (default **off** for every language): lists the languages whose word times are re-timed after transcription with a speech-alignment model (wav2vec2 CTC) on this server's GPU. A language you leave off keeps the transcription model's own word times. Editing a segment re-aligns that segment's words whatever you choose here.
 
-- **Diarizer Backend**: **Native engine (default)** runs the diar-native sidecar as its own
-  service; **PyAnnote fallback engine** runs PyAnnote inside the backend and is being phased
-  out. Stored as the `engine.diarizer_backend` setting, with `ENGINE_DIARIZER_BACKEND` as the
-  server default. The choice applies from the next file processed.
-- **Require Diarization Sidecar** (only matters for the native engine): off (default), a file
-  whose sidecar request fails is processed with PyAnnote instead; on, the file fails so you
-  notice the broken sidecar.
+### Engine families
+
+- **Allowed engine families**: **Parakeet (fast transcription)**, **Whisper (100+ languages)** and **External (speaker detection and cloud-hosted models)**. Turn a family off to stop this server using it; a file that needs a family you turned off is refused instead of run elsewhere. Nothing is installed or restarted.
+
+Where speakers are detected is each user's choice under **Settings → Speaker Identification → Speaker Detection** (this server, the transcription provider, the pyannote.ai cloud service, or off). On this server, speaker detection is the engine's own implementation; there is no second engine to pick, no speaker-count setting, and nothing to fall back to.
 
 :::note[Lite deployments]
-The lite (cloud-only) image has no local speaker detection, so saving **Diarizer Backend** or
-**Require Diarization Sidecar** there is refused with *"This deployment has no local speaker
-detection. Choose pyannote.ai or a provider that returns speakers."* Boundary correction stays
-editable there.
+The lite (cloud-only) image has no local speaker detection, so saving the local-engine settings there is refused with *"This deployment has no local speaker detection. Choose pyannote.ai or a provider that returns speakers."* Boundary correction stays editable there.
 :::
 
 ## Redaction Policy

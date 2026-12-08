@@ -5,8 +5,9 @@ description: The v0.8.0 Rust engine that runs every stack, how it picks its GPU,
 
 # Engine
 
-`ot-engine` is the v0.8.0 Rust service that does the media and ML work: decoding, diarization and
-speaker embeddings (and the search embeddings). It is the only processing path in every stack
+`ot-engine` is the v0.8.0 Rust service that does the media and ML work: decoding, transcription
+(Whisper and Parakeet), speaker detection and voiceprints, word alignment, the search embeddings,
+reranking, personal-data detection, live sessions and playback. It is the only processing path in every stack
 (dev, prod, nginx, PKI, offline, lite). There is no Python media or ML pipeline behind it and no
 fallback: if the engine is missing or not ready, jobs fail visibly with the engine's error instead
 of being served by something else. The Python side keeps its APIs, routing and Celery jobs.

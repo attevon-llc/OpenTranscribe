@@ -1,20 +1,31 @@
 """The live-session archive against the real bundled store (a throwaway Silo container).
 
-Three things the plan (``docs/design/live_archive_production_plan.md`` 1.1, Lane A) had never
-proven on the pinned image:
+What the pinned image has to prove for the segmented archive:
 
-(a) the engine's scoped user can PUT under ``live/`` and is denied everywhere else;
-(b) an unfinished multipart upload written as that user is found by the prefix-scoped
-    ListMultipartUploads and completed by ``archive_recovery.complete_or_abort``, and only the
-    contiguous run of parts is kept;
+(a) the engine's scoped user may PUT under ``live-parts/`` and nothing else, with the
+    conditional-create header (``If-None-Match: *``: a second PUT of a key is refused with 412)
+    and with a SHA-256 checksum (a wrong one is refused, a right one stored);
+(b) an unfinished multipart upload of the older whole-file layout is found by the
+    prefix-scoped ListMultipartUploads and completed by ``archive_recovery.complete_or_abort``,
+    and only the contiguous run of parts is kept;
 (c) the server carries the configured ``stale_uploads_expiry``.
 
 The store is started by ``tests/docker_ops`` (labelled ``ot-test-artifact``, removed by name in
-``finally``), never the dev stack. The policy under test is the one in ``docker-compose.yml``.
+``finally``), never the dev stack. The policy under test is the one the ``minio-init`` script
+in ``docker-compose.yml`` writes.
+
+Docs: S3 conditional writes
+https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html ; object
+integrity checksums
+https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity.html ;
+boto3 ``put_object`` (``IfNoneMatch``, ``ChecksumSHA256``)
+https://docs.aws.amazon.com/boto3/latest/reference/services/s3/client/put_object.html .
 """
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import io
 import json
 import re
@@ -24,8 +35,11 @@ import time
 import uuid
 from pathlib import Path
 
+import boto3
 import pytest
 import urllib3
+from botocore.client import Config
+from botocore.exceptions import ClientError
 from minio import Minio
 from minio.error import S3Error
 
@@ -63,10 +77,9 @@ def _compose_expiry() -> str:
 
 def _engine_policy() -> str:
     """The policy compose attaches to the engine's user, with the test bucket substituted."""
-    match = re.search(r"ot_engine_archive_policy:\n\s+content: \|\n((?:\s{6,}.*\n)+)", COMPOSE)
-    assert match, "the ot_engine_archive_policy config moved; update this test"
-    text = re.sub(r"\$\{MEDIA_BUCKET_NAME:-[^}]*\}", BUCKET, match.group(1))
-    return json.dumps(json.loads(text))
+    match = re.search(r"<<POLICY\n(.*?)\n\s*POLICY\n", COMPOSE, re.DOTALL)
+    assert match, "the policy heredoc of the minio-init script moved; update this test"
+    return json.dumps(json.loads(match.group(1).replace("$$OT_MEDIA_BUCKET", BUCKET)))
 
 
 class Store:
@@ -78,13 +91,23 @@ class Store:
         pool = urllib3.PoolManager(timeout=urllib3.Timeout(connect=5, read=30), retries=False)
         self.root = Minio(self.endpoint, ROOT_USER, ROOT_PASSWORD, secure=False, http_client=pool)
         # A region skips minio-py's bucket-location lookup, which the engine's user may not make.
-        self.engine = Minio(
-            self.endpoint,
-            ENGINE_USER,
-            ENGINE_SECRET,
-            secure=False,
-            region="us-east-1",
-            http_client=pool,
+        # The engine's PUTs as raw signed requests: boto3 sends the conditional and checksum
+        # headers it is given and nothing else (``when_required`` stops its default CRC32).
+        self.engine = boto3.client(
+            "s3",
+            endpoint_url=f"http://{self.endpoint}",
+            aws_access_key_id=ENGINE_USER,
+            aws_secret_access_key=ENGINE_SECRET,
+            region_name="us-east-1",
+            config=Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "path"},
+                retries={"max_attempts": 1},
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+                connect_timeout=5,
+                read_timeout=30,
+            ),
         )
 
     def mc(self, *args: str) -> str:
@@ -141,29 +164,76 @@ def store():
         remove_container(name)
 
 
-def test_engine_user_may_write_under_live_only(store: Store):
-    file_uuid = uuid.uuid4().hex
-    inside = f"live/{file_uuid}/audio.wav"
-    store.engine.put_object(BUCKET, inside, io.BytesIO(b"RIFF"), 4)
-    assert store.root.stat_object(BUCKET, inside).size == 4
+def _put(store: Store, key: str, body: bytes, **extra):
+    return store.engine.put_object(Bucket=BUCKET, Key=key, Body=body, **extra)
 
-    outside = f"user_{file_uuid}/other.wav"
-    with pytest.raises(S3Error) as denied:
-        store.engine.put_object(BUCKET, outside, io.BytesIO(b"RIFF"), 4)
-    assert denied.value.code == "AccessDenied"
+
+def _sha256_b64(body: bytes) -> str:
+    return base64.b64encode(hashlib.sha256(body).digest()).decode()
+
+
+def _status(error: pytest.ExceptionInfo[ClientError]) -> tuple[int, str]:
+    response = error.value.response
+    return response["ResponseMetadata"]["HTTPStatusCode"], response["Error"]["Code"]
+
+
+def _segment_key() -> str:
+    return f"live-parts/{uuid.uuid4().hex}/{0:012d}.s16le"
+
+
+def test_engine_user_may_write_under_live_parts_only(store: Store):
+    inside = _segment_key()
+    _put(store, inside, b"\x01\x02")
+    assert store.root.stat_object(BUCKET, inside).size == 2
+
+    for outside in (f"live/{uuid.uuid4().hex}/audio.wav", f"user_{uuid.uuid4().hex}/other.wav"):
+        with pytest.raises(ClientError) as denied:
+            _put(store, outside, b"RIFF")
+        assert _status(denied) == (403, "AccessDenied")
     # The denial is the policy's, not a dead endpoint: root can write the same key.
     store.root.put_object(BUCKET, outside, io.BytesIO(b"RIFF"), 4)
 
 
+def test_a_conditional_create_is_stored_once_and_never_overwritten(store: Store):
+    key = _segment_key()
+    _put(store, key, b"first", IfNoneMatch="*")
+
+    with pytest.raises(ClientError) as refused:
+        _put(store, key, b"second", IfNoneMatch="*")
+    assert _status(refused)[0] == 412
+
+    body = store.root.get_object(BUCKET, key)
+    try:
+        assert body.read() == b"first"
+    finally:
+        body.close()
+        body.release_conn()
+
+
+def test_a_sha256_checksum_is_verified_by_the_store(store: Store):
+    key = _segment_key()
+    data = b"\x05" * 4096
+    _put(store, key, data, ChecksumSHA256=_sha256_b64(data), IfNoneMatch="*")
+    assert store.root.stat_object(BUCKET, key).size == len(data)
+
+    wrong_key = _segment_key()
+    with pytest.raises(ClientError) as refused:
+        _put(store, wrong_key, data, ChecksumSHA256=_sha256_b64(b"another body"), IfNoneMatch="*")
+    assert _status(refused)[0] == 400
+    with pytest.raises(S3Error) as absent:
+        store.root.stat_object(BUCKET, wrong_key)
+    assert absent.value.code == "NoSuchKey"
+
+
 def _upload_part(store: Store, key: str, upload_id: str, number: int, data: bytes) -> None:
-    store.engine._upload_part(BUCKET, key, data, None, upload_id, number)
+    store.root._upload_part(BUCKET, key, data, None, upload_id, number)
 
 
 def test_recovery_completes_the_contiguous_parts_of_an_unfinished_upload(
     store: Store, monkeypatch: pytest.MonkeyPatch
 ):
     key = f"live/{uuid.uuid4().hex}/audio.wav"
-    upload_id = store.engine._create_multipart_upload(BUCKET, key, {})
+    upload_id = store.root._create_multipart_upload(BUCKET, key, {})
     header = b"\x00" * 44
     part1 = header + b"\x01" * (PART_SIZE - len(header))
     part2 = b"\x02" * 1000

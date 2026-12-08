@@ -485,8 +485,10 @@ def test_semantic_retrieval_finds_a_summary_leaf_with_no_lexical_overlap(monkeyp
     similarity.
 
     Guard against the two ways this test lies (issue #963's own instruction):
-    it asserts the neural pipeline is actually available and FAILS LOUDLY,
-    never skips, if it is not — a silent skip is indistinguishable from a pass.
+    it asserts the semantic leg can actually answer and FAILS LOUDLY, never skips,
+    if it cannot — a silent skip is indistinguishable from a pass. "Can answer" is the
+    space's own answer: an app provider (the engine, the default) embeds app-side and needs
+    no ML Commons ingest pipeline; only an opensearch-embedded space needs one.
     """
     import contextlib
 
@@ -495,7 +497,7 @@ def test_semantic_retrieval_finds_a_summary_leaf_with_no_lexical_overlap(monkeyp
     from app.services.search import index_admin
     from app.services.search import pipelines
     from app.services.search.hybrid_search_service import HybridSearchService
-    from app.services.search.pipelines import is_neural_pipeline_available
+    from app.services.search.space_routing import resolve
 
     client = get_opensearch_client()
     assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"
@@ -513,8 +515,10 @@ def test_semantic_retrieval_finds_a_summary_leaf_with_no_lexical_overlap(monkeyp
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True)
         pipelines.reset_neural_pipeline_state()
         index_admin.ensure_chunks_index_exists()
-        assert is_neural_pipeline_available(), (
-            "the neural ingest pipeline could not be verified against this cluster — "
+        service = HybridSearchService()
+        assert service._neural_available_for(resolve(None)), (
+            "the semantic leg cannot answer against this cluster (no usable embedding provider, "
+            "or no verified ML Commons pipeline for an opensearch-embedded space) — "
             "this test must FAIL, not skip, because a skip here is indistinguishable "
             "from a pass and this is the ONE test proving the new plane's semantic "
             "capability (issue #963, T-R1)"
@@ -563,7 +567,6 @@ def test_semantic_retrieval_finds_a_summary_leaf_with_no_lexical_overlap(monkeyp
         summaries = _summary_plane(client, name, file_uuid)
         assert summaries, "no summary documents were indexed — nothing to retrieve semantically"
 
-        service = HybridSearchService()
         hits, total = service.search_summary_plane(
             "reduce travel spend", user.id, organization_id=None, page=1, page_size=10
         )

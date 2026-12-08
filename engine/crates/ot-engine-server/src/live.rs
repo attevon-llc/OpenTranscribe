@@ -181,8 +181,10 @@ fn build(
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;
     let control = Arc::new(TonicLiveControl::new(&cfg.control_url, secret)?);
-    let voiceprints = speaker_model
-        .and_then(|model| crate::live_voiceprint::mount(&control, &cfg.voiceprint, model, metrics));
+    let voiceprints = speaker_model.and_then(|model| {
+        let device = crate::live_voiceprint_device::placement(config, card, metrics);
+        crate::live_voiceprint::mount(&control, &cfg.voiceprint, model, device, metrics)
+    });
     let idle = Duration::from_millis(cfg.max_session_idle_ms);
     let slots = SlotTable::new(
         [

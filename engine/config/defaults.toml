@@ -679,6 +679,11 @@ max_profiles_per_index = 250000
 revalidate_s = 60
 # Longest wait for the next chunk of a centroid stream, ms.
 chunk_timeout_ms = 10000
+# An index holding more profiles than this keeps a half-precision copy on the card that proposes
+# candidates; the host re-scores them in f32, so the scores a session sees do not change. 0 keeps
+# every index in host memory (the shipped value until the T10 lookup measurement, row
+# live.vp.lookup_ms@100k, says the host misses p95 <= 1 ms). Needs a CUDA engine image.
+device_index_above_profiles = 0
 
 [live.voiceprint.call]
 # ValidateIndexVersion and a one-profile fetch.

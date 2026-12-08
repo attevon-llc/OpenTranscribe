@@ -25,6 +25,9 @@ from tests.fixtures.provenance_world import BOB
 from tests.fixtures.provenance_world import CAROL
 from tests.fixtures.provenance_world import build_world
 
+# Rebuilding the index copy splits the digest's sentences in the engine's Text service.
+pytestmark = pytest.mark.usefixtures("fake_text_engine")
+
 SUMMARY: dict[str, Any] = {
     "bluf": f"{ALICE} and {BOB} agreed on the plan.",
     "action_items": [{"text": f"{ALICE.upper()} sends the notes to {CAROL}."}],

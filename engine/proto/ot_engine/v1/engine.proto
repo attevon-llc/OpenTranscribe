@@ -1333,8 +1333,12 @@ message CapacityResponse {
   map<string, uint32> queue_depth = 8;
   // Models loaded and ready.
   repeated string loaded_models = 9;
-  // Free live-session slots.
+  // Free live-session slots, all kinds together.
   uint32 live_slots_free = 10;
+  // Free live-session slots per engine kind (`parakeet`, `whisper`, `nvidia_streaming`): a slot
+  // of one kind never serves another, so admission by the total alone offers a full kind.
+  // Empty on an engine that predates it (contract 1.4); readers then fall back to the total.
+  map<string, uint32> live_slots_free_by_kind = 11;
 }
 
 // ---------------------------------------------------------------------------------------------

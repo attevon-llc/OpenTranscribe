@@ -39,6 +39,13 @@ proposal = "U15"
 upstream_pr = ""
 fork_by = "release of v0.8.0"
 
+[[crate.patch]]
+file = "patches/scriptrs/0004-tdt-ctc-110m-nemo-parity.patch"
+sha256 = "a555ef4a263a6f0a78bdee099da98590cb91685f77bfcc423eba43ad08ac8e37"
+proposal = "U17"
+upstream_pr = ""
+fork_by = "release of v0.8.0"
+
 # cudakit lives at crates/cudakit of its workspace repository; the patch also updates upstream's
 # CHANGELOG.md and docs/guide.md, which `vendor` leaves out (package_dir).
 [[crate]]

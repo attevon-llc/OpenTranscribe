@@ -28,6 +28,7 @@
 | U5–U11 | both | proposals | written up; each opens on its trigger | per item | yes, except U8 (see there) |
 | U12 | figment (not avencera) | `escape()` slices a quoted string at a character index | patch ready (local branch), **held** | none: found by our property test | yes: our loader rejects the trigger |
 | U15 | scriptrs | Parakeet TDT-CTC 110M deployment, and encoders with `use_bias` | patch ready, **held** | the model's own config | yes: the 110M is optional |
+| U17 | scriptrs | NeMo references and a GPU parity test for the 110M encoder | patch ready, **held** | the GPU parity run | yes: the 110M is optional |
 
 ---
 
@@ -509,6 +510,23 @@ Held until our end-to-end build passes, like every PR text here.
   for parity work, or masking the padding in the pooling weights as well. Both fit the same tests.
 - **v0.8.0 without it.** A speaker heard only in a recording's last partial chunk, or in a file
   shorter than 10 s, gets a skewed voiceprint (OpenTranscribe follow-up FU-25).
+
+## U17: scriptrs, NeMo parity for the TDT-CTC 110M encoder
+
+Held until our end-to-end build passes, like every PR text here.
+
+- **Problem.** U15 adds the 110M deployment and the biased encoder, but no test holds that encoder
+  against NeMo: `gpu_encoder_matches_nemo_layer_by_layer` runs v2 and v3 only, and
+  `dev-tools/nemo/dump_ref.py` has no 110M arm (its fully captured layers were fixed at 0 and 23,
+  and the 110M has 17).
+- **Change** (one commit on `ot/v080-parakeet-110m`, after U15): `dump_ref.py --version
+  tdt-ctc-110m` writes `b1` and `b8` from the hybrid checkpoint's TDT head, capturing the first and
+  last layers of whichever model it loads (0 and 23 for the 0.6B models, unchanged);
+  `gpu_110m_encoder_matches_nemo_layer_by_layer` checks every stage of the FP32 encoder against
+  them at the 0.6B bound. The 0.6B test's per-version body moves into a shared helper.
+- **Evidence.** The GPU parity run itself; upstream's fmt and clippy gates on the patched tree.
+- **Upstream may prefer** this folded into U15's PR, since it only tests U15.
+- **v0.8.0 without it.** The optional 110M ships without a measured encoder parity.
 
 ---
 

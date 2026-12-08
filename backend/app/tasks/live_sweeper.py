@@ -1,7 +1,8 @@
-"""The live sweeps (issue #69): stale sessions, and ``live/`` archives nothing stands behind.
+"""The live sweeps (issue #69): stale sessions, and live archives nothing stands behind.
 
 ``live.sweep_sessions`` closes live sessions whose engine or browser went away;
-``live.sweep_orphan_archives`` removes ``live/`` archives no session or file stands behind.
+``live.sweep_orphan_archives`` removes ``live/`` and ``live-parts/`` archives no session or file
+stands behind.
 The scheduling shells of ``services/live/sweeper.py`` and ``services/live/archive_orphans.py``
 (what is swept and why lives there). The session sweep runs
 from Celery beat every 60 s on the utility queue; the beat entry carries ``expires`` so a tick that
@@ -69,7 +70,7 @@ def sweep_live_sessions() -> dict[str, Any]:
 
 @celery_app.task(name="live.sweep_orphan_archives", priority=UtilityPriority.OPERATIONAL)
 def sweep_orphan_live_archives() -> dict[str, Any]:
-    """Discard the ``live/`` archives of revoked, erased or recovered sessions, a bounded batch.
+    """Discard the live archives (``live/``, ``live-parts/``) of revoked, erased or recovered sessions.
 
     A revoked or erased session must never reappear: an engine that completed its upload late,
     or died before aborting it, leaves an object no row points at. Beat runs this every 15

@@ -1,17 +1,18 @@
-"""Remove ``live/`` archives that no live session or file stands behind (issue #69).
+"""Remove live archives that no live session or file stands behind (issue #69).
 
-The engine writes ``live/<file uuid>/audio.wav`` by multipart upload (``persist.rs``). Three
-things can leave a copy behind that nothing points at: an engine that completes (or keeps)
-its upload after the session was revoked, an engine that died after the file was erased, and a
-browser-backup recovery whose best-effort discard failed. A revoked or erased session must
-never reappear, so this sweep removes them.
+Two roots (``archive_keys.py``): ``live-parts/<file uuid>/`` (the engine's segments, transient)
+and ``live/<file uuid>/`` (the assembled recording, or a legacy multipart upload). Things that
+leave a copy behind that nothing points at: an engine that keeps writing after the session was
+revoked, one that died after the file was erased, a browser-backup recovery whose best-effort
+discard failed, an assembly that deleted nothing. A revoked or erased session must never
+reappear, so this sweep removes them.
 
-A ``live/<file uuid>/`` prefix is **kept** while its file exists and either a live session of
-that file is still ``minted``, ``open`` or ``ending`` (the engine is writing, or the sweeper
-will finish it), the file's ``storage_path`` is under the prefix (the archive is the file's
-recording), or the file is held (a hold freezes everything of the file). Everything else under ``live/`` is an orphan: its unfinished uploads are aborted and
-its object deleted (``archive_recovery.discard_engine_archive``, the same discard the recovery
-path uses).
+Each root is judged on its own (``sweeper_queries``). A ``live/<file uuid>/`` prefix is **kept**
+while its file exists and a live session of it is ``minted``, ``open`` or ``ending``, the file's
+``storage_path`` is under the prefix (the archive is the file's recording), an assembly is pending
+(the object may exist before it is attached), or the file is held. A ``live-parts/<file uuid>/``
+prefix is kept for the same reasons except the ``storage_path`` one: once the recording is
+attached, left-over parts are removed even though ``live/`` stays.
 
 Safety, after ``tasks/storage_orphan_sweep_task.py``: with no ``media_file`` row at all the
 sweep refuses (a database restored empty would make every archive an orphan), and a tick
@@ -19,8 +20,8 @@ removes at most ``max_removals`` prefixes. The session row is committed before i
 minted, so a prefix listed before the database is asked can only belong to a row that already
 exists; there is no window in which a new session's archive looks orphaned.
 
-Listing: the bucket's ``live/`` prefixes (a delimiter listing, one entry per file) and its
-unfinished multipart uploads under ``live/`` (an upload with no object yet). minio-py docs:
+Listing: each root's prefixes (a listing, one entry per file) and the unfinished multipart uploads
+under ``live/`` (an upload with no object yet). minio-py docs:
 https://min.io/docs/minio/linux/developers/python/API.html#list_objects
 """
 
@@ -33,11 +34,13 @@ from collections.abc import Callable
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from dataclasses import field
 from typing import TYPE_CHECKING
 
 from app.services.live import archive_recovery
 from app.services.live import sweeper_queries as sq
 from app.services.live.archive_keys import ARCHIVE_ROOT
+from app.services.live.archive_keys import PARTS_ROOT
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -52,6 +55,19 @@ MAX_REMOVALS = 200
 SessionFactory = Callable[[], AbstractContextManager["Session"]]
 
 
+@dataclass(frozen=True)
+class Listed:
+    """The file uuids found under each root."""
+
+    assembled: set[uuid_pkg.UUID] = field(default_factory=set)
+    parts: set[uuid_pkg.UUID] = field(default_factory=set)
+
+    @property
+    def empty(self) -> bool:
+        """Whether nothing was found under either root."""
+        return not (self.assembled or self.parts)
+
+
 @dataclass
 class OrphanReport:
     """What one tick did."""
@@ -61,10 +77,10 @@ class OrphanReport:
     refused: bool = False
 
 
-def file_uuid_of(key: str) -> uuid_pkg.UUID | None:
-    """The file uuid of a ``live/<uuid>/...`` key or prefix; ``None`` for anything else."""
+def file_uuid_of(key: str, root: str = ARCHIVE_ROOT) -> uuid_pkg.UUID | None:
+    """The file uuid of a ``<root>/<uuid>/...`` key or prefix; ``None`` for anything else."""
     parts = key.split("/")
-    if len(parts) < 2 or parts[0] != ARCHIVE_ROOT:
+    if len(parts) < 2 or parts[0] != root:
         return None
     try:
         return uuid_pkg.UUID(parts[1])
@@ -72,8 +88,13 @@ def file_uuid_of(key: str) -> uuid_pkg.UUID | None:
         return None
 
 
-def listed_file_uuids() -> set[uuid_pkg.UUID]:
-    """Every file uuid with an object or an unfinished upload under ``live/``.
+def _uuids(keys: Iterable[str], root: str) -> set[uuid_pkg.UUID]:
+    found = {file_uuid_of(k, root) for k in keys}
+    return {u for u in found if u is not None}
+
+
+def listed_file_uuids() -> Listed:
+    """Every file uuid with an object (or, under ``live/``, an unfinished upload) under each root.
 
     Raises:
         STORAGE_UNAVAILABLE_ERRORS: The bucket could not be listed (never read as "empty").
@@ -82,55 +103,62 @@ def listed_file_uuids() -> set[uuid_pkg.UUID]:
     from app.services import multipart_upload
     from app.services.minio_service import minio_client
 
-    root = f"{ARCHIVE_ROOT}/"
-    keys = [
-        str(o.object_name)
-        for o in minio_client.list_objects(settings.MEDIA_BUCKET_NAME, prefix=root)
-    ]
-    keys.extend(multipart_upload.incomplete_upload_keys(root))
-    found = {file_uuid_of(k) for k in keys}
-    return {u for u in found if u is not None}
+    def names(root: str) -> list[str]:
+        return [
+            str(o.object_name)
+            for o in minio_client.list_objects(settings.MEDIA_BUCKET_NAME, prefix=f"{root}/")
+        ]
+
+    assembled = names(ARCHIVE_ROOT) + multipart_upload.incomplete_upload_keys(f"{ARCHIVE_ROOT}/")
+    return Listed(_uuids(assembled, ARCHIVE_ROOT), _uuids(names(PARTS_ROOT), PARTS_ROOT))
 
 
 def sweep(
     factory: SessionFactory,
     *,
-    list_uuids: Callable[[], Iterable[uuid_pkg.UUID]] = listed_file_uuids,
-    discard: Callable[[str], None] = archive_recovery.discard_engine_archive,
+    list_uuids: Callable[[], Listed] = listed_file_uuids,
+    discard_assembled: Callable[[str], None] = archive_recovery.discard_assembled,
+    discard_parts: Callable[[str], None] = archive_recovery.discard_parts,
     batch: int = BATCH,
     max_removals: int = MAX_REMOVALS,
 ) -> OrphanReport:
-    """One bounded pass: discard every listed ``live/`` prefix nothing keeps.
+    """One bounded pass: discard every listed prefix nothing keeps.
 
     Args:
         factory: Opens a database session.
-        list_uuids: The file uuids found under ``live/``.
-        discard: Aborts a file's archive uploads and deletes its object, by file uuid.
+        list_uuids: The file uuids found under each root.
+        discard_assembled: Aborts a file's unfinished upload and deletes its ``live/`` object.
+        discard_parts: Deletes a file's ``live-parts/`` segments.
         batch: File uuids per database statement.
-        max_removals: Prefixes removed at most in this tick.
+        max_removals: Prefixes removed at most in this tick, both roots together.
 
     Returns:
         What was examined and removed, or that the sweep refused.
     """
     report = OrphanReport()
-    listed = sorted(list_uuids())
-    if not listed:
+    listed = list_uuids()
+    if listed.empty:
         return report
     with factory() as db:
         if not sq.any_media_file(db):
             logger.warning("Live archive sweep refused: no media_file rows at all")
             report.refused = True
             return report
-    for chunk in itertools.batched(listed, batch):
-        with factory() as db:
-            kept = sq.kept_archive_file_uuids(db, list(chunk))
-        report.examined += len(chunk)
-        for file_uuid in chunk:
-            if file_uuid in kept:
-                continue
-            if report.removed >= max_removals:
-                return report
-            discard(str(file_uuid))
-            report.removed += 1
-            logger.info("Removed the orphaned live archive of file %s", file_uuid)
+    rounds = (
+        (sorted(listed.assembled), sq.kept_archive_file_uuids, discard_assembled),
+        (sorted(listed.parts), sq.kept_parts_file_uuids, discard_parts),
+    )
+    for uuids, kept_of, discard in rounds:
+        for chunk in itertools.batched(uuids, batch):
+            with factory() as db:
+                kept = kept_of(db, list(chunk))
+            report.examined += len(chunk)
+            for file_uuid in chunk:
+                if file_uuid in kept:
+                    continue
+                if report.removed >= max_removals:
+                    return report
+                discard(str(file_uuid))
+                report.removed += 1
+                logger.info("Removed the orphaned live archive of file %s", file_uuid)
     return report

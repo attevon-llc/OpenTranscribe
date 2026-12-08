@@ -9,7 +9,7 @@ use nvml_wrapper::Nvml;
 use nvml_wrapper::enums::device::UsedGpuMemory;
 use serde::Serialize;
 
-/// Default sampling period required by the Wave 0 plan.
+/// Default sampling period required by the measurement plan.
 pub const DEFAULT_INTERVAL: Duration = Duration::from_millis(100);
 
 /// VRAM floor and peak over a run, device-wide and for this process alone.

@@ -122,6 +122,36 @@ def test_other_languages_use_comment_prefixes(tmp_path):
     }
 
 
+def test_rust_and_toml_comments_are_scanned(tmp_path):
+    root = _make_repo(
+        tmp_path,
+        {
+            "engine/crates/a/src/lib.rs": "//! Wave 0 spike\n/// W2.1 note\nfn f() {} // round 2\n",
+            "engine/crates/b/src/lib.rs": '/* WP-3 */\nlet s = "wave 3";\n',
+            "engine/crates/a/Cargo.toml": '# Spike (Wave 0 lane L0-H)\n[package]\nname = "x"\n',
+        },
+    )
+    assert _scan(root) == {
+        "engine/crates/a/src/lib.rs": 3,
+        "engine/crates/b/src/lib.rs": 1,
+        "engine/crates/a/Cargo.toml": 1,
+    }
+
+
+def test_rust_code_lane_identifiers_stay_clean(tmp_path):
+    root = _make_repo(
+        tmp_path,
+        {
+            "engine/crates/w/src/lib.rs": (
+                "/// Decodes one lane per window; per-lane state lives in LaneWindow.\n"
+                "struct LaneWindow { lane: usize } // lane 3 of the batch\n"
+            ),
+            "engine/crates/w/Cargo.toml": '# per-lane decode crate\n[package]\nname = "lane"\n',
+        },
+    )
+    assert _scan(root) == {}
+
+
 def test_excluded_paths_are_not_scanned(tmp_path):
     root = _make_repo(
         tmp_path,

@@ -13,7 +13,7 @@ use std::time::Duration;
 use crate::error::{Result, SpikeError};
 use crate::gpu::GpuTarget;
 
-/// Default sampling interval, per the Wave 0 brief.
+/// Default sampling interval, per the measurement brief.
 pub const DEFAULT_INTERVAL: Duration = Duration::from_millis(100);
 
 /// A source of used-memory readings.

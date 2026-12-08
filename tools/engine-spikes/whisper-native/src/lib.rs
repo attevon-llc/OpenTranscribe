@@ -1,4 +1,4 @@
-//! S11, the native Whisper spike (Wave 0 lane L0-H, owner ruling D14)
+//! S11, the native Whisper spike (first-phase measurement spike)
 //!
 //! Whisper large-v3 and large-v3-turbo in FP16 on cudakit, following the scriptrs / speakrs
 //! structure with kernels ported from hayatree/mimizuku (`0a0aced`, Apache-2.0 OR MIT; see

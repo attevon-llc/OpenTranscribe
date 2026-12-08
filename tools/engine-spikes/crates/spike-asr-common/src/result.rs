@@ -17,7 +17,7 @@ pub const SCHEMA: &str = "ot-spike-result/v1";
 pub struct SpikeResult {
     /// Always [`SCHEMA`].
     pub schema: &'static str,
-    /// Spike id from the Wave 0 plan, e.g. `S2`.
+    /// Spike id from the measurement plan, e.g. `S2`.
     pub spike: String,
     /// Binary that produced the result.
     pub bin: String,

@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Shared helpers for the ASR-side Wave 0 spikes: result envelope, NVML VRAM sampler, GPU guard, parity hypothesis writer, word assembly, batching simulator"
+description = "Shared helpers for the ASR-side first-phase spikes: result envelope, NVML VRAM sampler, GPU guard, parity hypothesis writer, word assembly, batching simulator"
 
 [dependencies]
 hound.workspace = true

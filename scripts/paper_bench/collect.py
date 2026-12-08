@@ -40,7 +40,7 @@ MARGINS: dict[tuple[str, str], tuple[str | None, float]] = {
     ('diar_words', 'der_collar_0'): (None, 0.005),
     ('diar_words', 'jer'): ('diar.jer', 0.005),
 }
-POOLS = {'ami': ('ami',), 'icsi': ('icsi',), 'meetings': ('ami', 'icsi'), 'karpathy': ('karpathy',)}
+POOLS = {'ami': ('ami',), 'icsi': ('icsi',), 'meetings': ('ami', 'icsi')}
 COMPARISONS = (('C', 'B'), ('C', 'B-fp16'), ('B-fp16', 'B'), ('B', 'A'))
 SPEED_PAIRS = (('B', 'C'), ('A', 'C'), ('B-fp16', 'C'), ('B', 'B-fp16'))
 HOLM_ALPHA = 0.05

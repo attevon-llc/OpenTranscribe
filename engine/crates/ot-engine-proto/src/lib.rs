@@ -45,7 +45,7 @@ pub mod inference {
 }
 
 /// The contract version this build speaks, `(major, minor)`. Clients refuse another major.
-pub const CONTRACT_VERSION: (u32, u32) = (1, 1);
+pub const CONTRACT_VERSION: (u32, u32) = (1, 4);
 
 /// Every feature name contract v1 defines. An engine advertises the subset it serves in
 /// `CapacityResponse.features`; a request lists the ones its populated fields need in
@@ -60,10 +60,12 @@ pub const FEATURES: &[&str] = &[
     "jobs.asr",
     "jobs.assembly",
     "jobs.assembly.assigned",
+    "jobs.catalog_profile",
     "jobs.diarize",
     "jobs.external_transcript",
     "jobs.forget",
     "jobs.gender",
+    "jobs.holdings",
     // A live ASR engine kind this engine can open sessions on (slots configured and the engine
     // loaded); the API offers only advertised kinds.
     "live.nvidia_streaming",
@@ -71,6 +73,7 @@ pub const FEATURES: &[&str] = &[
     "live.whisper",
     "media.align",
     "media.audio_export",
+    "media.audio_export.flac",
     "media.probe",
     "media.redact",
     "media.rendition",

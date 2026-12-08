@@ -107,6 +107,40 @@ def test_a_dangling_or_absent_env_adds_no_mount(tmp_path: Path) -> None:
     assert not any(".env" in w for w in words)
 
 
+def test_a_worktrees_speaker_bank_in_the_main_checkout_is_mounted_read_only(tmp_path: Path):
+    """The pinned bank is git-ignored and lives in the MAIN checkout's benchmark/; a gate run from
+    a worktree reads it by that absolute path, which the container did not see (4 parity errors)."""
+    root, main = tmp_path / "wt", tmp_path / "main"
+    (root / "backend").mkdir(parents=True)
+    bank = main / "benchmark" / "speaker_bank"
+    bank.mkdir(parents=True)
+    words = _argv(
+        _dry_run(tmp_path, {"OT_GC_ROOT": str(root), "OT_GC_GIT_COMMON_DIR": f"{main}/.git"})
+    )
+    assert f"type=bind,src={bank},dst={bank},readonly" in words
+
+
+def test_an_explicit_speaker_bank_root_is_mounted_where_the_tests_read_it(tmp_path: Path):
+    root, bank = tmp_path / "wt", tmp_path / "elsewhere" / "bank"
+    (root / "backend").mkdir(parents=True)
+    bank.mkdir(parents=True)
+    words = _argv(_dry_run(tmp_path, {"OT_GC_ROOT": str(root), "OT_SPEAKER_BANK_ROOT": str(bank)}))
+    assert f"type=bind,src={bank},dst={bank},readonly" in words
+
+
+def test_no_speaker_bank_mount_when_there_is_no_bank_or_it_is_inside_the_checkout(tmp_path: Path):
+    root, main = tmp_path / "wt", tmp_path / "main"
+    (root / "backend").mkdir(parents=True)
+    (root / "benchmark" / "speaker_bank").mkdir(parents=True)
+    main.mkdir()
+    for extra in (
+        {"OT_GC_GIT_COMMON_DIR": f"{main}/.git"},
+        {"OT_SPEAKER_BANK_ROOT": str(root / "benchmark" / "speaker_bank")},
+    ):
+        words = _argv(_dry_run(tmp_path, {"OT_GC_ROOT": str(root), **extra}))
+        assert not any(w.endswith(",readonly") and "bank" in w for w in words), extra
+
+
 def test_no_gpu_unless_the_phase_asks(tmp_path: Path) -> None:
     words = _argv(_dry_run(tmp_path))
     assert "--gpus" not in words

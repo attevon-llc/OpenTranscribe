@@ -7,8 +7,15 @@ come after that claim (the pipeline reads the file in its own transaction); if e
 claim is undone, so the engine's retry of ``SessionEnded`` runs the end again. The draft's save
 replaces any segments a failed first attempt left.
 
-Two steps live above this layer (``app.tasks`` writes transcripts and starts the pipeline), so
-the caller passes them in as :class:`Ports` instead of this module importing upward.
+A segmented archive (``SessionEnd.report``) is not an object yet: the engine only wrote parts. The
+end then stores the engine's report and dispatches ``live.assemble_archive``, which writes the
+recording, points the file at it and starts the batch pass. An archive the caller already holds
+as one object (the browser's backup, a legacy engine's multipart upload) starts the batch pass
+here.
+
+Three steps live above this layer (``app.tasks`` writes transcripts, starts the pipeline and
+queues the assembly), so the caller passes them in as :class:`Ports` instead of this module
+importing upward.
 """
 
 from __future__ import annotations
@@ -30,6 +37,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from app.models.live_session import LiveSession
+    from app.services.live.archive_assembly import EngineReport
 
 logger = logging.getLogger(__name__)
 
@@ -50,20 +58,25 @@ class SessionEnd:
     asr_provider: str
     asr_model: str
     content_type: str = "audio/wav"
+    #: The engine's report of a segmented archive; ``None`` when ``object_key`` is the recording.
+    report: EngineReport | None = None
 
 
 @dataclass(frozen=True)
 class Ports:
-    """The two writers above this layer.
+    """The three writers above this layer.
 
     Attributes:
         save_draft: Saves a draft result for a file through the pipeline's transcript writers
             (speaker rows, segments, file status) and commits.
         dispatch: Starts the batch pipeline for a file uuid; returns its task id.
+        assemble: Queues the assembly of a session's segments (by session uuid); returns its
+            task id.
     """
 
     save_draft: Callable[[Session, LiveSession, dict[str, Any], SessionEnd], None]
     dispatch: Callable[[str], str]
+    assemble: Callable[[str], str]
 
 
 def finalise_session(
@@ -98,15 +111,15 @@ def finalise_session(
     db.commit()
     try:
         file_uuid = _store_recording(db, file_id, ended)
-        q.store_archive(db, session_id, ended.object_key, ended.size_bytes, ended.sha256)
+        if ended.report is not None:
+            q.store_segments_report(db, session_id, ended.report.as_json())
+        else:
+            q.store_archive(db, session_id, ended.object_key, ended.size_bytes, ended.sha256)
         segments = draft_mod.merge_tail(checkpoints.stored_segments(db, session_id), ended.tail)
         ports.save_draft(db, locked, draft_mod.build_draft(segments, language=language), ended)
         q.delete_checkpoints(db, session_id)
         db.commit()
-        if ended.object_key:
-            ports.dispatch(file_uuid)
-        else:
-            logger.warning("Live session %s ended without an archive; no batch pass", session_uuid)
+        _hand_off(ports, ended, session_uuid, file_uuid)
     except Exception:
         # Boundary: undo the claim so the engine's retry of SessionEnded runs the end again.
         db.rollback()
@@ -116,8 +129,21 @@ def finalise_session(
     return True
 
 
+def _hand_off(ports: Ports, ended: SessionEnd, session_uuid: Any, file_uuid: str) -> None:
+    """Queue what turns the session's audio into a transcript, or say there is none."""
+    if ended.report is not None and ended.report.recorded_audio:
+        ports.assemble(str(session_uuid))
+    elif ended.report is None and ended.object_key:
+        ports.dispatch(file_uuid)
+    else:
+        logger.warning("Live session %s ended without an archive; no batch pass", session_uuid)
+
+
 def _store_recording(db: Session, file_id: int, ended: SessionEnd) -> str:
-    """Point the file at the archive and record its length; returns the file's public id."""
+    """Point the file at a whole archive and record its length; returns the file's public id.
+
+    A segmented archive has no object yet: the assembly writes the path, size and type.
+    """
     media_file = q.get_file_for_update(db, file_id)
     if ended.object_key:
         media_file.storage_path = ended.object_key

@@ -11,13 +11,14 @@ use ot_diart::ClusterConfig;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::clock::SessionTime;
 use ot_engine_live::diar::{
-    LiveDiarModels, LocalSegmentation, MaskRequest, OnlineDiarizer, OnlineSettings,
+    ConsolidationSettings, LiveDiarModels, LocalSegmentation, MaskRequest, OnlineDiarizer,
+    OnlineSettings,
 };
 use ot_engine_live::error::LiveError;
 use ot_engine_live::parts::{
     CentroidFeed, CentroidTick, DiarSession, DiarSessionCfg, LiveDiarizer,
 };
-use ot_engine_live::protocol::ServerEvent;
+use ot_engine_live::protocol::{RelabelReason, ServerEvent};
 use ot_engine_live::ring::PcmRing;
 use ot_engine_live::sink::EventSink;
 use tokio::sync::watch;
@@ -195,9 +196,13 @@ impl Session {
 
 /// Starts a diarizer and waits half a tick, so the test's own wake-ups fall between ticks.
 async fn start(models: Arc<Voices>) -> OnlineDiarizer {
+    start_with(models, settings(TICK)).await
+}
+
+async fn start_with(models: Arc<Voices>, settings: OnlineSettings) -> OnlineDiarizer {
     let d = OnlineDiarizer::start(
         models,
-        settings(TICK),
+        settings,
         Arc::new(EngineMetrics::default()),
         &tokio::runtime::Handle::current(),
     )
@@ -211,10 +216,18 @@ const SCRIPT: [(i16, usize); 5] = [(1, 6), (2, 6), (0, 2), (1, 6), (2, 4)];
 
 /// Speaks the script, one half-second per tick, and closes the session.
 async fn replay(diarizer: &OnlineDiarizer) -> (Vec<ServerEvent>, Vec<CentroidTick>) {
+    replay_script(diarizer, &SCRIPT).await
+}
+
+/// Speaks `script` (voice, half-seconds), one half-second per tick, and closes the session.
+async fn replay_script(
+    diarizer: &OnlineDiarizer,
+    script: &[(i16, usize)],
+) -> (Vec<ServerEvent>, Vec<CentroidTick>) {
     let mut s = Session::open(diarizer);
     let mut events = Vec::new();
     let mut ticks = Vec::new();
-    for (k, halves) in SCRIPT {
+    for &(k, halves) in script {
         for _ in 0..halves {
             s.speak(k);
             tokio::time::sleep(TICK).await;
@@ -408,4 +421,79 @@ async fn a_slow_tick_coalesces_the_windows_that_arrive_meanwhile_instead_of_queu
         calls.iter().skip(1).all(|&n| n > 1),
         "the windows catch up: {calls:?}"
     );
+}
+
+/// Voice 3 sits 0.75 in cosine distance from voice 1 (past the tests' `delta_new` of 0.7, so the
+/// online clustering gives it a centre of its own) and is orthogonal to voice 2.
+fn near_voice_one() -> Vec<f32> {
+    let mut v = vec![0.0; 16];
+    v[0] = 0.75;
+    v[2] = 3.0 * (1.0_f32 - 0.0625).sqrt();
+    v
+}
+
+/// Voice 1 for 6 s, voice 2 for 6 s, then the voice the online clustering split off voice 1
+/// for 12 s.
+const SPLIT: [(i16, usize); 3] = [(1, 12), (2, 12), (3, 24)];
+
+/// Consolidation every 5 s, clustering at a raw cosine of 0.2 (voices 1 and 3 are at 0.25).
+fn consolidating() -> OnlineSettings {
+    OnlineSettings {
+        consolidation: Some(ConsolidationSettings {
+            every_s: 5.0,
+            span_s: 600.0,
+            min_cosine: 0.2,
+            margin: 0.1,
+        }),
+        ..settings(TICK)
+    }
+}
+
+fn relabels(events: &[ServerEvent]) -> Vec<(usize, u32, u32, RelabelReason)> {
+    events
+        .iter()
+        .enumerate()
+        .filter_map(|(i, e)| match e {
+            ServerEvent::SpeakerRelabel { from, to, reason } => Some((i, *from, *to, *reason)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn consolidation_joins_a_split_speaker_once_and_its_number_is_never_sent_again() {
+    let models = Arc::new(Voices::new(vec![axis(0), axis(1), near_voice_one()]));
+    let diarizer = start_with(models, consolidating()).await;
+    let (events, ticks) = replay_script(&diarizer, &SPLIT).await;
+
+    let numbers: Vec<u32> = speakers(&events).iter().map(|h| h.0).collect();
+    assert_eq!(numbers, vec![1, 2, 3], "voice 3 first gets its own number");
+    let joined = relabels(&events);
+    assert_eq!(joined.len(), 1, "{joined:?}");
+    let (at, from, to, reason) = joined[0];
+    assert_eq!((from, to, reason), (3, 1, RelabelReason::Consolidation));
+    let later_three = events[at..].iter().any(|e| {
+        matches!(
+            e,
+            ServerEvent::Turn { speaker: 3, .. } | ServerEvent::Speaker { speaker: 3, .. }
+        )
+    });
+    assert!(
+        !later_three,
+        "nothing names speaker 3 after the relabel: {:?}",
+        &events[at..]
+    );
+    let last = ticks.last().unwrap();
+    let published: Vec<u32> = last.speakers.iter().map(|c| c.speaker).collect();
+    assert_eq!(published, vec![1, 2], "one centroid for the joined speaker");
+}
+
+#[tokio::test(start_paused = true)]
+async fn without_consolidation_a_split_speaker_keeps_its_number_and_nothing_is_relabelled() {
+    let models = Arc::new(Voices::new(vec![axis(0), axis(1), near_voice_one()]));
+    let diarizer = start(models).await;
+    let (events, _) = replay_script(&diarizer, &SPLIT).await;
+    let numbers: Vec<u32> = speakers(&events).iter().map(|h| h.0).collect();
+    assert_eq!(numbers, vec![1, 2, 3]);
+    assert!(relabels(&events).is_empty(), "{events:?}");
 }

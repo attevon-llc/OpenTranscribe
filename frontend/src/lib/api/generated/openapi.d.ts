@@ -6642,6 +6642,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{file_uuid}/hls/{token}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hls Release
+         * @description End the session now: the page is leaving, so its engine slot is free for the next viewer.
+         *
+         *     The signed token is the credential, as on the playlist and segment routes above (the browser's
+         *     ``sendBeacon`` and a ``keepalive`` fetch cannot carry an ``Authorization`` header); it names the
+         *     session, the file and its owner, and ends only that session. No database read is needed: a
+         *     session of a file since deleted or re-owned is ended all the more. A bad or expired token, or
+         *     one for another file, is the uniform 404. An engine that is unreachable already forgot the
+         *     session, so the answer is 204 regardless. A stored pre-render holds no engine session.
+         */
+        post: operations["hls_release_api_files__file_uuid__hls__token__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": {
         parameters: {
             query?: never;
@@ -7732,8 +7759,10 @@ export interface paths {
          * @description End a session the engine could not finish, with the browser's backup recording.
          *
          *     The backup is stored as the file's recording, the engine's archive is discarded, and the
-         *     batch pass starts. 404 for a session that is not the caller's, 409 when it has nothing to
-         *     recover (not opened yet) or already has its own recording.
+         *     batch pass starts. It may also replace the engine's own recording of an ended session when
+         *     that recording is incomplete (holes, or an assembly that failed). 404 for a session that is
+         *     not the caller's, 409 when it has nothing to recover (not opened yet), already has a complete
+         *     recording, or its file is still being processed.
          */
         post: operations["recover_session_api_live_sessions__session_uuid__recover_post"];
         delete?: never;
@@ -18328,6 +18357,30 @@ export interface components {
             licence_accepted: boolean;
         };
         /**
+         * LiveRecordingState
+         * @description What a finished live session says about its file's recording (the file page's offer).
+         *
+         *     ``recoverable`` is the server's own answer to "would ``POST /live/sessions/{uuid}/recover``
+         *     accept the browser's backup now", so the page offers it only when it can succeed.
+         */
+        LiveRecordingState: {
+            /** Assembling */
+            assembling: boolean;
+            /** Assembly Failed */
+            assembly_failed: boolean;
+            /** Incomplete */
+            incomplete: boolean;
+            /** Missing S */
+            missing_s: number | null;
+            /** Recoverable */
+            recoverable: boolean;
+            /**
+             * Session Uuid
+             * Format: uuid
+             */
+            session_uuid: string;
+        };
+        /**
          * LiveSessionCreate
          * @description Start a live session.
          */
@@ -19143,6 +19196,7 @@ export interface components {
              * @default false
              */
             legal_hold: boolean;
+            live_recording?: components["schemas"]["LiveRecordingState"] | null;
             /** Media Format */
             media_format?: string | null;
             /** My Permission */
@@ -36141,6 +36195,36 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hls_release_api_files__file_uuid__hls__token__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_uuid: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

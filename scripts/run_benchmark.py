@@ -30,7 +30,6 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -39,6 +38,7 @@ from types import ModuleType
 # scripts/ is sys.path[0] when this file runs as a script (and the tests put it there).
 from bench_parallel.checkout import main_checkout
 from bench_parallel.engine_backend import EXIT_FALLBACK, add_arguments, cli_args
+from bench_parallel.gpu_policy import forbidden_gpus_from_env
 
 REPO = Path(__file__).resolve().parent.parent
 PROJECT = 'otbench'
@@ -88,11 +88,6 @@ def log(msg: str) -> None:
 # ---------------------------------------------------------------------------
 # Phase definitions
 # ---------------------------------------------------------------------------
-def forbidden_gpus_from_env(environ: Mapping[str, str]) -> frozenset[int]:
-    """GPUs no phase may reserve (the default is the card reserved for unrelated work)."""
-    return frozenset(int(x) for x in environ.get('OT_FORBIDDEN_GPUS', '0').split(',') if x.strip())
-
-
 FORBIDDEN_GPUS = forbidden_gpus_from_env(os.environ)
 
 
@@ -525,7 +520,6 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
         'WHISPER_MODEL': 'large-v3-turbo',
         'ENABLE_BENCHMARK_TIMING': 'true',
         'ENABLE_VRAM_PROFILING': 'true',
-        'GPU_SCALE_ENABLED': 'false',
         'GPU_SCALE_DEFAULT_WORKER': '0',
     }
     # The engine is pinned to the phase's primary card so it
@@ -537,7 +531,6 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
     elif phase.mode == 'gpu-scale':
         # Dual-GPU: a scaled worker on one card + the default worker on the other.
         # dual_a6000 = scaled-worker concurrency, dual_ti = default-worker concurrency.
-        env['GPU_SCALE_ENABLED'] = 'true'
         env['GPU_SCALE_DEFAULT_WORKER'] = '1'
         env['GPU_SCALE_DEVICE_ID'] = str(phase.scale_device_id)
         env['GPU_SCALE_WORKERS'] = str(dual_a6000)

@@ -410,7 +410,14 @@ def forget_engine_state(file_uuid: str) -> list[dict[str, Any]]:
     if not engine_registered():
         return []
     try:
-        get_client().erase_file_state(file_uuid)
+        forgot = get_client().erase_file_state(file_uuid)
+        logger.info(
+            "purge %s: the engine forgot %d results, %d journal entries, %d spool files",
+            file_uuid,
+            forgot.results_dropped,
+            forgot.journal_entries_dropped,
+            forgot.spool_files_removed,
+        )
     except EngineError as exc:
         logger.error("purge %s: the engine did not forget the file: %s", file_uuid, exc)
         return [

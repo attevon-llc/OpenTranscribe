@@ -190,3 +190,32 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn an_index_lease_is_its_own_kind_counts_against_the_budget_and_is_never_evictable() {
+    let probe = Arc::new(FakeProbe::new(8 * GIB, 12 * GIB));
+    let ledger = ledger_with(probe).unwrap();
+    let scope = ModelId::new("voiceprint-index");
+    let index = ledger.lease_index(&scope, 600 * MIB).unwrap();
+    let _workspace = ledger
+        .lease_workspace(&ModelId::new("a"), 400 * MIB)
+        .unwrap();
+    let s = ledger.snapshot();
+    assert_eq!(s.leased_index_bytes, 600 * MIB);
+    assert_eq!(s.leased_workspace_bytes, 400 * MIB);
+    assert_eq!(s.leased_bytes(), 1_000 * MIB);
+    assert_eq!(s.held_by_others_bytes(), Some(4 * GIB - 1_000 * MIB));
+    assert_eq!(s.leases[0].kind, LeaseKind::Index);
+    assert_eq!(LeaseKind::Index.to_string(), "index");
+    // The registry cannot give an index back: only the workspace is evictable.
+    assert_eq!(ledger.room(0).evictable_bytes, 400 * MIB);
+    assert!(matches!(
+        ledger.lease_index(&scope, 9_001 * MIB),
+        Err(VramError::OverBudget {
+            kind: LeaseKind::Index,
+            ..
+        })
+    ));
+    drop(index);
+    assert_eq!(ledger.snapshot().leased_index_bytes, 0);
+}

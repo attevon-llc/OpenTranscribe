@@ -75,6 +75,9 @@ pub trait LiveDiarizer: Send + Sync {
 pub trait DiarSession: Send {
     /// New audio is in the ring up to `now`. Must not block.
     fn on_audio(&mut self, ring: &PcmRing, now: SessionTime);
+    /// The user confirmed an identity for generic speaker `speaker` (`true`) or cleared it; a
+    /// diarizer that relabels speakers never relabels a confirmed one. Must not block.
+    fn on_pin(&mut self, _speaker: u32, _pinned: bool) {}
     /// The session is stopping.
     fn on_stop(&mut self);
 }
@@ -135,6 +138,8 @@ pub struct ArchiveCfg {
     pub file_uuid: String,
     /// The live token, presented to Python on `Checkpoint` and `SessionEnded`.
     pub session_token: String,
+    /// Where the archive's `degraded` events (`archive_delayed`, `archive_lost`) go.
+    pub sink: EventSink,
 }
 
 /// The session archive and checkpoints (L4-E).
@@ -143,31 +148,48 @@ pub trait Archive: Send + Sync {
     ///
     /// # Errors
     ///
-    /// [`LiveError`] when the object store refuses the upload.
+    /// [`LiveError`] when the session's keys cannot be formed.
     fn open(&self, cfg: &ArchiveCfg) -> Result<Box<dyn ArchiveSession>, LiveError>;
 }
 
-/// What an archive holds when its session is over.
+/// A span of session time no segment object holds. Assembly fills it with silence, so time
+/// stays aligned with the draft.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ArchiveHole {
+    /// Sample index of the span's first sample (16 kHz session time).
+    pub first_sample: u64,
+    /// Span length, samples.
+    pub samples: u64,
+}
+
+/// What an archive holds when its session is over: segment objects under `object_prefix`
+/// (`live-parts/<file_uuid>/`), which the API assembles into the file's WAV.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArchiveOutcome {
-    /// Object key; empty when there is no archive object.
-    pub object_key: String,
-    /// Object size, bytes.
-    pub bytes: u64,
-    /// SHA-256 of the object, hex.
-    pub sha256: String,
-    /// Every sample is in the object and the upload completed.
+    /// The segments' prefix; empty when there is no archive.
+    pub object_prefix: String,
+    /// Samples of the session's PCM stream as assembly lays it out (holes included).
+    pub total_samples: u64,
+    /// Segment objects written.
+    pub segments: u32,
+    /// SHA-256 (hex) of that stream, each hole as zero samples; empty when there is no archive.
+    pub pcm_sha256: String,
+    /// Spans no segment holds, in time order; adjacent spans are merged.
+    pub holes: Vec<ArchiveHole>,
+    /// Every sample is in a segment object (no hole).
     pub complete: bool,
 }
 
 impl ArchiveOutcome {
-    /// No archive object (none configured, or the upload failed).
+    /// No archive (none configured, or the session was revoked).
     #[must_use]
     pub const fn none() -> Self {
         Self {
-            object_key: String::new(),
-            bytes: 0,
-            sha256: String::new(),
+            object_prefix: String::new(),
+            total_samples: 0,
+            segments: 0,
+            pcm_sha256: String::new(),
+            holes: Vec::new(),
             complete: false,
         }
     }
@@ -177,10 +199,10 @@ impl ArchiveOutcome {
 pub trait ArchiveSession: Send {
     /// A frame written to the ring. Must not block.
     fn on_frame(&mut self, first_sample: u64, samples: &[i16]);
-    /// The session ended: completes the archive and reports what it holds.
+    /// The session ended: writes the rest within the drain deadline and reports what is held.
     fn finish(self: Box<Self>) -> Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>>;
-    /// The session was revoked: the upload is aborted and its parts discarded, so nothing of a
-    /// revoked session is kept (and an erased one cannot reappear).
+    /// The session was revoked: nothing pending is written and no write starts once this
+    /// returns. The engine cannot delete; the API removes what was already written.
     fn abort(self: Box<Self>) -> Pin<Box<dyn Future<Output = ()> + Send>>;
 }
 

@@ -68,6 +68,13 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     f"{_PKG}.SubmitRequest.external_transcript": "jobs.external_transcript",
     f"{_PKG}.SubmitRequest.assembly": "jobs.assembly",
     f"{_PKG}.SubmitRequest.return_waveform": "result.waveform",
+    # Only `hosted` tightens what the engine does, and an engine that cannot see the field would
+    # ignore it, so it needs the feature; `self_hosted` asks for nothing the floor does not.
+    f"{_PKG}.SubmitRequest.catalog_profile": {
+        "CATALOG_PROFILE_UNSPECIFIED": None,
+        "CATALOG_PROFILE_SELF_HOSTED": None,
+        "CATALOG_PROFILE_HOSTED": "jobs.catalog_profile",
+    },
     **_same("Source", ("s3", "scratch_path", "presigned_url"), None),
     **_same("S3Object", ("bucket", "key", "version_id"), None),
     **_same("TimeSpan", ("start_s", "end_s"), None),
@@ -211,7 +218,13 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
     # A render's kind names its feature; the fields every kind shares need none of their own.
     **_same("RenderRequest", ("file_ref", "source", "audio_stream_index"), None),
     f"{_PKG}.RenderRequest.bitrate_kbps": "media.rendition",
-    f"{_PKG}.RenderRequest.audio_format": "media.audio_export",
+    f"{_PKG}.RenderRequest.audio_format": {
+        "AUDIO_EXPORT_FORMAT_UNSPECIFIED": None,
+        "AUDIO_EXPORT_FORMAT_MP3": "media.audio_export",
+        "AUDIO_EXPORT_FORMAT_WAV": "media.audio_export",
+        "AUDIO_EXPORT_FORMAT_ORIGINAL": "media.audio_export",
+        "AUDIO_EXPORT_FORMAT_FLAC": "media.audio_export.flac",
+    },
     f"{_PKG}.RenderRequest.subtitle_container": "media.subtitle_mux",
     f"{_PKG}.RenderRequest.subtitles": "media.subtitle_mux",
     f"{_PKG}.RenderRequest.kind": {

@@ -9973,6 +9973,53 @@
         "title": "LiveEngineInfo",
         "type": "object"
       },
+      "LiveRecordingState": {
+        "description": "What a finished live session says about its file's recording (the file page's offer).\n\n``recoverable`` is the server's own answer to \"would ``POST /live/sessions/{uuid}/recover``\naccept the browser's backup now\", so the page offers it only when it can succeed.",
+        "properties": {
+          "assembling": {
+            "title": "Assembling",
+            "type": "boolean"
+          },
+          "assembly_failed": {
+            "title": "Assembly Failed",
+            "type": "boolean"
+          },
+          "incomplete": {
+            "title": "Incomplete",
+            "type": "boolean"
+          },
+          "missing_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing S"
+          },
+          "recoverable": {
+            "title": "Recoverable",
+            "type": "boolean"
+          },
+          "session_uuid": {
+            "format": "uuid",
+            "title": "Session Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_uuid",
+          "incomplete",
+          "missing_s",
+          "assembly_failed",
+          "assembling",
+          "recoverable"
+        ],
+        "title": "LiveRecordingState",
+        "type": "object"
+      },
       "LiveSessionCreate": {
         "description": "Start a live session.",
         "properties": {
@@ -12298,6 +12345,16 @@
             "default": false,
             "title": "Legal Hold",
             "type": "boolean"
+          },
+          "live_recording": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveRecordingState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "media_format": {
             "anyOf": [
@@ -45720,6 +45777,52 @@
         ]
       }
     },
+    "/api/files/{file_uuid}/hls/{token}/release": {
+      "post": {
+        "description": "End the session now: the page is leaving, so its engine slot is free for the next viewer.\n\nThe signed token is the credential, as on the playlist and segment routes above (the browser's\n``sendBeacon`` and a ``keepalive`` fetch cannot carry an ``Authorization`` header); it names the\nsession, the file and its owner, and ends only that session. No database read is needed: a\nsession of a file since deleted or re-owned is ended all the more. A bad or expired token, or\none for another file, is the uniform 404. An engine that is unreachable already forgot the\nsession, so the answer is 204 regardless. A stored pre-render holds no engine session.",
+        "operationId": "hls_release_api_files__file_uuid__hls__token__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hls Release",
+        "tags": [
+          "files",
+          "files"
+        ]
+      }
+    },
     "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": {
       "get": {
         "description": "One media segment; ``Range`` is passed through.",
@@ -48573,7 +48676,7 @@
     },
     "/api/live/sessions/{session_uuid}/recover": {
       "post": {
-        "description": "End a session the engine could not finish, with the browser's backup recording.\n\nThe backup is stored as the file's recording, the engine's archive is discarded, and the\nbatch pass starts. 404 for a session that is not the caller's, 409 when it has nothing to\nrecover (not opened yet) or already has its own recording.",
+        "description": "End a session the engine could not finish, with the browser's backup recording.\n\nThe backup is stored as the file's recording, the engine's archive is discarded, and the\nbatch pass starts. It may also replace the engine's own recording of an ended session when\nthat recording is incomplete (holes, or an assembly that failed). 404 for a session that is\nnot the caller's, 409 when it has nothing to recover (not opened yet), already has a complete\nrecording, or its file is still being processed.",
         "operationId": "recover_session_api_live_sessions__session_uuid__recover_post",
         "parameters": [
           {

@@ -3,6 +3,8 @@
 //! audio archive. Same rules as the rest of the schema: every struct rejects unknown keys and
 //! has no serde defaults.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// Live sessions (Wave 4 plan sections 3.9 and 4.3). Infrastructure only: the user-facing
@@ -16,12 +18,20 @@ pub struct LiveConfig {
     pub engine_name: String,
     /// Sequence slots of the NVIDIA streaming model.
     pub max_streams: u32,
+    /// The NVIDIA streaming model and how it is loaded.
+    pub streaming: LiveStreamingConfig,
     /// Device memory one live session holds (its streaming state), MiB. Each admitted session
     /// leases this from the VRAM governor; about 15 MiB per stream at FP16 (scriptrs, Wave 4
     /// prior-art plan S10).
     pub stream_vram_mb: u64,
     /// Sequence slots of the re-decode engines.
     pub max_redecode_sessions: RedecodeSessions,
+    /// Whether the slot counts were measured on this card or are a derivation.
+    pub capacity_source: CapacitySource,
+    /// How batch work yields to open live sessions.
+    pub control: LiveControl,
+    /// The control loop's window, steps and latency budgets, read when `control = "aimd"`.
+    pub aimd: LiveAimdConfig,
     /// No audio from the socket for this long ends the session `idle` and frees its slot.
     pub max_session_idle_ms: u64,
     /// Seconds of audio each session's PCM ring holds.
@@ -49,6 +59,40 @@ pub struct LiveConfig {
     pub voiceprint: LiveVoiceprintConfig,
     /// Online diarization of live sessions.
     pub diar: LiveDiarConfig,
+}
+
+/// Encoder frames of lookahead the NVIDIA streaming model was trained with (scriptrs
+/// `StreamingConfig::lookahead`: 0, 1, 6 or 13 for Nemotron Speech Streaming EN, chunks of 80, 160,
+/// 560 or 1120 ms). `ot-engine-live`'s `protocol::STREAMING_LOOKAHEADS` is the same set; a server
+/// test holds the two equal.
+pub const STREAMING_LOOKAHEADS: [u32; 4] = [0, 1, 6, 13];
+
+/// Encoder GEMM precision of the NVIDIA streaming model (scriptrs `Precision`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LiveStreamingPrecision {
+    /// FP16 GEMMs: 1.4 to 1.9 times as fast as FP32, WER within 0.003 points of it (scriptrs).
+    Fp16,
+    /// FP32 GEMMs: NeMo's streaming tokens exactly.
+    Fp32,
+}
+
+/// The NVIDIA streaming model (FU-09): scriptrs' `StreamingModel` over the converted set at `dir`.
+/// Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html>.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveStreamingConfig {
+    /// The converted set's directory: `<models root>/<set dir>/<revision>`.
+    pub dir: String,
+    /// Encoder frames of lookahead a session gets when its `start` names none; one of
+    /// [`STREAMING_LOOKAHEADS`].
+    pub lookahead: u32,
+    /// Encoder GEMM precision.
+    pub precision: LiveStreamingPrecision,
+    /// Most chunks encoded together in one batch (scriptrs `max_batch`).
+    pub max_batch: u32,
+    /// Device memory the weights are leased for while the model is loaded, MiB.
+    pub weights_mb: u64,
 }
 
 /// `live.allowed_origins` as a list, or as the text the API's `CORS_ORIGINS` holds: an empty value
@@ -113,6 +157,19 @@ pub struct LiveDiarConfig {
     /// Bound on each of a tick's two model calls, ms; a call past it is cancelled and the
     /// windows are tried again next tick.
     pub call_deadline_ms: u32,
+    /// Periodic consolidation: re-cluster the session's recent speech and join a speaker the
+    /// online clustering split, announced as `speaker_relabel`. Off by default until the online
+    /// DER and label-stability measurement on AMI dev asks for it.
+    pub consolidation: bool,
+    /// Stream time between two consolidation passes, ms.
+    pub consolidation_every_ms: u32,
+    /// Trailing stream time a pass re-clusters, ms; at least one pass interval.
+    pub consolidation_span_ms: u32,
+    /// Raw cosine at or above which two pieces of speech may share a cluster (complete linkage).
+    pub consolidation_min_cosine: f64,
+    /// How much closer, in raw cosine, a joined speaker must be to the one it joins than to any
+    /// other speaker; a join also needs two passes in a row to agree.
+    pub relabel_margin: f64,
 }
 
 /// The bounds of the live voiceprint matcher (L4-G1): the host indexes it holds, and how its
@@ -134,6 +191,10 @@ pub struct LiveVoiceprintConfig {
     pub revalidate_s: u64,
     /// Longest wait for the next chunk of a centroid stream, ms.
     pub chunk_timeout_ms: u64,
+    /// An index holding more profiles than this keeps a device copy that proposes candidates
+    /// for the host to re-score; 0 keeps every index in host memory. The T10 lookup measurement
+    /// (`live.vp.lookup_ms@100k`) sets it.
+    pub device_index_above_profiles: u32,
     /// `ValidateIndexVersion` and a one-profile fetch.
     pub call: LiveRetryConfig,
     /// A whole-scope load.
@@ -221,7 +282,8 @@ pub struct LiveEndpointRedecode {
     pub rule2_silence_s: f64,
 }
 
-/// The S3-compatible store sessions' audio is archived in (`live/<file_uuid>/audio.wav`). With
+/// The S3-compatible store sessions' audio is archived in, as segment objects
+/// `live-parts/<file_uuid>/<first_sample>.s16le` the API assembles into `live/<file_uuid>/audio.wav`. With
 /// an empty `endpoint` there is no archive: sessions run, `SessionEnded` reports no archive and
 /// the browser's backup is the only copy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -243,6 +305,15 @@ pub struct LiveArchiveConfig {
     pub request_timeout_s: u64,
     /// Retries `object_store` makes before it gives up.
     pub max_retries: u32,
+    /// Seconds of audio in one segment object (`live-parts/<file_uuid>/<first_sample>.s16le`).
+    pub segment_s: u32,
+    /// Seconds of audio the uploader holds while the store is slow; past it the oldest is dropped.
+    pub max_pending_s: u32,
+    /// Further tries of a segment that still fails after `object_store`'s retries, before it
+    /// becomes a hole.
+    pub segment_retries: u32,
+    /// Seconds of pending audio past which the user is told saving is delayed.
+    pub delayed_after_s: u32,
 }
 
 impl LiveArchiveConfig {
@@ -260,6 +331,105 @@ impl LiveConfig {
         self.max_streams > 0
             || self.max_redecode_sessions.parakeet > 0
             || self.max_redecode_sessions.whisper > 0
+    }
+}
+
+/// Where the live slot counts come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CapacitySource {
+    /// `ot-engine-bench live-capacity` kept them within the latency bounds on this card.
+    Measured,
+    /// A derivation nobody measured on this card.
+    Provisional,
+}
+
+impl CapacitySource {
+    /// The name `/healthz` and the configuration use.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Measured => "measured",
+            Self::Provisional => "provisional",
+        }
+    }
+}
+
+/// How batch work yields to open live sessions (`live.control`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LiveControl {
+    /// The live-open cap alone: while a session is open every batch model runs at its
+    /// `live_open_max_batch`.
+    Static,
+    /// The live-open cap, shrunk further while live latency is over its budget and grown back
+    /// when it recovers (`live.aimd`).
+    Aimd,
+}
+
+/// The engines whose live latency the control loop can watch: those that report the time of
+/// each tick (`ot_engine_live_chunk_latency_seconds{engine}`).
+pub const LIVE_TICK_ENGINES: &[&str] = &["nvidia_streaming"];
+
+/// The live control loop (`live.aimd`): additive increase, multiplicative decrease of the share
+/// of `live_open_max_batch` batches may use while a session is open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveAimdConfig {
+    /// How often the loop judges the latency, and the span one judgement reads, ms.
+    pub window_ms: u64,
+    /// The share's resolution: one recovery adds `1 / steps` of `live_open_max_batch`.
+    pub steps: u32,
+    /// Healthy windows in a row before the share grows one step.
+    pub recover_windows: u32,
+    /// Ticks a window needs before its p95 counts; fewer carry over to the next window.
+    pub min_samples: u64,
+    /// The p95 each watched engine's tick must stay under, ms, by engine
+    /// ([`LIVE_TICK_ENGINES`]).
+    pub budget_ms: BTreeMap<String, u64>,
+}
+
+impl LiveConfig {
+    /// What is wrong with `control` and `aimd`, as `(key, value, message)`.
+    #[must_use]
+    pub fn control_problems(&self) -> Vec<(String, String, String)> {
+        let a = &self.aimd;
+        let mut out = Vec::new();
+        let mut range = |key: &str, value: u64, lo: u64, hi: u64| {
+            if !(lo..=hi).contains(&value) {
+                out.push((
+                    format!("live.aimd.{key}"),
+                    value.to_string(),
+                    format!("must be between {lo} and {hi}"),
+                ));
+            }
+        };
+        range("window_ms", a.window_ms, 100, 60_000);
+        range("steps", a.steps.into(), 1, 1_000);
+        range("recover_windows", a.recover_windows.into(), 1, 100);
+        range("min_samples", a.min_samples, 1, 10_000);
+        for (engine, &ms) in &a.budget_ms {
+            range(&format!("budget_ms.{engine}"), ms, 1, 60_000);
+        }
+        for engine in a.budget_ms.keys() {
+            if !LIVE_TICK_ENGINES.contains(&engine.as_str()) {
+                out.push((
+                    format!("live.aimd.budget_ms.{engine}"),
+                    engine.clone(),
+                    format!("only these engines report a tick latency: {LIVE_TICK_ENGINES:?}"),
+                ));
+            }
+        }
+        let watched = a.budget_ms.keys().any(|e| e == "nvidia_streaming") && self.max_streams > 0;
+        if self.control == LiveControl::Aimd && !watched {
+            out.push((
+                "live.control".to_owned(),
+                "aimd".to_owned(),
+                "the loop would watch nothing: no engine in live.aimd.budget_ms has a live slot"
+                    .to_owned(),
+            ));
+        }
+        out
     }
 }
 

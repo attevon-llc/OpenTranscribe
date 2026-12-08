@@ -25,7 +25,7 @@
 //! admitted job, and admitted jobs are bounded by the queue capacity plus what the pipeline's
 //! bounded edges hold.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
@@ -143,6 +143,9 @@ enum Phase<R> {
 pub trait Forgettable: Send + Sync + 'static {
     /// Removes what is held for `file_ref`; returns how many files were removed.
     fn forget(&self, file_ref: uuid::Uuid) -> u32;
+
+    /// How many files [`Forgettable::forget`] would remove for `file_ref`. Removes nothing.
+    fn held(&self, file_ref: uuid::Uuid) -> u32;
 }
 
 /// What `Forget` removed.
@@ -152,6 +155,17 @@ pub struct ForgetReport {
     pub results_dropped: u32,
     /// Spool and other files removed by the registered [`Forgettable`]s.
     pub files_removed: u32,
+}
+
+/// What the engine holds for some files; the read-only twin of [`ForgetReport`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HoldingsReport {
+    /// Cached results of finished jobs.
+    pub results_held: u32,
+    /// Files held by the registered [`Forgettable`]s.
+    pub files_held: u32,
+    /// Jobs queued or running: `forget` leaves them, and each caches a result when it ends.
+    pub jobs_running: u32,
 }
 
 /// What a drain did.
@@ -650,6 +664,37 @@ impl<In: Send + 'static, R: Send + Sync + 'static> JobRegistry<In, R> {
         ForgetReport {
             results_dropped,
             files_removed,
+        }
+    }
+
+    /// What is held for `file_refs`, summed; removes nothing.
+    pub fn holdings(&self, file_refs: &HashSet<uuid::Uuid>) -> HoldingsReport {
+        let (results_held, jobs_running) = {
+            let jobs = self.inner.jobs();
+            let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+            (
+                count(
+                    jobs.finished
+                        .values()
+                        .filter(|f| file_refs.contains(&f.file_ref))
+                        .count(),
+                ),
+                count(
+                    jobs.live
+                        .values()
+                        .filter(|l| file_refs.contains(&l.file_ref))
+                        .count(),
+                ),
+            )
+        };
+        let files_held = file_refs
+            .iter()
+            .flat_map(|file_ref| self.inner.forgetters.iter().map(|f| f.held(*file_ref)))
+            .fold(0u32, u32::saturating_add);
+        HoldingsReport {
+            results_held,
+            files_held,
+            jobs_running,
         }
     }
 

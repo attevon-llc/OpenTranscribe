@@ -103,6 +103,8 @@ pub enum ExportCodec {
     Mp3,
     /// 16-bit PCM in a WAV file.
     Wav,
+    /// Lossless FLAC by the native encoder.
+    Flac,
     /// The source's codec copied into the container the extension names (`m4a`, `flac`, ...).
     Copy(&'static str),
 }
@@ -113,6 +115,7 @@ impl ExportCodec {
         match self {
             Self::Mp3 => "mp3",
             Self::Wav => "wav",
+            Self::Flac => "flac",
             Self::Copy(extension) => extension,
         }
     }
@@ -275,6 +278,7 @@ impl Recipe {
         output_options.extend(match spec.codec {
             ExportCodec::Mp3 => strings(&["-c:a", "libmp3lame", "-q:a", "2"]),
             ExportCodec::Wav => strings(&["-c:a", "pcm_s16le"]),
+            ExportCodec::Flac => strings(&["-c:a", "flac"]),
             ExportCodec::Copy(_) => strings(&["-c:a", "copy"]),
         });
         let mut recipe = Self::ffmpeg(
@@ -669,6 +673,9 @@ mod tests {
         let (wav, suffix) = line(ExportCodec::Wav);
         assert_eq!(suffix, ".wav");
         assert!(wav.windows(2).any(|w| w == ["-c:a", "pcm_s16le"]));
+        let (flac, suffix) = line(ExportCodec::Flac);
+        assert_eq!(suffix, ".flac");
+        assert!(flac.windows(2).any(|w| w == ["-c:a", "flac"]));
         let (copy, suffix) = line(ExportCodec::Copy("m4a"));
         assert_eq!(suffix, ".m4a");
         assert!(copy.windows(2).any(|w| w == ["-c:a", "copy"]));

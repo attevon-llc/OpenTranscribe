@@ -16,6 +16,7 @@ Configuration is managed via settings:
 - RATE_LIMIT_TRUSTED_PROXIES: Comma-separated list of trusted proxy IPs/CIDRs
 """
 
+import functools
 import hashlib
 import logging
 import math
@@ -45,11 +46,15 @@ from app.core.degradation import record_degradation
 logger = logging.getLogger(__name__)
 
 
+@functools.cache
 def _redis_reachable() -> bool:
-    """Probe Redis once, for the startup log line only.
+    """Probe Redis once, on first call, for the startup log line only.
 
-    The result deliberately does **not** decide the limiter's storage — see
-    ``_create_limiter``.
+    Never called at import: it is network I/O (a ~3 s timeout when Redis is down) and the app
+    calls it from its startup. The first answer is cached. The result deliberately does
+    **not** decide the limiter's storage — see ``_create_limiter``. ``limits`` builds its Redis
+    storage lazily (``redis.from_url`` opens no connection) and slowapi probes the backend
+    itself on first use, so the limiter needs no import-time check.
 
     Returns:
         True if Redis answered a PING.
@@ -67,6 +72,11 @@ def _redis_reachable() -> bool:
             exc_info=True,
         )
         return False
+
+
+def log_redis_reachability() -> bool:
+    """Run (once) the Redis probe that logs whether the limiter starts shared or degraded."""
+    return _redis_reachable()
 
 
 def _get_key_func() -> Callable[[Request], str]:
@@ -232,8 +242,6 @@ def _create_limiter() -> Limiter:
     Returns:
         Configured Limiter instance.
     """
-    _redis_reachable()
-
     try:
         # Building the storage does NOT connect (limits is lazy), so an unreachable
         # Redis lands here happily and degrades at first use. This only catches a

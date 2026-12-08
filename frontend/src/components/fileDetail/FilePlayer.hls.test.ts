@@ -21,6 +21,9 @@ const hls = vi.hoisted(() => ({ attachments: [] as HlsAttachment[] }));
 vi.mock('$lib/player/hlsSource', async () =>
   (await import('$testMocks/playerMocks')).recordingHlsSourceModule(hls.attachments)
 );
+vi.mock('$lib/player/hlsRelease', async () =>
+  (await import('$testMocks/playerMocks')).recordingHlsReleaseModule([])
+);
 
 import FilePlayer from './FilePlayer.svelte';
 import type { MediaFileDetail } from '$lib/types/media';

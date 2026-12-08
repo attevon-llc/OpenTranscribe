@@ -346,7 +346,7 @@ detect_hardware_acceleration() {
 # WHY THIS MATTERS MORE HERE THAN ANYWHERE ELSE IN THE REPO. In the dev stack the
 # same inversion is transient — the next `./opentr.sh start dev` re-probes and gets
 # it right. Here the verdict is PERSISTED: configure_environment() writes
-# DETECTED_DEVICE, USE_NVIDIA_RUNTIME and COMPUTE_TYPE into the user's .env, and
+# DETECTED_DEVICE and USE_NVIDIA_RUNTIME into the user's .env, and
 # nothing ever re-detects. One unlucky probe therefore pins a real GPU host to CPU
 # permanently, with no symptom other than "this is slow" and no way back short of
 # hand-editing .env. Capturing into a variable first means there is no pipe to break.
@@ -413,7 +413,7 @@ docker_runtime_undetermined() {
     #
     # Every other decision this installer makes can be re-run; this one is
     # written to the user's .env by configure_environment() (DETECTED_DEVICE,
-    # USE_NVIDIA_RUNTIME, COMPUTE_TYPE) and is never re-detected. Persisting a
+    # USE_NVIDIA_RUNTIME) and is never re-detected. Persisting a
     # *guess* is the actual harm: it silently converts "docker was busy for a
     # moment" into "this deployment is CPU-only forever", on a host the user
     # bought a GPU for. Refusing costs one re-run; guessing costs a permanently
@@ -1283,7 +1283,6 @@ _create_initial_env() {
     _replace_env_value OPENSEARCH_ADMIN_PASSWORD "$OPENSEARCH_ADMIN_PASSWORD"
     _replace_env_value FLOWER_PASSWORD "$FLOWER_PASSWORD"
     _replace_env_value MINIO_KMS_SECRET_KEY "$MINIO_KMS_KEY"
-    _replace_env_value COMPUTE_TYPE "$COMPUTE_TYPE"
     _replace_env_value MODEL_CACHE_DIR "${MODEL_CACHE_DIR:-./models}"
 
     # Pin the image tag this install was built against. Compose reads
@@ -1311,15 +1310,12 @@ _write_hardware_settings() {
         "cuda")
             _upsert_env USE_GPU true
             _upsert_env GPU_DEVICE_ID "${GPU_DEVICE_ID:-0}"
-            _upsert_env TORCH_DEVICE cuda
             ;;
         "mps")
             _upsert_env USE_GPU false
-            _upsert_env TORCH_DEVICE mps
             ;;
         "cpu")
             _upsert_env USE_GPU false
-            _upsert_env TORCH_DEVICE cpu
             ;;
     esac
 
@@ -1342,7 +1338,7 @@ _write_hardware_settings() {
         _upsert_env "DEPLOYMENT_MODE" "lite"
     fi
 
-    echo "✓ Environment configured for $DETECTED_DEVICE with $COMPUTE_TYPE precision"
+    echo "✓ Environment configured for $DETECTED_DEVICE"
 }
 
 # Global: distinguishes a brand-new install (no prior .env) from a re-run.
@@ -2025,7 +2021,7 @@ print_model_download_summary() {
     echo "corpora. Several GB; every model is ungated, so no account or token is needed."
     echo ""
     echo "Configuration summary:"
-    echo "  • Hardware: $DETECTED_DEVICE ($COMPUTE_TYPE precision)"
+    echo "  • Hardware: $DETECTED_DEVICE"
     echo ""
     echo "Models published under their own licence (for example the NVIDIA streaming model for"
     echo "live transcription) are optional. After the base download you are asked whether to"
@@ -2302,9 +2298,9 @@ print_configuration_summary() {
     echo -e "${BLUE}📋 Configuration Summary${NC}"
     echo "┌─ Hardware:"
     echo "│  • Platform: $DETECTED_PLATFORM ($ARCH)"
-    local device_line="$DETECTED_DEVICE ($COMPUTE_TYPE precision)"
+    local device_line="$DETECTED_DEVICE"
     if cpu_forced; then
-        device_line="cpu ($COMPUTE_TYPE precision), forced by --cpu / OPENTRANSCRIBE_FORCE_CPU"
+        device_line="cpu, forced by --cpu / OPENTRANSCRIBE_FORCE_CPU"
     fi
     echo "│  • Device: $device_line"
     if [[ "$DETECTED_DEVICE" == "cuda" ]]; then

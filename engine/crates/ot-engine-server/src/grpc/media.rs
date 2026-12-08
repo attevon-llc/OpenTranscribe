@@ -415,6 +415,7 @@ impl pb::media_service_server::MediaService for MediaGrpc {
                 let format = match r.audio_format() {
                     pb::AudioExportFormat::Mp3 => media::ExportFormat::Mp3,
                     pb::AudioExportFormat::Wav => media::ExportFormat::Wav,
+                    pb::AudioExportFormat::Flac => media::ExportFormat::Flac,
                     _ => media::ExportFormat::Original,
                 };
                 let asked = media::ExportRequest {

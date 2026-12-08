@@ -14,6 +14,9 @@ except where noted. Types that are not listed pass through unchanged.
 
 from __future__ import annotations
 
+import mimetypes
+from pathlib import Path
+
 _CANONICAL_BY_ALIAS: dict[str, str] = {
     "audio/vnd.wave": "audio/wav",
     "audio/wave": "audio/wav",
@@ -67,3 +70,29 @@ def file_extension(name: str | None) -> str:
         return ""
     base = name.replace("\\", "/").rsplit("/", 1)[-1]
     return ("." + base.rsplit(".", 1)[-1].lower()) if "." in base else ""
+
+
+# Consulted only AFTER ``mimetypes`` misses: a slim image has no ``/etc/mime.types``, and
+# Python's own table does not name ``.m4a``, so the same file is audio on a developer's host and
+# unknown in the container. A miss here yields ``None`` (not media) to the caller.
+_FALLBACK_BY_EXT = {
+    ".m4a": "audio/mp4",
+    ".flac": "audio/flac",
+    ".opus": "audio/opus",
+    ".oga": "audio/ogg",
+    ".mkv": "video/x-matroska",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".m4v": "video/mp4",
+    ".ts": "video/mp2t",
+    ".wav": "audio/wav",
+}
+
+
+def guess_media_mime(filename: str) -> str | None:
+    """Best-effort audio/video MIME from a filename, the same in every image; None if not media."""
+    guessed, _ = mimetypes.guess_type(filename)
+    if guessed and guessed.startswith(("audio/", "video/")):
+        # Python 3.14 names *.wav audio/vnd.wave, which browsers won't play (#1044).
+        return normalize_media_content_type(guessed)
+    return _FALLBACK_BY_EXT.get(Path(filename).suffix.lower())

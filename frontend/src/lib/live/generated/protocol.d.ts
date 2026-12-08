@@ -232,7 +232,14 @@ export type ServerFrame = {
       /**
        * What degraded.
        */
-      what: "partials_skipped" | "asr_skipped" | "no_engine_for_language";
+      what: "partials_skipped" | "asr_skipped" | "no_engine_for_language" | "archive_delayed" | "archive_lost";
+    }
+  | {
+      type: "recovered";
+      /**
+       * What recovered.
+       */
+      what: "partials_skipped" | "asr_skipped" | "no_engine_for_language" | "archive_delayed" | "archive_lost";
     }
   | {
       /**
@@ -325,6 +332,13 @@ export interface LiveWire {
          * BCP-47 language or `auto`.
          */
         language: string;
+        /**
+         * Encoder frames (80 ms each) of lookahead the NVIDIA streaming engine runs the session
+         * at: 0, 1, 6 or 13, chunks of 80, 160, 560 or 1120 ms (more is more accurate and later).
+         * Absent for the engine's configured value (`live.streaming.lookahead`); any other value
+         * closes the socket 4400. The re-decode engines ignore it.
+         */
+        lookahead?: number | null;
         /**
          * Look-ahead the client accepts for partials, ms.
          */

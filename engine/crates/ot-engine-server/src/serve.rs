@@ -62,6 +62,9 @@ pub enum ServeError {
     /// A registration advertised a feature contract v1 does not define.
     #[error(transparent)]
     Feature(#[from] UnknownFeature),
+    /// The model descriptors compiled into the binary do not parse.
+    #[error(transparent)]
+    Catalog(#[from] ot_engine_asr::DescriptorError),
 }
 
 /// How the process should exit.
@@ -134,6 +137,7 @@ pub async fn bind(
     };
     register(&ctx, &mut components).map_err(ServeError::Register)?;
     crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;
+    crate::live_capacity::announce(&settings.config, &mut components.health);
     let live = mount_live(&settings, &metrics, &secret, &admission, &mut components);
     let Components {
         job_pipeline,
@@ -185,6 +189,7 @@ pub async fn bind(
         not_ready,
         oip: crate::oip::Repository::new(oip),
         roles,
+        catalog: crate::catalog::CatalogPolicy::new(settings.config.catalog.profile)?,
         live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
     });
     let mut http_router = secured_http_routes(
@@ -244,7 +249,12 @@ fn served_features(
     runs_jobs: bool,
     live: Option<&crate::live::LiveMount>,
 ) -> Vec<&'static str> {
-    let mut served = vec!["admin.capacity", "jobs.forget"];
+    let mut served = vec![
+        "admin.capacity",
+        "jobs.catalog_profile",
+        "jobs.forget",
+        "jobs.holdings",
+    ];
     if runs_jobs {
         served.push("result.chunked");
     }
@@ -307,10 +317,16 @@ async fn secured_http_routes(
     registered: axum::Router,
     [transcription_models, embedding_models]: [Vec<String>; 2],
 ) -> Result<axum::Router, RouteError> {
-    let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
+    // A hosted engine must not advertise a model it will refuse.
+    let offered: Vec<String> = transcription_models
+        .iter()
+        .filter(|m| shared.catalog.offers(m))
+        .cloned()
+        .collect();
+    let openai_models = [offered.as_slice(), embedding_models.as_slice()].concat();
     let facade = Facade {
         shared: Arc::clone(shared),
-        upload_dir: settings.config.openai.upload_dir.clone().into(),
+        upload_dir: settings.config.openai_upload_dir().into(),
         max_upload_bytes: settings.config.openai.max_upload_bytes,
         models: transcription_models,
     };

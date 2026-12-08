@@ -11,13 +11,20 @@ restart_backend_services() {
         "celery-worker-gpu-scaled"
 }
 
+# Services `--only` accepts: the default list plus ot-engine, which a plain restart-backend leaves
+# alone (the engine owns live sessions and the GPU weights) but a crash test must be able to
+# restart the sanctioned way, a container stop and start through compose, never a signal.
+restart_only_services() {
+    echo "$(restart_backend_services) ot-engine"
+}
+
 # restart_parse_only <args...>: sets RESTART_ONLY (space-separated, empty = all) and
 # RESTART_REST (array, the args with --only removed). Returns 2 on a bad or unknown name.
 restart_parse_only() {
     RESTART_ONLY=""
     RESTART_REST=()
     local _arg _valid _name _known
-    _valid="$(restart_backend_services)"
+    _valid="$(restart_only_services)"
     while [ $# -gt 0 ]; do
         _arg="$1"
         shift

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -121,13 +122,11 @@ def test_bench_step_is_a_sequential_upload_pass_keeping_uploads_and_asks_for_whi
 def test_scores_cover_asr_and_der_against_segment_and_word_references():
     (group,) = plan.groups_of("paper_timing_t3", ["IS1009a"])
     paths = plan.LegPaths(Path("/raw"), Path("/docs"))
-    got = plan.score_steps(
-        SYSTEMS["C"], group, Path("/h"), Path("/refs"), paths, _MAIN, Path("/e.json")
-    )
+    got = plan.score_steps(SYSTEMS["C"], group, Path("/h"), Path("/refs"), paths, Path("/e.json"))
     assert len(got) == 3
     assert "--whisper-spelling" in got[0].argv
     assert got[0].argv[got[0].argv.index("--tcpwer-collar") + 1] == "5"
-    default = plan.score_steps(SYSTEMS["C"], group, Path("/h"), Path("/refs"), paths, _MAIN, None)
+    default = plan.score_steps(SYSTEMS["C"], group, Path("/h"), Path("/refs"), paths, None)
     assert "--whisper-spelling" not in default[0].argv and "whisper" in default[0].argv
     assert (
         "--ref-turns" not in got[1].argv
@@ -140,11 +139,13 @@ def test_scores_cover_asr_and_der_against_segment_and_word_references():
     )
 
 
-def test_karpathy_audio_and_references_live_under_the_main_checkout():
-    spec = dataset_spec("karpathy", _MAIN)
-    assert spec.audio_root == spec.rttm_root and str(spec.audio_root).startswith("/main/benchmark/")
-    with pytest.raises(ValueError):
-        dataset_spec("earnings21", _MAIN)
+def test_only_licence_cleared_datasets_resolve_to_audio_and_references():
+    for dataset in ("ami", "icsi"):
+        spec = dataset_spec(dataset)
+        assert spec.audio_root == spec.rttm_root
+    for uncleared in ("karpathy", "earnings21"):
+        with pytest.raises(ValueError):
+            dataset_spec(uncleared)
 
 
 def test_the_accuracy_leg_dry_run_lists_stack_references_benchmark_export_scores_and_stop():
@@ -176,7 +177,7 @@ def test_a_v070_leg_probes_the_worker_environment_before_any_upload_but_the_engi
 
 def test_no_leg_touches_gpu_zero_and_every_step_has_a_timeout():
     for leg in ACCURACY_LEGS:
-        for line in _dry(leg, only=("IS1009a", "ES2004a", "Bro011", "karpathy_full")):
+        for line in _dry(leg, only=("IS1009a", "ES2004a", "Bro011")):
             assert "CUDA_VISIBLE_DEVICES=0" not in line and "--gpu-device 0" not in line
     spec = SYSTEMS["C"]
     steps_ = [*plan.stack_up_steps(spec, Path("/w")), *plan.stack_down_steps(spec, Path("/w"))]
@@ -306,11 +307,25 @@ def test_concurrency_session_dispatches_chunks_of_c_files_without_the_sequential
     assert text.count("[python] write-run-") == 3 and "C-C-W11-timed" in text
 
 
-def test_the_t8_set_spans_three_audio_roots_so_the_pass_reads_through_symlinks():
+def test_the_t8_set_holds_ami_and_icsi_on_one_root_so_it_is_read_in_place():
     text = _session_lines("W7", "C")
-    assert "[python] audio-links-audio (8 symlinks)" in text
-    assert text.index("audio-links") < text.index("opentr.sh start")
-    assert "--audio-dir" in text and "/audio " in text
+    assert "audio-links" not in text
+    assert "--audio-dir" in text and "/mnt/nas/datasets/speech" in text
+
+
+def test_a_set_spanning_two_audio_roots_is_read_through_symlinks(monkeypatch, tmp_path):
+    roots = {"ami": Path("/a"), "icsi": Path("/b")}
+    monkeypatch.setattr(
+        plan, "dataset_spec", lambda d: SimpleNamespace(audio_root=roots[d], rttm_root=roots[d])
+    )
+    groups = [
+        plan.Group("t", "ami", ({"recording_id": "x", "filename": "x.wav"},)),
+        plan.Group("t", "icsi", ({"recording_id": "y", "filename": "sub/y.wav"},)),
+    ]
+    audio, step = plan.audio_root(groups, tmp_path / "audio")
+    assert audio == tmp_path / "audio" and "(2 symlinks)" in step.name
+    step.call({})
+    assert (tmp_path / "audio" / "sub" / "y.wav").readlink() == Path("/b/sub/y.wav")
 
 
 def test_a_set_on_one_audio_root_is_read_in_place():

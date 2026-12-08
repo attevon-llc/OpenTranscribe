@@ -48,10 +48,31 @@ use support::{Rng, goldens};
 /// Threads of a search block (`wsearch_logsoftmax_topk`'s `TOPK_THREADS`).
 const THREADS: usize = 256;
 
+/// Lanes of a warp.
+const LANES: usize = 32;
+
+/// `k` rounds of the best head over `lists`, each list advancing when its head is taken: the
+/// merge the topk kernel runs per warp (over its lanes' lists) and then over the warps' lists.
+fn merge_heads(lists: &[Vec<Ranked>], k: usize) -> Vec<Ranked> {
+    let mut heads = vec![0usize; lists.len()];
+    (0..k)
+        .map(|_| {
+            let (t, best) = lists
+                .iter()
+                .enumerate()
+                .map(|(t, list)| (t, list.get(heads[t]).copied().unwrap_or(Ranked::EMPTY)))
+                .reduce(|a, b| if rank::before(b.1, a.1) { b } else { a })
+                .unwrap();
+            heads[t] += 1;
+            best
+        })
+        .collect()
+}
+
 /// The top `k` of `keys` as the topk kernel finds them: a sorted list per thread over a strided
-/// slice, then `k` rounds of the best list head.
+/// slice, then each warp's best `k` of its lanes' lists, then the best `k` of the warps' lists.
 fn block_top(keys: &[f32], k: usize) -> Vec<Ranked> {
-    let lists: Vec<([Ranked; MAX_K], usize)> = (0..THREADS)
+    let lists: Vec<Vec<Ranked>> = (0..THREADS)
         .map(|t| {
             let mut list = [Ranked::EMPTY; MAX_K];
             let mut len = 0;
@@ -59,31 +80,14 @@ fn block_top(keys: &[f32], k: usize) -> Vec<Ranked> {
                 let id = u32::try_from(i).unwrap();
                 len = rank::insert(&mut list, len, k, Ranked { key: *key, id });
             }
-            (list, len)
+            list[..len].to_vec()
         })
         .collect();
-    let mut heads = vec![0usize; THREADS];
-    (0..k)
-        .map(|_| {
-            let (t, best) = lists
-                .iter()
-                .enumerate()
-                .map(|(t, (list, len))| {
-                    (
-                        t,
-                        if heads[t] < *len {
-                            list[heads[t]]
-                        } else {
-                            Ranked::EMPTY
-                        },
-                    )
-                })
-                .reduce(|a, b| if rank::before(b.1, a.1) { b } else { a })
-                .unwrap();
-            heads[t] += 1;
-            best
-        })
-        .collect()
+    let warps: Vec<Vec<Ranked>> = lists
+        .chunks(LANES)
+        .map(|lanes| merge_heads(lanes, k))
+        .collect();
+    merge_heads(&warps, k)
 }
 
 /// The arg-max the choosing kernels find: each thread's best, then the block's.

@@ -13,6 +13,8 @@ use ot_engine_core::{EngineError, RejectReason};
 use ot_engine_text::TextError;
 use serde_json::{Value, json};
 
+use crate::catalog::NotOffered;
+
 /// A failed request in OpenAI's error shape.
 #[derive(Debug)]
 pub struct Failure {
@@ -68,6 +70,17 @@ impl Failure {
             ..Self::bad(format!(
                 "model {requested:?} is not served by this engine; it serves {served:?}"
             ))
+        }
+    }
+
+    /// A model the catalog profile does not offer (403 `model_not_offered`).
+    #[must_use]
+    pub fn model_not_offered(refused: &NotOffered) -> Self {
+        Self {
+            status: StatusCode::FORBIDDEN,
+            code: "model_not_offered",
+            param: Some("model".into()),
+            ..Self::bad(refused.to_string())
         }
     }
 

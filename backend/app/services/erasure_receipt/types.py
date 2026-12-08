@@ -116,14 +116,15 @@ def object_prefixes(scope: ErasureScope, captured: Captured) -> list[str]:
 
 
 def live_archive_prefixes(captured: Captured) -> list[str]:
-    """``live/<file uuid>/`` of each erased file: where the live engine writes its archive.
+    """``live-parts/<file uuid>/`` and ``live/<file uuid>/`` of each erased file.
 
-    It is outside ``user_<uid>/file_<fid>/`` (the engine has no user or file id), so neither the
+    The first is where the live engine writes its segments, the second the assembled recording
+    (and a legacy engine's multipart upload). Both are outside ``user_<uid>/file_<fid>/`` (the engine has no user or file id), so neither the
     per-file directories nor the account prefix reach it. A held file is not in ``file_uuids``.
     """
-    from app.services.live.archive_keys import archive_prefix
+    from app.services.live.archive_keys import archive_prefixes
 
-    return [archive_prefix(u) for u in captured.file_uuids]
+    return [prefix for u in captured.file_uuids for prefix in archive_prefixes(u)]
 
 
 def avatar_prefixes(scope: ErasureScope, captured: Captured) -> list[str]:

@@ -32,6 +32,7 @@ path = "src/bin/ot-live-fake-engine.rs"
 # The fake batch engine's HTTP listener (`/readyz`, `/metrics`), as the engine serves them.
 axum = { workspace = true, features = ["tokio", "http1"] }
 base64.workspace = true
+chrono.workspace = true
 clap.workspace = true
 ed25519-dalek.workspace = true
 futures-util.workspace = true

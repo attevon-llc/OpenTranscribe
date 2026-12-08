@@ -18,6 +18,7 @@ export type LiveTokenResponse = Schemas['LiveTokenResponse'];
 export type LiveSessionCreated = Schemas['LiveSessionCreated'];
 export type LiveSessionStatus = Schemas['LiveSessionStatus'];
 export type LiveEngineInfo = Schemas['LiveEngineInfo'];
+export type LiveRecordingState = Schemas['LiveRecordingState'];
 export type LiveEngineName = LiveEngineInfo['engine'];
 export type LiveEngineChoice = LiveSessionCreate['engine'];
 export type VoiceprintConsent = LiveSessionCreate['voiceprint_consent'];

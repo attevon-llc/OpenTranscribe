@@ -61,6 +61,16 @@ describe('engineRows', () => {
     ]);
   });
 
+  it('lets only Whisper take "Detect automatically": the engine refuses any other by name', () => {
+    const rows = engineRows(catalog, 'auto');
+    expect(rows.map((r) => [r.choice, r.disabled])).toEqual([
+      ['auto', null],
+      ['nvidia_streaming', 'language'],
+      ['parakeet', 'language'],
+      ['whisper', null],
+    ]);
+  });
+
   it('keeps auto enabled while any engine can serve the language', () => {
     expect(row(engineRows(catalog, 'ja'), 'auto')?.disabled).toBeNull();
   });

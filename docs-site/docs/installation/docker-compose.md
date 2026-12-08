@@ -129,8 +129,6 @@ MINIO_ROOT_PASSWORD=strong-minio-password
 # GPU Settings (auto-detected by installer)
 USE_GPU=true                  # not in .env.example (default: auto); false for CPU-only
 WHISPER_MODEL=large-v3-turbo  # large-v3-turbo, large-v3, medium, base
-COMPUTE_TYPE=auto             # auto (default), float16, float32 or int8
-BATCH_SIZE=auto               # auto (default) or an integer
 
 # Model Cache (where AI models are stored)
 MODEL_CACHE_DIR=./models
@@ -302,7 +300,7 @@ OpenTranscribe runs as a set of Docker services. The names below are the compose
 
 All workers run the backend image and differ by the queues they consume.
 
-- **celery-worker** - GPU queue: transcription and local speaker detection
+- **celery-worker** - the `gpu` queue: dispatches transcription and speaker-detection jobs to the engine and waits for them
 - **celery-cpu-worker** - CPU and utility queues
 - **celery-nlp-worker** - NLP (summaries, topics) queue
 - **celery-embedding-worker** - search indexing and embeddings
@@ -310,7 +308,9 @@ All workers run the backend image and differ by the queues they consume.
 - **celery-cloud-asr-worker** - cloud ASR provider calls
 - **celery-redaction** - content redaction
 - **celery-beat** - scheduled tasks
-- **ot-engine** - the Rust engine, the only processing path (diarization, embeddings); defined in `docker-compose.yml`, GPU reservation from `docker-compose.engine-gpu.yml`. Its internal secret file (`./secrets/ot_engine_internal_secret`) is created by `opentranscribe.sh` before `up`
+- **internal-rpc** - the engine's calls back into the API (live heartbeats, voiceprint and checkpoint calls)
+- **minio-init** - a one-shot that creates the engine's scoped upload user for live recordings
+- **ot-engine** - the Rust engine, the only processing path (transcription, speaker detection, voiceprints, embeddings, personal-data detection, live sessions and playback); defined in `docker-compose.yml`, GPU reservation from `docker-compose.engine-gpu.yml`. Its internal secret file (`./secrets/ot_engine_internal_secret`) is created by `opentranscribe.sh` before `up`
 
 The multi-GPU profile adds `celery-worker-gpu-scaled` (`--gpu-scale`).
 

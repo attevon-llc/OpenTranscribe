@@ -5,7 +5,6 @@ from typing import Any
 
 from fastapi import HTTPException
 from fastapi import status
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import DomainError
@@ -14,7 +13,6 @@ from app.models.media import MediaFile
 from app.services.dispatch_priority import download_priority
 from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.file_route_queries import find_imported_duplicate
-from app.services.formatting_service import FormattingService
 from app.services.media_download_service import MediaDownloadService
 from app.services.protected_media_types import MediaRequest
 from app.tasks.youtube_processing import process_youtube_url_task
@@ -270,52 +268,3 @@ def _dispatch_url_video_task(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to start video processing. Please try again.",
         ) from e
-
-
-def _notify_url_file_created(media_file: MediaFile, user_id: int) -> None:
-    """Send WebSocket notification for newly created file.
-
-    Routed through Redis pub/sub rather than the in-process ConnectionManager
-    (issue #284 A1.14). ``send_notification`` only reaches sockets held by THIS
-    process, so behind a load balancer a user connected to a different replica never
-    saw the new file appear — the gallery just looked stuck until a manual refresh.
-    ``send_ws_event`` publishes on the ``websocket_notifications`` channel, which every
-    replica's subscriber consumes, so the owning process delivers it wherever it is.
-
-    Synchronous on purpose: ``send_ws_event`` is a blocking Redis PUBLISH, so declaring
-    this ``async`` only made the blocking call happen *on the event loop* (issue #284
-    A2.4). It is now called from a sync request handler, i.e. Starlette's threadpool.
-
-    Args:
-        media_file: The created MediaFile.
-        user_id: User ID to notify.
-    """
-    try:
-        from app.utils.websocket_notify import send_ws_event_for_file
-
-        send_ws_event_for_file(
-            user_id=user_id,
-            notification_type="file_created",
-            file_uuid=media_file.uuid,
-            data={
-                "file_id": str(media_file.uuid),
-                "file": {
-                    "uuid": str(media_file.uuid),
-                    "filename": media_file.filename,
-                    "status": media_file.status.value,
-                    "display_status": FormattingService.format_status(
-                        FileStatus(media_file.status)
-                    ),
-                    "content_type": media_file.content_type,
-                    "file_size": media_file.file_size,
-                    "title": media_file.title,
-                    "author": media_file.author,
-                    "duration": media_file.duration,
-                    "upload_time": media_file.upload_time.isoformat()
-                    if media_file.upload_time
-                    else None,
-                },
-            },
-        )
-    except (SQLAlchemyError, ValueError) as e:
-        logger.warning(f"Failed to send file_created notification: {e}", exc_info=True)

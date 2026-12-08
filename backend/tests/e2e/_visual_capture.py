@@ -88,3 +88,22 @@ def stabilize(page: Any, *, network_idle: bool = True) -> None:
     # Kept deliberately: a paint/layout settle before a screenshot. The comparison is a
     # pixel diff, not a locator, so there is nothing to auto-wait on (issue #431).
     page.wait_for_timeout(600)
+
+
+def pin_server_build(page: Any) -> None:
+    """Answer ``GET /api/version`` with an unidentified build, before the page loads.
+
+    The About dialog's notice that the browser and server builds differ, and its source-offer
+    link (an exact commit versus the repository root plus a caveat), follow the SERVER build.
+    The header build line is masked, these are not, so a baseline captured on one stack failed
+    on the next. An unidentified build puts both in one fixed state (no notice, repository link
+    with its caveat) whatever the capture stack runs.
+    """
+    page.route(
+        "**/api/version",
+        lambda route: (
+            route.fulfill(json={"version": "", "git_sha": ""})
+            if route.request.method == "GET"
+            else route.continue_()
+        ),
+    )

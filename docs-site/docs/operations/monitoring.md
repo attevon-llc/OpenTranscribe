@@ -49,7 +49,6 @@ Key metric names (stable; dashboards are built against these):
 | `user_signups_total` | Counter | `method` (`local`/`ldap`/`oidc`/`pki`/`proxy`/`saml`/`external`) |
 | `files_uploaded_total` | Counter | `source` (`upload`/`url`) |
 | `service_token_requests_total` | Counter | `outcome` (`ok`, `invalid`, `expired`, `revoked`, `owner_inactive`, `rate_limited`, `scope_refused`, `route_refused`, `concurrency_limited`). One per request that presents a service token; no token label. |
-| `diarization_runs_total` | Counter | `backend` (`native`/`pyannote`), `reason` (`served`, `pinned`, or the cause of a fallback: `unreachable`, `timeout`, `backpressure`, `sidecar_not_ready`, `error`). Incremented in the GPU worker, so it is served on `WORKER_METRICS_PORT` when that is enabled. Alert on `backend="pyannote"` with any reason other than `pinned`. To make an unplanned fallback fail the task instead, turn on *Require Diarization Sidecar* in Settings → Speaker Identification (or set `ENGINE_DIARIZER_REQUIRE_SIDECAR=true`; the database setting wins). |
 
 :::note[Route labels use the route **template** (e.g. `/api/files/{file_id}`), never the raw path or query string — this bounds cardinality and keeps tokens/PII out of metrics. `user_id`/`org_id` are written to the JSON **access log** only, never as Prometheus labels.]
 :::
@@ -586,7 +585,7 @@ to the heap. Young-gen pressure is not exhaustion.
 | Metric | How to Check | Warning Threshold | Action |
 |--------|-------------|-------------------|--------|
 | Disk space | `df -h` | Under 10% free | Clean old transcriptions, expand storage |
-| GPU VRAM | `nvidia-smi` | >90% sustained | Reduce `BATCH_SIZE`, lower concurrency |
+| GPU VRAM | `nvidia-smi` | >90% sustained | Lower concurrency (`GPU_SCALE_WORKERS`) or free the card; see [Engine](./engine-preview.md) |
 | GPU temperature | `nvidia-smi` | >85 C | Improve cooling, reduce workload |
 | `gpu` queue depth + reserved | Flower dashboard, or `celery_queue_depth{queue="gpu"} + celery_queue_reserved{queue="gpu"}` | >20 pending+reserved | Add GPU workers or upgrade GPU |
 | PostgreSQL connections | `pg_stat_activity` | >80% of max_connections | Increase `PG_MAX_CONNECTIONS` |
@@ -664,7 +663,7 @@ conditions have no shipped rule; alert on them with your own rules or exporters:
 
 | Condition | Severity | Detection | Recommended Action |
 |-----------|----------|-----------|-------------------|
-| GPU OOM | High | `torch.cuda.OutOfMemoryError` in GPU worker logs | Reduce `BATCH_SIZE`, check for concurrent diarization |
+| GPU memory refusals | High | `RESOURCE_EXHAUSTED` with `device_bytes` in the engine log | Free the card or lower concurrency; the engine refuses a job that cannot fit instead of failing midway |
 | OpenSearch red status | Critical | `_cluster/health` API | Check disk space, review shard allocation |
 | PostgreSQL connections >80% of `PG_MAX_CONNECTIONS` | Medium | `pg_stat_activity` (postgres exporter) | See [Scaling and sizing](./scaling-and-sizing.md#3-size-the-database-connection-budget); check connection leaks |
 | Redis memory >80% | Medium | `redis-cli info memory` (redis exporter) | Increase maxmemory, review eviction policy |

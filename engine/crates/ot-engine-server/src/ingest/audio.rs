@@ -104,7 +104,7 @@ impl AudioIngest {
         })?;
         let ingest_cfg = IngestConfig {
             scratch_root: cfg.scratch.root.clone().into(),
-            upload_root: Some(cfg.openai.upload_dir.clone().into()),
+            upload_root: Some(cfg.openai_upload_dir().into()),
             ssrf: Arc::new(crate::decode_settings::ssrf_policy(&cfg.decode)),
             http: HTTP,
             object_store: None,

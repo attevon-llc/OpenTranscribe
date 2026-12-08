@@ -13,6 +13,9 @@ workspace = true
 
 [dependencies]
 ot-diart.workspace = true
+# Consolidation re-clusters a session's recent speech with the cross-file speaker clustering
+# (complete linkage, raw-cosine cut); pure CPU, no engine crate.
+ot-cluster.workspace = true
 ot-engine-assemble.workspace = true
 ot-engine-asr.workspace = true
 ot-engine-audio.workspace = true

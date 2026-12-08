@@ -22,6 +22,11 @@ vi.mock('$lib/player/hlsSource', async () =>
   (await import('$testMocks/playerMocks')).recordingHlsSourceModule(hls.attachments)
 );
 
+const released = vi.hoisted(() => ({ urls: [] as string[] }));
+vi.mock('$lib/player/hlsRelease', async () =>
+  (await import('$testMocks/playerMocks')).recordingHlsReleaseModule(released.urls)
+);
+
 import VideoPlayer from './VideoPlayer.svelte';
 
 const last = () => hls.attachments[hls.attachments.length - 1]!;
@@ -44,6 +49,7 @@ async function mount(props: Record<string, unknown>, events: Record<string, () =
 
 beforeEach(() => {
   hls.attachments.length = 0;
+  released.urls.length = 0;
 });
 
 describe('HLS delivery', () => {
@@ -64,6 +70,17 @@ describe('HLS delivery', () => {
       file: { uuid: 'f1', content_type: 'video/x-msvideo' },
     });
     expect(container.querySelector('audio#player')).not.toBeNull();
+    expect(last().media).toBe(container.querySelector('audio#player'));
+  });
+
+  it('plays a converted audio original in an <audio> element, whatever type the playlist reports', async () => {
+    const { container } = await mount({
+      playbackMode: 'converted',
+      streamContentType: 'application/vnd.apple.mpegurl',
+      file: { uuid: 'f1', content_type: 'audio/x-aiff' },
+    });
+    expect(container.querySelector('audio#player')).not.toBeNull();
+    expect(container.querySelector('video')).toBeNull();
     expect(last().media).toBe(container.querySelector('audio#player'));
   });
 
@@ -103,11 +120,13 @@ describe('HLS delivery', () => {
     expect(reopen).toHaveBeenCalledTimes(1);
   });
 
-  it('releases hls.js when the player goes away', async () => {
+  it('releases hls.js and the engine session when the player goes away', async () => {
     const { unmount } = await mount({});
     const attached = last();
+    expect(released.urls).toEqual([]);
     unmount();
     expect(attached.destroy).toHaveBeenCalledTimes(1);
+    expect(released.urls).toEqual(['/api/files/f1/hls/tok/main.m3u8']);
   });
 });
 

@@ -12,6 +12,7 @@ import uuid as uuid_pkg
 import pytest
 from sqlalchemy import text
 
+from app.services.live import assembly_queries as aq
 from app.services.live import checkpoint_queries as cq
 from app.services.live import session_queries as q
 from app.services.live import sweeper_queries as sq
@@ -20,6 +21,27 @@ from tests.query_plan import plan_of
 pytestmark = pytest.mark.unit
 
 ROWS = 3000
+
+
+@pytest.fixture
+def stack_live_session(db_session, normal_user):
+    """A live session that was already on the database before the test (a stack that ran one)."""
+    file_id = db_session.execute(
+        text(
+            "INSERT INTO media_file (uuid, user_id, filename, storage_path, file_size, content_type, live) "
+            "VALUES (gen_random_uuid(), :uid, 'already-live', 'stack/live', 1, 'audio/wav', true) "
+            "RETURNING id"
+        ),
+        {"uid": normal_user.id},
+    ).scalar_one()
+    db_session.execute(
+        text(
+            "INSERT INTO live_session (uuid, media_file_id, user_id, engine_id, state, language, "
+            "engine_requested, engine_resolved) "
+            "VALUES (gen_random_uuid(), :fid, :uid, 'e', 'ended', 'en', 'auto', 'parakeet')"
+        ),
+        {"fid": file_id, "uid": normal_user.id},
+    )
 
 
 @pytest.fixture
@@ -39,13 +61,28 @@ def seeded(db_session, normal_user):
             "SELECT gen_random_uuid(), m.id, :uid, 'e', "
             "(ARRAY['ended','ended','ended','open','minted'])[1 + m.id % 5], 'en', 'auto', "
             "'parakeet', now() - (m.id % 500) * interval '1 second' "
-            "FROM media_file m WHERE m.live"
+            "FROM media_file m WHERE m.live AND m.storage_path LIKE 'plan/%'"
         ),
         {"uid": normal_user.id},
     )
     db_session.execute(text("ANALYZE live_session"))
     db_session.execute(text("ANALYZE media_file"))
     return normal_user
+
+
+def test_seeding_leaves_a_live_session_the_database_already_holds_alone(
+    db_session, stack_live_session, seeded
+):
+    """The seed adds a session for its own live files only; a stack that ran a live session
+    already has a ``live_session`` for its file, and a second one violates the unique key."""
+    own = db_session.execute(
+        text(
+            "SELECT count(*) FROM live_session s JOIN media_file m ON m.id = s.media_file_id "
+            "WHERE m.storage_path LIKE 'plan/%'"
+        )
+    ).scalar_one()
+
+    assert own == ROWS // 10
 
 
 def test_the_per_user_cap_uses_the_user_state_index(db_session, seeded):
@@ -149,3 +186,42 @@ def test_the_sweepers_page_is_read_from_the_state_heartbeat_index_without_a_sort
 
     assert "ix_live_session_state_heartbeat" in plan, plan
     assert "Seq Scan" not in plan and "Sort" not in plan, plan
+
+
+def test_the_assembly_target_is_read_through_the_unique_session_uuid_index(db_session, seeded):
+    some = db_session.execute(text("SELECT uuid FROM live_session LIMIT 1")).scalar_one()
+
+    plan = plan_of(db_session, lambda: aq.assembly_target(db_session, some))
+
+    assert "live_session_uuid_key" in plan, plan
+    assert "Seq Scan on live_session" not in plan, plan
+
+
+def test_the_kept_parts_check_reads_the_media_file_uuid_index_and_the_session_unique_index(
+    db_session, seeded
+):
+    asked = [r[0] for r in db_session.execute(text("SELECT uuid FROM media_file LIMIT 50")).all()]
+
+    plan = plan_of(db_session, lambda: sq.kept_parts_file_uuids(db_session, asked))
+
+    assert "Seq Scan on media_file" not in plan, plan
+    assert "Seq Scan on live_session" not in plan, plan
+
+
+def test_the_pending_assembly_lookup_reads_the_unique_uuid_and_session_indexes(db_session, seeded):
+    asked = [r[0] for r in db_session.execute(text("SELECT uuid FROM media_file LIMIT 50")).all()]
+
+    plan = plan_of(db_session, lambda: aq.pending_assemblies(db_session, asked))
+
+    assert "Seq Scan on media_file" not in plan, plan
+    assert "Seq Scan on live_session" not in plan, plan
+
+
+def test_a_files_own_session_is_read_through_the_unique_media_file_index(db_session, seeded):
+    file_id = db_session.execute(
+        text("SELECT media_file_id FROM live_session LIMIT 1")
+    ).scalar_one()
+
+    plan = plan_of(db_session, lambda: q.get_owned_session_of_file(db_session, seeded.id, file_id))
+
+    assert "Seq Scan on live_session" not in plan, plan

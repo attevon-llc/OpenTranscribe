@@ -104,6 +104,15 @@
               "description": "BCP-47 language or `auto`.",
               "type": "string"
             },
+            "lookahead": {
+              "description": "Encoder frames (80 ms each) of lookahead the NVIDIA streaming engine runs the session\nat: 0, 1, 6 or 13, chunks of 80, 160, 560 or 1120 ms (more is more accurate and later).\nAbsent for the engine's configured value (`live.streaming.lookahead`); any other value\ncloses the socket 4400. The re-decode engines ignore it.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
             "lookahead_ms": {
               "description": "Look-ahead the client accepts for partials, ms.",
               "type": "integer",
@@ -241,6 +250,16 @@
           "description": "No ASR engine serves the language; diarization only.",
           "type": "string",
           "const": "no_engine_for_language"
+        },
+        {
+          "description": "The session's audio is waiting to be saved on the server (the store is slow); nothing is\nlost yet. `recovered` follows once the queue has drained; it may then be sent again.",
+          "type": "string",
+          "const": "archive_delayed"
+        },
+        {
+          "description": "Part of the session's audio could not be saved on the server; `from`/`to` is the first\nsuch span. Sent once. The browser's backup is the copy for that span.",
+          "type": "string",
+          "const": "archive_lost"
         }
       ]
     },
@@ -846,6 +865,24 @@
             },
             "what": {
               "description": "What degraded.",
+              "$ref": "#/$defs/DegradedWhat"
+            }
+          },
+          "required": [
+            "type",
+            "what"
+          ]
+        },
+        {
+          "description": "A degradation reported by `degraded` is over (today only `archive_delayed`: the\narchive caught up). A `degraded` that never recovers gets no `recovered`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "recovered"
+            },
+            "what": {
+              "description": "What recovered.",
               "$ref": "#/$defs/DegradedWhat"
             }
           },

@@ -81,7 +81,11 @@ weights_mb = 33
 # the context, over the old 2593 lease. The 2026-12-07 full-engine warning's 4,474,601,472 B "taken" against
 # 2,718,957,568 B was the card-wide fall including the Whisper and text-encoder leases loaded
 # after speakrs; the lease watch now subtracts those (ot-engine-diar lease_watch).
-workspace_mb = 3016
+# Raised to 3340, 2026-12-08, from the lease watch itself: the full engine on this card, running
+# its role probe (transcribe_diarize, then gender) in the wave-9 gate run, logged 3,536,135,420 B
+# taken (3372.3 MiB) against the 3049 MiB lease (3,197,108,224 B), 10.6 % over, with the
+# other models' leases already subtracted. 3373 MiB (33 + 3340) is that figure rounded up.
+workspace_mb = 3340
 
 [models.speakrs-community1.diar]
 # S1, 2026-12-05, measured by `spike-speakrs-diarize ... --math tf32 --batch-files 1` (two runs:
@@ -180,3 +184,10 @@ preferred_batch_sizes = [32]
 max_batch = 32
 # S14, 2026-12-05, measured by the same v3 run: a delay formed no batch, so 0, Triton's default.
 max_queue_delay_us = 0
+
+[live]
+# PROVISIONAL, not measured on this card: the slot counts are the ones derived in defaults.toml
+# (`max_redecode_sessions`, from this card's batch rows above) and `max_streams` is 0. Measure them
+# with `ot-engine-bench live-capacity --profile rtx3080ti-12g` on the idle card, then replace this
+# line with `"measured"` and the date, row and command that measured the slots.
+capacity_source = "provisional"

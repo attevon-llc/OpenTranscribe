@@ -137,6 +137,11 @@ ALLOWLIST: dict[str, str] = {
         "N: reads the is_admin field of an LDAP probe result; not the User flag and not a "
         "content decision"
     ),
+    "api/endpoints/llm_config_helpers.py::assert_provider_allowed": (
+        "P: only an administrator may configure or test a provider whose spec says "
+        "requires_admin (Vertex signs with the server's own credentials); it refuses a "
+        "non-admin and loads and returns no row"
+    ),
     "api/endpoints/files/media_delivery.py::get_thumbnail": (
         "Q: is_unavailable runs before the public-file branch, after "
         "bypass.allows on the loaded row; only what that reaches may see a taken-down file"

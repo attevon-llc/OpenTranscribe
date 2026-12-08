@@ -64,7 +64,9 @@ def test_no_name_has_no_extension():
     ],
 )
 def test_download_passthrough_decision(filename, mode, passthrough):
-    db_file = MediaFile(content_type="audio/mpeg", filename=filename)
+    db_file = MediaFile(
+        content_type="audio/mpeg", filename=filename, storage_path=f"media/7/{filename}"
+    )
 
     assert _audio_passthrough(db_file, mode) is passthrough
 

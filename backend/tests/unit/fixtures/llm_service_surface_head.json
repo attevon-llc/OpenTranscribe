@@ -67,6 +67,7 @@
   "_prepare_ollama_payload": "function",
   "_prepare_openai_payload": "function",
   "_prepare_payload": "function",
+  "_probe_completion": "function",
   "_process_multiple_chunks": "function",
   "_process_single_chunk": "function",
   "_repair_truncated_json": "function",

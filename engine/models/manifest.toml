@@ -594,6 +594,52 @@ name = "vocab.txt"
 size = 9384
 sha256 = "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
 
+# Live captions on the NVIDIA streaming engine (`nvidia_streaming`): Nemotron Speech Streaming
+# EN 0.6B, a cache-aware FastConformer-RNNT run by scriptrs' `StreamingModel`. NVIDIA publishes it
+# under the NVIDIA Open Model License, so the set needs the operator's acceptance (D15) and a
+# default install never pulls it; the engine offers the streaming engine only once the set is
+# accepted, pulled, converted and verified. The licence file is the model card: its front matter
+# names the licence and its "License/Terms of Use" section is the governing-terms line, so a
+# changed card asks again. scriptrs reads only its native layout, written from the `.nemo` by
+# `ot-engine models convert --set nemotron-speech-streaming-en-0_6b` (the conversion of scriptrs'
+# own `dev-tools/nemo/export_native.py --only nemotron-en`: same tensors, same config, see
+# ot-engine-server's `models::nemo`); the pins are that conversion's bytes.
+[sets.nemotron-speech-streaming-en-0_6b]
+repository = "nvidia/nemotron-speech-streaming-en-0.6b"
+revision = "ebe59e5a817142986528bbbee5dba8db7b38ed50"
+dir = "nemotron-speech-streaming-en-0_6b"
+license = "LicenseRef-NVIDIA-Open-Model-License"
+gated = false
+
+[sets.nemotron-speech-streaming-en-0_6b.acceptance]
+licence_id = "nvidia-open-model-license"
+file = "README.md"
+url = "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/"
+
+[[sets.nemotron-speech-streaming-en-0_6b.files]]
+name = "README.md"
+size = 25987
+sha256 = "7701f4b2f1c16542c8ceb2b3a61dd144032898c17f4dc9cc1bbecda6972edec8"
+
+[[sets.nemotron-speech-streaming-en-0_6b.files]]
+name = "nemotron-speech-streaming-en-0.6b.nemo"
+size = 2473041920
+sha256 = "283638054c44f6794e74fe9af9048d78a6d9d6c058c12131856c7859a62ac9cd"
+
+[[sets.nemotron-speech-streaming-en-0_6b.converted]]
+name = "vocab.txt"
+from = ["nemotron-speech-streaming-en-0.6b.nemo"]
+kind = "nemo-streaming-vocab"
+size = 8952
+sha256 = "dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff"
+
+[[sets.nemotron-speech-streaming-en-0_6b.converted]]
+name = "model.safetensors"
+from = ["nemotron-speech-streaming-en-0.6b.nemo"]
+kind = "nemo-streaming-weights"
+size = 2472549324
+sha256 = "3231e4bc39d5fdaeb38464de1041c7caa58a599d23c36e26c56491adcfa910fd"
+
 # NLTK's Punkt sentence models (punkt_tab: parameter tables, no pickle), which Text.Sentences
 # reads (`text.punkt_dir`). NLTK publishes them only as packages/tokenizers/punkt_tab.zip in
 # nltk/nltk_data; the zip at this commit is byte for byte the one `nltk.download("punkt_tab")`

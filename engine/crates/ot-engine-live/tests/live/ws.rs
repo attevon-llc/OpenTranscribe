@@ -509,6 +509,50 @@ async fn an_explicit_engine_that_cannot_serve_the_language_is_refused_on_the_soc
     );
 }
 
+/// Waits for the one `SessionEnded` the harness's control records.
+async fn ended_reports(h: &Harness) -> Vec<(String, ot_engine_live::control::SessionEnd)> {
+    for _ in 0..100 {
+        if !h.control.ended.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    h.control.ended.lock().unwrap().clone()
+}
+
+#[tokio::test]
+async fn a_refusal_before_the_session_opens_is_reported_to_the_api_as_ended() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(EnglishOnly)],
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = connect(&h, &claims()).await;
+    ws.send(Message::Text(start_for("de", "parakeet").into()))
+        .await
+        .unwrap();
+    close_code(&mut ws).await;
+
+    let ended = ended_reports(&h).await;
+
+    assert_eq!(ended.len(), 1, "the API learns the session never opened");
+    let (_, end) = &ended[0];
+    assert_eq!(end.reason.as_str(), "client_lost");
+    assert_eq!(end.archive, ArchiveOutcome::none());
+    assert!(end.tail.is_empty());
+}
+
+#[tokio::test]
+async fn a_busy_refusal_is_reported_to_the_api_as_ended_too() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    let _first = started(&h, &claims()).await;
+    let mut second = connect(&h, &claims()).await;
+    second.send(Message::Text(START.into())).await.unwrap();
+    assert_eq!(close_code(&mut second).await.0, Some(1013));
+
+    assert_eq!(ended_reports(&h).await.len(), 1);
+}
+
 #[tokio::test]
 async fn the_same_language_on_auto_runs_diarization_only_instead_of_being_refused() {
     let parts = LiveParts {
@@ -598,9 +642,11 @@ impl ArchiveSession for FakeArchiveSession {
     fn finish(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
         Box::pin(async {
             ArchiveOutcome {
-                object_key: "live/file-1/audio.wav".into(),
-                bytes: 44,
-                sha256: "ab".repeat(32),
+                object_prefix: "live-parts/file-1/".into(),
+                total_samples: 640,
+                segments: 1,
+                pcm_sha256: "ab".repeat(32),
+                holes: Vec::new(),
                 complete: true,
             }
         })
@@ -637,7 +683,7 @@ async fn a_finished_session_reports_its_tail_and_archive_once() {
     let (token, end) = &ended[0];
     assert!(!token.is_empty());
     assert_eq!(end.reason.as_str(), "client_stop");
-    assert_eq!(end.archive.object_key, "live/file-1/audio.wav");
+    assert_eq!(end.archive.object_prefix, "live-parts/file-1/");
     assert!(end.archive.complete);
     assert_eq!(end.asr_model, "one-final");
     assert_eq!(end.tail.len(), 1);
@@ -718,9 +764,11 @@ impl ArchiveSession for RecordingArchiveSession {
         self.0.lock().unwrap().push("finish");
         Box::pin(async {
             ArchiveOutcome {
-                object_key: "live/file-1/audio.wav".into(),
-                bytes: 44,
-                sha256: "ab".repeat(32),
+                object_prefix: "live-parts/file-1/".into(),
+                total_samples: 640,
+                segments: 1,
+                pcm_sha256: "ab".repeat(32),
+                holes: Vec::new(),
                 complete: true,
             }
         })

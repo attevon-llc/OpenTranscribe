@@ -1,0 +1,442 @@
+//! The streaming model as a lazy model of the card's registry: the same load, lease and eviction
+//! path every batch model takes ([`ModelRegistry`]), so the streaming weights are counted by the
+//! card's VRAM governor, loaded on first use, and given back when idle.
+//!
+//! - A session **claims** the model when it opens ([`Claim`]): the registry's room check (a card
+//!   that can never hold the weights answers `busy`, `vram`) and a [`WorkGuard`], so the model is
+//!   never evicted while a session lives, between its utterances too. Nothing loads here: the
+//!   session task must not block.
+//! - Its first stream **loads** the model on the engine's tick thread
+//!   ([`ModelRegistry::acquire`]), which makes room by evicting idle models first; each stream
+//!   holds a [`ModelHandle`] while it is open.
+//! - Once no session holds it, the model is evicted like any lazy model: by the card's idle
+//!   reaper ([`ModelRegistry::idle_reaper`]) or when another model needs the room, past
+//!   `registry.min_residency_s`.
+
+use std::any::Any;
+use std::marker::PhantomData;
+use std::sync::Arc;
+use std::time::Instant;
+
+use ot_engine_asr::parakeet::words::Token;
+use ot_engine_core::Class;
+use ot_engine_gpu::{
+    IdleReaper, Lease, LoadError, LoadedModel, ModelHandle, ModelId, ModelLoader, ModelRegistry,
+    ModelSpec, RegistryError, Residency, WorkGuard,
+};
+use ot_engine_live::asr::streaming::StreamingBackend;
+use ot_engine_live::error::LiveError;
+use ot_engine_live::protocol::BusyReason;
+
+use super::{SET, StreamingSettings, chunk_samples};
+
+/// The registry id of the streaming model at `lookahead` encoder frames: each lookahead a
+/// session runs at is its own model on the card.
+#[must_use]
+pub fn model_id(lookahead: usize) -> ModelId {
+    ModelId::new(&format!("{SET}-lookahead-{lookahead}"))
+}
+
+/// The loader a model is opened with: blocking, on the thread that asked for it first.
+type Load<M> = Box<dyn Fn() -> Result<M, LoadError> + Send + Sync>;
+
+/// The registry's adapter: leases `bytes` for the weights and runs `load`.
+struct StreamingLoader<M> {
+    bytes: u64,
+    load: Load<M>,
+}
+
+/// A loaded model, as the registry holds it.
+struct Loaded<M>(M);
+
+impl<M: Send + Sync + 'static> LoadedModel for Loaded<M> {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+impl<M: Send + Sync + 'static> ModelLoader for StreamingLoader<M> {
+    fn weights_bytes(&self) -> u64 {
+        self.bytes
+    }
+
+    /// The streams' caches are allocated with the model (scriptrs sizes them by `max_streams`);
+    /// each session's share is leased at admission (`live.stream_vram_mb`).
+    fn workspace_bytes(&self, _class: u32) -> u64 {
+        0
+    }
+
+    fn load(&self, _weights: &Lease) -> Result<Arc<dyn LoadedModel>, LoadError> {
+        Ok(Arc::new(Loaded((self.load)()?)))
+    }
+
+    fn unload(&self, model: Arc<dyn LoadedModel>) {
+        drop(model);
+    }
+}
+
+/// The streaming model of one lookahead, registered lazily with the card's registry; the
+/// [`StreamingBackend`] the live engine runs. `M` is the loaded model: scriptrs' in the server, a
+/// fake in tests.
+pub struct RegistryStreaming<M> {
+    registry: ModelRegistry,
+    id: ModelId,
+    chunk: usize,
+    name: String,
+    /// The card's idle reaper, held while the engine runs; `None` when idle eviction is off.
+    _reaper: Option<Arc<IdleReaper>>,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M> std::fmt::Debug for RegistryStreaming<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RegistryStreaming")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Registers the streaming model of `settings` (its lookahead and weights lease) with `registry`,
+/// lazy and in the live class, to be loaded by `load`; nothing loads here.
+///
+/// # Errors
+///
+/// The model of this lookahead is already registered.
+pub fn register<M: Send + Sync + 'static>(
+    registry: &ModelRegistry,
+    settings: &StreamingSettings,
+    reaper: Option<Arc<IdleReaper>>,
+    load: impl Fn() -> Result<M, LoadError> + Send + Sync + 'static,
+) -> Result<RegistryStreaming<M>, String> {
+    let id = model_id(settings.lookahead);
+    registry
+        .register_as(
+            ModelSpec {
+                id: id.clone(),
+                residency: Residency::Lazy,
+                loader: Arc::new(StreamingLoader {
+                    bytes: settings.weights_bytes,
+                    load: Box::new(load),
+                }),
+            },
+            Class::Live,
+        )
+        .map_err(|e| e.to_string())?;
+    tracing::info!(model = %id, weights_bytes = settings.weights_bytes, "streaming model registered (loads on first use)");
+    Ok(RegistryStreaming {
+        registry: registry.clone(),
+        id,
+        chunk: chunk_samples(settings.lookahead),
+        name: SET.to_owned(),
+        _reaper: reaper,
+        _model: PhantomData,
+    })
+}
+
+/// A session's claim on the model: it keeps the model from eviction while the session lives.
+pub struct Claim {
+    /// When the session asked: bounds how long its first stream waits for room
+    /// (`admission.load_wait_s`).
+    since: Instant,
+    _work: WorkGuard,
+}
+
+/// A stream with the model it runs on, holding the model on the card while it is open.
+pub struct Held<S, M> {
+    stream: S,
+    model: M,
+    handle: ModelHandle,
+}
+
+impl std::fmt::Debug for Claim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Claim").finish_non_exhaustive()
+    }
+}
+
+impl<S, M> std::fmt::Debug for Held<S, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Held")
+            .field("model", self.handle.id())
+            .finish_non_exhaustive()
+    }
+}
+
+fn failed(e: &RegistryError) -> LiveError {
+    LiveError::Failed(e.to_string())
+}
+
+impl<M> RegistryStreaming<M>
+where
+    M: StreamingBackend<Hold = ()> + Clone,
+{
+    fn loaded(&self, handle: &ModelHandle) -> Result<M, LiveError> {
+        let model = handle
+            .model()
+            .as_any()
+            .downcast_ref::<Loaded<M>>()
+            .map(|l| l.0.clone())
+            .ok_or_else(|| LiveError::Failed(format!("{} is not a streaming model", self.id)))?;
+        if model.chunk_samples() != self.chunk {
+            return Err(LiveError::Failed(format!(
+                "{} encodes chunks of {} samples, not the {} its lookahead gives",
+                self.id,
+                model.chunk_samples(),
+                self.chunk
+            )));
+        }
+        Ok(model)
+    }
+}
+
+impl<M> StreamingBackend for RegistryStreaming<M>
+where
+    M: StreamingBackend<Hold = ()> + Clone,
+{
+    type Stream = Held<M::Stream, M>;
+    type Hold = Claim;
+
+    fn model(&self) -> &str {
+        &self.name
+    }
+
+    fn chunk_samples(&self) -> usize {
+        self.chunk
+    }
+
+    fn hold(&self) -> Result<Claim, LiveError> {
+        self.registry.admit(&self.id).map_err(|e| match e {
+            RegistryError::NoRoom { .. } => LiveError::Busy(BusyReason::Vram),
+            e => failed(&e),
+        })?;
+        let work = self.registry.work(&self.id).map_err(|e| failed(&e))?;
+        Ok(Claim {
+            since: self.registry.now(),
+            _work: work,
+        })
+    }
+
+    fn open_stream(&self, claim: &Claim) -> Result<Self::Stream, LiveError> {
+        let handle = self
+            .registry
+            .acquire(&self.id, claim.since)
+            .map_err(|e| failed(&e))?;
+        let model = self.loaded(&handle)?;
+        let stream = model.open_stream(&())?;
+        Ok(Held {
+            stream,
+            model,
+            handle,
+        })
+    }
+
+    fn push(&self, held: &mut Self::Stream, audio: &[f32]) -> Result<(), LiveError> {
+        held.model.push(&mut held.stream, audio)
+    }
+
+    fn finish(&self, held: &mut Self::Stream) -> Result<(), LiveError> {
+        held.model.finish(&mut held.stream)
+    }
+
+    /// Every open stream holds the model, so all of them run on the one loaded copy.
+    fn process(&self, streams: &mut [&mut Self::Stream]) -> Result<usize, LiveError> {
+        let Some(model) = streams.first().map(|h| h.model.clone()) else {
+            return Ok(0);
+        };
+        let mut inner: Vec<&mut M::Stream> = streams.iter_mut().map(|h| &mut h.stream).collect();
+        model.process(&mut inner)
+    }
+
+    fn tokens(&self, held: &Self::Stream) -> Vec<Token> {
+        held.model.tokens(&held.stream)
+    }
+
+    fn failed(&self, held: &Self::Stream) -> bool {
+        held.model.failed(&held.stream)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    use ot_engine_config::LiveStreamingPrecision;
+    use ot_engine_gpu::fake::FakeProbe;
+    use ot_engine_gpu::{
+        EvictingGovernor, Governor, ModelState, RegistrySettings, SystemClock, VramBudget,
+    };
+
+    use super::*;
+
+    const MIB: u64 = 1024 * 1024;
+
+    /// A loaded model that counts its streams.
+    #[derive(Clone)]
+    struct Fake {
+        chunk: usize,
+    }
+
+    impl StreamingBackend for Fake {
+        type Stream = ();
+        type Hold = ();
+        fn model(&self) -> &str {
+            "fake"
+        }
+        fn chunk_samples(&self) -> usize {
+            self.chunk
+        }
+        fn hold(&self) -> Result<(), LiveError> {
+            Ok(())
+        }
+        fn open_stream(&self, (): &()) -> Result<(), LiveError> {
+            Ok(())
+        }
+        fn push(&self, (): &mut (), _audio: &[f32]) -> Result<(), LiveError> {
+            Ok(())
+        }
+        fn finish(&self, (): &mut ()) -> Result<(), LiveError> {
+            Ok(())
+        }
+        fn process(&self, streams: &mut [&mut ()]) -> Result<usize, LiveError> {
+            Ok(streams.len())
+        }
+        fn tokens(&self, (): &()) -> Vec<Token> {
+            Vec::new()
+        }
+        fn failed(&self, (): &()) -> bool {
+            false
+        }
+    }
+
+    struct Card {
+        governor: Arc<EvictingGovernor>,
+        registry: ModelRegistry,
+        loads: Arc<AtomicUsize>,
+    }
+
+    /// A card with `budget_mb` of VRAM and no minimum residency, so idle models go at once.
+    fn card(budget_mb: u64) -> Card {
+        let budget = VramBudget {
+            vram_budget_mb: budget_mb,
+            headroom_mb: 0,
+            reserved_external_mb: 0,
+            pcm_arena_mb: 0,
+        };
+        let probe = Arc::new(FakeProbe::new(64 * 1024 * MIB, 64 * 1024 * MIB));
+        let governor = Arc::new(EvictingGovernor::new(budget, probe).unwrap());
+        let registry = ModelRegistry::new(
+            Arc::clone(&governor),
+            Arc::new(SystemClock),
+            RegistrySettings {
+                min_residency: Duration::ZERO,
+                load_wait: Duration::from_secs(1),
+                load_order: Vec::new(),
+            },
+        );
+        Card {
+            governor,
+            registry,
+            loads: Arc::default(),
+        }
+    }
+
+    fn settings(lookahead: usize, weights_mb: u64) -> StreamingSettings {
+        StreamingSettings {
+            dir: PathBuf::from("/nowhere"),
+            lookahead,
+            precision: LiveStreamingPrecision::Fp16,
+            max_streams: 4,
+            max_batch: 4,
+            weights_bytes: weights_mb * MIB,
+        }
+    }
+
+    fn streaming(card: &Card, lookahead: usize, weights_mb: u64) -> RegistryStreaming<Fake> {
+        let loads = Arc::clone(&card.loads);
+        let chunk = chunk_samples(lookahead);
+        register(
+            &card.registry,
+            &settings(lookahead, weights_mb),
+            None,
+            move || {
+                loads.fetch_add(1, Ordering::SeqCst);
+                Ok(Fake { chunk })
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_claim_loads_nothing_and_the_first_stream_loads_the_model_once_under_its_lease() {
+        let card = card(4_000);
+        let s = streaming(&card, 6, 2_358);
+        assert_eq!(s.chunk_samples(), 8_960, "560 ms at lookahead 6");
+        let claim = s.hold().unwrap();
+        assert_eq!(card.loads.load(Ordering::SeqCst), 0);
+        assert_eq!(card.registry.state(&model_id(6)), Some(ModelState::Absent));
+        assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
+
+        let mut a = s.open_stream(&claim).unwrap();
+        let mut b = s.open_stream(&s.hold().unwrap()).unwrap();
+        assert_eq!(
+            card.loads.load(Ordering::SeqCst),
+            1,
+            "one copy for every stream"
+        );
+        assert_eq!(card.governor.snapshot().leased_weights_bytes, 2_358 * MIB);
+        assert_eq!(s.process(&mut [&mut a, &mut b]).unwrap(), 2);
+    }
+
+    #[test]
+    fn a_held_model_stays_between_streams_and_an_idle_one_gives_its_lease_back() {
+        let card = card(4_000);
+        let s = streaming(&card, 6, 2_358);
+        let claim = s.hold().unwrap();
+        drop(s.open_stream(&claim).unwrap());
+        // Between two utterances the session still holds the model.
+        assert!(card.registry.evict_idle(Duration::ZERO).is_empty());
+        assert_eq!(card.registry.state(&model_id(6)), Some(ModelState::Ready));
+        drop(claim);
+        assert_eq!(card.registry.evict_idle(Duration::ZERO), [model_id(6)]);
+        assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
+        // The next session loads it again.
+        let claim = s.hold().unwrap();
+        drop(s.open_stream(&claim).unwrap());
+        assert_eq!(card.loads.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_card_that_can_never_hold_the_weights_answers_busy_for_memory() {
+        let card = card(1_000);
+        let s = streaming(&card, 6, 2_358);
+        assert!(matches!(s.hold(), Err(LiveError::Busy(BusyReason::Vram))));
+        assert_eq!(card.loads.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn each_lookahead_is_its_own_model_and_a_model_with_other_chunks_is_refused() {
+        let card = card(8_000);
+        let six = streaming(&card, 6, 1_000);
+        let one = streaming(&card, 1, 1_000);
+        assert_eq!(one.chunk_samples(), 2_560, "160 ms at lookahead 1");
+        drop(six.open_stream(&six.hold().unwrap()).unwrap());
+        drop(one.open_stream(&one.hold().unwrap()).unwrap());
+        assert_eq!(card.loads.load(Ordering::SeqCst), 2);
+        assert!(
+            register(&card.registry, &settings(6, 1_000), None, || Ok(Fake {
+                chunk: 1
+            }))
+            .is_err(),
+            "a lookahead is registered once"
+        );
+
+        let wrong = register(&card.registry, &settings(13, 1_000), None, || {
+            Ok(Fake { chunk: 1 })
+        })
+        .unwrap();
+        let err = wrong.open_stream(&wrong.hold().unwrap()).unwrap_err();
+        assert!(err.to_string().contains("17920"), "{err}");
+    }
+}

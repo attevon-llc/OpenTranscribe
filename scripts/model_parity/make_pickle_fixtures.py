@@ -9,7 +9,9 @@ and a slice with a storage offset, the layouts a real checkpoint has. ``tiny.saf
 the oracle, ``convert_for_mirror.pickle_to_safetensors`` (torch ``weights_only`` load, then
 ``safetensors.torch.save_file``), writes from it: the Rust conversion must reproduce those bytes
 exactly. ``hostile.bin`` is a zip whose ``data.pkl`` would call ``os.mkdir`` if anyone unpickled
-it; the Rust test proves the reader never runs it. Output is deterministic (seeded), and
+it; the Rust test proves the reader never runs it. ``nemo_tiny.ckpt`` is the weights member of a
+NeMo checkpoint in miniature (``models::nemo`` keeps the runtime's prefixes, drops batch counters
+and casts to float32). Output is deterministic (seeded), and
 ``--check`` fails when the committed files differ. Needs torch and safetensors (the venv of
 ``backend/``), imported where used.
 """
@@ -59,6 +61,23 @@ def build_tiny(path: Path) -> None:
     torch.save(state, path)
 
 
+def build_nemo(path: Path) -> None:
+    """Write ``nemo_tiny.ckpt``: a NeMo-named state dict for a three-token RNNT."""
+    import torch
+
+    generator = torch.Generator().manual_seed(11)
+    state = {
+        'preprocessor.featurizer.fb': torch.randn(1, 2, 3, generator=generator),
+        'encoder.layers.0.norm.weight': torch.randn(4, generator=generator),
+        'encoder.layers.0.scale': torch.randn(2, generator=generator).half(),
+        'encoder.pre_encode.bn.num_batches_tracked': torch.tensor(5, dtype=torch.int64),
+        'decoder.prediction.embed.weight': torch.randn(4, 2, generator=generator),
+        'joint.joint_net.2.weight': torch.randn(4, 2, generator=generator),
+        'ctc_decoder.decoder_layers.0.weight': torch.randn(2, 2, generator=generator),
+    }
+    torch.save(state, path)
+
+
 def build_hostile(path: Path) -> None:
     """Write ``hostile.bin``: a torch-shaped zip whose pickle executes if it is ever loaded."""
     payload = pickle.dumps(_Hostile(), protocol=2)
@@ -69,11 +88,12 @@ def build_hostile(path: Path) -> None:
 
 
 def build_all(out: Path) -> dict[str, bytes]:
-    """The three fixtures written under ``out``, as name to bytes."""
+    """The four fixtures written under ``out``, as name to bytes."""
     out.mkdir(parents=True, exist_ok=True)
     build_tiny(out / 'tiny.bin')
     pickle_to_safetensors(out / 'tiny.bin', out / 'tiny.safetensors')
     build_hostile(out / 'hostile.bin')
+    build_nemo(out / 'nemo_tiny.ckpt')
     return {p.name: p.read_bytes() for p in sorted(out.iterdir())}
 
 

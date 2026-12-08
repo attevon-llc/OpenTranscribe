@@ -16,6 +16,11 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+# Isolated mode (python -I) drops the script directory, so put scripts/ on the path for the shared reader.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from bench_parallel.gpu_policy import forbidden_gpus_from_env
+
 # The synthetic model is the real layout shrunk: text ids, then `<|endoftext|>`, `<|startoftranscript|>`,
 # the languages, the two tasks, the three markers, `<|notimestamps|>` and 1,501 timestamp tokens.
 SYNTH_VOCAB = 2048
@@ -95,7 +100,7 @@ def refuse_forbidden_gpu() -> None:
     84:00 on the development host, so an index without that order is refused.
     """
     visible = os.environ.get('CUDA_VISIBLE_DEVICES', '')
-    forbidden = {int(x) for x in os.environ.get('OT_FORBIDDEN_GPUS', '0').split(',') if x.strip()}
+    forbidden = forbidden_gpus_from_env(os.environ)
     entries = [e.strip() for e in visible.split(',') if e.strip()]
     if entries and os.environ.get('CUDA_DEVICE_ORDER', '').strip() != 'PCI_BUS_ID':
         sys.exit(

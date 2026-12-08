@@ -14,6 +14,12 @@ class Priority(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     PRIORITY_BULK: _ClassVar[Priority]
     PRIORITY_BACKFILL: _ClassVar[Priority]
 
+class CatalogProfile(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CATALOG_PROFILE_UNSPECIFIED: _ClassVar[CatalogProfile]
+    CATALOG_PROFILE_SELF_HOSTED: _ClassVar[CatalogProfile]
+    CATALOG_PROFILE_HOSTED: _ClassVar[CatalogProfile]
+
 class AsrFamily(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     ASR_FAMILY_UNSPECIFIED: _ClassVar[AsrFamily]
@@ -74,6 +80,7 @@ class ErrorReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ERROR_REASON_DURATION_LIMIT: _ClassVar[ErrorReason]
     ERROR_REASON_GPU_FAULT: _ClassVar[ErrorReason]
     ERROR_REASON_MODEL_NOT_SERVED: _ClassVar[ErrorReason]
+    ERROR_REASON_MODEL_NOT_OFFERED: _ClassVar[ErrorReason]
 
 class SkipReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -109,16 +116,26 @@ class AudioExportFormat(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     AUDIO_EXPORT_FORMAT_MP3: _ClassVar[AudioExportFormat]
     AUDIO_EXPORT_FORMAT_WAV: _ClassVar[AudioExportFormat]
     AUDIO_EXPORT_FORMAT_ORIGINAL: _ClassVar[AudioExportFormat]
+    AUDIO_EXPORT_FORMAT_FLAC: _ClassVar[AudioExportFormat]
 
 class SubtitleContainer(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     SUBTITLE_CONTAINER_UNSPECIFIED: _ClassVar[SubtitleContainer]
     SUBTITLE_CONTAINER_MP4: _ClassVar[SubtitleContainer]
     SUBTITLE_CONTAINER_MKV: _ClassVar[SubtitleContainer]
+
+class ArchiveLayout(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ARCHIVE_LAYOUT_UNSPECIFIED: _ClassVar[ArchiveLayout]
+    ARCHIVE_LAYOUT_MULTIPART_WAV: _ClassVar[ArchiveLayout]
+    ARCHIVE_LAYOUT_SEGMENTS: _ClassVar[ArchiveLayout]
 PRIORITY_UNSPECIFIED: Priority
 PRIORITY_INTERACTIVE: Priority
 PRIORITY_BULK: Priority
 PRIORITY_BACKFILL: Priority
+CATALOG_PROFILE_UNSPECIFIED: CatalogProfile
+CATALOG_PROFILE_SELF_HOSTED: CatalogProfile
+CATALOG_PROFILE_HOSTED: CatalogProfile
 ASR_FAMILY_UNSPECIFIED: AsrFamily
 ASR_FAMILY_AUTO: AsrFamily
 ASR_FAMILY_PARAKEET: AsrFamily
@@ -159,6 +176,7 @@ ERROR_REASON_NO_AUDIO_TRACK: ErrorReason
 ERROR_REASON_DURATION_LIMIT: ErrorReason
 ERROR_REASON_GPU_FAULT: ErrorReason
 ERROR_REASON_MODEL_NOT_SERVED: ErrorReason
+ERROR_REASON_MODEL_NOT_OFFERED: ErrorReason
 SKIP_REASON_UNSPECIFIED: SkipReason
 SKIP_REASON_NO_WINDOWS: SkipReason
 SKIP_REASON_TOO_SHORT: SkipReason
@@ -179,9 +197,13 @@ AUDIO_EXPORT_FORMAT_UNSPECIFIED: AudioExportFormat
 AUDIO_EXPORT_FORMAT_MP3: AudioExportFormat
 AUDIO_EXPORT_FORMAT_WAV: AudioExportFormat
 AUDIO_EXPORT_FORMAT_ORIGINAL: AudioExportFormat
+AUDIO_EXPORT_FORMAT_FLAC: AudioExportFormat
 SUBTITLE_CONTAINER_UNSPECIFIED: SubtitleContainer
 SUBTITLE_CONTAINER_MP4: SubtitleContainer
 SUBTITLE_CONTAINER_MKV: SubtitleContainer
+ARCHIVE_LAYOUT_UNSPECIFIED: ArchiveLayout
+ARCHIVE_LAYOUT_MULTIPART_WAV: ArchiveLayout
+ARCHIVE_LAYOUT_SEGMENTS: ArchiveLayout
 
 class S3Object(_message.Message):
     __slots__ = ("bucket", "key", "version_id")
@@ -212,7 +234,7 @@ class TimeSpan(_message.Message):
     def __init__(self, start_s: _Optional[float] = ..., end_s: _Optional[float] = ...) -> None: ...
 
 class SubmitRequest(_message.Message):
-    __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "declared_duration_s", "asr", "diarization", "external_transcript", "assembly", "priority", "fairness_key", "deadline_s", "required_features", "return_waveform")
+    __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "declared_duration_s", "asr", "diarization", "external_transcript", "assembly", "priority", "fairness_key", "deadline_s", "required_features", "return_waveform", "catalog_profile")
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
     FILE_REF_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
@@ -227,6 +249,7 @@ class SubmitRequest(_message.Message):
     DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
     RETURN_WAVEFORM_FIELD_NUMBER: _ClassVar[int]
+    CATALOG_PROFILE_FIELD_NUMBER: _ClassVar[int]
     job_id: str
     file_ref: str
     source: Source
@@ -241,7 +264,8 @@ class SubmitRequest(_message.Message):
     deadline_s: int
     required_features: _containers.RepeatedScalarFieldContainer[str]
     return_waveform: bool
-    def __init__(self, job_id: _Optional[str] = ..., file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., declared_duration_s: _Optional[float] = ..., asr: _Optional[_Union[AsrOptions, _Mapping]] = ..., diarization: _Optional[_Union[DiarizationOptions, _Mapping]] = ..., external_transcript: _Optional[_Union[ExternalTranscript, _Mapping]] = ..., assembly: _Optional[_Union[AssemblyOptions, _Mapping]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., return_waveform: _Optional[bool] = ...) -> None: ...
+    catalog_profile: CatalogProfile
+    def __init__(self, job_id: _Optional[str] = ..., file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., declared_duration_s: _Optional[float] = ..., asr: _Optional[_Union[AsrOptions, _Mapping]] = ..., diarization: _Optional[_Union[DiarizationOptions, _Mapping]] = ..., external_transcript: _Optional[_Union[ExternalTranscript, _Mapping]] = ..., assembly: _Optional[_Union[AssemblyOptions, _Mapping]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., return_waveform: _Optional[bool] = ..., catalog_profile: _Optional[_Union[CatalogProfile, str]] = ...) -> None: ...
 
 class AsrOptions(_message.Message):
     __slots__ = ("family", "model", "on_unsupported", "language", "task", "beam", "batch_class_cap", "vad", "hotwords", "initial_prompt", "hallucination_silence_threshold", "repetition_penalty", "word_timestamps", "align_languages")
@@ -686,6 +710,22 @@ class ForgetResponse(_message.Message):
     spool_files_removed: int
     def __init__(self, results_dropped: _Optional[int] = ..., journal_entries_dropped: _Optional[int] = ..., spool_files_removed: _Optional[int] = ...) -> None: ...
 
+class HoldingsRequest(_message.Message):
+    __slots__ = ("file_refs",)
+    FILE_REFS_FIELD_NUMBER: _ClassVar[int]
+    file_refs: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, file_refs: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class HoldingsResponse(_message.Message):
+    __slots__ = ("results_held", "spool_files_held", "jobs_running")
+    RESULTS_HELD_FIELD_NUMBER: _ClassVar[int]
+    SPOOL_FILES_HELD_FIELD_NUMBER: _ClassVar[int]
+    JOBS_RUNNING_FIELD_NUMBER: _ClassVar[int]
+    results_held: int
+    spool_files_held: int
+    jobs_running: int
+    def __init__(self, results_held: _Optional[int] = ..., spool_files_held: _Optional[int] = ..., jobs_running: _Optional[int] = ...) -> None: ...
+
 class EmbedRequest(_message.Message):
     __slots__ = ("source", "samples_f32le", "audio_stream_index", "items", "priority", "fairness_key", "required_features", "request_gender")
     SOURCE_FIELD_NUMBER: _ClassVar[int]
@@ -1082,8 +1122,15 @@ class Gpu(_message.Message):
     def __init__(self, name: _Optional[str] = ..., total_mb: _Optional[int] = ..., profile: _Optional[str] = ...) -> None: ...
 
 class CapacityResponse(_message.Message):
-    __slots__ = ("contract_version", "features", "engine_id", "engine_version", "gpu", "config_sha256", "free_audio_seconds", "queue_depth", "loaded_models", "live_slots_free")
+    __slots__ = ("contract_version", "features", "engine_id", "engine_version", "gpu", "config_sha256", "free_audio_seconds", "queue_depth", "loaded_models", "live_slots_free", "live_slots_free_by_kind")
     class QueueDepthEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: int
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[int] = ...) -> None: ...
+    class LiveSlotsFreeByKindEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
         VALUE_FIELD_NUMBER: _ClassVar[int]
@@ -1100,6 +1147,7 @@ class CapacityResponse(_message.Message):
     QUEUE_DEPTH_FIELD_NUMBER: _ClassVar[int]
     LOADED_MODELS_FIELD_NUMBER: _ClassVar[int]
     LIVE_SLOTS_FREE_FIELD_NUMBER: _ClassVar[int]
+    LIVE_SLOTS_FREE_BY_KIND_FIELD_NUMBER: _ClassVar[int]
     contract_version: ContractVersion
     features: _containers.RepeatedScalarFieldContainer[str]
     engine_id: str
@@ -1110,7 +1158,8 @@ class CapacityResponse(_message.Message):
     queue_depth: _containers.ScalarMap[str, int]
     loaded_models: _containers.RepeatedScalarFieldContainer[str]
     live_slots_free: int
-    def __init__(self, contract_version: _Optional[_Union[ContractVersion, _Mapping]] = ..., features: _Optional[_Iterable[str]] = ..., engine_id: _Optional[str] = ..., engine_version: _Optional[str] = ..., gpu: _Optional[_Union[Gpu, _Mapping]] = ..., config_sha256: _Optional[str] = ..., free_audio_seconds: _Optional[float] = ..., queue_depth: _Optional[_Mapping[str, int]] = ..., loaded_models: _Optional[_Iterable[str]] = ..., live_slots_free: _Optional[int] = ...) -> None: ...
+    live_slots_free_by_kind: _containers.ScalarMap[str, int]
+    def __init__(self, contract_version: _Optional[_Union[ContractVersion, _Mapping]] = ..., features: _Optional[_Iterable[str]] = ..., engine_id: _Optional[str] = ..., engine_version: _Optional[str] = ..., gpu: _Optional[_Union[Gpu, _Mapping]] = ..., config_sha256: _Optional[str] = ..., free_audio_seconds: _Optional[float] = ..., queue_depth: _Optional[_Mapping[str, int]] = ..., loaded_models: _Optional[_Iterable[str]] = ..., live_slots_free: _Optional[int] = ..., live_slots_free_by_kind: _Optional[_Mapping[str, int]] = ...) -> None: ...
 
 class ClassifyRequest(_message.Message):
     __slots__ = ("model_id", "texts", "priority", "fairness_key", "required_features")
@@ -1512,7 +1561,7 @@ class ArchivePart(_message.Message):
     def __init__(self, number: _Optional[int] = ..., etag: _Optional[str] = ..., bytes: _Optional[int] = ...) -> None: ...
 
 class SessionEndedRequest(_message.Message):
-    __slots__ = ("session_token", "reason", "duration_s", "object_key", "bytes", "sha256", "archive_complete", "tail_live_segments", "provenance", "pins")
+    __slots__ = ("session_token", "reason", "duration_s", "object_key", "bytes", "sha256", "archive_complete", "tail_live_segments", "provenance", "pins", "archive_layout", "total_samples", "segments", "pcm_sha256", "holes")
     SESSION_TOKEN_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     DURATION_S_FIELD_NUMBER: _ClassVar[int]
@@ -1523,6 +1572,11 @@ class SessionEndedRequest(_message.Message):
     TAIL_LIVE_SEGMENTS_FIELD_NUMBER: _ClassVar[int]
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     PINS_FIELD_NUMBER: _ClassVar[int]
+    ARCHIVE_LAYOUT_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    SEGMENTS_FIELD_NUMBER: _ClassVar[int]
+    PCM_SHA256_FIELD_NUMBER: _ClassVar[int]
+    HOLES_FIELD_NUMBER: _ClassVar[int]
     session_token: str
     reason: str
     duration_s: float
@@ -1533,7 +1587,20 @@ class SessionEndedRequest(_message.Message):
     tail_live_segments: _containers.RepeatedCompositeFieldContainer[LiveSegment]
     provenance: Provenance
     pins: _containers.RepeatedCompositeFieldContainer[LivePin]
-    def __init__(self, session_token: _Optional[str] = ..., reason: _Optional[str] = ..., duration_s: _Optional[float] = ..., object_key: _Optional[str] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ..., archive_complete: _Optional[bool] = ..., tail_live_segments: _Optional[_Iterable[_Union[LiveSegment, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., pins: _Optional[_Iterable[_Union[LivePin, _Mapping]]] = ...) -> None: ...
+    archive_layout: ArchiveLayout
+    total_samples: int
+    segments: int
+    pcm_sha256: str
+    holes: _containers.RepeatedCompositeFieldContainer[ArchiveHole]
+    def __init__(self, session_token: _Optional[str] = ..., reason: _Optional[str] = ..., duration_s: _Optional[float] = ..., object_key: _Optional[str] = ..., bytes: _Optional[int] = ..., sha256: _Optional[str] = ..., archive_complete: _Optional[bool] = ..., tail_live_segments: _Optional[_Iterable[_Union[LiveSegment, _Mapping]]] = ..., provenance: _Optional[_Union[Provenance, _Mapping]] = ..., pins: _Optional[_Iterable[_Union[LivePin, _Mapping]]] = ..., archive_layout: _Optional[_Union[ArchiveLayout, str]] = ..., total_samples: _Optional[int] = ..., segments: _Optional[int] = ..., pcm_sha256: _Optional[str] = ..., holes: _Optional[_Iterable[_Union[ArchiveHole, _Mapping]]] = ...) -> None: ...
+
+class ArchiveHole(_message.Message):
+    __slots__ = ("first_sample", "samples")
+    FIRST_SAMPLE_FIELD_NUMBER: _ClassVar[int]
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    first_sample: int
+    samples: int
+    def __init__(self, first_sample: _Optional[int] = ..., samples: _Optional[int] = ...) -> None: ...
 
 class SessionEndedResponse(_message.Message):
     __slots__ = ()

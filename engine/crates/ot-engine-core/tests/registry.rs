@@ -92,6 +92,10 @@ impl Forgettable for Spool {
         self.0.fetch_add(1, Ordering::SeqCst);
         2
     }
+
+    fn held(&self, _file_ref: uuid::Uuid) -> u32 {
+        2
+    }
 }
 
 fn harness_with(max_queue: usize, workers: usize, ttl: Duration, cache: usize) -> Harness {
@@ -419,6 +423,31 @@ async fn forget_drops_the_results_of_one_file() {
     assert_eq!(report.files_removed, 2);
     assert!(h.reg.peek(id).is_none());
     assert!(h.reg.peek(other_id).is_some());
+}
+
+#[tokio::test(start_paused = true)]
+async fn holdings_counts_what_forget_would_drop_and_removes_nothing() {
+    let h = harness();
+    let file: std::collections::HashSet<_> = [uuid::Uuid::from_u128(7)].into();
+    let other: std::collections::HashSet<_> = [uuid::Uuid::from_u128(8)].into();
+    collect(h.reg.submit(spec(new_id(), 1.0), Work::Quick).unwrap()).await;
+    let running = h.reg.submit(spec(new_id(), 1.0), Work::Gated).unwrap();
+    settle().await;
+    let held = h.reg.holdings(&file);
+    assert_eq!(
+        (held.results_held, held.files_held, held.jobs_running),
+        (1, 2, 1)
+    );
+    assert_eq!(h.reg.holdings(&file), held, "asking twice changes nothing");
+    assert_eq!(h.reg.holdings(&other).results_held, 0);
+    assert_eq!(h.reg.holdings(&other).jobs_running, 0);
+    let forgot = h.reg.forget(uuid::Uuid::from_u128(7));
+    assert_eq!(forgot.results_dropped, held.results_held);
+    assert_eq!(forgot.files_removed, held.files_held);
+    let after = h.reg.holdings(&file);
+    assert_eq!((after.results_held, after.jobs_running), (0, 1));
+    h.gate.add_permits(1);
+    collect(running).await;
 }
 
 #[tokio::test(start_paused = true)]

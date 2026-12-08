@@ -37,7 +37,9 @@ from app.services.content_audit import KIND_DOWNLOAD_STREAM
 from app.services.content_audit import record_file_event
 from app.services.redaction.masked_media import burn_in_fingerprint
 from app.services.request_context import RequestContext
-from app.utils.media_types import file_extension
+from app.utils.download_names import download_base_name
+from app.utils.download_names import original_download_name
+from app.utils.download_names import stored_extension
 from app.utils.media_types import normalize_media_content_type
 
 from .crud import get_media_file_by_uuid
@@ -61,7 +63,7 @@ def _audio_passthrough(db_file: MediaFile, mode: str) -> bool:
     """True when an audio mode can serve the original bytes without ffmpeg."""
     if not (db_file.content_type and db_file.content_type.startswith("audio/")):
         return False
-    src_ext = file_extension(str(db_file.filename))
+    src_ext = stored_extension(db_file.storage_path, db_file.content_type)
     return (
         mode == "audio_original"
         or (mode == "audio_mp3" and src_ext == ".mp3")
@@ -106,17 +108,23 @@ def _resolve_ready_download(
         }
 
     filename = str(db_file.filename)
-    base_name = filename.rsplit(".", 1)[0] if "." in filename else filename
+    base_name = download_base_name(filename, live=bool(db_file.live))
 
     if mode == "video_original" or _audio_passthrough(db_file, mode):
+        original_name = original_download_name(
+            filename,
+            live=bool(db_file.live),
+            storage_path=db_file.storage_path,
+            content_type=db_file.content_type,
+        )
         url = get_presigned_download_url(
             str(db_file.storage_path),
-            download_filename=filename,
+            download_filename=original_name,
             content_type=normalize_media_content_type(
                 str(db_file.content_type) if db_file.content_type else None
             ),
         )
-        return {"url": url, "filename": filename}
+        return {"url": url, "filename": original_name}
 
     service = VideoProcessingService(MinIOService())
 

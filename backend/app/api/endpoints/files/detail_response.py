@@ -40,6 +40,7 @@ from app.services.file_route_queries import list_file_speakers_with_profile
 from app.services.file_route_queries import list_file_tags
 from app.services.file_route_queries import page_transcript_segments
 from app.services.formatting_service import FormattingService
+from app.services.live import recording_state
 from app.services.platform_bypass import PlatformBypass
 from app.services.speaker_provenance_view import ProvenanceViewer
 from app.services.speaker_status_service import SpeakerStatusService
@@ -570,6 +571,9 @@ def get_media_file_detail(
             reveal_uuids=reveal_hold_uuids,
             reveal_platform_uuids=current_user.is_admin,
         )
+
+        # A live recording's own owner is offered the browser's backup when the audio is not whole.
+        response.live_recording = recording_state.describe(db, int(current_user.id), db_file)
 
         # The uploader's recorded consent claim is for the owner and the organization
         # administrators; any other viewer gets the defaults.

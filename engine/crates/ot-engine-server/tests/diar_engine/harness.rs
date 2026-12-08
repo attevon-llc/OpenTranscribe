@@ -160,7 +160,7 @@ fn use_scratch(settings: &mut Settings, dir: &Path) {
     decode_settings(settings);
     settings.config.scratch.root = dir.display().to_string();
     settings.config.scratch.spool_dir = dir.join("spool").display().to_string();
-    settings.config.openai.upload_dir = dir.join("uploads").display().to_string();
+    settings.config.openai.upload_dir = Some(dir.join("uploads").display().to_string());
 }
 
 fn runner_config() -> RunnerConfig {

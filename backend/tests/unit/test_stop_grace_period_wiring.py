@@ -56,8 +56,8 @@ OPENTR_SH = REPO_ROOT / "opentr.sh"
 COMMON_SH = REPO_ROOT / "scripts" / "common.sh"
 
 #: The four CUDA-holding services declared in base docker-compose.yml (issue #782 B3).
-#: celery-worker (GPU transcription+diarization), celery-cpu-worker (`count: all` GPU
-#: reservation), celery-redaction (no CUDA since v0.8.0 RF-R1, kept on the same grace so an
+#: celery-worker (GPU transcription+diarization), celery-cpu-worker (no CUDA context: the
+#: `utility` capability only, kept on the same grace so a task in flight ends), celery-redaction (no CUDA since v0.8.0 RF-R1, kept on the same grace so an
 #: in-flight engine call ends), and the
 #: gpu-scale profile-gated worker. ot-engine is EXCLUDED on purpose: its grace is
 #: a fixed value tied to its own drain window — see

@@ -185,6 +185,20 @@ jobs:
           # skipped when the PR does not touch the frontend (see the pre-commit stage above).
           SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1}', env.ENGINE_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0}', env.ENGINE_GATE_HOOKS) }}
 
+      # Loads the FFmpeg.wasm core cached above in Chromium through @ffmpeg/ffmpeg's own worker
+      # and extracts audio from a committed MP4. It proves what no other step does: the core
+      # instantiates under the worker's Module properties (an -O0/ASSERTIONS link aborts on
+      # `mainScriptUrlOrBlob`; the Node matrix and build-ffmpeg.js checks cannot see that in a
+      # real browser). It reuses the core and node_modules the frontend-build hook just produced
+      # (no second build) and the Chrome preinstalled on ubuntu-latest, so nothing downloads.
+      # `steps.<id>` / `if:` / `working-directory`:
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+      # Installed software on the runner image: https://github.com/actions/runner-images
+      - name: Smoke-test the FFmpeg.wasm core in Chromium
+        if: matrix.stage == 'pre-push' && (needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch')
+        working-directory: frontend
+        run: node scripts/wasm-smoke.mjs
+
       # Negative control for the mypy hook (issue #1271). The hook runs in an isolated virtualenv;
       # a typed package missing from its additional_dependencies makes mypy treat it as Any and
       # pass code that backend/venv mypy rejects. This runs the real hook on deliberately

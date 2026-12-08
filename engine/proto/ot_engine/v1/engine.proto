@@ -77,6 +77,10 @@ service JobsService {
   // Erasure: drops the cached results, journal entries and spool files of one file. Called by
   // `purge_media_file` on every registered engine.
   rpc Forget(ForgetRequest) returns (ForgetResponse);
+  // Erasure evidence: what the engine still holds for files, without removing anything. Read-only
+  // and behind the same secret as Forget; the erasure receipt counts it before the purge and after
+  // it, and a count above zero after Forget is a residual. Feature `jobs.holdings`.
+  rpc Holdings(HoldingsRequest) returns (HoldingsResponse);
 }
 
 // Speaker embeddings for given windows of a recording (replaces the v0.7.0 sidecar's /embed_window), and
@@ -144,6 +148,16 @@ enum Priority {
   PRIORITY_BULK = 2;
   // Re-embeds and migrations; runs on spare capacity with a minimum share.
   PRIORITY_BACKFILL = 3;
+}
+
+// Which models a deployment offers (the Python catalog's `PROFILES`).
+enum CatalogProfile {
+  // The engine's own `[catalog] profile` applies.
+  CATALOG_PROFILE_UNSPECIFIED = 0;
+  // Every compatible model, restricted ones included.
+  CATALOG_PROFILE_SELF_HOSTED = 1;
+  // Only models whose licence allows commercial use.
+  CATALOG_PROFILE_HOSTED = 2;
 }
 
 // An object in the deployment's object store.
@@ -215,6 +229,11 @@ message SubmitRequest {
   repeated string required_features = 13;
   // Compute the waveform peaks during decode and return them in `JobResult.waveform`.
   bool return_waveform = 14;
+  // The catalog profile the caller offers models under. A `hosted` job is refused when its model
+  // is not commercially usable (`ERROR_REASON_MODEL_NOT_OFFERED`); the engine's own
+  // `[catalog] profile` is a floor that a job can only tighten, never loosen. Unset is the floor.
+  // Feature `jobs.catalog_profile`.
+  CatalogProfile catalog_profile = 15;
 }
 
 // Which recogniser runs.
@@ -529,6 +548,9 @@ enum ErrorReason {
   ERROR_REASON_GPU_FAULT = 11;
   // The engine serves the capability but not the requested model (`Text` calls).
   ERROR_REASON_MODEL_NOT_SERVED = 12;
+  // The model exists but the catalog profile in force does not offer it (a `hosted` profile and
+  // a model whose licence does not allow commercial use).
+  ERROR_REASON_MODEL_NOT_OFFERED = 13;
 }
 
 // Why a job failed after it was accepted.
@@ -752,7 +774,7 @@ message AssignedSegment {
 }
 
 // ---------------------------------------------------------------------------------------------
-// JobsService: Cancel, Get, Forget
+// JobsService: Cancel, Get, Forget, Holdings
 // ---------------------------------------------------------------------------------------------
 
 // Cancel a job.
@@ -787,6 +809,24 @@ message ForgetResponse {
   uint32 journal_entries_dropped = 2;
   // Spool files removed.
   uint32 spool_files_removed = 3;
+}
+
+// Ask what the engine holds for files.
+message HoldingsRequest {
+  // The media files' public UUIDs; at most 1000 per call.
+  repeated string file_refs = 1;
+}
+
+// What the engine holds for the asked files, summed. The same kinds of thing `Forget` removes,
+// so the count before a purge matches the counters of the Forget that follows it.
+message HoldingsResponse {
+  // Cached results of finished jobs.
+  uint32 results_held = 1;
+  // Spool files and other files held by the engine's per-file holders.
+  uint32 spool_files_held = 2;
+  // Jobs queued or running for these files. Forget does not stop them, and each one caches a
+  // result when it ends, so a purge that leaves one behind leaves a result behind as well.
+  uint32 jobs_running = 3;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1147,6 +1187,8 @@ enum AudioExportFormat {
   AUDIO_EXPORT_FORMAT_WAV = 2;
   // The source's own codec copied into a matching container; a codec without one becomes MP3.
   AUDIO_EXPORT_FORMAT_ORIGINAL = 3;
+  // Lossless FLAC at the source's rate and channels (feature `media.audio_export.flac`).
+  AUDIO_EXPORT_FORMAT_FLAC = 4;
 }
 
 // The container of a subtitle mux.
@@ -1293,8 +1335,12 @@ message CapacityResponse {
   map<string, uint32> queue_depth = 8;
   // Models loaded and ready.
   repeated string loaded_models = 9;
-  // Free live-session slots.
+  // Free live-session slots, all kinds together.
   uint32 live_slots_free = 10;
+  // Free live-session slots per engine kind (`parakeet`, `whisper`, `nvidia_streaming`): a slot
+  // of one kind never serves another, so admission by the total alone offers a full kind.
+  // Empty on an engine that predates it (contract 1.4); readers then fall back to the total.
+  map<string, uint32> live_slots_free_by_kind = 11;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1784,6 +1830,35 @@ message SessionEndedRequest {
   Provenance provenance = 9;
   // Identities the user confirmed during the session.
   repeated LivePin pins = 10;
+  // How the archive was written; absent or UNSPECIFIED is a pre-segment engine (rolling upgrade).
+  ArchiveLayout archive_layout = 12;
+  // Samples in the session's PCM stream as assembly lays it out (holes count); segments layout.
+  uint64 total_samples = 13;
+  // Segment objects written; segments layout.
+  uint32 segments = 14;
+  // SHA-256 hex of that PCM stream, holes as zero samples; segments layout.
+  string pcm_sha256 = 15;
+  // Spans no segment holds; assembly fills each with silence. Segments layout.
+  repeated ArchiveHole holes = 16;
+}
+
+// How a session's archive object was written.
+enum ArchiveLayout {
+  // Not set: a pre-segment engine, read as ARCHIVE_LAYOUT_MULTIPART_WAV (rolling upgrade).
+  ARCHIVE_LAYOUT_UNSPECIFIED = 0;
+  // One multipart `live/<file_uuid>/audio.wav`.
+  ARCHIVE_LAYOUT_MULTIPART_WAV = 1;
+  // Raw s16le segment objects under `live-parts/<file_uuid>/`; the API assembles the WAV. In
+  // this layout `object_key` is that prefix, `bytes` is 0 and `sha256` is empty.
+  ARCHIVE_LAYOUT_SEGMENTS = 2;
+}
+
+// A span of session time with no segment object (dropped after retries or a ring gap).
+message ArchiveHole {
+  // Sample index of the span's first sample, 16 kHz session time.
+  uint64 first_sample = 1;
+  // Span length in samples.
+  uint64 samples = 2;
 }
 
 // The API recorded the end (also for a repeated call).

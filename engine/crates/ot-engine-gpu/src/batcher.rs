@@ -18,7 +18,9 @@
 //! the class queue's next item among the groups that are ready, filled with the queue's next
 //! items of the same key ([`ClassQueue::try_pop_where`]), so FIFO inside a fairness key holds. The
 //! cap is the smallest of `max_batch`, the model's [`ClassCap`] (lowered by a refused workspace,
-//! an OOM or an overrun) and, while the live gate is open, `live_open_max_batch`.
+//! an OOM or an overrun) and, while the live gate is open, `live_open_max_batch` scaled by the
+//! gate's [`LiveShare`] ([`BatcherCore::cap_at`]; the share is below whole only when the live
+//! control loop of [`crate::sched`] has shrunk it).
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -134,6 +136,44 @@ impl BatcherConfig {
             ));
         }
         Ok(())
+    }
+}
+
+/// The part of `live_open_max_batch` a batch may use while the live gate is open, in thousandths.
+///
+/// [`LiveShare::FULL`] is the static live-open cap; the control loop of [`crate::sched`] lowers
+/// it when live latency slips. It never raises a batch above `live_open_max_batch` and never
+/// lowers one below a single item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LiveShare(u32);
+
+impl LiveShare {
+    /// All of `live_open_max_batch`.
+    pub const FULL: Self = Self(1_000);
+
+    /// `step` of `steps` (each clamped to at least 1, `step` to at most `steps`).
+    pub fn of_steps(step: u32, steps: u32) -> Self {
+        let steps = u64::from(steps.max(1));
+        let step = u64::from(step).clamp(1, steps);
+        let permille = (step * u64::from(Self::FULL.0)).div_ceil(steps);
+        Self(u32::try_from(permille).unwrap_or(Self::FULL.0))
+    }
+
+    /// Thousandths of `live_open_max_batch`, 1 to 1000.
+    pub const fn permille(self) -> u32 {
+        self.0
+    }
+
+    /// The share of `n` items, rounded up, at least 1.
+    pub fn of(self, n: u32) -> u32 {
+        let items = (u64::from(n) * u64::from(self.0)).div_ceil(u64::from(Self::FULL.0));
+        u32::try_from(items).unwrap_or(n).max(1)
+    }
+}
+
+impl Default for LiveShare {
+    fn default() -> Self {
+        Self::FULL
     }
 }
 
@@ -264,6 +304,17 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
             cap = cap.min(self.cfg.live_open_max_batch);
         }
         cap
+    }
+
+    /// The largest batch now, with the live control loop's `share` of `live_open_max_batch`
+    /// applied while the gate is open.
+    pub fn cap_at(&self, live_open: bool, share: LiveShare) -> u32 {
+        let cap = self.cap(live_open);
+        if live_open {
+            cap.min(share.of(self.cfg.live_open_max_batch))
+        } else {
+            cap
+        }
     }
 
     /// How long the last batch took; it sizes the retry hint of a refused submission.

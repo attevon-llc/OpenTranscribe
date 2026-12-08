@@ -505,8 +505,6 @@ create_env_file() {
 
     # Auto-detect GPU
     local use_gpu="false"
-    local torch_device="cpu"
-    local compute_type="int8"
     local gpu_device_id="0"
 
     if command_exists nvidia-smi && nvidia-smi >/dev/null 2>&1; then
@@ -522,8 +520,6 @@ create_env_file() {
         if [ "$(dpkg -l 2>/dev/null | grep -c nvidia-container-toolkit)" -gt 0 ] ||
             [ "$(rpm -qa 2>/dev/null | grep -c nvidia-container-toolkit)" -gt 0 ]; then
             use_gpu="true"
-            torch_device="cuda"
-            compute_type="float16"
             print_success "GPU support enabled"
 
             # Allow user to select GPU if multiple available
@@ -590,8 +586,6 @@ create_env_file() {
 
     # Update hardware-specific settings (auto-detected)
     sed -i "s|USE_GPU=.*|USE_GPU=${use_gpu}|g" "$INSTALL_DIR/.env"
-    sed -i "s|TORCH_DEVICE=.*|TORCH_DEVICE=${torch_device}|g" "$INSTALL_DIR/.env"
-    sed -i "s|COMPUTE_TYPE=.*|COMPUTE_TYPE=${compute_type}|g" "$INSTALL_DIR/.env"
     sed -i "s|GPU_DEVICE_ID=.*|GPU_DEVICE_ID=${gpu_device_id}|g" "$INSTALL_DIR/.env"
 
     # Update installation-specific paths

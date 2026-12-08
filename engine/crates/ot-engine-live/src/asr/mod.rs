@@ -3,7 +3,7 @@
 //! One [`LiveAsr`] per engine kind, shared by all its sessions; it owns an OS thread (GPU work
 //! never runs on a tokio worker) and each [`AsrSession`] hands it ticks over a bounded channel.
 //! `on_audio` and `on_stop` are called from the session task and must not block. L4-B1
-//! (`streaming.rs`) and L4-B2 (`redecode.rs`, `parakeet.rs`, `whisper.rs`) implement it; their model launches enter the
+//! ([`streaming`], FU-09) and L4-B2 (`redecode.rs`, `parakeet.rs`, `whisper.rs`) implement it; their model launches enter the
 //! model runners as class `Live`, above every batch class.
 
 pub mod agreement;
@@ -13,9 +13,13 @@ pub mod oldest;
 pub mod parakeet;
 pub mod redecode;
 pub mod speech;
+pub mod stream_words;
+pub mod streaming;
 pub mod whisper;
 pub mod window;
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use crate::clock::SessionTime;
@@ -47,6 +51,9 @@ pub struct AsrSessionCfg {
     pub language: String,
     /// Look-ahead the client accepts, ms.
     pub lookahead_ms: u32,
+    /// Encoder frames of lookahead the streaming engine runs the session at; `None` for its
+    /// configured value. The re-decode engines ignore it.
+    pub lookahead: Option<u32>,
     /// When `after_session`, no `partial` or `final` is emitted.
     pub captions: Captions,
     /// Where events go.
@@ -61,6 +68,12 @@ pub trait LiveAsr: Send + Sync {
     fn kind(&self) -> LiveEngineKind;
     /// What `ready` reports.
     fn info(&self) -> AsrInfo;
+    /// What `ready` reports for a session opened with `cfg` (the streaming engine's tick follows
+    /// the session's lookahead); [`Self::info`] for an engine whose answer is the same for every
+    /// session.
+    fn session_info(&self, _cfg: &AsrSessionCfg) -> AsrInfo {
+        self.info()
+    }
     /// Whether the engine transcribes `language` (a BCP-47 tag, or `auto` for language
     /// identification). An engine that is not usable now (licence not accepted) serves none.
     fn serves(&self, language: &str) -> bool;
@@ -80,9 +93,19 @@ pub trait LiveAsr: Send + Sync {
 pub trait AsrSession: Send {
     /// New audio is in the ring up to `now`. Must not block.
     fn on_audio(&mut self, ring: &PcmRing, now: SessionTime);
-    /// The session is stopping: flush and emit the last `final`s.
+    /// The session is stopping: flush and emit the last `final`s. Must not block; the flush may
+    /// finish later, and [`Self::stopped`] says when.
     fn on_stop(&mut self);
+    /// Resolves once every event [`Self::on_stop`] set going has been sent to the sink, so the
+    /// session's `ended` is the last event. Immediate when nothing is pending. The caller bounds
+    /// the wait.
+    fn stopped(&mut self) -> StopFlush {
+        Box::pin(std::future::ready(()))
+    }
 }
+
+/// The wait [`AsrSession::stopped`] returns.
+pub type StopFlush = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The languages an engine transcribes.
 #[derive(Debug, Clone, PartialEq, Eq)]

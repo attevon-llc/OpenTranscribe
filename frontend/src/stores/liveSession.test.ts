@@ -310,6 +310,57 @@ describe('notices and meters', () => {
     expect(state.voiceprints).toEqual({ state: 'paused', profiles: 12 });
   });
 
+  it('shows archive_delayed, and archive_lost replaces it and survives ended', () => {
+    const delayed = play([serverFrame({ type: 'degraded', what: 'archive_delayed' })], live());
+    expect(delayed.archiveDelayed).toBe(true);
+    expect(delayed.archiveLost).toBe(false);
+    const lost = play(
+      [serverFrame({ type: 'degraded', what: 'archive_lost', from: 4, to: 14 })],
+      delayed
+    );
+    expect(lost.archiveLost).toBe(true);
+    expect(lost.archiveDelayed).toBe(false);
+    const ended = play(
+      [
+        { type: 'stop_requested' },
+        serverFrame({
+          type: 'ended',
+          reason: 'client_stop',
+          duration_s: 20,
+          file_uuid: 'f-1',
+          final_words: 3,
+        }),
+        serverFrame({ type: 'degraded', what: 'archive_delayed' }),
+      ],
+      lost
+    );
+    expect(ended.phase).toBe('refining');
+    expect(ended.archiveLost).toBe(true);
+    expect(ended.archiveDelayed).toBe(false);
+  });
+
+  it('clears archive_delayed on recovered and shows it again on the next build-up', () => {
+    const delayed = play([serverFrame({ type: 'degraded', what: 'archive_delayed' })], live());
+    const caughtUp = play([serverFrame({ type: 'recovered', what: 'archive_delayed' })], delayed);
+    expect(caughtUp.archiveDelayed).toBe(false);
+    expect(caughtUp.archiveLost).toBe(false);
+    const again = play([serverFrame({ type: 'degraded', what: 'archive_delayed' })], caughtUp);
+    expect(again.archiveDelayed).toBe(true);
+  });
+
+  it('recovered never clears archive_lost or a different degradation', () => {
+    const lost = play(
+      [serverFrame({ type: 'degraded', what: 'archive_lost', from: 4, to: 14 })],
+      live()
+    );
+    expect(
+      play([serverFrame({ type: 'recovered', what: 'archive_delayed' })], lost).archiveLost
+    ).toBe(true);
+    const delayed = play([serverFrame({ type: 'degraded', what: 'archive_delayed' })], live());
+    const other = play([serverFrame({ type: 'recovered', what: 'asr_skipped' })], delayed);
+    expect(other.archiveDelayed).toBe(true);
+  });
+
   it('after_session captions leave the transcript empty but speakers appear', () => {
     const state = play([serverFrame({ type: 'speaker', speaker: 1, first_heard: 0.5 })], live());
     expect(state.transcript.utterances).toHaveLength(0);

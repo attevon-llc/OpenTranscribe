@@ -153,6 +153,7 @@ def _artifacts(tmp_path: Path) -> tuple[cluster_cells.Artifacts, np.ndarray]:
     )
 
 
+@pytest.mark.host_venv_only
 @pytest.mark.parametrize("cell", ["pyannote", "pyannote:root-height", "pyannote:scipy:f32"])
 def test_python_cell_recovers_three_speakers_with_the_forks_clustering(
     tmp_path: Path, cell: str
@@ -167,6 +168,7 @@ def test_python_cell_recovers_three_speakers_with_the_forks_clustering(
     assert len(set(out.ahc.tolist())) == 3
 
 
+@pytest.mark.host_venv_only
 def test_ahc_primitives_are_swapped_for_the_run_and_restored_after(tmp_path: Path) -> None:
     """The fork's module globals change inside the context and are the originals afterwards."""
     import pyannote.audio.pipelines.clustering as fork
@@ -188,6 +190,7 @@ def test_cell_specs_are_validated() -> None:
             cluster_cells.parse_cell(bad)
 
 
+@pytest.mark.host_venv_only
 def test_turns_are_rebuilt_from_hard_clusters(tmp_path: Path) -> None:
     """One chunk, slot 0 on for frames 100-199 in cluster 4: one SPEAKER turn of about 1.7 s."""
     segmentation = np.zeros((1, FRAMES, 3), dtype=np.uint8)
@@ -281,6 +284,7 @@ def bank(tmp_path: Path) -> Bank:
     return Bank(doc["key_id"], common, tmp_path / "report.json", path, f"{sys.executable} {stub}")
 
 
+@pytest.mark.host_venv_only
 def test_the_tool_reports_agreement_between_every_pair_of_cells(
     bank: Bank, capsys: pytest.CaptureFixture[str]
 ) -> None:

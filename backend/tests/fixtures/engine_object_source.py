@@ -6,6 +6,9 @@ the engine receives take this instead: the URL is deterministic and records what
 so a test reads the bucket, key and lifetime off ``object_presign.calls`` and the URL off
 ``request.source.presigned_url``. Autouse: any test that reaches an engine call naming a stored
 object (embed, align, a job request) would otherwise sign against a MinIO that is not there.
+A test marked ``integration`` talks to the live engine, which refuses a URL whose signature the
+store never issued ("Unable to access the uploaded file"), so the fixture leaves those alone:
+the test signs its own (``engine_store.engine_store_presign``).
 """
 
 from __future__ import annotations
@@ -30,8 +33,10 @@ class PresignCalls:
 
 
 @pytest.fixture(autouse=True)
-def object_presign(monkeypatch: pytest.MonkeyPatch) -> PresignCalls:
+def object_presign(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> PresignCalls:
     recorded = PresignCalls()
+    if request.node.get_closest_marker("integration"):
+        return recorded
 
     def _presign(object_name: str, expires: int = 3600, *, bucket_name: str | None = None) -> str:
         bucket = bucket_name or settings.MEDIA_BUCKET_NAME

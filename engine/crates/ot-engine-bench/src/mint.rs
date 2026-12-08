@@ -98,7 +98,7 @@ pub fn now_unix_s() -> u64 {
 /// What `POST /api/live/sessions` answered, reduced to what a stream needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApiSession {
-    /// Full WebSocket URL.
+    /// Full WebSocket URL (the API's path resolved against its origin).
     pub ws_url: String,
     /// The token.
     pub token: String,
@@ -115,6 +115,37 @@ pub fn csrf_token(cookie: &str) -> Option<&str> {
         .filter_map(|pair| pair.trim().split_once('='))
         .find(|(name, value)| *name == CSRF_COOKIE && !value.is_empty())
         .map(|(_, value)| value)
+}
+
+/// The WebSocket URL a stream connects to: the API hands out the engine's route as a path
+/// (`/engine/<id>/v1/live`, served by the same origin), which is resolved against `api_url` with
+/// `http` becoming `ws` and `https` becoming `wss`. A full `ws://` or `wss://` URL is kept.
+///
+/// # Errors
+///
+/// [`MintError::Api`] when `api_url` is not an absolute `http(s)` URL or the path does not join.
+pub fn absolute_ws_url(api_url: &str, ws_url: &str) -> Result<String, MintError> {
+    if ws_url.starts_with("ws://") || ws_url.starts_with("wss://") {
+        return Ok(ws_url.to_owned());
+    }
+    let mut origin = reqwest::Url::parse(api_url)
+        .map_err(|e| MintError::Api(format!("api url {api_url:?}: {e}")))?;
+    let scheme = match origin.scheme() {
+        "http" => "ws",
+        "https" => "wss",
+        other => {
+            return Err(MintError::Api(format!(
+                "api url scheme {other:?} is not http(s)"
+            )));
+        }
+    };
+    origin
+        .set_scheme(scheme)
+        .map_err(|()| MintError::Api(format!("api url {api_url:?} cannot carry {scheme}")))?;
+    origin
+        .join(ws_url)
+        .map(String::from)
+        .map_err(|e| MintError::Api(format!("ws path {ws_url:?}: {e}")))
 }
 
 /// Opens a live session through the application's API.
@@ -161,7 +192,7 @@ pub async fn mint_api(
             .ok_or_else(|| MintError::Api(format!("answer has no {name}")))
     };
     Ok(ApiSession {
-        ws_url: field("ws_url")?,
+        ws_url: absolute_ws_url(api_url, &field("ws_url")?)?,
         token: field("token")?,
     })
 }
@@ -265,6 +296,56 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(session.token, "t");
+    }
+
+    #[test]
+    fn a_relative_ws_path_is_resolved_against_the_api_origin() {
+        let resolve = absolute_ws_url;
+        assert_eq!(
+            resolve("http://host:5174", "/engine/e1/v1/live")
+                .ok()
+                .as_deref(),
+            Some("ws://host:5174/engine/e1/v1/live")
+        );
+        assert_eq!(
+            resolve("https://ot.example/", "/engine/e1/v1/live")
+                .ok()
+                .as_deref(),
+            Some("wss://ot.example/engine/e1/v1/live")
+        );
+        // A full URL is the engine's own and is kept as is.
+        assert_eq!(
+            resolve("http://host:5174", "ws://engine:8710/v1/live")
+                .ok()
+                .as_deref(),
+            Some("ws://engine:8710/v1/live")
+        );
+        assert!(resolve("not a url", "/engine/e1/v1/live").is_err());
+    }
+
+    #[tokio::test]
+    async fn mint_api_returns_an_absolute_ws_url_for_a_relative_path() {
+        let app = axum::Router::new().route(
+            "/api/live/sessions",
+            axum::routing::post(|| async {
+                (
+                    axum::http::StatusCode::CREATED,
+                    r#"{"ws_url":"/engine/e1/v1/live","token":"t"}"#,
+                )
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let session = mint_api(
+            &format!("http://{addr}"),
+            "access_token=a; csrf_token=xyz",
+            "en",
+            "parakeet",
+        )
+        .await
+        .unwrap();
+        assert_eq!(session.ws_url, format!("ws://{addr}/engine/e1/v1/live"));
     }
 
     #[tokio::test]

@@ -75,7 +75,7 @@ pub struct ConvertedFile {
     pub name: String,
     /// The pulled files it is made from.
     pub from: Vec<String>,
-    /// The conversion ([`PICKLE_TO_SAFETENSORS`] or [`ZIP_MEMBER`]).
+    /// The conversion ([`PICKLE_TO_SAFETENSORS`], [`ZIP_MEMBER`], or one of [`super::nemo`]'s).
     pub kind: String,
     /// Size in bytes.
     pub size: u64,
@@ -347,7 +347,14 @@ fn validate_converted(name: &str, set: &ModelSet) -> Result<(), ModelsError> {
                 c.name
             ));
         }
-        if c.kind != PICKLE_TO_SAFETENSORS && c.kind != ZIP_MEMBER {
+        if ![
+            PICKLE_TO_SAFETENSORS,
+            ZIP_MEMBER,
+            super::nemo::STREAMING_WEIGHTS,
+            super::nemo::STREAMING_VOCAB,
+        ]
+        .contains(&c.kind.as_str())
+        {
             return bad(format!(
                 "set `{name}`: converted `{}` has unknown kind `{}`",
                 c.name, c.kind

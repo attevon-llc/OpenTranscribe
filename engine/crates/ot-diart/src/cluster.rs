@@ -16,6 +16,11 @@
 //!   mean).
 //!
 //! Centre numbers are the lowest free index, so they follow creation order and are never reused.
+//!
+//! **Merging (not in diart).** Live consolidation can find that two centres are one speaker:
+//! [`OnlineClustering::merge`] adds one centre's sum into the other and retires it. A retired
+//! centre is masked like a centre that does not exist (no assignment, no fallback, no update) and
+//! its index is never handed out again. Without a merge nothing here differs from diart.
 //! Thresholds compare in f32 like numpy does between a float32 array and a Python float.
 //!
 //! **Unbounded speakers (deviation from diart's default of 20).** diart allocates `max_speakers`
@@ -123,14 +128,16 @@ impl LocalMap {
     }
 }
 
-/// The global centres: sums of embeddings, f64, one row per speaker heard so far. Every row is
-/// active (diart never retires one), so "active" is "index below the count".
+/// The global centres: sums of embeddings, f64, one row per speaker heard so far. A row is
+/// active when its index is below the count and it was not merged away (diart never retires
+/// one; only [`OnlineClustering::merge`] does).
 #[derive(Debug, Clone)]
 struct Centers {
     dim: usize,
     sums: Vec<f64>,
     count: usize,
     cap: Option<usize>,
+    retired: Vec<bool>,
 }
 
 impl Centers {
@@ -140,7 +147,13 @@ impl Centers {
             sums: Vec::new(),
             count: 0,
             cap,
+            retired: Vec::new(),
         }
+    }
+
+    /// The centre exists and was not merged away.
+    fn is_live(&self, center: usize) -> bool {
+        center < self.count && !self.retired.get(center).copied().unwrap_or(false)
     }
 
     fn row_mut(&mut self, center: usize) -> &mut [f64] {
@@ -181,12 +194,13 @@ impl Centers {
         self.sums
             .extend((0..self.dim).map(|i| embedding.get(i).copied().map_or(0.0, f64::from)));
         self.count += 1;
+        self.retired.push(false);
         Some(self.count - 1)
     }
 
     /// `update`: a running sum.
     fn accumulate(&mut self, center: usize, embedding: &[f32]) -> Result<(), DiartError> {
-        if center >= self.count {
+        if !self.is_live(center) {
             return Err(DiartError::UnknownCenter(center));
         }
         for (slot, &v) in self.row_mut(center).iter_mut().zip(embedding) {
@@ -196,13 +210,14 @@ impl Centers {
     }
 
     /// `SpeakerMapBuilder.dist(embeddings, centers, "cosine")` with the columns of centres that
-    /// do not exist masked, which is what diart's `unmap_speakers(.., inactive_centers)` does.
+    /// do not exist (or were merged away) masked, which is what diart's
+    /// `unmap_speakers(.., inactive_centers)` does.
     fn distances(&self, emb: &Embeddings) -> SpeakerMap {
         let columns = self.columns(emb.speakers());
         let cost = (0..emb.speakers())
             .flat_map(|s| (0..columns).map(move |c| (s, c)))
             .map(|(s, c)| {
-                if c < self.count {
+                if self.is_live(c) {
                     cosine_distance(emb.row(s), self.row(c))
                 } else {
                     INVALID
@@ -268,10 +283,12 @@ impl OnlineClustering {
         Ok(Self { cfg, centers: None })
     }
 
-    /// Indices of the centres in use, ascending.
+    /// Indices of the centres in use, ascending; a merged-away centre is not one.
     #[must_use]
     pub fn active_centers(&self) -> Vec<usize> {
-        (0..self.centers.as_ref().map_or(0, |c| c.count)).collect()
+        self.centers.as_ref().map_or_else(Vec::new, |c| {
+            (0..c.count).filter(|&i| c.is_live(i)).collect()
+        })
     }
 
     /// The centre sums, one row per centre, row-major; empty before the first window.
@@ -281,13 +298,44 @@ impl OnlineClustering {
     }
 
     /// The running sum of centre `index` (one row of [`Self::centers`]); `None` for a centre
-    /// that does not exist.
+    /// that does not exist or was merged away.
     #[must_use]
     pub fn center(&self, index: usize) -> Option<&[f64]> {
         self.centers
             .as_ref()
-            .filter(|c| index < c.count)
+            .filter(|c| c.is_live(index))
             .map(|c| c.row(index))
+    }
+
+    /// Adds centre `from`'s running sum into centre `into` and retires `from`: no speaker is
+    /// assigned to it again and its index is not reused. Live consolidation calls it when it
+    /// finds two centres to be one speaker; diart has no such step.
+    ///
+    /// # Errors
+    ///
+    /// [`DiartError::UnknownCenter`] when either centre is not active or both are the same one;
+    /// nothing changes then.
+    pub fn merge(&mut self, into: usize, from: usize) -> Result<(), DiartError> {
+        let centers = self
+            .centers
+            .as_mut()
+            .ok_or(DiartError::UnknownCenter(from))?;
+        for c in [into, from] {
+            if !centers.is_live(c) {
+                return Err(DiartError::UnknownCenter(c));
+            }
+        }
+        if into == from {
+            return Err(DiartError::UnknownCenter(from));
+        }
+        let moved = centers.row(from).to_vec();
+        for (slot, v) in centers.row_mut(into).iter_mut().zip(moved) {
+            *slot += v;
+        }
+        if let Some(retired) = centers.retired.get_mut(from) {
+            *retired = true;
+        }
+        Ok(())
     }
 
     /// `identify`: maps the window's local speakers to centres and updates the centres.
@@ -379,7 +427,7 @@ fn nearest_free(
         .collect();
     Ok(preferences
         .into_iter()
-        .find(|&g| g < centers.count && !taken.contains(&g)))
+        .find(|&g| centers.is_live(g) && !taken.contains(&g)))
 }
 
 /// Every window after the first.

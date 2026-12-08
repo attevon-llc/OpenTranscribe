@@ -16,8 +16,10 @@ sent SIGTERM or SIGINT (``run.sh`` does that when Locust exits), or ``--duration
 - ``queue``: each Celery queue's depth in Redis (all priority levels summed);
 - ``container``: CPU percent and memory bytes of every container of this stack only, found by
   its compose project label (``otfresh-NAME``), never by a name grep;
-- ``gpu``: memory used and utilisation of the ``--gpus`` cards only. GPU 0 is refused: it runs
-  unrelated work on this host.
+- ``knn``: the OpenSearch k-NN plugin's stats (``GET /_plugins/_knn/stats``): graph memory,
+  cache hits, misses and evictions, query and error counters, summed over the nodes, and
+  whether the circuit breaker has tripped;
+- ``gpu``: memory used and utilisation of the ``--gpus`` cards only. Cards in ``OT_FORBIDDEN_GPUS`` (default 0) are refused.
 
 ``holders.csv`` records WHO holds a transaction open over a second or waits on a lock (pid,
 application, client address, wait event, age, ``pg_blocking_pids``, the first 200 characters of
@@ -32,6 +34,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 import signal
 import subprocess
@@ -57,7 +60,6 @@ QUEUES = (
     'voiceprint-upgrade',
     'celery',
 )
-FORBIDDEN_GPUS = frozenset({0})
 METRIC_PREFIXES = ('db_pool_', 'http_requests_in_flight')
 COMMAND_TIMEOUT_S = 4.0
 
@@ -114,6 +116,24 @@ QUEUE_LUA = (
     'table.insert(out, n) end return out'
 )
 REDIS_SHELL = 'redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} --no-auth-warning EVAL "$0" 0 "$@"'
+# https://docs.opensearch.org/latest/vector-search/api/knn/#stats ; the first three are gauges
+# (the largest node is kept), the rest cumulative counters (summed over the nodes).
+KNN_GAUGES = (
+    'graph_memory_usage',
+    'graph_memory_usage_percentage',
+    'cache_capacity_reached',
+)
+KNN_COUNTERS = (
+    'hit_count',
+    'miss_count',
+    'eviction_count',
+    'load_exception_count',
+    'knn_query_requests',
+    'graph_query_requests',
+    'graph_query_errors',
+    'graph_index_errors',
+)
+KNN_URL = 'http://localhost:9200/_plugins/_knn/stats'
 NVIDIA_QUERY = '--query-gpu=index,memory.used,memory.total,utilization.gpu'
 
 Row = tuple[str, str, float]  # source, name, value
@@ -125,8 +145,13 @@ def parse_gpus(raw: str) -> tuple[int, ...]:
     gpus = tuple(int(part) for part in raw.split(',') if part.strip())
     if not gpus:
         raise ValueError('--gpus needs at least one card index')
-    if FORBIDDEN_GPUS & set(gpus):
-        raise ValueError('GPU 0 runs unrelated work on this host and is never sampled')
+    # scripts/ is not on the path when run.sh starts this file, so the shared policy is found here.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from bench_parallel.gpu_policy import forbidden_gpus_from_env
+
+    blocked = forbidden_gpus_from_env(os.environ) & set(gpus)
+    if blocked:
+        raise ValueError(f'GPU {sorted(blocked)} is in OT_FORBIDDEN_GPUS and is never sampled')
     return gpus
 
 
@@ -188,6 +213,24 @@ def parse_holders(text: str) -> list[dict[str, str]]:
         for row in csv.reader(text.splitlines())
         if len(row) == len(HOLDER_FIELDS)
     ]
+
+
+def parse_knn(text: str) -> list[Row]:
+    """The k-NN plugin stats JSON: gauges as the largest node, counters summed over the nodes."""
+    doc = json.loads(text)
+    nodes = list(doc['nodes'].values())
+    rows: list[Row] = [
+        ('knn', 'circuit_breaker_triggered', float(bool(doc['circuit_breaker_triggered'])))
+    ]
+    for name in KNN_GAUGES:
+        values = [float(n[name]) for n in nodes if name in n]
+        if values:
+            rows.append(('knn', name, max(values)))
+    for name in KNN_COUNTERS:
+        values = [float(n[name]) for n in nodes if name in n]
+        if values:
+            rows.append(('knn', name, sum(values)))
+    return rows
 
 
 def parse_pressure(name: str, text: str) -> list[Row]:
@@ -302,6 +345,7 @@ class Sampler:
         self.pg = by_service.get('postgres')
         self.redis = by_service.get('redis')
         self.backend = by_service.get('backend')
+        self.opensearch = by_service.get('opensearch')
         self._api_ips: str | None = None
         self._capacity: float | None = None
 
@@ -360,6 +404,11 @@ class Sampler:
         out['host'] = self._host
         if self.pg and self.backend:
             out['pgapi'] = self._api_connections
+        if self.opensearch:
+            opensearch = self.opensearch
+            out['knn'] = lambda: parse_knn(
+                _run(['docker', 'exec', opensearch, 'curl', '-s', '--max-time', '3', KNN_URL])
+            )
         if self.redis:
             redis = self.redis
             out['queue'] = lambda: parse_queues(

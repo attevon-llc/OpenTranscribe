@@ -38,3 +38,24 @@ describe('failureCopy for a refused or busy session', () => {
     expect(retryAfterSeconds(busy('vram', 0))).toBeNull();
   });
 });
+
+describe('failureCopy for an engine error', () => {
+  const engineError = (code: string): LiveFailure => ({
+    kind: 'engine_error',
+    code,
+    message: 'english for logs',
+  });
+
+  it('names the language refusal and keeps the recovery dialog away: nothing was recorded', () => {
+    const copy = failureCopy(engineError('engine_language'));
+    expect(copy.titleKey).toBe('live.error.engineLanguage');
+    expect(copy.offersBackup).toBe(false);
+  });
+
+  it('keeps the generic wording, and the backup, for an error mid-session', () => {
+    expect(failureCopy(engineError('asr_failed'))).toMatchObject({
+      titleKey: 'live.error.engine',
+      offersBackup: true,
+    });
+  });
+});

@@ -79,6 +79,7 @@ REQUIRED_ENCODERS=(
     libx264 h264_nvenc
     libwebp mjpeg png
     mov_text srt
+    flac
 )
 # Muxers: the formats the code writes with -f, the containers its output names imply
 # (.wav, .mp3, .m4a, .mp4, .mkv, the "original" audio download), HLS and segment for playback,
@@ -109,7 +110,7 @@ REQUIRED_PROTOCOLS_ENGINE=(file pipe)
 # hash or discard a decode (-f md5, -f null) and the raw video probe. The two muxers that carry
 # video need an encoder of their own: `-f null` wraps frames in wrapped_avframe and `-f rawvideo`
 # writes them with rawvideo (ffmpeg: "Default encoder for format null ... is probably disabled").
-TEST_FIXTURE_ENCODERS=(flac alac ac3 mp2 wmav2 pcm_s16be adpcm_ms mpeg4 wrapped_avframe rawvideo)
+TEST_FIXTURE_ENCODERS=(alac ac3 mp2 wmav2 pcm_s16be adpcm_ms mpeg4 wrapped_avframe rawvideo)
 TEST_FIXTURE_MUXERS=(null md5 rawvideo)
 TEST_FIXTURE_FILTERS=(sine testsrc testsrc2 color aevalsrc pan concat astats)
 TEST_FIXTURE_INDEVS=(lavfi)

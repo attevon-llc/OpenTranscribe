@@ -131,6 +131,9 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
         return
 
     logger.info("Starting application...")
+    from app.api.rate_limit import log_redis_reachability
+
+    await asyncio.to_thread(log_redis_reachability)
     _validate_production_secrets()
 
     # Migrations run here only in single-container mode (RUN_MIGRATIONS_ON_STARTUP=true,

@@ -4,7 +4,8 @@
 //! one every cudakit crate in the process shares, plan F1) and creates its own stream, beside
 //! speakrs' and scriptrs' streams. Modules load by exact identity: the cubin for the device
 //! when the build ships one, else the PTX for the driver to JIT, never a silent substitute
-//! (cudakit's guide, section 4). The profile is driver-only: the kernels call no library.
+//! (cudakit's guide, section 4). The profile is driver-only, the kernels call no library, except
+//! with the `index` feature: the device index's product runs on cuBLASLt through this runtime.
 
 use cudakit::{AreaPtx, ExtraSymbols, KernelArea, LibraryPolicy, Profile, PtxTier, TierSet};
 
@@ -29,7 +30,11 @@ pub static PROFILE: Profile = Profile {
         (PtxTier::Sm80, "kernels-sm80"),
         (PtxTier::Sm120, "kernels-sm120"),
     ],
-    libraries: LibraryPolicy::DriverOnly,
+    libraries: if cfg!(feature = "index") {
+        LibraryPolicy::Allowed
+    } else {
+        LibraryPolicy::DriverOnly
+    },
     extra_symbols: ExtraSymbols::NONE,
 };
 

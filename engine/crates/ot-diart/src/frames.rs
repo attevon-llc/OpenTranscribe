@@ -92,7 +92,7 @@ impl Embeddings {
     }
 
     /// One speaker's embedding.
-    pub(crate) fn row(&self, speaker: usize) -> &[f32] {
+    pub fn row(&self, speaker: usize) -> &[f32] {
         self.data
             .chunks_exact(self.dim.max(1))
             .nth(speaker)

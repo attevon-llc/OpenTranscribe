@@ -49,6 +49,7 @@ from tests.integration.deletion_residue import LEGAL_SEED_UA
 from tests.integration.deletion_residue import FkEdge
 from tests.integration.deletion_residue import centroid_residue
 from tests.integration.deletion_residue import delete_legal_seed
+from tests.integration.deletion_residue import engine_residue
 from tests.integration.deletion_residue import legal_acceptance_survivor_findings
 from tests.integration.deletion_residue import media_file_closure
 from tests.integration.deletion_residue import minio_residue
@@ -277,6 +278,7 @@ def _assert_seed_reaches_every_store(engine, sf: SeededFile, *, include_owner: b
 def _assert_no_residue(engine, sf: SeededFile, reached, edge_rows, *, include_owner=False):
     with engine.connect() as conn:
         after = scan_residue(conn, sf, reached, edge_rows, include_owner=include_owner)
+    after += engine_residue(sf)
     assert after == [], f"deleting {sf.file_uuid} left residue:\n  " + "\n  ".join(after)
 
 

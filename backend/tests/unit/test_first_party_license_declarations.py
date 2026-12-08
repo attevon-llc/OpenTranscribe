@@ -210,25 +210,39 @@ def _production_dockerfiles() -> dict[str, Path]:
 
 
 def _final_stage(dockerfile_text: str) -> str:
-    """Return the portion of a Dockerfile belonging to its LAST build stage.
+    """Return the instructions whose metadata reaches the image the LAST stage builds.
 
-    A ``LABEL`` in an earlier stage never reaches the published image — only the final
-    stage's metadata is committed — so a check that scanned the whole file would pass on a
-    declaration no `docker inspect` or SBOM could ever see.
+    A ``LABEL`` in an unrelated earlier stage never reaches the published image, so a check
+    that scanned the whole file would pass on a declaration no `docker inspect` or SBOM could
+    ever see. A stage built ``FROM`` another stage of the same file does inherit that stage's
+    labels (the engine's ``runtime`` and ``runtime-cpu`` both build on ``runtime-base``), so
+    that chain is followed.
 
     Args:
         dockerfile_text: The full Dockerfile source.
 
     Returns:
-        Everything from the last ``FROM`` instruction onwards.
+        The last stage's text, preceded by the text of every stage it builds on.
     """
-    from_positions = [
-        match.start()
-        for match in re.finditer(r"^\s*FROM\s", dockerfile_text, flags=re.MULTILINE | re.IGNORECASE)
-    ]
-    if not from_positions:
+    pattern = re.compile(
+        r"^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", flags=re.MULTILINE | re.IGNORECASE
+    )
+    matches = list(pattern.finditer(dockerfile_text))
+    if not matches:
         return dockerfile_text
-    return dockerfile_text[from_positions[-1] :]
+    stages: dict[str, tuple[str, str]] = {}
+    for index, match in enumerate(matches):
+        stop = matches[index + 1].start() if index + 1 < len(matches) else len(dockerfile_text)
+        stages[(match.group(2) or f"#{index}").lower()] = (
+            match.group(1).lower(),
+            dockerfile_text[match.start() : stop],
+        )
+    base, text = list(stages.values())[-1]
+    chain = [text]
+    while base in stages and len(chain) <= len(stages):
+        base, text = stages[base]
+        chain.insert(0, text)
+    return "".join(chain)
 
 
 def _dockerfile_license_label(dockerfile_text: str) -> str | None:
@@ -335,7 +349,7 @@ def test_production_dockerfile_set_is_derived_and_non_empty() -> None:
     the exact shape `scripts/audit-tests.py` exists to catch.
     """
     dockerfiles = _production_dockerfiles()
-    assert set(dockerfiles) == {"backend", "lite", "frontend", "docs"}
+    assert set(dockerfiles) == {"backend", "lite", "frontend", "docs", "engine"}
 
     missing = [name for name, path in dockerfiles.items() if not path.is_file()]
     assert not missing, f"SCAN_COMPONENT_DOCKERFILE names files that do not exist: {missing}"

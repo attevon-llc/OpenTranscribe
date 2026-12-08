@@ -152,4 +152,6 @@ WHITELIST = (
     # [framework-dispatch] SQLAlchemy calls an ``@validates("prompt_text")`` method on every assignment of the
     # attribute (including the constructor's); nothing of ours calls it by name.
     _._stamp_text_digest,
+    # [extension-seam] The Python half of the segmented-archive key contract: the engine writes the keys (Rust twin), the API only parses and lists them, but the cross-language golden test pins this builder.
+    _.segment_key,
 )

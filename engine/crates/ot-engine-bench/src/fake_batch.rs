@@ -201,6 +201,13 @@ impl pb::jobs_service_server::JobsService for Fake {
     ) -> Result<Response<pb::ForgetResponse>, Status> {
         Err(Status::unimplemented("the fake keeps no results"))
     }
+
+    async fn holdings(
+        &self,
+        _request: Request<pb::HoldingsRequest>,
+    ) -> Result<Response<pb::HoldingsResponse>, Status> {
+        Err(Status::unimplemented("the fake keeps no results"))
+    }
 }
 
 #[tonic::async_trait]

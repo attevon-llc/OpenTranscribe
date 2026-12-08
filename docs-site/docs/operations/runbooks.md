@@ -39,7 +39,7 @@ recreated), or `./opentr.sh stop` then `./opentr.sh start dev|prod` in a checkou
 
 **Diagnosis**:
 1. Open the Flower dashboard at `http://localhost:5175/flower`
-2. Check the **Active** tab for tasks that have been running longer than expected (on a GPU, transcription runs far faster than real time; see [Performance Tuning](./performance-tuning.md#benchmark-reference) for measured figures)
+2. Check the **Active** tab for tasks that have been running longer than expected (on a GPU, transcription runs far faster than real time; see [Performance Tuning](./performance-tuning.md#benchmark-reference-v07x-baseline) for measured figures)
 3. Check the backend logs for errors:
    ```bash
    ./opentranscribe.sh logs celery-worker
@@ -942,8 +942,8 @@ stack. `flower` and `frontend` (and `nginx` when HTTPS is set up) must agree, or
 **Diagnosis**:
 1. Check current model cache:
    ```bash
-   ls -la ${MODEL_CACHE_DIR:-./models}/huggingface/hub/
-   ls -la ${MODEL_CACHE_DIR:-./models}/torch/pyannote/
+   ls -la ${MODEL_CACHE_DIR:-./models}/engine/
+   ./opentr.sh engine models status      # source checkout: verified | stale | unverified | failed per set
    ```
 2. Check for incomplete downloads (very small files, lock files):
    ```bash
@@ -955,14 +955,11 @@ stack. `flower` and `frontend` (and `nginx` when HTTPS is set up) must agree, or
 *Re-download a specific model type:*
 
 ```bash
-# Clear Whisper models
-rm -rf ${MODEL_CACHE_DIR:-./models}/huggingface/hub/models--Systran--faster-whisper-*
+# Re-pull one engine model set (refuses a file that differs from its pinned sha256)
+./opentr.sh engine models pull --set diar && ./opentr.sh engine models verify --set diar
 
-# Clear PyAnnote speaker models (the in-process fallback engine)
-rm -rf ${MODEL_CACHE_DIR:-./models}/torch/pyannote/
-
-# Clear the engine's models (ENGINE_MODELS_DIR if set); the engine is not ready and jobs
-# fail until they are provisioned again with ./scripts/download-models.sh
+# Clear all of the engine's models (ENGINE_MODELS_DIR if set); the engine is not ready and
+# jobs fail until they are provisioned again with ./scripts/download-models.sh
 rm -rf ${MODEL_CACHE_DIR:-./models}/engine/
 
 # Clear sentence transformer models
@@ -982,7 +979,8 @@ rm -rf ${MODEL_CACHE_DIR:-./models}/*
 # Fix permissions
 ./scripts/fix-model-permissions.sh
 
-# Restart -- models will download on first use
+# Provision the engine's models again, then restart (the engine is not ready without them)
+./opentranscribe.sh download-models
 ./opentranscribe.sh start
 ```
 

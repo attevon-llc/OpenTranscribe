@@ -52,6 +52,7 @@ class FakeMediaEngine:
             "media.stitch",
             "media.waveform",
             "media.audio_export",
+            "media.audio_export.flac",
             "media.subtitle_mux",
         }
     )

@@ -129,7 +129,14 @@ def test_the_template_is_recorded_even_when_the_llm_facts_are_not(
     assert stored.processing_provenance["steps"]["summary"]["template_uuid"] == str(template.uuid)
 
 
-def test_no_resolvable_template_stamps_nothing_and_keeps_version_one(persist, media):
+def test_no_resolvable_template_stamps_nothing_and_keeps_version_one(persist, media, monkeypatch):
+    # "No resolvable template" is the case under test, so it is made true: with none named, the
+    # resolver falls back to the deployment's active default, and a database that holds a
+    # curated default (any stack that was seeded) would resolve one and write the envelope.
+    monkeypatch.setattr(
+        "app.utils.prompt_manager.resolve_active_prompt_record", lambda *_a, **_k: None
+    )
+
     stored = persist(media, _summary(), None)
 
     assert stored.summary_schema_version == 1

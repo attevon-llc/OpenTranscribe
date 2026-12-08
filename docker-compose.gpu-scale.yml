@@ -1,8 +1,9 @@
 # docker-compose.gpu-scale.yml
 # Optional overlay for multi-GPU worker scaling
 #
-# This overlay enables parallel GPU workers on a dedicated GPU device,
-# significantly increasing transcription throughput for users with multiple GPUs.
+# This overlay runs more parallel queue workers that hand jobs to the engine. The workers reserve
+# no GPU: the card each engine uses is chosen in docker-compose.engine-gpu.yml
+# (ENGINE_GPU_DEVICE_ID). GPU_SCALE_DEVICE_ID only names the card the admin GPU panel reports.
 #
 # Usage:
 #   ./opentr.sh start dev --gpu-scale
@@ -15,7 +16,7 @@
 #
 # Configuration:
 #   Set these variables in your .env file:
-#   - GPU_SCALE_DEVICE_ID=2           # GPU device ID for scaled workers (default: 2)
+#   - GPU_SCALE_DEVICE_ID=2           # GPU the admin panel reports for scaled workers (default: 2)
 #   - GPU_SCALE_WORKERS=4             # Number of parallel workers (default: OT_ENGINE_MAX_INFLIGHT, see below)
 #   - GPU_SCALE_DEFAULT_WORKER=0      # Set to 1 to keep default worker (dual-GPU mode)
 #
@@ -58,12 +59,6 @@ services:
       -n gpu-scaled@%h
       -E
       --loglevel=info
-    environment:
-      # CUDA_VISIBLE_DEVICES=0 because Docker's device reservation (deploy.resources)
-      # already maps the host GPU (GPU_SCALE_DEVICE_ID) to device index 0 inside the container.
-      # Setting this to the host device ID (e.g., 2) would fail because the container
-      # only sees one GPU at index 0.
-      - CUDA_VISIBLE_DEVICES=0
     healthcheck:
       # Pool-aware healthcheck. This worker DEFAULTS to --pool=threads, for which
       # this script degrades to exactly what `inspect ping` proved (MainProcess
@@ -78,11 +73,3 @@ services:
       retries: 3
       start_period: 40s
       start_interval: 5s  # fast probes during start_period only (W8)
-    # GPU configuration for multi-GPU scaling
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              device_ids: ["${GPU_SCALE_DEVICE_ID:-2}"]
-              capabilities: [gpu]

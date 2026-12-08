@@ -213,7 +213,7 @@ residency = "lazy"
 backend = "native"
 
 [models.whisper-large-v3-turbo.native]
-# The exported model, `ot-engine models export-whisper --set whisper-large-v3-turbo` writes it:
+# The exported model, `ot-engine models export-whisper --model whisper-large-v3-turbo` writes it:
 # <models root>/whisper-native/<engine id>/<revision of the Hugging Face snapshot>.
 dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
 # "cuda" (the engine's card) or "cpu" (the native CPU backend: the same model graph on the
@@ -221,7 +221,8 @@ dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2f
 # CPU-only image run, set in the operator file).
 device = "cuda"
 # "f16" (every tensor FP16) or "i8" (the encoder's linear layers INT8 W8A8, CUDA only; `dir` must
-# hold an `export-whisper --dtype i8` export, which the engine checks at load).
+# hold an `export-whisper --dtype i8` export, which the engine checks at load; that export is
+# written beside the FP16 one, at <revision>-i8).
 weights = "f16"
 # The volume the tuned GEMM algorithms persist under (<volume>/engine/tune/, one file per card,
 # cuBLASLt version and weights); "" takes cuBLASLt's first heuristic at every start. It defaults to
@@ -444,11 +445,20 @@ device = "cuda"
 max_batch = 16
 # How long the oldest queued call waits for others to join its pass (us).
 max_queue_delay_us = 2000
-# An encoder unused this long gives its VRAM back (s); 0 keeps it until another needs the room.
+# An encoder unused this long gives its VRAM back (s); 0 keeps it until another needs the room. The
+# card has one idle reaper with this limit for every lazy model: the live streaming model too.
 idle_evict_s = 900
 # Threads of the CPU pool spaCy and the PII analyzer run on, and of the encoders' pool when
 # device = "cpu" (capped by the [cpu] budget).
 cpu_threads = 4
+
+[catalog]
+# Which models a job may name. "self_hosted" offers every compatible model, restricted ones
+# included. "hosted" offers only models whose licence allows commercial use, and refuses any other
+# with FAILED_PRECONDITION `model_not_offered`, on gRPC and on the OpenAI-compatible facade. A job
+# may also ask for "hosted" on its own (`SubmitRequest.catalog_profile`), never for less than this
+# floor. The API passes the profile it enforces itself (OT_ENGINE__CATALOG__PROFILE=hosted).
+profile = "self_hosted"
 
 [cpu]
 # Who else uses this machine. "server": a dedicated host or a pod with its own CPU limit, where
@@ -481,8 +491,9 @@ backfill_max_running = 1
 # Where POST /v1/audio/transcriptions spools an uploaded file while its job runs: created 0600,
 # streamed to disk as it arrives (never held in memory), removed when the request ends. The engine
 # reads it as it reads scratch.root, so it must be writable by the engine and not under
-# scratch.root (which compose mounts read-only). The default is inside the engine_spool volume.
-upload_dir = "/var/lib/ot-engine/spool/uploads"
+# scratch.root (which compose mounts read-only). Unset, it is <scratch.spool_dir>/uploads, inside
+# the engine_spool volume, and follows the spool when that moves; set it only to put uploads elsewhere.
+# upload_dir = "/var/lib/ot-engine/spool/uploads"
 # Largest file the facade accepts, bytes (1 GiB); a larger one is refused with 413 while it
 # streams in. OpenAI's own limit is 25 MB; recordings sent to a self-hosted engine run longer.
 max_upload_bytes = 1073741824
@@ -561,9 +572,11 @@ nice = 10
 # compose network, which the API reads from OT_ENGINE_URL and nginx resolves.
 engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
-# told `busy`). NVIDIA streaming (G0 row S6): 0 in every shipped config, because this build has no
-# streaming backend and engine/models/manifest.toml no streaming model set, so a slot here would
-# advertise nothing and admit nothing (backend/tests/unit/test_engine_provision_manifest.py).
+# told `busy`). NVIDIA streaming ([live.streaming]): 0 in every shipped config until S7 and the G4
+# streaming rows measure a card's capacity (G0 row S6). The engine serves streaming slots only once
+# the nemotron-speech-streaming-en-0_6b set is accepted, pulled, converted and verified
+# (`ot-engine models pull --set nemotron-speech-streaming-en-0_6b --accept-license`); without it
+# the slots are not counted and `auto` falls through to the re-decode engines.
 max_streams = 0
 # Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
 # session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
@@ -581,6 +594,17 @@ stream_vram_mb = 15
 # (T4) still keeps up at these counts; more sessions than this are told `busy`. S6b replaces both
 # per profile.
 max_redecode_sessions = { parakeet = 2, whisper = 1 }
+# Where `max_streams` and `max_redecode_sessions` come from: "measured" when
+# `ot-engine-bench live-capacity` kept them within the latency bounds on this card, "provisional"
+# when they are a derivation nobody measured here. A provisional capacity logs one WARN when the
+# engine starts and shows as `live.capacity_source` in /healthz. Only a measurement sets "measured",
+# and a profile or operator file that does so keeps the measurement's date and command beside it.
+capacity_source = "provisional"
+# How batch work yields to open live sessions. "static": while a session is open every batch
+# model runs at its `live_open_max_batch` (the live-open cap). "aimd": that cap, shrunk further
+# while live latency is over its budget in [live.aimd] and grown back when it recovers. Static
+# until the live-under-batch-load rows (T14, T15) show the cap alone does not hold live p95.
+control = "static"
 # No audio from the socket for this long ends the session `idle` and frees its slot.
 max_session_idle_ms = 30000
 # Seconds of audio in each session's PCM ring; a consumer further behind skips the oldest span
@@ -601,11 +625,48 @@ redis_url = "redis://redis:6379/0"
 # File holding the Redis password ("" for none).
 redis_password_file = ""
 
+[live.streaming]
+# The NVIDIA streaming model: Nemotron Speech Streaming EN 0.6B on scriptrs' StreamingModel
+# (https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html). Used only while
+# max_streams > 0. The converted set: <models root>/<set dir>/<revision>, where `ot-engine models
+# pull` and `convert` put the set pinned in engine/models/manifest.toml.
+dir = "/models/engine/nemotron-speech-streaming-en-0_6b/ebe59e5a817142986528bbbee5dba8db7b38ed50"
+# Encoder frames (80 ms each) the encoder looks past each chunk when a session's `start` names
+# none: 0, 1, 6 or 13, the values the model was trained with (chunks of 80, 160, 560 or 1120 ms;
+# more lookahead is more accurate and later). A session may ask for another of the four; each
+# lookahead in use is its own copy of the model on the card.
+lookahead = 6
+# Encoder GEMM precision: "fp16" (1.4 to 1.9 times as fast, WER within 0.003 points) or "fp32"
+# (NeMo's streaming tokens exactly).
+precision = "fp16"
+# Most chunks encoded together in one batch (scriptrs' default); capped by max_streams.
+max_batch = 32
+# Device memory the weights are leased for while the model is loaded, MiB: the size of the
+# converted FP32 weights file (2472549324 bytes), until S7 measures the model on a card.
+weights_mb = 2358
+
+[live.aimd]
+# The control loop of control = "aimd" (TCP congestion avoidance, RFC 5681 section 3.1): a
+# window whose p95 is over budget halves the share of `live_open_max_batch` batches may use
+# (floor one step); `recover_windows` healthy windows in a row add one step back, never past
+# the cap. Every value waits for T14/T15. How often the loop judges, ms; each window reads only
+# the ticks since the last judgement.
+window_ms = 2000
+# The share's resolution: one recovery adds 1/steps of `live_open_max_batch`.
+steps = 16
+# Healthy windows in a row before the share grows one step.
+recover_windows = 1
+# Ticks a window needs before its p95 counts; fewer carry over to the next window.
+min_samples = 10
+# The p95 each watched engine's tick must stay under, ms. Only engines that report a tick
+# latency can be listed (the NVIDIA streaming engine); 150 ms is the streaming chunk target.
+budget_ms = { nvidia_streaming = 150 }
+
 [live.archive]
-# The S3-compatible store each session's audio is archived in, as live/<file_uuid>/audio.wav.
+# The S3-compatible store each session's audio is archived in, as raw segments live-parts/<file_uuid>/<first_sample>.s16le (the API assembles the WAV).
 # Empty endpoint: no archive (fail closed). SessionEnded then reports none and the browser's
 # backup is the only copy. The shipped compose sets the four keys below from minio-init's scoped
-# user (write under live/ only), its credentials read from files.
+# user (write under live-parts/ only), its credentials read from files.
 endpoint = ""
 # Bucket name.
 bucket = ""
@@ -621,6 +682,14 @@ allow_http = true
 request_timeout_s = 60
 # Retries object_store makes per request.
 max_retries = 3
+# Seconds of audio per segment object: what a crash can lose, besides the pending queue.
+segment_s = 10
+# Seconds of audio queued while the store is slow; past it the oldest segment becomes a hole.
+max_pending_s = 120
+# Further tries of a segment that still fails after object_store's retries, before it is a hole.
+segment_retries = 5
+# Seconds of pending audio past which the user is told saving is delayed (degraded archive_delayed).
+delayed_after_s = 30
 
 [live.redecode]
 # The re-decode engines (Parakeet, Whisper) re-decode the audio since the last trim every hop and
@@ -664,6 +733,11 @@ max_profiles_per_index = 250000
 revalidate_s = 60
 # Longest wait for the next chunk of a centroid stream, ms.
 chunk_timeout_ms = 10000
+# An index holding more profiles than this keeps a half-precision copy on the card that proposes
+# candidates; the host re-scores them in f32, so the scores a session sees do not change. 0 keeps
+# every index in host memory (the shipped value until the T10 lookup measurement, row
+# live.vp.lookup_ms@100k, says the host misses p95 <= 1 ms). Needs a CUDA engine image.
+device_index_above_profiles = 0
 
 [live.voiceprint.call]
 # ValidateIndexVersion and a one-profile fetch.
@@ -708,6 +782,21 @@ max_speakers = 0
 max_windows_per_tick = 4
 # Bound on each model call of a tick, ms; a call past it is cancelled and retried next tick.
 call_deadline_ms = 2000
+# Consolidation: re-cluster the session's recent speech and join a speaker the online clustering
+# split; the client sees speaker_relabel. A confirmed identity is never relabelled. Off until the
+# online DER and label-stability rows (M4 T8/T9, AMI dev) decide; the batch pass replaces live
+# labels anyway.
+consolidation = false
+# Stream time between two consolidation passes, ms.
+consolidation_every_ms = 60000
+# Trailing stream time a pass re-clusters, ms (at least one pass interval).
+consolidation_span_ms = 600000
+# Raw cosine at or above which two pieces of speech share a cluster (complete linkage, the
+# cross-file speaker clustering's threshold).
+consolidation_min_cosine = 0.75
+# Raw cosine by which a joined speaker must be closer to the one it joins than to any other; a join
+# also needs two passes in a row to agree.
+relabel_margin = 0.1
 
 [live.endpoint]
 # Speech start and end are Silero's VADIterator; an utterance's end is sherpa-onnx's three endpoint

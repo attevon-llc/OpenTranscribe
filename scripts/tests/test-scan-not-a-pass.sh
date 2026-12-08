@@ -50,6 +50,7 @@ BUILD_SCRIPT="$REPO_ROOT/scripts/docker-build-push.sh"
 SUBJECT_FILES=(
     scripts/docker-build-push.sh
     scripts/security-scan.sh
+    scripts/lib/scan-db.sh
     scripts/lib/scan-grype.sh
     scripts/lib/scan-trivy.sh
     scripts/lib/scan-verdict.sh

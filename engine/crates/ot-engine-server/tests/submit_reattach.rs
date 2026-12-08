@@ -133,6 +133,85 @@ async fn cancel_ends_the_stream_and_forget_drops_the_result() {
 }
 
 #[tokio::test]
+async fn holdings_reports_a_file_without_removing_it() {
+    let e = start(settings()).await;
+    let file_ref = "0b9a3b44-1b8e-4d0f-a3c4-7a3e9b2f1c55".to_owned();
+    let mut client = jobs(&e).await;
+    let id = new_id();
+    let held = |refs: Vec<String>| pb::HoldingsRequest { file_refs: refs };
+    events(
+        client
+            .submit(request(&id, "quick"))
+            .await
+            .unwrap()
+            .into_inner(),
+    )
+    .await;
+    let before = client
+        .holdings(held(vec![file_ref.clone()]))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!((before.results_held, before.jobs_running), (1, 0));
+    let again = client
+        .holdings(held(vec![file_ref.clone()]))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(again, before, "Holdings removes nothing");
+    let forgot = client
+        .forget(pb::ForgetRequest {
+            file_ref: file_ref.clone(),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(forgot.results_dropped, before.results_held);
+    let after = client
+        .holdings(held(vec![file_ref]))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(after, pb::HoldingsResponse::default());
+}
+
+#[tokio::test]
+async fn holdings_counts_a_running_job_and_refuses_bad_asks() {
+    let e = start(settings()).await;
+    let mut client = jobs(&e).await;
+    let _stream = client
+        .submit(request(&new_id(), "gate"))
+        .await
+        .unwrap()
+        .into_inner();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let reply = client
+        .holdings(pb::HoldingsRequest {
+            file_refs: vec!["0b9a3b44-1b8e-4d0f-a3c4-7a3e9b2f1c55".into()],
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(reply.jobs_running, 1);
+    let err = client
+        .holdings(pb::HoldingsRequest {
+            file_refs: vec!["not-a-uuid".into()],
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), Code::InvalidArgument);
+    let too_many = (0..=1000).map(|_| new_id()).collect();
+    let err = client
+        .holdings(pb::HoldingsRequest {
+            file_refs: too_many,
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), Code::InvalidArgument);
+    e.gate.add_permits(1);
+}
+
+#[tokio::test]
 async fn a_large_result_arrives_in_ordered_chunks() {
     let e = start(settings()).await;
     let id = new_id();
@@ -221,14 +300,19 @@ async fn capacity_reports_contract_features_and_budget() {
         .into_inner();
     assert_eq!(
         reply.contract_version,
-        Some(pb::ContractVersion { major: 1, minor: 1 })
+        Some(pb::ContractVersion {
+            major: ot_engine_proto::CONTRACT_VERSION.0,
+            minor: ot_engine_proto::CONTRACT_VERSION.1,
+        })
     );
     assert_eq!(
         reply.features,
         vec![
             "admin.capacity",
+            "jobs.catalog_profile",
             "jobs.diarize",
             "jobs.forget",
+            "jobs.holdings",
             "result.chunked"
         ]
     );

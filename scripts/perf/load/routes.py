@@ -404,6 +404,7 @@ EXCLUDED_GROUPS: dict[str, str] = {
     'admin-storage-integrity': 'an operator storage audit that walks object storage',
     'directory-sync': 'needs a configured LDAP/SCIM directory to sync from',
     'embedding-migration': 'one-off administrator re-embedding of every voiceprint',
+    'imports': 'a transcript import uploads a document and creates a file per call, so a load run would grow the seed instead of reading it',
     'scim': 'machine-to-machine user provisioning with a SCIM bearer token, not a browser user',
     'speaker-reviews': 'the voiceprint upgrade review queue: open reviews exist only during and after an upgrade run, never on the seed',
     'speaker-attribute-migration': 'one-off administrator data migration',

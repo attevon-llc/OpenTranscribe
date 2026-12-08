@@ -120,3 +120,25 @@ fn cache_dir_uses_the_pinned_revision() -> Result<(), DescriptorError> {
 fn the_embedded_descriptors_parse() {
     assert!(Descriptors::embedded().is_ok());
 }
+
+#[test]
+fn a_hosted_catalog_offers_exactly_the_commercially_usable_models() -> Result<(), DescriptorError> {
+    let d = Descriptors::embedded()?;
+    for m in d.all() {
+        assert_eq!(
+            m.offered_when_hosted(),
+            m.licence.commercial_use,
+            "{}",
+            m.engine_id
+        );
+    }
+    assert!(
+        d.by_engine_id("whisper-large-v3-turbo")?
+            .offered_when_hosted()
+    );
+    assert!(
+        !d.by_engine_id("whisper-crisperwhisper")?
+            .offered_when_hosted()
+    );
+    Ok(())
+}

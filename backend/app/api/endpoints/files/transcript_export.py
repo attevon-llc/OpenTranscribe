@@ -151,6 +151,16 @@ def _resolve_export_redaction(
     return cfg, reveal
 
 
+def _export_audit_details(fmt: str, summary: object | None) -> dict[str, Any]:
+    """The ``content.export`` details: ``include_summary`` is whether the copy carries a summary."""
+    return {
+        "surface": "transcript",
+        "format": fmt,
+        "file_count": 1,
+        "include_summary": summary is not None,
+    }
+
+
 @router.get(
     "/{file_uuid}/export",
     response_class=Response,
@@ -281,7 +291,7 @@ def export_transcript(
         event=AuditEventType.CONTENT_EXPORT,
         actor=current_user,
         file=media_file,
-        details={"surface": "transcript", "format": fmt, "file_count": 1},
+        details=_export_audit_details(fmt, summary),
         dedup=False,
         bypass=ctx.bypass,
     )

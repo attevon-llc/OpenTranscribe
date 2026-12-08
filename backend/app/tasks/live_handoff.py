@@ -1,4 +1,4 @@
-"""The two writers a finished live session needs from above the service layer (issue #69).
+"""The three writers a finished live session needs from above the service layer (issue #69).
 
 ``services/live/finalise.py`` may not import ``app.tasks`` (a service never reaches up), so it
 takes these as :class:`~app.services.live.finalise.Ports`. Both callers of ``finalise_session``
@@ -47,10 +47,34 @@ def save_draft(
     )
 
 
+def discard_file(db: Session, file_id: int) -> bool:
+    """Remove a session's empty file through the one canonical destroy; ``True`` when it is gone."""
+    from app.models.media import MediaFile
+    from app.services.file_cleanup_service import purge_media_file
+
+    media = db.get(MediaFile, file_id)
+    if media is None:
+        return True
+    return bool(purge_media_file(db, media).get("deleted"))
+
+
 def _dispatch(file_uuid: str) -> str:
     from app.tasks.transcription.dispatch import dispatch_transcription_pipeline
 
     return dispatch_transcription_pipeline(file_uuid)
 
 
-PORTS = finalise.Ports(save_draft=save_draft, dispatch=_dispatch)
+def notify_assembly_failed(user_id: int, file_id: int, message: str) -> None:
+    """Tell the owner the live recording could not be assembled (the pipeline's failure toast)."""
+    from app.tasks.transcription.notifications import send_error_notification
+
+    send_error_notification(user_id, file_id, message)
+
+
+def _assemble(session_uuid: str) -> str:
+    from app.tasks.live_assembly import assemble_live_archive
+
+    return str(assemble_live_archive.delay(session_uuid).id)
+
+
+PORTS = finalise.Ports(save_draft=save_draft, dispatch=_dispatch, assemble=_assemble)

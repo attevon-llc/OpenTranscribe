@@ -340,6 +340,8 @@ HAS_CUSTOM=false
 for a in "${ARGS[@]}"; do
     case "$a" in -n | -n* | --numprocesses* | -m) HAS_CUSTOM=true ;; esac
 done
+# The dev stack's engine has one playback slot per worker (docker-compose.override.yml,
+# OT_ENGINE_PLAYBACK_MAX_SESSIONS, default 3): raise both together.
 WORKERS="${E2E_WORKERS:-3}"
 
 if $HAS_CUSTOM || [[ "$WORKERS" == "0" ]]; then

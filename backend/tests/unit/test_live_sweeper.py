@@ -13,6 +13,7 @@ import uuid as uuid_pkg
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 import pytest
 from sqlalchemy import delete
@@ -30,8 +31,12 @@ from app.services.live import session_queries as q
 from app.services.live import sweeper
 from app.services.live import sweeper_queries as sq
 from app.services.live.archive_keys import archive_key
+from app.services.live.archive_keys import wav_archive_key
 from app.services.live.draft import DraftSegment
 from app.tasks.live_handoff import PORTS
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 pytestmark = pytest.mark.unit
 
@@ -44,13 +49,18 @@ class _Handoff:
 
     def __init__(self) -> None:
         self.dispatched: list[str] = []
+        self.assembled: list[str] = []
 
     def ports(self) -> finalise.Ports:
         def dispatch(file_uuid: str) -> str:
             self.dispatched.append(file_uuid)
             return "task"
 
-        return finalise.Ports(save_draft=PORTS.save_draft, dispatch=dispatch)
+        def assemble(session_uuid: str) -> str:
+            self.assembled.append(session_uuid)
+            return "task"
+
+        return finalise.Ports(save_draft=PORTS.save_draft, dispatch=dispatch, assemble=assemble)
 
 
 @pytest.fixture
@@ -92,6 +102,7 @@ def recovered(monkeypatch):
     monkeypatch.setattr(
         sweeper.archive_recovery, "complete_or_abort", lambda key: holder["archive"]
     )
+    monkeypatch.setattr(sweeper.archive_assembly, "has_segments", lambda file_uuid: False)
     return holder
 
 
@@ -205,6 +216,41 @@ def test_a_minted_session_older_than_five_minutes_is_closed_and_its_empty_file_r
     assert q.count_unfinished_sessions(db_session, normal_user.id) == 1
 
 
+def test_a_session_the_engine_refused_before_it_opened_is_discarded_without_waiting(
+    db_session, normal_user, factory, discarded
+) -> None:
+    """Just minted, so far from the five-minute sweep, yet the engine has said it never opened."""
+    row = _make(db_session, normal_user, "minted", silent_for_s=1)
+    file_id = row.media_file_id
+
+    assert sweeper.discard_unopened(factory, discarded, row.uuid) is True
+
+    assert discarded.removed == [file_id]
+    assert q.count_unfinished_sessions(db_session, normal_user.id) == 0
+
+
+def test_a_session_that_opened_is_not_discarded_as_unopened(
+    db_session, normal_user, factory, discarded
+) -> None:
+    row = _make(db_session, normal_user, "open", silent_for_s=1)
+
+    assert sweeper.discard_unopened(factory, discarded, row.uuid) is False
+
+    assert discarded.removed == []
+
+
+def test_an_unopened_session_whose_file_cannot_be_removed_gives_the_claim_back(
+    db_session, normal_user, factory
+) -> None:
+    row = _make(db_session, normal_user, "minted", silent_for_s=1)
+
+    with pytest.raises(RuntimeError):
+        sweeper.discard_unopened(factory, lambda db, file_id: False, row.uuid)
+
+    db_session.refresh(row)
+    assert row.state == "minted"
+
+
 def test_an_open_session_that_recorded_nothing_is_removed_with_its_file(
     db_session, normal_user, factory, handoff, discarded, recovered
 ) -> None:
@@ -304,6 +350,7 @@ def test_an_archive_is_kept_only_for_a_live_session_or_as_the_file_recording(
     }
     recorded_file = files[recorded.id]
     recorded_file.storage_path = archive_key(str(recorded_file.uuid))
+    _end(revoked, db_session, "ended", reason="revoked")
     db_session.commit()
     erased = uuid_pkg.uuid4()
     asked = [f.uuid for f in files.values()] + [erased]
@@ -312,3 +359,126 @@ def test_an_archive_is_kept_only_for_a_live_session_or_as_the_file_recording(
 
     assert kept == {files[running.id].uuid, recorded_file.uuid}
     assert sq.any_media_file(db_session)
+
+
+def test_an_abandoned_session_with_parts_is_finalised_and_queues_the_assembly(
+    db_session, normal_user, factory, handoff, discarded, monkeypatch
+) -> None:
+    """Red against the old sweeper: it asked for the multipart upload of ``live/.../audio.wav``,
+    found nothing and discarded the file although the engine's segments were in the bucket."""
+    monkeypatch.setattr(sweeper.archive_assembly, "has_segments", lambda file_uuid: True)
+    monkeypatch.setattr(
+        sweeper.archive_recovery,
+        "complete_or_abort",
+        lambda key: pytest.fail("a session with parts has no multipart upload to complete"),
+    )
+    row = _make(db_session, normal_user, "open", silent_for_s=600)
+
+    report = _sweep(factory, handoff, discarded)
+
+    assert (report.abandoned, report.discarded, report.failed) == (1, 0, 0)
+    assert handoff.assembled == [str(row.uuid)] and handoff.dispatched == []
+    db_session.refresh(row)
+    assert row.state == "abandoned"
+    assert row.archive is not None
+    assert row.archive["layout"] == "segments" and row.archive["total_samples"] is None
+    assert discarded.removed == []
+
+
+def test_a_checkpointed_parts_prefix_is_never_used_as_the_legacy_key() -> None:
+    file_uuid = "0b2c9f64-8a5d-4f0e-9a41-6f1b2f3c4d5e"
+    assert sweeper._legacy_key("live-parts/x/", file_uuid) == wav_archive_key(file_uuid)
+    assert sweeper._legacy_key("live/y/audio.wav", file_uuid) == "live/y/audio.wav"
+    assert sweeper._legacy_key(None, file_uuid) == wav_archive_key(file_uuid)
+
+
+def _end(
+    row: LiveSession,
+    db: Session,
+    state: str,
+    *,
+    reason: str = "client_stop",
+    storage_path: str = "",
+) -> MediaFile:
+    media = db.get(MediaFile, row.media_file_id)
+    assert media is not None
+    media.storage_path = storage_path
+    db.execute(
+        update(LiveSession).where(LiveSession.id == row.id).values(state=state, end_reason=reason)
+    )
+    db.commit()
+    return media
+
+
+def test_parts_are_kept_while_an_assembly_is_pending_and_removed_once_it_is_attached(
+    db_session, normal_user
+) -> None:
+    running = _make(db_session, normal_user, "open", 0)
+    pending = _make(db_session, normal_user, "ended", 0)
+    attached = _make(db_session, normal_user, "ended", 0)
+    revoked = _make(db_session, normal_user, "ended", 0)
+    files = {
+        "running": db_session.get(MediaFile, running.media_file_id),
+        "pending": _end(pending, db_session, "ended"),
+        "attached": _end(attached, db_session, "ended"),
+        "revoked": _end(revoked, db_session, "ended", reason="revoked"),
+    }
+    files["attached"].storage_path = archive_key(str(files["attached"].uuid))
+    db_session.commit()
+    asked = [f.uuid for f in files.values()] + [uuid_pkg.uuid4()]
+
+    parts = sq.kept_parts_file_uuids(db_session, asked)
+    assembled = sq.kept_archive_file_uuids(db_session, asked)
+
+    assert parts == {files["running"].uuid, files["pending"].uuid}
+    # The attached recording keeps ``live/``; the object of a pending assembly may exist before
+    # it is attached, so it is kept too.
+    assert assembled == {files["running"].uuid, files["pending"].uuid, files["attached"].uuid}
+
+
+def test_only_a_finished_unrevoked_unheld_session_with_no_recording_is_owed_an_assembly(
+    db_session, normal_user
+) -> None:
+    """Pending wave run (needs Postgres): the re-dispatch sweep's one query."""
+    from app.services.live import assembly_queries as aq
+
+    names = ("pending", "abandoned", "attached", "revoked", "held")
+    rows = {n: _make(db_session, normal_user, "ended", 0) for n in names}
+    running = _make(db_session, normal_user, "open", 0)
+    files = {n: _end(rows[n], db_session, "ended") for n in names}
+    files["abandoned"] = _end(rows["abandoned"], db_session, "abandoned", reason="abandoned")
+    files["revoked"] = _end(rows["revoked"], db_session, "ended", reason="revoked")
+    files["attached"].storage_path = archive_key(str(files["attached"].uuid))
+    files["held"].legal_hold = True
+    db_session.commit()
+    asked = [f.uuid for f in files.values()] + [
+        db_session.get(MediaFile, running.media_file_id).uuid,
+        uuid_pkg.uuid4(),
+    ]
+
+    owed = aq.pending_assemblies(db_session, asked)
+
+    assert {p.session_id for p in owed} == {rows["pending"].id, rows["abandoned"].id}
+    assert aq.pending_assemblies(db_session, []) == []
+
+
+def test_a_refused_assembly_leaves_the_file_in_error_with_the_fixed_sentence(
+    db_session, normal_user
+) -> None:
+    """Pending wave run (needs Postgres): ``assembly_queries.mark_file_failed``."""
+    from app.models.media import FileStatus
+    from app.services.error_categorization_service import LIVE_RECORDING_FAILED_MESSAGE
+    from app.services.live import assembly_queries as aq
+
+    row = _make(db_session, normal_user, "ended", 0)
+    media = db_session.get(MediaFile, row.media_file_id)
+    assert media.status == FileStatus.PROCESSING
+
+    aq.mark_file_failed(db_session, int(media.id), LIVE_RECORDING_FAILED_MESSAGE, "invalid_media")
+    db_session.commit()
+    db_session.refresh(media)
+
+    assert media.status == FileStatus.ERROR
+    assert media.last_error_message == LIVE_RECORDING_FAILED_MESSAGE
+    assert media.error_category == "invalid_media"
+    assert media.completed_at is not None

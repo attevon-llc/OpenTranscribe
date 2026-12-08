@@ -1,3 +1,4 @@
+import type { LiveRecordingState } from '$lib/api/live';
 import type { FileVoiceprintConsentState } from '$lib/api/privacy';
 import type { OverallAnalytics } from '$lib/types/analytics';
 /**
@@ -76,6 +77,7 @@ export type MediaErrorReason =
   | 'interrupted'
   | 'diarization_not_configured'
   | 'pipeline_not_runnable'
+  | 'live_recording_failed'
   | 'unclassified';
 
 export interface MediaFile {
@@ -206,6 +208,9 @@ export type AsrRoutingReason =
  * can't silently start depending on a field the list endpoint never sends.
  */
 export interface MediaFileDetail extends MediaFile {
+  /** For a live recording the caller owns: whether its audio is whole and whether the browser's
+   * backup may replace it (`POST /api/live/sessions/{uuid}/recover`). */
+  live_recording?: LiveRecordingState | null;
   /** For an imported transcript: the display name of the format it was read from. */
   import_format?: string | null;
   /** Detail-only takedown fields (issue #576 §B.3) — kept off the list

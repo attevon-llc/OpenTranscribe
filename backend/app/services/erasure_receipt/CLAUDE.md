@@ -6,6 +6,8 @@ Moved intact from `backend/app/services/CLAUDE.md`. The erasure orchestration li
 
 **The engine's playback cache is not an erasure-receipt location.** It holds the spooled original and transcoded segments of a played file, is bounded by an idle TTL, is wiped at engine start, and `file_cleanup_service._purge_external_copies` queues `media.purge_playback_cache` for every destroyed file, so the receipt needs no store for it.
 
+**The engine's per-file job state is a receipt store, counted by the engine.** `fs.engine_job_cache` (`stores_engine.py`) sums `JobsService.Holdings` (cached results, per-file holder files, queued or running jobs) over the captured files, before the destroy and after it; `purge_media_file` calls `Forget` in between, so the difference is what the engine forgot and anything left is a residual. An engine that cannot be asked makes the store `unverified`, never 0. It is filed under `fs` because the `erasure_receipt` key CHECK admits no `engine` group (a new group needs a migration).
+
 `gdpr_erasure_service.py` destroys the data; `erasure_ledger_service.py` records that it
 was asked for; `tasks/erasure_reconciliation.py` finishes what could not finish. All
 three are needed, and dropping any one reproduces a defect that shipped.
@@ -55,7 +57,7 @@ three are needed, and dropping any one reproduces a defect that shipped.
   `stores_external.INDEX_PATTERNS`; an edition's own stores use `register_erasure_store`. The
   deletes the canonical per-file destroy never made (lockout record, noncurrent versions, the
   account's whole object prefix, multipart uploads, temp objects, derived cache, mirror keys) are
-  `erasure_receipt/destroy_extras.py`. The live engine writes `live/<file uuid>/audio.wav` outside `user_<uid>/file_<fid>/`, so `types.live_archive_prefixes` names it separately: `s3.media.live` counts it, `erase_live_archives` removes it, `multipart_targets` aborts and counts its unfinished uploads, and the media mirror takes the same prefixes. When a held or handed-over file keeps `user_<uid>/` (or a
+  `erasure_receipt/destroy_extras.py`. The live archive is `live/<file uuid>/audio.flac` (`audio.wav` for recordings written before FLAC), written outside `user_<uid>/file_<fid>/`, so `types.live_archive_prefixes` names it separately: `s3.media.live` counts it, `erase_live_archives` removes it, `multipart_targets` aborts and counts its unfinished uploads, and the media mirror takes the same prefixes. When a held or handed-over file keeps `user_<uid>/` (or a
   surviving profile keeps `avatars/<uid>/`) from going whole, the rest of the prefix still goes:
   `types.ResidueSweep.selects` is the ONE selection the destroy, the receipt count, the multipart
   abort and the mirror delete all use, so a change to what survives is made there; files under a legal hold are excluded from capture, so they

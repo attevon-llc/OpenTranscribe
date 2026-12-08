@@ -168,3 +168,27 @@ def test_windows_six_and_thirteen_list_through_the_cli(capsys):
     assert cli.main(["window", "--window", "W13", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert out.count("cold-start") >= 10 and "run-pipeline-leg.sh" in out and "SKIP" not in out
+
+
+_CORPUS = Path(__file__).resolve().parents[3] / "docs" / "benchmark-corpus"
+_CLEARED_DATASETS = frozenset({"ami", "icsi"})
+
+
+def _datasets_of(set_name):
+    files = json.loads((_CORPUS / f"{set_name}.json").read_text())["files"]
+    return {f["dataset"] for f in files}
+
+
+def test_every_default_accuracy_set_holds_only_licence_cleared_recordings():
+    from paper_bench.systems import ACCURACY_LEGS
+    from paper_bench.systems import ACCURACY_SETS
+
+    named = {*ACCURACY_SETS, *(s for leg in ACCURACY_LEGS.values() for s in leg.sets)}
+    assert named
+    for set_name in named:
+        assert _datasets_of(set_name) <= _CLEARED_DATASETS, set_name
+
+
+def test_the_timing_sets_hold_only_licence_cleared_recordings():
+    for set_name in ("paper_timing_t3", "paper_timing_t8"):
+        assert _datasets_of(set_name) <= _CLEARED_DATASETS, set_name

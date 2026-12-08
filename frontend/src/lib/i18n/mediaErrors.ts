@@ -22,6 +22,7 @@ const MEDIA_ERROR_REASON_I18N_KEY: Record<MediaErrorReason, string> = {
   interrupted: 'errors.media.interrupted',
   diarization_not_configured: 'errors.media.diarizationNotConfigured',
   pipeline_not_runnable: 'errors.media.pipelineNotRunnable',
+  live_recording_failed: 'errors.media.liveRecordingFailed',
   unclassified: 'errors.media.unclassified',
 };
 

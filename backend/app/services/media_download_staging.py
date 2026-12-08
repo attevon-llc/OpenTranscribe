@@ -8,7 +8,6 @@ file moves. ``apply_download_to_media_file`` is the short write phase that follo
 from __future__ import annotations
 
 import logging
-import mimetypes
 import os
 import shutil
 import tempfile
@@ -28,6 +27,7 @@ from app.services.media_download_thumbnails import _get_thumbnail_with_fallback
 from app.services.minio_service import upload_file_tuned
 from app.services.protected_media_types import DownloadedMedia
 from app.services.protected_media_types import MediaRequest
+from app.utils.media_types import guess_media_mime
 
 logger = logging.getLogger(__name__)
 
@@ -161,7 +161,7 @@ class MediaStagingMixin:
             storage_path = (
                 f"media/{request.user_id}/{uuid.uuid4()}{Path(downloaded.file_path).suffix}"
             )
-            content_type = mimetypes.guess_type(downloaded.file_path)[0] or "video/mp4"
+            content_type = guess_media_mime(downloaded.file_path) or "video/mp4"
             imohash = _imohash_of(downloaded.file_path, size, request.url, stage)
             with stage("minio_put"), open(downloaded.file_path, "rb") as source:
                 upload_file_tuned(

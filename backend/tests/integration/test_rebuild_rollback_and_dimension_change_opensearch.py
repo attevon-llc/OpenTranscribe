@@ -88,10 +88,14 @@ def plane(monkeypatch: pytest.MonkeyPatch):
     )
 
     live = topology.versioned_index_name(1)
-    create_versioned_index(live, current_target_spec())
+    live_spec = current_target_spec()
+    create_versioned_index(live, live_spec)
+    # What the write path stamps in this space: the spec's model for an app provider, the catalog
+    # name only for the opensearch pipeline. A rolled-back document is re-stamped the same way.
+    old_label = runs.provenance_label(OLD_MODEL, live_spec)
     apply_alias_actions(client, topology.create_actions(live))
     for file_uuid in SOURCE:
-        for doc_id, body in _docs(file_uuid, OLD_MODEL, 384):
+        for doc_id, body in _docs(file_uuid, old_label, 384):
             client.index(index=topology.write_alias(), id=doc_id, body=body)
     client.indices.refresh(index=live)
 
@@ -108,7 +112,7 @@ def plane(monkeypatch: pytest.MonkeyPatch):
         return gone
 
     try:
-        yield client, topology, chunk_rebuild, runs, live, recopy, activated
+        yield client, topology, chunk_rebuild, runs, live, recopy, activated, old_label
     finally:
         SOURCE.pop("c", None)
         for name in topology.list_versioned_indices(client):
@@ -131,7 +135,7 @@ def _rebuild_and_swap(chunk_rebuild: Any, recopy: Any) -> Any:
 def test_a_rollback_returns_reads_to_the_old_index_with_writes_made_after_the_swap(plane):
     from app.services.search.embedding_provenance import survey_embedding_models
 
-    client, topology, chunk_rebuild, runs, live, recopy, activated = plane
+    client, topology, chunk_rebuild, runs, live, recopy, activated, old_label = plane
     run = _rebuild_and_swap(chunk_rebuild, recopy)
     assert topology.live_index(client) == run.target_index
     assert activated == [NEW_MODEL]
@@ -148,7 +152,7 @@ def test_a_rollback_returns_reads_to_the_old_index_with_writes_made_after_the_sw
     assert topology.live_index(client) == live
     assert activated == [NEW_MODEL, OLD_MODEL]
     assert client.exists(index=live, id="c_0"), "the write made after the swap was lost"
-    assert client.get(index=live, id="c_0")["_source"]["embedding_model"] == OLD_MODEL
+    assert client.get(index=live, id="c_0")["_source"]["embedding_model"] == old_label
     assert not client.indices.exists(index=run.target_index), "the rolled-back index remains"
     survey = survey_embedding_models(index_name=topology.read_alias())
     assert survey.verdict == "uniform", survey.describe()
@@ -156,7 +160,7 @@ def test_a_rollback_returns_reads_to_the_old_index_with_writes_made_after_the_sw
 
 
 def test_a_384_to_768_switch_never_leaves_search_empty(plane):
-    client, topology, chunk_rebuild, _runs, _live, recopy, _activated = plane
+    client, topology, chunk_rebuild, _runs, _live, recopy, _activated, _label = plane
     stop = threading.Event()
     progress = threading.Condition()
     seen: list[int | str] = []

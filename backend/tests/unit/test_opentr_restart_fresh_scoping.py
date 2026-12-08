@@ -99,7 +99,12 @@ def harness_prelude() -> str:
     lib = LIB.read_text(encoding="utf-8")
     lib_funcs = "\n\n".join(
         _extract(n, lib)
-        for n in ("restart_backend_services", "restart_parse_only", "restart_backend")
+        for n in (
+            "restart_backend_services",
+            "restart_only_services",
+            "restart_parse_only",
+            "restart_backend",
+        )
     )
     return (
         defaults
@@ -308,6 +313,18 @@ def test_only_restarts_exactly_the_named_service(harness_prelude, tmp_path):
     assert len(argvs) == 1 and argvs[0].endswith(" celery-nlp-worker"), proc.stdout
     for other in ("flower", "celery-beat", " backend ", "celery-worker "):
         assert other not in argvs[0], proc.stdout
+
+
+def test_only_accepts_the_engine_but_the_default_restart_leaves_it_alone(harness_prelude, tmp_path):
+    only = _run(harness_prelude, tmp_path, "restart_backend --only ot-engine")
+    assert only.returncode == 0, only.stdout + only.stderr
+    argvs = _restart_argvs(only)
+    assert len(argvs) == 1 and argvs[0].endswith(" ot-engine"), only.stdout
+
+    default = _run(harness_prelude, tmp_path, "restart_backend")
+    assert default.returncode == 0, default.stdout + default.stderr
+    # The harness's docker log accumulates across calls, so look at the default run's own two.
+    assert all("ot-engine" not in argv for argv in _restart_argvs(default)[1:]), default.stdout
 
 
 def test_only_accepts_a_comma_list_and_composes_with_fresh(harness_prelude, tmp_path):

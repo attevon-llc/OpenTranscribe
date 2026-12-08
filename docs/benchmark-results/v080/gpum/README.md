@@ -218,11 +218,18 @@ growth: about 45 MiB per 1000 s of audio, 162 MiB per hour). The profile's 2593 
 workspace) is S1's figure, which included the context: against the engine's accounting it carries 17
 percent headroom over the 66-minute peak, and covers about 3.4 hours of audio on the measured slope.
 
-**Proposed profile lease: keep `weights_mb = 33`, `workspace_mb = 2560` (2593 MiB).** The evidence
-is clear that it should not shrink to the 770 figure and does not clearly allow a cut: lowering it to
-2400 MiB would save 193 MiB of the minimum budget and give up the long-file margin. No config commit
-was made. The lasting defect is the warning, which measures at the wrong time and tells the operator
-to do the wrong thing (see below).
+**Profile lease now: `weights_mb = 33`, `workspace_mb = 3340` (3373 MiB), measured on the RTX 3080 Ti.**
+The 2593 MiB above (33 + 2560) was S1's figure and is superseded. It left out the gender classifier,
+which runs beside speakrs on this card and leases nothing (456 MiB at peak, the 3048 versus 2592 MiB
+rows above). The full engine, running its role probe (`transcribe_diarize`, then gender) in the
+2026-12-08 gate run, logged 3,536,135,420 B taken (3372.3 MiB) against the 3049 MiB lease, with the
+other models' leases already subtracted by the lease watch. 33 + 3340 = 3373 MiB is that figure
+rounded up. Source: the comment on `[models.speakrs-community1.vram]` in
+`engine/config/profiles/rtx3080ti-12g.toml`. The lasting defect is the load-time warning, which
+measures at the wrong time and tells the operator to do the wrong thing (see below).
+
+The budget rows earlier in this file ("pinned at start: speakrs 2593 MiB") were measured under the old
+lease and are not re-measured here; add 780 MiB to the pinned total to read them against today's profile.
 
 ## Engine findings (not fixed here)
 

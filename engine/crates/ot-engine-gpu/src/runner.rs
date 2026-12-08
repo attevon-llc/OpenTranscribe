@@ -11,9 +11,10 @@
 //!   batcher's [`ot_engine_core::ClassQueue`] is the bounded channel: a second channel in front
 //!   of it would only add a second bound and a second place to lose items at shutdown. A
 //!   `Condvar` wakes the thread; every wait has a timeout.
-//! - **The gate.** [`Gate`] has one flag, `live_open`, set by nobody until L4-A; while it is
-//!   set the batcher caps a batch at `live_open_max_batch`. LN-C adds its step-group checkpoint
-//!   here as its first caller.
+//! - **The gate.** [`Gate`] has a flag, `live_open`, which the live-open cap of
+//!   [`crate::sched`] sets while a session is open; while it is set the batcher caps a batch at
+//!   `live_open_max_batch`, scaled by the gate's [`LiveShare`] when the live control loop runs.
+//!   Both are read when a batch is formed, so a batch already dispatched is never touched.
 //! - **Graceful shutdown.** [`ModelRunner::shutdown`] refuses new items, runs everything queued
 //!   (ignoring the delay), and waits for the thread with a timeout; a runner that does not stop
 //!   in time is reported, never killed.
@@ -32,13 +33,13 @@
 
 use std::hash::Hash;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::batcher::{Batch, BatcherCore, Busy, Poll, Submission};
+use crate::batcher::{Batch, BatcherCore, Busy, LiveShare, Poll, Submission};
 use crate::clock::Clock;
 use crate::governor::ModelId;
 
@@ -46,9 +47,19 @@ use crate::governor::ModelId;
 const MAX_IDLE_WAIT: Duration = Duration::from_secs(1);
 
 /// Flags the runner reads before each dispatch.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Gate {
     live_open: AtomicBool,
+    live_share: AtomicU32,
+}
+
+impl Default for Gate {
+    fn default() -> Self {
+        Self {
+            live_open: AtomicBool::new(false),
+            live_share: AtomicU32::new(LiveShare::FULL.permille()),
+        }
+    }
 }
 
 impl Gate {
@@ -60,6 +71,19 @@ impl Gate {
     /// Open or close the live gate (L4-A).
     pub fn set_live_open(&self, open: bool) {
         self.live_open.store(open, Ordering::Release);
+    }
+
+    /// The part of `live_open_max_batch` a batch may use while the gate is open.
+    pub fn live_share(&self) -> LiveShare {
+        LiveShare::of_steps(
+            self.live_share.load(Ordering::Acquire),
+            LiveShare::FULL.permille(),
+        )
+    }
+
+    /// Set by the live control loop of [`crate::sched`]; [`LiveShare::FULL`] without one.
+    pub fn set_live_share(&self, share: LiveShare) {
+        self.live_share.store(share.permille(), Ordering::Release);
     }
 }
 
@@ -352,13 +376,14 @@ fn run<T, K: Clone + Eq + Hash>(shared: &Shared<T, K>, mut exec: impl FnMut(Batc
     loop {
         let now = shared.clock.now();
         let live_open = shared.gate.live_open();
+        let cap = st.core.cap_at(live_open, shared.gate.live_share());
         let next = if st.closing {
-            match st.core.flush(now, live_open) {
+            match st.core.flush_within(now, live_open, cap) {
                 Some(batch) => Poll::Ready(batch),
                 None => return,
             }
         } else {
-            st.core.poll(now, live_open)
+            st.core.poll_within(now, live_open, cap)
         };
         let wait = match next {
             Poll::Ready(batch) => {
@@ -392,7 +417,9 @@ fn run_continuous<T, K: Clone + Eq + Hash>(
     loop {
         let now = shared.clock.now();
         let live_open = shared.gate.live_open();
-        let room = exec.room();
+        let room = exec
+            .room()
+            .min(st.core.cap_at(live_open, shared.gate.live_share()));
         let next = if room == 0 {
             None
         } else if st.closing {

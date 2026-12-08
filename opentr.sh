@@ -421,7 +421,6 @@ detect_and_configure_hardware() {
   ARCH=$(uname -m)
 
   # Initialize default values
-  export COMPUTE_TYPE="auto"
   export USE_GPU="auto"
   export DOCKER_RUNTIME=""
   export BACKEND_DOCKERFILE="Dockerfile.prod"
@@ -434,7 +433,6 @@ detect_and_configure_hardware() {
   # DOCKER_RUNTIME themselves; this only covers the .env-only opt-out those flags don't set.
   if [ "$(printf '%s' "${FORCE_CPU_MODE:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" = "true" ]; then
     echo "🧮 CPU-only mode (FORCE_CPU_MODE=true in .env) — skipping GPU detection"
-    export COMPUTE_TYPE="int8"
     export USE_GPU="false"
     export DOCKER_RUNTIME=""
     export BACKEND_DOCKERFILE="Dockerfile.prod"
@@ -444,7 +442,6 @@ detect_and_configure_hardware() {
     echo "📋 Hardware Configuration:"
     echo "  Platform: $PLATFORM"
     echo "  Architecture: $ARCH"
-    echo "  Compute Type: $COMPUTE_TYPE"
     echo "  Docker Runtime: default"
     return
   fi
@@ -453,7 +450,6 @@ detect_and_configure_hardware() {
   if command -v nvidia-smi &> /dev/null && nvidia-smi &> /dev/null; then
     echo "✅ NVIDIA GPU detected"
     export DOCKER_RUNTIME="nvidia"
-    export COMPUTE_TYPE="float16"
     export USE_GPU="true"
 
     # Check for NVIDIA Container Toolkit. See docker_runtime_has_nvidia's header for
@@ -477,16 +473,13 @@ detect_and_configure_hardware() {
       echo "   and the engine will run on CPU (much slower)."
       echo "   On a GPU host, re-run this command once \`docker info\` reports the nvidia runtime."
       export DOCKER_RUNTIME=""
-      export COMPUTE_TYPE="int8"
       export USE_GPU="false"
     fi
   elif [[ "$PLATFORM" == "darwin" && "$ARCH" == "arm64" ]]; then
     echo "✅ Apple Silicon detected"
-    export COMPUTE_TYPE="float32"
     export USE_GPU="false"
   else
     echo "ℹ️  Using CPU processing"
-    export COMPUTE_TYPE="int8"
     export USE_GPU="false"
   fi
 
@@ -497,7 +490,6 @@ detect_and_configure_hardware() {
   echo "📋 Hardware Configuration:"
   echo "  Platform: $PLATFORM"
   echo "  Architecture: $ARCH"
-  echo "  Compute Type: $COMPUTE_TYPE"
   echo "  Docker Runtime: ${DOCKER_RUNTIME:-default}"
 }
 
@@ -520,7 +512,6 @@ apply_compute_mode() {
 
   echo "ℹ️  Skipping GPU detection ($reason)"
   export DOCKER_RUNTIME=""
-  export COMPUTE_TYPE="int8"
   export USE_GPU="false"
 }
 

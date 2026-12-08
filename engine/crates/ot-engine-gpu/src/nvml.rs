@@ -281,6 +281,8 @@ pub struct GpuSample {
     pub leased_weights_bytes: u64,
     /// `kind="leased_workspace"`.
     pub leased_workspace_bytes: u64,
+    /// `kind="leased_index"`.
+    pub leased_index_bytes: u64,
     /// `kind="external"`: NVML used minus this process's own use.
     pub external_bytes: u64,
     /// `ot_engine_gpu_utilization_ratio`, 0.0 to 1.0.
@@ -352,6 +354,7 @@ impl NvmlSampler {
             nvml_total_bytes: reading.total_bytes,
             leased_weights_bytes: snapshot.leased_weights_bytes,
             leased_workspace_bytes: snapshot.leased_workspace_bytes,
+            leased_index_bytes: snapshot.leased_index_bytes,
             external_bytes: reading.used_bytes.saturating_sub(own),
             utilization: f64::from(reading.utilization_percent.min(100)) / 100.0,
         };

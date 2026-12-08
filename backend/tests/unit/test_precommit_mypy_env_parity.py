@@ -59,6 +59,10 @@ EXEMPT: dict[str, str] = {
     "ir_measures": "eval-only extra (requirements-eval.txt, unpinned there); pulls pytrec_eval",
     "pytrec_eval": "eval-only extra; compiles C code at install time",
     "pyannote": "pyannote-audio ships py.typed but pulls torch, lightning and speechbrain",
+    "transformers": (
+        "ships py.typed but is no direct dependency: it arrives with whisperx and gliner "
+        "(requirements-nodeps.txt) and no requirements file pins it; only host-venv tests import it"
+    ),
     "ragas": "eval-judge extra (requirements-eval-judge.txt), absent from the dev venv; pulls langchain",
     "google.cloud": "optional cloud-ASR SDK, installed in neither env (mypy: import-not-found in both)",
     "google.api_core": "same SDK family as google.cloud; installed in neither env",
@@ -228,17 +232,19 @@ def _first_party_names() -> frozenset[str]:
 
     ``backend/``, every directory under ``backend/tests`` (the root conftest and pytest's
     rootdir handling put them on ``sys.path``) and the ``scripts/`` directories tests import
-    helpers from (``backend/scripts``, ``scripts``, ``scripts/lib`` and ``scripts/wn_oracle``).
+    helpers from: ``backend/scripts`` and ``scripts`` with every directory below it, because a
+    test puts whichever tool directory it exercises on ``sys.path`` (``scripts/model_parity``,
+    ``scripts/wn_oracle``, ``scripts/lib``, ...) and a hand-kept list of them falls behind.
     """
     roots = [
         BACKEND,
         BACKEND / "scripts",
         REPO_ROOT / "scripts",
-        REPO_ROOT / "scripts" / "lib",
-        # unit/test_wn_oracle_scripts.py puts it on sys.path to import wn_common / wn_windows.
-        REPO_ROOT / "scripts" / "wn_oracle",
     ] + [
-        p for p in (BACKEND / "tests").rglob("*") if p.is_dir() and not set(p.parts) & _SKIPPED_DIRS
+        p
+        for tree in (BACKEND / "tests", REPO_ROOT / "scripts")
+        for p in tree.rglob("*")
+        if p.is_dir() and not set(p.parts) & _SKIPPED_DIRS
     ]
     names: set[str] = {"tests"}
     for root in [BACKEND / "tests", *roots]:
@@ -362,6 +368,11 @@ def test_every_typed_import_resolves_in_the_hook_env():
         modules, first_party, hook_deps, EXEMPT, dists, allow_uninstalled=_PARTIAL_INSTALL
     )
     assert not problems, "\n".join(problems)
+
+
+def test_tool_modules_under_scripts_read_as_first_party():
+    names = _first_party_names()
+    assert {"build_sets", "wn_common", "centroid_ahc"} <= names
 
 
 def test_exempt_modules_are_still_imported_somewhere():

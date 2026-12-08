@@ -7,9 +7,14 @@ substitute: a fake client answers ``AdminService.Capacity`` with a real ``Capaci
 
 from __future__ import annotations
 
+import uuid as uuid_pkg
+from typing import Any
+
 import pytest
+from sqlalchemy import Select
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.auth.audit import AuditEventType
@@ -87,8 +92,60 @@ def _claims(response):
     return tokens.decode_live_token(response.json()["token"])
 
 
+#: The sessions that were on the database before the test: a stack that ran a live session holds
+#: its own, and a count of every row would read them as the request's.
+_EXISTING: set[uuid_pkg.UUID] = set()
+
+
+def _remember_existing_sessions(db: Session) -> None:
+    _EXISTING.clear()
+    _EXISTING.update(db.execute(select(LiveSession.uuid)).scalars())
+
+
+@pytest.fixture(autouse=True)
+def _existing_sessions(db_session):
+    _remember_existing_sessions(db_session)
+
+
+def _created[Q: Select[Any]](query: Q) -> Q:
+    """Narrow a ``live_session`` query to the sessions this test created."""
+    return query.where(LiveSession.uuid.not_in(_EXISTING)) if _EXISTING else query
+
+
 def _session_count(db: Session) -> int:
-    return int(db.execute(select(func.count()).select_from(LiveSession)).scalar_one())
+    return int(db.execute(_created(select(func.count()).select_from(LiveSession))).scalar_one())
+
+
+def _only_session(db: Session) -> LiveSession:
+    return db.execute(_created(select(LiveSession))).scalar_one()
+
+
+def test_a_session_already_on_the_database_is_not_the_requests(
+    client, auth_headers, db_session, engine, normal_user
+):
+    """A stack that ran a live session holds its row; refusals are judged on the new rows only."""
+    file_id = db_session.execute(
+        text(
+            "INSERT INTO media_file (uuid, user_id, filename, storage_path, file_size, content_type, live) "
+            "VALUES (gen_random_uuid(), :uid, 'already-live', 'stack/live', 1, 'audio/wav', true) "
+            "RETURNING id"
+        ),
+        {"uid": normal_user.id},
+    ).scalar_one()
+    db_session.execute(
+        text(
+            "INSERT INTO live_session (uuid, media_file_id, user_id, engine_id, state, language, "
+            "engine_requested, engine_resolved) "
+            "VALUES (gen_random_uuid(), :fid, :uid, 'e', 'ended', 'en', 'auto', 'parakeet')"
+        ),
+        {"fid": file_id, "uid": normal_user.id},
+    )
+    _remember_existing_sessions(db_session)
+    engine.reply.live_slots_free = 0
+
+    assert _start(client, auth_headers).status_code == 503
+
+    assert _session_count(db_session) == 0
 
 
 # --- a service token is refused on every route -------------------------------------------
@@ -138,7 +195,7 @@ def test_a_session_is_created_with_a_verifiable_token_and_its_rows(
     assert claims.exp - claims.iat <= 60
     assert len(claims.fk) == 32
 
-    row = db_session.execute(select(LiveSession)).scalar_one()
+    row = _only_session(db_session)
     assert (row.state, row.engine_requested, row.engine_resolved) == (
         "minted",
         "parakeet",
@@ -155,7 +212,7 @@ def test_auto_prefers_the_operator_default_then_the_fastest_offered(
 ):
     first = _start(client, auth_headers)
     assert first.status_code == 201
-    row = db_session.execute(select(LiveSession)).scalar_one()
+    row = _only_session(db_session)
     assert row.engine_resolved == "parakeet"
 
     row.state = "ended"
@@ -164,7 +221,7 @@ def test_auto_prefers_the_operator_default_then_the_fastest_offered(
 
     assert second.status_code == 201
     resolved = db_session.execute(
-        select(LiveSession.engine_resolved).where(LiveSession.state == "minted")
+        _created(select(LiveSession.engine_resolved).where(LiveSession.state == "minted"))
     ).scalar_one()
     assert resolved == "whisper"
 
@@ -206,7 +263,7 @@ def test_a_finished_session_does_not_count_against_the_cap(
     client, auth_headers, db_session, engine
 ):
     assert _start(client, auth_headers).status_code == 201
-    db_session.execute(select(LiveSession)).scalar_one().state = "ended"
+    _only_session(db_session).state = "ended"
     db_session.flush()
 
     assert _start(client, auth_headers).status_code == 201
@@ -221,6 +278,30 @@ def test_no_free_slot_answers_503_with_retry_after_and_writes_nothing(
 
     assert response.status_code == 503
     assert response.headers["Retry-After"] == str(engine_pick.RETRY_AFTER_S)
+    assert _session_count(db_session) == 0
+
+
+def test_a_full_kind_answers_503_while_another_kind_still_has_a_slot(
+    client, auth_headers, db_session, engine
+):
+    engine.reply.live_slots_free = 1
+    engine.reply.live_slots_free_by_kind["parakeet"] = 0
+    engine.reply.live_slots_free_by_kind["whisper"] = 1
+
+    parakeet = _start(client, auth_headers, engine="parakeet")
+    whisper = _start(client, auth_headers, engine="whisper")
+
+    assert parakeet.status_code == 503
+    assert whisper.status_code == 201
+    assert _session_count(db_session) == 1
+
+
+def test_a_named_engine_cannot_take_automatic_language_detection(
+    client, auth_headers, db_session, engine
+):
+    response = _start(client, auth_headers, engine="parakeet", language="auto")
+
+    assert response.status_code == 422
     assert _session_count(db_session) == 0
 
 
@@ -320,7 +401,7 @@ def test_a_token_can_be_reissued_for_a_session_that_has_not_opened(client, auth_
 
 def test_a_token_is_not_reissued_once_the_session_opened(client, auth_headers, db_session, engine):
     created = _start(client, auth_headers).json()
-    db_session.execute(select(LiveSession)).scalar_one().state = "open"
+    _only_session(db_session).state = "open"
     db_session.flush()
 
     response = client.post(f"{SESSIONS}/{created['session_uuid']}/token", headers=auth_headers)
@@ -365,12 +446,24 @@ def test_the_engine_list_marks_what_the_engine_offers(client, auth_headers, engi
     assert rows["nvidia_streaming"]["capacity_free"] == 0
 
 
+def test_the_engine_list_reports_each_kinds_own_free_slots(client, auth_headers, engine):
+    engine.reply.live_slots_free_by_kind["parakeet"] = 0
+    engine.reply.live_slots_free_by_kind["whisper"] = 1
+
+    rows = {
+        row["engine"]: row for row in client.get("/api/live/engines", headers=auth_headers).json()
+    }
+
+    assert rows["parakeet"]["capacity_free"] == 0
+    assert rows["whisper"]["capacity_free"] == 1
+
+
 # --- the transitions the engine's calls drive ----------------------------------------------
 
 
 def _created_row(client, auth_headers, db_session: Session) -> LiveSession:
     assert _start(client, auth_headers).status_code == 201
-    row: LiveSession = db_session.execute(select(LiveSession)).scalar_one()
+    row: LiveSession = _only_session(db_session)
     return row
 
 
@@ -456,7 +549,9 @@ def backup(monkeypatch) -> _Backup:
         return "task"
 
     monkeypatch.setattr(
-        live_endpoint, "PORTS", finalise.Ports(live_endpoint.PORTS.save_draft, dispatch)
+        live_endpoint,
+        "PORTS",
+        finalise.Ports(live_endpoint.PORTS.save_draft, dispatch, live_endpoint.PORTS.assemble),
     )
     return fake
 
@@ -472,7 +567,7 @@ def _recover(client, auth_headers, session_uuid, content=None, name="backup.wav"
 
 def _open_with_text(client, auth_headers, db_session, engine, state="open"):
     created = _start(client, auth_headers).json()
-    row = db_session.execute(select(LiveSession)).scalar_one()
+    row = _only_session(db_session)
     row.state = state
     db_session.flush()
     from app.services.live import checkpoints
@@ -527,7 +622,7 @@ def test_a_strangers_session_is_a_404_on_recover(
     client, db_session, other_user_auth_headers, auth_headers, engine, backup
 ) -> None:
     created = _start(client, auth_headers).json()
-    db_session.execute(select(LiveSession)).scalar_one().state = "open"
+    _only_session(db_session).state = "open"
     db_session.flush()
 
     response = _recover(client, other_user_auth_headers, created["session_uuid"])
@@ -607,3 +702,137 @@ def test_a_held_file_is_not_recovered(
     assert backup.stored == [] and backup.dispatched == [] and backup.discarded == []
     db_session.refresh(row)
     assert row.state == state
+
+
+# --- an incomplete engine recording may be replaced by the backup (owner decision O-4) ------
+# Pending wave run: these need Postgres (``scripts/run-backend-tests.sh --throwaway-db``).
+
+INCOMPLETE = {"layout": "segments", "complete": False, "holes": [[0, 16000]]}
+
+
+def _ended_with_engine_recording(client, auth_headers, db_session, engine, archive):
+    from app.services.live.archive_keys import archive_key
+
+    created, row = _open_with_text(client, auth_headers, db_session, engine, state="ended")
+    media = db_session.get(MediaFile, row.media_file_id)
+    media.storage_path = archive_key(str(media.uuid))
+    media.file_size = 1234
+    media.status = FileStatus.COMPLETED
+    row.archive = archive
+    row.end_reason = "client_stop"
+    db_session.flush()
+    return created, row, media
+
+
+def test_an_incomplete_engine_recording_is_replaced_by_the_backup(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 200, response.text
+    db_session.refresh(row)
+    db_session.refresh(media)
+    assert (row.state, media.storage_path) == ("recovered", backup.stored[0])
+    assert backup.dispatched == [str(media.uuid)]
+    assert backup.discarded == [str(media.uuid)]
+
+
+def test_a_complete_engine_recording_is_not_replaced(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, {"layout": "segments", "complete": True}
+    )
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409
+    assert backup.stored == [] and backup.dispatched == [] and backup.discarded == []
+
+
+def test_a_recording_still_being_processed_is_not_replaced(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+    media.status = FileStatus.PROCESSING
+    db_session.flush()
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409
+    assert backup.stored == [] and backup.dispatched == []
+
+
+def test_a_held_file_keeps_its_incomplete_recording(
+    client, auth_headers, db_session, engine, backup, monkeypatch
+) -> None:
+    monkeypatch.setattr(audit_logger, "log", lambda **kw: None)
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+    media.legal_hold = True
+    db_session.flush()
+    before = media.storage_path
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["error"] == "FILE_UNDER_LEGAL_HOLD"
+    assert backup.stored == [] and backup.dispatched == [] and backup.discarded == []
+    db_session.refresh(media)
+    assert media.storage_path == before
+
+
+def test_a_failed_dispatch_puts_the_engine_recording_back(
+    client, auth_headers, db_session, engine, backup, monkeypatch
+) -> None:
+    from app.api.endpoints import live as live_endpoint
+    from app.services.live import finalise
+
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+    before = (media.storage_path, media.file_size, row.end_reason)
+
+    def broken(file_uuid: str) -> str:
+        raise RuntimeError("broker down")
+
+    monkeypatch.setattr(
+        live_endpoint,
+        "PORTS",
+        finalise.Ports(live_endpoint.PORTS.save_draft, broken, live_endpoint.PORTS.assemble),
+    )
+
+    with pytest.raises(RuntimeError):
+        _recover(client, auth_headers, created["session_uuid"])
+
+    db_session.refresh(row)
+    db_session.refresh(media)
+    assert (media.storage_path, media.file_size, row.end_reason) == before
+    assert row.state == "ended"
+
+
+def test_the_file_page_is_told_when_the_recording_is_incomplete_and_replaceable(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    from app.services.live import recording_state
+
+    created, row, media = _ended_with_engine_recording(
+        client, auth_headers, db_session, engine, INCOMPLETE
+    )
+
+    state = recording_state.describe(db_session, int(row.user_id), media)
+
+    assert state is not None
+    assert (state.incomplete, state.recoverable, state.assembly_failed) == (True, True, False)
+    assert state.assembling is False
+    assert state.missing_s == pytest.approx(1.0)
+    assert str(state.session_uuid) == created["session_uuid"]
+    # Only the owner is offered the backup.
+    assert recording_state.describe(db_session, int(row.user_id) + 1, media) is None

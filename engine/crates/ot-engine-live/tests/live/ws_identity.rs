@@ -94,3 +94,50 @@ async fn a_diarization_tick_reaches_the_matcher_and_comes_back_as_a_suggestion_o
         "nothing is shown as an identity under suggestion_only: {seen:?}"
     );
 }
+
+/// A diarizer that records the pins its session is told about.
+struct PinLog(Arc<std::sync::Mutex<Vec<(u32, bool)>>>);
+
+struct PinLogSession(Arc<std::sync::Mutex<Vec<(u32, bool)>>>);
+
+impl LiveDiarizer for PinLog {
+    fn open(&self, _cfg: &DiarSessionCfg) -> Box<dyn DiarSession> {
+        Box::new(PinLogSession(Arc::clone(&self.0)))
+    }
+}
+
+impl DiarSession for PinLogSession {
+    fn on_audio(&mut self, _ring: &PcmRing, _now: SessionTime) {}
+    fn on_pin(&mut self, speaker: u32, pinned: bool) {
+        self.0.lock().unwrap().push((speaker, pinned));
+    }
+    fn on_stop(&mut self) {}
+}
+
+#[tokio::test]
+async fn a_pin_reaches_the_diarizer_so_consolidation_leaves_that_speaker_alone() {
+    let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let parts = LiveParts {
+        diar: Some(Arc::new(PinLog(Arc::clone(&log)))),
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = started(&h, &claims()).await;
+    let pin = format!(
+        r#"{{"type":"pin","speaker":2,"profile_uuid":"{}"}}"#,
+        uuid(2)
+    );
+    ws.send(Message::text(pin)).await.unwrap();
+    ws.send(Message::text(
+        r#"{"type":"pin","speaker":2,"profile_uuid":null}"#,
+    ))
+    .await
+    .unwrap();
+    for _ in 0..50 {
+        if log.lock().unwrap().len() == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(*log.lock().unwrap(), vec![(2, true), (2, false)]);
+}

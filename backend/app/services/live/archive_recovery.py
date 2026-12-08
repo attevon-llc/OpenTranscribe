@@ -1,11 +1,22 @@
-"""Finish or discard the multipart archive of a live session whose engine stopped (issue #69).
+"""Finish or discard the archive of a live session whose engine stopped (issue #69).
 
-The engine writes ``live/<file_uuid>/audio.wav`` by multipart upload (``persist.rs``). When it
+The segmented archive (``live-parts/<file_uuid>/``) needs no recovery here: the parts are complete
+objects and ``archive_assembly`` lays them out whenever the session ends, however it ends. What is
+left in this module is the discard of both roots, and :func:`complete_or_abort` for the legacy
+multipart archive, kept for the one release a rolling upgrade can still produce it (removed in
+the release after v0.8.0, together with the sweeper's call to it).
+
+The legacy engine wrote ``live/<file_uuid>/audio.wav`` by multipart upload (``persist.rs``). When it
 dies, the parts already uploaded are still in the bucket: this completes them so the audio the
 session did record becomes the file's recording, or aborts the upload when nothing usable was
 written. The unfinished upload is found by listing the object's uploads, never from the
 checkpoint: the checkpoint is at most 30 s old, the bucket is the truth (the same rule
 ``multipart_upload.list_uploaded_parts`` states for the browser's uploads).
+
+MinIO removes an unfinished upload once it is older than ``api stale_uploads_expiry`` (24 h,
+pinned in compose; lifecycle rules do not act on multipart uploads), so recovery has that
+deadline on the bundled store; on AWS S3 only a bucket ``AbortIncompleteMultipartUpload`` rule
+ends one (docs-site ``operations/engine-preview.md``).
 
 Plan ``v080_opt_wave4_plan.md`` 13.3 names boto3 for this; the repository has one storage client
 (``minio_service.minio_client``) and a multipart module over it, so this uses that
@@ -22,10 +33,14 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.exceptions import StorageError
 from app.services import multipart_upload
 from app.services.live.archive_keys import archive_key
+from app.services.live.archive_keys import parts_prefix
+from app.services.live.archive_keys import wav_archive_key
 from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
 from app.services.minio_service import delete_file
+from app.services.minio_service import delete_prefix
 from app.services.minio_service import object_exists_and_size
 
 logger = logging.getLogger(__name__)
@@ -81,15 +96,33 @@ def complete_or_abort(object_key: str) -> RecoveredArchive:
     return RecoveredArchive(object_key, size)
 
 
-def discard_engine_archive(file_uuid: str) -> None:
-    """Abort the engine's unfinished upload and delete its object (the browser's copy replaced it).
+def discard_assembled(file_uuid: str) -> None:
+    """Abort any unfinished upload of the assembled archive and delete it, in either format.
 
-    Best effort: a failure is logged and the leftover is the erasure receipt's to count
-    (``live/<file uuid>/`` is under its object prefixes).
+    The FLAC recording, and the WAV one (a legacy multipart upload or an assembly before FLAC).
+    Best effort: a failure is logged and the leftover is the orphan sweep's (and the erasure
+    receipt's) to remove and count.
     """
-    key = archive_key(file_uuid)
+    for key in (archive_key(file_uuid), wav_archive_key(file_uuid)):
+        try:
+            multipart_upload.abort_uploads_for_object(key)
+            delete_file(key)
+        except (*STORAGE_UNAVAILABLE_ERRORS, StorageError):  # cleanup never fails the caller
+            logger.warning("Could not discard the assembled archive %s", key, exc_info=True)
+
+
+def discard_parts(file_uuid: str) -> None:
+    """Delete every segment the engine wrote under ``live-parts/<file uuid>/`` (best effort)."""
     try:
-        multipart_upload.abort_uploads_for_object(key)
-        delete_file(key)
-    except STORAGE_UNAVAILABLE_ERRORS:  # cleanup never fails the recovery that already succeeded
-        logger.warning("Could not discard the engine archive %s", key, exc_info=True)
+        delete_prefix(parts_prefix(file_uuid))
+    except (*STORAGE_UNAVAILABLE_ERRORS, StorageError):
+        logger.warning("Could not discard the live parts of file %s", file_uuid, exc_info=True)
+
+
+def discard_engine_archive(file_uuid: str) -> None:
+    """Discard everything the engine's session left: the parts, and the assembled or legacy object.
+
+    Used when the recording is replaced (the browser's copy), revoked or erased.
+    """
+    discard_parts(file_uuid)
+    discard_assembled(file_uuid)

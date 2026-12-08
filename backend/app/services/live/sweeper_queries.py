@@ -21,6 +21,7 @@ from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy import tuple_
 from sqlalchemy import update
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.live_session import CONTROL_STATES
 from app.models.live_session import LiveSession
@@ -112,6 +113,22 @@ def claim_for_discard(db: Session, session_id: int, state: str, cutoff: datetime
     return int(getattr(result, "rowcount", 0) or 0) > 0
 
 
+def claim_unopened(db: Session, session_uuid: uuid_pkg.UUID) -> tuple[int, int] | None:
+    """``minted -> abandoned`` for a session the engine refused before it opened.
+
+    Returns:
+        ``(session id, media file id)`` when this call claimed it; ``None`` when the session is
+        not ``minted`` any more (it opened, or was claimed meanwhile).
+    """
+    row = db.execute(
+        update(LiveSession)
+        .where(LiveSession.uuid == session_uuid, LiveSession.state == "minted")
+        .values(state="abandoned", end_reason="abandoned")
+        .returning(LiveSession.id, LiveSession.media_file_id)
+    ).one_or_none()
+    return None if row is None else (int(row[0]), int(row[1]))
+
+
 def release_claim(db: Session, session_id: int, state: str) -> None:
     """Undo :func:`claim_for_discard` after the file could not be removed (retried next tick)."""
     db.execute(
@@ -126,24 +143,62 @@ def any_media_file(db: Session) -> bool:
     return bool(db.execute(select(exists().where(MediaFile.id.is_not(None)))).scalar())
 
 
+def _pending_assembly() -> ColumnElement[bool]:
+    """A session over whose recording the assembly has not written yet (nothing may be removed).
+
+    ``ended`` or ``abandoned`` with the file's ``storage_path`` still empty; a revoked end never
+    assembles, so it does not count.
+    """
+    return exists().where(
+        LiveSession.media_file_id == MediaFile.id,
+        LiveSession.state.in_(("ended", "abandoned")),
+        func.coalesce(LiveSession.end_reason, "") != "revoked",
+        func.coalesce(MediaFile.storage_path, "") == "",
+    )
+
+
+def _live_session() -> ColumnElement[bool]:
+    return exists().where(
+        LiveSession.media_file_id == MediaFile.id, LiveSession.state.in_(CONTROL_STATES)
+    )
+
+
+def _files_where(
+    db: Session, file_uuids: list[uuid_pkg.UUID], *keep: ColumnElement[bool]
+) -> set[uuid_pkg.UUID]:
+    rows = db.execute(select(MediaFile.uuid).where(MediaFile.uuid.in_(file_uuids), or_(*keep)))
+    return {uuid_pkg.UUID(str(u)) for u in rows.scalars()}
+
+
 def kept_archive_file_uuids(db: Session, file_uuids: list[uuid_pkg.UUID]) -> set[uuid_pkg.UUID]:
     """Of ``file_uuids``, the files whose ``live/<uuid>/`` archive something still stands behind.
 
-    A file keeps its archive while a live session of it is ``minted``, ``open`` or ``ending``,
-    while its ``storage_path`` is under the prefix (the archive is its recording), or while it
-    is held (``hold_guard.held_pred``: a hold freezes everything of the file). Served by
-    the unique index on ``media_file.uuid`` and ``live_session.media_file_id``'s unique index.
+    A file keeps it while a live session of it is ``minted``, ``open`` or ``ending``, while its
+    ``storage_path`` is under the prefix (the archive is its recording), while an assembly is
+    pending (the object may be written but not yet attached), or while it is held
+    (``hold_guard.held_pred``: a hold freezes everything of the file). Served by the unique
+    index on ``media_file.uuid`` and ``live_session.media_file_id``'s unique index.
     """
     if not file_uuids:
         return set()
     prefix = func.concat(f"{ARCHIVE_ROOT}/", cast(MediaFile.uuid, String), "/%")
-    live = exists().where(
-        LiveSession.media_file_id == MediaFile.id, LiveSession.state.in_(CONTROL_STATES)
+    return _files_where(
+        db,
+        file_uuids,
+        MediaFile.storage_path.like(prefix),
+        _live_session(),
+        _pending_assembly(),
+        held_pred(),
     )
-    rows = db.execute(
-        select(MediaFile.uuid).where(
-            MediaFile.uuid.in_(file_uuids),
-            or_(MediaFile.storage_path.like(prefix), live, held_pred()),
-        )
-    )
-    return {uuid_pkg.UUID(str(u)) for u in rows.scalars()}
+
+
+def kept_parts_file_uuids(db: Session, file_uuids: list[uuid_pkg.UUID]) -> set[uuid_pkg.UUID]:
+    """Of ``file_uuids``, the files whose ``live-parts/<uuid>/`` segments something still needs.
+
+    The parts are transient: kept while the engine may still write them (a live session),
+    while an assembly is pending, or while the file is held. Once the recording is attached
+    they are removable, even though the file's ``storage_path`` is under ``live/``.
+    """
+    if not file_uuids:
+        return set()
+    return _files_where(db, file_uuids, _live_session(), _pending_assembly(), held_pred())

@@ -231,8 +231,10 @@ The `load-monitoring` profile of `docker-compose.monitoring.yml` adds the mainta
 no host port; the `--with-monitoring` Prometheus scrapes them by service name
 (`monitoring/prometheus/prometheus.yml`), and `--fresh` isolates them with the rest of the
 project. The samples in `samples.csv` stay the pass/fail source; the exporters are for
-looking around (Prometheus on the stack's `PROMETHEUS_PORT`). A load dashboard and OpenSearch
-k-NN stats are not built yet.
+looking around (Prometheus on the stack's `PROMETHEUS_PORT`). The sampler also reads the OpenSearch k-NN plugin's stats
+([API](https://docs.opensearch.org/latest/vector-search/api/knn/#stats)) into the `knn` rows of the
+summary: graph memory, cache hits, misses and evictions, query and error counters, and the circuit
+breaker. A load dashboard is not built yet.
 
 ## Run: one command per profile
 

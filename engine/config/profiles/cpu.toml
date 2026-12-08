@@ -39,3 +39,5 @@ workspace_mb = 0
 # second (defaults.toml `max_redecode_sessions`), which no CPU backend has been measured to keep
 # up with. Not a measurement: the design default until one is.
 max_redecode_sessions = { parakeet = 0, whisper = 0 }
+# PROVISIONAL: the zero slots are derived from the design rule above, not measured.
+capacity_source = "provisional"

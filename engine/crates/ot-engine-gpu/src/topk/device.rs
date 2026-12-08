@@ -39,6 +39,15 @@ pub struct TopKShape {
     pub k: usize,
 }
 
+impl TopKShape {
+    /// Device bytes a [`TopK`] of this shape allocates: the chunk scratch and the result pairs.
+    #[must_use]
+    pub fn device_bytes(&self) -> u64 {
+        let keys = self.max_q * self.max_n.div_ceil(CHUNK) * self.k;
+        (keys * size_of::<u64>() + PAIR_BYTES * self.max_q * self.k) as u64
+    }
+}
+
 /// Selects the `k` best of each score row on the device, sized once for at most
 /// `max_q × max_n` scores.
 ///

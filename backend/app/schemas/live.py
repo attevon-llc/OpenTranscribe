@@ -64,6 +64,26 @@ class LiveSessionStatus(BaseModel):
     duration_s: float | None
 
 
+class LiveRecordingState(BaseModel):
+    """What a finished live session says about its file's recording (the file page's offer).
+
+    ``recoverable`` is the server's own answer to "would ``POST /live/sessions/{uuid}/recover``
+    accept the browser's backup now", so the page offers it only when it can succeed.
+    """
+
+    session_uuid: UUID
+    #: The engine's recording lacks audio, or could not be made.
+    incomplete: bool
+    #: Seconds of silence standing in for lost audio; ``None`` when no span is known.
+    missing_s: float | None
+    #: The server could not assemble the engine's segments into a recording at all.
+    assembly_failed: bool
+    #: The session is over and its audio is still being assembled into the recording: the
+    #: transcript is saved but there is nothing to play yet.
+    assembling: bool
+    recoverable: bool
+
+
 class LiveEngineInfo(BaseModel):
     """One row of the engine selector."""
 

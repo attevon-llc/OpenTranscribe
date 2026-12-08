@@ -119,6 +119,9 @@ repos:
           - pydantic-settings==2.16.3
           - pyotp==2.12.1
           - pytest==9.1.1  # held below 9.2: xdist_group broken (pytest-dev/pytest#15303)
+          - pytest-asyncio==1.5.0
+          # The speaker-bank vector tests read safetensors (pinned in requirements-test.txt).
+          - safetensors==0.8.0
           - python-slugify==8.0.4
           - python-dotenv==1.2.4
           - python-json-logger==4.2.0
@@ -916,7 +919,7 @@ repos:
         entry: scripts/tests/test-scan-not-a-pass.sh
         language: system
         pass_filenames: false
-        files: ^scripts/(docker-build-push\.sh|security-scan\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|release/50-scan\.sh|tests/test-scan-not-a-pass\.sh)$
+        files: ^scripts/(docker-build-push\.sh|security-scan\.sh|lib/scan-db\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|release/50-scan\.sh|tests/test-scan-not-a-pass\.sh)$
 
       # ⚠️ This `files:` list is NOT free-form — it must select every file the suite makes
       # an assertion about, or a change to one of them runs with the guard silent. It was

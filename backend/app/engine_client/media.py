@@ -48,6 +48,8 @@ FEATURE_WAV: Final = "media.wav"
 FEATURE_STITCH: Final = "media.stitch"
 FEATURE_WAVEFORM: Final = "media.waveform"
 FEATURE_AUDIO_EXPORT: Final = "media.audio_export"
+#: An engine without it would read the FLAC format as ``original``, so it is asked for by name.
+FEATURE_AUDIO_EXPORT_FLAC: Final = "media.audio_export.flac"
 FEATURE_SUBTITLE_MUX: Final = "media.subtitle_mux"
 
 
@@ -55,6 +57,7 @@ _AUDIO_EXPORT_FORMATS: Final = {
     "mp3": pb.AUDIO_EXPORT_FORMAT_MP3,
     "wav": pb.AUDIO_EXPORT_FORMAT_WAV,
     "original": pb.AUDIO_EXPORT_FORMAT_ORIGINAL,
+    "flac": pb.AUDIO_EXPORT_FORMAT_FLAC,
 }
 _SUBTITLE_CONTAINERS: Final = {
     "mp4": pb.SUBTITLE_CONTAINER_MP4,
@@ -308,8 +311,8 @@ def render_audio_export(
     Args:
         source: Where the engine reads the media.
         out: Where the file is written.
-        audio_format: ``mp3``, ``wav`` or ``original`` (the source codec copied into a matching
-            container, MP3 when none matches).
+        audio_format: ``mp3``, ``wav``, ``flac`` (lossless; needs ``media.audio_export.flac``) or
+            ``original`` (the source codec copied into a matching container, MP3 when none matches).
         audio_stream_index: The track (``0:a:N``); ``None``: the first.
         timeout_s: The call's deadline.
 
@@ -317,12 +320,15 @@ def render_audio_export(
         The size and the extension and MIME type the engine chose for the file.
 
     Raises:
-        MediaUnavailableError: No engine serves ``media.audio_export``.
+        MediaUnavailableError: No engine serves ``media.audio_export`` (or, for ``flac``,
+            ``media.audio_export.flac``).
         EngineMediaError: The file is broken or has no such audio track (its ``user_message`` is
             the no-audio sentence).
         EngineError: The call failed otherwise.
     """
     require(FEATURE_AUDIO_EXPORT)
+    if audio_format == "flac":
+        require(FEATURE_AUDIO_EXPORT_FLAC)
     request = pb.RenderRequest(
         source=source,
         kind=pb.RENDER_KIND_AUDIO_EXPORT,

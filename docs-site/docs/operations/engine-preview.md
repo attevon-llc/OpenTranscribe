@@ -5,8 +5,9 @@ description: The v0.8.0 Rust engine that runs every stack, how it picks its GPU,
 
 # Engine
 
-`ot-engine` is the v0.8.0 Rust service that does the media and ML work: decoding, diarization and
-speaker embeddings (and the search embeddings). It is the only processing path in every stack
+`ot-engine` is the v0.8.0 Rust service that does the media and ML work: decoding, transcription
+(Whisper and Parakeet), speaker detection and voiceprints, word alignment, the search embeddings,
+reranking, personal-data detection, live sessions and playback. It is the only processing path in every stack
 (dev, prod, nginx, PKI, offline, lite). There is no Python media or ML pipeline behind it and no
 fallback: if the engine is missing or not ready, jobs fail visibly with the engine's error instead
 of being served by something else. The Python side keeps its APIs, routing and Celery jobs.
@@ -128,7 +129,7 @@ Parakeet and Whisper models it already loaded for batch jobs. Nothing extra is i
 | Setting | Shipped value | Notes |
 |---|---|---|
 | `live.max_redecode_sessions` | `{ parakeet = 2, whisper = 1 }` on every GPU profile, `0` on `cpu` | Sessions open at once per engine; one more is told `busy`. **Provisional, not measured:** the per-card capacity run (G0 row S6b) has not been made, so these are conservative figures derived from the batch measurements of the `rtx3080ti-12g` profile (the derivation is in `engine/config/defaults.toml`). Raise them with `OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET=<n>` (and `__WHISPER`) or the operator file. |
-| `live.max_streams` | `0` | The NVIDIA streaming engine. This build has no streaming backend and no streaming model set, so it is never offered. |
+| `live.max_streams` | `0` | The NVIDIA streaming engine (Nemotron Speech Streaming). The backend is built in, and its model set is provisioned on demand: it needs the NVIDIA Open Model License accepted, then `ot-engine models pull --set nemotron-speech-streaming-en-0_6b --accept-license`; a default install never pulls it, and the engine is not offered until the set is pulled, converted and verified. **Provisional, not measured:** every shipped profile keeps `0` until a card's capacity is measured, so set it (`OT_ENGINE__LIVE__MAX_STREAMS=<n>`) after installing the set. |
 | `live.allowed_origins` | the API's `CORS_ORIGINS` (empty when unset) | The page's own origin is always allowed, so a same-origin deployment on any host or port needs nothing. List a page only when the SPA is served from another origin, in `CORS_ORIGINS`: the API and the engine read the same list. |
 | `live.enabled` (admin setting) | on | The user-facing switch, stored in the database. |
 
@@ -139,10 +140,18 @@ running.
 
 ### The session archive
 
-The engine writes every session's audio to `live/<file uuid>/audio.wav` in the media bucket
-(`MEDIA_BUCKET_NAME`, the bucket the API reads) by multipart upload while the session runs. When
-the session ends, the API points the file at that object and starts the normal batch pass, which
-replaces the live draft with a full transcript.
+The engine writes every session's audio to the media bucket (`MEDIA_BUCKET_NAME`, the bucket the API
+reads) as raw segments, `live-parts/<file uuid>/<first sample>.s16le`, about `live.archive.segment_s`
+(10) seconds each, while the session runs. When the session ends, the API assembles them into
+`live/<file uuid>/audio.flac` (lossless; the engine encodes it), points the file at that object and starts the normal batch pass, which
+replaces the live draft with a full transcript. A crash loses at most one segment and the queue of
+segments not yet stored.
+
+If the store is slow, up to `live.archive.max_pending_s` (120) seconds of audio queue in the engine
+and the live page shows that saving is delayed. A segment that still fails after
+`live.archive.segment_retries` (5) re-queues, or that no longer fits the queue, becomes a hole in
+the recording: the page says part of it could not be saved, keeps the browser's own recording and
+offers it for download. Captions continue either way.
 
 The engine does **not** hold MinIO's root credential. It signs as its own user,
 `ot-engine-archive`, whose only policy (`ot-engine-live-archive`, the policy the `minio-init`
@@ -150,12 +159,11 @@ service writes in `docker-compose.yml`) is:
 
 | Grant | Why |
 |---|---|
-| `s3:PutObject` on `arn:aws:s3:::<media bucket>/live/*` | Covers `CreateMultipartUpload`, `UploadPart` and `CompleteMultipartUpload` ([S3 multipart permissions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html#mpuAndPermissions)) |
-| `s3:AbortMultipartUpload` on the same prefix | A revoked session's upload is discarded, never completed |
+| `s3:PutObject` on `arn:aws:s3:::<media bucket>/live-parts/*` | One object per audio segment |
 
-Nothing else: the engine cannot read, list or delete anything, nor write outside `live/`. The
+Nothing else: the engine cannot read, list, delete or run multipart uploads, nor write outside `live-parts/`. The
 one-shot `minio-init` service creates the user and policy on every start, before the engine
-(`mc admin policy create`, `mc admin user add`, `mc admin policy attach`, all idempotent). It is
+(`mc admin policy create`, `mc admin user add`, `mc admin policy attach`, all idempotent). It also keeps exactly one lifecycle rule on `live-parts/` (segments of a session that was never assembled expire after 14 days, noncurrent versions after 1; [`mc ilm rule add`](https://docs.min.io/enterprise/aistor-object-store/reference/cli/mc-ilm-rule/mc-ilm-rule-add/) has no rule id, so the script reads the rule list first and edits the rule it finds). It is
 the only container besides MinIO that sees the root credential, read from the same `.env` MinIO
 reads. On first start it generates the user's secret (32 random bytes) into the
 `engine_archive_credentials` volume as `access_key` and `secret_key` (mode 0600, owned by the
@@ -169,11 +177,49 @@ generated and set on the user.
 
 With `STORAGE_BACKEND=s3` the media bucket is not the bundled MinIO, so this wiring does not
 apply: point `OT_ENGINE__LIVE__ARCHIVE__ENDPOINT`, `__BUCKET`, `__ACCESS_KEY_FILE` and
-`__SECRET_KEY_FILE` at your bucket and an IAM identity with the same two grants, or the engine
+`__SECRET_KEY_FILE` at your bucket and an IAM identity with the same one grant (`s3:PutObject` on `live-parts/*`; with SSE-KMS also `kms:GenerateDataKey`) and a lifecycle rule on `live-parts/`, or the engine
 writes to the bundled MinIO, where the API does not look. Without an archive a session's
 transcript is kept, but no recording is stored and no batch pass follows ("ended without an
 archive" in the API log); the browser's backup can still be attached with
 `POST /api/live/sessions/{uuid}/recover`.
+
+#### What is stored, and how a crash is survived
+
+- **What:** the session's audio, lossless, 16 kHz mono 16-bit, as one FLAC object per session at
+  `live/<file uuid>/audio.flac` (about 50 MB per hour on meeting speech, against 115 MB as raw
+  PCM). It becomes the file's recording when the session ends. A session archived by an earlier
+  build is `audio.wav` in the same folder and stays as it is.
+- **Crash-loss window:** the engine uploads in 5 MiB parts, which is 163.84 s of audio, with two
+  in flight. If the engine dies, up to about 8 minutes of audio that was not yet in a finished part
+  is lost. Parts already uploaded are kept: the API's sweeper lists the key's unfinished uploads
+  (the bucket, not the checkpoint, is the truth), completes the longest run of parts numbered
+  from 1, and aborts the rest. The browser's own backup (`POST /api/live/sessions/{uuid}/recover`)
+  covers a session the engine could not finish.
+- **Bundled MinIO deadline:** MinIO removes an unfinished multipart upload once it is older than
+  `api stale_uploads_expiry`, counted from when the upload started, and lifecycle rules do not act
+  on multipart uploads ([MinIO lifecycle patterns](https://docs.min.io/aistor/administration/object-lifecycle-management/lifecycle-rule-patterns/)).
+  Compose pins it to 24 h (`MINIO_API_STALE_UPLOADS_EXPIRY`, default `24h`). It must stay above the
+  longest allowed recording (8 h) plus the time the sweeper might be down; a unit test fails if the
+  default drops below that. After the deadline a crashed session's audio is gone.
+- **AWS S3 deployers must add a rule.** S3 never aborts an unfinished upload by itself and bills
+  its parts ([PutBucketLifecycle](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketLifecycle.html),
+  [abort-incomplete-MPU rule](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html)).
+  Apply to the media bucket (the rule also covers the browser's chunked uploads):
+
+  ```json
+  {
+    "Rules": [
+      {
+        "ID": "abort-incomplete-multipart",
+        "Status": "Enabled",
+        "Filter": { "Prefix": "" },
+        "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 2 }
+      }
+    ]
+  }
+  ```
+
+  Two days is longer than any session plus a weekend of sweeper downtime.
 
 ## Check it
 
@@ -239,7 +285,7 @@ pinned revision: input `text` (`BYTES`, one text per element), output `embedding
 `[n, dimension]`). gRPC requests may use typed contents or raw contents (little-endian; a raw
 `BYTES` element is a 4-byte little-endian length and the bytes).
 
-**OpenAI transcriptions.** The uploaded file is streamed to `openai.upload_dir` (a 0600 file
+**OpenAI transcriptions.** The uploaded file is streamed to `openai.upload_dir` (unset: `uploads` under `scratch.spool_dir`; a 0600 file
 inside the `engine_spool` volume, removed when the request ends) and refused with 413 above
 `openai.max_upload_bytes` (1 GiB). `model` is a model the engine serves or `whisper-1` for its
 default; `response_format` is `json`, `text`, `srt`, `verbose_json`, `vtt` or `diarized_json`;

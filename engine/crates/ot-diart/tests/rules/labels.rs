@@ -109,3 +109,49 @@ fn finishing_confirms_what_is_still_open() {
         vec![turn(0.2, 1.05, 1, false), turn(0.3, 1.05, 2, false)]
     );
 }
+
+#[test]
+fn a_relabel_gives_every_centre_of_the_old_number_the_new_one_and_joins_open_turns() {
+    let mut labels = Labeller::new();
+    labels.ingest(&tick((0.0, 1.0), &[(7, 0.2, 1.05), (3, 0.5, 1.05)]));
+    assert!(labels.relabel(2, 1));
+    assert_eq!((labels.number(7), labels.number(3)), (Some(1), Some(1)));
+    assert_eq!(labels.centers_of(1), vec![3, 7]);
+    assert!(labels.centers_of(2).is_empty());
+    // The two open turns are one now, from the earlier start; it keeps growing as speaker 1.
+    let events = labels.ingest(&tick((1.0, 2.0), &[(3, 1.05, 1.5)]));
+    assert_eq!(events, vec![turn(0.2, 1.5, 1, false)]);
+}
+
+#[test]
+fn a_relabel_of_an_unknown_or_the_same_number_changes_nothing() {
+    let mut labels = Labeller::new();
+    labels.ingest(&tick((0.0, 1.0), &[(7, 0.2, 0.4)]));
+    assert!(!labels.relabel(2, 1));
+    assert!(!labels.relabel(1, 2));
+    assert!(!labels.relabel(1, 1));
+    assert_eq!(labels.number(7), Some(1));
+}
+
+#[test]
+fn numbers_after_a_relabel_still_count_up_and_the_old_one_is_not_reused() {
+    let mut labels = Labeller::new();
+    labels.ingest(&tick((0.0, 1.0), &[(7, 0.2, 0.4), (3, 0.5, 0.7)]));
+    assert!(labels.relabel(2, 1));
+    let events = labels.ingest(&tick((1.0, 2.0), &[(5, 1.2, 1.4)]));
+    assert_eq!(events[0], speaker(3, 1.2));
+}
+
+#[test]
+fn two_centres_of_one_number_in_one_tick_never_shorten_its_turn() {
+    let mut labels = Labeller::new();
+    labels.ingest(&tick((0.0, 1.0), &[(7, 0.2, 0.4), (3, 0.5, 0.7)]));
+    assert!(labels.relabel(2, 1));
+    // Both centres still sound in the tick after the merge, the shorter piece inside the longer
+    // one: the turn keeps the later end and stays open, it is not cut back and confirmed.
+    let events = labels.ingest(&tick((1.0, 1.9), &[(7, 1.1, 1.9), (3, 1.2, 1.5)]));
+    assert_eq!(
+        events,
+        vec![turn(1.1, 1.9, 1, true), turn(1.1, 1.9, 1, true)]
+    );
+}

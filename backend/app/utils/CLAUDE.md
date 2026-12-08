@@ -133,8 +133,8 @@ so keep heavy imports lazy.
 
 ## GPU device selection — ordinal 0 is right almost everywhere, and that is deliberate
 
-**Docker picks the card, not the app.** Every GPU service is reserved with
-`device_ids: ['${GPU_DEVICE_ID}']`; the NVIDIA container runtime resolves that in
+**Docker picks the card, not the app.** A service that computes on a GPU is reserved with
+`device_ids: ['<id>']` (the engine: `ENGINE_GPU_DEVICE_ID`); the NVIDIA container runtime resolves that in
 nvidia-smi/PCI order and exposes it to the container as its **only** device, at ordinal 0.
 Measured on this host: a container reserved `device=1` sees exactly one device and it is the
 RTX 3080 Ti nvidia-smi calls 1. So `cuda:0` inside a worker is already the operator's card.
@@ -145,10 +145,12 @@ and `torch.cuda.device_count() == 0` — every GPU worker silently drops to CPU 
 reporting healthy. `scripts/release-tests/lib/env-template.sh` did exactly this into a
 generated `.env` that every service reads; that is why the line is now a warning comment.
 
-**The one exception is a `count: all` reservation** — today `celery-cpu-worker`, which needs
-NVML visibility of every card for `system.update_gpu_stats`. It sees them all, so ordinal 0 is
-an arbitrary card the deployment may not own. `resolve_cuda_device_index()` is the whole rule:
-one visible device -> `0`; several -> `GPU_DEVICE_ID`, validated against the visible count and
+**The one `count: all` reservation is `celery-cpu-worker`, and it holds no CUDA.** Its
+reservation is `capabilities: [utility]` only (`docker-compose.gpu.yml`): the NVIDIA runtime
+mounts `nvidia-smi` and NVML for `system.update_gpu_stats` and gives the process no compute
+context, so it sees every card to report without being able to run on one. Any process that does
+see several CUDA devices still resolves its ordinal through `resolve_cuda_device_index()`: one
+visible device -> `0`; several -> `GPU_DEVICE_ID`, validated against the visible count and
 falling back to `0` (never raising, never guessing).
 
 `HardwareConfig.device_index` holds the resolved ordinal and **every** cuda call in that class

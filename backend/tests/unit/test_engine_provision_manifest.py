@@ -147,13 +147,22 @@ def test_the_live_engines_with_slots_are_served_by_sets_provisioning_pulls():
         assert "acceptance" not in sets[name], f"{name} is gated: a default install never pulls it"
 
 
-def test_no_shipped_config_gives_slots_to_a_streaming_model_nobody_can_install():
-    """`max_streams` is the NVIDIA streaming engine's; this build has no streaming backend and the
-    manifest no streaming set, so a slot there would advertise nothing and admit nothing."""
-    names = " ".join(_manifest()["sets"])
-    assert "nemotron" not in names and "streaming" not in names, (
-        "a streaming set exists now: give it slots and drop this guard"
-    )
+def test_the_streaming_set_is_gated_and_no_shipped_config_gives_it_slots_yet():
+    """`max_streams` is the NVIDIA streaming engine's. Its model set needs the NVIDIA Open Model
+    License accepted, so a default install never pulls it, and the engine offers the engine only once
+    the set is accepted, pulled, converted and verified. No shipped profile gives it slots until its
+    capacity is measured on that card; an operator who installs the set sets `live.max_streams`."""
+    streaming = {n: s for n, s in _manifest()["sets"].items() if "streaming" in n}
+    assert list(streaming) == ["nemotron-speech-streaming-en-0_6b"]
+    model_set = streaming["nemotron-speech-streaming-en-0_6b"]
+    assert model_set["acceptance"]["licence_id"] == "nvidia-open-model-license"
+    names = {f["name"] for f in model_set["files"]}
+    assert model_set["acceptance"]["file"] in names
+    converted = {c["name"]: c["kind"] for c in model_set["converted"]}
+    assert converted == {
+        "vocab.txt": "nemo-streaming-vocab",
+        "model.safetensors": "nemo-streaming-weights",
+    }
     assert _live_slots()["max_streams"] == 0
     for profile in sorted((ENGINE / "config" / "profiles").glob("*.toml")):
         text = tomllib.loads(profile.read_text(encoding="utf-8"))

@@ -393,14 +393,7 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
         ),
         params,
     )
-    db.execute(
-        text(
-            "INSERT INTO live_session (uuid, media_file_id, user_id, engine_id, state, language, "
-            "engine_requested, engine_resolved) "
-            "VALUES (gen_random_uuid(), :fid, :uid, 'ot-engine', 'ended', 'en', 'auto', 'parakeet')"
-        ),
-        params,
-    )
+    seed_live_session(db, fid, owner_id)
     db.execute(
         text(
             "INSERT INTO speaker_match (uuid, speaker1_id, speaker2_id, confidence) "
@@ -598,6 +591,21 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
         )
         db.commit()
     return seeded
+
+
+def seed_live_session(db: Session, file_id: int, owner_id: int) -> None:
+    """A finished live session of the file, with the checkpoint row that depends on it."""
+    db.execute(
+        text(
+            "WITH s AS (INSERT INTO live_session (uuid, media_file_id, user_id, engine_id, state, "
+            "language, engine_requested, engine_resolved) "
+            "VALUES (gen_random_uuid(), :fid, :uid, 'ot-engine', 'ended', 'en', 'auto', 'parakeet') "
+            "RETURNING id) "
+            "INSERT INTO live_session_checkpoint (live_session_id, seq, payload) "
+            'SELECT id, 1, \'{"duration_s": 1, "segments": []}\'::jsonb FROM s'
+        ),
+        {"fid": file_id, "uid": owner_id},
+    )
 
 
 def _seed_hold_and_takedown_records(db: Session, seeded: SeededFile) -> None:

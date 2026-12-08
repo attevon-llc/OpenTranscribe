@@ -10,7 +10,8 @@
 //! and environment first, then the card's PCI address and UUID, read without a context.
 //!
 //! L1-G adds the engine's own kernels: the runtime and top-k. Code that launches kernels is
-//! behind the `kernels-*` features; `topk_reference` is always compiled.
+//! behind the `kernels-*` features; `topk_reference` is always compiled. The `index` feature adds
+//! the device-resident search index of the live voiceprint matcher on top of them.
 
 #![deny(unsafe_code)]
 
@@ -26,6 +27,8 @@ mod cuda;
 pub mod device;
 mod error;
 pub mod governor;
+#[cfg(feature = "index")]
+pub mod index;
 pub mod nvml;
 pub mod pcm;
 pub mod registry;

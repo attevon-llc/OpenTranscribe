@@ -20,6 +20,8 @@ tracing.workspace = true
 ot-ptx-sm75 = { workspace = true, optional = true }
 ot-ptx-sm80 = { workspace = true, optional = true }
 ot-ptx-sm120 = { workspace = true, optional = true }
+# FP16 rows of the device index (feature `index`). Docs: https://docs.rs/half/2.7.1/half/struct.f16.html
+half = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Turns on `test-support` for this crate's own tests, so the fakes are compiled for them and
@@ -44,10 +46,17 @@ kernels-sm80 = ["kernels-sm75", "dep:ot-ptx-sm80"]
 kernels-sm120 = ["kernels-sm80", "dep:ot-ptx-sm120"]
 # The fakes in `fake`: for tests of this crate and of crates that code against its traits.
 test-support = []
+# The device-resident search index (`index`, the live voiceprint matrix): the top-k kernels plus
+# cudakit's cuBLASLt products (`libraries`), with the runtime's library policy opened for it.
+index = ["kernels-sm75", "cudakit/libraries", "dep:half"]
 
 [[test]]
 name = "topk_gpu"
 required-features = ["kernels"]
+
+[[test]]
+name = "index_gpu"
+required-features = ["index"]
 
 # `cudakit::embed_tier!` (src/embedded.rs) expands to the tier crates' own paths, which
 # cargo-shear cannot see without expanding macros; each is reached through its `kernels-*` feature.

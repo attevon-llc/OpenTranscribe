@@ -76,13 +76,13 @@ RELEASES: dict[str, tuple[str, str]] = {
     ),
     'v0.7.0': (
         'Run it in public',
-        'Publish the inert public demo, and put in place the spend limits, alerting and '
-        'dependency hygiene you only miss once strangers are using it.',
+        'The inert public demo, spend limits, alerting, signed images and data-safety '
+        'controls. Ships together with v0.8.0 and v0.10.0.',
     ),
     'v0.8.0': (
         'Native inference, and small GPUs',
-        'Replace the Python/PyTorch inference stack end to end, and prove it on the '
-        'cards people actually have.',
+        'One native engine replaces the Python/PyTorch inference stack, with live '
+        'transcription and on-demand playback, measured on the cards people actually have.',
     ),
     'v0.9.0': (
         'Federal government and FIPS',
@@ -91,8 +91,8 @@ RELEASES: dict[str, tuple[str, str]] = {
     ),
     'v0.10.0': (
         'Bring your own model, and your own format',
-        'Use the LLM you already pay for, and get transcripts out in the shape your '
-        'workflow wants.',
+        'Use the LLM you already pay for, and move transcripts in and out in the shape '
+        'your workflow wants. Ships together with v0.8.0.',
     ),
     'v0.11.0': (
         'Document ingestion',
@@ -110,12 +110,17 @@ RELEASES: dict[str, tuple[str, str]] = {
     ),
     'v1.0.0': (
         'Commit to it',
-        'Interfaces, platform support and performance become promises: native engines, '
-        'live transcription, and a desktop application.',
+        'Interfaces, platform support and performance become promises: native Apple '
+        'Silicon support and a desktop application.',
     ),
 }
 
 RELEASE_ORDER = list(RELEASES)
+
+#: Milestones that ship inside another version's tag. v0.7.0 and v0.10.0 are built and released
+#: on the v0.8.0 branch, so they are never tagged on their own; without this they could only ever
+#: read "complete", never "shipped".
+ROLLED_INTO: dict[str, str] = {'v0.7.0': 'v0.8.0', 'v0.10.0': 'v0.8.0'}
 
 #: now/next/later rather than dates. Immich's own community asked for exactly this
 #: (immich-app/immich discussion #27924): it says what is being worked on without
@@ -124,7 +129,7 @@ STAGES = ['now', 'next', 'later']
 
 
 def released_versions() -> set[str]:
-    """Versions with a git tag.
+    """Versions with a git tag, plus the milestones rolled into a tagged version.
 
     A milestone whose issues are all closed is COMPLETE, not SHIPPED — this repo
     currently has `VERSION` at v0.5.0 with no v0.5.0 tag, so inferring "shipped" from
@@ -137,7 +142,8 @@ def released_versions() -> set[str]:
         ).stdout
     except (subprocess.CalledProcessError, FileNotFoundError):
         return set()
-    return {line.strip() for line in out.splitlines() if line.strip()}
+    tags = {line.strip() for line in out.splitlines() if line.strip()}
+    return tags | {rolled for rolled, into in ROLLED_INTO.items() if into in tags}
 
 
 def gh_issues() -> list[dict]:

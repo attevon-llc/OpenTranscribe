@@ -200,7 +200,6 @@
               type="button"
               class="toggle-password"
               on:click={() => (showPassword = !showPassword)}
-              tabindex="-1"
               aria-label={showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
               title={showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
             >

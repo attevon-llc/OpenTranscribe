@@ -76,7 +76,6 @@
           type="button"
           class="settings-toggle-password"
           on:click={() => showResetPassword = !showResetPassword}
-          tabindex="-1"
           aria-label={showResetPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
         >
           <EyeIcon visible={showResetPassword} />
@@ -99,7 +98,6 @@
           type="button"
           class="settings-toggle-password"
           on:click={() => showConfirmResetPassword = !showConfirmResetPassword}
-          tabindex="-1"
           aria-label={showConfirmResetPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
         >
           <EyeIcon visible={showConfirmResetPassword} />

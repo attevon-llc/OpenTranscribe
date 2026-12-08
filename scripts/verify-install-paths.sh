@@ -95,14 +95,14 @@ fail() {
 # True when $1 predates signed releases.
 is_unsigned_release() {
     local oldest
-    oldest=$(printf '%s\n%s\n' "${1#v}" "${FIRST_SIGNED_RELEASE#v}" | sort -V | head -1)
+    oldest=$(sort -V <<<"${1#v}"$'\n'"${FIRST_SIGNED_RELEASE#v}" | sed -n 1p)
     [[ "$oldest" == "${1#v}" && "${1#v}" != "${FIRST_SIGNED_RELEASE#v}" ]]
 }
 
 # True when $1 is older than MIN_SUPPORTED_RELEASE.
 is_unsupported() {
     local oldest
-    oldest=$(printf '%s\n%s\n' "${1#v}" "${MIN_SUPPORTED_RELEASE#v}" | sort -V | head -1)
+    oldest=$(sort -V <<<"${1#v}"$'\n'"${MIN_SUPPORTED_RELEASE#v}" | sed -n 1p)
     [[ "$oldest" == "${1#v}" && "${1#v}" != "${MIN_SUPPORTED_RELEASE#v}" ]]
 }
 

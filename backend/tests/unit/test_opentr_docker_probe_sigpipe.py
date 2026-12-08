@@ -275,8 +275,7 @@ def test_a_daemon_that_cannot_answer_reads_as_could_not_check_not_as_no_toolkit(
 #     `head`, `sed -n '...q'`. `grep -c` and a bare `grep` read to EOF and are the
 #     documented FIX (scripts/CLAUDE.md), so they must never be flagged;
 #   * only producers that are a real command still writing when the reader leaves.
-#     `printf '%s\n' "$var" | grep -q` is safe: the payload is already in memory and
-#     goes into the pipe in one write. Flagging it would be the nuisance case;
+#     `printf` counts: it writes in several pieces (see `test_printf_is_a_chatty_producer`);
 #   * and only in a context where the damage is real -- see the two below.
 
 #: Scripts converted so far. Widening this list is the point: the same shape exists
@@ -335,7 +334,7 @@ _DOCKER_RUNTIME_PROBES = (
     REPO_ROOT / "opentranscribe.sh",
 )
 
-#: A producer that is a real process, i.e. one that can still be writing. A shell
+#: other builtin emitting an in-memory string in one write (echo, a here-string) is not this.
 #: builtin emitting an in-memory string is not this, and must not be flagged.
 #:
 #: ⚠️ THE TEXT-FILTER HALF (`grep`, `sort`, `tr`, `cut`, `uniq`, `wc`, `tail`, `xargs`) IS
@@ -352,7 +351,7 @@ _DOCKER_RUNTIME_PROBES = (
 #: fixes produced 2 findings of which BOTH were false positives.
 _CHATTY_PRODUCER = re.compile(
     r"\b(?:docker|git|find|ls|curl|ss|nvidia-smi|dpkg|rpm|comm|diff|kubectl|awk|sed|cat|jq"
-    r"|grep|sort|tr|cut|uniq|wc|tail|xargs|openssl)\b"
+    r"|grep|sort|tr|cut|uniq|wc|tail|xargs|openssl|printf)\b"
 )
 
 #: Findings that are examined and deliberately not fixed. Keyed
@@ -815,12 +814,14 @@ def test_the_scanner_sees_a_pipeline_split_across_continuation_lines(tmp_path: P
         # `set -e` on its own line here: without errexit the abort branch is
         # unreachable and the case would prove nothing.
         ("assignment guarded by || true", "set -e\nv=$(curl -s x | grep -m1 y || true)\n"),
-        # A builtin emitting an in-memory string cannot still be writing.
-        # ⚠️ THAT EXEMPTION HAS A CEILING -- see
-        # `test_the_printf_exemption_has_a_measured_ceiling` below. It is sound only for
-        # a SMALL payload, and the scanner cannot know a variable's size statically, so
-        # this stays an exemption with a written bound rather than a proof.
-        ("printf into grep -q", 'if printf "%s\\n" "$v" | grep -q foo; then\n  :\nfi\n'),
+        # The safe forms for matching a variable: no producer process at all. `printf`
+        # is NOT among them -- see `test_printf_is_a_chatty_producer`.
+        ("here-string grep -q", 'if grep -q foo <<<"$v"; then\n  :\nfi\n'),
+        ("[[ glob match", "if [[ $v == *foo* ]]; then\n  :\nfi\n"),
+        (
+            "sed -n 1p reads to EOF",
+            'set -e\noldest=$(sort -V <<<"$a"$\'\\n\'"$b" | sed -n 1p)\n',
+        ),
         # No pipefail => the pipeline's status is the reader's, which is correct.
         ("no pipefail", "if docker info | grep -q nvidia; then\n  :\nfi\n"),
         # A comment quoting the broken form (this fix's own warnings do exactly that).
@@ -971,69 +972,38 @@ def test_the_scanner_fires_on_every_shape_the_two_bug_fixes_could_have_blinded_i
     assert kind in offenders[0], f"{label}: {offenders}"
 
 
-#: Payload size the ``printf`` exemption above is asserted safe at (issue #918). The old
-#: value (4 KiB) was wrong: once the ``FIRST\n``/trailing-newline overhead is added, 4 KiB
-#: totals just over the 4096-byte pipe buffer glibc sizes from ``st_blksize`` on Linux, so
-#: bash's ``printf`` builtin ends up flushing it in two separate writes instead of one.
-#: The test's whole premise is that the payload leaves in a single write -- with two
-#: writes, ``head -1`` is free to exit after the first and SIGPIPE the second under load,
-#: which is the intermittent failure this pins against. Staying under one buffer's worth
-#: keeps it a single write on any host, so the "safe" half tests the construct again
-#: rather than depending on how fast the reader happens to be scheduled.
-_PRINTF_SAFE_BYTES = 1024
-#: ...and a size at which the same construct provably breaks. Measured on this host
-#: 2026-09-07, `printf 'FIRST\n<payload>\n' | head -1` under `set -euo pipefail`:
-#: 1 KiB 0/100 aborts, 7 KiB 0/100, **16 KiB 4/100**, 32 KiB 31/100, 60 KiB 100/100,
-#: 3.4 MiB 100/100.
-_PRINTF_BROKEN_BYTES = 256 * 1024
+@pytest.mark.parametrize(
+    ("label", "body", "kind"),
+    [
+        ("printf into grep -q", 'if printf "%s\\n" "$v" | grep -q foo; then\n  :\nfi\n', "inverts"),
+        (
+            "printf into head, assignment",
+            'set -e\nx=$(printf "FIRST\\n%s\\n" "$v" | head -1)\n',
+            "aborts",
+        ),
+        ("printf into grep -m1", 'set -e\nx=$(printf "%s\\n" "$v" | grep -m1 a)\n', "aborts"),
+    ],
+)
+def test_printf_is_a_chatty_producer(label: str, body: str, kind: str, tmp_path: Path) -> None:
+    """``printf … | grep -q`` / ``| head`` is flagged, at ANY payload size.
 
-
-def _printf_into_head_survives(payload_bytes: int) -> bool:
-    """Does ``printf <payload> | head -1`` complete under ``set -euo pipefail``?"""
-    proc = subprocess.run(
-        [
-            "bash",
-            "-c",
-            "set -euo pipefail\n"
-            f'v=$(head -c {payload_bytes} /dev/zero | tr "\\0" "a")\n'
-            'x=$(printf "FIRST\\n%s\\n" "$v" | head -1)\n'
-            '[ "$x" = FIRST ] && echo SURVIVED\n',
-        ],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    return "SURVIVED" in proc.stdout
-
-
-def test_the_printf_exemption_has_a_measured_ceiling() -> None:
-    """ "A builtin cannot still be writing" is TRUE ONLY BELOW A SIZE, and this pins it.
-
-    ``_pipefail_offenders`` deliberately does not flag ``printf … | grep -q``: the payload
-    is already in memory, so it reaches the pipe in one ``write(2)`` and the reader cannot
-    leave first. That reasoning holds only while the whole payload fits what the kernel
-    will accept in one go -- past that, ``printf`` blocks mid-write, the reader exits, and
-    the builtin takes SIGPIPE exactly like ``docker`` does.
-
-    So the exemption is a bounded claim, and the bound is asserted rather than assumed. If
-    a future clean case grows its payload past this, it stops being a case about correct
-    code and starts hiding a real defect.
-
-    Both halves are required. Without the broken half, "printf is always safe" passes; and
-    that belief is what would let someone write ``printf '%s\\n' "$whole_transcript" |
-    grep -q x`` and call it exempt.
+    The scanner used to exempt it on the premise that a builtin's payload reaches the pipe
+    in one ``write(2)``. False: bash line-buffers stdout (``sh_setlinebuf (stdout)`` in
+    bash's ``shell.c``) and ``printf "FIRST\\n%s\\n" "$v"`` formats its pieces separately.
+    ``strace -f -e trace=write`` on that command with a 3-byte ``$v`` shows two writes,
+    ``write(1, "FIRST\\n", 6)`` then ``write(1, "abc\\n", 4)``. ``head -1`` can exit after the
+    first, so the second write takes SIGPIPE: a race whose odds grow with host load, even
+    for a tiny payload (it aborted a full-suite run with a 1 KiB payload). The safe forms
+    are a here-string (``grep -q x <<<"$v"``), ``[[ $v == *x* ]]``, or a reader that drains
+    its input (``sed -n 1p``, ``grep -c``).
     """
-    assert _printf_into_head_survives(_PRINTF_SAFE_BYTES), (
-        f"printf of {_PRINTF_SAFE_BYTES} B into `head -1` no longer completes under "
-        "`set -euo pipefail`. The scanner's printf exemption rests on this; if even a small "
-        "payload now breaks, the exemption is wrong and must be removed, not adjusted."
-    )
-    assert not _printf_into_head_survives(_PRINTF_BROKEN_BYTES), (
-        f"printf of {_PRINTF_BROKEN_BYTES} B into `head -1` survived, so this host does not "
-        "reproduce the ceiling and the exemption's bound is unmeasured here -- re-derive it "
-        "rather than widening the exemption on the strength of one passing size."
-    )
+    script = tmp_path / "printf.sh"
+    script.write_text(f"#!/bin/bash\nset -uo pipefail\n{body}", encoding="utf-8")
+
+    offenders = _pipefail_offenders(script)
+
+    assert len(offenders) == 1, f"{label}: {offenders}"
+    assert kind in offenders[0], f"{label}: {offenders}"
 
 
 def test_the_widened_producer_list_is_what_finds_the_upgrade_rehearsals_abort_shape(

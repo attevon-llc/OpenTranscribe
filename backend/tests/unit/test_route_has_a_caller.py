@@ -87,6 +87,7 @@ NO_FRONTEND_CALLER: dict[str, str] = {
     "/api/files/{file_uuid}/hls/{token}/main.m3u8": "Real caller: frontend/src/lib/player/hlsSource.ts (hls.loadSource(url), or media.src = url for native HLS) with the url /stream-url or /playback-session returned",
     "/api/files/{file_uuid}/hls/{token}/init.mp4": "Real caller: hls.js or native HLS, resolving the playlist's EXT-X-MAP URI (playlist.rs INIT_URI) against the main.m3u8 URL",
     "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s": "Real caller: hls.js or native HLS, resolving the playlist's segment URIs (seg/<n>.m4s, playlist.rs) against the main.m3u8 URL",
+    "/api/files/{file_uuid}/hls/{token}/release": "Real caller: frontend/src/lib/player/hlsRelease.ts (sendBeacon / keepalive fetch of the session URL with main.m3u8 replaced by release, which the scan cannot see)",
     # /token is FastAPI's OAuth2PasswordBearer-conventional path (what Swagger's
     # "Authorize" button and any OAuth2-tooling client posts to); /login is the
     # same handler registered a second time "for frontend compatibility"

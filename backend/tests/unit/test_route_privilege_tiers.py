@@ -129,6 +129,12 @@ KNOWN_PUBLIC = {
     "/api/files/{file_uuid}/hls/{token}/main.m3u8",
     "/api/files/{file_uuid}/hls/{token}/init.mp4",
     "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s",
+    # POST .../release ends that session so its engine slot frees at page close. The browser
+    # sends it with sendBeacon/keepalive, which cannot carry an Authorization header, so the same
+    # signed token is the credential. It is verified and bound to the path's file uuid before
+    # anything happens; a forged, expired or wrong-file token is the uniform 404, and a valid
+    # one only ends that one session (tests/unit/test_playback_release.py).
+    "/api/files/{file_uuid}/hls/{token}/release",
     # Static catalogues with no deployment or user data in them.
     "/api/files/supported-formats",
     "/api/llm-settings/providers",

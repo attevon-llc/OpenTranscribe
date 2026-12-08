@@ -2,9 +2,10 @@
 
 ``live.sweep_sessions`` closes live sessions whose engine or browser went away;
 ``live.sweep_orphan_archives`` removes ``live/`` and ``live-parts/`` archives no session or file
-stands behind.
-The scheduling shells of ``services/live/sweeper.py`` and ``services/live/archive_orphans.py``
-(what is swept and why lives there). The session sweep runs
+stands behind; ``live.redispatch_assembly`` queues the assembly again for a session whose
+recording was never written.
+The scheduling shells of ``services/live/sweeper.py``, ``services/live/archive_orphans.py`` and
+``services/live/assembly_redispatch.py`` (what is swept and why lives there). The session sweep runs
 from Celery beat every 60 s on the utility queue; the beat entry carries ``expires`` so a tick that
 queued behind a stall is dropped instead of piling up (Celery docs, periodic tasks). Every tick is
 bounded by the sweeper's batch size and is safe to repeat: a session is claimed by one atomic
@@ -24,6 +25,7 @@ from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
 from app.db.session_utils import session_scope
 from app.services.live import archive_orphans
+from app.services.live import assembly_redispatch
 from app.services.live import sweeper
 from app.services.system_settings_service import get_setting_int
 from app.tasks.live_handoff import PORTS
@@ -79,3 +81,17 @@ def sweep_orphan_live_archives() -> dict[str, Any]:
     """
     report = archive_orphans.sweep(session_scope)
     return {"examined": report.examined, "removed": report.removed, "refused": report.refused}
+
+
+@celery_app.task(name="live.redispatch_assembly", priority=UtilityPriority.OPERATIONAL)
+def redispatch_live_assembly() -> dict[str, Any]:
+    """Queue ``live.assemble_archive`` again for sessions whose parts still wait for it.
+
+    A lost message or an exhausted retry budget must not leave a recording unassembled until
+    the parts expire. Beat runs this every 10 minutes with ``expires``; the assembly is
+    idempotent, so a repeat is harmless, and a storage outage raises and the next tick retries.
+    """
+    report = assembly_redispatch.sweep(session_scope, PORTS.assemble, now=datetime.now(UTC))
+    if report.failed:
+        logger.warning("Live assembly re-dispatch: %d session(s) failed", report.failed)
+    return {"examined": report.examined, "queued": report.queued, "failed": report.failed}

@@ -93,24 +93,36 @@ def _uuids(keys: Iterable[str], root: str) -> set[uuid_pkg.UUID]:
     return {u for u in found if u is not None}
 
 
+def _names(root: str) -> list[str]:
+    """One entry per file under ``<root>/`` (a non-recursive listing returns the prefixes)."""
+    from app.core.config import settings
+    from app.services.minio_service import minio_client
+
+    return [
+        str(o.object_name)
+        for o in minio_client.list_objects(settings.MEDIA_BUCKET_NAME, prefix=f"{root}/")
+    ]
+
+
+def listed_parts_uuids() -> set[uuid_pkg.UUID]:
+    """Every file uuid with segments under ``live-parts/``.
+
+    Raises:
+        STORAGE_UNAVAILABLE_ERRORS: The bucket could not be listed (never read as "empty").
+    """
+    return _uuids(_names(PARTS_ROOT), PARTS_ROOT)
+
+
 def listed_file_uuids() -> Listed:
     """Every file uuid with an object (or, under ``live/``, an unfinished upload) under each root.
 
     Raises:
         STORAGE_UNAVAILABLE_ERRORS: The bucket could not be listed (never read as "empty").
     """
-    from app.core.config import settings
     from app.services import multipart_upload
-    from app.services.minio_service import minio_client
 
-    def names(root: str) -> list[str]:
-        return [
-            str(o.object_name)
-            for o in minio_client.list_objects(settings.MEDIA_BUCKET_NAME, prefix=f"{root}/")
-        ]
-
-    assembled = names(ARCHIVE_ROOT) + multipart_upload.incomplete_upload_keys(f"{ARCHIVE_ROOT}/")
-    return Listed(_uuids(assembled, ARCHIVE_ROOT), _uuids(names(PARTS_ROOT), PARTS_ROOT))
+    assembled = _names(ARCHIVE_ROOT) + multipart_upload.incomplete_upload_keys(f"{ARCHIVE_ROOT}/")
+    return Listed(_uuids(assembled, ARCHIVE_ROOT), listed_parts_uuids())
 
 
 def sweep(

@@ -184,6 +184,7 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "live.sweep_sessions": {"queue": CeleryQueues.UTILITY},
     "live.sweep_orphan_archives": {"queue": CeleryQueues.UTILITY},
     "live.assemble_archive": {"queue": CeleryQueues.UTILITY},
+    "live.redispatch_assembly": {"queue": CeleryQueues.UTILITY},
     "cleanup_expired_files": {"queue": CeleryQueues.UTILITY},
     "files.purge_trash": {"queue": CeleryQueues.UTILITY},
     "files.purge_trash_now": {"queue": CeleryQueues.UTILITY},

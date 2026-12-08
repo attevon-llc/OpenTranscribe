@@ -20,6 +20,10 @@
 //! utterance (an end and a start at one sample) does not end the stream: restarting mid-speech
 //! would drop the encoder's left context.
 //!
+//! A multilingual model opens each stream in a language prompt ([`StreamingLanguages::Prompted`]):
+//! the session's language resolved to one of the model's locale tags, or `auto`
+//! ([`super::locales::Locales`]), fixed when the session opens.
+//!
 //! A session may ask for its lookahead (`start.lookahead`, encoder frames): the chunk length is
 //! fixed when a model loads, so each lookahead in use is its own model and tick thread
 //! ([`Lookaheads`]), made the first time a session asks for it.
@@ -35,6 +39,7 @@ use std::time::{Duration, Instant};
 
 use ot_engine_asr::parakeet::words::Token;
 
+use super::locales::Locales;
 use super::redecode::{SpeechFactory, SpeechSource};
 use super::stream_words::StreamWords;
 use super::{AsrInfo, AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
@@ -64,13 +69,20 @@ pub trait StreamingBackend: Send + Sync + 'static {
     /// [`LiveError::Busy`] when the model cannot take the session (every slot taken, or a card
     /// that can never hold the model), [`LiveError::Failed`] otherwise.
     fn hold(&self) -> Result<Self::Hold, LiveError>;
-    /// Opens a stream for a session holding `hold`, loading the model first when it is not
-    /// loaded. Called only from the tick thread, which may block on the load.
+    /// Opens a stream for a session holding `hold`, in the language prompt `prompt` (a
+    /// multilingual model's locale tag or `auto`; `None` for a single-language model), loading
+    /// the model first when it is not loaded. Called only from the tick thread, which may block
+    /// on the load.
     ///
     /// # Errors
     ///
-    /// [`LiveError::Busy`] when every stream of the model is open, [`LiveError::Failed`] otherwise.
-    fn open_stream(&self, hold: &Self::Hold) -> Result<Self::Stream, LiveError>;
+    /// [`LiveError::Busy`] when every stream of the model is open, [`LiveError::Failed`] otherwise
+    /// (a prompt the model does not have).
+    fn open_stream(
+        &self,
+        hold: &Self::Hold,
+        prompt: Option<&str>,
+    ) -> Result<Self::Stream, LiveError>;
     /// Appends mono 16 kHz audio in [-1, 1].
     ///
     /// # Errors
@@ -135,6 +147,8 @@ struct Slot<S, H> {
     shared: Arc<SessionShared>,
     /// The session's claim on the model, held until the slot is dropped.
     hold: H,
+    /// The language prompt every stream of the session opens in.
+    prompt: Option<String>,
     stream: Option<S>,
     words: StreamWords,
     /// Session sample of the current stream's first sample, and of the sample after its last.
@@ -231,7 +245,7 @@ impl<B: StreamingBackend> Engine<B> {
             match piece {
                 Piece::Audio { start, samples } => {
                     if slot.stream.is_none() {
-                        match self.backend.open_stream(&slot.hold) {
+                        match self.backend.open_stream(&slot.hold, slot.prompt.as_deref()) {
                             Ok(s) => slot.stream = Some(s),
                             Err(e) => {
                                 tracing::warn!(error = %e, session = %slot.shared.uuid, "live stream not reopened");
@@ -296,6 +310,38 @@ impl<B: StreamingBackend> Engine<B> {
         };
         for (event, at) in events {
             slot.shared.sink.emit(event, at);
+        }
+    }
+}
+
+/// The languages a streaming model transcribes, and how its streams open in them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StreamingLanguages {
+    /// A single-language model: its streams open without a prompt.
+    Single(LanguageCover),
+    /// A multilingual model: each stream opens in the prompt its session's language resolves to.
+    Prompted(Locales),
+}
+
+impl StreamingLanguages {
+    fn covers(&self, language: &str) -> bool {
+        match self {
+            Self::Single(cover) => cover.covers(language),
+            Self::Prompted(locales) => locales.prompt(language).is_some(),
+        }
+    }
+
+    /// The prompt a session in `language` opens its streams in: `Ok(None)` for a single-language
+    /// model.
+    fn prompt(&self, language: &str) -> Result<Option<String>, LiveError> {
+        match self {
+            Self::Single(_) => Ok(None),
+            Self::Prompted(locales) => locales
+                .prompt(language)
+                .map(|p| Some(p.to_owned()))
+                .ok_or_else(|| {
+                    LiveError::Failed(format!("the model has no language prompt for `{language}`"))
+                }),
         }
     }
 }
@@ -373,7 +419,7 @@ pub struct StreamingEngine<B: StreamingBackend> {
     make: BackendFactory<B>,
     lookaheads: Lookaheads,
     lanes: Mutex<BTreeMap<u32, Arc<Lane<B>>>>,
-    languages: LanguageCover,
+    languages: StreamingLanguages,
     speech: SpeechFactory,
     observe: Option<TickObserver>,
 }
@@ -398,7 +444,7 @@ impl<B: StreamingBackend> StreamingEngine<B> {
     pub fn start(
         make: BackendFactory<B>,
         lookaheads: Lookaheads,
-        languages: LanguageCover,
+        languages: StreamingLanguages,
         speech: SpeechFactory,
         observe: Option<TickObserver>,
     ) -> Result<Self, LiveError> {
@@ -483,6 +529,7 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
         if cfg.captions == Captions::AfterSession {
             return Ok(Box::new(Silent));
         }
+        let prompt = self.languages.prompt(&cfg.language)?;
         let lane = self.lane(cfg.lookahead)?;
         let hold = lane.engine.backend.hold()?;
         let speech = (self.speech)()?;
@@ -495,6 +542,7 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
         lock(&lane.engine.inbox).new.push(Slot {
             shared: Arc::clone(&shared),
             hold,
+            prompt,
             stream: None,
             words: StreamWords::new(),
             origin: None,

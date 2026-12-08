@@ -130,6 +130,7 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         default: cfg.live.streaming.lookahead,
         offered: settings.set.lookaheads().to_vec(),
     };
+    let languages = live_stream::languages(settings.set);
     let registry = registry.clone();
     let make: BackendFactory<_> = Box::new(move |lookahead| {
         let mut at = settings.clone();
@@ -152,7 +153,7 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
     let engine = StreamingEngine::start(
         make,
         lookaheads,
-        LanguageCover::only(["en"]),
+        languages,
         speech_factory(&cfg.live, source),
         Some(observe),
     )

@@ -216,13 +216,13 @@ where
         })
     }
 
-    fn open_stream(&self, claim: &Claim) -> Result<Self::Stream, LiveError> {
+    fn open_stream(&self, claim: &Claim, prompt: Option<&str>) -> Result<Self::Stream, LiveError> {
         let handle = self
             .registry
             .acquire(&self.id, claim.since)
             .map_err(|e| failed(&e))?;
         let model = self.loaded(&handle)?;
-        let stream = model.open_stream(&())?;
+        let stream = model.open_stream(&(), prompt)?;
         Ok(Held {
             stream,
             model,
@@ -290,7 +290,7 @@ mod tests {
         fn hold(&self) -> Result<(), LiveError> {
             Ok(())
         }
-        fn open_stream(&self, (): &()) -> Result<(), LiveError> {
+        fn open_stream(&self, (): &(), _prompt: Option<&str>) -> Result<(), LiveError> {
             Ok(())
         }
         fn push(&self, (): &mut (), _audio: &[f32]) -> Result<(), LiveError> {
@@ -383,8 +383,8 @@ mod tests {
         );
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
 
-        let mut a = s.open_stream(&claim).unwrap();
-        let mut b = s.open_stream(&s.hold().unwrap()).unwrap();
+        let mut a = s.open_stream(&claim, None).unwrap();
+        let mut b = s.open_stream(&s.hold().unwrap(), None).unwrap();
         assert_eq!(
             card.loads.load(Ordering::SeqCst),
             1,
@@ -399,7 +399,7 @@ mod tests {
         let card = card(4_000);
         let s = streaming(&card, 6, 2_358);
         let claim = s.hold().unwrap();
-        drop(s.open_stream(&claim).unwrap());
+        drop(s.open_stream(&claim, None).unwrap());
         // Between two utterances the session still holds the model.
         assert!(card.registry.evict_idle(Duration::ZERO).is_empty());
         assert_eq!(
@@ -415,7 +415,7 @@ mod tests {
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
         // The next session loads it again.
         let claim = s.hold().unwrap();
-        drop(s.open_stream(&claim).unwrap());
+        drop(s.open_stream(&claim, None).unwrap());
         assert_eq!(card.loads.load(Ordering::SeqCst), 2);
     }
 
@@ -433,8 +433,8 @@ mod tests {
         let six = streaming(&card, 6, 1_000);
         let one = streaming(&card, 1, 1_000);
         assert_eq!(one.chunk_samples(), 2_560, "160 ms at lookahead 1");
-        drop(six.open_stream(&six.hold().unwrap()).unwrap());
-        drop(one.open_stream(&one.hold().unwrap()).unwrap());
+        drop(six.open_stream(&six.hold().unwrap(), None).unwrap());
+        drop(one.open_stream(&one.hold().unwrap(), None).unwrap());
         assert_eq!(card.loads.load(Ordering::SeqCst), 2);
         assert!(
             register(&card.registry, &settings(6, 1_000), None, || Ok(Fake {
@@ -448,7 +448,7 @@ mod tests {
             Ok(Fake { chunk: 1 })
         })
         .unwrap();
-        let err = wrong.open_stream(&wrong.hold().unwrap()).unwrap_err();
+        let err = wrong.open_stream(&wrong.hold().unwrap(), None).unwrap_err();
         assert!(err.to_string().contains("17920"), "{err}");
     }
 }

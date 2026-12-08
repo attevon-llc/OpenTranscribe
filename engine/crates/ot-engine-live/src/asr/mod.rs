@@ -9,6 +9,7 @@
 pub mod agreement;
 pub mod backend_windows;
 pub mod decoder;
+pub mod locales;
 pub mod oldest;
 pub mod parakeet;
 pub mod redecode;

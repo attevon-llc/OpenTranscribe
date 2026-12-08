@@ -188,6 +188,26 @@ fn checkpoint(source_sha256: &str) -> Result<&'static Checkpoint, ModelsError> {
         })
 }
 
+/// The prompt table (`prompt.dictionary`: language tag to prompt index) of the checkpoint the
+/// runtime names `model`; empty for a single-language one.
+#[cfg(test)]
+pub(crate) fn prompt_dictionary(model: &str) -> BTreeMap<String, u64> {
+    let config = CHECKPOINTS
+        .iter()
+        .find(|c| c.model == model)
+        .map(|c| serde_json::from_str::<serde_json::Value>(c.config))
+        .and_then(Result::ok);
+    config
+        .as_ref()
+        .and_then(|c| c["prompt"]["dictionary"].as_object())
+        .map(|d| {
+            d.iter()
+                .filter_map(|(k, v)| Some((k.clone(), v.as_u64()?)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// The vocabulary size and prompt presence the resolved config of `c` declares.
 fn declared(c: &Checkpoint) -> Result<(usize, bool), ModelsError> {
     let config: serde_json::Value =

@@ -22,8 +22,10 @@ use ot_engine_config::{EngineConfig, LiveStreamingPrecision, LiveStreamingSet};
 
 use crate::models::provision::{self, State};
 
+mod languages;
 mod registry;
 
+pub use languages::languages;
 pub use registry::{Claim, Held, RegistryStreaming, model_id, register};
 
 const MIB: u64 = 1024 * 1024;
@@ -153,12 +155,21 @@ mod backend {
             Ok(())
         }
 
-        fn open_stream(&self, (): &()) -> Result<Stream, LiveError> {
-            // scriptrs refuses only when every slot is open (or the model is multilingual,
-            // which this set is not): the session is told `busy`.
-            self.model
-                .open_stream()
-                .map_err(|_| LiveError::Busy(BusyReason::LiveSlots))
+        fn open_stream(&self, (): &(), prompt: Option<&str>) -> Result<Stream, LiveError> {
+            let opened = match prompt {
+                Some(tag) if !self.model.languages().any(|l| l == tag) => {
+                    return Err(LiveError::Failed(format!(
+                        "{} has no `{tag}` language prompt",
+                        self.name
+                    )));
+                }
+                Some(tag) => self.model.open_stream_in(tag),
+                None => self.model.open_stream(),
+            };
+            // With the prompt checked, scriptrs refuses only when every slot is open (or a
+            // multilingual model is opened without a prompt, which its set never is): the session
+            // is told `busy`.
+            opened.map_err(|_| LiveError::Busy(BusyReason::LiveSlots))
         }
 
         fn push(&self, stream: &mut Stream, audio: &[f32]) -> Result<(), LiveError> {

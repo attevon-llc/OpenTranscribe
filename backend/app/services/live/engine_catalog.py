@@ -8,8 +8,8 @@ reads it directly instead.
 
 Languages: Parakeet's are the catalog's (``core/local_asr_catalog``), Whisper's the Whisper
 table's. The NVIDIA streaming engine's depend on the model set it serves, which the engine
-advertises: English alone (Nemotron Speech Streaming EN), or the languages of the 40 locales of
-Nemotron 3.5 ASR Streaming (``live.nvidia_streaming.multilingual``).
+advertises: English alone (Nemotron Speech Streaming EN), or the languages of the 32 locales
+Nemotron 3.5 ASR Streaming transcribes out of the box (``live.nvidia_streaming.multilingual``).
 """
 
 from __future__ import annotations
@@ -22,44 +22,37 @@ from app.services.live.engine_pick import LiveCapacity
 from app.services.live.errors import NoFreeSlotError
 
 _LATENCY_CLASS = {"nvidia_streaming": "low", "parakeet": "medium", "whisper": "high"}
-#: The languages of Nemotron 3.5 ASR Streaming's 40 locales (its model card, "Supported
-#: Languages"), by primary subtag, and ``no``, which the engine opens in Bokmål. The engine's own
-#: table is ``engine/crates/ot-engine-server/src/live_stream/languages.rs``; a test holds the two
-#: equal.
+#: The languages of the 32 locales Nemotron 3.5 ASR Streaming's model card calls ready
+#: (transcription-ready and broad-coverage, "Supported Languages"; the 8 adaptation-ready ones need
+#: fine-tuning first), by primary subtag, and ``no``, which the engine opens in Bokmål. The
+#: engine's own table is ``engine/crates/ot-engine-server/src/live_stream/languages.rs``; a test
+#: holds the two equal.
 NEMOTRON_35_STREAMING_LANGUAGES: tuple[str, ...] = (
     "ar",
     "bg",
     "cs",
     "da",
     "de",
-    "el",
     "en",
     "es",
     "et",
     "fi",
     "fr",
-    "he",
     "hi",
     "hr",
     "hu",
     "it",
     "ja",
     "ko",
-    "lt",
-    "lv",
-    "mt",
     "nb",
     "nl",
-    "nn",
     "no",
     "pl",
     "pt",
     "ro",
     "ru",
     "sk",
-    "sl",
     "sv",
-    "th",
     "tr",
     "uk",
     "vi",

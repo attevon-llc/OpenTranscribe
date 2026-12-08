@@ -44,15 +44,18 @@ def test_the_english_set_lists_english_alone(monkeypatch) -> None:
 
 def test_the_multilingual_set_lists_its_locales_languages(monkeypatch) -> None:
     languages = _streaming_row(monkeypatch, multilingual=True)["languages"]
-    for code in ("en", "de", "ja", "zh", "he", "mt", "nb", "nn", "no", "pt", "uk"):
+    for code in ("en", "de", "ja", "zh", "nb", "no", "pt", "uk", "et"):
         assert code in languages, code
     assert "auto" not in languages, "auto is a choice of its own, not a language"
     assert "af" not in languages
+    # The card's adaptation-ready locales need fine-tuning before they transcribe.
+    for code in ("el", "lt", "lv", "mt", "sl", "he", "th", "nn"):
+        assert code not in languages, code
 
 
 def test_the_multilingual_list_is_the_engine_locale_tables_primaries() -> None:
     source = _ENGINE_TABLE.read_text(encoding="utf-8")
-    table = re.search(r"NEMOTRON_35_LOCALES: \[&str; 40\] = \[(.*?)\];", source, re.DOTALL)
+    table = re.search(r"NEMOTRON_35_LOCALES: \[&str; \d+\] = \[(.*?)\];", source, re.DOTALL)
     assert table is not None, "the engine's locale table moved"
     primaries = {tag.split("-")[0] for tag in re.findall(r'"([^"]+)"', table.group(1))}
     aliases = re.search(r"NEMOTRON_35_ALIASES: .*? = \[(.*?)\];", source, re.DOTALL)

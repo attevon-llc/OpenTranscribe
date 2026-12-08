@@ -640,17 +640,18 @@ kind = "nemo-streaming-weights"
 size = 2472549324
 sha256 = "3231e4bc39d5fdaeb38464de1041c7caa58a599d23c36e26c56491adcfa910fd"
 
-# Live captions in 40 language-locales, or with the model naming the language (`auto`), on the same
-# engine: Nemotron 3.5 ASR Streaming 0.6B, the multilingual Nemotron Speech Streaming with a
-# language prompt, also run by scriptrs' `StreamingModel` (`open_stream_in`). NVIDIA publishes it
-# under OpenMDW-1.1 (https://openmdw.ai/license/1-1/), a permissive licence whose one condition is
-# that a distribution keeps the licence and the notices; this project distributes none of it (the
-# operator's deployment downloads it), and the card that names the licence is a file of the set,
-# so it is kept with the weights. The set still needs the operator's acceptance, like every model
-# under a licence of its own: its card's front matter names the licence and its "License/Terms of
-# Use" section is the governing-terms line, so a changed card asks again. The weights are converted
-# like the English set's (`dev-tools/nemo/export_native.py --only nemotron-3.5`), with the prompt
-# projector and the prompt table; the archive carries the tokenizer as a SentencePiece model only.
+# Live captions in the 32 language-locales the model card calls ready (of the 40 it lists), or with
+# the model naming the language (`auto`), on the same engine: Nemotron 3.5 ASR Streaming 0.6B, the
+# multilingual Nemotron Speech Streaming with a language prompt, also run by scriptrs'
+# `StreamingModel` (`open_stream_in`). NVIDIA publishes it under OpenMDW-1.1
+# (https://openmdw.ai/license/1-1/), a permissive licence whose one condition is that a distribution
+# keeps the licence and the notices; this project distributes none of it (the operator's deployment
+# downloads it), and the card that names the licence is a file of the set, so it is kept with the
+# weights. The set still needs the operator's acceptance, like every model under a licence of its
+# own: its card's front matter names the licence and its "License/Terms of Use" section is the
+# governing-terms line, so a changed card asks again. The weights are converted like the English
+# set's (`dev-tools/nemo/export_native.py --only nemotron-3.5`), with the prompt projector and the
+# prompt table; the archive carries the tokenizer as a SentencePiece model only.
 [sets.nemotron-3_5-asr-streaming-0_6b]
 repository = "nvidia/nemotron-3.5-asr-streaming-0.6b"
 revision = "ea30d66debe3740a08b573244286791d423d6b3e"

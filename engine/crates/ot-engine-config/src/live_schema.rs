@@ -68,7 +68,8 @@ pub enum LiveStreamingSet {
     /// Nemotron Speech Streaming EN 0.6B: English.
     #[serde(rename = "nemotron-speech-streaming-en-0_6b")]
     NemotronEn,
-    /// Nemotron 3.5 ASR Streaming 0.6B: 40 language-locales, or `auto`, by language prompt.
+    /// Nemotron 3.5 ASR Streaming 0.6B: the 32 language-locales its card calls ready, or `auto`,
+    /// by language prompt.
     #[serde(rename = "nemotron-3_5-asr-streaming-0_6b")]
     Nemotron35,
 }

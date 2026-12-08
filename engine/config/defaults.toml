@@ -630,9 +630,9 @@ redis_password_file = ""
 # (https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html), used only while
 # max_streams > 0. The model set of engine/models/manifest.toml it runs:
 # "nemotron-speech-streaming-en-0_6b" (Nemotron Speech Streaming EN 0.6B, English) or
-# "nemotron-3_5-asr-streaming-0_6b" (Nemotron 3.5 ASR Streaming 0.6B: 40 language-locales, or
-# `auto` for the model to name the language). Changing the set changes `dir`, `lookahead` and
-# `weights_mb` with it; for the multilingual set:
+# "nemotron-3_5-asr-streaming-0_6b" (Nemotron 3.5 ASR Streaming 0.6B: the 32 language-locales
+# its card calls ready, or `auto` for the model to name the language). Changing the set changes
+# `dir`, `lookahead` and `weights_mb` with it; for the multilingual set:
 #   set = "nemotron-3_5-asr-streaming-0_6b"
 #   dir = "/models/engine/nemotron-3_5-asr-streaming-0_6b/ea30d66debe3740a08b573244286791d423d6b3e"
 #   weights_mb = 2434

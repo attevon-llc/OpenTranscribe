@@ -9,17 +9,17 @@ A super admin can download and switch the local Whisper model from **Settings â†
 
 ## The model list
 
-Three models are offered, the ones the transcription engine runs: **Large V3 Turbo** (Whisper, about 99 languages) and two NVIDIA **Parakeet** models (TDT 0.6B v3, 25 European languages, and v2, English only). Each row shows the model family, the download size, an estimated GPU memory need, whether the model is multilingual or English-only, how many languages it covers, how finely it times words (Whisper 20 ms, Parakeet 80 ms steps), whether it can translate to English, and its status (**In use**, **Downloaded**, **Downloading**, **Not downloaded** and so on). Every model downloads at a fixed Hugging Face revision, so two installations get the same files. The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
+The models offered are the ones the transcription engine runs: the Whisper family on the engine's own runtime (**Large V3 Turbo**, the default, with about 99 languages, and every other model faster-whisper names: Large V3, V2 and V1, Medium, Small, Base and Tiny with their English-only builds, and the distil-whisper builds; see [The Whisper models](#the-whisper-models)) and two NVIDIA **Parakeet** models (TDT 0.6B v3, 25 European languages, and v2, English only). Each row shows the model family, the download size, an estimated GPU memory need, whether the model is multilingual or English-only, how many languages it covers, how finely it times words (Whisper 20 ms, Parakeet 80 ms steps), whether it can translate to English, and its status (**In use**, **Downloaded**, **Downloading**, **Not downloaded** and so on). Every model downloads at a fixed Hugging Face revision, so two installations get the same files. The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
 
-Earlier releases also listed the other Whisper sizes (`tiny` to `large-v3`, their English-only builds) and CrisperWhisper, which a Python worker ran. The engine does not run them, so they are not listed, cannot be downloaded or chosen, and a request that names one is refused with `400 local_model_not_served`. A choice saved by an earlier release is read as the default model; see [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md).
+Earlier releases also listed CrisperWhisper, which a Python worker ran. The engine does not run it, so it is not listed, cannot be downloaded or chosen, and a request that names it is refused with `400 local_model_not_served`. A CrisperWhisper choice saved by an earlier release is read as the default model; a choice of any other Whisper model is kept. See [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md).
 
 The default model is `large-v3-turbo`.
 
 ## Licences, profiles and recommended models
 
-Every row shows the model's licence (a link to the publisher's text) and a **Recommended** chip where the model is the pick for a task: **fastest** (Parakeet v3) and **many languages** (Large V3 Turbo). The picks for translation, small GPUs and CPU-only servers are models the engine does not run yet, so no listed model carries them; none of the listed models translates to English. The picks are provisional until they are confirmed by measurement.
+Every row shows the model's licence (a link to the publisher's text) and a **Recommended** chip where the model is the pick for a task: **fastest** (Parakeet v3), **many languages** (Large V3 Turbo), **translation** (Large V3) and **small GPUs** and **CPU-only servers** (Small). The multilingual Whisper models other than Large V3 Turbo translate to English; the English-only builds, the distil-whisper builds and Large V3 Turbo do not. The picks are provisional until they are confirmed by measurement.
 
-A model published for non-commercial use only is marked **Non-commercial**. On a self-hosted deployment an administrator may still download one: choosing **Download** first shows the licence and asks for an acknowledgement, and the server refuses the download without it (the audit log records that it was acknowledged). None of the three listed models is non-commercial today. A model whose licence the model manifest pins by hash additionally needs the recorded acceptance described under first-time setup.
+A model published for non-commercial use only is marked **Non-commercial**. On a self-hosted deployment an administrator may still download one: choosing **Download** first shows the licence and asks for an acknowledgement, and the server refuses the download without it (the audit log records that it was acknowledged). None of the listed models is non-commercial today. A model whose licence the model manifest pins by hash additionally needs the recorded acceptance described under first-time setup.
 
 The deployment's **model profile** decides which of those models exist at all. `self_hosted` (the default) offers every model the engine runs. `hosted` offers only commercially usable models with word timestamps: a model outside it is not listed, cannot be downloaded or made active, and a per-file choice of it is refused with `403 model_not_offered_in_profile`. The cloud edition is always `hosted`; an administrator of a community deployment can tighten the profile to `hosted` with the `asr.model_catalog_profile` system setting, but nothing loosens a cloud build. The Local models panel shows the active profile, read-only.
 
@@ -33,7 +33,7 @@ Only models on this list can be downloaded or selected. Typing a Hugging Face re
 
 - **Auto (speed)** uses Parakeet when it supports the file's language, which is much faster, and Whisper otherwise.
 - **Parakeet** is the fastest; files in a language it does not cover go to Whisper.
-- **Whisper** covers about 99 languages. Whisper is the only family with models that translate to English, but the one Whisper model the engine runs (Large V3 Turbo) does not.
+- **Whisper** covers about 99 languages. Whisper is the only family with models that translate to English: Large V3, V2 and V1, Medium, Small, Base and Tiny do; Large V3 Turbo, the English-only builds and the distil-whisper builds do not.
 
 ### How a file is routed
 
@@ -92,13 +92,34 @@ Below the model list, **Cloud providers for users** controls which cloud transcr
 
 `scripts/download-models.sh` pre-populates the engine's pinned model sets before the first start, for example on an offline host. It does not read `WHISPER_MODEL`. It installs every default set of `engine/models/manifest.toml`: Whisper Large V3 Turbo (exported to the engine's own format), both Parakeet models, the speaker models, the voice-activity model and the text, search and redaction models. It leaves out two kinds of set unless you name them in `OT_ENGINE_OPTIONAL_SETS` (a comma list, or `all`): the light Whisper exports below, and the sets under their own licence (the NVIDIA streaming models for live sessions and Parakeet TDT-CTC 110M), which ask for the licence to be accepted. `./opentr.sh engine models status` shows what is installed.
 
-## The light Whisper models
+## The Whisper models
 
-The engine can also run smaller Whisper models natively, meant for small cards and CPU-only servers. **Tiny**, **base** and **small** (multilingual) are offered in the model list. Their English-only `.en` builds and **distil-large-v3** are not offered. Each is a pinned optional set (`whisper-tiny-native`, `whisper-base-native`, `whisper-small-native`, and the unoffered `whisper-tiny.en-native`, `whisper-base.en-native`, `whisper-small.en-native`, `whisper-distil-large-v3-native`) that the engine downloads and converts on your machine:
+Besides Large V3 Turbo, the engine runs every Whisper model faster-whisper 1.2.1 names, on its own runtime (the same CUDA kernels, CPU path and word timing as the default). `large` and `turbo`, faster-whisper's short names, are read as Large V3 and Large V3 Turbo.
+
+| Model | Languages | Translates | Mel bins | Decoder layers | Licence | Source checkpoint |
+|---|---|---|---|---|---|---|
+| Large V3 | about 99 | yes | 128 | 32 | Apache-2.0 card (MIT weights) | `openai/whisper-large-v3` |
+| Large V2 | about 99 | yes | 80 | 32 | Apache-2.0 card (MIT weights) | `openai/whisper-large-v2` |
+| Large V1 | about 99 | yes | 80 | 32 | Apache-2.0 card (MIT weights) | `openai/whisper-large` |
+| Medium, Medium (English) | about 99, English | multilingual only | 80 | 24 | Apache-2.0 card (MIT weights) | `openai/whisper-medium`, `-medium.en` |
+| Distil Large V3.5, V3, V2 (English) | English | no | 128, 128, 80 | 2 | MIT | `distil-whisper/distil-large-v3.5`, `-v3`, `-v2` |
+| Distil Medium (English) | English | no | 80 | 2 | MIT | `distil-whisper/distil-medium.en` |
+| Small, Small (English) | about 99, English | multilingual only | 80 | 12 | Apache-2.0 card (MIT weights) | `openai/whisper-small`, `-small.en` |
+| Distil Small (English) | English | no | 80 | 4 | MIT | `distil-whisper/distil-small.en` |
+| Base, Base (English) | about 99, English | multilingual only | 80 | 6 | Apache-2.0 card (MIT weights) | `openai/whisper-base`, `-base.en` |
+| Tiny, Tiny (English) | about 99, English | multilingual only | 80 | 4 | Apache-2.0 card (MIT weights) | `openai/whisper-tiny`, `-tiny.en` |
+
+Each is a pinned optional set of the engine's model manifest, `whisper-<model>-native` (for example `whisper-medium.en-native`, `whisper-distil-large-v3.5-native`, `whisper-large-v1-native`), that the engine downloads and converts on your machine. A default install does not pull them; name the ones you want:
 
 ```bash
-OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/download-models.sh
+OT_ENGINE_OPTIONAL_SETS=whisper-small-native,whisper-large-v3-native ./scripts/download-models.sh
 ```
+
+Word times come from the decoder's cross-attention heads, as in faster-whisper: OpenAI's own heads for the OpenAI checkpoints (the `alignment_heads` of each `generation_config.json`, equal to openai/whisper's table), the published heads of distil-large-v3 and distil-large-v3.5, and, for distil-small.en, distil-medium.en and distil-large-v2 (which publish none, or their teacher's), every head of the decoder's second half, which is what faster-whisper's builds of them use.
+
+**A per-file choice runs that model.** The engine keeps one Whisper model in its main slot (Large V3 Turbo unless a class or the operator file changes it) and serves every other installed Whisper model on demand: the first file that names one loads it onto the card within the engine's memory budget, evicting idle models if it needs the room, and it is evicted again once idle. A model that does not fit the budget even then is refused with a memory reason rather than run on another model. The file's recorded model names the model that ran. On a server without a GPU the CPU runs the main slot's model only; point the slot at another model with a class (below) or the operator file.
+
+Memory, derived and not measured: the engine leases each model's weights plus its decode lane (8 windows of 5 beams, the default lane). On a 12 GB card that is about 8.8 to 9.5 GB for the large models, 5.1 to 5.7 GB for Medium, about 3.2 GB for the distil large builds and about 2.2 GB for Distil Medium and Distil Small; the light models' figures are in the [Engine](../operations/engine-preview.md#classes-a-4-gb-budget-and-the-light-whisper-models) page's classes. A large model and the default therefore do not stay on a 12 GB card together with speaker detection: the engine swaps them.
 
 Measured on 2026-12-08 on an RTX 3080 Ti: AMI dev (18 meetings, 9.67 h, 94,430 reference words, Mix-Headset, beam 5, English, no speaker detection):
 
@@ -108,10 +129,12 @@ Measured on 2026-12-08 on an RTX 3080 Ti: AMI dev (18 meetings, 9.67 h, 94,430 r
 | small | 30.20 % | +2.36 points | 234x | 4088 MiB |
 | base | 31.56 % | +3.72 points | 360x | 2798 MiB |
 | tiny | 34.55 % | +6.71 points | 434x | 2436 MiB |
-| small.en (not offered) | 30.68 % | +2.84 points | 223x | 4514 MiB |
-| base.en (not offered) | 31.61 % | +3.77 points | 328x | 2670 MiB |
-| tiny.en (not offered) | 33.41 % | +5.57 points | 401x | 2532 MiB |
+| small.en | 30.68 % | +2.84 points | 223x | 4514 MiB |
+| base.en | 31.61 % | +3.77 points | 328x | 2670 MiB |
+| tiny.en | 33.41 % | +5.57 points | 401x | 2532 MiB |
 
-The `.en` builds are not offered: small.en and base.en are less accurate than the multilingual build of the same size, and tiny.en gains 1.14 points but its word starts are looser (50.1 % within 100 ms against 57.3 %). distil-large-v3 is not offered yet because its measurement has not finished. The whole-job speed includes audio decoding and voice-activity detection, so it understates the smaller models.
+The `.en` builds' word starts are looser than the multilingual build of the same size (base.en 53 % of words within 100 ms of the reference against base's 64 %). The other models are not measured yet. The whole-job speed includes audio decoding and voice-activity detection, so it understates the smaller models.
 
-A model the catalog offers runs when the engine's Whisper slot points at it with a configuration class (`gpu.classes`, for example `light-small`). The engine then names the model it runs by its id (`whisper-small`) in each file's recorded model, its health report and its metrics. The class presets, including `vram-4g` for a 4 GB card (recognition only, no speaker detection on the same card), are described on the [Engine](../operations/engine-preview.md#classes-a-4-gb-budget-and-the-light-whisper-models) page; their lane and memory numbers are derived, not measured, and the engine logs a warning at start that names them.
+A class (`gpu.classes`, for example `light-small`) moves a light model into the main slot, which suits a small card or a CPU-only server. The engine then names the model it runs by its id (`whisper-small`) in each file's recorded model, its health report and its metrics. The class presets, including `vram-4g` for a 4 GB card (recognition only, no speaker detection on the same card), are described on the [Engine](../operations/engine-preview.md#classes-a-4-gb-budget-and-the-light-whisper-models) page; their lane and memory numbers are derived, not measured, and the engine logs a warning at start that names them.
+
+**CrisperWhisper** is not run: its licence (CC-BY-NC-4.0) does not allow commercial use, its repository has no `tokenizer.json` (its vocabulary differs from Whisper's), and its verbatim word timing needs a normaliser of its own.

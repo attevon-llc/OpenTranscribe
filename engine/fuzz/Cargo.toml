@@ -20,13 +20,6 @@ ot-pii = { path = "../crates/ot-pii" }
 prost = "=0.14.6"
 
 [[bin]]
-name = "compat_requests"
-path = "fuzz_targets/compat_requests.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "decode_job_request"
 path = "fuzz_targets/decode_job_request.rs"
 test = false

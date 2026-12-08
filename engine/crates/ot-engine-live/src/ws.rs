@@ -90,7 +90,10 @@ async fn handshake(
         Ok(claims) => ws.on_upgrade(move |socket| crate::session::run(socket, svc, claims, token)),
         Err(e) => {
             tracing::info!(error = %e, "live token refused");
-            ws.on_upgrade(|socket| close_now(socket, CloseCode::TokenInvalid, "token refused"))
+            let grace = svc.settings.close_grace;
+            ws.on_upgrade(move |socket| {
+                close_now(socket, CloseCode::TokenInvalid, "token refused", grace)
+            })
         }
     }
 }
@@ -147,13 +150,19 @@ fn offered_token(headers: &HeaderMap) -> Option<String> {
     (tokens.next().is_none() && !token.is_empty()).then(|| token.to_owned())
 }
 
-async fn close_now(mut socket: WebSocket, code: CloseCode, reason: &'static str) {
+/// Sends one Close and completes the closing handshake: the client's audio may already be on
+/// its way, and dropping a socket with unread data would reset the connection and take the close
+/// code with it (see [`await_peer_close`]).
+async fn close_now(socket: WebSocket, code: CloseCode, reason: &'static str, grace: Duration) {
+    let (mut tx, mut rx) = socket.split();
     let frame = CloseFrame {
         code: code.code(),
         reason: reason.into(),
     };
     // The peer may already be gone; nothing to do then.
-    drop(socket.send(Message::Close(Some(frame))).await);
+    if tx.send(Message::Close(Some(frame))).await.is_ok() {
+        await_peer_close(&mut rx, grace).await;
+    }
 }
 
 /// Unix time, s.

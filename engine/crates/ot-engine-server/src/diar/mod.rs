@@ -1,6 +1,5 @@
 //! Diarization and `Embed` in the engine server (L1-E): the pipelines built over the model
-//! runner and the three ways in: `JobsService.Submit` for diarization-only jobs, the `Embed` RPC, and
-//! the v0.7.0 sidecar-compatible HTTP routes.
+//! runner and the two ways in: `JobsService.Submit` for diarization-only jobs and the `Embed` RPC.
 //!
 //! [`install`] takes a running [`RunnerHandle`] (a real speakrs runner in production, the
 //! scripted backend in tests) and adds everything to the registration [`Components`].
@@ -26,9 +25,7 @@ use ot_engine_proto::v1 as pb;
 pub use embedder::{EmbedAudio, EmbedIn, EmbedSetup, Embedder};
 pub use health::ModelInfo;
 pub(crate) use pipelines::diarization_stage;
-pub use pipelines::{CompatDiarIn, Diarizer};
 
-use crate::http::compat;
 use crate::ingest::Ingest;
 use crate::jobs;
 use crate::models::provision::{self, State};
@@ -101,13 +98,12 @@ pub(crate) struct Core {
     pub admission: Admission,
     pub readiness: Readiness,
     pub metrics: Arc<EngineMetrics>,
-    pub info: Arc<ModelInfo>,
     pub provenance: pb::Provenance,
     /// Keeps the runner thread alive as long as anything can submit work.
     pub _runner: Option<Runner>,
 }
 
-/// Adds diarization jobs, `Embed` and the compatible routes to `components`.
+/// Adds diarization jobs and `Embed` to `components`.
 ///
 /// # Errors
 ///
@@ -142,7 +138,6 @@ pub fn install(
         admission: ctx.admission.clone(),
         readiness: ctx.readiness.clone(),
         metrics: Arc::clone(ctx.metrics),
-        info: Arc::clone(&info),
         provenance,
         _runner: owner,
     });
@@ -157,13 +152,6 @@ pub fn install(
             sizes,
             gender: gender.clone(),
         },
-    ));
-    let diarizer = Arc::new(Diarizer::new(
-        Arc::clone(&core),
-        &runner,
-        ingest.clone(),
-        sizes,
-        gender.clone(),
     ));
 
     components.features.extend(FEATURES);
@@ -199,11 +187,6 @@ pub fn install(
     components.grpc = std::mem::take(&mut components.grpc).add_service(
         crate::grpc::embed::service(Arc::clone(&embedder), ctx.settings.max_message_bytes),
     );
-    components.http = std::mem::take(&mut components.http).merge(compat::router(compat::State {
-        core,
-        diarizer,
-        embedder,
-    }));
     Ok(())
 }
 

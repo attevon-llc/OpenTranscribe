@@ -37,7 +37,7 @@ the stack is not lite or `--cpu`; otherwise the engine runs on CPU.
 
 ## The internal secret
 
-The engine refuses a call to its compatible routes without `Authorization: Bearer <secret>`. The
+The engine refuses an HTTP call without `Authorization: Bearer <secret>`. The
 secret is a file, `./secrets/ot_engine_internal_secret` (32 random bytes as hex, mode 0600, created
 only when missing and never printed; `OT_ENGINE_SECRET_FILE` moves it). Every launcher
 (`opentr.sh`, `opentranscribe.sh`, `setup-opentranscribe.sh`, the offline installer and the Windows

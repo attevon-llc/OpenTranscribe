@@ -33,10 +33,23 @@ pub fn announce(config: &EngineConfig, health: &mut Map<String, Value>) {
     if let Some(message) = warning(live, &config.gpu.profile) {
         tracing::warn!("{message}");
     }
-    health.insert(
-        "live".to_owned(),
-        json!({ "capacity_source": live.capacity_source.as_str() }),
-    );
+    health.insert("live".to_owned(), live_object(config));
+}
+
+/// The `live` object: where the slot counts came from and, when the streaming engine can be
+/// served, the id of its model at the default lookahead (the model the log says is registered; it
+/// loads on a session's first audio, so this names it, it does not say it is resident).
+pub(crate) fn live_object(config: &EngineConfig) -> Value {
+    let live = &config.live;
+    let mut object = json!({ "capacity_source": live.capacity_source.as_str() });
+    if live.max_streams > 0
+        && let Ok(streaming) = crate::live_stream::served(config)
+    {
+        object["streaming_model"] = json!(
+            crate::live_stream::model_id(streaming.set.name(), streaming.lookahead).to_string()
+        );
+    }
+    object
 }
 
 #[cfg(test)]

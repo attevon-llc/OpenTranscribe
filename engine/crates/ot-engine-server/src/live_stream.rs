@@ -408,6 +408,19 @@ mod tests {
         assert_eq!(served(&cfg).unwrap(), settings(&cfg));
     }
 
+    #[test]
+    fn healthz_names_the_streaming_model_only_when_one_can_be_served() {
+        let root = tempfile::tempdir().unwrap();
+        let none = crate::live_capacity::live_object(&config_under(root.path()));
+        assert!(none.get("streaming_model").is_none(), "{none}");
+        provision(root.path(), LiveStreamingSet::Nemotron35);
+        let cfg = config_under(root.path());
+        let live = crate::live_capacity::live_object(&cfg);
+        let want = model_id(LiveStreamingSet::Nemotron35.name(), 6).to_string();
+        assert_eq!(live["streaming_model"], want.as_str(), "{live}");
+        assert!(live["capacity_source"].is_string(), "{live}");
+    }
+
     /// An operator who installed only the multilingual model gets it, with no `[live.streaming]`
     /// edit: its directory, its weights lease and the shipped lookahead (6, which it also offers).
     #[test]

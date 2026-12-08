@@ -26,6 +26,18 @@ before you start.
    this language**. **Manage models** opens the model list.
 4. Choose **Allow microphone access** when your browser asks, then **Start live transcription**.
 
+Which languages each engine covers:
+
+- **NVIDIA streaming** (the shortest delay) is offered only when an administrator has installed
+  one of its two model sets: an English-only set, or a multilingual set that covers the 32
+  language-locales its publisher calls ready to transcribe (or detects the language itself). The
+  8 locales its model card lists as needing fine-tuning first (Greek, Lithuanian, Latvian, Maltese,
+  Slovenian, Hebrew, Thai and Norwegian Nynorsk) are not offered on it.
+- **Parakeet** covers 25 European languages.
+- **Whisper** covers the rest, with a longer delay.
+
+A language one engine does not cover goes to the next one under **Automatic**.
+
 If live text is not available for your language, speakers are still tracked and the transcript is
 ready after you stop.
 

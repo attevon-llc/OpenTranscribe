@@ -88,6 +88,20 @@ label_enum!(
         SpeakrsCommunity1 => "speakrs-community1",
         /// Native Whisper large-v3-turbo (`ot-whisper`).
         WhisperLargeV3Turbo => "whisper-large-v3-turbo",
+        /// Native Whisper tiny, multilingual: the engine's Whisper slot under a `light-tiny` class.
+        WhisperTiny => "whisper-tiny",
+        /// Native Whisper tiny.en.
+        WhisperTinyEn => "whisper-tiny.en",
+        /// Native Whisper base, multilingual.
+        WhisperBase => "whisper-base",
+        /// Native Whisper base.en.
+        WhisperBaseEn => "whisper-base.en",
+        /// Native Whisper small, multilingual.
+        WhisperSmall => "whisper-small",
+        /// Native Whisper small.en.
+        WhisperSmallEn => "whisper-small.en",
+        /// Native Whisper distil-large-v3.
+        WhisperDistilLargeV3 => "whisper-distil-large-v3",
         /// `Text.Classify`: toxic-bert (`ot-encoder`; model set `toxicity-en`).
         ToxicityEn => "toxicity-en",
         /// `Text.Classify`: multilingual-toxic-xlm-roberta (model set `toxicity-multi`).
@@ -104,6 +118,14 @@ label_enum!(
         GlinerPii => "gliner-pii",
     }
 );
+
+impl ModelLabel {
+    /// The label of the model whose engine id is `id`, if a lane gave it one.
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|l| l.as_str() == id)
+    }
+}
 
 label_enum!(
     /// Why a model's load did not succeed (`ot_engine_model_load_failures_total{reason}`).

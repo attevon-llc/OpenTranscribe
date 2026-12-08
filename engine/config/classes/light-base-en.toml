@@ -1,0 +1,54 @@
+# Class light-base-en: the engine's one Whisper slot serves OpenAI Whisper base.en, English only instead of
+# large-v3-turbo. Apply it with gpu.classes = ["light-base-en"] (OT_ENGINE__GPU__CLASSES='["light-base-en"]'),
+# after provisioning the model with OT_ENGINE_OPTIONAL_SETS=whisper-base.en-native (scripts/download-models.sh).
+#
+# PROVISIONAL, NOT MEASURED: the light-model measurement (S9) has not run, and the catalog does not
+# offer the model until it passes (backend/app/core/local_asr_catalog.py LIGHT_WHISPER_OFFERED). The
+# engine names the model it runs by its catalog id, `whisper-base.en`, and the revision of the exported
+# weights in provenance, /healthz, the metrics label and the registry (`models.whisper-large-v3-turbo`
+# is the Whisper slot's table, whatever model it serves).
+
+[models.whisper-large-v3-turbo.native]
+# The model the slot serves: the engine id of its descriptor, which also decides the languages, tasks
+# and licence the engine reports for it.
+model = "whisper-base.en"
+# PROVISIONAL, derived: `ot-engine models export-whisper --model whisper-base.en` writes the export under
+# <models root>/whisper-native/whisper-base.en/<revision>, the revision engine/models/manifest.toml pins in
+# set whisper-base.en-native (openai/whisper-base.en).
+dir = "/models/engine/whisper-native/whisper-base.en/911407f4214e0e1d82085af863093ec0b66f9cd6"
+
+[models.whisper-large-v3-turbo.native.lane]
+# PROVISIONAL, derived: large-v3-turbo's lane (8 windows decoding at once, beam 5), kept because a
+# smaller model's lane is cheaper, so the same lane takes less of the card; S9 measures the knee.
+groups = 8
+# PROVISIONAL, derived: large-v3-turbo's width, the widest beam a request may ask for.
+width = 5
+
+[models.whisper-large-v3-turbo.vram]
+# PROVISIONAL, derived: the FP16 weights of this model, ot_whisper::residency::weights_bytes of its
+# dimensions in MiB, rounded up (engine/crates/ot-engine-server/tests/light_class.rs checks it).
+weights_mb = 139
+# PROVISIONAL, derived: ot_whisper::residency::resident_bytes of this lane (8 groups of width 5 with this
+# model's alignment heads, the detection lane and a device log-mel batch, the PCM arena on) minus the weights, in MiB, rounded
+# up (the same test checks it).
+workspace_mb = 1000
+
+[models.whisper-large-v3-turbo.batching]
+# PROVISIONAL, derived: large-v3-turbo's measured knee (S14: 12 windows), a placeholder, since a
+# smaller model's knee is at or above it; S9 measures this model's.
+preferred_batch_sizes = [12]
+# PROVISIONAL, derived: the same placeholder.
+max_batch = 12
+# PROVISIONAL, derived: large-v3-turbo's measured delay (S14: 0, a file's windows arrive together).
+max_queue_delay_us = 0
+
+[gpu.class_sources]
+# Typed provenance of the derived values above: /healthz reports them and the engine logs one WARN
+# naming them at start. The light-model measurement (S9) replaces them and sets "measured".
+"models.whisper-large-v3-turbo.native.lane.groups" = "provisional"
+"models.whisper-large-v3-turbo.native.lane.width" = "provisional"
+"models.whisper-large-v3-turbo.vram.weights_mb" = "provisional"
+"models.whisper-large-v3-turbo.vram.workspace_mb" = "provisional"
+"models.whisper-large-v3-turbo.batching.preferred_batch_sizes" = "provisional"
+"models.whisper-large-v3-turbo.batching.max_batch" = "provisional"
+"models.whisper-large-v3-turbo.batching.max_queue_delay_us" = "provisional"

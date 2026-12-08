@@ -113,6 +113,26 @@ left: each value carries the measurement row, date, command and figure it came f
 file it overrides the profile, measured values included, so use it only for functional tests on a
 card whose profile still has pending values; numbers taken with it are not release numbers.
 
+### Classes: a 4 GB budget and the light Whisper models
+
+`gpu.classes` (`OT_ENGINE__GPU__CLASSES='["vram-4g","light-small"]'`) applies shipped presets over the
+profile and under the operator file. `vram-4g` is the budget of a 4 GB card (3716 MiB, no PCM arena,
+`server.roles = ["asr"]`): a 4 GB card holds recognition or diarization, not both, and `config check`
+refuses large-v3-turbo under it with the message that the lazy Whisper can never load. The
+`light-*` classes (`light-tiny`, `light-tiny-en`, `light-base`, `light-base-en`, `light-small`,
+`light-small-en`, `light-distil-large-v3`) point the Whisper slot at that model's export with its
+lane, batcher and VRAM lease. **Provisional, not measured:** the light-model measurement has not run,
+so the catalog does not offer these models yet and each class says so beside its values. The sets
+are optional downloads: `OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/download-models.sh`
+(or `all`) pulls and exports them. The engine names the model it runs by its catalog id
+(`whisper-small`) and the revision of its exported weights, in a job's recorded model (`asr_model`),
+`/healthz`, the `model` metrics label and the card's registry; the Whisper slot's table stays
+`models.whisper-large-v3-turbo` whatever it serves, and `native.model` names the model, so existing
+operator files keep working. The export under `native.dir` must be that model's: a directory of
+another model is refused at load. The numbers a class sets are derived, not measured: `/healthz`
+lists them under `classes.provisional` and the engine logs one WARN at start that names them
+(`gpu.class_sources`).
+
 The in-network MinIO is a private address, which the engine's URL fence refuses unless the
 deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows
 exactly `minio:9000`; link-local addresses (the cloud metadata address) stay refused.

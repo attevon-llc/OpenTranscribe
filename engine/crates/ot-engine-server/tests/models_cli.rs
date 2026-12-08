@@ -198,7 +198,11 @@ fn list_names_every_ungated_set_and_list_gated_the_others() {
         .sets
         .iter()
         .partition(|(_, set)| set.acceptance_token().is_some());
-    let names: Vec<String> = names.into_iter().map(|(n, _)| n.clone()).collect();
+    let names: Vec<String> = names
+        .into_iter()
+        .filter(|(_, set)| !set.optional)
+        .map(|(n, _)| n.clone())
+        .collect();
     assert_eq!(listed, names);
     let root = tempfile::tempdir().unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_ot-engine"))
@@ -232,6 +236,56 @@ fn list_names_every_ungated_set_and_list_gated_the_others() {
     ] {
         assert!(listed.iter().any(|l| l == set), "{set} not listed");
     }
+}
+
+/// A set marked `optional` is a model the catalog does not offer yet (the light Whisper tier until
+/// its measurement): a default install must not pull it, `models list --optional` names it so an
+/// operator can ask for it, and `--gated` (the licensed sets) never lists it.
+#[test]
+fn list_optional_names_the_sets_a_default_install_leaves_out() {
+    let m = Manifest::embedded().unwrap();
+    let optional: Vec<String> = m
+        .sets
+        .iter()
+        .filter(|(_, set)| set.optional)
+        .map(|(n, _)| n.clone())
+        .collect();
+    for set in [
+        "whisper-tiny-native",
+        "whisper-tiny.en-native",
+        "whisper-base-native",
+        "whisper-base.en-native",
+        "whisper-small-native",
+        "whisper-small.en-native",
+        "whisper-distil-large-v3-native",
+    ] {
+        assert!(optional.iter().any(|o| o == set), "{set} is not optional");
+    }
+    let out = engine(&["models", "list", "--optional"], &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let listed: Vec<String> = text(&out.stdout).lines().map(str::to_owned).collect();
+    assert_eq!(listed, optional);
+    let default = text(&engine(&["models", "list"], &[]).stdout);
+    assert!(
+        !default.lines().any(|l| optional.iter().any(|o| o == l)),
+        "{default}"
+    );
+    let both = engine(&["models", "list", "--optional", "--gated"], &[]);
+    assert_eq!(both.status.code(), Some(2), "the two lists are exclusive");
+}
+
+#[test]
+fn a_set_that_is_both_optional_and_licensed_is_refused() {
+    let licensed = EMBEDDED
+        .replacen(
+            "[sets.parakeet-tdt-ctc-110m]\n",
+            "[sets.parakeet-tdt-ctc-110m]\noptional = true\n",
+            1,
+        )
+        .to_owned();
+    assert_ne!(licensed, EMBEDDED, "the replaced table must exist");
+    let err = Manifest::parse(&licensed).unwrap_err().to_string();
+    assert!(err.contains("already optional"), "{err}");
 }
 
 #[test]

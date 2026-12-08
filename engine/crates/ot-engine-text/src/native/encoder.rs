@@ -319,7 +319,7 @@ impl EncoderPool {
 
 /// The metrics label of a set, if the core names it.
 pub(super) fn label(set: &str) -> Option<ModelLabel> {
-    ModelLabel::ALL.iter().copied().find(|l| l.as_str() == set)
+    ModelLabel::from_id(set)
 }
 
 /// A registered encoder: what the role adapters call.

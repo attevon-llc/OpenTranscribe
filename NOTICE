@@ -53,7 +53,12 @@ the Local Transcription Models documentation page, generated from the model cata
   under CC-BY-4.0 (https://huggingface.co/nvidia/parakeet-tdt_ctc-110m, revision
   431a349f3051ab85c22b9b7a2741b5fe77065665). An optional download: the operator's deployment pulls
   the .nemo from NVIDIA and converts it locally; OpenTranscribe does not redistribute it.
-- OpenAI Whisper weights (tiny to large-v3 and the turbo build), MIT license.
+- OpenAI Whisper weights (tiny to large-v3 and the turbo build), MIT license. The Hugging Face cards
+  of openai/whisper-tiny, -base and -small (and their .en builds) declare Apache-2.0; both are
+  permissive and the same terms are met.
+- distil-whisper/distil-large-v3 (Hugging Face distil-whisper), MIT license, an optional download
+  (engine/models/manifest.toml set whisper-distil-large-v3-native) that the operator's deployment
+  pulls from the Hub and converts locally; OpenTranscribe does not redistribute it.
 - CrisperWhisper (nyrahealth/faster_CrisperWhisper) is CC-BY-NC-4.0, non-commercial use only. It is
   never bundled: an administrator of a self-hosted deployment may download it after
   acknowledging the licence, and a hosted deployment does not offer it.

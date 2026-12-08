@@ -109,6 +109,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     k.at_least_one("pipeline.edges.decode_diar", e.decode_diar.into());
     k.at_least_one("pipeline.edges.diar_post", e.diar_post.into());
     decode(k, &c.decode);
+    class_sources(k, c);
     k.at_least_one("scratch.spool_max_bytes", c.scratch.spool_max_bytes);
     writable_outside_scratch_root(k, c);
     let s = &c.server;
@@ -281,6 +282,13 @@ fn runtimes(k: &mut Checker<'_>, c: &EngineConfig) {
             &format!("{p}.native.weights"),
             "i8",
             "INT8 weights run on the CUDA lane only (device = \"cuda\")",
+        );
+    }
+    if !n.model.starts_with("whisper-") {
+        k.fail(
+            &format!("{p}.native.model"),
+            &n.model,
+            "must be the engine id of a Whisper model (whisper-large-v3-turbo, whisper-tiny, ...)",
         );
     }
     if n.dir.trim().is_empty() {
@@ -609,6 +617,27 @@ fn registry(k: &mut Checker<'_>, c: &EngineConfig) {
     }
 }
 
+/// `gpu.class_sources` names keys the configuration has, so a misspelt key cannot hide a value that
+/// is still provisional.
+fn class_sources(k: &mut Checker<'_>, c: &EngineConfig) {
+    let Ok(root) = toml::Value::try_from(c) else {
+        return;
+    };
+    for key in c.gpu.class_sources.keys() {
+        let found = key
+            .split('.')
+            .try_fold(&root, |node, part| node.as_table()?.get(part))
+            .is_some_and(|v| !v.is_table());
+        if !found {
+            k.fail(
+                "gpu.class_sources",
+                key,
+                "is not a key of the configuration with a value",
+            );
+        }
+    }
+}
+
 fn model_ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     let a = c.models.align.max_chunk_seconds;
     if !(1.0..=20.0).contains(&a) {
@@ -689,11 +718,16 @@ fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> Budg
             ),
         );
     }
+    // A part the process does not serve loads no model (`server.roles`), so its lease is not
+    // committed: a 4 GB card serves recognition without holding speakrs's lease.
+    let diarization = EngineRole::Diarization.served_by(&c.server.roles);
     let pinned = c
         .models
         .placements()
         .into_iter()
-        .filter(|(_, residency, _)| *residency == Residency::Pinned)
+        .filter(|(id, residency, _)| {
+            *residency == Residency::Pinned && (diarization || *id != "speakrs-community1")
+        })
         .flat_map(|(_, _, vram)| {
             [
                 vram.weights_mb.value().copied(),

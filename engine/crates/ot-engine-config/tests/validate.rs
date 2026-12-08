@@ -250,6 +250,23 @@ fn a_process_that_serves_no_recognition_or_runs_it_on_the_host_needs_no_whisper_
 }
 
 #[test]
+fn load_order_names_the_whisper_model_the_slot_serves() {
+    let tiny = "[gpu]\nclasses = [\"light-tiny\"]\n";
+    let ok = operator(&format!(
+        "{tiny}[registry]\nload_order = [\"speakrs-community1\", \"whisper-tiny\"]\n"
+    ));
+    assert!(check_file(ok.path()).is_ok());
+    let stale = operator(&format!(
+        "{tiny}[registry]\nload_order = [\"whisper-large-v3-turbo\"]\n"
+    ));
+    let err = check_file(stale.path()).unwrap_err().to_string();
+    assert!(
+        err.contains("whisper-tiny"),
+        "the error lists the id the registry knows: {err}"
+    );
+}
+
+#[test]
 fn load_order_names_known_models_once() {
     let ok = operator(
         "[registry]\nload_order = [\"speakrs-community1\", \"whisper-large-v3-turbo\", \
@@ -337,6 +354,10 @@ fn native_lane_shapes_and_runtimes_outside_the_supported_set_are_refused() {
         (
             "[models.whisper-large-v3-turbo.native]\ndir = \" \"\n",
             "models.whisper-large-v3-turbo.native.dir",
+        ),
+        (
+            "[models.whisper-large-v3-turbo.native]\nmodel = \"parakeet-tdt-0_6b-v3\"\n",
+            "models.whisper-large-v3-turbo.native.model",
         ),
         (
             "[models.whisper-large-v3-turbo]\nbackend = \"scriptrs\"\n",

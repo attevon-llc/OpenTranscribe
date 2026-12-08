@@ -41,29 +41,48 @@ pub use real::load_from_config;
 
 #[cfg(feature = "whisper-cpu")]
 mod real {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
     use ot_cpu::Compute;
-    use ot_engine_asr::Descriptors;
     use ot_engine_asr::whisper::native::{
         Budget, EngineObserver, LaneSizes, NativeConfig, NativeDevice, NativeResidence,
         NativeWhisper,
     };
     use ot_engine_config::{AsrRuntime, EngineConfig, NativeDevice as CfgDevice, NativeWeights};
     use ot_engine_core::Class;
-    use ot_engine_core::metrics::ModelLabel;
     use ot_engine_gpu::batcher::BatcherConfig;
     use ot_engine_gpu::pcm::PcmArena;
     use ot_engine_gpu::registry::residency;
+    use ot_whisper::manifest::Manifest;
 
-    use super::super::{ENGINE_ID, Recogniser, SileroFile, VadPool};
+    use super::super::select::{Selected, model_name, select};
+    use super::super::{Recogniser, SileroFile, VadPool};
     use crate::gpu_glue::CardLedger;
     use crate::models::export::served_dir;
     use crate::routes::RouteCtx;
 
     /// VAD models kept loaded between jobs.
     const VAD_IDLE: usize = 4;
+
+    /// Refuses an export that is not the model the slot serves, so a directory of another model
+    /// fails at load instead of running under this model's name. `dir` is the directory
+    /// [`served_dir`] chose for `native.weights`, which already refused a storage that disagrees.
+    pub(super) fn check_export(selected: &Selected, dir: &Path) -> Result<(), String> {
+        let manifest =
+            Manifest::load(dir).map_err(|e| format!("native.dir {}: {e}", dir.display()))?;
+        if manifest.source.repository == selected.repository {
+            Ok(())
+        } else {
+            Err(format!(
+                "native.model = {:?} is exported from {}, but native.dir {} holds an export of {}",
+                selected.descriptor.engine_id,
+                selected.repository,
+                dir.display(),
+                manifest.source.repository
+            ))
+        }
+    }
 
     /// Where the model runs, and the card ledger it leases from on CUDA (the one another
     /// registration opened, or a new one).
@@ -117,7 +136,7 @@ mod real {
         (mb > 0 && matches!(device, NativeDevice::Cuda { .. })).then(|| PcmArena::new(mb << 20))
     }
 
-    /// Loads the recogniser and names its model (`<engine id>@<revision>`); on CUDA it leases
+    /// Loads the recogniser and names its model (`<engine id>@<revision>`, the model `native.model` names); on CUDA it leases
     /// from `card` (opened here when no registration before it did), which it returns.
     ///
     /// # Errors
@@ -142,14 +161,16 @@ mod real {
                     .into(),
             );
         }
+        let selected = select(cfg)?;
         // The export `native.weights` picks: `dir`, or the INT8 export beside it.
-        let dir = served_dir(std::path::Path::new(&m.native.dir), m.native.weights)?;
-        let descriptor = Descriptors::embedded()
-            .and_then(|d| d.by_engine_id(ENGINE_ID).cloned())
-            .map_err(|e| e.to_string())?;
-        let batcher =
-            BatcherConfig::from_config(ENGINE_ID, &m.batching, cfg.admission.backfill_min_share)
-                .map_err(|e| e.to_string())?;
+        let dir = served_dir(Path::new(&m.native.dir), m.native.weights)?;
+        check_export(&selected, &dir)?;
+        let batcher = BatcherConfig::from_config(
+            &selected.descriptor.engine_id,
+            &m.batching,
+            cfg.admission.backfill_min_share,
+        )
+        .map_err(|e| e.to_string())?;
         let width = |k: &str, v: u32| {
             usize::try_from(v).map_err(|_| format!("native.{k} = {v} does not fit in memory"))
         };
@@ -161,10 +182,7 @@ mod real {
         let vad = vad(cfg, ctx.cpu_pool)?;
         let (device, card) = device(ctx, card)?;
         let budget = Budget {
-            observer: Arc::new(EngineObserver::new(
-                ModelLabel::WhisperLargeV3Turbo,
-                Arc::clone(ctx.metrics),
-            )),
+            observer: Arc::new(EngineObserver::new(selected.label, Arc::clone(ctx.metrics))),
             tune: (!m.native.tune_volume.is_empty()).then(|| PathBuf::from(&m.native.tune_volume)),
             pcm_arena: pcm_arena(cfg.gpu.pcm_arena_mb, &device),
         };
@@ -179,8 +197,9 @@ mod real {
             None => NativeResidence::Fixed,
         };
         let latch = ctx.readiness.fault_latch();
+        let descriptor = selected.descriptor;
         let whisper = NativeWhisper::start(
-            descriptor,
+            descriptor.clone(),
             &NativeConfig {
                 dir: dir.clone(),
                 device: device.clone(),
@@ -194,7 +213,7 @@ mod real {
             }),
         )
         .map_err(|e| format!("native.dir {}: {e}", dir.display()))?;
-        let model = format!("{ENGINE_ID}@{}", whisper.text().manifest().source.revision);
+        let model = model_name(&descriptor, &whisper.text().manifest().source.revision);
         let whisper = Arc::new(whisper);
         tracing::info!(%model, ?device, "the native Whisper backend is ready");
         Ok((
@@ -212,7 +231,60 @@ mod tests {
     use ot_cpu::Compute;
     use ot_engine_asr::whisper::native::NativeDevice;
 
-    use super::real::{cpu_device, pcm_arena, vad_source};
+    use super::real::{check_export, cpu_device, pcm_arena, vad_source};
+
+    type Res<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+    /// The synthetic Whisper of ot-whisper's fixtures, exported as if from `repository` at
+    /// `revision` (what `models export-whisper` writes for a manifest set).
+    fn export_of(repository: &str, revision: &str) -> Res<tempfile::TempDir> {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../ot-whisper/tests/fixtures/synth/model");
+        let dir = tempfile::tempdir()?;
+        let options = ot_whisper::export::ExportOptions {
+            dtype: ot_whisper::manifest::WeightDtype::F32,
+            repository: Some(repository.into()),
+            revision: Some(revision.into()),
+            license: "NOASSERTION".into(),
+        };
+        ot_whisper::export::export_whisper(&src, dir.path(), &options)?;
+        Ok(dir)
+    }
+
+    fn selected(class: &str) -> Res<super::super::select::Selected> {
+        let cfg = ot_engine_config::load(&ot_engine_config::LoadInputs {
+            operator_file: None,
+            env: &ot_engine_config::MapEnv::new([
+                ("OT_ENGINE__GPU__PROFILE", "rtx3080ti-12g"),
+                ("OT_ENGINE__GPU__CLASSES", class),
+            ]),
+            gpu: None,
+        })?
+        .config;
+        Ok(super::super::select::select(&cfg)?)
+    }
+
+    #[test]
+    fn an_export_of_another_model_is_refused_instead_of_running_under_this_models_name() -> Res {
+        let tiny = export_of(
+            "openai/whisper-tiny",
+            "169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
+        )?;
+        let dir = tiny.path();
+        check_export(&selected(r#"["light-tiny"]"#)?, dir)?;
+        let err = check_export(&selected("[]")?, dir)
+            .err()
+            .ok_or("turbo accepted a tiny export")?;
+        assert!(
+            err.contains("openai/whisper-large-v3-turbo") && err.contains("openai/whisper-tiny"),
+            "{err}"
+        );
+        let base = check_export(&selected(r#"["light-base"]"#)?, dir)
+            .err()
+            .ok_or("base accepted a tiny export")?;
+        assert!(base.contains("native.model = \"whisper-base\""), "{base}");
+        Ok(())
+    }
 
     #[test]
     fn the_cuda_lane_gets_an_arena_of_the_configured_size_and_the_host_lane_none()

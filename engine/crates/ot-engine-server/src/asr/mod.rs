@@ -2,7 +2,7 @@
 //! configuration, one copy on the card (placed by the card's model registry) shared by every job,
 //! the Silero VAD its windows are planned from, and the [`Recogniser`] the job pipeline runs.
 //!
-//! [`register`] loads it from `[models.whisper-large-v3-turbo]` and `[vad]`, and the Parakeet
+//! [`register`] loads it from `[models.whisper-large-v3-turbo]` (the Whisper slot: `native.model` names the model it serves) and `[vad]`, and the Parakeet
 //! models of `[models.parakeet-*]` beside it when the card and the files allow; [`install`] adds a
 //! loaded recogniser to the job pipeline's parts (tests pass one built on the host lane). A
 //! Whisper model that cannot load leaves the engine without `jobs.asr`, and `/healthz` says why;
@@ -15,6 +15,8 @@ mod load;
 mod load_parakeet;
 mod recognise;
 mod route;
+#[cfg(feature = "whisper-cpu")]
+mod select;
 mod vad;
 
 use std::sync::Arc;
@@ -34,8 +36,9 @@ use crate::jobs::AsrPart;
 use crate::routes::{Components, RouteCtx, RouteError};
 use crate::settings::need;
 
-/// The one recogniser model of this lane.
-pub const ENGINE_ID: &str = "whisper-large-v3-turbo";
+/// The table of the Whisper slot in the configuration (`models.<SLOT>`); the model it serves is
+/// `native.model`.
+pub const SLOT: &str = "whisper-large-v3-turbo";
 /// `Provenance.asr_provider`: `ot-engine/<runtime>`, the runtime as the model catalog names it
 /// (`native`; wave-2 plan, "Provenance"), which the app and the benchmark check.
 pub const PROVIDER: &str = "ot-engine/native";
@@ -198,7 +201,10 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
                 crate::align::load_from_config(cfg, components.card.as_ref().map(|c| &c.registry))?;
             align.report_roles(&mut components.roles);
             let recogniser = with_parakeet(recogniser, cfg, components);
-            components.roles.served_by(RoleLabel::JobsAsr, ENGINE_ID);
+            components.roles.served_by(
+                RoleLabel::JobsAsr,
+                recogniser.descriptor().engine_id.as_str(),
+            );
             let ingest: Option<Arc<dyn Ingest>> = if components.jobs.ingest.is_some() {
                 None
             } else if let Some(media) = &components.media {
@@ -221,7 +227,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
             );
         }
         Err(reason) => {
-            let reason = format!("models.{ENGINE_ID}: {reason}");
+            let reason = format!("models.{SLOT}: {reason}");
             tracing::error!(%reason, "speech recognition is not served");
             components.roles.missing(RoleLabel::JobsAsr, reason.clone());
             components

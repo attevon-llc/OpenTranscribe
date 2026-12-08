@@ -314,8 +314,10 @@ with `OPENTRANSCRIBE_UNATTENDED=1`, and `setup-opentranscribe.sh`'s `download_ai
 its first line under that flag; and each then seeds its model cache from a warm shared copy. The
 one command an interactive installer runs straight after install had never executed under any
 gate. Provisioning is engine-only in v0.7.0 (`scripts/download-models.sh` runs `ot-engine models
-pull | convert | export-whisper | verify` for every set of `engine/models/manifest.toml`, then
-fetches the NLTK corpora), and the same hole would reopen if nothing ran it from an empty cache.
+pull | convert | export-whisper | verify` for every set of `engine/models/manifest.toml` a default
+install provisions (not the `optional` or licensed ones unless `OT_ENGINE_OPTIONAL_SETS` names
+them), then fetches the NLTK corpora), and the same hole would reopen if nothing ran it from an
+empty cache.
 
 Scenario D runs this checkout's `download-models.sh` the way an installed user gets it, once,
 against one empty cache, with the images under test (`davidamacey/opentranscribe-backend:<VERSION>`

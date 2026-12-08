@@ -13,7 +13,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   pyannote group that exits 1 for every user while A-C passed, because they install with
   `OPENTRANSCRIBE_UNATTENDED=1` (the installer then skips `download_ai_models`) and seed a warm
   cache. Provisioning is engine-only now: D runs this checkout's `download-models.sh` once (the
-  engine image's `models pull | convert | export-whisper | verify` for every manifest set, then the
+  engine image's `models pull | convert | export-whisper | verify` for every set a default install provisions (not the `optional` or licensed ones unless `OT_ENGINE_OPTIONAL_SETS` names them), then the
   `punkt_tab` data), CPU-only, against the backend and engine images under test; every `docker run` it
   makes goes through a labelling shim on PATH so a deadline stops exactly those containers.
   `lib/cold-model-download.py verify` checks the cache independently (pinned sizes, the converted

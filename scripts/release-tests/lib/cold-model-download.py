@@ -15,7 +15,7 @@ rather than merely run, so it is plain Python with unit tests
 host, not in an image.
 
 Subcommands:
-  verify --cache DIR --manifest FILE --units engine,nltk
+  verify --cache DIR --manifest FILE --units engine,nltk [--optional-sets LIST]
                                 independent artifact check per unit, one TSV row each
                                 (unit, pass|fail, detail). Exit 0 all pass, 1 any fail,
                                 3 could not check (no cache dir, unknown unit).
@@ -23,6 +23,12 @@ Subcommands:
                                 turn the scenario's TSVs into `outcome<TAB>detail` for
                                 65-rehearse.sh's `record`. A missing TSV is `not-measured`,
                                 never a pass.
+
+Which sets: exactly the ones a default install provisions. `scripts/download-models.sh` pulls what
+`ot-engine models list` names (every set that is not `optional` and has no `[acceptance]` table),
+and the optional and licensed sets only when OT_ENGINE_OPTIONAL_SETS names them (comma list, or
+`all`). `--optional-sets` carries that variable's value, and the rule below is the manifest's own
+flags, never a list of names kept here.
 
 Why artifacts are checked independently of the exit code: `models verify` and the marker are the
 engine's own opinion of itself. This reads the files the manifest pins from the cache directory
@@ -59,7 +65,25 @@ def _size(path: Path) -> int | None:
     return path.stat().st_size if path.is_file() else None
 
 
-def _engine_check(cache: Path, manifest: dict) -> list[str]:
+def provisioned_sets(manifest: dict, optional_sets: str = '') -> dict[str, dict]:
+    """The sets ``download-models.sh`` provisions, by name.
+
+    ``optional_sets`` is the value of OT_ENGINE_OPTIONAL_SETS: a comma list of set names, or
+    ``all``. A set the manifest marks ``optional`` or gives an ``[acceptance]`` table is left out
+    of a default install (what ``ot-engine models list`` prints) and provisioned only when named.
+    """
+    named = {n.strip() for n in optional_sets.split(',') if n.strip()}
+    everything = 'all' in named and len(named) == 1
+    return {
+        name: model_set
+        for name, model_set in manifest['sets'].items()
+        if everything
+        or name in named
+        or not (model_set.get('optional') or 'acceptance' in model_set)
+    }
+
+
+def _engine_check(cache: Path, manifest: dict, optional_sets: str = '') -> list[str]:
     """Problems with the engine models under ``cache/engine`` (empty list = pass)."""
     root = cache / 'engine'
     problems: list[str] = []
@@ -70,7 +94,7 @@ def _engine_check(cache: Path, manifest: dict) -> list[str]:
         marker = None
         problems.append(f'{MARKER} missing or unreadable (nothing was verified)')
     verified = (marker or {}).get('sets', {})
-    for name, model_set in sorted(manifest['sets'].items()):
+    for name, model_set in sorted(provisioned_sets(manifest, optional_sets).items()):
         directory = root / model_set['dir'] / model_set['revision']
         pinned = [(f['name'], f['size']) for f in model_set['files']]
         pinned += [(c['name'], c['size']) for c in model_set.get('converted', [])]
@@ -100,10 +124,10 @@ def _nltk_check(cache: Path) -> list[str]:
     return problems
 
 
-def check_unit(cache: Path, unit: str, manifest: dict) -> list[str]:
+def check_unit(cache: Path, unit: str, manifest: dict, optional_sets: str = '') -> list[str]:
     """Return the problems found for one unit (empty list = pass)."""
     if unit == 'engine':
-        return _engine_check(cache, manifest)
+        return _engine_check(cache, manifest, optional_sets)
     if unit == 'nltk':
         return _nltk_check(cache)
     return [f"no expectation defined for unit '{unit}' (could not check)"]
@@ -130,7 +154,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             print(f'{unit}\tfail\tno expectation defined (could not check)')
             rc = max(rc, 3)
             continue
-        problems = check_unit(cache, unit, manifest)
+        problems = check_unit(cache, unit, manifest, args.optional_sets)
         print(f'{unit}\t{"fail" if problems else "pass"}\t{"; ".join(problems)}')
         if problems:
             rc = max(rc, 1)
@@ -207,6 +231,11 @@ def main(argv: list[str] | None = None) -> int:
     p_verify.add_argument('--cache', required=True)
     p_verify.add_argument('--manifest', required=True)
     p_verify.add_argument('--units', required=True)
+    p_verify.add_argument(
+        '--optional-sets',
+        default='',
+        help='the value of OT_ENGINE_OPTIONAL_SETS the provisioning run had (comma list or all)',
+    )
     p_out = sub.add_parser('outcome')
     p_out.add_argument('--root', required=True)
     p_out.add_argument('--criterion', required=True, choices=('download', 'weights'))

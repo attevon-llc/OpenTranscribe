@@ -11,7 +11,7 @@
 //! and the recurrence is the plain loop the compiler vectorises for the target.
 //!
 //! **Threads.** Everything before the LSTM sees one window, so a push's passes of
-//! [`WINDOWS_PER_PASS`] windows are encoded in parallel on the pool, and the calling thread runs
+//! `WINDOWS_PER_PASS` (128) windows are encoded in parallel on the pool, and the calling thread runs
 //! the recurrence over each pass as soon as it and every earlier pass are ready
 //! (`ot_cpu::Compute::produce_in_order`): the sequential recurrence overlaps the encoding of the
 //! passes after it. The pool's threads run at the `[cpu]` profile's niceness, so the scan takes

@@ -153,7 +153,7 @@ declare -A MODULE_TESTS=(
     # the module nor its helpers -- they drive it over HTTP and through the provider
     # registry -- so nothing static could derive them. The coverage pre-flight below
     # measures the property directly instead.
-    [dependencies]="tests/unit/test_route_privilege_tiers.py tests/unit/test_account_lifecycle.py tests/unit/test_account_approval.py tests/unit/test_mfa_enforcement.py tests/unit/test_flower_access.py tests/unit/test_banner_acknowledgment.py tests/unit/test_token_type_binding.py tests/unit/test_access_token_revocation_epoch.py tests/unit/test_credential_gate_fail_closed.py tests/api/test_proxy_auth_endpoint.py tests/test_cloud_seams.py tests/unit/test_proxy_identity_consistency.py tests/unit/test_lifecycle_denial_audit_records.py tests/unit/test_optional_current_user.py tests/unit/test_external_token_auth.py tests/unit/test_external_session_absolute_timeout.py tests/unit/auth_dependencies/test_dependencies_survivor_mutants.py tests/unit/auth_dependencies/test_dependencies_enforcement_mutants.py tests/unit/auth_dependencies/test_privileged_dependency_mutants.py tests/unit/test_dependencies_session_plane_mutants.py tests/unit/auth_dependencies/test_dependencies_call_contracts.py"
+    [dependencies]="tests/unit/test_route_privilege_tiers.py tests/unit/test_account_lifecycle.py tests/unit/test_account_approval.py tests/unit/test_mfa_enforcement.py tests/unit/test_flower_access.py tests/unit/test_banner_acknowledgment.py tests/unit/test_token_type_binding.py tests/unit/test_access_token_revocation_epoch.py tests/unit/test_credential_gate_fail_closed.py tests/api/test_proxy_auth_endpoint.py tests/test_cloud_seams.py tests/unit/test_proxy_identity_consistency.py tests/unit/test_lifecycle_denial_audit_records.py tests/unit/test_optional_current_user.py tests/unit/test_external_token_auth.py tests/unit/test_external_session_absolute_timeout.py tests/unit/auth_dependencies/test_dependencies_survivor_mutants.py tests/unit/auth_dependencies/test_dependencies_enforcement_mutants.py tests/unit/auth_dependencies/test_privileged_dependency_mutants.py tests/unit/test_dependencies_session_plane_mutants.py tests/unit/auth_dependencies/test_dependencies_call_contracts.py tests/unit/auth_dependencies/test_service_token_branch_contracts.py tests/unit/test_lifecycle_gates_attribute_defaults.py"
     # Coverage pre-flight caught this list at 56% of the module on its first real run:
     # it omitted test_lockout_atomicity.py (named for the module it tests) and
     # test_auth_config_behaviour.py, both of which import app.auth.lockout directly, plus
@@ -169,7 +169,7 @@ declare -A MODULE_TESTS=(
     # distinction it drew -- a target can report survivors because nothing tests the
     # code, not because the tests are weak -- is now checked mechanically by the
     # coverage pre-flight rather than remembered in a comment.
-    [session]="tests/unit/test_session_lifetime.py tests/unit/test_auth_state_degradation.py tests/unit/test_oidc_state_single_use.py tests/unit/test_session_survivor_mutants.py"
+    [session]="tests/unit/test_session_lifetime.py tests/unit/test_auth_state_degradation.py tests/unit/test_oidc_state_single_use.py tests/unit/test_session_survivor_mutants.py tests/unit/test_in_memory_store_keys_and_sets.py"
 ); MODULE_TESTS[lifecycle_gates]="${MODULE_TESTS[dependencies]}"; MODULE_TESTS[external_token]="${MODULE_TESTS[dependencies]}"
 
 

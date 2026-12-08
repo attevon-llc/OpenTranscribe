@@ -152,6 +152,32 @@
       "word_normaliser": "none"
     },
     {
+      "catalog_id": "distil-large-v3",
+      "engine_id": "whisper-distil-large-v3",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/distil-whisper/distil-large-v3"
+      },
+      "repo_id": "Systran/faster-distil-whisper-large-v3",
+      "runtimes": [
+        "ct2"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
       "catalog_id": "small",
       "engine_id": "whisper-small",
       "english_only": false,

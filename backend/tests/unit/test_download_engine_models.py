@@ -240,3 +240,33 @@ def test_models_false_skips_the_engine_and_says_so(tmp_path: Path) -> None:
     assert done.returncode == 0
     assert "WARN" in done.stdout and "not become ready" in done.stdout
     assert not (tmp_path / "calls").exists()
+
+
+def _script(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", str(DOWNLOADER), *args],
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+        cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_help_prints_the_usage_and_creates_no_directory(tmp_path: Path) -> None:
+    for flag in ("-h", "--help"):
+        done = _script(tmp_path, flag)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "Usage: ./scripts/download-models.sh [-h|--help] [model_cache_dir]" in done.stdout
+    assert list(tmp_path.iterdir()) == [], "--help must not be taken as the cache directory"
+
+
+def test_an_unknown_flag_is_refused_rather_than_used_as_the_cache_directory(
+    tmp_path: Path,
+) -> None:
+    done = _script(tmp_path, "--bogus")
+    assert done.returncode == 2
+    assert "--bogus" in done.stderr and "Usage:" in done.stderr
+    assert list(tmp_path.iterdir()) == []

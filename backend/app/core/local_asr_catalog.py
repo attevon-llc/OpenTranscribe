@@ -49,10 +49,10 @@ PARAKEET_110M_OFFERED = False
 # Whether the engine's native runtime serves the light Whisper tier: tiny, base and small (and their
 # `.en` builds) and distil-large-v3. The code is built (each model's pinned checkpoint is a manifest
 # set the engine's own exporter converts, `engine/models/manifest.toml`) but the rows get their
-# `native_source` and `engine_served`, and distil-large-v3 its row, only when the light-model
+# `native_source` and `engine_served` only when the light-model
 # measurement (S9: WER, timing, RTF, VRAM and RAM on AMI, on the card and on the CPU) shows the
-# model passes. Until then the six small models stay CTranslate2-only as before and distil-large-v3
-# is in no list, no descriptor file and no download. Turning a model on is: measure, set
+# model passes. Until then the seven models stay CTranslate2-only rows no list offers; each has an engine
+# descriptor so a configuration class can run it for the measurement. Turning a model on is: measure, set
 # `recommended_for` from the measurement, set this True (or drop a failing model from
 # `_LIGHT_WHISPER`), regenerate the descriptors (`scripts/generate-engine-model-catalog.py
 # --write`) and the pipeline docs.
@@ -370,11 +370,12 @@ def light_whisper_rows(offered: bool) -> tuple[LocalAsrModel, ...]:
 
     Args:
         offered: Whether the engine serves them (:data:`LIGHT_WHISPER_OFFERED`): each row gets its
-            ``native_source`` and ``engine_served``, and distil-large-v3 joins the list.
+            ``native_source`` and ``engine_served``.
 
     Returns:
-        The rows in listing order. Without ``offered`` they are the CTranslate2-only rows the
-        catalog always had, and no distil row.
+        The rows in listing order. Without ``offered`` they are CTranslate2-only rows the engine
+        does not serve: they stay in the catalog so each has an engine descriptor (a class can
+        point the engine's Whisper slot at one) but :func:`offered_models` omits them.
     """
     rows = [
         _whisper(
@@ -392,24 +393,23 @@ def light_whisper_rows(offered: bool) -> tuple[LocalAsrModel, ...]:
         )
         for m in _LIGHT_WHISPER
     ]
-    if offered:
-        repo_id, revision, native = _DISTIL_LARGE_V3
-        rows.insert(
-            0,
-            _whisper(
-                "distil-large-v3",
-                repo_id,
-                "Distil Large V3 (English)",
-                1_516_479_628,
-                4,
-                "english_only",
-                False,
-                revision,
-                "default",
-                native_source=native,
-                licence_url="https://huggingface.co/distil-whisper/distil-large-v3",
-            ),
-        )
+    repo_id, revision, native = _DISTIL_LARGE_V3
+    rows.insert(
+        0,
+        _whisper(
+            "distil-large-v3",
+            repo_id,
+            "Distil Large V3 (English)",
+            1_516_479_628,
+            4,
+            "english_only",
+            False,
+            revision,
+            "default",
+            native_source=native if offered else None,
+            licence_url="https://huggingface.co/distil-whisper/distil-large-v3",
+        ),
+    )
     return tuple(rows)
 
 

@@ -120,7 +120,6 @@ def _request(
     reroute: bool,
     align: tuple[str, ...],
 ) -> Any:
-    from app.engine_client._gen import engine_pb2 as pb
     from app.engine_client.request_builder import EngineJobInputs, build_job_request
 
     inputs = EngineJobInputs(
@@ -129,6 +128,7 @@ def _request(
         owner_uuid=str(uuid.uuid4()),
         bucket='unused',
         key='unused',
+        scratch_path=path,
         snapshot={
             **SNAPSHOT,
             'request_gender': 'jobs.gender' in features,
@@ -138,9 +138,7 @@ def _request(
         model=model,
         allow_reroute=reroute,
     )
-    req = build_job_request(inputs, secret='baseline3', engine_features=features)
-    req.source.CopyFrom(pb.Source(scratch_path=path))
-    return req
+    return build_job_request(inputs, secret='baseline3', engine_features=features)
 
 
 def _submit(

@@ -1,7 +1,7 @@
 //! The device pass on the host: an [`Executor`] that runs a [`Program`] with each kernel's host
 //! reference (`ot_nn::reference`, `ot_whisper::reference`) in place of the launch.
 //!
-//! It is the fake device of the CPU tests (plan section 7.3, RF-E2: "graph/shape bookkeeping
+//! It is the fake device of the CPU tests ("graph/shape bookkeeping
 //! against the host reference on fake device traits") and the bench's bisecting tool, in two
 //! precisions:
 //!
@@ -12,7 +12,7 @@
 //!   the same program agrees with the FP32 host reference
 //!   ([`crate::reference::bert::HostEncoder`]) to FP32 noise; a difference there is a logic
 //!   error in the program, a difference that appears only at FP16 is rounding (the split WN's
-//!   oracle mode made for Whisper, WN plan section 9).
+//!   oracle mode made for Whisper).
 //!
 //! It computes nothing new: every operation is a call into an existing reference.
 

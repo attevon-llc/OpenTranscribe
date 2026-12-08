@@ -1,18 +1,18 @@
 //! The one interface every encoder backend implements.
 //!
-//! Owner answer FD-3 (plan section 10.1): the lite/CPU image runs the encoders on a native CPU
+//! The lite/CPU image runs the encoders on a native CPU
 //! backend, not on ONNX Runtime, and the GPU images run them on our kernels. So there are three
 //! implementations of one forward pass, and the engine must pick one by deployment, not by code
 //! path:
 //!
-//! | Backend | Lane | Where it runs | Numerics |
-//! |---|---|---|---|
-//! | [`crate::reference::bert::HostEncoder`] | RF-E1 | tests, the bench, the parity oracle | FP32, `f64` accumulation, clear loops |
-//! | the native CPU backend | RF-E6 | the lite image (and any host without a GPU) | FP32 through a pinned GEMM crate and a thread pool |
-//! | the CUDA backend | RF-E2 | the GPU images | FP16 weights, FP32 accumulation, `nn` + Whisper kernels, cuBLASLt plans |
+//! | Backend | Where it runs | Numerics |
+//! |---|---|---|
+//! | [`crate::reference::bert::HostEncoder`] | tests, the bench, the parity oracle | FP32, `f64` accumulation, clear loops |
+//! | the native CPU backend | the lite image (and any host without a GPU) | FP32 through a pinned GEMM crate and a thread pool |
+//! | the CUDA backend | the GPU images | FP16 weights, FP32 accumulation, `nn` + Whisper kernels, cuBLASLt plans |
 //!
 //! All three take a [`TokenBatch`] and return an [`Output`] whose shape the manifest's head
-//! fixes, so `ot-engine-text` (RF-T1) holds a `Box<dyn EncoderBackend>` per loaded model and the
+//! fixes, so `ot-engine-text` holds a `Box<dyn EncoderBackend>` per loaded model and the
 //! parity harness compares any backend with the reference by calling the same method. A backend
 //! is shared across request threads (`Send + Sync`); a device backend that needs a stream per
 //! call serialises inside.
@@ -79,7 +79,7 @@ pub trait EncoderBackend: Send + Sync {
 ///
 /// The host reference ([`crate::reference::wav2vec2::HostWav2vec2`]) and the CUDA path
 /// ([`crate::families::wav2vec2::DeviceWav2vec2`]) implement it, so the diarization runner
-/// (RF-G) holds a `Box<dyn AudioBackend>` and the parity harness compares the two by calling the
+/// holds a `Box<dyn AudioBackend>` and the parity harness compares the two by calling the
 /// same method.
 pub trait AudioBackend: Send + Sync {
     /// The model's manifest: family, dimensions, front end, head and clip limit.

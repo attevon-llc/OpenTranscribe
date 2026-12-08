@@ -5,7 +5,7 @@
 //! row count. The lane runs every shape eagerly before it captures, so no plan is tuned inside a
 //! capture.
 //!
-//! **Bias (plan section 5.6).** `wenc_fill_bias` writes the bias into the output and the product
+//! **Bias.** `wenc_fill_bias` writes the bias into the output and the product
 //! accumulates onto it with β = 1, as PyTorch's `addmm`: the FP32 accumulator gets the FP16 bias
 //! and is rounded once (mimizuku `model.rs:545-625`). cuBLASLt's bias epilogue adds the same FP16
 //! bias to the same accumulator, so the two agree mathematically; until a kernel leg has shown

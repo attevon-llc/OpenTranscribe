@@ -2,8 +2,8 @@
 //!
 //! - [`NativeDevice::Cuda`]: `ot_whisper`'s CUDA lane on ordinal 0 of the visible cards (FP16
 //!   storage, FP32 accumulation, CTranslate2's FP16 search arithmetic, as the GPU baseline
-//!   runs), its features from the device log-mel (D16).
-//! - [`NativeDevice::Cpu`]: the native CPU backend (`ot_whisper::cpu`, lane CPU-W): the
+//!   runs), its features from the device log-mel.
+//! - [`NativeDevice::Cpu`]: the native CPU backend (`ot_whisper::cpu`): the
 //!   reference's graph and weights on `ot-cpu`, on the engine's one CPU pool, on the
 //!   host decode lane, with the f64 host log-mel. What CPU-only hosts and the lite image serve.
 //! - [`NativeDevice::Host`]: the FP32 host reference lane and the f64 host log-mel. Exact and
@@ -125,8 +125,8 @@ impl Default for Budget {
     }
 }
 
-/// The tune options of a model whose GEMM algorithms persist under the models volume `models`
-/// (WN-9): a product the file lacks is tuned by timing (cudakit's `Tuning` defaults, whose 1.05
+/// The tune options of a model whose GEMM algorithms persist under the models volume `models`:
+/// a product the file lacks is tuned by timing (cudakit's `Tuning` defaults, whose 1.05
 /// margin keeps near-ties from flipping between processes) and recorded, so the first load tunes
 /// and writes `<models>/engine/tune/<key>.json` and every later load reads it. `None` takes
 /// cuBLASLt's first heuristic and stores nothing.

@@ -1,7 +1,7 @@
-//! `ot-whisper-bench`: the measurement binary of `ot-whisper` (WN plan section 3.4).
+//! `ot-whisper-bench`: the measurement binary of `ot-whisper`.
 //!
-//! The coordinator runs it in kernel and pipeline legs. Legs are added as subcommands by the
-//! lanes that own them. `kernels`, `mel` and `transcribe --device cuda` need a GPU (never GPU 0);
+//! Each measurement is a subcommand. `kernels`, `mel` and `transcribe --device cuda` need a GPU
+//! (never GPU 0);
 //! `determinism` and `transcribe --device host` run the decode lane on the FP32 host reference,
 //! practical on the synthetic model (or a few windows of a real one) only.
 
@@ -51,7 +51,7 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
         /// Storage type: f16 for serving, f32 for the oracle mode, i8 for the W8A8 encoder
-        /// (quantization plan section 5.2)
+        ///
         #[arg(long, value_enum, default_value_t = Dtype::F16)]
         dtype: Dtype,
         /// SPDX licence id of the weights, e.g. MIT for openai/whisper-*
@@ -79,7 +79,7 @@ enum Command {
         report: PathBuf,
     },
     /// Decode a window set through the decode lane at several group counts and refill orders and
-    /// report how many windows keep their results (WN plan section 3.2). `--device host` takes an
+    /// report how many windows keep their results. `--device host` takes an
     /// O-real-T oracle and compares tokens; `--device cuda` takes a recording's window dump and
     /// compares tokens, scores and alignments bit for bit, also with the features computed on the
     /// host as when the PCM arena is full (GPU: set CUDA_DEVICE_ORDER=PCI_BUS_ID and
@@ -104,7 +104,7 @@ enum Command {
         report: PathBuf,
     },
     /// Decode whole recordings on the faster-whisper oracle's windows and prompt and write
-    /// `ot-parity-hyp/v1` hypotheses (WN plan section 3.4, pipeline leg)
+    /// `ot-parity-hyp/v1` hypotheses (pipeline leg)
     Transcribe(TranscribeCli),
     /// Device log-mel of windows of a raw s16 file, against the f64 host reference (GPU: set
     /// CUDA_DEVICE_ORDER=PCI_BUS_ID and CUDA_VISIBLE_DEVICES to an allowed card, never 0)
@@ -203,11 +203,11 @@ struct TranscribeCli {
     #[arg(long)]
     device_mel: bool,
     /// Read every window from the recording's PCM uploaded once to the device: log-mel and
-    /// encoder input stay there, and no feature crosses PCIe (D16); cuda only
+    /// encoder input stay there, and no feature crosses PCIe; cuda only
     #[arg(long)]
     device_pcm: bool,
     /// Models volume of the persisted GEMM algorithms: `<dir>/engine/tune/<device>-<cuBLASLt
-    /// version>-<model>.json` is used when its key matches and written after the run (WN-9)
+    /// version>-<model>.json` is used when its key matches and written after the run
     #[arg(long)]
     tune_dir: Option<PathBuf>,
     /// With --tune-dir: time the candidates of a product the file lacks instead of taking

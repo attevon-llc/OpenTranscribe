@@ -1,7 +1,7 @@
 //! Jobs, admission, class queue, stage DAG, cancellation, metrics, transfer meter and
 //! readiness; no GPU, tonic or axum types (the layering test in `ot-engine-server` checks).
 //!
-//! Wave-1 plan §2.3 (the types other lanes code against) and §5 (behaviour). The server crate
+//! The server crate
 //! wires these to gRPC and HTTP; model crates implement [`stage::Stage`] and build
 //! [`dag::Pipeline`]s from them.
 

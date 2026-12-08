@@ -20,7 +20,7 @@ use crate::speakrs_backend::classify;
 /// `real-frame-cmn`: speakrs with the U16 patch (`engine/upstream/UPSTREAM_PRS.md`), which
 /// normalizes the filterbank of a window shorter than 10 s (the zero-padded last chunk of a
 /// recording, or a whole file shorter than one window) over its real frames instead of over the
-/// padding too (FU-25). The backend's pin (`backend/app/core/embedding_models.py`) holds the same
+/// padding too. The backend's pin (`backend/app/core/embedding_models.py`) holds the same
 /// string; `test_speaker_model_pin_matches_manifest.py` keeps them equal.
 pub const VOICEPRINT_RECIPE: &str = "real-frame-cmn";
 

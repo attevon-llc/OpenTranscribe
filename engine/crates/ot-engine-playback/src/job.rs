@@ -1,5 +1,5 @@
 //! One running job: a media child's stdout, cut into segments, written to the cache, throttled
-//! by backpressure (plan sections 3.3 and 3.4).
+//! by backpressure.
 //!
 //! The job reads stdout only while the segment it is filling is fewer than `ahead_segments`
 //! past the last one requested. When it stops reading, the pipe fills, ffmpeg blocks in `write`

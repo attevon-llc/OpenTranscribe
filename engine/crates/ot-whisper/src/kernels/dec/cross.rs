@@ -158,7 +158,7 @@ fn check_capture(capture: &Capture<'_, '_>, shape: &StepShape, frames: usize) ->
 impl DecoderStep {
     /// Cross-attention of every live stepped row over its group's window (`xslot[r / width]`)
     /// for decoder layer `layer`, each 64-frame chunk of the window's K and V read once per group
-    /// of `width <= MAX_WIDTH` rows (WN-4): `q` `[rows][d]` to `out` `[rows][d]` FP16, with the
+    /// of `width <= MAX_WIDTH` rows: `q` `[rows][d]` to `out` `[rows][d]` FP16, with the
     /// probabilities of the alignment heads written to `capture` for rows that ask. Three
     /// launches: scores, probabilities times values per chunk, and the sum of the chunks.
     ///

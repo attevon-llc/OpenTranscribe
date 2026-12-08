@@ -1,7 +1,7 @@
-//! The engine's Prometheus registry: every metric of wave-1 plan §2.5, with typed label sets.
+//! The engine's Prometheus registry: every engine metric, with typed label sets.
 //!
 //! Label values are Rust enums (never free strings), the discipline of
-//! `backend/app/core/stage_timing.py` and [MP §3.9]. The one exception is
+//! `backend/app/core/stage_timing.py`. The one exception is
 //! `ot_engine_config_info`, an info metric whose labels are the profile name, the config hash
 //! and the version (a single series, set once at start).
 //!
@@ -65,7 +65,7 @@ type HistFamily<L> = Family<L, Histogram, Buckets>;
 type FloatGauge = Gauge<f64, AtomicU64>;
 type FloatCounter = Counter<f64, AtomicU64>;
 
-/// Every engine metric (wave-1 plan §2.5). Cheap to share behind an `Arc`; each field is a
+/// Every engine metric. Cheap to share behind an `Arc`; each field is a
 /// handle that clones to the same series.
 #[derive(Debug)]
 pub struct EngineMetrics {
@@ -139,7 +139,7 @@ pub struct EngineMetrics {
     /// `ot_engine_vram_lease_error_bytes{model}`.
     pub vram_lease_error_bytes: Family<ModelLabels, Gauge>,
     /// `ot_engine_vram_overrun_total{model}`: an external allocator held more than 10% over
-    /// its declared lease (wave-2 plan section 5.3).
+    /// its declared lease.
     pub vram_overrun: Family<ModelLabels, Counter>,
     /// `ot_engine_gpu_utilization_ratio` (0.0–1.0).
     pub gpu_utilization_ratio: FloatGauge,
@@ -159,7 +159,7 @@ pub struct EngineMetrics {
     pub playback_refusals: Family<PlaybackRefusalLabels, Counter>,
     /// `ot_engine_playback_gpu_fallbacks_total{reason}`.
     pub playback_gpu_fallbacks: Family<PlaybackFallbackLabels, Counter>,
-    /// The `ot_engine_live_*` families (Wave 4).
+    /// The `ot_engine_live_*` families.
     pub live: LiveMetrics,
 }
 

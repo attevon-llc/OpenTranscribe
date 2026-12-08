@@ -1,7 +1,6 @@
-//! Native Whisper's lazy load and eviction on a real card (plan
-//! `v080_whisper_loader_and_batch_invariance` section 9, leg A-2; WN N3 criterion 5): the real
-//! turbo export is loaded on its first job through the card's registry and evicted again, N
-//! times over, and each cycle must show:
+//! Native Whisper's lazy load and eviction on a real card: the real turbo
+//! export is loaded on its first job through the card's registry and evicted again, N times over, and
+//! each cycle must show:
 //!
 //! - the memory NVML attributes to this process is back at the floor (what it held before the
 //!   first load) within [`FLOOR_TOLERANCE`] once the model is evicted;
@@ -205,7 +204,7 @@ fn first_use(rig: &Rig) -> Res<Answers> {
 }
 
 #[test]
-#[ignore = "pending wave: needs a real GPU, the turbo export and its tokenizer"]
+#[ignore = "needs a real GPU, the turbo export and its tokenizer"]
 fn fifty_lazy_load_evict_cycles_return_to_the_floor_with_identical_output() -> Res {
     let cycles = number("OT_ENGINE_TEST_CYCLES", 50)?;
     let rig = Rig::start()?;

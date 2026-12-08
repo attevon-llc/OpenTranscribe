@@ -1,5 +1,4 @@
-//! The model registry: which models are on the card, and the load / evict policy of wave-2
-//! plan section 3.2 (rules 3 to 6).
+//! The model registry: which models are on the card, and the load / evict policy.
 //!
 //! - **One weight copy per model.** A model is [`ModelState::Absent`], `Loading`, `Ready` or
 //!   `Evicting`; concurrency comes from batching, never from a second copy.
@@ -10,7 +9,7 @@
 //!   workspaces first (least recently used), then the weights of a `Lazy` model with no queued
 //!   or running work that has been idle for `registry.min_residency_s`. Never a model with work
 //!   in flight, never a `Pinned` model.
-//! - **Eviction order by class** (full-pipeline plan section 6): each model has the admission
+//! - **Eviction order by class**: each model has the admission
 //!   class it serves ([`ModelRegistry::register_as`]); weights of a lower class go first
 //!   (backfill, then bulk, interactive, live), the least recently used first within a class.
 //!   A model registered without one is `bulk`.
@@ -41,7 +40,7 @@
 //!
 //! Triton's model control has the same split of "what is loaded" from "what is scheduled"
 //! (`docs/user_guide/model_management.md`); its explicit mode does not evict, so the eviction
-//! policy here is the engine's own (wave-2 plan section 3.2).
+//! policy here is the engine's own.
 
 mod health;
 mod policy;

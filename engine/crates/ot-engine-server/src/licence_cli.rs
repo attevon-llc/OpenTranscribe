@@ -1,5 +1,5 @@
 //! The licence step of `ot-engine models pull`: show the licence a set's manifest entry names,
-//! take the operator's acceptance, record it (plan D15).
+//! take the operator's acceptance, record it.
 //!
 //! Only a typed `accept` on a terminal, or `--accept-licence <id>@<12 hex of the version>`, is
 //! consent. Nothing is implied: a script that does not name the exact licence version it accepts

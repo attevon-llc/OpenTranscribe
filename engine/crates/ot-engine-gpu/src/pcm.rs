@@ -1,9 +1,9 @@
-//! The DevicePcm arena (D16; L1-G2 part b, wave-1 plan section 10.4): a job's audio crosses
+//! The DevicePcm arena: a job's audio crosses
 //! PCIe once, as s16, into 30 s pages on the device, and every device front end reads it there.
 //!
 //! - [`PcmArena`] caps the pages in use across jobs (`gpu.pcm_arena_mb`). A full arena makes
 //!   [`DevicePcm::append`] wait, which stops the decode stage feeding it: the backpressure chain
-//!   of [MP §3.11.2].
+//!   of the pipeline.
 //! - [`DevicePcm::append`] stages each block through the [`PinnedPool`] (write-combined upload
 //!   blocks, metered as pinned copies) into the page that holds it. Every sample is uploaded
 //!   exactly once: a block that crosses a page boundary is split there.

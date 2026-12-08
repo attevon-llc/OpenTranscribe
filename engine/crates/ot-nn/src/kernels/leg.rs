@@ -1,4 +1,4 @@
-//! Kernel parity on the device (the coordinator's E-1 leg): every `nn` kernel, and the reused
+//! Kernel parity on the device (the E-1 leg of the GPU test run): every `nn` kernel, and the reused
 //! Whisper kernels at the encoders' parameters, against their host references, judged with
 //! `tests/kernel_tolerances.toml` through `ot_whisper::parity`.
 //!

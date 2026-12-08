@@ -1,4 +1,4 @@
-//! The `[live]` tables of the engine configuration (Wave 4 plan sections 3.9 and 4.3): live
+//! The `[live]` tables of the engine configuration: live
 //! sessions' slots, online diarization, voiceprint matching, re-decode, endpointing and the
 //! audio archive. Same rules as the rest of the schema: every struct rejects unknown keys and
 //! has no serde defaults.
@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// Live sessions (Wave 4 plan sections 3.9 and 4.3). Infrastructure only: the user-facing
+/// Live sessions. Infrastructure only: the user-facing
 /// switches are DB-backed settings on the API side. A slot count of 0 serves no live session
 /// on that engine kind; with every count 0 the `/v1/live` route is not mounted.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -21,8 +21,7 @@ pub struct LiveConfig {
     /// The NVIDIA streaming model and how it is loaded.
     pub streaming: LiveStreamingConfig,
     /// Device memory one live session holds (its streaming state), MiB. Each admitted session
-    /// leases this from the VRAM governor; about 15 MiB per stream at FP16 (scriptrs, Wave 4
-    /// prior-art plan S10).
+    /// leases this from the VRAM governor; about 15 MiB per stream at FP16 (scriptrs).
     pub stream_vram_mb: u64,
     /// Sequence slots of the re-decode engines.
     pub max_redecode_sessions: RedecodeSessions,
@@ -111,7 +110,7 @@ pub enum LiveStreamingPrecision {
     Fp32,
 }
 
-/// The NVIDIA streaming model (FU-09): scriptrs' `StreamingModel` over the converted set at `dir`.
+/// The NVIDIA streaming model: scriptrs' `StreamingModel` over the converted set at `dir`.
 /// Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html>.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -165,10 +164,9 @@ fn origins<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Err
         .collect())
 }
 
-/// Online diarization of live sessions (L4-C): diart's method on the loaded speakrs models
-/// (the live transcription prior-art notes section 2.5). The window is the segmentation model's
-/// own (10 s for segmentation-3.0), not a key. The thresholds start at diart's AMI row (plan
-/// C-6) and are re-tuned on AMI dev, never on test.
+/// Online diarization of live sessions: diart's method on the loaded speakrs models.
+/// The window is the segmentation model's own (10 s for segmentation-3.0), not a key. The
+/// thresholds start at diart's AMI row and are re-tuned on AMI dev, never on test.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LiveDiarConfig {
@@ -208,7 +206,7 @@ pub struct LiveDiarConfig {
     pub relabel_margin: f64,
 }
 
-/// The bounds of the live voiceprint matcher (L4-G1): the host indexes it holds, and how its
+/// The bounds of the live voiceprint matcher: the host indexes it holds, and how its
 /// calls to the API are bounded and retried. Defaults equal the matcher's coded ones
 /// (`VoiceprintSettings::new`; a server test holds them equal).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -334,7 +332,7 @@ pub struct LiveEndpointConfig {
     pub redecode: LiveEndpointRedecode,
 }
 
-/// The silence lengths of the re-decode engines (Wave 4 prior-art plan, V-2: 600 ms).
+/// The silence lengths of the re-decode engines (600 ms).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LiveEndpointRedecode {

@@ -1,10 +1,10 @@
-//! Cross-attention K/V slots (plan sections 2.4 row 9, 5.0, 5.6).
+//! Cross-attention K/V slots (5.0, 5.6).
 //!
 //! A window's encoder output is projected once per decoder layer (the fused `[2d, d]` xkv
 //! GEMM, [`crate::layout::part::XKV_W`]) and packed by `wenc_xkv_pack` into a slot laid out
 //! `[layer][k|v][head][frame][head_dim]` FP16, so the decoder's cross-attention reads one head's
 //! keys as one contiguous `[frames][head_dim]` block. A lane owns `slots` of them; `xslot[g]`
-//! names a group's slot (WN-3). This module is the layout both sides compute offsets with.
+//! names a group's slot. This module is the layout both sides compute offsets with.
 
 use crate::manifest::Dims;
 

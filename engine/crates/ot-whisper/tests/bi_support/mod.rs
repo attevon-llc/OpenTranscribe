@@ -157,7 +157,7 @@ impl Report {
         }
     }
 
-    /// Prints the verdict as `BI-PROBE` lines (the coordinator's leg parses them) and fails when
+    /// Prints the verdict as `BI-PROBE` lines (the GPU test run parses them) and fails when
     /// anything differed or nothing was compared.
     pub(crate) fn finish(self) -> ProbeResult {
         eprintln!(

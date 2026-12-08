@@ -1,6 +1,6 @@
 //! Launchers of the `wenc` area's INT8 passes, `wenc_q8_rows` and `wenc_q8_dequant`: the
-//! activation quantize before, and the dequantize with bias after, the encoder's INT8 products
-//! (quantization plan sections 5.2 and 5.7). Host mirror: [`crate::quant`].
+//! activation quantize before, and the dequantize with bias after, the encoder's INT8 products.
+//! Host mirror: [`crate::quant`].
 
 use cudakit::cudarc::driver::{
     CudaFunction, CudaStream, CudaView, CudaViewMut, LaunchConfig, PushKernelArg,

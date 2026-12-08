@@ -1,4 +1,4 @@
-//! The NVIDIA streaming live engine of this process (FU-09): the model set `live.streaming.set`
+//! The NVIDIA streaming live engine of this process: the model set `live.streaming.set`
 //! names, Nemotron Speech Streaming EN 0.6B or Nemotron 3.5 ASR Streaming 0.6B, on scriptrs'
 //! `StreamingModel`, served by [`StreamingEngine`](ot_engine_live::asr::streaming::StreamingEngine).
 //!

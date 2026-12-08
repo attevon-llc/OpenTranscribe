@@ -25,7 +25,7 @@ use crate::reference::Stages;
 ///
 /// - [`Precision::Fp16`]: the device default. Weights and the four activation buffers
 ///   ([`Buf::HALF`]) are FP16, products accumulate in FP32 and round once.
-/// - [`Precision::Fp32`]: the FP32 mode (lane RF-E4, GLiNER-PII's backbone by default). The same
+/// - [`Precision::Fp32`]: the FP32 mode (GLiNER-PII's backbone by default). The same
 ///   program runs with FP32 weights and FP32 activation buffers, FP32 products (TF32 off) and
 ///   the FP32 entries of the kernels; in the host emulation ([`crate::emulate`]) nothing is
 ///   rounded, its oracle mode. A family the mode does not cover is refused at load.

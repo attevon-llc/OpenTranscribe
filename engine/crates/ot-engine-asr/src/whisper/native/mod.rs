@@ -1,4 +1,4 @@
-//! The native Whisper backend (WN plan section 5.11, LN-D): `ot-whisper`'s decode lane behind
+//! The native Whisper backend: `ot-whisper`'s decode lane behind
 //! [`AsrBackend`] and [`LanguageIdentifier`], decoding as v0.7.0 does (faster-whisper 1.2.1's
 //! batched pipeline on CTranslate2: beam 5, the batched VAD windows, language detection, word
 //! timestamps from the cross-attention alignment, v0.7.0's segment clean-up).
@@ -6,7 +6,7 @@
 //! **One model, every job.** The model lives on its device thread (`resident`), which owns every
 //! CUDA object and builds the model when it is placed: by the card's model registry on CUDA
 //! (pinned at start, or lazy on its first window and evictable once idle), or once at start
-//! ([`NativeResidence`]). One L2-C model runner thread
+//! ([`NativeResidence`]). One model runner thread
 //! ([`ot_engine_gpu::runner::ModelRunner::spawn_continuous`]) drives it through a `proxy`.
 //! Every job's windows go through that runner's dynamic batcher (class priority, fairness,
 //! bounded) into one decode lane, and a window takes the rows another window frees while the rest
@@ -25,7 +25,7 @@
 //! - `proxy`: the runner thread's side of that link.
 //!
 //! What v0.7.0's pipeline ignores this backend ignores too: `hallucination_silence_threshold`
-//! (the batched pipeline overwrites it with `None`, plan F12). Temperature fallback is not run,
+//! (the batched pipeline overwrites it with `None`). Temperature fallback is not run,
 //! as v0.7.0 never ran it.
 
 pub mod alignatt;
@@ -108,8 +108,7 @@ pub struct NativeConfig {
     pub residence: NativeResidence,
 }
 
-/// Who decides when the model is on the card (plan `v080_whisper_loader_and_batch_invariance`
-/// section 6.3).
+/// Who decides when the model is on the card.
 #[derive(Debug, Clone)]
 pub enum NativeResidence {
     /// Register with the card's registry, which leases the whole resident footprint and evicts

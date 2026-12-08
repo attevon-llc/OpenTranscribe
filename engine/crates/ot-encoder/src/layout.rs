@@ -7,7 +7,7 @@
 //!
 //! One change against the checkpoint: self-attention's Q, K and V are one `[3d, d]` matrix with a
 //! `[3d]` bias, rows `[Q; K; V]`, so one GEMM produces all three and the flash kernels read the
-//! fused output (plan section 11.3). Every family maps to the same names; the head tensors depend
+//! fused output. Every family maps to the same names; the head tensors depend
 //! on the [`Head`].
 
 use crate::audio::AudioDims;

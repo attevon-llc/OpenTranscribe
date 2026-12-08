@@ -42,7 +42,7 @@ members = [
   "crates/ot-engine-bench",
   "xtask",
 ]
-# `kernels/` is its own workspace on a pinned nightly (L1-G); `fuzz/` builds with cargo-fuzz.
+# `kernels/` is its own workspace on a pinned nightly; `fuzz/` builds with cargo-fuzz.
 exclude = ["kernels", "fuzz"]
 
 [workspace.package]
@@ -50,10 +50,10 @@ version = "0.8.0"
 edition = "2024"
 # speakrs 0.8.1 and scriptrs 0.5.1 declare 1.96 (F17); rust-toolchain.toml pins the compiler.
 rust-version = "1.96"
-# D18: AGPL-3.0-or-later everywhere except kernels/, upstream/ and the ot-ptx-*,
+# Licensing: AGPL-3.0-or-later everywhere except kernels/, upstream/ and the ot-ptx-*,
 # ot-whisper-ptx-* and ot-nn-ptx-* crates, which
 # say Apache-2.0 in their own manifest; so do ot-whisper and ot-whisper-bench (DN-2, provisional)
-# and ot-nn, ot-cpu, ot-encoder and ot-encoder-bench (FD-6).
+# and ot-nn, ot-cpu, ot-encoder and ot-encoder-bench.
 license = "AGPL-3.0-or-later"
 publish = false
 repository = "https://github.com/attevon-llc/OpenTranscribe"
@@ -68,13 +68,13 @@ protox = "=0.10.0"
 serde = { version = "=1.0.229", features = ["derive"] }
 sha2 = "=0.11.3"
 # zlib's own deflate (bundled, static): Python's `zlib.compress` is what faster-whisper's
-# compression ratio measures, and miniz_oxide and zlib-rs give different lengths (LN-C3).
+# compression ratio measures, and miniz_oxide and zlib-rs give different lengths.
 # Docs: https://docs.rs/flate2/1.1.11/flate2/#implementation
 flate2 = { version = "=1.1.11", default-features = false, features = ["zlib"] }
 half = { version = "=2.7.1", default-features = false }
 libz-sys = { version = "=1.1.33", default-features = false, features = ["static"] }
 thiserror = "=2.0.21"
-# The kernel toolchain (L1-G): https://docs.rs/cudakit-build/0.3.0
+# The kernel toolchain: https://docs.rs/cudakit-build/0.3.0
 cudakit-build = "=0.3.0"
 # Format-preserving edits of engine/kernels/manifest.toml; its toml_parser/toml_datetime are
 # the ones toml 1.2.3 uses. https://docs.rs/toml_edit/0.25.21
@@ -97,27 +97,27 @@ tokio = { version = "=1.54.1", default-features = false }
 tokio-util = { version = "=0.7.20", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 
-# RF-PROV: `ot-engine models convert` reads a PyTorch pickle checkpoint (GLiNER-PII ships only
+# `ot-engine models convert` reads a PyTorch pickle checkpoint (GLiNER-PII ships only
 # pytorch_model.bin) with candle's pickle reader, which interprets the opcodes as data and never
 # runs them (it is Rust, not CPython: a `GLOBAL` is a pair of strings, a `REDUCE` an inert node).
 # Docs: https://docs.rs/candle-core/0.11.1/candle_core/pickle/index.html ;
 # https://docs.rs/candle-core/0.11.1/candle_core/pickle/fn.read_all.html ; default features off,
 # so no CUDA, Metal or MKL.
 candle-core = { version = "=0.11.1", default-features = false }
-# LN-C1: Whisper weight export and loading, and the FP32 host reference's exact-erf GELU.
+# Whisper weight export and loading, and the FP32 host reference's exact-erf GELU.
 # Docs: https://docs.rs/safetensors/0.8.0/safetensors/ ; https://docs.rs/memmap2/0.9.12/memmap2/struct.Mmap.html ;
 # https://docs.rs/libm/0.2.16/libm/fn.erf.html
 safetensors = { version = "=0.8.0", default-features = false, features = ["std"] }
 memmap2 = "=0.9.12"
 libm = "=0.2.16"
-# LN-C1: the detokenizer of `ot-whisper-bench transcribe`, reading the model's tokenizer.json with
+# The detokenizer of `ot-whisper-bench transcribe`, reading the model's tokenizer.json with
 # the crate's own byte-level decoder. fancy-regex instead of the default onig keeps it pure Rust
 # (no Oniguruma C build); progressbar and esaxx_fast are for training only.
 # Docs: https://docs.rs/tokenizers/0.23.2/tokenizers/tokenizer/struct.Tokenizer.html (from_file,
 # decode); features from the crate's Cargo.toml and src/utils/mod.rs (onig or fancy-regex).
 tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy-regex"] }
 
-# L1-C: engine core and server.
+# Engine core and server.
 prometheus-client = "=0.26.0"
 uuid = "=1.29.3"
 axum = { version = "=0.8.9", default-features = false }
@@ -133,7 +133,7 @@ tonic-types = "=0.14.9"
 tower = { version = "=0.5.3", default-features = false }
 tower-http = { version = "=0.7.1", default-features = false }
 tracing-subscriber = { version = "=0.3.23", default-features = false }
-# Media sources (L1-D). object_store: https://docs.rs/object_store/0.14.2 (`aws` builder, GetOptions,
+# Media sources. object_store: https://docs.rs/object_store/0.14.2 (`aws` builder, GetOptions,
 # RetryConfig, ClientOptions); reqwest: https://docs.rs/reqwest/0.13.5 (redirect::Policy,
 # dns::Resolve, retry::for_host, read_timeout); cap-std: https://docs.rs/cap-std/4.0.3.
 async-trait = "=0.1.92"
@@ -149,17 +149,17 @@ rustix = { version = "=1.1.6", default-features = false, features = ["std"] }
 url = "=2.5.9"
 # WAV handoff: https://docs.rs/hound/3.5.1 (WavReader, WavSpec).
 hound = "=3.5.1"
-# Sandbox (L1-D): https://docs.rs/seccompiler/0.5.0, https://docs.rs/landlock/0.4.8,
+# Sandbox: https://docs.rs/seccompiler/0.5.0, https://docs.rs/landlock/0.4.8,
 # https://docs.rs/libc/0.2.191 (syscall numbers only).
 seccompiler = { version = "=0.5.0", default-features = false }
 landlock = "=0.4.8"
 libc = "=0.2.191"
 
-# L1-E: diarization and Embed. speakrs 0.8.1 with no default features: `online` (Hugging Face
-# downloads) stays off, so the serving path has no download code at all (D2). The backend
+# Diarization and Embed. speakrs 0.8.1 with no default features: `online` (Hugging Face
+# downloads) stays off, so the serving path has no download code at all. The backend
 # feature (`cpu`, `cuda-rtx30`, `cuda`) is chosen by `ot-engine-diar`.
 speakrs = { version = "=0.8.1", default-features = false }
-# L2-A: Parakeet TDT on scriptrs' native CUDA kernels. `online` (Hub downloads) stays off for the
+# Parakeet TDT on scriptrs' native CUDA kernels. `online` (Hub downloads) stays off for the
 # same reason; the weights are pinned in models/manifest.toml and pulled by `ot-engine models`.
 # `ModelBundle::with_cache_budget` is the U1 patch (engine/upstream), so the feature that uses it
 # builds only against the patched source (`cargo xtask upstream vendor`; engine/README.md,
@@ -167,11 +167,11 @@ speakrs = { version = "=0.8.1", default-features = false }
 # Docs: https://docs.rs/scriptrs/0.5.1/scriptrs/struct.SchedulerConfig.html
 scriptrs = { version = "=0.5.1", default-features = false }
 base64 = "=0.22.1"
-# L4-I: the UTC timestamp of a licence acceptance. https://docs.rs/chrono/0.4.45/chrono/struct.DateTime.html
+# The UTC timestamp of a licence acceptance. https://docs.rs/chrono/0.4.45/chrono/struct.DateTime.html
 # (`to_rfc3339_opts`); the `now` feature is `Utc::now()` without the time-zone database.
 chrono = { version = "=0.4.45", default-features = false, features = ["now"] }
 
-# L4-A: live sessions (the v0.8.0 live transcription design notes).
+# Live sessions (the v0.8.0 live transcription design notes).
 # schemars: the live protocol's JSON Schema from its serde types,
 # https://docs.rs/schemars/1.2.3/schemars/ (derive, `schema_for!`, serde attribute support).
 # jsonwebtoken: the live token (EdDSA, RFC 8037) with the pure-Rust `rust_crypto` backend,
@@ -186,14 +186,14 @@ redis = { version = "=1.8.4", default-features = false, features = ["aio", "toki
 # ed25519-dalek: the live token tests derive their Ed25519 key pairs from fixed seeds (no key
 # files in the tree), the version jsonwebtoken's `rust_crypto` backend already uses,
 # https://docs.rs/ed25519-dalek/3.0.0/ed25519_dalek/struct.SigningKey.html#method.from_bytes.
-# L4-J's load harness signs its test token with a PKCS#8 key (`pem`),
+# The live load harness signs its test token with a PKCS#8 key (`pem`),
 # https://docs.rs/ed25519-dalek/3.0.0/ed25519_dalek/ (RFC 8037).
 ed25519-dalek = { version = "=3.0.0", features = ["pem"] }
-# The live socket's WebSocket client (tests, and L4-J's load harness, which talks to the engine
+# The live socket's WebSocket client (tests, and the live load harness, which talks to the engine
 # over the internal network or localhost: `connect` is the client without TLS).
 tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["connect", "handshake"] }
 
-# RF-S2: spaCy's thinc models on the CPU. rmpv reads thinc's msgpack model files as dynamic
+# SpaCy's thinc models on the CPU. rmpv reads thinc's msgpack model files as dynamic
 # values. ndarray's `dot` runs matrixmultiply's BLIS-style sgemm (FMA kernel chosen at run
 # time, KC 256), the summation order of the BLIS thinc calls; both are already in the tree
 # through speakrs. Docs: https://docs.rs/rmpv/1.3.1/rmpv/decode/fn.read_value.html ;
@@ -204,7 +204,7 @@ ndarray = { version = "=0.17.2", default-features = false, features = ["std"] }
 # ot-cpu: the CPU backends' thread pool (already in the tree through gemm, which candle-core, a
 # speakrs dependency, brings). https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPoolBuilder.html
 rayon = "=1.12.0"
-# ot-cpu: the decode products on weights packed once at load (FU-20). matrixmultiply has no
+# ot-cpu: the decode products on weights packed once at load. matrixmultiply has no
 # pre-packed input; rten-gemm's `GemmExecutor::prepack_b` does, with FMA/AVX-512/NEON kernels
 # chosen at run time and the same per-element summation order as matrixmultiply's on x86-64 FMA
 # (ot-cpu/src/packed.rs). rten-tensor gives the strided matrix views it takes. MIT OR Apache-2.0.
@@ -216,16 +216,16 @@ rten-tensor = "=0.28.0"
 # AVX2, NEON, else 128-bit), picked at run time through a safe API; already in the tree through
 # rten-gemm. MIT OR Apache-2.0. Docs: https://docs.rs/rten-simd/0.28.0/rten_simd/
 rten-simd = "=0.28.0"
-# RC-2: complete linkage for the cross-file speaker clustering (ot-cluster): the same crate speakrs
+# Complete linkage for the cross-file speaker clustering (ot-cluster): the same crate speakrs
 # brings in for its own AHC, so the lock file gains no new package. Nearest-neighbour chain, O(n^2).
 # Docs: https://docs.rs/kodama/0.3.0/kodama/fn.linkage.html ; https://docs.rs/kodama/0.3.0/kodama/struct.Dendrogram.html
 kodama = "=0.3.0"
-# L4-C1: the Hungarian algorithm behind diart's `linear_sum_assignment` (ot-diart), with integer
+# The Hungarian algorithm behind diart's `linear_sum_assignment` (ot-diart), with integer
 # costs and no default features (it has none that matter). Rows must not exceed columns.
 # Docs: https://docs.rs/pathfinding/4.17.0/pathfinding/kuhn_munkres/fn.kuhn_munkres_min.html ;
 # https://docs.rs/pathfinding/4.17.0/pathfinding/matrix/struct.Matrix.html#method.from_vec
 pathfinding = { version = "=4.17.0", default-features = false }
-# RF-S1: the spaCy port (ot-spacy). Exact pins and the docs page each was read from.
+# The spaCy port (ot-spacy). Exact pins and the docs page each was read from.
 # spaCy's StringStore hash is MurmurHash64A, seed 1:
 # https://docs.rs/murmur2/0.1.0/murmur2/fn.murmur64a.html
 murmur2 = "=0.1.0"
@@ -246,11 +246,11 @@ fancy-regex = "=0.21.0"
 # Docs: https://docs.rs/rust-stemmers/1.2.0/rust_stemmers/ (`Algorithm`, `Stemmer::create`,
 # `Stemmer::stem`)
 rust-stemmers = "=1.2.0"
-# RF-P1: Punycode decoding of `xn--` labels for the email suffix check (tldextract's
+# Punycode decoding of `xn--` labels for the email suffix check (tldextract's
 # `_decode_punycode`); already in the tree through `url`.
 # Docs: https://docs.rs/idna/1.1.0/idna/punycode/fn.decode_to_string.html
 idna = "=1.1.0"
-# RF-P1: Rust's own `\w` and `\d` (the tables the `regex` crate matches with), to know on which
+# Rust's own `\w` and `\d` (the tables the `regex` crate matches with), to know on which
 # characters they differ from Python's `regex` module; already in the tree through `regex`.
 # Docs: https://docs.rs/regex-syntax/0.8.12/regex_syntax/fn.parse.html ;
 # https://docs.rs/regex-syntax/0.8.12/regex_syntax/hir/struct.ClassUnicode.html

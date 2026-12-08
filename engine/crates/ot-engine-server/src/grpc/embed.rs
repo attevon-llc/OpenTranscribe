@@ -4,7 +4,7 @@
 //! configured window rule, embedded on the shared model runner, and pooled; the reply carries
 //! the vector, a quality figure and why an item has no vector. The math mode and the window rule
 //! are the engine's configuration, reported in the reply's provenance: they are fixed when the
-//! model loads, so a per-request override would need a second weight copy (wave-1 plan F15).
+//! model loads, so a per-request override would need a second weight copy.
 
 use std::sync::Arc;
 

@@ -1,4 +1,4 @@
-//! `transcribe --device-pcm` (D16, WN plan section 5.10): a recording's PCM uploaded once, as
+//! `transcribe --device-pcm`: a recording's PCM uploaded once, as
 //! s16 in 30 s pages, and every window cut from it on the device. It stands in for the engine's
 //! DevicePcm arena (`ot-engine-gpu`'s `pcm.rs`), which this bench cannot depend on; the pages
 //! and their numbering are the arena's, and the copy is metered as PCM.

@@ -1,4 +1,4 @@
-//! Live WebSocket protocol v1 (`/v1/live`), the wire types (Wave 4 plan §3.4).
+//! Live WebSocket protocol v1 (`/v1/live`), the wire types.
 //!
 //! These serde types are the source of the protocol: `live_schema` exports them as
 //! `engine/proto/ot_engine/live/v1/live.schema.json` and a hook fails when that file drifts.
@@ -36,7 +36,7 @@ pub const STREAMING_LOOKAHEADS: [u32; 5] = [0, 1, 3, 6, 13];
 )]
 #[serde(rename_all = "snake_case")]
 pub enum LiveEngineKind {
-    /// The NVIDIA streaming model (D3, opt-in).
+    /// The NVIDIA streaming model (opt-in).
     NvidiaStreaming,
     /// Parakeet, re-decoded with LocalAgreement-2.
     Parakeet,
@@ -200,7 +200,7 @@ pub enum VoiceprintState {
     Off,
 }
 
-/// How a HIGH match is shown (D17; the token's `idp`).
+/// How a HIGH match is shown (the token's `idp`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum IdentityDisplay {

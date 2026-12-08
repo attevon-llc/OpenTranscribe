@@ -1,7 +1,7 @@
-//! Live sessions on the engine (Wave 4 plan, the v0.8.0 live transcription design notes §3–§4).
+//! Live sessions on the engine (the v0.8.0 live transcription design notes §3–§4).
 //!
 //! The browser streams PCM straight to the engine over `/v1/live` with a short-lived token the
-//! API minted (D7, D10). This crate owns:
+//! API minted. This crate owns:
 //!
 //! - [`protocol`]: the wire types, the source of `live.schema.json`;
 //! - [`auth`]: the Ed25519 live token check and the single-use `jti` store;
@@ -10,9 +10,9 @@
 //! - [`ring`], [`clock`], [`sink`]: the PCM ring, session time and the clock offset, and the
 //!   bounded outbound event channel; [`segments`] (with `word_speakers`): the final segments,
 //!   each word with its speaker by the batch assembly's overlap rule;
-//! - [`diar`]: online diarization, diart's method on the speakrs models (L4-C);
+//! - [`diar`]: online diarization, diart's method on the speakrs models;
 //! - [`voiceprint`]: the host voiceprint index, its sync with the API and the live speaker
-//!   matcher (L4-G1);
+//!   matcher;
 //! - `session` and [`ws`]: the session loop and the route;
 //! - [`asr`] and [`parts`]: the seams the ASR, diarization, voiceprint and archive lanes plug
 //!   into; [`control`]: the engine → Python calls; [`revoke`]: revocation of open sessions.

@@ -4,7 +4,7 @@ description = "Presidio-compatible PII analysis on the CPU in Rust: the recogniz
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# FD-6 (the Rust pipeline design notes section 10): Apache-2.0 so the port can go
+# Apache-2.0 so the port can go
 # upstream; NOTICE credits Presidio (MIT), python-phonenumbers/libphonenumber (Apache-2.0) and
 # tldextract (BSD-3-Clause), whose behaviour and data are reproduced here.
 license = "Apache-2.0"

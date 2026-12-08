@@ -1,4 +1,4 @@
-//! The row counts each product site can present (plan section 7.2), so that the one cuBLASLt
+//! The row counts each product site can present, so that the one cuBLASLt
 //! algorithm of a product is chosen among the algorithms that run at **every** one of them.
 //!
 //! A product's rows are the batch it is run over: the encoder's `windows × 1500` (or `× 3000`

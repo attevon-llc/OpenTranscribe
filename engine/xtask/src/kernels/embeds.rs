@@ -5,7 +5,7 @@
 //! ones cudakit-build's host check expects; a source-only area returns `AreaPtx::EMPTY`, so the
 //! host code compiles with the kernel features on before anything is built, and loading the
 //! area fails with cudakit's typed `AreaTierNotCompiledIn` instead of a missing file. Because
-//! the file is generated from `kernels/manifest.toml`, the coordinator's build commit changes no
+//! the file is generated from `kernels/manifest.toml`, a build commit changes no
 //! hand-written code, and `check` fails when the file and the manifest disagree.
 //!
 //! The masks follow `cudakit_build::Area::new` (each target embeds the newest variant at or

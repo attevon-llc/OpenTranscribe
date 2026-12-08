@@ -1,9 +1,9 @@
 //! Where the pipeline takes windows from: the [`AdmissionSource`] trait and [`WindowQueue`], a
 //! bounded FIFO whose producers block when it is full.
 //!
-//! The engine supplies its own source over L1-C's `ClassQueue` (class priority, the backfill
+//! The engine supplies its own source over the engine's `ClassQueue` (class priority, the backfill
 //! share, round-robin over fairness keys), so ordering exists once in the engine; this crate
-//! depends on no engine crate (WN-10). The queue here is the bench's and the standalone source.
+//! depends on no engine crate. The queue here is the bench's and the standalone source.
 //! It is a `Mutex` and two `Condvar`s, the standard library's bounded-buffer pattern
 //! (`std::sync::Condvar` docs); `std::sync::mpsc::sync_channel` was not used because the
 //! pipeline must count the waiting windows and take a batch without blocking.

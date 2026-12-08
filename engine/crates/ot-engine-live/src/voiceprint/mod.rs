@@ -1,8 +1,7 @@
-//! Live speaker identification against the owner's voiceprints (L4-G1; plan W4 §10, prior-art
-//! plan §2.6): the host index and the matcher that reads it. Open-set identification is cosine
-//! scoring of an L2-normalised embedding against enrolled centroids with a threshold, as
-//! sherpa-onnx's `SpeakerEmbeddingManager` does; the vectors are the ones `speakers_v5` holds,
-//! so a live score and the batch matcher's agree (§3 P7).
+//! Live speaker identification against the owner's voiceprints: the host index and the matcher
+//! that reads it. Open-set identification is cosine scoring of an L2-normalised embedding against
+//! enrolled centroids with a threshold, as sherpa-onnx's `SpeakerEmbeddingManager` does; the
+//! vectors are the ones `speakers_v5` holds, so a live score and the batch matcher's agree.
 //!
 //! | Module | Concern |
 //! |---|---|

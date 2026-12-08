@@ -1,8 +1,8 @@
 //! [`CudaEncoder`]: one model on an [`EncoderDevice`], the CUDA [`EncoderBackend`].
 //!
 //! A model holds its weights and its graphs; the arena, kernels and plans are the device's. A
-//! pass locks the shared arena for its whole duration (one encoder pass at a time per GPU,
-//! plan section 6), so models on one device serialise and never see each other's activations.
+//! pass locks the shared arena for its whole duration (one encoder pass at a time per GPU),
+//! so models on one device serialise and never see each other's activations.
 //! Lock order: the arena, then the model's programs, then its graphs.
 
 use std::sync::{Arc, Mutex, MutexGuard};

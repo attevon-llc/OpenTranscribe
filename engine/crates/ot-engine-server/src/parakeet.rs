@@ -1,4 +1,4 @@
-//! The Parakeet backend's configuration, read from the engine config (wave-2 plan section 10.3,
+//! The Parakeet backend's configuration, read from the engine config (
 //! "Profile mapping"). The mapping lives here, not in `ot-engine-asr`, so that crate stays free
 //! of the config crate.
 

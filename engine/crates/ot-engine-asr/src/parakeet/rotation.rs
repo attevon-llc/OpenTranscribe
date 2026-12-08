@@ -1,14 +1,14 @@
-//! Fairness between jobs (Wave 2 plan section 10.3, `rotation.rs`).
+//! Fairness between jobs (`rotation.rs`).
 //!
 //! scriptrs serves requests oldest first, so the unit of fairness is the slice. A job's slices
-//! wait in its own backlog and enter L2-C's runner queue a few at a time: at most
+//! wait in its own backlog and enter the runner queue a few at a time: at most
 //! `slices_in_flight_per_job` of them are queued or on the device. The runner's class queue then
 //! decides the order (class, the backfill share, round-robin over the fairness key, FIFO inside
 //! a key), so a thirty-second clip waits behind at most the slices already on the device, never
 //! behind the four hours of a long file. A finished slice calls [`Feed::pump`], which is the
 //! wake-up of a job parked behind its cap or behind a full queue: no timer, no polling.
 //!
-//! Wave 4's re-decode windows enter here as class `Live`.
+//! Live re-decode windows enter here as class `Live`.
 
 use std::collections::{HashMap, VecDeque};
 use std::ops::Range;

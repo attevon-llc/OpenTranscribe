@@ -1,12 +1,12 @@
-//! The standalone window pipeline (plan section 5.7, `Transcriber`): windows from any number of
+//! The standalone window pipeline (`Transcriber`): windows from any number of
 //! jobs enter a bounded source, are admitted into the lane in preferred batch sizes in the order
 //! the source supplies, and come back in window order per job.
 //!
 //! The shape follows scriptrs' scheduler (`src/scheduler.rs` at `fdc42fd`: requests split into
 //! windows, results put back by index, `max_requests` backpressure) and Triton's dynamic batcher
 //! (`docs/user_guide/batcher.md`: `preferred_batch_size` equal to the captured graph sizes,
-//! `preserve_ordering`), as master plan section 3.11.3 cites them. It runs on the caller's
-//! thread, one per model (L2-C's `ModelRunner` owns that thread in the engine).
+//! `preserve_ordering`). It runs on the caller's
+//! thread, one per model (the engine's `ModelRunner` owns that thread in the engine).
 //!
 //! - [`queue`]: the source trait and the bounded queue.
 //! - [`order`]: results back in window order per job.

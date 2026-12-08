@@ -1,8 +1,8 @@
-//! No code path builds a whole-recording buffer: decoding an hour of audio (four in the wave)
+//! No code path builds a whole-recording buffer: decoding an hour of audio (four in the full run)
 //! through the sandboxed ffmpeg child into a spool never makes one allocation of 4 MiB or more,
 //! and never holds a recording's worth of anonymous memory. The only test in its binary, so the
 //! counting allocator sees nothing else. It also prints the decode throughput and the child's
-//! peak RSS (`getrusage(RUSAGE_CHILDREN)`), the plan's §3.11.2 decode metrics.
+//! peak RSS (`getrusage(RUSAGE_CHILDREN)`).
 
 mod common;
 
@@ -61,7 +61,8 @@ fn record(size: usize) {
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 
-/// One hour by default; the wave sets `OT_NO_WHOLE_FILE_HOURS=4` (the peak does not depend on it).
+/// One hour by default; the full run sets `OT_NO_WHOLE_FILE_HOURS=4` (the peak does not depend on
+/// it).
 fn blocks() -> u64 {
     let hours = std::env::var("OT_NO_WHOLE_FILE_HOURS")
         .ok()

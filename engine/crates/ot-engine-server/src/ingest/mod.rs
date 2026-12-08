@@ -1,9 +1,9 @@
-//! The seam to fetching and decoding media: [`audio`] is L1-D's implementation of it.
+//! The seam to fetching and decoding media: [`audio`] is the audio crate's implementation of it.
 //!
 //! Everything that starts from a recording (a diarization job, `Embed` with a
 //! `source`) gets its samples from an [`Ingest`]. [`audio::AudioIngest`] implements it over
-//! L1-D's fetch and decode stages and `PcmSpool`; tests substitute a fake. `Embed` with inline
-//! samples needs none.
+//! the audio crate's fetch and decode stages and `PcmSpool`; tests substitute a fake. `Embed` with
+//! inline samples needs none.
 
 pub mod audio;
 

@@ -2,8 +2,8 @@
 # never by anything automatic.
 #
 # `ot-engine serve` refuses to start while a configuration value is pending an M0 measurement
-# row (S1, S4, S4b, S8, S14, L0-G 3a). engine/config/operator.sweep.toml fills those rows with
-# values that are NOT MEASURED and only chosen to be safe on the 12 GB RTX 3080 Ti, so the wave
+# row (S1, S4, S4b, S8, S14, GPU-BUDGET). engine/config/operator.sweep.toml fills those rows with
+# values that are NOT MEASURED and only chosen to be safe on the 12 GB RTX 3080 Ti, so the
 # sweep can run before M0 exists. This overlay mounts that file and points `serve` at it as the
 # operator file (precedence: defaults < profile < operator file < OT_ENGINE__* environment).
 # Numbers taken with it are sweep numbers, not G1 numbers.

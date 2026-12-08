@@ -1,6 +1,6 @@
 //! The session paths over a fake media child that replays a recorded stream through a small
 //! pipe, so backpressure is real: busy at `max_sessions`, throttling, idle kill, restart on
-//! seek, purge (plan section 9, "engine unit").
+//! seek, purge ("engine unit").
 
 #![expect(
     clippy::unwrap_used,

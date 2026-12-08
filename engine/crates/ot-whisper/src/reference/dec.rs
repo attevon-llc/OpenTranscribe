@@ -1,10 +1,10 @@
 //! Host reference of the decoder step kernels (`wdec_*`), at the kernels' FP16 rounding points.
 //!
 //! The arithmetic is [`super::ops`]' (checked against `transformers` in `tests/host_model.rs`);
-//! this file adds what the device does on top: the lane device state of plan section 5.0 (rows
+//! this file adds what the device does on top: the lane device state (rows
 //! at their own positions, the `[layers][lane_rows][positions][d]` cache, the K/V slots of
 //! [`crate::xkv`]), live-row skipping, and FP16 storage rounded to nearest even where the kernel
-//! stores (WN-2), switchable off with [`Rounding::Fp32`] so a step can be compared with
+//! stores, switchable off with [`Rounding::Fp32`] so a step can be compared with
 //! `transformers` FP32. Values are FP32 holding FP16 values when rounding is on. A row is live
 //! when [`live`] says so; outputs of other rows are left as they were, as on the device.
 //! [`super::dec_step`] composes these into a whole decoder step.
@@ -150,7 +150,7 @@ pub struct CacheRef<'a> {
     pub kc: &'a [f32],
     /// Values, as `kc`.
     pub vc: &'a [f32],
-    /// `hist[r][j]`: the row whose slot holds position `j` of row `r`'s hypothesis (WN-6).
+    /// `hist[r][j]`: the row whose slot holds position `j` of row `r`'s hypothesis.
     pub hist: &'a [i32],
 }
 
@@ -201,7 +201,7 @@ fn attend<'k>(
 }
 
 /// `wdec_self_attn`: each live row's causal attention over its positions `0..=p`, position `j`
-/// read from the slot of row `hist[r][j]` (WN-6), into `out` `[rows][d]`; a history entry outside
+/// read from the slot of row `hist[r][j]`, into `out` `[rows][d]`; a history entry outside
 /// the lane gives NaNs.
 pub fn self_attn(call: &StepCall<'_>, qkv: &[f32], cache: &CacheRef<'_>, out: &mut [f32]) {
     let (shape, layer, rounding) = (&call.shape, call.layer, call.rounding);

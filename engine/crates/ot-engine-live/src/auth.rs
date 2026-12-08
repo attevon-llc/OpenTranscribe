@@ -1,4 +1,4 @@
-//! The live token check (Wave 4 plan §3.3; MP §14).
+//! The live token check.
 //!
 //! A compact JWS signed by the API with Ed25519 (`alg: EdDSA`, RFC 8037), header
 //! `typ: ot-live+jwt`. The verifier accepts exactly that algorithm and type (RFC 8725 §3.1,

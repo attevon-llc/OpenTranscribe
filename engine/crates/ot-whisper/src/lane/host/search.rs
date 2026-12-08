@@ -1,9 +1,9 @@
 //! One group's search step on the lane arrays: the host reference of `wsearch_rules`,
 //! `wsearch_logsoftmax_topk`, `wsearch_argmax` / `wsearch_sample` and `wsearch_beam_apply`
-//! (plan section 2.4, rows 19-23), given the step's logits.
+//! (rows 19-23), given the step's logits.
 //!
-//! The decisions are LN-C3's ([`beam_step`], [`crate::reference::search::RowRule::decide`]);
-//! only where they are written differs. A beam reorder copies history rows (WN-6), never a cache;
+//! The decisions are the host reference's ([`beam_step`], [`crate::reference::search::RowRule::decide`]);
+//! only where they are written differs. A beam reorder copies history rows, never a cache;
 //! a finished hypothesis is recorded as a snapshot of its history row.
 //!
 //! The prompt is fed to a group's first row. At the step that reads the prompt's last token the

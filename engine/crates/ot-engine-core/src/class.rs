@@ -2,10 +2,10 @@
 
 use std::fmt;
 
-/// Admission order, highest first [MP §3.5]. `Live` is never a job priority.
+/// Admission order, highest first. `Live` is never a job priority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Class {
-    /// Live sessions (Wave 4); never a batch job's class.
+    /// Live sessions; never a batch job's class.
     Live,
     /// A person is waiting for the result.
     Interactive,

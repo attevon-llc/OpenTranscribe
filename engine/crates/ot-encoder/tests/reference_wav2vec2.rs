@@ -1,4 +1,4 @@
-//! The wav2vec2 FP32 host reference and the native CPU backend (RF-E6) against `transformers` 5.10.4 FP32 on real audio
+//! The wav2vec2 FP32 host reference and the native CPU backend against `transformers` 5.10.4 FP32 on real audio
 //! (`scripts/encoder_oracle/wav2vec2_refs.py`), stage by stage.
 //!
 //! - A seeded tiny `Wav2Vec2ForSequenceClassification` and a seeded tiny `Wav2Vec2ForCTC`
@@ -36,10 +36,10 @@ use sha2::{Digest, Sha256};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-/// The logits (relative L2), the brief's bound (plan RF-E5). Measured 2026-12-05: 6.7e-8 on the
+/// The logits (relative L2), the agreed bound. Measured 2026-12-05: 6.7e-8 on the
 /// real model, 6.5e-8 on the tiny one.
 const REL_L2: f64 = 1e-5;
-/// Every intermediate stage: the measured worst case times two (plan section 3.1). The real
+/// Every intermediate stage: the measured worst case times two. The real
 /// model's middle layers drift furthest from PyTorch's FP32 summation order, 8.7e-6 at
 /// `c1.layer8` (the ES2004a clip), the convolutions 2.4e-6, the tiny model 4.1e-7; skipping the
 /// normalisation measures 7.6e-3 at the first convolution.
@@ -78,7 +78,7 @@ const CLASSIFIER: Bounds = Bounds {
     logits: REL_L2,
 };
 
-/// `facebook/wav2vec2-base-960h` (RF-AL): measured 2026-12-06 on the three clips, every stage up
+/// `facebook/wav2vec2-base-960h`: measured 2026-12-06 on the three clips, every stage up
 /// to `layer10` within 2.7e-6, then `layer11` at 6.2e-5 to 8.3e-5 (max_abs 3.4e-4: its output is
 /// small beside the error PyTorch's summation order leaves) and the frame logits at 2.6e-5 to
 /// 3.4e-5 (max_abs 4.0e-3 on logits of tens); the bounds are those times two-and-a-half. The

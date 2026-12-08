@@ -1,6 +1,5 @@
-//! The live-session metrics of Wave 4 plan §3.8 that the session layer feeds (L4-A). The lanes
-//! that own the other rows of that table (ASR latencies, speaker labels, voiceprints) add their
-//! families here when they first feed them.
+//! The live-session metrics that the session layer feeds. Families for the other rows (ASR
+//! latencies, speaker labels, voiceprints) are added here when something first feeds them.
 //!
 //! Label values are closed enums, declared with the engine's other labels in
 //! `metric_labels.rs`; every series is initialised to zero at start.

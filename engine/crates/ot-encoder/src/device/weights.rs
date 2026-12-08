@@ -1,4 +1,4 @@
-//! A model's tensors on the device, uploaded once and resident (plan section 6).
+//! A model's tensors on the device, uploaded once and resident.
 //!
 //! Every tensor is FP16, rounded to nearest even from the export (an FP16 export round-trips
 //! exactly, an FP32 one is rounded as `ot_whisper::cuda::weights` rounds Whisper's), except the

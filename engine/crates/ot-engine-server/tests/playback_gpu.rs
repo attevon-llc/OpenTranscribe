@@ -1,6 +1,6 @@
 //! The GPU playback admission gate over the real governor on a fake card: the NVENC session
 //! limit, the VRAM check of encoding and decode-only sessions, the refusal reasons, and release
-//! on drop (plan section 5 item 4).
+//! on drop.
 
 #![expect(
     clippy::unwrap_used,

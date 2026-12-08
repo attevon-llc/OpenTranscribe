@@ -1,9 +1,9 @@
 //! Host reference of the encoder glue kernels (`wenc_*`), at the kernels' FP16 rounding points.
 //!
-//! The arithmetic is [`super::ops`]' (LN-C1's operation references, checked stage by stage
+//! The arithmetic is [`super::ops`]' (the operation references, checked stage by stage
 //! against `transformers` FP32 in `tests/host_model.rs`); this file adds only what the device
 //! does on top: batches of windows, FP16 storage rounded to nearest even where the kernel stores
-//! (mimizuku's `rh`, WN-2), the in-place fused residual and layer norm, the bias fill and the
+//! (mimizuku's `rh`), the in-place fused residual and layer norm, the bias fill and the
 //! batched cross K/V pack with a slot table. Values are FP32 holding FP16 values. Layouts are the
 //! device's (`crate::layout`): log-mel `[batch][n_mels][frames]`, activations
 //! `[batch · positions][width]`, im2col tap-major.

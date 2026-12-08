@@ -1,4 +1,4 @@
-//! The scaled excess (WN plan section 3.2): an element's error beyond one FP16 step, over the
+//! The scaled excess: an element's error beyond one FP16 step, over the
 //! magnitude of the terms it sums; the *accumulation order* class bounds it beside the relative
 //! L2 error and the share of differing elements, and a kernel of the class may add a plain
 //! `max_ulp`.

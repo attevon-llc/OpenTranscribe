@@ -1,5 +1,5 @@
 //! Per-element error scales of the accumulating kernels, for `parity::Scale::PerElement`
-//! (WN plan section 3.2, "scaled excess").
+//! ("scaled excess").
 //!
 //! An accumulated value is accurate relative to the magnitudes of the terms it sums (Higham,
 //! *Accuracy and Stability of Numerical Algorithms*, 2nd ed., section 3.1), so each element's

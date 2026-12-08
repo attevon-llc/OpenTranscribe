@@ -1,8 +1,8 @@
-//! A Whisper lane reports to the engine's per-model metrics (WN plan section 5.10): each encode,
+//! A Whisper lane reports to the engine's per-model metrics: each encode,
 //! decode round and alignment as `ot_engine_model_*{model="whisper-large-v3-turbo",op}`, and
 //! each copy as `ot_engine_{h2d,d2h}_bytes_total{kind}`, through an adapter over
 //! `ot-engine-core`'s `EngineMetrics` and `TransferMeter`. The adapter here is the binding the
-//! engine's native backend installs (LN-D).
+//! engine's native backend installs.
 
 #[expect(
     dead_code,

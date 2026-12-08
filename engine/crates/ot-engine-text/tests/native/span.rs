@@ -1,4 +1,4 @@
-//! The span half of `native.rs`: GLiNER in the engine (lane RF-E4): the tiny GLiNER of `ot-encoder`'s fixtures as a span set
+//! The span half of `native.rs`: GLiNER in the engine: the tiny GLiNER of `ot-encoder`'s fixtures as a span set
 //! through `native::build`, on the host reference behind a counting placement.
 //!
 //! - concurrent `Ner` calls from many threads share one load and one span pass, and each gets

@@ -1,6 +1,6 @@
 //! Admission: the audio-second budget, device bytes, readiness, and the retry hint.
 //!
-//! Wave-1 plan §5.4. A request is charged its declared duration (or
+//! A request is charged its declared duration (or
 //! `admission.unknown_duration_s`) when it is admitted, queued or running, and the charge is
 //! corrected once the decoder knows the real duration. Over budget the caller gets
 //! `RESOURCE_EXHAUSTED` with a retry hint: `(audio-seconds over budget) ÷ (EWMA of
@@ -11,7 +11,7 @@
 //! so a long recording runs alone instead of never.
 //!
 //! The budget is released when the job's [`Permit`] **and** every [`PermitHold`] handed to an
-//! uninterruptible GPU unit are dropped (§7.5): a job cancelled inside such a unit ends its
+//! uninterruptible GPU unit are dropped: a job cancelled inside such a unit ends its
 //! stream at once while its audio-seconds stay charged, shown by
 //! `ot_engine_deferred_release_audio_seconds`, until the unit returns.
 
@@ -411,7 +411,7 @@ impl fmt::Debug for Permit {
 
 impl Permit {
     /// A hold for a GPU unit that cannot be interrupted: the budget is released when both this
-    /// permit and the hold are gone (§7.5).
+    /// permit and the hold are gone.
     #[must_use]
     pub fn defer_release(&self) -> PermitHold {
         self.hold.clone()

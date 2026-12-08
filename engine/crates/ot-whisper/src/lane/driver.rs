@@ -3,7 +3,7 @@
 //!
 //! A window that asks for alignment ([`super::AlignRequest`]) does not retire when its search
 //! finishes: its group replays the best hypothesis, teacher-forced with capture on, while its
-//! K/V slot still holds the window's encoder output (plan section 5.9). The replay rides in the
+//! K/V slot still holds the window's encoder output. The replay rides in the
 //! same step graphs as the other groups' decoding; at the check that finds its row done, the
 //! device post-processes the capture and the window leaves with its matrix.
 //!
@@ -130,7 +130,7 @@ struct Encoding {
     next: usize,
 }
 
-/// The decode lane over a [`LaneDevice`] (plan section 5.7).
+/// The decode lane over a [`LaneDevice`].
 pub struct WhisperLane<D, T> {
     device: D,
     config: LaneConfig,

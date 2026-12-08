@@ -1,4 +1,4 @@
-//! The native CPU backend (lane RF-E6, owner answer FD-3): the encoders on the lite image and on
+//! The native CPU backend: the encoders on the lite image and on
 //! every host without a card, with no ONNX Runtime and no Python.
 //!
 //! It is the host reference's forward pass ([`crate::reference`]) on [`crate::math::Math::Cpu`]:

@@ -13,11 +13,11 @@
 # "auto" picks a profile from the NVML device name and total memory; a profile name wins.
 profile = "auto"
 # VRAM the engine may use: the card minus what other processes hold.
-vram_budget_mb = { pending = "L0-G item 3a" }
+vram_budget_mb = { pending = "GPU-BUDGET" }
 # Slack for fragmentation and spikes; counted inside the budget.
-headroom_mb = { pending = "L0-G item 3a" }
-# What another process (the Python GPU worker in Waves 1-2) holds on this card.
-reserved_external_mb = { pending = "L0-G item 3a" }
+headroom_mb = { pending = "GPU-BUDGET" }
+# What another process holds on this card.
+reserved_external_mb = { pending = "GPU-BUDGET" }
 # DevicePcm arena, MB of 30 s s16 pages on the card (960,000 B each): native Whisper reads a
 # job's windows from them and uploads no features. 0 = no arena, every window is featurised on
 # the host. A window whose pages do not fit is featurised on the host too.
@@ -290,7 +290,7 @@ device = "cuda"
 # device = "cpu" set "f16"), checked against the export at load. The one switch for the shipped
 # default: provisioning (`models export-whisper` without `--dtype`, scripts/download-models.sh)
 # also writes the INT8 export when this default is "i8", and the default `dir` then serves it.
-# "f16" until INT8's accuracy rows pass (FU-20a; pinned by ot-engine-config's tests/validate.rs
+# "f16" until INT8's accuracy rows pass (pinned by ot-engine-config's tests/validate.rs
 # `the_whisper_model_selects_the_native_runtime_by_default`).
 weights = "f16"
 # The volume the tuned GEMM algorithms persist under (<volume>/engine/tune/, one file per card,
@@ -327,7 +327,7 @@ max_batch = { pending = "S14" }
 max_queue_delay_us = { pending = "S14" }
 # Items each class may queue before a submission is refused with a retry hint.
 max_queue_size = 256
-# Largest batch while a live session is open; nothing opens one until L4-A.
+# Largest batch while a live session is open; nothing opens one without the live service.
 live_open_max_batch = 1
 
 [models.parakeet-tdt-0_6b-v3]
@@ -353,7 +353,7 @@ max_batch = { pending = "S14" }
 max_queue_delay_us = { pending = "S14" }
 # Items each class may queue before a submission is refused with a retry hint.
 max_queue_size = 256
-# Largest batch while a live session is open; nothing opens one until L4-A.
+# Largest batch while a live session is open; nothing opens one without the live service.
 live_open_max_batch = 1
 
 [models.parakeet-tdt-0_6b-v3.scriptrs]
@@ -415,7 +415,7 @@ max_batch = { pending = "S14" }
 max_queue_delay_us = { pending = "S14" }
 # Items each class may queue before a submission is refused with a retry hint.
 max_queue_size = 256
-# Largest batch while a live session is open; nothing opens one until L4-A.
+# Largest batch while a live session is open; nothing opens one without the live service.
 live_open_max_batch = 1
 
 [models.parakeet-tdt-0_6b-v2.scriptrs]
@@ -467,7 +467,7 @@ model = "/models/engine/vad/65882eee9f5cdbeeb2d877f1131d48cf241b327d/silero_vad_
 
 [lid]
 # Parakeet has no "none of my languages" answer, so a job that could run on it is first checked
-# with Whisper's language identification (wave-2 plan section 12). A language counts as identified
+# with Whisper's language identification. A language counts as identified
 # when its probability is at least this; below it the job goes to Whisper ("auto") or follows the
 # request's on_unsupported. Not measured on non-European speech yet (S9 has not run): 0.5 is
 # Whisper's own majority line, and the value is configuration, never a constant.
@@ -478,7 +478,7 @@ min_confidence = 0.5
 verify_probes = 3
 
 [text]
-# The Text capabilities this process serves (full-pipeline plan section 10.1). ["all"] serves
+# The Text capabilities this process serves. ["all"] serves
 # every one this build has a model for, in this one process (the single-host shape). A list of
 # roles serves only those, so the same binary runs as a separately scaled service, e.g.
 # OT_ENGINE__TEXT__ROLES='["text.embed"]' for an embedder: text.classify, text.rerank,
@@ -497,14 +497,14 @@ workers = 8
 models_dir = "/models/engine"
 # Model sets per role, as named in the manifest. Toxicity is backfill work (post-transcript
 # scans) and evicted first; the reranker and the search embedder serve people waiting and are
-# evicted last (full-pipeline plan section 6).
+# evicted last.
 classify = ["toxicity-en", "toxicity-multi"]
 # Text.Rerank: the chat reranker (rerank-multi is the opt-in multilingual one).
 rerank = ["rerank-en"]
 # Text.EmbedText and POST /v1/embeddings: the default search embedder.
 embed = ["embed-minilm-l6"]
 # Text.Ner and DetectPii's use_ner: GLiNER-PII, its DeBERTa backbone in FP32 on a card (the
-# plan's 2e-3 score bound against gliner; lane RF-E4). Its set needs the provisioning
+# plan's 2e-3 score bound against gliner). Its set needs the provisioning
 # conversion (`ot-engine models convert --set gliner-pii`) before it verifies.
 ner = ["gliner-pii"]
 # The spaCy set Ner and DetectPii run on ("" for none).
@@ -621,7 +621,7 @@ nvenc_max_sessions = 2
 # open). VRAM leased for one session that encodes on the card, MiB. Measured peak per child
 # (nvidia-smi, RTX 3080 Ti, driver 620.70, 1080p H.264 to 720p, CUDA context included): 391 for
 # NVDEC + scale_cuda + NVENC, 373 for NVDEC + NVENC, 307 for NVENC alone; about 15 % on top. A
-# 4K source needs more: the GPU wave measures it.
+# 4K source needs more: the GPU test run measures it.
 nvenc_session_mib = 448
 # VRAM leased for one session that only decodes on the card (NVDEC, then libx264), MiB: 318
 # measured the same way.
@@ -808,7 +808,7 @@ window_deadline_ms = 10000
 # (AlignAtt, ufal/SimulStreaming: each update decodes greedily with the words already committed
 # forced, and commits at once what the decoder's cross-attention says it has heard; Papi et al.,
 # Interspeech 2023, arXiv:2305.11408). LocalAgreement-2 until the T6 Whisper finalisation latency
-# measurement (docs/design/v080_followups_plan.md, FU-22) asks for AlignAtt.
+# measurement (docs/design/v080_followups_plan.md) asks for AlignAtt.
 commit_policy = "local_agreement"
 # AlignAtt only: a token whose attention falls this many 20 ms frames or fewer before the end of
 # the audio waits for the next update (the reference's --frame_threshold).

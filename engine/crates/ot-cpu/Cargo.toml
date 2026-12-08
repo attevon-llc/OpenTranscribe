@@ -4,7 +4,7 @@ description = "The engine's CPU compute layer: single-precision matrix products 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# FD-6: Apache-2.0 like ot-whisper, ot-nn and ot-encoder, which use it.
+# Apache-2.0 like ot-whisper, ot-nn and ot-encoder, which use it.
 license = "Apache-2.0"
 publish.workspace = true
 repository.workspace = true

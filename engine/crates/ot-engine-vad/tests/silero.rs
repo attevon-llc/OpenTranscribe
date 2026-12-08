@@ -1,6 +1,6 @@
 //! The Silero v6 against faster-whisper 1.2.1's own probabilities on `sample_short.wav`.
 //!
-//! Needs the weights, so the comparison is `#[ignore]`d and runs in the coordinator's wave (CPU
+//! Needs the weights, so the comparison is `#[ignore]`d and runs in the model test run (CPU
 //! only):
 //!
 //! ```text
@@ -45,7 +45,7 @@ fn the_silero_weights_are_present_when_the_variable_is_set() {
 }
 
 #[test]
-#[ignore = "needs silero_vad_v6.onnx in OT_ENGINE_TEST_MODELS (coordinator's wave, CPU)"]
+#[ignore = "needs silero_vad_v6.onnx in OT_ENGINE_TEST_MODELS (CPU only)"]
 fn silero_matches_faster_whisper() {
     let path = model_path().expect("OT_ENGINE_TEST_MODELS must be set");
     let model = SileroV6::load(&path).unwrap();
@@ -68,7 +68,7 @@ fn silero_matches_faster_whisper() {
         .zip(&fx.probs)
         .map(|(a, b)| (a - b).abs())
         .fold(0.0f32, f32::max);
-    // Plan 3.1 row 4: per-window |delta| <= 1e-4.
+    // Per-window |delta| <= 1e-4.
     assert!(max_diff <= 1e-4, "max |p - p_fw| = {max_diff}");
 
     let frames = VadFrames::from_parts(got.to_vec(), fx.audio_samples, true);

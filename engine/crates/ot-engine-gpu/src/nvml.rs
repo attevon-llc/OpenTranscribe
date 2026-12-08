@@ -270,7 +270,7 @@ impl NvmlSource for NvmlLib {
 }
 
 /// One sample, in the units of the `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization_ratio`
-/// and `ot_engine_gpu_memory_used_bytes` gauges (plan section 2.5).
+/// and `ot_engine_gpu_memory_used_bytes` gauges.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GpuSample {
     /// `kind="nvml_used"`, and `ot_engine_gpu_memory_used_bytes`.
@@ -289,8 +289,8 @@ pub struct GpuSample {
     pub utilization: f64,
 }
 
-/// Where samples go. The engine's metrics registry (L1-C) implements it by setting the gauges
-/// of plan section 2.5; it is never registered on a CPU host.
+/// Where samples go. The engine's metrics registry implements it by setting the gauges
+/// of the engine's GPU metrics; it is never registered on a CPU host.
 pub trait GpuMetricsSink: Send + Sync {
     /// Record one sample.
     fn record(&self, sample: &GpuSample);

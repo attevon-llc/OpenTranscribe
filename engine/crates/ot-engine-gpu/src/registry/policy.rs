@@ -1,4 +1,4 @@
-//! The eviction and wait policy of wave-2 plan section 3.2, over the registry's entries. Every
+//! The eviction and wait policy, over the registry's entries. Every
 //! function here runs with the registry's lock held.
 
 use std::time::{Duration, Instant};
@@ -276,7 +276,7 @@ pub(super) fn evict(
     room(shared)
 }
 
-/// The idle lazy models other than `exclude`, in eviction order (plan section 6): the lowest
+/// The idle lazy models other than `exclude`, in eviction order: the lowest
 /// class first (backfill, bulk, interactive, live), the least recently used first within it.
 pub(super) fn idle_lazy_in_order(entries: &Entries, exclude: Option<&ModelId>) -> Vec<ModelId> {
     let mut lazy: Vec<(usize, Instant, ModelId)> = entries

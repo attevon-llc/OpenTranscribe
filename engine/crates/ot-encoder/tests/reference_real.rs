@@ -1,4 +1,4 @@
-//! The FP32 host reference and the native CPU backend (RF-E6) on three real models against their production Python calls
+//! The FP32 host reference and the native CPU backend on three real models against their production Python calls
 //! (`scripts/encoder_oracle/real_refs.py`): toxic-bert's text-classification pipeline,
 //! ms-marco-MiniLM-L-6-v2's `CrossEncoder.predict`, all-MiniLM-L6-v2's
 //! `SentenceTransformer.encode`.
@@ -29,9 +29,9 @@ use sha2::{Digest, Sha256};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-/// Logits and scores of the classifier and the cross-encoder (plan section 11.3).
+/// Logits and scores of the classifier and the cross-encoder.
 const LOGIT_ABS: f64 = 1e-5;
-/// Embedding cosine per row (plan section 11.3).
+/// Embedding cosine per row.
 const COSINE: f64 = 0.999_999;
 
 #[derive(Debug, Deserialize)]

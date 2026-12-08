@@ -1,4 +1,4 @@
-//! DeBERTa-v2/v3 on the device: GLiNER-PII's backbone (plan section 3.1 row 11; RF-E3).
+//! DeBERTa-v2/v3 on the device: GLiNER-PII's backbone.
 //!
 //! `modeling_deberta_v2.py` with GLiNER's configuration (`relative_attention`, `share_att_key`,
 //! `pos_att_type = [p2c, c2p]`, `position_biased_input = false`, `norm_rel_ebd = layer_norm`,

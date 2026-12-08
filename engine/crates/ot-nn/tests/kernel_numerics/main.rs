@@ -1,4 +1,4 @@
-//! Planted defects against the committed tolerances (full-pipeline plan section 11.2): each
+//! Planted defects against the committed tolerances: each
 //! kernel's arithmetic is emulated on the host in the kernel's order and precision, once as
 //! written (it must pass its tolerance against the reference) and once with a defect a kernel
 //! could plausibly carry (it must fail by at least [`MARGIN`] times the tightest limit it

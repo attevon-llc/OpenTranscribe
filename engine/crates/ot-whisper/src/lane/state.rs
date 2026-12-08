@@ -1,19 +1,19 @@
-//! The lane's device state: every buffer of plan section 5.0's "lane device state" table, laid
+//! The lane's device state: every buffer of the lane device state, laid
 //! out in one arena.
 //!
-//! This is the contract between the step kernels (LN-B2), the search kernels (LN-B4) and the
-//! lane (LN-C1 now with a fixed set of `W = 1` rows, LN-C2 with refill and beams): each side
+//! This is the contract between the step kernels, the search kernels and the
+//! lane (first with a fixed set of `W = 1` rows, then with refill and beams): each side
 //! computes a buffer's address from the same [`LaneLayout`]. Everything that changes between
-//! steps lives here, never in launch arguments (WN-3), so one captured graph replays every
+//! steps lives here, never in launch arguments, so one captured graph replays every
 //! step. Every buffer and every row of a buffer starts on a 16-byte boundary (F7).
 //!
-//! **History table (WN-6).** `hist[r][j]` names the physical row of the same group that holds
+//! **History table.** `hist[r][j]` names the physical row of the same group that holds
 //! position `j` of row `r`'s hypothesis: its token is `tok[hist[r][j]][j]` and its keys and values
 //! sit at `(hist[r][j], j)` of `kc`/`vc`. A slot `(row, j)` is written once, at the step that
 //! produced position `j`, so beams share prefixes and a reorder copies one index row, never a
 //! cache. A group's prompt is fed to its first row only; the other rows point at it.
 //!
-//! LN-C2 added to LN-C1's table: the `ctl` words after [`ctl::MAX_LENGTH`], the per-group
+//! Refill and beams added to the original table: the `ctl` words after [`ctl::MAX_LENGTH`], the per-group
 //! search counters `gstate` ([`gstate`]), and room for `C + W - 1` finished candidates per group
 //! ([`LaneShape::finished_slots`]), because up to `W` can finish in the step that reaches `C`.
 
@@ -259,7 +259,7 @@ pub struct LaneLayout {
 }
 
 impl LaneLayout {
-    /// Lays out the buffers of plan section 5.0 for `shape`.
+    /// Lays out the lane buffers for `shape`.
     #[must_use]
     pub fn new(shape: LaneShape) -> Self {
         let (r, g, t) = (shape.rows(), shape.groups, shape.positions);
@@ -384,7 +384,7 @@ mod tests {
             .filter_map(|n| layout.buffer(n))
             .map(Buffer::bytes)
             .sum();
-        // plan 2.5: layers x 2 x 448 x 1280 x 2 B per row, 40 rows.
+        // Layers x 2 x 448 x 1280 x 2 B per row, 40 rows.
         assert_eq!(kv, 4 * 2 * 448 * 1280 * 2 * 40);
         assert!((kv as f64 / 1e9 - 0.367).abs() < 0.001);
     }

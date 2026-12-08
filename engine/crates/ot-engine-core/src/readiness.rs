@@ -1,4 +1,4 @@
-//! Readiness state machine and the fault latch [MP §3.8].
+//! Readiness state machine and the fault latch.
 //!
 //! `Starting → Ready → Draining`, and `Faulted(reason)` from any state. `Faulted` is sticky:
 //! the process exits after its drain and the container restart policy starts a fresh one.

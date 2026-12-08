@@ -23,13 +23,13 @@ unmaintained = "all"
 # Every entry silences a real advisory, so it states the finding, why it does not apply, the
 # date and what retires it.
 ignore = [
-  # 2026-12-05, L1-D. Informational "unmaintained" notices, not vulnerabilities: object_store
+  # 2026-12-05, media sources. Informational "unmaintained" notices, not vulnerabilities: object_store
   # 0.14.2 (the S3 reader of ot-engine-audio) uses chrono for object timestamps and humantime
   # for retry-config durations; the engine passes no untrusted date strings to either. Retires
   # when object_store drops chrono or the engine moves to aws-sdk-s3.
   { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; only via object_store, informational" },
   { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained; only via object_store (chrono wrapper), informational" },
-  # 2026-12-05, LN-C1 bench. Informational "unmaintained" notice, not a vulnerability: paste
+  # 2026-12-05, ot-whisper-bench. Informational "unmaintained" notice, not a vulnerability: paste
   # 1.0.15 is a compile-time proc-macro of tokenizers 0.23.2 (the latest stable release), the
   # detokenizer of `ot-whisper-bench transcribe` only; no paste code runs in any binary. Retires
   # when tokenizers drops paste (1.0.0-rc.5 already has none) and the pin moves to that release.
@@ -55,7 +55,7 @@ confidence-threshold = 0.9
 # ar_archive_writer is a build-time dependency of psm (stack-switching assembly), reached through
 # speakrs -> ndarray-npy -> py_literal -> pest -> stacker. "Apache-2.0 WITH LLVM-exception" is
 # Apache-2.0 plus a clause that removes its attribution duty for compiled output, so nothing in
-# it reaches our binaries beyond Apache-2.0. Added 2026-12-05 with speakrs (L1-E); retired if
+# it reaches our binaries beyond Apache-2.0. Added 2026-12-05 with speakrs; retired if
 # speakrs stops reading .npy files or this crate gains a plain Apache-2.0 or MIT licence.
 [[licenses.exceptions]]
 crate = "ar_archive_writer"
@@ -64,13 +64,13 @@ allow = ["Apache-2.0 WITH LLVM-exception"]
 # xxhash-rust is a required dependency of redis (its client-side cache and cluster slot hashing),
 # which the live sessions use for single-use token ids and the revocation channel. BSL-1.0 (Boost)
 # is OSI-approved and permissive, and unlike MIT it asks for no notice in binary distributions.
-# Added 2026-12-06 with redis 1.8.4 (L4-A); retired if redis drops it or it is relicensed.
+# Added 2026-12-06 with redis 1.8.4; retired if redis drops it or it is relicensed.
 [[licenses.exceptions]]
 crate = "xxhash-rust"
 allow = ["BSL-1.0"]
 
 [licenses.private]
-# Workspace crates are `publish = false`, so their own AGPL-3.0-or-later (D18) is not checked
+# Workspace crates are `publish = false`, so their own AGPL-3.0-or-later is not checked
 # against the list above.
 ignore = true
 
@@ -92,5 +92,5 @@ reason = "one cudarc only: use the copy cudakit re-exports"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# L1-J adds the avencera fork URLs here, each with the PR that retires it.
+# The avencera fork URLs go here, each with the PR that retires it.
 allow-git = []

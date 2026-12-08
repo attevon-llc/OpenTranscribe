@@ -1,4 +1,4 @@
-//! The native Whisper backend on the CPU backend (`NativeDevice::Cpu`, lane CPU-W) end to end:
+//! The native Whisper backend on the CPU backend (`NativeDevice::Cpu`) end to end:
 //! the synthetic Whisper of O-synth-T over real audio, as `tests/native_host.rs` runs it on the
 //! FP32 host reference. Checked:
 //!

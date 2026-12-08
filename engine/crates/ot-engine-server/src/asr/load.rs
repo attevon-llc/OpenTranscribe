@@ -2,7 +2,7 @@
 //!
 //! `backend = "native"` runs the model on `ot-whisper` (`device = "cuda"`: the card the process
 //! sees as ordinal 0, host card 0 refused by the card rules as for speakrs; `"cpu"`: the native
-//! CPU backend on a pool of the `[cpu]` budget's threads, lane CPU-W). A build with
+//! CPU backend on a pool of the `[cpu]` budget's threads). A build with
 //! `whisper-cpu` and without `native-whisper` (the CPU-only image) has no Whisper kernels and
 //! refuses `"cuda"`. `backend = "ct2"` is not served: the CTranslate2 bridge is not built into
 //! this engine. On CUDA the model is a model of the card's registry, like every other one

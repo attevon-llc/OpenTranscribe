@@ -1,4 +1,4 @@
-//! The BERT family on the device: BERT, RoBERTa/XLM-R and DistilBERT (plan section 7.3, RF-E2).
+//! The BERT family on the device: BERT, RoBERTa/XLM-R and DistilBERT.
 //!
 //! The pass mirrors the host reference ([`crate::reference::bert::HostEncoder`]) operation for
 //! operation (`families::block`), with `nattn_flash_lens_h64` / `_h32` as the attention. The head

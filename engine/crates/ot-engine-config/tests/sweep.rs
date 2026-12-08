@@ -1,4 +1,4 @@
-//! The wave-sweep operator file resolves every pending row of the 3080 Ti profile, and nothing
+//! The sweep operator file resolves every pending row of the 3080 Ti profile, and nothing
 //! else does: the profiles still refuse to serve without it.
 
 use std::path::{Path, PathBuf};

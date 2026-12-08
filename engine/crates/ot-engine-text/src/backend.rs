@@ -2,7 +2,8 @@
 //!
 //! A backend is synchronous: the dispatcher runs it on Tokio's blocking pool, one call per
 //! queued request, so a backend never sees the runtime. A model call carries its admission
-//! class, so a model shared by several calls orders and accounts them as the lane did. The real backends arrive with RF-T2
+//! class, so a model shared by several calls orders and accounts them consistently.
+//! The real backends arrive later
 //! (`ot-encoder` on the device for Classify, Rerank, EmbedText and Ner; `ot-spacy` + `ot-pii` on
 //! the CPU for DetectPii; Punkt for Sentences); the fakes of `crate::fake` stand in for them in
 //! tests. Every offset a backend returns is in Unicode code points ([`crate::offsets`]).

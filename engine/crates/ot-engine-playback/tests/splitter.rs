@@ -1,4 +1,4 @@
-//! The splitter on recorded fragmented-MP4 streams (plan section 9, "engine unit").
+//! The splitter on recorded fragmented-MP4 streams ("engine unit").
 //!
 //! The fixtures were written by the pinned ffmpeg 8.1.4 with this crate's argv shape, from an 11 s
 //! 160x90 testsrc2 + 440 Hz sine source:

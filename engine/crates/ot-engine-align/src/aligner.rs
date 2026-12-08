@@ -1,5 +1,4 @@
-//! The aligner: a CTC model over each chunk of a transcript, its words re-timed in place
-//! (`docs/design/v080_alignment_flag_plan.md` sections 2.2-2.4).
+//! The aligner: a CTC model over each chunk of a transcript, its words re-timed in place.
 
 use ot_encoder::audio::AudioBatch;
 use ot_encoder::head::Head;

@@ -1,4 +1,4 @@
-//! The knobs the tuner sweeps, and the values each may take (plan section 3.11.4).
+//! The knobs the tuner sweeps, and the values each may take.
 //!
 //! A knob reads and writes the engine's own typed [`EngineConfig`], so a candidate is a real
 //! configuration, checked by the loader's own validation, and a key that does not exist cannot

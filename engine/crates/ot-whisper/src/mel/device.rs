@@ -1,4 +1,4 @@
-//! The log-mel on the device: s16 PCM pages in, FP16 features `[B][n_mels][3000]` out (D16).
+//! The log-mel on the device: s16 PCM pages in, FP16 features `[B][n_mels][3000]` out.
 //!
 //! Per batch of windows: [`MelKernels::frames`] cuts each window's frames out of the PCM pages,
 //! one FP32 cuBLASLt product with the windowed DFT basis gives every bin's real and imaginary
@@ -12,10 +12,10 @@
 //! windows on cuBLASLt, which the image already ships. The
 //! accuracy is checked on the host first (`reference::mel` tests: the f32 order of operations is
 //! within 3e-5 of the f64 reference, against the 1e-3 front-end class); if the kernel leg finds
-//! otherwise, plan section 2.4's fallback is an in-kernel FFT.
+//! otherwise, the fallback is an in-kernel FFT.
 //!
 //! The product runs with FP32 operands and FP32 compute (`Math::Fp32`): TF32 moves log-mel by up
-//! to 2.7 (WN-8). Its algorithm is one per product whatever the batch, so a window's features do
+//! to 2.7. Its algorithm is one per product whatever the batch, so a window's features do
 //! not depend on its batch neighbours ([`crate::cuda::invariant`]); a log-mel made by
 //! [`crate::cuda::DeviceModel::device_mel`] shares the model's plans and its tune file.
 
@@ -271,8 +271,7 @@ pub fn features_len(windows: usize, n_mels: usize) -> usize {
     windows * n_mels * FRAMES
 }
 
-/// Samples per PCM page the host features upload: 30 s, DevicePcm's page (wave 1 plan section
-/// 10.4).
+/// Samples per PCM page the host features upload: 30 s, DevicePcm's page.
 pub const PAGE_SAMPLES: usize = 480_000;
 
 /// Windows per device log-mel batch in [`host_features`].
@@ -281,8 +280,8 @@ pub const HOST_FEATURES_BATCH: usize = 16;
 /// Features of host windows on the device, read back: each window's s16 PCM laid end to end in
 /// pages, one [`MelWindow`] per window, faster-whisper's padding ([`PadMode::FeaturesZero`]),
 /// batches of [`HOST_FEATURES_BATCH`]. The FP16 features come back as `f32`
-/// `[n_mels][3000]` per window, the decode lane's input until LN-C5 hands it device-resident
-/// windows (D16).
+/// `[n_mels][3000]` per window, the decode lane's input until it takes device-resident
+/// windows.
 ///
 /// # Errors
 ///

@@ -1,4 +1,4 @@
-//! `ot-whisper-bench kernels --all` (P1 of the kernel leg, WN plan sections 3.3 and 3.4): every
+//! `ot-whisper-bench kernels --all`: every
 //! case of `ot_whisper::kernels::leg` on the device, judged with its tolerance from
 //! `kernel_tolerances.toml`, written as one report. It is the same run as the env-gated
 //! `tests/kernels_gpu.rs` of `ot-whisper`, as a document the leg keeps. Needs the bench built with

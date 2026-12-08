@@ -8,8 +8,7 @@
 //! (cudakit's guide, section 4); an area still source-only embeds nothing and fails to load with
 //! cudakit's typed `AreaTierNotCompiledIn`.
 //!
-//! [`NnKernels::Whisper`] carries the Whisper project's areas (decision FD-1 of the full-pipeline
-//! plan): its `variants` are `ot-whisper`'s own embedded PTX, so `wenc`, `wgelu` and `wattn`
+//! [`NnKernels::Whisper`] carries the Whisper project's areas: its `variants` are `ot-whisper`'s own embedded PTX, so `wenc`, `wgelu` and `wattn`
 //! exist once in a binary and the encoders launch them through `ot-whisper`'s launchers, which
 //! load through this runtime ([`WhisperArea`]).
 
@@ -112,7 +111,7 @@ pub enum NnKernels {
     Span,
     /// The FP32 mode's layer glue: residual add + layer norm, the exact GELU.
     F32,
-    /// A Whisper project area, loaded from `ot-whisper`'s embedded PTX (FD-1); the encoders use
+    /// A Whisper project area, loaded from `ot-whisper`'s embedded PTX; the encoders use
     /// [`Self::SHARED`].
     Whisper(WhisperKernels),
 }
@@ -130,7 +129,7 @@ impl NnKernels {
         Self::F32,
     ];
 
-    /// The Whisper areas the encoders reuse (plan section 3.2): the layer norms, bias fill and
+    /// The Whisper areas the encoders reuse: the layer norms, bias fill and
     /// im2col glue, the exact GELU, the uniform-length flash attention.
     pub const SHARED: [Self; 3] = [
         Self::Whisper(WhisperKernels::Enc),

@@ -1,11 +1,11 @@
-//! Symmetric INT8 quantization per row, the rule of the W8A8 encoder (quantization plan,
+//! Symmetric INT8 quantization per row, the rule of the W8A8 encoder (
 //! the quantization design notes sections 5.2 and 5.7).
 //!
 //! One rule for both operands: the exporter applies it to each output row of a weight, the
 //! device's `wenc_q8_rows` kernel to each row of activations. With `absmax` the largest
 //! magnitude of the row, `scale = absmax / 127` and `q = clamp(rint(x · (127 / absmax)), -127,
 //! 127)`, rounding half to even, so `x ≈ q · scale`: CTranslate2's symmetric per-row `int8`
-//! rule (plan section 3). A row of zeros stores `scale = 0` and `q = 0`.
+//! rule. A row of zeros stores `scale = 0` and `q = 0`.
 //!
 //! Every step is one IEEE single-precision operation rounded to nearest (no fused multiply-add,
 //! which Rust never contracts on the host), so the same bytes come out on every machine, and

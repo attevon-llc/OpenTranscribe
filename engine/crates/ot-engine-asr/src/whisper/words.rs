@@ -1,5 +1,5 @@
 //! Word timestamps from an alignment, as faster-whisper 1.2.1 assembles them: the one
-//! word-assembly module of both Whisper runtimes (wave-2 plan section 2.4, `words.rs`).
+//! word-assembly module of both Whisper runtimes (`words.rs`).
 //!
 //! A port of the half of `WhisperModel.find_alignment` after CTranslate2's `align` (jump
 //! points, word boundaries from the token split, frames at 50 per second), `merge_punctuations`

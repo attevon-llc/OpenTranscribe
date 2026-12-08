@@ -1,6 +1,6 @@
-//! The live-open cap (L4-D1): admission, refusal reasons, the gate it drives and the batch cap
-//! it implies; and the live control loop (L4-D2) that shrinks that cap when live latency slips
-//! (wave-4 plan section 12.5). Every test is deterministic: the loop's rule is driven window by
+//! The live-open cap: admission, refusal reasons, the gate it drives and the batch cap
+//! it implies; and the live control loop that shrinks that cap when live latency slips.
+//! Every test is deterministic: the loop's rule is driven window by
 //! window, and its timer runs on tokio's paused clock.
 
 use std::sync::Arc;
@@ -198,7 +198,7 @@ proptest! {
     }
 }
 
-// ---- The live control loop (L4-D2) ----
+// ---- The live control loop ----
 
 fn signal(name: &str, budget_ms: u64) -> Signal {
     Signal {

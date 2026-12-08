@@ -6,7 +6,7 @@
 //!   of what `ValidateIndexVersion` answers) and shared when the version is equal; otherwise,
 //!   and for a scope not held, the whole scope is streamed into a new index and stored.
 //!   Two sessions of one owner starting together load once (a lock per owner).
-//! - **Events** (plan §3.6, contract in `backend/app/internal_rpc/CLAUDE.md`): `delete` removes
+//! - **Events** (contract in `backend/app/internal_rpc/CLAUDE.md`): `delete` removes
 //!   the profile from every index with no call at all; `upsert` fetches that one profile with
 //!   the token of a session using the index (`not_visible` removes it); `scope_changed`
 //!   re-validates every index. Pub/sub is at most once, so

@@ -1,7 +1,7 @@
 //! An exported model on the device: every tensor of its manifest as FP16 (an INT8 export's
 //! INT8 products as INT8 with their scales), uploaded once.
 //!
-//! The device arithmetic is FP16 storage (WN-2), so an FP32 export (the oracle mode) is rounded
+//! The device arithmetic is FP16 storage, so an FP32 export (the oracle mode) is rounded
 //! to nearest even on upload, the rounding [`crate::export`] applies to an FP16 export; the two
 //! give the same device bits (`tests/cuda_weights.rs`). Every tensor is its own allocation, so
 //! each starts on cuBLASLt's 16-byte boundary (cudakit `MATMUL_ALIGNMENT`).

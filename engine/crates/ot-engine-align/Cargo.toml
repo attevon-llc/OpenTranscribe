@@ -1,6 +1,6 @@
 [package]
 name = "ot-engine-align"
-description = "Word timing by CTC forced alignment: a wav2vec2 CTC model's emissions over small chunks of a transcript, Viterbi-aligned to its characters (lane RF-AL)."
+description = "Word timing by CTC forced alignment: a wav2vec2 CTC model's emissions over small chunks of a transcript, Viterbi-aligned to its characters."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

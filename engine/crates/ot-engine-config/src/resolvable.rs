@@ -16,7 +16,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub enum Resolvable<T> {
     /// The value is known.
     Value(T),
-    /// The value is waiting for this row (for example `S1` or `L0-G item 3a`).
+    /// The value is waiting for the row named by this label.
     Pending(String),
 }
 

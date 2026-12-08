@@ -1,4 +1,4 @@
-//! spaCy `en_core_web_sm` 3.8.0 in Rust, on the CPU (`ot-spacy`, v0.8.0 lanes RF-S1 and RF-S3).
+//! spaCy `en_core_web_sm` 3.8.0 in Rust, on the CPU (`ot-spacy`, v0.8.0).
 //!
 //! Plan: the Rust pipeline design notes §4. Owner rule 2: spaCy is kept, it runs
 //! here with **exact** parity against Python spaCy 3.8.18, and there is no Python fallback. This
@@ -7,7 +7,7 @@
 //!
 //! - [`package`]: the package directory or pinned wheel; `meta.json`, `config.cfg`
 //!   ([`config`]), the `tokenizer` file, the vocabulary tables, and every component's bytes for
-//!   its reader (`ot-spacy-nn`, lane RF-S2).
+//!   its reader (`ot-spacy-nn`).
 //! - [`strings`]: `StringStore` ids (MurmurHash64A seed 1, reserved symbol ids).
 //! - [`lexeme`] and [`attrs`]: the lexeme getters (LOWER, NORM, PREFIX, SUFFIX, SHAPE, IS_SPACE,
 //!   IS_PUNCT, IS_STOP, LIKE_NUM) and their attribute ids.
@@ -15,7 +15,7 @@
 //! - [`regex_compat`]: Python `re` patterns on `fancy-regex` with Python's semantics.
 //! - [`unicode`]: CPython's Unicode predicates and `str.lower`, from recorded tables.
 //! - [`oracle`]: the token-table format the Python oracle writes.
-//! - [`matcher`], [`attribute_ruler`] and [`morphology`]: the attribute ruler (RF-S3), with the
+//! - [`matcher`], [`attribute_ruler`] and [`morphology`]: the attribute ruler, with the
 //!   token-pattern subset it uses and spaCy's normalized morphological analyses.
 //! - [`lemmatizer`]: the English rule lemmatizer.
 //! - [`language`]: the whole pipeline, `nlp(text)` and `nlp.pipe(texts)`, with the model

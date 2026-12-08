@@ -1,5 +1,5 @@
 //! The model registry's load / evict policy on fake loaders, a fake probe and a manual clock
-//! (wave-2 plan section 5.4; policy in section 3.2).
+//! (policy in section 3.2).
 
 mod common;
 
@@ -254,7 +254,7 @@ fn load_wait_timeout_is_resource_exhausted_with_retry_hint() {
 #[test]
 fn eviction_takes_the_lowest_class_first_then_the_least_recently_used() {
     let w = World::new(&[]).unwrap();
-    // Plan section 6: a backfill model (toxicity) goes before a bulk one, an interactive one
+    // A backfill model (toxicity) goes before a bulk one, an interactive one
     // (the search embedder) last, whatever their recency.
     w.model_as("embed", Class::Interactive, Residency::Lazy, (3_000, 1));
     w.model_as("bulk-old", Class::Bulk, Residency::Lazy, (3_000, 1));

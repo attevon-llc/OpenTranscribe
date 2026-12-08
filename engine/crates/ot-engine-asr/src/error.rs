@@ -101,7 +101,7 @@ impl From<ot_engine_gpu::RegistryError> for AsrError {
     }
 }
 
-/// A broken word rule (Wave 2 plan section 4.3; [MP §3.7]: every engine has word timestamps).
+/// A broken word rule (every engine has word timestamps).
 /// Indexes are positions in the segment list and in the segment's words.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum WordError {

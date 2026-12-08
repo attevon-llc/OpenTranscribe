@@ -1,4 +1,4 @@
-//! Pre-renders (plan section 6, `pre_render`): the whole rendition is written from segment 0,
+//! Pre-renders (`pre_render`): the whole rendition is written from segment 0,
 //! unthrottled, driven by the caller's polling, and not ended by idleness.
 
 #![expect(

@@ -1,5 +1,5 @@
 //! `Text.DetectPii` on the Presidio port: `ot_pii::Pipeline` (`en_core_web_sm` on `ot-spacy`
-//! and the analyzer of RF-P1/RF-P2), as v0.7.0's `pii_presidio.detect_pii` calls Presidio.
+//! and the analyzer of `ot-pii`), as v0.7.0's `pii_presidio.detect_pii` calls Presidio.
 //!
 //! - **Chunking.** Each text is cut by [`ot_pii::chunks`] (2,000 code points, each piece with its
 //!   base offset), `AnalyzerEngine.analyze(chunk, language="en")` runs per piece and the rows
@@ -14,7 +14,7 @@
 //!   must never read as clean.
 //! - **GLiNER.** With `use_ner`, the request's span model is wrapped as an `ot_pii::SpanModel`
 //!   and registered as `GLiNERRecognizer` (v0.7.0's `use_gliner=True` settings). The span model
-//!   is RF-E4's ([`crate::gliner::GlinerModel`]); any [`SpanNer`] plugs in.
+//!   is [`crate::gliner::GlinerModel`]; any [`SpanNer`] plugs in.
 //! - **English.** The app analyses every text as English (`language="en"`); so does this.
 
 use std::sync::Arc;

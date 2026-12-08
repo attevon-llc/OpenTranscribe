@@ -1,6 +1,6 @@
 //! `ot-engine models convert`: the files a set makes at provisioning from the ones it pulled.
 //!
-//! FD-4: download what upstream publishes, and convert locally only where the runtime cannot read
+//! Policy: download what upstream publishes, and convert locally only where the runtime cannot read
 //! it. GLiNER-PII is published as a PyTorch pickle (`pytorch_model.bin`) and the native runtime
 //! reads safetensors, so its manifest entry lists `[[sets.gliner-pii.converted]]`. For each such
 //! file:

@@ -204,7 +204,7 @@ mod tests {
             .and_then(|v| v.to_str().ok())
     }
 
-    /// Wave 8: an embedder that cannot get device memory for its load is a retryable 503 with
+    /// An embedder that cannot get device memory for its load is a retryable 503 with
     /// `Retry-After` (the model is not available yet), not a 429 "queue full", which tells the
     /// client it sent too much.
     #[test]

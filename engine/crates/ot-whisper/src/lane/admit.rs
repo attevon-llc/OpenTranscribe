@@ -1,11 +1,11 @@
 //! What a window needs to start in a group: its validated plan, encoded as the group's `ctl`
 //! record, and the rules every group of a lane shares.
 //!
-//! WN-3: everything that differs between windows sits in device memory (`ctl`, `flags`, the
+//! Everything that differs between windows sits in device memory (`ctl`, `flags`, the
 //! prompt), never in launch arguments. The suppress lists, the special tokens, the n-gram rule
 //! and the arithmetic are the same for every group of a lane ([`LaneRules`]): windows that
 //! differ there never share a lane, as items with different compatibility keys never share a
-//! batch in the engine's batcher (wave-2 plan, L2-C `BatcherCore<T, K>`).
+//! batch in the engine's batcher (the engine's `BatcherCore<T, K>`).
 
 use super::LaneError;
 use super::state::{LaneShape, ctl};
@@ -18,13 +18,13 @@ use crate::vocab::SpecialTokens;
 /// A window to decode in a lane.
 #[derive(Debug, Clone)]
 pub struct LaneWindow<T> {
-    /// What the window is decoded from: host features, or PCM already on the device (D16).
+    /// What the window is decoded from: host features, or PCM already on the device.
     pub input: WindowSource,
     /// Prompt token ids, from `<|startofprev|>` or `<|startoftranscript|>` to the last task token.
     pub prompt: Vec<u32>,
     /// The search.
     pub search: WindowSearch,
-    /// Word-timing alignment of the best hypothesis, when wanted (plan section 5.9).
+    /// Word-timing alignment of the best hypothesis, when wanted.
     pub align: Option<AlignRequest>,
     /// Capture the alignment heads' cross-attention at every position the row feeds while it
     /// decodes, and return it with the result ([`crate::align::HeadAttention`]). Only a greedy

@@ -1,4 +1,4 @@
-//! The device copy of a voiceprint index (prior-art plan §2.6, G-1): the seam the GPU matrix
+//! The device copy of a voiceprint index: the seam the GPU matrix
 //! plugs into, and what decides when an index uses it.
 //!
 //! The host index stays the reference. A device copy is a **candidate generator**: it returns

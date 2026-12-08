@@ -1,10 +1,10 @@
-//! Kernel parity on the GPU (the E-1 leg, full-pipeline plan section 11.2): every case of
+//! Kernel parity on the GPU (the E-1 leg): every case of
 //! `ot_nn::kernels::leg` inside its tolerance.
 //!
 //! Runs only with `OT_NN_REQUIRE_GPU=1`, and then fails rather than skips without a GPU. It
 //! refuses to run unless `CUDA_VISIBLE_DEVICES` is set and does not name GPU 0; ordinal 0 of the
 //! visible set is used. Needs the nn kernels built (`scripts/kernel-builder.sh build --project
-//! nn`). On this host's RTX 3080 Ti (plan section 1, rule 4):
+//! nn`). On this host's RTX 3080 Ti (rule 4):
 //!
 //!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_NN_REQUIRE_GPU=1 \
 //!     cargo test -p ot-nn --features kernels --test kernels_gpu -- --nocapture

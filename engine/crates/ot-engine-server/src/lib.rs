@@ -1,5 +1,5 @@
 //! The engine server: tonic services, axum routes, the internal secret, health, drain, and the
-//! wiring of the core to the contract (wave-1 plan §5.3). The `ot-engine` binary is a thin CLI
+//! wiring of the core to the contract. The `ot-engine` binary is a thin CLI
 //! over this library, so the in-process gRPC tests drive exactly what ships.
 
 #![forbid(unsafe_code)]

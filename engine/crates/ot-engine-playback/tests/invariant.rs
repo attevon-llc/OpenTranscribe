@@ -1,6 +1,6 @@
-//! The seek invariant of plan section 3.4, against the pinned ffmpeg (plan section 9, "engine
+//! The seek invariant, against the pinned ffmpeg ("engine
 //! invariant"): a job restarted at segment `n` with input `-ss n·seg` and `-output_ts_offset n·seg`
-//! must produce segments that splice onto a run from 0. (The plan's flags alone failed this test:
+//! must produce segments that splice onto a run from 0. (The obvious flags alone failed this test:
 //! the restarted run's `tfdt` started at 0 again; `Recipe::playback` says what fixed it.)
 //!
 //! For an H.264 MP4, an MPEG-4 Part 2 AVI and an audio-only file, a run from 0 and a run from

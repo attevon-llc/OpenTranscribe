@@ -1,4 +1,4 @@
-//! Product plans with persisted algorithms, one per full product spec (WN-9; [`crate::tune`]).
+//! Product plans with persisted algorithms, one per full product spec ([`crate::tune`]).
 //!
 //! Each row count of a product is planned on its own, so two row counts of one product can run
 //! different algorithms and differ in their last bits. A model whose result must not depend on

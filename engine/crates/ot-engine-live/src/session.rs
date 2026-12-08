@@ -1,4 +1,4 @@
-//! One live session: `AwaitStart → Running → Stopping → Ended` (§3.1, §3.4).
+//! One live session: `AwaitStart → Running → Stopping → Ended`.
 //!
 //! The session task reads the socket and never waits for the GPU: an audio frame is written to
 //! the ring and the archive, and the parts are told new audio is there (they work on their own

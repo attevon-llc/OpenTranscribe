@@ -1,4 +1,4 @@
-//! The GPU leg of the native encoders (plan section 5.3): a model set through the whole `Text`
+//! The GPU leg of the native encoders: a model set through the whole `Text`
 //! service on the card, the replies written as JSON for the parity harness.
 //!
 //! ```text

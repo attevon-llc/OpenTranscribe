@@ -2,7 +2,7 @@
 //! residual block), the tagger logits, the parser's token vectors, and the parser and NER score
 //! vectors at every oracle step (the state is advanced with the oracle's own moves, so a wrong
 //! decision cannot cascade into the comparison). Bar: rel-L2 at most 1e-6 per document and
-//! layer (plan section 4.3); the run also prints the share of bit-identical values.
+//! layer; the run also prints the share of bit-identical values.
 
 use std::collections::BTreeMap;
 

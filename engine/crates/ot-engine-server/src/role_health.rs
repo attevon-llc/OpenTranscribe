@@ -292,7 +292,7 @@ mod tests {
         set
     }
 
-    /// Wave 8: the embedder could not load for hours while `/readyz` said plain "ready". Its
+    /// The embedder could not load for hours while `/readyz` said plain "ready". Its
     /// role now reads degraded (retryable), the unprovisioned toxicity role unavailable (not
     /// retryable), and the embedder's role is ready again once a load succeeds.
     #[test]

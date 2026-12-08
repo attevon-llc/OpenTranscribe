@@ -1,4 +1,4 @@
-//! The Parakeet backend on a fake scriptrs scheduler (Wave 2 plan section 10.4): the registry
+//! The Parakeet backend on a fake scriptrs scheduler: the registry
 //! loads one model for every job, the rotation interleaves jobs by slice, the in-flight bounds
 //! hold, calibration is applied once and the results pass the word rules.
 

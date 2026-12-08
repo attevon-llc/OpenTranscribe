@@ -1,4 +1,4 @@
-//! Export round trip and the loader's refusals (plan section 11.3): a weights file whose tensor
+//! Export round trip and the loader's refusals: a weights file whose tensor
 //! shape or hash differs from the manifest is refused, and so are snapshots the runtime cannot
 //! run (pickle-only weights, a non-GELU activation) and batches that do not fit the model.
 

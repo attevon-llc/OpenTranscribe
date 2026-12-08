@@ -845,7 +845,7 @@ class AdminService:
 
 class TextServiceStub:
     """---------------------------------------------------------------------------------------------
-    Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
+    Text
     ---------------------------------------------------------------------------------------------
 
     Text models: classification, reranking, embeddings, span NER, PII and sentence splitting.
@@ -919,7 +919,7 @@ class TextServiceStub:
 
 class TextServiceServicer:
     """---------------------------------------------------------------------------------------------
-    Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
+    Text
     ---------------------------------------------------------------------------------------------
 
     Text models: classification, reranking, embeddings, span NER, PII and sentence splitting.
@@ -1060,7 +1060,7 @@ def add_TextServiceServicer_to_server(servicer, server):
  # This class is part of an EXPERIMENTAL API.
 class TextService:
     """---------------------------------------------------------------------------------------------
-    Text (v0.8.0 full Rust pipeline plan sections 3.3 and 3.4)
+    Text
     ---------------------------------------------------------------------------------------------
 
     Text models: classification, reranking, embeddings, span NER, PII and sentence splitting.

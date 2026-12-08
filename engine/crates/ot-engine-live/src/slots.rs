@@ -1,4 +1,4 @@
-//! Sequence slots: the one place live slots are counted (Wave 4 plan §4.3).
+//! Sequence slots: the one place live slots are counted.
 //!
 //! Modelled on Triton's sequence batcher with the Direct strategy: each sequence (a live
 //! session, its correlation id the session uuid) owns one slot for its whole life, reserved at
@@ -9,7 +9,7 @@
 //!
 //! Capacity is per engine kind (from `[live]` in the engine TOML). The table feeds
 //! `CapacityReply.live_slots_free` and the `ot_engine_live_slots` gauge, and it publishes how many
-//! slots are in use so the batch side can cap its launches while live is open (L4-D).
+//! slots are in use so the batch side can cap its launches while live is open.
 //!
 //! Docs: <https://github.com/triton-inference-server/server/blob/main/docs/user_guide/implicit_state_management.md#scheduling-strategies>
 

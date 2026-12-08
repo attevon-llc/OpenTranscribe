@@ -6,7 +6,7 @@
 //! `[outputs, inputs]`, as PyTorch's `nn.Linear` stores them and as cuBLASLt's
 //! `Matmul::linear` reads its `b` operand (cudakit guide section 5).
 //!
-//! Two layout changes against the checkpoint (plan section 5.6):
+//! Two layout changes against the checkpoint:
 //!
 //! - **Fused projections.** Self-attention's Q, K and V are one `[3d, d]` matrix with a `[3d]`
 //!   bias whose K third is zero (Whisper's `k_proj` has no bias), so one GEMM produces all three;
@@ -161,7 +161,7 @@ pub fn tensor_shapes(dims: &Dims) -> Vec<(String, Vec<usize>)> {
 }
 
 /// The weights an INT8 export stores as INT8: every encoder layer's fused QKV, output
-/// projection, fc1 and fc2 (quantization plan section 5.2). The convolutions, the decoder and
+/// projection, fc1 and fc2. The convolutions, the decoder and
 /// the cross K/V projection stay FP16.
 #[must_use]
 pub fn int8_products(dims: &Dims) -> Vec<String> {

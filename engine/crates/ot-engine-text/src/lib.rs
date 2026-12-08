@@ -2,7 +2,7 @@
 //!
 //! Text classification, reranking, embeddings, span NER, PII detection and sentence splitting
 //! behind one contract. The model backends sit behind the traits of [`backend`] (the device
-//! encoders of `ot-encoder`, the CPU spaCy and Presidio ports, wired by RF-T2); this crate owns
+//! encoders of `ot-encoder`, the CPU spaCy and Presidio ports); this crate owns
 //! what every backend shares:
 //!
 //! - [`limits`]: at most 64 texts of at most 2,000 code points per call (`Sentences`: 1,000,000);
@@ -17,7 +17,7 @@
 //! - [`gliner`]: GLiNER-PII's `predict_entities` on `ot-encoder`'s span model, a
 //!   [`backend::SpanNer`] (and through [`native::pii`] Presidio's GLiNER model).
 //!
-//! - [`native`]: the real backends (RF-T2): the encoders through the model registry and the
+//! - [`native`]: the real backends: the encoders through the model registry and the
 //!   VRAM governor, spaCy, the Presidio port, Punkt.
 //!
 //! Fake backends for tests are in `fake` (feature `test-fakes`).

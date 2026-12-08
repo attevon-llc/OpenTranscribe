@@ -1,7 +1,7 @@
-//! Real-card checks, pending the wave sweep: ignored in every lane and in CI.
+//! Real-card checks, ignored by default and in CI.
 //!
-//! The sweep runs them with `--include-ignored` and sets `OT_ENGINE_TEST_GPU_ORDINAL` (the CUDA
-//! ordinal in the test process), optionally `OT_ENGINE_TEST_GPU_HOST_INDEX` (the nvidia-smi
+//! A GPU test run runs them with `--include-ignored` and sets `OT_ENGINE_TEST_GPU_ORDINAL` (the
+//! CUDA ordinal in the test process), optionally `OT_ENGINE_TEST_GPU_HOST_INDEX` (the nvidia-smi
 //! index the card must be), and on the host `CUDA_DEVICE_ORDER=PCI_BUS_ID` beside any
 //! `CUDA_VISIBLE_DEVICES`: CUDA's default order is `FASTEST_FIRST`, not nvidia-smi's.
 //!
@@ -21,7 +21,7 @@ use ot_engine_gpu::{
     PinnedPool, Residency, SelectedDevice, TransferSink, Upload, VramBudget,
 };
 
-const PENDING: &str = "pending wave: needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)";
+const PENDING: &str = "needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)";
 
 fn env_u32(name: &str) -> Result<Option<u32>, String> {
     std::env::var(name)
@@ -50,7 +50,7 @@ fn select(ordinal: u32) -> Result<SelectedDevice, String> {
 /// Run it with `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1` (accepted, the 3080 Ti)
 /// and with the order unset (refused on this host: CUDA's ordinal 0 is the A6000 at 84:00).
 #[test]
-#[ignore = "pending wave: needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)"]
+#[ignore = "needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)"]
 fn selection_proves_the_card_by_identity() {
     let ordinal = env_u32("OT_ENGINE_TEST_GPU_ORDINAL")
         .and_then(|o| o.ok_or_else(|| PENDING.to_owned()))
@@ -78,7 +78,7 @@ impl GpuMetricsSink for Count {
 }
 
 #[tokio::test]
-#[ignore = "pending wave: needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)"]
+#[ignore = "needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)"]
 async fn pinned_round_trip_on_the_card() {
     let dev = Arc::new(open().expect(PENDING));
     let up = PinnedPool::<_, Upload>::new(Arc::clone(&dev), 1 << 20, 2).unwrap();
@@ -105,7 +105,7 @@ async fn pinned_round_trip_on_the_card() {
 }
 
 #[test]
-#[ignore = "pending wave: needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)"]
+#[ignore = "needs a real GPU (OT_ENGINE_TEST_GPU_ORDINAL)"]
 fn identity_ledger_and_sampler_on_the_card() {
     let dev = Arc::new(open().expect(PENDING));
     let uuid = dev.uuid().unwrap();

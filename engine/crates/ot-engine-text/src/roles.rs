@@ -1,6 +1,6 @@
 //! Roles: which `Text` capabilities one engine process serves.
 //!
-//! The owner's deployment rule (full-pipeline plan section 10.1): every capability runs both
+//! The owner's deployment rule: every capability runs both
 //! **all in one** engine process on a single GPU and **as a separately scaled role** in the
 //! cloud, from the same binary. A role is one capability, named by its contract feature
 //! (`text.embed`, ...). `text.roles = ["all"]` serves every capability the build has a backend

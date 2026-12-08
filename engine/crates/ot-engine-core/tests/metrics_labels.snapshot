@@ -1,4 +1,4 @@
-# Metric names and label keys of ot-engine (wave-1 plan section 2.5). Checked by
+# Metric names and label keys of ot-engine. Checked by
 # tests/metrics_labels.rs; a change here is a reviewed change to the metrics contract.
 ot_engine_admission_rejections_total reason
 ot_engine_config_info profile,config_sha256,engine_version

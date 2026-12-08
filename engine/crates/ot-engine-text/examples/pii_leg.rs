@@ -1,4 +1,4 @@
-//! The CPU leg of `Text.DetectPii` and `Text.Ner` (plan section 5.3): spaCy and the Presidio
+//! The CPU leg of `Text.DetectPii` and `Text.Ner`: spaCy and the Presidio
 //! port through the whole `Text` service, the replies written in the Presidio oracle's layout.
 //!
 //! ```text

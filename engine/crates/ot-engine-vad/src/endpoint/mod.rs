@@ -1,5 +1,5 @@
 //! Shared endpointing for live sessions: where speech starts and ends, and when an utterance is
-//! over (v0.8.0 live prior-art plan, section 2.2, lane L4-V).
+//! over.
 //!
 //! Two references, each ported faithfully and proven against its own output
 //! (`scripts/live_goldens/`, pins in `refs.toml`):

@@ -197,7 +197,7 @@ fn layer_row(
         Scale::Plain,
         tolerances,
     )?;
-    // RF-K2's open item: the same layer recorded as one CUDA graph (the projection, the
+    // Still open: the same layer recorded as one CUDA graph (the projection, the
     // side-stream fork and join, both cooperative recurrences) and replayed into a cleared
     // output must give the eager bits.
     stream.memset_zeros(&mut out)?;

@@ -190,7 +190,7 @@ fn tok_e21_windows_match_python_spacy() -> TestResult {
     Ok(())
 }
 
-/// Leg S-1 (plan §5.3): every column of the Earnings-21 and baseline-3 oracle dumps, read
+/// Leg S-1: every column of the Earnings-21 and baseline-3 oracle dumps, read
 /// from outside git and checked against `tests/fixtures/s1_oracle.sha256` first.
 #[test]
 #[ignore = "opt-in: oracle dumps outside git (OT_SPACY_PARITY_DIR, default .claude/work/model-parity/spacy)"]

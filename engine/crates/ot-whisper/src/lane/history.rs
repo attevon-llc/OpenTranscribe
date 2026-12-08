@@ -1,4 +1,4 @@
-//! Token walks through the history table (WN-6; see [`super::state`]).
+//! Token walks through the history table (see [`super::state`]).
 
 use std::ops::Range;
 

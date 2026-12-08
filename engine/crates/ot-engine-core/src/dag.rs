@@ -1,6 +1,6 @@
 //! The pipelined stage DAG: stage workers joined by bounded edges.
 //!
-//! Wave-1 plan §5.4 and [MP §3.11.3] (Triton's "Limit Memory Growth in Ensemble Models"): each
+//! As in Triton's "Limit Memory Growth in Ensemble Models": each
 //! edge is a bounded `tokio::sync::mpsc` channel. A worker takes an envelope, checks the job's
 //! cancellation token, runs its stage and `send().await`s the output, so **a full edge blocks
 //! the worker**, which stops taking input, back to the pipeline head and from there to the

@@ -1,4 +1,4 @@
-//! `ot-engine models` and a set with a licence to accept (plan D15): nothing past the licence file
+//! `ot-engine models` and a set with a licence to accept: nothing past the licence file
 //! is downloaded, verified or served until the acceptance is on record, and only the exact
 //! `--accept-licence` token counts. No GPU, no stack, a local server instead of the Hub.
 

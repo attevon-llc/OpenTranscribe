@@ -1,4 +1,4 @@
-//! The playback cache (plan section 4): `<root>/<file>/source` and
+//! The playback cache: `<root>/<file>/source` and
 //! `<root>/<file>/<rkey>/{init.mp4,seg-<n>.m4s}`.
 //!
 //! It is wiped when it opens (a restart keeps no bytes of a file deleted meanwhile), capped in

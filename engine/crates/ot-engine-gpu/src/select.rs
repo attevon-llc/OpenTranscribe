@@ -1,6 +1,6 @@
 //! Which card the engine uses: the configured ordinal, proven by identity.
 //!
-//! The engine runs one process per card [MP §3.3]. Selection has two steps. From config and
+//! The engine runs one process per card. Selection has two steps. From config and
 //! the environment alone it refuses what is refused outright (a visibility list that names the
 //! forbidden card, `none`) and works out which card the deployment expects. Then it reads the
 //! ordinal's PCI address and UUID from the CUDA driver, without creating a context, looks the

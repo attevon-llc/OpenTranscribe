@@ -1,4 +1,4 @@
-//! Committed words are append-only (plan section 8.4): whatever the decoder says next, a word
+//! Committed words are append-only: whatever the decoder says next, a word
 //! once committed never changes, and a word is committed only when two consecutive hypotheses
 //! agree on it.
 

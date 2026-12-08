@@ -1,7 +1,7 @@
 //! [`DeviceAligner`]: the alignment replay's buffers on the device and its post-processing
-//! (WN plan sections 2.4 rows 24-25, 5.0 and 5.9).
+//! (5.0 and 5.9).
 //!
-//! The capture buffers of plan section 5.0 live here, outside [`super::state::LaneBuffers`]:
+//! The capture buffers live here, outside [`super::state::LaneBuffers`]:
 //! `align` `[A][T][capture heads][pitch]` FP16, written by `wdec_cross_pv` for rows flagged
 //! `CAPTURE`, and `tprob` `[R][T]` FP32, written by `wsearch_token_prob` for rows flagged
 //! `FORCED`; `aslot` maps each decoder `(layer, head)` to its capture head. When a replay row is

@@ -16,7 +16,7 @@ use crate::protocol::{BusyReason, LiveEngineKind};
 use crate::revoke::Revocations;
 use crate::slots::SlotTable;
 
-/// Session limits and timers. The defaults are the protocol's (§3.4); tests shorten them.
+/// Session limits and timers. The defaults are the protocol's; tests shorten them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveSettings {
     /// This engine's routable name; a token's `eng` must equal it.
@@ -40,7 +40,7 @@ pub struct LiveSettings {
     pub close_grace: Duration,
     /// How often the session checks its timers.
     pub check_every: Duration,
-    /// How often finished segments are sent to the API as a `Checkpoint` (30 s, plan §13.3).
+    /// How often finished segments are sent to the API as a `Checkpoint` (30 s).
     pub checkpoint_every: Duration,
 }
 

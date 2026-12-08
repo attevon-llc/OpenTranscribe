@@ -5,7 +5,7 @@
 //! value `Token.get_struct_attr` gives (`spacy/tokens/token.pxd:36-60`): a string id for the
 //! string attributes, 0 or 1 for the flags.
 
-/// A token attribute the tokenizer stage produces (plan §4.2 item 3).
+/// A token attribute the tokenizer stage produces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Attr {
     /// `IS_PUNCT`: every character is in a Unicode punctuation category.

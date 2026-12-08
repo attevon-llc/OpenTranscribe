@@ -1,5 +1,5 @@
 //! Making room for a load whose adapter leases more than its weights: the shared encoder arena
-//! the text models open on a card's first load (wave-8 failure: the search embedder answered
+//! the text models open on a card's first load (a past failure: the search embedder answered
 //! "out of device memory while loading" for hours while an idle Whisper held the budget).
 
 // Shared with tests/registry.rs, which uses the rest of it.
@@ -25,7 +25,7 @@ struct ArenaLoader {
     arena: Arc<Mutex<Option<Lease>>>,
     log: Arc<Mutex<Vec<String>>>,
     /// Whether it says what its load leases ([`ModelLoader::load_bytes`]) and leases the arena
-    /// as the fixed lease it is; the adapters before the wave-8 fix did neither.
+    /// as the fixed lease it is; the adapters before the fix did neither.
     declares: bool,
 }
 

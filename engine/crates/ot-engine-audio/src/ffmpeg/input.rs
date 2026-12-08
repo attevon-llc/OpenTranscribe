@@ -4,7 +4,7 @@
 //! MP4 with `moov` first) streams through stdin, so decoding starts with the first bytes. An
 //! ISO-BMFF file (MP4/MOV/M4A) whose `moov` box comes after its `mdat` cannot be demuxed from a
 //! pipe, so it is copied to a size-capped file under the input spool directory and the child reads
-//! that file (plan §3.11.2, design (b)). The decision walks the top-level box headers with ranged
+//! that file (design (b)). The decision walks the top-level box headers with ranged
 //! reads: a few small reads, never the media.
 
 use std::path::Path;

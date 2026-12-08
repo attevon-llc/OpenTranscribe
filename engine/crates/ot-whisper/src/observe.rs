@@ -1,9 +1,9 @@
 //! What a Whisper model reports while it runs: every copy it issues, by direction and kind
-//! (WN plan section 5.10; the budgets of [MP §3.11.1]), and every execution of its lane.
+//! (the transfer budgets), and every execution of its lane.
 //!
-//! This crate depends on no engine crate (WN-10), so it reports through [`ModelObserver`]; the
+//! This crate depends on no engine crate, so it reports through [`ModelObserver`]; the
 //! engine binds it per model to `ot-engine-core`'s metrics, the same families every model of the
-//! engine reports to (Triton's per-model statistics; the master plan's metrics table):
+//! engine reports to (Triton's per-model statistics; the engine's metrics table):
 //!
 //! | Report | Metric |
 //! |---|---|
@@ -28,7 +28,7 @@ pub enum Direction {
 pub enum TransferKind {
     /// Audio samples.
     Pcm,
-    /// Log-mel features. Zero on the device-input path (D16).
+    /// Log-mel features. Zero on the device-input path.
     Features,
     /// Prompts, token rows and the lane state a check reads.
     Tokens,

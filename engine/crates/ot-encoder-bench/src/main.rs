@@ -1,8 +1,8 @@
-//! `ot-encoder-bench`: the measurement binary of `ot-encoder` (plan section 3.3).
+//! `ot-encoder-bench`: the measurement binary of `ot-encoder`.
 //!
-//! The coordinator runs it in the E- and P-legs (plan section 5.3). RF-E1 adds `export` and
-//! `reference` (CPU only); RF-E2 adds `stages` and `run` on the device path (`--backend cuda`
-//! needs the `kernels` feature and a GPU other than GPU 0; the host emulation needs neither).
+//! Subcommands: `export` and `reference` (CPU only), and `stages` and `run` on the device path
+//! (`--backend cuda` needs the `kernels` feature and a GPU other than GPU 0; the host emulation
+//! needs neither).
 
 #![forbid(unsafe_code)]
 

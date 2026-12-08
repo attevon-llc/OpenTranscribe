@@ -1,4 +1,4 @@
-//! Parakeet tokens to words and segments (Wave 2 plan section 10.3, `words.rs`).
+//! Parakeet tokens to words and segments (`words.rs`).
 //!
 //! scriptrs reports SentencePiece tokens on an 80 ms grid. The word rule is `dialogrs` 0.1.1's
 //! `words.rs` (Apache-2.0, <https://github.com/avencera/dialogrs>; see `NOTICE`): a token whose

@@ -4,7 +4,7 @@
 //! issued inside a third-party crate, with [`HostMemory::Upstream`] and the size the crate is
 //! known to upload). It feeds `ot_engine_h2d_bytes_total{kind}`,
 //! `ot_engine_d2h_bytes_total{kind}`, `ot_engine_pcie_copies_total{direction,stage,memory}`
-//! and, when a job is given, that job's `stage_timings.transfer` ([MP §3.11.1], §21 V7).
+//! and, when a job is given, that job's `stage_timings.transfer` (§21 V7).
 
 use std::sync::Arc;
 
@@ -117,7 +117,7 @@ impl TransferMeter {
     /// Records one host-to-device copy of `bytes`.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the signature wave-1 plan §5.4 fixes for every transfer site"
+        reason = "the one signature every transfer site shares"
     )]
     pub fn h2d(
         &self,
@@ -140,7 +140,7 @@ impl TransferMeter {
     /// Records one device-to-host copy of `bytes`.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the signature wave-1 plan §5.4 fixes for every transfer site"
+        reason = "the one signature every transfer site shares"
     )]
     pub fn d2h(
         &self,

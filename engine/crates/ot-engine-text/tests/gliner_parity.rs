@@ -7,12 +7,12 @@
 //! - `gliner_calls_and_the_analyzer_match_python_on_the_gpu` (GPU 1): every recorded
 //!   `predict_entities` call of PII-300, PII-ADV, Nemotron-PII and baseline-3 (both transcript
 //!   sources) through [`GlinerModel`] on [`CudaSpan`], and every chunk through `Text.DetectPii`'s
-//!   backend (`PresidioPii`: `ot-spacy`, the recognizers, and GLiNER through RF-T2's `SpanNer`
+//!   backend (`PresidioPii`: `ot-spacy`, the recognizers, and GLiNER through the `SpanNer`
 //!   adapter) on the same model. Spans, labels and offsets must be identical; a span may differ
 //!   only where the oracle's score is within `SCORE_ABS` of the threshold (or where it wins or
 //!   loses an overlap against such a span), and two rows may trade places only where Presidio's
 //!   score sort puts them and their Python scores are within `2 · SCORE_ABS`; every score within
-//!   `SCORE_ABS` (plan section 3.1 row 11).
+//!   `SCORE_ABS`.
 //!
 //! `OT_GLINER_DUMP_DIR=<dir>` writes every call's spans with their score bits to
 //! `<dir>/<set>.tsv`, so a change on the device side can be compared bit for bit.

@@ -1,5 +1,5 @@
 //! Time for the registry and the batchers, behind a trait so their policy is tested on a manual
-//! clock (wave-2 plan section 5.4) instead of with sleeps.
+//! clock instead of with sleeps.
 
 use std::fmt;
 use std::time::Instant;

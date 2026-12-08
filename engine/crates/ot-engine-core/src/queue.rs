@@ -1,7 +1,7 @@
 //! `ClassQueue<T>`: the one bounded queue with the engine's ordering.
 //!
-//! Used by the job queue and by every model batcher (L1-E now; L2-C and L4-B later), so the
-//! ordering rule exists once. Pop order [MP §3.5], wave-1 plan §5.4:
+//! Used by the job queue and by every model batcher, so the
+//! ordering rule exists once. Pop order:
 //!
 //! 1. `Live` first, always (a live tick never waits behind batch work).
 //! 2. **Backfill minimum share**: when backfill has work and its share of the audio-seconds
@@ -25,7 +25,7 @@ use tokio::time::Instant;
 
 use crate::class::{AudioSeconds, Class, FairnessKey};
 
-/// Pops remembered for the backfill share (wave-1 plan §5.4: N = 200).
+/// Pops remembered for the backfill share (N = 200).
 pub const DEFAULT_SHARE_WINDOW: usize = 200;
 
 /// Sizing and policy of one queue.

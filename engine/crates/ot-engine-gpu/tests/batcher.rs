@@ -1,5 +1,5 @@
-//! The per-model dynamic batcher on a manual clock (wave-2 plan section 5.4). Ordering itself
-//! is L1-C's `ClassQueue` and is tested there; here one test checks that the batcher delegates.
+//! The per-model dynamic batcher on a manual clock. Ordering itself
+//! is the `ClassQueue`'s job and is tested there; here one test checks that the batcher delegates.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};

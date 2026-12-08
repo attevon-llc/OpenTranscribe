@@ -1,4 +1,4 @@
-//! The profile tuner (`ot-engine-bench tune`, plan section 3.11.4 and the wave 5 plan section 5).
+//! The profile tuner (`ot-engine-bench tune`).
 //!
 //! It searches the engine's batching knobs for the highest aggregate batch throughput that keeps
 //! every live p95, the VRAM headroom and the no-OOM rule, and writes a proposed profile with a

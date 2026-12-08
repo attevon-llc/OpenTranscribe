@@ -1,7 +1,7 @@
 //! The batch-class cap of one model: the largest batch its batcher may form.
 //!
 //! Three things lower it, and all three share one [`ClassCap`] per model through the governor:
-//! a refused workspace lease (the batcher, wave-2 plan section 3.2 rule 2), an OOM inside a unit
+//! a refused workspace lease (the batcher), an OOM inside a unit
 //! (the registry, rule 5) and an external allocator's overrun (the governor, section 5.3). It
 //! only goes down during a process's life: a class that did not fit once is not retried on a
 //! guess. Triton has no equivalent (its `max_batch_size` is static); halving is the smallest

@@ -1,7 +1,6 @@
-//! Online diarization of live sessions (L4-C; Wave 4 plan section 9, prior-art plan section
-//! 2.5): diart's method (`ot-diart`) on speakrs' segmentation and embedding models, so live
-//! speakers get generic numbers within about a second and their running centroids feed the
-//! voiceprint matcher.
+//! Online diarization of live sessions: diart's method (`ot-diart`) on speakrs' segmentation and
+//! embedding models, so live speakers get generic numbers within about a second and their running
+//! centroids feed the voiceprint matcher.
 //!
 //! | Module | Concern |
 //! |---|---|

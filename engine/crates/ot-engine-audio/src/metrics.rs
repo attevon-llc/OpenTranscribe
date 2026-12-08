@@ -1,6 +1,6 @@
 //! What the decode path reports, as a trait the engine core's registry implements.
 //!
-//! Metric names and label sets are fixed in the Wave 1 plan section 2.5; the label values are
+//! Metric names and label sets are fixed; the label values are
 //! the enums here, never free strings.
 
 use std::time::Duration;

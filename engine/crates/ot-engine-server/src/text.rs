@@ -1,7 +1,7 @@
 //! The `Text` service in the engine server: the served roles, the gRPC service and the
 //! OpenAI-compatible embeddings route, over [`ot_engine_text::TextService`].
 //!
-//! Both deployment shapes come from `text.roles` (full-pipeline plan section 10.1): `["all"]`
+//! Both deployment shapes come from `text.roles`: `["all"]`
 //! serves every capability this build has a backend for in this one process; a list of role
 //! names serves only those, so the same binary runs as an embedder (or reranker, or PII)
 //! service scaled on its own. The served roles are the advertised `text.*` features, so a
@@ -118,7 +118,7 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
     install(ctx, components, backends)
 }
 
-/// The class a role's model serves, which orders its eviction (full-pipeline plan section 6):
+/// The class a role's model serves, which orders its eviction:
 /// toxicity scans and GLiNER (post-transcript PII redaction) are backfill and go first; the
 /// reranker and the search embedder serve a person waiting and go last.
 const fn eviction_class(role: Role) -> Class {

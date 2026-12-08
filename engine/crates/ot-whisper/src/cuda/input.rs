@@ -1,4 +1,4 @@
-//! The device front end of the CUDA lane (D16, WN plan section 5.10): windows of device PCM to
+//! The device front end of the CUDA lane: windows of device PCM to
 //! the encoder's FP16 input, with nothing crossing PCIe but the window list and page table.
 //!
 //! Per batch: the stream waits on each source's upload event (`cuStreamWaitEvent`, never a host

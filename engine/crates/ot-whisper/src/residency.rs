@@ -1,10 +1,10 @@
 //! Whisper on a shared card: one VRAM accounting, leases before allocations, and a load that
-//! leaves nothing behind when it fails (WN plan section 5.10; [MP §3.3, §3.4]).
+//! leaves nothing behind when it fails.
 //!
 //! Every model in the engine (Whisper, diarization, the encoders, spaCy, the reranker) is loaded
 //! once per card and leases what it allocates from the engine's one governor
 //! (`ot-engine-gpu`'s `EvictingGovernor`), which the model registry evicts against. This crate
-//! depends on no engine crate (WN-10), so it asks for memory through [`Leases`]; the engine
+//! depends on no engine crate, so it asks for memory through [`Leases`]; the engine
 //! implements it over `Governor::lease_workspace` for the model's id.
 //!
 //! - **Weights** are leased by the registry before [`weights_bytes`] are uploaded.
@@ -229,8 +229,7 @@ pub fn mel_bytes(n_mels: usize, mel_batch: usize) -> u64 {
 /// Device bytes a served model keeps while it is resident: its weights, the decode lane (with
 /// the device front end when `device_input`), the detection lane (host input) and a device
 /// log-mel batch of `mel_batch` windows. The registry leases this much before the model loads,
-/// so eviction makes room for all of it, not only the weights (plan
-/// `v080_whisper_loader_and_batch_invariance` section 6.4).
+/// so eviction makes room for all of it, not only the weights.
 ///
 /// # Errors
 ///
@@ -247,7 +246,7 @@ pub fn resident_bytes(
         + mel_bytes(dims.num_mel_bins, mel_batch))
 }
 
-/// The stages of a load, in order (WN plan section 5.10).
+/// The stages of a load, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LoadStage {
     /// Map the weights and upload them into the leased memory.

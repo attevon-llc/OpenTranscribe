@@ -1,7 +1,6 @@
-//! The Whisper family's host-side word timing, shared by every Whisper runtime (wave-2 plan
-//! section 2.4): the CTranslate2 bridge (L2-B) and the native runtime `ot-whisper` (WN plan
-//! section 5.9) produce an [`Alignment`] per window and hand it here, so words are assembled by
-//! one module whatever decoded them.
+//! The Whisper family's host-side word timing, shared by every Whisper runtime: the CTranslate2
+//! bridge and the native runtime `ot-whisper` produce an [`Alignment`] per window and hand it
+//! here, so words are assembled by one module whatever decoded them.
 //!
 //! - `native` (feature `native`): the native Whisper backend on `ot-whisper`'s decode lane.
 //! - [`plan`]: the batched pipeline's windows from the VAD stream (`get_speech_timestamps` with

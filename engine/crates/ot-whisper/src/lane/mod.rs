@@ -1,5 +1,4 @@
-//! The decode lane: `G` groups × `W` rows with refill between checks (plan sections 2.2
-//! WN-3..WN-6, 5.0 and 5.7).
+//! The decode lane: `G` groups × `W` rows with refill between checks.
 //!
 //! A group decodes one window; its `W` adjacent rows are the window's beams or sampled rows. A
 //! finished group takes the next window at the next check while the other groups keep decoding,
@@ -8,16 +7,16 @@
 //! only at a check, steps launched as captured graphs over a power-of-two span of groups, and a
 //! step bound that fails one window alone.
 //!
-//! - [`state`]: the device state every step and search kernel reads and writes (LN-C1, extended
+//! - [`state`]: the device state every step and search kernel reads and writes (extended
 //!   here).
 //! - [`device`]: the seam the lane drives. The CUDA lane implements it once the decoder step
-//!   (LN-B2) and search (LN-B4) kernels land; [`host`] implements it now on the CPU.
+//!   and search kernels land; [`host`] implements it now on the CPU.
 //! - [`admit`]: what a window needs to start in a group (its `ctl` record, the lane's rules).
 //! - [`check`]: what a check reads back and how a finished group becomes a result.
 //! - [`gate`]: the scheduler gate asked before every launch group.
 //! - [`driver`]: [`WhisperLane`], which admits, launches and checks.
 //! - [`history`]: token walks through the history table.
-//! - `replay`: the alignment replay a decoded window takes (LN-C4).
+//! - `replay`: the alignment replay a decoded window takes.
 
 pub mod admit;
 pub mod check;

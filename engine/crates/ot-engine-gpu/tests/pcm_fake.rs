@@ -1,4 +1,4 @@
-//! The DevicePcm arena on the fake device (wave-1 plan section 10.5, part b).
+//! The DevicePcm arena on the fake device (part b).
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;

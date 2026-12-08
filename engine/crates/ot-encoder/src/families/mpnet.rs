@@ -1,4 +1,4 @@
-//! MPNet on the device (all-mpnet-base-v2, plan section 3.1 row 14; RF-E3).
+//! MPNet on the device (all-mpnet-base-v2).
 //!
 //! `modeling_mpnet.py` is the BERT block (`families::block`) with two differences:
 //!

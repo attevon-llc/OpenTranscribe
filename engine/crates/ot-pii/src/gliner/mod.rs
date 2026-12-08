@@ -1,7 +1,7 @@
 //! The optional GLiNER path: Presidio 2.2.366's `GLiNERRecognizer`
 //! (`predefined_recognizers/ner/gliner_recognizer.py`) around a span model.
 //!
-//! The model itself (`GLiNER.predict_entities`) plugs in through [`SpanModel`] (lane RF-E4's
+//! The model itself (`GLiNER.predict_entities`) plugs in through [`SpanModel`] (the
 //! native model is `ot_engine_text::gliner`). Everything Presidio does around it is here: the label list, the 250/50
 //! character chunker and the overlap de-duplication (`crate::chunker`), the label mapping and
 //! the entity filter. The analyzer then treats its results as one more recognizer's, the last

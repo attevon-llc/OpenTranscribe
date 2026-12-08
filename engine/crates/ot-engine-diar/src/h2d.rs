@@ -1,7 +1,7 @@
 //! How many bytes speakrs uploads for one recording, estimated from its window geometry.
 //!
 //! speakrs issues its own host-to-device copies from the caller's pageable slice, so the engine
-//! cannot count them at the call (wave-1 plan F10). Per batch of windows it uploads one span of
+//! cannot count them at the call. Per batch of windows it uploads one span of
 //! PCM for segmentation and one for embedding, and unfolds the overlapping windows on the
 //! device. The estimate is reported through `TransferMeter` with `HostMemory::Upstream`; M1
 //! checks it against `nsys --trace=cuda` totals once, and a difference above 5% is a lane red.

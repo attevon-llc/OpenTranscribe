@@ -1,4 +1,4 @@
-//! `ot-engine models pull | convert | verify | lock | status | list` (plan D2, section 8.4).
+//! `ot-engine models pull | convert | verify | lock | status | list`.
 //!
 //! `pull` is the only subcommand that opens a network connection; it runs from the model-download
 //! step in a one-shot container. The others read and write files. Exit codes: 0 done, 1 the work failed (a

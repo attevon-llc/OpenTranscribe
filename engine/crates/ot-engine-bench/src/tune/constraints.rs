@@ -1,4 +1,4 @@
-//! The constraints a candidate must meet before its throughput counts (plan section 3.11.4).
+//! The constraints a candidate must meet before its throughput counts.
 //!
 //! - every server-side live p95 of section 6.1, measured with batch load running;
 //! - VRAM headroom of at least 8% of the budget at the NVML peak;

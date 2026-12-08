@@ -1,4 +1,4 @@
-//! Launchers of the `wmel` area: the device log-mel (WN plan section 2.4, rows 26-28). Host
+//! Launchers of the `wmel` area: the device log-mel (rows 26-28). Host
 //! reference: [`crate::reference::mel`]; the runtime that chains them: [`crate::mel::device`].
 
 use std::sync::Arc;
@@ -31,7 +31,7 @@ const TABLE_WORDS: usize = 4;
 
 /// s16 PCM pages on the device and the page size: sample `s` is element `s % page_samples` of page
 /// `s / page_samples`. Every page but the last holds exactly `page_samples` samples (DevicePcm's
-/// pages, plan of wave 1 section 10.4).
+/// pages).
 #[derive(Debug, Clone, Copy)]
 pub struct PcmPages<'a> {
     /// The pages, in sample order.
@@ -77,7 +77,7 @@ pub struct PlacedWindow {
 
 /// The batch's control tables on the device: the page addresses, each window's start and its
 /// geometry row. Written by [`MelKernels::frames`] from validated host values, read by every
-/// `wmel` kernel (WN-3: nothing that changes per batch is a launch argument).
+/// `wmel` kernel (nothing that changes per batch is a launch argument).
 #[derive(Debug)]
 pub struct MelTables {
     pages: CudaSlice<u64>,

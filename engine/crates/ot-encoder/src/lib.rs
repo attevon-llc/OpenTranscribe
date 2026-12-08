@@ -1,8 +1,8 @@
-//! The native encoder runtime (`ot-encoder`, lane RF-E1 of v0.8.0's full Rust pipeline).
+//! The native encoder runtime (`ot-encoder`).
 //!
 //! Plan: the Rust pipeline design notes sections 3.1 (rows 6-14), 3.3 and 11.3.
-//! This crate takes **token ids and lengths**, never text: tokenization is `ot-engine-text`'s
-//! (RF-T1), as `ot-whisper` takes ids and leaves the tokenizer to the ASR crate (WN-10).
+//! This crate takes **token ids and lengths**, never text: tokenization is `ot-engine-text`'s,
+//! as `ot-whisper` takes ids and leaves the tokenizer to the ASR crate.
 //!
 //! What lives here:
 //!
@@ -22,7 +22,7 @@
 //! - [`batch`]: the input every backend takes, right-padded ids with a length per row.
 //! - [`mod@reference`] and [`heads`]: the FP32 host reference of the whole model, built from
 //!   `ot_whisper::reference::ops` where the operation is identical. It is the oracle of the
-//!   device path (RF-E2) and the starting point of the native CPU backend (RF-E6).
+//!   device path and the starting point of the native CPU backend.
 //! - [`parity`]: the per-row cosine embeddings are judged by (element-wise metrics are
 //!   `ot_whisper::parity`'s).
 //! - [`program`], [`families`], [`heads::device`]: the device pass written once as data, a
@@ -30,12 +30,12 @@
 //!   shape ([`graph`]: batch class × length bucket), and [`runner`], which cuts a batch into
 //!   passes and reassembles the rows. [`pair`] lays out a cross-encoder's query and passage.
 //! - [`device`]: the CUDA backend that runs those programs on `ot-nn`'s kernels and cuBLASLt,
-//!   one CUDA graph per pass shape (RF-E2); [`emulate`]: the same programs on the host with the
+//!   one CUDA graph per pass shape; [`emulate`]: the same programs on the host with the
 //!   kernels' references, at FP16 or in the FP32 oracle mode (the CPU tests' fake device).
 //! - [`span`]: GLiNER's span model on the encoder (its input, output and backend trait); the
 //!   host reference is [`reference::gliner`], the CUDA path [`device::span`].
 //! - [`backend`]: [`backend::EncoderBackend`] (and [`backend::AudioBackend`] for clips), the one
-//!   trait the reference, the CPU backend (RF-E6) and the CUDA backend (RF-E2) implement, so `ot-engine-text` picks a backend by
+//!   trait the reference, the CPU backend and the CUDA backend implement, so `ot-engine-text` picks a backend by
 //!   deployment (GPU image or lite image) without a second code path.
 //!
 //! Semantics are ported from `transformers` 5.10.4 and `sentence-transformers` 5.7.0 (both

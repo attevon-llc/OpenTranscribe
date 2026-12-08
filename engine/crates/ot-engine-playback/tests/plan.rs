@@ -1,4 +1,4 @@
-//! Playlist math, the route names and the Jellyfin restart rules (plan section 9,
+//! Playlist math, the route names and the Jellyfin restart rules (
 //! "engine unit").
 
 #![expect(

@@ -1,10 +1,10 @@
-//! Where an encoder runs: the host CPU (FP32 on the native CPU backend, RF-E6) or one card (FP16
+//! Where an encoder runs: the host CPU (FP32 on the native CPU backend) or one card (FP16
 //! on the engine's kernels;
 //! GLiNER's span model in the FP32 mode by default, [`GLINER_PRECISION`]).
 //!
 //! A [`Placement`] opens a model's exported weights into an [`EncoderBackend`]. The CUDA one
 //! holds the card's one [`EncoderDevice`] (kernels, product plans and the shared activation
-//! arena, opened on the first load) and the arena's lease: plan section 6 sizes one arena for
+//! arena, opened on the first load) and the arena's lease: the engine sizes one arena for
 //! the largest pass of every encoder on the card and has the governor lease it **once**. Every
 //! registered model reports its need before anything loads ([`Placement::plan`]), so the arena
 //! is allocated at its final size on the first load and never regrows (a regrown arena drops
@@ -28,8 +28,8 @@ use ot_engine_gpu::{Governor, Lease, ModelId};
 pub const ARENA_MODEL: &str = "encoder-arena";
 
 /// The precision GLiNER's DeBERTa backbone runs in on a card: FP32, which keeps every span
-/// probability of the five parity sets within the plan's 2e-3 of gliner's FP32 model (lane
-/// RF-E4); at FP16 a few spans in ten thousand miss it.
+/// probability of the five parity sets within 2e-3 of gliner's FP32 model; at FP16 a few spans in
+/// ten thousand miss it.
 pub const GLINER_PRECISION: Precision = Precision::Fp32;
 
 /// Where a model's forward pass runs.
@@ -78,7 +78,7 @@ pub trait Placement: Send + Sync + 'static {
     fn after_pass(&self) {}
 }
 
-/// The host CPU: the native CPU backend (`ot_encoder::cpu`, owner answer FD-3), FP32 weights, on
+/// The host CPU: the native CPU backend (`ot_encoder::cpu`), FP32 weights, on
 /// the engine's one CPU pool, which every model it opens shares with every other CPU model. The
 /// lite image and every host without a card run on it.
 #[derive(Debug, Clone)]

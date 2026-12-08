@@ -1,22 +1,20 @@
-//! The Whisper encoder on the device, and the cross K/V packing that ends it (WN plan section
-//! 5.6).
+//! The Whisper encoder on the device, and the cross K/V packing that ends it.
 //!
 //! One pass over `B` windows, in the order of the host reference
-//! ([`crate::reference::model::HostModel::encode`]), with the kernels' FP16 rounding points
-//! (WN-2): `wenc_im2col1`, conv1, GELU, `wenc_im2col2`, conv2, GELU, `wenc_add_pos`; per layer
+//! ([`crate::reference::model::HostModel::encode`]), with the kernels' FP16 rounding points:
+//! `wenc_im2col1`, conv1, GELU, `wenc_im2col2`, conv2, GELU, `wenc_add_pos`; per layer
 //! the fused QKV, `wattn_enc_flash_f16`, the output projection, `wenc_add_layernorm` into the MLP
 //! norm, fc1, GELU, fc2, and `wenc_add_layernorm` into the next layer's norm (the last one is the
 //! encoder's final norm). Each decoder layer's fused cross K/V product of the output is then
 //! packed into the windows' slots by `wenc_xkv_pack`. On an INT8 export the layer products (QKV,
-//! output, fc1, fc2) are W8A8 (`DeviceModel::linear_w8a8` of the `int8` feature, quantization
-//! plan section 5.2);
+//! output, fc1, fc2) are W8A8 (`DeviceModel::linear_w8a8` of the `int8` feature);
 //! the convolutions and the cross K/V stay FP16.
 //!
 //! The scratch is four buffers reused across the pass (mimizuku `model.rs:545-625` keeps the same
 //! few): `wide` holds im2col operands, the QKV and the MLP's hidden layer, `mid` conv1's output,
 //! the attention output and each cross K/V product, `x` the residual stream and `dx` the branch.
-//! The pass runs eagerly; its launches are long, so a graph would save little (plan section 2.5
-//! puts a turbo window at about 70 ms), and layer segments (WN-12) are a later step.
+//! The pass runs eagerly; its launches are long, so a graph would save little (a turbo window
+//! takes about 70 ms), and layer segments are a later step.
 
 use cudakit::cudarc::driver::{CudaSlice, CudaView, CudaViewMut};
 use cudakit::element_count;
@@ -101,7 +99,7 @@ pub fn scratch_lens(dims: &Dims, batch: usize) -> Result<[usize; 4], cudakit::Er
     ])
 }
 
-/// The cross K/V slots of a lane (plan section 5.0, `xkv`), FP16 in [`XkvLayout`].
+/// The cross K/V slots of a lane (`xkv`), FP16 in [`XkvLayout`].
 #[derive(Debug)]
 pub struct CrossSlots {
     /// Their geometry.
@@ -267,7 +265,7 @@ impl DeviceEncoder {
 
     /// Encodes `inputs` and packs window `i`'s cross K/V into slot `slots[i]` of `xkv`. Host
     /// features (`[n_mels][frames]` FP32, mel-major) are converted and uploaded; device PCM goes
-    /// through the device front end ([`Self::with_device_input`], D16), and no feature crosses
+    /// through the device front end ([`Self::with_device_input`]), and no feature crosses
     /// PCIe.
     ///
     /// # Errors

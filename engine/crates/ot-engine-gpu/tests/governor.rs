@@ -1,4 +1,4 @@
-//! The evicting governor on a fake probe and a fake NVML (wave-2 plan section 5.4). The Wave 1
+//! The evicting governor on a fake probe and a fake NVML. The original
 //! ledger tests run against it too, in `ledger.rs`.
 
 use std::sync::Arc;

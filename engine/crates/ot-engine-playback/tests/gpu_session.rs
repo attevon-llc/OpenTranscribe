@@ -1,8 +1,8 @@
-//! A session's pipeline in the service (plan section 5, GPU first): chosen once when the session
+//! A session's pipeline in the service (GPU first): chosen once when the session
 //! starts ([`ot_engine_playback::pipeline`], tested on its own in `tests/pipeline.rs`), fixed for
 //! the life of the session, its lease released with the idle job and taken again before the next
 //! one. The GPU argv is checked as text in `ot-engine-audio`'s recipe tests; the card itself runs
-//! in the GPU wave (`tests/gpu_invariant.rs` on GPU 1).
+//! in the GPU test run (`tests/gpu_invariant.rs` on GPU 1).
 
 #![expect(
     clippy::unwrap_used,

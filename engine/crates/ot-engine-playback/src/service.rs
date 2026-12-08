@@ -1,4 +1,4 @@
-//! The session table and the request paths of plan section 3.1.
+//! The session table and the request paths.
 //!
 //! A session (`sid`, chosen by the backend) names one file, one rendition and one viewer. It is
 //! `preparing` while its file's source is spooled and probed (once per file, shared by every
@@ -88,7 +88,7 @@ pub struct OpenRequest {
     pub rendition: Rendition,
     /// Whether the card may be used for the video.
     pub encoder: EncoderPolicy,
-    /// A pre-render (plan section 6): the whole rendition is written from segment 0, unthrottled,
+    /// A pre-render: the whole rendition is written from segment 0, unthrottled,
     /// for the backend to copy into object storage. It is not a viewer's session.
     pub render: bool,
 }

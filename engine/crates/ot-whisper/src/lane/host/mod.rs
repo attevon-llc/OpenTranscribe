@@ -1,11 +1,12 @@
-//! The host reference of the lane device: every buffer of the lane state (plan section 5.0) as
-//! host arrays, and a step that does what the step kernels (LN-B2) and the search kernels
-//! (LN-B4) will do on them.
+//! The host reference of the lane device: every buffer of the lane state as
+//! host arrays, and a step that does what the step kernels and the search kernels
+//! will do on them.
 //!
-//! It is the oracle the CUDA lane is compared with (determinism across `G` and refill orders,
-//! plan section 3.2) and it lets every lane test run on a CPU. Arithmetic is the stepper's: the
+//! It is the oracle the CUDA lane is compared with (determinism across `G` and refill orders)
+//! and it lets every lane test run on a CPU. Arithmetic is the stepper's: the
 //! host model's FP32 ([`ModelStepper`]) or the CPU backend's ([`crate::cpu::CpuStepper`]), which
-//! serves CPU-only hosts on this same lane; the search decisions are LN-C3's ([`crate::reference::search`]), applied to the
+//! serves CPU-only hosts on this same lane; the search decisions are the host reference's
+//! ([`crate::reference::search`]), applied to the
 //! history table instead of token vectors.
 //!
 //! - [`stepper`]: one row's decoder step with history-indexed self-attention.
@@ -26,7 +27,7 @@ use crate::align::{AlignMatrix, HeadAttention};
 use crate::input::WindowSource;
 use crate::reference::align::{AlignItem, post, token_prob};
 
-/// The lane state as host arrays, one field per buffer of plan section 5.0 (the K/V caches
+/// The lane state as host arrays, one field per buffer (the K/V caches
 /// live in the [`RowStepper`]).
 #[derive(Debug, Clone)]
 pub struct LaneArrays {
@@ -156,7 +157,7 @@ impl LaneArrays {
     }
 }
 
-/// The alignment replay's buffers on the host: `align` and `tprob` of plan section 5.0.
+/// The alignment replay's buffers on the host: `align` and `tprob`.
 #[derive(Debug, Default)]
 struct HostCapture {
     /// `(layer, head)` of each captured head, in capture order.
@@ -496,8 +497,8 @@ impl<S: RowStepper> LaneDevice for HostLane<S> {
     }
 
     fn estimate_ms(&self, launch: Launch) -> f64 {
-        // The host reference has no cost model; LN-H's measured table replaces this on the
-        // device (plan section 5.12). One unit per row-step keeps the gate tests meaningful.
+        // The host reference has no cost model; a measured table is to replace this on the
+        // device. One unit per row-step keeps the gate tests meaningful.
         match launch {
             Launch::Encode { windows, .. } => windows as f64,
             Launch::Step { span, steps } => (span * self.arrays.shape.width * steps) as f64,

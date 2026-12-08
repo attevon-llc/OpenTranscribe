@@ -1,4 +1,4 @@
-//! The slice planner (Wave 2 plan section 10.3, `slices.rs`): a recording becomes contiguous
+//! The slice planner (`slices.rs`): a recording becomes contiguous
 //! slices of a few minutes, each read into host memory on its own.
 //!
 //! scriptrs takes a whole request as one host `f32` buffer and serves requests oldest first, so

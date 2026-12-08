@@ -1,4 +1,4 @@
-//! `ot-whisper-bench transcribe` (WN plan sections 3.4 and 5.6): whole recordings through the
+//! `ot-whisper-bench transcribe`: whole recordings through the
 //! decode lane, on the windows and prompt the faster-whisper oracle decoded, written as
 //! `ot-parity-hyp/v1` hypotheses for `scripts/score_asr_parity.py`.
 //!
@@ -7,13 +7,13 @@
 //! `ot_whisper::cuda::CudaLane` (FP16, step graphs, CTranslate2's FP16 search arithmetic, as the
 //! GPU baseline runs); `--device cpu` on the native CPU backend (`ot_whisper::cpu`, FP32, a pool
 //! of `--threads`); `--device host` on the FP32 host reference. `--device-mel` computes the
-//! features with the `wmel` kernels instead (plan section 5.4), read back for the lane until LN-C5
-//! makes its input device-resident. `--device-pcm` is that device-resident path (D16): the
+//! features with the `wmel` kernels instead, read back for the lane until its input is
+//! device-resident. `--device-pcm` is that device-resident path: the
 //! recording's PCM is uploaded once ([`device_pcm`]) and every window is gathered, featurised
 //! and encoded on the device, so no feature crosses PCIe. Every run records the bytes it copied
 //! by direction and kind in `system_meta` (`h2d_bytes`, `d2h_bytes`, and MB per audio hour).
 //!
-//! Words and their times come from the alignment replay (plan section 5.9): every window asks
+//! Words and their times come from the alignment replay: every window asks
 //! the lane to align its best hypothesis, and [`words`] runs the matrices through the DTW and
 //! the shared word module exactly as faster-whisper's batched pipeline does with
 //! `word_timestamps=True`, so both sides' timing columns measure words. `system_meta` records
@@ -92,10 +92,10 @@ pub(crate) struct Args {
     pub device: Device,
     /// Log-mel on the device (`wmel`) instead of the f64 host reference; `cuda` only.
     pub device_mel: bool,
-    /// Windows read from the recording's PCM on the device (D16); `cuda` only.
+    /// Windows read from the recording's PCM on the device; `cuda` only.
     pub device_pcm: bool,
     /// The models volume of the tune file (`<dir>/engine/tune/`): its GEMM algorithms are used
-    /// and the ones it lacks recorded and written after the run (WN-9); `cuda` only.
+    /// and the ones it lacks recorded and written after the run; `cuda` only.
     pub tune_dir: Option<PathBuf>,
     /// Time the candidates of a product the tune file lacks instead of taking the heuristic's
     /// first.
@@ -299,7 +299,7 @@ fn cuda(
 /// The device label of a CUDA run whose log-mel ran on the device too.
 const CUDA_DEVICE_MEL: &str = "cuda-fp16-devmel";
 
-/// The device label of a CUDA run that read its windows from device PCM (D16).
+/// The device label of a CUDA run that read its windows from device PCM.
 const CUDA_DEVICE_PCM: &str = "cuda-fp16-devpcm";
 
 /// What a run decodes on: its report name, the search arithmetic it reproduces, and the device

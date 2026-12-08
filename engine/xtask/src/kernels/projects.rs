@@ -71,8 +71,8 @@ pub(crate) const CUBIN_ARCHES: &[CubinArch] = &[
 ];
 
 /// The engine's own kernels: `ot-engine-kernels`, tier crates `ot-ptx-sm75|sm80|sm120`,
-/// embedded by `ot-engine-gpu`. L2-M's `dsp` area joins this project; the Whisper kernels are
-/// their own project, [`WHISPER`] (WN-11).
+/// embedded by `ot-engine-gpu`. The `dsp` area joins this project; the Whisper kernels are
+/// their own project, [`WHISPER`].
 pub(crate) const ENGINE: KernelProject = KernelProject {
     build: Project {
         name: "ot-engine",
@@ -107,9 +107,9 @@ like engine/kernels/",
     launched_by: &[],
 };
 
-/// The native Whisper kernels (WN-11, the native Whisper design notes):
+/// The native Whisper kernels (the native Whisper design notes):
 /// `ot-whisper-kernels`, tier crates `ot-whisper-ptx-sm75|sm80`, embedded by `ot-whisper`. Its
-/// own project, so it is the hand-over unit for avencera (plan section 8) and its files stay
+/// own project, so it is the hand-over unit for avencera and its files stay
 /// disjoint from the engine's kernels. Same pins and cubin architectures as [`ENGINE`]: one
 /// builder image serves both.
 ///
@@ -153,14 +153,14 @@ like engine/kernels/",
         arg: "ENGINE_FEATURES",
         package: "ot-engine-server",
     }),
-    // The native Whisper backend (LN-D).
+    // The native Whisper backend.
     launched_by: &[("ot-engine-asr", "native")],
 };
 
 /// The shared encoder kernels (the Rust pipeline design notes):
 /// `ot-nn-kernels`, tier crates `ot-nn-ptx-sm75|sm80`, embedded by `ot-nn`. Only what no Whisper
 /// area does is here; `ot-nn`'s area enum also loads the Whisper project's `wenc`, `wgelu` and
-/// `wattn` from their built PTX (decision FD-1), so those kernels exist once. Same pins and cubin
+/// `wattn` from their built PTX, so those kernels exist once. Same pins and cubin
 /// architectures as [`ENGINE`] and [`WHISPER`].
 ///
 /// Every area ships the sm75 baseline; `nattn` also ships sm80 for `mma.sync` and `cp.async`,
@@ -247,7 +247,7 @@ mod tests {
 
     #[test]
     fn the_whisper_areas_ship_the_tiers_of_the_plan() {
-        // WN plan section 2.4: every area is sm75 except the fused attention, which needs sm80.
+        // Every area is sm75 except the fused attention, which needs sm80.
         let tiers: Vec<(&str, &[Tier])> = WHISPER
             .build
             .areas
@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(nn.ptxas, engine.ptxas);
         assert_eq!(NN.build.cubin_arches, ENGINE.build.cubin_arches);
         assert!(find("nn").is_some(), "the E-1 leg builds `--project nn`");
-        // Plan section 3.2: every area is sm75 except the fused attention, which needs sm80.
+        // Every area is sm75 except the fused attention, which needs sm80.
         let mut names = Vec::new();
         for area in NN.build.areas {
             let expected: &[Tier] = if area.name() == "nattn" {

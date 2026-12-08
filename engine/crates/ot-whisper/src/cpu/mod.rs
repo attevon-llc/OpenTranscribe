@@ -1,6 +1,6 @@
-//! The native CPU backend (lane CPU-W, the CPU Whisper design notes): the reference
+//! The native CPU backend (the CPU Whisper design notes): the reference
 //! model's layer graph and weights ([`HostModel`]) with its products and threads on `ot-cpu`, for
-//! CPU-only hosts and the lite image (owner ruling FD-3: no CTranslate2, no C++ ML runtime).
+//! CPU-only hosts and the lite image (no CTranslate2, no C++ ML runtime).
 //!
 //! It reuses, rather than copies, everything around the arithmetic: the weights are the
 //! reference's `f32` tensors in the device layout, and decoding runs on the host decode lane

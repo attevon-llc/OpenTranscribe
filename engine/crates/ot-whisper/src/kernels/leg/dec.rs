@@ -67,7 +67,7 @@ pub fn own_history(s: &StepShape) -> Vec<i32> {
 }
 
 /// A history table in which every row's earlier positions are held by other rows of its group,
-/// the way beams share prefixes (WN-6): `hist[r][j]` for `j < pos[r]` picks a row of `r`'s group
+/// the way beams share prefixes: `hist[r][j]` for `j < pos[r]` picks a row of `r`'s group
 /// pseudo-randomly, and `hist[r][pos[r]] = r`.
 #[must_use]
 pub fn shared_history(s: &StepShape, pos: &[i32]) -> Vec<i32> {

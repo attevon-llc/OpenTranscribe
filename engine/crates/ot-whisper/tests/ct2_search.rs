@@ -4,12 +4,12 @@
 //! `scripts/wn_oracle/search_semantics_ct2.py`. Its tiny Whisper's logits depend only on the
 //! last input token, so they are a table and the reference can be fed CTranslate2's own values.
 //! Every deterministic case must give the same token sequences, and scores and no-speech
-//! probabilities within 1e-4 (plan section 3.2, "Search semantics"). Sampled cases cannot be
+//! probabilities within 1e-4 ("Search semantics"). Sampled cases cannot be
 //! replayed draw for draw; for them the recorded tokens are re-scored by teacher forcing.
 //!
-//! The same cases then run through the decode lane (LN-C2) on the host reference device, in
+//! The same cases then run through the decode lane on the host reference device, in
 //! random orders and group counts, and must equal their solo decode bit for bit: the lane keeps
-//! LN-C3's semantics while it refills groups and reorders beams through its history table.
+//! the host reference's semantics while it refills groups and reorders beams through its history table.
 
 use std::collections::BTreeMap;
 

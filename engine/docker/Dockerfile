@@ -10,7 +10,7 @@
 # cubins) beside the CPU one: no CUDA toolkit or cuDNN is installed in any stage, only the one
 # cuBLASLt library cudakit opens (stage 1b); the driver comes from the NVIDIA container runtime
 # at run time. The portable `cuda` flavour and
-# the CTranslate2 flavour are later lanes (plan section 3.4).
+# the CTranslate2 flavour are later lanes.
 #
 # Patched upstream crates (owner decision 2026-12-05: no published fork) are built from the
 # crates.io package plus the patch files committed under engine/upstream/patches/, applied in the
@@ -216,7 +216,7 @@ RUN install -d -o 1000 -g 999 -m 0700 /scratch/playback
 ARG ENGINE_PATCHED_CRATES=""
 LABEL org.opentranscribe.engine.patched-crates="${ENGINE_PATCHED_CRATES}"
 
-# HTTP (health, metrics) and gRPC; neither is published on the host (plan section 3.1).
+# HTTP (health, metrics) and gRPC; neither is published on the host.
 EXPOSE 8710 8711
 # `serve` and `healthcheck` arrive with the engine core; until then the binary prints its version.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

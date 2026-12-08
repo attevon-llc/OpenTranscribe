@@ -1,5 +1,5 @@
 //! [`CudaLane`]: the decode lane's device on CUDA, the [`LaneDevice`] that
-//! [`crate::lane::WhisperLane`] drives (WN plan sections 5.6 and 5.7).
+//! [`crate::lane::WhisperLane`] drives.
 //!
 //! | [`LaneDevice`] method | Here |
 //! |---|---|
@@ -12,11 +12,11 @@
 //! | `read_capture` | [`DeviceAligner::read_capture`]: a decoding row's capture, one download |
 //!
 //! A lane built [`CudaLane::with_alignment`] captures the alignment heads of replay rows and
-//! launches `wsearch_token_prob` in every step, so a window's alignment replay (plan section
-//! 5.9) rides in the same graphs as the other groups' decoding.
+//! launches `wsearch_token_prob` in every step, so a window's alignment replay
+//! rides in the same graphs as the other groups' decoding.
 //!
 //! The graphs follow scriptrs' `DecodeLane` (`src/cuda/decoder.rs:895-1266` at `fdc42fd`): a
-//! step reads every per-row value from the lane buffers (WN-3), so one graph per span replays any
+//! step reads every per-row value from the lane buffers, so one graph per span replays any
 //! mix of rows, and the span is the power of two that covers the last active group, so a lone
 //! window does not pay for idle groups. Graph capture is cudakit's `Gpu::capture_nonempty`
 //! (cudakit guide section 6).
@@ -41,9 +41,9 @@ use crate::observe::{Direction, TransferKind};
 use crate::reference::align::AlignItem;
 use crate::xkv::XkvLayout;
 
-/// Planning throughputs of the gate's estimates (plan section 2.5): FP16 tensor-core TFLOP/s on
-/// the encoder's GEMMs and GB/s of weight and K/V reads in a decode step. LN-H replaces them with
-/// measured tables (plan section 5.12).
+/// Planning throughputs of the gate's estimates: FP16 tensor-core TFLOP/s on
+/// the encoder's GEMMs and GB/s of weight and K/V reads in a decode step. Measured tables are to replace
+/// them.
 const ENCODE_TFLOPS: f64 = 30.0;
 const STEP_GBPS: f64 = 700.0;
 
@@ -137,7 +137,7 @@ impl<'m, 'r> CudaLane<'m, 'r> {
     }
 
     /// The lane with a device front end: windows of device PCM ([`WindowSource::Pcm`]) are
-    /// featurised on the device and no feature crosses PCIe (D16).
+    /// featurised on the device and no feature crosses PCIe.
     ///
     /// # Errors
     ///

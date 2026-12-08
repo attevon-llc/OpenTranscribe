@@ -14,7 +14,7 @@ use super::model::{Block, HostModel};
 use super::ops::{gelu_erf, layer_norm, linear};
 use crate::xkv::XkvLayout;
 
-/// The lane device state of plan section 5.0 that a step reads and writes, in host memory.
+/// The lane device state that a step reads and writes, in host memory.
 #[derive(Debug, Clone)]
 pub struct LaneState {
     /// The geometry; `shape.rows` rows are stepped.

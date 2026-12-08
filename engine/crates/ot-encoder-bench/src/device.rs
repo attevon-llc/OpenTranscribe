@@ -1,5 +1,5 @@
 //! `stages` and `run`: the device path against the FP32 host reference and the Python oracle
-//! (plan section 5.3, the E-n and P-n legs).
+//! (the E-n and P-n legs).
 //!
 //! `stages` runs one batch eagerly on the chosen backend and the host reference, and reports
 //! each stage's agreement at the valid tokens (`emb`, `layer<k>`) and the head's against the

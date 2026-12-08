@@ -100,7 +100,7 @@ impl CudaSpan {
     /// [`Self::new`] with the backbone in `precision`: [`Precision::Fp32`] keeps the DeBERTa
     /// backbone's activations and products in FP32 (the head stays FP16, its input rounded once
     /// as it is gathered), which is what holds GLiNER-PII's span probabilities within 2e-3 of
-    /// gliner's FP32 model (lane RF-E4); [`Precision::Fp16`] is faster and misses that bound
+    /// gliner's FP32 model; [`Precision::Fp16`] is faster and misses that bound
     /// on a few spans in ten thousand (7 of 18,694 on the five parity sets).
     ///
     /// # Errors

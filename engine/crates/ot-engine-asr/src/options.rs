@@ -1,4 +1,4 @@
-//! `AsrOptions`: exactly the `SubmitRequest.asr` fields of [MP §4.2], checked once before a job
+//! `AsrOptions`: exactly the `SubmitRequest.asr` fields, checked once before a job
 //! reaches a backend.
 
 use crate::error::AsrError;
@@ -53,7 +53,7 @@ pub struct AsrOptions {
     pub hallucination_silence_threshold: Option<f32>,
     /// Penalty for repeated tokens; 1.0 is none.
     pub repetition_penalty: f32,
-    /// Always true: every engine returns word times ([MP §3.7]); false is refused.
+    /// Always true: every engine returns word times; false is refused.
     pub word_timestamps: bool,
     /// A live Whisper update decoded under the AlignAtt policy instead of the batch search; only
     /// a Whisper backend serves it, greedy (`beam` 1).

@@ -1,14 +1,14 @@
-//! [`ParakeetBackend`]: one shared model per GPU behind [`AsrBackend`] (Wave 2 plan section 10.3).
+//! [`ParakeetBackend`]: one shared model per GPU behind [`AsrBackend`].
 //!
 //! The pieces, in the order a slice meets them:
 //!
 //! - [`SlicePlanner`] (the backend's `planner`) cuts the VAD stream into slices.
 //! - [`Feed`] keeps each job's slices in its own backlog and queues at most
 //!   `slices_in_flight_per_job` of them.
-//! - L2-C's [`ModelRunner`] orders the queued slices by class, backfill share, fairness key and
+//! - The [`ModelRunner`] orders the queued slices by class, backfill share, fairness key and
 //!   arrival (`max_batch = 1`: scriptrs' scheduler is the batcher that packs windows, the runner
 //!   is the one place that decides whose slice goes next).
-//! - [`Executor`] takes the model from L2-C's [`ModelRegistry`] (loading it under the VRAM
+//! - [`Executor`] takes the model from the [`ModelRegistry`] (loading it under the VRAM
 //!   governor on first use, so every job shares one copy), leases the workspace, reads the slice
 //!   and submits it to scriptrs.
 //! - Waiter threads collect tokens, build words, calibrate and send the window result.

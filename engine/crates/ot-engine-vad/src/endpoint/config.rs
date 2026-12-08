@@ -20,7 +20,7 @@ pub enum EndpointError {
 ///
 /// The defaults are the references': Silero's 100 ms of silence and 30 ms of padding, sherpa's
 /// 2.4 s, 1.2 s and 20 s. The live engines override `min_silence_ms` and `rule2_silence_s`
-/// (plan section 2.2, V-2: 320 ms and 0.32 s streaming, 600 ms and 0.6 s re-decode).
+/// (320 ms and 0.32 s streaming, 600 ms and 0.6 s re-decode).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EndpointConfig {
     /// The Silero iterator's parameters.

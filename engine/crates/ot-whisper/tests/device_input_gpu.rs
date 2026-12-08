@@ -1,11 +1,11 @@
-//! The device input (D16) and the persisted algorithms (WN-9) on the GPU, on the synthetic
-//! Whisper of O-synth-T (WN plan section 5.10):
+//! The device input and the persisted algorithms on the GPU, on the synthetic
+//! Whisper of O-synth-T:
 //!
 //! - windows of device PCM (several ranges, across a page boundary) encode to the cross K/V their
 //!   host features give, within the front end's FP16 noise, and upload no feature;
 //! - a model with a tune file plans every product, writes the file, and a second load uses it;
 //! - 50 load / evict cycles of a model and a leased lane return the card to the same floor
-//!   (plan section 3.2, the VRAM row), and the lane's footprint covers what it allocates.
+//!   (the VRAM row), and the lane's footprint covers what it allocates.
 //!
 //! GPU only, under the guard of `tests/gpu` (`OT_WHISPER_REQUIRE_GPU=1`, never GPU 0):
 //!

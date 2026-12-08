@@ -1,6 +1,6 @@
 //! What a model computes on top of the encoder, as data in the manifest.
 //!
-//! Three shapes cover every BERT-family model of the app (plan section 3.1, rows 7, 8, 12-14):
+//! Three shapes cover every BERT-family model of the app (rows 7, 8, 12-14):
 //!
 //! - a **sequence classifier** (toxicity): the first token through a dense layer and an
 //!   activation (`BertPooler`'s tanh, `XLMRobertaClassificationHead`'s tanh, or DistilBERT's

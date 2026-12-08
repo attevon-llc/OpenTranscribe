@@ -1,4 +1,4 @@
-//! Model licence acceptance (plan D15): a set whose manifest entry has an `[acceptance]` table is
+//! Model licence acceptance: a set whose manifest entry has an `[acceptance]` table is
 //! neither pulled nor loaded until the operator accepted the current licence, and the acceptance
 //! is recorded.
 //!

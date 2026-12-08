@@ -1,5 +1,5 @@
 //! The per-model timing offset, applied in exactly one place: a backend's result path, right
-//! before [`validate_words`] (Wave 2 plan section 4.3).
+//! before [`validate_words`].
 //!
 //! The offset is the descriptor's `timing_offset_ms` (0 for Whisper, which must equal the
 //! uncalibrated baseline; the S2 constant for Parakeet). [`finish_segments`] is the only way to

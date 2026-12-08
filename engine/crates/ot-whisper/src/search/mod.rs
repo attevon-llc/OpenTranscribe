@@ -1,4 +1,4 @@
-//! The host side of Whisper decoding (plan section 5.8).
+//! The host side of Whisper decoding.
 //!
 //! - [`options`]: the validated option surface.
 //! - [`finish`]: step limits, final scores and hypothesis selection.

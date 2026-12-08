@@ -44,7 +44,7 @@ struct TokensDoc {
 const MIB: f64 = 1_048_576.0;
 
 /// Records what the alignments of a recording of `audio_s` seconds moved off the device:
-/// `alignment_d2h_bytes` and `alignment_d2h_mib_per_audio_hour` (WN plan section 5.9 budgets
+/// `alignment_d2h_bytes` and `alignment_d2h_mib_per_audio_hour` (budgeted at
 /// 80 MB per audio hour).
 #[expect(clippy::cast_precision_loss, reason = "a byte count far below 2^52")]
 pub(super) fn record_alignment(meta: &mut BTreeMap<String, Value>, d2h_bytes: usize, audio_s: f64) {
@@ -87,7 +87,7 @@ impl Transfers {
     }
 
     /// Records `h2d_bytes` and `d2h_bytes` by kind, and each direction's total without weights
-    /// in MB (10^6 bytes, as [MP §3.11.1] budgets them) per audio hour of `audio_s` seconds.
+    /// in MB (10^6 bytes, as the transfer budgets count them) per audio hour of `audio_s` seconds.
     #[expect(clippy::cast_precision_loss, reason = "byte counts far below 2^52")]
     pub(super) fn record(&self, meta: &mut BTreeMap<String, Value>, audio_s: f64) {
         for (direction, key, per_hour_key) in [

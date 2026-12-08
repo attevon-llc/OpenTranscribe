@@ -1,8 +1,8 @@
-//! The HTTP server: `/healthz`, `/readyz`, `/metrics`, and the routes other lanes register
-//! (the OpenAI-compatible embeddings of RF-T1).
+//! The HTTP server: `/healthz`, `/readyz`, `/metrics`, and the routes other modules register
+//! (for example the OpenAI-compatible embeddings).
 //!
-//! - `/healthz` is 200 in every state while the process serves (the v0.7.0 sidecar's guarantee
-//!   [A §5.1]); its JSON is the version oracle [MP §3.9].
+//! - `/healthz` is 200 in every state while the process serves (the v0.7.0 sidecar's guarantee);
+//!   its JSON is the version oracle.
 //! - `/readyz` is 200 only in `Ready`, 503 otherwise ([`not_ready_reason`] is the one rule). While
 //!   ready, a configured role that cannot serve right now ([`crate::role_health`]) is named in
 //!   the body (`ready; degraded roles: text.embed degraded`), and `/readyz?verbose` lists every
@@ -25,7 +25,7 @@
 //! `/healthz` says why.
 //!
 //! Those are open (no content worth protecting, internal network only). Registered routes
-//! take the internal secret when `auth.compat_routes_require_secret` is true (§21 V10).
+//! take the internal secret when `auth.compat_routes_require_secret` is true.
 //! Every request to those three has a timeout (tower-http `TimeoutLayer`, answering 408; a
 //! registered route sets its own) and the router a
 //! concurrency limit (tower `ConcurrencyLimitLayer`); axum's default 2 MiB body limit applies
@@ -180,7 +180,7 @@ async fn startupz(State(s): State<Arc<Shared>>) -> (StatusCode, String) {
 }
 
 /// Why a serving engine should not be sent work, if it should not: decoder children that
-/// ignored SIGTERM still hold their slots (`ot_engine_decode_unreaped_children`, L1-D), so
+/// ignored SIGTERM still hold their slots (`ot_engine_decode_unreaped_children`), so
 /// capacity shrinks until the process is restarted.
 #[must_use]
 pub fn degraded(metrics: &EngineMetrics) -> Option<String> {

@@ -1,4 +1,4 @@
-//! The lane's device state (plan section 5.0): every buffer the step and search kernels read and
+//! The lane's device state: every buffer the step and search kernels read and
 //! write, allocated once so a captured graph keeps its addresses, and the copies a check and an
 //! admission make.
 //!
@@ -19,8 +19,8 @@ use crate::lane::device::{GroupReadback, LaneMirror};
 use crate::lane::host::LaneArrays;
 use crate::lane::state::{LaneShape, ctl, gstate};
 
-/// Every lane buffer of plan section 5.0 on the device (the capture buffers `align` and `tprob`
-/// belong to LN-C4's replay and are not allocated here).
+/// Every lane buffer on the device (the capture buffers `align` and `tprob`
+/// belong to the alignment replay and are not allocated here).
 #[derive(Debug)]
 pub struct LaneBuffers {
     /// The geometry.

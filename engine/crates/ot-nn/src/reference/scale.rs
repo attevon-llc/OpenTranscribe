@@ -1,5 +1,5 @@
 //! Per-element error scales of the accumulating `nn` kernels, for
-//! `ot_whisper::parity::Scale::PerElement` (the scaled-excess metric of K-1, WN plan section 3.2):
+//! `ot_whisper::parity::Scale::PerElement` (the scaled-excess metric of K-1):
 //! each element's error is judged against the sum of its terms' magnitudes.
 
 use ot_whisper::reference::scale::layernorm_eps;

@@ -1,7 +1,7 @@
-//! The seams the other Wave 4 lanes plug into (§3.7), besides the ASR seam in `asr`.
+//! The seams the other live-session parts plug into, besides the ASR seam in `asr`.
 //!
 //! A part that is `None` in [`LiveParts`] is a real product state, not a stub: no ASR engine
-//! for the language means diarization only (MP §6.3), `vp = false` means no matcher, and an
+//! for the language means diarization only, `vp = false` means no matcher, and an
 //! engine with no archive configured keeps no copy. Every part that does model work owns an OS
 //! thread and is fed over bounded channels; the calls below come from the session task and
 //! must not block.
@@ -19,7 +19,7 @@ use crate::protocol::IdentityDisplay;
 use crate::ring::PcmRing;
 use crate::sink::EventSink;
 
-/// What a session's diarizer needs (L4-C).
+/// What a session's diarizer needs.
 #[derive(Debug, Clone)]
 pub struct DiarSessionCfg {
     /// The live session uuid.
@@ -65,7 +65,7 @@ impl CentroidFeed {
     }
 }
 
-/// Online diarization (L4-C).
+/// Online diarization.
 pub trait LiveDiarizer: Send + Sync {
     /// Opens a session.
     fn open(&self, cfg: &DiarSessionCfg) -> Box<dyn DiarSession>;
@@ -82,7 +82,7 @@ pub trait DiarSession: Send {
     fn on_stop(&mut self);
 }
 
-/// What a session's voiceprint matcher needs (L4-G).
+/// What a session's voiceprint matcher needs.
 #[derive(Debug, Clone)]
 pub struct IdSessionCfg {
     /// The live token, presented to Python on every `LiveControl` call.
@@ -95,7 +95,7 @@ pub struct IdSessionCfg {
     pub sink: EventSink,
 }
 
-/// The voiceprint matcher (L4-G).
+/// The voiceprint matcher.
 pub trait IdentityMatcher: Send + Sync {
     /// Opens a session (loads or shares the owner's index).
     ///
@@ -129,7 +129,7 @@ pub trait IdSession: Send {
     fn on_stop(&mut self);
 }
 
-/// What a session's archive needs (L4-E).
+/// What a session's archive needs.
 #[derive(Debug, Clone)]
 pub struct ArchiveCfg {
     /// The live session uuid.
@@ -142,7 +142,7 @@ pub struct ArchiveCfg {
     pub sink: EventSink,
 }
 
-/// The session archive and checkpoints (L4-E).
+/// The session archive and checkpoints.
 pub trait Archive: Send + Sync {
     /// Opens a session's archive.
     ///

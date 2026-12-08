@@ -42,7 +42,7 @@ toml.workspace = true
 ot-whisper-ptx-sm75 = { workspace = true, optional = true }
 ot-whisper-ptx-sm80 = { workspace = true, optional = true }
 
-# The Whisper kernels (WN-11). `kernels-<tier>` embeds the artifacts each GPU tier selects, as
+# The Whisper kernels. `kernels-<tier>` embeds the artifacts each GPU tier selects, as
 # cudakit's guide lays out; a higher tier needs the lower tier's crate because an area's best
 # variant may be an older one. `kernels` is every tier. Off by default: `cargo xtask kernels
 # check` fails if a default build turns them on while an area is still source-only
@@ -51,7 +51,7 @@ ot-whisper-ptx-sm80 = { workspace = true, optional = true }
 kernels = ["kernels-sm75", "kernels-sm80"]
 kernels-sm75 = ["dep:ot-whisper-ptx-sm75"]
 kernels-sm80 = ["kernels-sm75", "dep:ot-whisper-ptx-sm80"]
-# The W8A8 encoder (quantization plan section 5.2): its INT8 products are cuBLASLt IMMA through
+# The W8A8 encoder: its INT8 products are cuBLASLt IMMA through
 # cudakit's `Operands::I8`, the U14 patch (engine/upstream), so this builds only against the
 # patched source (`cargo xtask upstream vendor`; engine/README.md, "Patched upstream crates"),
 # as `parakeet` does against U1. An INT8 export loads only in a build with it.
@@ -79,11 +79,11 @@ required-features = ["kernels"]
 
 [dev-dependencies]
 # The engine's admission types, to prove the pipeline runs on them (tests/pipeline.rs); a
-# dev-dependency only, so WN-10's layering (no engine crate) holds for the library.
+# dev-dependency only, so the crate's layering (no engine crate) holds for the library.
 ot-engine-core.workspace = true
-# The DevicePcm arena on the fake device and the governor, registry and fakes of L2-C, to prove
+# The DevicePcm arena on the fake device and the governor, registry and fakes of the engine core, to prove
 # the device input, the leases and the residency against the engine's own types
-# (tests/device_input.rs, tests/residency.rs); dev-dependencies only, so WN-10 holds.
+# (tests/device_input.rs, tests/residency.rs); dev-dependencies only, so that layering holds.
 ot-engine-gpu = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["rt"] }
 proptest.workspace = true

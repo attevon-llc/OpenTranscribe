@@ -1,15 +1,14 @@
 //! The GPU host layer of the engine: the VRAM governor, NVML identity and sampling, and pinned
-//! staging (L1-G2 part a, the v0.8.0 engine foundation design notes section 10) and the DevicePcm arena
-//! (part b, [`pcm`]); the model registry,
-//! per-model dynamic batchers and model runner threads (L2-C, wave-2 plan section 5).
+//! staging, the DevicePcm arena ([`pcm`]), the model registry,
+//! per-model dynamic batchers and model runner threads.
 //!
 //! Every call into NVML or the CUDA driver sits behind a trait ([`VramProbe`],
 //! [`NvmlSource`], [`DeviceBackend`]), so the logic is unit-tested on fakes and no test
-//! touches a real card unless it is an ignored "pending wave" test that reads its device
+//! touches a real card unless it is an ignored real-GPU test that reads its device
 //! from the environment. Which card is used is decided by [`DeviceSelection::resolve`]: config
 //! and environment first, then the card's PCI address and UUID, read without a context.
 //!
-//! L1-G adds the engine's own kernels: the runtime and top-k. Code that launches kernels is
+//! This crate adds the engine's own kernels: the runtime and top-k. Code that launches kernels is
 //! behind the `kernels-*` features; `topk_reference` is always compiled. The `index` feature adds
 //! the device-resident search index of the live voiceprint matcher on top of them.
 

@@ -1,5 +1,5 @@
 //! The decisions of the `wsearch` kernels, run on a CPU against the host reference
-//! (`ot_whisper::reference::search`, LN-C3) and its recorded CTranslate2 4.8.4 runs.
+//! (`ot_whisper::reference::search`) and its recorded CTranslate2 4.8.4 runs.
 //!
 //! The kernels call the plain functions of `engine/kernels/ot-whisper-kernels/src/wsearch/pure/`;
 //! this test includes the same files, so what is checked here is what the device runs, short of

@@ -1,4 +1,4 @@
-//! `ot-whisper-bench determinism`: the determinism rows of WN plan section 3.2 for the decode
+//! `ot-whisper-bench determinism`: the determinism checks for the decode
 //! lane. Every window of an O-real-T oracle set is decoded through the pipeline at each group
 //! count, in window order, and once more at the largest count in reverse order (a different
 //! refill order); each run's tokens are compared with the first run's.

@@ -1,7 +1,7 @@
 //! The real [`DeviceBackend`]: the CUDA driver through `cudakit::cudarc` (cudarc 0.19.10).
 //!
 //! The device is opened on its **primary** context (`CudaContext::new`), the one cudakit, and
-//! so speakrs and scriptrs, retain: one context per process (plan section 2.6, F1). Copies run
+//! so speakrs and scriptrs, retain: one context per process. Copies run
 //! on a stream of our own. Pinned blocks follow scriptrs' `HostStaging` (`src/cuda.rs`): each
 //! keeps its own `done` event, recorded after every copy, and the host waits on it before it
 //! touches the block again, because cudarc records a pinned slice's own event only while it

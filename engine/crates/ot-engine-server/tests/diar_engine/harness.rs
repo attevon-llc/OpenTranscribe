@@ -93,7 +93,7 @@ pub(crate) struct Options {
     pub script: FakeScript,
     pub ingest: bool,
     pub settings: fn(&mut Settings),
-    /// Use L1-D's real ingest over this scratch directory instead of the fake.
+    /// Use the real ingest over this scratch directory instead of the fake.
     pub scratch: Option<std::path::PathBuf>,
     /// A recogniser to serve speech recognition with (`asr::install`).
     pub asr: Option<Arc<Recogniser>>,

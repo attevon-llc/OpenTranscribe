@@ -17,7 +17,7 @@ use tonic_types::{ErrorDetails, StatusExt};
 /// `ErrorInfo.domain` of every engine error.
 pub const DOMAIN: &str = "ot-engine.v1";
 
-/// The gRPC code of an engine error (one to one, [MP §4.3]).
+/// The gRPC code of an engine error (one to one).
 #[must_use]
 pub const fn code(e: &EngineError) -> Code {
     match e {

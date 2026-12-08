@@ -1,4 +1,4 @@
-//! FP32 host references of the `nn` kernels (plan section 3.2: every kernel lands with a host
+//! FP32 host references of the `nn` kernels (every kernel lands with a host
 //! reference, a parity test and a caller).
 //!
 //! Arithmetic is `f64`, rounded to `f32` where the PyTorch FP32 module stores a tensor, then to

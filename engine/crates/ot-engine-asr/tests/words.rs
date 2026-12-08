@@ -1,4 +1,4 @@
-//! Word validation and the calibration step (Wave 2 plan section 4.4).
+//! Word validation and the calibration step.
 
 use ot_engine_asr::{
     AsrError, AsrOptions, Segment, Word, WordError, apply_offset, finish_segments, validate_words,

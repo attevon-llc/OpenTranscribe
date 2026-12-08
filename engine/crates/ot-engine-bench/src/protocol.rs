@@ -1,4 +1,4 @@
-//! The client's half of protocol v1 (plan section 3.4): the frames a client sends.
+//! The client's half of protocol v1: the frames a client sends.
 //!
 //! Server events are not typed here. The harness records each one as the JSON the server sent
 //! and the scorer reads the fields it needs, so a field added to the protocol never breaks a run,

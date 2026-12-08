@@ -1,4 +1,4 @@
-//! The backend traits (Wave 2 plan section 2.3): a backend plans windows from the VAD stream,
+//! The backend traits: a backend plans windows from the VAD stream,
 //! accepts them without blocking, and hands results back on a bounded [`WindowSink`].
 
 use std::sync::Arc;
@@ -17,8 +17,8 @@ use crate::types::{AsrCapabilities, LanguageScore, WindowResult, WindowSpec};
 
 /// Where a backend reads a job's audio.
 ///
-/// Only the host arm exists in Wave 2. The device arm (`DevicePcmView`, D16) is added by the
-/// lane that lands device PCM; the enum is non-exhaustive so backends already match with a
+/// Only the host arm exists today. The device arm (`DevicePcmView`) is added when device PCM
+/// lands; the enum is non-exhaustive so backends already match with a
 /// fallback arm that answers [`AsrError::Unsupported`].
 #[derive(Clone, Copy)]
 #[non_exhaustive]
@@ -150,7 +150,7 @@ pub struct Submission {
 
 /// A loaded ASR model behind one runtime.
 pub trait AsrBackend: Send + Sync {
-    /// What the model is (plan section 2.5).
+    /// What the model is.
     fn descriptor(&self) -> &ModelDescriptor;
 
     /// What the loaded backend can do.

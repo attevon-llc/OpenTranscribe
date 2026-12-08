@@ -40,7 +40,7 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 use crate::GpuError;
 use crate::device::{CopySpan, CopyToken, DeviceBackend, Direction};
 
-/// Where each copy is reported. The engine implements it over L1-C's `TransferMeter`, bound to
+/// Where each copy is reported. The engine implements it over the core's `TransferMeter`, bound to
 /// the job, the transfer kind and the stage of the call site, with `HostMemory::Pinned`.
 pub trait TransferSink: Send + Sync {
     /// One copy of `bytes` through pinned memory.

@@ -1,9 +1,9 @@
-//! The live-open cap of this engine's card (L4-D1): the VRAM and slot-count admission that
+//! The live-open cap of this engine's card: the VRAM and slot-count admission that
 //! sits in front of every live session, and the gate it drives on the card's model runners.
 //! The cap itself is `ot_engine_gpu::sched`; this adapts it to `ot-engine-live`'s
 //! [`SessionAdmission`], which cannot depend on the GPU crate.
 //!
-//! With `live.control = "aimd"` the card also runs the live control loop (L4-D2) beside the
+//! With `live.control = "aimd"` the card also runs the live control loop beside the
 //! gate: it shrinks the batch share while live latency is over its budget, fed by the live
 //! engines' tick latencies ([`observe_tick`]), and reports to `ot_engine_sched_*`.
 

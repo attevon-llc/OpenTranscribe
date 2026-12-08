@@ -1,5 +1,5 @@
 //! The relative-position entries' arithmetic against their references, and the planted defects
-//! of lane RF-K1's brief: MPNet's bucket sign flipped (keys after the query read the buckets of
+//! of the kernel's specification: MPNet's bucket sign flipped (keys after the query read the buckets of
 //! keys before it), DeBERTa's p2c term read transposed (the query's row of `k·pqᵀ` instead of
 //! the key's) and DeBERTa's relative index taken for `j - i`.
 

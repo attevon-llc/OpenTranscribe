@@ -1,5 +1,4 @@
-//! The executor on the model runner's thread, and the waiter threads behind it (Wave 2 plan
-//! section 10.3).
+//! The executor on the model runner's thread, and the waiter threads behind it.
 //!
 //! The runner hands over one slice at a time, in the order the class queue chose. For each:
 //!

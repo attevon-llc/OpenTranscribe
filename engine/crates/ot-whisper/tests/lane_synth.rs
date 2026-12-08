@@ -1,11 +1,11 @@
-//! The decode lane (LN-C2) on the synthetic Whisper of O-synth-T, through the FP32 host
+//! The decode lane on the synthetic Whisper, through the FP32 host
 //! reference device: the real decoder step, with self-attention read through the history table.
 //!
 //! - Greedy tokens decoded in a refilling lane equal `transformers`' (the oracle) and the solo
 //!   host decode.
-//! - Beam 5 in a lane equals LN-C3's host reference (`decode_window`) bit for bit, and the
+//! - Beam 5 in a lane equals the host reference (`decode_window`) bit for bit, and the
 //!   results do not depend on the group count (`G = 1` and `G = 8`) or the arrival order: the
-//!   host side of the determinism rows of plan section 3.2.
+//!   host side of the determinism checks.
 //! - Language detection (`ot_whisper::lid`): the window's one token is the arg-max of the
 //!   language logits after `<|startoftranscript|>` and its probability their soft-max,
 //!   CTranslate2's `detect_language`.

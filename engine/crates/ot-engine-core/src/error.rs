@@ -1,4 +1,4 @@
-//! `EngineError`: the engine-wide error, one variant per gRPC status code [MP §4.3].
+//! `EngineError`: the engine-wide error, one variant per gRPC status code.
 
 use std::fmt;
 use std::time::Duration;
@@ -16,7 +16,7 @@ impl fmt::Display for UserMessage {
     }
 }
 
-/// Engine-wide errors map one-to-one onto gRPC status codes [MP §4.3].
+/// Engine-wide errors map one-to-one onto gRPC status codes.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EngineError {
     /// Refused by admission; retry after the hint (`RESOURCE_EXHAUSTED`).

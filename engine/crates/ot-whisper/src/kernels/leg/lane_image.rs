@@ -1,6 +1,5 @@
 //! A host image of the lane state the search kernels run on: what the search leg admits,
-//! uploads, reads back and turns into hypotheses. It follows LN-C2's admission (plan section
-//! 5.0): a group's prompt in its first row, `hist` pointing at that row, `ctl` from the
+//! uploads, reads back and turns into hypotheses. It follows the lane's admission: a group's prompt in its first row, `hist` pointing at that row, `ctl` from the
 //! validated search, every counter zero.
 
 use super::LegError;

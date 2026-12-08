@@ -12,7 +12,8 @@
 #   ./opentr.sh engine [--fresh <name>] [--dry-run] <ot-engine args...>
 #       runs `ot-engine <args>` in the engine container of that deployment (the engine publishes
 #       no port); `models pull` and `models lock` run in a one-shot container instead, because
-#       the serving container never downloads and `lock` writes engine/models/manifest.toml.
+#       the serving container downloads only an install a super admin starts from the model
+#       library, and `lock` writes engine/models/manifest.toml.
 #
 # The v0.8.0 engine foundation design notes; owner decision 2026-12-06 (no Python
 # pipeline, no fallback, the engine in every default stack).

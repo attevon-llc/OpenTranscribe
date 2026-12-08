@@ -5,13 +5,13 @@ import ModelLicences from '../installation/_generated/model-licences.md';
 
 # Local Transcription Models
 
-A super admin can download and switch the local Whisper model from **Settings → Transcription → Provider & Model → Local models**, without stopping the stack. The same list of models is used by the Settings screen and by the server's checks, so they cannot disagree.
+A super admin can install and switch the local models from **Settings → Transcription → Provider & Model → Local models**, without stopping the stack. The same list of models is used by the Settings screen and by the server's checks, so they cannot disagree.
 
 ## The model list
 
-The models offered are the ones the transcription engine runs: the Whisper family on the engine's own runtime (**Large V3 Turbo**, the default, with about 99 languages, and every other model faster-whisper names: Large V3, V2 and V1, Medium, Small, Base and Tiny with their English-only builds, and the distil-whisper builds; see [The Whisper models](#the-whisper-models)) and two NVIDIA **Parakeet** models (TDT 0.6B v3, 25 European languages, and v2, English only). Each row shows the model family, the download size, an estimated GPU memory need, whether the model is multilingual or English-only, how many languages it covers, how finely it times words (Whisper 20 ms, Parakeet 80 ms steps), whether it can translate to English, and its status (**In use**, **Downloaded**, **Downloading**, **Not downloaded** and so on). Every model downloads at a fixed Hugging Face revision, so two installations get the same files. The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
+The models offered are the ones the transcription engine runs: the Whisper family on the engine's own runtime (**Large V3 Turbo**, the default, with about 99 languages, and every other model faster-whisper names: Large V3, V2 and V1, Medium, Small, Base and Tiny with their English-only builds, and the distil-whisper builds; see [The Whisper models](#the-whisper-models)) and two NVIDIA **Parakeet** models (TDT 0.6B v3, 25 European languages, and v2, English only). Each row shows the model family, the download size, an estimated GPU memory need, whether the model is multilingual or English-only, how many languages it covers, how finely it times words (Whisper 20 ms, Parakeet 80 ms steps), whether it can translate to English, and its status as the transcription engine reports it (**In use**, **Installed**, **Installed, not in use yet**, **Downloading**, **Not installed** and so on). Every model is a pinned set of the engine's model manifest (`engine/models/manifest.toml`): a fixed revision and the SHA-256 of every file, so two installations get the same bytes. The memory figures are estimates carried over from earlier documentation, not measurements on your hardware.
 
-Earlier releases also listed CrisperWhisper, which a Python worker ran. The engine does not run it, so it is not listed, cannot be downloaded or chosen, and a request that names it is refused with `400 local_model_not_served`. A CrisperWhisper choice saved by an earlier release is read as the default model; a choice of any other Whisper model is kept. See [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md).
+Earlier releases also listed CrisperWhisper, which a Python worker ran. The engine does not run it, so it is not listed, cannot be installed or chosen, and a request that names it is refused with `400 local_model_not_served`. A CrisperWhisper choice saved by an earlier release is read as the default model; a choice of any other Whisper model is kept. See [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md).
 
 The default model is `large-v3-turbo`.
 
@@ -19,13 +19,13 @@ The default model is `large-v3-turbo`.
 
 Every row shows the model's licence (a link to the publisher's text) and a **Recommended** chip where the model is the pick for a task: **fastest** (Parakeet v3), **many languages** (Large V3 Turbo), **translation** (Large V3) and **small GPUs** and **CPU-only servers** (Small). The multilingual Whisper models other than Large V3 Turbo translate to English; the English-only builds, the distil-whisper builds and Large V3 Turbo do not. The picks are provisional until they are confirmed by measurement.
 
-A model published for non-commercial use only is marked **Non-commercial**. On a self-hosted deployment an administrator may still download one: choosing **Download** first shows the licence and asks for an acknowledgement, and the server refuses the download without it (the audit log records that it was acknowledged). None of the listed models is non-commercial today. A model whose licence the model manifest pins by hash additionally needs the recorded acceptance described under first-time setup.
+A model published for non-commercial use only is marked **Non-commercial**. On a self-hosted deployment an administrator may still install one: choosing **Install** first shows the licence and asks for an acknowledgement, and the server refuses the install without it (the audit log records that it was acknowledged). None of the listed models is non-commercial today. A model whose licence the model manifest pins by hash additionally needs the recorded acceptance described under first-time setup.
 
-The deployment's **model profile** decides which of those models exist at all. `self_hosted` (the default) offers every model the engine runs. `hosted` offers only commercially usable models with word timestamps: a model outside it is not listed, cannot be downloaded or made active, and a per-file choice of it is refused with `403 model_not_offered_in_profile`. The cloud edition is always `hosted`; an administrator of a community deployment can tighten the profile to `hosted` with the `asr.model_catalog_profile` system setting, but nothing loosens a cloud build. The Local models panel shows the active profile, read-only.
+The deployment's **model profile** decides which of those models exist at all. `self_hosted` (the default) offers every model the engine runs. `hosted` offers only commercially usable models with word timestamps: a model outside it is not listed, cannot be installed or made active (the engine refuses its install too), and a per-file choice of it is refused with `403 model_not_offered_in_profile`. The cloud edition is always `hosted`; an administrator of a community deployment can tighten the profile to `hosted` with the `asr.model_catalog_profile` system setting, but nothing loosens a cloud build. The Local models panel shows the active profile, read-only.
 
 <ModelLicences />
 
-Only models on this list can be downloaded or selected. Typing a Hugging Face repository name is refused. A deployment configured with another model (an older saved choice, or `WHISPER_MODEL`) runs the default model instead, and the model card says so.
+Only models on this list can be installed or selected. Typing a Hugging Face repository name is refused. A deployment configured with another model (an older saved choice, or `WHISPER_MODEL`) runs the default model instead, and the model card says so.
 
 ## Choose the ASR engine
 
@@ -64,24 +64,28 @@ An administrator can set the deployment default under the transcription defaults
 
 ## Choose a model for one file
 
-The model choice on upload and reprocess lists every downloaded model, grouped by family (Whisper, Parakeet). Choosing a model that is not downloaded is refused with a message to download it first.
+The model choice on upload and reprocess lists every model the engine serves now, grouped by family (Whisper, Parakeet). Choosing one it does not serve is refused (`409 local_model_not_installed`) with a message to install it first.
 
-## Download a model
+## Install a model
+
+The transcription engine installs a model itself, the same way `scripts/download-models.sh` does: it downloads each file of the model's set at its pinned revision, refuses any file whose size or SHA-256 differs from the manifest, converts or exports what the engine runs (a Whisper checkpoint becomes the engine's native format), re-checks every file and records the set as installed. Nothing is downloaded into a Hugging Face cache: the engine serves models only from its own models directory.
 
 1. Open **Settings → Transcription → Provider & Model**, find **Local models**, as a super admin. Other users see the section locked.
-2. Choose **Download** on a model. The panel shows free disk space and checks it before starting.
-3. Watch the progress bar. You can leave the page; progress also arrives as a live update to the admin who started the download.
-4. **Cancel download** stops the download and removes only that model's unfinished files; a partly downloaded model offers **Resume download**.
+2. Choose **Install** on a model. A model whose licence needs accepting offers **Review licence** first (see [NVIDIA models and their licences](#nvidia-models-and-their-licences)).
+3. Watch the progress bar: it counts the bytes downloaded, then shows the conversion and the check. You can leave the page; the install runs in the engine and the panel picks it up again when you come back.
+4. **Cancel install** stops it at the next chunk or step. Files already on disk with their pinned hash are kept, so the next **Install** resumes.
 
-Only one download runs at a time across the whole deployment. A download interrupted by a restart is reported as failed, and you can start it again. All listed models are public, so no Hugging Face token is needed or used.
+Only one install runs at a time across the whole deployment. All listed models are public, so no Hugging Face token is needed; `HF_ENDPOINT` on the engine points it at a mirror.
 
-Errors are shown as fixed messages: authentication failed, repository not found, Hugging Face unreachable, disk full, cache not writable, downloads disabled (offline deployment), timed out, or failed.
+**A model installed while the engine runs is served from the engine's next start.** Its row reads **Installed, not in use yet**; restart the engine (`./opentr.sh restart-backend --only ot-engine` in a source checkout) and it becomes selectable. The engine never restarts by itself, so a running transcription or live session is not interrupted.
+
+Errors are shown as fixed messages: the engine could not download the model, a file did not match its pinned checksum, the conversion failed, the disk is full, the engine's models folder is not writable, the engine could not be reached, or downloads are disabled (offline deployment). An offline deployment installs models with `scripts/download-models.sh` on a connected host instead.
 
 ## Switch the active model
 
-A model must be fully downloaded before it can be made active. Only Whisper models can be the active model; Parakeet models have no **Set active** button and are chosen with the ASR engine setting.
+A model must be served by the engine before it can be made active. Only Whisper models can be the active model; Parakeet models have no **Set active** button and are chosen with the ASR engine setting.
 
-Choose **Set active** on a downloaded model. The server stores the choice and the engine loads the model on demand: no restart is involved, jobs already running finish on the old model, and the new one is used from the next file.
+Choose **Set active** on a model the engine serves. The server stores the choice and the engine loads the model on demand: no restart is involved, jobs already running finish on the old model, and the new one is used from the next file.
 
 ## Cloud transcription providers
 
@@ -89,7 +93,7 @@ Below the model list, **Cloud providers for users** controls which cloud transcr
 
 ## First-time setup from the command line
 
-`scripts/download-models.sh` pre-populates the engine's pinned model sets before the first start, for example on an offline host. It does not read `WHISPER_MODEL`. It installs every default set of `engine/models/manifest.toml`: Whisper Large V3 Turbo (exported to the engine's own format), both Parakeet models, the speaker models, the voice-activity model and the text, search and redaction models. It leaves out two kinds of set unless you name them in `OT_ENGINE_OPTIONAL_SETS` (a comma list, or `all`): the light Whisper exports below, and the sets under their own licence (the NVIDIA streaming models for live sessions and Parakeet TDT-CTC 110M), which ask for the licence to be accepted. A set whose licence an administrator already accepted in the model settings is installed without asking again. `./opentr.sh engine models status` shows what is installed.
+`scripts/download-models.sh` pre-populates the engine's pinned model sets before the first start, for example on an offline host. It does not read `WHISPER_MODEL`. It installs every default set of `engine/models/manifest.toml`: Whisper Large V3 Turbo (exported to the engine's own format), both Parakeet models, the speaker models, the voice-activity model and the text, search and redaction models. It leaves out two kinds of set unless you name them in `OT_ENGINE_OPTIONAL_SETS` (a comma list, or `all`): the light Whisper exports below, and the sets under their own licence (the NVIDIA streaming models for live sessions and Parakeet TDT-CTC 110M), which ask for the licence to be accepted. A set whose licence an administrator already accepted in the model settings is installed without asking again. `./opentr.sh engine models status` shows what is installed. Every one of those sets can also be installed later from the Local models panel.
 
 ## NVIDIA models and their licences
 
@@ -102,7 +106,7 @@ Some NVIDIA models are published under a licence that asks for acceptance. You c
 | Nemotron 3.5 ASR Streaming 0.6B | Live sessions, 32 language-locales | [OpenMDW-1.1](https://openmdw.ai/license/1-1/) | `nemotron-3_5-asr-streaming-0_6b` |
 
 1. In **Settings → Transcription → Provider & Model → Local models**, a super admin chooses **Review licence** on the model, reads the licence (the link opens the publisher's text), ticks the confirmation and chooses **Accept**. The acceptance is recorded with the administrator's account, the date and the licence version (the hash of the model card the engine pins); a changed card asks again. The live models are listed under **Live streaming models** in the same panel.
-2. Install the engine's model set on the host: `./scripts/download-models.sh`. It installs every set whose licence is accepted (or name it: `OT_ENGINE_OPTIONAL_SETS=<set> ./scripts/download-models.sh`), downloads the model at its pinned revision, converts it to the engine's format and verifies every file.
+2. Choose **Install** on the same row: the engine downloads the model at its pinned revision, converts it to its format and verifies every file. (On the host, `./scripts/download-models.sh` does the same for every set whose licence is accepted, or name it: `OT_ENGINE_OPTIONAL_SETS=<set> ./scripts/download-models.sh`.) The engine refuses to install a set whose licence has no acceptance on record.
 3. Restart the engine: `./opentr.sh restart-backend --only ot-engine` in a source checkout.
 
 The 110M model is then served for files that name it. For live sessions, the engine serves whichever streaming model is installed (the English one when both are), and the live view's engine list offers **NVIDIA streaming** for its languages; the panel shows the streaming model the engine is serving. The default model and the default live engine (**Auto**) do not change.
@@ -124,7 +128,7 @@ Besides Large V3 Turbo, the engine runs every Whisper model faster-whisper 1.2.1
 | Base, Base (English) | about 99, English | multilingual only | 80 | 6 | Apache-2.0 card (MIT weights) | `openai/whisper-base`, `-base.en` |
 | Tiny, Tiny (English) | about 99, English | multilingual only | 80 | 4 | Apache-2.0 card (MIT weights) | `openai/whisper-tiny`, `-tiny.en` |
 
-Each is a pinned optional set of the engine's model manifest, `whisper-<model>-native` (for example `whisper-medium.en-native`, `whisper-distil-large-v3.5-native`, `whisper-large-v1-native`), that the engine downloads and converts on your machine. A default install does not pull them; name the ones you want:
+Each is a pinned optional set of the engine's model manifest, `whisper-<model>-native` (for example `whisper-medium.en-native`, `whisper-distil-large-v3.5-native`, `whisper-large-v1-native`), that the engine downloads and converts on your machine. A default install does not pull them: choose **Install** on the model in the Local models panel, or name the ones you want on the host:
 
 ```bash
 OT_ENGINE_OPTIONAL_SETS=whisper-small-native,whisper-large-v3-native ./scripts/download-models.sh

@@ -35,6 +35,7 @@ pytestmark = [
 def test_bootstrap_reaches_ok_and_is_idempotent():
     """First call establishes (or confirms) a healthy state; the second is a pure no-op."""
     from app.core.config import settings
+    from app.services.embeddings.types import PROVIDER_OPENSEARCH
     from app.services.search.neural_bootstrap import ensure_neural_search_bootstrap
 
     if not settings.OPENSEARCH_NEURAL_SEARCH_ENABLED:
@@ -45,7 +46,12 @@ def test_bootstrap_reaches_ok_and_is_idempotent():
         f"First bootstrap call did not reach ok (stage={first.stage!r}, "
         f"detail={first.detail!r}) — a real cluster must be able to complete it."
     )
-    assert first.model_id
+    # An app provider (the default, the engine) embeds itself: no ML Commons model is adopted, so
+    # `ok` carries no model id. Only the opensearch provider adopts the cluster's registered one.
+    if settings.SEARCH_EMBEDDING_PROVIDER == PROVIDER_OPENSEARCH:
+        assert first.model_id, "an adopted ML Commons model must be named"
+    else:
+        assert first.model_id is None, "an app provider adopts no ML Commons model"
 
     from app.services.search import pipelines
 

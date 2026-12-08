@@ -50,6 +50,8 @@ ot_engine_playback_refusals_total reason
 ot_engine_playback_restarts_total
 ot_engine_playback_sessions_total path
 ot_engine_queue_depth class
+ot_engine_sched_adjust_total direction
+ot_engine_sched_batch_cap model
 ot_engine_stage_inflight stage
 ot_engine_stage_seconds stage
 ot_engine_vram_bytes kind

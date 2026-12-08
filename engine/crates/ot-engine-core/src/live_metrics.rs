@@ -12,7 +12,8 @@ use prometheus_client::metrics::histogram::{Histogram, exponential_buckets};
 use prometheus_client::registry::Registry;
 
 use crate::metric_labels::{
-    BusyLabel, BusyLabels, EngineLabels, LiveEngine, PhaseLabels, SlotLabels, SlotState, StartPhase,
+    BusyLabel, BusyLabels, EngineLabels, LiveEngine, ModelLabels, PhaseLabels, SchedAdjustLabels,
+    SchedDirection, SlotLabels, SlotState, StartPhase,
 };
 
 fn live_buckets() -> Histogram {
@@ -52,6 +53,12 @@ pub struct LiveMetrics {
     /// `ot_engine_live_diar_tick_seconds`: one online diarization tick that ran windows (both
     /// model calls and the clustering of every session).
     pub diar_tick_seconds: Histogram,
+    /// `ot_engine_sched_adjust_total{direction}`: changes the live control loop made to the batch
+    /// share (`live.control = "aimd"`).
+    pub sched_adjust: Family<SchedAdjustLabels, Counter>,
+    /// `ot_engine_sched_batch_cap{model}`: the largest batch a model may form while a live
+    /// session is open, after the control loop's share.
+    pub sched_batch_cap: Family<ModelLabels, Gauge>,
 }
 
 impl Default for LiveMetrics {
@@ -69,6 +76,8 @@ impl Default for LiveMetrics {
             voiceprint_ticks_dropped: Counter::default(),
             diar_tick_seconds: live_buckets(),
             chunk_latency_seconds: Family::new_with_constructor(live_buckets),
+            sched_adjust: Family::default(),
+            sched_batch_cap: Family::default(),
         }
     }
 }
@@ -131,6 +140,16 @@ impl LiveMetrics {
             "Seconds of one online diarization tick that ran windows",
             self.diar_tick_seconds.clone(),
         );
+        r.register(
+            "sched_adjust",
+            "Changes the live control loop made to the batch share while live sessions are open",
+            self.sched_adjust.clone(),
+        );
+        r.register(
+            "sched_batch_cap",
+            "Largest batch a model may form while a live session is open",
+            self.sched_batch_cap.clone(),
+        );
     }
 
     pub(crate) fn prefill(&self) {
@@ -143,6 +162,12 @@ impl LiveMetrics {
             for &state in SlotState::ALL {
                 drop(self.slots.get_or_create(&SlotLabels { engine, state }));
             }
+        }
+        for &direction in SchedDirection::ALL {
+            drop(
+                self.sched_adjust
+                    .get_or_create(&SchedAdjustLabels { direction }),
+            );
         }
         for &reason in BusyLabel::ALL {
             drop(self.busy.get_or_create(&BusyLabels { reason }));

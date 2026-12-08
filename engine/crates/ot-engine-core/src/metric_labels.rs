@@ -71,6 +71,17 @@ label_enum!(
 );
 
 label_enum!(
+    /// Which way the live control loop moved the batch share
+    /// (`ot_engine_sched_adjust_total{direction}`).
+    SchedDirection {
+        /// Live latency was over budget: the share halved.
+        Shrink => "shrink",
+        /// Live latency recovered: the share grew one step.
+        Grow => "grow",
+    }
+);
+
+label_enum!(
     /// A loaded model (`model` label). Lanes add a variant with the model they load.
     ModelLabel {
         /// speakrs with the pyannote community-1 weights (segmentation + WeSpeaker).
@@ -489,6 +500,9 @@ label_set!(SlotLabels {
 });
 label_set!(PhaseLabels { phase: StartPhase });
 label_set!(BusyLabels { reason: BusyLabel });
+label_set!(SchedAdjustLabels {
+    direction: SchedDirection
+});
 
 /// Labels of `ot_engine_config_info` (the one string-labelled metric; see module docs).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, EncodeLabelSet)]

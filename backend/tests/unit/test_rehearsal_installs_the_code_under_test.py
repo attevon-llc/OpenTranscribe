@@ -78,17 +78,26 @@ def test_an_unpushed_branch_fails_loudly_rather_than_falling_back():
     was never exercised — which is precisely the failure this module documents.
     """
     text = REHEARSE.read_text(encoding="utf-8")
-    assert "ls-remote" in text, (
+    # The stage's own check, not the helper that also mentions ls-remote: the refusal that
+    # stops the stage is the ``exit`` in the branch that follows it.
+    existence = 'ls-remote --exit-code --heads origin "$TO_BRANCH"'
+    assert existence in text, (
         "the orchestrator does not verify the branch exists on the remote before handing "
         "it to an installer that downloads from it"
     )
-    # The refusal has to actually stop the stage.
-    window_start = text.find("ls-remote")
-    window = text[window_start : window_start + 900]
-    assert re.search(r"\bexit\s+\d|die\b|fail_out", window), (
-        "an unpushed branch does not stop the stage; it must refuse rather than rehearse "
-        f"the wrong tree:\n{window[:400]}"
-    )
+    start = text.index(existence)
+    refusal = text[start : text.index("export TO_BRANCH", start)]
+    branches = re.split(r"\n\s*elif |\n\s*fi\b", refusal)
+    # Every refusing branch (not on origin; origin behind the local commit) must exit.
+    refusing = [
+        b for b in branches if "is not on origin" in b or "rehearse_remote_matches_local" in b
+    ]
+    assert len(refusing) == 2, refusal
+    for branch in refusing:
+        assert re.search(r"\bexit\s+[1-9]", branch), (
+            "an unpushed or stale branch does not stop the stage; it must refuse rather "
+            f"than rehearse the wrong tree:\n{branch[:400]}"
+        )
 
 
 @pytest.mark.parametrize(("name", "path"), sorted(SCENARIOS.items()))

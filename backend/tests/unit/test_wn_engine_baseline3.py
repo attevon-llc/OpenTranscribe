@@ -188,3 +188,22 @@ def test_the_hypothesis_reads_the_transcript_the_engine_assembled() -> None:
             ],
         }
     ]
+
+
+def test_the_request_reads_the_staged_file_and_presigns_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _no_presign(*_a: object, **_k: object) -> None:
+        raise AssertionError("the runner must not presign an object it never stored")
+
+    monkeypatch.setattr("app.engine_client.request_builder.object_source", _no_presign)
+    request = engine_baseline3._request(
+        frozenset({"jobs.asr", "jobs.assembly", "jobs.assembly.assigned", "jobs.diarize"}),
+        "/scratch/a.wav",
+        "whisper",
+        "",
+        False,
+        (),
+    )
+    assert request.source.HasField("scratch_path")
+    assert request.source.scratch_path == "/scratch/a.wav"

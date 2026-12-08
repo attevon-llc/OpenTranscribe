@@ -802,6 +802,9 @@ pub struct ScriptrsConfig {
     pub max_requests: u32,
     /// Device memory each of scriptrs' two shape caches may hold, MB (U1's `CacheBudget`).
     pub cache_budget_mb: u32,
+    /// The most 30 s windows of batch slices one encoder launch holds while a live session is
+    /// open (U20's backlog cap); no cap while none is.
+    pub live_open_launch_windows: u32,
 }
 
 /// How a recording becomes slices, and how many are in flight (`models.<id>.slices`).

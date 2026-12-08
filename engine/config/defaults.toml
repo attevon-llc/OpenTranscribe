@@ -377,6 +377,13 @@ feature_workers = 4
 max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes).
 cache_budget_mb = 1024
+# While a live session is open: the most 30 s windows of batch slices one encoder launch holds
+# (U20). A live window is served ahead of batch but waits for the launch already on the device,
+# which cannot be interrupted, so this bounds its wait: at frames_per_batch 8192 and min_batch 6
+# an uncapped launch holds six 30 s windows, and on an RTX 3080 Ti a live window waited p95 1.84 s
+# beside a batch queue against 35 ms alone (2026-12-08). One window keeps that wait to one
+# window's encode. No cap while no session is open, so batch alone runs exactly as without it.
+live_open_launch_windows = 1
 
 [models.parakeet-tdt-0_6b-v3.slices]
 # A recording is read and submitted in slices, never whole (scriptrs takes a request as one
@@ -442,6 +449,9 @@ feature_workers = 4
 max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes).
 cache_budget_mb = 1024
+# While a live session is open: the most 30 s windows of batch slices one encoder launch holds
+# (U20), as v3.
+live_open_launch_windows = 1
 
 [models.parakeet-tdt-0_6b-v2.slices]
 # A recording is read and submitted in slices, never whole (scriptrs takes a request as one
@@ -515,6 +525,9 @@ max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes): half of
 # the 0.6B models', for a model a quarter of their size.
 cache_budget_mb = 512
+# While a live session is open: the most 30 s windows of batch slices one encoder launch holds
+# (U20), as the 0.6B models: a live window waits for the launch on the device.
+live_open_launch_windows = 1
 
 [models.parakeet-tdt-ctc-110m.slices]
 # As the other Parakeet models: a cut in the longest pause of at least min_cut_silence_ms between

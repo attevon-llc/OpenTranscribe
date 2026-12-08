@@ -331,6 +331,7 @@ fn parakeet(k: &mut Checker<'_>, id: &str, m: &ParakeetModelConfig) {
         ("feature_workers", s.feature_workers),
         ("max_requests", s.max_requests),
         ("cache_budget_mb", s.cache_budget_mb),
+        ("live_open_launch_windows", s.live_open_launch_windows),
     ] {
         k.at_least_one(&format!("{p}.scriptrs.{key}"), v.into());
     }

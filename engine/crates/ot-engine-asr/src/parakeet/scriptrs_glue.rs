@@ -13,6 +13,7 @@
 //! Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/> (`ModelBundle`, `SchedulerConfig`,
 //! `TranscriptionScheduler`, `PendingTranscription`), README "CUDA".
 
+use std::num::{NonZeroU32, NonZeroUsize};
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -184,6 +185,11 @@ impl SliceScheduler for Scriptrs {
         pending
             .map(|p| Box::new(Pending(p)) as Box<dyn PendingSlice>)
             .map_err(|e| slice_error(&e))
+    }
+
+    fn cap_batch_launch(&self, windows: Option<NonZeroU32>) {
+        let cap = windows.and_then(|w| usize::try_from(w.get()).ok().and_then(NonZeroUsize::new));
+        self.0.set_backlog_batch_limit(cap);
     }
 }
 

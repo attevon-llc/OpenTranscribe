@@ -1,0 +1,342 @@
+From 5a817b6902cdb92e3fba257275a6a201b4ce17d7 Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Tue, 8 Dec 2026 10:15:51 -0500
+Subject: [PATCH] Let a caller cap the backlog's encoder batches
+
+An urgent request waits for the encoder batch already on the device. With the
+backlog's batches as large as `frames_per_batch` allows (six 30 s windows of a
+0.6B model at the defaults), that batch is the longest an interactive window
+waits beside a long-form backlog: on an RTX 3080 Ti a 5 s window that takes
+35 ms alone came back at p95 1.8 s while long recordings ran.
+
+`TranscriptionScheduler::set_backlog_batch_limit` caps the windows one encoder
+batch of requests not queued urgent holds, until it is lifted with `None`:
+
+- a backlog bucket starts at most the cap at once, and a batch the cap fills
+  counts as full, so it starts without waiting for company;
+- urgent windows are not capped and still go first.
+
+A caller sets the cap while it serves interactive requests and lifts it when it
+stops. The backlog then pays the smaller batches' throughput only meanwhile.
+With no cap set, the default, every choice is the one the scheduler made before.
+
+Host tests: the cap bounds a backlog batch and fills it; urgent windows are not
+capped; and over a fixed sweep of 5,000 queues the uncapped choice equals the
+choice made before the cap existed.
+---
+ CHANGELOG.md     |   7 ++
+ src/scheduler.rs | 209 +++++++++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 207 insertions(+), 9 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 483b3cc..6bf4294 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -33,6 +33,13 @@ one version.
+   device instead of for the backlog's windows, which the scheduler otherwise serves
+   oldest first. With no urgent request queued nothing changes.
+ 
++- `TranscriptionScheduler::set_backlog_batch_limit` caps the windows one encoder batch
++  of requests not queued urgent holds, until it is lifted with `None`. An urgent request
++  waits for the encoder batch on the device, so a caller serving interactive requests
++  beside a long-form backlog can keep that batch short while it does; a batch the cap
++  fills starts without waiting for company, and urgent windows are not capped. With no
++  cap set every choice is the one the scheduler made before.
++
+ ### Changed
+ 
+ - `ParakeetVersion` has a new variant, `TdtCtc110m`, so a `match` over it needs an arm.
+diff --git a/src/scheduler.rs b/src/scheduler.rs
+index 1030f79..9575b09 100644
+--- a/src/scheduler.rs
++++ b/src/scheduler.rs
+@@ -17,6 +17,7 @@
+ 
+ use std::collections::{BTreeMap, HashMap, VecDeque};
+ use std::fmt;
++use std::num::NonZeroUsize;
+ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+ use std::thread;
+@@ -530,6 +531,25 @@ impl TranscriptionScheduler {
+         self.queue(audio.into(), true, true)
+     }
+ 
++    /// Caps the windows one encoder batch of requests not queued urgent holds,
++    /// from the next batch the model thread starts; `None` lifts the cap
++    ///
++    /// An urgent request waits for the encoder batch on the device (see
++    /// [`Self::submit_urgent`]), so the size of the backlog's batches is how long it
++    /// may wait. A caller that serves interactive requests beside a long-form
++    /// backlog can cap those batches while it does, at some cost in the backlog's
++    /// throughput, and lift the cap when it stops. A batch the cap fills starts
++    /// without waiting for company. Urgent windows are never capped. With no cap,
++    /// the default, every choice is the one the scheduler made without this call
++    pub fn set_backlog_batch_limit(&self, limit: Option<NonZeroUsize>) {
++        let shared = &self.handle.shared;
++        let mut state = shared.lock();
++        state.backlog_batch = limit;
++        drop(state);
++        // a smaller cap can fill a batch that was waiting for company
++        shared.model.notify_one();
++    }
++
+     /// Queues `audio` as [`Self::submit`] does, but returns
+     /// [`TranscriptionError::SchedulerFull`] instead of waiting for room
+     ///
+@@ -808,6 +828,9 @@ struct State {
+     live: HashMap<u64, Arc<Request>>,
+     /// Prepared windows by bucket, oldest first
+     buckets: BTreeMap<Bucket, VecDeque<Ready>>,
++    /// Most windows one encoder batch of windows that are not urgent holds
++    /// ([`TranscriptionScheduler::set_backlog_batch_limit`])
++    backlog_batch: Option<NonZeroUsize>,
+ }
+ 
+ impl State {
+@@ -1053,7 +1076,14 @@ impl ModelLoop<'_> {
+             active,
+             urgent_decoding,
+         };
+-        pick(waiting, rows, now, self.shared.config.batch_wait)
++        let backlog_batch = state.backlog_batch;
++        pick(
++            waiting,
++            rows,
++            now,
++            self.shared.config.batch_wait,
++            backlog_batch,
++        )
+     }
+ 
+     fn admit(&mut self, bucket: Bucket, windows: Vec<Ready>) {
+@@ -1159,12 +1189,15 @@ struct Rows {
+ /// fits the free rows and is full, or may run part-full because the decoder is
+ /// idle or its oldest window has waited `batch_wait`, the one whose oldest window
+ /// has waited longest. With no urgent window this is the order the scheduler had
+-/// before urgent requests existed
++/// before urgent requests existed. `backlog_batch` caps the windows a batch of
++/// windows that are not urgent holds, and a batch the cap fills counts as full;
++/// with no cap every choice is the one made before the cap existed
+ fn pick(
+     waiting: impl IntoIterator<Item = Waiting>,
+     rows: Rows,
+     now: Instant,
+     batch_wait: Duration,
++    backlog_batch: Option<NonZeroUsize>,
+ ) -> Option<(Bucket, usize)> {
+     let waiting: Vec<Waiting> = waiting.into_iter().collect();
+     let urgent_first = rows.urgent_decoding || waiting.iter().any(|w| w.urgent > 0);
+@@ -1175,10 +1208,11 @@ fn pick(
+                 let take = w.urgent.min(w.bucket.batch).min(rows.free);
+                 (take, take > 0)
+             } else {
+-                let take = w.len.min(w.bucket.batch);
+-                let ready = take == w.bucket.batch
+-                    || rows.active == 0
+-                    || now.duration_since(w.oldest) >= batch_wait;
++                let full =
++                    backlog_batch.map_or(w.bucket.batch, |cap| w.bucket.batch.min(cap.get()));
++                let take = w.len.min(full);
++                let ready =
++                    take == full || rows.active == 0 || now.duration_since(w.oldest) >= batch_wait;
+                 (take, !urgent_first && take <= rows.free && ready)
+             };
+             ready.then_some(((w.urgent == 0, w.oldest, w.bucket), take))
+@@ -1280,10 +1314,17 @@ mod tests {
+             rows(64, 4, false),
+             now,
+             WAIT,
++            None,
+         );
+         assert_eq!(chosen, Some((long, 6)));
+         // a part-full batch waits for company while the decoder is busy
+-        let fresh = pick([waiting(short, 2, 0, now)], rows(64, 4, false), now, WAIT);
++        let fresh = pick(
++            [waiting(short, 2, 0, now)],
++            rows(64, 4, false),
++            now,
++            WAIT,
++            None,
++        );
+         assert_eq!(fresh, None);
+     }
+ 
+@@ -1301,6 +1342,7 @@ mod tests {
+             rows(64, 8, false),
+             now,
+             WAIT,
++            None,
+         );
+         assert_eq!(chosen, Some((short, 1)));
+     }
+@@ -1317,15 +1359,164 @@ mod tests {
+             rows(0, 64, false),
+             now,
+             WAIT,
++            None,
+         );
+         assert_eq!(full, None);
+         // an urgent window decoding: the next batch waits until it is done
+-        let decoding = pick([waiting(long, 6, 0, old)], rows(32, 1, true), now, WAIT);
++        let decoding = pick(
++            [waiting(long, 6, 0, old)],
++            rows(32, 1, true),
++            now,
++            WAIT,
++            None,
++        );
+         assert_eq!(decoding, None);
+-        let after = pick([waiting(long, 6, 0, old)], rows(32, 1, false), now, WAIT);
++        let after = pick(
++            [waiting(long, 6, 0, old)],
++            rows(32, 1, false),
++            now,
++            WAIT,
++            None,
++        );
+         assert_eq!(after, Some((long, 6)));
+     }
+ 
++    fn cap(windows: usize) -> Option<NonZeroUsize> {
++        NonZeroUsize::new(windows)
++    }
++
++    #[test]
++    fn a_backlog_cap_bounds_the_windows_one_backlog_batch_starts() {
++        let now = Instant::now();
++        let long = bucket(3008, 6);
++        let short = bucket(500, 16);
++        let old = now - Duration::from_millis(40);
++        // nine 30 s windows waiting: one at a time, however long they waited
++        let capped = pick(
++            [waiting(long, 9, 0, old)],
++            rows(64, 4, false),
++            now,
++            WAIT,
++            cap(1),
++        );
++        assert_eq!(capped, Some((long, 1)));
++        let two = pick(
++            [waiting(long, 9, 0, old)],
++            rows(64, 4, false),
++            now,
++            WAIT,
++            cap(2),
++        );
++        assert_eq!(two, Some((long, 2)));
++        // a batch the cap fills is full: it starts at once beside a busy decoder
++        let fresh = pick(
++            [waiting(short, 2, 0, now)],
++            rows(64, 4, false),
++            now,
++            WAIT,
++            cap(1),
++        );
++        assert_eq!(fresh, Some((short, 1)));
++        // a cap above a bucket's batch leaves that bucket's batch as it was
++        let wide = pick(
++            [waiting(long, 9, 0, old)],
++            rows(64, 4, false),
++            now,
++            WAIT,
++            cap(32),
++        );
++        assert_eq!(wide, Some((long, 6)));
++    }
++
++    #[test]
++    fn urgent_windows_are_not_capped_and_still_go_first() {
++        let now = Instant::now();
++        let long = bucket(3008, 6);
++        let short = bucket(500, 16);
++        let chosen = pick(
++            [
++                waiting(long, 9, 0, now - Duration::from_secs(2)),
++                waiting(short, 3, 3, now),
++            ],
++            rows(64, 4, false),
++            now,
++            WAIT,
++            cap(1),
++        );
++        assert_eq!(chosen, Some((short, 3)));
++        let decoding = pick(
++            [waiting(long, 9, 0, now - Duration::from_secs(2))],
++            rows(32, 1, true),
++            now,
++            WAIT,
++            cap(1),
++        );
++        assert_eq!(decoding, None);
++    }
++
++    /// The choice before the cap existed, kept as the oracle for the uncapped case
++    fn uncapped_reference(
++        waiting: &[Waiting],
++        rows: Rows,
++        now: Instant,
++        batch_wait: Duration,
++    ) -> Option<(Bucket, usize)> {
++        let urgent_first = rows.urgent_decoding || waiting.iter().any(|w| w.urgent > 0);
++        waiting
++            .iter()
++            .filter_map(|w| {
++                let (take, ready) = if w.urgent > 0 {
++                    let take = w.urgent.min(w.bucket.batch).min(rows.free);
++                    (take, take > 0)
++                } else {
++                    let take = w.len.min(w.bucket.batch);
++                    let ready = take == w.bucket.batch
++                        || rows.active == 0
++                        || now.duration_since(w.oldest) >= batch_wait;
++                    (take, !urgent_first && take <= rows.free && ready)
++                };
++                ready.then_some(((w.urgent == 0, w.oldest, w.bucket), take))
++            })
++            .min_by_key(|(key, _)| *key)
++            .map(|((_, _, bucket), take)| (bucket, take))
++    }
++
++    #[test]
++    fn with_no_cap_every_choice_is_the_one_made_before_the_cap_existed() {
++        // a fixed pseudo-random sweep (64-bit LCG) over queues, rows and waits
++        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
++        let mut next = |below: u64| {
++            state = state
++                .wrapping_mul(6_364_136_223_846_793_005)
++                .wrapping_add(1_442_695_040_888_963_407);
++            usize::try_from((state >> 33) % below).expect("small")
++        };
++        let ladder = [64, 512, 1280, 2560, 3008, 4032];
++        let now = Instant::now();
++        for _ in 0..5_000 {
++            let count = next(5);
++            let waiting: Vec<Waiting> = (0..count)
++                .map(|i| {
++                    let bucket = bucket(ladder[(i + next(6)) % ladder.len()] + i, 1 + next(32));
++                    let len = 1 + next(40);
++                    let urgent = if next(4) == 0 {
++                        next(len as u64 + 1)
++                    } else {
++                        0
++                    };
++                    let age = Duration::from_millis(next(12) as u64);
++                    waiting(bucket, len, urgent, now - age)
++                })
++                .collect();
++            let rows = rows(next(65), next(65), next(3) == 0);
++            assert_eq!(
++                pick(waiting.iter().copied(), rows, now, WAIT, None),
++                uncapped_reference(&waiting, rows, now, WAIT),
++                "{waiting:?} {rows:?}"
++            );
++        }
++    }
++
+     #[test]
+     fn urgent_items_queue_in_order_ahead_of_the_rest() {
+         let mut queue: VecDeque<(u32, bool)> = VecDeque::from([(1, false), (2, false)]);
+-- 
+2.43.0
+

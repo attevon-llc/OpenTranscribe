@@ -10,6 +10,8 @@
 //!   is the one place that decides whose slice goes next), taking only a class that has a free
 //!   in-flight slot ([`Slots`]: live windows apart from batch slices, and batch shrunk to
 //!   `live_open_slices_in_flight` while a live session is open).
+//! - While a session is open each submission caps scriptrs' batch launches at
+//!   `live_open_launch_windows` windows ([`LaunchCap`]), so a live window waits for a short launch.
 //! - [`Executor`] takes the model from the [`ModelRegistry`] (loading it under the VRAM
 //!   governor on first use, so every job shares one copy), leases the workspace, reads the slice
 //!   and submits it to scriptrs.
@@ -36,7 +38,9 @@ use crate::descriptors::{LanguageSet, ModelDescriptor};
 use crate::error::AsrError;
 use crate::options::AsrOptions;
 use crate::parakeet::config::ParakeetConfig;
-use crate::parakeet::exec::{Dispatched, Executor, LoadedParakeet, SliceMeter, Slots, wait_loop};
+use crate::parakeet::exec::{
+    Dispatched, Executor, LaunchCap, LoadedParakeet, SliceMeter, Slots, wait_loop,
+};
 use crate::parakeet::rotation::{Feed, SliceJob};
 use crate::parakeet::scheduler::SchedulerFactory;
 use crate::parakeet::slices::SlicePlanner;
@@ -179,6 +183,7 @@ impl ParakeetBackend {
             model: model.clone(),
             feed: Arc::clone(&feed),
             slots: Arc::clone(&slots),
+            launch_cap: LaunchCap::new(config.live_open_launch_windows, Arc::clone(&live_gate)),
             waiters: tx,
         };
         let admits = Arc::clone(&slots);

@@ -60,6 +60,13 @@ proposal = "U19"
 upstream_pr = ""
 fork_by = "release of v0.8.0"
 
+[[crate.patch]]
+file = "patches/scriptrs/0007-backlog-batch-limit.patch"
+sha256 = "247c25e77c239e6f7e92f912613d61523c124effe960c2c85dd0eb24afdd0b04"
+proposal = "U20"
+upstream_pr = ""
+fork_by = "release of v0.8.0"
+
 # cudakit lives at crates/cudakit of its workspace repository; the patch also updates upstream's
 # CHANGELOG.md and docs/guide.md, which `vendor` leaves out (package_dir).
 [[crate]]

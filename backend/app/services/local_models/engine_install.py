@@ -8,7 +8,8 @@ runs. This module asks it what is installed (``ListModelSets``), starts and stop
 maps the engine's answers to the codes the SPA translates. Nothing here downloads a file.
 
 The engine serves a Whisper or Parakeet set it installed as soon as the set verifies; a live
-streaming set from its next start. "Served" is read from ``CapacityResponse.loaded_models``
+streaming set from its next start. Removing an optional set (``UninstallModelSet``) withdraws its
+model from the engine first, then deletes its files. "Served" is read from ``CapacityResponse.loaded_models``
 (``EngineClient.served_models``, cached), read again before a model is refused as not served.
 """
 
@@ -41,6 +42,9 @@ ERROR_MESSAGES: dict[str, str] = {
     "no_model_install": "This model is not installing.",
     "model_not_offered_in_profile": "This deployment's model profile does not offer this model.",
     "licence_not_recorded": "The licence acceptance could not be recorded. Try again shortly.",
+    "local_model_active": "This model is the active model. Choose another model first.",
+    "local_model_required": "This model is part of every installation and cannot be removed.",
+    "local_model_in_use": "The engine is using this model. Try again once its work is done.",
 }
 
 _STATUS: dict[int, InstallStatus] = {
@@ -70,6 +74,14 @@ ACTIVE_STATUSES: frozenset[str] = frozenset({"pulling", "converting", "exporting
 _REFUSALS: dict[str, tuple[int, str]] = {
     "LICENCE_NOT_ACCEPTED": (409, "licence_not_accepted"),
     "MODEL_NOT_OFFERED": (403, "model_not_offered_in_profile"),
+    "INSTALL_IN_PROGRESS": (409, "model_install_in_progress"),
+}
+
+
+# A refusal of UninstallModelSet (its ErrorReason) as the HTTP status and code the API answers.
+_REMOVAL_REFUSALS: dict[str, tuple[int, str]] = {
+    "MODEL_IN_USE": (409, "local_model_in_use"),
+    "MODEL_REQUIRED": (409, "local_model_required"),
     "INSTALL_IN_PROGRESS": (409, "model_install_in_progress"),
 }
 
@@ -189,3 +201,24 @@ def cancel(model: Installable) -> bool:
     except EngineError as exc:
         logger.warning("The engine did not take the cancel: %s", type(exc).__name__)
         raise InstallRefusedError(503, "engine_unavailable") from None
+
+
+def uninstall(model: Installable) -> bool:
+    """Ask the engine to remove ``model``'s set; ``False`` when nothing of it was on disk.
+
+    The engine stops serving the model first, so the cached served models are dropped too.
+
+    Raises:
+        InstallRefusedError: The engine refused (the model is in use, part of every install, or an
+            install is running), or could not be asked (503 ``engine_unavailable``).
+    """
+    try:
+        removed = engine_client.models_client().uninstall_model_set(set_name(model))
+    except EngineError as exc:
+        refusal = _REMOVAL_REFUSALS.get(exc.reason)
+        if refusal is None:
+            logger.warning("The engine did not remove a model: %s", type(exc).__name__)
+            raise InstallRefusedError(503, "engine_unavailable") from None
+        raise InstallRefusedError(*refusal) from None
+    refresh_served()
+    return removed

@@ -592,6 +592,23 @@ class EngineClient:
         )
         return bool(reply.found)
 
+    def uninstall_model_set(self, name: str) -> bool:
+        """Remove one optional model set from the engine's models directory.
+
+        The engine stops serving the set's model first. ``False`` when nothing of the set was on
+        disk.
+
+        Raises:
+            EnginePreconditionError: Refused (``reason`` ``MODEL_IN_USE``, ``MODEL_REQUIRED`` or
+                ``INSTALL_IN_PROGRESS``).
+            EngineError: Any other failure of the call.
+        """
+        stub = self._model_admin()
+        reply: pb.UninstallModelSetResponse = self._unary(
+            stub.UninstallModelSet, pb.UninstallModelSetRequest(set=name), UNARY_TIMEOUT_S
+        )
+        return bool(reply.removed)
+
     def erase_file_state(self, file_ref: str) -> pb.ForgetResponse:
         """Erase everything the engines hold for one file (erasure).
 

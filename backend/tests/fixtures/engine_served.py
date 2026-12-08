@@ -4,7 +4,7 @@
 ``loaded_models``) with a set the test fills: ``serve(engine_serves, "large-v3")`` makes a catalog
 model selectable. ``engine_unreachable`` makes the engine unanswerable. ``model_engine`` stands in
 for the engine's model-set admin calls (``ListModelSets``, ``InstallModelSet``,
-``CancelModelInstall``) and records what it was asked.
+``CancelModelInstall``, ``UninstallModelSet``) and records what it was asked.
 """
 
 from __future__ import annotations
@@ -42,7 +42,8 @@ def engine_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
 
 class FakeModelEngine:
     """The admin calls of one engine: its sets, what it was asked, and what it refuses with
-    (``refuse`` every call, ``install_refusal`` only ``InstallModelSet``)."""
+    (``refuse`` every call, ``install_refusal`` only ``InstallModelSet``, ``uninstall_refusal``
+    only ``UninstallModelSet``)."""
 
     def __init__(self, sets: list[pb.ModelSetStatus] | None = None) -> None:
         self.sets = sets or []
@@ -50,6 +51,8 @@ class FakeModelEngine:
         self.cancels: list[str] = []
         self.refuse: Exception | None = None
         self.install_refusal: Exception | None = None
+        self.uninstalls: list[str] = []
+        self.uninstall_refusal: Exception | None = None
         self.installing: set[str] = set()
 
     def list_model_sets(self) -> pb.ListModelSetsResponse:
@@ -73,6 +76,13 @@ class FakeModelEngine:
         if self.refuse is not None:
             raise self.refuse
         return name in self.installing
+
+    def uninstall_model_set(self, name: str) -> bool:
+        self.uninstalls.append(name)
+        refusal = self.uninstall_refusal or self.refuse
+        if refusal is not None:
+            raise refusal
+        return True
 
 
 @pytest.fixture

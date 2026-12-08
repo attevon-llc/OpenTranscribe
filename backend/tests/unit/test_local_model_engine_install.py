@@ -137,6 +137,41 @@ def test_cancel_names_the_set_and_reports_whether_it_was_installing(model_engine
     assert model_engine.cancels == ["whisper-tiny.en-native"] * 2
 
 
+def test_uninstall_names_the_set_and_drops_the_cached_served_models(model_engine, monkeypatch):
+    refreshed: list[bool] = []
+    monkeypatch.setattr(engine_install, "refresh_served", lambda: refreshed.append(True))
+    entry = catalog.get("tiny.en")
+    assert entry is not None
+
+    assert engine_install.uninstall(entry) is True
+
+    assert model_engine.uninstalls == ["whisper-tiny.en-native"]
+    assert refreshed == [True]
+
+
+@pytest.mark.parametrize(
+    ("reason", "status_code", "code"),
+    [
+        ("MODEL_IN_USE", 409, "local_model_in_use"),
+        ("MODEL_REQUIRED", 409, "local_model_required"),
+        ("INSTALL_IN_PROGRESS", 409, "model_install_in_progress"),
+        ("UNKNOWN_FEATURE", 503, "engine_unavailable"),
+    ],
+)
+def test_an_engine_refusal_to_remove_maps_to_a_status_and_code(
+    model_engine, reason, status_code, code
+):
+    model_engine.uninstall_refusal = EnginePreconditionError(
+        "no", status="FAILED_PRECONDITION", reason=reason
+    )
+    entry = catalog.get("tiny.en")
+    assert entry is not None
+    with pytest.raises(engine_install.InstallRefusedError) as refused:
+        engine_install.uninstall(entry)
+    assert (refused.value.status_code, refused.value.code) == (status_code, code)
+    assert code in engine_install.ERROR_MESSAGES
+
+
 @pytest.fixture
 def library(monkeypatch):
     monkeypatch.setattr(local_models, "_active_model", lambda: "large-v3-turbo")

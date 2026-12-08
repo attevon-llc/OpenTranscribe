@@ -147,6 +147,19 @@ class LocalModelCancelResponse(BaseModel):
     cancelled: bool
 
 
+class LocalModelUninstallRequest(BaseModel):
+    """Remove one installed model."""
+
+    model_id: str = Field(max_length=100)
+
+
+class LocalModelUninstallResponse(BaseModel):
+    """Whether files of the model were removed."""
+
+    model_id: str
+    removed: bool
+
+
 class LicenceAcceptanceRequest(BaseModel):
     """Accept the current licence of one catalog model (the admin acknowledges its version)."""
 

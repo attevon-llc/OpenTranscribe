@@ -7,12 +7,14 @@
 - ``POST /admin/local-models/licence-acceptances`` - accept the current licence of a model (D15):
   a catalog model or an NVIDIA streaming model of the live engine
 - ``POST /admin/local-models/install/cancel``      - stop an install
+- ``POST /admin/local-models/uninstall``           - remove an installed optional model that is
+  not the active one
 
 Only catalog ids are accepted: the engine's model set is derived from the catalog, never from
 input. The engine downloads, checks and verifies the set itself (``services/local_models/
 engine_install.py``); progress is read here, so a reload loses nothing. Activating an installed
-model is ``/asr-settings/local-model/set``; the engine serves a set installed since it started
-from its next start.
+model is ``/asr-settings/local-model/set``; the engine serves an installed Whisper or Parakeet
+set at once, a live streaming set from its next start.
 """
 
 from __future__ import annotations
@@ -46,6 +48,8 @@ from app.schemas.local_models import LocalModelCatalogResponse
 from app.schemas.local_models import LocalModelEntry
 from app.schemas.local_models import LocalModelInstallRequest
 from app.schemas.local_models import LocalModelInstallState
+from app.schemas.local_models import LocalModelUninstallRequest
+from app.schemas.local_models import LocalModelUninstallResponse
 from app.services.local_models import catalog_profile
 from app.services.local_models import engine_install
 from app.services.local_models import licence_acceptance
@@ -258,3 +262,33 @@ def cancel_local_model_install(
         raise _error(404, "no_model_install")
     _audit(request, current_user, "install_cancelled", entry.id)
     return LocalModelCancelResponse(model_id=entry.id, cancelled=True)
+
+
+@router.post("/uninstall", response_model=LocalModelUninstallResponse)
+@limiter.limit("10/minute", key_func=user_or_ip_key)
+def uninstall_local_model(
+    request: Request,
+    body: LocalModelUninstallRequest,
+    response: Response,
+    current_user: models.User = Depends(get_current_active_superuser),
+) -> LocalModelUninstallResponse:
+    """Remove an installed model's files through the engine.
+
+    Refused for the active model and the default one; the engine refuses a model it is loading or
+    running, one every installation provisions, and any removal while an install runs.
+    """
+    refuse_on_lite("local_asr_unavailable")
+    entry = _installable(body.model_id)
+    if entry is None:
+        raise _error(400, "unknown_local_model")
+    if isinstance(entry, catalog.LocalAsrModel):
+        if entry.is_default:
+            raise _error(409, "local_model_required")
+        if entry.id == catalog.canonical_id(_active_model()):
+            raise _error(409, "local_model_active")
+    try:
+        removed = engine_install.uninstall(entry)
+    except engine_install.InstallRefusedError as refused:
+        raise _error(refused.status_code, refused.code) from None
+    _audit(request, current_user, "uninstalled", entry.id)
+    return LocalModelUninstallResponse(model_id=entry.id, removed=removed)

@@ -1,4 +1,4 @@
-"""``/api/admin/local-models``: list, install, cancel, licence acceptance (#1246).
+"""``/api/admin/local-models``: list, install, cancel, uninstall, licence acceptance (#1246).
 
 The engine's model-set admin calls are a recorder (``fixtures.engine_served.model_engine``): the
 assertions are on what the engine was ASKED (the manifest set) and on what the API answered. The
@@ -21,6 +21,7 @@ from app.engine_client.errors import EngineUnavailableError
 URL = "/api/admin/local-models"
 INSTALL = f"{URL}/install"
 CANCEL = f"{URL}/install/cancel"
+UNINSTALL = f"{URL}/uninstall"
 CRISPER = "nyrahealth/faster_CrisperWhisper"
 
 pytestmark = pytest.mark.usefixtures("pipeline_env")
@@ -60,6 +61,7 @@ class TestWhoMayCall:
             ("get", URL, {}),
             ("post", INSTALL, {"json": {"model_id": "tiny.en"}}),
             ("post", CANCEL, {"json": {"model_id": "tiny.en"}}),
+            ("post", UNINSTALL, {"json": {"model_id": "tiny.en"}}),
         ],
     )
     def test_a_plain_admin_and_a_user_are_refused(
@@ -68,6 +70,7 @@ class TestWhoMayCall:
         for headers in (admin_token_headers, user_token_headers):
             assert getattr(client, method)(path, headers=headers, **kwargs).status_code == 403
         assert model_engine.installs == [] and model_engine.cancels == []
+        assert model_engine.uninstalls == []
 
     def test_lite_has_no_local_models(
         self, client, super_admin_token_headers, model_engine, pipeline_env
@@ -203,6 +206,68 @@ class TestCancel:
         assert r.json() == {"model_id": "tiny.en", "cancelled": True}
         assert model_engine.cancels == ["whisper-tiny.en-native"]
         assert audit_events[-1]["details"]["action"] == "install_cancelled"
+
+
+class TestUninstall:
+    def _uninstall(self, client, headers, model_id="tiny.en"):
+        return client.post(UNINSTALL, json={"model_id": model_id}, headers=headers)
+
+    def test_asks_the_engine_to_remove_the_models_set_and_audits_it(
+        self, client, super_admin_token_headers, model_engine, audit_events
+    ):
+        r = self._uninstall(client, super_admin_token_headers)
+        assert r.status_code == 200
+        assert r.json() == {"model_id": "tiny.en", "removed": True}
+        assert model_engine.uninstalls == ["whisper-tiny.en-native"]
+        assert audit_events[-1]["details"]["action"] == "uninstalled"
+
+    @pytest.mark.parametrize(
+        ("model_id", "code"),
+        [("base", "local_model_active"), ("large-v3-turbo", "local_model_required")],
+    )
+    def test_the_active_and_the_default_model_are_refused_before_the_engine_is_asked(
+        self, client, super_admin_token_headers, model_engine, model_id, code
+    ):
+        assert _entry("large-v3-turbo").is_default
+        r = self._uninstall(client, super_admin_token_headers, model_id)
+        assert r.status_code == 409
+        assert r.json()["detail"]["code"] == code
+        assert model_engine.uninstalls == []
+
+    def test_refuses_anything_outside_the_catalog(
+        self, client, super_admin_token_headers, model_engine
+    ):
+        r = self._uninstall(client, super_admin_token_headers, "../../etc")
+        assert r.status_code == 400
+        assert r.json()["detail"]["code"] == "unknown_local_model"
+        assert model_engine.uninstalls == []
+
+    @pytest.mark.parametrize(
+        ("reason", "code"),
+        [
+            ("MODEL_IN_USE", "local_model_in_use"),
+            ("MODEL_REQUIRED", "local_model_required"),
+            ("INSTALL_IN_PROGRESS", "model_install_in_progress"),
+        ],
+    )
+    def test_an_engine_refusal_reaches_the_admin_as_a_code(
+        self, client, super_admin_token_headers, model_engine, reason, code
+    ):
+        model_engine.uninstall_refusal = EnginePreconditionError(
+            "refused /models/x", status="FAILED_PRECONDITION", reason=reason
+        )
+        r = self._uninstall(client, super_admin_token_headers)
+        assert r.status_code == 409
+        assert r.json()["detail"]["code"] == code
+        assert "/models/x" not in r.text, "the engine's message never reaches the wire"
+
+    def test_an_engine_that_cannot_be_asked_is_a_503(
+        self, client, super_admin_token_headers, model_engine
+    ):
+        model_engine.refuse = EngineUnavailableError("down", status="UNAVAILABLE")
+        r = self._uninstall(client, super_admin_token_headers)
+        assert r.status_code == 503
+        assert r.json()["detail"]["code"] == "engine_unavailable"
 
 
 class TestLicenceAcceptance:

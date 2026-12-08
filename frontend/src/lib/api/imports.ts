@@ -81,6 +81,19 @@ export const IMPORT_REASON_CODES = [
 ] as const;
 export type ImportReasonCode = (typeof IMPORT_REASON_CODES)[number];
 
+/** Each refusal reason's sentence, as explicit literal keys (no key is built by interpolation). */
+export const IMPORT_REASON_KEYS: Record<ImportReasonCode, string> = {
+  empty_file: 'importTranscript.reason.empty_file',
+  too_large: 'importTranscript.reason.too_large',
+  unknown_format: 'importTranscript.reason.unknown_format',
+  unsupported_language: 'importTranscript.reason.unsupported_language',
+  not_utf8: 'importTranscript.reason.not_utf8',
+  bad_encoding: 'importTranscript.reason.bad_encoding',
+  invalid_caption_file: 'importTranscript.reason.invalid_caption_file',
+  not_an_export: 'importTranscript.reason.not_an_export',
+  no_text: 'importTranscript.reason.no_text',
+};
+
 /** The closed reason code of a refused import, or `null` for any other error. */
 export function importReasonCode(error: unknown): ImportReasonCode | null {
   const code = (error as { response?: { data?: { detail?: { reason_code?: unknown } } } })?.response

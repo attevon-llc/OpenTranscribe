@@ -69,7 +69,8 @@ fn lane(
     let rules = LaneRules::of(&search.rules);
     let stepper = ModelStepper::new(&loaded.model, shape.rows(), shape.positions).with_memo(memo());
     let heads = loaded.weights.manifest().alignment_heads.clone();
-    let device = HostLane::new(stepper, shape, rules.clone()).with_alignment_heads(heads);
+    let device = HostLane::new(stepper, shape, rules.clone())
+        .with_alignment_heads(heads, loaded.weights.manifest().word_timing.post());
     let config = LaneConfig {
         steps_per_check: 4,
         rules,

@@ -32,6 +32,7 @@ use ot_whisper::lane::{LaneConfig, LaneDevice, LaneRules, LaneShape, WhisperLane
 use ot_whisper::mel::PadMode;
 use ot_whisper::mel::device::{DeviceMel, HOST_FEATURES_BATCH, host_features_padded};
 use ot_whisper::observe::{ModelObserver, NoObserver};
+use ot_whisper::reference::align::AlignPost;
 use ot_whisper::reference::mel::log_mel;
 use ot_whisper::reference::model::HostModel;
 use ot_whisper::reference::search::WindowSearch;
@@ -347,13 +348,16 @@ fn cuda(
     }
 }
 
+/// The alignment a lane runs: the manifest's heads and their post-processing.
+type LaneAlignment<'a> = (&'a [[usize; 2]], AlignPost);
+
 /// A lane of `shape` built in memory leased from `leases`; a refusal or an allocation that runs
 /// out of memory retries once at half the groups (`ot_whisper::residency::lease_lane`).
 fn leased<'m, 'r, L: Leases>(
     leases: &L,
     model: &'m DeviceModel<'r>,
     (shape, rules, launch): (LaneShape, &LaneRules, StepLaunch),
-    (heads, device_input): (Option<&[[usize; 2]]>, bool),
+    (align, device_input): (Option<LaneAlignment<'_>>, bool),
 ) -> Result<LeasedLane<CudaLane<'m, 'r>, L::Lease>, String> {
     let dims = model.dims();
     lease_lane(
@@ -362,8 +366,8 @@ fn leased<'m, 'r, L: Leases>(
         |s| LaneFootprint::of(&dims, s, device_input),
         |s| {
             let mut lane = CudaLane::new(model, s, rules, launch)?;
-            if let Some(h) = heads {
-                lane = lane.with_alignment(h)?;
+            if let Some((heads, post)) = align {
+                lane = lane.with_alignment(heads, post)?;
             }
             if device_input {
                 lane = lane.with_device_input()?;
@@ -400,13 +404,14 @@ fn cuda_in<L: Leases>(
     };
     let (shape, lid_shape) = shapes(setup);
     let heads = setup.weights.manifest().alignment_heads.clone();
+    let post = setup.weights.manifest().word_timing.post();
     let arena = setup.budget.pcm_arena.clone();
     let device_input = arena.is_some();
     let decode = leased(
         leases,
         &model,
         (shape, &setup.rules, launch),
-        (Some(&heads), device_input),
+        (Some((&heads, post)), device_input),
     )
     .map_err(|e| format!("the decode lanes did not build: {e}"))?;
     // Language detection reads its probe windows from the host: a few windows per file.
@@ -454,7 +459,7 @@ fn host(setup: &Setup, serve: &mut dyn FnMut(&mut dyn Resident) -> Exit) -> Resu
         shape,
         setup.rules.clone(),
     )
-    .with_alignment_heads(heads);
+    .with_alignment_heads(heads, setup.weights.manifest().word_timing.post());
     let detect = HostLane::new(
         ModelStepper::new(&model, lid_shape.rows(), lid_shape.positions),
         lid_shape,
@@ -483,7 +488,7 @@ fn cpu(
         shape,
         setup.rules.clone(),
     )
-    .with_alignment_heads(heads);
+    .with_alignment_heads(heads, setup.weights.manifest().word_timing.post());
     let detect = HostLane::new(
         CpuStepper::new(&model, lid_shape.rows(), lid_shape.positions),
         lid_shape,

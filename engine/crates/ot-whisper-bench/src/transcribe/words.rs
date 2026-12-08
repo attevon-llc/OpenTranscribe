@@ -19,6 +19,7 @@ use ot_engine_asr::whisper::{
     join_pauses, split_to_word_tokens, word_timings,
 };
 use ot_whisper::lane::AlignRequest;
+use ot_whisper::manifest::WordTiming;
 use ot_whisper::parity::HypothesisWord;
 
 use super::dump::Window;
@@ -104,6 +105,8 @@ pub(crate) struct WordContext<'a> {
     pub eot: u32,
     /// The language code of the word split.
     pub language: &'a str,
+    /// How the model's words are timed (its manifest's).
+    pub timing: &'a WordTiming,
 }
 
 /// Every word of a recording on the file's timeline, and the bytes its alignments moved off the
@@ -128,12 +131,15 @@ pub(crate) fn file_words(
     for (k, (window, d)) in windows.iter().zip(decoded).enumerate() {
         let matrix = d.alignment.as_ref().ok_or(WordsError::Missing(k))?;
         d2h += matrix.d2h_bytes();
-        let native = matrix.alignment().map_err(|e| WordsError::Dtw(k, e))?;
+        let text_tokens: Vec<u32> = d.tokens.iter().copied().filter(|t| *t < cx.eot).collect();
+        let native = matrix
+            .alignment_for(cx.timing, &text_tokens)
+            .map_err(|e| WordsError::Dtw(k, e))?;
         let alignment = Alignment {
             pairs: native.pairs,
             text_token_probs: native.text_token_probs,
         };
-        let mut text: Vec<u32> = d.tokens.iter().copied().filter(|t| *t < cx.eot).collect();
+        let mut text = text_tokens;
         let mut with_eot = text.clone();
         with_eot.push(cx.eot);
         let (words, word_tokens) =

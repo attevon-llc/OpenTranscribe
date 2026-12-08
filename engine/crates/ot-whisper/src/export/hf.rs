@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::ExportError;
-use crate::manifest::{Dims, TokenIds};
+use crate::manifest::{Dims, TokenIds, WordTiming};
 
 /// `config.json`, the fields the runtime needs.
 #[derive(Debug, Deserialize)]
@@ -94,6 +94,11 @@ pub(super) struct HfGeneration {
     pub(super) lang_to_id: BTreeMap<String, u32>,
     #[serde(default)]
     task_to_id: BTreeMap<String, u32>,
+    /// Only the CrisperWhisper authors' transformers fork reads it, and with it the next two.
+    legacy: Option<bool>,
+    median_filter_width: Option<usize>,
+    #[serde(default)]
+    token_ids_to_ignore_for_dtw: Vec<u32>,
     no_timestamps_token_id: u32,
     decoder_start_token_id: u32,
     eos_token_id: u32,
@@ -116,6 +121,30 @@ pub(super) fn alignment_heads(generation: &HfGeneration, dims: &Dims) -> Vec<[us
     (layers / 2..layers)
         .flat_map(|l| (0..heads).map(move |h| [l, h]))
         .collect()
+}
+
+/// How the words are timed. A `generation_config.json` written for the CrisperWhisper authors'
+/// transformers fork (`github.com/nyrahealth/transformers@crisper_whisper`, the one its model
+/// card installs for its timestamps; `generation_whisper.py`, `_extract_token_timestamps`)
+/// carries `legacy`, which the fork reads unconditionally and stock transformers never writes:
+/// such a model is timed as the fork times it, z-normalised only `if legacy`, median-filtered
+/// with `generation_config.median_filter_width`, the ids of `token_ids_to_ignore_for_dtw` (and
+/// every id from the end token up) left out of the DTW, and the DTW
+/// `_dynamic_time_warping2(..., allow_vertical_moves=False)`. Any other model is timed as
+/// CTranslate2 times it ([`WordTiming::default`]), whatever its `config.json` lists.
+pub(super) fn word_timing(generation: &HfGeneration) -> WordTiming {
+    let Some(legacy) = generation.legacy else {
+        return WordTiming::default();
+    };
+    let default = WordTiming::default();
+    WordTiming {
+        normalise: legacy,
+        median_filter_width: generation
+            .median_filter_width
+            .unwrap_or(default.median_filter_width),
+        dtw_ignore_tokens: generation.token_ids_to_ignore_for_dtw.clone(),
+        dtw_vertical_moves: false,
+    }
 }
 
 /// Language codes without the token brackets: `<|en|>` to `en`.

@@ -213,10 +213,8 @@ pub(crate) fn run(args: &Args) -> Result<String, TranscribeError> {
             transcribe_all(args, &weights, backend, |rules| {
                 let stepper = ModelStepper::new(&model, shape.rows(), shape.positions)
                     .with_memo(Arc::clone(&memo));
-                Ok(
-                    HostLane::new(stepper, shape, rules.clone())
-                        .with_alignment_heads(heads.clone()),
-                )
+                Ok(HostLane::new(stepper, shape, rules.clone())
+                    .with_alignment_heads(heads.clone(), weights.manifest().word_timing.post()))
             })
         }
         Device::Cpu { threads } => {
@@ -233,10 +231,8 @@ pub(crate) fn run(args: &Args) -> Result<String, TranscribeError> {
             };
             transcribe_all(args, &weights, backend, |rules| {
                 let stepper = CpuStepper::new(&model, shape.rows(), shape.positions);
-                Ok(
-                    HostLane::new(stepper, shape, rules.clone())
-                        .with_alignment_heads(heads.clone()),
-                )
+                Ok(HostLane::new(stepper, shape, rules.clone())
+                    .with_alignment_heads(heads.clone(), weights.manifest().word_timing.post()))
             })
         }
         Device::Cuda => cuda(args, &weights, shape, &heads),
@@ -282,8 +278,8 @@ fn cuda(
         counts: Some(&counts),
     };
     let system = transcribe_all(args, weights, backend, |rules| {
-        let lane =
-            CudaLane::new(&model, shape, rules, StepLaunch::Graphs)?.with_alignment(heads)?;
+        let lane = CudaLane::new(&model, shape, rules, StepLaunch::Graphs)?
+            .with_alignment(heads, weights.manifest().word_timing.post())?;
         Ok(if args.device_pcm {
             lane.with_device_input()?
         } else {
@@ -367,6 +363,7 @@ fn transcribe_all<D: LaneDevice>(
             tokenizer: &tokenizer,
             eot: special.eot,
             language: &language,
+            timing: &weights.manifest().word_timing,
         };
         let (words, d2h_bytes) = words::file_words(&cx, &file.doc.windows, &decoded)?;
         let wall_s = started.elapsed().as_secs_f64();

@@ -18,7 +18,7 @@ use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
 use ot_whisper::lane::{
     AlignRequest, LaneConfig, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane,
 };
-use ot_whisper::reference::align::{AlignItem, post, token_prob};
+use ot_whisper::reference::align::{AlignItem, AlignPost, post, token_prob};
 use ot_whisper::reference::search::{Arithmetic, Strategy, WindowResult, WindowSearch};
 
 /// Inputs decoded: enough windows to refill a lane of three groups.
@@ -77,7 +77,8 @@ fn run(loaded: &Loaded, (groups, width): (usize, usize), align: bool) -> TestRes
     let rules = LaneRules::of(&search.rules);
     let stepper = ModelStepper::new(&loaded.model, shape.rows(), shape.positions).with_memo(memo());
     let heads = loaded.weights.manifest().alignment_heads.clone();
-    let device = HostLane::new(stepper, shape, rules.clone()).with_alignment_heads(heads);
+    let device = HostLane::new(stepper, shape, rules.clone())
+        .with_alignment_heads(heads, loaded.weights.manifest().word_timing.post());
     let config = LaneConfig {
         steps_per_check: 4,
         rules,
@@ -152,7 +153,13 @@ fn reference(
     Ok(AlignMatrix {
         rows: item.rows(),
         frames: item.frames,
-        values: post(&probs, heads.len(), frames, item, Arithmetic::F32)?,
+        values: post(
+            &probs,
+            (heads.len(), frames),
+            item,
+            AlignPost::default(),
+            Arithmetic::F32,
+        )?,
         text_token_probs: (0..text.len())
             .map(|k| {
                 let p = first + k;

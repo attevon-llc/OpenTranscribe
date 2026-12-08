@@ -16,6 +16,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::reference::align::{AlignPost, MEDIAN_WIDTH, MEDIAN_WIDTHS};
 use crate::vocab::{SpecialTokens, VocabError};
 
 /// The format string every manifest carries.
@@ -199,6 +200,54 @@ pub struct TensorEntry {
     pub sha256: String,
 }
 
+/// How a model's words are timed from its alignment heads. The default is CTranslate2's
+/// (`src/models/whisper.cc` `align` and `src/dtw.cc` at v4.8.4), which every Whisper model is
+/// timed with; a fine-tune whose authors time its words otherwise carries its own values,
+/// written by the exporter from its `generation_config.json` ([`crate::export`]). A manifest
+/// with the default omits the field, so every other model's manifest is unchanged.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WordTiming {
+    /// Whether the attention is z-normalised over the tokens before the median filter.
+    pub normalise: bool,
+    /// The median filter's width over frames (3 or 7).
+    pub median_filter_width: usize,
+    /// Token ids left out of the DTW: their rows are dropped from the matrix, and each takes
+    /// the time of the next row the path enters. When the list is not empty, the row that
+    /// predicts the end token is dropped too (the fork drops every id from the end token up).
+    pub dtw_ignore_tokens: Vec<u32>,
+    /// Whether the DTW path may move up a row without moving a frame (CTranslate2's
+    /// recurrence); without, every row takes a frame of its own and ties go to the diagonal.
+    pub dtw_vertical_moves: bool,
+}
+
+impl Default for WordTiming {
+    fn default() -> Self {
+        Self {
+            normalise: true,
+            median_filter_width: MEDIAN_WIDTH,
+            dtw_ignore_tokens: Vec::new(),
+            dtw_vertical_moves: true,
+        }
+    }
+}
+
+impl WordTiming {
+    /// The post-processing steps the alignment kernels run for this model.
+    #[must_use]
+    pub fn post(&self) -> AlignPost {
+        AlignPost {
+            normalise: self.normalise,
+            median_width: self.median_filter_width,
+        }
+    }
+
+    /// Whether these are CTranslate2's settings.
+    #[must_use]
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// An exported model's manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Manifest {
@@ -208,6 +257,9 @@ pub struct Manifest {
     pub dims: Dims,
     /// `(decoder layer, head)` pairs whose cross-attention gives word timing.
     pub alignment_heads: Vec<[usize; 2]>,
+    /// How the words are timed from those heads.
+    #[serde(default, skip_serializing_if = "WordTiming::is_default")]
+    pub word_timing: WordTiming,
     /// Special token ids.
     pub tokens: TokenIds,
     /// Language code (`en`) to token id.
@@ -273,6 +325,12 @@ impl Manifest {
         {
             return Err(ManifestError::Invalid(format!(
                 "alignment head ({l}, {h}) is outside {layers} layers x {heads} heads"
+            )));
+        }
+        if !MEDIAN_WIDTHS.contains(&self.word_timing.median_filter_width) {
+            return Err(ManifestError::Invalid(format!(
+                "median filter width {} (the alignment kernels run {MEDIAN_WIDTHS:?})",
+                self.word_timing.median_filter_width
             )));
         }
         self.special_tokens()?;

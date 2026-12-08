@@ -245,6 +245,7 @@ fn fifty_load_evict_cycles_return_to_the_floor_and_the_footprint_covers_the_lane
     let loaded = loaded()?;
     let dims = loaded.model.dims();
     let heads = loaded.weights.manifest().alignment_heads.clone();
+    let post = loaded.weights.manifest().word_timing.post();
     let mut wanted = LaneShape {
         groups: 4,
         width: 5,
@@ -273,7 +274,7 @@ fn fifty_load_evict_cycles_return_to_the_floor_and_the_footprint_covers_the_lane
             let after_model = free()?;
             let leased = lease_lane(&leases, wanted, footprint, |s| {
                 let lane = CudaLane::new(&model, s, &rules, StepLaunch::Eager)
-                    .and_then(|l| l.with_alignment(&heads))
+                    .and_then(|l| l.with_alignment(&heads, post))
                     .and_then(CudaLane::with_device_input)?;
                 Ok::<_, Build<DeviceError>>(lane)
             })?;

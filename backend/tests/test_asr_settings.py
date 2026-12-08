@@ -12,6 +12,7 @@ from fixtures.hf_cache import make_complete_repo
 from pydantic import ValidationError
 
 from app import models
+from app.core import local_asr_catalog
 from app.core.local_asr_catalog import LOCAL_ASR_MODELS
 from app.models.user_asr_settings import UserASRSettings
 from app.schemas.asr_settings import ASRProvider
@@ -814,13 +815,16 @@ class TestASRModelCapabilities:
         assert caps["supports_translation"] is True
         assert caps["language_support"] == "multilingual"
 
-    def test_crisperwhisper_ct2_english_only_no_translation(self):
-        """The CTranslate2 CrisperWhisper build is English-only and cannot translate."""
+    def test_crisperwhisper_speaks_its_cards_languages_and_cannot_translate(self):
+        """CrisperWhisper transcribes the languages its card lists (German and English)."""
         caps = ASRProviderFactory.get_model_capabilities(
             "local", "nyrahealth/faster_CrisperWhisper"
         )
-        assert caps["language_support"] == "english_only"
+        assert caps["language_support"] == "multilingual"
         assert caps["supports_translation"] is False
+        entry = local_asr_catalog.get("nyrahealth/faster_CrisperWhisper")
+        assert entry is not None
+        assert entry.languages == ("de", "en")
 
     def test_crisperwhisper_ct2_in_local_catalog(self):
         """The local catalog lists CrisperWhisper once, under the id older installs stored.

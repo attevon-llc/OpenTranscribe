@@ -151,6 +151,7 @@ pub fn export_whisper(
         format: MANIFEST_FORMAT.into(),
         dims,
         alignment_heads,
+        word_timing: hf::word_timing(&generation),
         tokens: hf::token_ids(&tokenizer.added, &generation)?,
         languages: hf::languages(&generation),
         suppress_tokens: generation.suppress_tokens.clone(),

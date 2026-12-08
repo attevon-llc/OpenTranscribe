@@ -714,7 +714,7 @@ impl<'m, 'r> Probe<'m, 'r> {
         let rules = LaneRules::of(&search.rules);
         let mut device = CudaLane::new(model, lane_shape, &rules, StepLaunch::Graphs)?;
         if align {
-            device = device.with_alignment(heads)?;
+            device = device.with_alignment(heads, weights.manifest().word_timing.post())?;
         }
         let config = LaneConfig {
             steps_per_check: 8,

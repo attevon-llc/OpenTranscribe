@@ -15,7 +15,7 @@ use cudakit::{Error, check_len, element_count};
 use super::step::THREADS;
 use crate::kernels::launch::u32_of;
 use crate::kernels::{WhisperKernels, WhisperRuntime};
-use crate::reference::align::AlignItem;
+use crate::reference::align::{AlignItem, AlignPost, MEDIAN_WIDTHS};
 
 const NORM: &str = "walign_norm";
 const POST: &str = "walign_post";
@@ -50,6 +50,8 @@ pub struct AlignBatch<'a> {
     pub items: &'a CudaView<'a, i32>,
     /// The same items on the host, to check the launch against.
     pub placed: &'a [PlacedItem],
+    /// The model's post-processing: without the normalisation `walign_norm` is not launched.
+    pub post: AlignPost,
 }
 
 /// One item placed in the output.
@@ -120,7 +122,7 @@ impl AlignKernels {
     }
 
     /// Post-processes the captured attention `align` in place (it is overwritten by its
-    /// z-normalised form) and writes each item's matrix into `out`.
+    /// z-normalised form when the model normalises) and writes each item's matrix into `out`.
     ///
     /// # Errors
     ///
@@ -133,7 +135,12 @@ impl AlignKernels {
         batch: &AlignBatch<'_>,
         out: &mut CudaViewMut<'_, u16>,
     ) -> Result<(), Error> {
-        let AlignBatch { geo, items, placed } = *batch;
+        let AlignBatch {
+            geo,
+            items,
+            placed,
+            post,
+        } = *batch;
         let refuse = |reason: &str| {
             Err(Error::Unsupported {
                 context: "alignment post-processing",
@@ -142,6 +149,9 @@ impl AlignKernels {
         };
         if geo.heads == 0 || geo.positions == 0 || geo.positions > super::MAX_POSITIONS {
             return refuse("heads must be positive and positions in 1..=448");
+        }
+        if !MEDIAN_WIDTHS.contains(&post.median_width) {
+            return refuse("the median filter runs widths 3 and 7");
         }
         check_len(
             "align capture",
@@ -184,17 +194,20 @@ impl AlignKernels {
         };
         let (align_len, items_len, out_len) =
             (align.len() as u64, items.len() as u64, out.len() as u64);
-        let mut launch = stream.launch_builder(&self.norm);
-        launch
-            .arg(&mut *align)
-            .arg(&align_len)
-            .arg(items)
-            .arg(&items_len);
-        launch.arg(&heads).arg(&positions).arg(&pitch);
-        // SAFETY: `walign_norm(align: DisjointSlice<u16>, items: &[i32], heads, positions, pitch:
-        // u32)`; the capture is `items × positions × heads × pitch`, every record keeps its
-        // tokens and frames inside it (checked above), grid `(heads, items)`.
-        unsafe { launch.launch(grid(heads)) }?;
+        if post.normalise {
+            let mut launch = stream.launch_builder(&self.norm);
+            launch
+                .arg(&mut *align)
+                .arg(&align_len)
+                .arg(items)
+                .arg(&items_len);
+            launch.arg(&heads).arg(&positions).arg(&pitch);
+            // SAFETY: `walign_norm(align: DisjointSlice<u16>, items: &[i32], heads, positions,
+            // pitch: u32)`; the capture is `items × positions × heads × pitch`, every record
+            // keeps its tokens and frames inside it (checked above), grid `(heads, items)`.
+            unsafe { launch.launch(grid(heads)) }?;
+        }
+        let width = u32_of("align median width", post.median_width)?;
         let align = align.as_view();
         let mut launch = stream.launch_builder(&self.post);
         launch
@@ -204,10 +217,10 @@ impl AlignKernels {
             .arg(&items_len)
             .arg(&mut *out)
             .arg(&out_len);
-        launch.arg(&heads).arg(&positions).arg(&pitch);
+        launch.arg(&heads).arg(&positions).arg(&pitch).arg(&width);
         // SAFETY: `walign_post(align: &[u16], items: &[i32], out: DisjointSlice<u16>, heads,
-        // positions, pitch: u32)`; every item's matrix lies inside `out` (checked above), grid
-        // `(max rows, items)`.
+        // positions, pitch, width: u32)`; every item's matrix lies inside `out` (checked above),
+        // grid `(max rows, items)`.
         unsafe { launch.launch(grid(u32_of("align rows", max_rows)?)) }?;
         Ok(())
     }

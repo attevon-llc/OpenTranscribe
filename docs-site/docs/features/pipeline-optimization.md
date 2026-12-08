@@ -191,7 +191,7 @@ The engine selects its settings from the GPU profile in `engine/config/profiles/
 | Parameter | How It Is Set |
 |-----------|---------------|
 | Kernel tier | Based on CUDA compute capability (`sm75` to `sm120`) |
-| VRAM budget and headroom | Per-GPU profile |
+| VRAM budget and headroom | Per-GPU profile; a card without one gets a provisional profile derived from its memory and SM count |
 | Batch classes | Per-model `batching` tables in `defaults.toml` |
 
 No manual tuning required for most deployments. See the [Performance Tuning](../operations/performance-tuning.md) guide for manual overrides.

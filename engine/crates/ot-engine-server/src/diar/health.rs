@@ -3,7 +3,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ot_engine_config::{EngineConfig, KernelTier};
+use ot_engine_config::EngineConfig;
 use ot_engine_diar::DiarCapabilities;
 use ot_engine_diar::embed::WindowRule;
 use ot_engine_proto::v1 as pb;
@@ -100,19 +100,8 @@ fn common_fields(cfg: &EngineConfig) -> Map<String, Value> {
         "crates".into(),
         json!({"speakrs": SPEAKRS_VERSION, "cudakit": CUDAKIT_VERSION}),
     );
-    m.insert("kernel_tier".into(), json!(tier(cfg.gpu.kernel_tier)));
+    m.insert("kernel_tier".into(), json!(cfg.gpu.kernel_tier.as_str()));
     m
-}
-
-const fn tier(t: KernelTier) -> &'static str {
-    match t {
-        KernelTier::Sm75 => "sm75",
-        KernelTier::Sm80 => "sm80",
-        KernelTier::Sm86 => "sm86",
-        KernelTier::Sm89 => "sm89",
-        KernelTier::Sm120 => "sm120",
-        KernelTier::NoGpu => "none",
-    }
 }
 
 /// The spelling of a window rule in the config and in provenance.
@@ -131,7 +120,7 @@ pub(super) fn provenance(info: &ModelInfo, rule: WindowRule, cfg: &EngineConfig)
         diarization_provider: PROVIDER.to_owned(),
         diarization_model: info.caps.model_revision.clone(),
         engine_version: env!("CARGO_PKG_VERSION").to_owned(),
-        kernel_tier: tier(cfg.gpu.kernel_tier).to_owned(),
+        kernel_tier: cfg.gpu.kernel_tier.as_str().to_owned(),
         segmentation_math: info.caps.segmentation_math.clone(),
         embedding_math: info.caps.embedding_math.clone(),
         embed_window_rule: rule_name(rule).to_owned(),

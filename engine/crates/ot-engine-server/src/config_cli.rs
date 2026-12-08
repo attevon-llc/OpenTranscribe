@@ -10,6 +10,7 @@ use ot_engine_config::{
 };
 
 use ot_engine_server::card_rules::{CardRules, card_facts_system};
+use ot_engine_server::image_tiers;
 
 /// Exit code for a configuration that does not load or validate.
 const EXIT_INVALID: u8 = 2;
@@ -47,17 +48,34 @@ pub(crate) struct PrintArgs {
     operator_file: Option<PathBuf>,
     /// Resolve `gpu.profile = "auto"` against the card this process opens (CUDA ordinal 0, the
     /// one card the engine container sees), as `serve` does: what a running engine prints in
-    /// `./opentr.sh engine config print --effective --opened-card`. Reads the card's name and
-    /// memory only; no context is created.
+    /// `./opentr.sh engine config print --effective --opened-card`. Reads the card's name,
+    /// memory, compute capability and SM count only; no context is created.
     #[arg(long, conflicts_with = "gpu_name")]
     opened_card: bool,
     /// Card name for profile auto-selection; without it (and without `--opened-card`) the `cpu`
-    /// profile is chosen.
-    #[arg(long, requires = "gpu_total_mb")]
+    /// profile is chosen. The card is described by all four `--gpu-*` flags together.
+    #[arg(long, requires_all = ["gpu_total_mb", "gpu_compute_capability", "gpu_sm_count"])]
     gpu_name: Option<String>,
     /// Card total memory, MB.
     #[arg(long, requires = "gpu_name")]
     gpu_total_mb: Option<u64>,
+    /// Card compute capability, `<major>.<minor>` (`8.9`).
+    #[arg(long, requires = "gpu_name", value_parser = parse_capability)]
+    gpu_compute_capability: Option<(u32, u32)>,
+    /// Card streaming multiprocessor count.
+    #[arg(long, requires = "gpu_name")]
+    gpu_sm_count: Option<u32>,
+}
+
+fn parse_capability(value: &str) -> Result<(u32, u32), String> {
+    let (major, minor) = value
+        .split_once('.')
+        .ok_or_else(|| format!("`{value}` is not <major>.<minor>"))?;
+    let number = |part: &str| {
+        part.parse::<u32>()
+            .map_err(|e| format!("`{value}` is not <major>.<minor>: {e}"))
+    };
+    Ok((number(major)?, number(minor)?))
 }
 
 /// Run a `config` subcommand, writing to the given streams.
@@ -127,10 +145,27 @@ fn print(args: &PrintArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode
             }
         }
     } else {
-        args.gpu_name
-            .clone()
-            .zip(args.gpu_total_mb)
-            .map(|(name, total_mb)| GpuFacts { name, total_mb })
+        match (
+            args.gpu_name.clone(),
+            args.gpu_total_mb,
+            args.gpu_compute_capability,
+            args.gpu_sm_count,
+        ) {
+            (Some(name), Some(total_mb), Some(compute_capability), Some(sm_count)) => {
+                Some(GpuFacts {
+                    name,
+                    total_mb,
+                    compute_capability,
+                    sm_count,
+                })
+            }
+            _ => None,
+        }
+    };
+    let opened = if args.opened_card {
+        gpu.as_ref().map(|g| g.name.clone())
+    } else {
+        None
     };
     let inputs = LoadInputs {
         operator_file: args.operator_file.as_deref(),
@@ -139,6 +174,12 @@ fn print(args: &PrintArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode
     };
     match load(&inputs) {
         Ok(loaded) => {
+            if let Some(card) = opened
+                && let Err(e) = image_tiers::check_built(loaded.config.gpu.kernel_tier, &card)
+            {
+                let _ = writeln!(err, "invalid configuration:\n{e}");
+                return ExitCode::from(EXIT_INVALID);
+            }
             if let Err(e) = CardRules::from_config(&loaded.config.gpu) {
                 let _ = writeln!(err, "invalid configuration:\n{e}");
                 return ExitCode::from(EXIT_INVALID);

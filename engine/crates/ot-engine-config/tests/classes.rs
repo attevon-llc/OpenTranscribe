@@ -49,10 +49,14 @@ fn loaded(profile: &str, classes: &[&str], operator: Option<&str>) -> Result<Loa
             "a6000-48g" => GpuFacts {
                 name: "NVIDIA RTX A6000".into(),
                 total_mb: 49_140,
+                compute_capability: (8, 6),
+                sm_count: 84,
             },
             _ => GpuFacts {
                 name: "NVIDIA GeForce RTX 3080 Ti".into(),
                 total_mb: 12_288,
+                compute_capability: (8, 6),
+                sm_count: 80,
             },
         }),
     })

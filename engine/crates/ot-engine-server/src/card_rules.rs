@@ -94,8 +94,9 @@ impl CardRules {
     }
 }
 
-/// What `gpu.profile = "auto"` is resolved from: the name and total memory (MiB) NVML reports
-/// for the card CUDA numbers `ordinal`, the card the engine opens. `None` without NVML (the lite
+/// What `gpu.profile = "auto"` is resolved from: the name, total memory (MiB) and compute
+/// capability NVML reports for the card CUDA numbers `ordinal`, the card the engine opens, and
+/// the SM count the CUDA driver reports for it. `None` without NVML (the lite
 /// image, a host without the driver) or without a visible device, which `auto` reads as `cpu`.
 ///
 /// # Errors
@@ -127,6 +128,8 @@ pub fn card_facts(
     Ok(Some(GpuFacts {
         name: info.name,
         total_mb: info.total_bytes >> 20,
+        compute_capability: info.compute_capability,
+        sm_count: card.sm_count,
     }))
 }
 
@@ -189,6 +192,7 @@ mod tests {
             pci: pci(bus),
             uuid: uuid.to_owned(),
             name: name.to_owned(),
+            sm_count: 80,
         }]);
         let nvml = FakeNvml::with_cards(
             HOST.iter()
@@ -292,6 +296,7 @@ mod tests {
             pci: pci(bus),
             uuid: uuid.to_owned(),
             name: name.to_owned(),
+            sm_count: 80,
         }])
     }
 
@@ -307,6 +312,8 @@ mod tests {
             .unwrap();
         assert_eq!(facts.name, "NVIDIA GeForce RTX 3080 Ti");
         assert_eq!(facts.total_mb, 12_288);
+        assert_eq!(facts.compute_capability, (8, 6));
+        assert_eq!(facts.sm_count, 80);
         assert_eq!(
             ot_engine_config::resolve_profile("auto", Some(&facts)).unwrap(),
             "rtx3080ti-12g"

@@ -63,6 +63,7 @@ impl CudaIdentity for DriverIdentity {
             pci,
             uuid: format_cuda_uuid(uuid.bytes.map(|b| b.to_ne_bytes()[0])),
             name: result::device::get_name(dev).map_err(driver("cuDeviceGetName"))?,
+            sm_count: attribute(CUdevice_attribute::CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT)?,
         })
     }
 }

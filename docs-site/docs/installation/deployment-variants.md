@@ -128,8 +128,9 @@ same source; what differs is which GPU kernels of the speaker model they carry.
 | `opentranscribe-engine-sm75` | NVIDIA RTX 20 / Turing | Named by you |
 | `opentranscribe-engine-lite` | None (CPU only; amd64 and arm64) | Lite |
 
-Nothing picks the family for you. On a card other than RTX 30 / RTX 40, set the image in `.env`
-and restart:
+Nothing picks the family for you, but an image without the kernels for the card refuses to start
+and names the image to use (an RTX 50 card on the default image, for example). On a card other
+than RTX 30 / RTX 40, set the image in `.env` and restart:
 
 ```bash
 OT_ENGINE_IMAGE=davidamacey/opentranscribe-engine-rtx50:latest

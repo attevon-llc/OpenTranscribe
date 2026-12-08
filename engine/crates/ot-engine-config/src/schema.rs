@@ -380,13 +380,58 @@ pub enum KernelTier {
     Sm80,
     /// Ampere consumer and A10G.
     Sm86,
-    /// Ada (L4).
+    /// Ada (L4, RTX 40).
     Sm89,
-    /// Blackwell.
+    /// Hopper (H100, H200).
+    Sm90,
+    /// Consumer Blackwell (RTX 50).
     Sm120,
     /// No GPU.
     #[serde(rename = "none")]
     NoGpu,
+}
+
+impl KernelTier {
+    /// Every GPU tier, lowest first.
+    pub const GPU: [Self; 6] = [
+        Self::Sm75,
+        Self::Sm80,
+        Self::Sm86,
+        Self::Sm89,
+        Self::Sm90,
+        Self::Sm120,
+    ];
+
+    /// The name the configuration and `/healthz` use (`sm89`, `none`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Sm75 => "sm75",
+            Self::Sm80 => "sm80",
+            Self::Sm86 => "sm86",
+            Self::Sm89 => "sm89",
+            Self::Sm90 => "sm90",
+            Self::Sm120 => "sm120",
+            Self::NoGpu => "none",
+        }
+    }
+
+    /// The tier whose cubins serve a card of this compute capability, `None` for a capability
+    /// no engine image carries cubins for. A cubin runs on later minor revisions of its major
+    /// version (NVIDIA's CUDA binary compatibility), so 8.7 takes the 8.6 cubins and 12.1 the
+    /// 12.0 ones; a new major version (10.x, 11.x) or a card before Turing has none.
+    #[must_use]
+    pub const fn from_capability(capability: (u32, u32)) -> Option<Self> {
+        match capability {
+            (7, 5) => Some(Self::Sm75),
+            (8, 0) => Some(Self::Sm80),
+            (8, 6 | 7) => Some(Self::Sm86),
+            (8, 9) => Some(Self::Sm89),
+            (9, 0) => Some(Self::Sm90),
+            (12, _) => Some(Self::Sm120),
+            _ => None,
+        }
+    }
 }
 
 /// Admission control bounds.

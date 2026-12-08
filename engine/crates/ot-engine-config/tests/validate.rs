@@ -62,6 +62,8 @@ fn budget_above_device_total_is_rejected() {
     let card = GpuFacts {
         name: "NVIDIA GeForce RTX 3080 Ti".into(),
         total_mb: 12_288,
+        compute_capability: (8, 6),
+        sm_count: 80,
     };
     let err = load(&LoadInputs {
         operator_file: Some(f.path()),

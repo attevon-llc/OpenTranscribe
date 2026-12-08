@@ -1,5 +1,8 @@
 //! The profile table: which file serves which card, and automatic selection from NVML facts.
 
+use std::borrow::Cow;
+
+use crate::derived::DerivedProfile;
 use crate::error::ConfigError;
 
 /// What the engine knows about the card, passed in by `ot-engine-gpu` (this crate has no NVML).
@@ -9,6 +12,10 @@ pub struct GpuFacts {
     pub name: String,
     /// Total device memory, MB.
     pub total_mb: u64,
+    /// CUDA compute capability, `(major, minor)`.
+    pub compute_capability: (u32, u32),
+    /// Streaming multiprocessors (`CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT`).
+    pub sm_count: u32,
 }
 
 /// One row of the table.
@@ -74,48 +81,58 @@ pub fn known_profiles() -> Vec<&'static str> {
     TABLE.iter().map(|r| r.name).collect()
 }
 
-/// The TOML text of a shipped profile.
+/// The TOML text of a profile: a shipped one, or the one a derived name
+/// (`derived-sm89-24564mib-128sm`, see [`DerivedProfile`]) describes.
 #[must_use]
-pub fn profile_text(name: &str) -> Option<&'static str> {
-    TABLE.iter().find(|r| r.name == name).map(|r| r.text)
+pub fn profile_text(name: &str) -> Option<Cow<'static, str>> {
+    layer_text(name).ok()
+}
+
+/// [`profile_text`], with the reason a name has no text.
+pub(crate) fn layer_text(name: &str) -> Result<Cow<'static, str>, ConfigError> {
+    if let Some(row) = TABLE.iter().find(|r| r.name == name) {
+        return Ok(Cow::Borrowed(row.text));
+    }
+    DerivedProfile::parse(name)
+        .ok_or_else(|| unknown_profile(name))?
+        .profile_text()
+        .map(Cow::Owned)
 }
 
 fn unknown_profile(name: &str) -> ConfigError {
     ConfigError::Profile(format!(
-        "gpu.profile `{name}` is not a shipped profile; known profiles: {}",
+        "gpu.profile `{name}` is not a shipped profile or a derived one \
+         (`derived-<tier>-<MiB>mib-<SMs>sm`); known profiles: {}",
         known_profiles().join(", ")
     ))
 }
 
-/// Resolve `gpu.profile`: an explicit name wins, `auto` matches the card, no card means `cpu`.
+/// Resolve `gpu.profile`: an explicit name wins, `auto` takes the shipped profile that matches
+/// the card, else derives one from the card's memory, SM count and compute capability; no card
+/// means `cpu`.
 ///
 /// # Errors
-/// An unknown explicit name, or a card that matches no row. Both list the known profiles and
-/// say how to name one explicitly.
-pub fn resolve(requested: &str, facts: Option<&GpuFacts>) -> Result<&'static str, ConfigError> {
+/// An unknown explicit name, or a card whose compute capability no engine image has kernels
+/// for. Both list the known profiles and say how to name one explicitly.
+pub fn resolve(requested: &str, facts: Option<&GpuFacts>) -> Result<String, ConfigError> {
     if requested != "auto" {
-        return TABLE
-            .iter()
-            .find(|r| r.name == requested)
-            .map(|r| r.name)
-            .ok_or_else(|| unknown_profile(requested));
+        let known =
+            TABLE.iter().any(|r| r.name == requested) || DerivedProfile::parse(requested).is_some();
+        return if known {
+            Ok(requested.to_owned())
+        } else {
+            Err(unknown_profile(requested))
+        };
     }
-    let Some(card) = facts else { return Ok(CPU) };
+    let Some(card) = facts else {
+        return Ok(CPU.to_owned());
+    };
     let lower = card.name.to_lowercase();
-    TABLE
-        .iter()
-        .find(|r| {
-            r.name_patterns.iter().any(|p| lower.contains(p))
-                && (r.total_mb.0..=r.total_mb.1).contains(&card.total_mb)
-        })
-        .map(|r| r.name)
-        .ok_or_else(|| {
-            ConfigError::Profile(format!(
-                "no profile matches the card `{}` with {} MB; name one explicitly with \
-                 gpu.profile (or OT_ENGINE__GPU__PROFILE); known profiles: {}",
-                card.name,
-                card.total_mb,
-                known_profiles().join(", ")
-            ))
-        })
+    if let Some(row) = TABLE.iter().find(|r| {
+        r.name_patterns.iter().any(|p| lower.contains(p))
+            && (r.total_mb.0..=r.total_mb.1).contains(&card.total_mb)
+    }) {
+        return Ok(row.name.to_owned());
+    }
+    DerivedProfile::for_card(card, &known_profiles().join(", ")).map(|d| d.name())
 }

@@ -225,6 +225,10 @@ fn print_effective_honours_the_card_and_the_environment() {
             "NVIDIA GeForce RTX 3080 Ti",
             "--gpu-total-mb",
             "12288",
+            "--gpu-compute-capability",
+            "8.6",
+            "--gpu-sm-count",
+            "80",
         ])
         .env_clear()
         .env("OT_ENGINE__SHUTDOWN__DRAIN_S", "12")
@@ -233,6 +237,32 @@ fn print_effective_honours_the_card_and_the_environment() {
     let stdout = text(&out.stdout);
     assert!(stdout.contains("profile = \"rtx3080ti-12g\""), "{stdout}");
     assert!(stdout.contains("drain_s = 12"), "{stdout}");
+}
+
+/// A card no shipped profile names (an RTX 4090) gets the profile derived from its memory, SM
+/// count and compute capability, and `config print` shows it.
+#[test]
+fn print_effective_derives_a_profile_for_a_card_without_one() {
+    let out = engine(&[
+        "config",
+        "print",
+        "--effective",
+        "--gpu-name",
+        "NVIDIA GeForce RTX 4090",
+        "--gpu-total-mb",
+        "24564",
+        "--gpu-compute-capability",
+        "8.9",
+        "--gpu-sm-count",
+        "128",
+    ]);
+    let stdout = text(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert!(
+        stdout.contains("profile = \"derived-sm89-24564mib-128sm\""),
+        "{stdout}"
+    );
+    assert!(stdout.contains("kernel_tier = \"sm89\""), "{stdout}");
 }
 
 /// `--opened-card` resolves `gpu.profile = "auto"` against the card the process opens, as
@@ -249,6 +279,10 @@ fn print_effective_takes_the_opened_card_or_a_named_one_not_both() {
         "NVIDIA GeForce RTX 3080 Ti",
         "--gpu-total-mb",
         "12288",
+        "--gpu-compute-capability",
+        "8.6",
+        "--gpu-sm-count",
+        "80",
     ]);
     assert_eq!(out.status.code(), Some(2));
     let stderr = text(&out.stderr);

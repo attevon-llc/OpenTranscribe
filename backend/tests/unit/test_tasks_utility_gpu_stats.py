@@ -2,9 +2,10 @@
 
 ``system.update_gpu_stats`` runs from beat every 5 minutes on the CPU worker, parses
 ``nvidia-smi`` output, and is the **only** producer of the ``gpu_stats`` Redis key and the
-``gpu_stats_update`` WebSocket broadcast that the gallery header renders. It is also the
-one place in the codebase that reads ``GPU_SCALE_ENABLED`` (see ``app/tasks/CLAUDE.md``),
-so which GPUs an operator *sees* is decided here and nowhere else.
+``gpu_stats_update`` WebSocket broadcast that the gallery header renders. It reads
+``ENGINE_GPU_CARDS``, the cards the stack's engines run on (one engine per card with
+``--gpu-scale``; see ``app/tasks/CLAUDE.md``), so which GPUs an operator *sees* is decided
+here and nowhere else.
 
 The risk is not that it crashes — the whole body is wrapped in ``except Exception`` and
 every branch returns a plausible-looking dict. The risk is that it quietly reports the
@@ -21,11 +22,10 @@ Pinned here:
 1. ``_safe_float`` — the ``[N/A]`` guard that unified-memory systems (DGX Spark) need.
 2. ``query_gpu_stats`` — MiB→bytes conversion, the derived free/percent values, and the
    torch fallback path.
-3. ``update_gpu_stats`` — device selection under each GPU-scale configuration, and the
+3. ``update_gpu_stats`` — one entry per engine card, in engine order, and the
    Redis/WebSocket state it actually writes.
-4. Three **characterization tests for open defects**: the ``int()`` calls that bypass
-   ``_safe_float``, the inconsistent boolean parsing of ``GPU_SCALE_DEFAULT_WORKER``, and
-   the unreachable ``except FileNotFoundError`` handler.
+4. **Characterization tests for open defects**: the ``int()`` calls that bypass
+   ``_safe_float`` and the unreachable ``except FileNotFoundError`` handler.
 
 Following the characterization-test convention of ``tests/unit/test_chunking_service.py``.
 """
@@ -51,10 +51,9 @@ from app.utils.stats_helpers import format_bytes
 #: The env vars the device-selection logic reads. Cleared per test so a developer's own
 #: shell (or the dev stack's .env) cannot decide the outcome.
 GPU_ENV_VARS = (
+    "ENGINE_GPU_CARDS",
     "ENGINE_GPU_DEVICE_ID",
-    "GPU_SCALE_ENABLED",
     "GPU_SCALE_DEVICE_ID",
-    "GPU_SCALE_DEFAULT_WORKER",
 )
 
 
@@ -308,48 +307,46 @@ def gpu_task_env(monkeypatch):
     return fake, queried
 
 
-def test_the_default_device_alone_is_queried_when_gpu_scaling_is_off(monkeypatch, gpu_task_env):
+def test_without_engine_cards_the_configured_device_is_queried(monkeypatch, gpu_task_env):
     _fake, queried = gpu_task_env
     monkeypatch.setattr(settings, "GPU_DEVICE_ID", 1)
-    monkeypatch.setenv("GPU_SCALE_DEVICE_ID", "2")
-    monkeypatch.setenv("GPU_SCALE_ENABLED", "false")
 
     result = utility.update_gpu_stats()
 
     assert queried == [1]
-    assert [g["device_id"] for g in result] == [1]
+    assert [(g["device_id"], g["engine"]) for g in result] == [(1, "ot-engine")]
 
 
-def test_the_scaled_device_alone_is_queried_when_the_default_worker_is_disabled(
+def test_the_one_engines_card_is_reported_not_the_retired_workers(monkeypatch, gpu_task_env):
+    """Every model runs in the engine: the card it holds is the one an operator must see."""
+    _fake, queried = gpu_task_env
+    monkeypatch.setattr(settings, "GPU_DEVICE_ID", 0)
+    monkeypatch.setenv("ENGINE_GPU_CARDS", "1")
+    monkeypatch.setenv("GPU_SCALE_DEVICE_ID", "2")
+
+    utility.update_gpu_stats()
+
+    assert queried == [1]
+
+
+def test_each_engines_card_is_reported_in_engine_order(monkeypatch, gpu_task_env):
+    """One engine per card: element 0 is ``ot-engine``, the frontend shows it first."""
+    _fake, queried = gpu_task_env
+    monkeypatch.setenv("ENGINE_GPU_CARDS", "2,1,3")
+
+    result = utility.update_gpu_stats()
+
+    assert queried == [2, 1, 3]
+    assert [(g["device_id"], g["engine"]) for g in result] == [
+        (2, "ot-engine"),
+        (1, "ot-engine-b"),
+        (3, "ot-engine-c"),
+    ]
+
+
+def test_without_engine_cards_the_engines_card_is_queried_not_the_python_services_card(
     monkeypatch, gpu_task_env
 ):
-    _fake, queried = gpu_task_env
-    monkeypatch.setenv("GPU_SCALE_ENABLED", "true")
-    monkeypatch.setenv("GPU_SCALE_DEVICE_ID", "2")
-    monkeypatch.setattr(settings, "GPU_DEVICE_ID", 1)
-    monkeypatch.setenv("GPU_SCALE_DEFAULT_WORKER", "0")
-
-    result = utility.update_gpu_stats()
-
-    assert queried == [2]
-    assert [g["device_id"] for g in result] == [2]
-
-
-def test_both_devices_are_queried_with_the_scaled_one_first(monkeypatch, gpu_task_env):
-    """Order is load-bearing — the frontend cycles the array and shows element 0 first."""
-    _fake, queried = gpu_task_env
-    monkeypatch.setenv("GPU_SCALE_ENABLED", "true")
-    monkeypatch.setenv("GPU_SCALE_DEVICE_ID", "2")
-    monkeypatch.setattr(settings, "GPU_DEVICE_ID", 1)
-    monkeypatch.setenv("GPU_SCALE_DEFAULT_WORKER", "1")
-
-    result = utility.update_gpu_stats()
-
-    assert queried == [2, 1]
-    assert [g["device_id"] for g in result] == [2, 1]
-
-
-def test_the_engines_card_is_queried_not_the_python_services_card(monkeypatch, gpu_task_env):
     """The engine holds the models; ``GPU_DEVICE_ID`` names a card no Python service uses."""
     _fake, queried = gpu_task_env
     monkeypatch.setattr(settings, "GPU_DEVICE_ID", 0)
@@ -370,77 +367,28 @@ def test_the_engines_card_falls_back_to_gpu_device_id_when_it_is_unset(monkeypat
     assert queried == [2]
 
 
-def test_a_device_is_never_queried_twice_when_both_ids_are_the_same(monkeypatch, gpu_task_env):
+@pytest.mark.parametrize("raw", ["1,1", " 1 , 1 ", "1,,1"])
+def test_a_card_is_never_queried_twice(monkeypatch, gpu_task_env, raw: str):
     _fake, queried = gpu_task_env
-    monkeypatch.setenv("GPU_SCALE_ENABLED", "true")
-    monkeypatch.setenv("GPU_SCALE_DEVICE_ID", "1")
-    monkeypatch.setattr(settings, "GPU_DEVICE_ID", 1)
-    monkeypatch.setenv("GPU_SCALE_DEFAULT_WORKER", "1")
+    monkeypatch.setenv("ENGINE_GPU_CARDS", raw)
 
     utility.update_gpu_stats()
 
     assert queried == [1]
 
 
-@pytest.mark.parametrize("raw", ["true", "True", "TRUE"])
-def test_gpu_scale_enabled_accepts_any_casing(monkeypatch, gpu_task_env, raw: str):
-    _fake, queried = gpu_task_env
-    monkeypatch.setenv("GPU_SCALE_ENABLED", raw)
-    monkeypatch.setenv("GPU_SCALE_DEVICE_ID", "2")
-    monkeypatch.setattr(settings, "GPU_DEVICE_ID", 1)
-
-    utility.update_gpu_stats()
-
-    assert queried == [2]
-
-
-@pytest.mark.parametrize(
-    ("spelling", "expected"),
-    [
-        ("true", [2, 1]),
-        ("1", [2, 1]),
-        ("yes", [2, 1]),
-        ("false", [2]),
-        ("0", [2]),
-    ],
-)
-def test_gpu_scale_default_worker_accepts_the_same_spellings_as_the_other_flags(
-    monkeypatch, gpu_task_env, spelling, expected
+@pytest.mark.parametrize("raw", ["one", "1,x", "-1"])
+def test_an_unreadable_card_list_falls_back_to_the_configured_device(
+    monkeypatch, gpu_task_env, raw: str
 ):
-    """Both GPU flags must read the same spellings (issue #458).
-
-    They did not. Two booleans from the same ``.env``, three lines apart::
-
-        gpu_scale_enabled    = os.environ.get("GPU_SCALE_ENABLED", "false").lower() == "true"
-        scale_default_worker = os.environ.get("GPU_SCALE_DEFAULT_WORKER", "0") == "1"
-
-    So ``GPU_SCALE_ENABLED=true`` worked but ``GPU_SCALE_DEFAULT_WORKER=true`` was silently
-    False, and the default worker's GPU disappeared from the stats with no warning — the
-    operator sees one GPU and concludes the second worker is not running.
-
-    A live trap, not a theoretical one: that variable genuinely differs between the two
-    files an operator might copy from — ``0`` in ``docker-compose.gpu-scale.yml``, ``1`` in
-    ``.env.example`` (see ``app/tasks/CLAUDE.md``). Anyone normalising them to
-    ``true``/``false`` hit it.
-
-    Parametrised over both truthy and FALSE-y spellings on purpose: asserting only that
-    "true" enables it would pass equally for a helper that returns True unconditionally.
-    Split from a single test because stacking every case into one body needed six
-    ``setenv`` calls and tripped the mock-heavy detector — which was a fair reading, since
-    a test that patches that much is usually testing its own scaffolding.
-    """
+    """A typo must not hide every card: the panel shows the configured one and logs why."""
     _fake, queried = gpu_task_env
-    monkeypatch.setenv("GPU_SCALE_ENABLED", "true")
-    monkeypatch.setenv("GPU_SCALE_DEVICE_ID", "2")
     monkeypatch.setattr(settings, "GPU_DEVICE_ID", 1)
-    monkeypatch.setenv("GPU_SCALE_DEFAULT_WORKER", spelling)
+    monkeypatch.setenv("ENGINE_GPU_CARDS", raw)
 
     utility.update_gpu_stats()
 
-    assert queried == expected, (
-        f"GPU_SCALE_DEFAULT_WORKER={spelling!r} was read differently from "
-        f"GPU_SCALE_ENABLED, which accepts the same spellings"
-    )
+    assert queried == [1]
 
 
 def test_the_stats_array_is_published_to_redis_and_the_websocket_bus(monkeypatch, gpu_task_env):

@@ -21,8 +21,10 @@ port 8720, **no published port**).
 - **Two checks on every call, in this order**: the secret (`authorization: Bearer <secret>`, from
   `OT_ENGINE_INTERNAL_SECRET_FILE`; with no secret the server refuses to start) then the live token
   (`services/live/tokens.verify_live_token_for_control`: signature, `aud`, `typ`, `kid`, session
-  state, and `eng` equals the engine this API serves, `engine_pick.engine_name()`). Every token
-  failure is one status, `PERMISSION_DENIED` with one message; the engine ends the session `revoked`.
+  state, and `eng` equals the calling engine, which every call names in its `ot-engine-name`
+  metadata, the engine's `live.engine_name`). A call naming no engine is refused the same way.
+  Every token failure is one status, `PERMISSION_DENIED` with one message; the engine ends the
+  session `revoked`.
 - **`SessionEnded` is idempotent**, so its token check also accepts a session already `ended`
   (`servicer.ENDED_OK_STATES`); a session the sweeper closed (`abandoned`, `recovered`) is refused.
   `Heartbeat` accepts only `minted`/`open` rows (a session `ending` is refused).
@@ -63,5 +65,6 @@ port 8720, **no published port**).
   every index at each session start and every 60 s regardless; pub/sub is at most once.
 - The match bands are raw cosine and come from Python only (`services/live/bands.py`); the
   default display is `suggestion_only` until `live.identity_display` is raised (H-2).
-- The engine is single per deployment today: the caller's identity is the configured engine name,
-  not a per-call header. A second engine needs the engine to send its name as call metadata.
+- One API serves every engine of a deployment (one per card with `--gpu-scale`). All engines
+  hold the same internal secret, so the engine name binds a token to the engine it was minted
+  for; it does not authenticate one engine against another.

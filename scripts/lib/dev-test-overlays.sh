@@ -283,12 +283,11 @@ print_overlay_plan() {
 # ---------------------------------------------------------------- --gpu-scale count detection
 #
 # "Project-scoped GPU count" per the repo owner's explicit requirement: NOT nvidia-smi's raw
-# device count (this host has 3 physical GPUs, but only 1 is assigned to this project — GPU 0
-# and 2 are reserved for unrelated work, see root CLAUDE.md). Instead: does this project's own
-# .env configure GPU_SCALE_DEVICE_ID as a DIFFERENT device than GPU_DEVICE_ID? That is exactly
-# docker-compose.gpu-scale.yml's own documented "Dual-GPU Mode" vs "Single-GPU Mode" distinction
-# (backend/app/tasks/CLAUDE.md's gpu-scale section) — equal IDs means this project only ever
-# reserves one physical card no matter how many the host has.
+# device count (this host has 3 physical GPUs, and GPU 0 runs unrelated work, see root
+# CLAUDE.md). It is the number of cards --gpu-scale runs one engine on: ENGINE_GPU_DEVICE_IDS,
+# else ENGINE_GPU_DEVICE_ID (else GPU_DEVICE_ID, else 1) then GPU_SCALE_DEVICE_ID (else 2),
+# de-duplicated, exactly as scripts/lib/engine-scale.sh's engine_scale_cards reads them. One
+# card means --gpu-scale would run a single engine, so the multi-GPU legs have nothing to prove.
 project_gpu_count() {
     REPO_ROOT="$REPO_ROOT" "$VENV_PY" - <<'PY'
 import os
@@ -299,14 +298,15 @@ from dotenv import dotenv_values
 env = dotenv_values(Path(os.environ["REPO_ROOT"]) / ".env")
 
 
-def val(key: str, default: str) -> str:
-    raw = os.environ.get(key) or env.get(key) or default
-    return str(raw).strip()
+def val(key: str) -> str:
+    return str(os.environ.get(key) or env.get(key) or "").strip()
 
 
-gpu_device = val("GPU_DEVICE_ID", "0")
-scale_device = val("GPU_SCALE_DEVICE_ID", "2")
-print(len({gpu_device, scale_device}))
+listed = val("ENGINE_GPU_DEVICE_IDS")
+if not listed:
+    first = val("ENGINE_GPU_DEVICE_ID") or val("GPU_DEVICE_ID") or "1"
+    listed = f"{first},{val('GPU_SCALE_DEVICE_ID') or '2'}"
+print(len({card.strip() for card in listed.split(",") if card.strip()}))
 PY
 }
 

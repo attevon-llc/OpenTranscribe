@@ -9,7 +9,8 @@
 //!   <https://redis.io/docs/latest/commands/expire/>). A clean stop deletes the key.
 //! * **Contents (record version 2).** The address and gRPC target, the routable live name,
 //!   family, profile, configuration hash, readiness, `draining`, features, loaded models,
-//!   free and in-flight audio-seconds, the queue depth per class and the free live slots. The
+//!   free and in-flight audio-seconds, the queue depth per class and the free live slots (in
+//!   total and per kind). The
 //!   capacity half is exactly `AdminService.Capacity`'s answer, built by that service, so the
 //!   record and the RPC can never disagree.
 //! * **Drain.** [`Advertiser::mark_draining`] publishes `draining = true` before the server's
@@ -152,6 +153,8 @@ pub struct Record {
     pub queue_depth: BTreeMap<String, u32>,
     /// Free live-session slots.
     pub live_slots_free: u32,
+    /// Free live-session slots of each kind (a slot of one kind never serves another).
+    pub live_slots_free_by_kind: BTreeMap<String, u32>,
     /// When this record was written, ms since the Unix epoch.
     pub heartbeat_unix_ms: u64,
     /// The record's TTL, seconds.
@@ -257,6 +260,7 @@ impl Advertiser {
             inflight_audio_seconds: s.admission.snapshot().inflight_audio_s,
             queue_depth: capacity.queue_depth.into_iter().collect(),
             live_slots_free: capacity.live_slots_free,
+            live_slots_free_by_kind: capacity.live_slots_free_by_kind.into_iter().collect(),
             heartbeat_unix_ms: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),

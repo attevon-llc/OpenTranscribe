@@ -599,7 +599,6 @@ def test_the_raw_read_scanner_sees_a_known_raw_read():
 #: Compose ``environment:`` names on a backend-image service that the Python code does not read
 #: itself because a LIBRARY or the runtime consumes them. Each carries the reason.
 LIBRARY_CONSUMED_COMPOSE_ENV: dict[str, str] = {
-    "CUDA_VISIBLE_DEVICES": "CUDA runtime device mask",
     "HF_HUB_DISABLE_TELEMETRY": "huggingface_hub telemetry switch (app/core/privacy_env.py)",
     "DENO_NO_UPDATE_CHECK": "deno update-check switch for yt-dlp's JS runtime",
     "UVICORN_WORKERS": "uvicorn CLI reads it (click auto_envvar_prefix=UVICORN) via backend/scripts/api-start.sh",

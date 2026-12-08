@@ -17,17 +17,19 @@
 # docker-compose.yml to work on CPU-only systems.
 #
 # Configuration:
-#   GPU_DEVICE_ID           - GPU the admin panel reports in normal mode (default: 0)
-#   GPU_SCALE_DEVICE_ID     - GPU the admin panel reports in --gpu-scale mode (default: 2)
+#   ENGINE_GPU_DEVICE_ID    - the engine's card, which the admin panel reports (default: 1, as in
+#                             docker-compose.engine-gpu.yml). With --gpu-scale the panel reports
+#                             every engine's card instead (docker-compose.engine-scale.yml).
 
 services:
   celery-cpu-worker:
     # nvidia-smi for the stats collector, and nothing else: the `utility` driver capability
     # mounts nvidia-smi and NVML but gives the process no compute context (NVIDIA Container
-    # Toolkit, "Driver capabilities"). `count: all` because in --gpu-scale mode the card to
-    # report (GPU_SCALE_DEVICE_ID) differs from GPU_DEVICE_ID, and the collector must see
-    # whichever one is in use. This worker runs on the cpu queue, so a long GPU-queue job never
-    # delays the periodic read.
+    # Toolkit, "Driver capabilities"). `count: all` because the collector reads the engines'
+    # cards by host index, one per engine with --gpu-scale. This worker runs on the cpu queue,
+    # so a long GPU-queue job never delays the periodic read.
+    environment:
+      - ENGINE_GPU_CARDS=${ENGINE_GPU_DEVICE_ID:-1}
     deploy:
       resources:
         reservations:

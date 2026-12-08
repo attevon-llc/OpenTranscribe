@@ -8,6 +8,7 @@ use crate::resolvable::Resolvable;
 
 pub use crate::fleet_schema::*;
 pub use crate::live_schema::*;
+pub use crate::mirror_schema::*;
 
 /// The whole engine configuration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -31,6 +32,8 @@ pub struct EngineConfig {
     pub shutdown: ShutdownConfig,
     /// The record this engine advertises when a deployment runs several engines.
     pub fleet: FleetConfig,
+    /// The model and kernel-cache mirror other engines start from.
+    pub mirror: MirrorConfig,
     /// Metrics and logs.
     pub observability: ObservabilityConfig,
     /// The model registry's load and evict policy.

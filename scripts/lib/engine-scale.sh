@@ -76,6 +76,12 @@ engine_scale_configure() {
         echo "   ot-engine-$slot on GPU ${cards[$i]}"
     done
     export COMPOSE_PROFILES="$profiles"
+    # The admin GPU panel reports one card per engine, in engine order (backend/app/tasks/utility.py).
+    ENGINE_GPU_CARDS="$(
+        IFS=,
+        echo "${cards[*]}"
+    )"
+    export ENGINE_GPU_CARDS
     export GPU_SCALE_WORKERS="${GPU_SCALE_WORKERS:-$((${#cards[@]} * ${OT_ENGINE_MAX_INFLIGHT:-2}))}"
     # Every slot runs the first engine's image: docker-compose.prod.yml names it for `ot-engine`
     # only, and a slot extends the base service, so a prod stack pins it here once for all.

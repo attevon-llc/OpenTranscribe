@@ -211,7 +211,7 @@ def fleet_of(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> Iterator[Fleet]:
     secret = tmp_path / "secret"
     secret.write_text("s3cret-value-0123456789")
     monkeypatch.setenv("OT_ENGINE_INTERNAL_SECRET_FILE", str(secret))
-    monkeypatch.setenv(fleet.FLEET_ENV, "true")
+    monkeypatch.setenv("OT_ENGINE_FLEET", "true")
     monkeypatch.setenv("OT_ENGINE_URL", "http://127.0.0.1:1")
     fake = FakeRedis()
     view = fleet.Registry(lambda: fake, ttl_s=0.0)
@@ -232,7 +232,7 @@ def fleet_of(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> Iterator[Fleet]:
 def test_without_the_fleet_switch_the_registry_is_never_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv(fleet.FLEET_ENV, raising=False)
+    monkeypatch.delenv("OT_ENGINE_FLEET", raising=False)
     monkeypatch.setenv("OT_ENGINE_URL", "http://ot-engine:8710")
 
     def unreachable() -> fleet.Registry:

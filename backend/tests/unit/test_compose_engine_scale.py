@@ -65,18 +65,39 @@ def test_each_slot_is_an_engine_on_one_card_with_state_of_its_own(slot: str) -> 
     assert env["OT_ENGINE__FLEET__ADVERTISE_URL"] == f"http://{name}:8710"
     assert env["OT_ENGINE__LIVE__ENGINE_NAME"] == name
     assert env["OT_ENGINE__GPU__DECLARED"] == f"${{ENGINE_GPU_{slot.upper()}_DECLARED:-}}"
-    for key in (
-        "OT_ENGINE__LIVE__MAX_STREAMS",
-        "OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET",
-        "OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__WHISPER",
-    ):
-        assert env[key] == "0", key
-    targets = {v.split(":", 1)[1]: v.split(":", 1)[0] for v in svc["volumes"]}
+    # Live slots come from the engine's configuration (profile, operator file), as for the
+    # first engine: nothing here forces them to 0.
+    assert not [k for k in env if k.startswith("OT_ENGINE__LIVE__MAX_")]
+    targets = {
+        v.split(":", 1)[1]: v.split(":", 1)[0] for v in svc["volumes"] if not v.endswith(":ro")
+    }
     assert targets == {
         "/var/lib/ot-engine/spool": f"engine_spool_{slot}",
         "/scratch/playback": f"playback_cache_{slot}",
     }
     assert set(targets.values()) <= set(_compose(OVERLAY)["volumes"])
+
+
+@pytest.mark.parametrize("slot", SLOTS)
+def test_each_slot_reads_its_own_operator_file_and_tune_file(slot: str) -> None:
+    """speakrs keys a tune file by the card, so engines on different cards must not share one.
+
+    The engine reads the path from its configuration and speakrs from SPEAKRS_CUDA_TUNE_FILE
+    (``ot-engine-diar`` warns when they differ); model tables cannot be set from the environment,
+    so each slot gets an operator file, which an operator may replace per engine.
+    """
+    name = f"ot-engine-{slot}"
+    svc = _services(OVERLAY)[name]
+    assert svc["command"] == ["serve", "--operator-file", "/etc/ot-engine/slot.toml"]
+    upper = slot.upper()
+    default = f"./engine/config/slots/{name}.toml"
+    assert (
+        f"${{ENGINE_GPU_{upper}_OPERATOR_FILE:-{default}}}:/etc/ot-engine/slot.toml:ro"
+        in (svc["volumes"])
+    )
+    tune = f"/models/engine/tune/speakrs-{name}.json"
+    assert _env_of(svc)["SPEAKRS_CUDA_TUNE_FILE"] == tune
+    assert f'tune_file = "{tune}"' in (REPO_ROOT / default).read_text(encoding="utf-8")
 
 
 def test_no_two_engines_share_a_spool_or_a_playback_cache() -> None:
@@ -87,7 +108,8 @@ def test_no_two_engines_share_a_spool_or_a_playback_cache() -> None:
         if v.split(":")[1] in {"/var/lib/ot-engine/spool", "/scratch/playback"}
     ]
     for slot in SLOTS:
-        sources += [v.split(":", 1)[0] for v in _services(OVERLAY)[f"ot-engine-{slot}"]["volumes"]]
+        volumes = _services(OVERLAY)[f"ot-engine-{slot}"]["volumes"]
+        sources += [v.split(":", 1)[0] for v in volumes if not v.endswith(":ro")]
     assert len(sources) == 2 * (len(SLOTS) + 1)
     assert len(set(sources)) == len(sources)
 
@@ -121,6 +143,19 @@ def test_every_engine_client_routes_by_the_registry() -> None:
     assert missing == []
 
 
+def test_the_gpu_panel_reports_every_engines_card() -> None:
+    """The collector (``system.update_gpu_stats`` on the cpu worker) reads ENGINE_GPU_CARDS:
+    the one engine's card from the GPU overlay, every engine's from this one, which loads later
+    and so wins (Compose merges ``environment`` by name)."""
+    gpu = _env_of(_services("docker-compose.gpu.yml")["celery-cpu-worker"])
+    assert gpu["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_DEVICE_ID:-1}"
+    engine_gpu = _services("docker-compose.engine-gpu.yml")["ot-engine"]
+    reserved = engine_gpu["deploy"]["resources"]["reservations"]["devices"][0]["device_ids"]
+    assert reserved == ["${ENGINE_GPU_DEVICE_ID:-1}"], "the panel's default is the engine's card"
+    scale = _env_of(_services(OVERLAY)["celery-cpu-worker"])
+    assert scale["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_CARDS:-}"
+
+
 # --- the launcher ------------------------------------------------------------------------------
 
 
@@ -137,6 +172,7 @@ export COMPOSE_FILES="-f docker-compose.yml" COMPOSE_PROFILES=gpu-scale DOCKER_R
 engine_scale_configure 1>&2
 echo "first=$ENGINE_GPU_DEVICE_ID b=${{ENGINE_GPU_B_DEVICE_ID:-}} b_pci=${{ENGINE_GPU_B_DECLARED:-}}"
 echo "c=${{ENGINE_GPU_C_DEVICE_ID:-}} workers=${{GPU_SCALE_WORKERS:-}} image=${{OT_ENGINE_IMAGE:-}}"
+echo "cards=${{ENGINE_GPU_CARDS:-}}"
 echo "profiles=$COMPOSE_PROFILES"
 echo "files=$COMPOSE_FILES"
 """
@@ -174,6 +210,8 @@ def test_listed_cards_are_deduplicated_and_an_explicit_worker_count_wins() -> No
     assert out.returncode == 0, out.stderr
     assert "first=2 b=1 b_pci=pci-1\n" in out.stdout
     assert "c=3 workers=9 image=davidamacey/opentranscribe-engine:v9\n" in out.stdout
+    # The admin GPU panel reports these cards, one per engine, in engine order.
+    assert "cards=2,1,3\n" in out.stdout
     assert "profiles=gpu-scale,ot-engine-b,ot-engine-c\n" in out.stdout
 
 

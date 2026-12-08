@@ -62,9 +62,7 @@ async def serving(scope: FakeScope) -> AsyncIterator[aio.Channel]:
     executor = ThreadPoolExecutor(max_workers=2)
     server = build_server(
         SECRET,
-        LiveControlServicer(
-            ENGINE, executor, cast("Callable[[], AbstractContextManager[Session]]", scope)
-        ),
+        LiveControlServicer(executor, cast("Callable[[], AbstractContextManager[Session]]", scope)),
         4,
     )
     port = server.add_insecure_port("127.0.0.1:0")
@@ -77,9 +75,10 @@ async def serving(scope: FakeScope) -> AsyncIterator[aio.Channel]:
         executor.shutdown(wait=True)
 
 
-def auth(secret: str = SECRET) -> tuple[tuple[str, str], ...]:
-    """The metadata a call carries to pass the secret check."""
-    return (("authorization", f"Bearer {secret}"),)
+def auth(secret: str = SECRET, engine: str | None = ENGINE) -> tuple[tuple[str, str], ...]:
+    """The metadata an engine's call carries: the secret and, unless ``None``, its name."""
+    named = () if engine is None else (("ot-engine-name", engine),)
+    return (("authorization", f"Bearer {secret}"), *named)
 
 
 def claims(**override: Any) -> LiveTokenClaims:

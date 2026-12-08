@@ -85,10 +85,18 @@ def test_the_upstream_is_a_variable_resolved_per_request(relative: str, index: i
 
 
 def _engine_hosts() -> set[str]:
-    """The engine's host name on the compose network, as the API derives it (``engine_pick``)."""
+    """Every engine host the API may put in a token (``engine_pick``): the one at
+    ``OT_ENGINE_URL``, and each engine ``--gpu-scale`` adds (its ``live.engine_name``)."""
     compose = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
     env = dict(e.split("=", 1) for e in compose["services"]["backend"]["environment"])
-    return {urlsplit(env["OT_ENGINE_URL"]).hostname or ""}
+    hosts = {urlsplit(env["OT_ENGINE_URL"]).hostname or ""}
+    scale = yaml.safe_load((REPO_ROOT / "docker-compose.engine-scale.yml").read_text("utf-8"))
+    for svc in scale["services"].values():
+        name = (svc.get("environment") or {}).get("OT_ENGINE__LIVE__ENGINE_NAME")
+        if name:
+            hosts.add(str(name))
+    assert len(hosts) > 1, "the engine-scale overlay names its engines"
+    return hosts
 
 
 def _allowlist(relative: str) -> dict[str, str]:
@@ -163,3 +171,15 @@ def test_the_vite_dev_server_proxies_the_socket():
     assert re.search(r"\bws\s*:\s*true\b", body)
     assert re.search(r"\bchangeOrigin\s*:\s*false\b", body)
     assert not re.search(r"""\bOrigin['"]?\s*:""", body), "never rewrite the browser's Origin"
+
+
+def test_the_vite_dev_server_reaches_every_engine_by_its_name():
+    """A session placed on an extra engine connects to that engine, not to the first one."""
+    text = (REPO_ROOT / "frontend/vite.config.ts").read_text(encoding="utf-8")
+    listed = re.search(r"LIVE_ENGINE_HOSTS\s*=\s*\[([^\]]*)\]", text)
+    assert listed, "frontend/vite.config.ts: no list of the extra engine hosts"
+    hosts = set(re.findall(r"'([a-z0-9-]+)'", listed.group(1)))
+    assert hosts == _engine_hosts() - {"ot-engine"}
+    assert "`^/engine/${name}/`" in text and "`http://${name}:8710`" in text
+    # Vite matches proxy keys in order: the per-engine entries come before the catch-all.
+    assert text.index("...liveEngineProxies") < text.index("'/engine': {")

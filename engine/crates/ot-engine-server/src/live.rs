@@ -191,7 +191,11 @@ fn build(
     };
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;
-    let control = Arc::new(TonicLiveControl::new(&cfg.control_url, secret)?);
+    let control = Arc::new(TonicLiveControl::new(
+        &cfg.control_url,
+        secret,
+        &cfg.engine_name,
+    )?);
     let voiceprints = speaker_model.and_then(|model| {
         let device = crate::live_voiceprint_device::placement(config, card, metrics);
         crate::live_voiceprint::mount(&control, &cfg.voiceprint, model, device, metrics)
@@ -363,23 +367,33 @@ async fn sweep(svc: Arc<LiveService>, stop: CancellationToken) {
     }
 }
 
-/// `LiveControl` over gRPC to the API, with the internal secret on every call.
+/// The call metadata naming the engine that makes a `LiveControl` call (`live.engine_name`).
+/// With several engines in one deployment the API checks a session token's `eng` against it, so
+/// a token minted for one engine is refused when another engine presents it.
+pub(crate) const ENGINE_NAME_HEADER: &str = "ot-engine-name";
+
+/// `LiveControl` over gRPC to the API, with the internal secret and this engine's name on every
+/// call.
 pub(crate) struct TonicLiveControl {
     client: pb::live_control_service_client::LiveControlServiceClient<Channel>,
     authorization: tonic::metadata::MetadataValue<tonic::metadata::Ascii>,
+    engine_name: tonic::metadata::MetadataValue<tonic::metadata::Ascii>,
 }
 
 impl TonicLiveControl {
-    pub(crate) fn new(url: &str, secret: &Secret) -> Result<Self, String> {
+    pub(crate) fn new(url: &str, secret: &Secret, engine_name: &str) -> Result<Self, String> {
         let channel = Endpoint::from_shared(url.to_owned())
             .map_err(|e| format!("live.control_url: {e}"))?
             .connect_timeout(CONTROL_CONNECT)
             .connect_lazy();
         let authorization = tonic::metadata::MetadataValue::try_from(secret.header_value())
             .map_err(|_| "the internal secret is not a valid header value".to_owned())?;
+        let engine_name = tonic::metadata::MetadataValue::try_from(engine_name)
+            .map_err(|_| "live.engine_name is not a valid header value".to_owned())?;
         Ok(Self {
             client: pb::live_control_service_client::LiveControlServiceClient::new(channel),
             authorization,
+            engine_name,
         })
     }
 
@@ -392,8 +406,9 @@ impl TonicLiveControl {
 
     pub(crate) fn request<T>(&self, body: T) -> tonic::Request<T> {
         let mut req = tonic::Request::new(body);
-        req.metadata_mut()
-            .insert("authorization", self.authorization.clone());
+        let metadata = req.metadata_mut();
+        metadata.insert("authorization", self.authorization.clone());
+        metadata.insert(ENGINE_NAME_HEADER, self.engine_name.clone());
         req
     }
 }

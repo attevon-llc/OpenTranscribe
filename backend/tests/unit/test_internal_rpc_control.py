@@ -117,6 +117,37 @@ async def test_a_token_minted_for_another_engine_is_permission_denied(
 
 
 @pytest.mark.asyncio
+async def test_each_engine_of_a_fleet_is_checked_as_itself(channel, monkeypatch):
+    """One API serves every engine: a call's token is checked against the engine that sent it."""
+    checked: list[str] = []
+
+    def require(db, tok, eng, states=None):
+        checked.append(eng)
+        return _claims(eng=eng)
+
+    monkeypatch.setattr(rpc_auth, "require_session", require)
+    monkeypatch.setattr(servicer_mod.heartbeat_service, "record_heartbeat", lambda db, c, d: None)
+    await _heartbeat(channel, "tok", _auth(engine="ot-engine"))
+    await _heartbeat(channel, "tok", _auth(engine="ot-engine-b"))
+    assert checked == ["ot-engine", "ot-engine-b"]
+
+
+@pytest.mark.asyncio
+async def test_a_call_that_names_no_engine_is_permission_denied_before_any_check(
+    channel, monkeypatch
+):
+    checked: list[str] = []
+    monkeypatch.setattr(
+        rpc_auth, "require_session", lambda db, tok, eng, states=None: checked.append(eng)
+    )
+    for metadata in (_auth(engine=None), _auth(engine="")):
+        assert await _code(_heartbeat(channel, "tok", metadata)) == (
+            grpc.StatusCode.PERMISSION_DENIED
+        )
+    assert checked == []
+
+
+@pytest.mark.asyncio
 async def test_a_good_heartbeat_is_answered_ok_and_records_the_duration(
     channel, scope, monkeypatch
 ):

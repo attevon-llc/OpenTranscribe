@@ -6,8 +6,9 @@ waits on the database, and every call has a deadline.
 
 Status mapping, one for every refusal so a caller learns nothing about which check failed:
 
-* ``PERMISSION_DENIED``: the token is invalid, names another engine, or its session is over, or
-  the session may not go on. The engine ends the session ``revoked``.
+* ``PERMISSION_DENIED``: the call names no engine, the token is invalid, names another engine
+  than the caller, or its session is over, or the session may not go on. The engine ends the
+  session ``revoked``.
 * ``DEADLINE_EXCEEDED``: the work outran the server's own bound.
 * ``UNAVAILABLE``: the speaker index cannot be read right now (retryable).
 * ``FAILED_PRECONDITION`` and ``INVALID_ARGUMENT``: see :mod:`app.internal_rpc.profile_control`;
@@ -73,18 +74,18 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
 
     def __init__(
         self,
-        engine_id: str,
         executor: ThreadPoolExecutor,
         session_factory: Callable[[], AbstractContextManager[Session]] = session_scope,
     ) -> None:
-        """Bind the servicer to the engine it serves.
+        """A servicer for every engine of the deployment.
+
+        A call's token must name the engine the call comes from (``auth.caller_engine``), so
+        each engine of a fleet talks about its own sessions only.
 
         Args:
-            engine_id: The engine this API serves; the only ``eng`` a token may carry.
             executor: The bounded pool the database work runs on.
             session_factory: Opens one database session per call (commits on success).
         """
-        self._engine_id = engine_id
         self._executor = executor
         self._session_factory = session_factory
 
@@ -92,6 +93,15 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
         """Run ``call`` on the bounded pool, bounded by ``timeout_s``."""
         loop = asyncio.get_running_loop()
         return await asyncio.wait_for(loop.run_in_executor(self._executor, call), timeout_s)
+
+    @staticmethod
+    async def _caller(context: aio.ServicerContext) -> str:
+        """The calling engine's name; a call that names none is refused like a bad token."""
+        engine = auth.caller_engine(context.invocation_metadata())
+        if engine is None:
+            await context.abort(grpc.StatusCode.PERMISSION_DENIED, auth.REFUSAL_DETAIL)
+            raise AssertionError("unreachable: abort raises")  # pragma: no cover
+        return engine
 
     async def _run(self, work: Callable[[Session], T], timeout_s: float) -> T:
         """Run ``work`` with one session on the pool, bounded by ``timeout_s``."""
@@ -107,9 +117,10 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
         self, request: pb.HeartbeatRequest, context: aio.ServicerContext
     ) -> pb.HeartbeatResponse:
         """The session is open: touch it, or refuse so the engine ends it."""
+        engine = await self._caller(context)
 
         def work(db: Session) -> str | None:
-            claims = auth.require_session(db, request.session_token, self._engine_id)
+            claims = auth.require_session(db, request.session_token, engine)
             refusal = heartbeat_service.record_heartbeat(db, claims, request.duration_s)
             if refusal is not None:
                 db.commit()  # keep the move to ``ending``; the scope would roll back on raise
@@ -125,11 +136,10 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
         self, request: pb.SessionEndedRequest, context: aio.ServicerContext
     ) -> pb.SessionEndedResponse:
         """The engine reports the session over; finalise it once."""
+        engine = await self._caller(context)
 
         def work(db: Session) -> None:
-            claims = auth.require_session(
-                db, request.session_token, self._engine_id, ENDED_OK_STATES
-            )
+            claims = auth.require_session(db, request.session_token, engine, ENDED_OK_STATES)
             row = q.get_session_by_uuid_in_states(db, claims.sid, ENDED_OK_STATES)
             if row is None:
                 raise LiveTokenError("live session vanished")
@@ -143,9 +153,10 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
         self, request: pb.CheckpointRequest, context: aio.ServicerContext
     ) -> pb.CheckpointResponse:
         """Keep the segments and archive state the engine reports; a repeat of a ``seq`` is a no-op."""
+        engine = await self._caller(context)
 
         def work(db: Session) -> None:
-            claims = auth.require_session(db, request.session_token, self._engine_id)
+            claims = auth.require_session(db, request.session_token, engine)
             checkpoints.record_checkpoint(db, claims.sid, checkpoint_from_proto(request))
 
         await self._guarded(work, CHECKPOINT_TIMEOUT_S, context)
@@ -176,9 +187,10 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
         self, token: str, timeout_s: float, context: aio.ServicerContext
     ) -> profile_scope.ProfileScope | None:
         """The scope of the session ``token`` names; ``None`` when voiceprints are not allowed."""
+        engine = await self._caller(context)
 
         def work(db: Session) -> profile_scope.ProfileScope | None:
-            claims = auth.require_session(db, token, self._engine_id)
+            claims = auth.require_session(db, token, engine)
             return profile_scope.scope_for(db, claims)
 
         return await self._guarded(work, timeout_s, context)

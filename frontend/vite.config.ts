@@ -47,6 +47,25 @@ export const DEV_OPTIMIZE_DEPS_INCLUDE = [
   '@videojs/html/i18n',
 ] as const;
 
+/**
+ * The engines `--gpu-scale` adds after `ot-engine` (docker-compose.engine-scale.yml). A live
+ * session placed on one of them connects to `/engine/<name>/v1/live`, which reaches that engine,
+ * as nginx's `$live_upstream` map does. A key starting with `^` is a RegExp
+ * (https://vite.dev/config/server-options#server-proxy).
+ */
+const LIVE_ENGINE_HOSTS = ['ot-engine-b', 'ot-engine-c', 'ot-engine-d'];
+const liveEngineProxies = Object.fromEntries(
+  LIVE_ENGINE_HOSTS.map((name) => [
+    `^/engine/${name}/`,
+    {
+      target: `http://${name}:8710`,
+      ws: true,
+      changeOrigin: false,
+      rewrite: (path: string) => path.replace(/^\/engine\/[a-z0-9-]+/, ''),
+    },
+  ])
+);
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // Load env file based on `mode` in the current directory.
@@ -127,10 +146,12 @@ export default defineConfig(({ mode }) => {
           changeOrigin: false,
           rewrite: (path) => path,
         },
+        // The engines `--gpu-scale` adds; Vite matches proxy keys in order, so these come first.
+        ...liveEngineProxies,
         // Live transcription socket (issue #69): `/engine/<engine id>/v1/live` is the engine's own
-        // WebSocket, as in nginx. The dev stack runs one engine, so the id is dropped and every
-        // such path goes to it. Same Host/Origin rules as `/api/ws`: the engine checks the
-        // browser's real Origin against its allow-list, so neither is rewritten.
+        // WebSocket, as in nginx. Any other id goes to the first engine and the id is dropped.
+        // Same Host/Origin rules as `/api/ws`: the engine checks the browser's real Origin
+        // against its allow-list, so neither is rewritten.
         '/engine': {
           target: 'http://ot-engine:8710',
           ws: true,

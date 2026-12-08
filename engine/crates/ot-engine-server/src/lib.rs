@@ -28,6 +28,7 @@ mod live_voiceprint;
 mod live_voiceprint_device;
 pub mod logging;
 pub mod media;
+pub mod mirror;
 pub mod models;
 pub mod oip;
 pub mod parakeet;

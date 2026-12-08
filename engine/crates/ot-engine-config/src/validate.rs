@@ -1,6 +1,7 @@
 //! Budget and range checks. Every issue names the key path, the value and the layer.
 
 mod fleet;
+mod mirror;
 
 use crate::error::Issue;
 use crate::profile::GpuFacts;
@@ -137,6 +138,7 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     model_ranges(k, c);
     registry(k, c);
     fleet::fleet(k, c);
+    mirror::mirror(k, c);
     text(k, c);
     cpu(k, c);
     roles(k, c);

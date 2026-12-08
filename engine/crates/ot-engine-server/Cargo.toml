@@ -51,6 +51,9 @@ toml_edit.workspace = true
 # `multipart`: the OpenAI transcription facade streams its file field (axum::extract::Multipart).
 axum = { workspace = true, features = ["tokio", "http1", "json", "multipart"] }
 futures-util.workspace = true
+# The model and kernel-cache mirror (src/mirror): get, put and streaming reads of the store
+# ot-engine-audio builds. Docs: https://docs.rs/object_store/0.14.2/object_store/
+object_store.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["client", "http1"] }
 hyper-util = { workspace = true, features = ["tokio"] }

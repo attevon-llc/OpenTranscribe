@@ -132,6 +132,38 @@ family = ""
 # Seconds a record outlives its last refresh; it is refreshed every third of that.
 heartbeat_ttl_s = 15
 
+[mirror]
+# An S3-compatible copy of the models root and of the CUDA kernel cache, for engines on other hosts
+# or further cards of a fleet: at boot the engine copies the weights it lacks from it, checked
+# against the model manifest's sha256 (a file that differs refuses the start), and restores the
+# kernel cache of its driver version and kernel family, so it neither downloads nor JIT-compiles
+# again. Then it runs offline. Empty endpoint: no mirror, nothing is read or written.
+endpoint = ""
+# Bucket name.
+bucket = ""
+# Region; MinIO accepts any value.
+region = "us-east-1"
+# File holding the access key id (credentials are read from files, never the environment).
+access_key_file = ""
+# File holding the secret access key.
+secret_key_file = ""
+# Plain http (an in-network MinIO).
+allow_http = false
+# One request, seconds; a weight file is one request.
+request_timeout_s = 900
+# Retries object_store makes per request.
+max_retries = 3
+# The models root the engine serves from, which the mirror copies into.
+models_root = "/models/engine"
+# Key prefix of the models copy, laid out as the models root (<prefix>/<set dir>/<revision>/<file>);
+# empty: the weights are not synced.
+models_prefix = "models"
+# Key prefix of the kernel caches (<prefix>/<driver version>/<fleet.family>/); empty: not synced.
+# Needs CUDA_CACHE_PATH (the driver's JIT cache), an NVIDIA driver and fleet.family.
+kernel_cache_prefix = "kernel-cache"
+# Upload this engine's kernel cache after a start that found none for its driver and family.
+publish_kernel_cache = false
+
 [observability]
 # NVML sampling period, milliseconds.
 nvml_sample_ms = 1000

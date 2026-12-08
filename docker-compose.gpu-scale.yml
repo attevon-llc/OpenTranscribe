@@ -20,8 +20,7 @@
 #   - ENGINE_GPU_DEVICE_IDS=1,2      # the engines' cards (default ENGINE_GPU_DEVICE_ID,GPU_SCALE_DEVICE_ID)
 #   - GPU_SCALE_WORKERS=4            # jobs handed to the engines at once (default: derived, above)
 #   - GPU_SCALE_DEFAULT_WORKER=0     # 1 keeps the default celery-worker beside this one
-#   - GPU_SCALE_DEVICE_ID=2          # the second card when ENGINE_GPU_DEVICE_IDS is unset; also the
-#                                    # card the admin GPU panel reports for this worker
+#   - GPU_SCALE_DEVICE_ID=2          # the second card when ENGINE_GPU_DEVICE_IDS is unset
 
 services:
   # Default worker: disabled in single-GPU mode, kept alive in dual-GPU mode

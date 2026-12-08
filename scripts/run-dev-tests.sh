@@ -339,7 +339,7 @@ if $LIST_OVERLAYS || $DRY_RUN; then
     if $WITH_GPU_SCALE; then
         echo ""
         echo "  --with-gpu-scale: project GPU count = $(project_gpu_count)" \
-             "(GPU_DEVICE_ID vs GPU_SCALE_DEVICE_ID distinct values in .env)"
+             "(distinct engine cards: ENGINE_GPU_DEVICE_IDS, else ENGINE_GPU_DEVICE_ID + GPU_SCALE_DEVICE_ID)"
     fi
     if $WITH_GPU_DIARIZATION; then
         echo ""
@@ -457,7 +457,7 @@ if $WITH_GPU_SCALE; then
     fi
     if [[ "$PROJECT_GPU_COUNT" -lt 2 ]]; then
         echo -e "${YELLOW}==>${NC} --with-gpu-scale: only 1 GPU available for this project" \
-             "(GPU_DEVICE_ID == GPU_SCALE_DEVICE_ID in .env) — not starting the --gpu-scale topology"
+             "(one engine card in ENGINE_GPU_DEVICE_IDS, or ENGINE_GPU_DEVICE_ID == GPU_SCALE_DEVICE_ID) — not starting the --gpu-scale topology"
         # ⚠️ NO `--deselect=tests/integration/test_gpu_scale_smoke_live.py` here, deliberately.
         # A FILE-level deselect is wider than the condition it is reacting to: two of that
         # file's three tests carry `multi_gpu` (they need a running celery-worker-gpu-scaled),

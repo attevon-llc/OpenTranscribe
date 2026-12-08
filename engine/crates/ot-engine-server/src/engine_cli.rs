@@ -11,7 +11,7 @@ use ot_engine_server::card_rules::card_facts_system;
 use ot_engine_server::cpu::CpuBudget;
 use ot_engine_server::selftest::{self, SelftestCtx};
 use ot_engine_server::settings::Settings;
-use ot_engine_server::{healthcheck, logging, routes, secret::Secret, serve};
+use ot_engine_server::{healthcheck, logging, mirror, routes, secret::Secret, serve};
 
 /// Exit code of a configuration that does not load, has pending values, or does not fit.
 const EXIT_CONFIG: u8 = 2;
@@ -131,8 +131,19 @@ pub(crate) fn serve(args: &ServeArgs) -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
+        // Before any model loads: the weights and the kernel cache come from the mirror, if any.
+        let mirror =
+            match mirror::boot(&settings.config.mirror, &settings.config.fleet.family).await {
+                Ok(m) => m,
+                Err(e) => {
+                    tracing::error!(error = %e, "cannot start: model mirror");
+                    return ExitCode::FAILURE;
+                }
+            };
         match serve::bind(settings, secret, routes::register).await {
             Ok(bound) => {
+                // The models are loaded, so a cold start's kernels are compiled by now.
+                mirror.publish_in_background();
                 let exit = bound.run(serve::shutdown_signal()).await;
                 ExitCode::from(u8::try_from(exit.code()).unwrap_or(1))
             }

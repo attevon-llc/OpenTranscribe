@@ -573,3 +573,8 @@ def test_rebuild_backend_refuses_the_removed_flags(tmp_path: Path, flag: str) ->
     root, env = _scratch(tmp_path)
     out = _run(root, env, "rebuild-backend", flag)
     assert out.returncode == 2, out.stdout + out.stderr
+
+
+def test_the_engine_catalog_floor_is_a_deployment_setting_defaulting_to_self_hosted() -> None:
+    env = _env(_engine())
+    assert env["OT_ENGINE__CATALOG__PROFILE"] == "${OT_ENGINE_CATALOG_PROFILE:-self_hosted}"

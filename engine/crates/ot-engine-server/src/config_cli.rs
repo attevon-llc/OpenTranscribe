@@ -10,6 +10,7 @@ use ot_engine_config::{
 };
 
 use ot_engine_server::card_rules::{CardRules, card_facts_system};
+use ot_engine_server::image_tiers;
 
 /// Exit code for a configuration that does not load or validate.
 const EXIT_INVALID: u8 = 2;
@@ -161,6 +162,11 @@ fn print(args: &PrintArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode
             _ => None,
         }
     };
+    let opened = if args.opened_card {
+        gpu.as_ref().map(|g| g.name.clone())
+    } else {
+        None
+    };
     let inputs = LoadInputs {
         operator_file: args.operator_file.as_deref(),
         env: &ProcessEnv,
@@ -168,6 +174,12 @@ fn print(args: &PrintArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode
     };
     match load(&inputs) {
         Ok(loaded) => {
+            if let Some(card) = opened
+                && let Err(e) = image_tiers::check_built(loaded.config.gpu.kernel_tier, &card)
+            {
+                let _ = writeln!(err, "invalid configuration:\n{e}");
+                return ExitCode::from(EXIT_INVALID);
+            }
             if let Err(e) = CardRules::from_config(&loaded.config.gpu) {
                 let _ = writeln!(err, "invalid configuration:\n{e}");
                 return ExitCode::from(EXIT_INVALID);

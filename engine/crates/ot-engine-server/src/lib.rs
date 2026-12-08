@@ -16,6 +16,7 @@ pub mod gpu_glue;
 pub mod grpc;
 pub mod healthcheck;
 pub mod http;
+pub mod image_tiers;
 pub mod ingest;
 pub mod jobs;
 mod live;

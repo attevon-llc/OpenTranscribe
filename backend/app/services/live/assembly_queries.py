@@ -32,6 +32,7 @@ class AssemblyTarget:
 
     session_id: int
     media_file_id: int
+    user_id: int
     file_uuid: str
     state: str
     end_reason: str | None
@@ -45,6 +46,7 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
         select(
             LiveSession.id,
             LiveSession.media_file_id,
+            MediaFile.user_id,
             MediaFile.uuid,
             LiveSession.state,
             LiveSession.end_reason,
@@ -56,10 +58,11 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
     ).one_or_none()
     if row is None:
         return None
-    session_id, file_id, file_uuid, state, reason, storage_path, archive = row
+    session_id, file_id, user_id, file_uuid, state, reason, storage_path, archive = row
     return AssemblyTarget(
         int(session_id),
         int(file_id),
+        int(user_id),
         str(file_uuid),
         str(state),
         reason,
@@ -85,6 +88,29 @@ def attach_assembled(db: Session, media_file_id: int, object_key: str, size_byte
     media.content_type = "audio/wav"
     db.flush()
     return True
+
+
+def mark_file_failed(db: Session, media_file_id: int, message: str, category: str) -> None:
+    """Take the file out of ``PROCESSING`` into ``ERROR`` with a fixed user-facing ``message``.
+
+    The same columns the pipeline's failure sites write (``last_error_message``, the retry
+    ``error_category``), through the takedown-aware status writer so a quarantined or held file
+    keeps its verdict.
+    """
+    from datetime import UTC
+
+    from app.models.media import FileStatus
+    from app.services.takedown_service import apply_processing_status
+    from app.services.takedown_service import stamp_completion_time
+
+    media = db.execute(
+        select(MediaFile).where(MediaFile.id == media_file_id).with_for_update()
+    ).scalar_one()
+    media.last_error_message = message
+    media.error_category = category
+    apply_processing_status(media, FileStatus.ERROR)
+    stamp_completion_time(media, datetime.now(UTC))
+    db.flush()
 
 
 def merge_archive(db: Session, live_session_id: int, fields: dict[str, Any]) -> None:

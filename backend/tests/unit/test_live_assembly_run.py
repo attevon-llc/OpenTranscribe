@@ -13,6 +13,7 @@ import uuid as uuid_pkg
 import pytest
 
 from app.core.exceptions import StorageUnavailableError
+from app.services.error_categorization_service import LIVE_RECORDING_FAILED_MESSAGE
 from app.services.live import archive_assembly as aa
 from app.services.live import assembly_queries as aq
 from app.services.live import assembly_run as run_mod
@@ -35,6 +36,7 @@ def _target(**kw) -> aq.AssemblyTarget:
         "session_id": 1,
         "media_file_id": 2,
         "file_uuid": FILE,
+        "user_id": 9,
         "state": "ended",
         "end_reason": "client_stop",
         "storage_path": "",
@@ -48,12 +50,19 @@ class _Rig:
         self.events: list[str] = []
         self.merged: list[dict] = []
         self.dispatched: list[str] = []
+        self.failed: list[str] = []
+        self.notified: list[tuple[int, int, str]] = []
         self.result: aa.AssembledArchive | Exception = aa.AssembledArchive(
             KEY, 244, "h", 100, (), True
         )
         monkeypatch.setattr(aq, "assembly_target", lambda db, u: target)
         monkeypatch.setattr(aq, "attach_assembled", lambda db, f, k, s: self._attach(attach, k, s))
         monkeypatch.setattr(aq, "merge_archive", lambda db, i, fields: self.merged.append(fields))
+        monkeypatch.setattr(
+            aq,
+            "mark_file_failed",
+            lambda db, file_id, message, category: self.failed.append(message),
+        )
         monkeypatch.setattr(run_mod.archive_recovery, "discard_parts", self._discard("parts"))
         monkeypatch.setattr(
             run_mod.archive_recovery, "discard_engine_archive", self._discard("everything")
@@ -80,11 +89,15 @@ class _Rig:
         self.dispatched.append(file_uuid)
         return "task"
 
+    def _notify(self, user_id: int, file_id: int, message: str) -> None:
+        self.notified.append((user_id, file_id, message))
+
     def run(self) -> str:
         return run_mod.run(
             _factory,
             SESSION,
             self._dispatch,
+            self._notify,
             assemble=self.assemble,
             delete_parts=self.delete,
         )
@@ -147,11 +160,13 @@ def test_a_backup_that_wins_the_race_after_assembly_discards_what_was_assembled(
     assert rig.dispatched == [] and "delete_parts" not in rig.events
 
 
-def test_no_audio_starts_no_batch_pass(monkeypatch) -> None:
+def test_no_audio_starts_no_batch_pass_and_says_the_recording_is_lost(monkeypatch) -> None:
     rig = _Rig(monkeypatch, _target())
     rig.result = aa.NothingToAssembleError("none")
     assert rig.run() == run_mod.NO_AUDIO
     assert rig.dispatched == []
+    assert rig.failed == [LIVE_RECORDING_FAILED_MESSAGE]
+    assert rig.notified == [(9, 2, LIVE_RECORDING_FAILED_MESSAGE)]
 
 
 def test_corrupt_segments_are_recorded_and_not_retried(monkeypatch) -> None:
@@ -160,6 +175,39 @@ def test_corrupt_segments_are_recorded_and_not_retried(monkeypatch) -> None:
     assert rig.run() == run_mod.REFUSED
     assert rig.merged == [{"assembly_error": True}]
     assert rig.dispatched == []
+
+
+def test_a_refused_assembly_takes_the_file_out_of_processing_and_tells_its_owner(
+    monkeypatch,
+) -> None:
+    rig = _Rig(monkeypatch, _target())
+    rig.result = aa.AssemblyError("over the WAV size limit")
+    assert rig.run() == run_mod.REFUSED
+    assert rig.failed == [LIVE_RECORDING_FAILED_MESSAGE]
+    assert rig.notified == [(9, 2, LIVE_RECORDING_FAILED_MESSAGE)]
+    assert "over the WAV" not in " ".join([*rig.failed, *(m for _, _, m in rig.notified)])
+
+
+def test_a_notification_that_cannot_be_sent_does_not_undo_the_failure(monkeypatch) -> None:
+    rig = _Rig(monkeypatch, _target())
+    rig.result = aa.AssemblyError("overlap")
+
+    def broken(user_id: int, file_id: int, message: str) -> None:
+        raise RuntimeError("websocket down")
+
+    result = run_mod.run(
+        _factory, SESSION, rig._dispatch, broken, assemble=rig.assemble, delete_parts=rig.delete
+    )
+    assert result == run_mod.REFUSED
+    assert rig.failed == [LIVE_RECORDING_FAILED_MESSAGE]
+
+
+def test_a_storage_outage_does_not_mark_the_file_failed(monkeypatch) -> None:
+    rig = _Rig(monkeypatch, _target())
+    rig.result = StorageUnavailableError("down")
+    with pytest.raises(StorageUnavailableError):
+        rig.run()
+    assert rig.failed == [] and rig.notified == []
 
 
 def test_a_storage_outage_propagates_so_the_task_retries(monkeypatch) -> None:
@@ -180,6 +228,7 @@ def test_a_failed_parts_delete_does_not_stop_the_batch_pass(monkeypatch) -> None
         _factory,
         SESSION,
         rig._dispatch,
+        rig._notify,
         assemble=rig.assemble,
         delete_parts=refuse,
     )

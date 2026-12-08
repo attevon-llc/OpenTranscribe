@@ -1732,6 +1732,7 @@
   "errors.media.interrupted": "处理因服务器临时故障而中断，多次自动重试后仍无法完成。",
   "errors.media.diarizationNotConfigured": "说话人检测设置为 pyannote.ai 云服务，但您的账户未保存 pyannote.ai API 密钥。请在设置中保存密钥，或选择其他说话人检测选项，然后重试。",
   "errors.media.pipelineNotRunnable": "您的转录和说话人检测设置无法同时用于此文件。请在设置中更改后重试。",
+  "errors.media.liveRecordingFailed": "无法在服务器上合成这段实时录音的音频。如果您的浏览器保留了备份，可以用它来替换这段录音。",
   "errors.media.unclassified": "处理过程中发生未知错误。",
   "fileDetail.processingInProgress": "处理进行中",
   "fileDetail.processingFile": "正在处理文件...",

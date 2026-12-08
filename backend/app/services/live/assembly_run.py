@@ -22,6 +22,8 @@ from typing import Final
 
 from app.core.exceptions import StorageError
 from app.models.live_session import CONTROL_STATES
+from app.services.error_categorization_service import LIVE_RECORDING_FAILED_MESSAGE
+from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.live import archive_assembly as assembly
 from app.services.live import archive_recovery
 from app.services.live import assembly_queries as aq
@@ -48,6 +50,7 @@ def run(
     factory: SessionFactory,
     session_uuid: str,
     dispatch: Callable[[str], str],
+    notify_failed: Callable[[int, int, str], None],
     *,
     assemble: Callable[[str, assembly.EngineReport | None], assembly.AssembledArchive] = (
         assembly.assemble
@@ -60,6 +63,7 @@ def run(
         factory: Opens a database session (committed on exit).
         session_uuid: The live session's public id.
         dispatch: Starts the batch pipeline for a file uuid.
+        notify_failed: Tells the file's owner it failed: ``(user_id, file_id, message)``.
         assemble: The storage step (a seam for tests).
         delete_parts: Deletes the parts once the assembled object is confirmed.
 
@@ -80,12 +84,13 @@ def run(
     try:
         result = assemble(target.file_uuid, assembly.EngineReport.from_json(target.archive))
     except assembly.NothingToAssembleError:
-        logger.warning("Live session %s recorded no audio; no batch pass", session_uuid)
+        # Only an engine that reported audio queues the assembly, so no segment is a loss.
+        logger.error("Live session %s reported audio but none is stored", session_uuid)
+        _fail(factory, target, notify_failed, {"assembly_error": True, "no_audio": True})
         return NO_AUDIO
     except assembly.AssemblyError:
         logger.exception("Live session %s cannot be assembled", session_uuid)
-        with factory() as db:
-            aq.merge_archive(db, target.session_id, {"assembly_error": True})
+        _fail(factory, target, notify_failed, {"assembly_error": True})
         return REFUSED
     with factory() as db:
         attached = aq.attach_assembled(db, target.media_file_id, key, result.size_bytes)
@@ -100,6 +105,31 @@ def run(
         with factory() as db:
             aq.merge_archive(db, target.session_id, {"dispatched": True})
     return ASSEMBLED
+
+
+def _fail(
+    factory: SessionFactory,
+    target: aq.AssemblyTarget,
+    notify_failed: Callable[[int, int, str], None],
+    archive_fields: dict[str, object],
+) -> None:
+    """End for good: the session row says why, the file leaves ``PROCESSING`` and its owner is told.
+
+    The parts stay, so the file page can still offer the browser's backup (``/recover``) and an
+    operator can look at what the engine wrote.
+    """
+    failure = ErrorCategorizationService.classify_failure(LIVE_RECORDING_FAILED_MESSAGE)
+    with factory() as db:
+        aq.merge_archive(db, target.session_id, archive_fields)
+        aq.mark_file_failed(
+            db, target.media_file_id, failure.user_message, failure.retry_category.value
+        )
+    try:
+        notify_failed(target.user_id, target.media_file_id, failure.user_message)
+    except Exception:  # boundary: the state is committed; a lost notification must not undo it
+        logger.warning(
+            "Could not tell the owner that live session %s failed", target.session_id, exc_info=True
+        )
 
 
 def _record(result: assembly.AssembledArchive) -> dict[str, object]:

@@ -1766,6 +1766,7 @@
   "errors.media.interrupted": "De verwerking is onderbroken door een tijdelijk serverprobleem en kon na meerdere automatische pogingen niet worden voltooid.",
   "errors.media.diarizationNotConfigured": "Sprekerherkenning staat ingesteld op de pyannote.ai-clouddienst, maar voor uw account is geen pyannote.ai API-sleutel opgeslagen. Sla een sleutel op in Instellingen of kies een andere optie voor sprekerherkenning en probeer het daarna opnieuw.",
   "errors.media.pipelineNotRunnable": "Uw instellingen voor transcriptie en sprekerherkenning kunnen voor dit bestand niet samen worden gebruikt. Wijzig ze in Instellingen en probeer het daarna opnieuw.",
+  "errors.media.liveRecordingFailed": "De audio van deze live-opname kon op de server niet worden samengesteld. Als uw browser een back-up heeft bewaard, kunt u die gebruiken om de opname te vervangen.",
   "errors.media.unclassified": "Er is een onbekende fout opgetreden tijdens de verwerking.",
   "fileDetail.processingInProgress": "Verwerking bezig",
   "fileDetail.processingFile": "Bestand verwerken...",

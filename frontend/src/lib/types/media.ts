@@ -76,6 +76,7 @@ export type MediaErrorReason =
   | 'interrupted'
   | 'diarization_not_configured'
   | 'pipeline_not_runnable'
+  | 'live_recording_failed'
   | 'unclassified';
 
 export interface MediaFile {

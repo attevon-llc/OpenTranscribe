@@ -226,7 +226,7 @@ def test_every_directory_the_engine_writes_is_on_a_writable_mount_outside_the_sc
     root = PurePosixPath(defaults["scratch"]["root"])
     writes = [
         defaults["scratch"]["spool_dir"],
-        defaults["openai"]["upload_dir"],
+        defaults["openai"].get("upload_dir", f"{defaults['scratch']['spool_dir']}/uploads"),
         defaults["playback"]["cache_dir"],
         defaults["models"]["whisper-large-v3-turbo"]["native"]["tune_volume"],
     ]

@@ -116,7 +116,7 @@ struct Facade {
 async fn facade_with(max_upload_bytes: u64, gated: bool, budget_s: f64) -> Facade {
     let uploads = tempfile::tempdir().unwrap();
     let mut s = settings();
-    s.config.openai.upload_dir = uploads.path().display().to_string();
+    s.config.openai.upload_dir = Some(uploads.path().display().to_string());
     s.config.openai.max_upload_bytes = max_upload_bytes;
     s.admission.max_audio_seconds_in_flight = budget_s;
     let seen = Arc::new(Mutex::new(Vec::new()));

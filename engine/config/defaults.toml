@@ -481,8 +481,9 @@ backfill_max_running = 1
 # Where POST /v1/audio/transcriptions spools an uploaded file while its job runs: created 0600,
 # streamed to disk as it arrives (never held in memory), removed when the request ends. The engine
 # reads it as it reads scratch.root, so it must be writable by the engine and not under
-# scratch.root (which compose mounts read-only). The default is inside the engine_spool volume.
-upload_dir = "/var/lib/ot-engine/spool/uploads"
+# scratch.root (which compose mounts read-only). Unset, it is <scratch.spool_dir>/uploads, inside
+# the engine_spool volume, and follows the spool when that moves; set it only to put uploads elsewhere.
+# upload_dir = "/var/lib/ot-engine/spool/uploads"
 # Largest file the facade accepts, bytes (1 GiB); a larger one is refused with 413 while it
 # streams in. OpenAI's own limit is 25 MB; recordings sent to a self-hosted engine run longer.
 max_upload_bytes = 1073741824

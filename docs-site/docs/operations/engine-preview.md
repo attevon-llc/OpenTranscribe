@@ -285,7 +285,7 @@ pinned revision: input `text` (`BYTES`, one text per element), output `embedding
 `[n, dimension]`). gRPC requests may use typed contents or raw contents (little-endian; a raw
 `BYTES` element is a 4-byte little-endian length and the bytes).
 
-**OpenAI transcriptions.** The uploaded file is streamed to `openai.upload_dir` (a 0600 file
+**OpenAI transcriptions.** The uploaded file is streamed to `openai.upload_dir` (unset: `uploads` under `scratch.spool_dir`; a 0600 file
 inside the `engine_spool` volume, removed when the request ends) and refused with 413 above
 `openai.max_upload_bytes` (1 GiB). `model` is a model the engine serves or `whisper-1` for its
 default; `response_format` is `json`, `text`, `srt`, `verbose_json`, `vtt` or `diarized_json`;

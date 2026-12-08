@@ -433,9 +433,10 @@ fn decode(k: &mut Checker<'_>, d: &DecodeConfig) {
 /// Parakeet stage).
 fn writable_outside_scratch_root(k: &mut Checker<'_>, c: &EngineConfig) {
     let root = std::path::Path::new(&c.scratch.root);
+    let upload_dir = c.openai_upload_dir();
     for (key, dir) in [
         ("scratch.spool_dir", &c.scratch.spool_dir),
-        ("openai.upload_dir", &c.openai.upload_dir),
+        ("openai.upload_dir", &upload_dir),
         ("playback.cache_dir", &c.playback.cache_dir),
         (
             "models.whisper-large-v3-turbo.native.tune_volume",
@@ -456,12 +457,13 @@ fn openai(k: &mut Checker<'_>, c: &EngineConfig) {
         1,
         1 << 36,
     );
-    if !c.openai.upload_dir.starts_with('/') {
-        k.fail(
-            "openai.upload_dir",
-            &c.openai.upload_dir,
-            "must be an absolute path",
-        );
+    if let Some(dir) = c
+        .openai
+        .upload_dir
+        .as_deref()
+        .filter(|d| !d.starts_with('/'))
+    {
+        k.fail("openai.upload_dir", dir, "must be an absolute path");
     }
 }
 

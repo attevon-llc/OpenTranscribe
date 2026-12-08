@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import importlib.util
+import json
 import sys
 import tomllib
 from pathlib import Path
@@ -93,6 +94,34 @@ def test_the_cumulative_deadlock_counter_is_its_own_series_not_a_connection_stat
     assert ("pg", "deadlocks_total", 12.0) in rows
     assert not any(name == "state:__deadlocks" for _, name, _ in rows)
     assert "pg_stat_database" in sampler.PG_SQL
+
+
+def test_knn_stats_sum_counters_and_keep_the_largest_gauge_over_the_nodes(sampler):
+    text = json.dumps(
+        {
+            "circuit_breaker_triggered": False,
+            "nodes": {
+                "a": {"graph_memory_usage": 100, "hit_count": 5, "miss_count": 1, "unknown": 9},
+                "b": {"graph_memory_usage": 300, "hit_count": 7, "knn_query_requests": 4},
+            },
+        }
+    )
+
+    rows = {(n): v for _s, n, v in sampler.parse_knn(text)}
+
+    assert rows == {
+        "circuit_breaker_triggered": 0.0,
+        "graph_memory_usage": 300.0,
+        "hit_count": 12.0,
+        "miss_count": 1.0,
+        "knn_query_requests": 4.0,
+    }
+
+
+def test_a_tripped_knn_circuit_breaker_is_recorded(sampler):
+    rows = sampler.parse_knn(json.dumps({"circuit_breaker_triggered": True, "nodes": {}}))
+
+    assert rows == [("knn", "circuit_breaker_triggered", 1.0)]
 
 
 def test_pool_gauges_are_read_from_the_metrics_text(sampler):

@@ -378,7 +378,7 @@ fn open_session(
     let ident = open_ident(svc, claims, token, sink);
     // Only a session with both a diarizer and a matcher has ticks to forward.
     let centroids = (diar.is_some() && ident.is_some()).then_some(centroids);
-    let archive = open_archive(svc, claims, token);
+    let archive = open_archive(svc, claims, token, sink);
     let ready = ready_event(
         claims,
         asr.as_ref().map(|_| kind),
@@ -440,11 +440,13 @@ fn open_archive(
     svc: &LiveService,
     claims: &LiveClaims,
     token: &str,
+    sink: &EventSink,
 ) -> Option<Box<dyn ArchiveSession>> {
     let cfg = ArchiveCfg {
         session_uuid: claims.sid.clone(),
         file_uuid: claims.fid.clone(),
         session_token: token.to_owned(),
+        sink: sink.clone(),
     };
     svc.parts
         .archive
@@ -752,7 +754,7 @@ impl<'a> Running<'a> {
         if let Some(i) = self.open.ident.as_mut() {
             i.on_stop();
         }
-        // A revoked session keeps nothing: its upload is aborted, not completed.
+        // A revoked session keeps nothing: its archive stops writing and the API removes it.
         let archive = self.open.archive.take().map(|a| match ending.reason {
             EndReason::Revoked => {
                 let aborted = a.abort();

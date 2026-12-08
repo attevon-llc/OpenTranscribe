@@ -221,7 +221,8 @@ pub struct LiveEndpointRedecode {
     pub rule2_silence_s: f64,
 }
 
-/// The S3-compatible store sessions' audio is archived in (`live/<file_uuid>/audio.wav`). With
+/// The S3-compatible store sessions' audio is archived in, as segment objects
+/// `live-parts/<file_uuid>/<first_sample>.s16le` the API assembles into `live/<file_uuid>/audio.wav`. With
 /// an empty `endpoint` there is no archive: sessions run, `SessionEnded` reports no archive and
 /// the browser's backup is the only copy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -247,8 +248,11 @@ pub struct LiveArchiveConfig {
     pub segment_s: u32,
     /// Seconds of audio the uploader holds while the store is slow; past it the oldest is dropped.
     pub max_pending_s: u32,
-    /// Times a segment that still fails is re-queued before it becomes a hole.
+    /// Further tries of a segment that still fails after `object_store`'s retries, before it
+    /// becomes a hole.
     pub segment_retries: u32,
+    /// Seconds of pending audio past which the user is told saving is delayed.
+    pub delayed_after_s: u32,
 }
 
 impl LiveArchiveConfig {

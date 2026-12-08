@@ -91,7 +91,8 @@ async fn health_follows_readiness_and_the_healthcheck_command_reads_it() {
     assert_eq!(code, 200);
     let json: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert_eq!(json["state"], "ready");
-    assert_eq!(json["contract_version"], "1.1");
+    let (major, minor) = ot_engine_proto::CONTRACT_VERSION;
+    assert_eq!(json["contract_version"], format!("{major}.{minor}"));
     assert_eq!(
         healthcheck::get_status(e.http, "/readyz").await.unwrap(),
         hyper::StatusCode::OK

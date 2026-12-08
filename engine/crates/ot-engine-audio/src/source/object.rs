@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
-use object_store::aws::AmazonS3Builder;
+use object_store::aws::{AmazonS3Builder, Checksum};
 use object_store::path::Path as ObjectPath;
 use object_store::{ClientOptions, GetOptions, GetRange, ObjectStore, RetryConfig};
 
@@ -38,7 +38,11 @@ pub struct S3Config {
     pub max_retries: usize,
 }
 
-/// Builds a path-style S3 store from `config`.
+/// Builds a path-style S3 store from `config`. Every PUT carries an `x-amz-checksum-sha256`
+/// additional checksum the store verifies against the body
+/// (<https://docs.rs/object_store/0.14.2/object_store/aws/struct.AmazonS3Builder.html#method.with_checksum_algorithm>,
+/// <https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity.html>);
+/// reads are unaffected.
 ///
 /// # Errors
 /// [`FetchError::Transport`] when a credential file cannot be read or the client cannot be built.
@@ -65,6 +69,7 @@ pub fn s3_store(config: &S3Config) -> Result<Arc<dyn ObjectStore>, FetchError> {
         .with_virtual_hosted_style_request(false)
         .with_client_options(options)
         .with_retry(retry)
+        .with_checksum_algorithm(Checksum::SHA256)
         .build()
         .map_err(|e| FetchError::Transport(e.to_string()))?;
     Ok(Arc::new(store))

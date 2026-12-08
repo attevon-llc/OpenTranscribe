@@ -598,9 +598,11 @@ impl ArchiveSession for FakeArchiveSession {
     fn finish(self: Box<Self>) -> std::pin::Pin<Box<dyn Future<Output = ArchiveOutcome> + Send>> {
         Box::pin(async {
             ArchiveOutcome {
-                object_key: "live/file-1/audio.wav".into(),
-                bytes: 44,
-                sha256: "ab".repeat(32),
+                object_prefix: "live-parts/file-1/".into(),
+                total_samples: 640,
+                segments: 1,
+                pcm_sha256: "ab".repeat(32),
+                holes: Vec::new(),
                 complete: true,
             }
         })
@@ -637,7 +639,7 @@ async fn a_finished_session_reports_its_tail_and_archive_once() {
     let (token, end) = &ended[0];
     assert!(!token.is_empty());
     assert_eq!(end.reason.as_str(), "client_stop");
-    assert_eq!(end.archive.object_key, "live/file-1/audio.wav");
+    assert_eq!(end.archive.object_prefix, "live-parts/file-1/");
     assert!(end.archive.complete);
     assert_eq!(end.asr_model, "one-final");
     assert_eq!(end.tail.len(), 1);
@@ -718,9 +720,11 @@ impl ArchiveSession for RecordingArchiveSession {
         self.0.lock().unwrap().push("finish");
         Box::pin(async {
             ArchiveOutcome {
-                object_key: "live/file-1/audio.wav".into(),
-                bytes: 44,
-                sha256: "ab".repeat(32),
+                object_prefix: "live-parts/file-1/".into(),
+                total_samples: 640,
+                segments: 1,
+                pcm_sha256: "ab".repeat(32),
+                holes: Vec::new(),
                 complete: true,
             }
         })

@@ -68,6 +68,7 @@ const SERVER_TYPES: Record<ServerFrame['type'], true> = {
   speaker_identity_withdrawn: true,
   voiceprints: true,
   degraded: true,
+  recovered: true,
   clock: true,
   busy: true,
   error: true,

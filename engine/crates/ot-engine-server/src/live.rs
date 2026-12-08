@@ -24,7 +24,7 @@ use ot_engine_live::control::{
     CHECKPOINT_RETRY, Checkpoint, ControlError, LiveControl, SessionEnd,
 };
 use ot_engine_live::parts::{IdentityMatcher, LiveDiarizer, LiveParts};
-use ot_engine_live::persist::LiveArchive;
+use ot_engine_live::persist::{ArchiveSettings, LiveArchive};
 use ot_engine_live::protocol::LiveEngineKind;
 use ot_engine_live::revoke::{self, Revocations};
 use ot_engine_live::segments::FinalSegment;
@@ -70,12 +70,12 @@ fn parts(config: &EngineConfig, asr: LiveAsrDeps<'_>, speakers: Speakers) -> Liv
         asr: crate::live_asr::engines(config, asr),
         diar: speakers.diar,
         ident: speakers.ident,
-        archive: archive(&config.live),
+        archive: archive(config),
     }
 }
 
-fn archive(cfg: &LiveConfig) -> Option<Arc<dyn ot_engine_live::parts::Archive>> {
-    let a = &cfg.archive;
+fn archive(config: &EngineConfig) -> Option<Arc<dyn ot_engine_live::parts::Archive>> {
+    let a = &config.live.archive;
     if !a.enabled() {
         return None;
     }
@@ -91,7 +91,16 @@ fn archive(cfg: &LiveConfig) -> Option<Arc<dyn ot_engine_live::parts::Archive>> 
         max_retries: a.max_retries as usize,
     };
     match s3_store(&s3) {
-        Ok(store) => Some(Arc::new(LiveArchive::new(store))),
+        Ok(store) => Some(Arc::new(LiveArchive::new(
+            store,
+            ArchiveSettings::from_seconds(
+                a.segment_s,
+                a.max_pending_s,
+                a.segment_retries,
+                a.delayed_after_s,
+                Duration::from_secs(config.shutdown.drain_s),
+            ),
+        ))),
         Err(e) => {
             tracing::error!(error = %e, "live archive is off: the store cannot be built");
             None
@@ -435,15 +444,36 @@ fn checkpoint_to_pb(token: &str, c: &Checkpoint) -> pb::CheckpointRequest {
     }
 }
 
+/// The segments layout when there is an archive; with none, the prefix is empty and the layout
+/// unset, which the API reads as "no archive" either way.
 fn ended_to_pb(token: &str, e: &SessionEnd) -> pb::SessionEndedRequest {
+    let a = &e.archive;
+    let layout = if a.object_prefix.is_empty() {
+        pb::ArchiveLayout::Unspecified
+    } else {
+        pb::ArchiveLayout::Segments
+    };
     pb::SessionEndedRequest {
         session_token: token.to_owned(),
         reason: e.reason.as_str().to_owned(),
         duration_s: e.duration_s,
-        object_key: e.archive.object_key.clone(),
-        bytes: e.archive.bytes,
-        sha256: e.archive.sha256.clone(),
-        archive_complete: e.archive.complete,
+        // Segments layout: the prefix, no single object's size or hash (proto ArchiveLayout).
+        object_key: a.object_prefix.clone(),
+        bytes: 0,
+        sha256: String::new(),
+        archive_complete: a.complete,
+        archive_layout: layout.into(),
+        total_samples: a.total_samples,
+        segments: a.segments,
+        pcm_sha256: a.pcm_sha256.clone(),
+        holes: a
+            .holes
+            .iter()
+            .map(|h| pb::ArchiveHole {
+                first_sample: h.first_sample,
+                samples: h.samples,
+            })
+            .collect(),
         tail_live_segments: e.tail.iter().map(segment_to_pb).collect(),
         provenance: Some(pb::Provenance {
             asr_provider: e.asr_provider.clone(),
@@ -452,8 +482,6 @@ fn ended_to_pb(token: &str, e: &SessionEnd) -> pb::SessionEndedRequest {
             ..pb::Provenance::default()
         }),
         pins: Vec::new(),
-        // Lane B1 sets the segments layout; until then the legacy multipart layout (0) stands.
-        ..pb::SessionEndedRequest::default()
     }
 }
 
@@ -520,19 +548,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn the_end_message_carries_the_tail_speaker_and_archive() {
-        use ot_engine_live::parts::ArchiveOutcome;
+    fn end_with(archive: ot_engine_live::parts::ArchiveOutcome) -> SessionEnd {
         use ot_engine_live::protocol::{EndReason, Word};
-        let end = SessionEnd {
+        SessionEnd {
             reason: EndReason::ClientStop,
             duration_s: 2.5,
-            archive: ArchiveOutcome {
-                object_key: "live/f/audio.wav".into(),
-                bytes: 99,
-                sha256: "ab".into(),
-                complete: true,
-            },
+            archive,
             tail: vec![
                 FinalSegment {
                     text: "hi".into(),
@@ -558,15 +579,56 @@ mod tests {
             asr_provider: "ot-engine/live".into(),
             asr_model: "m".into(),
             engine_version: "0.8.0".into(),
-        };
-        let req = ended_to_pb("tok", &end);
+        }
+    }
+
+    #[test]
+    fn the_end_message_carries_the_tail_speaker_and_the_segments_archive() {
+        use ot_engine_live::parts::{ArchiveHole, ArchiveOutcome};
+        let req = ended_to_pb(
+            "tok",
+            &end_with(ArchiveOutcome {
+                object_prefix: "live-parts/f/".into(),
+                total_samples: 480_000,
+                segments: 2,
+                pcm_sha256: "ab".repeat(32),
+                holes: vec![ArchiveHole {
+                    first_sample: 160_000,
+                    samples: 160_000,
+                }],
+                complete: false,
+            }),
+        );
         assert_eq!(
             (req.reason.as_str(), req.object_key.as_str(), req.bytes),
-            ("client_stop", "live/f/audio.wav", 99)
+            ("client_stop", "live-parts/f/", 0)
         );
-        assert!(req.archive_complete);
+        assert!(req.sha256.is_empty());
+        assert_eq!(req.archive_layout(), pb::ArchiveLayout::Segments);
+        assert_eq!((req.total_samples, req.segments), (480_000, 2));
+        assert_eq!(req.pcm_sha256, "ab".repeat(32));
+        assert_eq!(
+            req.holes,
+            [pb::ArchiveHole {
+                first_sample: 160_000,
+                samples: 160_000
+            }]
+        );
+        assert!(!req.archive_complete);
         assert_eq!(req.tail_live_segments[0].speaker, Some(2));
         assert_eq!(req.tail_live_segments[1].speaker, None);
         assert_eq!(req.provenance.unwrap().asr_model, "m");
+    }
+
+    #[test]
+    fn with_no_archive_the_end_message_names_no_object_and_no_layout() {
+        let req = ended_to_pb(
+            "tok",
+            &end_with(ot_engine_live::parts::ArchiveOutcome::none()),
+        );
+        assert!(req.object_key.is_empty());
+        assert_eq!(req.archive_layout(), pb::ArchiveLayout::Unspecified);
+        assert!(!req.archive_complete);
+        assert!(req.holes.is_empty());
     }
 }

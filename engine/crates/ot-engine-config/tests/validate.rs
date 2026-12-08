@@ -709,6 +709,32 @@ fn a_live_archive_endpoint_needs_its_bucket_and_credentials() {
 }
 
 #[test]
+fn the_live_archive_segment_queue_and_delay_are_bounded() {
+    let base = "[live]\nmax_streams = 1\n[live.archive]\nendpoint = \"http://minio:9000\"\nbucket = \"b\"\naccess_key_file = \"/k\"\nsecret_key_file = \"/s\"\n";
+    check_file(operator(base).path()).unwrap();
+    for (extra, key) in [
+        ("segment_s = 1\n", "live.archive.segment_s"),
+        ("segment_s = 61\n", "live.archive.segment_s"),
+        // Less than the segment being written plus one queued.
+        (
+            "segment_s = 10\nmax_pending_s = 19\n",
+            "live.archive.max_pending_s",
+        ),
+        ("delayed_after_s = 0\n", "live.archive.delayed_after_s"),
+        (
+            "max_pending_s = 40\ndelayed_after_s = 41\n",
+            "live.archive.delayed_after_s",
+        ),
+    ] {
+        let err = check_file(operator(&format!("{base}{extra}")).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{extra}: {err}"
+        );
+    }
+}
+
+#[test]
 fn the_live_redecode_and_endpoint_constants_are_checked() {
     for (text, key) in [
         (

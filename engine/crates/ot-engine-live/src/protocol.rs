@@ -255,6 +255,12 @@ pub enum DegradedWhat {
     AsrSkipped,
     /// No ASR engine serves the language; diarization only.
     NoEngineForLanguage,
+    /// The session's audio is waiting to be saved on the server (the store is slow); nothing is
+    /// lost yet. `recovered` follows once the queue has drained; it may then be sent again.
+    ArchiveDelayed,
+    /// Part of the session's audio could not be saved on the server; `from`/`to` is the first
+    /// such span. Sent once. The browser's backup is the copy for that span.
+    ArchiveLost,
 }
 
 /// Why the engine answered `busy`.
@@ -446,6 +452,12 @@ pub enum ServerEvent {
         /// Span end, session seconds.
         #[serde(skip_serializing_if = "Option::is_none")]
         to: Option<f64>,
+    },
+    /// A degradation reported by `degraded` is over (today only `archive_delayed`: the
+    /// archive caught up). A `degraded` that never recovers gets no `recovered`.
+    Recovered {
+        /// What recovered.
+        what: DegradedWhat,
     },
     /// Reply to a client `clock`.
     Clock {

@@ -121,7 +121,9 @@ The engine does not download models on first use. Fetch and verify them once, af
 Every launcher creates the engine's internal secret (`./secrets/ot_engine_internal_secret`) and the
 live-session token key pair before it starts the stack, so there is nothing to create by hand. On a
 GPU host the engine takes one card (`ENGINE_GPU_DEVICE_ID`, default `GPU_DEVICE_ID`); see
-[Engine](./engine-preview.md). Then check that it is ready:
+[Engine](./engine-preview.md). `--gpu-scale` now runs one engine per card in
+`ENGINE_GPU_DEVICE_IDS` (unset: `ENGINE_GPU_DEVICE_ID`, then `GPU_SCALE_DEVICE_ID`) instead of more
+workers on one card; see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md). Then check that it is ready:
 
 ```bash
 ./opentr.sh engine healthcheck --ready     # source checkout; on an installed deployment: ./opentranscribe.sh status

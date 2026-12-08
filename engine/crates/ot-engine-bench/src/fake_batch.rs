@@ -154,6 +154,16 @@ impl pb::jobs_service_server::JobsService for Fake {
             return Err(Status::resource_exhausted("queue full"));
         }
         let request = request.into_inner();
+        // The engine refuses a job whose reroute policy is left unspecified (`asr/route.rs`).
+        if request
+            .asr
+            .as_ref()
+            .is_none_or(|a| a.on_unsupported() == pb::OnUnsupported::Unspecified)
+        {
+            return Err(Status::invalid_argument(
+                "asr.on_unsupported is unspecified",
+            ));
+        }
         let result = wav_seconds(&request);
         let (counters, delay) = (Arc::clone(&self.counters), self.job_time);
         let tail = futures_util::stream::once(async move {

@@ -125,6 +125,9 @@ impl GrpcTarget {
                 family: family.into(),
                 language: self.spec.asr.language.clone(),
                 word_timestamps: true,
+                // The engine refuses an unspecified policy; the backend sends reroute unless the
+                // user picked the model.
+                on_unsupported: pb::OnUnsupported::Reroute.into(),
                 ..Default::default()
             }),
             diarization: Some(pb::DiarizationOptions {

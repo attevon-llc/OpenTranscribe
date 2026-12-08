@@ -141,7 +141,9 @@ fn backend_for(id: &str, args: &Args) -> Result<Box<dyn AsrBackend>, BoxError> {
             Duration::ZERO,
         ))),
         #[cfg(feature = "parakeet")]
-        "parakeet-tdt-0_6b-v2" | "parakeet-tdt-0_6b-v3" => parakeet(id, args),
+        "parakeet-tdt-0_6b-v2" | "parakeet-tdt-0_6b-v3" | "parakeet-tdt-ctc-110m" => {
+            parakeet(id, args)
+        }
         other => Err(format!(
             "backend {other:?} is not built into this binary (Parakeet needs the feature \
              `parakeet`, Whisper `ct2` or `ct2-cuda`)"

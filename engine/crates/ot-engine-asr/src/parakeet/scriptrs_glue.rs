@@ -35,6 +35,8 @@ pub enum Version {
     V2,
     /// 25 European languages (`parakeet-tdt-0_6b-v3`).
     V3,
+    /// The light English hybrid, on its TDT head (`parakeet-tdt-ctc-110m`, scriptrs patch U15).
+    Tdt110m,
 }
 
 impl Version {
@@ -44,6 +46,7 @@ impl Version {
         match id {
             "parakeet-tdt-0_6b-v2" => Some(Self::V2),
             "parakeet-tdt-0_6b-v3" => Some(Self::V3),
+            "parakeet-tdt-ctc-110m" => Some(Self::Tdt110m),
             _ => None,
         }
     }
@@ -61,6 +64,7 @@ impl Version {
         match self {
             Self::V2 => ParakeetDeployment::v2(),
             Self::V3 => ParakeetDeployment::v3(),
+            Self::Tdt110m => ParakeetDeployment::tdt_ctc_110m(),
         }
     }
 }
@@ -230,7 +234,18 @@ mod tests {
             Version::from_engine_id("parakeet-tdt-0_6b-v3"),
             Some(Version::V3)
         );
+        assert_eq!(
+            Version::from_engine_id("parakeet-tdt-ctc-110m"),
+            Some(Version::Tdt110m)
+        );
         assert_eq!(Version::from_engine_id("whisper-large-v3-turbo"), None);
+    }
+
+    #[test]
+    fn the_110m_checkpoint_is_staged_where_its_deployment_reads_it() {
+        assert_eq!(Version::Tdt110m.vocab_file(), "vocab.txt");
+        let layout = Version::Tdt110m.deployment().layout();
+        assert_eq!(layout.vocab(), "parakeet-tdt-ctc-110m/vocab.txt");
     }
 
     #[test]

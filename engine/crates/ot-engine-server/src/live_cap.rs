@@ -109,7 +109,7 @@ struct SchedMetrics {
 impl SchedMetrics {
     fn new(config: &EngineConfig, metrics: &Arc<EngineMetrics>) -> Self {
         let m = &config.models;
-        let caps = [
+        let mut caps = vec![
             (
                 "whisper-large-v3-turbo",
                 m.whisper_large_v3_turbo.batching.live_open_max_batch,
@@ -123,6 +123,11 @@ impl SchedMetrics {
                 m.parakeet_tdt_0_6b_v2.batching.live_open_max_batch,
             ),
         ];
+        caps.extend(
+            m.parakeet_tdt_ctc_110m
+                .as_ref()
+                .map(|l| ("parakeet-tdt-ctc-110m", l.batching.live_open_max_batch)),
+        );
         // A model no lane has given a label is left out rather than recorded under a free string.
         let models = caps
             .into_iter()

@@ -46,7 +46,7 @@ mod real {
     use super::{EngineConfig, Loaded};
     use crate::asr::{ParakeetModel, Served};
     use crate::gpu_glue::CardLedger;
-    use crate::parakeet::{MODELS, model_table, parakeet_config};
+    use crate::parakeet::{model_table, models, parakeet_config};
 
     /// `Provenance.asr_provider` of a model on scriptrs: `ot-engine/<runtime>`.
     const PROVIDER: &str = "ot-engine/scriptrs";
@@ -101,7 +101,7 @@ mod real {
     /// Loads every Parakeet model the configuration and the card allow.
     pub(in crate::asr) fn load(cfg: &EngineConfig, card: &CardLedger) -> Loaded {
         let mut loaded = Loaded::default();
-        for id in MODELS {
+        for id in models(cfg) {
             match load_one(cfg, card, id) {
                 Ok(model) => loaded.models.push(model),
                 Err(reason) => loaded.skipped.push(format!("{id}: {reason}")),

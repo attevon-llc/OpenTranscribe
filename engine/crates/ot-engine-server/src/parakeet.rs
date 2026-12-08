@@ -9,9 +9,17 @@ use ot_engine_asr::parakeet::config::{ParakeetConfig, SchedulerSettings};
 use ot_engine_asr::parakeet::slices::SliceRules;
 use ot_engine_config::{EngineConfig, ParakeetModelConfig, Resolvable};
 
-/// The Parakeet models this engine can serve, the default first: the default is the family's
-/// answer for a request that names no model (v3 speaks 25 languages, v2 only English).
-pub const MODELS: [&str; 2] = ["parakeet-tdt-0_6b-v3", "parakeet-tdt-0_6b-v2"];
+/// The Parakeet models the configuration serves, the default first: the default is the family's
+/// answer for a request that names no model (v3 speaks 25 languages, v2 only English). The 110M
+/// is served only when its table is configured.
+#[must_use]
+pub fn models(cfg: &EngineConfig) -> Vec<&'static str> {
+    let mut ids = vec!["parakeet-tdt-0_6b-v3", "parakeet-tdt-0_6b-v2"];
+    if cfg.models.parakeet_tdt_ctc_110m.is_some() {
+        ids.push("parakeet-tdt-ctc-110m");
+    }
+    ids
+}
 
 fn known<T: Copy>(id: &str, key: &str, v: &Resolvable<T>) -> Result<T, String> {
     match v {
@@ -24,11 +32,16 @@ fn known<T: Copy>(id: &str, key: &str, v: &Resolvable<T>) -> Result<T, String> {
 ///
 /// # Errors
 ///
-/// An id that is not one of [`MODELS`].
+/// An id that is not a Parakeet model, or the 110M while its table is not configured.
 pub fn model_table<'a>(cfg: &'a EngineConfig, id: &str) -> Result<&'a ParakeetModelConfig, String> {
     match id {
         "parakeet-tdt-0_6b-v3" => Ok(&cfg.models.parakeet_tdt_0_6b_v3),
         "parakeet-tdt-0_6b-v2" => Ok(&cfg.models.parakeet_tdt_0_6b_v2),
+        "parakeet-tdt-ctc-110m" => cfg
+            .models
+            .parakeet_tdt_ctc_110m
+            .as_ref()
+            .ok_or_else(|| "models.parakeet-tdt-ctc-110m is not configured".to_owned()),
         other => Err(format!("{other} is not a Parakeet model")),
     }
 }

@@ -37,22 +37,24 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
 - `local_provider.py` — a **stub**: `transcribe()` raises `NotImplementedError`. Local transcription
   runs through `app/transcription/`; this class exists for `validate_connection()` and so
   `provider_name == "local"` can be the routing signal.
-- `model_discovery.py` — `discover_local_models()` only surfaces repos present in its short-name map **and complete**
-  (`services/local_models/cache.is_complete`: `refs/main` -> snapshot with `config.json` and
-  `model.bin`, no `*.incomplete` blob). The short-name map is not an allow-list.
+- `model_discovery.py` — `served_local_models()` lists the catalog models the engine serves now
+  (`services/local_models/engine_install.served_engine_ids`, the cached `loaded_models` of
+  `AdminService.Capacity`). Nothing reads a Hugging Face cache: the engine installs and serves
+  models only from its own models directory.
 - `core/local_asr_catalog.py` (#1246, #366) is the ONE list of local ASR models, both families:
   13 Whisper (CTranslate2) ids and 2 Parakeet (`parakeet-tdt-0.6b-v3`, `-v2`, safetensors from the
   `avencera/*-cuda` repos scriptrs loads). Each entry carries repo, **pinned Hub revision**, a
   per-family file allow-list, size, VRAM hint, language set, tasks, timestamp grid, timing offset,
   licence facts and the engine's `engine_id`. Stdlib only. `local.models` in the provider catalog,
-  `schemas/processing_request.VALID_LOCAL_ASR_MODELS`, the model library, the downloader and
+  `schemas/processing_request.VALID_LOCAL_ASR_MODELS`, the model library, the engine install and
   `scripts/download-models.py` all read it (`test_catalog_drives_every_list.py`). Existing ids are
   stored in `asr.local_model` and `media_file.requested_whisper_model` and never change.
-  Downloads fetch at the entry's `revision` (`downloader.resolve_plan`), and "downloaded" means the
-  entry's `required_files` are in the snapshot (`cache.is_complete(repo, entry.required_files)`).
+  The model library installs a model THROUGH THE ENGINE (`services/local_models/engine_install.py`:
+  `AdminService.InstallModelSet` on the model's manifest set, `<engine id>-native` for a Whisper
+  model, the engine id otherwise; the engine pulls with sha256, converts, exports and verifies).
   `/local-model/set` accepts only a catalog **Whisper** id (or an alias such as `crisperwhisper`)
-  whose repo is complete in the hub cache: 400 `unknown_local_model` / 400 `local_model_not_pinnable`
-  (Parakeet is served by the engine, not the Python worker) / 409 `local_model_not_downloaded`.
+  the engine serves now: 400 `unknown_local_model` / 400 `local_model_not_pinnable`
+  (Parakeet is served by the engine, not the Python worker) / 409 `local_model_not_installed`.
   A stored or env model name is read through `local_asr_catalog.served_model_id` (default model,
   per-file replay in `requested_options`, the engine job in `engine_task._job_inputs`, the
   `/local-model/active` card): an alias becomes its catalog id, and anything the engine does not
@@ -85,9 +87,8 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   manifest set and flips `engine_served`; hashes live in the manifest only.
 - **Per-file model on the engine path** (`services/local_models/model_choice.py`,
   `require_servable_whisper_model`): where `engine_client.health.engine_backend_active()` says the
-  engine serves transcription, any catalog id (alias resolved) whose files are in the cache is
-  honoured; unknown is a 400 `unknown_local_model`, not downloaded a 409
-  `local_model_not_downloaded`. The Python path keeps its rule (pinned model or lightweight).
+  engine serves transcription, any catalog id (alias resolved) the engine serves now is honoured;
+  unknown is a 400 `unknown_local_model`, not served now a 409 `local_model_not_installed`. The Python path keeps its rule (pinned model or lightweight).
   `MediaFile.requested_local_model` is the alias of the `requested_whisper_model` column.
 - **ASR engine preference** `asr_family` (`auto` | `parakeet` | `whisper`): user setting on
   `/user-settings/transcription` (reset group `engine`), admin default

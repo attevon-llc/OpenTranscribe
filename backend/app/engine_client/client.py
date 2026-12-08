@@ -66,6 +66,8 @@ logger = logging.getLogger(__name__)
 
 #: ``server.max_message_bytes`` of the engine; both sides set it explicitly (contract rule 5).
 MAX_MESSAGE_BYTES: Final = 16 * 1024 * 1024
+#: Advertised by an engine that lists and installs its model sets (``AdminService.ListModelSets``).
+MODELS_FEATURE: Final = "admin.models"
 #: How long one ``AdminService.Capacity`` answer is trusted.
 CAPACITY_TTL_S: Final = 30.0
 #: Deadline of a unary call (capacity, cancel). Forget walks the spool, so it gets longer.
@@ -548,6 +550,48 @@ class EngineClient:
             raise self._error(exc) from exc
         return bool(reply.found)
 
+    def _model_admin(self) -> engine_pb2_grpc.AdminServiceStub:
+        """The admin stub, once the engine advertises ``admin.models``."""
+        if MODELS_FEATURE not in self.capacity():
+            raise EngineFeatureMissingError(
+                f"the engine does not serve {MODELS_FEATURE}", status="FAILED_PRECONDITION"
+            )
+        return self._stubs()[1]
+
+    def list_model_sets(self) -> pb.ListModelSetsResponse:
+        """Every model set of the engine's manifest and what the engine holds of it.
+
+        Raises:
+            EngineError: The engine cannot be asked, or does not serve ``admin.models``.
+        """
+        stub = self._model_admin()
+        reply: pb.ListModelSetsResponse = self._unary(
+            stub.ListModelSets, pb.ListModelSetsRequest(), UNARY_TIMEOUT_S
+        )
+        return reply
+
+    def install_model_set(self, name: str) -> pb.InstallModelSetResponse:
+        """Start installing one model set; the engine answers at once and works in the background.
+
+        Raises:
+            EnginePreconditionError: Refused (``reason`` ``LICENCE_NOT_ACCEPTED``,
+                ``MODEL_NOT_OFFERED`` or ``INSTALL_IN_PROGRESS``).
+            EngineError: Any other failure of the call.
+        """
+        stub = self._model_admin()
+        reply: pb.InstallModelSetResponse = self._unary(
+            stub.InstallModelSet, pb.InstallModelSetRequest(set=name), UNARY_TIMEOUT_S
+        )
+        return reply
+
+    def cancel_model_install(self, name: str) -> bool:
+        """Stop the install of one set; ``False`` when it was not installing."""
+        stub = self._model_admin()
+        reply: pb.CancelModelInstallResponse = self._unary(
+            stub.CancelModelInstall, pb.CancelModelInstallRequest(set=name), UNARY_TIMEOUT_S
+        )
+        return bool(reply.found)
+
     def erase_file_state(self, file_ref: str) -> pb.ForgetResponse:
         """Erase everything the engines hold for one file (erasure).
 
@@ -653,6 +697,11 @@ def _holder_of(job_id: str, current: str) -> EngineClient | None:
     return _client_for(target)
 
 
+def models_client() -> EngineClient:
+    """The client of the engine whose models directory an install writes: ``OT_ENGINE_URL``."""
+    return _client_for(engine_target())
+
+
 def get_client() -> EngineClient:
     """The client of the engine the next call goes to.
 
@@ -671,4 +720,5 @@ __all__ = [
     "engine_registered",
     "engine_target",
     "get_client",
+    "models_client",
 ]

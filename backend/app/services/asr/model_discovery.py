@@ -1,106 +1,28 @@
-"""Local Whisper model discovery — scans the HuggingFace cache for downloaded models.
+"""The local models the engine serves now, for the model pickers.
 
-This module provides ``discover_local_models()`` which returns a list of locally
-available faster-whisper model short names (e.g. ``"large-v3-turbo"``).  It works
-by scanning the HuggingFace hub cache directory for directories matching the
-``models--{org}--faster-whisper-*`` naming convention and mapping them back to the
-canonical short names used by faster-whisper / CTranslate2.
+A local model can be chosen only when the engine serves it: its manifest set is installed in the
+engine's models directory and the engine loaded it at start (``CapacityResponse.loaded_models``,
+read through ``engine_install.served_engine_ids``). A model is never offered when the engine
+cannot be asked.
 """
 
 from __future__ import annotations
 
-import logging
-
-from app.services.local_models import cache
-
-logger = logging.getLogger(__name__)
-
-# Mapping from faster-whisper short name → HuggingFace repo id.
-# The built-in names equal the keys and repos of ``_MODELS`` in faster-whisper 1.2.1's
-# ``faster_whisper/utils.py`` (the package is not installed in the backend; this is the static
-# copy). The two CrisperWhisper aliases at the end are ours.
-#
-# This is NOT an allow-list. It exists so models already present in the cache under a legacy
-# name (``distil-*``, ``large``, ``turbo``) are still recognised and resolved. What a deployment
-# may newly download or select is ``core/local_asr_catalog``.
-_SHORT_NAME_TO_REPO: dict[str, str] = {
-    "tiny.en": "Systran/faster-whisper-tiny.en",
-    "tiny": "Systran/faster-whisper-tiny",
-    "base.en": "Systran/faster-whisper-base.en",
-    "base": "Systran/faster-whisper-base",
-    "small.en": "Systran/faster-whisper-small.en",
-    "small": "Systran/faster-whisper-small",
-    "medium.en": "Systran/faster-whisper-medium.en",
-    "medium": "Systran/faster-whisper-medium",
-    "large-v1": "Systran/faster-whisper-large-v1",
-    "large-v2": "Systran/faster-whisper-large-v2",
-    "large-v3": "Systran/faster-whisper-large-v3",
-    "large": "Systran/faster-whisper-large-v3",
-    "distil-large-v2": "Systran/faster-distil-whisper-large-v2",
-    "distil-medium.en": "Systran/faster-distil-whisper-medium.en",
-    "distil-small.en": "Systran/faster-distil-whisper-small.en",
-    "distil-large-v3": "Systran/faster-distil-whisper-large-v3",
-    "distil-large-v3.5": "distil-whisper/distil-large-v3.5-ct2",
-    "large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
-    "turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
-    # CrisperWhisper: both short names resolve to the CTranslate2 build, the only
-    # variant faster-whisper's WhisperModel can load. The PyTorch checkpoint
-    # nyrahealth/CrisperWhisper (model.safetensors, no CT2 model.bin) is excluded —
-    # CTranslate2 cannot read it.
-    "crisperwhisper": "nyrahealth/faster_CrisperWhisper",
-    "faster_crisperwhisper": "nyrahealth/faster_CrisperWhisper",
-}
-
-# Reverse mapping: HuggingFace cache dir name → preferred short name.
-# The cache dir format is "models--{org}--{repo}" with "/" replaced by "--".
-# When multiple short names map to the same repo (e.g. "large" and "large-v3"),
-# we prefer the more specific name.
-_REPO_DIR_TO_SHORT: dict[str, str] = {}
-for _name, _repo in sorted(_SHORT_NAME_TO_REPO.items(), key=lambda x: len(x[0]), reverse=True):
-    _dir_name = f"models--{_repo.replace('/', '--')}"
-    if _dir_name not in _REPO_DIR_TO_SHORT:
-        _REPO_DIR_TO_SHORT[_dir_name] = _name
+from app.core import local_asr_catalog
+from app.services.local_models import engine_install
 
 
-def discover_local_models() -> list[dict]:
-    """Scan the HuggingFace cache for downloaded faster-whisper models.
+def served_local_models() -> list[dict]:
+    """The catalog models the engine serves now, sorted by id.
 
-    A repository counts only when it is complete (``cache.is_complete``): a half-finished
-    download leaves ``*.incomplete`` blobs and no snapshot, and offering it for activation
-    would hand the GPU worker a model it cannot load.
-
-    Returns a list of dicts, each with:
-        - ``short_name``: the canonical faster-whisper short name (e.g. "large-v3-turbo")
-        - ``repo_id``: the HuggingFace repo identifier
-        - ``downloaded``: always True (only downloaded models are returned)
+    Returns:
+        Dicts with ``short_name`` (the catalog id), ``repo_id`` and ``downloaded`` (always True:
+        the wire name the pickers read for "usable now").
     """
-    cache_dir = cache.hub_cache_dir()
-    if not cache_dir.is_dir():
-        logger.debug("HuggingFace cache dir not found: %s", cache_dir)
-        return []
-
-    found: list[dict] = []
-    seen_names: set[str] = set()
-
-    try:
-        for entry in cache_dir.iterdir():
-            if not entry.is_dir():
-                continue
-            short_name = _REPO_DIR_TO_SHORT.get(entry.name)
-            if short_name and short_name not in seen_names:
-                repo_id = _SHORT_NAME_TO_REPO.get(short_name, "")
-                if cache.is_complete(repo_id):
-                    found.append(
-                        {
-                            "short_name": short_name,
-                            "repo_id": repo_id,
-                            "downloaded": True,
-                        }
-                    )
-                    seen_names.add(short_name)
-    except OSError as exc:
-        logger.warning("Error scanning model cache %s: %s", cache_dir, exc)
-
-    # Sort by short name for stable ordering
-    found.sort(key=lambda m: m["short_name"])
-    return found
+    loaded = engine_install.served_engine_ids() or frozenset()
+    found = [
+        {"short_name": m.id, "repo_id": m.repo_id, "downloaded": True}
+        for m in local_asr_catalog.LOCAL_ASR_MODELS
+        if m.engine_id in loaded
+    ]
+    return sorted(found, key=lambda m: m["short_name"])

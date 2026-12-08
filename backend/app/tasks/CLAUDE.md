@@ -79,18 +79,6 @@ indexing → WebSocket notification.
   and no audio (an imported transcript, #797): indexing, file facts, redaction detection, summary and
   topics still run; speaker attributes and speaker clustering are never dispatched (they read the
   waveform and voiceprints) and so never appear in the plan. Default `media=True` is unchanged.
-- `local_model_download.py` — `asr.download_local_model` (**download** queue, #1246): downloads one
-  catalog Whisper model into the shared Hugging Face cache for the Settings model library. The
-  task only wires Celery to `services/local_models/supervisor.py`: the download is anonymous, and the supervisor runs `local_models.runner` as a **child
-  process** it can stop, because `snapshot_download` has no cancel hook and `revoke(terminate=True)`
-  would SIGTERM the whole prefork child with no chance to clean up or release the lock. Cancelling
-  signals that CPU-only child — code managing its own child, not the operator rule against
-  signalling CUDA processes. State, the deployment-wide single-download lock (`SET NX`, Lua
-  compare-and-delete) and the cancel flag are Redis (`services/local_models/state.py`); progress
-  is the `local_model_download` WebSocket event to the initiating admin. No `autoretry_for`,
-  not `acks_late`: pressing Download again is the retry. Success is reported only after every
-  expected blob is on disk at its size — `snapshot_download` writes `refs/main` before it
-  downloads on a branch, so `is_complete` alone can be briefly true with files missing.
 - **Cancellation, recovery and retries**: `transcription/cancellation.py` (what a user cancel does when the cooperative flag is missed), `recovery.py` / `recovery_tasks.py` (startup and periodic recovery), superseded task rows (#1185), ONE retry policy in `services/transcription_retry.py`, retries keep their place, and a cold shutdown hands the stage back rather than acking it. Detail: `backend/app/tasks/transcription/CLAUDE.md`.
 - `erasure_reconciliation.py` — `gdpr.erasure_reconcile`, **utility** queue, daily 04:40; and
   `gdpr.erasure_execute_due` (hourly :35, issue #1105), phase 0 alone: scheduled erasures run within

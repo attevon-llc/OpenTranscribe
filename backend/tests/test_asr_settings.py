@@ -8,7 +8,6 @@ savepoint rollback — no mocks for the data layer.
 """
 
 import pytest
-from fixtures.hf_cache import make_complete_repo
 from pydantic import ValidationError
 
 from app import models
@@ -864,17 +863,20 @@ class TestASRModelCapabilities:
 
 
 class TestLocalModelDiscovery:
-    """Tests for model cache scanning and the /local-models endpoint."""
+    """The models the engine serves, and the /local-models endpoint."""
 
-    def test_discover_returns_list(self):
-        from app.services.asr.model_discovery import discover_local_models
+    def test_served_lists_the_catalog_models_the_engine_serves(self, engine_serves):
+        from app.services.asr.model_discovery import served_local_models
 
-        result = discover_local_models()
-        assert isinstance(result, list)
-        for m in result:
-            assert "short_name" in m
-            assert "repo_id" in m
-            assert m["downloaded"] is True
+        engine_serves.update({"whisper-base", "parakeet-tdt-0_6b-v3", "not-a-catalog-model"})
+        result = served_local_models()
+        assert [m["short_name"] for m in result] == ["base", "parakeet-tdt-0.6b-v3"]
+        assert all(m["downloaded"] is True for m in result)
+
+    def test_an_engine_that_cannot_be_asked_serves_nothing(self, engine_unreachable):
+        from app.services.asr.model_discovery import served_local_models
+
+        assert served_local_models() == []
 
     def test_local_models_endpoint(self, client, user_token_headers):
         resp = client.get("/api/asr-settings/local-models", headers=user_token_headers)
@@ -900,10 +902,9 @@ class TestAdminLocalModelControl:
     """Tests for admin-only local Whisper model management."""
 
     @pytest.fixture(autouse=True)
-    def _every_catalog_model_on_disk(self, hf_cache):
-        """Activation requires the model to be downloaded (#1246); put them all in the cache."""
-        for entry in LOCAL_ASR_MODELS:
-            make_complete_repo(hf_cache, entry.repo_id)
+    def _every_catalog_model_served(self, engine_serves):
+        """Activation requires the engine to serve the model (#1246); it serves them all."""
+        engine_serves.update(entry.engine_id for entry in LOCAL_ASR_MODELS)
 
     def test_get_active_local_model(self, client, user_token_headers):
         """Any user can view the active local model."""
@@ -1075,10 +1076,9 @@ class TestTranscriptionConfigResolvesModel:
         assert isinstance(result, str)
         assert len(result) > 0
 
-    def test_admin_set_model_reflected_in_get(self, client, super_admin_token_headers, hf_cache):
+    def test_admin_set_model_reflected_in_get(self, client, super_admin_token_headers):
         """Full round-trip: admin sets model, GET endpoint returns it."""
         # This test exercises the full DB path (set + get both use API sessions)
-        make_complete_repo(hf_cache, "mobiuslabsgmbh/faster-whisper-large-v3-turbo")
         set_resp = client.post(
             "/api/asr-settings/local-model/set",
             json={"model_name": "large-v3-turbo"},

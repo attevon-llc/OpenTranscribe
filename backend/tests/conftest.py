@@ -527,11 +527,11 @@ pytest_plugins = [
     # profile matching, re-cluster embeddings), answered from the same recorders (#1233).
     "fixtures.speaker_assignment_seams",
     # `hf_cache`: an empty temporary Hugging Face hub cache, with builders for complete and
-    # interrupted repository layouts (#1246). Opt-in; nothing autouse.
+    # interrupted repository layouts. Opt-in; nothing autouse.
     "fixtures.hf_cache",
-    # `mock_hf_hub`: a loopback stand-in for the Hugging Face hub (model-info API + file
-    # endpoint with ETag/Range) so the real downloader runs with no network (#1246).
-    "fixtures.mock_hf_hub",
+    # `engine_serves` / `engine_unreachable`: what the engine serves, for tests that choose a
+    # local model, with no engine asked. Opt-in; nothing autouse.
+    "fixtures.engine_served",
     # `local_model_redis`: one throwaway redis:7-alpine per xdist worker on a free loopback
     # port, for the model-download lock/state/supervisor/endpoint suites (#1246). Opt-in.
     "fixtures.throwaway_redis",

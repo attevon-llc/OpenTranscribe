@@ -5,10 +5,11 @@ catalog, the discovery scan and the ``/asr-settings/local-model/set`` allow-list
 and none of them may pay for an import of
 ``app.services.asr`` (which pulls in every cloud provider) or of a model library.
 
-Sizes are the sum of the files each entry's ``files`` selects, measured from the Hugging Face
-file-metadata API on 2026-10-15 (``HfApi.model_info(repo, files_metadata=True)``). Each entry
-carries the Hub ``revision`` it is downloaded at; the file hashes are not kept here, they are the
-manifest set's (``engine/models/manifest.toml``). The engine's model descriptors
+Sizes are the sum of the files a model's repository publishes for its runtime, measured from the
+Hugging Face file-metadata API on 2026-10-15 (``HfApi.model_info(repo, files_metadata=True)``).
+Each entry carries the Hub ``revision`` its weights are pinned at; the files and their hashes are
+not kept here, they are the manifest set's (``engine/models/manifest.toml``), which the engine
+installs. The engine's model descriptors
 (``engine/config/models.gen.json``) are generated from this module by
 ``scripts/generate-engine-model-catalog.py``. VRAM figures
 are float16 inference *hints* carried over from the earlier hand-typed provider catalog; they
@@ -21,21 +22,6 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Literal
 from typing import NamedTuple
-
-# The Whisper/CT2 file allow-list, equal to the ``allow_patterns`` of faster-whisper 1.2.1's
-# ``faster_whisper.utils.download_model`` (the package is not installed in the backend).
-WHISPER_CT2_FILES: tuple[str, ...] = (
-    "config.json",
-    "preprocessor_config.json",
-    "model.bin",
-    "tokenizer.json",
-    "vocabulary.*",
-)
-
-PARAKEET_V2_FILES: tuple[str, ...] = ("model.safetensors", "vocab.txt")
-PARAKEET_V3_FILES: tuple[str, ...] = ("model.safetensors", "parakeet_vocab.json")
-# NVIDIA publishes the 110M model only as a `.nemo`; the engine converts it at provisioning.
-PARAKEET_110M_FILES: tuple[str, ...] = ("parakeet-tdt_ctc-110m.nemo", "README.md")
 
 # Whether the catalog offers Parakeet TDT-CTC 110M. Offered since its measurement on 2026-12-08:
 # the encoder matches NeMo's reference (worst relative L2 below 1e-4, RTX 3080 Ti), AMI dev pooled
@@ -80,9 +66,6 @@ WHISPER_OFFERED: frozenset[str] = frozenset(
     }
 )
 
-# The files faster-whisper cannot load a model without (a subset of WHISPER_CT2_FILES).
-WHISPER_CT2_REQUIRED: tuple[str, ...] = ("config.json", "model.bin")
-
 LanguageSupport = Literal["multilingual", "english_only", "english_optimized"]
 Family = Literal["whisper", "parakeet"]
 Tier = Literal["default", "light", "restricted"]
@@ -117,7 +100,7 @@ class LocalAsrModel:
         id: What is stored in ``asr.local_model`` and sent by the UI (never changes).
         repo_id: Hugging Face repository holding the weights the runtime loads.
         display_name: Human label.
-        approx_bytes: Sum of the ``files`` in the repository.
+        approx_bytes: Size of the weights the repository publishes for the runtime.
         vram_hint_gb: Hint for float16 inference, not a measurement.
         language_support: ``multilingual``, ``english_only`` or ``english_optimized``.
         supports_translation: Whether the model can translate to English.
@@ -132,8 +115,7 @@ class LocalAsrModel:
         timestamp_grid_ms: Resolution of the model's timestamps.
         timing_offset_ms: The per-model constant bias of word times.
         word_normaliser: ``none`` or ``crisperwhisper``.
-        revision: The Hub commit the files are downloaded at.
-        files: ``fnmatch`` allow-list of the repository files the runtime needs.
+        revision: The Hub commit the weights are pinned at.
         licence_id: SPDX id of the weights' licence.
         commercial_use: Whether the licence allows commercial use.
         acceptance_required: Whether the operator must accept the licence first.
@@ -172,7 +154,6 @@ class LocalAsrModel:
     timing_offset_ms: int
     word_normaliser: str
     revision: str
-    files: tuple[str, ...]
     licence_id: str
     commercial_use: bool
     acceptance_required: bool
@@ -191,11 +172,6 @@ class LocalAsrModel:
             raise ValueError(f"{self.id}: unknown recommended task(s) {sorted(unknown)}")
         if self.recommended_for and not self.commercial_use:
             raise ValueError(f"{self.id}: a non-commercial model is never a recommended pick")
-
-    @property
-    def required_files(self) -> tuple[str, ...]:
-        """Files a snapshot must hold, by exact name, for the model to count as downloaded."""
-        return WHISPER_CT2_REQUIRED if self.family == "whisper" else self.files
 
     @property
     def language_count(self) -> int:
@@ -250,7 +226,6 @@ def _whisper(
         timing_offset_ms=0,
         word_normaliser="crisperwhisper" if crisper else "none",
         revision=revision,
-        files=WHISPER_CT2_FILES,
         licence_id="CC-BY-NC-4.0" if crisper else "MIT",
         commercial_use=not crisper,
         acceptance_required=False,
@@ -273,7 +248,6 @@ def _parakeet(
     approx_bytes: int,
     revision: str,
     languages: tuple[str, ...],
-    files: tuple[str, ...],
     engine_served: bool = False,
     recommended_for: tuple[str, ...] = (),
 ) -> LocalAsrModel:
@@ -295,7 +269,6 @@ def _parakeet(
         timing_offset_ms=PARAKEET_TIMING_OFFSET_MS,
         word_normaliser="none",
         revision=revision,
-        files=files,
         licence_id="CC-BY-4.0",
         commercial_use=True,
         acceptance_required=False,
@@ -595,7 +568,6 @@ _STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         2_508_444_512 + 151_122,
         "01ffcdb65d1e0087f4f12bbe87f5413f9b429626",
         PARAKEET_V3_LANGUAGES,
-        PARAKEET_V3_FILES,
         # The engine serves both on scriptrs (models.parakeet-tdt-0_6b-v{3,2}).
         engine_served=True,
         recommended_for=("speed",),
@@ -605,7 +577,6 @@ _STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         2_471_715_672 + 9_384,
         "ff259a9006fcd3fe19077ec5b76165c7703a7245",
         ("en",),
-        PARAKEET_V2_FILES,
         engine_served=True,
     ),
 )
@@ -636,7 +607,6 @@ PARAKEET_110M = LocalAsrModel(
     timing_offset_ms=-100,
     word_normaliser="none",
     revision="431a349f3051ab85c22b9b7a2741b5fe77065665",
-    files=PARAKEET_110M_FILES,
     licence_id="CC-BY-4.0",
     commercial_use=True,
     acceptance_required=True,

@@ -81,24 +81,15 @@ def get_providers(
         for p in providers
     ]
 
-    # Annotate local models with download availability
-    try:
-        from app.core import local_asr_catalog
-        from app.services.local_models import cache
+    # `downloaded` (the wire name the pickers read) means the engine serves the model now.
+    from app.services.asr.model_discovery import served_local_models
 
-        downloaded = {
-            m.id
-            for m in local_asr_catalog.LOCAL_ASR_MODELS
-            if cache.is_complete(m.repo_id, m.required_files)
-        }
-        for p in providers:
-            if p.get("id") == "local":
-                for m in p.get("models", []):
-                    m["downloaded"] = m["id"] in downloaded
-                break
-    except (OSError, ValueError, KeyError):
-        # Cosmetic annotation only: the catalog is still correct without "downloaded".
-        logger.warning("Model discovery unavailable, skipping download annotations", exc_info=True)
+    served = {m["short_name"] for m in served_local_models()}
+    for p in providers:
+        if p.get("id") == "local":
+            for m in p.get("models", []):
+                m["downloaded"] = m["id"] in served
+            break
 
     return {"providers": providers}
 
@@ -108,11 +99,11 @@ def get_local_models(
     current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ) -> Any:
-    """Return the downloaded local models in the cache directory that this deployment offers."""
-    from app.services.asr.model_discovery import discover_local_models
+    """Return the local models the engine serves now that this deployment offers."""
+    from app.services.asr.model_discovery import served_local_models
 
     offered = {m.id for m in catalog_profile.offered_models(db)}
-    return {"models": [m for m in discover_local_models() if m["short_name"] in offered]}
+    return {"models": [m for m in served_local_models() if m["short_name"] in offered]}
 
 
 @router.get("/status")

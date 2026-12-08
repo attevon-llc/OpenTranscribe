@@ -13,7 +13,7 @@ import uuid
 
 import pytest
 from fastapi import status
-from fixtures.hf_cache import make_complete_repo
+from fixtures.engine_served import serve
 
 from app.models.media import MediaFile
 
@@ -82,14 +82,13 @@ def rediarize_calls(monkeypatch):
 
 
 @pytest.fixture
-def downloaded_models(hf_cache):
-    """A hub cache holding exactly ``DOWNLOADED``, whatever the host has downloaded.
+def downloaded_models(engine_serves):
+    """An engine serving exactly ``DOWNLOADED``, whatever the host has installed.
 
-    The engine honours any catalog model whose files are in the cache
-    (``services/local_models/model_choice.py``), so what is on disk decides the answer.
+    The pipeline honours any catalog model the engine serves now
+    (``services/local_models/model_choice.py``), so what it serves decides the answer.
     """
-    for repo in DOWNLOADED.values():
-        make_complete_repo(hf_cache, repo)
+    serve(engine_serves, *DOWNLOADED)
     return set(DOWNLOADED)
 
 

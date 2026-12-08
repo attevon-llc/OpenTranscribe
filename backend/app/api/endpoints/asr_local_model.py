@@ -30,8 +30,8 @@ from app.core import local_asr_catalog
 from app.core.config import settings
 from app.db.base import get_db
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
-from app.services.local_models import cache as local_model_cache
 from app.services.local_models import catalog_profile
+from app.services.local_models import engine_install
 from app.services.local_models import licence_acceptance
 from app.services.local_models import model_replacement
 from app.services.system_setting_queries import find_system_setting
@@ -47,13 +47,13 @@ def get_active_local_model(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """Return the active local model, the downloaded models it may be, and any replacement.
+    """Return the active local model, the served models it may be, and any replacement.
 
     The stored (or environment) name is read as the model the engine runs
     (``local_asr_catalog.served_model_id``): a model the engine does not serve reads as the
     default, and ``model_replacement`` names what was asked for so the panel can say so.
     """
-    from app.services.asr.model_discovery import discover_local_models
+    from app.services.asr.model_discovery import served_local_models
 
     setting = find_system_setting(db, "asr.local_model")
     configured = str(setting.value) if setting and setting.value else settings.WHISPER_MODEL
@@ -80,7 +80,7 @@ def get_active_local_model(
     return {
         "active_model": active_model,
         "source": "database" if (setting and setting.value) else "environment",
-        "available_models": [m for m in discover_local_models() if m["short_name"] in offered],
+        "available_models": [m for m in served_local_models() if m["short_name"] in offered],
         "model_info": model_info,
         "model_replacement": model_replacement.replacement_notice(db, configured),
     }
@@ -147,14 +147,14 @@ def set_active_local_model(
                 "message": "Only Whisper models can be the active local model.",
             },
         )
-    # The engine loads the model from the cache with no network; a model that is not fully on
-    # disk would fail the next job.
-    if not local_model_cache.is_complete(entry.repo_id, entry.required_files):
+    # A model the engine does not serve now would fail the next job: install it from the model
+    # library (the engine serves a newly installed set from its next start).
+    if not engine_install.is_served(entry):
         raise HTTPException(
             status_code=409,
             detail={
-                "code": "local_model_not_downloaded",
-                "message": "Download this model before activating it.",
+                "code": "local_model_not_installed",
+                "message": "Install this model before choosing it.",
             },
         )
     model_name = entry.id

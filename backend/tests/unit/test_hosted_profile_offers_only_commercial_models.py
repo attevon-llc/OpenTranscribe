@@ -19,13 +19,13 @@ from app.api.endpoints import local_models
 from app.core import local_asr_catalog as catalog
 from app.core.exceptions import AccessDeniedError
 from app.services import asr_provider_policy
-from app.services.local_models import cache
 from app.services.local_models import catalog_profile
+from app.services.local_models import engine_install
 from app.services.local_models import licence_acceptance
 from app.services.local_models import model_choice
 
 CRISPER = "nyrahealth/faster_CrisperWhisper"
-# The endpoint bodies read neither: the profile, acceptance and cache lookups are patched.
+# The endpoint bodies read neither: the profile, acceptance and engine lookups are patched.
 NO_DB = cast(Any, None)
 NO_USER = cast(Any, None)
 
@@ -83,13 +83,9 @@ def self_hosted(monkeypatch):
 @pytest.fixture
 def library_env(monkeypatch):
     monkeypatch.setattr(licence_acceptance, "accepted_map", lambda _db, _entries: {})
-    monkeypatch.setattr(local_models, "_current_download", lambda: None)
     monkeypatch.setattr(local_models, "_active_model", lambda: "large-v3-turbo")
-    monkeypatch.setattr(cache, "is_complete", lambda *_a, **_k: False)
-    monkeypatch.setattr(cache, "has_partial", lambda *_a, **_k: False)
-    monkeypatch.setattr(cache, "present_bytes", lambda *_a, **_k: 0)
-    monkeypatch.setattr(cache, "free_bytes", lambda: 10**12)
-    monkeypatch.setattr(cache, "cache_writable", lambda: True)
+    monkeypatch.setattr(engine_install, "read_sets", dict)
+    monkeypatch.setattr(local_models.streaming_models, "entries", lambda *_a: [])
     monkeypatch.setattr(local_models, "refuse_on_lite", lambda _code: None)
 
 
@@ -118,7 +114,7 @@ def test_the_provider_catalog_hides_crisperwhisper_when_hosted(monkeypatch, host
         "load_policy",
         lambda _db: asr_provider_policy.ProviderPolicy(None, True),
     )
-    monkeypatch.setattr(cache, "is_complete", lambda *_a, **_k: False)
+    monkeypatch.setattr(engine_install, "served_engine_ids", lambda: frozenset())
     user = SimpleNamespace(role="super_admin")
     body = asr_provider_catalog.get_providers(current_user=cast(Any, user), db=NO_DB)
     local = next(p for p in body["providers"] if p["id"] == "local")

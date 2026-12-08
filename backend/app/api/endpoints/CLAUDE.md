@@ -75,12 +75,13 @@ keys, and the admin-shared configurations (flags only, listed for the caller's a
 organisation) that carry the credentials. The decision itself lives in the pipeline plan; see
 `services/asr_provider_policy.py`.
 
-`/admin/local-models` (#1246; `GET ""`, `POST /download`, `POST /download/cancel`) is the local Whisper
-model library: super_admin only (`engine.settings`, in `SUPER_ADMIN_PREFIXES` of `tests/unit/test_route_privilege_tiers.py`), 409
-`local_asr_unavailable` on lite, catalog ids only (the repo and every path derive from the catalog).
-One download at a time deployment-wide (Redis lock taken here before dispatch; an unreachable Redis is a
-503, fail closed). Errors are `{"code", "message"}` with the fixed sentences in
-`services/local_models/downloader.ERROR_MESSAGES`. Activation is `/asr-settings/local-model/set`: it writes the DB only; the engine loads models per job,
+`/admin/local-models` (#1246; `GET ""`, `POST /install`, `POST /install/cancel`) is the local model
+library: super_admin only (`engine.settings`, in `SUPER_ADMIN_PREFIXES` of `tests/unit/test_route_privilege_tiers.py`), 409
+`local_asr_unavailable` on lite, catalog or streaming ids only (the engine's manifest set derives from the catalog).
+The ENGINE installs the set (`AdminService.InstallModelSet`, `services/local_models/engine_install.py`): it pulls
+with the pinned sha256, converts, exports and verifies, one install at a time (its refusal is a 409
+`model_install_in_progress`); an engine that cannot be asked is a 503 `engine_unavailable`. Errors are
+`{"code", "message"}` with the fixed sentences in `services/local_models/engine_install.ERROR_MESSAGES`. Activation is `/asr-settings/local-model/set`: it writes the DB only; the engine loads models per job,
 so a switch needs no restart and the next file uses the new model. `GET /local-model/active` reports the
 active model and the downloaded ones.
 
@@ -147,7 +148,7 @@ Shaped for a script or agent rather than a screen.
 | `GET /usage/me` · `GET /usage/me/daily` | Per-user LLM token/cost reporting. **Core, not a cloud seam** — `usage.py`'s docstring is explicit that a self-hoster paying an OpenAI bill is the intended reader. Reporting only; quotas and billing are the part that was carved out. The only usage UI in this repo is the `isCloudEdition`-gated managed-edition stub, so the self-host panel these promise does not exist yet |
 | `GET /prompts/by-content-type/{type}` | System + user prompts for one of 6 content types |
 | `GET /search/facets` | File counts per facet (speakers, tags, languages, file types, collections, months) for the current query and selections; multi-select; same scope as results; degrades to empty lists when the index is absent |
-| `GET /asr-settings/local-models` | Scans the HF cache for usable faster-whisper repos |
+| `GET /asr-settings/local-models` | The catalog models the engine serves now (`loaded_models`) |
 | `GET /custom-vocabulary/export` · `DELETE /custom-vocabulary/all` | JSON export (attachment) and bulk delete. The **listing** is `GET /custom-vocabulary`, not `/all` |
 | `GET /files/youtube/quota` | Sliding-window quota pre-flight; `-1` means unlimited |
 | `POST /files/batch-extract` | Queues topic extraction across many files (202 + task id) |

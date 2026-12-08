@@ -21,7 +21,7 @@ from dataclasses import dataclass
 import pytest
 from fastapi import status
 from fastapi.testclient import TestClient
-from fixtures.hf_cache import make_complete_repo
+from fixtures.engine_served import serve
 
 from app.models import UserSetting
 from app.models.user_asr_settings import UserASRSettings
@@ -63,12 +63,11 @@ def world(
     normal_user,
     db_session,
     add_asr_config,
-    hf_cache,
+    engine_serves,
 ) -> World:
-    # The full-image control activates a local model, and activating one now requires it to be
-    # on disk (#1246): provide both candidates `_set_local_model` picks between.
-    make_complete_repo(hf_cache, "Systran/faster-whisper-large-v3")
-    make_complete_repo(hf_cache, "Systran/faster-whisper-large-v2")
+    # The full-image control activates a local model, and activating one requires the engine to
+    # serve it (#1246): serve both candidates `_set_local_model` picks between.
+    serve(engine_serves, "large-v3", "large-v2")
 
     def store(key: str, value: str) -> None:
         db_session.add(UserSetting(user_id=normal_user.id, setting_key=key, setting_value=value))
@@ -302,14 +301,14 @@ def test_lite_never_offers_this_server_as_a_speaker_detector(
     ("model", "repo"),
     [("tiny", "Systran/faster-whisper-tiny"), ("base.en", "Systran/faster-whisper-base.en")],
 )
-def test_lite_refuses_a_per_file_whisper_model(pipeline_env, hf_cache, model, repo):
+def test_lite_refuses_a_per_file_whisper_model(pipeline_env, engine_serves, model, repo):
     """The one chokepoint upload (prepare/complete/URL) and reprocess call (A7)."""
 
     from app.core.exceptions import ConflictError
     from app.services.local_models.model_choice import require_servable_whisper_model
 
-    # The full-image control serves only a downloaded catalog model (#1246).
-    make_complete_repo(hf_cache, repo)
+    # The full-image control serves only a catalog model the engine serves (#1246).
+    serve(engine_serves, model)
     assert require_servable_whisper_model(model) == model  # full image: the engine serves it
 
     pipeline_env("lite")

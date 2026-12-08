@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import status
-from fixtures.hf_cache import make_complete_repo
+from fixtures.engine_served import serve
 
 import app.api.endpoints.files.url_processing as url_processing
 import app.api.endpoints.files.url_request as url_request
@@ -22,12 +22,11 @@ URL = "https://vimeo.com/123456"
 
 
 @pytest.fixture
-def url_seams(monkeypatch, hf_cache):
-    # The engine honours any catalog model whose files are in the hub cache
-    # (services/local_models/model_choice.py): the models these tests accept are on disk,
-    # every other one is not, whatever the host happens to have downloaded.
-    for repo in ("Systran/faster-whisper-tiny", "Systran/faster-whisper-base"):
-        make_complete_repo(hf_cache, repo)
+def url_seams(monkeypatch, engine_serves):
+    # The pipeline honours any catalog model the engine serves now
+    # (services/local_models/model_choice.py): the models these tests accept are served,
+    # every other one is not, whatever the host happens to have installed.
+    serve(engine_serves, "tiny", "base")
     monkeypatch.setattr(
         url_processing,
         "_extract_video_info",

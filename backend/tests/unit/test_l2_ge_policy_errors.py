@@ -184,23 +184,24 @@ def test_refuse_on_lite_raises_only_on_lite_and_endpoint_body(monkeypatch):
 # ── model_choice ────────────────────────────────────────────────────────
 
 
-def test_a_per_file_model_that_is_not_downloaded_is_409(monkeypatch):
-    """Every local model runs in the engine, so a catalog model is refused only for its files.
+def test_a_per_file_model_the_engine_does_not_serve_is_409(monkeypatch):
+    """Every local model runs in the engine, so a catalog model is refused when it does not
+    serve it (not installed, or installed since the engine started).
 
     The 422 "not available for per-file selection" refusal belonged to the in-process Whisper
     path and went with it (5a6e0d735, f4333d469).
     """
     from app.core.config import settings
-    from app.services.local_models import cache
     from app.services.local_models import catalog_profile
+    from app.services.local_models import engine_install
     from app.services.local_models import model_choice as wmc
 
     monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "self_hosted")
     monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "full")
-    monkeypatch.setattr(cache, "is_complete", lambda *_a, **_k: False)
+    monkeypatch.setattr(engine_install, "served_engine_ids", lambda: frozenset())
     detail = {
-        "code": "local_model_not_downloaded",
-        "message": "Download this model before choosing it.",
+        "code": "local_model_not_installed",
+        "message": "Install this model before choosing it.",
     }
     with pytest.raises(REFUSAL) as exc:
         wmc.require_servable_whisper_model("parakeet-tdt-0.6b-v2")

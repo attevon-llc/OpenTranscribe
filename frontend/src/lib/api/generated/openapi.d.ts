@@ -1462,7 +1462,7 @@ export interface paths {
         };
         /**
          * List Local Models
-         * @description The catalog with what is downloaded, the download in flight and the free disk space.
+         * @description The catalog with what the engine has installed and serves, and the install in progress.
          */
         get: operations["list_local_models_api_admin_local_models_get"];
         put?: never;
@@ -1473,7 +1473,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/local-models/download": {
+    "/api/admin/local-models/install": {
         parameters: {
             query?: never;
             header?: never;
@@ -1483,17 +1483,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start Local Model Download
-         * @description Queue the download of one catalog model. One download runs at a time, deployment-wide.
+         * Start Local Model Install
+         * @description Ask the engine to install one model. One install runs at a time, deployment-wide.
          */
-        post: operations["start_local_model_download_api_admin_local_models_download_post"];
+        post: operations["start_local_model_install_api_admin_local_models_install_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/admin/local-models/download/cancel": {
+    "/api/admin/local-models/install/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -1503,10 +1503,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel Local Model Download
-         * @description Stop the download in flight; its partial files are removed and the lock is released.
+         * Cancel Local Model Install
+         * @description Stop the install of one model at its next file chunk or step. Files already verified on
+         *     disk stay, so the next install resumes.
          */
-        post: operations["cancel_local_model_download_api_admin_local_models_download_cancel_post"];
+        post: operations["cancel_local_model_install_api_admin_local_models_install_cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3377,7 +3378,7 @@ export interface paths {
         };
         /**
          * Get Active Local Model
-         * @description Return the active local model, the downloaded models it may be, and any replacement.
+         * @description Return the active local model, the served models it may be, and any replacement.
          *
          *     The stored (or environment) name is read as the model the engine runs
          *     (``local_asr_catalog.served_model_id``): a model the engine does not serve reads as the
@@ -3445,7 +3446,7 @@ export interface paths {
         };
         /**
          * Get Local Models
-         * @description Return the downloaded local models in the cache directory that this deployment offers.
+         * @description Return the local models the engine serves now that this deployment offers.
          */
         get: operations["get_local_models_api_asr_settings_local_models_get"];
         put?: never;
@@ -18550,17 +18551,40 @@ export interface components {
             private_endpoints_allowed: boolean;
         };
         /**
+         * LocalModelCancelRequest
+         * @description Stop the install of one model.
+         */
+        LocalModelCancelRequest: {
+            /** Model Id */
+            model_id: string;
+        };
+        /**
+         * LocalModelCancelResponse
+         * @description Whether an install was stopped.
+         */
+        LocalModelCancelResponse: {
+            /** Cancelled */
+            cancelled: boolean;
+            /** Model Id */
+            model_id: string;
+        };
+        /**
          * LocalModelCatalogResponse
-         * @description The catalog, the download in flight (if any) and the cache's free space.
+         * @description The catalog with the engine's install state of each model.
          */
         LocalModelCatalogResponse: {
             /** Active Model */
             active_model: string;
-            /** Cache Writable */
-            cache_writable: boolean;
-            download?: components["schemas"]["LocalModelDownloadState"] | null;
-            /** Free Bytes */
-            free_bytes: number;
+            /**
+             * Engine Reachable
+             * @description The engine answered; when false no install state is known.
+             */
+            engine_reachable: boolean;
+            /**
+             * Installing
+             * @description The model whose install is in progress, if any.
+             */
+            installing?: string | null;
             /** Models */
             models: components["schemas"]["LocalModelEntry"][];
             /**
@@ -18576,48 +18600,6 @@ export interface components {
             streaming_models?: components["schemas"]["StreamingModelEntry"][];
         };
         /**
-         * LocalModelDownloadRequest
-         * @description Start downloading one catalog model.
-         */
-        LocalModelDownloadRequest: {
-            /**
-             * Acknowledged Licence Id
-             * @description Required for a restricted (non-commercial) model: its licence id, echoed back to show the administrator was shown the licence.
-             */
-            acknowledged_licence_id?: string | null;
-            /** Model Id */
-            model_id: string;
-        };
-        /**
-         * LocalModelDownloadState
-         * @description Where the (single) model download stands.
-         */
-        LocalModelDownloadState: {
-            /**
-             * Bytes Done
-             * @default 0
-             */
-            bytes_done: number;
-            /** Bytes Total */
-            bytes_total?: number | null;
-            /** Error Code */
-            error_code?: string | null;
-            /** Model Id */
-            model_id: string;
-            /** Percent */
-            percent?: number | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "queued" | "downloading" | "verifying" | "completed" | "failed" | "cancelled";
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /**
          * LocalModelEntry
          * @description One catalog model and its state in this deployment's cache.
          */
@@ -18628,8 +18610,6 @@ export interface components {
             commercial_use: boolean;
             /** Display Name */
             display_name: string;
-            /** Downloaded */
-            downloaded: boolean;
             /**
              * Family
              * @enum {string}
@@ -18637,6 +18617,13 @@ export interface components {
             family: "whisper" | "parakeet";
             /** Id */
             id: string;
+            /** @description The install in progress, or the last one that ended. */
+            install?: components["schemas"]["LocalModelInstallState"] | null;
+            /**
+             * Installed
+             * @description The engine has the model's set on disk, verified against its pinned hashes.
+             */
+            installed: boolean;
             /**
              * Is Active
              * @description The model the transcription workers are set to use.
@@ -18674,13 +18661,6 @@ export interface components {
              */
             licence_version?: string | null;
             /**
-             * Partial
-             * @description A download was interrupted and left partial files.
-             */
-            partial: boolean;
-            /** Present Bytes */
-            present_bytes: number;
-            /**
              * Recommended For
              * @description The tasks this model is the recommended pick for.
              */
@@ -18692,6 +18672,11 @@ export interface components {
              * @description Non-commercial weights: the download needs the licence acknowledged.
              */
             restricted: boolean;
+            /**
+             * Served
+             * @description The engine serves the model now; a set installed since it started is served from its next start.
+             */
+            served: boolean;
             /** Supports Translation */
             supports_translation: boolean;
             /**
@@ -18701,6 +18686,46 @@ export interface components {
             timestamp_grid_ms: number;
             /** Vram Hint Gb */
             vram_hint_gb: number;
+        };
+        /**
+         * LocalModelInstallRequest
+         * @description Install one catalog model or streaming model through the engine.
+         */
+        LocalModelInstallRequest: {
+            /**
+             * Acknowledged Licence Id
+             * @description Required for a restricted (non-commercial) model: its licence id, echoed back to show the administrator was shown the licence.
+             */
+            acknowledged_licence_id?: string | null;
+            /** Model Id */
+            model_id: string;
+        };
+        /**
+         * LocalModelInstallState
+         * @description Where the engine's install of one model stands, or how the last one ended.
+         */
+        LocalModelInstallState: {
+            /**
+             * Bytes Done
+             * @default 0
+             */
+            bytes_done: number;
+            /** Bytes Total */
+            bytes_total?: number | null;
+            /**
+             * Error Code
+             * @description Why it failed: a code the SPA translates.
+             */
+            error_code?: string | null;
+            /** Model Id */
+            model_id: string;
+            /** Percent */
+            percent?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pulling" | "converting" | "exporting" | "verifying" | "installed" | "failed" | "cancelled";
         };
         /**
          * LockedAccount
@@ -23621,8 +23646,8 @@ export interface components {
          * StreamingModelEntry
          * @description One NVIDIA streaming model the live engine can run, and its licence.
          *
-         *     These are installed on the engine host (``scripts/download-models.sh``), not downloaded here;
-         *     the page shows the licence, records its acceptance and says which one the engine serves.
+         *     The page shows the licence, records its acceptance, installs the model through the engine and
+         *     says which one the engine serves.
          */
         StreamingModelEntry: {
             /** Approx Bytes */
@@ -23634,6 +23659,12 @@ export interface components {
              * @description The engine's model set name.
              */
             id: string;
+            install?: components["schemas"]["LocalModelInstallState"] | null;
+            /**
+             * Installed
+             * @description The engine has the model's set on disk, verified.
+             */
+            installed: boolean;
             /**
              * Language Count
              * @description How many languages live sessions can use it for.
@@ -29030,7 +29061,7 @@ export interface operations {
             };
         };
     };
-    start_local_model_download_api_admin_local_models_download_post: {
+    start_local_model_install_api_admin_local_models_install_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -29039,7 +29070,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LocalModelDownloadRequest"];
+                "application/json": components["schemas"]["LocalModelInstallRequest"];
             };
         };
         responses: {
@@ -29049,7 +29080,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LocalModelDownloadState"];
+                    "application/json": components["schemas"]["LocalModelInstallState"];
                 };
             };
             /** @description Validation Error */
@@ -29063,14 +29094,18 @@ export interface operations {
             };
         };
     };
-    cancel_local_model_download_api_admin_local_models_download_cancel_post: {
+    cancel_local_model_install_api_admin_local_models_install_cancel_post: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalModelCancelRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -29078,7 +29113,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LocalModelDownloadState"];
+                    "application/json": components["schemas"]["LocalModelCancelResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

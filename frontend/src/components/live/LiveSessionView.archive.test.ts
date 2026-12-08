@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import type { LiveSessionCreated } from '$lib/api/live';
 import { dispatchLive, idleLiveSession, liveSession } from '$stores/liveSession';
 
@@ -62,7 +62,6 @@ const ready = {
   limits: { max_s: 7200, max_frame_ms: 200, send_buffer_ms: 2000 },
 };
 
-// archive_delayed / archive_lost arrive with the generated protocol types of the engine change.
 const degraded = (seq: number, what: string) => ({ seq, t: seq, type: 'degraded', what }) as never;
 
 beforeEach(() => {
@@ -84,5 +83,19 @@ describe('LiveSessionView archive banners', () => {
     expect(await screen.findByTestId('live-archive-lost')).toHaveTextContent(/could not be saved/i);
     expect(screen.queryByTestId('live-archive-delayed')).toBeNull();
     expect(screen.getByTestId('live-archive-download')).toBeEnabled();
+  });
+
+  it('drops the delayed warning once the archive has caught up', async () => {
+    render(LiveSessionView);
+    dispatchLive({ type: 'start_requested' });
+    dispatchLive({ type: 'session_created', session });
+    dispatchLive({ type: 'frame', frame: ready });
+    dispatchLive({ type: 'frame', frame: degraded(90, 'archive_delayed') });
+    expect(await screen.findByTestId('live-archive-delayed')).toBeInTheDocument();
+    dispatchLive({
+      type: 'frame',
+      frame: { seq: 91, t: 91, type: 'recovered', what: 'archive_delayed' } as never,
+    });
+    await waitFor(() => expect(screen.queryByTestId('live-archive-delayed')).toBeNull());
   });
 });

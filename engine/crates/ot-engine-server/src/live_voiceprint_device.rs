@@ -177,7 +177,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_shipped_value_or_an_engine_without_a_card_keeps_indexes_on_the_host() {
+    fn an_engine_without_a_card_keeps_indexes_on_the_host_whatever_the_value() {
         let mut config = ot_engine_config::load(&LoadInputs {
             operator_file: None,
             env: &MapEnv::default(),
@@ -186,7 +186,9 @@ mod tests {
         .unwrap()
         .config;
         let metrics = Arc::new(EngineMetrics::default());
-        assert_eq!(config.live.voiceprint.device_index_above_profiles, 0);
+        assert_eq!(config.live.voiceprint.device_index_above_profiles, 1000);
+        assert!(placement(&config, None, &metrics).is_none());
+        config.live.voiceprint.device_index_above_profiles = 0;
         assert!(placement(&config, None, &metrics).is_none());
         config.live.voiceprint.device_index_above_profiles = 10_000;
         assert!(placement(&config, None, &metrics).is_none());

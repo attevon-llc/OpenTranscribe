@@ -228,8 +228,8 @@ pub struct LiveVoiceprintConfig {
     /// Longest wait for the next chunk of a centroid stream, ms.
     pub chunk_timeout_ms: u64,
     /// An index holding more profiles than this keeps a device copy that proposes candidates
-    /// for the host to re-score; 0 keeps every index in host memory. The T10 lookup measurement
-    /// (`live.vp.lookup_ms@100k`) sets it.
+    /// for the host to re-score; 0 keeps every index in host memory. The shipped 1000 is the T10
+    /// lookup measurement (`live.vp.lookup_ms@100k`).
     pub device_index_above_profiles: u32,
     /// `ValidateIndexVersion` and a one-profile fetch.
     pub call: LiveRetryConfig,

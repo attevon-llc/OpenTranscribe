@@ -832,9 +832,11 @@ revalidate_s = 60
 chunk_timeout_ms = 10000
 # An index holding more profiles than this keeps a half-precision copy on the card that proposes
 # candidates; the host re-scores them in f32, so the scores a session sees do not change. 0 keeps
-# every index in host memory (the shipped value until the T10 lookup measurement, row
-# live.vp.lookup_ms@100k, says the host misses p95 <= 1 ms). Needs a CUDA engine image.
-device_index_above_profiles = 0
+# every index in host memory. Needs a CUDA engine image; without a card the indexes stay on the
+# host. Measured 2026-12-08 on an RTX 3080 Ti (T10, synthetic rows, dim 256, noisy-copy queries):
+# the device path is 39-213x faster from 10k profiles up, and at 100k profiles answers in
+# 0.13 ms p50 / 0.15 ms p95 where the host takes 27.9 ms / 31.6 ms (the p95 <= 1 ms target).
+device_index_above_profiles = 1000
 
 [live.voiceprint.call]
 # ValidateIndexVersion and a one-profile fetch.

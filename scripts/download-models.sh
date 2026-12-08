@@ -4,7 +4,7 @@
 
 # OpenTranscribe model provisioning
 #
-# Usage: ./scripts/download-models.sh [model_cache_dir]
+# Usage: ./scripts/download-models.sh [-h|--help] [model_cache_dir]
 #
 # What it provisions, and nothing else (the Rust engine is the only processing path; there is no
 # Python speech or ML model to fetch):
@@ -43,6 +43,19 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
+
+# Usage text: the header comment from "Usage:" to the end of its block.
+usage() { sed -n '/^# Usage:/,/^# neural model is downloaded\./p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+case "${1:-}" in
+    -h | --help)
+        usage; exit 0
+        ;;
+    -*)
+        echo "download-models.sh: unknown option '$1'" >&2
+        usage >&2; exit 2
+        ;;
+esac
 
 # Configuration
 MODEL_CACHE_DIR="${1:-./models}"

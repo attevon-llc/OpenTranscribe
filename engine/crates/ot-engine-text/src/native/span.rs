@@ -93,7 +93,18 @@ struct Job {
     batch: SpanBatch,
     since: Instant,
     reply: SyncSender<Result<Vec<SpanScores>, EngineError>>,
-    _work: WorkGuard,
+    work: WorkGuard,
+}
+
+impl Job {
+    /// Hands the caller its answer after releasing the model's work count, so a caller that
+    /// wakes on the answer never finds its own finished call still holding the model against
+    /// eviction.
+    fn answer(self, result: Result<Vec<SpanScores>, EngineError>) {
+        let Self { reply, work, .. } = self;
+        drop(work);
+        let _ = reply.send(result);
+    }
 }
 
 impl EncoderPool {
@@ -237,7 +248,7 @@ impl SpanRunner for SpanModel {
                 batch,
                 since: Instant::now(),
                 reply,
-                _work: work,
+                work,
             },
         });
         match submitted {
@@ -275,7 +286,7 @@ fn execute(ctx: &ExecCtx, batch: Batch<Job, usize>) {
     let jobs: Vec<Job> = batch.items.into_iter().map(|i| i.item).collect();
     let reply_all = |jobs: Vec<Job>, e: &EngineError| {
         for job in jobs {
-            let _ = job.reply.send(Err(e.clone()));
+            job.answer(Err(e.clone()));
         }
     };
     let handle = match acquire(ctx, since) {
@@ -312,7 +323,7 @@ fn execute(ctx: &ExecCtx, batch: Batch<Job, usize>) {
             let mut scores = scores.into_iter();
             for job in jobs {
                 let mine: Vec<SpanScores> = scores.by_ref().take(job.batch.len()).collect();
-                let _ = job.reply.send(Ok(mine));
+                job.answer(Ok(mine));
             }
         }
         Ok(scores) => {

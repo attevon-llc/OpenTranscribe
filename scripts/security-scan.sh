@@ -71,13 +71,15 @@ SCAN_PLATFORM="${SCAN_PLATFORM:-}"
 # Where the platform set comes from. Asking the other script keeps one home for the table;
 # `list-platforms` needs no Docker, no login and no version, and exits before any of those
 # checks, so this is a cheap pure query and not a circular build dependency.
-PLATFORM_SOURCE="${PLATFORM_SOURCE:-./scripts/docker-build-push.sh}"
+PLATFORM_SOURCE="${PLATFORM_SOURCE:-${SCRIPT_DIR}/docker-build-push.sh}"
 
 # Platforms a component declares, one per line. Emits NOTHING on any failure — callers must
 # treat an empty result as COULD NOT SCAN, never as "no platforms to scan".
+# The source runs from the repo root: docker-build-push.sh calls `git rev-parse` at file scope
+# and resolves its build contexts relative to the root, so it fails outside the checkout.
 component_platforms() {
     local component="$1"
-    "${PLATFORM_SOURCE}" list-platforms 2>/dev/null |
+    (cd "${SCRIPT_DIR}/.." && "${PLATFORM_SOURCE}" list-platforms 2>/dev/null) |
         awk -F'\t' -v c="${component}" '$1 == c { print $3 }' |
         tr ',' '\n' |
         sed '/^$/d'

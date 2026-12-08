@@ -563,6 +563,15 @@ else
     bad "lite derived '${lite_plats}', expected 'linux/amd64 linux/arm64 ' — an arch fell out of the scan set"
 fi
 
+# MUST-STAY-CLEAN: the default platform source resolves from the script's own location, so
+# the derivation works from any caller cwd (it once read ./scripts/..., empty outside the root).
+cwd_plats="$(cd / && component_platforms lite | sort | tr '\n' ' ')"
+if [ "$cwd_plats" = "linux/amd64 linux/arm64 " ]; then
+    ok "lite derives its legs from a different working directory"
+else
+    bad "lite derived '${cwd_plats}' from cwd=/ — the platform source depends on the caller's cwd"
+fi
+
 # Every scannable component must derive a non-empty platform set, or it cannot be fully
 # scanned. Derived from list-components so a newly added component is covered automatically.
 empty_plats=()

@@ -155,7 +155,18 @@ struct Job {
     types: Option<Vec<Vec<u32>>>,
     since: Instant,
     reply: SyncSender<Result<Output, EngineError>>,
-    _work: WorkGuard,
+    work: WorkGuard,
+}
+
+impl Job {
+    /// Hands the caller its answer after releasing the model's work count, so a caller that
+    /// wakes on the answer never finds its own finished call still holding the model against
+    /// eviction.
+    fn answer(self, result: Result<Output, EngineError>) {
+        let Self { reply, work, .. } = self;
+        drop(work);
+        let _ = reply.send(result);
+    }
 }
 
 /// What every runner of a pool shares.
@@ -384,7 +395,7 @@ impl EncoderModel {
             types,
             since: Instant::now(),
             reply,
-            _work: work,
+            work,
         };
         let submitted = self.handle.submit(Submission {
             class,
@@ -440,7 +451,7 @@ fn execute(ctx: &ExecCtx, batch: Batch<Job, usize>) {
     let jobs: Vec<Job> = batch.items.into_iter().map(|i| i.item).collect();
     let reply_all = |jobs: Vec<Job>, e: &EngineError| {
         for job in jobs {
-            let _ = job.reply.send(Err(e.clone()));
+            job.answer(Err(e.clone()));
         }
     };
     let handle = match acquire(ctx, since) {
@@ -482,7 +493,7 @@ fn execute(ctx: &ExecCtx, batch: Batch<Job, usize>) {
             for job in jobs {
                 let n = job.rows.len();
                 let t: usize = job.rows.iter().map(Vec::len).sum();
-                let _ = job.reply.send(Ok(slice(&output, (row, n), (token, t))));
+                job.answer(Ok(slice(&output, (row, n), (token, t))));
                 row += n;
                 token += t;
             }

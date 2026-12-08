@@ -227,6 +227,11 @@
           "const": "local_agreement2"
         },
         {
+          "description": "Whisper, committing by AlignAtt (where the decoder's attention says it has heard).",
+          "type": "string",
+          "const": "align_att"
+        },
+        {
           "description": "No ASR (diarization only).",
           "type": "string",
           "const": "none"

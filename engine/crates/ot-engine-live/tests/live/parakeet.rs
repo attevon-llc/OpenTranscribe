@@ -82,6 +82,7 @@ fn a_batch_of_windows_comes_back_as_trimmed_words_and_segment_ends() {
             samples: &a,
             prompt: "ignored",
             voiced_s: 3.5,
+            alignatt: None,
         },
         DecodeRequest {
             session_uuid: "b",
@@ -89,6 +90,7 @@ fn a_batch_of_windows_comes_back_as_trimmed_words_and_segment_ends() {
             samples: &b,
             prompt: "",
             voiced_s: 2.0,
+            alignatt: None,
         },
     ];
     let out = decoder.decode(&batch);

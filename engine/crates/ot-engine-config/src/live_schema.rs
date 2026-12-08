@@ -250,6 +250,32 @@ pub struct LiveRedecodeConfig {
     /// A window's job is failed, and its decoder stops waiting, this long after it was queued,
     /// ms. A newer window replaces a late partial; this only bounds a stuck model call.
     pub window_deadline_ms: u64,
+    /// Whisper's own choices.
+    pub whisper: LiveRedecodeWhisper,
+}
+
+/// How live Whisper commits words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveRedecodeWhisper {
+    /// `local_agreement` (LocalAgreement-2, what two consecutive re-decodes agree on) or
+    /// `align_att` (AlignAtt, Papi et al., Interspeech 2023: what the decoder's cross-attention
+    /// says it has heard, committed at once). LocalAgreement-2 until the T6 finalisation latency
+    /// measurement asks for AlignAtt.
+    pub commit_policy: LiveCommitPolicy,
+    /// AlignAtt: a token whose attention falls this many frames of 20 ms or fewer before the end
+    /// of the audio is not committed yet (the reference's `--frame_threshold`, 25).
+    pub frame_threshold: u32,
+}
+
+/// The commit policy of live Whisper.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LiveCommitPolicy {
+    /// LocalAgreement-2.
+    LocalAgreement,
+    /// AlignAtt.
+    AlignAtt,
 }
 
 /// The shared endpointer (Silero's `VADIterator` and sherpa-onnx's three endpoint rules).

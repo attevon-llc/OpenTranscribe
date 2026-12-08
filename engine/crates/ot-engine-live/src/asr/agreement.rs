@@ -343,6 +343,7 @@ mod tests {
         Decoded {
             words,
             segment_ends: ends.to_vec(),
+            alignatt: None,
         }
     }
 

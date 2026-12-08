@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use ot_engine_asr::testing::{FakeBackend, fake_descriptor, job_ctx_for, word_per_second};
 use ot_engine_asr::{
-    AsrBackend, AsrCapabilities, AsrError, AsrOptions, Family, LanguageIdentifier, LanguageScore,
-    ModelDescriptor, PcmSource, Submission, WindowPlanner, WindowSpec,
+    AlignAttRequest, AsrBackend, AsrCapabilities, AsrError, AsrOptions, Family, LanguageIdentifier,
+    LanguageScore, ModelDescriptor, PcmSource, Submission, WindowPlanner, WindowSpec,
 };
 use ot_engine_core::{Class, FairnessKey, JobCtx};
 use ot_engine_live::asr::backend_windows::JobSource;
@@ -136,6 +136,7 @@ fn request<'a>(
         prompt,
         // The whole window is speech unless a test says otherwise.
         voiced_s: samples.len() as f64 / 16_000.0,
+        alignatt: None,
     }
 }
 
@@ -184,6 +185,31 @@ fn a_decode_skips_the_batch_vad_and_uses_whisper_streamings_beam() {
     assert!(!o.vad.enabled, "the endpointer already chose the speech");
     assert_eq!(o.beam, 5, "whisper_streaming's beam");
     assert_eq!(o.language.as_deref(), Some("en"));
+}
+
+#[test]
+fn an_alignatt_window_is_decoded_greedily_with_its_state_and_no_text_prompt() {
+    let r = rig();
+    let state = AlignAttRequest {
+        forced: vec![50, 51],
+        last_attend_frame: 40,
+        frame_threshold: 25,
+        ..AlignAttRequest::default()
+    };
+    let audio = vec![0_i16; 16_000];
+    let req = DecodeRequest {
+        alignatt: Some(&state),
+        ..request("a", "en", &audio, " committed text")
+    };
+    r.decoder.decode(&[req]);
+    let o = &r.seen()[0];
+    assert_eq!(o.beam, 1, "the reference's greedy decoder");
+    assert_eq!(o.alignatt.as_ref(), Some(&state));
+    assert_eq!(
+        o.initial_prompt, None,
+        "the policy conditions on its own context"
+    );
+    assert!(!o.vad.enabled);
 }
 
 #[test]

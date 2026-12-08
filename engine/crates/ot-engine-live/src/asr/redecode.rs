@@ -19,7 +19,7 @@ use tokio::sync::Notify;
 
 use super::decoder::{DecodeRequest, Decoded, FamilyDecoder};
 use super::oldest::OldestFormer;
-use super::window::{RedecodeConfig, SessionCore, SpeechPoll, Step, Window};
+use super::window::{Policy, RedecodeConfig, SessionCore, SpeechPoll, Step, Window};
 use super::{AsrInfo, AsrSession, AsrSessionCfg, LanguageCover, LiveAsr, StopFlush};
 use crate::clock::SessionTime;
 use crate::error::LiveError;
@@ -195,6 +195,7 @@ impl Engine {
                 samples: &j.samples,
                 prompt: &j.window.prompt,
                 voiced_s: j.window.voiced_s,
+                alignatt: j.window.alignatt.as_ref(),
             })
             .collect();
         let answers = self.decoder.decode(&requests);
@@ -235,13 +236,19 @@ impl RedecodeEngine {
     ///
     /// # Errors
     ///
-    /// [`LiveError::Failed`] when the thread cannot start.
+    /// [`LiveError::Failed`] when the thread cannot start, or for AlignAtt on an engine that is
+    /// not Whisper.
     pub fn start(
         decoder: Arc<dyn FamilyDecoder>,
         cfg: RedecodeConfig,
         languages: LanguageCover,
         speech: SpeechFactory,
     ) -> Result<Self, LiveError> {
+        if matches!(cfg.policy, Policy::AlignAtt(_)) && decoder.kind() != LiveEngineKind::Whisper {
+            return Err(LiveError::Failed(
+                "AlignAtt reads Whisper's cross-attention: only a Whisper engine runs it".into(),
+            ));
+        }
         let engine = Arc::new(Engine {
             queue: Mutex::new(Queue {
                 former: OldestFormer::new(decoder.max_batch()),
@@ -300,7 +307,10 @@ impl LiveAsr for RedecodeEngine {
         AsrInfo {
             model: self.engine.decoder.model().to_owned(),
             tick_ms: self.cfg.hop_ms,
-            commit_policy: CommitPolicy::LocalAgreement2,
+            commit_policy: match self.cfg.policy {
+                Policy::LocalAgreement => CommitPolicy::LocalAgreement2,
+                Policy::AlignAtt(_) => CommitPolicy::AlignAtt,
+            },
             latency_class: match self.kind() {
                 LiveEngineKind::NvidiaStreaming => LatencyClass::Low,
                 LiveEngineKind::Parakeet => LatencyClass::Medium,

@@ -181,6 +181,13 @@ fn live_redecode(k: &mut Checker<'_>, r: &LiveRedecodeConfig) {
         r.language_lock_voiced_s,
         30.0,
     );
+    // An encoder frame is 20 ms; 1500 frames are the whole 30 s window.
+    k.range(
+        "live.redecode.whisper.frame_threshold",
+        r.whisper.frame_threshold.into(),
+        1,
+        1_500,
+    );
 }
 
 fn live_endpoint(k: &mut Checker<'_>, e: &LiveEndpointConfig) {

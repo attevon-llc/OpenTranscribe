@@ -717,6 +717,17 @@ language_lock_voiced_s = 3.0
 # newer window replaces a late partial; this only bounds a stuck model call.
 window_deadline_ms = 10000
 
+[live.redecode.whisper]
+# How live Whisper commits words: "local_agreement" (LocalAgreement-2 above) or "align_att"
+# (AlignAtt, ufal/SimulStreaming: each update decodes greedily with the words already committed
+# forced, and commits at once what the decoder's cross-attention says it has heard; Papi et al.,
+# Interspeech 2023, arXiv:2305.11408). LocalAgreement-2 until the T6 Whisper finalisation latency
+# measurement (docs/design/v080_followups_plan.md, FU-22) asks for AlignAtt.
+commit_policy = "local_agreement"
+# AlignAtt only: a token whose attention falls this many 20 ms frames or fewer before the end of
+# the audio waits for the next update (the reference's --frame_threshold).
+frame_threshold = 25
+
 [live.voiceprint]
 # The live voiceprint matcher (backend/app/internal_rpc/CLAUDE.md, the voiceprint contract): the
 # owners' voiceprint indexes it holds in host memory, and how its calls to the API are bounded.

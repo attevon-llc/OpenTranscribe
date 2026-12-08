@@ -220,6 +220,26 @@ async def _relay(upstream) -> Response:
     )
 
 
+@router.post("/{file_uuid}/hls/{token}/release", status_code=status.HTTP_204_NO_CONTENT)
+async def hls_release(file_uuid: str, token: str) -> Response:
+    """End the session now: the page is leaving, so its engine slot is free for the next viewer.
+
+    The signed token is the credential, as on the playlist and segment routes above (the browser's
+    ``sendBeacon`` and a ``keepalive`` fetch cannot carry an ``Authorization`` header); it names the
+    session, the file and its owner, and ends only that session. No database read is needed: a
+    session of a file since deleted or re-owned is ended all the more. A bad or expired token, or
+    one for another file, is the uniform 404. An engine that is unreachable already forgot the
+    session, so the answer is 204 regardless. A stored pre-render holds no engine session.
+    """
+    parsed = tokens.verify(token)
+    canonical = parse_uuid_or_none(file_uuid)
+    if parsed is None or canonical is None or parsed.file_uuid != str(canonical):
+        return _not_found()
+    if parsed.source == tokens.SOURCE_ENGINE:
+        await run_in_threadpool(engine_playback.close_session, parsed.session_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/{file_uuid}/hls/{token}/main.m3u8")
 async def hls_playlist(
     file_uuid: str, token: str, range_header: str | None = Header(default=None, alias="Range")

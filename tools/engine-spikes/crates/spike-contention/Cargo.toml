@@ -1,0 +1,35 @@
+[package]
+name = "spike-contention"
+description = "Spike X: does stream priority or a host turn gate keep a live GPU chain fast beside heavy batch kernels"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "spike-contention"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+# cudarc (pinned CUDA driver bindings, NVRTC) comes through cudakit, the pin the engine crates use.
+cudakit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+spike-common.workspace = true
+
+# `unsafe_code` is denied, not forbidden: only `cuda.rs` allows it, for kernel launches.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"

@@ -6,8 +6,9 @@
 //! 2. `ot_whisper::export::export_whisper` converts the snapshot at the chosen storage type
 //!    (FP16, round to nearest even; or the W8A8 encoder's INT8 products with an FP32 scale per
 //!    row and FP16 for the rest) and writes `weights.safetensors` and `manifest.json` with a
-//!    sha256 per tensor and the source repository, revision and licence; the tokenizer is copied
-//!    beside them. The one exporter `ot-whisper-bench export-whisper` calls too.
+//!    sha256 per tensor and the source repository, revision and licence, and the tokenizer beside
+//!    them (the snapshot's own, or one built from a fine-tune's slow tokenizer files). The one
+//!    exporter `ot-whisper-bench export-whisper` calls too.
 //! 3. The result is opened as the backend opens it (`ModelWeights::open`, which re-hashes every
 //!    tensor) and only then moved into place, so a half-written export is never served.
 
@@ -25,8 +26,8 @@ use super::provision;
 /// Directory under the models root the native layouts go to.
 pub const NATIVE_DIR: &str = "whisper-native";
 
-/// The tokenizer file copied beside the exported weights.
-pub const TOKENIZER: &str = "tokenizer.json";
+/// The tokenizer file the export writes beside the weights.
+pub const TOKENIZER: &str = ot_whisper::export::TOKENIZER_FILE;
 
 /// The manifest set holding the checkpoint the native runtime of `model` (an engine id) exports
 /// from: `<model>-native`.
@@ -137,8 +138,6 @@ pub fn export_whisper(
         license: set.license.clone(),
     };
     convert(&source, &partial, &options).map_err(failed)?;
-    std::fs::copy(source.join(TOKENIZER), partial.join(TOKENIZER))
-        .map_err(|e| ModelsError::io(format!("copying {TOKENIZER}"), e))?;
     ModelWeights::open(&partial).map_err(|e| failed(format!("the export does not load: {e}")))?;
     if out.exists() {
         std::fs::remove_dir_all(&out)

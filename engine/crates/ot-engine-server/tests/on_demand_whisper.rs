@@ -69,8 +69,13 @@ fn every_native_whisper_model_is_served_on_demand_from_its_pinned_export() {
 
 /// `config.json` of each model at its pinned revision: mel bins, width, encoder and decoder
 /// layers, heads, FFN width, vocabulary; and the alignment heads its export times words on.
-const MODELS: [(&str, [usize; 7], usize); 9] = [
+const MODELS: [(&str, [usize; 7], usize); 10] = [
     ("whisper-large-v3", [128, 1280, 32, 32, 20, 5120, 51866], 10),
+    (
+        "whisper-crisperwhisper",
+        [128, 1280, 32, 32, 20, 5120, 51866],
+        10,
+    ),
     ("whisper-large-v2", [80, 1280, 32, 32, 20, 5120, 51865], 23),
     ("whisper-large-v1", [80, 1280, 32, 32, 20, 5120, 51865], 9),
     ("whisper-medium", [80, 1024, 24, 24, 16, 4096, 51865], 6),

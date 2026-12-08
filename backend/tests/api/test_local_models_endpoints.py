@@ -75,20 +75,6 @@ def audit_events(monkeypatch):
     return captured
 
 
-@pytest.fixture
-def crisper_served(monkeypatch):
-    """CrisperWhisper as if the engine served it: the catalog's one non-commercial model stands
-    in for any restricted model the engine may serve, so the licence flow is exercised."""
-    models = tuple(
-        dataclasses.replace(m, engine_served=True, runtimes=("native",))
-        if m.id == "nyrahealth/faster_CrisperWhisper"
-        else m
-        for m in catalog.LOCAL_ASR_MODELS
-    )
-    monkeypatch.setattr(catalog, "LOCAL_ASR_MODELS", models)
-    monkeypatch.setattr(catalog, "_BY_ID", {m.id: m for m in models})
-
-
 @pytest.fixture(autouse=True)
 def _roomy_disk_and_active_model(hf_cache, monkeypatch):
     monkeypatch.setattr(cache, "free_bytes", lambda: 500 * GIB)
@@ -456,8 +442,6 @@ class TestLicenceAcceptance:
 
     @pytest.fixture
     def gated(self, monkeypatch, tmp_path):
-        import dataclasses
-
         from app.services.local_models import licence_acceptance
 
         base = _entry("tiny")
@@ -587,7 +571,6 @@ class TestStreamingModelLicences:
         assert not records.exists()
 
 
-@pytest.mark.usefixtures("crisper_served")
 class TestCatalogProfile:
     """The deployment profile decides which models exist for the library (D4)."""
 
@@ -640,7 +623,6 @@ class TestCatalogProfile:
         assert r.json()["detail"]["code"] == "model_not_offered_in_profile"
 
 
-@pytest.mark.usefixtures("crisper_served")
 class TestRestrictedDownload:
     """A non-commercial model downloads only after its licence id is echoed back (D4)."""
 

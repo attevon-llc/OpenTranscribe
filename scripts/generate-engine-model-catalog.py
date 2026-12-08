@@ -17,7 +17,8 @@ native runtime serves (``native_source``) is checked the same way against the se
 ``-native`` set marked ``optional`` may exist for a model the catalog does not offer yet.
 The file hashes are the manifest's job and are not read here, except the licence file's: the
 catalog's ``acceptance_required`` and ``licence_sha256`` must equal the manifest's ``[acceptance]``
-table and the pinned hash of the file it names (the licence version, plan D15).
+table (of the ``-native`` set for a natively served model) and the pinned hash of the file it
+names (the licence version, plan D15).
 
 The output is the standard-library ``json`` module with sorted keys and a fixed indent, so it is
 byte-stable and no serialiser is hand-written. Needs no running stack and no installed packages.
@@ -113,6 +114,9 @@ def acceptance_problems(models: tuple[Any, ...], sets: dict) -> list[str]:
     found: list[str] = []
     for model in models:
         section = sets.get(model.engine_id)
+        if section is None and getattr(model, 'native_source', None) is not None:
+            # A natively served model is pulled through its `-native` set, which carries the table.
+            section = sets.get(f'{model.engine_id}-native')
         table = (section or {}).get('acceptance')
         if section is None:
             if model.acceptance_required:

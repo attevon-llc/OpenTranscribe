@@ -21,7 +21,7 @@ pub mod split;
 pub mod words;
 
 pub use speech_map::SpeechTimestampsMap;
-pub use split::{WordSplit, split_to_word_tokens};
+pub use split::{WordSpacing, WordSplit, join_pauses, split_to_word_tokens};
 pub use words::{
     APPEND_PUNCTUATIONS, Alignment, PREPEND_PUNCTUATIONS, Subsegment, TimedWord, WindowSegments,
     WordTiming, add_word_timestamps, merge_punctuations, word_timings,

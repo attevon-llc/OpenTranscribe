@@ -13,6 +13,7 @@ from app.core import local_asr_catalog as catalog
 from app.core.exceptions import AccessDeniedError
 from app.core.exceptions import InvalidInputError
 from app.services.local_models import catalog_profile as profile_mod
+from tests.fixtures.unserved_model import UNSERVED_MODEL
 
 
 def _model(model_id: str) -> catalog.LocalAsrModel:
@@ -21,17 +22,13 @@ def _model(model_id: str) -> catalog.LocalAsrModel:
     return found
 
 
-UNSERVED_CRISPER = _model("nyrahealth/faster_CrisperWhisper")
-# A served model the hosted profile must still hide: CrisperWhisper as if the engine served it.
-CRISPER = dataclasses.replace(UNSERVED_CRISPER, engine_served=True)
+# A served model the hosted profile must still hide: CrisperWhisper, non-commercial.
+CRISPER = _model("nyrahealth/faster_CrisperWhisper")
 TURBO = _model("large-v3-turbo")
-UNSERVED = [m for m in catalog.LOCAL_ASR_MODELS if not m.engine_served]
-
-
-@pytest.fixture
-def crisper_served(monkeypatch):
-    models = tuple(CRISPER if m.id == CRISPER.id else m for m in catalog.LOCAL_ASR_MODELS)
-    monkeypatch.setattr(catalog, "LOCAL_ASR_MODELS", models)
+# A model the engine does not serve: a served row switched off (the `unserved_model` fixture's).
+UNSERVED = dataclasses.replace(
+    _model(UNSERVED_MODEL), engine_served=False, native_source=None, runtimes=()
+)
 
 
 def _resolve(monkeypatch, *, edition: str, stored: str | None) -> str:
@@ -64,7 +61,6 @@ def test_a_blank_stored_value_is_the_default(monkeypatch):
     assert _resolve(monkeypatch, edition="community", stored="  ") == "self_hosted"
 
 
-@pytest.mark.usefixtures("crisper_served")
 def test_require_offered_refuses_crisperwhisper_under_hosted_with_403(monkeypatch):
     monkeypatch.setattr(profile_mod, "catalog_profile", lambda _db=None: "hosted")
     with pytest.raises(AccessDeniedError) as err:
@@ -76,22 +72,20 @@ def test_require_offered_refuses_crisperwhisper_under_hosted_with_403(monkeypatc
     assert profile_mod.require_offered(TURBO) is TURBO
 
 
-@pytest.mark.usefixtures("crisper_served")
 def test_require_offered_accepts_crisperwhisper_when_self_hosted(monkeypatch):
     monkeypatch.setattr(profile_mod, "catalog_profile", lambda _db=None: "self_hosted")
     assert profile_mod.require_offered(CRISPER) is CRISPER
 
 
-def test_the_catalog_still_holds_models_the_engine_does_not_serve():
-    assert {m.id for m in UNSERVED} == {UNSERVED_CRISPER.id}
+def test_the_catalog_serves_every_row_it_holds():
+    assert all(m.engine_served for m in catalog.LOCAL_ASR_MODELS)
 
 
+@pytest.mark.usefixtures("unserved_model")
 @pytest.mark.parametrize("profile", catalog.PROFILES)
-@pytest.mark.parametrize("model", UNSERVED, ids=lambda m: m.id)
-def test_require_offered_refuses_a_model_the_engine_does_not_serve_with_400(
-    monkeypatch, profile, model
-):
+def test_require_offered_refuses_a_model_the_engine_does_not_serve_with_400(monkeypatch, profile):
     """No profile offers it, and the refusal says why, not that the licence profile hides it."""
+    model = UNSERVED
     monkeypatch.setattr(profile_mod, "catalog_profile", lambda _db=None: profile)
     assert model.id not in {m.id for m in catalog.offered_models(profile)}
     with pytest.raises(InvalidInputError) as err:

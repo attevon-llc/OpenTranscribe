@@ -16,6 +16,7 @@ from app.models.system_settings import SystemSettings
 
 SET = "/api/asr-settings/local-model/set"
 LARGE_V3 = "Systran/faster-whisper-large-v3"
+LARGE_V1 = "Systran/faster-whisper-large-v1"
 CRISPER = "nyrahealth/faster_CrisperWhisper"
 
 
@@ -103,18 +104,31 @@ def test_faster_whispers_short_name_is_stored_as_its_catalog_id(
     assert _stored(db_session) == "large-v3"
 
 
+@pytest.mark.usefixtures("unserved_model")
+def test_a_model_the_engine_does_not_serve_is_refused_even_when_downloaded(
+    client, super_admin_token_headers, db_session, hf_cache
+):
+    make_complete_repo(hf_cache, LARGE_V1)
+
+    response = _post(client, super_admin_token_headers, "large-v1")
+
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]["code"] == "local_model_not_served"
+    assert _stored(db_session) is None
+
+
 @pytest.mark.parametrize(
     "alias", ["crisperwhisper", "faster_crisperwhisper", "nyrahealth/CrisperWhisper"]
 )
-def test_crisperwhisper_is_refused_as_not_served_even_when_downloaded(
+def test_crisperwhisper_waits_for_its_licence_to_be_accepted_even_when_downloaded(
     client, super_admin_token_headers, db_session, hf_cache, alias
 ):
     make_complete_repo(hf_cache, CRISPER)
 
     response = _post(client, super_admin_token_headers, alias)
 
-    assert response.status_code == 400, response.text
-    assert response.json()["detail"]["code"] == "local_model_not_served"
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["code"] == "licence_not_accepted"
     assert _stored(db_session) is None
 
 

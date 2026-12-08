@@ -607,6 +607,64 @@ name = "model.safetensors"
 size = 332297344
 sha256 = "b1312c5e27c750ea877235ae51b47b9b42d1298d17d387bec4b58a00fe644f50"
 
+# CrisperWhisper (nyralabs/CrisperWhisper, formerly nyrahealth/CrisperWhisper): OpenAI's
+# large-v3 fine-tuned by its authors for verbatim transcription and precise word timestamps
+# (fillers, false starts and pauses kept), CC-BY-NC-4.0 (non-commercial) on its card. Pinned on
+# 2026-12-08 like the sets above: the Hub `sha` of main, the small files hashed as downloaded at
+# that revision, model.safetensors' sha256 the Hub's LFS object id (FP16). The repository has no
+# tokenizer.json: its tokenizer is the slow one's vocab.json, merges.txt and tokenizer_config.json
+# (retokenized so a space is always its own token, with ids of its own), from which
+# `models export-whisper` writes the tokenizer.json the runtime loads (ot-whisper
+# src/export/tokenizer.rs). Its alignment heads are generation_config.json's. The card is the
+# licence file, so the set needs the operator's acceptance (and is optional) and a changed card asks
+# again; the catalog offers the model on self-hosted deployments only.
+[sets.whisper-crisperwhisper-native]
+repository = "nyralabs/CrisperWhisper"
+revision = "5a513ffabb3429bb61da3521c4e24fbd33ec3e7c"
+dir = "whisper-hf"
+license = "CC-BY-NC-4.0"
+gated = false
+
+[sets.whisper-crisperwhisper-native.acceptance]
+licence_id = "cc-by-nc-4.0"
+file = "README.md"
+url = "https://creativecommons.org/licenses/by-nc/4.0/"
+
+[[sets.whisper-crisperwhisper-native.files]]
+name = "README.md"
+size = 16668
+sha256 = "494d65eede5833ef8b14d0fb7cdda8048bfa120d45770b6c80e35e1af7fbc61f"
+
+[[sets.whisper-crisperwhisper-native.files]]
+name = "config.json"
+size = 1297
+sha256 = "197e2b43c62c5d8b5d6dec4d4663fff3b7c13dcfb04c7dbecc5da1f8f2b13c21"
+
+[[sets.whisper-crisperwhisper-native.files]]
+name = "generation_config.json"
+size = 76117
+sha256 = "d127fa39221ea0e82466d11ce6104a36bd17a8ba1dbe7bbca46e52ae80127c20"
+
+[[sets.whisper-crisperwhisper-native.files]]
+name = "vocab.json"
+size = 878445
+sha256 = "7ee7e26802e4d58770a10ab048da0e123c7f52e399ac242bfacd74e0a22274a1"
+
+[[sets.whisper-crisperwhisper-native.files]]
+name = "merges.txt"
+size = 365730
+sha256 = "113d63d1fd21c59c089fa0918f2e5cfd40515ca0c6827d15bc3c41caaae3de79"
+
+[[sets.whisper-crisperwhisper-native.files]]
+name = "tokenizer_config.json"
+size = 283982
+sha256 = "17646a77ec069b0babe39b42cc85343126c515e4f1b4d230961da05318f41eb6"
+
+[[sets.whisper-crisperwhisper-native.files]]
+name = "model.safetensors"
+size = 3219908024
+sha256 = "ab370a321fa94ce08d419959813540a4f9b0239b88b2f4207ae28ef6607083c0"
+
 # The gender classifier (`prithivMLmods/Common-Voice-Gender-Detection`, a wav2vec2-base fine-tune,
 # Apache-2.0). No conversion: the engine's wav2vec2 encoder reads the safetensors and the
 # preprocessor config as published. The revision is pinned in docs/benchmark-corpus/

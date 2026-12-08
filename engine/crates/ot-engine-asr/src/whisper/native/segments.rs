@@ -2,7 +2,9 @@
 //! pipeline does it with `word_timestamps=True` and v0.7.0 then cleans it:
 //!
 //! 1. the alignment matrix through the DTW (`ot_whisper::align`) into `find_alignment`'s word
-//!    timings ([`crate::whisper::word_timings`]), over the tokenizer's word split;
+//!    timings ([`crate::whisper::word_timings`]), over the tokenizer's word split (a model whose
+//!    spaces are tokens of their own has its pauses timed, then dropped:
+//!    [`crate::whisper::join_pauses`]);
 //! 2. `add_word_timestamps` for the window's one segment (`without_timestamps=True` makes one
 //!    per window) with the file's `last_speech_timestamp`, carried from window to window in
 //!    decode order;
@@ -20,8 +22,8 @@ use crate::types::{Segment, Word};
 use crate::whisper::post::collect_segments;
 use crate::whisper::words::FRAMES_PER_SECOND;
 use crate::whisper::{
-    Alignment, SpeechTimestampsMap, Subsegment, TimedWord, WindowSegments, add_word_timestamps,
-    split_to_word_tokens, word_timings,
+    Alignment, SpeechTimestampsMap, Subsegment, TimedWord, WindowSegments, WordSpacing,
+    add_word_timestamps, join_pauses, split_to_word_tokens, word_timings,
 };
 
 /// The file-level state of the word timing of one job.
@@ -94,8 +96,13 @@ impl FileTimeline {
         let mut with_eot = text_tokens.clone();
         with_eot.push(eot);
         let (words, word_tokens) =
-            split_to_word_tokens(&with_eot, eot, language, |ids| text.decode(ids))?;
-        let timings = word_timings(&words, &word_tokens, &alignment);
+            split_to_word_tokens(&with_eot, eot, language, text.spacing(), |ids| {
+                text.decode(ids)
+            })?;
+        let mut timings = word_timings(&words, &word_tokens, &alignment);
+        if text.spacing() == WordSpacing::Separate {
+            timings = join_pauses(timings, |w| &mut w.word);
+        }
         let mut segments = [WindowSegments {
             seek: (w.offset_s * FRAMES_PER_SECOND) as i64,
             subsegments: vec![Subsegment {

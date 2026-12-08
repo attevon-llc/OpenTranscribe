@@ -83,7 +83,7 @@ use crate::types::{AsrCapabilities, Family, LanguageScore, Task, WindowSpec};
 use crate::whisper::plan::{SpeechRules, WhisperPlanner, speech_offsets};
 
 /// The file the exported model directory carries the tokenizer in.
-pub const TOKENIZER_FILE: &str = "tokenizer.json";
+pub const TOKENIZER_FILE: &str = ot_whisper::export::TOKENIZER_FILE;
 
 /// How long a language detection may take once queued.
 const DETECT_TIMEOUT: Duration = Duration::from_secs(300);

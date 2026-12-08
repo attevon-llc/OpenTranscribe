@@ -3,8 +3,9 @@
 //! decoder layers with its own alignment heads), as an English-only build (`.en`: no languages,
 //! the prompt is `<|startoftranscript|>` alone), with a 128-bin log-mel (large-v3 and its
 //! distillations) and as a distilled decoder (one layer, no alignment heads listed, so the export
-//! times words on the decoder's second half). Each must return words with times inside their
-//! window, the shape the app aligns speakers with.
+//! times words on the decoder's second half), and in CrisperWhisper's layout (128 bins, heads of
+//! its own, no `tokenizer.json` and every space its own token, so a pause is timed and dropped).
+//! Each must return words with times inside their window, the shape the app aligns speakers with.
 
 #![cfg(feature = "native")]
 
@@ -12,12 +13,16 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ot_engine_asr::testing::job_ctx;
+use ot_engine_asr::whisper::WordSpacing;
+use ot_engine_asr::whisper::native::segments::{DecodedWindow, FileTimeline};
 use ot_engine_asr::whisper::native::{
     Budget, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper, TOKENIZER_FILE,
+    WhisperText,
 };
 use ot_engine_asr::{
     AsrBackend, AsrOptions, Descriptors, LanguageIdentifier, PcmSource, Submission, window_channel,
 };
+use ot_whisper::align::AlignMatrix;
 use ot_whisper::export::{ExportOptions, export_whisper};
 use ot_whisper::manifest::{Manifest, WeightDtype};
 use ot_whisper::st::MappedSafetensors;
@@ -136,7 +141,6 @@ fn start(src: &Path, engine_id: &str) -> Res<(tempfile::TempDir, NativeWhisper, 
         license: "NOASSERTION".into(),
     };
     let manifest = export_whisper(src, dir.path(), &options)?;
-    std::fs::copy(src.join(TOKENIZER_FILE), dir.path().join(TOKENIZER_FILE))?;
     let config = NativeConfig {
         dir: dir.path().to_path_buf(),
         device: NativeDevice::Host,
@@ -306,5 +310,107 @@ fn a_window_shorter_than_its_tokens_still_times_every_word() -> Res {
             assert!(w.start_s.is_finite() && w.end_s.is_finite() && w.start_s <= w.end_s);
         }
     }
+    Ok(())
+}
+
+/// CrisperWhisper's layout (nyralabs/CrisperWhisper): a 128-bin log-mel, alignment heads of its own
+/// in `generation_config.json`, and no `tokenizer.json`, only the slow tokenizer's files with every
+/// space its own token (`ot-whisper`'s `tests/fixtures/synth/crisper`).
+fn crisper_layout() -> Res<tempfile::TempDir> {
+    let src = variant(
+        |c| c["num_mel_bins"] = Value::from(128),
+        |g| g["alignment_heads"] = serde_json::json!([[1, 1], [0, 0]]),
+        wide_conv1,
+    )?;
+    std::fs::remove_file(src.path().join(TOKENIZER_FILE))?;
+    for name in ["vocab.json", "merges.txt", "tokenizer_config.json"] {
+        std::fs::copy(synth().join("../crisper").join(name), src.path().join(name))?;
+    }
+    Ok(src)
+}
+
+#[test]
+fn a_model_in_crisperwhispers_layout_times_its_words_without_pauses() -> Res {
+    let src = crisper_layout()?;
+    let (_dir, whisper, manifest) = start(src.path(), "whisper-crisperwhisper")?;
+    assert_eq!(manifest.mel.n_mels, 128);
+    assert_eq!(manifest.alignment_heads, vec![[1, 1], [0, 0]]);
+    assert_eq!(whisper.text().spacing(), WordSpacing::Separate);
+    assert!(words_are_timed(&whisper, &english())? > 0);
+    Ok(())
+}
+
+/// Frames each row of the planted alignment holds (row `k` is the step that writes text token
+/// `k`, the last one the end token's): 20 per text token, 40 for a space (a pause of 0.8 s) and 5
+/// for the end.
+fn planted(tokens: &[u32], space: u32) -> AlignMatrix {
+    let mut bands: Vec<usize> = tokens
+        .iter()
+        .map(|&t| if t == space { 40 } else { 20 })
+        .collect();
+    bands.push(5);
+    let frames: usize = bands.iter().sum();
+    let mut values = vec![0.0; bands.len() * frames];
+    let mut at = 0;
+    for (row, width) in bands.iter().enumerate() {
+        for frame in at..at + width {
+            values[row * frames + frame] = 1.0;
+        }
+        at += width;
+    }
+    AlignMatrix {
+        rows: bands.len(),
+        frames,
+        values,
+        text_token_probs: vec![0.9; tokens.len()],
+    }
+}
+
+#[test]
+fn the_word_after_a_pause_starts_where_the_speech_does() -> Res {
+    let src = crisper_layout()?;
+    let out = tempfile::tempdir()?;
+    let options = ExportOptions {
+        dtype: WeightDtype::F32,
+        repository: Some("opentranscribe/synthetic-whisper".into()),
+        revision: Some("fixture".into()),
+        license: "NOASSERTION".into(),
+    };
+    let manifest = export_whisper(src.path(), out.path(), &options)?;
+    let text = WhisperText::new(&out.path().join(TOKENIZER_FILE), manifest)?;
+    let tokens = text.encode("so it")?;
+    let space = text.encode(" ")?;
+    assert_eq!(space.len(), 1, "a space is one token");
+    let pause = tokens
+        .iter()
+        .position(|t| *t == space[0])
+        .ok_or("no space")?;
+    let alignment = planted(&tokens, space[0]);
+    #[expect(clippy::cast_precision_loss, reason = "a few hundred frames")]
+    let duration_s = alignment.frames as f64 / 50.0;
+    let mut timeline = FileTimeline::new(&[[0, 16_000 * 4]], 4.0);
+    let segments = timeline.window(
+        &text,
+        "en",
+        &DecodedWindow {
+            tokens: &tokens,
+            alignment: &alignment,
+            offset_s: 0.0,
+            duration_s,
+            avg_logprob: -0.1,
+            no_speech_prob: 0.0,
+        },
+    )?;
+    let words: Vec<_> = segments.iter().flat_map(|s| &s.words).collect();
+    let texts: Vec<&str> = words.iter().map(|w| w.text.as_str()).collect();
+    assert_eq!(texts, ["so", " it"], "the pause is not a word");
+    // The tokens before the space 0.4 s each, then the 0.8 s pause.
+    #[expect(clippy::cast_precision_loss, reason = "a few tokens")]
+    let speech = 0.4 * pause as f64;
+    assert!((words[0].end_s - speech).abs() < 0.05, "{words:?}");
+    assert!(
+        (words[1].start_s - (speech + 0.8)).abs() < 0.05,
+        "{words:?}"
+    );
     Ok(())
 }

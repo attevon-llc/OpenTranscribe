@@ -117,9 +117,12 @@ starts on those cards. The engine logs one WARN at start naming the derived keys
 reports them under `profile_values.provisional` (`profile_values.values` is `provisional`), and
 `config check` lists them; a measurement on the card replaces a value and marks it `measured` in
 `gpu.class_sources`. A derived key your operator file (or an `OT_ENGINE__*` variable) sets is your
-value, not the derivation: `/healthz` moves it to `profile_values.operator` with the layer that
-set it, `config check` prints it as `derived, set by the operator file <path>`, and the WARN no
-longer names it. When you set every derived key, `profile_values.values` is `operator`.
+value, not the derivation: `config check` prints it as `derived, set by the operator file
+<path>`, and the WARN no longer names it. `/healthz` lists under `profile_values.operator` every key
+your operator file or environment sets, derived, measured or not a profile key at all, each with the
+layer that set it (`operator file <path>` or `environment`). `profile_values.values` is
+`provisional` while a derived value serves, `operator` once your layers replace a value the profile
+sets (every derived key, or any measured one), and `measured` otherwise.
 
 ### Cards without a shipped profile
 

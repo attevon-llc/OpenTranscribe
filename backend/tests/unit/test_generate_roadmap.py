@@ -34,8 +34,13 @@ def _with_tags(monkeypatch: pytest.MonkeyPatch, tags: list[str]) -> None:
 
 
 def test_rolled_in_milestones_ship_with_the_tag_they_ride_on(monkeypatch):
+    _with_tags(monkeypatch, ["v0.6.1", "v0.7.0"])
+    assert roadmap.released_versions() == {"v0.6.1", "v0.7.0", "v0.8.0", "v0.10.0"}
+
+
+def test_the_rolled_in_milestones_ship_as_v070_not_on_their_own_tags(monkeypatch):
     _with_tags(monkeypatch, ["v0.6.1", "v0.8.0"])
-    assert roadmap.released_versions() == {"v0.6.1", "v0.8.0", "v0.7.0", "v0.10.0"}
+    assert roadmap.released_versions() == {"v0.6.1", "v0.8.0"}
 
 
 def test_rolled_in_milestones_stay_unshipped_until_their_tag_exists(monkeypatch):

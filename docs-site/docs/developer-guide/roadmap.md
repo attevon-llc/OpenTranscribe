@@ -104,12 +104,14 @@ hold.
 
 ---
 
-## The December release: v0.7.0, v0.8.0 and v0.10.0 together
+## v0.7.0: the December release, three themes in one version
 
-The next release contains three themed milestones that were built on one branch and are tested and
-published as one version: **v0.7.0** (run it in public), **v0.8.0** (native inference) and
-**v0.10.0** (bring your own model, and your own format). The sections below keep each theme and
-its exit criteria, and say for each criterion whether the product meets it today.
+The December release is **v0.7.0**. It carries three themed milestones that were built on one
+branch and are tested and published as one version: the **v0.7.0** theme (run it in public), the
+**v0.8.0** theme (native inference) and the **v0.10.0** theme (bring your own model, and your own
+format). There is no separate v0.8.0 or v0.10.0 release: those two milestones are marked as
+shipped with v0.7.0, and the next release after it is v0.9.0. The sections below keep each theme
+and its exit criteria, and say for each criterion whether the product meets it today.
 
 What the combined release contains, in one place:
 
@@ -125,8 +127,9 @@ What the combined release contains, in one place:
   and Tinfoil join the existing ones), per-task connections, note templates, transcript import and a
   round-trippable JSON v2 export.
 
-An upgrade from an earlier release is one-way for voiceprints. Read the upgrade guides before you
-upgrade; each names every change that can stop an existing install until a setting is adjusted.
+An upgrade from an earlier release is one-way for voiceprints. Read
+[Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md) before you upgrade; it names every change
+that can stop an existing install until a setting is adjusted.
 
 ---
 
@@ -182,7 +185,7 @@ hosting one safe.
   signed manifest before anything is installed. *Built; proven when the release is published,* because
   signing happens at publish and the smoke stage verifies the signed digest.
 - An upgrade from the previous release has a written guide that names every change that can stop
-  an existing install until a setting is adjusted. *Met:* one guide for 0.7.0 and one for 0.8.0.
+  an existing install until a setting is adjusted. *Met:* one guide, [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md), covers all three themes.
 - Privacy and compliance controls (FIPS mode, audit integrity, erasure, legal hold) are documented
   for operators and covered by the release gates. *Met.* Delayed organization erase, trash, hide and
   content transfer ship in this release.
@@ -193,6 +196,8 @@ hosting one safe.
 ---
 
 ## v0.8.0: Native inference, and small GPUs
+
+*Shipped as part of v0.7.0.*
 
 **Theme:** get the Python/PyTorch stack out of the inference path.
 
@@ -269,6 +274,8 @@ planning work against it.
 ---
 
 ## v0.10.0: Bring your own model, and your own format
+
+*Shipped as part of v0.7.0.*
 
 **Theme:** provider and output breadth.
 

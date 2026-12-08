@@ -45,9 +45,10 @@ cargo build --release -p ot-engine-server -p ot-engine-bench
     --profile rtx3080ti-12g \
     --engine-bin ./target/release/ot-engine \
     --operator-file my-engine.toml \
-    --mix "$PWD/../docs/benchmark-corpus/load_mix_g5.json" \
+    --mix ../docs/benchmark-corpus/load_mix_g5.json \
     --vram nvml:1 \
     --cell-arg=--key --cell-arg=/path/to/live-token-key.pem \
+    --engines parakeet,whisper --lag-bound partial=1500 \
     --thresholds ../docs/benchmark-corpus/parity_thresholds.json \
     --out runs/live-capacity \
     --write-tune live-capacity.toml
@@ -57,12 +58,12 @@ cargo build --release -p ot-engine-server -p ot-engine-bench
 |---|---|
 | `--profile` | The shipped profile your card runs (the engine log names it at start). |
 | `--operator-file` | Your operator file: where the models are, the secret file and the binds. |
-| `--mix` | The `ot-load-mix/v1` file: the batch background and the recordings the live sessions replay, as an absolute path. `docs/benchmark-corpus/load_mix_g5.json` is the project's; use recordings you are allowed to use. |
+| `--mix` | The `ot-load-mix/v1` file: the batch background and the recordings the live sessions replay. `docs/benchmark-corpus/load_mix_g5.json` is the project's; use recordings you are allowed to use. |
 | `--cell-arg` | An argument passed to every run of the cell runner; repeatable. The live token flags go here (see below). |
 | `--vram` | The card whose memory is sampled: `nvml:<index>`, the same index the engine opens. |
 | `--engines` | Which live engines to measure (`nvidia_streaming`, `parakeet`, `whisper`; default all). The streaming engine is measured only when its model set is installed. |
 | `--max-sessions`, `--seconds`, `--runs` | Search ceiling (64), length of one run (180 s), and runs per count (2; a count is kept only when every run keeps every bound). |
-| `--lag-bound` | A p95 bound on the client-side lag of one event type, for example `partial=700`. By default `partial` is held to the first-word bound in the thresholds file. |
+| `--lag-bound` | A p95 bound on the client-side lag of one event type, for example `partial=1500`. By default `partial` is held to the first-word bound in the thresholds file (700 ms), which suits the streaming engine. The Parakeet and Whisper engines re-decode once per `live.redecode.hop_ms`, so a partial trails its audio by up to a hop plus the decode: give them `hop_ms + 500`, which is `partial=1500` at the shipped hop of 1000 ms, and run the streaming engine in its own command without it. |
 
 ### Live tokens
 

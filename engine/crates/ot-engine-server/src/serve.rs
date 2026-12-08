@@ -310,7 +310,7 @@ async fn secured_http_routes(
     let openai_models = [transcription_models.as_slice(), embedding_models.as_slice()].concat();
     let facade = Facade {
         shared: Arc::clone(shared),
-        upload_dir: settings.config.openai.upload_dir.clone().into(),
+        upload_dir: settings.config.openai_upload_dir().into(),
         max_upload_bytes: settings.config.openai.max_upload_bytes,
         models: transcription_models,
     };

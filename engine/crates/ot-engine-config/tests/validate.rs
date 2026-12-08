@@ -825,3 +825,18 @@ fn a_directory_the_engine_writes_is_refused_under_the_read_only_scratch_root() {
     check_file(operator("[scratch]\nspool_dir = \"/scratch/opentranscribe-spool\"\n").path())
         .unwrap();
 }
+
+/// `openai.upload_dir` unset follows `scratch.spool_dir`; set, it is taken as written.
+#[test]
+fn the_upload_directory_defaults_under_the_spool_directory() {
+    let moved = check_file(operator("[scratch]\nspool_dir = \"/data/spool\"\n").path()).unwrap();
+    assert_eq!(moved.config.openai_upload_dir(), "/data/spool/uploads");
+    let default = check_file(operator("").path()).unwrap();
+    assert_eq!(default.config.openai.upload_dir, None);
+    assert_eq!(
+        default.config.openai_upload_dir(),
+        format!("{}/uploads", default.config.scratch.spool_dir)
+    );
+    let set = check_file(operator("[openai]\nupload_dir = \"/data/up\"\n").path()).unwrap();
+    assert_eq!(set.config.openai_upload_dir(), "/data/up");
+}

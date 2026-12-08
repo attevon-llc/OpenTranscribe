@@ -50,12 +50,29 @@ pub struct EngineConfig {
     pub live: LiveConfig,
 }
 
+impl EngineConfig {
+    /// The directory an OpenAI-facade upload is spooled to: `openai.upload_dir` when set, else
+    /// `uploads` under `scratch.spool_dir`.
+    #[must_use]
+    pub fn openai_upload_dir(&self) -> String {
+        self.openai.upload_dir.clone().unwrap_or_else(|| {
+            std::path::Path::new(&self.scratch.spool_dir)
+                .join("uploads")
+                .display()
+                .to_string()
+        })
+    }
+}
+
 /// `POST /v1/audio/transcriptions` (the OpenAI-compatible facade).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OpenAiConfig {
-    /// Where an uploaded file is spooled while its job runs.
-    pub upload_dir: String,
+    /// Where an uploaded file is spooled while its job runs. Unset: `<scratch.spool_dir>/uploads`,
+    /// so moving the spool moves the uploads with it; read it through
+    /// [`EngineConfig::openai_upload_dir`].
+    #[serde(default)]
+    pub upload_dir: Option<String>,
     /// Largest file accepted, bytes.
     pub max_upload_bytes: u64,
 }

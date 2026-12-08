@@ -298,6 +298,10 @@ fn ask(f: &Facade, fields: &BTreeMap<String, Vec<String>>) -> Result<Ask, Failur
     } else {
         return Err(Failure::model_not_found(requested, &f.models));
     };
+    f.shared
+        .catalog
+        .check(pb::CatalogProfile::Unspecified, &model)
+        .map_err(|e| Failure::model_not_offered(&e))?;
     let format = match one(fields, "response_format")? {
         None => Format::Json,
         Some(v) => Format::parse(v).ok_or_else(|| {

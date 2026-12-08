@@ -73,6 +73,9 @@ class EngineJobInputs:
     #: Boundary smoothing of the assigned transcript (``engine.boundary_*``); the defaults are
     #: the engine's own.
     smoothing: BoundarySmoothingConfig = dataclass_field(default_factory=BoundarySmoothingConfig)
+    #: The deployment's catalog profile is ``hosted``: the engine holds the job to it as well
+    #: (``jobs.catalog_profile``). ``self_hosted`` sends nothing, so the engine's own floor applies.
+    hosted_catalog: bool = False
 
 
 def fairness_key(secret: str, owner_uuid: str) -> bytes:
@@ -128,6 +131,8 @@ def build_job_request(
         request.asr.CopyFrom(_asr(inputs, snap))
         _align(request.asr, snap, engine_features)
     request.diarization.CopyFrom(_diarization(snap))
+    if inputs.hosted_catalog:
+        request.catalog_profile = pb.CATALOG_PROFILE_HOSTED
     try:
         stamp_required_features(request, engine_features)
     except FeatureNotAdvertisedError as exc:

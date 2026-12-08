@@ -62,6 +62,9 @@ pub enum ServeError {
     /// A registration advertised a feature contract v1 does not define.
     #[error(transparent)]
     Feature(#[from] UnknownFeature),
+    /// The model descriptors compiled into the binary do not parse.
+    #[error(transparent)]
+    Catalog(#[from] ot_engine_asr::DescriptorError),
 }
 
 /// How the process should exit.
@@ -185,6 +188,7 @@ pub async fn bind(
         not_ready,
         oip: crate::oip::Repository::new(oip),
         roles,
+        catalog: crate::catalog::CatalogPolicy::new(settings.config.catalog.profile)?,
         live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
     });
     let mut http_router = secured_http_routes(
@@ -244,7 +248,12 @@ fn served_features(
     runs_jobs: bool,
     live: Option<&crate::live::LiveMount>,
 ) -> Vec<&'static str> {
-    let mut served = vec!["admin.capacity", "jobs.forget", "jobs.holdings"];
+    let mut served = vec![
+        "admin.capacity",
+        "jobs.catalog_profile",
+        "jobs.forget",
+        "jobs.holdings",
+    ];
     if runs_jobs {
         served.push("result.chunked");
     }

@@ -239,3 +239,19 @@ def test_a_staged_scratch_wav_never_carries_the_original_track_index():
     )
     assert req.source.scratch_path == staged
     assert not req.HasField("audio_stream_index")
+
+
+def test_a_hosted_catalog_is_carried_to_the_engine_and_needs_its_feature():
+    """The API enforces the profile itself, and tells the engine so it holds the job to it too."""
+    features = FEATURES | {"jobs.catalog_profile"}
+    req = rb.build_job_request(_inputs(hosted_catalog=True), secret="s", engine_features=features)
+    assert req.catalog_profile == pb.CATALOG_PROFILE_HOSTED
+    assert "jobs.catalog_profile" in req.required_features
+    with pytest.raises(EngineFeatureMissingError):
+        rb.build_job_request(_inputs(hosted_catalog=True), secret="s", engine_features=FEATURES)
+
+
+def test_a_self_hosted_catalog_leaves_the_engines_own_floor_alone():
+    req = _build()
+    assert req.catalog_profile == pb.CATALOG_PROFILE_UNSPECIFIED
+    assert "jobs.catalog_profile" not in req.required_features

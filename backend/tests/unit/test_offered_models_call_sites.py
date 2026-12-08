@@ -64,3 +64,17 @@ def test_no_other_endpoint_module_reads_the_catalog_without_the_filter():
         if "catalog_profile" not in text:
             offenders.append(rel)
     assert offenders == []
+
+
+def test_the_engine_job_carries_the_profile_the_api_enforces():
+    """The engine holds a job to the same profile the API checked, or a hosted deployment's
+    engine would run whatever a stale request names."""
+    calls = [
+        child
+        for child in ast.walk(_function("tasks/transcription/engine_task.py", "_job_inputs"))
+        if isinstance(child, ast.Call)
+        and isinstance(child.func, ast.Name)
+        and child.func.id == "EngineJobInputs"
+    ]
+    assert len(calls) == 1
+    assert "hosted_catalog" in {kw.arg for kw in calls[0].keywords}

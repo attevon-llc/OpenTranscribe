@@ -48,6 +48,27 @@ pub struct EngineConfig {
     pub playback: PlaybackConfig,
     /// Live sessions (Wave 4).
     pub live: LiveConfig,
+    /// Which models this engine offers.
+    pub catalog: CatalogConfig,
+}
+
+/// The catalog profile floor: which models a job may name (the Python catalog's `PROFILES`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CatalogConfig {
+    /// The profile every job is held to; a job may ask for `hosted` on top of `self_hosted`,
+    /// never the other way round.
+    pub profile: CatalogProfile,
+}
+
+/// Which models an engine offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CatalogProfile {
+    /// Every compatible model, restricted ones included.
+    SelfHosted,
+    /// Only models whose licence allows commercial use.
+    Hosted,
 }
 
 /// `POST /v1/audio/transcriptions` (the OpenAI-compatible facade).

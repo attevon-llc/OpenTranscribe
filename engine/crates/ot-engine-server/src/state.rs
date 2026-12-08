@@ -108,6 +108,8 @@ pub struct Shared {
     pub oip: crate::oip::Repository,
     /// Each configured role's health.
     pub roles: crate::role_health::RoleHealth,
+    /// The catalog profile floor and what it offers.
+    pub catalog: crate::catalog::CatalogPolicy,
     /// The live sequence slots, when live sessions are configured.
     pub live_slots:
         Option<ot_engine_live::slots::SlotTable<ot_engine_live::protocol::LiveEngineKind>>,

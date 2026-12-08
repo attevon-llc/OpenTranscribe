@@ -114,8 +114,19 @@ struct Facade {
 }
 
 async fn facade_with(max_upload_bytes: u64, gated: bool, budget_s: f64) -> Facade {
+    facade_serving(max_upload_bytes, gated, budget_s, &[MODEL], |_| {}).await
+}
+
+async fn facade_serving(
+    max_upload_bytes: u64,
+    gated: bool,
+    budget_s: f64,
+    models: &[&str],
+    configure: impl FnOnce(&mut ot_engine_server::settings::Settings),
+) -> Facade {
     let uploads = tempfile::tempdir().unwrap();
     let mut s = settings();
+    configure(&mut s);
     s.config.openai.upload_dir = uploads.path().display().to_string();
     s.config.openai.max_upload_bytes = max_upload_bytes;
     s.admission.max_audio_seconds_in_flight = budget_s;
@@ -128,7 +139,8 @@ async fn facade_with(max_upload_bytes: u64, gated: bool, budget_s: f64) -> Facad
     let e = start_registering(s, move |ctx, c| {
         c.job_pipeline = Some(Pipeline::builder(Arc::clone(ctx.metrics), stage, 4, 4).finish(4));
         c.features.extend(["jobs.asr", "jobs.diarize"]);
-        c.transcription_models.push(MODEL.into());
+        c.transcription_models
+            .extend(models.iter().map(|m| (*m).to_owned()));
         Ok(())
     })
     .await;
@@ -442,4 +454,33 @@ async fn models_lists_what_the_openai_routes_serve() {
     let missing: Value = serde_json::from_str(&missing).unwrap();
     assert_eq!(missing["error"]["code"], "model_not_found");
     assert_eq!(common::http_get(e.http, "/v1/models", None).await.0, 401);
+}
+
+const RESTRICTED: &str = "whisper-crisperwhisper";
+
+#[tokio::test]
+async fn a_hosted_engine_refuses_a_model_whose_licence_forbids_commercial_use() {
+    let f = facade_serving(1 << 20, false, 72_000.0, &[MODEL, RESTRICTED], |s| {
+        s.config.catalog.profile = ot_engine_config::CatalogProfile::Hosted;
+    })
+    .await;
+    let (status, _, reply) = post(&f, form(&[("model", RESTRICTED)], b"x"), true).await;
+    assert_eq!(status, 403, "{}", String::from_utf8_lossy(&reply));
+    let error = &json(&reply)["error"];
+    assert_eq!(error["code"], "model_not_offered");
+    assert_eq!(error["param"], "model");
+    assert!(
+        f.seen.lock().unwrap().is_empty(),
+        "no job ran on the refused model"
+    );
+    let (status, _, reply) = post(&f, form(&[("model", MODEL)], b"x"), true).await;
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&reply));
+}
+
+#[tokio::test]
+async fn a_self_hosted_engine_runs_the_same_restricted_model() {
+    let f = facade_serving(1 << 20, false, 72_000.0, &[MODEL, RESTRICTED], |_| {}).await;
+    let (status, _, reply) = post(&f, form(&[("model", RESTRICTED)], b"x"), true).await;
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&reply));
+    assert_eq!(f.seen.lock().unwrap()[0].asr.model, RESTRICTED);
 }

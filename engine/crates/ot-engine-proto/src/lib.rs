@@ -60,6 +60,7 @@ pub const FEATURES: &[&str] = &[
     "jobs.asr",
     "jobs.assembly",
     "jobs.assembly.assigned",
+    "jobs.catalog_profile",
     "jobs.diarize",
     "jobs.external_transcript",
     "jobs.forget",

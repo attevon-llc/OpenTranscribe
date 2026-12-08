@@ -90,6 +90,11 @@ impl pb::jobs_service_server::JobsService for JobsService {
     ) -> Result<Response<SubmitEvents>, Status> {
         let req = request.into_inner();
         self.shared.features.require(&req.required_features)?;
+        let model = req.asr.as_ref().map_or("", |a| a.model.as_str());
+        self.shared
+            .catalog
+            .check(req.catalog_profile(), model)
+            .map_err(|e| e.status())?;
         let spec = job_spec(&req).map_err(|e| self.status(&e))?;
         let jobs = self.jobs()?;
         tracing::info!(job_id = %spec.id, file_ref = %spec.file_ref, class = %spec.class, "submit");

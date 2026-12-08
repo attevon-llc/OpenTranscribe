@@ -53,6 +53,8 @@ from app.engine_client.request_builder import build_job_request
 from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
+from app.services.local_models.catalog_profile import HOSTED
+from app.services.local_models.catalog_profile import catalog_profile
 from app.services.local_models.catalog_profile import require_offered
 from app.services.local_models.licence_acceptance import require_accepted
 from app.services.transcription_defaults import get_deployment_verbatim_fillers
@@ -131,6 +133,7 @@ def _job_inputs(
             scratch_path=preprocess_context.get("local_wav_path") or "",
             verbatim_fillers=verbatim_fillers,
             smoothing=smoothing,
+            hosted_catalog=catalog_profile(db) == HOSTED,
         )
 
 

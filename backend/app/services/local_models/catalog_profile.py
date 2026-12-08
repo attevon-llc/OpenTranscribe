@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 NOT_OFFERED_CODE = "model_not_offered_in_profile"
 NOT_OFFERED_MESSAGE = "This model is not offered by this deployment's licence profile."
-_HOSTED = "hosted"
+HOSTED = "hosted"
 _CLOUD_EDITION = "cloud"
 
 
@@ -46,13 +46,13 @@ def _stored_profile(db: Session) -> str:
     logger.warning(
         "Ignoring an unknown %s value; using the hosted profile", ASR_MODEL_CATALOG_PROFILE_KEY
     )
-    return _HOSTED
+    return HOSTED
 
 
 def catalog_profile(db: Session | None = None) -> str:
     """The deployment's catalog profile; opens its own session when ``db`` is ``None``."""
     if edition() == _CLOUD_EDITION:
-        return _HOSTED
+        return HOSTED
     if db is not None:
         return _stored_profile(db)
     from app.db.session_utils import session_scope

@@ -114,6 +114,16 @@ def test_a_job_error_event_means_what_the_same_status_means(job_code, cls):
     assert exc.reason == "QUEUE_FULL"
 
 
+def test_a_model_the_catalog_profile_does_not_offer_is_an_operator_alert_never_retried():
+    event = pb.JobError(
+        code=pb.ERROR_CODE_FAILED_PRECONDITION, reason=pb.ERROR_REASON_MODEL_NOT_OFFERED
+    )
+    exc = errors.error_from_job_error(event)
+    assert type(exc) is errors.EnginePreconditionError
+    assert exc.reason == "MODEL_NOT_OFFERED"
+    assert exc.outcome is errors.Outcome.ALERT_OPERATOR
+
+
 class _FailedCall(grpc.RpcError, grpc.Call):
     """What a failed unary call raises: a status, details and trailing metadata."""
 

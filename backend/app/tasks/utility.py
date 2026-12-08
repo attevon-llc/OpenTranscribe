@@ -14,13 +14,39 @@ from redis.exceptions import RedisError
 
 from app.core.celery import celery_app
 from app.core.config import settings
-from app.core.env import env_bool
-from app.core.env import env_int
+from app.core.env import env_str
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
 from app.utils.gpu_stats import query_gpu_stats
 
 logger = logging.getLogger(__name__)
+
+#: Set on this worker by docker-compose.gpu.yml (the one engine's card) and, with --gpu-scale,
+#: docker-compose.engine-scale.yml (every engine's card, in engine order).
+ENGINE_CARDS_ENV = "ENGINE_GPU_CARDS"
+#: The engines of docker-compose.engine-scale.yml, in card order (scripts/lib/engine-scale.sh).
+ENGINE_NAMES = ("ot-engine", "ot-engine-b", "ot-engine-c", "ot-engine-d")
+
+
+def engine_cards() -> list[int]:
+    """The host GPU indexes the stack's engines run on, first engine first, de-duplicated.
+
+    Without ``ENGINE_GPU_CARDS`` (no GPU overlay) or with a value that is not a list of card
+    indexes (logged), the configured ``GPU_DEVICE_ID``.
+    """
+    raw = env_str(ENGINE_CARDS_ENV).strip()
+    cards: list[int] = []
+    for item in (part.strip() for part in raw.split(",")):
+        if not item:
+            continue
+        if not item.isdigit():
+            logger.warning(
+                "%s=%r is not a list of GPU indexes; reporting GPU_DEVICE_ID", ENGINE_CARDS_ENV, raw
+            )
+            return [settings.GPU_DEVICE_ID]
+        if int(item) not in cards:
+            cards.append(int(item))
+    return cards or [settings.GPU_DEVICE_ID]
 
 
 @celery_app.task(name="system.update_gpu_stats", bind=True, priority=CPUPriority.SYSTEM)
@@ -31,10 +57,8 @@ def update_gpu_stats(self: Any) -> list[dict[str, Any]]:
     docker-compose.gpu.yml) so it fires independently of long-running GPU
     transcription tasks that hold the gpu queue at concurrency=1.
 
-    Collects stats for every GPU the app is actively using:
-      - Normal mode:      GPU_DEVICE_ID only
-      - GPU-scale mode:   GPU_SCALE_DEVICE_ID (scaled worker) +
-                          GPU_DEVICE_ID (default worker, when GPU_SCALE_DEFAULT_WORKER=1)
+    Collects stats for every card an engine runs on (:func:`engine_cards`): one card, or with
+    ``--gpu-scale`` one per engine, in engine order, each entry naming its engine.
 
     Stores a JSON array in Redis key "gpu_stats" and broadcasts it via WebSocket
     so the frontend can cycle through all active GPUs.
@@ -43,26 +67,13 @@ def update_gpu_stats(self: Any) -> list[dict[str, Any]]:
         List of GPU stat dicts (one per active device).
     """
     try:
-        # Determine which GPU devices the app workers are using.
-        # All values come from .env via env_file on the cpu-worker service.
-        gpu_scale_enabled = env_bool("GPU_SCALE_ENABLED", default=False)
-        scale_device_id = env_int("GPU_SCALE_DEVICE_ID", 2, minimum=0)
-        default_device_id = settings.GPU_DEVICE_ID
-        scale_default_worker = env_bool("GPU_SCALE_DEFAULT_WORKER", default=False)
-
-        if gpu_scale_enabled:
-            # Scaled worker is always the primary; add default worker if also active.
-            device_ids = [scale_device_id]
-            if scale_default_worker and default_device_id != scale_device_id:
-                device_ids.append(default_device_id)
-        else:
-            device_ids = [default_device_id]
+        device_ids = engine_cards()
 
         gpu_stats_list = []
-        for device_id in device_ids:
+        for device_id, engine in zip(device_ids, ENGINE_NAMES, strict=False):
             stats = query_gpu_stats(device_id)
             if stats:
-                gpu_stats_list.append(stats)
+                gpu_stats_list.append({**stats, "engine": engine})
 
         if not gpu_stats_list:
             gpu_stats_list = [

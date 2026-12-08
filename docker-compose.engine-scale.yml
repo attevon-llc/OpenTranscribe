@@ -130,6 +130,8 @@ services:
   celery-cpu-worker:
     environment:
       OT_ENGINE_FLEET: "true"
+      # Every engine's card, in engine order, for the admin GPU panel (engine-scale.sh sets it).
+      ENGINE_GPU_CARDS: ${ENGINE_GPU_CARDS:-}
   celery-nlp-worker:
     environment:
       OT_ENGINE_FLEET: "true"

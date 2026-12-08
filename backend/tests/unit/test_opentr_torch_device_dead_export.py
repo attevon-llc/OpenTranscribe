@@ -88,15 +88,26 @@ def test_opentr_no_longer_exports_or_displays_torch_device() -> None:
 @pytest.mark.skipif(
     not SETUP_SCRIPT.exists(), reason="setup-opentranscribe.sh not present in this checkout"
 )
-def test_setup_opentranscribe_torch_device_env_write_is_untouched() -> None:
-    """The issue is explicit that `setup-opentranscribe.sh`'s `TORCH_DEVICE` writes are LIVE
-    (docker-compose.yml's `env_file: .env` genuinely delivers them to the container) and must
-    not be removed as collateral damage from cleaning up opentr.sh's dead copy.
+def test_the_installer_no_longer_writes_torch_device_or_compute_type() -> None:
+    """The only readers of `TORCH_DEVICE` / `COMPUTE_TYPE` were the in-process Python ML paths
+    (`hardware_detection.py`, `diarizer.py`) that v0.8.0 deleted; the engine picks its device
+    and precision from the card it opens. An installer that kept writing them into `.env`
+    would hand an operator two settings that change nothing.
     """
     text = SETUP_SCRIPT.read_text(encoding="utf-8")
-    for value in ("cuda", "mps", "cpu"):
-        # The installer writes .env keys through its anchored _upsert_env helper.
-        assert re.search(rf"_upsert_env TORCH_DEVICE {value}\b", text), (
-            f"setup-opentranscribe.sh lost its TORCH_DEVICE={value} .env write"
-        )
-    assert ".env" in text
+    assert not re.search(r"_(upsert|replace)_env\s+(TORCH_DEVICE|COMPUTE_TYPE)\b", text), (
+        "setup-opentranscribe.sh writes TORCH_DEVICE/COMPUTE_TYPE into .env again, but nothing "
+        "in backend/app or the engine reads either"
+    )
+
+
+def test_nothing_in_the_app_reads_torch_device_or_compute_type() -> None:
+    """Pins the premise of the test above: no production reader exists."""
+    root = Path(__file__).resolve().parents[3]
+    pattern = re.compile(r"""["']?\b(TORCH_DEVICE|COMPUTE_TYPE)\b""")
+    offenders = [
+        str(path.relative_to(root))
+        for path in (root / "backend" / "app").rglob("*.py")
+        if pattern.search(path.read_text(encoding="utf-8", errors="ignore"))
+    ]
+    assert not offenders, f"TORCH_DEVICE/COMPUTE_TYPE are read again by {offenders}"

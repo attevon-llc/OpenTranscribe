@@ -203,7 +203,8 @@ cmd_run() {
             [[ -f "$SET_INPUT" ]] || die "$name: checkpoint $SET_INPUT not found" 2
             [[ -f "$work/data/librispeech-test-clean/manifest.jsonl" ]] ||
                 die "no manifest: run '$0 fetch-data' first" 2
-            [[ -x "$work/venv/bin/python" ]] || die "no venv: run '$0 setup' first" 2
+            # bin/python links to the container's interpreter, which the host does not have.
+            [[ -f "$work/venv/pyvenv.cfg" ]] || die "no venv: run '$0 setup' first" 2
         fi
         ensure_dirs "$work/refs"
         do_cmd "${SET_CMD[@]}"

@@ -225,3 +225,51 @@ def test_manifest_refuses_a_file_that_is_not_flac(tmp_path):
     bad.write_bytes(b"RIFF" + b"\0" * 40)
     with pytest.raises(module.ManifestError, match="not a FLAC file"):
         module.flac_streaminfo(bad)
+
+
+def test_a_venv_made_in_the_container_counts_as_set_up(tmp_path):
+    # The venv's python links to the container's interpreter (/usr/local/bin/python3.12), which the
+    # host does not have, so "is bin/python executable" is false on the host for a good venv.
+    work = tmp_path / "w"
+    (work / "venv" / "bin").mkdir(parents=True)
+    (work / "venv" / "bin" / "python").symlink_to("/nonexistent/container/python3.12")
+    (work / "venv" / "pyvenv.cfg").write_text("home = /usr/local/bin\n")
+    manifest = work / "data" / "librispeech-test-clean" / "manifest.jsonl"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("{}\n")
+    scriptrs = tmp_path / "scriptrs"
+    (scriptrs / "dev-tools" / "nemo").mkdir(parents=True)
+    (scriptrs / "dev-tools" / "nemo" / "uv.lock").write_text("")
+    checkpoint = tmp_path / "m.nemo"
+    checkpoint.write_text("")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_docker = bin_dir / "docker"
+    fake_docker.write_text("#!/bin/bash\nexit 0\n")
+    fake_docker.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in ("OT_FORBIDDEN_GPUS", "NEMO_REFS_DIR")}
+    env.update(OT_FORBIDDEN_GPUS="0", PATH=f"{bin_dir}:{env['PATH']}")
+    result = subprocess.run(
+        [
+            "/bin/bash",
+            str(SCRIPT),
+            "run",
+            "--gpu",
+            "1",
+            "--set",
+            "p110m",
+            "--work",
+            str(work),
+            "--scriptrs",
+            str(scriptrs),
+            "--nemo-110m",
+            str(checkpoint),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+        env=env,
+    )
+    assert "no venv" not in result.stderr, result.stderr
+    assert result.returncode == 0, result.stderr

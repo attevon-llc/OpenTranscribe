@@ -1,6 +1,6 @@
 //! diart's online speaker diarization, ported to Rust (`ot-diart`, v0.8.0 lane L4-C1).
 //!
-//! Plan: `docs/design/v080_live_prior_art_plan.md` section 2.5 and `docs/design/v080_opt_wave4_plan.md`
+//! Plan: the live transcription prior-art notes section 2.5 and the v0.8.0 live transcription design notes
 //! section 9. Reference: <https://github.com/juanmc2005/diart> at commit
 //! `392d53a1b0cd67701ecc20b683bb10614df2f7fc` (MIT, Copyright (c) 2021 Universite Paris-Saclay and
 //! CNRS; the notice is in the repository `NOTICE`), files `blocks/clustering.py`, `mapping.py`,

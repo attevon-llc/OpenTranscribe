@@ -1,6 +1,6 @@
 """One-time playback migration: retire stored ``.playback.m4a`` renditions, backfill profiles.
 
-v0.8.0 plays on demand (``docs/design/v080_media_playback_plan.md`` section 7). Two self-chaining
+v0.8.0 plays on demand (the media playback design notes). Two self-chaining
 passes, dispatched at startup like the thumbnail migrations (``app/startup/maintenance.py``):
 
 * ``media.retire_legacy_playback_renditions``: for every row whose ``playback_path`` is a stored

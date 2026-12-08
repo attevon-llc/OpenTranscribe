@@ -9,7 +9,7 @@
 #               --with-embeddings=a,b:gpu    a slot list; `<slot>` follows EMBEDDINGS_<S>_PLACEMENT
 #                                            (default cpu), `<slot>:cpu|gpu` overrides it
 #               --with-embeddings=gpu        shorthand for a:gpu
-# Design: docs/design/v080_search_phase2_plan.md sections 10.2 and 10.6.
+# The search phase 2 design notes.
 
 EMBEDDINGS_ALL_SLOTS="a b c"
 # Estimates until M-SM0 measures them; override per slot with EMBEDDINGS_<S>_RAM_MB / _VRAM_MB.

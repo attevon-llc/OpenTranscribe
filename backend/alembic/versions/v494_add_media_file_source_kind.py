@@ -2,8 +2,7 @@
 
 Why
 ---
-An imported transcript is a ``MediaFile`` with segments and no media (plan
-``docs/design/v0100_plan.md`` section 12, decisions D12-D14). Everything that must treat it
+An imported transcript is a ``MediaFile`` with segments and no media (the v0.10.0 design notes, decisions D12-D14). Everything that must treat it
 differently (reprocess, waveform, download, playback, the file page) needs one question answered
 without guessing from a content type or a storage key: *did this file arrive as media, or as a
 transcript?* ``source_kind`` is that answer.

@@ -80,7 +80,7 @@ def database_unreachable(exc: BaseException) -> bool:
     """Whether ``exc`` says the database could not be reached at all (down, connection lost).
 
     Not an overload, and deliberately not in :func:`overload_cause`: most handlers have no
-    better answer than a 500 for it. The login path does (scale_foundations_plan.md 5.6): a
+    better answer than a 500 for it. The login path does (the scale foundations design notes): a
     sign-in that cannot reach the database answers 503 with ``Retry-After``, never 401.
 
     Two signals, both from the library rather than from message text of our own:

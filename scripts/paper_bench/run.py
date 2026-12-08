@@ -3,7 +3,7 @@
 ``accuracy_leg`` is plan section 11.0.3 (one pass over the leg's sets, scores written), ``timing_session``
 is one session of an exclusive window (stack up, warm-up, timed passes, stack down). Both build their
 steps first (``plan.py``), so ``dry_run`` shows the whole leg without touching a stack, a card or the
-host-coordination files.
+shared host lock files.
 """
 
 from __future__ import annotations

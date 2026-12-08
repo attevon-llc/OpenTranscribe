@@ -25,7 +25,7 @@
 //! against `tests/fixtures/gliner_real.sha256`. Both tests are ignored by default:
 //!
 //! ```text
-//! OT_GLINER_REFS_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/gliner-refs \
+//! OT_GLINER_REFS_DIR=<main checkout>/.claude/work/model-parity/gliner-refs \
 //!     cargo test --release -p ot-engine-text --test gliner_parity -- --ignored --nocapture \
 //!     the_text_side
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
@@ -48,13 +48,42 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 /// knowledgator/gliner-pii-base-v1.0 at the pinned revision: the text side's snapshot.
-const SNAPSHOT: &str = "/mnt/nvm/repos/transcribe-app/models/huggingface/hub/\
+const SNAPSHOT: &str = "huggingface/hub/\
                         models--knowledgator--gliner-pii-base-v1.0/snapshots/\
                         61726e0ad791dcab3e29339bbec3ad42ded65641";
 /// Its `tokenizer.json` (`model_parity_sets.json`, `convert.json` of the mirror).
 const TOKENIZER_SHA256: &str = "ee028763434d18611c1c36356ea1d050e90a9fa94ede57fac48b39f85f818ad1";
 /// The weights converted to safetensors, values unchanged (`convert_for_mirror.py`).
-const MIRROR: &str = "/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/mirror/gliner-pii";
+const MIRROR: &str = "mirror/gliner-pii";
+
+/// The app's model cache: `MODEL_CACHE_DIR`, else `<repo>/models`.
+fn models_dir() -> PathBuf {
+    std::env::var_os("MODEL_CACHE_DIR").map_or_else(
+        || PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../models")),
+        PathBuf::from,
+    )
+}
+
+/// The parity harness's work dir: `MODEL_PARITY_WORK`, else `<repo>/.claude/work/model-parity`.
+fn parity_work() -> PathBuf {
+    std::env::var_os("MODEL_PARITY_WORK").map_or_else(
+        || {
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../.claude/work/model-parity"
+            ))
+        },
+        PathBuf::from,
+    )
+}
+
+fn snapshot() -> PathBuf {
+    models_dir().join(SNAPSHOT)
+}
+
+fn mirror() -> PathBuf {
+    parity_work().join(MIRROR)
+}
 const WEIGHTS_SHA256: &str = "fb7c68d5e0e61d637a468f84a12267388e82a12ff0e6a055139e0d9d4b82f6e4";
 
 fn sha256(path: &Path) -> String {
@@ -74,12 +103,9 @@ fn info() -> ModelInfo {
 
 /// The pinned weights, exported at `dtype`.
 fn weights(dtype: WeightDtype) -> Exported {
-    let dir = PathBuf::from(MIRROR);
+    let dir = mirror();
     assert_eq!(sha256(&dir.join("model.safetensors")), WEIGHTS_SHA256);
-    assert_eq!(
-        sha256(&Path::new(SNAPSHOT).join("tokenizer.json")),
-        TOKENIZER_SHA256
-    );
+    assert_eq!(sha256(&snapshot().join("tokenizer.json")), TOKENIZER_SHA256);
     let options = ExportOptions {
         dtype,
         repository: Some("knowledgator/gliner-pii-base-v1.0".into()),
@@ -108,7 +134,7 @@ struct RefsCase {
 fn the_text_side_feeds_the_model_what_gliner_feeds_it() {
     let exported = weights(WeightDtype::F32);
     let host = ot_encoder::reference::gliner::HostSpan::new(&exported).unwrap();
-    let model = GlinerModel::new(Path::new(SNAPSHOT), info(), Box::new(host)).unwrap();
+    let model = GlinerModel::new(&snapshot(), info(), Box::new(host)).unwrap();
     let root = PathBuf::from(std::env::var("OT_GLINER_REFS_DIR").unwrap());
     let manifest = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gliner_refs.sha256"),

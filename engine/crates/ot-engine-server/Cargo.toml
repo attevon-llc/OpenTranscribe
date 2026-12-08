@@ -117,7 +117,7 @@ kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "native-
 voiceprint-device = ["ot-engine-gpu/index"]
 # Whisper on the engine's own runtime without CUDA kernels (lane CPU-W): the backend on the native
 # CPU path (`native.device = "cpu"`) and `models export-whisper`; the CPU-only image's `cpu`
-# feature has it (docs/design/v080_cpu_whisper_plan.md section 3.4).
+# feature has it (the CPU Whisper design notes section 3.4).
 whisper-cpu = ["dep:ot-whisper", "ot-engine-asr/native"]
 # Whisper on the engine's own runtime with its embedded CUDA kernels (LN-D), and everything of
 # `whisper-cpu`.

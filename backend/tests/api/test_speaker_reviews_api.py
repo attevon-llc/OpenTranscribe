@@ -2,7 +2,7 @@
 
 Real Postgres (``scripts/run-backend-tests.sh --throwaway-db``); the OpenSearch seams the speaker
 cleanup reaches are recorders (``speaker_os_seams``), so an answer runs the real identity and
-cleanup services end to end. Plan ``docs/design/v080_opt_waveE_plan.md`` §5.3 / §5.5.
+cleanup services end to end. The v0.8.0 speaker-embedding cutover design notes.
 """
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 //! Batch invariance of the native Whisper runtime on the GPU (plan
-//! `docs/design/v080_whisper_loader_and_batch_invariance_plan.md` section 7.4, contract BI-1): a
+//! the Whisper loader design notes, contract BI-1): a
 //! window's result must not depend on its batch neighbours, the batch size, its slot, the lane's
 //! span or the refill order. Every comparison is on raw bits.
 //!

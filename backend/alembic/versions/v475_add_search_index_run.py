@@ -5,8 +5,8 @@ Why
 A chunk-index rebuild (copy the corpus into a new versioned index, catch up, verify, swap, keep
 the previous index for a rollback window) spans hours and many Celery messages. Its record lived
 only in Redis, so a Redis restart lost both the history and the facts a resumed run needs (which
-index is being built, from which, in which vector space). Phase 2 (``docs/design/
-v080_search_phase2_plan.md`` §10) builds tenant model moves on the same record (``kind``).
+index is being built, from which, in which vector space). Phase 2 (the search
+phase 2 design notes) builds tenant model moves on the same record (``kind``).
 Redis keeps only the live lease and the per-run dirty set.
 
 What it does

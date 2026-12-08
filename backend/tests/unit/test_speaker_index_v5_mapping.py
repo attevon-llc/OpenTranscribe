@@ -1,5 +1,5 @@
 """``speakers_v5``'s body: 256-d cosine kNN on lucene, the tenancy and availability fields, and a
-``_meta`` that fingerprints the model (docs/design/v080_opt_waveE_plan.md section 1.1).
+``_meta`` that fingerprints the model (the v0.8.0 speaker-embedding cutover design notes).
 
 OpenSearch docs: "Create index" (``mappings._meta``) and "k-NN vector field type"
 (``knn_vector``, ``space_type: cosinesimil``, the lucene engine).

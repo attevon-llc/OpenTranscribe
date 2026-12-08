@@ -1,5 +1,5 @@
 //! The GPU host layer of the engine: the VRAM governor, NVML identity and sampling, and pinned
-//! staging (L1-G2 part a, docs/design/v080_opt_wave1_plan.md section 10) and the DevicePcm arena
+//! staging (L1-G2 part a, the v0.8.0 engine foundation design notes section 10) and the DevicePcm arena
 //! (part b, [`pcm`]); the model registry,
 //! per-model dynamic batchers and model runner threads (L2-C, wave-2 plan section 5).
 //!

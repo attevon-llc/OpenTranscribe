@@ -1,5 +1,5 @@
 //! The speakrs adapter: the model runner, `Embed`, and the mapping of speakrs results onto the
-//! engine's types (L1-E, docs/design/v080_opt_wave1_plan.md section 7).
+//! engine's types (L1-E, the v0.8.0 engine foundation design notes section 7).
 //!
 //! Everything above [`backend::DiarBackend`] is model-free and tested on the scripted `fake` backend: the runner
 //! thread, the unit forming, the stages, the window rule and pooling. The real backend over

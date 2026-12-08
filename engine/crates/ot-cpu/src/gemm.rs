@@ -15,7 +15,7 @@
 //! `c + ab` round the same. `gemm` 0.19.0 does not have this property: a product of at most 256
 //! outputs with depth-contiguous operands takes its horizontal dot-product kernels
 //! (`gemm-common` 0.19.0 `src/gemm.rs:260`), another summation order
-//! (`docs/design/v080_cpu_whisper_plan.md` section 2.2).
+//! (the CPU Whisper design notes section 2.2).
 //!
 //! Docs: <https://docs.rs/ndarray/0.17.2/ndarray/linalg/fn.general_mat_mul.html>,
 //! <https://docs.rs/matrixmultiply/0.3.11/matrixmultiply/fn.sgemm.html>.

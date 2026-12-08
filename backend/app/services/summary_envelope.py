@@ -1,7 +1,7 @@
 """The summary envelope: six known keys every curated template promises, plus free sections.
 
 A note template is a ``SummaryPrompt`` and may ask the model for any JSON (decision D8,
-``docs/design/v0100_plan.md`` section 10.2). Everything that reads a summary without knowing
+the v0.10.0 design notes). Everything that reads a summary without knowing
 which template made it (the Markdown exporter, the summary card, chat's map tier, the
 completion notification) relies on a handful of keys, so a template that is *curated* (its row
 has ``envelope_version`` set) guarantees them: :func:`ensure_envelope` adds whichever of the six

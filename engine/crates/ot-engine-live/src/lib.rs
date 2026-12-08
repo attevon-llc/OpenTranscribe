@@ -1,4 +1,4 @@
-//! Live sessions on the engine (Wave 4 plan, `docs/design/v080_opt_wave4_plan.md` §3–§4).
+//! Live sessions on the engine (Wave 4 plan, the v0.8.0 live transcription design notes §3–§4).
 //!
 //! The browser streams PCM straight to the engine over `/v1/live` with a short-lived token the
 //! API minted (D7, D10). This crate owns:

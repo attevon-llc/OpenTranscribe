@@ -3,7 +3,7 @@
 Every :class:`LLMProvider` member must resolve every seam from its spec (endpoint, headers,
 stream parser, ``stream_options``, environment fallback, catalog), so a provider added to
 the enum without a complete spec fails here rather than at a user's first request
-(``docs/design/v0100_plan.md`` §4.2, §16.1). Locality is deliberately NOT a registry fact;
+(the v0.10.0 design notes). Locality is deliberately NOT a registry fact;
 the last tests pin that ``redaction.llm_guard.is_local_provider`` still classifies every
 provider outside ``{vllm, ollama, custom}`` remote whatever its ``base_url`` (§16.4).
 """

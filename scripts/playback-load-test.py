@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Load test L-1: concurrent playback viewers while one transcription runs on the GPU.
 
-Question it answers (docs/design/v080_media_playback_plan.md section 9, gate L-1): does on-demand
+Question it answers (the media playback design notes, gate L-1): does on-demand
 HLS transcoding slow a running transcription, and do viewers get their segments in time? Viewers
 are CPU transcodes (nice 10 in the engine), the transcription is the GPU job they must not starve.
 
@@ -20,7 +20,7 @@ What it does, against a RUNNING dev stack (never a fresh compose run of its own)
        - p95 segment wait is at most ``--max-p95-s`` (6) when ``--sessions`` <= ``--max-sessions``;
        - at least ``sessions - max_sessions`` refusals when over the cap, and no other failure.
 
-Run it on GPU 1 only and under the host lock (``flock -s ~/host-coord/heavy.lock nice -n 19``);
+Run it on GPU 1 only and under the shared host lock when there is one (``flock -s "$HOST_COORD_DIR/heavy.lock" nice -n 19``);
 the transcription runs on whatever GPU the stack's worker uses. ``--max-sessions`` must equal the
 engine's ``playback.max_sessions``. Credentials: BENCHMARK_EMAIL / BENCHMARK_PASSWORD (default
 admin@example.com / password, the dev stack); URL: BENCHMARK_BACKEND_URL or the resolved stack.
@@ -326,7 +326,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse and validate the command line (exit 2 on a bad one)."""
     parser = argparse.ArgumentParser(
         description=__doc__.split('\n\n')[0],
-        epilog='Run under: flock -s ~/host-coord/heavy.lock nice -n 19 ... (GPU 1 only)',
+        epilog='Run under: flock -s "$HOST_COORD_DIR/heavy.lock" nice -n 19 ... (GPU 1 only)',
     )
     parser.add_argument('--sessions', type=int, required=True, help='concurrent viewers (N)')
     parser.add_argument(

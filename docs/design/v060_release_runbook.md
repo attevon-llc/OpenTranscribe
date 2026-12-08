@@ -10,7 +10,7 @@ and `finish` need `--yes` and the owner's go.
 1. Wave-1 PR (`fix/v060-wave1-integration` plus audit fixes, lane B) and the privacy PR
    (`feat/privacy-controls-1280` plus glue and docs) are merged to master by merge commits, each only
    after "Backend Tests (pytest)" shows PASSED.
-2. An Opus read-only audit of EACH integration branch has run before its PR opened. Instruct it to
+2. A read-only audit of EACH integration branch has run before its PR opened. Instruct it to
    demonstrate bugs: re-introduce the guard-removal in a `git archive` copy and see whether tests notice.
 3. Gate 0c: `gh workflow run pre-commit.yml --ref master` on the final master head is fully green.
    Known flake #1305 is fixed by lane B first; a red result is investigated, never just re-run.
@@ -56,7 +56,7 @@ Source of truth: `.claude/skills/release/SKILL.md`, `docs-site/docs/developer-gu
 ## Docs audit (before the prose freeze)
 README.md (1,369 lines), 80 docs-site pages, user-facing `docs/*.md`, `docs/RELEASE_PROCESS.md`,
 `scripts/release-tests/README.md` and the 53 CLAUDE.md files may all be stale after the Oct 20 UI
-overhaul and the 0.6.0 work. Six Sonnet auditors (README; install + getting-started + configuration;
+overhaul and the 0.6.0 work. Six auditors (README; install + getting-started + configuration;
 features + user-guide; operations + authentication; developer guide + linked docs + release docs;
 CLAUDE.md files) check every claim against the code (commands, paths, routes, env vars, ports, image
 names, UI labels from `frontend/src/lib/i18n/locales/en.json`), fix what is wrong, and list gaps. They do

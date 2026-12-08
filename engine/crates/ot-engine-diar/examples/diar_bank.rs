@@ -1,5 +1,5 @@
 //! Speaker bank producer `rust-speakrs`: runs the engine's speakrs pipeline on each recording of
-//! a TSV and writes its `chunk` key set (plan A.4, `docs/design/v080_rust_clustering_and_pull_in_plan.md`).
+//! a TSV and writes its `chunk` key set (plan A.4, the speaker clustering design notes).
 //!
 //! ```text
 //! scripts/speaker_bank/bank.py recordings --set small > small.tsv

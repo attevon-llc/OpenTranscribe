@@ -2,7 +2,7 @@
 
 Pure data plus a validator, so ``tests/unit/test_styling_ab.py`` can import it without a
 browser. Screen ids are STABLE: the lane cards in
-``docs/design/frontend_styling_layer_plan.md`` refer to them by name.
+the styling layer design notes refer to them by name.
 
 Steps vocabulary (see ``styling_ab.run_step``): ``click:<css>``, ``hover:<css>``,
 ``focus:<css>``, ``wait:<css>``, ``press:<key>``, ``settings:<section-id>``, ``tab:<id>``

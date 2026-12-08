@@ -14,7 +14,7 @@
 #       no port); `models pull` and `models lock` run in a one-shot container instead, because
 #       the serving container never downloads and `lock` writes engine/models/manifest.toml.
 #
-# Design: docs/design/v080_opt_wave1_plan.md section 8; owner decision 2026-12-06 (no Python
+# The v0.8.0 engine foundation design notes; owner decision 2026-12-06 (no Python
 # pipeline, no fallback, the engine in every default stack).
 
 # Recorded in a fresh deployment's aux set, so stop/status/destroy address the engine too.

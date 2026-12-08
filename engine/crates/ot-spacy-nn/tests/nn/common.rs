@@ -107,8 +107,10 @@ pub(crate) enum Set {
 
 /// Where `dump_nn.py --earnings21 DIR --goldens 17` output lives in the main checkout
 /// (git-ignored `benchmark/`).
-pub(crate) const E21_GOLDENS: &str =
-    "/mnt/nvm/repos/transcribe-app/benchmark/model_parity/spacy-nn/goldens";
+pub(crate) const E21_GOLDENS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../benchmark/model_parity/spacy-nn/goldens"
+);
 
 fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};

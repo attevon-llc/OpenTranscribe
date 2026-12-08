@@ -1,6 +1,6 @@
 # transcript_import: transcripts that did not come from our ASR
 
-Plan: `docs/design/v0100_plan.md` section 12 (#797). Two callers write a `MediaFile` with
+The v0.10.0 design notes (#797). Two callers write a `MediaFile` with
 segments and no media through this package: the **transcript importer** (`POST /api/imports/transcript`,
 `tasks/transcript_import_task.py`) and the **RAG-eval corpus injector**
 (`app/scripts/corpus_injection`, #403, a thin caller of the same writer). Do not copy either

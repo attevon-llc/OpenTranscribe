@@ -1,6 +1,6 @@
 """E2E: an instance administrator places and releases a legal hold through the UI.
 
-Legal-hold plan (``docs/design/legal_hold_ux_freeze_plan.md`` §10, Lane D). In the community
+Legal-hold plan (the legal hold design notes, Lane D). In the community
 edition the admin is the operator, so every hold here is an operator hold (``/api/admin/holds``):
 
 1. Upload a file the test owns (``owned_media_factory``).

@@ -179,7 +179,7 @@ pub type WhisperRuntime = cudakit::Runtime<WhisperKernels>;
 /// An area enum that carries the Whisper areas, so a launcher of a shared area (`wenc`, `wgelu`,
 /// `wattn`) loads through any runtime whose areas embed them: [`WhisperRuntime`] itself, or
 /// another kernel project's runtime that reuses the Whisper kernels instead of building a second
-/// copy (`ot-nn`, decision FD-1 of `docs/design/v080_rust_full_pipeline_plan.md`).
+/// copy (`ot-nn`, decision FD-1 of the Rust pipeline design notes).
 ///
 /// The implementation must return an area whose `variants()` are the Whisper area's own, so the
 /// module a launcher loads holds the entry points it looks up (cudakit's guide, section 3:

@@ -1,6 +1,5 @@
 //! Speaker bank files: the safetensors container, the JSONL rows and the key id, in the layout
-//! `scripts/speaker_bank/` (Python) writes and reads (plan A.4.2, `docs/design/
-//! v080_rust_clustering_and_pull_in_plan.md`).
+//! `scripts/speaker_bank/` (Python) writes and reads (plan A.4.2, the speaker clustering design notes).
 //!
 //! The format is the one `safetensors` documents: an 8-byte header length, a JSON header with
 //! the tensor table and a string-to-string `__metadata__` map, then raw little-endian data

@@ -8,7 +8,7 @@ Measured on GPU 1 (RTX 3080 Ti), baseline-3 through the engine, alignment off ag
 `--align-languages en`, two runs of each leg (the off pair and the on pair are byte-equal in words and
 times). Numbers: `baseline3-alignment.json`; helpers: `scripts/align_oracle/measure_alignment.py`,
 `engine/crates/ot-engine-align/examples/align_bench.rs`. The host load average was 40 to 80 on 8 cores
-(OpenProcessor has priority; everything ran at nice 19), so wall times are inflated; the GPU stage
+(other work had priority; everything ran at nice 19), so wall times are inflated; the GPU stage
 seconds are stable between runs.
 
 ### Accuracy: word-start error against the references (WER identical in every leg)
@@ -65,7 +65,7 @@ measurement set; it needs its own held-out reference and plan before the default
   host path is not usable at file scale.
 - Whole-job solo wall (off, off2, on, on2): karpathy_full 40.4, 48.5, 49.5, 112.8 s; ES2004a 10.5, 6.2,
   18.3, 19.0 s; IS1009a 6.0, 5.7, 13.5, 29.9 s. The spread is the VAD and decode stages competing for
-  CPU with OpenProcessor (the VAD stage of karpathy_full alone ran 14.6 s to 68.6 s across legs), so whole-job RTF with against
+  CPU with other work on the host (the VAD stage of karpathy_full alone ran 14.6 s to 68.6 s across legs), so whole-job RTF with against
   without alignment is not resolvable here: all legs are 0.007 to 0.036 of real time; the `align` stage
   alone is 0.0019 to 0.0026 of the audio duration.
 - Peak VRAM: the align model is 448 MiB resident (engine 3806 MiB without, 4254 MiB with); the run
@@ -101,7 +101,7 @@ Engine binary (release; needs the patched scriptrs, see above):
 
 ```bash
 cd engine
-flock /mnt/nvm/repos/transcribe-app/.claude/tmp/ot-heavy.lock nice -n 19 env CARGO_BUILD_JOBS=1 \
+nice -n 19 env CARGO_BUILD_JOBS=1 \
   cargo build --release -p ot-engine-server \
   --features cuda-rtx30
 ```

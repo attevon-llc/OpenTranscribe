@@ -55,7 +55,10 @@ def _check_set(entry: dict[str, Any]) -> list[str]:
         problems += [
             f'{where}: tier B path under docs/: {s}'
             for s in _strings(
-                {k: entry.get(k) for k in ('sources', 'derived', 'source_globs', 'repo_globs')}
+                {
+                    k: entry.get(k)
+                    for k in ('sources', 'derived', 'source_globs', 'checkout_globs', 'repo_globs')
+                }
             )
             if s.lstrip('/').startswith('docs/') or '/docs/' in s
         ]

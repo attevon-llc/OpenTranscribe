@@ -35,7 +35,7 @@ scripts/paper_bench/build.sh                                 # all of the above,
 an undefined reference remains. A layout check of the unfinished draft builds a scratch copy instead
 (`latexmk -pdf` on the `.tex` and `references.bib` copied under `.claude/tmp/`). Every empty result slot in the draft is a todo on purpose, so an
 unfinished paper cannot be built for publication. `preregistration.md` is committed before the
-first timing window; the plan is `docs/design/v080_research_benchmark_plan.md`.
+first timing window; the plan is the research benchmark design notes.
 
 | File | What |
 |---|---|

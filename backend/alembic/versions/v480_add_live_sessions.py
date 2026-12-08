@@ -3,7 +3,7 @@
 Why
 ---
 v0.8.0 transcribes a microphone stream while it is spoken (issue #69,
-docs/design/v080_opt_wave4_plan.md sections 3.1 and 4.3). The browser talks to the engine
+the v0.8.0 live transcription design notes). The browser talks to the engine
 directly with a short-lived token that Python mints; this revision adds the durable record that
 says whether a session is alive (the token's ``exp`` bounds only the connect):
 

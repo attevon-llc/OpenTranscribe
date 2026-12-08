@@ -3,7 +3,7 @@
  "date": "2026-12-06",
  "engine_commit": "f4da6fd8d9f5d7deab34444d4db17ee05f6830b9 (+ uncommitted align_bench example)",
  "device": "RTX 3080 Ti (GPU 1, CUDA_DEVICE_ORDER=PCI_BUS_ID), FP16 CTC path; engine build: ot-engine-server --release --features cuda-rtx30 (patched scriptrs vendored)",
- "host_note": "The host load average was 40 to 80 on 8 cores (OpenProcessor has priority, all runs niced), so wall times are inflated and noisy, most of all the CPU stages (VAD, decode) and every CPU leg; GPU stage seconds are stable across runs.",
+ "host_note": "The host load average was 40 to 80 on 8 cores (other work had priority, all runs niced), so wall times are inflated and noisy, most of all the CPU stages (VAD, decode) and every CPU leg; GPU stage seconds are stable across runs.",
  "model": "facebook/wav2vec2-base-960h@22aad52d435eb6dbaf354bdad9b0da84ce7d6156",
  "chunk_limit_s": 10.0,
  "files": {

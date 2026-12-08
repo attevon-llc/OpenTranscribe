@@ -37,12 +37,12 @@ tg = _load()
 
 NAMES = {
     "localtest.me": ["127.0.0.1"],
-    "myhost.lan": ["10.10.10.20"],
+    "myhost.lan": ["192.168.1.20"],
     "dual.example": ["93.184.216.34", "127.0.0.1"],
     "public.example": ["93.184.216.34"],
     "v6.example": ["2606:2800:220:1:248:1893:25c8:1946"],
 }
-LOCAL = {"10.10.10.20"}
+LOCAL = {"192.168.1.20"}
 
 
 def _resolve(host: str, port: int) -> list[str]:
@@ -78,7 +78,7 @@ REFUSED = [
     "http://localtest.me:5173",
     "http://dual.example:5174",
     "http://myhost.lan:5174",
-    "http://10.10.10.20:5174",
+    "http://192.168.1.20:5174",
     "http://169.254.1.1:5173",
     "http://[fe80::1]:5173",
     "http://127.0.0.1:5182",

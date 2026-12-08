@@ -17,9 +17,9 @@ r"""O-relpos-enc: MPNet and DeBERTa-v2 references, FP32 CPU (RF-E3).
         --out engine/crates/ot-encoder/tests/fixtures/tiny-relpos
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 \\
-    HF_HOME=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/hf-home \\
+    HF_HOME=<main checkout>/.claude/work/model-parity/hf-home \\
         backend/venv/bin/python -I scripts/encoder_oracle/relpos_refs.py real \\
-        --out /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-relpos \\
+        --out <main checkout>/.claude/work/model-parity/encoder-relpos \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real-relpos/MANIFEST.sha256
 
 ``tiny`` writes two seeded models the CPU tests run, with the oracle beside each
@@ -76,14 +76,14 @@ MPNET_VOCAB, MPNET_MAX_POS, MPNET_LENGTHS = 64, 64, (40, 23, 9)
 DEBERTA_VOCAB, DEBERTA_LENGTHS, DEBERTA_BUCKETS = 64, (14, 9, 4), 8
 GLINER_PREFIX = 'token_rep_layer.bert_layer.model.'
 
-HF_HUB = Path('/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/hf-home/hub')
+HF_HUB = rr.pc.work_dir() / 'hf-home' / 'hub'
 MPNET = HF_HUB / (
     'models--sentence-transformers--all-mpnet-base-v2/snapshots/'
     'e8c3b32edf5434bc2275fc9bab85f82640a19130'
 )
 GLINER_REPO = 'knowledgator/gliner-pii-base-v1.0'
 GLINER_REVISION = '61726e0ad791dcab3e29339bbec3ad42ded65641'
-INPUTS = Path('/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/inputs')
+INPUTS = rr.pc.inputs_dir()
 PII = Path(__file__).resolve().parents[2] / 'backend/tests/fixtures/model_parity/pii_synthetic.json'
 # The app's GLiNERRecognizer: its entity mapping's keys are the labels
 # (v0.7.0's redaction/detectors/pii_presidio.py, frozen in scripts/pii_oracle/v070_analyzer.py),

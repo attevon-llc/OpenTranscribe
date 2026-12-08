@@ -1,6 +1,6 @@
 //! Presidio-compatible PII analysis on the CPU (`ot-pii`, v0.8.0 lanes RF-P1 and RF-P2).
 //!
-//! Plan: `docs/design/v080_rust_full_pipeline_plan.md` §3.1 row 9 and §11.6. This crate
+//! Plan: the Rust pipeline design notes §3.1 row 9 and §11.6. This crate
 //! reproduces what v0.7.0's Presidio 2.2.366 analyzer (`pii_presidio._build_analyzer`) returns
 //! for the entities the app keeps (`_ENTITY_MAP`), before `_spans_from_raw` filters them: the
 //! same `(entity, start, end, score, recognizer)` rows, offsets in code points, in the same

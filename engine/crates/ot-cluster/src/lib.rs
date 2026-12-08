@@ -1,6 +1,6 @@
 //! Cross-file speaker clustering on the CPU (`ot-cluster`, v0.8.0 lane RC-2).
 //!
-//! Plan: `docs/design/v080_rust_clustering_and_pull_in_plan.md` section A.3.2. This crate returns
+//! Plan: the speaker clustering design notes section A.3.2. This crate returns
 //! the flat clusters that v0.7.0's `compute_similarity_groups` returns (unit-normalise, full
 //! cosine matrix, `1 - cos`, scipy `linkage(method="complete")`, `fcluster(t = 1 - threshold,
 //! criterion="distance")`), without the N x N matrix:

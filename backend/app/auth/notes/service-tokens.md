@@ -2,7 +2,7 @@
 
 Machine-to-machine credentials: a super_admin creates a **service account** (`user.auth_type =
 'service'`) and issues it `otst_<uuid hex>_<secret>` bearer tokens. Design and rationale:
-`docs/design/1393_service_tokens_plan.md`. User docs: `docs-site/docs/authentication/service-tokens.md`.
+the service token design notes. User docs: `docs-site/docs/authentication/service-tokens.md`.
 
 ## Where things live
 

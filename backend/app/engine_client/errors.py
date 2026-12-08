@@ -3,7 +3,7 @@
 The engine reports a failure two ways, and both mean the same thing: a gRPC status on a call
 that failed before it produced an event (``error_from_rpc``), and a ``JobError`` event on a
 stream that failed after ``Accepted`` (``error_from_job_error``). The table of
-``docs/design/v080_optimization_plan.md`` section 4.3 is :data:`OUTCOMES`; ``engine_error_for`` is the
+the v0.8.0 engine design notes is :data:`OUTCOMES`; ``engine_error_for`` is the
 one place a status becomes an exception, and the Celery side reads only ``exc.outcome``.
 """
 

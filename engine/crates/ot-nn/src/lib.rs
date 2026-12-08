@@ -1,5 +1,5 @@
 //! Shared encoder kernels of the native text and audio encoders (plan
-//! `docs/design/v080_rust_full_pipeline_plan.md`, sections 3.2 and 3.3).
+//! the Rust pipeline design notes, sections 3.2 and 3.3).
 //!
 //! - [`kernels`]: [`kernels::NnKernels`], one area enum over the `nn` project's areas
 //!   (`engine/kernels/ot-nn-kernels`) **and** the Whisper project's `wenc`, `wgelu` and `wattn`,

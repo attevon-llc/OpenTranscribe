@@ -1,6 +1,6 @@
 //! Consolidation: a periodic re-clustering of a session's recent speech that can join two live
 //! speakers the online clustering split, announced as `speaker_relabel{from, to}`
-//! (`docs/design/v080_live_prior_art_plan.md` section 2.5, C-1; `docs/design/v080_optimization_plan.md`
+//! (the live transcription prior-art notes section 2.5, C-1; the v0.8.0 engine design notes
 //! section 6.4, "Periodic consolidation"). Off unless `[live.diar] consolidation` is on; the
 //! batch pass at the end of the session replaces the live labels either way.
 //!

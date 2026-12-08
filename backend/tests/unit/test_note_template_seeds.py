@@ -2,7 +2,7 @@
 
 A note template promises the six envelope keys (``services/summary_envelope``). Checking one
 prompt by hand misses the next one someone adds, so this walks ``SYSTEM_PROMPT_SEEDS`` and holds
-every curated entry to the same rules (plan ``docs/design/v0100_plan.md`` sections 10.2 and 10.4).
+every curated entry to the same rules (the v0.10.0 design notes).
 """
 
 from __future__ import annotations

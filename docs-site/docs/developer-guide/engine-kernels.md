@@ -142,8 +142,7 @@ on the host and is the oracle of the GPU parity test (`tests/topk_gpu.rs`, run w
 
 ## Whisper kernels (`whisper` project)
 
-The native Whisper runtime's kernels (plan `docs/design/v080_opt_wn_native_whisper_plan.md`,
-section 2.4) are one cudakit-build project, so they build, check and hand over on their own:
+The native Whisper runtime's kernels (the native Whisper design notes) are one cudakit-build project, so they build, check and hand over on their own:
 
 | Area | Tiers | Kernels | Lane |
 |---|---|---|---|
@@ -174,8 +173,7 @@ CUDA_VISIBLE_DEVICES=1 OT_WHISPER_REQUIRE_GPU=1 \
 
 ## Shared encoder kernels (`nn` project)
 
-The native text and audio encoders of the full Rust pipeline (plan
-`docs/design/v080_rust_full_pipeline_plan.md`, section 3.2) get their own project, `nn`
+The native text and audio encoders of the full Rust pipeline (the Rust pipeline design notes) get their own project, `nn`
 (`ot-nn-kernels`, tier crates `ot-nn-ptx-sm75` and `-sm80`, embedded by `ot-nn`). It holds only
 what no Whisper area does; the encoders reuse `wenc`, `wgelu` and `wattn` from the Whisper
 project's built PTX, through `ot_nn::kernels::NnKernels::Whisper` (one compiled copy).

@@ -1,7 +1,7 @@
 # Native Whisper (`ot-whisper`) measurement results
 
 Results of the kernel and pipeline legs of the native Whisper track (WN). Design and gates:
-`docs/design/v080_opt_wn_native_whisper_plan.md` sections 3 and 4. This directory holds committed leg
+the native Whisper design notes. This directory holds committed leg
 summaries only; large oracle outputs stay out of git (see "Oracle outputs").
 
 ## Citation

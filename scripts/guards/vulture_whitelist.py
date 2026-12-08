@@ -106,7 +106,7 @@ WHITELIST = (
     _.trigger_arguments,
     _.find_missing_pieces,
     _.ChatWarningCode,
-    # [extension-seam] Vector-space layer of #978 phase 2, lane SM-A: built, unit-tested and (for the SQL) query-plan-tested here, but the callers are the next lanes of the same plan (docs/design/v080_search_phase2_plan.md section 10.11): SM-B routing calls resolve_tenant_space, space_by_key, pick_url and mismatched_spaces; SM-C tenant moves call insert_space, update_space, tenant_count, ensure_organization_row, assign_pending and flip; SM-E admin UI and API call language_mix, set_allowed_models, effective_allow_list and select_model. Delete each entry as its caller lands.
+    # [extension-seam] Vector-space layer of #978 phase 2, lane SM-A: built, unit-tested and (for the SQL) query-plan-tested here, but the callers are the next lanes of the same plan (the search phase 2 design notes): SM-B routing calls resolve_tenant_space, space_by_key, pick_url and mismatched_spaces; SM-C tenant moves call insert_space, update_space, tenant_count, ensure_organization_row, assign_pending and flip; SM-E admin UI and API call language_mix, set_allowed_models, effective_allow_list and select_model. Delete each entry as its caller lands.
     _.resolve_tenant_space,
     _.space_by_key,
     _.pick_url,
@@ -129,7 +129,7 @@ WHITELIST = (
     _.pick_cap,
     _.declared_component_license,
     _.UserRow,
-    # [extension-seam] The read side of the persisted stage records (issue #1171, plan docs/design/v080_opt_wave1_plan.md section 11): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.
+    # [extension-seam] The read side of the persisted stage records (issue #1171, the v0.8.0 engine foundation design notes): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.
     _.stage_waterfall_page,
     # [framework-dispatch] The fake GLiNER model of scripts/pii_oracle/gliner_fake.py: Presidio's
     # GLiNERRecognizer calls self.gliner.predict_entities by name, never this module.

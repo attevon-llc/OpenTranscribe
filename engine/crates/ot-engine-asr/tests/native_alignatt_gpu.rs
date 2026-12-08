@@ -1,4 +1,4 @@
-//! AlignAtt parity on a real card (plan `docs/design/v080_live_prior_art_plan.md` section 3, row
+//! AlignAtt parity on a real card (plan the live transcription prior-art notes section 3, row
 //! P8): the native backend's live AlignAtt updates emit, chunk by chunk, exactly the tokens
 //! `ufal/SimulStreaming` emits in its computationally unaware simulation of the same recording
 //! (`tests/fixtures/alignatt/alignatt.json`, written by `scripts/live_goldens/gen_alignatt.py`).

@@ -5,7 +5,7 @@
    * only and never takes pointer events outside its own button, so the transcript, the
    * timeline and the player controls stay usable in every state; "busy" asks the host to retry
    * and "unavailable" asks it for the original file
-   * (`v080_live_and_media_ux_plan.md` section 5.7). The state comes from `playerStatus.ts`.
+   * (the live and media UX design notes). The state comes from `playerStatus.ts`.
    */
   import { createEventDispatcher, onDestroy } from 'svelte';
   import type { PlayerStatus } from '$lib/player/playerStatus';

@@ -21,7 +21,10 @@ use sha2::{Digest, Sha256};
 
 use crate::common::dense;
 
-const DEFAULT_BANK: &str = "/mnt/nvm/repos/transcribe-app/benchmark/speaker_bank";
+const DEFAULT_BANK: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../benchmark/speaker_bank"
+);
 const HEIGHT_TOLERANCE: f64 = 1e-6;
 
 #[derive(Deserialize)]

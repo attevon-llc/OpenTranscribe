@@ -111,7 +111,7 @@ KNOWN_PUBLIC = {
     "/api/auth/logout",
     # Fetched before initAuth() on first paint to decide which UI to render.
     "/api/system/capabilities",
-    # HLS playback (v0.8.0, docs/design/v080_media_playback_plan.md section 2). A <video> or
+    # HLS playback (v0.8.0, the media playback design notes). A <video> or
     # hls.js segment fetch cannot carry an Authorization header, so the credential is the
     # signed token in the path, minted only by the authenticated, tenant-gated and audited
     # POST /files/{uuid}/playback-session or /stream-url (services/playback/tokens.py). Reviewed

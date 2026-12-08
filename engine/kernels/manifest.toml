@@ -89,7 +89,7 @@ name = "wmel"
 state = "built"
 entry_points = ["wmel_frames", "wmel_power_mel_log", "wmel_range"]
 
-# The shared encoder kernels (project `nn`, docs/design/v080_rust_full_pipeline_plan.md section
+# The shared encoder kernels (project `nn`, the Rust pipeline design notes section
 # 3.2). Entry points are listed by the commit that adds each kernel.
 
 [[area]]

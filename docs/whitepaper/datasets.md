@@ -6,7 +6,7 @@ published by a company, so every verdict below assumes a commercial entity runs 
 publishes the results.
 
 Method: for every dataset that `opentranscribe_engine.tex`, `preregistration.md`, `RUNBOOK.md`,
-`docs/design/v080_research_benchmark_plan.md`, `benchmark/` or `docs/benchmark-corpus/` uses or
+the research benchmark design notes, `benchmark/` or `docs/benchmark-corpus/` uses or
 mentions, the licence was read on the **official** page of the dataset's publisher (links and access
 dates in "Sources" at the end); the local snapshots in `/mnt/nas/datasets/speech/tools/provenance/`
 (saved 2026-09-28) were compared with the live pages. The legal repo's `research/` folder holds no

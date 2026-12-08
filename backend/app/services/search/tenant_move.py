@@ -1,6 +1,6 @@
 """Move one tenant to another vector space: begin, flip, cancel, fail (#978 SM-C).
 
-``docs/design/v080_search_phase2_plan.md`` section 10.5. A tenant move is a reindex of ONE
+the search phase 2 design notes. A tenant move is a reindex of ONE
 tenant into another space's index family, then a flip of ``search_tenant_space``; it reuses the
 rebuild machinery (``chunk_rebuild``: the run record and dirty set of ``chunk_rebuild_run``,
 ``catch_up`` and ``verify_and_repair`` with a tenant filter, the same Celery batches) instead of

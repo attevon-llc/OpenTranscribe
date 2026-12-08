@@ -1,6 +1,6 @@
 //! The native Whisper runtime (`ot-whisper`, track WN of v0.8.0).
 //!
-//! Plan: `docs/design/v080_opt_wn_native_whisper_plan.md`. This crate takes **token ids**, never
+//! Plan: the native Whisper design notes. This crate takes **token ids**, never
 //! text: the prompt builder, tokenizer and window planner belong to `ot-engine-asr` (WN-10).
 //!
 //! What lives here so far:
@@ -62,7 +62,7 @@
 //! - [`alignatt`]: the AlignAtt streaming policy over a decode's captured cross-attention
 //!   ([`lane::LaneWindow::capture`]): which of a live update's tokens to commit.
 //!
-//! From lane CPU-W (`docs/design/v080_cpu_whisper_plan.md`):
+//! From lane CPU-W (the CPU Whisper design notes):
 //!
 //! - [`cpu`]: the native CPU backend, the reference graph on `ot-cpu`'s products and pool,
 //!   for CPU-only hosts and the lite image.

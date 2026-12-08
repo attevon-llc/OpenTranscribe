@@ -1,6 +1,6 @@
 //! TOML schema, layered loading and validation of the engine configuration; pure.
 //!
-//! Owned by L1-K (docs/design/v080_opt_wave1_plan.md sections 2.4 and 14). The crate has no
+//! Owned by L1-K (the v0.8.0 engine foundation design notes sections 2.4 and 14). The crate has no
 //! NVML, CUDA, tokio or network dependency: the card is passed in as [`GpuFacts`].
 //!
 //! Layers, lowest first: built-in `defaults.toml`, the GPU profile, the operator file, the

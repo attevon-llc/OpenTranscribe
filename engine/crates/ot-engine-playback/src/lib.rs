@@ -1,4 +1,4 @@
-//! On-demand HLS playback (docs/design/v080_media_playback_plan.md section 3).
+//! On-demand HLS playback (the media playback design notes section 3).
 //!
 //! A file the browser cannot play is transcoded on request, like Jellyfin's dynamic HLS: the VOD
 //! playlist lists every segment up front ([`playlist`]), a segment request that is not cached

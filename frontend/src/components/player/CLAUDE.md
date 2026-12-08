@@ -3,8 +3,7 @@
 ## Purpose
 
 The player chrome for both players, built from Video.js 10 UI elements (`@videojs/html/ui/*`)
-in our own markup and design tokens instead of a packaged skin (plan
-`docs/design/1327_plyr_replacement_plan.md`, section 4.1). With `lib/player/`, the only place
+in our own markup and design tokens instead of a packaged skin (the player replacement design notes). With `lib/player/`, the only place
 allowed to import `@videojs/*` (`lib/player/playerSeam.guard.test.ts`). Hosts never touch these
 elements' API: they render their own `<video>`/`<audio>` and take a `PlayerHandle`.
 

@@ -1,7 +1,7 @@
 # search — speed, limits and paging (#1076 SQ-P)
 
 Read before changing the result-list total, the over-fetch cap, the fused window or a speed
-knob. Plan: `docs/design/v080_search_phase2_plan.md` section 9.
+knob. The search phase 2 design notes.
 
 ## Limits
 

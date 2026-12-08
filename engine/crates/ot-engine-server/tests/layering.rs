@@ -28,7 +28,7 @@ const CUDA_PREFIXES: [&str; 2] = ["cudarc", "cudakit"];
 /// through the `AsrBackend` trait of ot-engine-asr (no backend feature) and read them through
 /// ot-engine-audio's `PcmRead`. L4-V: a session's speech start and end come from the shared
 /// endpointer, which lives in ot-engine-vad beside the probability stream it reads
-/// (docs/design/v080_live_prior_art_plan.md, V-1). L4-C1B: online diarization runs diart's
+/// (the live transcription prior-art notes, V-1). L4-C1B: online diarization runs diart's
 /// clustering from ot-diart, which is pure (no model, no engine crate) and has the live crate as
 /// its one consumer; the models stay behind the live crate's `LiveDiarModels` trait, which the
 /// server implements over the speakrs runner, so the live crate still names no GPU crate.
@@ -127,7 +127,7 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
             "ot-whisper-bench",
             Some(&["ot-whisper", "ot-engine-asr"][..]),
         ),
-        // RF-E1 (docs/design/v080_rust_full_pipeline_plan.md section 3.3): the encoder runtime
+        // RF-E1 (the Rust pipeline design notes): the encoder runtime
         // reuses ot-whisper's safetensors mapping, parity metrics and operation references, and
         // ot-nn's kernels and their references (RF-E2's BERT-family and RF-E5's wav2vec2 device
         // paths); it depends on no engine crate.
@@ -179,7 +179,7 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // RF-E6: the CPU compute layer (GEMM and the budgeted thread pool) of the CPU backends;
         // it knows no model, no engine crate and no CUDA crate.
         ("ot-cpu", Some(&[][..])),
-        // PB-E: on-demand HLS playback (docs/design/v080_media_playback_plan.md section 3). It
+        // PB-E: on-demand HLS playback (the media playback design notes). It
         // runs its probes and jobs on ot-engine-audio's sandboxed ffmpeg runner.
         ("ot-engine-playback", Some(&["ot-engine-audio"][..])),
         // L4-C1: diart's online diarization, CPU only and pure: no engine crate, no model, no

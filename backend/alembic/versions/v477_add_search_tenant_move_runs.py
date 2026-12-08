@@ -4,7 +4,7 @@ Why
 ---
 ``search_index_run`` (v475) admits ONE active run, and a run stays active through its rollback
 window (``swapped``). That is right for a rebuild, which swaps the whole index. A tenant move
-(``docs/design/v080_search_phase2_plan.md`` section 10.5) keeps the tenant's old copy for
+(the search phase 2 design notes) keeps the tenant's old copy for
 ``SEARCH_INDEX_ROLLBACK_RETENTION_HOURS`` (168 by default); if that held the slot, one
 organization's move would stop every other tenant from moving, and the index from being rebuilt,
 for a week. So the window of a tenant move is per tenant instead.

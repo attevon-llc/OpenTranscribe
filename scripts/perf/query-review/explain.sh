@@ -11,7 +11,7 @@
 #
 # Output: ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/<run-id>/explain/<id>.json (the last measured plan) and
 # explain/results.tsv: id, median Execution Time ms, shared hit, shared read, top plan node types.
-# Plan: docs/design/1337_query_review_plan.md section 4.3 step 5.
+# The query review design notes step 5.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

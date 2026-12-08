@@ -21,7 +21,8 @@
 # `cargo build --release -p ot-engine-asr --example asr_file --features test-fakes,parakeet`
 # into CARGO_TARGET_DIR (default <repo>/.claude/tmp/cargo-target/parakeet-b3) unless that binary
 # exists. Silero needs ORT_DYLIB_PATH (libonnxruntime) and SILERO_MODEL (silero_vad_v6.onnx).
-# Runs under the host lock (`flock -o -s ~/host-coord/heavy.lock nice -n 19`) when it exists.
+# Runs under the shared host lock (`flock -o -s "$HOST_COORD_DIR/heavy.lock" nice -n 19`) when
+# HOST_COORD_DIR is set.
 # The scorer needs SCORE_PYTHON, an interpreter with meeteval and scipy (the backend venv).
 set -euo pipefail
 
@@ -80,7 +81,7 @@ baseline="${baseline:-$main/benchmark/results/v080/baseline3/v070-app/scores/asr
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/.claude/tmp/cargo-target/parakeet-b3}"
 bin="$CARGO_TARGET_DIR/release/examples/asr_file"
 lock=()
-[[ -e "$HOME/host-coord/heavy.lock" ]] && lock=(flock -o -s "$HOME/host-coord/heavy.lock" nice -n 19)
+[[ -n "${HOST_COORD_DIR:-}" ]] && lock=(flock -o -s "$HOST_COORD_DIR/heavy.lock" nice -n 19)
 
 if [[ ! -x "$bin" ]]; then
     (cd "$repo/engine" && "${lock[@]}" cargo build --release -p ot-engine-asr \

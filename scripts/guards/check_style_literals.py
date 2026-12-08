@@ -6,7 +6,7 @@ z-indexes, transition durations and physical (left/right) direction properties i
 ``frontend/src`` stylesheets, per ``<category>::<path>``, and records them in
 ``scripts/guards/baselines/style_literals.txt``. The baseline can only shrink: new literals are
 blocked and existing ones are frozen per file until a migration lane removes them (see
-``docs/design/frontend_styling_layer_plan.md`` section 4.3).
+the styling layer design notes).
 
 Scope: tracked ``frontend/src/**/*.svelte`` (``<style>`` blocks, ``style="..."`` attributes and
 ``style:prop="..."`` directives) and ``frontend/src/**/*.css``. Excluded: ``*.test.*``,

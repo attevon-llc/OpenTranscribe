@@ -218,7 +218,7 @@ url = "https://raw.githubusercontent.com/SYSTRAN/faster-whisper/65882eee9f5cdbee
 size = 1245151
 sha256 = "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2"
 
-# spaCy en_core_web_sm 3.8.0 (plan docs/design/v080_rust_full_pipeline_plan.md section 4.2 item 1):
+# spaCy en_core_web_sm 3.8.0 (the Rust pipeline design notes item 1):
 # the original wheel, which ot-spacy reads natively (no conversion, nothing hosted by this
 # project; FD-4). Published by Explosion as a GitHub release asset, so the set is fetched by URL
 # and pinned by its size and sha256 (the same hash pip recorded in the backend venv's
@@ -238,7 +238,7 @@ url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_s
 size = 12806118
 sha256 = "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"
 
-# ---- Text models (RF-T1; docs/design/v080_rust_full_pipeline_plan.md sections 3.4 and 10.1) ----
+# ---- Text models (RF-T1; the Rust pipeline design notes) ----
 #
 # One set per model, named as in docs/benchmark-corpus/model_parity_sets.json, whose repository,
 # revision and licence a test (tests/models_cli.rs) keeps equal to these. All Apache-2.0 and

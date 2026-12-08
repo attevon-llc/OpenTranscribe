@@ -37,7 +37,7 @@ _IGNORED_DATA = {
     ),
     "docs/benchmark-corpus/parity_refs.sha256": (
         "hashes of the parity reference files built under benchmark/parity_refs/ in the main "
-        "checkout, which is git-ignored by design (v080_opt_wave0_baseline_and_gates_plan.md 3.2)"
+        "checkout, which is git-ignored by design (the v0.8.0 engine baseline design notes)"
     ),
     "docs/benchmark-corpus/parity_refs_karpathy.sha256": (
         "same as parity_refs.sha256, for the hand-labelled Karpathy corpus; the reference files "
@@ -45,11 +45,11 @@ _IGNORED_DATA = {
     ),
     "docs/benchmark-results/v080/hyp.sha256": (
         "hashes of ASR hypothesis outputs the benchmark writes at run time; the outputs are "
-        "git-ignored by design (v080_opt_wave0_baseline_and_gates_plan.md section 8.5)"
+        "git-ignored by design (the v0.8.0 engine baseline design notes)"
     ),
     "docs/benchmark-results/v080/video_fixtures.sha256": (
         "hashes of large benchmark video fixtures kept off git; "
-        "v080_opt_wave0_baseline_and_gates_plan.md section 8.5"
+        "the v0.8.0 engine baseline design notes"
     ),
     "docs/benchmark-corpus/speaker_bank.sha256": (
         "pins the speaker bank under the main checkout's git-ignored benchmark/speaker_bank/ "

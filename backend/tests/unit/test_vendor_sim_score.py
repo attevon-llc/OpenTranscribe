@@ -1,7 +1,7 @@
 """Scoring the vendor-turn experiment (SX-4): matching, the multi-voice check, assignment, E-5, E-6.
 
 Every vector is a seeded placeholder and every bank is a tiny one under tmp_path; nothing here reads
-the real bank or any dataset. Plan: docs/design/v080_speed_experiments_plan.md section 5.5 and 5.6.
+the real bank or any dataset. The speed experiments design notes.
 """
 
 from __future__ import annotations

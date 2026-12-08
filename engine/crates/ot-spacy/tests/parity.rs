@@ -163,7 +163,10 @@ fn tok_adv_matches_python_spacy() -> TestResult {
 fn tok_e21_windows_match_python_spacy() -> TestResult {
     let dir = data_dir(
         "OT_SPACY_TOK_E21_DIR",
-        "/mnt/nvm/repos/transcribe-app/benchmark/model_parity/spacy",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../benchmark/model_parity/spacy"
+        ),
     );
     assert_eq!(
         verify_manifest(&dir, &fixtures().join("tok_e21.sha256"))?,
@@ -194,7 +197,10 @@ fn tok_e21_windows_match_python_spacy() -> TestResult {
 fn earnings21_and_baseline3_tokens_match_python() -> TestResult {
     let dir = data_dir(
         "OT_SPACY_PARITY_DIR",
-        "/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/spacy",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../.claude/work/model-parity/spacy"
+        ),
     );
     assert_eq!(
         verify_manifest(&dir, &fixtures().join("s1_oracle.sha256"))?,

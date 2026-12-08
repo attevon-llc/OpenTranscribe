@@ -83,4 +83,4 @@ set `EMBEDDINGS_HF_OFFLINE=1` and `EMBEDDINGS_CACHE_MODE=ro`.
 Running a second model beside the first (a model switch) is just enabling another slot:
 `--with-embeddings=a,b`.
 
-Design and rationale: `docs/design/v080_search_embeddings_plan.md`, section 2.7.
+Design and rationale: the search and embeddings design notes.

@@ -4,7 +4,7 @@
 # The first v0.8.0 boot moves the `speakers` alias to `speakers_v5` and starts the upgrade run
 # (backend/app/services/voiceprint_upgrade/detect.py). This phase waits, bounded by `timeout`,
 # for that run to reach `complete` on the rehearsal's short corpus, then asserts the outcome the
-# owner ruled on (docs/design/v080_opt_waveE_plan.md section 7.3 item 5):
+# owner ruled on (the v0.8.0 speaker-embedding cutover design notes item 5):
 #   VU-1  the run completed (not paused, stopped or failed)
 #   VU-2  every speaker kept its display name (the phase-05 fc_snapshot_speaker_names snapshot)
 #   VU-3  speakers_v5 is the only speaker index left; no speakers_v3 / speakers_v4 / _v3_backup

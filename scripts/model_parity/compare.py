@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare a Rust model output with its Python oracle (plan v080_rust_full_pipeline_plan.md 3.1, 5.1).
+"""Compare a Rust model output with its Python oracle (the Rust pipeline design notes).
 
     python3 scripts/model_parity/compare.py --target toxicity-en --oracle ORACLE_DIR --rust RUST_DIR \\
         [--score-out SCORES.json] [--report-md REPORT.md]

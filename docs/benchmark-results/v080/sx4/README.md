@@ -1,6 +1,6 @@
 # SX-4 vendor speaker turns: rows measured without the engine (2026-12-06)
 
-Plan `docs/design/v080_speed_experiments_plan.md` section 5. Tools: `scripts/vendor_sim/` (`timeline.py`
+The speed experiments design notes. Tools: `scripts/vendor_sim/` (`timeline.py`
 simulates vendor timelines from reference turns, labels only, no audio; `score.py` scores). Bank read:
 `d9afb5fdf1d8df9b` (reference turns), `5d5e9edd98fa7e30` (reference speakers), both pinned in
 `docs/benchmark-corpus/speaker_bank.sha256`; `bank.py verify` passed before every read and nothing was

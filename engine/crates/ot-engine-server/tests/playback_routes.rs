@@ -1,6 +1,6 @@
 //! The playback routes over a fake media child: the secret is always required, a session opens
 //! and serves its playlist and a ranged segment, a full engine answers busy with `Retry-After`,
-//! bad ids are refused (docs/design/v080_media_playback_plan.md section 9, "engine unit").
+//! bad ids are refused (the media playback design notes, "engine unit").
 
 #![expect(
     clippy::unwrap_used,

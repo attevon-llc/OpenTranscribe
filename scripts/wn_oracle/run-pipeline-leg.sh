@@ -116,12 +116,12 @@ if [[ ! -d "$refs" ]]; then
     if ((LEG_DRY_RUN == 0)); then leg_die "$msg"; else echo "warning: $msg" >&2; fi
 fi
 # The scorers import the backend's diarization metrics (scipy, meeteval): the backend venv has them.
-py="${WN_PYTHON:-/mnt/nvm/repos/transcribe-app/backend/venv/bin/python}"
+py="${WN_PYTHON:-$main_checkout/backend/venv/bin/python}"
 
 corpus="$LEG_REPO/docs/benchmark-corpus"
 datasets="/mnt/nas/datasets/speech"
-karpathy="/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU"
-ladder="/mnt/nvm/repos/transcribe-app/benchmark/test_audio"
+karpathy="$main_checkout/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU"
+ladder="$main_checkout/benchmark/test_audio"
 # set -> files manifest, audio root, reference subdirectory ("-" = not scored)
 set_files() {
     case "$1" in

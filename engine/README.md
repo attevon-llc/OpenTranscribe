@@ -1,7 +1,7 @@
 # OpenTranscribe engine
 
 The Rust media pipeline of v0.8.0: a Cargo workspace (crate map and layering:
-`docs/design/v080_opt_wave1_plan.md` section 2.1). Gates: `scripts/engine-cargo-hook.sh
+the v0.8.0 engine foundation design notes section 2.1). Gates: `scripts/engine-cargo-hook.sh
 fmt|clippy|test|doc|deny`, run by the `engine-*` pre-commit hooks and by
 `.github/workflows/engine.yml`. Build output goes outside the tree, for example
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`, and `cargo clean` removes it.

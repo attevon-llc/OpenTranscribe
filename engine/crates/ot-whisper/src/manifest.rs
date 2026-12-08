@@ -185,7 +185,7 @@ pub enum WeightDtype {
     F32,
     /// The encoder's layer products ([`crate::layout::int8_products`]) as INT8 with an FP32
     /// scale per output row ([`crate::quant`]), every other tensor FP16: the W8A8 encoder of
-    /// the quantization plan (`docs/design/v080_quantization_plan.md` section 5.2). CUDA lane
+    /// the quantization plan (the quantization design notes section 5.2). CUDA lane
     /// only.
     I8,
 }

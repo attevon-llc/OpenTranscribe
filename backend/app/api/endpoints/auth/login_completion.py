@@ -257,7 +257,7 @@ def _generate_login_tokens(
     # The login-success and session-created events go through the audit outbox, staged
     # in the session's own transaction: they commit with the session or not at all, and
     # the response does not wait on two OpenSearch writes (0.6-1.95 s each under load,
-    # scale_foundations_plan.md 5.6). Delivery runs after the response is sent; the beat
+    # the scale foundations design notes). Delivery runs after the response is sent; the beat
     # relay retries whatever it misses.
     audit_outbox.stage(
         db,

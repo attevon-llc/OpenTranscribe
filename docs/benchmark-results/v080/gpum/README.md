@@ -20,8 +20,8 @@ Numbers computed on AMI audio carry the citation of `docs/benchmark-results/v080
   (neither is committed; `engine/Cargo.lock` was restored).
 - **Card**: `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1`. The card was not empty: the live
   v080w2 stack held 5136 MiB on it (its engine and celery worker) before and after every run and was
-  not touched. One engine at a time, `flock -s ~/host-coord/heavy.lock`, `taskset -c 32-47`, nice 19.
-  GPU 0 and GPU 2 were never opened (GPU 2 showed 39.5 GB in use by OpenProcessor's jobs).
+  not touched. One engine at a time, the shared host lock, `taskset -c 32-47`, nice 19.
+  GPU 0 and GPU 2 were never opened (GPU 2 showed 39.5 GB in use by other work).
 - **Operator file** (scratch, not committed): profile `rtx3080ti-12g`, `[gpu] reserved_external_mb = 0`
   (A3's value; the profile's 5270 left no room for the lazy Whisper load, as BITID found), `[openai]
   upload_dir` set to a writable directory. **I set `reserved_external_mb = 0` in every run.** Budgets
@@ -183,7 +183,7 @@ Blocked, and why:
 
 | row | blocker |
 |---|---|
-| `a6000-48g` measurement rows (M5) | the A6000s are GPU 0 (never touched) and GPU 2, which is OpenProcessor's (owner decision, `~/host-coord/README.md`) and held 39.5 GB at the time; the profile's numbers are `pending M5 a6000-48g` |
+| `a6000-48g` measurement rows (M5) | the A6000s are GPU 0 (never touched) and GPU 2, which was reserved for other work and held 39.5 GB at the time; the profile's numbers are `pending M5 a6000-48g` |
 | `t4-16g`, `l4-24g`, `a10g-24g` (sm75, sm89, sm86 on a different card) | no such card on the host; profiles are `pending Wave 6` and need the AWS runs (g4dn, g6, g5) |
 | Blackwell (`ot-ptx-sm120` kernels, RTX 50, B200) | no card; no profile file; Wave 6 (g7e) |
 | arm64 (`lite-arm64`, engine CPU build) | no aarch64 host; the engine's CPU Whisper is unmerged (`v080/cpu-w`), so even an x86 CPU engine cannot serve ASR in this tree; the `cpu` profile's values are pending |

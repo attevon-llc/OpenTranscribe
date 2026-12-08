@@ -1,6 +1,6 @@
 # Spike S11 (Wave 0 lane L0-H): native Whisper on cudakit.
-# Plan: docs/design/v080_opt_wave0_baseline_and_gates_plan.md §6A and
-# docs/design/v080_rust_whisper_survey.md §8. Measurement only; never part of a product build.
+# The v0.8.0 engine baseline design notesA and
+# the Rust Whisper survey notes. Measurement only; never part of a product build.
 #
 # This is its own workspace until L0-D's `tools/engine-spikes/` workspace lands. At merge the
 # coordinator either lists this directory as a member of that workspace (deleting the

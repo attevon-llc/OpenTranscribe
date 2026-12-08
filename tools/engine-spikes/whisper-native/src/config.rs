@@ -2,7 +2,7 @@
 //! dimensions the kernels support
 //!
 //! Every dimension and the alignment heads are read from the checkpoint, never assumed
-//! (`v080_rust_whisper_survey.md` §4): mel bins are 80 or 128, decoder depth 2 to 32 and the
+//! (the Rust Whisper survey notes): mel bins are 80 or 128, decoder depth 2 to 32 and the
 //! alignment head count 6 to 20 across the variants the manifest must load.
 
 use std::collections::BTreeMap;

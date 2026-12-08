@@ -1,6 +1,6 @@
 """Which model a tenant may pick, and which space that pick lands in (#978 SM-A).
 
-The owner's defaults (``docs/design/v080_search_phase2_plan.md`` section 10.1 and 10.5):
+The owner's defaults (the search phase 2 design notes):
 one embedding model per tenant, and organization admins pick from a platform allow-list. A
 selection is accepted only when the model is on the list, is in the catalog, is SERVED by a
 configured server (the ``ServedRegistry``), and fits the bound on live spaces. The result is the

@@ -1,6 +1,6 @@
 /**
  * Word index: which word is being spoken at time t, and which word sits under a character offset
- * (plan `docs/design/v080_live_and_media_ux_plan.md` section 2.3).
+ * (the live and media UX design notes).
  *
  * Typed arrays and binary search, so a 20,000-word transcript costs O(log n) per frame and no
  * per-word object or DOM node. The index is built per segment text. It is fail-safe: offsets that

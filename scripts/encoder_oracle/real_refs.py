@@ -13,7 +13,7 @@
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/encoder_oracle/real_refs.py \\
-        --out /mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real \\
+        --out <main checkout>/.claude/work/model-parity/encoder-real \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real/MANIFEST.sha256
 
 Each model runs the call the backend makes, on three fixed texts of different lengths:
@@ -43,7 +43,10 @@ import os
 import sys
 from pathlib import Path
 
-MODELS = Path('/mnt/nvm/repos/transcribe-app/models')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'model_parity'))
+import parity_common as pc
+
+MODELS = pc.models_dir()
 TOXIC = MODELS / (
     'huggingface/hub/models--unitary--toxic-bert/snapshots/4d6c22e74ba2fdd26bc4f7238f50766b045a0d94'
 )

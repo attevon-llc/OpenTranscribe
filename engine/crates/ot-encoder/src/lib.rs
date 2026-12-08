@@ -1,6 +1,6 @@
 //! The native encoder runtime (`ot-encoder`, lane RF-E1 of v0.8.0's full Rust pipeline).
 //!
-//! Plan: `docs/design/v080_rust_full_pipeline_plan.md` sections 3.1 (rows 6-14), 3.3 and 11.3.
+//! Plan: the Rust pipeline design notes sections 3.1 (rows 6-14), 3.3 and 11.3.
 //! This crate takes **token ids and lengths**, never text: tokenization is `ot-engine-text`'s
 //! (RF-T1), as `ot-whisper` takes ids and leaves the tokenizer to the ASR crate (WN-10).
 //!

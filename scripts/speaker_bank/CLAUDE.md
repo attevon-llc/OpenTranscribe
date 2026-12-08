@@ -2,7 +2,7 @@
 
 Embeddings, reference labels and v0.7.0's diarization outputs for the labelled voice sets,
 **computed once**, stored durably and pinned by a committed sha256 manifest. Nothing here
-recomputes, relabels or overwrites. Design: `docs/design/v080_rust_clustering_and_pull_in_plan.md`
+recomputes, relabels or overwrites. The speaker clustering design notes
 section A.4. Run everything with `backend/venv/bin/python` (numpy and safetensors 0.8.0 live
 there); the stdlib `python3` lacks them.
 
@@ -55,7 +55,7 @@ is `MISSING` or is `NOT PINNED`. Every consumer (scorers, Rust tests, legs) runs
 ## Voiceprint space (SX-3)
 
 `space.py` compares what the bank stores as voiceprints (`compare` rows S-2..S-4, `separation` S-5,
-`decisions` S-6; plan `docs/design/v080_speed_experiments_plan.md` section 4). A path is `KEY` or
+`decisions` S-6; the speed experiments design notes). A path is `KEY` or
 `KEY:pooling` (`paths.py`); a chunk key's poolings are `stored`, `pa` (VBx-weighted), `pb` (speakrs
 0.8.1 `speaker_centroids`), `pb_floor`, `pb_clean` (`pooling.py`). A key that is not 256-d, not unit
 length or from another model is refused, never truncated. Exit 3 = a key has no file yet (a pending

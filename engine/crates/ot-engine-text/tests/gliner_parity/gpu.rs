@@ -121,10 +121,7 @@ fn device() -> Arc<EncoderDevice> {
 /// card's [`CudaPlacement`] (governor leases, the shared arena, lazy load, the batching runner;
 /// a fake 12 GiB budget, the 3080 Ti's), with the text side around the [`SpanModel`].
 fn engine_model() -> Arc<GlinerModel> {
-    assert_eq!(
-        sha256(&Path::new(MIRROR).join("model.safetensors")),
-        WEIGHTS_SHA256
-    );
+    assert_eq!(sha256(&mirror().join("model.safetensors")), WEIGHTS_SHA256);
     let budget = VramBudget {
         vram_budget_mb: 12_288,
         headroom_mb: 0,
@@ -161,12 +158,12 @@ fn engine_model() -> Arc<GlinerModel> {
     let spec = EncoderSpec {
         set: "gliner-pii".into(),
         info: info(),
-        dir: PathBuf::from(MIRROR),
+        dir: mirror(),
         license: "Apache-2.0".into(),
         class: Class::Backfill,
     };
     let span: SpanModel = pool.add_span(&spec).unwrap();
-    Arc::new(GlinerModel::on(Path::new(SNAPSHOT), info(), Box::new(span)).unwrap())
+    Arc::new(GlinerModel::on(&snapshot(), info(), Box::new(span)).unwrap())
 }
 
 /// How the two span lists of one text compare.
@@ -261,12 +258,18 @@ fn gliner_calls_and_the_analyzer_match_python_on_the_gpu() {
         let exported = weights(WeightDtype::F16);
         let span =
             CudaSpan::with_precision(device(), &exported, Launch::Graphs, precision).unwrap();
-        Arc::new(GlinerModel::new(Path::new(SNAPSHOT), info(), Box::new(span)).unwrap())
+        Arc::new(GlinerModel::new(&snapshot(), info(), Box::new(span)).unwrap())
     };
     let options = GlinerConfig::app().options;
-    let package = PathBuf::from(
-        "/mnt/nvm/repos/transcribe-app/backend/venv/lib/python3.12/site-packages/\
-         en_core_web_sm/en_core_web_sm-3.8.0",
+    let package = std::env::var_os("OT_SPACY_PACKAGE").map_or_else(
+        || {
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../backend/venv/lib/python3.12/site-packages/",
+                "en_core_web_sm/en_core_web_sm-3.8.0"
+            ))
+        },
+        PathBuf::from,
     );
     let spacy = ModelInfo {
         id: "en_core_web_sm".into(),
@@ -554,7 +557,7 @@ fn a_whitespace_free_chunk_past_512_tokens_runs_as_gliner_runs_it() {
     let text = "x9Qz7Kp2Wv/".repeat(60);
     let exported = weights(WeightDtype::F32);
     let host = ot_encoder::reference::gliner::HostSpan::new(&exported).unwrap();
-    let text_side = GlinerModel::new(Path::new(SNAPSHOT), info(), Box::new(host)).unwrap();
+    let text_side = GlinerModel::new(&snapshot(), info(), Box::new(host)).unwrap();
     let encoded = text_side.encode(&text, &summary.labels).unwrap().unwrap();
     let tokens = encoded.ids.len();
     eprintln!("{} words, {tokens} tokens", encoded.words.len());

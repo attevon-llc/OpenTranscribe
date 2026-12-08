@@ -4,7 +4,7 @@ description = "Native Whisper runtime: weight export and loading, decode options
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# DN-2 (docs/design/v080_opt_wn_native_whisper_plan.md section 10), provisional default: the
+# DN-2 (the native Whisper design notes section 10), provisional default: the
 # runtime is Apache-2.0 so it can go upstream with the kernels. NOTICE lists the MIT code whose
 # semantics are ported here.
 license = "Apache-2.0"
@@ -28,7 +28,7 @@ libm.workspace = true
 # zlib a host or image happens to ship.
 libz-sys.workspace = true
 memmap2.workspace = true
-# The CPU backend's products and thread pool (src/cpu/, docs/design/v080_cpu_whisper_plan.md):
+# The CPU backend's products and thread pool (src/cpu/, the CPU Whisper design notes):
 # the engine's one CPU GEMM (matrixmultiply's sgemm through ndarray) and its [cpu]-budget pool.
 ot-cpu.workspace = true
 safetensors.workspace = true

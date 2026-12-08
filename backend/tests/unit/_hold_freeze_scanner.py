@@ -52,7 +52,7 @@ _WRITE_METHODS = frozenset({"post", "put", "patch", "delete"})
 
 HINT = (
     "classify this write path for legal-hold freeze (see "
-    "docs/design/legal_hold_ux_freeze_plan.md §4 and the tables in "
+    "the legal hold design notes and the tables in "
     "tests/unit/test_hold_freeze_coverage.py)"
 )
 

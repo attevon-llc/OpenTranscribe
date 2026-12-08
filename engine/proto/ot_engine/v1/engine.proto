@@ -2,8 +2,8 @@
 //
 // This one file is the whole contract between the Python backend (FastAPI and the Celery tasks,
 // which stay the API and job layer, owner ruling D8) and `ot-engine`, the Rust ML and media
-// layer. Specification: docs/design/v080_optimization_plan.md section 4, as refined by
-// docs/design/v080_opt_wave1_plan.md (section 4.4, and the deviations of section 21).
+// layer. Specification: the v0.8.0 engine design notes, as refined by
+// the v0.8.0 engine foundation design notes (section 4.4, and the deviations of section 21).
 //
 // Generated code:
 //   - Rust: engine/crates/ot-engine-proto/build.rs, at build time (protox + tonic-prost-build,

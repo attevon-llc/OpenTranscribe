@@ -1,4 +1,4 @@
-//! Registers on-demand HLS playback (docs/design/v080_media_playback_plan.md section 3): a
+//! Registers on-demand HLS playback (the media playback design notes section 3): a
 //! playback-only media child runner (its own `playback.max_sessions` slots, so a viewer never
 //! takes a decode slot from a transcription), the service over the `[playback]` cache, its
 //! sweeper, and the routes behind the internal secret. On a host whose card an earlier

@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 SESSION_REVOKED_EVENT = "session_revoked"
 
 #: The engine subscribes to this channel and closes the matching live sockets with 4004
-#: (docs/design/v080_opt_wave4_plan.md section 3.3). Payload: ``{"v": 1, "sid": <live session
+#: (the v0.8.0 live transcription design notes). Payload: ``{"v": 1, "sid": <live session
 #: uuid>}`` or ``{"v": 1, "sub": <user uuid>}``; the engine parses exactly these two shapes.
 LIVE_CONTROL_CHANNEL = "live_control"
 LIVE_CONTROL_VERSION = 1

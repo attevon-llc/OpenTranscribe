@@ -1,6 +1,6 @@
 """Library-neutral page object for the app's media players (issue #1327).
 
-The players run on Video.js 10 (``docs/design/1327_plyr_replacement_plan.md``), but the
+The players run on Video.js 10 (the player replacement design notes), but the
 playback tests must not depend on the library. They talk to this object instead:
 
 * **Media state** is read from the ``<video>``/``<audio>`` element itself (``#player`` on the

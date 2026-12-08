@@ -634,7 +634,7 @@ pub struct NativeWhisperConfig {
     /// Where the model runs.
     pub device: NativeDevice,
     /// The storage of the exported weights `dir` holds: FP16, or the INT8 encoder products of
-    /// the quantization plan (`docs/design/v080_quantization_plan.md` section 5).
+    /// the quantization plan (the quantization design notes section 5).
     pub weights: NativeWeights,
     /// The volume the tuned GEMM algorithms persist under (`<volume>/engine/tune/`); it must be
     /// writable by the engine and survive a restart (`scratch.spool_dir`'s volume by default).

@@ -1,4 +1,4 @@
-//! The native CPU backend (lane CPU-W, `docs/design/v080_cpu_whisper_plan.md`): the reference
+//! The native CPU backend (lane CPU-W, the CPU Whisper design notes): the reference
 //! model's layer graph and weights ([`HostModel`]) with its products and threads on `ot-cpu`, for
 //! CPU-only hosts and the lite image (owner ruling FD-3: no CTranslate2, no C++ ML runtime).
 //!

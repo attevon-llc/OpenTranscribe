@@ -455,7 +455,7 @@ def apply_hold_filter(query: Query, held: bool | None) -> Query:
     """The computed "Legal hold" tag: keep only held files (``True``) or only free ones.
 
     Computed from ``hold_guard``'s predicate at read time, never stored as tag or collection rows
-    (docs/design/legal_hold_ux_freeze_plan.md section 5), so it narrows whatever the caller's
+    (the legal hold design notes), so it narrows whatever the caller's
     list already scoped and cannot reach a file the caller could not already see.
 
     Args:

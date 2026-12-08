@@ -556,7 +556,7 @@ backfill_max_running = 1
 max_upload_bytes = 1073741824
 
 [playback]
-# On-demand HLS playback (docs/design/v080_media_playback_plan.md sections 3 and 4). The cache
+# On-demand HLS playback (the media playback design notes). The cache
 # root, on the read-write `playback_cache` volume; everything under it is deleted at start.
 cache_dir = "/scratch/playback"
 # Largest total size of the cache, GiB; the sweeper evicts least recently used files above 90 %.
@@ -621,7 +621,7 @@ gpu_address_space_mib = 16384
 # Niceness of a playback child (0 to 19): background work next to live transcription.
 nice = 10
 [live]
-# Live sessions (Wave 4 plan, docs/design/v080_opt_wave4_plan.md sections 3.9 and 4.3). The
+# Live sessions (the v0.8.0 live transcription design notes). The
 # user-facing switches (live.enabled, per-user cap, engine choice) are DB-backed settings on the
 # API; these are the engine's infrastructure. Every slot count 0 means no live route at all.
 # This engine's routable name: the `eng` claim of its live tokens and the <engine> of the
@@ -637,11 +637,11 @@ engine_name = "ot-engine"
 max_streams = 0
 # Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
 # session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
-# streaming state at FP16, S10 in docs/design/v080_live_prior_art_plan.md); S7 re-measures it.
+# streaming state at FP16, S10 in the live transcription prior-art notes); S7 re-measures it.
 stream_vram_mb = 15
 # Re-decode sessions per engine (Parakeet, Whisper): live out of the box on every GPU profile,
 # which inherits this row (the cpu profile sets 0). PROVISIONAL, NOT MEASURED: G0 row S6b
-# (`spike-redecode`, docs/design/v080_opt_wave4_plan.md section 2) has not run, so no card has a
+# (`spike-redecode`, the v0.8.0 live transcription design notes) has not run, so no card has a
 # measured capacity yet, and the plan's provisional 8 and 4 are not used. Conservative instead, from
 # the batch rows of rtx3080ti-12g: each session re-decodes one window of up to ~15 s
 # (`redecode.trim_buffer_s`) every `redecode.hop_ms` (1 s), one window per launch
@@ -779,7 +779,7 @@ compare = "exact"
 # holds this many seconds of speech; earlier windows are identified again and nothing is locked.
 # No reference gives a figure: Whisper identifies on the first 30 s, whisper_streaming takes the
 # language as an argument. This is a floor under the 2-3 s below which an identification is not
-# trusted; the T6 measurement (docs/design/v080_live_prior_art_plan.md) sets it.
+# trusted; the T6 measurement (the live transcription prior-art notes) sets it.
 language_lock_voiced_s = 3.0
 # A window's job is failed, and its decoder stops waiting, this long after it was queued, ms. A
 # newer window replaces a late partial; this only bounds a stuck model call.
@@ -838,7 +838,7 @@ backoff_ms = 500
 
 [live.diar]
 # Online diarization of live sessions: diart's method (constrained incremental clustering, Hamming
-# delayed aggregation, binarise; docs/design/v080_live_prior_art_plan.md section 2.5) on the
+# delayed aggregation, binarise; the live transcription prior-art notes) on the
 # loaded speakrs segmentation and embedding models. Active only while those models are loaded.
 # Wall time between two ticks, ms. Every tick runs one segmentation call and one embedding call
 # for every session's due windows.
@@ -879,7 +879,7 @@ relabel_margin = 0.1
 
 [live.endpoint]
 # Speech start and end are Silero's VADIterator; an utterance's end is sherpa-onnx's three endpoint
-# rules (docs/design/v080_live_prior_art_plan.md section 2.2).
+# rules (the live transcription prior-art notes).
 # Probabilities at or above this start speech.
 threshold = 0.5
 # While in speech, probabilities below this count as silence (Silero: threshold - 0.15).

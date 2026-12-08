@@ -6,7 +6,7 @@ afterwards: every completed file's ``asr_provider`` must be the engine runtime t
 A file served by anything else marks the level ``stable = 'fallback'`` and the run exits non-zero
 (the rule ``run_benchmark.py`` already applies to diarization, extended to ASR).
 
-Settings written (``docs/design/v080_opt_wave2_plan.md`` section 8.3): the admin setting
+Settings written (the v0.8.0 batch pipeline design notes): the admin setting
 ``engine.engine_families`` through ``POST /api/admin/engine-settings/update``, and the user's
 ``asr_family`` through ``PUT /api/user-settings/transcription``. The per-file model is sent as the
 upload's ``whisper_model`` parameter.

@@ -180,7 +180,7 @@ def test_the_fingerprint_follows_the_intervals_the_style_and_nothing_else() -> N
 
 
 def test_the_pad_and_the_merge_gap_are_the_designed_constants() -> None:
-    # Security R6 (docs/design/v080_optimization_plan.md section 7): 150 ms each side, merged
+    # Security R6 (the v0.8.0 engine design notes): 150 ms each side, merged
     # when under 300 ms. A smaller pad leaves word onsets audible, so changing either is a
     # decision, not a tweak.
     assert (PAD, GAP) == (0.15, 0.3)

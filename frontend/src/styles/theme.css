@@ -184,8 +184,7 @@
   --text-on-tint: #475569;
 
   /* ---------------------------------------------------------------------
-     Role tokens added by the styling layer (docs/design/frontend_styling_layer_plan.md
-     section 3.2). Additive: nothing consumes them yet, so adding them changes no pixel.
+     Role tokens added by the styling layer (the styling layer design notes). Additive: nothing consumes them yet, so adding them changes no pixel.
      Components reference ROLES, never a palette step. Rule: `-color` never carries text;
      text on a surface uses `-text`; a fill that carries a label uses `-solid` with
      `--text-on-solid` (or `--text-on-warning` on the amber fill).

@@ -1,4 +1,4 @@
-//! The playback routes (docs/design/v080_media_playback_plan.md section 3.1), always behind the
+//! The playback routes (the media playback design notes section 3.1), always behind the
 //! internal secret: the backend proxies the browser's playlist, init and segment requests here
 //! after its own authorization, so the engine is never reached from outside.
 //!

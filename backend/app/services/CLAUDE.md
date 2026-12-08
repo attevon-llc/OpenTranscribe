@@ -169,7 +169,7 @@ tasks should stay thin and call in here.
   (`redaction/export_policy.plain_text_policy`): `blur`'s placeholder wraps the ORIGINAL word
   for CSS to blur, so in a file it was the original in clear (all six export formats leaked
   it before this).
-- **Browser playback** — `playback/` (plan `docs/design/v080_media_playback_plan.md`). Some originals do
+- **Browser playback** — `playback/` (the media playback design notes). Some originals do
   not play in Firefox or Chromium (AIFF, WMA, ALAC, AC-3 audio; AVI/WMV/MPEG/TS/FLV/3GP/ProRes video; a video
   whose sound does not play). Nothing is stored for them: `decision.py` (measured tables over ffprobe's names; the facts come from the
   engine's `MediaService.Probe` via `probe.py`, the backend runs no ffprobe) picks `direct | hls_copy | hls_video | hls_audio` (copy keeps the picture, re-encodes the sound) into `media_file.playback_profile`;

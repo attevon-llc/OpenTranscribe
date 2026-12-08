@@ -1,6 +1,6 @@
 """The review answers reach identities only through the existing identity and cleanup services.
 
-Plan ``docs/design/v080_opt_waveE_plan.md`` §5.5: each action calls the service the rest of the
+The v0.8.0 speaker-embedding cutover design notes: each action calls the service the rest of the
 product uses (``record_human_identity``, the ``assign-profile`` service, ``unlink_from_profile``,
 ``reconcile_speaker_impact``), and ``review_actions.py`` assigns no speaker column itself. The
 HTTP suite (``tests/api/test_speaker_reviews_api.py``) proves the rows; this one proves the

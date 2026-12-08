@@ -1,4 +1,4 @@
-"""Password sign-in records its audit events through the outbox (scale_foundations_plan.md 5.6).
+"""Password sign-in records its audit events through the outbox (the scale foundations design notes).
 
 ``auth.login.success`` and ``auth.session.created`` were two synchronous OpenSearch writes on
 the request thread (0.6-1.95 s each in the smoke runs). They are now staged in the audit outbox

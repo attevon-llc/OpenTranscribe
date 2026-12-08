@@ -2,7 +2,7 @@
 # Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny, shear.
 #
 # The one entry point for the pre-commit hooks `engine-*` and for .github/workflows/engine.yml,
-# so a hook, CI and a human run the same command. Each arm is one gate of ~/.claude/rules/rust.md:
+# so a hook, CI and a human run the same command. Each arm is one of the Rust gates:
 #
 #     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|ratchet|kernels|all
 #

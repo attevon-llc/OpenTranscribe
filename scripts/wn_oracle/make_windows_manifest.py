@@ -12,7 +12,7 @@
 
     uv run scripts/wn_oracle/make_windows_manifest.py \\
         --datasets /mnt/nas/datasets/speech \\
-        --karpathy /mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU \\
+        --karpathy <main checkout>/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU \\
         --out docs/benchmark-corpus/wn_oracle_windows.json [--lid-clips DIR]
 
 CPU only (Silero VAD through onnxruntime). The datasets and the Karpathy files are read, never

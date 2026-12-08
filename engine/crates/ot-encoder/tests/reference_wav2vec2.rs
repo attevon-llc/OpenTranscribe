@@ -10,7 +10,7 @@
 //!   three 5 s baseline-3 clips, outside git and ignored by default:
 //!
 //! ```text
-//! OT_ENCODER_W2V_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/gender \
+//! OT_ENCODER_W2V_DIR=<main checkout>/.claude/work/model-parity/encoder-real/gender \
 //!     cargo test --locked -p ot-encoder --test reference_wav2vec2 -- --ignored
 //! ```
 

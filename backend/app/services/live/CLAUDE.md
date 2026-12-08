@@ -1,6 +1,6 @@
 # app/services/live — live transcription sessions (issue #69)
 
-Plan: `docs/design/v080_opt_wave4_plan.md` (§3 contracts, §4 this lane). The browser sends audio
+The v0.8.0 live transcription design notes (§3 contracts, §4 this lane). The browser sends audio
 straight to the engine; Python only decides whether a session may start, mints the token and keeps
 the row that says whether the session is alive.
 

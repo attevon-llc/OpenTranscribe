@@ -1,5 +1,5 @@
 //! `ot-whisper-bench determinism --device cuda`: contract BI-1 on the CUDA decode lane (plan
-//! `docs/design/v080_whisper_loader_and_batch_invariance_plan.md` sections 4 and 7.4).
+//! the Whisper loader design notes sections 4 and 7.4).
 //!
 //! The windows of one recording's dump are decoded again and again with everything the contract
 //! says must not matter changed: the lane's group count, the order windows are admitted in (a

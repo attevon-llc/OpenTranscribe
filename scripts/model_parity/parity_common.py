@@ -1,4 +1,4 @@
-"""Shared helpers of the model parity harness (plan v080_rust_full_pipeline_plan.md section 5).
+"""Shared helpers of the model parity harness (the Rust pipeline design notes).
 
 Standard library only, so every script's ``--help`` and the unit tests run without torch. JSON
 writing, hashing and the GPU guard are the native-Whisper harness's (``scripts/wn_oracle/wn_common``);
@@ -72,6 +72,12 @@ def work_dir() -> Path:
 
 def inputs_dir() -> Path:
     return work_dir() / 'inputs'
+
+
+def models_dir() -> Path:
+    """The app's model cache (``MODEL_CACHE_DIR``, default ``<main checkout>/models``)."""
+    override = os.environ.get('MODEL_CACHE_DIR')
+    return Path(override) if override else main_checkout() / 'models'
 
 
 def oracle_dir(model: str, input_sha: str) -> Path:

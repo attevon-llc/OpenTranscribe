@@ -25,6 +25,7 @@ import score_asr_parity
 import score_diar_parity
 from parity import ami_nxt
 from parity import asr_metrics
+from parity import build_word_refs
 from parity import diar_metrics
 from parity import icsi_nxt
 from parity import schema
@@ -517,9 +518,7 @@ def test_asr_cli_rejects_a_recording_without_a_reference(tmp_path: Path) -> None
 # Diarization metrics
 # --------------------------------------------------------------------------------------------
 
-_KARPATHY = Path(
-    "/mnt/nvm/repos/transcribe-app/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU"
-)
+_KARPATHY = build_word_refs.KARPATHY_DIR
 
 
 def _turn(start: float, end: float, speaker: str) -> dict[str, Any]:

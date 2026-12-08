@@ -166,7 +166,7 @@ fn origins<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Err
 }
 
 /// Online diarization of live sessions (L4-C): diart's method on the loaded speakrs models
-/// (docs/design/v080_live_prior_art_plan.md section 2.5). The window is the segmentation model's
+/// (the live transcription prior-art notes section 2.5). The window is the segmentation model's
 /// own (10 s for segmentation-3.0), not a key. The thresholds start at diart's AMI row (plan
 /// C-6) and are re-tuned on AMI dev, never on test.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

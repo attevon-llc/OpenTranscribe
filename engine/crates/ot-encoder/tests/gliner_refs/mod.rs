@@ -15,10 +15,26 @@ use ot_encoder::span::{SpanBatch, SpanScores};
 use ot_whisper::st::MappedSafetensors;
 use serde::Deserialize;
 
+/// The parity harness's work dir: `MODEL_PARITY_WORK`, else `<repo>/.claude/work/model-parity`.
+fn parity_work() -> PathBuf {
+    std::env::var_os("MODEL_PARITY_WORK").map_or_else(
+        || {
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../.claude/work/model-parity"
+            ))
+        },
+        PathBuf::from,
+    )
+}
+
+/// The GLiNER-PII snapshot converted to safetensors in the parity work dir.
+fn gliner_mirror() -> PathBuf {
+    parity_work().join("mirror/gliner-pii")
+}
+
 /// The GLiNER-PII snapshot converted to safetensors (`convert_for_mirror.py`, values unchanged)
 /// and its weights' sha256, as `tests/device_gpu.rs` pins them.
-const GLINER_MIRROR: &str =
-    "/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/mirror/gliner-pii";
 const GLINER_SHA256: &str = "fb7c68d5e0e61d637a468f84a12267388e82a12ff0e6a055139e0d9d4b82f6e4";
 
 #[derive(Clone, Deserialize)]
@@ -44,7 +60,7 @@ fn sha256(path: &std::path::Path) -> String {
 
 /// The pinned mirror, exported at `dtype`.
 pub(crate) fn model(dtype: WeightDtype) -> Exported {
-    let dir = PathBuf::from(GLINER_MIRROR);
+    let dir = gliner_mirror();
     assert_eq!(
         sha256(&dir.join("model.safetensors")),
         GLINER_SHA256,

@@ -1,5 +1,5 @@
 //! The session archive: every sample the socket delivered, as complete segment objects
-//! (`docs/design/live_archive_production_plan.md` §4).
+//! (the live archive design notes §4).
 //!
 //! The session's PCM is cut into `segment_samples` pieces (10 s by default) and each is written
 //! with one PUT to `live-parts/<file_uuid>/<first_sample:012>.s16le`: raw s16le, mono, 16 kHz,

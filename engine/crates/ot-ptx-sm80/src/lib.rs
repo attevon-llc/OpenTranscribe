@@ -1,5 +1,5 @@
 //! Generated PTX kernel artifacts for sm80 (Apache-2.0, like engine/kernels).
 //!
-//! Owned by L1-G (docs/design/v080_opt_wave1_plan.md section 2.1). Empty until that lane lands.
+//! Owned by L1-G (the v0.8.0 engine foundation design notes section 2.1). Empty until that lane lands.
 
 #![forbid(unsafe_code)]

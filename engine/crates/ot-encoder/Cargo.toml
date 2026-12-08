@@ -4,7 +4,7 @@ description = "Native encoder runtime for the text and audio models (BERT, RoBER
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# FD-6 (docs/design/v080_rust_full_pipeline_plan.md section 10, approved 2026-12-05): Apache-2.0,
+# FD-6 (the Rust pipeline design notes section 10, approved 2026-12-05): Apache-2.0,
 # like ot-whisper, so it can go upstream with the kernels. NOTICE credits the Apache-2.0 code
 # whose semantics are ported here.
 license = "Apache-2.0"

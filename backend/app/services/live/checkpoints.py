@@ -1,4 +1,4 @@
-"""The engine's 30-second checkpoints of a live session (plan ``v080_opt_wave4_plan.md`` 13.3).
+"""The engine's 30-second checkpoints of a live session (the v0.8.0 live transcription design notes).
 
 A checkpoint carries the final segments the engine produced since the previous one and the state
 of its multipart archive. The API keeps them so a session whose engine died can still become a

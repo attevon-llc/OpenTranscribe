@@ -12,7 +12,7 @@ activity controller (the recording is one utterance) and no end-of-word model.
 The reference prints one JSON line per chunk that emitted text, stamped with the chunk's end
 (``emission_time``), and a last line for ``finish()``. The golden keeps, per line, that end, the
 tokens and the text: a port fed the same chunks must emit exactly those tokens at exactly those
-chunks (plan ``docs/design/v080_live_prior_art_plan.md`` section 3, row P8).
+chunks (plan the live transcription prior-art notes section 3, row P8).
 
 It needs what the reference imports (torch, librosa, tiktoken, its ``whisper`` package's
 dependencies), the openai-whisper checkpoint of the model the engine serves

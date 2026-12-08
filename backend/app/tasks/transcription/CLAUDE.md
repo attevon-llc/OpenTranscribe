@@ -169,7 +169,7 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   to one `BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS` (60) sweep. Pinned by
   `unit/test_billiard_shutdown_is_not_acked.py`.
 
-## The engine chain (plan `docs/design/v080_opt_wave2_plan.md` section 8)
+## The engine chain (the v0.8.0 batch pipeline design notes)
 
 - **Routing is decided once, at dispatch** (`engine_routing.resolve_engine_route`, next to the
   pipeline plan) and rides the stage context as `engine_route`. The engine is the only local

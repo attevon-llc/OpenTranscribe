@@ -1,8 +1,7 @@
 """``/api/live/*``: the gates in the plan's order, the token it mints and the rows it writes.
 
 Real Postgres (``scripts/run-backend-tests.sh --throwaway-db``). The engine is the one
-substitute: a fake client answers ``AdminService.Capacity`` with a real ``CapacityResponse``. Plan
-``docs/design/v080_opt_wave4_plan.md`` sections 3.2 and 3.3.
+substitute: a fake client answers ``AdminService.Capacity`` with a real ``CapacityResponse``. The v0.8.0 live transcription design notes.
 """
 
 from __future__ import annotations

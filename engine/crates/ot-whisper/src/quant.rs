@@ -1,5 +1,5 @@
 //! Symmetric INT8 quantization per row, the rule of the W8A8 encoder (quantization plan,
-//! `docs/design/v080_quantization_plan.md` sections 5.2 and 5.7).
+//! the quantization design notes sections 5.2 and 5.7).
 //!
 //! One rule for both operands: the exporter applies it to each output row of a weight, the
 //! device's `wenc_q8_rows` kernel to each row of activations. With `absmax` the largest

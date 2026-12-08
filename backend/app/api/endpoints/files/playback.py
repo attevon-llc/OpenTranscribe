@@ -4,8 +4,7 @@
 route, or HLS because the client cannot play the original). The three ``GET`` routes below are the
 HLS URLs it hands back. The engine stays on the internal network: the backend authorises every
 request (signed path token, then one indexed SELECT against the file's row), forwards it, and
-streams the answer back without buffering a segment whole (``docs/design/v080_media_playback_plan.md``
-section 2). A token minted for a stored pre-render (``source = stored``) is answered from object
+streams the answer back without buffering a segment whole (the media playback design notes). A token minted for a stored pre-render (``source = stored``) is answered from object
 storage instead, after the same checks (``pre_render_storage.open_part``).
 
 Every failure that could reveal whether a file exists (a bad or expired token, a revoked or deleted

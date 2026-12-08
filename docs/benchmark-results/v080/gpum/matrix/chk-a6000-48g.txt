@@ -1,9 +1,9 @@
 ok: profile (unnamed) sha256 c67478e35f352a93bcc4b7ca41d4b689299d03f711d7c8e45711409ca40d317e
 vram budget: not evaluated, a term is pending
 pending M0 row S8: decode.concurrency [built-in defaults]
-pending M0 row M5 a6000-48g: gpu.headroom_mb [operator file /mnt/nvm/repos/transcribe-app/.claude/worktrees/gpum/engine/config/profiles/a6000-48g.toml]
-pending M0 row M5 a6000-48g: gpu.reserved_external_mb [operator file /mnt/nvm/repos/transcribe-app/.claude/worktrees/gpum/engine/config/profiles/a6000-48g.toml]
-pending M0 row M5 a6000-48g: gpu.vram_budget_mb [operator file /mnt/nvm/repos/transcribe-app/.claude/worktrees/gpum/engine/config/profiles/a6000-48g.toml]
+pending M0 row M5 a6000-48g: gpu.headroom_mb [operator file engine/config/profiles/a6000-48g.toml]
+pending M0 row M5 a6000-48g: gpu.reserved_external_mb [operator file engine/config/profiles/a6000-48g.toml]
+pending M0 row M5 a6000-48g: gpu.vram_budget_mb [operator file engine/config/profiles/a6000-48g.toml]
 pending M0 row S14: models.parakeet-tdt-0_6b-v2.batching.max_batch [built-in defaults]
 pending M0 row S14: models.parakeet-tdt-0_6b-v2.batching.max_queue_delay_us [built-in defaults]
 pending M0 row S14: models.parakeet-tdt-0_6b-v2.batching.preferred_batch_sizes [built-in defaults]

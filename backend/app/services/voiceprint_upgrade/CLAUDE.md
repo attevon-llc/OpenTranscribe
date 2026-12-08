@@ -1,6 +1,6 @@
 # services/voiceprint_upgrade — the v3/v4 → community-1 voiceprint upgrade
 
-The executable design is `docs/design/v080_opt_waveE_plan.md` (sections 1 and 4); this file is
+The executable design is the v0.8.0 speaker-embedding cutover design notes (sections 1 and 4); this file is
 what you must know before changing the package. Admin guide (no rollback):
 `docs-site/docs/operations/upgrading-to-0-7-0.md`.
 

@@ -26,7 +26,7 @@ const PLAYBACK_VIDEO_MOVFLAGS: &str =
 /// No subtitles, data, metadata or chapters in a playback stream.
 const CLEAN_STREAMS: [&str; 6] = ["-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1"];
 
-/// Where a playback job decodes, scales and encodes its video (docs/design/v080_media_playback_plan.md
+/// Where a playback job decodes, scales and encodes its video (the media playback design notes
 /// section 5; the per-session choice is `ot-engine-playback`'s `pipeline`). Two encoders do not
 /// write the same init segment, and NVDEC and the CUDA scaler do not write the same pixels as the
 /// CPU, so the pipeline is part of a rendition's cache key ([`PlaybackPipeline::as_str`]).
@@ -111,7 +111,7 @@ pub enum PlaybackVideo {
     },
 }
 
-/// One on-demand HLS playback job (docs/design/v080_media_playback_plan.md section 3.4).
+/// One on-demand HLS playback job (the media playback design notes section 3.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlaybackSpec {
     /// What happens to the video.

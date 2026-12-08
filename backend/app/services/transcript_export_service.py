@@ -19,7 +19,7 @@ Markdown (issue #564) is its own builder with YAML front matter.
 The module is the dispatcher; the formats live beside it. ``transcript_export_turns`` is the
 shared seam (one masking path, one turn-grouping rule, one chronological merge),
 ``transcript_export_text`` holds TXT/CSV, ``transcript_export_json`` the JSON v2 document
-(plan ``docs/design/v0100_plan.md`` section 11.2) and ``transcript_export_markdown`` holds ``md``.
+(the v0.10.0 design notes) and ``transcript_export_markdown`` holds ``md``.
 Both of those two can carry the viewer-masked AI summary (``summary=``; see
 ``transcript_export_summary`` for how it is masked).
 """

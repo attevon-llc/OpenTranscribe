@@ -1,5 +1,5 @@
 //! The CPU backend's decoder (`ot_whisper::cpu::CpuStepper`) on the host decode lane, on the
-//! synthetic Whisper (O-synth-T): the parity rule of `docs/design/v080_cpu_whisper_plan.md`
+//! synthetic Whisper (O-synth-T): the parity rule of the CPU Whisper design notes
 //! section 5.
 //!
 //! - Every teacher-forced step's logits agree with the FP32 host reference.

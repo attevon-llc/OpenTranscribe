@@ -1,6 +1,6 @@
 //! The VRAM governor: one accounting of what the engine holds on the card.
 //!
-//! [`Governor`] is the interface of docs/design/v080_opt_wave1_plan.md section 2.3.
+//! [`Governor`] is the interface of the v0.8.0 engine foundation design notes section 2.3.
 //! [`EvictingGovernor`] is its Wave 2 implementation (wave-2 plan section 5.3): leases are summed
 //! against the profile's budget, which shrinks by whatever other processes hold beyond
 //! `gpu.reserved_external_mb` (NVML, fed by [`crate::NvmlSampler`]), and each lease is also

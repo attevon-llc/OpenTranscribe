@@ -45,13 +45,9 @@ fn device() -> Option<Arc<EncoderDevice>> {
         eprintln!("skipped: set OT_ENCODER_REQUIRE_GPU=1 to run the CUDA span tests");
         return None;
     }
-    let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
-    if visible.trim().is_empty()
-        || visible
-            .split(',')
-            .any(|c| c.trim() == "0" || c.trim().parse::<u32>().is_err())
-    {
-        panic!("refused: CUDA_VISIBLE_DEVICES={visible:?} must name allowed cards, never GPU 0");
+    // The cards the host forbids (`OT_FORBIDDEN_GPUS`, unset = none) are refused.
+    if let Err(refused) = ot_engine_core::gpu_guard::check_visible_from_env() {
+        panic!("{refused}");
     }
     Some(EncoderDevice::open(0).unwrap())
 }

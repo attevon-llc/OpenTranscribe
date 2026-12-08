@@ -70,12 +70,15 @@ engine_check_gpu() {
 # can prove inside its container (a host index cannot be: NVML there numbers only the cards the
 # container was given). The engine reads the identity of the card it opened from the driver and
 # refuses a different one. Exports OT_ENGINE__GPU__DECLARED and OT_ENGINE__GPU__FORBIDDEN (a JSON
-# list, every OT_FORBIDDEN_GPUS card); a card nvidia-smi does not list leaves its variable unset,
-# and the engine's own config (the operator file, else forbidden = ["0"]) then decides, failing
-# closed in a container.
+# list of every OT_FORBIDDEN_GPUS card nvidia-smi lists). The engine forbids no card of its own
+# (gpu.forbidden defaults to none), so this is how this host's rule reaches it; a forbidden card
+# nvidia-smi does not list is not on this host and needs no entry. A declared card nvidia-smi does
+# not list leaves OT_ENGINE__GPU__DECLARED unset (the operator file decides), and without
+# nvidia-smi nothing is exported: the container then holds only the reserved card, which
+# engine_check_gpu has already checked.
 # Usage: engine_export_card_identity <host gpu index>
 engine_export_card_identity() {
-  local card="$1" listing index bus idx declared="" forbidden="" missing="" want
+  local card="$1" listing index bus idx declared="" forbidden="" want
   listing="$(nvidia-smi --query-gpu=index,pci.bus_id --format=csv,noheader 2>/dev/null)" || return 0
   _engine_pci_of() {
     while IFS=, read -r index bus; do
@@ -85,12 +88,12 @@ engine_export_card_identity() {
   }
   declared="$(_engine_pci_of "$card")" || declared=""
   for want in $(echo "${OT_FORBIDDEN_GPUS:-0}" | tr ',' ' '); do
-    idx="$(_engine_pci_of "$want")" || { missing=1; continue; }
+    idx="$(_engine_pci_of "$want")" || continue
     forbidden="${forbidden:+$forbidden,}\"$idx\""
   done
   unset -f _engine_pci_of
   [ -z "$declared" ] || export OT_ENGINE__GPU__DECLARED="$declared"
-  [ -n "$missing" ] || [ -z "$forbidden" ] || export OT_ENGINE__GPU__FORBIDDEN="[$forbidden]"
+  [ -z "$forbidden" ] || export OT_ENGINE__GPU__FORBIDDEN="[$forbidden]"
 }
 
 # Everything the engine needs at start: the card, the secret, the models directory, and the GPU

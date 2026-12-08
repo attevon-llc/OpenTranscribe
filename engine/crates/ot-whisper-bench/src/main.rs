@@ -1,9 +1,9 @@
 //! `ot-whisper-bench`: the measurement binary of `ot-whisper` (WN plan section 3.4).
 //!
 //! The coordinator runs it in kernel and pipeline legs. Legs are added as subcommands by the
-//! lanes that own them. `kernels`, `mel` and `transcribe --device cuda` need a GPU (never GPU 0);
-//! `determinism` and `transcribe --device host` run the decode lane on the FP32 host reference,
-//! practical on the synthetic model (or a few windows of a real one) only.
+//! lanes that own them. `kernels`, `mel` and `transcribe --device cuda` need a GPU (never one in
+//! `OT_FORBIDDEN_GPUS`); `determinism` and `transcribe --device host` run the decode lane on the
+//! FP32 host reference, practical on the synthetic model (or a few windows of a real one) only.
 
 #![forbid(unsafe_code)]
 

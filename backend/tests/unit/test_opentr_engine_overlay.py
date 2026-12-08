@@ -527,9 +527,14 @@ def test_every_forbidden_gpu_is_named_not_only_the_first(tmp_path: Path) -> None
     assert 'forbidden=["00000000:03:00.0","00000000:84:00.0"]' in out
 
 
-def test_a_card_nvidia_smi_does_not_list_is_left_to_the_engine_to_refuse(tmp_path: Path) -> None:
+def test_a_forbidden_card_nvidia_smi_does_not_list_still_names_the_listed_ones(
+    tmp_path: Path,
+) -> None:
+    # Card 9 is not on this host, so nothing can open it; card 0 is, and the engine refuses no
+    # card of its own (gpu.forbidden defaults to none), so it must still be named.
     out = _card_identity(tmp_path, "7", "0,9")
-    assert "declared=unset" in out and "forbidden=unset" in out
+    assert "declared=unset" in out
+    assert 'forbidden=["00000000:03:00.0"]' in out
 
 
 def test_a_failing_nvidia_smi_exports_nothing(tmp_path: Path) -> None:

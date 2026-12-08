@@ -127,7 +127,7 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // (WN plan section 2.6, LN-C4) to turn native alignments into word timestamps.
         (
             "ot-whisper-bench",
-            Some(&["ot-whisper", "ot-engine-asr"][..]),
+            Some(&["ot-whisper", "ot-engine-asr", "ot-engine-core"][..]),
         ),
         // RF-E1 (the Rust pipeline design notes): the encoder runtime
         // reuses ot-whisper's safetensors mapping, parity metrics and operation references, and

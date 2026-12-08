@@ -36,13 +36,13 @@ pub struct DeviceSelection {
 }
 
 impl DeviceSelection {
-    /// `ordinal`, nothing declared, host card 0 refused: the engine's default (root CLAUDE.md:
-    /// GPU 0 runs unrelated work and is never touched).
+    /// `ordinal`, nothing declared and nothing refused: which cards a deployment may not open is
+    /// its configuration's (`gpu.forbidden`), never a built-in card.
     pub fn new(ordinal: u32) -> Self {
         Self {
             ordinal,
             declared: None,
-            forbidden: Some(CardRef::HostIndex(0)),
+            forbidden: None,
         }
     }
 }
@@ -190,9 +190,54 @@ impl DeviceSelection {
     ///
     /// As [`Self::resolve`]; [`GpuError::Nvml`] when NVML is present but fails to start.
     pub fn resolve_system(&self) -> Result<SelectedDevice, GpuError> {
+        self.resolve_system_refusing(&[])
+    }
+
+    /// [`Self::resolve_refusing`] on this host: the environment, the CUDA driver and NVML.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::resolve_refusing`]; [`GpuError::Nvml`] when NVML is present but fails to start.
+    pub fn resolve_system_refusing(
+        &self,
+        forbidden: &[CardRef],
+    ) -> Result<SelectedDevice, GpuError> {
         let nvml = NvmlLib::load()?;
         let nvml = nvml.as_ref().map(|n| n as &dyn NvmlSource);
-        self.resolve(&VisibleDevices::from_env(), &DriverIdentity, nvml)
+        self.resolve_refusing(
+            forbidden,
+            &VisibleDevices::from_env(),
+            &DriverIdentity,
+            nvml,
+        )
+    }
+
+    /// [`Self::resolve`] once per card of `forbidden`, each as the selection's forbidden card,
+    /// so the device is returned only if it is none of them (and the declared card, when one is
+    /// declared); with `forbidden` empty, [`Self::resolve`] as it is.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::resolve`], for the first rule the device breaks.
+    pub fn resolve_refusing(
+        &self,
+        forbidden: &[CardRef],
+        env: &VisibleDevices,
+        cuda: &dyn CudaIdentity,
+        nvml: Option<&dyn NvmlSource>,
+    ) -> Result<SelectedDevice, GpuError> {
+        let mut selected = None;
+        for rule in forbidden {
+            let one = Self {
+                forbidden: Some(rule.clone()),
+                ..self.clone()
+            };
+            selected = Some(one.resolve(env, cuda, nvml)?);
+        }
+        match selected {
+            Some(device) => Ok(device),
+            None => self.resolve(env, cuda, nvml),
+        }
     }
 
     /// Prove which card the ordinal is and refuse it if the config says so.

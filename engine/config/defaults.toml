@@ -28,11 +28,12 @@ kernel_tier = "sm86"
 # index (nvidia-smi's); "" declares none. The engine reads the identity of the card it opened
 # from the driver and refuses to start on any other.
 declared = ""
-# Cards the engine must never open, named the same way. Host card 0 by default (it runs
-# unrelated work on the development host). Inside a container a host index cannot be proven,
-# so a containerised deployment names the cards by PCI bus id or UUID
+# Cards the engine must never open, named the same way. None by default: which cards a host keeps
+# for other work is that host's rule, not the product's (on the development host `./opentr.sh`
+# names them from OT_FORBIDDEN_GPUS). Inside a container a host index cannot be proven, so a
+# containerised deployment names the cards by PCI bus id or UUID
 # (OT_ENGINE__GPU__FORBIDDEN='["00000000:03:00.0"]').
-forbidden = ["0"]
+forbidden = []
 # Shipped preset layers applied over the profile, in this order, before the operator file:
 # `vram-4g` (the budget of a 4 GB card, ASR only) and one light Whisper class, `light-tiny`,
 # `light-tiny-en`, `light-base`, `light-base-en`, `light-small`, `light-small-en` or

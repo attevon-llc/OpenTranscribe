@@ -1,7 +1,7 @@
 //! The card guard of the GPU tests: they run only with `OT_WHISPER_REQUIRE_GPU=1`, and then
 //! fail rather than skip without a GPU (the convention of `ot-engine-gpu`'s `topk_gpu`). They
-//! refuse to run unless `CUDA_VISIBLE_DEVICES` is set and does not name GPU 0 (root CLAUDE.md:
-//! GPU 0 is never touched); ordinal 0 of the visible set is used.
+//! refuse a card the host forbids (`OT_FORBIDDEN_GPUS`, unset = none:
+//! `ot_engine_core::gpu_guard`); ordinal 0 of the visible set is used.
 
 #![expect(
     clippy::unwrap_used,
@@ -18,16 +18,8 @@ pub(crate) fn runtime() -> Option<WhisperRuntime> {
         eprintln!("skipped: set OT_WHISPER_REQUIRE_GPU=1 to run the GPU tests");
         return None;
     }
-    let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
-    let cards: Vec<&str> = visible.split(',').map(str::trim).collect();
-    if visible.trim().is_empty()
-        || cards
-            .iter()
-            .any(|card| *card == "0" || card.parse::<u32>().is_err())
-    {
-        panic!(
-            "refused: CUDA_VISIBLE_DEVICES={visible:?} must name allowed cards only, never GPU 0"
-        );
+    if let Err(refused) = ot_engine_core::gpu_guard::check_visible_from_env() {
+        panic!("{refused}");
     }
     Some(WhisperRuntime::open(0, Options::default()).unwrap())
 }

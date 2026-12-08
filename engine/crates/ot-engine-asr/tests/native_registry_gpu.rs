@@ -22,8 +22,9 @@
 //!     -- --include-ignored --nocapture
 //!
 //! Optional: `OT_ENGINE_TEST_CYCLES` (default 50), `OT_ENGINE_TEST_BUDGET_MB` (the governor's
-//! budget, default 5120). Selection refuses host card 0 exactly as the engine does, and a missing
-//! variable fails the test: a skip is never silent.
+//! budget, default 5120). Selection refuses the cards `OT_FORBIDDEN_GPUS` names (unset = none)
+//! as the engine refuses its `gpu.forbidden` cards, and a missing variable fails the test: a skip
+//! is never silent.
 
 // Shared by several test binaries; this one runs the real export, not the synthetic Whisper
 // (`model`).

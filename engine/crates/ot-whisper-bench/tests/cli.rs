@@ -269,14 +269,16 @@ fn kernels_needs_its_selection_and_a_report() -> Result<(), std::io::Error> {
 }
 
 #[test]
-fn kernels_refuses_gpu_zero_and_an_unset_selection_before_any_driver_call()
+fn kernels_refuses_a_forbidden_card_and_an_unset_selection_before_any_driver_call()
 -> Result<(), std::io::Error> {
     let dir = tempfile::tempdir()?;
     let report = dir.path().join("K.json");
     let report = report.to_string_lossy();
     for visible in [None, Some("0"), Some("1,0")] {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_ot-whisper-bench"));
-        cmd.args(["kernels", "--all", "--report", &report]);
+        cmd.args(["kernels", "--all", "--report", &report])
+            .env("OT_FORBIDDEN_GPUS", "0")
+            .env("CUDA_DEVICE_ORDER", "PCI_BUS_ID");
         match visible {
             Some(v) => cmd.env("CUDA_VISIBLE_DEVICES", v),
             None => cmd.env_remove("CUDA_VISIBLE_DEVICES"),
@@ -284,7 +286,7 @@ fn kernels_refuses_gpu_zero_and_an_unset_selection_before_any_driver_call()
         let out = cmd.output()?;
         assert_eq!(out.status.code(), Some(1), "{visible:?}");
         assert!(
-            text(&out.stderr).contains("never GPU 0"),
+            text(&out.stderr).contains("refused"),
             "{}",
             text(&out.stderr)
         );

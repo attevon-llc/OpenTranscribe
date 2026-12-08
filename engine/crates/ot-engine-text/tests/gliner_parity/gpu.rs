@@ -106,13 +106,9 @@ fn sets() -> Vec<(String, Vec<Chunk>)> {
 }
 
 fn device() -> Arc<EncoderDevice> {
-    let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
-    if visible.trim().is_empty()
-        || visible
-            .split(',')
-            .any(|c| c.trim() == "0" || c.trim().parse::<u32>().is_err())
-    {
-        panic!("refused: CUDA_VISIBLE_DEVICES={visible:?} must name allowed cards, never GPU 0");
+    // The cards the host forbids (`OT_FORBIDDEN_GPUS`, unset = none) are refused.
+    if let Err(refused) = ot_engine_core::gpu_guard::check_visible_from_env() {
+        panic!("{refused}");
     }
     EncoderDevice::open(0).unwrap()
 }

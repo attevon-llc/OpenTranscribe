@@ -26,20 +26,27 @@ so `CUDA_VISIBLE_DEVICES=1` with the order unset is the A6000 at 84:00 (nvidia-s
 `CUDA_VISIBLE_DEVICES` (`backend/tests/unit/test_cuda_device_order_guard.py` holds the scripts to
 it). The engine does not rely on that: `ot_engine_gpu::DeviceSelection` reads the ordinal's PCI bus
 id and UUID from the driver (no context), finds the same card in NVML by PCI bus id, and refuses
-it when it is the forbidden card (host card 0 by default; a PCI bus id or UUID also works) or not
-the card the configuration or `CUDA_VISIBLE_DEVICES` names, with an error that names both. Inside
+it when it is a forbidden card (none by default; a host index, PCI bus id or UUID) or not the
+card the configuration or `CUDA_VISIBLE_DEVICES` names, with an error that names both. Inside
 a container NVML numbers only the cards it was given, so there the forbidden and intended cards
 must be named by PCI bus id or UUID; a host index fails closed. Check a mapping without opening a
 device with `python3 scripts/gpu-device-order-probe.py`.
 
 The config keys are `[gpu] declared` (the card this engine must run on; empty declares none) and
-`[gpu] forbidden` (a list of cards that must never be opened; default `["0"]`). Both take a host
-index, a PCI bus id (`00000000:04:00.0`) or a `GPU-` UUID, and a malformed entry is rejected when
-the configuration loads (`config check`, `serve`). `ot_engine_server::card_rules::CardRules`
-parses them with the guard's own `CardRef` and runs `DeviceSelection::resolve` once per forbidden
-card, so declared and forbidden are matched by the one matcher in `ot-engine-gpu`. The compose
-overlay exports `OT_ENGINE__GPU__DECLARED` and `OT_ENGINE__GPU__FORBIDDEN` as PCI bus ids read from
-nvidia-smi for `ENGINE_GPU_DEVICE_ID` and `OT_FORBIDDEN_GPUS`, so `--gpu-device N` moves both.
+`[gpu] forbidden` (a list of cards that must never be opened; default none: which cards a host
+keeps for other work is that host's rule, not the product's). Both take a host index, a PCI bus id
+(`00000000:04:00.0`) or a `GPU-` UUID, and a malformed entry is rejected when the configuration
+loads (`config check`, `serve`). `ot_engine_server::card_rules::CardRules` parses them with the
+guard's own `CardRef` and runs `DeviceSelection::resolve_refusing`, so declared and forbidden are
+matched by the one matcher in `ot-engine-gpu`. The compose overlay exports
+`OT_ENGINE__GPU__DECLARED` and `OT_ENGINE__GPU__FORBIDDEN` as PCI bus ids read from nvidia-smi for
+`ENGINE_GPU_DEVICE_ID` and `OT_FORBIDDEN_GPUS`, so `--gpu-device N` moves both.
+
+The engine's GPU tests (`real_device`, the `ot-whisper`, `ot-encoder`, `ot-engine-text` and
+`ot-engine-playback` GPU legs, `ot-whisper-bench`) refuse the cards `OT_FORBIDDEN_GPUS` names
+(`nvidia-smi` indices, `ot_engine_core::gpu_guard`); unset, they forbid none, so a host with one
+card runs them as they are. A host that keeps a card for other work sets it, with
+`CUDA_DEVICE_ORDER=PCI_BUS_ID`, and the repository's scripts that run these tests pass it.
 
 ## The VAD
 

@@ -116,7 +116,10 @@ card's memory, the decoder count with its SMs, model-intrinsic rows are copied),
 starts on those cards. The engine logs one WARN at start naming the derived keys, `/healthz`
 reports them under `profile_values.provisional` (`profile_values.values` is `provisional`), and
 `config check` lists them; a measurement on the card replaces a value and marks it `measured` in
-`gpu.class_sources`.
+`gpu.class_sources`. A derived key your operator file (or an `OT_ENGINE__*` variable) sets is your
+value, not the derivation: `/healthz` moves it to `profile_values.operator` with the layer that
+set it, `config check` prints it as `derived, set by the operator file <path>`, and the WARN no
+longer names it. When you set every derived key, `profile_values.values` is `operator`.
 
 ### Cards without a shipped profile
 

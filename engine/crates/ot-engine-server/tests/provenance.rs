@@ -20,8 +20,16 @@ async fn health_with(classes: &str) -> serde_json::Value {
 }
 
 async fn health_of(profile: &str, classes: &str) -> serde_json::Value {
+    health_over(profile, classes, None).await
+}
+
+async fn health_over(
+    profile: &str,
+    classes: &str,
+    operator_file: Option<&std::path::Path>,
+) -> serde_json::Value {
     let loaded = load(&LoadInputs {
-        operator_file: None,
+        operator_file,
         env: &MapEnv::new([
             ("OT_ENGINE__GPU__PROFILE", profile),
             ("OT_ENGINE__GPU__CLASSES", classes),
@@ -89,4 +97,30 @@ async fn healthz_reports_a_derived_profile_as_provisional_and_the_measured_one_a
         measured["profile_values"]["values"], "measured",
         "{measured}"
     );
+}
+
+/// An operator file that sets derived keys of the profile: `/healthz` names the file for them
+/// and keeps the profile's other derived keys provisional.
+#[tokio::test]
+async fn healthz_names_the_operator_file_for_the_derived_keys_it_sets() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("engine.toml");
+    std::fs::write(&file, "[gpu]\nvram_budget_mb = 11200\n").unwrap();
+    let health = health_over("a6000-48g", "[]", Some(&file)).await;
+    let values = &health["profile_values"];
+    assert_eq!(
+        values["operator"]["gpu.vram_budget_mb"],
+        format!("operator file {}", file.display()),
+        "{health}"
+    );
+    let provisional = values["provisional"].as_array().unwrap();
+    assert!(
+        !provisional.iter().any(|k| k == "gpu.vram_budget_mb"),
+        "{health}"
+    );
+    assert!(
+        provisional.iter().any(|k| k == "decode.concurrency"),
+        "{health}"
+    );
+    assert_eq!(values["values"], "provisional", "{health}");
 }

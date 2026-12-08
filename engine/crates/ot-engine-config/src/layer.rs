@@ -13,6 +13,7 @@ pub(crate) struct Layer {
     name: String,
     dict: Dict,
     env: bool,
+    operator: bool,
 }
 
 impl Layer {
@@ -29,7 +30,17 @@ impl Layer {
             name,
             dict,
             env: false,
+            operator: false,
         })
+    }
+
+    /// The same layer, marked as one the operator writes (the operator file).
+    #[must_use]
+    pub(crate) fn by_operator(self) -> Self {
+        Self {
+            operator: true,
+            ..self
+        }
     }
 
     /// A layer built from the environment.
@@ -39,6 +50,7 @@ impl Layer {
             name: "environment".to_owned(),
             dict,
             env: true,
+            operator: true,
         }
     }
 
@@ -46,6 +58,13 @@ impl Layer {
     #[must_use]
     pub(crate) fn name(&self) -> &str {
         &self.name
+    }
+
+    /// Whether the operator writes this layer (the operator file or the environment), not the
+    /// project (the defaults, a profile, a class).
+    #[must_use]
+    pub(crate) fn is_operator(&self) -> bool {
+        self.operator
     }
 }
 

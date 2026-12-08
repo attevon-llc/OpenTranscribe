@@ -1,10 +1,12 @@
 //! Generic speaker numbers and turns for the `speaker` and `turn` events.
 //!
 //! diart's output speakers are centre indices. A number is handed out the first time a centre
-//! appears in the **binarised output**, in order of that appearance, from 1, and is never reused
-//! or changed (the only change in the protocol is `speaker_relabel`, which this layer does not
-//! emit). A speaker's pieces are merged into turns: a turn that reaches the end of the region
-//! may continue, so it is sent *provisional* each tick and *confirmed* once it ends.
+//! appears in the **binarised output**, in order of that appearance, from 1, and is never reused.
+//! It changes only by [`Labeller::relabel`], which live consolidation calls when it merges two
+//! speakers (the protocol's `speaker_relabel`; the event itself is the caller's): every centre of
+//! the old number then carries the new one. A speaker's pieces are merged into turns: a turn
+//! that reaches the end of the region may continue, so it is sent *provisional* each tick and
+//! *confirmed* once it ends.
 //!
 //! The labeller also counts each speaker's **clean speech**: the seconds of its pieces that no
 //! other speaker's piece of the same tick overlaps. With the clustering's centre sums that is
@@ -90,6 +92,43 @@ impl Labeller {
         speaker
     }
 
+    /// The centres that carry number `speaker`, ascending (more than one after a relabel).
+    #[must_use]
+    pub fn centers_of(&self, speaker: u32) -> Vec<usize> {
+        self.numbers
+            .iter()
+            .filter(|&(_, &n)| n == speaker)
+            .map(|(&c, _)| c)
+            .collect()
+    }
+
+    /// Speaker `from` is speaker `to` from now on: every centre numbered `from` takes `to`, an
+    /// open turn of `from` joins `to`'s (the earlier start, the later end) and their clean speech
+    /// adds up. `from` is never handed out again. Returns `false`, changing nothing, when either
+    /// number has not been handed out or both are the same.
+    pub fn relabel(&mut self, from: u32, to: u32) -> bool {
+        let known = |n| self.numbers.values().any(|&v| v == n);
+        if from == to || !known(from) || !known(to) {
+            return false;
+        }
+        for n in self.numbers.values_mut() {
+            if *n == from {
+                *n = to;
+            }
+        }
+        if let Some((start, end)) = self.open.remove(&from) {
+            let joined = match self.open.get(&to) {
+                Some(&(s, e)) => (s.min(start), e.max(end)),
+                None => (start, end),
+            };
+            self.open.insert(to, joined);
+        }
+        if let Some(seconds) = self.evidence.remove(&from) {
+            *self.evidence.entry(to).or_default() += seconds;
+        }
+        true
+    }
+
     /// Takes one tick's pieces.
     pub fn ingest(&mut self, tick: &TickOutput) -> Vec<LabelEvent> {
         let mut events = Vec::new();
@@ -99,23 +138,26 @@ impl Labeller {
         for piece in &pieces {
             let speaker = self.number_or_new(piece.speaker, piece.start, &mut events);
             *self.evidence.entry(speaker).or_default() += clean_seconds(piece, &pieces);
-            let start = match self.open.get(&speaker).copied() {
+            // After a relabel two centres can share a number, so a piece may lie inside the open
+            // turn: the turn keeps its later end. With one centre per number pieces of a speaker
+            // never overlap and this is diart's turn.
+            let (start, end) = match self.open.get(&speaker).copied() {
                 Some((open_start, open_end)) if piece.start - open_end <= tick.resolution => {
-                    open_start
+                    (open_start, piece.end.max(open_end))
                 }
                 Some((open_start, open_end)) => {
                     events.push(turn(open_start, open_end, speaker, false));
-                    piece.start
+                    (piece.start, piece.end)
                 }
-                None => piece.start,
+                None => (piece.start, piece.end),
             };
-            let continues = piece.end >= tick.region.end;
+            let continues = end >= tick.region.end;
             if continues {
-                self.open.insert(speaker, (start, piece.end));
+                self.open.insert(speaker, (start, end));
             } else {
                 self.open.remove(&speaker);
             }
-            events.push(turn(start, piece.end, speaker, continues));
+            events.push(turn(start, end, speaker, continues));
             touched.insert(speaker);
         }
         self.open.retain(|&speaker, &mut (start, end)| {
@@ -130,22 +172,27 @@ impl Labeller {
 
     /// Every numbered speaker's centre sum and clean speech, in number order: what the live
     /// diarizer hands the voiceprint matcher each tick. A centre not yet heard in the output has
-    /// no number and is left out.
+    /// no number and is left out; a number with several centres (after a relabel) sums the ones
+    /// still active, which after a merge is the one that holds them all.
     #[must_use]
     pub fn centroids(&self, clustering: &OnlineClustering) -> Vec<Centroid> {
-        let mut out: Vec<Centroid> = self
-            .numbers
-            .iter()
-            .filter_map(|(&center, &speaker)| {
-                Some(Centroid {
-                    speaker,
-                    sum: clustering.center(center)?.to_vec(),
-                    evidence_s: self.evidence.get(&speaker).copied().unwrap_or(0.0),
-                })
+        let mut sums: BTreeMap<u32, Vec<f64>> = BTreeMap::new();
+        for (&center, &speaker) in &self.numbers {
+            let Some(row) = clustering.center(center) else {
+                continue;
+            };
+            let sum = sums.entry(speaker).or_insert_with(|| vec![0.0; row.len()]);
+            for (slot, v) in sum.iter_mut().zip(row) {
+                *slot += v;
+            }
+        }
+        sums.into_iter()
+            .map(|(speaker, sum)| Centroid {
+                speaker,
+                sum,
+                evidence_s: self.evidence.get(&speaker).copied().unwrap_or(0.0),
             })
-            .collect();
-        out.sort_by_key(|c| c.speaker);
-        out
+            .collect()
     }
 
     /// The stream ends: every open turn is confirmed.

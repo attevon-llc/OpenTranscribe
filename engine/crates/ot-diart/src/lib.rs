@@ -28,6 +28,7 @@
 //! | More local speakers than a set `max_speakers` is an error | diart indexes out of range | none |
 //! | The embeddings come from speakrs' masked-embedding path, not diart's soft overlap weights (`gamma`, `beta`) | Live centroids then share one space with batch output and stored voiceprints (plan C-4, D-C1) | outside this crate: the caller supplies the embeddings, so the parity goldens start after the embedding step |
 //! | Only the Hamming strategy, loose cropping and the `latency >= step` pipeline | The only configuration diart's pipeline builds for predictions | none |
+//! | Two centres can be merged ([`OnlineClustering::merge`]) and two numbers joined ([`Labeller::relabel`]); a merged-away centre is never assigned again | Live consolidation repairs a speaker the online clustering split in two; diart never changes a centre after the fact | only called by the live engine's consolidation, which is off by default; without a merge every output equals diart's |
 
 #![forbid(unsafe_code)]
 

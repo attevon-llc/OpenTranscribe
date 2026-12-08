@@ -262,8 +262,10 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
     document, so `detect_pii_batch` sending 64 chunks in one call keeps v0.7.0's results;
     joining texts into one string would not (the once-per-document `PERSON` gotcha below).
   - **Spans carry `revision`** (`ot_pii::PII_REVISION`) on PII spans; the field is omitted
-    when unset, so other cached spans are unchanged. No `REDACTION_MODEL_VERSION` bump came with
-    the move: `tests/redaction/test_pii_engine_parity.py` replays v0.7.0's PII-300 rows.
+    when unset, so other cached spans are unchanged. PII spans match v0.7.0's exactly
+    (`tests/redaction/test_pii_engine_parity.py` replays the PII-300 rows), but GLiNER and toxicity
+    scores match only within a tolerance, so `REDACTION_MODEL_VERSION` is `"v2"` (the evidence sits
+    beside the constant) and every v0.7.0 scan is re-detected.
   - **History.** Until v0.8.0 the API process built Presidio (~10 s) and toxic-bert (~12 s)
     itself, behind a warm-up and build locks (issues #74, #1190), with `no_model_load` refusing
     builds on request threads and `redaction/device.py` moving models between GPU and CPU. All

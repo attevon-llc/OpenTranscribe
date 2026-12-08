@@ -23,12 +23,14 @@ from tokenizers import pre_tokenizers
 from app.core import chat_defaults
 from app.core import redaction_defaults
 from app.engine_client import errors
+from app.engine_client._gen import engine_pb2 as pb
 from app.scripts import engine_role_calls
 from app.scripts import engine_role_probe as probe
 from app.services.embeddings import factory
 from app.services.embeddings import remote_adapter
 from tests.fixtures.fake_embedding_http import FakeEmbeddingServer
 from tests.fixtures.fake_embedding_http import serve_embeddings
+from tests.fixtures.fake_text_engine import FakeStream
 from tests.fixtures.fake_text_engine import install_fake_text_engine
 
 pytestmark = pytest.mark.unit
@@ -131,6 +133,17 @@ def test_the_probe_job_carries_bare_uuids_the_engine_accepts(stack):
     request, _timeout = engine.job_requests[0]
     assert str(uuid.UUID(request.job_id)) == request.job_id
     assert str(uuid.UUID(request.file_ref)) == request.file_ref
+
+
+def test_a_job_that_recognised_nothing_fails_the_transcribe_role(stack, monkeypatch):
+    engine, _ = stack
+    empty = pb.JobResult(audio_duration_s=3.0, language="en")
+    monkeypatch.setattr(engine, "submit", lambda *_a, **_k: FakeStream([pb.JobEvent(result=empty)]))
+
+    results = probe.run_probe(ALL, audio=AUDIO)
+
+    assert _by_role(results)["transcribe_diarize"].status == "failed"
+    assert "0 segments" in _by_role(results)["transcribe_diarize"].error
 
 
 def test_a_failed_job_fails_the_transcribe_role(stack):

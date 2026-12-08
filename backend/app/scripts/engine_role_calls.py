@@ -3,9 +3,10 @@
 ``engine_role_probe`` runs these. Nothing here builds a request the app does not build: the
 embeddings go through the remote embedding provider the search indexer uses (the model id is
 resolved the way ``services.embeddings.factory`` resolves it), the text roles through
-``engine_client.text``, and the transcribe+diarize job through ``request_builder`` and
-``stream.consume_job``, the pair ``tasks.transcription.engine_task`` runs. Each call returns
-a short detail string, or raises the app's own typed error carrying the engine's text.
+``engine_client.text``, and the transcribe+diarize job through ``request_builder``,
+``stream.consume_job`` and ``mapping.job_result_to_engine_result``, the chain
+``tasks.transcription.engine_task`` runs. Each call returns a short detail string, or raises the
+app's own typed error carrying the engine's text.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from app.core.scratch_paths import resolve_engine_shared_volume_path
 from app.engine_client import text as engine_text
 from app.engine_client.client import get_client
 from app.engine_client.http_auth import engine_secret
+from app.engine_client.mapping import job_result_to_engine_result
 from app.engine_client.progress import ProgressThrottle
 from app.engine_client.request_builder import EngineJobInputs
 from app.engine_client.request_builder import build_job_request
@@ -132,7 +134,7 @@ def call_transcribe_diarize(audio: Path) -> str:
             secret=engine_secret() or "",
             engine_features=client.capacity(),
         )
-        result = consume_job(
+        job = consume_job(
             client,
             request,
             task_id=job_id,
@@ -143,6 +145,9 @@ def call_transcribe_diarize(audio: Path) -> str:
         )
     finally:
         staged.unlink(missing_ok=True)
+    # The transcript of an ASSIGNED job is in `assigned_segments`; `JobResult.segments` is empty.
+    # Read it through the mapping the save path uses, not off the wire message.
+    result = job_result_to_engine_result(job, task_id=job_id)
     if result.audio_duration_s <= 0 or not result.segments:
         raise RuntimeError(
             f"job finished with {result.audio_duration_s}s of audio and "

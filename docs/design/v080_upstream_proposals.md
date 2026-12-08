@@ -1,19 +1,19 @@
 # v0.8.0 upstream proposals to avencera (speakrs, scriptrs, cudakit)
 
-- **Date:** 2026-12-05. **Lane:** L1-I (Wave 1 plan §12, content from its §15 and §15.5).
-- **Status: every PR and issue text below is HELD until our end-to-end build passes** (owner rule
-  of 2026-12-05). The owner wants our version built and tested end to end before any of this
+- **Date:** 2026-12-05.
+- **Status: every PR and issue text below is HELD until our end-to-end build passes** (project rule
+  of 2026-12-05). The project wants its version built and tested end to end before any of this
   reaches the upstream authors, so they never get early or wrong code. Until then nothing is
-  pushed, opened or commented upstream. The coordinator opens each item with the owner's approval
-  once that build is green, and records the URL in `engine/upstream/UPSTREAM_PRS.md` (the
+  pushed, opened or commented upstream. A maintainer opens each item once that build is
+  green, and records the URL in `engine/upstream/UPSTREAM_PRS.md` (the
   ledger).
-- **Licence:** everything offered here is Apache-2.0, the crates' own licence (owner ruling D18).
+- **Licence:** everything offered here is Apache-2.0, the crates' own licence.
 - **Format.** The format that already worked with this maintainer for diar-native: motivation,
   evidence, change summary, and "upstream may prefer…". A design change is opened as an issue
   first (diar-native `docs/UPSTREAM_PRS.md`, PR-4).
 - **Where the evidence comes from.** Each number cited is a row of
   `docs/benchmark-results/v080/go-no-go.md` from M0, or a row of M1. Until M0 has run, the cells
-  hold `⟨Sx: what⟩` placeholders. The coordinator fills them from those rows before anything is
+  hold `⟨Sx: what⟩` placeholders. A maintainer fills them from those rows before anything is
   opened. **No number in this document was guessed.**
 - **Code paths** are file and line at the pinned tags (scriptrs `v0.5.1` = `859cea0`, speakrs
   `v0.8.1`, cudakit `v0.3.0`), read from the published crate sources on 2026-12-05.
@@ -108,8 +108,8 @@ ledger). In the crate:
 ### Is v0.8.0 viable without it?
 
 Only through S7's workaround, loading scriptrs last. That breaks as soon as models are evicted
-and reloaded, which is why owner ruling D6a allows a one-patch pinned fork if this is not merged
-by the start of Wave 2.
+and reloaded, which is why the project allows a one-patch pinned fork if this is not merged
+before the v0.8.0 release.
 
 ### PR text (held until our end-to-end build passes)
 
@@ -223,11 +223,11 @@ Contributed under the repository's Apache-2.0 licence.
     `record_event`: `core.rs:821, 806`).
 - **Our need.**
   - U3 and U4 need device buffers from our arena, in the same context, ordered by our events.
-  - Wave 4's live path needs a stream priority for interactive work.
+  - The live path needs a stream priority for interactive work.
 - **Proposed API (to discuss).** Load a model on an already-open cudakit runtime, or at least on
   a caller-provided stream. Default behaviour unchanged.
 - **Evidence.** S5 ⟨S5: stream-priority finding⟩.
-- **v0.8.0 without it:** yes. Upstream streams get no priority, so L4-D cannot prioritise them.
+- **v0.8.0 without it:** yes. Upstream streams get no priority, so the live scheduler cannot prioritise them.
 - **Prototype:** `engine/upstream/patches/draft/`, written after G0.
 
 **Issue text (held):** *"Accept a caller's cudakit runtime or stream when loading a model."*
@@ -268,7 +268,7 @@ stays as today. We have a prototype and S5's measurements ⟨S5⟩ to share.
   `run_span` and the filterbank's span path start from that buffer. A device-to-device copy into
   the graph's input buffer happens outside capture, so cudakit's `capture` contract is
   unchanged. CPU and CoreML modes are untouched. This depends on U2b (same context, our events).
-- **Our side.** The DevicePcm arena (L1-G2b) and the `pcm_gather_f32` kernel (L2-M).
+- **Our side.** The DevicePcm arena and the `pcm_gather_f32` kernel.
 - **Tests.**
   - Host-only for the plumbing.
   - A GPU test (theirs to run): the device-input path gives bit-identical segmentation logits
@@ -302,7 +302,7 @@ the host path and the graph-capture contract unchanged.
   **device features**: a device tensor view in the same context, its frame count, and an event
   to wait on. It is exposed on `TranscriptionScheduler` and the long-form pipeline too. Bucketing,
   batching and the decode lane are unchanged. Depends on U2b.
-- **Our side.** `logmel_parakeet` (L2-M), reading DevicePcm, matching scriptrs' own front end
+- **Our side.** `logmel_parakeet`, reading DevicePcm, matching scriptrs' own front end
   within the tolerance S12 records.
 - **Tests.**
   - Host-only for the plumbing.
@@ -321,13 +321,13 @@ event) in place of audio? Bucketing and decode stay as they are.
 
 | # | Crate | Proposal | Upstream code path | Trigger to open (G0 / M1 row) | v0.8.0 without it |
 |---|---|---|---|---|---|
-| U5 | scriptrs | request priority, deadline and per-request fairness in `TranscriptionScheduler` | serves the oldest request first: `src/scheduler.rs:7, 730, 818` | S2's fairness run shows head-of-line blocking, or the D15 re-decode engines need live priority (S6b) | yes: L2-A submits bounded slices and rotates jobs |
-| U6 | scriptrs, speakrs | an optional gate / step hook and a cancel check between batches | scriptrs' model loop and speakrs' batch loop (`pipeline/queued.rs:401-470`) | S6 red at G0, or M1 row E10 shows an interactive unit waiting behind a long file beyond the Wave 4 live budget | yes for Wave 1; decides how L4-C shares the diarization models |
-| U7 | scriptrs | a per-window result callback | the scheduler merges windows before returning (`src/scheduler.rs`) | Wave 2 progress events need it | yes (progress per job) |
-| U8 | scriptrs | a public scan API over its native Silero VAD | `src/native/silero.rs:61, 112` are `pub(crate)`; only `VadModel` / `VadSegmentationConfig` are public (`src/lib.rs:200`) | Wave 2: the Whisper path and live endpointing share one VAD | **no** VAD in Rust without it or a second implementation; the Wave 2 plan decides |
+| U5 | scriptrs | request priority, deadline and per-request fairness in `TranscriptionScheduler` | serves the oldest request first: `src/scheduler.rs:7, 730, 818` | S2's fairness run shows head-of-line blocking, or the re-decode engines need live priority (S6b) | yes: the engine submits bounded slices and rotates jobs |
+| U6 | scriptrs, speakrs | an optional gate / step hook and a cancel check between batches | scriptrs' model loop and speakrs' batch loop (`pipeline/queued.rs:401-470`) | S6 red at G0, or M1 row E10 shows an interactive unit waiting behind a long file beyond the live budget | yes for batch; decides how live diarization shares the models |
+| U7 | scriptrs | a per-window result callback | the scheduler merges windows before returning (`src/scheduler.rs`) | progress events need it | yes (progress per job) |
+| U8 | scriptrs | a public scan API over its native Silero VAD | `src/native/silero.rs:61, 112` are `pub(crate)`; only `VadModel` / `VadSegmentationConfig` are public (`src/lib.rs:200`) | the Whisper path and live endpointing share one VAD | **no** VAD in Rust without it or a second implementation; the engine design decides |
 | U9 | scriptrs | ship prebuilt cubins for sm_80/86/89 | it ships PTX only (`src/cuda/ptx/*.ptx`), JIT-compiled on first load | G5 cold start with a cold kernel cache misses its target | yes: `CUDA_CACHE_PATH` on the models volume |
-| U10 | speakrs | built-in tune recipes for the RTX 3080 Ti and A10G | tune file from `SPEAKRS_CUDA_TUNE_FILE` (`src/inference/cuda/tuning/file.rs:270`) | S1 done (data-only PR, could open in Wave 1 once held status lifts) | yes: the tune file ships on the models volume |
-| U11 | speakrs | a batched CUDA path for `EmbeddingModel::embed_batch` | a loop over `embed_masked`: `src/inference/embedding.rs:319-345` | M1 row E3/E6 shows `Embed` throughput limits the Wave E migration | yes, slower |
+| U10 | speakrs | built-in tune recipes for the RTX 3080 Ti and A10G | tune file from `SPEAKRS_CUDA_TUNE_FILE` (`src/inference/cuda/tuning/file.rs:270`) | S1 done (data-only PR, could open once held status lifts) | yes: the tune file ships on the models volume |
+| U11 | speakrs | a batched CUDA path for `EmbeddingModel::embed_batch` | a loop over `embed_masked`: `src/inference/embedding.rs:319-345` | M1 row E3/E6 shows `Embed` throughput limits the migration | yes, slower |
 
 Each is written up as an issue in the diar-native format (motivation, evidence row, proposed
 API, "upstream may prefer…") when its trigger fires. Until then this table is the record.
@@ -337,7 +337,7 @@ API, "upstream may prefer…") when its trigger fires. Until then this table is 
 ## U12: figment, `escape()` slices a quoted string at a character index
 
 Not an avencera crate: figment is Sergio Benitez's (`SergioBenitez/Figment`). It is held under
-the same rule: no PR, issue or push until the owner approves.
+the same rule: no PR, issue or push until our end-to-end build passes.
 
 - **Problem.** `src/value/escape.rs:22,28` (figment 0.10.19, and still on `master` at `02d975d`)
   iterates `string.chars().enumerate()` and then slices `string[..i]` with that index. `i`
@@ -364,8 +364,8 @@ the same rule: no PR, issue or push until the owner approves.
 
 ## U13: scriptrs, per-request config on `submit`, a language in the result, a cancel handle
 
-Found by L2-A (wave-2 plan section 10.3); held under the same rule: no PR, issue or push until
-our end-to-end build passes. No patch yet (the plan's id was U12; U12 is the figment fix above).
+Found while building the engine's Parakeet backend; held under the same rule: no PR, issue or push until
+our end-to-end build passes. No patch yet (U12 is the figment fix above).
 
 - **Problem.** `into_scheduler_with_config(config, scheduler)` fixes the `LongFormConfig`
   (mode, language selection) for every request of the scheduler (`src/scheduler.rs`, `Planner`
@@ -380,7 +380,7 @@ our end-to-end build passes. No patch yet (the plan's id was U12; U12 is the fig
   the scheduler's config as the default of `submit`; `TranscriptionResult::language:
   Option<ParakeetLanguage>`; `PendingTranscription::canceller(&self) -> Canceller`, a cloneable
   handle whose `cancel()` marks the request abandoned and wakes `wait`.
-- **Evidence.** Wave-2 L2-A: the engine's Parakeet backend runs `Auto` for every job and reports
+- **Evidence.** The engine's Parakeet backend runs `Auto` for every job and reports
   `WindowResult::language = None`; its cancel latency is the in-flight slices, not the next
   window (`tests/parakeet_backend.rs`, `cancel_drops_pending_and_stops_the_cursor`).
 - **Upstream may prefer** a builder on the scheduler or a request struct over a second submit.
@@ -401,7 +401,7 @@ Held until our end-to-end build passes, like every PR text here.
 - **Our measured need.** Native Whisper's encoder linears are 34.5 % of its GPU time and run at
   about 56 TFLOP/s, 80-90 % of the RTX 3080 Ti's FP16-with-FP32-accumulate peak
   (the quantization design notes). GA102 runs INT8 at 4× that rate, so W8A8 is
-  the one lever left on that time (plan §5).
+  the one lever left on that time.
 - **Change** (local branch `ot/v080-int8-operands` in a local clone of `cudakit`, commit
   `7d99658`, on `v0.3.0`):
   - `Operands::I8` (`i8` buffers, `CUBLAS_COMPUTE_32I`) and `Output::I32` (`i32` buffers): the
@@ -435,7 +435,7 @@ Held until our end-to-end build passes, like every PR text here.
   alpha vectors (`CUBLASLT_POINTER_MODE_ALPHA_DEVICE_VECTOR_BETA_HOST`), or the COL32 orders.
   None is needed for an exact product, and the COL32 orders exist only on Turing and Ampere.
 - **v0.8.0 without it.** The INT8 encoder falls back to our own IMMA kernel in the `wq8` area
-  (`mma.sync.m16n8k32`, quantization plan §5.3), which is more code to own.
+  (`mma.sync.m16n8k32`), which is more code to own.
 
 ---
 
@@ -489,7 +489,7 @@ Held until our end-to-end build passes, like every PR text here.
   has cosine -0.0085 to the `Embed` of the same speech in a full window. The CoreML chunk path
   already avoids it: `src/pipeline/chunk_embedding/fbank_plan.rs` gives the model only file audio
   and leaves frames past the end of the file at zero.
-- **Change** (local branch `ot/v080-real-frame-cmn` in `/mnt/nvm/repos/speakrs`, one commit on
+- **Change** (local branch `ot/v080-real-frame-cmn` in a local clone of `speakrs`, one commit on
   `v0.8.1`): `native_model::fbank::normalized_frames(samples)` is the number of frames that lie
   wholly inside a row's real samples (all 998 for a full row, and for a row too short for one
   frame). The CPU front end averages over those frames and sets the rest to zero, the normalized
@@ -512,14 +512,14 @@ Held until our end-to-end build passes, like every PR text here.
 
 ---
 
-## Opening sequence, once the hold lifts (for the coordinator)
+## Opening sequence, once the hold lifts
 
-All commands below need the owner's approval and must not run before our end-to-end build passes.
+All commands below need a maintainer's sign-off and must not run before our end-to-end build passes.
 The fork and branch publication is open item 1 of the ledger: how CI and other machines get
-patched code. The commands assume the owner chose a fork under `attevon-llc`.
+patched code. The commands assume a fork under `attevon-llc`.
 
 ```bash
-# 1. U1: publish the branch to a fork (once the owner has decided item 1 of the ledger)
+# 1. U1: publish the branch to a fork (once item 1 of the ledger is decided)
 gh repo fork avencera/scriptrs --org attevon-llc --clone=false
 git -C <scriptrs clone> push https://github.com/attevon-llc/scriptrs.git \
   ot/v080-explicit-cache-budget

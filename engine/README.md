@@ -1,10 +1,10 @@
 # OpenTranscribe engine
 
 The Rust media pipeline of v0.8.0: a Cargo workspace (crate map and layering:
-the v0.8.0 engine foundation design notes section 2.1). Gates: `scripts/engine-cargo-hook.sh
+`crates/ot-engine-server/tests/layering.rs`). Gates: `scripts/engine-cargo-hook.sh
 fmt|clippy|test|doc|deny`, run by the `engine-*` pre-commit hooks and by
 `.github/workflows/engine.yml`. Build output goes outside the tree, for example
-`CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`, and `cargo clean` removes it.
+`CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<name>`, and `cargo clean` removes it.
 
 ## The FFmpeg the tests run against
 
@@ -19,10 +19,10 @@ The host's own ffmpeg is never used.
 
 ## Which GPU the engine opens
 
-On this host CUDA's device order differs from nvidia-smi's: CUDA defaults to
+On a machine with mixed cards CUDA's device order can differ from nvidia-smi's: CUDA defaults to
 `CUDA_DEVICE_ORDER=FASTEST_FIRST`, nvidia-smi, NVML and Docker `device_ids` use PCI bus order,
-so `CUDA_VISIBLE_DEVICES=1` with the order unset is the A6000 at 84:00 (nvidia-smi 2), not the
-3080 Ti at 04:00 (nvidia-smi 1). Set `CUDA_DEVICE_ORDER=PCI_BUS_ID` beside every host-side
+so `CUDA_VISIBLE_DEVICES=1` with the order unset can open a faster card in another slot rather
+than nvidia-smi's card 1. Set `CUDA_DEVICE_ORDER=PCI_BUS_ID` beside every host-side
 `CUDA_VISIBLE_DEVICES` (`backend/tests/unit/test_cuda_device_order_guard.py` holds the scripts to
 it). The engine does not rely on that: `ot_engine_gpu::DeviceSelection` reads the ordinal's PCI bus
 id and UUID from the driver (no context), finds the same card in NVML by PCI bus id, and refuses
@@ -55,7 +55,7 @@ layer and are not used. The crate docs of `ot-engine-vad` give the decision; the
 
 Where a patch to `scriptrs`, `speakrs` or `cudakit` is ready but not merged upstream, the engine
 builds against the crates.io package plus the patch files committed under `upstream/patches/`,
-never a published fork and never a push (owner decision 2026-12-05; the ledger is
+never a published fork (project decision of 2026-12-05; the ledger is
 `upstream/UPSTREAM_PRS.md`, the machine-readable pins `upstream/pins.toml`). `engine/Cargo.toml`
 never names a path: the patched source is handed to Cargo as a `[patch.crates-io]` override at
 build time.
@@ -77,9 +77,10 @@ build time.
   --with-engine`) all build the patched crates reproducibly. A patched build runs `--offline`
   instead of `--locked` (a path patch drops the crate's registry source from `Cargo.lock`) and
   fails if any other lock entry moved.
-- **Developing a patch.** A local clone (`/mnt/nvm/repos/<crate>`, branch `ot/v080-<topic>`)
+- **Developing a patch.** A local clone (by default `../<crate>` beside this repository, the
+  `local_clone` of `upstream/pins.toml` under `$OT_UPSTREAM_CLONES`; branch `ot/v080-<topic>`)
   replaces the committed patches for one image build:
-  `ENGINE_PATCH_SCRIPTRS=/mnt/nvm/repos/scriptrs scripts/engine-image-build.sh` passes it as the
+  `ENGINE_PATCH_SCRIPTRS=../scriptrs scripts/engine-image-build.sh` passes it as the
   named build context `scriptrs-src` (docker docs: "Named contexts", buildx `--build-context`),
   and the image label `org.opentranscribe.engine.patched-crates` records its branch and commit
   (`-dirty` with uncommitted changes); the label is empty for a build of the committed patches.
@@ -95,13 +96,13 @@ build time.
 
   ```toml
   [patch.crates-io]
-  scriptrs = { path = "/mnt/nvm/repos/transcribe-app/.claude/tmp/patched/scriptrs" }
+  scriptrs = { path = "<absolute path of the repository>/.claude/tmp/patched/scriptrs" }
   ```
 
   A path patch changes that crate's source in `Cargo.lock`, so do not use `--locked` while
   patched, and do not commit the lock file change. `cargo tree -i scriptrs` shows which source
   was used.
-- **Loading the speakrs models** needs the patched speakrs too: U16 (FU-25) changes how a short
+- **Loading the speakrs models** needs the patched speakrs too: U16 changes how a short
   window is embedded, and `ot-engine-diar` refuses a speakrs without it at load
   (`src/recipe.rs`), so the engine never reports the new voiceprint identity for vectors of the
   old space. The model tests and the bank producer therefore run through

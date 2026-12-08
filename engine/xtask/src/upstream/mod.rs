@@ -146,9 +146,10 @@ fn check_local(entry: &CrateEntry, layout: &Layout) -> Result<(), String> {
     if entry.local_clone.is_empty() || entry.local_branch.is_empty() {
         return Err("local_clone and local_branch are not set in pins.toml".into());
     }
-    let clone = Path::new(&entry.local_clone);
+    let clone_dir = layout.clone_dir(entry);
+    let clone = clone_dir.as_path();
     if !clone.join(".git").exists() {
-        return Err(format!("{} is not a git clone", entry.local_clone));
+        return Err(format!("{} is not a git clone", clone.display()));
     }
     let git_in = |args: &[&str]| git(clone, args, &[], None).map_err(text);
     if !git_in(&["status", "--porcelain"])?.is_empty() {
@@ -206,7 +207,7 @@ fn check_local(entry: &CrateEntry, layout: &Layout) -> Result<(), String> {
     let scratch = Scratch::new().map_err(text)?;
     let replayed = replay(
         &scratch,
-        &entry.local_clone,
+        &clone.to_string_lossy(),
         &entry.upstream_tag,
         &entry.upstream_commit,
         &patch_paths(entry, layout),

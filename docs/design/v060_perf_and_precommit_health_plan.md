@@ -270,7 +270,7 @@ Prove every red on a `git archive HEAD` tree, never by reverting files in the sh
 ```bash
 RED="$(mktemp -d -t ot-redcheck.XXXXXX)" && git archive HEAD | tar -x -C "$RED"
 cp backend/tests/unit/test_chat_reranker_threads.py "$RED/backend/tests/unit/"
-cd "$RED/backend" && /mnt/nvm/repos/transcribe-app/backend/venv/bin/python -m pytest -p no:cacheprovider -n0 tests/unit/test_chat_reranker_threads.py -v
+cd "$RED/backend" && <main checkout>/backend/venv/bin/python -m pytest -p no:cacheprovider -n0 tests/unit/test_chat_reranker_threads.py -v
 ```
 Design the tests to import `app.services.chat.reranker` (which exists on HEAD) wherever possible,
 so the red is an **assertion** failure, not an `ImportError`.

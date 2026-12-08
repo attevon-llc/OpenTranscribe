@@ -16,8 +16,8 @@ window is closed.
 
 ## 0. Ground rules
 
-- GPU 1 (RTX 3080 Ti, PCI `00000000:04:00.0`) only. Never GPU 0. GPU 2 only after OpenProcessor
-  lends it by relay (plan O-4).
+- GPU 1 (RTX 3080 Ti, PCI `00000000:04:00.0`) only. Never GPU 0. GPU 2 only when it is free of
+  other work (plan O-4).
 - Every host-side CUDA process sets `CUDA_DEVICE_ORDER=PCI_BUS_ID` (the driver does it for its own
   steps; `engine/README.md` "Which GPU the engine opens").
 - Never the live stack, never a bare `docker compose up`: every stack is a `./opentr.sh start dev
@@ -28,7 +28,7 @@ window is closed.
   worktree. Orphan check (`nvidia-smi --id=1 --query-compute-apps=pid,process_name,used_memory
   --format=csv`) at the start and end of every leg; the driver prints the card's compute processes
   after every teardown (`leftover-check` step).
-- Python: the main checkout's venv, `/mnt/nvm/repos/transcribe-app/backend/venv/bin/python`
+- Python: the main checkout's venv, `<main checkout>/backend/venv/bin/python`
   (scipy 1.18.1, matplotlib 3.11.2, meeteval, pyannote.metrics present). Below, `PY` is that path.
 
 ## 1. Blockers (close every one that names your window before its first leg)
@@ -52,7 +52,7 @@ entry as `X-CSRF-Token`, so the cookie file must hold the full `Cookie` header v
 
 ## 2. Systems under test
 
-| ID | What | Worktree (under `/mnt/nvm/repos/transcribe-app/.claude/worktrees/`, created by the driver) | Fresh stack, port offset | What makes it that system |
+| ID | What | Worktree (under `<main checkout>/.claude/worktrees/`, created by the driver) | Fresh stack, port offset | What makes it that system |
 |---|---|---|---|---|
 | A | v0.7.0, faster-whisper `int8_float16` + in-process PyTorch pyannote | `paper-v070-a` (detached `b4df535d1`) | `ppa`, 710, `--no-diar-native` | its `.env`: `ENGINE_DIARIZER_BACKEND=pyannote`, no `WHISPER_COMPUTE_TYPE` |
 | B | v0.7.0 as shipped: faster-whisper + `diar-native` 0.3.3 sidecar | `paper-v070` | `ppb`, 711 | its `.env`: `ENGINE_DIARIZER_BACKEND=native`, `ENGINE_DIARIZER_REQUIRE_SIDECAR=true`, no `WHISPER_COMPUTE_TYPE` |
@@ -115,7 +115,7 @@ recordings, BCa, 10,000 resamples, seed 20261206; TOST for H2; Holm.
 ## 5. One-time setup (no GPU, no lock)
 
 ```bash
-REPO=/mnt/nvm/repos/transcribe-app
+REPO=<main checkout>
 PY=$REPO/backend/venv/bin/python
 FT=paper/v080-sut-YYYYMMDD
 cd $REPO
@@ -155,17 +155,19 @@ $PY scripts/paper_benchmark.py schedule --window W1       # seeded pass orders a
 $PY scripts/paper_benchmark.py manifest --latex           # model table for the paper (engine/models/manifest.toml)
 ```
 
-## 6. Host protocol (`~/host-coord/README.md`, plan section 5.1)
+## 6. Host protocol (optional shared host lock, plan section 5.1)
+
+`HOST_COORD_DIR` names a directory that every heavy job on a shared host agrees on (`heavy.lock`,
+`heavy.lock.owner`, `overlap.owner`). Unset, the driver takes no lock and writes no owner files;
+the `flock` wrappers below are then optional.
 
 | Kind | Wrapper | Before start | During |
 |---|---|---|---|
-| Accuracy (shared) | `flock -o -s ~/host-coord/heavy.lock nice -n 19 <cmd>` | 1-minute load <= 40; no `NO-OVERLAP` or `HOLD opentranscribe` line in `~/host-coord/overlap.owner` | the driver adds and removes its own `overlap.owner` line (8 cores) |
-| Timing (exclusive) | `flock -o ~/host-coord/heavy.lock <cmd>` inside a window **booked by relay with OpenProcessor at least 30 min ahead, at most 60 min long** | preflight (driver, `hostcheck.TIMING`): load <= 8, GPU 1 <= 50 C, no other compute process on GPU 1, no throttle reason at idle | OpenProcessor does only niced coding and unit tests (no builds over 4 jobs, no container starts or stops). The `window` command writes `~/host-coord/heavy.lock.owner` and clears it on exit |
+| Accuracy (shared) | `flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 <cmd>` | 1-minute load <= 40; no `NO-OVERLAP` or `HOLD opentranscribe` line in `$HOST_COORD_DIR/overlap.owner` | the driver adds and removes its own `overlap.owner` line (8 cores) |
+| Timing (exclusive) | `flock -o $HOST_COORD_DIR/heavy.lock <cmd>` inside a window **booked with the host's other users at least 30 min ahead, at most 60 min long** | preflight (driver, `hostcheck.TIMING`): load <= 8, GPU 1 <= 50 C, no other compute process on GPU 1, no throttle reason at idle | other users of the host run only niced coding and unit tests (no builds over 4 jobs, no container starts or stops). The `window` command writes `$HOST_COORD_DIR/heavy.lock.owner` and clears it on exit |
 
 `-o` on every `flock` matters: the engine's sandboxed decoder child refuses inherited descriptors
-above 2. A relay to OpenProcessor goes through its own session (memory note "Reaching the
-OpenProcessor session": notes in its repo's `.claude/work`); never `yield-to-opentranscribe` without
-the owner's word. O-3 approved 13 one-hour windows over 4-5 days, night windows first.
+above 2. O-3 approved 13 one-hour windows over 4-5 days, night windows first.
 
 ## 7. Phase A: accuracy legs (shared lock, GPU 1)
 
@@ -177,11 +179,11 @@ SETS=parity_ami_test16,parity_icsi_s8      # H2 family (O-2, pre-registration am
 # never parity_karpathy: excluded by the licence audit (datasets.md, amendment A-1)
 # a leg with CTC forced alignment on (results go to <leg>-align, never into the statistics):
 #   ... run --leg A-C --forced-alignment en --set $SETS --freeze-tag $FT
-flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-C --set $SETS \
+flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-C --set $SETS \
     --freeze-tag paper/v080-sut-YYYYMMDD
-flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-B --set $SETS
-flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-A --set $SETS
-flock -o -s ~/host-coord/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-Bfp16 \
+flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-B --set $SETS
+flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-A --set $SETS
+flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-Bfp16 \
     --set parity_ami_test16
 ```
 
@@ -215,11 +217,11 @@ Outputs:
 The 13 windows approved by O-3, each ONE command (`W` below is the window number):
 
 ```bash
-flock -o ~/host-coord/heavy.lock $PY scripts/paper_benchmark.py window --window W<n> --freeze-tag $FT
+flock -o $HOST_COORD_DIR/heavy.lock $PY scripts/paper_benchmark.py window --window W<n> --freeze-tag $FT
 ```
 
 A window runs its sessions in order, each only if its estimate still fits in the 60 minutes
-(`--window-minutes`); it writes `~/host-coord/heavy.lock.owner` and clears it on exit. `--timed-passes N`
+(`--window-minutes`); it writes `$HOST_COORD_DIR/heavy.lock.owner` and clears it on exit. `--timed-passes N`
 changes the timed passes per level; `--systems A,B` runs those systems in the window's slots instead.
 Estimates are the plan's budget rates (`schedule.py`), replaced by the first measured run. "Dry-run"
 below means the whole window was listed with exit 0; **nothing was run for real**.
@@ -240,7 +242,7 @@ below means the whole window was listed with exit 0; **nothing was run for real*
 | W12 | M-2: C on T8 solo and at 4, first with the profile budget (`M-2-12g`), then 7812 MiB emulated (`M-2-8g`: starts the engine with `OT_ENGINE__GPU__VRAM_BUDGET_MB`, `config check`, fails the leg if any file's VRAM exceeds the cap; ~56 min) | RQ4 | the compose passthrough in the freeze | dry-run ok; blocked by B-3, B-4, B-6, B-8 |
 | W13 | cold start of B (`K-B`: 5 GPU-worker restarts, each followed by an ES2004a upload; ~22 min), then components (`U`: `run-pipeline-leg.sh --with-sweep --sets ami-test16` and `spike-speakrs-diarize` on T3, no stack; ~32 min) | RQ8, U rows | `WN_MODELS_DIR`, `WN_FW_MODELS_DIR`, `WN_ORACLE_DIR` exported; `spike-speakrs-diarize` built (the sweep's own binaries: see the header of `run-pipeline-leg.sh`) | dry-run ok; ready after B-3 (U's sweep needs exported models and the oracle) |
 
-Shared-lock legs outside the 13 windows (`flock -o -s ~/host-coord/heavy.lock nice -n 19 ...`):
+Shared-lock legs outside the 13 windows (`flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 ...`):
 
 | Leg | Command | Notes |
 |---|---|---|

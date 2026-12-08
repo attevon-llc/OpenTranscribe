@@ -80,12 +80,12 @@ section 2.4. Do **not** `fresh-destroy v060synth` without David's OK.
 Run everything from a **dedicated worktree** checked out at the SHA under test, with a clean
 `git status`. `opentr.sh` symlinks the main `.env` into it; never copy or read it. Write every
 artifact that must survive to **absolute paths under the main checkout**:
-`/mnt/nvm/repos/transcribe-app/.rag-403/`. The expanded question set was lost along with a
+`<main checkout>/.rag-403/`. The expanded question set was lost along with a
 worktree's `.rag-403/` once already.
 
 ```bash
-R=/mnt/nvm/repos/transcribe-app/.rag-403/probe-runs   # survives worktree removal
-PY=/mnt/nvm/repos/transcribe-app/backend/venv/bin/python
+R=<main checkout>/.rag-403/probe-runs   # survives worktree removal
+PY=<main checkout>/backend/venv/bin/python
 SHA=$(git rev-parse --short HEAD); ./opentr.sh fresh-list; ./opentr.sh data-paths
 nvidia-smi                                  # section 4 pre-flight; do not continue unless it passes
 export LLM_TEST_GPU_DEVICE_ID=2             # NOT offset by --port-offset; never 0
@@ -168,7 +168,7 @@ Only if `v060synth` fails P0 irrecoverably.
    ```bash
    Q=/mnt/nas/opentranscribe-benchmarks/qmsum/QMSum-83d7768c1f2b4dfeb091385d3dc7e239b8e5bb7e/data/Product/all
    ./scripts/inject-eval-corpus.sh --fresh m532 --corpus qmsum \
-     --manifest-dir /mnt/nvm/repos/transcribe-app/.rag-403/injections/qmsum-m532 \
+     --manifest-dir <main checkout>/.rag-403/injections/qmsum-m532 \
      --only $(ls $Q | sed 's/\.json$//')        # 137 ids; blocks until settled, exits non-zero otherwise
    ```
    Re-verify at any time with `$PY scripts/verify-eval-corpus-settled.py --manifest-dir <that dir>`.
@@ -237,7 +237,7 @@ U7 is built (8.3). After the window run it over the expanded-set arms and commit
    ```bash
    $PY scripts/judge_chat_answers.py judge \
      --results $R/532h-<arm>-ami81-$SHA/results.json \
-     --out /mnt/nvm/repos/transcribe-app/.rag-403/labels/532h-<arm>-judgements.jsonl \
+     --out <main checkout>/.rag-403/labels/532h-<arm>-judgements.jsonl \
      --judge-base-url <URL> --judge-model <not gemma-4-e4b>
    ```
    The script refuses a judge that is the answering model. The κ=0.857 calibration used qwen3.8

@@ -8,7 +8,7 @@ diarization alone on a 4 GB card's budget runs. `ot-engine config check --deny-p
 `rtx3080ti-12g` and exits 3 for `a6000-48g`, `a10g-24g`, `l4-24g`, `t4-16g` (27 values each pending a
 measurement row) and `cpu` (15).
 
-Blocked: `a6000-48g` (GPU 2 is OpenProcessor's and was in use; GPU 0 is never used); `t4-16g`, `l4-24g`,
+Blocked: `a6000-48g` (GPU 2 was reserved for other work and in use; GPU 0 is never used); `t4-16g`, `l4-24g`,
 `a10g-24g` (no such card; Wave 6 on AWS); Blackwell sm_120 (no card, no profile); arm64 and the engine CPU
 build (no aarch64 host; the engine's CPU Whisper is unmerged); multi-GPU routing (needs two cards);
 Parakeet rows (models not provisioned in the verified root); item 9 (remote builder capacity; needs ssh to

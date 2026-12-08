@@ -22,7 +22,7 @@ Moved intact from the root `CLAUDE.md`. The rule itself and the shape table stay
 > suite, or a timing measurement while any writer is active. An e2e phase run against a mutating
 > tree produced 20 meaningless failures — 17 of them fixture `ERROR`s, the signature of a
 > `conftest.py` changing mid-suite — and they were nearly filed as real defects. Contention also
-> invalidates *timings*: two agents running `pytest --collect-only` at once on this 48-core host
+> invalidates *timings*: two agents running `pytest --collect-only` at once on a shared host
 > makes both numbers unusable, and comparing a loaded "before" against a quiet "after"
 > manufactures an improvement out of nothing. Confirm zero writers **and** a clean `git status`
 > before any run whose output you intend to treat as evidence.
@@ -103,7 +103,7 @@ frontend hooks (`frontend-check` at commit stage, `frontend-build` at push stage
 
   Immune to stash windows, costs no reloads, disturbs nobody, and the tree you are testing is
   provably HEAD rather than "what I think I reverted". Use that `ot-redcheck.` name: hand-named
-  `/tmp/redcheck*` trees reached **4.1 GB** on this host, and `scripts/cleanup-test-data.py`'s
+  `/tmp/redcheck*` trees reached **4.1 GB** on one development host, and `scripts/cleanup-test-data.py`'s
   tmp plane (`./opentr.sh test-cleanup`) removes only registered shapes (issue #1195).
 - **`audit-tests` is a WHOLE-TREE gate, so an unfinished test file blocks everyone.** One
   in-progress test anywhere under `backend/tests` with an open finding refuses **every** commit

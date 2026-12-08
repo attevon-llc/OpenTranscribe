@@ -59,7 +59,7 @@ down before the run (section 5).
 - Full-fidelity (contains prose, **gitignored, never commit**): preserved from `/tmp` to
   `.rag-403/probe-runs/532-control-c9ec0380/results.json` and
   `.rag-403/probe-runs/532-armd-c9ec0380/results.json` in the **main checkout**
-  (`/mnt/nvm/repos/transcribe-app/.rag-403/`). The copies in `/tmp` will not survive a reboot.
+  (`<main checkout>/.rag-403/`). The copies in `/tmp` will not survive a reboot.
 - Both runs: gemma-4-e4b, `context_window` 60000, `budget_chars` ≈ 171k, temperature 0,
   `context_expansion_enabled` default ON (#523), 81 turns, `reducer: code` on every overview.
 

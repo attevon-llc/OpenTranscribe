@@ -326,7 +326,7 @@ Prove red on a HEAD tree, never by swapping files in the shared checkout:
 ```bash
 RED="$(mktemp -d -t ot-redcheck.XXXXXX)" && git archive HEAD | tar -x -C "$RED"
 cp <new test files> "$RED/<same paths>"
-# backend: cd "$RED/backend" && /mnt/nvm/repos/transcribe-app/backend/venv/bin/pytest -v <files>
+# backend: cd "$RED/backend" && <main checkout>/backend/venv/bin/pytest -v <files>
 # frontend: ln -s "$PWD/frontend/node_modules" "$RED/frontend/node_modules" && cd "$RED/frontend" && npm run test -- <files>
 ```
 

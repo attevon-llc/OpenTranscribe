@@ -352,7 +352,7 @@ the same rule: no PR, issue or push until the owner approves.
   `the_proptest_counterexample_is_an_error_not_a_panic`.
 - **Change.** One line: `string.chars().enumerate()` becomes `string.char_indices()`. The `i`
   that `hex()` passes into errors is then a byte offset too. Local branch
-  `fix/escape-char-index` in `/mnt/nvm/repos/figment` (commit `d9d1ddf`) with a test,
+  `fix/escape-char-index` in a local clone of `figment` (commit `d9d1ddf`) with a test,
   `check_escapes_after_multibyte_chars`, watched failing on the old line and passing on the new.
 - **Upstream may prefer** a different error position convention for `InvalidEscape` and
   friends; the offsets those carry change from character to byte positions.
@@ -402,7 +402,7 @@ Held until our end-to-end build passes, like every PR text here.
   about 56 TFLOP/s, 80-90 % of the RTX 3080 Ti's FP16-with-FP32-accumulate peak
   (the quantization design notes). GA102 runs INT8 at 4× that rate, so W8A8 is
   the one lever left on that time (plan §5).
-- **Change** (local branch `ot/v080-int8-operands` in `/mnt/nvm/repos/cudakit`, commit
+- **Change** (local branch `ot/v080-int8-operands` in a local clone of `cudakit`, commit
   `7d99658`, on `v0.3.0`):
   - `Operands::I8` (`i8` buffers, `CUBLAS_COMPUTE_32I`) and `Output::I32` (`i32` buffers): the
     one INT8 row of "cublasLtMatmul()" Table 1 with an exact result (scaleType `CUDA_R_32I`,
@@ -453,7 +453,7 @@ Held until our end-to-end build passes, like every PR text here.
   refuses them. The second difference is a feature: the model leaves NeMo's `use_bias` at its
   default (true), so every encoder linear and convolution has a bias, and
   `native/spec.rs` rejects `use_bias: true` because the CUDA encoder has no bias path.
-- **Change** (local branch `ot/v080-parakeet-110m` in `/mnt/nvm/repos/scriptrs`, on top of U1):
+- **Change** (local branch `ot/v080-parakeet-110m` in a local clone of `scriptrs`, on top of U1):
   - `ParakeetDeployment::tdt_ctc_110m()` and `ParakeetVersion::TdtCtc110m` (a new variant, noted
     in the changelog because a downstream `match` needs an arm), with its own layout, 80-wide
     frontend and decoder dimensions; the deployment records whether it expects biases, and
@@ -486,7 +486,7 @@ patched code. The commands assume the owner chose a fork under `attevon-llc`.
 ```bash
 # 1. U1: publish the branch to a fork (once the owner has decided item 1 of the ledger)
 gh repo fork avencera/scriptrs --org attevon-llc --clone=false
-git -C /mnt/nvm/repos/scriptrs push https://github.com/attevon-llc/scriptrs.git \
+git -C <scriptrs clone> push https://github.com/attevon-llc/scriptrs.git \
   ot/v080-explicit-cache-budget
 
 # 2. U1: the PR, with the body above (after the ⟨Sx⟩ cells are filled from go-no-go.md)

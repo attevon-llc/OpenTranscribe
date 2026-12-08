@@ -709,3 +709,14 @@ async fn embed_classifies_each_item_from_its_windows_only_when_asked() {
     assert_eq!(model.calls(), 2);
     h.stop().await;
 }
+
+/// Dropping a runner frees the backend before the drop returns, not later on the detached
+/// runner thread while the process exits (the CUDA libraries' exit handlers raced that free).
+#[tokio::test]
+async fn dropping_the_runner_frees_the_backend_before_it_returns() {
+    let h = Harness::new(FakeScript::default(), config());
+    assert_eq!(h.log.unloads.load(std::sync::atomic::Ordering::SeqCst), 0);
+    let log = Arc::clone(&h.log);
+    drop(h);
+    assert_eq!(log.unloads.load(std::sync::atomic::Ordering::SeqCst), 1);
+}

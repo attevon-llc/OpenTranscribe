@@ -19,6 +19,8 @@ use crate::types::{
 pub struct FakeLog {
     /// Model loads (one per `FakeBackend::new`).
     pub loads: AtomicUsize,
+    /// Backends dropped (their models freed).
+    pub unloads: AtomicUsize,
     /// `infer` calls, with the file ids of each call, in order.
     pub infer_calls: Mutex<Vec<Vec<String>>>,
     /// `embed` calls, with the window count of each call.
@@ -145,6 +147,12 @@ pub struct FakeBackend {
     script: FakeScript,
     log: Arc<FakeLog>,
     queued_failures: VecDeque<String>,
+}
+
+impl Drop for FakeBackend {
+    fn drop(&mut self) {
+        self.log.unloads.fetch_add(1, Ordering::SeqCst);
+    }
 }
 
 impl FakeBackend {

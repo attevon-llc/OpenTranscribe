@@ -913,9 +913,12 @@ partial_lag_slack_ms = 500
 # How live Whisper commits words: "local_agreement" (LocalAgreement-2 above) or "align_att"
 # (AlignAtt, ufal/SimulStreaming: each update decodes greedily with the words already committed
 # forced, and commits at once what the decoder's cross-attention says it has heard; Papi et al.,
-# Interspeech 2023, arXiv:2305.11408). LocalAgreement-2 until the T6 Whisper finalisation latency
-# measurement (docs/design/v080_followups_plan.md) asks for AlignAtt.
-commit_policy = "local_agreement"
+# Interspeech 2023, arXiv:2305.11408). AlignAtt, measured on an RTX 3080 Ti on 2026-12-08 (large-v3
+# turbo FP16, AMI dev, one run per row): WER 19.4 % against LocalAgreement-2's 20.1 % with one
+# session (900 s) and 24.4 % against 24.5 % with four (4 x 600 s); a word final at p50 / p95
+# 1.05 / 1.54 s against 1.80 / 3.48 s; no committed word changed, and p95 1.56 s beside a batch
+# burst. Its cost: the first word shows ~0.2 s later at p50, since a word appears only once final.
+commit_policy = "align_att"
 # AlignAtt only: a token whose attention falls this many 20 ms frames or fewer before the end of
 # the audio waits for the next update (the reference's --frame_threshold).
 frame_threshold = 25

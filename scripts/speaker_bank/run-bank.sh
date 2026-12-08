@@ -18,7 +18,8 @@
 #   --step-timeout-min N budget of each step in minutes (default 240)
 #   -h, --help
 #
-# Order: take the shared host lock (nice -n 19, one overlap.owner line), verify the bank, labels,
+# Order: take the shared host lock when HOST_COORD_DIR is set (nice -n 19, one overlap.owner
+# line), verify the bank, labels,
 # each producer, pin the new files (`bank.py verify --write-manifest`, new lines only), verify again.
 # Commit speaker_bank.sha256 + speaker_bank_keys.json alone. CUDA_DEVICE_ORDER=PCI_BUS_ID: --gpu is
 # nvidia-smi's index, not CUDA's default order.
@@ -99,9 +100,10 @@ export OT_SPEAKER_BANK_ROOT="${OT_SPEAKER_BANK_ROOT:-$main/benchmark/speaker_ban
 py="$main/backend/venv/bin/python"
 bank=("$py" "$here/bank.py")
 
-# The shared host lock ([M0] section 1): re-exec once under flock -s and nice, with one overlap line.
-if [[ -z "${OT_BANK_LOCKED:-}" && "$LEG_DRY_RUN" == 0 ]]; then
-    coord="$HOME/host-coord"
+# The shared host lock ([M0] section 1), when HOST_COORD_DIR names one: re-exec once under
+# flock -s and nice, with one overlap line.
+if [[ -z "${OT_BANK_LOCKED:-}" && "$LEG_DRY_RUN" == 0 && -n "${HOST_COORD_DIR:-}" ]]; then
+    coord="$HOST_COORD_DIR"
     line="opentranscribe | speaker bank $set_name ($producers) on GPU $gpu | since $(date -Is)"
     echo "$line" >>"$coord/overlap.owner"
     # shellcheck disable=SC2064

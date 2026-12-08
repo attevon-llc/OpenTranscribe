@@ -7,17 +7,18 @@ Every command takes ``--dry-run``, which prints each step and runs nothing. Run 
 ``paper-v070*`` and ``paper-v080`` worktrees under the main checkout's ``.claude/worktrees/`` (created
 on first use; each v0.7.0 system gets its own ``.env``).
 
-Accuracy legs (GPU 1, shared lock; one command per leg)::
+Accuracy legs (GPU 1, shared lock; one command per leg; ``HOST_COORD_DIR`` is the optional
+shared host lock directory, see ``paper_bench/hostcheck.py``)::
 
-    flock -o -s ~/host-coord/heavy.lock nice -n 19 \\
+    flock -o -s "$HOST_COORD_DIR/heavy.lock" nice -n 19 \\
         backend/venv/bin/python scripts/paper_benchmark.py run --leg A-C
 
     legs: A-C A-B A-A A-Bfp16 A-pk.  A small selection: --set paper_timing_t3 --only IS1009a
     --forced-alignment en switches CTC alignment on (engine systems; results go to <leg>-align)
 
-Timing windows (exclusive lock, booked by relay; one command per window, W1..W13)::
+Timing windows (exclusive lock, booked ahead; one command per window, W1..W13)::
 
-    flock -o ~/host-coord/heavy.lock backend/venv/bin/python scripts/paper_benchmark.py window --window W1
+    flock -o "$HOST_COORD_DIR/heavy.lock" backend/venv/bin/python scripts/paper_benchmark.py window --window W1
 
     paper_benchmark.py list    # every leg id and every window with its sessions
     paper_benchmark.py run --leg M-1 | B-1 | <any session leg> [--window Wn]   # one leg on its own

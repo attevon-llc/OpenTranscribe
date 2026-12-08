@@ -1,9 +1,12 @@
-"""Pre-window checks and the host-coordination files (plan sections 5.1 and 5.2).
+"""Pre-window checks and the optional shared host lock files (plan sections 5.1 and 5.2).
 
 ``evaluate`` is pure (observed values and a ruleset in, verdict out), so it is unit-tested with
 synthetic readings; ``observe`` reads the real host. Timing sessions need a quiet host (the plan's
 exclusive-window rules); accuracy legs only need the host rules for shared jobs (1-minute load at most
 40, no forbidden GPU).
+
+On a host shared with other heavy work, ``HOST_COORD_DIR`` names the directory every job agrees on
+(``heavy.lock``, ``heavy.lock.owner``, ``overlap.owner``). Unset, nothing is written or read there.
 """
 
 from __future__ import annotations
@@ -17,11 +20,14 @@ from pathlib import Path
 from bench_parallel import gpu_telemetry as gt
 from bench_parallel.gpu_policy import forbidden_gpus_from_env
 
-HOST_COORD = Path.home() / 'host-coord'
-OWNER_FILE = HOST_COORD / 'heavy.lock.owner'
-OVERLAP_FILE = HOST_COORD / 'overlap.owner'
-OVERLAP_LOCK = HOST_COORD / 'overlap.owner.lock'
+HOST_COORD_ENV = 'HOST_COORD_DIR'
 PROJECT = 'opentranscribe'
+
+
+def coord_file(name: str) -> Path | None:
+    """``name`` inside ``$HOST_COORD_DIR``, or None when no shared host lock is configured."""
+    root = os.environ.get(HOST_COORD_ENV, '').strip()
+    return Path(root).expanduser() / name if root else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,14 +109,20 @@ def observe(gpu_index: int) -> Observation:
     )
 
 
-def write_owner(text: str, path: Path = OWNER_FILE) -> None:
-    """Record who holds the exclusive lock (``~/host-coord/README.md``: written after taking it)."""
+def write_owner(text: str, path: Path | None = None) -> None:
+    """Record who holds the exclusive lock (written after taking it; no-op without a lock dir)."""
+    path = path or coord_file('heavy.lock.owner')
+    if path is None:
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text + '\n', encoding='utf-8')
 
 
-def clear_owner(path: Path = OWNER_FILE) -> None:
+def clear_owner(path: Path | None = None) -> None:
     """Remove the lock-owner note when the window ends."""
+    path = path or coord_file('heavy.lock.owner')
+    if path is None:
+        return
     path.unlink(missing_ok=True)
 
 
@@ -119,8 +131,12 @@ def overlap_line(what: str, cores: int, since: str) -> str:
     return f'{PROJECT} | {what} | cores={cores} | since {since}'
 
 
-def add_overlap(line: str, path: Path = OVERLAP_FILE, lock: Path = OVERLAP_LOCK) -> None:
+def add_overlap(line: str, path: Path | None = None, lock: Path | None = None) -> None:
     """Append a shared-job line under the file's lock, as the host protocol requires."""
+    path = path or coord_file('overlap.owner')
+    lock = lock or coord_file('overlap.owner.lock')
+    if path is None or lock is None:
+        return
     lock.parent.mkdir(parents=True, exist_ok=True)
     with lock.open('a') as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
@@ -128,9 +144,11 @@ def add_overlap(line: str, path: Path = OVERLAP_FILE, lock: Path = OVERLAP_LOCK)
             out.write(line + '\n')
 
 
-def remove_overlap(line: str, path: Path = OVERLAP_FILE, lock: Path = OVERLAP_LOCK) -> None:
+def remove_overlap(line: str, path: Path | None = None, lock: Path | None = None) -> None:
     """Remove exactly our line (other projects' lines stay), under the file's lock."""
-    if not path.exists():
+    path = path or coord_file('overlap.owner')
+    lock = lock or coord_file('overlap.owner.lock')
+    if path is None or lock is None or not path.exists():
         return
     with lock.open('a') as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
@@ -138,8 +156,11 @@ def remove_overlap(line: str, path: Path = OVERLAP_FILE, lock: Path = OVERLAP_LO
         path.write_text('\n'.join(kept) + ('\n' if kept else ''), encoding='utf-8')
 
 
-def hold_in_effect(path: Path = OVERLAP_FILE) -> bool:
+def hold_in_effect(path: Path | None = None) -> bool:
     """``HOLD opentranscribe`` posted: no heavy start while it stands."""
+    path = path or coord_file('overlap.owner')
+    if path is None:
+        return False
     try:
         lines = path.read_text(encoding='utf-8').splitlines()
     except OSError:

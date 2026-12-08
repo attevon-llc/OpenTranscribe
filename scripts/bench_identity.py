@@ -15,7 +15,7 @@ Standard library only (``nvidia-smi --query-gpu`` documents ``index``, ``name`` 
 ``--extended`` (the paper run, plan section 2.5) adds the host and card facts a timing needs to be
 read later: driver and CUDA UMD versions, GPU UUID, VBIOS, power limit, application clocks, NUMA
 node of the card, CPU model, cores and sockets, kernel, Docker version, frequency governor,
-``/proc/loadavg``, the host-coordination owner files, and (with ``--project``) the image id and
+``/proc/loadavg``, the shared host lock owner files (``HOST_COORD_DIR``), and (with ``--project``) the image id and
 repo digests of every container of a compose project. Reading the files and parsing ``nvidia-smi``
 use the standard library only.
 
@@ -149,7 +149,7 @@ def _sysfs_pci(pci_bus_id: str) -> str:
 def host_identity(
     pci_bus_id: str | None, run: Runner = _run, read: Callable[[str], str | None] = _read
 ) -> dict[str, Any]:
-    """CPU, kernel, Docker, governor, load and the host-coordination owner files, as read now."""
+    """CPU, kernel, Docker, governor, load and the shared host lock owner files, as read now."""
     cpuinfo = read('/proc/cpuinfo') or ''
     models = re.findall(r'^model name\s*:\s*(.+)$', cpuinfo, re.MULTILINE)
     sockets = set(re.findall(r'^physical id\s*:\s*(\d+)$', cpuinfo, re.MULTILINE))
@@ -157,7 +157,8 @@ def host_identity(
         docker = run(['docker', 'version', '--format', '{{.Server.Version}}']).strip()
     except IdentityError:
         docker = None
-    home = os.path.expanduser('~/host-coord')
+    coord = os.environ.get('HOST_COORD_DIR', '').strip()
+    home = os.path.expanduser(coord) if coord else None
     return {
         'cpu_model': models[0].strip() if models else None,
         'cpu_threads': len(models),
@@ -169,8 +170,8 @@ def host_identity(
         'gpu_numa_node': read(f'/sys/bus/pci/devices/{_sysfs_pci(pci_bus_id)}/numa_node')
         if pci_bus_id
         else None,
-        'heavy_lock_owner': read(f'{home}/heavy.lock.owner'),
-        'overlap_owner': read(f'{home}/overlap.owner'),
+        'heavy_lock_owner': read(f'{home}/heavy.lock.owner') if home else None,
+        'overlap_owner': read(f'{home}/overlap.owner') if home else None,
     }
 
 

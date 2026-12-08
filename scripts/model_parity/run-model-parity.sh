@@ -11,7 +11,7 @@
 #   --gpu N            card for the Rust side: an idle one, never GPU 0 (default 1)
 #   --date D           report date stamp (default today, YYYY-MM-DD)
 #   --step-timeout-min N   budget of each step in minutes (default 90)
-#   --no-lock          skip the shared host lock (only when ~/host-coord does not exist)
+#   --no-lock          skip the shared host lock even when HOST_COORD_DIR is set
 #   --dry-run          print the commands and run none
 #   -h, --help
 #
@@ -31,8 +31,8 @@
 #      (multilingual toxicity) write under <work>/reports-local/ instead, never into docs/.
 #
 # Environment: MODEL_PARITY_WORK (default <main checkout>/.claude/work/model-parity),
-# MODEL_PARITY_REPORTS (default docs/benchmark-results/v080/parity), HOST_COORD_DIR (default
-# ~/host-coord), PARITY_PYTHON (default the backend venv), OT_FORBIDDEN_GPUS
+# MODEL_PARITY_REPORTS (default docs/benchmark-results/v080/parity), HOST_COORD_DIR (the shared
+# host lock directory; unset = no lock), PARITY_PYTHON (default the backend venv), OT_FORBIDDEN_GPUS
 # (default 0), OT_ENCODER_BENCH,
 # OT_SPACY_EXAMPLE, OT_VAD_PARITY.
 # Host rules ([M0] section 1): every run takes the shared lock `flock -s heavy.lock` and runs under
@@ -107,9 +107,9 @@ done
 
 work="${MODEL_PARITY_WORK:-$main/.claude/work/model-parity}"
 export MODEL_PARITY_WORK="$work"
-coord="${HOST_COORD_DIR:-$HOME/host-coord}"
+coord="${HOST_COORD_DIR:-}"
 lock=()
-if ((use_lock)); then
+if ((use_lock)) && [[ -n "$coord" ]]; then
     [[ -d "$coord" ]] || ((LEG_DRY_RUN)) || leg_die "$coord missing: host coordination is required (or --no-lock)"
     lock=(flock -s "$coord/heavy.lock")
 fi

@@ -1,4 +1,4 @@
-"""GPU telemetry parsing and summaries, the pre-window checks, host-coordination files, step runner."""
+"""GPU telemetry parsing and summaries, the pre-window checks, shared host lock files, step runner."""
 
 from __future__ import annotations
 
@@ -154,12 +154,12 @@ def test_shared_legs_tolerate_other_gpu_processes_and_heat_but_not_load_above_fo
 
 def test_overlap_lines_are_added_and_removed_without_touching_other_projects(tmp_path: Path):
     path, lock = tmp_path / "overlap.owner", tmp_path / "overlap.owner.lock"
-    path.write_text("OpenProcessor | tests | cores=8 | since x\n")
+    path.write_text("other-project | tests | cores=8 | since x\n")
     mine = hostcheck.overlap_line("paper A-C", 6, "2026-12-08T22:00:00")
     hostcheck.add_overlap(mine, path, lock)
-    assert mine in path.read_text() and "OpenProcessor" in path.read_text()
+    assert mine in path.read_text() and "other-project" in path.read_text()
     hostcheck.remove_overlap(mine, path, lock)
-    assert path.read_text() == "OpenProcessor | tests | cores=8 | since x\n"
+    assert path.read_text() == "other-project | tests | cores=8 | since x\n"
     assert mine.startswith("opentranscribe | paper A-C | cores=6 | since ")
 
 
@@ -274,3 +274,25 @@ def test_energy_falls_back_to_sampled_power_without_the_counter():
     assert sampler._nvml is None and sampler._read_energy_mj() is None
     out = gt.summarize_window([_sample(t, [100]) for t in (0.0, 1.0, 2.0)], 0.0, 2.0)
     assert out["energy_method"] == "sampled-power-trapezoid" and out["energy_j"] == 200.0
+
+
+def test_without_a_lock_dir_nothing_is_written_or_read(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("HOST_COORD_DIR", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    hostcheck.write_owner("opentranscribe | paper window")
+    hostcheck.add_overlap(hostcheck.overlap_line("paper A-C", 6, "now"))
+    assert hostcheck.hold_in_effect() is False
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_lock_dir_comes_from_the_environment(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("HOST_COORD_DIR", str(tmp_path))
+    line = hostcheck.overlap_line("paper A-C", 6, "now")
+    hostcheck.add_overlap(line)
+    hostcheck.write_owner("opentranscribe | paper window")
+    assert (tmp_path / "overlap.owner").read_text() == line + "\n"
+    assert (tmp_path / "heavy.lock.owner").exists()
+    (tmp_path / "overlap.owner").write_text("HOLD opentranscribe e2e\n")
+    assert hostcheck.hold_in_effect() is True
+    hostcheck.clear_owner()
+    assert not (tmp_path / "heavy.lock.owner").exists()

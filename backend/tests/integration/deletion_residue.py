@@ -426,6 +426,26 @@ def redis_residue(sf: SeededFile) -> list[str]:
     return findings
 
 
+def engine_residue(sf: SeededFile) -> list[str]:
+    """What the engine still holds for the file after the delete (``JobsService.Holdings``).
+
+    Empty on a stack with no engine. It has no pre-delete control: the seed puts nothing in the
+    engine, so this proves only what an engine that is there reports after the purge.
+    """
+    from app.engine_client.client import engine_registered
+    from app.engine_client.client import get_client
+
+    if not engine_registered():
+        return []
+    held = get_client().held_file_state([sf.file_uuid])
+    if not (held.results_held or held.spool_files_held or held.jobs_running):
+        return []
+    return [
+        f"engine: {held.results_held} results, {held.spool_files_held} files and "
+        f"{held.jobs_running} jobs held for {sf.file_uuid}"
+    ]
+
+
 def scan_residue(
     conn: Connection,
     sf: SeededFile,

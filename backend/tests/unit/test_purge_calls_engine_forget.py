@@ -6,6 +6,7 @@ import grpc
 import pytest
 
 from app.engine_client import client as engine_client
+from app.engine_client._gen import engine_pb2 as pb
 from app.services import file_cleanup_service as cleanup
 from tests.unit._engine_fakes import FakeEngine
 from tests.unit._engine_fakes import serve
@@ -46,6 +47,19 @@ def engine(monkeypatch):
 def test_the_purge_asks_the_engine_to_forget_the_file_once(other_stores, engine):
     assert cleanup._purge_external_copies(PLAN) == []
     assert engine.forgotten == [FILE_UUID]
+
+
+def test_what_the_engine_forgot_is_logged_for_the_receipt_trail(other_stores, engine, caplog):
+    import logging
+
+    engine.forget_reply = pb.ForgetResponse(
+        results_dropped=3, journal_entries_dropped=1, spool_files_removed=2
+    )
+    with caplog.at_level(logging.INFO, logger=cleanup.logger.name):
+        assert cleanup._purge_external_copies(PLAN) == []
+    assert f"purge {FILE_UUID}: the engine forgot 3 results, 1 journal entries, 2 spool files" in (
+        caplog.text
+    )
 
 
 def test_a_failed_forget_is_a_residual_error_the_receipt_reports_as_partial(other_stores, engine):

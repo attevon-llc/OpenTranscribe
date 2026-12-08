@@ -52,6 +52,10 @@ class FakeEngine(
         self.capacity_calls = 0
         self.metadata: list[dict[str, str]] = []
         self.forget_error: grpc.StatusCode | None = None
+        self.forget_reply = pb.ForgetResponse(results_dropped=1)
+        self.holdings_error: grpc.StatusCode | None = None
+        self.holdings_asked: list[list[str]] = []
+        self.holdings_reply = pb.HoldingsResponse()
         self.cancel_seen = threading.Event()
         self.embed_script: Callable[..., pb.EmbedResponse] = lambda request, context: (
             pb.EmbedResponse()
@@ -136,7 +140,13 @@ class FakeEngine(
         if self.forget_error is not None:
             context.abort(self.forget_error, "engine down")
         self.forgotten.append(request.file_ref)
-        return pb.ForgetResponse(results_dropped=1)
+        return self.forget_reply
+
+    def Holdings(self, request, context):  # noqa: N802 - generated servicer name
+        if self.holdings_error is not None:
+            context.abort(self.holdings_error, "engine down")
+        self.holdings_asked.append(list(request.file_refs))
+        return self.holdings_reply
 
 
 def serve(engine: FakeEngine) -> tuple[grpc.Server, str]:

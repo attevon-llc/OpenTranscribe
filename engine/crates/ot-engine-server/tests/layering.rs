@@ -34,7 +34,9 @@ const CUDA_PREFIXES: [&str; 2] = ["cudarc", "cudakit"];
 /// server implements over the speakrs runner, so the live crate still names no GPU crate.
 /// L4-WS: a live word gets its speaker by the batch assembly's overlap rule (plan section 9.3,
 /// "no second assignment rule"), so the live crate uses ot-engine-assemble, which is pure (no
-/// engine crate, no I/O).
+/// engine crate, no I/O). FU-11: live consolidation re-clusters a session's recent speech with
+/// ot-cluster's complete linkage (pure CPU, no engine crate), the same clustering as cross-file
+/// speaker grouping, instead of a second implementation.
 const LIVE_DEPS: &[&str] = &[
     "ot-engine-core",
     "ot-engine-asr",
@@ -42,6 +44,7 @@ const LIVE_DEPS: &[&str] = &[
     "ot-engine-vad",
     "ot-diart",
     "ot-engine-assemble",
+    "ot-cluster",
 ];
 
 /// workspace crate -> the workspace crates it may depend on. `None` means "any" (the binary).

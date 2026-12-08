@@ -38,6 +38,7 @@ pub(crate) fn settings(cfg: &LiveDiarConfig) -> OnlineSettings {
             max_speakers: (cfg.max_speakers > 0).then_some(cfg.max_speakers as usize),
         },
         max_windows_per_tick: cfg.max_windows_per_tick as usize,
+        consolidation: None,
     }
 }
 

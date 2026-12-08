@@ -8,8 +8,9 @@ stack. Two properties, each able to fail alone:
   no restarts, GPU-resident on a GPU profile). The engine is never optional, so an absent
   container FAILS here, it does not skip.
 * Placement, by process rather than by the compose `device_ids:` reservation: on a GPU profile
-  the engine's pid holds CUDA memory on the card `ENGINE_GPU_DEVICE_ID` (else `GPU_DEVICE_ID`,
-  else 1) names in nvidia-smi's PCI order, and never on GPU 0. On the cpu profile the container
+  the engine's pid holds CUDA memory on the card it is declared on (`OT_ENGINE__GPU__DECLARED`,
+  a PCI bus id, which the overlay derives from `ENGINE_GPU_DEVICE_ID` / `GPU_DEVICE_ID`, else
+  card 1) and on none of its forbidden cards (GPU 0). On the cpu profile the container
   carries no device reservation at all.
 
 Run: `cd backend && pytest -m "integration or gpu" tests/integration/test_engine_live.py`
@@ -18,10 +19,7 @@ Run: `cd backend && pytest -m "integration or gpu" tests/integration/test_engine
 
 from __future__ import annotations
 
-import csv
-import io
 import json
-import os
 import subprocess
 from pathlib import Path
 
@@ -29,6 +27,8 @@ import pytest
 
 from tests.compose_project import compose_project_name
 from tests.compose_project import compose_service_container
+from tests.engine_placement import declared_bus_ids
+from tests.engine_placement import engine_card_bus_ids
 
 pytestmark = [pytest.mark.integration, pytest.mark.gpu]
 
@@ -65,7 +65,7 @@ def test_engine_smoke_passes_against_the_stack_under_test() -> None:
     assert json.loads(proc.stdout.strip().splitlines()[-1])["status"] == "pass"
 
 
-def test_engine_sits_on_its_configured_card_and_never_on_gpu_zero() -> None:
+def test_engine_sits_on_its_declared_card_and_never_on_a_forbidden_one() -> None:
     container = _engine()
     profile = _docker("exec", container, "printenv", "OT_ENGINE__GPU__PROFILE")
     requests = json.loads(
@@ -76,17 +76,22 @@ def test_engine_sits_on_its_configured_card_and_never_on_gpu_zero() -> None:
         assert not requests, f"a cpu-profile engine carries a GPU reservation: {requests}"
         return
 
-    expected = int(os.environ.get("ENGINE_GPU_DEVICE_ID") or os.environ.get("GPU_DEVICE_ID") or "1")
-    assert expected != 0, "GPU 0 runs unrelated work and must never be assigned to the engine"
+    # By bus id, the engine's own form of "which card": the gate container is given one card and
+    # nvidia-smi inside it numbers that card 0, so an index would read GPU 0 for an engine on card 1.
+    def _engine_env(name: str) -> str:
+        return _docker("exec", container, "sh", "-c", f'printf %s "${{{name}:-}}"')
+
+    declared_raw = _engine_env("OT_ENGINE__GPU__DECLARED")
+    assert declared_raw, "a GPU-profile engine has no OT_ENGINE__GPU__DECLARED card"
+    declared, forbidden = declared_bus_ids(declared_raw, _engine_env("OT_ENGINE__GPU__FORBIDDEN"))
 
     gpus = subprocess.run(
-        ["nvidia-smi", "--query-gpu=index,uuid", "--format=csv,noheader"],
+        ["nvidia-smi", "--query-gpu=pci.bus_id,uuid", "--format=csv,noheader"],
         capture_output=True,
         text=True,
         timeout=15,
         check=True,
     ).stdout
-    uuid_to_index = {r[1].strip(): int(r[0]) for r in csv.reader(io.StringIO(gpus)) if len(r) == 2}
     engine_pids = {
         line.strip()
         for line in _docker("top", container, "-eo", "pid").splitlines()[1:]
@@ -99,12 +104,8 @@ def test_engine_sits_on_its_configured_card_and_never_on_gpu_zero() -> None:
         timeout=15,
         check=True,
     ).stdout
-    cards = {
-        uuid_to_index[r[1].strip()]
-        for r in csv.reader(io.StringIO(apps))
-        if len(r) == 2 and r[0].strip() in engine_pids and r[1].strip() in uuid_to_index
-    }
+    cards = engine_card_bus_ids(gpus, apps, engine_pids)
 
     assert cards, "no engine process holds a CUDA context on any card"
-    assert 0 not in cards, f"the engine holds memory on GPU 0 (cards: {sorted(cards)})"
-    assert cards == {expected}, f"engine is on card(s) {sorted(cards)}, configured for {expected}"
+    assert not cards & forbidden, f"the engine holds memory on a forbidden card: {sorted(cards)}"
+    assert cards == {declared}, f"engine is on card(s) {sorted(cards)}, declared {declared}"

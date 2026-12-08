@@ -61,3 +61,16 @@ def test_the_paper_normaliser_tests_carry_the_marker():
         "test_the_vendored_whisper_spelling_map_is_the_upstream_file_with_its_licence",
     ):
         assert f"@pytest.mark.host_venv_only\ndef {name}(" in source, name
+
+
+def test_the_speaker_bank_swap_tests_that_run_the_pyannote_fork_carry_the_marker():
+    """The fork (pyannote.audio) is a host-venv package; the gate image does not carry it."""
+    source = (REPO_ROOT / "backend" / "tests" / "unit" / "test_speaker_bank_swap.py").read_text()
+
+    for name in (
+        "test_python_cell_recovers_three_speakers_with_the_forks_clustering",
+        "test_ahc_primitives_are_swapped_for_the_run_and_restored_after",
+        "test_turns_are_rebuilt_from_hard_clusters",
+        "test_the_tool_reports_agreement_between_every_pair_of_cells",
+    ):
+        assert re.search(rf"@pytest\.mark\.host_venv_only\n(?:@.*\n)*def {name}\(", source), name

@@ -1,0 +1,95 @@
+From e7e731e131f905b3669fe0479ad8cf5a7782d4c8 Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Tue, 8 Dec 2026 18:06:31 -0500
+Subject: [PATCH] Run the streaming engine on the device's greatest-priority
+ stream
+
+A chunk is a run of small dependent kernels the caller waits on. Beside offline
+transcription or other batch work in the same process, a stream of the default
+priority waits behind every grid that work has queued: on an RTX 3080 Ti, one
+Nemotron EN stream (lookahead 6, FP16) took 400 ms per process call at p95 with
+speaker diarization of four meetings running beside it. Open the streaming
+engine's runtime with cudakit's StreamPriority::Greatest, so the block scheduler
+starts its blocks ahead of the batch work's pending ones; captured graphs run at
+the priority of the stream they are launched into.
+---
+ src/cuda/streaming.rs | 45 +++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 43 insertions(+), 2 deletions(-)
+
+diff --git a/src/cuda/streaming.rs b/src/cuda/streaming.rs
+index 880a6f4..6ee7280 100644
+--- a/src/cuda/streaming.rs
++++ b/src/cuda/streaming.rs
+@@ -13,7 +13,7 @@ use std::collections::hash_map::Entry;
+ use std::path::Path;
+ use std::sync::{Mutex, PoisonError};
+ 
+-use cudakit::{Graph, Library, Options};
++use cudakit::{Graph, Library, Options, StreamPriority};
+ 
+ use crate::cuda::decoder::{CudaDecoder, DecodeRow, DecodeWorkspace, DecoderStates};
+ use crate::cuda::encoder::{ChunkRow, CudaEncoder, StreamCaches, StreamWorkspace};
+@@ -143,7 +143,7 @@ impl StreamEngine {
+         // taken before the runtime opens, so it outlives everything a failed load
+         // drops on its way out, as in the offline engine
+         let _exclusive = exclusive_device_work();
+-        let runtime = CudaRuntime::open(0, Options::default())?;
++        let runtime = open_runtime()?;
+         runtime.prepare(Library::Cublas)?;
+         let encoder = CudaEncoder::load(&runtime, &file, spec.encoder, math(precision))?;
+         let prompt = spec
+@@ -245,6 +245,22 @@ impl StreamEngine {
+     }
+ }
+ 
++/// The engine's runtime, on the device's greatest-priority stream
++///
++/// Every chunk is a run of small dependent kernels the caller waits on, so in a process
++/// that also runs offline transcription or other batch work on the device, a stream of the
++/// default priority waits behind every large grid the batch work has queued: one chunk
++/// that encodes in milliseconds alone comes back after hundreds. At the greatest priority
++/// the block scheduler starts the chunk's blocks ahead of the batch work's pending ones.
++/// Its captured graphs run at the priority of the stream they are launched into
++fn open_runtime() -> Result<CudaRuntime, TranscriptionError> {
++    Ok(CudaRuntime::open_with_priority(
++        0,
++        Options::default(),
++        StreamPriority::Greatest,
++    )?)
++}
++
+ /// A failed [`StreamEngine::run`]
+ #[derive(Debug)]
+ pub(crate) struct RunError {
+@@ -419,3 +435,28 @@ impl Engine {
+         Ok(decoded)
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::open_runtime;
++
++    /// The streaming engine's work runs on the greatest-priority stream the device offers,
++    /// so its chunks are not queued behind the grids other runtimes of the process launch
++    #[test]
++    #[ignore = "needs a CUDA GPU"]
++    fn gpu_streaming_runs_on_the_greatest_priority_stream() {
++        let runtime = open_runtime().expect("CUDA runtime");
++        let (_, greatest) = runtime.stream_priority_range().expect("priority range");
++        let mut priority = 0;
++        // SAFETY: the stream lives as long as `runtime`, and the pointer is to a local
++        unsafe {
++            cudakit::cudarc::driver::sys::cuStreamGetPriority(
++                runtime.stream().cu_stream(),
++                &mut priority,
++            )
++        }
++        .result()
++        .expect("cuStreamGetPriority");
++        assert_eq!(priority, greatest);
++    }
++}
+-- 
+2.43.0
+

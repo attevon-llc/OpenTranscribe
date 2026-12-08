@@ -21,7 +21,7 @@ upstream_commit = "859cea0ec49e8de73c8acf69007b2c39645c477a"
 # patch also changes (the bindings match on ParakeetVersion).
 outside_package = ["crates/scriptrs-python", "dev-tools"]
 local_clone = "scriptrs"
-local_branch = "ot/v080-parakeet-110m"
+local_branch = "ot/v080-streaming-priority"
 fork_repo = ""
 fork_rev = ""
 
@@ -67,6 +67,15 @@ proposal = "U20"
 upstream_pr = ""
 fork_by = "release of v0.8.0"
 
+# U21 opens the streaming engine's runtime with cudakit's StreamPriority, which the cudakit patch
+# of the same proposal adds: it builds only with that patch applied.
+[[crate.patch]]
+file = "patches/scriptrs/0008-streaming-priority.patch"
+sha256 = "ea95445f89162ed2b489a7ccf0e95b5546f0f1c8255a6fcf328ab4ac305ee017"
+proposal = "U21"
+upstream_pr = ""
+fork_by = "release of v0.8.0"
+
 # cudakit lives at crates/cudakit of its workspace repository; the patch also updates upstream's
 # CHANGELOG.md and docs/guide.md, which `vendor` leaves out (package_dir).
 [[crate]]
@@ -76,7 +85,7 @@ upstream_tag = "v0.3.0"
 upstream_commit = "ba44686394c7a030f617b11e79a186a6844ff865"
 package_dir = "crates/cudakit"
 local_clone = "cudakit"
-local_branch = "ot/v080-int8-operands"
+local_branch = "ot/v080-stream-priority"
 fork_repo = ""
 fork_rev = ""
 
@@ -84,6 +93,13 @@ fork_rev = ""
 file = "patches/cudakit/0001-int8-operands.patch"
 sha256 = "c04d1e92f02289c733fa4aba375ad06007da8c86a7cc61e43e1b51dfaa9508b2"
 proposal = "U14"
+upstream_pr = ""
+fork_by = "release of v0.8.0"
+
+[[crate.patch]]
+file = "patches/cudakit/0002-stream-priority.patch"
+sha256 = "672f39f26ad40dfb60d90dd49e0a7dc13d553d0ecd6deb13e363b3b9a887c5d9"
+proposal = "U21"
 upstream_pr = ""
 fork_by = "release of v0.8.0"
 

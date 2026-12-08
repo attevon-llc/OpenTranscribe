@@ -89,10 +89,17 @@ The batch background asks for the model reroute policy the application sends by 
 (`reroute`), so a mix with `family: auto` or a family the card lacks runs as it does in the
 product.
 
+A count is kept only when every bound holds, every session was held and **no session sent a
+`degraded` event**: a session the card cannot keep up with stops sending partials and reports
+`degraded` instead, so the partials that still arrive stay inside their bound however far behind
+the count is.
+
 It writes the result document (`ot-live-capacity/v1`) and every run's files under `--out`, and,
 with `--write-tune`, an operator file with the measured slots, `capacity_source = "measured"`,
-and the date and command beside them. Exit codes: `0` done, `1` a run or a file failed, `2` bad
-input, `3` an engine could not keep even one session within the bounds.
+and the date and command beside them. An engine that cannot keep even one session is written as
+`0` slots with the bound that broke, so the file can still be given to the engine; a run that
+fails keeps the engines measured before it. Exit codes: `0` done, `1` a run or a file failed, `2`
+bad input, `3` an engine could not keep even one session within the bounds.
 
 ## Use the result
 

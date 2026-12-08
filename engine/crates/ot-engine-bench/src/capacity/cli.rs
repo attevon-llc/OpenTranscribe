@@ -9,6 +9,10 @@
 //! Each count is played by the cell runner (`ot-engine-bench cell`), one engine start per run, so
 //! a candidate is a real engine on the real card. Exit codes: 0 done, 1 a run or a file failed, 2
 //! bad input, 3 an engine could not keep even one session within the bounds.
+//!
+//! The result document and the `--write-tune` file are written whenever an engine was measured:
+//! an engine that kept no session is written as 0 slots with the bound that broke (exit 3), and a
+//! run that fails keeps the engines measured before it (exit 1).
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -306,13 +310,23 @@ fn capacity(args: &CapacityArgs, out: &mut dyn Write) -> Result<(), Failure> {
         runs: args.runs,
     };
     let mut engines = Vec::new();
+    let mut failed = None;
     for &engine in &args.engines {
         let lag = lag_for(engine, args, &thresholds, &start.live)?;
         let bounds = bounds_for(engine, &thresholds, &args.live_keys, &lag, budget)?;
-        let result =
-            sweep(&mut cells, engine, &bounds, plan).map_err(|e| Failure::Io(e.to_string()))?;
-        let _ = writeln!(out, "{}", result.summary());
-        engines.push(result);
+        match sweep(&mut cells, engine, &bounds, plan) {
+            Ok(result) => {
+                let _ = writeln!(out, "{}", result.summary());
+                engines.push(result);
+            }
+            Err(e) => {
+                failed = Some(Failure::Io(e.to_string()));
+                break;
+            }
+        }
+    }
+    if engines.is_empty() {
+        return Err(failed.unwrap_or_else(|| Failure::Input("no engine to measure".to_owned())));
     }
     let report = Report {
         schema: REPORT_SCHEMA,
@@ -325,7 +339,7 @@ fn capacity(args: &CapacityArgs, out: &mut dyn Write) -> Result<(), Failure> {
     };
     let json = serde_json::to_string_pretty(&report).map_err(|e| input("report", e))?;
     write_file(&args.out.join("live-capacity.json"), &format!("{json}\n"))?;
-    let file = tune_file(&report, &start.live).map_err(Failure::NoCapacity)?;
+    let file = tune_file(&report, &start.live);
     match &args.write_tune {
         Some(path) => {
             write_file(path, &file)?;
@@ -335,7 +349,10 @@ fn capacity(args: &CapacityArgs, out: &mut dyn Write) -> Result<(), Failure> {
             let _ = writeln!(out, "{file}");
         }
     }
-    if let Some(r) = report.engines.iter().find(|r| !r.measured()) {
+    if let Some(failure) = failed {
+        return Err(failure);
+    }
+    if let Some(r) = report.engines.iter().find(|r| !r.kept_any()) {
         return Err(Failure::NoCapacity(r.summary()));
     }
     Ok(())
@@ -507,17 +524,60 @@ mod tests {
         assert!(mix.batch.is_some());
     }
 
+    /// A card that cannot keep one session is a measured capacity of 0, not a missing one: the
+    /// file says so with the bound that broke, so a profile can be set from it, and the exit code
+    /// still says that an engine kept nothing (3).
     #[test]
-    fn an_engine_that_breaks_a_bound_at_one_session_is_exit_3_and_writes_no_slots() {
+    fn an_engine_that_breaks_a_bound_at_one_session_is_exit_3_and_writes_0_slots() {
         let dir = tempfile::tempdir().unwrap();
         let a = args(dir.path(), runner(dir.path(), "500"));
         let err = capacity(&a, &mut Vec::new()).unwrap_err();
         assert_eq!(err.code(), 3, "{err}");
-        assert!(!dir.path().join("live-capacity.toml").exists());
+        let path = dir.path().join("live-capacity.toml");
+        let tuned = ot_engine_config::check_file(&path).unwrap().config.live;
+        assert_eq!(tuned.max_streams, 0);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            text.contains("live.streaming.chunk_ms p95 500.0 ms > 150.0 ms"),
+            "the binding bound is named: {text}"
+        );
         assert!(
             dir.path().join("out/live-capacity.json").is_file(),
             "the evidence is kept"
         );
+    }
+
+    /// A runner that fails on a later engine keeps what the earlier engines measured: a run of
+    /// hours is not thrown away because its last cell crashed. The exit code still says it failed.
+    #[test]
+    fn a_runner_that_fails_on_a_later_engine_keeps_the_engines_measured_before_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = args(dir.path(), runner(dir.path(), "20 + 5 * n"));
+        a.engines = vec![Engine::NvidiaStreaming, Engine::Whisper];
+        // The runner fails once the engine file gives whisper its slots.
+        let script = std::fs::read_to_string(dir.path().join("runner.sh"))
+            .unwrap()
+            .replacen(
+                "n=$(",
+                "grep -q 'whisper = [1-9]' \"$cfg\" && exit 4\nn=$(",
+                1,
+            );
+        std::fs::write(dir.path().join("runner.sh"), script).unwrap();
+        let err = capacity(&a, &mut Vec::new()).unwrap_err();
+        assert_eq!(err.code(), 1, "{err}");
+        let path = dir.path().join("live-capacity.toml");
+        let tuned = ot_engine_config::check_file(&path).unwrap().config.live;
+        assert_eq!(tuned.max_streams, 26);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            text.contains("live.max_redecode_sessions.whisper: not measured here"),
+            "{text}"
+        );
+        let report: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.path().join("out/live-capacity.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(report["engines"].as_array().unwrap().len(), 1);
     }
 
     /// The partial-lag bound is per engine family: a re-decode engine answers once per hop, so it

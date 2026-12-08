@@ -49,9 +49,10 @@ impl EngineResult {
         }
     }
 
-    /// Whether this is a capacity to write: at least one session kept every bound.
+    /// Whether at least one session kept every bound. A search that kept none is still a
+    /// measurement: its capacity is 0.
     #[must_use]
-    pub const fn measured(&self) -> bool {
+    pub const fn kept_any(&self) -> bool {
         self.kept > 0
     }
 
@@ -72,9 +73,9 @@ impl EngineResult {
         let key = self.key;
         let why = self.reasons().join("; ");
         match (self.kept, self.broke_at) {
-            (0, _) => format!(
-                "{key}: even 1 session broke a bound ({why}); no capacity is written for it"
-            ),
+            (0, _) => {
+                format!("{key}: even 1 session broke a bound ({why}); its capacity is written as 0")
+            }
             (kept, None) => format!(
                 "{key}: {kept} sessions kept every bound, which is the ceiling: raise --max-sessions to find where it breaks"
             ),
@@ -109,21 +110,16 @@ fn line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The operator file for `report`: the capacity of every engine that kept at least one session,
-/// the starting configuration's value for the others.
-///
-/// # Errors
-///
-/// A message when no engine kept a session, so there is nothing to write.
-pub fn tune_file(report: &Report, start: &LiveConfig) -> Result<String, String> {
-    if !report.engines.iter().any(EngineResult::measured) {
-        return Err("no engine kept a session within the bounds".to_owned());
-    }
+/// The operator file for `report`: the capacity of every engine it measured, 0 for one that could
+/// not keep even one session (with the bound that broke beside it), and the starting
+/// configuration's value for the engines it did not measure.
+#[must_use]
+pub fn tune_file(report: &Report, start: &LiveConfig) -> String {
     let value = |engine: Engine| {
         report
             .engines
             .iter()
-            .find(|r| r.engine == engine && r.measured())
+            .find(|r| r.engine == engine)
             .map_or_else(|| engine.slots(start), |r| r.kept)
     };
     let mut out = String::new();
@@ -146,10 +142,7 @@ pub fn tune_file(report: &Report, start: &LiveConfig) -> Result<String, String> 
     }
     let mut unmeasured = Vec::new();
     for engine in Engine::ALL {
-        let measured = report
-            .engines
-            .iter()
-            .any(|r| r.engine == engine && r.measured());
+        let measured = report.engines.iter().any(|r| r.engine == engine);
         if !measured {
             let _ = writeln!(
                 out,
@@ -178,7 +171,7 @@ pub fn tune_file(report: &Report, start: &LiveConfig) -> Result<String, String> 
             unmeasured.join(", ")
         );
     }
-    Ok(out)
+    out
 }
 
 #[cfg(test)]
@@ -231,7 +224,7 @@ mod tests {
             EngineResult::new(Engine::NvidiaStreaming, 64, knee(24, Some(25))),
             EngineResult::new(Engine::Parakeet, 64, knee(3, Some(4))),
         ];
-        let text = tune_file(&report(engines), &start()).unwrap();
+        let text = tune_file(&report(engines), &start());
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("live-capacity.toml");
         std::fs::write(&path, &text).unwrap();
@@ -267,7 +260,7 @@ mod tests {
             EngineResult::new(Engine::Parakeet, 64, knee(3, Some(4))),
             EngineResult::new(Engine::Whisper, 64, knee(2, Some(3))),
         ];
-        let text = tune_file(&report(all), &start()).unwrap();
+        let text = tune_file(&report(all), &start());
         assert_eq!(
             loaded(&text).capacity_source,
             CapacitySource::Measured,
@@ -281,7 +274,7 @@ mod tests {
             EngineResult::new(Engine::Parakeet, 64, knee(3, Some(4))),
             EngineResult::new(Engine::Whisper, 64, knee(2, Some(3))),
         ];
-        let text = tune_file(&report(rest.clone()), &start()).unwrap();
+        let text = tune_file(&report(rest.clone()), &start());
         assert_eq!(
             loaded(&text).capacity_source,
             CapacitySource::Provisional,
@@ -294,7 +287,7 @@ mod tests {
         // A start with no streaming slot leaves no unmeasured slot behind.
         let mut no_streams = start();
         no_streams.max_streams = 0;
-        let text = tune_file(&report(rest), &no_streams).unwrap();
+        let text = tune_file(&report(rest), &no_streams);
         assert_eq!(
             loaded(&text).capacity_source,
             CapacitySource::Measured,
@@ -303,7 +296,7 @@ mod tests {
 
         // Whisper keeps its starting slot, which nobody measured: the capacity stays provisional.
         let some = vec![EngineResult::new(Engine::Parakeet, 64, knee(3, Some(4)))];
-        let text = tune_file(&report(some), &start()).unwrap();
+        let text = tune_file(&report(some), &start());
         assert_eq!(
             loaded(&text).capacity_source,
             CapacitySource::Provisional,
@@ -316,19 +309,23 @@ mod tests {
     }
 
     #[test]
-    fn an_engine_that_could_not_keep_one_session_gets_no_value() {
+    fn an_engine_that_could_not_keep_one_session_is_written_as_0_slots() {
         let engines = vec![
             EngineResult::new(Engine::NvidiaStreaming, 64, knee(0, Some(1))),
             EngineResult::new(Engine::Whisper, 64, knee(2, Some(3))),
         ];
-        let text = tune_file(&report(engines), &start()).unwrap();
+        let text = tune_file(&report(engines), &start());
+        assert!(start().max_streams > 0);
+        assert_eq!(loaded(&text).max_streams, 0, "{text}");
+        assert!(text.contains("even 1 session broke a bound"), "{text}");
         assert!(
-            text.contains(&format!("max_streams = {}", start().max_streams)),
+            text.contains("live.streaming.chunk_ms p95 160.0 ms"),
             "{text}"
         );
-        assert!(text.contains("even 1 session broke a bound"), "{text}");
+        // Every engine broke at one session: the file still sets them all to 0.
         let none = vec![EngineResult::new(Engine::Whisper, 64, knee(0, Some(1)))];
-        assert!(tune_file(&report(none), &start()).is_err());
+        let text = tune_file(&report(none), &start());
+        assert_eq!(loaded(&text).max_redecode_sessions.whisper, 0, "{text}");
     }
 
     #[test]

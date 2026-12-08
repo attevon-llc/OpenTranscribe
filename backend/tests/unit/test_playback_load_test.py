@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -184,3 +185,69 @@ class TestUpload:
         (request,) = capture.sent
         assert isinstance(request.body, bytes)
         assert b"Content-Type: video/x-msvideo" in request.body
+
+
+class _Scripted(BaseAdapter):
+    """Answers each URL path from a queue of (status, headers, body); records the paths asked."""
+
+    def __init__(self, script: dict[str, list[tuple[int, dict[str, str], bytes]]]) -> None:
+        super().__init__()
+        self.script = script
+        self.asked: list[str] = []
+
+    def send(
+        self,
+        request: requests.PreparedRequest,
+        stream: bool = False,
+        timeout: float | tuple[float | None, float | None] | None = None,
+        verify: bool | str = True,
+        cert: str | tuple[str, str] | None = None,
+        proxies: Mapping[str, str] | None = None,
+    ) -> requests.Response:
+        path = (request.url or "").split("stack.test", 1)[1]
+        self.asked.append(path)
+        status, headers, body = self.script[path].pop(0)
+        response = requests.Response()
+        response.status_code = status
+        response.headers.update(headers)
+        response._content = body
+        response.request = request
+        return response
+
+    def close(self) -> None:
+        return None
+
+
+class TestViewerRetriesWhileTheEnginePrepares:
+    def test_a_503_on_init_mp4_is_retried_by_retry_after_as_hls_js_does(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # A transcode route answers 503 + Retry-After on the playlist AND on init.mp4 until the
+        # first fragment exists; the viewer failed on the first 503 for init.mp4 and so could
+        # not measure a transcode at all.
+        busy = (503, {"Retry-After": "0"}, b"")
+        adapter = _Scripted(
+            {
+                "/api/files/f1/playback-session": [(200, {}, b'{"url": "/play/f1/index.m3u8"}')],
+                "/play/f1/index.m3u8": [busy, (200, {}, PLAYLIST.encode())],
+                "/play/f1/init.mp4": [busy, busy, (200, {}, b"init")],
+            }
+        )
+        stack = load.Stack.__new__(load.Stack)
+        stack.base = "http://stack.test"
+        stack.http = requests.Session()
+        stack.http.headers["Authorization"] = "Bearer t"
+        stop = threading.Event()
+        stop.set()  # the playback loop is not under test; only the start-up is
+        original = requests.Session
+        monkeypatch.setattr(load.requests, "Session", lambda: _mounted(original(), adapter))
+        result = load.run_viewer(stack, "f1", seek_every=8, stop=stop, seed=1)
+
+        assert result.error is None, result.error
+        assert result.admitted
+        assert adapter.asked.count("/play/f1/init.mp4") == 3
+
+
+def _mounted(session: requests.Session, adapter: BaseAdapter) -> requests.Session:
+    session.mount("http://", adapter)
+    return session

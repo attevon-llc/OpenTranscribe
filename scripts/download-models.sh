@@ -206,11 +206,32 @@ pull_licensed_engine_sets() {
     echo "$pulled"
 }
 
+# Engine sets that need no licence but are left out of a default install (`models list --optional`:
+# models the catalog does not offer yet, e.g. the light Whisper tier until its measurement passes)
+# are pulled only when named in OT_ENGINE_OPTIONAL_SETS (comma list, or `all`), the same variable
+# the licensed sets use. Prints the names of the sets that were pulled (stdout), progress goes to
+# stderr.
+pull_optional_engine_sets() {
+    local image="$1" models_dir="$2" name listed pulled=""
+    local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine")
+    listed="$("${run[@]}" "$image" models list --optional)" || return 1
+    for name in $listed; do
+        if [[ ",${OT_ENGINE_OPTIONAL_SETS:-}," == *",$name,"* || "${OT_ENGINE_OPTIONAL_SETS:-}" == all ]]; then
+            "${run[@]}" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$name" >&2 || return 1
+            pulled="$pulled $name"
+        else
+            print_info "Optional engine set '$name' not installed (set OT_ENGINE_OPTIONAL_SETS=$name to install it)" >&2
+        fi
+    done
+    echo "$pulled"
+}
+
 # The engine's pinned model sets, pulled and verified by one-shot containers of the engine image:
 # the only code of the engine that touches the network, never run in the serving container. The
-# order is pull (every set `models list` names), convert (a no-op for a set that makes no files),
-# export (each `<model>-native` set into the native runtime's layout), verify (re-hash, write the
-# marker). Every set is locked in the manifest, so a set that does not verify is a failure.
+# order is pull (every set `models list` names, then the licensed and optional ones asked for),
+# convert (a no-op for a set that makes no files), export (each `<model>-native` set into the
+# native runtime's layout), verify (re-hash, write the marker). Every set is locked in the
+# manifest, so a set that does not verify is a failure.
 download_engine_models() {
     local mode="${OT_ENGINE_MODELS:-true}"
     if [ "$mode" = "false" ]; then
@@ -236,6 +257,7 @@ download_engine_models() {
         "${run[@]}" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" || return 1
     done
     sets="$sets $(pull_licensed_engine_sets "$image" "$models_dir")" || return 1
+    sets="$sets $(pull_optional_engine_sets "$image" "$models_dir")" || return 1
     for set in $sets; do
         "${run[@]}" "$image" models convert --set "$set" || return 1
     done

@@ -54,6 +54,12 @@ pub struct ModelSet {
     pub license: String,
     /// Whether the repository needs an access token.
     pub gated: bool,
+    /// Whether a default install leaves the set out: `models list` does not name it, `models list
+    /// --optional` does, and provisioning pulls it only when the operator asks for it. For a model
+    /// the catalog does not offer yet. A set with an `acceptance` table is already optional (it
+    /// needs the licence accepted first), so it never sets this too.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub optional: bool,
     /// The licence the operator must accept before the set is pulled or loaded (D15). A set
     /// with this table is optional: `models list` leaves it out until it is asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -189,6 +195,11 @@ impl Manifest {
             }
             validate_converted(name, set)?;
             if let Some(acceptance) = &set.acceptance {
+                if set.optional {
+                    return bad(format!(
+                        "set `{name}`: a set with an acceptance table is already optional"
+                    ));
+                }
                 acceptance.validate(name, set)?;
             }
             let mut seen = std::collections::BTreeSet::new();
@@ -390,6 +401,15 @@ fn is_sha256(s: &str) -> bool {
 
 fn is_hub(source: &Source) -> bool {
     *source == Source::Hub
+}
+
+// serde's `skip_serializing_if` takes a function of a reference.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature serde's skip_serializing_if requires"
+)]
+fn is_false(flag: &bool) -> bool {
+    !*flag
 }
 
 fn safe_component(s: &str) -> bool {

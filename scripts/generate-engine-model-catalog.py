@@ -13,7 +13,8 @@ engine and the app never keep two lists of models.
 ``engine_id``, or when an entry the engine serves (``engine_served``) has no set (its own, or
 for a natively served model its ``-native`` set). An entry the
 native runtime serves (``native_source``) is checked the same way against the set
-``<engine_id>-native``, which pins the checkpoint ``ot-engine models export-whisper`` converts.
+``<engine_id>-native``, which pins the checkpoint ``ot-engine models export-whisper`` converts. A
+``-native`` set marked ``optional`` may exist for a model the catalog does not offer yet.
 The file hashes are the manifest's job and are not read here, except the licence file's: the
 catalog's ``acceptance_required`` and ``licence_sha256`` must equal the manifest's ``[acceptance]``
 table and the pinned hash of the file it names (the licence version, plan D15).
@@ -142,7 +143,9 @@ def native_problems(models: tuple[Any, ...], sets: dict) -> list[str]:
         source = getattr(model, 'native_source', None)
         name = f'{model.engine_id}-native'
         if source is None:
-            if name in sets:
+            # An `optional` set is built but not offered yet (the light Whisper tier before its
+            # measurement): a default install does not pull it and no row serves it.
+            if name in sets and not sets[name].get('optional'):
                 found.append(
                     f'{name}: a manifest set for a model the catalog does not serve natively'
                 )

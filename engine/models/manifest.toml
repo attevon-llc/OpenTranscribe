@@ -134,6 +134,213 @@ name = "model.safetensors"
 size = 1617824864
 sha256 = "542566a422ae4f3fd23f1ba11add198fca01bbf82e66e6a2857b3f608b1eb9d1"
 
+# The light Whisper tier's source checkpoints (FU-02): tiny, base and small with their `.en`
+# builds (OpenAI's Hugging Face repositories, whose cards say Apache-2.0) and distil-large-v3
+# (distil-whisper, MIT). Same shape as the large-v3-turbo set above: `pull` downloads the
+# checkpoint from the Hub's documented resolve URL, and `models export-whisper --model
+# whisper-<name>` converts it with the engine's own exporter. The sets are `optional`: a default
+# install does not pull them (`models list` leaves them out, `models list --optional` names them),
+# because the catalog does not offer the models until the light-model measurement (S9) passes
+# (backend/app/core/local_asr_catalog.py `LIGHT_WHISPER_OFFERED`). Revisions are the Hub `sha`
+# of each repository's main branch on 2026-12-08; model.safetensors' sha256 is the Hub's own LFS
+# object id.
+
+[sets.whisper-tiny-native]
+repository = "openai/whisper-tiny"
+revision = "169d4a4341b33bc18d8881c4b69c2e104e1cc0af"
+dir = "whisper-hf"
+license = "Apache-2.0"
+gated = false
+optional = true
+
+[[sets.whisper-tiny-native.files]]
+name = "config.json"
+size = 1983
+sha256 = "ffdccec4f3211f4c63310f2b7098f309fe70f3952cedc5e4d11e43f5b2379b98"
+
+[[sets.whisper-tiny-native.files]]
+name = "generation_config.json"
+size = 3747
+sha256 = "a5d5325911f16e74001a72fa13d6e208eee51548f994646de1f4b4cc8b35b512"
+
+[[sets.whisper-tiny-native.files]]
+name = "tokenizer.json"
+size = 2480466
+sha256 = "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"
+
+[[sets.whisper-tiny-native.files]]
+name = "model.safetensors"
+size = 151061672
+sha256 = "7ebd0e69e78190ffe1438491fa05cc1f5c1aa3a4c4db3bc1723adbb551ea2395"
+
+[sets."whisper-tiny.en-native"]
+repository = "openai/whisper-tiny.en"
+revision = "87c7102498dcde7456f24cfd30239ca606ed9063"
+dir = "whisper-hf"
+license = "Apache-2.0"
+gated = false
+optional = true
+
+[[sets."whisper-tiny.en-native".files]]
+name = "config.json"
+size = 1937
+sha256 = "b5366317df280f79e6cc366f259f379674f81a8721d458acf2e00680ccb10b1d"
+
+[[sets."whisper-tiny.en-native".files]]
+name = "generation_config.json"
+size = 1621
+sha256 = "38744c19d5cede6ff4dab5079c6d6ddc02ca726960bbef208fb602ad5a030eab"
+
+[[sets."whisper-tiny.en-native".files]]
+name = "tokenizer.json"
+size = 2405679
+sha256 = "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0"
+
+[[sets."whisper-tiny.en-native".files]]
+name = "model.safetensors"
+size = 151060136
+sha256 = "db59695928ded6043adaef491a53ef4e12da9611184d77c53baa691a60b958ad"
+
+[sets.whisper-base-native]
+repository = "openai/whisper-base"
+revision = "e37978b90ca9030d5170a5c07aadb050351a65bb"
+dir = "whisper-hf"
+license = "Apache-2.0"
+gated = false
+optional = true
+
+[[sets.whisper-base-native.files]]
+name = "config.json"
+size = 1983
+sha256 = "a153c53883a6799b6f056b4a8d1a515c9926d03994682ba88a7616618d7da0c1"
+
+[[sets.whisper-base-native.files]]
+name = "generation_config.json"
+size = 3807
+sha256 = "444b3f636d2fff89dd9ecf549e2a085b61f7ff0fa0246d4628bac6a3b8cc9ba4"
+
+[[sets.whisper-base-native.files]]
+name = "tokenizer.json"
+size = 2480466
+sha256 = "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"
+
+[[sets.whisper-base-native.files]]
+name = "model.safetensors"
+size = 290403936
+sha256 = "07cadb9f25677c8d50df603e66a98fbd842cce45047139baeb16e6219a1e807b"
+
+[sets."whisper-base.en-native"]
+repository = "openai/whisper-base.en"
+revision = "911407f4214e0e1d82085af863093ec0b66f9cd6"
+dir = "whisper-hf"
+license = "Apache-2.0"
+gated = false
+optional = true
+
+[[sets."whisper-base.en-native".files]]
+name = "config.json"
+size = 1937
+sha256 = "160c1df40a60d4ef5a6014d536fd845c33aabfd1f318458ac7f87cfe91ebbe76"
+
+[[sets."whisper-base.en-native".files]]
+name = "generation_config.json"
+size = 1531
+sha256 = "c5750f05d94777579e00ce26ef65e5d87c108439f90e3ac519df2587b9d5d41f"
+
+[[sets."whisper-base.en-native".files]]
+name = "tokenizer.json"
+size = 2405679
+sha256 = "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0"
+
+[[sets."whisper-base.en-native".files]]
+name = "model.safetensors"
+size = 290401888
+sha256 = "d4dd5542fd6a1d35639e21384238f3bfe6c557c849d392b5905d33ee29e71db5"
+
+[sets.whisper-small-native]
+repository = "openai/whisper-small"
+revision = "973afd24965f72e36ca33b3055d56a652f456b4d"
+dir = "whisper-hf"
+license = "Apache-2.0"
+gated = false
+optional = true
+
+[[sets.whisper-small-native.files]]
+name = "config.json"
+size = 1967
+sha256 = "e6a2b489da1b5aed65a8eb8d1e7466fa867ad5643a8bc138ba708bd56b2875c4"
+
+[[sets.whisper-small-native.files]]
+name = "generation_config.json"
+size = 3868
+sha256 = "71565b8ef50d0bf7a1193ed4bbed195b94e70c18894d81bba2f1233dcec3ab53"
+
+[[sets.whisper-small-native.files]]
+name = "tokenizer.json"
+size = 2480466
+sha256 = "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"
+
+[[sets.whisper-small-native.files]]
+name = "model.safetensors"
+size = 966995080
+sha256 = "1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b"
+
+[sets."whisper-small.en-native"]
+repository = "openai/whisper-small.en"
+revision = "e8727524f962ee844a7319d92be39ac1bd25655a"
+dir = "whisper-hf"
+license = "Apache-2.0"
+gated = false
+optional = true
+
+[[sets."whisper-small.en-native".files]]
+name = "config.json"
+size = 1943
+sha256 = "3441094addfb2a31ef62ea117e95bd6e437bbad8e93d3697fe420a4a6d3603a5"
+
+[[sets."whisper-small.en-native".files]]
+name = "generation_config.json"
+size = 1931
+sha256 = "aad4e18c0fb1d063c5b38b4080cec3c4c8cdfff95e1de4797013470654a5a72a"
+
+[[sets."whisper-small.en-native".files]]
+name = "tokenizer.json"
+size = 2405679
+sha256 = "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0"
+
+[[sets."whisper-small.en-native".files]]
+name = "model.safetensors"
+size = 966992008
+sha256 = "6014ac49b506df900f66f4aca6b0801eed7245594ace97bcaf73e0ae5b863066"
+
+[sets.whisper-distil-large-v3-native]
+repository = "distil-whisper/distil-large-v3"
+revision = "8d451f7dd78e428d06b6b2f4ee2b2b43f24932f5"
+dir = "whisper-hf"
+license = "MIT"
+gated = false
+optional = true
+
+[[sets.whisper-distil-large-v3-native.files]]
+name = "config.json"
+size = 1372
+sha256 = "ef5ee106790d92c963ffba0f80c2986fb2ce7bd24593cb93d851b72c037e4ad0"
+
+[[sets.whisper-distil-large-v3-native.files]]
+name = "generation_config.json"
+size = 4247
+sha256 = "8350daa60c321d1f5a7996a3189a37d88d6fbc1bd69a3c3fe172361afa6086b5"
+
+[[sets.whisper-distil-large-v3-native.files]]
+name = "tokenizer.json"
+size = 2480617
+sha256 = "6d8cbd7cd0d8d5815e478dac67b85a26bbe77c1f5e0c6d76d1ce2abc0e5f21ca"
+
+[[sets.whisper-distil-large-v3-native.files]]
+name = "model.safetensors"
+size = 1512874472
+sha256 = "065e3775409aa2fb0e6893a91f7210d3f4c930536ab79acaa56dafbf7be3a475"
+
 # The gender classifier (`prithivMLmods/Common-Voice-Gender-Detection`, a wav2vec2-base fine-tune,
 # Apache-2.0). No conversion: the engine's wav2vec2 encoder reads the safetensors and the
 # preprocessor config as published. The revision is pinned in docs/benchmark-corpus/

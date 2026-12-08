@@ -133,6 +133,10 @@ pub(crate) struct ListArgs {
     /// licence file is already on disk), tab-separated.
     #[arg(long)]
     gated: bool,
+    /// Print the optional sets that need no licence (`optional = true`), one name per line:
+    /// what a default install leaves out and an operator may ask for.
+    #[arg(long, conflicts_with = "gated")]
+    optional: bool,
     /// The models root, where acceptances are recorded (only `--gated` reads it).
     #[arg(long, default_value = DEFAULT_ROOT)]
     models_dir: PathBuf,
@@ -370,7 +374,7 @@ fn list(args: &ListArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
                 };
                 let _ = writeln!(out, "{name}\t{token}\t{state}\t{present}");
             }
-            (false, None) => {
+            (false, None) if set.optional == args.optional => {
                 let _ = writeln!(out, "{name}");
             }
             _ => {}

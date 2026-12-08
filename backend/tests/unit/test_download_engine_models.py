@@ -23,18 +23,30 @@ SETS = ["diar", "gender", "vad", "whisper-large-v3-turbo-native", "gliner-pii"]
 GATED: list[str] = []
 
 
-def _stub_docker(tmp_path: Path, body: str = "", gated: list[str] = GATED) -> Path:
+# `models list --optional` names the licence-free sets a default install leaves out (the models the
+# catalog does not offer yet); none by default.
+OPTIONAL: list[str] = []
+
+
+def _stub_docker(
+    tmp_path: Path,
+    body: str = "",
+    gated: list[str] = GATED,
+    optional: list[str] = OPTIONAL,
+) -> Path:
     calls = tmp_path / "calls"
     stub = tmp_path / "bin" / "docker"
     stub.parent.mkdir(exist_ok=True)
     listing = "\\n".join(SETS)
     gated_listing = "".join(f"{line}\\n" for line in gated)
+    optional_listing = "".join(f"{name}\\n" for name in optional)
     stub.write_text(
         "#!/bin/bash\n"
         f'echo "$*" >> "{calls}"\n'
         f"{body}"
         'case "$*" in\n'
         f'  *" models list --gated"*) printf "{gated_listing}" ;;\n'
+        f'  *" models list --optional"*) printf "{optional_listing}" ;;\n'
         f'  *" models list"*) printf "{listing}\\n" ;;\n'
         "esac\n"
     )
@@ -52,6 +64,7 @@ def _step(tmp_path: Path, stub: Path, env: dict[str, str] | None = None):
             f'REPO_ROOT="{tmp_path}"',
             extract_function(DOWNLOADER, "resolve_engine_image"),
             extract_function(DOWNLOADER, "pull_licensed_engine_sets"),
+            extract_function(DOWNLOADER, "pull_optional_engine_sets"),
             extract_function(DOWNLOADER, "download_engine_models"),
             f'MODEL_CACHE_DIR="{tmp_path / "models"}"',
             "download_engine_models",
@@ -138,6 +151,36 @@ def test_a_licensed_set_is_skipped_unattended_and_pulled_once_named_or_accepted(
         "models pull --set nvidia-stream" in c
         for c in (tmp_path / "calls").read_text().splitlines()
     )
+
+
+def test_an_optional_set_is_left_out_unless_named_and_then_provisioned_like_any_other(
+    tmp_path: Path,
+) -> None:
+    """A licence-free set the catalog does not offer yet (`models list --optional`) is not pulled
+    by a default install, is pulled, exported (native Whisper) and verified once the operator names
+    it, and `all` names every one of them."""
+    optional = ["whisper-small-native", "whisper-small.en-native"]
+    stub = _stub_docker(tmp_path, optional=optional)
+    default = _step(tmp_path, stub)
+    assert default.returncode == 0, default.stdout + default.stderr
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert not any("whisper-small" in c for c in calls), calls
+
+    (tmp_path / "calls").unlink()
+    named = _step(tmp_path, stub, {"OT_ENGINE_OPTIONAL_SETS": "whisper-small.en-native"})
+    assert named.returncode == 0, named.stdout + named.stderr
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert any(c.endswith("models pull --set whisper-small.en-native") for c in calls), calls
+    assert any(c.endswith("models export-whisper --model whisper-small.en") for c in calls), calls
+    assert any(c.endswith("models verify --set whisper-small.en-native") for c in calls), calls
+    assert not any("--set whisper-small-native" in c for c in calls), calls
+
+    (tmp_path / "calls").unlink()
+    everything = _step(tmp_path, stub, {"OT_ENGINE_OPTIONAL_SETS": "all"})
+    assert everything.returncode == 0, everything.stdout + everything.stderr
+    calls = (tmp_path / "calls").read_text().splitlines()
+    for name in optional:
+        assert any(c.endswith(f"models verify --set {name}") for c in calls), (name, calls)
 
 
 def test_a_failed_pull_stops_before_anything_is_converted(tmp_path: Path) -> None:

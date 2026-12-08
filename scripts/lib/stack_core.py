@@ -99,6 +99,7 @@ LABEL_WORKDIR = 'com.docker.compose.project.working_dir'
 PS_FORMAT = (
     '{{.Names}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.service"}}'
     '\t{{.State}}\t{{.Label "com.docker.compose.project.working_dir"}}\t{{.Ports}}'
+    '\t{{.Label "com.docker.compose.container-number"}}'
 )
 DOCKER_TIMEOUT = 30
 
@@ -205,7 +206,9 @@ def list_containers(project: str | None = None) -> list[Container]:
     found: list[Container] = []
     for line in docker(*args).splitlines():
         parts = line.split('\t')
-        if len(parts) < 6 or not parts[1]:
+        # compose stamps container-number only on containers it creates; project/service are also
+        # baked into images by `compose build`, so a plain `docker run` of one inherits those two.
+        if len(parts) < 7 or not parts[1] or not parts[6]:
             continue  # not a compose container
         found.append(
             Container(parts[0], parts[1], parts[2], parts[3], parts[4], parse_ports(parts[5]))

@@ -119,3 +119,30 @@ def test_an_internal_error_spends_the_retry_budget(ctx, seams):
             _Task(), ctx, errors.engine_error_for("INTERNAL", message="panic")
         )
     assert len(seams["failures"]) == 1
+
+
+def test_a_busy_answer_with_a_tiny_hint_backs_off_as_the_refusal_lasts(ctx, seams):
+    """A 50 ms ``retry_after`` once made every queued file resubmit every few seconds."""
+    from app.core.constants import ENGINE_BUSY_RETRY_CAP_S
+
+    hint = errors.engine_error_for("RESOURCE_EXHAUSTED", "NO_ROOM", "full", 50)
+    waits = []
+    for retries in range(12):
+        task = _Task(retries=retries)
+        with pytest.raises(_RetryError):
+            engine_task._on_engine_error(task, ctx, hint)
+        waits.append(task.retried[0])
+    floors = [2.0, 4.0, 8.0, 16.0, 32.0, 64.0]
+    for wait, floor in zip(waits, floors, strict=False):
+        assert wait >= floor
+    assert waits[-1] >= ENGINE_BUSY_RETRY_CAP_S - 1e-9
+    assert max(waits) <= ENGINE_BUSY_RETRY_CAP_S
+    assert seams["failures"] == []
+
+
+def test_the_engines_longer_hint_still_wins_over_the_backoff(ctx, seams):
+    task = _Task(retries=0)
+    exc = errors.engine_error_for("RESOURCE_EXHAUSTED", "NO_ROOM", "full", 60_000)
+    with pytest.raises(_RetryError):
+        engine_task._on_engine_error(task, ctx, exc)
+    assert task.retried[0] >= 60.0

@@ -88,6 +88,11 @@ pub const TOKENIZER_FILE: &str = ot_whisper::export::TOKENIZER_FILE;
 /// How long a language detection may take once queued.
 const DETECT_TIMEOUT: Duration = Duration::from_secs(300);
 
+/// How long dropping the backend waits for the runner to run what is queued and for the device
+/// thread to free its frame (the compose stop grace period, 30 s); past it the threads are left
+/// to end on their own.
+const DROP_DRAIN: Duration = Duration::from_secs(30);
+
 /// Mel frames of one detection window (30 s).
 const DETECT_FRAMES: usize = 3000;
 
@@ -149,6 +154,18 @@ impl std::fmt::Debug for NativeWhisper {
         f.debug_struct("NativeWhisper")
             .field("model", &self.descriptor.engine_id)
             .finish_non_exhaustive()
+    }
+}
+
+/// Dropping the backend is [`NativeWhisper::shutdown`]: the runner and the device thread are
+/// joined on the dropping thread, so the frame (device weights, lanes, graphs, the CUDA runtime)
+/// is freed before the drop returns. Left to the device thread noticing that every link is gone,
+/// the frame was freed asynchronously, and a process that dropped the backend at the end of
+/// `main` raced the CUDA libraries' own exit handlers (SIGSEGV at exit after a clean drain).
+impl Drop for NativeWhisper {
+    fn drop(&mut self) {
+        // An error is a thread that did not stop in time: it ends on its own.
+        let _ = self.shutdown(DROP_DRAIN);
     }
 }
 

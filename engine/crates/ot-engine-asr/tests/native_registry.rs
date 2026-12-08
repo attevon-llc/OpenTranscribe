@@ -595,3 +595,26 @@ fn an_interactive_window_takes_the_next_free_row_before_queued_backfill() -> Res
         w.finish()
     })
 }
+
+/// Dropping the backend frees the resident frame before the drop returns, not later on the
+/// device thread while the process exits (the CUDA libraries' exit handlers raced that free and
+/// crashed the engine after a clean drain).
+#[test]
+fn dropping_the_backend_frees_the_resident_frame_before_it_returns() -> Res {
+    bounded(|| {
+        let w = World::new(Plan::new(1024), DeviceProbe::default())?;
+        let (pcm, chunks) = audio()?;
+        run(&w.whisper, &pcm, windows(&chunks, 1))?;
+        assert_eq!((w.probe.builds(), w.probe.drops()), (1, 0), "resident");
+        let World {
+            whisper,
+            probe,
+            faults,
+            ..
+        } = w;
+        drop(whisper);
+        assert_eq!(probe.drops(), 1, "the frame was freed by the drop itself");
+        assert_eq!(faults.load(Ordering::SeqCst), 0, "no device fault");
+        Ok(())
+    })
+}

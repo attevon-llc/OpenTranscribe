@@ -8,8 +8,9 @@ it with the function the cloud task uses.
 
 Failure policy (``engine_client.errors.Outcome``, plan section 4.3):
 
-* ``RESOURCE_EXHAUSTED``: ``self.retry(countdown=retry_after + jitter)``, never a thread sleep
-  and not counted as a stage failure;
+* ``RESOURCE_EXHAUSTED``: ``self.retry(countdown=...)``, never a thread sleep and not counted as a
+  stage failure; the countdown is the longer of the engine's ``retry_after`` and an exponential
+  backoff on the retry count (``busy_countdown``), plus jitter, capped;
 * ``UNAVAILABLE``: an infrastructure requeue, with its own per-file budget;
 * ``INVALID_ARGUMENT``: the file fails with the existing user sentence;
 * ``INTERNAL``: through the one retry policy (``transcription_retry``);
@@ -25,9 +26,12 @@ import random
 import time
 from typing import Any
 
+from celery.utils.time import get_exponential_backoff_interval
+
 from app.core import local_asr_catalog
 from app.core import stage_timing
 from app.core.celery import celery_app
+from app.core.constants import ENGINE_BUSY_BACKOFF_BASE_S
 from app.core.constants import ENGINE_BUSY_JITTER_S
 from app.core.constants import ENGINE_BUSY_MAX_RETRIES
 from app.core.constants import ENGINE_BUSY_RETRY_CAP_S
@@ -291,6 +295,24 @@ def _record_engine_failure(ctx: TranscriptionContext, exc: Exception) -> dict:
     raise exc
 
 
+def busy_countdown(retry_after_s: float | None, retries: int) -> float:
+    """Seconds before a refused job is submitted again.
+
+    The engine's ``retry_after`` is a hint that can be tens of milliseconds; used alone it made
+    every queued file resubmit every few seconds while a model waited for memory. The backoff on
+    the retry count is the floor, so the rate falls as the refusal lasts, and the cap bounds it.
+    """
+    backoff = float(
+        get_exponential_backoff_interval(
+            factor=ENGINE_BUSY_BACKOFF_BASE_S,
+            retries=min(retries, 16),
+            maximum=ENGINE_BUSY_RETRY_CAP_S,
+        )
+    )
+    delay = max(retry_after_s or 0.0, backoff) + _JITTER.uniform(0, ENGINE_BUSY_JITTER_S)
+    return min(delay, ENGINE_BUSY_RETRY_CAP_S)
+
+
 def _retry_engine_stage(task: Any, exc: EngineError, countdown: float) -> None:
     """Re-queue this stage after ``countdown`` seconds; the worker thread is not held."""
     raise task.retry(exc=exc, countdown=countdown, max_retries=ENGINE_BUSY_MAX_RETRIES)
@@ -308,8 +330,7 @@ def _on_engine_error(task: Any, ctx: TranscriptionContext, exc: EngineError) -> 
     logger.warning("Engine %s (%s) for file %s: %s", exc.status, exc.reason, ctx.file_uuid, exc)
     can_retry = task.request.retries < ENGINE_BUSY_MAX_RETRIES
     if exc.outcome is Outcome.RETRY_LATER and can_retry:
-        delay = (exc.retry_after_s or 0.0) + _JITTER.uniform(0, ENGINE_BUSY_JITTER_S)
-        _retry_engine_stage(task, exc, min(delay, ENGINE_BUSY_RETRY_CAP_S))
+        _retry_engine_stage(task, exc, busy_countdown(exc.retry_after_s, task.request.retries))
     if exc.outcome is Outcome.ALERT_OPERATOR and can_retry:
         logger.error(
             "OPERATOR ALERT: the engine refused file %s (%s). Contract, feature, model "

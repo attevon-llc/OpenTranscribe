@@ -907,10 +907,14 @@ ENGINE_CONTROL_POLL_S = 2.0
 # drops the stream itself.
 ENGINE_CANCEL_GRACE_S = 10.0
 # ``RESOURCE_EXHAUSTED`` retries: not stage failures, so the bound is generous; the delay is
-# the engine's ``retry_after`` plus jitter, capped.
+# the longer of the engine's ``retry_after`` and an exponential backoff (``BACKOFF_BASE_S`` x 2^n
+# for the n-th retry), plus jitter, capped. The backoff is the floor because the engine's hint can
+# be tens of milliseconds while a model waits for memory, which made every queued file resubmit
+# (and cancel) every few seconds for as long as the card stayed full.
 ENGINE_BUSY_MAX_RETRIES = 120
 ENGINE_BUSY_RETRY_CAP_S = 120.0
 ENGINE_BUSY_JITTER_S = 5.0
+ENGINE_BUSY_BACKOFF_BASE_S = 2.0
 
 # A post-transcript task whose engine role cannot serve (the model failed to load, the engine
 # answered 503, it is unreachable) retries on exponential backoff with full jitter, honouring

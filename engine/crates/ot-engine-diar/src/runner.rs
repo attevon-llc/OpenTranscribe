@@ -37,7 +37,7 @@
 
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::mpsc::{self, SyncSender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -365,13 +365,41 @@ impl RunnerHandle {
 pub struct Runner {
     handle: RunnerHandle,
     thread: Option<JoinHandle<()>>,
+    /// Sent once by the thread when it has freed the backend, so a drop can bound its wait.
+    done: Mutex<Receiver<()>>,
     live: Option<Box<Runner>>,
 }
 
+/// How long dropping a runner waits for its unit in flight (the compose stop grace period,
+/// 30 s); past it the thread is left to end on its own.
+const DROP_DRAIN: Duration = Duration::from_secs(30);
+
 impl Drop for Runner {
-    /// A runner that is dropped stops taking work; the thread ends after its unit in flight.
+    /// A runner that is dropped stops taking work and waits for its thread, so the models (and
+    /// the CUDA state under them) are freed on the dropping thread before the drop returns. A
+    /// detached thread still freeing them while the process exits raced the CUDA libraries' own
+    /// exit handlers. The wait is bounded by [`DROP_DRAIN`]; [`Runner::shutdown`] does the same
+    /// without blocking a runtime thread.
     fn drop(&mut self) {
         self.handle.inner.stop.cancel();
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
+        let waited = self
+            .done
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .recv_timeout(DROP_DRAIN);
+        match waited {
+            Ok(()) | Err(RecvTimeoutError::Disconnected) => {
+                if thread.join().is_err() {
+                    tracing::warn!("the model runner thread ended abnormally");
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                tracing::warn!("the model runner did not stop within its drop bound");
+            }
+        }
     }
 }
 
@@ -413,13 +441,18 @@ impl Runner {
             rt,
             faulted: false,
         };
+        let (done_tx, done) = mpsc::sync_channel(1);
         let thread = std::thread::Builder::new()
             .name("ot-diar-runner".into())
-            .spawn(move || state.run())
+            .spawn(move || {
+                state.run();
+                let _ = done_tx.send(());
+            })
             .map_err(|e| DiarError::Load(format!("cannot start the model runner thread: {e}")))?;
         Ok(Self {
             handle: RunnerHandle { inner },
             thread: Some(thread),
+            done: Mutex::new(done),
             live: None,
         })
     }

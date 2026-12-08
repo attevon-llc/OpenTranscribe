@@ -47,6 +47,7 @@
   import SpeakerEditorPanel from '$components/transcript/SpeakerEditorPanel.svelte';
   import { createDownloadStreamManager, type DownloadMode } from '$lib/fileDetail/downloadStream';
   import FileHeader from '$components/FileHeader.svelte';
+  import LiveRecordingRecovery from '$components/live/LiveRecordingRecovery.svelte';
   import TagsSection from '$components/TagsSection.svelte';
   import CommentSection from '$components/CommentSection.svelte';
   import CollectionsSection from '$components/CollectionsSection.svelte';
@@ -631,6 +632,7 @@
         sharedPermission={myPermission ?? null}
         on:titleUpdated={(e) => { if (file) file.title = e.detail.title; }}
       />
+      <LiveRecordingRecovery recording={file.live_recording} on:recovered={() => fetchFileDetails()} />
     </div>
 
     <div class="main-content-grid" class:focus-mode={$focusMode}>

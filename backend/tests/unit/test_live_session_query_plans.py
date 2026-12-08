@@ -179,3 +179,13 @@ def test_the_pending_assembly_lookup_reads_the_unique_uuid_and_session_indexes(d
 
     assert "Seq Scan on media_file" not in plan, plan
     assert "Seq Scan on live_session" not in plan, plan
+
+
+def test_a_files_own_session_is_read_through_the_unique_media_file_index(db_session, seeded):
+    file_id = db_session.execute(
+        text("SELECT media_file_id FROM live_session LIMIT 1")
+    ).scalar_one()
+
+    plan = plan_of(db_session, lambda: q.get_owned_session_of_file(db_session, seeded.id, file_id))
+
+    assert "Seq Scan on live_session" not in plan, plan

@@ -7732,8 +7732,10 @@ export interface paths {
          * @description End a session the engine could not finish, with the browser's backup recording.
          *
          *     The backup is stored as the file's recording, the engine's archive is discarded, and the
-         *     batch pass starts. 404 for a session that is not the caller's, 409 when it has nothing to
-         *     recover (not opened yet) or already has its own recording.
+         *     batch pass starts. It may also replace the engine's own recording of an ended session when
+         *     that recording is incomplete (holes, or an assembly that failed). 404 for a session that is
+         *     not the caller's, 409 when it has nothing to recover (not opened yet), already has a complete
+         *     recording, or its file is still being processed.
          */
         post: operations["recover_session_api_live_sessions__session_uuid__recover_post"];
         delete?: never;
@@ -18328,6 +18330,28 @@ export interface components {
             licence_accepted: boolean;
         };
         /**
+         * LiveRecordingState
+         * @description What a finished live session says about its file's recording (the file page's offer).
+         *
+         *     ``recoverable`` is the server's own answer to "would ``POST /live/sessions/{uuid}/recover``
+         *     accept the browser's backup now", so the page offers it only when it can succeed.
+         */
+        LiveRecordingState: {
+            /** Assembly Failed */
+            assembly_failed: boolean;
+            /** Incomplete */
+            incomplete: boolean;
+            /** Missing S */
+            missing_s: number | null;
+            /** Recoverable */
+            recoverable: boolean;
+            /**
+             * Session Uuid
+             * Format: uuid
+             */
+            session_uuid: string;
+        };
+        /**
          * LiveSessionCreate
          * @description Start a live session.
          */
@@ -19143,6 +19167,7 @@ export interface components {
              * @default false
              */
             legal_hold: boolean;
+            live_recording?: components["schemas"]["LiveRecordingState"] | null;
             /** Media Format */
             media_format?: string | null;
             /** My Permission */

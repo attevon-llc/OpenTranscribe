@@ -7,6 +7,12 @@ session may be recovered, and ends it ``recovered`` with the backup as the file'
 at the normal upload path ``user_<uid>/file_<fid>/``), the draft built from the stored
 checkpoints, and the batch pass started.
 
+A session that ended with the engine's own recording that is incomplete (holes, or a refused
+assembly) is recoverable too (owner decision O-4, ``recording_state.recoverable``): the backup
+replaces the engine's recording, the batch pass runs again on it, and the engine's archive is
+deleted once the file points at the backup. The legal-hold refusal comes first, in the handler,
+before any byte is stored.
+
 Three phases, no transaction held across the object store (``app/tasks/CLAUDE.md``):
 :func:`prepare` reads and refuses early, the handler moves the bytes, :func:`finish` ends the
 session in one claim. A session someone else ended meanwhile (the sweeper, the engine's
@@ -23,6 +29,7 @@ from app.models.live_session import CONTROL_STATES
 from app.services.live import archive_recovery
 from app.services.live import checkpoints
 from app.services.live import finalise
+from app.services.live import recording_state
 from app.services.live import session_queries as q
 from app.services.live.errors import SessionNotFoundError
 from app.services.live.errors import SessionStateError
@@ -34,11 +41,10 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from app.models.live_session import LiveSession
+    from app.models.media import MediaFile
 
 logger = logging.getLogger(__name__)
 
-#: States in which the session has ended without a recording of its own.
-ENDED_WITHOUT_AUDIO = ("ended", "abandoned")
 REASON = "recovered"
 
 
@@ -60,10 +66,10 @@ class StoredBackup:
     content_type: str
 
 
-def _recoverable(row: LiveSession, storage_path: str) -> bool:
-    if row.state in CONTROL_STATES:
-        return row.state != "minted"
-    return row.state in ENDED_WITHOUT_AUDIO and not storage_path
+def _recoverable(row: LiveSession, media: MediaFile) -> bool:
+    return recording_state.recoverable(
+        str(row.state), str(media.storage_path or ""), str(media.uuid), row.archive, media.status
+    )
 
 
 def prepare(db: Session, user_id: int, session_uuid: str, filename: str) -> Target:
@@ -78,7 +84,7 @@ def prepare(db: Session, user_id: int, session_uuid: str, filename: str) -> Targ
     if row is None:
         raise SessionNotFoundError("Live session not found.")
     media = q.get_file(db, int(row.media_file_id))
-    if not _recoverable(row, str(media.storage_path)):
+    if not _recoverable(row, media):
         raise SessionStateError("This live session cannot be recovered.")
     target = Target(
         get_safe_storage_filename(filename, user_id, int(media.id)),
@@ -135,14 +141,28 @@ def _attach(
     dispatch: Callable[[str], str],
     file_id: int,
 ) -> bool:
-    """Give a session that ended with no audio the backup as its recording and start the batch."""
+    """Give an ended session the backup as its recording and start the batch pass.
+
+    The session either has no recording, or has the engine's own that is incomplete; the check
+    is made again under the file's row lock.
+    """
     media = q.get_file_for_update(db, file_id)
-    if row.state not in ENDED_WITHOUT_AUDIO or media.storage_path:
+    if row.state not in recording_state.FINISHED_STATES or not _recoverable(row, media):
         db.commit()
         return False
+    before = q.RecordingBefore(
+        end_reason=row.end_reason,
+        storage_path=str(media.storage_path or ""),
+        file_size=int(media.file_size or 0),
+        content_type=str(media.content_type or ""),
+        last_error_message=media.last_error_message,
+        error_category=media.error_category,
+    )
     media.storage_path = ended.object_key
     media.file_size = ended.size_bytes
     media.content_type = ended.content_type
+    media.last_error_message = None
+    media.error_category = None
     previous, file_uuid, session_id = str(row.state), str(media.uuid), int(row.id)
     row.state = "recovered"
     row.end_reason = REASON
@@ -152,7 +172,7 @@ def _attach(
     except Exception:
         # Boundary: undo, so the user can post the backup again.
         db.rollback()
-        q.revert_attached(db, session_id, file_id, previous)
+        q.revert_attached(db, session_id, file_id, previous, before)
         db.commit()
         raise
     return True

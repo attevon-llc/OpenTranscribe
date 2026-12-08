@@ -9973,6 +9973,48 @@
         "title": "LiveEngineInfo",
         "type": "object"
       },
+      "LiveRecordingState": {
+        "description": "What a finished live session says about its file's recording (the file page's offer).\n\n``recoverable`` is the server's own answer to \"would ``POST /live/sessions/{uuid}/recover``\naccept the browser's backup now\", so the page offers it only when it can succeed.",
+        "properties": {
+          "assembly_failed": {
+            "title": "Assembly Failed",
+            "type": "boolean"
+          },
+          "incomplete": {
+            "title": "Incomplete",
+            "type": "boolean"
+          },
+          "missing_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing S"
+          },
+          "recoverable": {
+            "title": "Recoverable",
+            "type": "boolean"
+          },
+          "session_uuid": {
+            "format": "uuid",
+            "title": "Session Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_uuid",
+          "incomplete",
+          "missing_s",
+          "assembly_failed",
+          "recoverable"
+        ],
+        "title": "LiveRecordingState",
+        "type": "object"
+      },
       "LiveSessionCreate": {
         "description": "Start a live session.",
         "properties": {
@@ -12298,6 +12340,16 @@
             "default": false,
             "title": "Legal Hold",
             "type": "boolean"
+          },
+          "live_recording": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveRecordingState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "media_format": {
             "anyOf": [
@@ -48573,7 +48625,7 @@
     },
     "/api/live/sessions/{session_uuid}/recover": {
       "post": {
-        "description": "End a session the engine could not finish, with the browser's backup recording.\n\nThe backup is stored as the file's recording, the engine's archive is discarded, and the\nbatch pass starts. 404 for a session that is not the caller's, 409 when it has nothing to\nrecover (not opened yet) or already has its own recording.",
+        "description": "End a session the engine could not finish, with the browser's backup recording.\n\nThe backup is stored as the file's recording, the engine's archive is discarded, and the\nbatch pass starts. It may also replace the engine's own recording of an ended session when\nthat recording is incomplete (holes, or an assembly that failed). 404 for a session that is\nnot the caller's, 409 when it has nothing to recover (not opened yet), already has a complete\nrecording, or its file is still being processed.",
         "operationId": "recover_session_api_live_sessions__session_uuid__recover_post",
         "parameters": [
           {

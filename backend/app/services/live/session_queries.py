@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid as uuid_pkg
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 from typing import Any
@@ -140,6 +141,15 @@ def get_owned_session(
     ).scalar_one_or_none()
 
 
+def get_owned_session_of_file(db: Session, user_id: int, media_file_id: int) -> LiveSession | None:
+    """The caller's own session of a file (``live_session.media_file_id`` is unique)."""
+    return db.execute(
+        select(LiveSession).where(
+            LiveSession.media_file_id == media_file_id, LiveSession.user_id == user_id
+        )
+    ).scalar_one_or_none()
+
+
 def get_status_row(
     db: Session, user_id: int, session_uuid: str | uuid_pkg.UUID
 ) -> tuple[LiveSession, uuid_pkg.UUID, float | None] | None:
@@ -215,15 +225,41 @@ def get_file(db: Session, media_file_id: int) -> MediaFile:
     return db.execute(select(MediaFile).where(MediaFile.id == media_file_id)).scalar_one()
 
 
-def revert_attached(db: Session, live_session_id: int, media_file_id: int, state: str) -> None:
-    """Undo giving an ended session a recording: the session back to ``state``, the file empty."""
+@dataclass(frozen=True)
+class RecordingBefore:
+    """What a file held before a recovery replaced its recording (to put back if that fails)."""
+
+    end_reason: str | None
+    storage_path: str
+    file_size: int
+    content_type: str
+    last_error_message: str | None
+    error_category: str | None
+
+
+def revert_attached(
+    db: Session,
+    live_session_id: int,
+    media_file_id: int,
+    state: str,
+    before: RecordingBefore,
+) -> None:
+    """Undo giving an ended session a recording: the session back to ``state``, the file as it was."""
     db.execute(
         update(LiveSession)
         .where(LiveSession.id == live_session_id)
-        .values(state=state, end_reason=None)
+        .values(state=state, end_reason=before.end_reason)
     )
     db.execute(
-        update(MediaFile).where(MediaFile.id == media_file_id).values(storage_path="", file_size=0)
+        update(MediaFile)
+        .where(MediaFile.id == media_file_id)
+        .values(
+            storage_path=before.storage_path,
+            file_size=before.file_size,
+            content_type=before.content_type,
+            last_error_message=before.last_error_message,
+            error_category=before.error_category,
+        )
     )
 
 

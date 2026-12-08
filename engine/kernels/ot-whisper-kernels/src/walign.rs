@@ -120,7 +120,9 @@ pub fn walign_norm(
 /// The median-filtered head mean of rows `first .. tokens - 1` of each item, after
 /// [`walign_norm`], into `out` at the item's offset, `[rows][frames]` FP16, median-filtered
 /// with `width` 7 or [`NARROW`] (any other value is 7): grid `(max rows, A)`, a multiple of 32
-/// threads.
+/// threads. The mean is over the heads whose filtered value is finite (NaN when none is): a head
+/// whose cropped FP16 probabilities of a token all rounded to 0 is NaN everywhere after
+/// [`walign_norm`] and would otherwise blank the whole matrix (`reference::align`, step 4).
 #[kernel]
 #[expect(
     clippy::too_many_arguments,
@@ -155,10 +157,10 @@ pub fn walign_post(
     let dst = out.as_mut_ptr();
     let mut f = tid;
     while f < nf {
-        let mut acc = 0.0f32;
+        let (mut acc, mut finite) = (0.0f32, 0u32);
         let mut h = 0;
         while h < heads {
-            acc += if narrow && nf > NARROW / 2 {
+            let value = if narrow && nf > NARROW / 2 {
                 median3(
                     f32_of(align[at(h, reflect(f, -1, nf))]),
                     f32_of(align[at(h, f)]),
@@ -175,11 +177,20 @@ pub fn walign_post(
             } else {
                 f32_of(align[at(h, f)])
             };
+            if value.is_finite() {
+                acc += value;
+                finite += 1;
+            }
             h += 1;
         }
+        let mean = if finite == 0 {
+            f32::NAN
+        } else {
+            acc / finite as f32
+        };
         // SAFETY: the launcher checks every item's matrix lies inside `out`; one thread per
         // element.
-        unsafe { *dst.add(offset + o * nf + f) = f16_of(acc / heads as f32) };
+        unsafe { *dst.add(offset + o * nf + f) = f16_of(mean) };
         f += threads;
     }
 }

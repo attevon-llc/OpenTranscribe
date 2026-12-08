@@ -17,7 +17,16 @@
 //! 3. a median filter of [`AlignPost::median_width`] (7 for Whisper) over frames with reflect
 //!    padding, passed through when the window has at most `width / 2` frames
 //!    (`src/ops/median_filter_cpu.cc`);
-//! 4. the mean over the heads, `round(Σ / heads)` (`src/ops/mean_cpu.cc`);
+//! 4. the mean over the heads, `round(Σ / heads)` (`src/ops/mean_cpu.cc`), over the heads whose
+//!    value is finite (NaN when none is). This is the one step that is not CTranslate2's: in FP16
+//!    a head can lose its whole cropped distribution. Step 1 divides captured probabilities by
+//!    their sum over the window's frames; when a head puts nearly all of a token's attention on
+//!    the zero-padded frames past a short window (distil-large-v3.5's layer-1 heads do), every
+//!    in-window probability of that token rounds to 0 in FP16, the sum is 0, and the head is NaN
+//!    at every frame after step 2. CTranslate2 softmaxes the cropped scores and never sees it;
+//!    upstream's plain mean would carry that one head's NaN into every cell of the matrix, which
+//!    leaves the window's words without any timing (measured on AMI dev: 11 of 65 windows of
+//!    IB4001 lost all their words). With every head finite this is the plain mean, bit for bit;
 //! 5. rows `first ..= tokens - 2` kept: `<|notimestamps|>` and every text token, the rows DTW
 //!    reads (`compute_alignments`).
 //!
@@ -125,9 +134,9 @@ pub fn post(
     let mut out = Vec::with_capacity(item.rows() * nf);
     for i in item.first..item.first + item.rows() {
         for f in 0..nf {
-            let mut acc = 0.0f32;
+            let (mut acc, mut finite) = (0.0f32, 0usize);
             for h in 0..heads {
-                acc += if nf > rank {
+                let value = if nf > rank {
                     let mut window: Vec<f32> = (0..width)
                         .map(|d| z[at(i, h, reflect(f + d, rank, nf))])
                         .collect();
@@ -136,9 +145,17 @@ pub fn post(
                 } else {
                     z[at(i, h, f)]
                 };
+                if value.is_finite() {
+                    acc += value;
+                    finite += 1;
+                }
             }
             #[expect(clippy::cast_precision_loss, reason = "a head count is far below 2^24")]
-            out.push(arithmetic.round(acc / heads as f32));
+            out.push(if finite == 0 {
+                f32::NAN
+            } else {
+                arithmetic.round(acc / finite as f32)
+            });
         }
     }
     Ok(out)

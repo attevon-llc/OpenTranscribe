@@ -215,16 +215,18 @@ async def test_federated_logout_http_failure_is_false_with_traceback(monkeypatch
     assert _traceback_logged(caplog, sessions.__name__)
 
 
-def test_local_model_state_outage_is_none_with_traceback(monkeypatch, caplog):
-    from app.api.endpoints import local_models
+def test_engine_model_sets_outage_is_none_with_traceback(monkeypatch, caplog):
+    from app.engine_client.errors import EngineError
+    from app.services.local_models import engine_install
 
-    def _down():
-        raise RedisError("down")
+    class _Down:
+        def list_model_sets(self):
+            raise EngineError("down", status="UNAVAILABLE")
 
-    monkeypatch.setattr(local_models, "_store", _down)
-    with caplog.at_level(logging.WARNING, logger=local_models.__name__):
-        assert local_models._current_download() is None
-    assert _traceback_logged(caplog, local_models.__name__)
+    monkeypatch.setattr(engine_install.engine_client, "models_client", lambda: _Down())
+    with caplog.at_level(logging.WARNING, logger=engine_install.__name__):
+        assert engine_install.read_sets() is None
+    assert _traceback_logged(caplog, engine_install.__name__)
 
 
 def test_asr_test_failure_logs_frames_but_never_the_api_key(caplog):

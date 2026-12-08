@@ -32,7 +32,7 @@ def _serving(rows) -> dict[str, bool | None]:
 
 def test_rows_show_each_licence_and_its_version(monkeypatch):
     _engines(monkeypatch, _engine("parakeet", "whisper"))
-    rows = streaming_models.entries({EN: True, MULTI: False})
+    rows = streaming_models.entries({EN: True, MULTI: False}, {})
     assert [r.id for r in rows] == [EN, MULTI]
     en, multi = rows
     assert (en.licence_name, en.licence_accepted, en.language_count) == (
@@ -50,17 +50,17 @@ def test_rows_show_each_licence_and_its_version(monkeypatch):
 
 def test_no_engine_offering_streaming_serves_neither(monkeypatch):
     _engines(monkeypatch, _engine("parakeet", "whisper"))
-    assert _serving(streaming_models.entries({})) == {EN: False, MULTI: False}
+    assert _serving(streaming_models.entries({}, {})) == {EN: False, MULTI: False}
 
 
 def test_the_english_set_installed_is_the_one_served(monkeypatch):
     _engines(monkeypatch, _engine("nvidia_streaming", "parakeet"))
-    assert _serving(streaming_models.entries({})) == {EN: True, MULTI: False}
+    assert _serving(streaming_models.entries({}, {})) == {EN: True, MULTI: False}
 
 
 def test_the_multilingual_set_installed_is_the_one_served(monkeypatch):
     _engines(monkeypatch, _engine("nvidia_streaming", multilingual=True))
-    assert _serving(streaming_models.entries({})) == {EN: False, MULTI: True}
+    assert _serving(streaming_models.entries({}, {})) == {EN: False, MULTI: True}
 
 
 def test_a_fleet_can_serve_both(monkeypatch):
@@ -69,7 +69,7 @@ def test_a_fleet_can_serve_both(monkeypatch):
         _engine("nvidia_streaming"),
         _engine("nvidia_streaming", multilingual=True),
     )
-    assert _serving(streaming_models.entries({})) == {EN: True, MULTI: True}
+    assert _serving(streaming_models.entries({}, {})) == {EN: True, MULTI: True}
 
 
 def test_an_engine_that_cannot_be_asked_reads_as_unknown_not_as_off(monkeypatch):
@@ -77,4 +77,4 @@ def test_an_engine_that_cannot_be_asked_reads_as_unknown_not_as_off(monkeypatch)
         raise NoFreeSlotError("the engine cannot be asked")
 
     monkeypatch.setattr(engine_pick, "read_live_capacities", unreachable)
-    assert _serving(streaming_models.entries({})) == {EN: None, MULTI: None}
+    assert _serving(streaming_models.entries({}, {})) == {EN: None, MULTI: None}

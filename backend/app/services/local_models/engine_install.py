@@ -112,7 +112,9 @@ def read_sets() -> dict[str, pb.ModelSetStatus] | None:
     try:
         reply = engine_client.models_client().list_model_sets()
     except EngineError as exc:
-        logger.warning("The engine's model sets could not be read: %s", type(exc).__name__)
+        logger.warning(
+            "The engine's model sets could not be read: %s", type(exc).__name__, exc_info=True
+        )
         return None
     return {s.name: s for s in reply.sets}
 
@@ -151,7 +153,9 @@ def served_engine_ids() -> frozenset[str] | None:
     try:
         return engine_client.get_client().served_models()
     except EngineError as exc:
-        logger.warning("The engine's served models could not be read: %s", type(exc).__name__)
+        logger.warning(
+            "The engine's served models could not be read: %s", type(exc).__name__, exc_info=True
+        )
         return None
 
 

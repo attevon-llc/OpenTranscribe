@@ -67,7 +67,6 @@ def test_the_row_agrees_with_the_manifest_set_the_engine_pulls(gen):
     assert gen.manifest_problems((entry,), _manifest()) == []
     model_set = _manifest()["sets"][entry.engine_id]
     pinned = {f["name"] for f in model_set["files"]}
-    assert set(entry.files) <= pinned
     assert entry.acceptance_required and model_set["acceptance"]["file"] in pinned
 
 

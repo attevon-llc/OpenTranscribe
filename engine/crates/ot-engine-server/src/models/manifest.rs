@@ -352,6 +352,8 @@ fn validate_converted(name: &str, set: &ModelSet) -> Result<(), ModelsError> {
             ZIP_MEMBER,
             super::nemo::STREAMING_WEIGHTS,
             super::nemo::STREAMING_VOCAB,
+            super::nemo::TDT_WEIGHTS,
+            super::nemo::TDT_VOCAB,
         ]
         .contains(&c.kind.as_str())
         {

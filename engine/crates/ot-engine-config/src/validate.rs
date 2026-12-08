@@ -139,7 +139,8 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
     roles(k, c);
     openai(k, c);
     playback(k, c);
-    for (id, b) in [
+    let light = c.models.parakeet_tdt_ctc_110m.as_ref();
+    let mut batchers = vec![
         (
             "whisper-large-v3-turbo",
             &c.models.whisper_large_v3_turbo.batching,
@@ -152,12 +153,17 @@ fn ranges(k: &mut Checker<'_>, c: &EngineConfig) {
             "parakeet-tdt-0_6b-v2",
             &c.models.parakeet_tdt_0_6b_v2.batching,
         ),
-    ] {
+    ];
+    batchers.extend(light.map(|m| ("parakeet-tdt-ctc-110m", &m.batching)));
+    for (id, b) in batchers {
         batching(k, &format!("models.{id}.batching"), b);
     }
     runtimes(k, c);
     parakeet(k, "parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3);
     parakeet(k, "parakeet-tdt-0_6b-v2", &c.models.parakeet_tdt_0_6b_v2);
+    if let Some(m) = light {
+        parakeet(k, "parakeet-tdt-ctc-110m", m);
+    }
     lid(k, &c.lid);
 }
 
@@ -279,10 +285,17 @@ fn runtimes(k: &mut Checker<'_>, c: &EngineConfig) {
             "must name the exported model directory",
         );
     }
-    for (id, m) in [
+    let mut parakeets = vec![
         ("parakeet-tdt-0_6b-v3", &c.models.parakeet_tdt_0_6b_v3),
         ("parakeet-tdt-0_6b-v2", &c.models.parakeet_tdt_0_6b_v2),
-    ] {
+    ];
+    parakeets.extend(
+        c.models
+            .parakeet_tdt_ctc_110m
+            .as_ref()
+            .map(|m| ("parakeet-tdt-ctc-110m", m)),
+    );
+    for (id, m) in parakeets {
         if m.backend != AsrRuntime::Scriptrs {
             k.fail(
                 &format!("models.{id}.backend"),
@@ -572,7 +585,12 @@ fn text(k: &mut Checker<'_>, c: &EngineConfig) {
 fn registry(k: &mut Checker<'_>, c: &EngineConfig) {
     let r = &c.registry;
     k.range("registry.min_residency_s", r.min_residency_s, 0, 86_400);
-    let known = c.models.placements().map(|(id, _, _)| id);
+    let known: Vec<&str> = c
+        .models
+        .placements()
+        .into_iter()
+        .map(|(id, _, _)| id)
+        .collect();
     for (i, id) in r.load_order.iter().enumerate() {
         if !known.contains(&id.as_str()) {
             k.fail(

@@ -63,8 +63,19 @@ fn vendor_crate(
             dest.display()
         ));
     }
+    // `--exclude=<path>/*` drops the changes under a path the package does not ship.
+    let excludes: Vec<String> = entry
+        .outside_package
+        .iter()
+        .map(|path| format!("--exclude={path}/*"))
+        .collect();
     if entry.package_dir.is_empty() {
-        return patched_copy(&package, &dest, &dest, None, &patches);
+        let made = patched_copy(&package, &dest, &dest, &excludes, &patches);
+        // A crate whose patches did not apply is the unpatched package: leave nothing behind.
+        if made.is_err() {
+            drop(std::fs::remove_dir_all(&dest));
+        }
+        return made;
     }
     let tree = out.join(format!(".{}-tree", entry.name));
     if tree.exists() {
@@ -74,8 +85,9 @@ fn vendor_crate(
         ));
     }
     let crate_dir = tree.join(&entry.package_dir);
-    let include = format!("--include={}/*", entry.package_dir);
-    let made = patched_copy(&package, &tree, &crate_dir, Some(&include), &patches).and_then(|()| {
+    let mut filters = vec![format!("--include={}/*", entry.package_dir)];
+    filters.extend(excludes);
+    let made = patched_copy(&package, &tree, &crate_dir, &filters, &patches).and_then(|()| {
         std::fs::rename(&crate_dir, &dest)
             .map_err(|e| format!("moving {} to {}: {e}", crate_dir.display(), dest.display()))
     });
@@ -85,12 +97,12 @@ fn vendor_crate(
 }
 
 /// Copies `package` to `crate_dir` inside `tree` (the same directory for a crate at its
-/// repository's root) and applies `patches` there with `include` as the path filter.
+/// repository's root) and applies `patches` there with `filters` as the path filters.
 fn patched_copy(
     package: &Path,
     tree: &Path,
     crate_dir: &Path,
-    include: Option<&str>,
+    filters: &[String],
     patches: &[PathBuf],
 ) -> Result<(), String> {
     copy_tree(package, crate_dir).map_err(|e| format!("copying {}: {e}", package.display()))?;
@@ -103,13 +115,13 @@ fn patched_copy(
     for patch in patches {
         let file = patch.to_string_lossy();
         let mut apply = vec!["apply"];
-        apply.extend(include);
+        apply.extend(filters.iter().map(String::as_str));
         apply.extend(["--", &file]);
         git(tree, &apply, &[], None).map_err(|e| e.to_string())?;
         // Reverse-checking proves every hunk is now in the tree (git-apply(1) `--check`,
         // `--reverse`): an apply that skipped a path fails here instead of shipping unpatched.
         let mut landed = vec!["apply", "--check", "--reverse"];
-        landed.extend(include);
+        landed.extend(filters.iter().map(String::as_str));
         landed.extend(["--", &file]);
         git(tree, &landed, &[], None)
             .map_err(|e| format!("{} did not land in the tree: {e}", file_name(patch)))?;

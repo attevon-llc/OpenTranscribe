@@ -526,13 +526,27 @@ pub struct ModelsConfig {
     /// Parakeet TDT 0.6B v2 (English only), served when it is named.
     #[serde(rename = "parakeet-tdt-0_6b-v2")]
     pub parakeet_tdt_0_6b_v2: ParakeetModelConfig,
+    /// Parakeet TDT-CTC 110M (English only, the light Parakeet), served on its TDT head when this
+    /// table is present. Absent by default: the table, the model's catalog row and its model set
+    /// wait for the light-model measurement (S9), and an operator who provisioned the set
+    /// (`OT_ENGINE_OPTIONAL_SETS=parakeet-tdt-ctc-110m`) adds the table to serve it.
+    #[serde(
+        default,
+        rename = "parakeet-tdt-ctc-110m",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub parakeet_tdt_ctc_110m: Option<ParakeetModelConfig>,
 }
 
 impl ModelsConfig {
     /// Every model table, with its id: the registry's view of the config.
     #[must_use]
-    pub fn placements(&self) -> [(&'static str, Residency, &VramLease); 4] {
-        [
+    pub fn placements(&self) -> Vec<(&'static str, Residency, &VramLease)> {
+        let light = self
+            .parakeet_tdt_ctc_110m
+            .as_ref()
+            .map(|m| ("parakeet-tdt-ctc-110m", m.residency, &m.vram));
+        let mut all = vec![
             (
                 "speakrs-community1",
                 self.speakrs_community1.residency,
@@ -553,7 +567,9 @@ impl ModelsConfig {
                 self.parakeet_tdt_0_6b_v2.residency,
                 &self.parakeet_tdt_0_6b_v2.vram,
             ),
-        ]
+        ];
+        all.extend(light);
+        all
     }
 }
 

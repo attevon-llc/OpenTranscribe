@@ -217,9 +217,11 @@ fn list_names_every_ungated_set_and_list_gated_the_others() {
     for set in [
         "nemotron-speech-streaming-en-0_6b",
         "nemotron-3_5-asr-streaming-0_6b",
+        "parakeet-tdt-ctc-110m",
     ] {
         assert!(gated.iter().any(|g| g == set), "{set} is gated");
     }
+    assert!(!listed.iter().any(|l| l == "parakeet-tdt-ctc-110m"));
     for set in [
         "diar",
         "gender",

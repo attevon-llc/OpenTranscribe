@@ -688,6 +688,53 @@ kind = "nemo-streaming-weights"
 size = 2552200368
 sha256 = "87cfa79f5873944c149116094a6c2053075201be47063a575b9c80450eab5ebc"
 
+# Parakeet TDT-CTC 110M (`nvidia/parakeet-tdt_ctc-110m`), the light English model of the Parakeet
+# family, run by scriptrs on its TDT head (scriptrs patch U15, `ParakeetDeployment::tdt_ctc_110m`).
+# NVIDIA publishes it only as a `.nemo` (a tar of the config, the SentencePiece tokenizer and a
+# PyTorch state dict), so, like the streaming set, the original is pulled and converted locally
+# into scriptrs' native `model.safetensors` and `vocab.txt` (`ot-engine models convert`; the
+# checkpoint's resolved config is kept in ot-engine-server's `models::nemo`, keyed by the sha256
+# of the `.nemo`). The model card's licence section is CC-BY-4.0 and says that downloading the
+# model accepts it, so the set carries an acceptance table: that makes it optional (a default
+# install does not pull it; set OT_ENGINE_OPTIONAL_SETS=parakeet-tdt-ctc-110m) until the
+# light-model measurement (S9) has decided it is offered. The card is the licence file: a changed
+# card asks again.
+[sets.parakeet-tdt-ctc-110m]
+repository = "nvidia/parakeet-tdt_ctc-110m"
+revision = "431a349f3051ab85c22b9b7a2741b5fe77065665"
+dir = "parakeet-tdt-ctc-110m"
+license = "CC-BY-4.0"
+gated = false
+
+[sets.parakeet-tdt-ctc-110m.acceptance]
+licence_id = "cc-by-4.0"
+file = "README.md"
+url = "https://creativecommons.org/licenses/by/4.0/"
+
+[[sets.parakeet-tdt-ctc-110m.files]]
+name = "README.md"
+size = 10120
+sha256 = "b3b64ddb87cc162ebba6f1cbdc5770d036615c845703622a12a2eb1c6792114a"
+
+[[sets.parakeet-tdt-ctc-110m.files]]
+name = "parakeet-tdt_ctc-110m.nemo"
+size = 459243520
+sha256 = "1e6b5c3bcaa390b479bd8112512ede515d2ef5b61495568f2c266d6d5e680c3a"
+
+[[sets.parakeet-tdt-ctc-110m.converted]]
+name = "vocab.txt"
+from = ["parakeet-tdt_ctc-110m.nemo"]
+kind = "nemo-tdt-vocab"
+size = 9953
+sha256 = "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10"
+
+[[sets.parakeet-tdt-ctc-110m.converted]]
+name = "model.safetensors"
+from = ["parakeet-tdt_ctc-110m.nemo"]
+kind = "nemo-tdt-weights"
+size = 456627400
+sha256 = "b774f44f3230b7e05ff5983240942a7d0ed7db61e7848dd0a088c39a5136d140"
+
 # NLTK's Punkt sentence models (punkt_tab: parameter tables, no pickle), which Text.Sentences
 # reads (`text.punkt_dir`). NLTK publishes them only as packages/tokenizers/punkt_tab.zip in
 # nltk/nltk_data; the zip at this commit is byte for byte the one `nltk.download("punkt_tab")`

@@ -38,6 +38,11 @@ pub(super) struct CrateEntry {
     /// package does not ship; `vendor` applies only the changes under this directory.
     #[serde(default)]
     pub package_dir: String,
+    /// Paths in the upstream repository that the crates.io package does not ship (other
+    /// workspace members, developer tools). A patch that also changes them keeps the branch
+    /// whole; `vendor` skips those changes, as it skips the files outside `package_dir`.
+    #[serde(default)]
+    pub outside_package: Vec<String>,
     /// Path of the local clone holding the patched branch (empty: no local clone).
     #[serde(default)]
     pub local_clone: String,
@@ -154,6 +159,17 @@ fn crate_problems(entry: &CrateEntry, layout: &Layout, proposals: &str) -> Vec<S
              `..` or a trailing slash",
             entry.package_dir
         ));
+    }
+    for path in &entry.outside_package {
+        let relative = Path::new(path)
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)));
+        if !relative || path.is_empty() || path.ends_with('/') {
+            problems.push(format!(
+                "{name}: outside_package {path:?} must be a relative path inside the repository, \
+                 without `..` or a trailing slash"
+            ));
+        }
     }
     let listed: Vec<&str> = entry.patch.iter().map(|p| p.file.as_str()).collect();
     if listed.windows(2).any(|pair| pair[0] >= pair[1]) {

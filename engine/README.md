@@ -68,6 +68,10 @@ build time.
   A crate that sits in a subdirectory of its repository (`package_dir`, such as cudakit's
   `crates/cudakit`) gets only the changes under that directory; the rest of the patch (a
   changelog, a guide) is upstream's and is not in the crates.io package.
+  A crate at the repository root whose package leaves out other parts of the repository (the
+  Python bindings and developer tools of scriptrs) lists them as `outside_package`; `vendor`
+  skips the changes under them, and a patch that touches a path the package lacks and the ledger
+  does not name still fails the vendor.
 - **The image** (`engine/docker/Dockerfile`) does exactly that in its build stage, so a plain
   `docker build`, `scripts/engine-image-build.sh` and compose's `build:` (`./opentr.sh start dev
   --with-engine`) all build the patched crates reproducibly. A patched build runs `--offline`

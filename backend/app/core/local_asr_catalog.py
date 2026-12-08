@@ -32,6 +32,18 @@ WHISPER_CT2_FILES: tuple[str, ...] = (
 
 PARAKEET_V2_FILES: tuple[str, ...] = ("model.safetensors", "vocab.txt")
 PARAKEET_V3_FILES: tuple[str, ...] = ("model.safetensors", "parakeet_vocab.json")
+# NVIDIA publishes the 110M model only as a `.nemo`; the engine converts it at provisioning.
+PARAKEET_110M_FILES: tuple[str, ...] = ("parakeet-tdt_ctc-110m.nemo", "README.md")
+
+# Whether the catalog offers Parakeet TDT-CTC 110M. The code is built (the engine serves it, its
+# model set is pinned, the row below is checked against the manifest) but the row is offered only
+# when the light-model measurement (S9) shows it passes: word times verified against the NeMo
+# reference, WER and timing measured. Until then it is False and the model is in no list, no
+# descriptor file and no download. Turning it on is: measure, set `timing_offset_ms` and
+# `recommended_for` from the measurement, set this True, then regenerate the descriptors
+# (`scripts/generate-engine-model-catalog.py --write`) and the pipeline docs, and add the
+# engine's `[models.parakeet-tdt-ctc-110m]` table with the measured values.
+PARAKEET_110M_OFFERED = False
 
 # The files faster-whisper cannot load a model without (a subset of WHISPER_CT2_FILES).
 WHISPER_CT2_REQUIRED: tuple[str, ...] = ("config.json", "model.bin")
@@ -258,7 +270,7 @@ def _parakeet(
 # Order is the order the UI lists them and the provider catalog serves them: the default first,
 # then by size descending, then the English-only and legacy builds, then Parakeet. Revisions are
 # the Hub ``sha`` of each repository's main branch on 2026-12-05 (metadata API, no weights).
-LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
+_STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
     _whisper(
         "large-v3-turbo",
         "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
@@ -432,6 +444,44 @@ LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         PARAKEET_V2_FILES,
         engine_served=True,
     ),
+)
+
+
+# NVIDIA's Parakeet TDT-CTC 110M, the English light model of the Parakeet family, run on its TDT
+# head. The CC-BY-4.0 card says that downloading the model accepts the licence, so the set carries
+# an acceptance (engine/models/manifest.toml); `licence_sha256` is that card's sha256. The timing
+# offset and the recommended tasks are the measurement's to fill.
+PARAKEET_110M = LocalAsrModel(
+    id="parakeet-tdt-ctc-110m",
+    repo_id="nvidia/parakeet-tdt_ctc-110m",
+    display_name="Parakeet TDT-CTC 110M (English)",
+    approx_bytes=459_243_520 + 10_120,
+    vram_hint_gb=1,
+    language_support="english_only",
+    supports_translation=False,
+    family="parakeet",
+    engine_id="parakeet-tdt-ctc-110m",
+    runtimes=("scriptrs",),
+    tier="light",
+    languages=("en",),
+    tasks=("transcribe",),
+    timestamp_grid_ms=80,
+    timing_offset_ms=0,
+    word_normaliser="none",
+    revision="431a349f3051ab85c22b9b7a2741b5fe77065665",
+    files=PARAKEET_110M_FILES,
+    licence_id="CC-BY-4.0",
+    commercial_use=True,
+    acceptance_required=True,
+    licence_url="https://huggingface.co/nvidia/parakeet-tdt_ctc-110m",
+    licence_sha256="b3b64ddb87cc162ebba6f1cbdc5770d036615c845703622a12a2eb1c6792114a",
+    vram_weights_mb=230,
+    engine_served=True,
+)
+
+LOCAL_ASR_MODELS: tuple[LocalAsrModel, ...] = (
+    *_STANDING_ASR_MODELS,
+    *((PARAKEET_110M,) if PARAKEET_110M_OFFERED else ()),
 )
 
 

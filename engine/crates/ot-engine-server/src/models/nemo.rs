@@ -1,5 +1,9 @@
-//! A NeMo cache-aware streaming checkpoint (`.nemo`) written in scriptrs' native layout, the one
-//! `scriptrs::StreamingModel::from_native_dir` loads: `model.safetensors` and `vocab.txt`.
+//! A NeMo checkpoint (`.nemo`) written in scriptrs' native layout: `model.safetensors` and
+//! `vocab.txt`. Two families: a cache-aware streaming RNNT, the one
+//! `scriptrs::StreamingModel::from_native_dir` loads, and a Parakeet TDT (the 110M hybrid
+//! `parakeet-tdt_ctc-110m`, run on its TDT head by `scriptrs::ParakeetDeployment::tdt_ctc_110m`;
+//! its CTC decoder is not copied). The conversion is the same; the family fixes the config and
+//! the joint's width (a TDT joint has a duration head).
 //!
 //! NVIDIA publishes the streaming models as `.nemo` archives (a tar, gzipped for some models, of
 //! `model_config.yaml`, the SentencePiece tokenizer and `model_weights.ckpt`, a PyTorch pickle of
@@ -54,6 +58,10 @@ use super::ModelsError;
 pub const STREAMING_WEIGHTS: &str = "nemo-streaming-weights";
 /// `vocab.txt` of a streaming set, from its `.nemo`.
 pub const STREAMING_VOCAB: &str = "nemo-streaming-vocab";
+/// `model.safetensors` of a Parakeet TDT set, from its `.nemo`.
+pub const TDT_WEIGHTS: &str = "nemo-tdt-weights";
+/// `vocab.txt` of a Parakeet TDT set, from its `.nemo`.
+pub const TDT_VOCAB: &str = "nemo-tdt-vocab";
 
 /// The checkpoint prefixes the native runtime reads (`STREAMING_PREFIXES` of the exporter).
 const PREFIXES: [&str; 5] = [
@@ -69,8 +77,19 @@ const FORMAT_VERSION: &str = "2";
 /// What the `exporter` metadata names (the Python exporter writes its nemo-toolkit version).
 const EXPORTER: &str = "ot-engine models convert";
 
+/// What a checkpoint is, which the conversion kind of the manifest names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Family {
+    /// A cache-aware streaming RNNT.
+    Streaming,
+    /// A Parakeet TDT.
+    Tdt,
+}
+
 /// One checkpoint this module converts.
 struct Checkpoint {
+    /// What it is.
+    family: Family,
     /// sha256 of the `.nemo` the manifest pins.
     sha256: &'static str,
     /// The runtime's model name (the exporter's directory name).
@@ -84,6 +103,7 @@ struct Checkpoint {
 /// Nemotron Speech Streaming EN 0.6B, `nvidia/nemotron-speech-streaming-en-0.6b` at
 /// `ebe59e5a817142986528bbbee5dba8db7b38ed50` (`nemo_version: 2.4.0rc0` in its config).
 const NEMOTRON_EN: Checkpoint = Checkpoint {
+    family: Family::Streaming,
     sha256: "283638054c44f6794e74fe9af9048d78a6d9d6c058c12131856c7859a62ac9cd",
     model: "nemotron-speech-streaming-en-0.6b",
     source: "nvidia/nemotron-speech-streaming-en-0.6b",
@@ -113,6 +133,7 @@ const NEMOTRON_EN: Checkpoint = Checkpoint {
 /// `ea30d66debe3740a08b573244286791d423d6b3e` (`nemo_version: 2.8.0rc0` in its config), with its
 /// language prompt table.
 const NEMOTRON_35: Checkpoint = Checkpoint {
+    family: Family::Streaming,
     sha256: "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74",
     model: "nemotron-3.5-asr-streaming-0.6b",
     source: "nvidia/nemotron-3.5-asr-streaming-0.6b",
@@ -157,7 +178,37 @@ const NEMOTRON_35: Checkpoint = Checkpoint {
     ),
 };
 
-const CHECKPOINTS: [Checkpoint; 2] = [NEMOTRON_EN, NEMOTRON_35];
+/// NVIDIA Parakeet TDT-CTC 110M, `nvidia/parakeet-tdt_ctc-110m` at
+/// `431a349f3051ab85c22b9b7a2741b5fe77065665` (`nemo_version: 1.23.0` in its config). The model
+/// leaves `use_bias` out, so NeMo's default (true) applies: every encoder linear and convolution
+/// has a bias, which the native CUDA encoder reads (scriptrs patch U15).
+const PARAKEET_TDT_CTC_110M: Checkpoint = Checkpoint {
+    family: Family::Tdt,
+    sha256: "1e6b5c3bcaa390b479bd8112512ede515d2ef5b61495568f2c266d6d5e680c3a",
+    model: "parakeet-tdt_ctc-110m",
+    source: "nvidia/parakeet-tdt_ctc-110m",
+    config: concat!(
+        r#"{"decoder": {"blank_as_pad": true, "normalization_mode": null, "pred_hidden": 640, "#,
+        r#""pred_rnn_layers": 1, "rnn_hidden_size": -1, "vocab_size": 1024}, "#,
+        r#""decoding": {"durations": [0, 1, 2, 3, 4], "max_symbols": 10, "model_type": "tdt"}, "#,
+        r#""encoder": {"att_context_size": [-1, -1], "causal_downsampling": false, "#,
+        r#""conv_context_size": null, "conv_kernel_size": 9, "conv_norm_type": "batch_norm", "#,
+        r#""d_model": 512, "feat_in": 80, "feat_out": -1, "ff_expansion_factor": 4, "#,
+        r#""global_tokens": 0, "n_heads": 8, "n_layers": 17, "pos_emb_max_len": 5000, "#,
+        r#""reduction": null, "self_attention_model": "rel_pos", "subsampling": "dw_striding", "#,
+        r#""subsampling_conv_channels": 256, "subsampling_factor": 8, "untie_biases": true, "#,
+        r#""use_bias": true, "xscaling": false}, "joint": {"activation": "relu", "#,
+        r#""joint_hidden": 640, "num_classes": 1024, "num_extra_outputs": 5}, "#,
+        r#""preprocessor": {"exact_pad": false, "features": 80, "frame_splicing": 1, "#,
+        r#""highfreq": null, "log": true, "log_zero_guard_type": "add", "#,
+        r#""log_zero_guard_value": 5.960464477539063e-08, "lowfreq": 0, "mag_power": 2.0, "#,
+        r#""mel_norm": "slaney", "n_fft": 512, "normalize": "per_feature", "pad_to": 0, "#,
+        r#""pad_value": 0.0, "preemph": 0.97, "sample_rate": 16000, "window": "hann", "#,
+        r#""window_size": 0.025, "window_stride": 0.01}, "version": "tdt_ctc_110m"}"#
+    ),
+};
+
+const CHECKPOINTS: [Checkpoint; 3] = [NEMOTRON_EN, NEMOTRON_35, PARAKEET_TDT_CTC_110M];
 
 /// SentencePiece's `ModelProto`, only its `pieces` (field 1); prost skips every other field.
 #[derive(Clone, PartialEq, prost::Message)]
@@ -177,15 +228,22 @@ fn failed(what: impl std::fmt::Display) -> ModelsError {
     ModelsError::Convert(what.to_string())
 }
 
-fn checkpoint(source_sha256: &str) -> Result<&'static Checkpoint, ModelsError> {
-    CHECKPOINTS
+fn checkpoint(source_sha256: &str, family: Family) -> Result<&'static Checkpoint, ModelsError> {
+    let known = CHECKPOINTS
         .iter()
         .find(|c| c.sha256 == source_sha256)
         .ok_or_else(|| {
             failed(format!(
-                "no resolved streaming config for the checkpoint with sha256 {source_sha256}"
+                "no resolved config for the checkpoint with sha256 {source_sha256}"
             ))
-        })
+        })?;
+    if known.family != family {
+        return Err(failed(format!(
+            "{} is a {:?} checkpoint, not a {family:?} one",
+            known.model, known.family
+        )));
+    }
+    Ok(known)
 }
 
 /// The prompt table (`prompt.dictionary`: language tag to prompt index) of the checkpoint the
@@ -208,15 +266,20 @@ pub(crate) fn prompt_dictionary(model: &str) -> BTreeMap<String, u64> {
         .unwrap_or_default()
 }
 
-/// The vocabulary size and prompt presence the resolved config of `c` declares.
-fn declared(c: &Checkpoint) -> Result<(usize, bool), ModelsError> {
+/// What the resolved config of `c` declares: the vocabulary size, whether it has a language
+/// prompt, and how many duration logits its joint has after the vocabulary and the blank.
+fn declared(c: &Checkpoint) -> Result<(usize, bool, usize), ModelsError> {
     let config: serde_json::Value =
         serde_json::from_str(c.config).map_err(|e| failed(format!("{}: config: {e}", c.model)))?;
     let vocab = config["decoder"]["vocab_size"]
         .as_u64()
         .and_then(|v| usize::try_from(v).ok())
         .ok_or_else(|| failed(format!("{}: config has no decoder vocab_size", c.model)))?;
-    Ok((vocab, config.get("prompt").is_some()))
+    let durations = config["decoding"]["durations"]
+        .as_array()
+        .ok_or_else(|| failed(format!("{}: config has no decoding durations", c.model)))?
+        .len();
+    Ok((vocab, config.get("prompt").is_some(), durations))
 }
 
 /// The two bytes every gzip member starts with (RFC 1952, section 2.3.1).
@@ -305,11 +368,24 @@ pub fn streaming_vocab(
     source_sha256: &str,
     target: &Path,
 ) -> Result<(), ModelsError> {
-    vocab_from(checkpoint(source_sha256)?, source, target)
+    vocab_from(
+        checkpoint(source_sha256, Family::Streaming)?,
+        source,
+        target,
+    )
+}
+
+/// The scriptrs `vocab.txt` of a Parakeet TDT `.nemo`: [`streaming_vocab`] for the other family.
+///
+/// # Errors
+///
+/// As [`streaming_vocab`], and [`ModelsError::Convert`] for a checkpoint that is not a TDT.
+pub fn tdt_vocab(source: &Path, source_sha256: &str, target: &Path) -> Result<(), ModelsError> {
+    vocab_from(checkpoint(source_sha256, Family::Tdt)?, source, target)
 }
 
 fn vocab_from(c: &Checkpoint, source: &Path, target: &Path) -> Result<(), ModelsError> {
-    let (vocab_size, _) = declared(c)?;
+    let (vocab_size, _, _) = declared(c)?;
     let mut raw = Vec::new();
     copy_member(source, "_tokenizer.model", &mut raw)?;
     let model = <TokenizerModel as prost::Message>::decode(raw.as_slice())
@@ -349,7 +425,22 @@ pub fn streaming_weights(
     source_sha256: &str,
     target: &Path,
 ) -> Result<(), ModelsError> {
-    weights_from(checkpoint(source_sha256)?, source, target)
+    weights_from(
+        checkpoint(source_sha256, Family::Streaming)?,
+        source,
+        target,
+    )
+}
+
+/// The scriptrs `model.safetensors` of a Parakeet TDT `.nemo`: [`streaming_weights`] for the
+/// other family. The CTC head of a hybrid (`ctc_decoder.`) is not copied: scriptrs decodes with
+/// the TDT head.
+///
+/// # Errors
+///
+/// As [`streaming_weights`], and [`ModelsError::Convert`] for a checkpoint that is not a TDT.
+pub fn tdt_weights(source: &Path, source_sha256: &str, target: &Path) -> Result<(), ModelsError> {
+    weights_from(checkpoint(source_sha256, Family::Tdt)?, source, target)
 }
 
 fn weights_from(c: &Checkpoint, source: &Path, target: &Path) -> Result<(), ModelsError> {
@@ -440,7 +531,7 @@ fn native_tensors(
     c: &Checkpoint,
     state: Vec<(String, Tensor)>,
 ) -> Result<Vec<(String, Tensor)>, ModelsError> {
-    let (vocab_size, prompted) = declared(c)?;
+    let (vocab_size, prompted, durations) = declared(c)?;
     let mut out = Vec::with_capacity(state.len());
     for (name, tensor) in state {
         if !PREFIXES.iter().any(|p| name.starts_with(p)) || name.ends_with("num_batches_tracked") {
@@ -465,11 +556,12 @@ fn native_tensors(
         .find(|(n, _)| n == "joint.joint_net.2.weight")
         .map(|(_, t)| t.dims().first().copied().unwrap_or(0))
         .ok_or_else(|| failed(format!("{}: no joint.joint_net.2.weight", c.model)))?;
-    if joint_out != vocab_size + 1 {
+    // the vocabulary, the blank, and a TDT joint's duration logits
+    let expected = vocab_size + 1 + durations;
+    if joint_out != expected {
         return Err(failed(format!(
-            "{}: joint width {joint_out} != {}",
-            c.model,
-            vocab_size + 1
+            "{}: joint width {joint_out} != {expected}",
+            c.model
         )));
     }
     if prompted != out.iter().any(|(n, _)| n.starts_with("prompt_kernel.")) {
@@ -495,10 +587,20 @@ mod tests {
     fn every_resolved_config_parses_and_names_its_model() {
         for c in &CHECKPOINTS {
             let config: serde_json::Value = serde_json::from_str(c.config).unwrap();
-            assert_eq!(config["model"], c.model);
+            match c.family {
+                Family::Streaming => assert_eq!(config["model"], c.model),
+                Family::Tdt => assert_eq!(config["version"], "tdt_ctc_110m"),
+            }
             assert_eq!(c.sha256.len(), 64);
-            let (vocab, _) = declared(c).unwrap();
+            let (vocab, prompted, durations) = declared(c).unwrap();
             assert!(vocab > 0, "{}", c.model);
+            assert_eq!(
+                prompted,
+                c.model == "nemotron-3.5-asr-streaming-0.6b",
+                "{}",
+                c.model
+            );
+            assert_eq!(durations == 0, c.family == Family::Streaming, "{}", c.model);
         }
     }
 
@@ -509,7 +611,7 @@ mod tests {
 
     #[test]
     fn the_multilingual_checkpoint_is_resolved_with_its_language_prompts() {
-        let c = checkpoint(MULTILINGUAL_SHA).unwrap();
+        let c = checkpoint(MULTILINGUAL_SHA, Family::Streaming).unwrap();
         assert_eq!(c.model, "nemotron-3.5-asr-streaming-0.6b");
         assert_eq!(c.source, "nvidia/nemotron-3.5-asr-streaming-0.6b");
         let config: serde_json::Value = serde_json::from_str(c.config).unwrap();
@@ -523,12 +625,12 @@ mod tests {
             config["encoder"]["att_context_size"],
             serde_json::json!([[56, 3], [56, 0], [56, 6], [56, 13]])
         );
-        assert_eq!(declared(c).unwrap(), (13_087, true));
+        assert_eq!(declared(c).unwrap(), (13_087, true, 0));
     }
 
     #[test]
     fn a_prompted_checkpoint_keeps_its_prompt_projector_and_needs_it() {
-        let c = checkpoint(MULTILINGUAL_SHA).unwrap();
+        let c = checkpoint(MULTILINGUAL_SHA, Family::Streaming).unwrap();
         let joint = || {
             (
                 "joint.joint_net.2.weight".to_owned(),
@@ -596,10 +698,11 @@ mod tests {
 
     /// A three-token RNNT, the shape of `nemo_tiny.ckpt`.
     const TINY: Checkpoint = Checkpoint {
+        family: Family::Streaming,
         sha256: "",
         model: "tiny",
         source: "acme/tiny",
-        config: r#"{"decoder": {"vocab_size": 3}, "model": "tiny"}"#,
+        config: r#"{"decoder": {"vocab_size": 3}, "decoding": {"durations": []}, "model": "tiny"}"#,
     };
     const TINY_CKPT: &[u8] = include_bytes!("../../tests/fixtures/pickle/nemo_tiny.ckpt");
 
@@ -777,9 +880,47 @@ mod tests {
             &dir.path().join("v"),
         )
         .unwrap_err();
-        assert!(
-            err.to_string().contains("no resolved streaming config"),
-            "{err}"
-        );
+        assert!(err.to_string().contains("no resolved config"), "{err}");
+    }
+
+    #[test]
+    fn a_checkpoint_is_converted_only_as_its_own_family() {
+        let dir = tempfile::tempdir().unwrap();
+        let (nemotron, parakeet) = (NEMOTRON_EN.sha256, PARAKEET_TDT_CTC_110M.sha256);
+        let target = dir.path().join("v");
+        let source = dir.path().join("x.nemo");
+        let err = tdt_vocab(&source, nemotron, &target).unwrap_err();
+        assert!(err.to_string().contains("not a Tdt one"), "{err}");
+        let err = streaming_weights(&source, parakeet, &target).unwrap_err();
+        assert!(err.to_string().contains("not a Streaming one"), "{err}");
+    }
+
+    #[test]
+    fn a_tdt_joint_has_the_duration_logits_after_the_blank() {
+        let width = |rows: usize| {
+            vec![(
+                "joint.joint_net.2.weight".to_owned(),
+                t(&[rows, 4], DType::F32),
+            )]
+        };
+        assert!(native_tensors(&PARAKEET_TDT_CTC_110M, width(1024 + 1 + 5)).is_ok());
+        // an RNNT joint's width is refused for a TDT, and the reverse
+        assert!(native_tensors(&PARAKEET_TDT_CTC_110M, width(1024 + 1)).is_err());
+        assert!(native_tensors(&NEMOTRON_EN, width(1024 + 1 + 5)).is_err());
+    }
+
+    #[test]
+    fn the_110m_config_is_what_the_exporter_resolves_for_it() {
+        let config: serde_json::Value = serde_json::from_str(PARAKEET_TDT_CTC_110M.config).unwrap();
+        // the numbers scriptrs' `ParakeetDeployment::tdt_ctc_110m` checks, and the bias the
+        // model has because NeMo's `use_bias` defaults to true
+        assert_eq!(config["encoder"]["n_layers"], 17);
+        assert_eq!(config["encoder"]["d_model"], 512);
+        assert_eq!(config["encoder"]["feat_in"], 80);
+        assert_eq!(config["preprocessor"]["features"], 80);
+        assert_eq!(config["encoder"]["use_bias"], true);
+        assert_eq!(config["decoder"]["pred_rnn_layers"], 1);
+        assert_eq!(config["decoding"]["model_type"], "tdt");
+        assert_eq!(config["joint"]["num_extra_outputs"], 5);
     }
 }

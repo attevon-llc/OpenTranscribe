@@ -385,6 +385,11 @@ in_flight_per_job = 2
 # Slices on the device at once over all jobs; the bound on the backend's host f32.
 max_in_flight = 4
 
+# Parakeet TDT-CTC 110M has no table here: it is served only where a table
+# `[models.parakeet-tdt-ctc-110m]` (residency, backend, vram, batching, scriptrs, slices, laid out as
+# the two tables above) is configured, and its model set is provisioned (an optional set:
+# OT_ENGINE_OPTIONAL_SETS=parakeet-tdt-ctc-110m). It waits for the light-model measurement (S9).
+
 [vad]
 # faster-whisper 1.2.1's Silero v6 model (faster_whisper/assets/silero_vad_v6.onnx), checked by
 # sha256 when it loads: <models root>/vad/<revision>/, where `ot-engine models pull --set vad`

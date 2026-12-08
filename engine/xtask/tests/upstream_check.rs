@@ -16,6 +16,9 @@ struct World {
     root: PathBuf,
     /// The crate's directory in the upstream repo, `""` for the root (`package_dir`).
     package_dir: &'static str,
+    /// A path of the upstream repo the package does not ship, which the patch also changes
+    /// (`outside_package`), or `""`.
+    outside: &'static str,
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
@@ -69,7 +72,17 @@ impl World {
         Self::build(name, package_dir)
     }
 
+    /// As [`Self::new`], with a `tools/` directory of the repository, outside the crates.io
+    /// package, that the patch also changes.
+    fn with_outside_package(name: &str) -> Self {
+        Self::build_with(name, "", "tools")
+    }
+
     fn build(name: &str, package_dir: &'static str) -> Self {
+        Self::build_with(name, package_dir, "")
+    }
+
+    fn build_with(name: &str, package_dir: &'static str, outside: &'static str) -> Self {
         let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
         std::fs::remove_dir_all(&root).ok();
         let up = root.join("upstream");
@@ -81,6 +94,9 @@ impl World {
         if workspace {
             write(&up.join("CHANGELOG.md"), "v1\n");
         }
+        if !outside.is_empty() {
+            write(&up.join(outside).join("dev.txt"), "base\n");
+        }
         git(&up, &["add", "."]);
         git(&up, &["commit", "--quiet", "-m", "base"]);
         git(&up, &["tag", "v1"]);
@@ -90,6 +106,9 @@ impl World {
         write(&clone.join(&lib), "one\ntwo\nthree\n");
         if workspace {
             write(&clone.join("CHANGELOG.md"), "v1\nthree\n");
+        }
+        if !outside.is_empty() {
+            write(&clone.join(outside).join("dev.txt"), "base\nchanged\n");
         }
         git(&clone, &["commit", "--quiet", "-am", "add three"]);
         let patches = root.join("engine/upstream/patches/demo");
@@ -104,7 +123,11 @@ impl World {
                 patches.to_str().expect("utf8"),
             ],
         );
-        let world = Self { root, package_dir };
+        let world = Self {
+            root,
+            package_dir,
+            outside,
+        };
         world.write_ledger();
         write(
             &world.root.join("docs/design/v080_upstream_proposals.md"),
@@ -136,12 +159,17 @@ impl World {
             &self.root.join("engine/upstream/pins.toml"),
             &format!(
                 "[[crate]]\nname = \"demo\"\nupstream_repo = \"file://{up}\"\nupstream_tag = \"v1\"\n\
-                 upstream_commit = \"{commit}\"\npackage_dir = \"{dir}\"\nlocal_clone = \"{clone}\"\n\
+                 upstream_commit = \"{commit}\"\npackage_dir = \"{dir}\"\noutside_package = [{outside}]\nlocal_clone = \"{clone}\"\n\
                  local_branch = \"ot/x\"\n\n\
                  [[crate.patch]]\nfile = \"patches/demo/{name}\"\nsha256 = \"{sha}\"\nproposal = \"U1\"\nfork_by = \"wave-2\"\n",
                 up = self.root.join("upstream").display(),
                 clone = self.root.join("clone").display(),
                 dir = self.package_dir,
+                outside = if self.outside.is_empty() {
+                    String::new()
+                } else {
+                    format!("\"{}\"", self.outside)
+                },
                 sha = sha256(&patch),
             ),
         );
@@ -444,6 +472,34 @@ fn vendor_applies_only_the_crate_part_of_a_workspace_patch() {
     // The changelog is upstream's, not the package's, and the scratch tree is gone.
     assert!(!vendored.join("CHANGELOG.md").exists());
     assert!(!world.root.join("vendored/.demo-tree").exists());
+}
+
+#[test]
+fn vendor_skips_the_changes_under_outside_package_and_still_proves_the_rest_landed() {
+    let world = World::with_outside_package("vendor-outside");
+    world.passes(&["--offline", "--local", "--online"]);
+    let registry = world.registry();
+    let out = world.vendor(&registry);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let vendored = world.root.join("vendored/demo");
+    assert_eq!(
+        std::fs::read_to_string(vendored.join("lib.txt")).expect("read"),
+        "one\ntwo\nthree\n"
+    );
+    assert!(!vendored.join("tools").exists());
+}
+
+#[test]
+fn a_patch_for_a_path_the_package_lacks_fails_vendor_unless_it_is_listed() {
+    let world = World::with_outside_package("vendor-outside-unlisted");
+    let pins = world.root.join("engine/upstream/pins.toml");
+    let text = std::fs::read_to_string(&pins).expect("read");
+    write(&pins, &text.replace("outside_package = [\"tools\"]\n", ""));
+    world.vendor_fails_with(&world.registry(), "tools/dev.txt");
 }
 
 #[test]

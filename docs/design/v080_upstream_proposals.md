@@ -27,6 +27,7 @@
 | U4 | scriptrs | device-resident features | design issue drafted; opens after G0 | S12 | yes, on the interim host path |
 | U5–U11 | both | proposals | written up; each opens on its trigger | per item | yes, except U8 (see there) |
 | U12 | figment (not avencera) | `escape()` slices a quoted string at a character index | patch ready (local branch), **held** | none: found by our property test | yes: our loader rejects the trigger |
+| U15 | scriptrs | Parakeet TDT-CTC 110M deployment, and encoders with `use_bias` | patch ready, **held** | the model's own config | yes: the 110M is optional |
 
 ---
 
@@ -390,7 +391,7 @@ our end-to-end build passes. No patch yet (the plan's id was U12; U12 is the fig
 
 ## U14: cudakit, INT8 matmul operands with an exact INT32 output
 
-Held until our end-to-end build passes (owner rule of 2026-12-05), like every PR text here.
+Held until our end-to-end build passes, like every PR text here.
 
 - **Problem.** cudakit 0.3.0's `MatmulPlan` takes FP32, TF32, FP16 and BF16 operands only
   (`crates/cudakit/src/matmul.rs:47`, `Operands`), and always creates the cuBLASLt descriptor
@@ -435,6 +436,44 @@ Held until our end-to-end build passes (owner rule of 2026-12-05), like every PR
   None is needed for an exact product, and the COL32 orders exist only on Turing and Ampere.
 - **v0.8.0 without it.** The INT8 encoder falls back to our own IMMA kernel in the `wq8` area
   (`mma.sync.m16n8k32`, quantization plan §5.3), which is more code to own.
+
+---
+
+## U15: scriptrs, the Parakeet TDT-CTC 110M deployment and `use_bias` encoders
+
+Held until our end-to-end build passes, like every PR text here.
+
+- **Problem.** `ParakeetDeployment` has two values, v2 and v3, both 0.6B models with a
+  1024-wide encoder over 128 mel features and a two-layer predictor
+  (`src/deployment.rs`, `DecoderDimensions::tdt_0_6b`, `FrontendSpec::parakeet_defaults`). NVIDIA's
+  [`parakeet-tdt_ctc-110m`](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) (CC-BY-4.0) is a
+  17-layer, 512-wide FastConformer over 80 mel features with a one-layer predictor and the same
+  TDT head, 1024-piece vocabulary, blank id and duration bins as v2. The native engine already
+  sizes every buffer from the weights' config, so the numbers are data; the deployment is what
+  refuses them. The second difference is a feature: the model leaves NeMo's `use_bias` at its
+  default (true), so every encoder linear and convolution has a bias, and
+  `native/spec.rs` rejects `use_bias: true` because the CUDA encoder has no bias path.
+- **Change** (local branch `ot/v080-parakeet-110m` in `/mnt/nvm/repos/scriptrs`, on top of U1):
+  - `ParakeetDeployment::tdt_ctc_110m()` and `ParakeetVersion::TdtCtc110m` (a new variant, noted
+    in the changelog because a downstream `match` needs an arm), with its own layout, 80-wide
+    frontend and decoder dimensions; the deployment records whether it expects biases, and
+    `ParakeetSpec::validate_for` checks it, so a 0.6B deployment still refuses a biased file;
+  - the spec reads `use_bias`; the streaming spec still requires `false`;
+  - the CUDA encoder adds each bias after its product (a column of ones times the bias, one FP32
+    GEMM with `k = 1`, so TF32 and FP16 layers do not round it), folds the depthwise bias into
+    the BatchNorm shift at load, and does not use the fused attention for a biased encoder;
+    without `use_bias` no call changes;
+  - `dev-tools/nemo/export_native.py --only tdt-ctc-110m`, which leaves the CTC head out.
+- **Why not a bias epilogue.** `Matmul` has `Epilogue::Bias`, but the encoder's linears run on
+  `Sgemm`, in three precisions, with the residual accumulated through `beta`; the product-then-add
+  form leaves all of them untouched. A fused epilogue is a later optimisation.
+- **Evidence.** Upstream's gates on the patched tree (see `UPSTREAM_PRS.md`) and host tests for
+  the layouts, the vocabulary shape, the 110M config and what its deployment refuses, and the
+  BatchNorm fold. The GPU test for the bias add is `#[ignore]`; the encoder against NeMo for this
+  model needs the NeMo activations of a `.nemo` dump, which `dev-tools/nemo/dump_ref.py` writes.
+- **Upstream may prefer** a data-driven deployment (a constructor that takes the dimensions) over a
+  third named constructor, or `use_bias` handled in the GEMM epilogue. Both fit the same tests.
+- **v0.8.0 without it.** The 110M model is not offered; nothing else depends on it.
 
 ---
 

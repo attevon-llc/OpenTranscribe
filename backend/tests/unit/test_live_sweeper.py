@@ -216,6 +216,41 @@ def test_a_minted_session_older_than_five_minutes_is_closed_and_its_empty_file_r
     assert q.count_unfinished_sessions(db_session, normal_user.id) == 1
 
 
+def test_a_session_the_engine_refused_before_it_opened_is_discarded_without_waiting(
+    db_session, normal_user, factory, discarded
+) -> None:
+    """Just minted, so far from the five-minute sweep, yet the engine has said it never opened."""
+    row = _make(db_session, normal_user, "minted", silent_for_s=1)
+    file_id = row.media_file_id
+
+    assert sweeper.discard_unopened(factory, discarded, row.uuid) is True
+
+    assert discarded.removed == [file_id]
+    assert q.count_unfinished_sessions(db_session, normal_user.id) == 0
+
+
+def test_a_session_that_opened_is_not_discarded_as_unopened(
+    db_session, normal_user, factory, discarded
+) -> None:
+    row = _make(db_session, normal_user, "open", silent_for_s=1)
+
+    assert sweeper.discard_unopened(factory, discarded, row.uuid) is False
+
+    assert discarded.removed == []
+
+
+def test_an_unopened_session_whose_file_cannot_be_removed_gives_the_claim_back(
+    db_session, normal_user, factory
+) -> None:
+    row = _make(db_session, normal_user, "minted", silent_for_s=1)
+
+    with pytest.raises(RuntimeError):
+        sweeper.discard_unopened(factory, lambda db, file_id: False, row.uuid)
+
+    db_session.refresh(row)
+    assert row.state == "minted"
+
+
 def test_an_open_session_that_recorded_nothing_is_removed_with_its_file(
     db_session, normal_user, factory, handoff, discarded, recovered
 ) -> None:

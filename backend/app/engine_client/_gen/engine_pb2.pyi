@@ -1122,8 +1122,15 @@ class Gpu(_message.Message):
     def __init__(self, name: _Optional[str] = ..., total_mb: _Optional[int] = ..., profile: _Optional[str] = ...) -> None: ...
 
 class CapacityResponse(_message.Message):
-    __slots__ = ("contract_version", "features", "engine_id", "engine_version", "gpu", "config_sha256", "free_audio_seconds", "queue_depth", "loaded_models", "live_slots_free")
+    __slots__ = ("contract_version", "features", "engine_id", "engine_version", "gpu", "config_sha256", "free_audio_seconds", "queue_depth", "loaded_models", "live_slots_free", "live_slots_free_by_kind")
     class QueueDepthEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: int
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[int] = ...) -> None: ...
+    class LiveSlotsFreeByKindEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
         VALUE_FIELD_NUMBER: _ClassVar[int]
@@ -1140,6 +1147,7 @@ class CapacityResponse(_message.Message):
     QUEUE_DEPTH_FIELD_NUMBER: _ClassVar[int]
     LOADED_MODELS_FIELD_NUMBER: _ClassVar[int]
     LIVE_SLOTS_FREE_FIELD_NUMBER: _ClassVar[int]
+    LIVE_SLOTS_FREE_BY_KIND_FIELD_NUMBER: _ClassVar[int]
     contract_version: ContractVersion
     features: _containers.RepeatedScalarFieldContainer[str]
     engine_id: str
@@ -1150,7 +1158,8 @@ class CapacityResponse(_message.Message):
     queue_depth: _containers.ScalarMap[str, int]
     loaded_models: _containers.RepeatedScalarFieldContainer[str]
     live_slots_free: int
-    def __init__(self, contract_version: _Optional[_Union[ContractVersion, _Mapping]] = ..., features: _Optional[_Iterable[str]] = ..., engine_id: _Optional[str] = ..., engine_version: _Optional[str] = ..., gpu: _Optional[_Union[Gpu, _Mapping]] = ..., config_sha256: _Optional[str] = ..., free_audio_seconds: _Optional[float] = ..., queue_depth: _Optional[_Mapping[str, int]] = ..., loaded_models: _Optional[_Iterable[str]] = ..., live_slots_free: _Optional[int] = ...) -> None: ...
+    live_slots_free_by_kind: _containers.ScalarMap[str, int]
+    def __init__(self, contract_version: _Optional[_Union[ContractVersion, _Mapping]] = ..., features: _Optional[_Iterable[str]] = ..., engine_id: _Optional[str] = ..., engine_version: _Optional[str] = ..., gpu: _Optional[_Union[Gpu, _Mapping]] = ..., config_sha256: _Optional[str] = ..., free_audio_seconds: _Optional[float] = ..., queue_depth: _Optional[_Mapping[str, int]] = ..., loaded_models: _Optional[_Iterable[str]] = ..., live_slots_free: _Optional[int] = ..., live_slots_free_by_kind: _Optional[_Mapping[str, int]] = ...) -> None: ...
 
 class ClassifyRequest(_message.Message):
     __slots__ = ("model_id", "texts", "priority", "fairness_key", "required_features")

@@ -148,7 +148,10 @@ pub(crate) async fn run(
                 report = Some(running.finish(ending));
                 ending
             }
-            Err(ending) => ending,
+            Err(ending) => {
+                report = refused_report(&ending);
+                ending
+            }
         },
         Err(ending) => ending,
     };
@@ -176,6 +179,20 @@ pub(crate) async fn run(
     }
     svc.publish_slots();
     tracing::info!(sid = %claims.sid, reason = ending.reason.as_str(), "live session ended");
+}
+
+/// What the API is told about a session the engine refused after its `start` (a language it
+/// cannot serve, no free slot): it recorded nothing, and the API discards its row at once instead of
+/// holding the user's session cap until its sweep. A revoked session is not reported: the API
+/// is the one that revoked it.
+fn refused_report(ending: &Ending) -> Option<EndReport> {
+    (ending.reason != EndReason::Revoked).then(|| EndReport {
+        reason: ending.reason,
+        duration_s: 0.0,
+        tail: Vec::new(),
+        model: String::new(),
+        archive: None,
+    })
 }
 
 /// The validated `start` message.

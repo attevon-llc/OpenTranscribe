@@ -43,11 +43,24 @@ export const disabledKey = (reason: DisabledReason): string => DISABLED_KEYS[rea
 
 const ORDER: readonly LiveEngineName[] = ['nvidia_streaming', 'parakeet', 'whisper'];
 
+/**
+ * The engines that can identify the language themselves. Detecting it is Whisper's job (the
+ * engine's `auto` table: `auto` language resolves to Whisper only), so an engine named
+ * explicitly with "Detect automatically" is refused by the engine as `engine_language`.
+ */
+const DETECTS_LANGUAGE: ReadonlySet<LiveEngineName> = new Set(['whisper']);
+
+function servesLanguage(info: LiveEngineInfo, language: string): boolean {
+  return language === 'auto'
+    ? DETECTS_LANGUAGE.has(info.engine)
+    : info.languages.includes(language);
+}
+
 function reasonFor(info: LiveEngineInfo | undefined, language: string): DisabledReason | null {
   if (!info || !info.installed) return 'not_installed';
   if (!info.licence_accepted) return 'licence_needed';
   if (info.capacity_free < 1) return 'no_slot';
-  if (language !== 'auto' && !info.languages.includes(language)) return 'language';
+  if (!servesLanguage(info, language)) return 'language';
   return null;
 }
 

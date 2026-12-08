@@ -44,6 +44,11 @@ async fn configured_slots_mount_the_route_and_show_in_capacity_and_metrics() {
         .await
         .unwrap();
     assert_eq!(reply.get_ref().live_slots_free, 4);
+    // A slot of one kind never serves another: the per-kind counts are what admission reads.
+    let by_kind = &reply.get_ref().live_slots_free_by_kind;
+    assert_eq!(by_kind.get("parakeet"), Some(&3));
+    assert_eq!(by_kind.get("whisper"), Some(&1));
+    assert_eq!(by_kind.get("nvidia_streaming"), Some(&0));
     let (_, metrics) = http_get(e.http, "/metrics", None).await;
     assert!(
         metrics.contains(r#"ot_engine_live_slots{engine="parakeet",state="free"} 3"#),

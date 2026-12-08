@@ -3302,6 +3302,7 @@
   "live.error.refused": "النسخ المباشر غير متاح لحسابك.",
   "live.error.sessionCap": "لديك بالفعل الحد الأقصى من الجلسات المباشرة المفتوحة.",
   "live.error.engineNotOffered": "هذا المحرك غير متاح. اختر محركاً آخر.",
+  "live.error.engineLanguage": "لا يستطيع هذا المحرك تفريغ اللغة المختارة. اختر Whisper أو لغة محددة.",
   "live.error.engine": "أبلغ المحرك المباشر عن خطأ.",
   "live.error.tokenInvalid": "تعذّر التحقق من الجلسة. أعد المحاولة.",
   "live.error.revoked": "أنهى مسؤول الجلسة.",

@@ -3,7 +3,7 @@
 use super::Checker;
 use crate::schema::{
     LiveArchiveConfig, LiveConfig, LiveDiarConfig, LiveEndpointConfig, LiveRedecodeConfig,
-    LiveRetryConfig, LiveVoiceprintConfig,
+    LiveRetryConfig, LiveStreamingConfig, LiveVoiceprintConfig,
 };
 
 fn live_archive(k: &mut Checker<'_>, a: &LiveArchiveConfig) {
@@ -198,6 +198,7 @@ fn live_endpoint(k: &mut Checker<'_>, e: &LiveEndpointConfig) {
 pub(super) fn live(k: &mut Checker<'_>, l: &LiveConfig) {
     k.range("live.max_streams", l.max_streams.into(), 0, 1024);
     k.range("live.stream_vram_mb", l.stream_vram_mb, 1, 1024);
+    live_streaming(k, &l.streaming, l.max_streams > 0);
     let r = &l.max_redecode_sessions;
     k.range(
         "live.max_redecode_sessions.parakeet",
@@ -242,6 +243,28 @@ pub(super) fn live(k: &mut Checker<'_>, l: &LiveConfig) {
             "live.engine_name",
             &l.engine_name,
             "only a-z, 0-9 and - (the proxy path)",
+        );
+    }
+}
+
+fn live_streaming(k: &mut Checker<'_>, s: &LiveStreamingConfig, serving: bool) {
+    if !crate::STREAMING_LOOKAHEADS.contains(&s.lookahead) {
+        k.fail(
+            "live.streaming.lookahead",
+            s.lookahead,
+            format!(
+                "must be one the model was trained with: {:?}",
+                crate::STREAMING_LOOKAHEADS
+            ),
+        );
+    }
+    k.range("live.streaming.max_batch", s.max_batch.into(), 1, 1024);
+    k.range("live.streaming.weights_mb", s.weights_mb, 1, 65_536);
+    if serving && s.dir.is_empty() {
+        k.fail(
+            "live.streaming.dir",
+            &s.dir,
+            "must be set while live.max_streams gives streaming slots",
         );
     }
 }

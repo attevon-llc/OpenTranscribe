@@ -25,6 +25,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use ot_engine_config::LiveStreamingPrecision;
 use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
 use ot_engine_live::asr::streaming::StreamingEngine;
 use ot_engine_live::asr::window::SpeechPoll;
@@ -143,11 +144,12 @@ fn the_live_path_finalises_nemos_streaming_words_at_fp32() {
     let settings = StreamingSettings {
         dir,
         lookahead: 6,
+        precision: LiveStreamingPrecision::Fp32,
         max_streams: 1,
         max_batch: 1,
         weights_bytes: 0,
     };
-    let backend = ScriptrsStreaming::load(&settings, scriptrs::Precision::Fp32, None).unwrap();
+    let backend = ScriptrsStreaming::load(&settings, None).unwrap();
     let speech: SpeechFactory = Arc::new(|| Ok(Box::new(Never)));
     let engine =
         StreamingEngine::start(backend, LanguageCover::only(["en"]), speech, None).unwrap();

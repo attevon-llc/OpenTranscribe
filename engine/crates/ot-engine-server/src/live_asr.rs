@@ -111,14 +111,13 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         .sources
         .first()
         .ok_or("no recogniser is loaded, so there is no voice activity model to end utterances")?;
-    let settings = live_stream::settings(cfg)?;
+    let settings = live_stream::settings(cfg);
     live_stream::provisioned(&settings.dir)?;
     let weights = deps
         .governor
         .map(|g| live_stream::lease_weights(g, &settings))
         .transpose()?;
-    let backend = ScriptrsStreaming::load(&settings, scriptrs::Precision::Fp16, weights)
-        .map_err(|e| e.to_string())?;
+    let backend = ScriptrsStreaming::load(&settings, weights).map_err(|e| e.to_string())?;
     let histogram = deps
         .metrics
         .live

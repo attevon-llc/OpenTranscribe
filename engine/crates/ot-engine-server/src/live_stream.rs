@@ -12,32 +12,25 @@
 
 use std::path::{Path, PathBuf};
 
-use ot_engine_config::EngineConfig;
+use ot_engine_config::{EngineConfig, LiveStreamingPrecision};
 use ot_engine_gpu::{Governor, Lease, ModelId, Residency};
 
-use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
 
 /// The model set the streaming engine serves.
 pub const SET: &str = "nemotron-speech-streaming-en-0_6b";
-/// The models root `ot-engine models pull` fills in the shipped images.
-const MODELS_ROOT: &str = "/models/engine";
-/// Encoder frames of lookahead: 560 ms chunks, one of the English model's trained values (0, 1, 6,
-/// 13; scriptrs `StreamingConfig::lookahead`).
-const LOOKAHEAD: usize = 6;
-/// Most chunks encoded together (scriptrs' default `max_batch`).
-const MAX_BATCH: usize = 32;
 
-/// The converted weights file whose pinned size the weights lease takes.
-const WEIGHTS: &str = "model.safetensors";
+const MIB: u64 = 1024 * 1024;
 
-/// How the streaming model is loaded.
+/// How the streaming model is loaded (`[live.streaming]`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StreamingSettings {
     /// The set directory: `<models root>/<set dir>/<revision>`.
     pub dir: PathBuf,
     /// Encoder frames of lookahead.
     pub lookahead: usize,
+    /// Encoder GEMM precision.
+    pub precision: LiveStreamingPrecision,
     /// Streams open at once: the engine's streaming slots.
     pub max_streams: usize,
     /// Most chunks in one batch.
@@ -46,31 +39,20 @@ pub struct StreamingSettings {
     pub weights_bytes: u64,
 }
 
-/// The settings for `cfg`: the pinned set under the models root, the shipped lookahead, a stream
-/// per `live.max_streams` slot.
-///
-/// # Errors
-///
-/// The embedded manifest is unreadable or has no streaming set.
-pub fn settings(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
-    let manifest = Manifest::embedded().map_err(|e| e.to_string())?;
-    let set = manifest.set(SET).map_err(|e| e.to_string())?;
+/// The settings `[live.streaming]` gives, a stream per `live.max_streams` slot.
+#[must_use]
+pub fn settings(cfg: &EngineConfig) -> StreamingSettings {
+    let s = &cfg.live.streaming;
     let max_streams = usize::try_from(cfg.live.max_streams).unwrap_or(usize::MAX);
-    // Until S7 measures the model on the card, the lease is the pinned size of the FP32 weights
-    // file: an upper bound on what the device holds for them (FP16 keeps half of the linears).
-    let weights_bytes = set
-        .converted
-        .iter()
-        .find(|c| c.name == WEIGHTS)
-        .map(|c| c.size)
-        .ok_or_else(|| format!("set `{SET}` converts no {WEIGHTS}"))?;
-    Ok(StreamingSettings {
-        dir: set.path_under(Path::new(MODELS_ROOT)),
-        lookahead: LOOKAHEAD,
+    let max_batch = usize::try_from(s.max_batch).unwrap_or(usize::MAX);
+    StreamingSettings {
+        dir: PathBuf::from(&s.dir),
+        lookahead: usize::try_from(s.lookahead).unwrap_or(usize::MAX),
+        precision: s.precision,
         max_streams,
-        max_batch: MAX_BATCH.min(max_streams.max(1)),
-        weights_bytes,
-    })
+        max_batch: max_batch.min(max_streams.max(1)),
+        weights_bytes: s.weights_mb.saturating_mul(MIB),
+    }
 }
 
 /// Leases the model's weights from the card's governor before the model loads, pinned for the
@@ -118,6 +100,7 @@ pub use backend::ScriptrsStreaming;
 #[cfg(feature = "parakeet")]
 mod backend {
     use ot_engine_asr::parakeet::words::Token;
+    use ot_engine_config::LiveStreamingPrecision;
     use ot_engine_gpu::Lease;
     use ot_engine_live::asr::streaming::StreamingBackend;
     use ot_engine_live::error::LiveError;
@@ -137,23 +120,25 @@ mod backend {
 
     impl ScriptrsStreaming {
         /// Loads the converted set at `settings.dir` on CUDA device 0 of this process, with room
-        /// for `settings.max_streams` streams, at `precision` (FP16 serves; FP32 gives NeMo's
-        /// tokens exactly), holding `weights` (the governor's lease, when
-        /// the process has one) for as long as the model.
+        /// for `settings.max_streams` streams, at `settings.precision` (FP16 serves; FP32 gives
+        /// NeMo's tokens exactly), holding `weights` (the governor's lease, when the process has
+        /// one) for as long as the model.
         ///
         /// # Errors
         ///
         /// [`LiveError::Failed`] when the weights cannot be read or the device refuses them.
         pub fn load(
             settings: &StreamingSettings,
-            precision: Precision,
             weights: Option<Lease>,
         ) -> Result<Self, LiveError> {
             let config = StreamingConfig {
                 lookahead: settings.lookahead,
                 max_streams: settings.max_streams.max(1),
                 max_batch: settings.max_batch.max(1),
-                precision,
+                precision: match settings.precision {
+                    LiveStreamingPrecision::Fp16 => Precision::Fp16,
+                    LiveStreamingPrecision::Fp32 => Precision::Fp32,
+                },
             };
             let model = StreamingModel::from_native_dir(&settings.dir, &config)
                 .map_err(|e| LiveError::Failed(format!("{}: {e}", settings.dir.display())))?;
@@ -226,6 +211,7 @@ mod tests {
 
     use super::*;
     use crate::models::acceptance;
+    use crate::models::manifest::Manifest;
 
     fn config(max_streams: u32) -> EngineConfig {
         let mut cfg = ot_engine_config::load(&LoadInputs {
@@ -240,17 +226,40 @@ mod tests {
     }
 
     #[test]
-    fn the_settings_point_at_the_pinned_set_with_a_stream_per_slot() {
-        let s = settings(&config(48)).unwrap();
-        assert_eq!(
-            s.dir,
-            Path::new(
-                "/models/engine/nemotron-speech-streaming-en-0_6b/ebe59e5a817142986528bbbee5dba8db7b38ed50"
-            )
-        );
+    fn the_default_settings_load_the_pinned_set_where_pull_puts_it() {
+        let s = settings(&config(48));
+        let manifest = Manifest::embedded().unwrap();
+        let set = manifest.set(SET).unwrap();
+        assert_eq!(s.dir, set.path_under(Path::new("/models/engine")));
         assert_eq!((s.lookahead, s.max_streams, s.max_batch), (6, 48, 32));
-        assert_eq!(s.weights_bytes, 2_472_549_324, "the pinned FP32 weights");
-        assert_eq!(settings(&config(4)).unwrap().max_batch, 4);
+        assert_eq!(s.precision, LiveStreamingPrecision::Fp16);
+        // The lease is the converted FP32 weights file's size, to the MiB.
+        let weights = set
+            .converted
+            .iter()
+            .find(|c| c.name == "model.safetensors")
+            .unwrap()
+            .size;
+        assert_eq!(s.weights_bytes, 2_358 * MIB);
+        assert!(weights.abs_diff(s.weights_bytes) < MIB, "{weights}");
+        assert_eq!(settings(&config(4)).max_batch, 4);
+    }
+
+    #[test]
+    fn the_settings_are_read_from_the_live_streaming_table() {
+        let mut cfg = config(8);
+        cfg.live.streaming = ot_engine_config::LiveStreamingConfig {
+            dir: "/elsewhere/set".to_owned(),
+            lookahead: 13,
+            precision: LiveStreamingPrecision::Fp32,
+            max_batch: 2,
+            weights_mb: 1_000,
+        };
+        let s = settings(&cfg);
+        assert_eq!(s.dir, Path::new("/elsewhere/set"));
+        assert_eq!((s.lookahead, s.max_streams, s.max_batch), (13, 8, 2));
+        assert_eq!(s.precision, LiveStreamingPrecision::Fp32);
+        assert_eq!(s.weights_bytes, 1_000 * MIB);
     }
 
     /// A governor with `usable_mb` of budget over a card with room to spare.
@@ -268,10 +277,10 @@ mod tests {
 
     #[test]
     fn the_weights_are_leased_pinned_for_the_engines_life_and_a_full_card_refuses_them() {
-        let s = settings(&config(8)).unwrap();
+        let s = settings(&config(8));
         let small = governor(1_000);
         let err = lease_weights(&small, &s).unwrap_err();
-        assert!(err.contains("2472549324"), "{err}");
+        assert!(err.contains(&s.weights_bytes.to_string()), "{err}");
         assert_eq!(small.snapshot().leased_weights_bytes, 0);
 
         let card = governor(4_000);

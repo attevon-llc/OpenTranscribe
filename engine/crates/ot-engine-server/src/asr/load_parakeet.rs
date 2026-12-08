@@ -5,7 +5,10 @@
 //! whose files are not provisioned, or whose values are still pending, is left out and reported;
 //! the engine then serves Parakeet with the others, or not at all, and Whisper unchanged.
 
+use std::sync::Arc;
+
 use ot_engine_config::EngineConfig;
+use ot_engine_core::metrics::EngineMetrics;
 
 use super::ParakeetModel;
 
@@ -19,7 +22,11 @@ pub(super) struct Loaded {
 }
 
 #[cfg(not(feature = "parakeet"))]
-pub(super) fn load(_cfg: &EngineConfig, _card: &crate::gpu_glue::CardLedger) -> Loaded {
+pub(super) fn load(
+    _cfg: &EngineConfig,
+    _card: &crate::gpu_glue::CardLedger,
+    _metrics: &Arc<EngineMetrics>,
+) -> Loaded {
     Loaded {
         models: Vec::new(),
         skipped: vec![
@@ -36,14 +43,13 @@ pub(super) use real::load;
 #[cfg(feature = "parakeet")]
 mod real {
     use std::path::Path;
-    use std::sync::Arc;
 
     use ot_engine_asr::Descriptors;
-    use ot_engine_asr::parakeet::ParakeetBackend;
     use ot_engine_asr::parakeet::scriptrs_glue::{ScriptrsFactory, Version};
+    use ot_engine_asr::parakeet::{ParakeetBackend, ParakeetDeps};
     use ot_engine_gpu::registry::residency;
 
-    use super::{EngineConfig, Loaded};
+    use super::{Arc, EngineConfig, EngineMetrics, Loaded};
     use crate::asr::{ParakeetModel, Served};
     use crate::gpu_glue::CardLedger;
     use crate::parakeet::{model_table, models, parakeet_config};
@@ -64,7 +70,12 @@ mod real {
         Ok(())
     }
 
-    fn load_one(cfg: &EngineConfig, card: &CardLedger, id: &str) -> Result<ParakeetModel, String> {
+    fn load_one(
+        cfg: &EngineConfig,
+        card: &CardLedger,
+        id: &str,
+        metrics: &Arc<EngineMetrics>,
+    ) -> Result<ParakeetModel, String> {
         let table = model_table(cfg, id)?;
         let version =
             Version::from_engine_id(id).ok_or_else(|| format!("{id} has no checkpoint"))?;
@@ -83,9 +94,12 @@ mod real {
         let backend = ParakeetBackend::start(
             descriptor,
             config,
-            card.registry.clone(),
-            residency(table.residency),
-            factory,
+            ParakeetDeps {
+                registry: card.registry.clone(),
+                residency: residency(table.residency),
+                factory,
+                metrics: Arc::clone(metrics),
+            },
         )
         .map_err(|e| e.to_string())?;
         tracing::info!(model = id, %revision, "the Parakeet backend is ready");
@@ -99,10 +113,14 @@ mod real {
     }
 
     /// Loads every Parakeet model the configuration and the card allow.
-    pub(in crate::asr) fn load(cfg: &EngineConfig, card: &CardLedger) -> Loaded {
+    pub(in crate::asr) fn load(
+        cfg: &EngineConfig,
+        card: &CardLedger,
+        metrics: &Arc<EngineMetrics>,
+    ) -> Loaded {
         let mut loaded = Loaded::default();
         for id in models(cfg) {
-            match load_one(cfg, card, id) {
+            match load_one(cfg, card, id, metrics) {
                 Ok(model) => loaded.models.push(model),
                 Err(reason) => loaded.skipped.push(format!("{id}: {reason}")),
             }

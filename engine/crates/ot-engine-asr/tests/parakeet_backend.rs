@@ -14,17 +14,18 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use ot_engine_asr::parakeet::ParakeetBackend;
 use ot_engine_asr::parakeet::config::ParakeetConfig;
 use ot_engine_asr::parakeet::scheduler::{
     PendingSlice, SchedulerFactory, SliceError, SliceScheduler,
 };
 use ot_engine_asr::parakeet::words::Token;
+use ot_engine_asr::parakeet::{ParakeetBackend, ParakeetDeps};
 use ot_engine_asr::testing::{FakePcm, fake_descriptor, job_ctx_for};
 use ot_engine_asr::{
     AsrBackend, AsrError, AsrOptions, Family, LanguageSet, ModelDescriptor, PcmSource, Runtime,
     Submission, Tier, WindowOutcome, WindowSpec, WindowStream, window_channel,
 };
+use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{Class, FairnessKey};
 use ot_engine_gpu::fake::FakeProbe;
 use ot_engine_gpu::{
@@ -158,6 +159,7 @@ fn descriptor(offset_ms: i32) -> ModelDescriptor {
 
 struct Rig {
     backend: ParakeetBackend,
+    metrics: Arc<EngineMetrics>,
     scheduler: Arc<FakeScheduler>,
     factory: Arc<Factory>,
     registry: ModelRegistry,
@@ -196,16 +198,21 @@ fn rig_with(
     });
     let mut config = ParakeetConfig::new("/m".into(), "/s".into(), 1200);
     tune(&mut config);
+    let metrics = Arc::new(EngineMetrics::default());
     let backend = ParakeetBackend::start(
         descriptor(offset_ms),
         config,
-        registry.clone(),
-        Residency::Lazy,
-        Arc::clone(&factory) as Arc<dyn SchedulerFactory>,
+        ParakeetDeps {
+            registry: registry.clone(),
+            residency: Residency::Lazy,
+            factory: Arc::clone(&factory) as Arc<dyn SchedulerFactory>,
+            metrics: Arc::clone(&metrics),
+        },
     )
     .unwrap();
     Rig {
         backend,
+        metrics,
         scheduler,
         factory,
         registry,
@@ -612,4 +619,39 @@ fn batch_yields_to_live_open_max_batch_slices_while_a_session_is_open() {
     r.registry.live_gate().set_live_open(false);
     r.scheduler.wait_for_calls(8);
     settled(&r, 8, "four batch slices with no session open");
+}
+
+/// The value of the series `name` (with its labels) in the rendered metrics.
+fn series(r: &Rig, name: &str) -> Option<f64> {
+    let text = r.metrics.render().unwrap();
+    text.lines()
+        .find_map(|l| l.strip_prefix(name)?.strip_prefix(' ')?.parse().ok())
+}
+
+#[test]
+fn each_slice_reports_its_launch_group_and_its_wait() {
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 4;
+        c.slices_in_flight_per_job = 2;
+    });
+    let _a = submit(&r, 1, 1, 2, 1);
+    r.scheduler.wait_for_calls(2);
+    let mut window = live(&r, 2, 50);
+    r.scheduler.wait_for_calls(3);
+    r.scheduler.answer(2);
+    next(&mut window).unwrap();
+    let m = |name: &str, labels: &str| series(&r, &format!("{name}{{{labels}}}"));
+    let slice = r#"model="parakeet-tdt-0_6b-v3",op="slice""#;
+    // Two batch slices went out alone and beside one other; the live window went out third.
+    assert_eq!(m("ot_engine_model_batch_size_count", slice), Some(3.0));
+    assert_eq!(m("ot_engine_model_batch_size_sum", slice), Some(6.0));
+    assert_eq!(m("ot_engine_model_exec_count_total", slice), Some(3.0));
+    assert_eq!(m("ot_engine_model_inference_count_total", slice), Some(3.0));
+    let queued = |class: &str| {
+        m(
+            "ot_engine_model_queue_seconds_count",
+            &format!(r#"model="parakeet-tdt-0_6b-v3",class="{class}""#),
+        )
+    };
+    assert_eq!((queued("bulk"), queued("live")), (Some(2.0), Some(1.0)));
 }

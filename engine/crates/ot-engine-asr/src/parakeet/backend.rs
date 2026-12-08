@@ -22,6 +22,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use ot_engine_core::JobCtx;
+use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore};
 use ot_engine_gpu::runner::ModelRunner;
 use ot_engine_gpu::{
@@ -35,7 +36,7 @@ use crate::descriptors::{LanguageSet, ModelDescriptor};
 use crate::error::AsrError;
 use crate::options::AsrOptions;
 use crate::parakeet::config::ParakeetConfig;
-use crate::parakeet::exec::{Dispatched, Executor, LoadedParakeet, Slots, wait_loop};
+use crate::parakeet::exec::{Dispatched, Executor, LoadedParakeet, SliceMeter, Slots, wait_loop};
 use crate::parakeet::rotation::{Feed, SliceJob};
 use crate::parakeet::scheduler::SchedulerFactory;
 use crate::parakeet::slices::SlicePlanner;
@@ -72,6 +73,26 @@ impl ModelLoader for ParakeetLoader {
     }
 }
 
+/// What a Parakeet backend runs on besides its descriptor and configuration.
+pub struct ParakeetDeps {
+    /// The card's registry; the model is registered with it and loads through it.
+    pub registry: ModelRegistry,
+    /// Whether the model stays loaded.
+    pub residency: Residency,
+    /// Builds scriptrs' scheduler when the registry loads the model.
+    pub factory: Arc<dyn SchedulerFactory>,
+    /// Where each dispatched slice is counted ([`SliceMeter`]).
+    pub metrics: Arc<EngineMetrics>,
+}
+
+impl std::fmt::Debug for ParakeetDeps {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ParakeetDeps")
+            .field("residency", &self.residency)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The Parakeet backend of one model (module docs).
 pub struct ParakeetBackend {
     descriptor: ModelDescriptor,
@@ -96,9 +117,9 @@ fn config_error(e: impl std::fmt::Display) -> AsrError {
 }
 
 impl ParakeetBackend {
-    /// Registers the model with `registry` (absent until the first slice, or until the caller
-    /// loads it) and starts its runner and waiter threads. The weights load on the runner's
-    /// thread, never here.
+    /// Registers the model with `deps.registry` (absent until the first slice, or until the
+    /// caller loads it) and starts its runner and waiter threads. The weights load on the
+    /// runner's thread, never here.
     ///
     /// # Errors
     ///
@@ -108,10 +129,14 @@ impl ParakeetBackend {
     pub fn start(
         descriptor: ModelDescriptor,
         config: ParakeetConfig,
-        registry: ModelRegistry,
-        residency: Residency,
-        factory: Arc<dyn SchedulerFactory>,
+        deps: ParakeetDeps,
     ) -> Result<Self, AsrError> {
+        let ParakeetDeps {
+            registry,
+            residency,
+            factory,
+            metrics,
+        } = deps;
         if descriptor.family != Family::Parakeet {
             return Err(config_error(format!(
                 "{} is not a Parakeet model",
@@ -145,6 +170,7 @@ impl ParakeetBackend {
         );
         let (tx, rx) = sync_channel::<Dispatched>(waiter_count(&config));
         let exec = Executor {
+            meter: SliceMeter::new(&descriptor.engine_id, metrics),
             registry,
             model: model.clone(),
             feed: Arc::clone(&feed),

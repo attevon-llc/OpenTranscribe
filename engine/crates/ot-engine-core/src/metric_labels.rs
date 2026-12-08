@@ -102,6 +102,12 @@ label_enum!(
         WhisperSmallEn => "whisper-small.en",
         /// Native Whisper distil-large-v3.
         WhisperDistilLargeV3 => "whisper-distil-large-v3",
+        /// Parakeet TDT 0.6B v3 on scriptrs (25 European languages).
+        ParakeetTdt06bV3 => "parakeet-tdt-0_6b-v3",
+        /// Parakeet TDT 0.6B v2 on scriptrs (English).
+        ParakeetTdt06bV2 => "parakeet-tdt-0_6b-v2",
+        /// Parakeet TDT-CTC 110M on scriptrs, its TDT head (English).
+        ParakeetTdtCtc110m => "parakeet-tdt-ctc-110m",
         /// `Text.Classify`: toxic-bert (`ot-encoder`; model set `toxicity-en`).
         ToxicityEn => "toxicity-en",
         /// `Text.Classify`: multilingual-toxic-xlm-roberta (model set `toxicity-multi`).
@@ -198,6 +204,9 @@ label_enum!(
         TextEncode => "text_encode",
         /// spaCy's pipeline over a `Text.Ner` or `Text.DetectPii` call.
         TextNlp => "text_nlp",
+        /// One Parakeet slice submitted to scriptrs' scheduler; its batch size is the slices on the
+        /// device together when it was submitted (the launch group the live-open cap bounds).
+        Slice => "slice",
     }
 );
 

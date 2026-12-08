@@ -25,6 +25,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use ot_engine_core::Class;
+use ot_engine_core::metrics::{
+    EngineMetrics, ModelClassLabels, ModelLabel, ModelOp, ModelOpLabels,
+};
 use ot_engine_gpu::batcher::Batch;
 use ot_engine_gpu::runner::Gate;
 use ot_engine_gpu::{LoadedModel, ModelHandle, ModelId, ModelRegistry, UnitError};
@@ -231,8 +234,48 @@ impl std::fmt::Debug for Dispatched {
     }
 }
 
+/// Where a dispatched slice is counted: its class's wait in the runner
+/// (`ot_engine_model_queue_seconds{model,class}`) and its launch group, the slices on the device
+/// with it (`ot_engine_model_batch_size{model,op="slice"}`, with the exec and inference counts).
+/// A model with no `model` label is not counted rather than recorded under a free string.
+#[derive(Debug, Clone)]
+pub struct SliceMeter {
+    metrics: Arc<EngineMetrics>,
+    model: Option<ModelLabel>,
+}
+
+impl SliceMeter {
+    /// The meter of the model whose engine id is `engine_id`.
+    #[must_use]
+    pub fn new(engine_id: &str, metrics: Arc<EngineMetrics>) -> Self {
+        Self {
+            metrics,
+            model: ModelLabel::from_id(engine_id),
+        }
+    }
+
+    fn dispatched(&self, class: Class, queued: Duration, group: u32) {
+        let Some(model) = self.model else { return };
+        let m = &self.metrics;
+        m.model_queue_seconds
+            .get_or_create(&ModelClassLabels { model, class })
+            .observe(queued.as_secs_f64());
+        let labels = ModelOpLabels {
+            model,
+            op: ModelOp::Slice,
+        };
+        m.model_batch_size
+            .get_or_create(&labels)
+            .observe(f64::from(group));
+        m.model_exec_count.get_or_create(&labels).inc();
+        m.model_inference_count.get_or_create(&labels).inc();
+    }
+}
+
 /// Everything the runner thread's closure needs.
 pub struct Executor {
+    /// Where each dispatched slice is counted.
+    pub meter: SliceMeter,
     /// The registry the model is loaded through.
     pub registry: ModelRegistry,
     /// The model's id.
@@ -269,6 +312,7 @@ impl Executor {
             return;
         };
         let started = Instant::now();
+        self.meter.dispatched(job.class, queued, permit.group());
         match self.submit(&slice, queued, started) {
             Ok((pending, handle)) => {
                 let dispatched = Dispatched {

@@ -274,14 +274,27 @@ mod tests {
             "{text}"
         );
 
-        // The shipped start has no streaming slots, so leaving that engine out leaves no
-        // unmeasured slot behind.
-        assert_eq!(start().max_streams, 0);
+        // The shipped start has provisional streaming slots, so leaving that engine out leaves
+        // them unmeasured: the capacity stays provisional and the file says which.
+        assert!(start().max_streams > 0);
         let rest = vec![
             EngineResult::new(Engine::Parakeet, 64, knee(3, Some(4))),
             EngineResult::new(Engine::Whisper, 64, knee(2, Some(3))),
         ];
-        let text = tune_file(&report(rest), &start()).unwrap();
+        let text = tune_file(&report(rest.clone()), &start()).unwrap();
+        assert_eq!(
+            loaded(&text).capacity_source,
+            CapacitySource::Provisional,
+            "{text}"
+        );
+        assert!(
+            text.contains("live.max_streams has slots nobody measured"),
+            "{text}"
+        );
+        // A start with no streaming slot leaves no unmeasured slot behind.
+        let mut no_streams = start();
+        no_streams.max_streams = 0;
+        let text = tune_file(&report(rest), &no_streams).unwrap();
         assert_eq!(
             loaded(&text).capacity_source,
             CapacitySource::Measured,

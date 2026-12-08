@@ -477,11 +477,12 @@ fn every_3080ti_value_cites_its_row_date_and_command() {
 }
 
 /// Live runs out of the box on every card the engine ships a profile for: each GPU profile has
-/// re-decode slots for both engines (with 0 everywhere no stack can open a live session). The CPU
-/// profile serves none: a re-decode window every second is GPU work. No profile has NVIDIA
-/// streaming slots: the streaming backend is built and its model set is provisioned on demand,
-/// but a card's capacity is not measured yet, so `max_streams` stays provisional at 0
-/// (`backend/tests/unit/test_engine_provision_manifest.py`).
+/// re-decode slots for both engines (with 0 everywhere no stack can open a live session), and NVIDIA
+/// streaming slots, so an operator who installs a streaming model set gets the streaming engine
+/// without editing a file (the slots are counted only once a set is provisioned). The CPU profile
+/// serves none: a re-decode window every second is GPU work, and the CPU build has no streaming
+/// backend. No card's streaming capacity is measured yet, so a profile with streaming slots says
+/// its capacity is provisional.
 #[test]
 fn every_gpu_profile_serves_live_re_decode_and_the_cpu_profile_none() {
     for name in known_profiles() {
@@ -490,15 +491,18 @@ fn every_gpu_profile_serves_live_re_decode_and_the_cpu_profile_none() {
         std::io::Write::write_all(&mut f, format!("[gpu]\nprofile = \"{name}\"\n").as_bytes())
             .unwrap();
         let live = check_file(f.path()).unwrap().config.live;
-        assert_eq!(
-            live.max_streams, 0,
-            "{name}: streaming slots stay provisional until a card is measured"
-        );
         let r = live.max_redecode_sessions;
         if name == "cpu" {
             assert!(!live.enabled(), "{name}: {r:?}");
+            assert_eq!(live.max_streams, 0, "{name}");
         } else {
             assert!(r.parakeet > 0 && r.whisper > 0, "{name}: {r:?}");
+            assert!(live.max_streams > 0, "{name}: no streaming slot");
+            assert_eq!(
+                live.capacity_source,
+                ot_engine_config::CapacitySource::Provisional,
+                "{name}: the streaming slots are not measured on any card"
+            );
         }
     }
 }

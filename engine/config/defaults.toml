@@ -463,10 +463,75 @@ in_flight_per_job = 2
 # have as many slots again of their own, so a live window never waits for a batch slice.
 max_in_flight = 4
 
-# Parakeet TDT-CTC 110M has no table here: it is served only where a table
-# `[models.parakeet-tdt-ctc-110m]` (residency, backend, vram, batching, scriptrs, slices, laid out as
-# the two tables above) is configured, and its model set is provisioned (an optional set:
-# OT_ENGINE_OPTIONAL_SETS=parakeet-tdt-ctc-110m). It waits for the light-model measurement (S9).
+# Parakeet TDT-CTC 110M, the light English Parakeet model. Its model set is optional (its licence is
+# accepted first: OT_ENGINE_OPTIONAL_SETS=parakeet-tdt-ctc-110m with scripts/download-models.sh, or
+# accepted in the model settings, then the script); until it is provisioned the model is skipped
+# with the reason logged and the other models serve as before. Measured 2026-12-08 (AMI dev, 18
+# meetings): pooled WER 28.34 %, words start 0.106 s late (the catalog's timing offset). The
+# capacity values below are PROVISIONAL, derived from v2's rows (the same scriptrs scheduler), not
+# measured on any card.
+[models.parakeet-tdt-ctc-110m]
+# "pinned" or "lazy"; lazy, as the other Parakeet models.
+residency = "lazy"
+# "scriptrs".
+backend = "scriptrs"
+
+[models.parakeet-tdt-ctc-110m.vram]
+# Weights held in VRAM, MB: the converted FP32 model.safetensors (456,627,400 B) held as FP16,
+# scriptrs' encoder precision, is 218 MiB; rounded up as the catalog's hint. PROVISIONAL, derived.
+weights_mb = 230
+# The scriptrs caches under U1's CacheBudget, MB: half of v2's 2580 at half its cache budget (below).
+# PROVISIONAL, derived.
+workspace_mb = 1300
+
+[models.parakeet-tdt-ctc-110m.batching]
+# Not used by the Parakeet runner (one slice at a time); scriptrs' own scheduler is the batcher and
+# `max_batch` is its. v2's measured rows (S14), the same scheduler: PROVISIONAL, derived.
+preferred_batch_sizes = [32]
+# Largest encoder batch of 30 s windows; scriptrs' `max_batch`. PROVISIONAL, derived from v2.
+max_batch = 32
+# How long a part-full encoder batch waits, microseconds; scriptrs' `batch_wait`. A file's windows
+# arrive together, so 0 (v2's measured value).
+max_queue_delay_us = 0
+# Items each class may queue before a submission is refused with a retry hint.
+max_queue_size = 256
+# While a live session is open: the batch slices on the device at once.
+live_open_max_batch = 1
+
+[models.parakeet-tdt-ctc-110m.scriptrs]
+# The converted files, <models root>/<set dir>/<revision> (engine/models/manifest.toml, set
+# parakeet-tdt-ctc-110m); `ot-engine models pull --set parakeet-tdt-ctc-110m` and `convert` put them there.
+dir = "/models/engine/parakeet-tdt-ctc-110m/431a349f3051ab85c22b9b7a2741b5fe77065665"
+# Windows the decoder works on at once (scriptrs' SchedulerConfig::decoder_rows); at least max_batch.
+decoder_rows = 64
+# Mel frames one full encoder batch covers (frames_per_batch); scriptrs' default.
+frames_per_batch = 8192
+# Fewest windows an encoder batch grows to (min_batch).
+min_batch = 6
+# Threads that compute window features ahead of the model (workers).
+feature_workers = 4
+# Unfinished slices the scheduler holds at once (max_requests); at least twice slices.max_in_flight.
+max_requests = 1024
+# Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes): half of
+# the 0.6B models', for a model a quarter of their size.
+cache_budget_mb = 512
+
+[models.parakeet-tdt-ctc-110m.slices]
+# As the other Parakeet models: a cut in the longest pause of at least min_cut_silence_ms between
+# min_s and max_s, nearest target_s.
+target_s = 300
+# The earliest a cut may fall, seconds after the slice start.
+min_s = 240
+# The longest a slice may be, seconds.
+max_s = 600
+# The shortest pause a cut may fall in, ms.
+min_cut_silence_ms = 300
+# With the request's VAD on, a pause longer than this is not submitted, seconds.
+skip_silence_s = 10
+# Slices of one job queued or on the device at once; also bounds its host f32.
+in_flight_per_job = 2
+# Batch slices on the device at once over all jobs.
+max_in_flight = 4
 
 [vad]
 # faster-whisper 1.2.1's Silero v6 model (faster_whisper/assets/silero_vad_v6.onnx), checked by
@@ -656,12 +721,16 @@ nice = 10
 # compose network, which the API reads from OT_ENGINE_URL and nginx resolves.
 engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
-# told `busy`). NVIDIA streaming ([live.streaming]): 0 in every shipped config until S7 and the G4
-# streaming rows measure a card's capacity (G0 row S6). The engine serves streaming slots only once
-# the set `live.streaming.set` names is accepted, pulled, converted and verified (`ot-engine models
-# pull --set <set>`, which shows the licence and asks; `--accept-licence <token>` unattended);
-# without it the slots are not counted and `auto` falls through to the re-decode engines.
-max_streams = 0
+# told `busy`). NVIDIA streaming ([live.streaming]): PROVISIONAL, NOT MEASURED, derived: 4 on every
+# GPU profile (the cpu profile sets 0). A stream holds ~15 MiB of state and the model encodes every
+# open stream's chunk in one batch per chunk (560 ms at the shipped lookahead), so 4 streams are one
+# small encoder batch per chunk; `ot-engine-bench live-capacity --engines nvidia_streaming` replaces it
+# per card. The engine serves streaming slots only once a streaming model set is accepted, pulled,
+# converted and verified (`ot-engine models pull --set <set>`, which shows the licence and asks;
+# `--accept-licence <token>` unattended, or the licence accepted in the model settings first);
+# without one the slots are not counted, nothing advertises them and `auto` falls through to the
+# re-decode engines, so a default install that has no streaming set is unchanged.
+max_streams = 4
 # Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
 # session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
 # streaming state at FP16, S10 in the live transcription prior-art notes); S7 re-measures it.
@@ -723,6 +792,9 @@ redis_password_file = ""
 #   set = "nemotron-3_5-asr-streaming-0_6b"
 #   dir = "/models/engine/nemotron-3_5-asr-streaming-0_6b/ea30d66debe3740a08b573244286791d423d6b3e"
 #   weights_mb = 2434
+# When the set named here is not provisioned and the other one is, under the same models root, the
+# engine serves the other one (at the directory `pull` fills, leased for its converted weights file,
+# at this lookahead or the nearest one that set offers): installing either model is enough.
 set = "nemotron-speech-streaming-en-0_6b"
 # The converted set: <models root>/<set dir>/<revision>, where `ot-engine models pull` and
 # `convert` put it.

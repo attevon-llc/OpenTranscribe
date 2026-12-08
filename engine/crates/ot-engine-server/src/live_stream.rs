@@ -2,11 +2,13 @@
 //! names, Nemotron Speech Streaming EN 0.6B or Nemotron 3.5 ASR Streaming 0.6B, on scriptrs'
 //! `StreamingModel`, served by [`StreamingEngine`](ot_engine_live::asr::streaming::StreamingEngine).
 //!
-//! The engine exists only when `live.max_streams` gives it slots **and** its model set is
+//! The engine exists only when `live.max_streams` gives it slots **and** a streaming model set is
 //! provisioned: the set's licence accepted, the set pulled, converted and verified
-//! ([`provision::serve_status`] reads the acceptance first). Otherwise it is left out with the
-//! reason in the log, and `auto` falls through to the re-decode engines; nothing advertises a
-//! streaming slot that cannot be served.
+//! ([`provision::serve_status`] reads the acceptance first). The set `live.streaming.set` names is
+//! preferred; when only the other one is provisioned, that one is served ([`served`]), so
+//! installing either model is enough. Otherwise it is left out with the reason in the log, and
+//! `auto` falls through to the re-decode engines; nothing advertises a streaming slot that cannot
+//! be served.
 //!
 //! Each lookahead sessions run at is a lazy model of the card's registry ([`RegistryStreaming`]):
 //! it loads when a session's first audio needs it, its weights leased from the card's VRAM
@@ -20,6 +22,7 @@ use std::path::{Path, PathBuf};
 
 use ot_engine_config::{EngineConfig, LiveStreamingPrecision, LiveStreamingSet};
 
+use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
 
 mod languages;
@@ -84,6 +87,60 @@ pub fn provisioned(set: LiveStreamingSet, dir: &Path) -> Result<(), String> {
         State::Verified => Ok(()),
         _ => Err(status.reason),
     }
+}
+
+/// The settings of the set this engine serves: the configured set where `[live.streaming]` puts it
+/// when it is provisioned there; otherwise the first pinned streaming set, the configured one
+/// first, provisioned under the same models root (`dir` less its last two parts) at the directory
+/// `ot-engine models pull` fills (`<root>/<set dir>/<revision>`), leased for its converted weights
+/// file (rounded up to the MiB), at the configured lookahead or the nearest one that set offers.
+///
+/// # Errors
+///
+/// The configured set's reason when no streaming set may be served.
+pub fn served(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
+    let configured = settings(cfg);
+    let Err(reason) = provisioned(configured.set, &configured.dir) else {
+        return Ok(configured);
+    };
+    let Some(root) = configured.dir.ancestors().nth(2) else {
+        return Err(reason);
+    };
+    let manifest = Manifest::embedded().map_err(|e| e.to_string())?;
+    let others = LiveStreamingSet::ALL
+        .into_iter()
+        .filter(|s| *s != configured.set);
+    for set in std::iter::once(configured.set).chain(others) {
+        let Ok(pinned) = manifest.set(set.name()) else {
+            continue;
+        };
+        let dir = pinned.path_under(root);
+        if dir == configured.dir || provisioned(set, &dir).is_err() {
+            continue;
+        }
+        let weights_bytes = pinned
+            .converted
+            .iter()
+            .find(|c| c.name == "model.safetensors")
+            .map_or(configured.weights_bytes, |c| c.size.div_ceil(MIB) * MIB);
+        return Ok(StreamingSettings {
+            set,
+            dir,
+            lookahead: nearest_lookahead(set, configured.lookahead),
+            weights_bytes,
+            ..configured
+        });
+    }
+    Err(reason)
+}
+
+/// `lookahead` when `set` was trained with it, else the nearest value it was (the smaller on a tie).
+fn nearest_lookahead(set: LiveStreamingSet, lookahead: usize) -> usize {
+    set.lookaheads()
+        .iter()
+        .map(|&l| usize::try_from(l).unwrap_or(usize::MAX))
+        .min_by_key(|&l| l.abs_diff(lookahead))
+        .unwrap_or(lookahead)
 }
 
 #[cfg(feature = "parakeet")]
@@ -291,6 +348,110 @@ mod tests {
         assert_eq!((s.lookahead, s.max_streams, s.max_batch), (13, 8, 2));
         assert_eq!(s.precision, LiveStreamingPrecision::Fp32);
         assert_eq!(s.weights_bytes, 1_000 * MIB);
+    }
+
+    /// Makes `set` provisioned under `root` as `pull`, `convert` and `verify` leave it: its licence
+    /// accepted, every pinned file at its size (sparse) and the marker naming the set's digest.
+    fn provision(root: &Path, set: LiveStreamingSet) {
+        let manifest = Manifest::embedded().unwrap();
+        let pinned = manifest.set(set.name()).unwrap();
+        let record = acceptance::Record::now(
+            set.name(),
+            pinned,
+            acceptance::AcceptedBy::from_env(),
+            acceptance::Method::Flag,
+        )
+        .unwrap();
+        acceptance::append(root, &record).unwrap();
+        let dir = pinned.path_under(root);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sizes = pinned.files.iter().map(|f| (&f.name, f.size));
+        for (name, size) in sizes.chain(pinned.converted.iter().map(|c| (&c.name, c.size))) {
+            std::fs::File::create(dir.join(name))
+                .unwrap()
+                .set_len(size)
+                .unwrap();
+        }
+        let mut marker = provision::read_marker(root).unwrap().unwrap_or_default();
+        marker.schema = 1;
+        marker.sets.insert(
+            set.name().to_owned(),
+            provision::Verified {
+                revision: pinned.revision.clone(),
+                manifest_digest: pinned.digest(),
+                verified_at: 0,
+                files: std::collections::BTreeMap::new(),
+            },
+        );
+        std::fs::write(
+            root.join(provision::MARKER),
+            serde_json::to_string(&marker).unwrap(),
+        )
+        .unwrap();
+    }
+
+    /// The shipped table pointed at `root`: the English set at the directory `pull` fills there.
+    fn config_under(root: &Path) -> EngineConfig {
+        let mut cfg = config(4);
+        let manifest = Manifest::embedded().unwrap();
+        let en = manifest.set(LiveStreamingSet::NemotronEn.name()).unwrap();
+        cfg.live.streaming.dir = en.path_under(root).to_string_lossy().into_owned();
+        cfg
+    }
+
+    #[test]
+    fn the_configured_set_is_served_when_it_is_installed() {
+        let root = tempfile::tempdir().unwrap();
+        provision(root.path(), LiveStreamingSet::NemotronEn);
+        provision(root.path(), LiveStreamingSet::Nemotron35);
+        let cfg = config_under(root.path());
+        assert_eq!(served(&cfg).unwrap(), settings(&cfg));
+    }
+
+    /// An operator who installed only the multilingual model gets it, with no `[live.streaming]`
+    /// edit: its directory, its weights lease and the shipped lookahead (6, which it also offers).
+    #[test]
+    fn only_the_other_set_installed_serves_the_other_set() {
+        let root = tempfile::tempdir().unwrap();
+        provision(root.path(), LiveStreamingSet::Nemotron35);
+        let s = served(&config_under(root.path())).unwrap();
+        let manifest = Manifest::embedded().unwrap();
+        let pinned = manifest.set(LiveStreamingSet::Nemotron35.name()).unwrap();
+        assert_eq!(s.set, LiveStreamingSet::Nemotron35);
+        assert_eq!(s.dir, pinned.path_under(root.path()));
+        // The lease the defaults' comment documents for this set: 2434 MiB.
+        assert_eq!(s.weights_bytes, 2_434 * MIB);
+        assert_eq!((s.lookahead, s.max_streams), (6, 4));
+    }
+
+    /// The set named by the environment alone (the table's `dir` still the English one's) is found
+    /// where `pull` puts it.
+    #[test]
+    fn a_set_named_without_its_dir_is_found_where_pull_puts_it() {
+        let root = tempfile::tempdir().unwrap();
+        provision(root.path(), LiveStreamingSet::NemotronEn);
+        provision(root.path(), LiveStreamingSet::Nemotron35);
+        let mut cfg = config_under(root.path());
+        cfg.live.streaming.set = LiveStreamingSet::Nemotron35;
+        assert_eq!(served(&cfg).unwrap().set, LiveStreamingSet::Nemotron35);
+    }
+
+    #[test]
+    fn a_lookahead_the_other_set_lacks_becomes_its_nearest() {
+        let root = tempfile::tempdir().unwrap();
+        provision(root.path(), LiveStreamingSet::Nemotron35);
+        let mut cfg = config_under(root.path());
+        cfg.live.streaming.lookahead = 1;
+        assert_eq!(served(&cfg).unwrap().lookahead, 0);
+        cfg.live.streaming.lookahead = 2;
+        assert_eq!(served(&cfg).unwrap().lookahead, 3);
+    }
+
+    #[test]
+    fn with_no_set_installed_the_configured_reason_is_given() {
+        let root = tempfile::tempdir().unwrap();
+        let err = served(&config_under(root.path())).unwrap_err();
+        assert!(err.contains("nvidia-open-model-license"), "{err}");
     }
 
     /// Each set is gated on its own licence: accepting one does not serve the other.

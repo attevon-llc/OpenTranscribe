@@ -1,8 +1,6 @@
-"""Parakeet TDT-CTC 110M is built but not offered until the light-model measurement decides.
-
-The row exists and is held to the engine's manifest and descriptor schema, so turning it on is a
-flag and a regeneration, not new code; with the flag off it is in no list the application or
-the engine reads.
+"""Parakeet TDT-CTC 110M is offered: measured (encoder parity with NeMo, AMI dev WER, word-time
+offset), listed in every profile, served by the engine's default configuration and held to the
+engine's manifest and descriptor files. Its licence must be accepted before it is downloaded.
 """
 
 from __future__ import annotations
@@ -35,15 +33,33 @@ def _manifest() -> dict:
     return tomllib.loads((REPO / "engine" / "models" / "manifest.toml").read_text("utf-8"))
 
 
-def test_the_model_is_not_offered_until_the_measurement_turns_it_on():
-    assert catalog.PARAKEET_110M_OFFERED is False
+def test_the_model_is_offered_in_every_profile():
+    assert catalog.PARAKEET_110M_OFFERED is True
     entry = catalog.PARAKEET_110M
-    assert catalog.get(entry.id) is None
-    assert entry not in catalog.LOCAL_ASR_MODELS
-    assert entry.id not in catalog.LOCAL_ASR_MODEL_IDS
+    assert catalog.get(entry.id) is entry
+    assert entry.id in catalog.LOCAL_ASR_MODEL_IDS
     for profile in catalog.PROFILES:
-        assert entry not in catalog.offered_models(profile)
-    assert entry.id not in {m["id"] for m in catalog.provider_model_dicts()}
+        assert entry in catalog.offered_models(profile), profile
+    assert entry.id in {m["id"] for m in catalog.provider_model_dicts()}
+    assert catalog.served_model_id(entry.id) == entry.id
+
+
+def test_offering_it_leaves_the_default_batch_model_unchanged():
+    assert catalog.DEFAULT_MODEL_ID == "large-v3-turbo"
+    assert not catalog.PARAKEET_110M.is_default
+
+
+def test_the_engine_descriptors_and_default_config_serve_it():
+    descriptors = json.loads((REPO / "engine" / "config" / "models.gen.json").read_text("utf-8"))
+    assert "parakeet-tdt-ctc-110m" in {m["engine_id"] for m in descriptors["models"]}
+    defaults = tomllib.loads((REPO / "engine" / "config" / "defaults.toml").read_text("utf-8"))
+    table = defaults["models"]["parakeet-tdt-ctc-110m"]
+    model_set = _manifest()["sets"]["parakeet-tdt-ctc-110m"]
+    assert table["scriptrs"]["dir"] == (
+        f"/models/engine/{model_set['dir']}/{model_set['revision']}"
+    )
+    assert table["backend"] == "scriptrs"
+    assert table["residency"] == "lazy"
 
 
 def test_the_row_agrees_with_the_manifest_set_the_engine_pulls(gen):

@@ -93,8 +93,11 @@ def test_an_engine_served_entry_without_a_set_fails_the_check(gen):
 
 
 def test_an_entry_the_engine_does_not_serve_yet_needs_no_set(gen):
+    # A licence to accept is the manifest set's, so a row that needs one always needs its set.
     unserved = tuple(
-        dataclasses.replace(m, engine_served=False, native_source=None)
+        dataclasses.replace(
+            m, engine_served=False, native_source=None, acceptance_required=False, licence_sha256=""
+        )
         for m in catalog.LOCAL_ASR_MODELS
     )
     assert gen.manifest_problems(unserved, {"sets": {}}) == []
@@ -144,14 +147,19 @@ def test_a_matching_set_passes(gen):
 
 def test_engine_served_marks_exactly_the_models_the_engine_configures():
     """The engine serves a catalog model when its config has a ``[models.<engine_id>]`` table
-    (``engine/config/defaults.toml``): native Whisper turbo and Parakeet v2 and v3 on scriptrs
-    today.
+    (``engine/config/defaults.toml``): native Whisper turbo and Parakeet v2, v3 and TDT-CTC 110M
+    on scriptrs today.
     ``engine_served`` must say so, no more and no less."""
     defaults = tomllib.loads((REPO / "engine" / "config" / "defaults.toml").read_text("utf-8"))
     configured = set(defaults["models"])
     expected = {m.engine_id for m in catalog.LOCAL_ASR_MODELS if m.engine_id in configured}
     served = {m.engine_id for m in catalog.LOCAL_ASR_MODELS if m.engine_served}
-    assert expected == {"whisper-large-v3-turbo", "parakeet-tdt-0_6b-v2", "parakeet-tdt-0_6b-v3"}
+    assert expected == {
+        "whisper-large-v3-turbo",
+        "parakeet-tdt-0_6b-v2",
+        "parakeet-tdt-0_6b-v3",
+        "parakeet-tdt-ctc-110m",
+    }
     # The offered light Whisper models are served from the same slot as turbo, through a class.
     light = {f"whisper-{m}" for m in catalog.LIGHT_WHISPER_OFFERED}
     assert served == expected | light

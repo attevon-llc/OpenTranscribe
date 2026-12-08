@@ -1,5 +1,6 @@
 <!--
-  LocalModelLibrary.svelte - download and activate local Whisper models (issue #1246). Mounted on
+  LocalModelLibrary.svelte - download and activate local Whisper and Parakeet models (issue #1246),
+  and accept the licences of the live engine's NVIDIA streaming models. Mounted on
   Transcription > Provider by ASRSettings, for administrators only.
 
   Every route here is super_admin: `locked` (an admin) renders the explanation and makes NO
@@ -12,6 +13,7 @@
   import Spinner from '$components/ui/Spinner.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import LocalModelRow from './LocalModelRow.svelte';
+  import StreamingModelList from './StreamingModelList.svelte';
   import {
     cancelLocalModelDownload,
     getLocalModelCatalog,
@@ -217,6 +219,14 @@
           />
         {/each}
       </ul>
+
+      {#if catalog.streaming_models && catalog.streaming_models.length > 0}
+        <StreamingModelList
+          models={catalog.streaming_models}
+          locale={$locale}
+          on:licenceAccepted={() => load(true)}
+        />
+      {/if}
 
       <div class="switch-status" role="status" aria-live="polite" data-testid="local-model-switch-status">
         {#if activatedModel}

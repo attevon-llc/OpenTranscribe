@@ -16,7 +16,7 @@ def _model(model_id: str) -> catalog.LocalAsrModel:
 
 
 def test_the_catalog_is_not_empty():
-    assert len(IDS) == 16
+    assert len(IDS) == 17
 
 
 @pytest.mark.parametrize("model_id", IDS)

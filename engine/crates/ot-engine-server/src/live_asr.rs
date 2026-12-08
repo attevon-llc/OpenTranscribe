@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use ot_engine_asr::{AsrBackend, Family, LanguageIdentifier};
 use ot_engine_config::{EngineConfig, LiveCommitPolicy, LiveCompare, LiveConfig};
-use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::metrics::{EngineLabels, EngineMetrics, LiveEngine};
 use ot_engine_core::{Admission, AudioSeconds, Class, FairnessKey, JobCtx, JobId, JobSpec};
 use ot_engine_live::asr::agreement::{AgreementConfig, Compare};
 use ot_engine_live::asr::alignatt::AlignAttConfig;
@@ -22,6 +22,7 @@ use ot_engine_live::asr::decoder::FamilyDecoder;
 use ot_engine_live::asr::parakeet::ParakeetDecoder;
 use ot_engine_live::asr::redecode::{RedecodeEngine, SpeechFactory};
 use ot_engine_live::asr::speech::EndpointSpeech;
+use ot_engine_live::asr::streaming::TickObserver;
 use ot_engine_live::asr::whisper::{LanguageLock, WhisperDecoder};
 use ot_engine_live::asr::window::{Policy, RedecodeConfig};
 use ot_engine_live::asr::{LanguageCover, LiveAsr};
@@ -60,8 +61,9 @@ pub struct LiveAsrDeps<'a> {
     /// The card's model registry, when the process has a card: the streaming engine's model is
     /// one of its lazy models.
     pub registry: Option<&'a ot_engine_gpu::ModelRegistry>,
-    /// The live control loop's recorder of the streaming engine's tick, when the loop runs.
-    pub tick_latency: Option<&'a ot_engine_gpu::sched::LatencyRecorder>,
+    /// The live control loop, when it runs: each engine it has a budget for records its
+    /// latency into it.
+    pub control: Option<&'a Arc<ot_engine_gpu::sched::Aimd>>,
 }
 
 impl std::fmt::Debug for LiveAsrDeps<'_> {
@@ -88,7 +90,10 @@ pub(crate) fn engines(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Vec<Arc<dyn 
             continue;
         }
         match start(cfg, deps.admission, source, family) {
-            Ok(engine) => engines.push(Arc::new(engine)),
+            Ok(engine) => {
+                let engine = engine.with_window_latency(window_latency(deps, family));
+                engines.push(Arc::new(engine));
+            }
             Err(e) => tracing::error!(error = %e, ?family, "live ASR is off for this model"),
         }
     }
@@ -108,11 +113,8 @@ pub(crate) fn engines(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Vec<Arc<dyn 
 /// models of the first loaded recogniser.
 #[cfg(feature = "parakeet")]
 fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAsr>, String> {
-    use ot_engine_core::metrics::{EngineLabels, LiveEngine};
     use ot_engine_gpu::LoadError;
-    use ot_engine_live::asr::streaming::{
-        BackendFactory, Lookaheads, StreamingEngine, TickObserver,
-    };
+    use ot_engine_live::asr::streaming::{BackendFactory, Lookaheads, StreamingEngine};
 
     use crate::live_stream::{self, ScriptrsStreaming};
 
@@ -154,7 +156,8 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         .clone();
     let observe: TickObserver = crate::live_cap::observe_tick(
         move |d| histogram.observe(d.as_secs_f64()),
-        deps.tick_latency.cloned(),
+        deps.control
+            .and_then(|a| a.recorder(LiveEngine::NvidiaStreaming.as_str())),
     );
     let engine = StreamingEngine::start(
         make,
@@ -218,6 +221,26 @@ fn start(
         redecode_config(live, family),
         cover,
         speech_factory(live, source),
+    )
+}
+
+/// A re-decode engine's window latency, from when the window was queued to its answer: into
+/// `ot_engine_live_chunk_latency_seconds{engine}` and, when the live control loop has a budget
+/// for the engine, into the loop, which then shrinks batch work while live windows wait.
+fn window_latency(deps: LiveAsrDeps<'_>, family: Family) -> TickObserver {
+    let engine = match family {
+        Family::Parakeet => LiveEngine::Parakeet,
+        Family::Whisper => LiveEngine::Whisper,
+    };
+    let histogram = deps
+        .metrics
+        .live
+        .chunk_latency_seconds
+        .get_or_create(&EngineLabels { engine })
+        .clone();
+    crate::live_cap::observe_tick(
+        move |d| histogram.observe(d.as_secs_f64()),
+        deps.control.and_then(|a| a.recorder(engine.as_str())),
     )
 }
 
@@ -446,7 +469,7 @@ mod tests {
             sources: &sources,
             metrics: &metrics,
             registry: None,
-            tick_latency: None,
+            control: None,
         };
         let engines = engines(&config(2), deps);
         assert_eq!(engines.len(), 1);
@@ -466,7 +489,7 @@ mod tests {
             sources: &sources,
             metrics: &metrics,
             registry: None,
-            tick_latency: None,
+            control: None,
         };
         let shipped = engines(&config(1), deps);
         assert_eq!(

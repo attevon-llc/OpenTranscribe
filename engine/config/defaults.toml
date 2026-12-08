@@ -683,8 +683,11 @@ max_redecode_sessions = { parakeet = 2, whisper = 1 }
 capacity_source = "provisional"
 # How batch work yields to open live sessions. "static": while a session is open every batch
 # model runs at its `live_open_max_batch` (the live-open cap). "aimd": that cap, shrunk further
-# while live latency is over its budget in [live.aimd] and grown back when it recovers. Static
-# until the live-under-batch-load rows (T14, T15) show the cap alone does not hold live p95.
+# while live latency is over its budget in [live.aimd] and grown back when it recovers. Live
+# work is also served ahead of batch in every shared queue (Parakeet live windows have slots of
+# their own; the speakrs runner holds batch units back for live ticks), which is what holds live
+# latency beside a batch queue; with every shipped `live_open_max_batch = 1` the loop has no room
+# to shrink, so static stays the default. Re-run T15 before changing either.
 control = "static"
 # No audio from the socket for this long ends the session `idle` and frees its slot.
 max_session_idle_ms = 30000
@@ -750,8 +753,9 @@ steps = 16
 recover_windows = 1
 # Ticks a window needs before its p95 counts; fewer carry over to the next window.
 min_samples = 10
-# The p95 each watched engine's tick must stay under, ms. Only engines that report a tick
-# latency can be listed (the NVIDIA streaming engine); 150 ms is the streaming chunk target.
+# The p95 each watched engine's latency must stay under, ms: the NVIDIA streaming engine's tick
+# (150 ms is its chunk target), or a re-decode engine's window from queued to answered
+# (`parakeet`, `whisper`). An engine is watched only while it has live slots.
 budget_ms = { nvidia_streaming = 150 }
 
 [live.archive]

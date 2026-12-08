@@ -48,7 +48,8 @@ pub struct LiveMetrics {
     /// queue.
     pub voiceprint_ticks_dropped: Counter,
     /// `ot_engine_live_chunk_latency_seconds{engine}`: one batched step of a live engine over
-    /// every session's due audio (the streaming engine's tick: one `process` call).
+    /// every session's due audio (the streaming engine's tick: one `process` call; a re-decode
+    /// engine's window: from when it was queued to its answer, the wait included).
     pub chunk_latency_seconds: HistFamily<EngineLabels>,
     /// `ot_engine_live_diar_tick_seconds`: one online diarization tick that ran windows (both
     /// model calls and the clustering of every session).
@@ -132,7 +133,7 @@ impl LiveMetrics {
         );
         r.register(
             "live_chunk_latency_seconds",
-            "Seconds of one batched step of a live engine over every session's due audio",
+            "Seconds of one batched step of a live engine over every session's due audio, or of one re-decode window from queued to answered",
             self.chunk_latency_seconds.clone(),
         );
         r.register(

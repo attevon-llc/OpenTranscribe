@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use ot_engine_audio::source::{S3Config, s3_store};
 use ot_engine_config::{EngineConfig, LiveConfig, LiveStreamingSet};
-use ot_engine_core::metrics::{EngineMetrics, LiveEngine};
+use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::auth::{JtiStore, KeySet, RedisJtiStore};
 use ot_engine_live::control::{
     CHECKPOINT_RETRY, Checkpoint, ControlError, LiveControl, SessionEnd,
@@ -179,15 +179,12 @@ fn build(
         Some(_) => crate::live_cap::control(cfg)?,
         None => None,
     };
-    let tick_latency = aimd
-        .as_ref()
-        .and_then(|a| a.recorder(LiveEngine::NvidiaStreaming.as_str()));
     let asr = LiveAsrDeps {
         admission,
         sources,
         metrics,
         registry: card.map(|c| &c.registry),
-        tick_latency: tick_latency.as_ref(),
+        control: aimd.as_ref(),
     };
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;

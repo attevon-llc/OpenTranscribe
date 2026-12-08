@@ -176,12 +176,13 @@ def committed_word_violations(run: Run) -> tuple[int, int]:
 
     A ``final`` carries ``idx``, the word index it appends at; so the words of an utterance are an
     append-only list. A ``final`` that lands anywhere but at the end, or re-sends a word with other
-    text, has changed a committed word.
+    text, has changed a committed word. The engine numbers a session's frames from 0 (its
+    ``ready`` is seq 0), so the first seq of a session is compared with nothing.
     """
     changed = seq_bad = 0
     for session, events in run.events.items():
         committed: dict[int, list[str]] = defaultdict(list)
-        last_seq = 0
+        last_seq = -1
         for _, ev in events:
             if 'seq' in ev:
                 seq_bad += int(int(ev['seq']) <= last_seq)

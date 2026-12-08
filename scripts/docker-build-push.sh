@@ -21,6 +21,7 @@ REPO_BACKEND="${DOCKERHUB_USERNAME}/opentranscribe-backend"
 REPO_BACKEND_LITE="${DOCKERHUB_USERNAME}/opentranscribe-backend-lite"
 REPO_FRONTEND="${DOCKERHUB_USERNAME}/opentranscribe-frontend"
 REPO_DOCS="${DOCKERHUB_USERNAME}/opentranscribe-docs"
+REPO_ENGINE="${DOCKERHUB_USERNAME}/opentranscribe-engine"
 
 # Get commit SHA for tagging
 COMMIT_SHA=$(git rev-parse --short HEAD)
@@ -28,6 +29,8 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
 # shellcheck source=scripts/lib/component-platforms.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/component-platforms.sh"
+# shellcheck source=scripts/lib/component-builds.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/component-builds.sh"
 
 # PLATFORMS is an explicit OVERRIDE, not the default any more (issue #680 —
 # the old unconditional "linux/amd64,linux/arm64" default is exactly what let a
@@ -250,8 +253,8 @@ effective_platforms_for_target() {
     local target="$1"
     local components=()
     case "${target}" in
-        backend|lite|frontend|docs) components=("${target}") ;;
-        all|auto) components=(backend lite frontend docs) ;;
+        backend|lite|frontend|docs|engine) components=("${target}") ;;
+        all|auto) components=(backend lite frontend docs engine) ;;
         *) return 0 ;;
     esac
     local component seen=""
@@ -619,168 +622,17 @@ build_announce() {
     return 0
 }
 
-# Build one architecture LEG of a capability-bearing component (backend, lite)
-# and tag it repo:vX.Y.Z-<cap>-<arch>. Returns the leg tag on stdout
-# so callers can collect legs for assemble_capability_index. `local` mode
-# --loads instead of --pushes, so imagetools (which reads from the registry)
-# has nothing to assemble from — callers must skip assembly in that mode,
-# which assemble_capability_index already does. Because that leaves NO
-# repo:vX.Y.Z tag in the local daemon, local mode ALSO tags the single build
-# repo:vX.Y.Z directly — this is what the release flow's 40-build.sh baked-
-# version check (`docker run repo:VERSION`) depends on; local mode is single-
-# platform by construction (build_platforms() collapses to the host arch), so
-# there is exactly one leg and tagging it twice is unambiguous.
-build_one_leg() {
-    local component="$1" repo="$2" dockerfile_dir="$3" dockerfile="$4" arch="$5"
-    shift 5
-    local extra_build_args=("$@")
-
-    local cap="${COMPONENT_CAPABILITY[${component}]}"
-    local leg_tag
-    leg_tag="$(build_leg_tag "${repo}" "${cap}" "${arch#linux/}")"
-
-    local extra_tags=()
-    if [ "${BUILD_MODE}" = "local" ]; then
-        extra_tags=("--tag" "${repo}:${VERSION_FULL}")
-    fi
-
-    local identity_args cache_args
-    mapfile -t identity_args < <(build_identity_labels)
-    mapfile -t cache_args < <(build_cache_args "${repo}" "${arch}")
-
-    (
-        cd "${dockerfile_dir}"
-        docker buildx build \
-            --platform "${arch}" \
-            --file "${dockerfile}" \
-            "${identity_args[@]}" \
-            "${extra_build_args[@]}" \
-            --tag "${leg_tag}" \
-            "${extra_tags[@]}" \
-            "${cache_args[@]}" \
-            ${CACHE_FLAG} \
-            "$(build_output_flag)" \
-            .
-    ) >&2 || return 1
-
-    echo "${leg_tag}"
-}
-
-# Function to build and push the full/CUDA backend (no scan - scan runs separately).
-# v0.5.0 ships this as amd64-only (see backend/Dockerfile.prod); the cuda-arm64 leg
-# is reserved in COMPONENT_PLATFORMS/COMPONENT_CAPABILITY but not built.
-build_backend() {
-    local component="backend"
-    build_announce "Building backend image" "${component}" || return 0
-
-    local identity_build_args
-    mapfile -t identity_build_args < <(build_backend_identity_args)
-
-    local legs=()
-    local arch leg_tag
-    while IFS= read -r arch; do
-        [ -n "${arch}" ] || continue
-        # Assign first: `legs+=("$(...)")` exits 0 whatever the substitution did, so a failed
-        # docker build was reported "built" (the v0.6.0 lite arm64 leg).
-        leg_tag="$(build_one_leg "${component}" "${REPO_BACKEND}" "backend" "Dockerfile.prod" "${arch}" "${identity_build_args[@]}")" || return 1
-        legs+=("${leg_tag}")
-    done < <(build_platform_list "${component}")
-
-    assemble_capability_index "${REPO_BACKEND}" "${legs[@]}"
-
-    print_success "Backend image built (${BUILD_MODE} mode)"
-    printf '%s\n' "${legs[@]}" | sed 's/^/  - /'
-}
-
-# Function to build and push the lite/CPU-only backend (no scan - scan runs separately).
-build_backend_lite() {
-    local component="lite"
-    build_announce "Building lite backend image" "${component}" || return 0
-
-    local identity_build_args
-    mapfile -t identity_build_args < <(build_backend_identity_args)
-
-    local legs=()
-    local arch leg_tag
-    while IFS= read -r arch; do
-        [ -n "${arch}" ] || continue
-        # Assign first: `legs+=("$(...)")` exits 0 whatever the substitution did, so a failed
-        # docker build was reported "built" (the v0.6.0 lite arm64 leg).
-        leg_tag="$(build_one_leg "${component}" "${REPO_BACKEND_LITE}" "backend" "Dockerfile.lite" "${arch}" "${identity_build_args[@]}")" || return 1
-        legs+=("${leg_tag}")
-    done < <(build_platform_list "${component}")
-
-    assemble_capability_index "${REPO_BACKEND_LITE}" "${legs[@]}"
-
-    print_success "Lite backend image built (${BUILD_MODE} mode)"
-    printf '%s\n' "${legs[@]}" | sed 's/^/  - /'
-}
-
-# Function to build and push frontend (no scan - scan runs separately)
-build_frontend() {
-    local component="frontend"
-    build_announce "Building frontend image" "${component}" || return 0
-
-    local tag_args identity_args build_args cache_args
-    mapfile -t tag_args < <(build_tag_args "${REPO_FRONTEND}" "${component}")
-    mapfile -t identity_args < <(build_identity_labels)
-    mapfile -t build_args < <(build_frontend_identity_args)
-    mapfile -t cache_args < <(build_cache_args "${REPO_FRONTEND}" "$(build_platforms "${component}")")
-
-    cd frontend
-
-    docker buildx build \
-        --platform "$(build_platforms "${component}")" \
-        --file Dockerfile.prod \
-        "${build_args[@]}" \
-        "${identity_args[@]}" \
-        "${tag_args[@]}" \
-        "${cache_args[@]}" \
-        ${CACHE_FLAG} \
-        "$(build_output_flag)" \
-        .
-
-    cd ..
-
-    print_success "Frontend image built (${BUILD_MODE} mode)"
-    printf '%s\n' "${tag_args[@]}" | grep -v '^--tag$' | sed 's/^/  - /'
-}
-
-# Function to build and push docs (nginx:alpine + Docusaurus static build)
-build_docs() {
-    local component="docs"
-    build_announce "Building docs image" "${component}" || return 0
-
-    local tag_args identity_args cache_args
-    mapfile -t tag_args < <(build_tag_args "${REPO_DOCS}" "${component}")
-    mapfile -t identity_args < <(build_identity_labels)
-    mapfile -t cache_args < <(build_cache_args "${REPO_DOCS}" "$(build_platforms "${component}")")
-
-    cd docs-site
-
-    # OT_VERSION drives the homepage version badge. docs-site/Dockerfile has
-    # declared this ARG all along and this script never passed it, so every
-    # published opentranscribe-docs image rendered an empty badge — the badge only
-    # ever worked for local `opentr.sh` builds, which do pass it.
-    #
-    # DOCS_BASE_URL keeps internal links correct when proxied at /docs/.
-    docker buildx build \
-        --platform "$(build_platforms "${component}")" \
-        --file Dockerfile \
-        --build-arg DOCS_BASE_URL=/docs/ \
-        --build-arg OT_VERSION="${VERSION_FULL}" --build-arg GIT_SHA="${COMMIT_SHA}" \
-        --build-arg APK_SECURITY_REFRESH="${OT_APK_SECURITY_REFRESH:-$(date -u +%Y-%m-%d)}" \
-        "${identity_args[@]}" \
-        "${tag_args[@]}" \
-        "${cache_args[@]}" \
-        ${CACHE_FLAG} \
-        "$(build_output_flag)" \
-        .
-
-    cd ..
-
-    print_success "Docs image built (${BUILD_MODE} mode)"
-    printf '%s\n' "${tag_args[@]}" | grep -v '^--tag$' | sed 's/^/  - /'
+# The Docker Hub repository a component publishes to. The one place this script maps a
+# component to a repo; an unknown component prints nothing and returns 1.
+component_repo() {
+    case "$1" in
+        backend) echo "${REPO_BACKEND}" ;;
+        lite) echo "${REPO_BACKEND_LITE}" ;;
+        frontend) echo "${REPO_FRONTEND}" ;;
+        docs) echo "${REPO_DOCS}" ;;
+        engine) echo "${REPO_ENGINE}" ;;
+        *) return 1 ;;
+    esac
 }
 
 # Sign what push mode just published, by registry digest (never by tag), once per distinct
@@ -794,13 +646,7 @@ sign_pushed_images() {
     fi
     local component repo tags=() tag failed=()
     for component in "$@"; do
-        case "${component}" in
-            backend) repo="${REPO_BACKEND}" ;;
-            lite) repo="${REPO_BACKEND_LITE}" ;;
-            frontend) repo="${REPO_FRONTEND}" ;;
-            docs) repo="${REPO_DOCS}" ;;
-            *) continue ;;
-        esac
+        repo="$(component_repo "${component}")" || continue
         tags+=("${repo}:${VERSION_FULL}")
         if [ "${PUSH_LATEST}" = "true" ]; then
             tags+=("${repo}:latest")
@@ -911,10 +757,9 @@ run_parallel_scans() {
         # local image happens to carry that tag.
         for component in "${components[@]}"; do
             case "$component" in
-                backend)  return_early_if_missing "${REPO_BACKEND}:${VERSION_FULL}" || return 1 ;;
-                lite)     return_early_if_missing "${REPO_BACKEND_LITE}:${VERSION_FULL}" || return 1 ;;
-                frontend) return_early_if_missing "${REPO_FRONTEND}:${VERSION_FULL}" || return 1 ;;
-                docs)     return_early_if_missing "${REPO_DOCS}:${VERSION_FULL}" || return 1 ;;
+                backend|lite|frontend|docs|engine)
+                    return_early_if_missing "$(component_repo "${component}"):${VERSION_FULL}" || return 1
+                    ;;
                 *)
                     print_error "No local-image rule for component '${component}' — cannot confirm an image exists to scan"
                     return 1
@@ -945,7 +790,7 @@ run_parallel_scans() {
 
         for component in "${components[@]}"; do
             case "$component" in
-                backend|lite|frontend|docs) ;;
+                backend|lite|frontend|docs|engine) ;;
                 *)
                     print_error "No registry-pull rule for component '${component}' — it would be scanned against a stale or absent local image"
                     return 1
@@ -1194,7 +1039,7 @@ main() {
     # local mode pushes nothing; dev-<sha> throwaway tags are never signed. The release flow does
     # not come through here (it builds in local mode and signs in 80-publish.sh).
     SIGN_PUSHED_IMAGES=false
-    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|all|auto)$ ]] \
+    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|engine|all|auto)$ ]] \
         && [[ ! "${SEMVER}" =~ ^dev- ]]; then
         SIGN_PUSHED_IMAGES=true
         # shellcheck disable=SC2034  # read by imgsign_dry_run in lib/image-signing.sh
@@ -1245,13 +1090,19 @@ main() {
             build_docs
             BUILT_COMPONENTS+=("docs")
             ;;
+        engine)
+            print_info "Building engine only..."
+            build_engine
+            BUILT_COMPONENTS+=("engine")
+            ;;
         all)
-            print_info "Building backend, lite, frontend, and docs..."
+            print_info "Building backend, lite, frontend, docs, and engine..."
             build_backend
             build_backend_lite
             build_frontend
             build_docs
-            BUILT_COMPONENTS+=("backend" "lite" "frontend" "docs")
+            build_engine
+            BUILT_COMPONENTS+=("backend" "lite" "frontend" "docs" "engine")
             ;;
         auto)
             print_info "Auto-detecting changes..."
@@ -1272,8 +1123,13 @@ main() {
                 BUILT_COMPONENTS+=("docs")
             fi
 
+            if detect_changes "engine"; then
+                build_engine
+                BUILT_COMPONENTS+=("engine")
+            fi
+
             if [ ${#BUILT_COMPONENTS[@]} -eq 0 ]; then
-                print_warning "No changes detected in backend, frontend, or docs-site"
+                print_warning "No changes detected in backend, frontend, docs-site, or engine"
                 print_info "Use '$0 all' to force build all images"
                 exit 0
             fi
@@ -1351,6 +1207,10 @@ main() {
     if [ "${BUILD_TARGET}" = "frontend" ] || [ "${BUILD_TARGET}" = "all" ] || [ "${BUILD_TARGET}" = "auto" ]; then
         print_info "Frontend:"
         _tags "${REPO_FRONTEND}"
+    fi
+    if [ "${BUILD_TARGET}" = "engine" ] || [ "${BUILD_TARGET}" = "all" ] || [ "${BUILD_TARGET}" = "auto" ]; then
+        print_info "Engine:"
+        _tags "${REPO_ENGINE}"
     fi
 
     if [ "${BUILD_MODE}" != "local" ]; then

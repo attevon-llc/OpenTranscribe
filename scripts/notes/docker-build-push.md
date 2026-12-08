@@ -11,6 +11,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   |---|---|---|---|---|
   | `opentranscribe-backend` | `cuda` | `vX.Y.Z-cuda-amd64` | `vX.Y.Z` | digest-copy of the index |
   | `opentranscribe-backend-lite` | `cpu` | `vX.Y.Z-cpu-amd64`, `vX.Y.Z-cpu-arm64` | `vX.Y.Z` | digest-copy |
+  | `opentranscribe-engine` | `cuda` | `vX.Y.Z-cuda-amd64` | `vX.Y.Z` | digest-copy |
   | `opentranscribe-frontend` / `-docs` | `multiarch` | (no cap legs) | `vX.Y.Z` | digest-copy |
 
   `vX.Y.Z-cuda-arm64` is **reserved and not built**: no aarch64 CUDA torch wheel at the pinned

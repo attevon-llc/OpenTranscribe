@@ -1,15 +1,23 @@
 //! The live-open cap (L4-D1): admission, refusal reasons, the gate it drives and the batch cap
-//! it implies (wave-4 plan section 12.5).
+//! it implies; and the live control loop (L4-D2) that shrinks that cap when live latency slips
+//! (wave-4 plan section 12.5). Every test is deterministic: the loop's rule is driven window by
+//! window, and its timer runs on tokio's paused clock.
 
 use std::sync::Arc;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use ot_engine_core::{AudioSeconds, Class, FairnessKey};
-use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore, Poll, Submission};
+use ot_engine_gpu::batcher::{Batch, BatcherConfig, BatcherCore, LiveShare, Poll, Submission};
 use ot_engine_gpu::fake::FakeProbe;
-use ot_engine_gpu::runner::Gate;
-use ot_engine_gpu::sched::{LiveOpenCap, LiveOpenCapConfig, LiveRefusal, drive_gates};
-use ot_engine_gpu::{ClassCap, EvictingGovernor, Governor, ModelId, Residency, VramBudget};
+use ot_engine_gpu::runner::{Gate, ModelRunner};
+use ot_engine_gpu::sched::{
+    Adjust, Aimd, AimdConfig, AimdConfigError, LiveOpenCap, LiveOpenCapConfig, LiveRefusal, Signal,
+    drive_control, drive_gates,
+};
+use ot_engine_gpu::{
+    ClassCap, EvictingGovernor, Governor, ModelId, Residency, SystemClock, VramBudget,
+};
 use proptest::prelude::*;
 
 const MIB: u64 = 1024 * 1024;
@@ -188,4 +196,432 @@ proptest! {
             }
         }
     }
+}
+
+// ---- The live control loop (L4-D2) ----
+
+fn signal(name: &str, budget_ms: u64) -> Signal {
+    Signal {
+        name: name.to_owned(),
+        budget: Duration::from_millis(budget_ms),
+    }
+}
+
+fn aimd_cfg(steps: u32, recover_windows: u32) -> AimdConfig {
+    AimdConfig {
+        window: Duration::from_secs(2),
+        steps,
+        recover_windows,
+        min_samples: 10,
+        signals: vec![signal("live", 150)],
+    }
+}
+
+/// `n` samples of `latency_ms` on the latency `name`.
+fn feed(aimd: &Arc<Aimd>, name: &str, n: usize, latency_ms: u64) {
+    let Some(rec) = aimd.recorder(name) else {
+        unreachable!("{name} is not watched")
+    };
+    for _ in 0..n {
+        rec.record(Duration::from_millis(latency_ms));
+    }
+}
+
+#[test]
+fn settings_the_loop_cannot_run_with_are_refused() {
+    let with = |f: fn(&mut AimdConfig)| {
+        let mut c = aimd_cfg(16, 1);
+        f(&mut c);
+        Aimd::new(c).unwrap_err()
+    };
+    assert_eq!(with(|c| c.steps = 0), AimdConfigError::Zero("steps"));
+    assert_eq!(
+        with(|c| c.window = Duration::ZERO),
+        AimdConfigError::Zero("window")
+    );
+    assert_eq!(
+        with(|c| c.recover_windows = 0),
+        AimdConfigError::Zero("recover_windows")
+    );
+    assert_eq!(
+        with(|c| c.min_samples = 0),
+        AimdConfigError::Zero("min_samples")
+    );
+    assert_eq!(
+        with(|c| c.signals[0].budget = Duration::ZERO),
+        AimdConfigError::Zero("a latency budget")
+    );
+    assert_eq!(with(|c| c.signals.clear()), AimdConfigError::NoSignals);
+    assert_eq!(
+        with(|c| c.signals.push(signal("live", 200))),
+        AimdConfigError::Duplicate("live".to_owned())
+    );
+    assert!(Aimd::new(AimdConfig::default()).is_ok());
+}
+
+#[test]
+fn a_window_over_budget_halves_the_share_and_never_below_one_step() {
+    let aimd = Aimd::new(aimd_cfg(16, 1)).unwrap();
+    assert_eq!(aimd.share(), LiveShare::FULL);
+    let mut levels = Vec::new();
+    for _ in 0..6 {
+        feed(&aimd, "live", 10, 400);
+        aimd.judge();
+        levels.push(aimd.level());
+    }
+    assert_eq!(
+        levels,
+        [8, 4, 2, 1, 1, 1],
+        "halved within one window each time"
+    );
+    assert!(aimd.share().of(8) >= 1);
+    assert_eq!(
+        aimd.counts().shrinks,
+        4,
+        "a breach at the floor changes nothing"
+    );
+}
+
+#[test]
+fn healthy_windows_grow_one_step_at_a_time_and_never_past_the_live_open_cap() {
+    let aimd = Aimd::new(aimd_cfg(4, 2)).unwrap();
+    feed(&aimd, "live", 10, 400);
+    assert_eq!(aimd.judge(), Some(Adjust::Shrink { from: 4, to: 2 }));
+    let mut seen = Vec::new();
+    for _ in 0..10 {
+        feed(&aimd, "live", 10, 20);
+        seen.push(aimd.judge());
+    }
+    assert_eq!(
+        seen[..4],
+        [
+            None,
+            Some(Adjust::Grow { from: 2, to: 3 }),
+            None,
+            Some(Adjust::Grow { from: 3, to: 4 }),
+        ],
+        "one step after every two healthy windows"
+    );
+    assert!(seen[4..].iter().all(Option::is_none), "{seen:?}");
+    assert_eq!(aimd.level(), 4);
+    assert_eq!(aimd.share(), LiveShare::FULL);
+}
+
+#[test]
+fn a_window_with_too_few_samples_judges_nothing_and_carries_them_over() {
+    let aimd = Aimd::new(aimd_cfg(16, 1)).unwrap();
+    feed(&aimd, "live", 6, 400);
+    assert_eq!(aimd.judge(), None);
+    feed(&aimd, "live", 6, 400);
+    assert_eq!(aimd.judge(), Some(Adjust::Shrink { from: 16, to: 8 }));
+}
+
+#[test]
+fn latency_measured_before_a_change_never_judges_the_window_after_it() {
+    let aimd = Aimd::new(aimd_cfg(16, 1)).unwrap();
+    feed(&aimd, "live", 50, 400);
+    assert_eq!(aimd.judge(), Some(Adjust::Shrink { from: 16, to: 8 }));
+    assert_eq!(
+        aimd.judge(),
+        None,
+        "the old samples were cleared with the change"
+    );
+    assert_eq!(aimd.level(), 8);
+}
+
+#[test]
+fn the_p95_decides_not_the_worst_sample() {
+    let aimd = Aimd::new(aimd_cfg(16, 1)).unwrap();
+    feed(&aimd, "live", 2, 900);
+    feed(&aimd, "live", 98, 100);
+    assert_eq!(
+        aimd.judge(),
+        None,
+        "two slow ticks in a hundred are inside p95"
+    );
+    feed(&aimd, "live", 10, 900);
+    feed(&aimd, "live", 90, 100);
+    assert_eq!(aimd.judge(), Some(Adjust::Shrink { from: 16, to: 8 }));
+}
+
+#[test]
+fn any_watched_latency_over_its_own_budget_shrinks_the_share() {
+    let mut cfg = aimd_cfg(16, 1);
+    cfg.signals = vec![signal("streaming", 150), signal("redecode", 1_200)];
+    let aimd = Aimd::new(cfg).unwrap();
+    assert!(aimd.recorder("unknown").is_none());
+    feed(&aimd, "streaming", 10, 100);
+    feed(&aimd, "redecode", 10, 1_000);
+    assert_eq!(aimd.judge(), None, "both under their own budgets");
+    feed(&aimd, "streaming", 10, 100);
+    feed(&aimd, "redecode", 10, 1_500);
+    assert_eq!(aimd.judge(), Some(Adjust::Shrink { from: 16, to: 8 }));
+}
+
+#[test]
+fn an_idle_card_drops_its_samples_and_keeps_its_level() {
+    let aimd = Aimd::new(aimd_cfg(16, 1)).unwrap();
+    feed(&aimd, "live", 10, 400);
+    aimd.judge();
+    feed(&aimd, "live", 10, 400);
+    aimd.idle();
+    assert_eq!(
+        aimd.judge(),
+        None,
+        "samples of ended sessions judge nothing"
+    );
+    assert_eq!(aimd.level(), 8);
+}
+
+#[test]
+fn a_share_scales_the_live_open_cap_and_never_lifts_it() {
+    // live_open_max_batch 2, max_batch 8.
+    let b = batcher();
+    assert_eq!(
+        b.cap_at(false, LiveShare::of_steps(1, 16)),
+        8,
+        "a closed gate ignores the share"
+    );
+    assert_eq!(b.cap_at(true, LiveShare::FULL), 2);
+    assert_eq!(b.cap_at(true, LiveShare::of_steps(8, 16)), 1);
+    assert_eq!(
+        b.cap_at(true, LiveShare::of_steps(1, 16)),
+        1,
+        "never below one item"
+    );
+    assert_eq!(LiveShare::of_steps(9, 16).of(8), 5, "rounded up");
+    assert_eq!(
+        LiveShare::of_steps(40, 16),
+        LiveShare::FULL,
+        "never above the whole cap"
+    );
+}
+
+/// A card where live p95 grows with the batch beside it: 40 ms plus 20 ms per batch item, so a
+/// batch of 5 holds the 150 ms budget and 6 does not.
+fn simulated_p95_ms(batch: u32) -> u64 {
+    40 + 20 * u64::from(batch)
+}
+
+#[test]
+fn on_a_simulated_card_the_loop_finds_the_largest_batch_that_holds_the_budget() {
+    let aimd = Aimd::new(aimd_cfg(16, 1)).unwrap();
+    let live_open_max_batch = 8;
+    let mut over = 0;
+    let mut batches = Vec::new();
+    for _ in 0..200 {
+        let batch = aimd.share().of(live_open_max_batch);
+        batches.push(batch);
+        let p95 = simulated_p95_ms(batch);
+        if p95 > 150 {
+            over += 1;
+        }
+        feed(&aimd, "live", 20, p95);
+        aimd.judge();
+    }
+    assert_eq!(batches[0], 8, "starts at the static cap");
+    assert!(batches.iter().all(|&b| (1..=8).contains(&b)));
+    let settled = &batches[20..];
+    assert!(
+        settled.iter().filter(|&&b| b > 5).count() * 4 <= settled.len(),
+        "over budget in at most a quarter of windows: {settled:?}"
+    );
+    assert!(
+        settled.contains(&5),
+        "it probes back up to the largest batch that holds: {settled:?}"
+    );
+    assert!(over < 200 / 4, "{over} windows over budget");
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Window {
+    Over,
+    Under,
+    Sparse,
+}
+
+fn windows() -> impl Strategy<Value = Vec<Window>> {
+    prop::collection::vec(
+        prop_oneof![
+            Just(Window::Over),
+            Just(Window::Under),
+            Just(Window::Sparse)
+        ],
+        1..120,
+    )
+}
+
+proptest! {
+    /// Whatever the latency does, the level stays in 1..=steps, a shrink is an exact halving
+    /// (floor 1), and a grow is one step after exactly `recover_windows` healthy windows.
+    #[test]
+    fn the_rule_holds_its_floor_its_ceiling_and_its_steps(
+        ws in windows(), steps in 1u32..40, recover in 1u32..4,
+    ) {
+        let aimd = Aimd::new(aimd_cfg(steps, recover)).unwrap();
+        let mut healthy = 0;
+        for w in ws {
+            let before = aimd.level();
+            match w {
+                Window::Over => feed(&aimd, "live", 10, 400),
+                Window::Under => feed(&aimd, "live", 10, 20),
+                Window::Sparse => {}
+            }
+            let got = aimd.judge();
+            let after = aimd.level();
+            prop_assert!((1..=steps).contains(&after), "level {after} of {steps}");
+            match w {
+                Window::Over => {
+                    healthy = 0;
+                    prop_assert_eq!(after, (before / 2).max(1));
+                }
+                Window::Under if before < steps => {
+                    healthy += 1;
+                    if healthy == recover {
+                        healthy = 0;
+                        prop_assert_eq!(got, Some(Adjust::Grow { from: before, to: before + 1 }));
+                    } else {
+                        prop_assert_eq!(got, None);
+                    }
+                }
+                Window::Under => {
+                    healthy = 0;
+                    prop_assert_eq!(got, None);
+                }
+                Window::Sparse => prop_assert_eq!(got, None),
+            }
+        }
+    }
+}
+
+#[test]
+fn a_dispatched_batch_is_not_touched_and_the_next_is_formed_at_the_new_share() {
+    let mut core = BatcherCore::new(
+        BatcherConfig {
+            preferred_batch_sizes: vec![],
+            max_batch: 8,
+            max_queue_delay: Duration::ZERO,
+            max_queue_size: 512,
+            live_open_max_batch: 8,
+            backfill_min_share: 0.0,
+        },
+        ClassCap::default(),
+    );
+    let now = Instant::now();
+    for i in 0..16 {
+        let sub = Submission {
+            class: Class::Bulk,
+            fairness: FairnessKey([1; 16]),
+            cost: AudioSeconds(1.0),
+            key: (),
+            item: i,
+        };
+        assert!(core.submit(sub, now).is_ok());
+    }
+    let gate = Arc::new(Gate::default());
+    gate.set_live_open(true);
+    let (started_tx, started) = mpsc::sync_channel::<usize>(8);
+    let (release_tx, release) = mpsc::sync_channel::<()>(8);
+    let runner = ModelRunner::spawn(
+        ModelId::new("whisper"),
+        core,
+        Arc::clone(&gate),
+        Arc::new(SystemClock),
+        move |b: Batch<u32, ()>| {
+            let _ = started_tx.send(b.items.len());
+            let _ = release.recv_timeout(Duration::from_secs(5));
+        },
+    )
+    .unwrap();
+    let wait = Duration::from_secs(5);
+    assert_eq!(
+        started.recv_timeout(wait).unwrap(),
+        8,
+        "dispatched at the whole cap"
+    );
+    gate.set_live_share(LiveShare::of_steps(1, 2));
+    release_tx.send(()).unwrap();
+    assert_eq!(
+        started.recv_timeout(wait).unwrap(),
+        4,
+        "formed at the new share"
+    );
+    release_tx.send(()).unwrap();
+    assert_eq!(started.recv_timeout(wait).unwrap(), 4);
+    release_tx.send(()).unwrap();
+    runner.shutdown(wait).unwrap();
+}
+
+/// A cap with no session open, a loop rule, and a gate for it.
+fn control_rig(cfg: AimdConfig) -> (Arc<LiveOpenCap>, Arc<Aimd>, Arc<Gate>) {
+    let cap = cap(4, 15, &floor_governor());
+    let aimd = Aimd::new(cfg).unwrap_or_else(|e| unreachable!("{e}"));
+    (cap, aimd, Arc::new(Gate::default()))
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_loop_sets_every_gate_each_window_and_restores_them_when_the_cap_is_dropped() {
+    let (cap, aimd, gate) = control_rig(aimd_cfg(16, 1));
+    let other = Arc::new(Gate::default());
+    let task = tokio::spawn(drive_control(
+        Arc::clone(&aimd),
+        cap.subscribe(),
+        vec![Arc::clone(&gate), Arc::clone(&other)],
+    ));
+    let permit = cap.admit().unwrap();
+    tokio::task::yield_now().await;
+    feed(&aimd, "live", 10, 400);
+    tokio::time::advance(aimd.window()).await;
+    tokio::task::yield_now().await;
+    assert_eq!(gate.live_share(), LiveShare::of_steps(8, 16));
+    assert_eq!(other.live_share(), LiveShare::of_steps(8, 16));
+    drop(permit);
+    drop(cap);
+    task.await.unwrap();
+    assert_eq!(gate.live_share(), LiveShare::FULL, "no loop, no shrink");
+    assert_eq!(other.live_share(), LiveShare::FULL);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_loop_judges_nothing_while_no_session_is_open() {
+    let (cap, aimd, gate) = control_rig(aimd_cfg(16, 1));
+    let task = tokio::spawn(drive_control(
+        Arc::clone(&aimd),
+        cap.subscribe(),
+        vec![Arc::clone(&gate)],
+    ));
+    feed(&aimd, "live", 10, 400);
+    for _ in 0..5 {
+        tokio::time::advance(aimd.window()).await;
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(aimd.counts().windows, 0);
+    assert_eq!(gate.live_share(), LiveShare::FULL);
+    drop(cap);
+    task.await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stalled_loop_does_not_judge_the_missed_windows_at_once() {
+    let (cap, aimd, gate) = control_rig(aimd_cfg(16, 1));
+    let _permit = cap.admit().unwrap();
+    let task = tokio::spawn(drive_control(
+        Arc::clone(&aimd),
+        cap.subscribe(),
+        vec![Arc::clone(&gate)],
+    ));
+    tokio::task::yield_now().await;
+    let first = aimd.counts().windows;
+    // Ten windows pass while the loop cannot run.
+    tokio::time::advance(aimd.window() * 10).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    let after = aimd.counts().windows;
+    assert!(
+        after - first <= 1,
+        "{} windows judged at once",
+        after - first
+    );
+    task.abort();
 }

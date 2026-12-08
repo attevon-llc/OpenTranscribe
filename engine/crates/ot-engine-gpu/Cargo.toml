@@ -10,6 +10,8 @@ repository.workspace = true
 
 [dependencies]
 cudakit.workspace = true
+# Interval histograms for the live control loop's p95: https://docs.rs/hdrhistogram/7.6.0/hdrhistogram/
+hdrhistogram.workspace = true
 nvml-wrapper.workspace = true
 ot-engine-config.workspace = true
 ot-engine-core.workspace = true

@@ -3145,6 +3145,7 @@ name = "ot-engine-gpu"
 version = "0.8.0"
 dependencies = [
  "cudakit",
+ "hdrhistogram",
  "nvml-wrapper",
  "ot-engine-config",
  "ot-engine-core",

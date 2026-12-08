@@ -77,6 +77,10 @@ service JobsService {
   // Erasure: drops the cached results, journal entries and spool files of one file. Called by
   // `purge_media_file` on every registered engine.
   rpc Forget(ForgetRequest) returns (ForgetResponse);
+  // Erasure evidence: what the engine still holds for files, without removing anything. Read-only
+  // and behind the same secret as Forget; the erasure receipt counts it before the purge and after
+  // it, and a count above zero after Forget is a residual. Feature `jobs.holdings`.
+  rpc Holdings(HoldingsRequest) returns (HoldingsResponse);
 }
 
 // Speaker embeddings for given windows of a recording (replaces the v0.7.0 sidecar's /embed_window), and
@@ -752,7 +756,7 @@ message AssignedSegment {
 }
 
 // ---------------------------------------------------------------------------------------------
-// JobsService: Cancel, Get, Forget
+// JobsService: Cancel, Get, Forget, Holdings
 // ---------------------------------------------------------------------------------------------
 
 // Cancel a job.
@@ -787,6 +791,24 @@ message ForgetResponse {
   uint32 journal_entries_dropped = 2;
   // Spool files removed.
   uint32 spool_files_removed = 3;
+}
+
+// Ask what the engine holds for files.
+message HoldingsRequest {
+  // The media files' public UUIDs; at most 1000 per call.
+  repeated string file_refs = 1;
+}
+
+// What the engine holds for the asked files, summed. The same kinds of thing `Forget` removes,
+// so the count before a purge matches the counters of the Forget that follows it.
+message HoldingsResponse {
+  // Cached results of finished jobs.
+  uint32 results_held = 1;
+  // Spool files and other files held by the engine's per-file holders.
+  uint32 spool_files_held = 2;
+  // Jobs queued or running for these files. Forget does not stop them, and each one caches a
+  // result when it ends, so a purge that leaves one behind leaves a result behind as well.
+  uint32 jobs_running = 3;
 }
 
 // ---------------------------------------------------------------------------------------------

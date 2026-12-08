@@ -244,7 +244,7 @@ fn served_features(
     runs_jobs: bool,
     live: Option<&crate::live::LiveMount>,
 ) -> Vec<&'static str> {
-    let mut served = vec!["admin.capacity", "jobs.forget"];
+    let mut served = vec!["admin.capacity", "jobs.forget", "jobs.holdings"];
     if runs_jobs {
         served.push("result.chunked");
     }

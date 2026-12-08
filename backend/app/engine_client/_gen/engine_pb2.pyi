@@ -686,6 +686,22 @@ class ForgetResponse(_message.Message):
     spool_files_removed: int
     def __init__(self, results_dropped: _Optional[int] = ..., journal_entries_dropped: _Optional[int] = ..., spool_files_removed: _Optional[int] = ...) -> None: ...
 
+class HoldingsRequest(_message.Message):
+    __slots__ = ("file_refs",)
+    FILE_REFS_FIELD_NUMBER: _ClassVar[int]
+    file_refs: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, file_refs: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class HoldingsResponse(_message.Message):
+    __slots__ = ("results_held", "spool_files_held", "jobs_running")
+    RESULTS_HELD_FIELD_NUMBER: _ClassVar[int]
+    SPOOL_FILES_HELD_FIELD_NUMBER: _ClassVar[int]
+    JOBS_RUNNING_FIELD_NUMBER: _ClassVar[int]
+    results_held: int
+    spool_files_held: int
+    jobs_running: int
+    def __init__(self, results_held: _Optional[int] = ..., spool_files_held: _Optional[int] = ..., jobs_running: _Optional[int] = ...) -> None: ...
+
 class EmbedRequest(_message.Message):
     __slots__ = ("source", "samples_f32le", "audio_stream_index", "items", "priority", "fairness_key", "required_features", "request_gender")
     SOURCE_FIELD_NUMBER: _ClassVar[int]

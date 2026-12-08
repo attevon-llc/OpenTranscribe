@@ -253,7 +253,10 @@ class TestAudioPlayback:
         row = browser_page.locator(f'[data-segment-id="{target["uuid"]}"]')
         # Not highlighted before the playhead reaches it, so the check below can fail.
         expect(row).not_to_have_class(re.compile(r"\bactive-segment\b"))
-        row.locator("button.segment-content").first.click()
+        # The timestamp, not the middle of the row: a click on a word seeks to THAT word's start
+        # (word timings), a click on anything else in the row to the segment's start less the
+        # 0.5 s lead-in, which is what this asserts.
+        row.locator("button.segment-content .segment-time").click()
         player.wait_until_near(max(0.0, target["start_time"] - 0.5), 0.3)
 
         # Play into the segment: the active highlight must move onto it.

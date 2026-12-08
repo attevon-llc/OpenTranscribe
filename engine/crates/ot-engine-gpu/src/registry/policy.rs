@@ -7,7 +7,7 @@ use ot_engine_core::Class;
 
 use super::{
     Entries, Entry, FailureReason, LoadFailure, ModelState, RegistryError, Shared, can_evict_for,
-    lease_weights,
+    lease_fitting,
 };
 use crate::governor::{Governor, Lease, ModelId, Residency};
 
@@ -34,7 +34,7 @@ pub(super) fn wait(
             retry_after,
             room: entries
                 .get(id)
-                .map_or_else(|| shared.gov.room(0), |e| shared.gov.room(load_need(e))),
+                .map_or_else(|| shared.gov.room(0), |e| shared.gov.room(least_need(e))),
         }
     } else {
         RegistryError::Wait {
@@ -112,6 +112,10 @@ pub(super) fn check_order(
 /// The weights lease of `id`, evicting per rule 3 when the governor says eviction can help.
 /// Room is made for the weights and what the adapter leases itself on the load
 /// ([`super::ModelLoader::load_bytes`]), so a load is not started into memory it cannot finish in.
+///
+/// A model that can be served at a smaller batch ([`super::ModelLoader::fit`]) gets the largest
+/// that fits once eviction has given back what it can toward its largest size; nothing is
+/// evicted when not even its smallest could be held.
 pub(super) fn weights_with_room(
     shared: &Shared,
     entries: &mut Entries,
@@ -121,21 +125,14 @@ pub(super) fn weights_with_room(
 ) -> Option<Lease> {
     let e = entries.get(id)?;
     let need = load_need(e);
-    if shared.gov.available_bytes() >= need
-        && let Some(lease) = lease_weights(&shared.gov, id, e)
-    {
-        return Some(lease);
-    }
-    if !can_evict_for(&shared.gov, need) {
-        return None;
-    }
-    let waived = waived(e, waiting_since, now);
-    evict(shared, entries, need, Some(id), waived);
-    let e = entries.get(id)?;
     if shared.gov.available_bytes() < need {
-        return None;
+        if !can_evict_for(&shared.gov, least_need(e)) {
+            return None;
+        }
+        let waived = waived(shared, e, waiting_since, now);
+        evict(shared, entries, need, Some(id), waived);
     }
-    lease_weights(&shared.gov, id, e)
+    lease_fitting(&shared.gov, id, entries.get(id)?)
 }
 
 /// After the adapter's allocator refused a load the governor's books had room for (the
@@ -153,7 +150,7 @@ pub(super) fn evict_after_oom(
         return false;
     };
     let need = load_need(e);
-    let waived = waived(e, waiting_since, now);
+    let waived = waived(shared, e, waiting_since, now);
     let before = shared.gov.available_bytes();
     evict(
         shared,
@@ -183,18 +180,29 @@ pub(super) fn record_failure(
     shared.gov.events().load_failed(id, reason);
 }
 
-/// Weights plus what the adapter leases itself on its load.
+/// Weights at the model's largest size plus what the adapter leases itself on its load.
 pub(super) fn load_need(e: &Entry) -> u64 {
     e.loader
         .weights_bytes()
         .saturating_add(e.loader.load_bytes())
 }
 
-/// Whether the request has waited more than twice `e`'s measured load time, which lifts the
-/// minimum residency of the models it would evict.
-fn waived(e: &Entry, waiting_since: Instant, now: Instant) -> bool {
-    e.load_time
-        .is_some_and(|t| now.saturating_duration_since(waiting_since) > t.saturating_mul(2))
+/// [`load_need`] at the model's smallest size ([`super::ModelLoader::min_weights_bytes`]): what
+/// a load needs at the least, the figure a refusal names.
+pub(super) fn least_need(e: &Entry) -> u64 {
+    e.loader
+        .min_weights_bytes()
+        .saturating_add(e.loader.load_bytes())
+}
+
+/// Whether the request has waited long enough to lift the minimum residency of the models it
+/// would evict: more than twice `e`'s measured load time, or `admission.load_wait_s`, where it
+/// would otherwise be refused. A model that has never loaded has no measured time, and refusing
+/// its request while an idle model sits on the memory it needs starves it for as long as that
+/// model is used now and then.
+fn waived(shared: &Shared, e: &Entry, waiting_since: Instant, now: Instant) -> bool {
+    let waited = now.saturating_duration_since(waiting_since);
+    waited >= shared.settings.load_wait || e.load_time.is_some_and(|t| waited > t.saturating_mul(2))
 }
 
 /// A workspace for a `class`-item unit: the cached one if it is big enough, else a new lease,

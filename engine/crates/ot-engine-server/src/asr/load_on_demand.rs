@@ -1,10 +1,11 @@
 //! The on-demand Whisper models of `[models.whisper-large-v3-turbo.native.on_demand]`: every other
 //! Whisper model the engine serves beside its slot's, each started as a lazy model of the card's
 //! registry. Starting one verifies its export and leases nothing; its first job's first batch
-//! leases `ot_whisper::residency::resident_bytes` of its lane (the slot's lane shape) from the
-//! card's budget, evicting idle models for the room or refusing the job with `device_bytes`, and
-//! the registry evicts it once idle like any lazy model. Only on the card: the CPU backend serves
-//! the slot's model alone.
+//! leases `ot_whisper::residency::resident_bytes` of its lane from the card's budget, evicting
+//! idle models for the room: the slot's lane shape where it fits, else the most groups that fit
+//! (`ot_whisper::residency::fit_lane`; a large model on a 12 GB card runs four), and only when
+//! one group cannot fit is the job refused with `device_bytes`. The registry evicts it once idle
+//! like any lazy model. Only on the card: the CPU backend serves the slot's model alone.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

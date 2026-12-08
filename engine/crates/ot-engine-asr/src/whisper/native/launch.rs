@@ -35,10 +35,10 @@ pub(super) fn launch<D: Device>(
     on_fault: OnFault,
 ) -> Result<Launched, AsrError> {
     let feed = Arc::clone(&setup.feed);
-    let resident = device::resident_bytes(&setup).map_err(AsrError::ModelMissing)?;
+    let sizing = device::LaneSizing::new(&setup).map_err(AsrError::ModelMissing)?;
     let (link, device) = DeviceLink::spawn(wrap(WhisperDevice::new(setup)), on_fault)
         .map_err(|e| AsrError::Backend(format!("the device thread did not start: {e}")))?;
-    let (residence, room) = match place(&id, &config.residence, &link, resident) {
+    let (residence, room) = match place(&id, &config.residence, &link, sizing) {
         Ok(placed) => placed,
         Err(e) => {
             stop(&link, device);
@@ -88,7 +88,7 @@ fn place(
     id: &ModelId,
     residence: &NativeResidence,
     link: &Arc<DeviceLink>,
-    resident: u64,
+    sizing: device::LaneSizing,
 ) -> Result<(Residence, u32), AsrError> {
     let NativeResidence::Registry {
         registry,
@@ -104,7 +104,7 @@ fn place(
     let spec = ModelSpec {
         id: id.clone(),
         residency: *residency,
-        loader: Arc::new(WhisperLoader::new(Arc::clone(link), resident)),
+        loader: Arc::new(WhisperLoader::new(Arc::clone(link), sizing)),
     };
     registry
         .register_as(spec, *class)

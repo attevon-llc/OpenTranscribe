@@ -21,12 +21,18 @@
 //!   allocator still refuses (`LoadError::OutOfMemory`) evicts idle memory and is tried once
 //!   more; after that the request waits like any other, so an out-of-memory load is a
 //!   retryable answer, never a failure that sticks.
+//! - **A smaller batch before a refusal.** A model that can be served at a smaller batch says
+//!   so ([`ModelLoader::fit`], [`ModelLoader::min_weights_bytes`]): eviction gives back what it
+//!   can toward its largest size, the model is leased the largest batch that then fits (logged
+//!   with the figures), and it is refused only when its smallest batch can never fit.
 //! - **Health** ([`ModelRegistry::health`]): each model's state and the last load that did not
 //!   succeed, cleared by the next one that does.
 //! - **A load waits instead of thrashing.** A model to evict that is still inside its minimum
 //!   residency is evicted only once the waiting request has waited more than twice the
-//!   measured load time of the model it needs. Past `admission.load_wait_s` the answer is
-//!   `RESOURCE_EXHAUSTED` with a retry hint.
+//!   measured load time of the model it needs, or `admission.load_wait_s` (a model that has
+//!   never loaded has no measured time): a load is never refused for memory an idle model
+//!   holds. Past the wait, with nothing idle to evict, the answer is `RESOURCE_EXHAUSTED` with
+//!   a retry hint.
 //! - **OOM is handled once** ([`ModelRegistry::run_unit`]): the model's batch-class cap shrinks,
 //!   idle memory is evicted and the unit is retried once; a second OOM fails that unit alone.
 //! - **Load order** (`registry.load_order`): a model listed earlier never loads after one listed
@@ -56,7 +62,7 @@ use ot_engine_config::{EngineConfig, Residency as CfgResidency};
 use ot_engine_core::{Class, EngineError, RejectReason};
 
 use crate::clock::Clock;
-use crate::governor::{EvictingGovernor, Governor, Lease, ModelId, Pressure, Residency, Room};
+use crate::governor::{EvictingGovernor, Governor, Lease, MIB, ModelId, Pressure, Residency, Room};
 
 pub use health::{FailureReason, LoadFailure, ModelHealth};
 pub use reaper::IdleReaper;
@@ -92,11 +98,35 @@ pub enum LoadError {
     Failed(String),
 }
 
+/// The lease a model is loaded in ([`ModelLoader::fit`]): its bytes, and the batch it serves at
+/// that size when it has more than one size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fit {
+    /// Bytes to lease.
+    pub bytes: u64,
+    /// The batch the model is built for in them; `None` for a model of one size.
+    pub batch: Option<u32>,
+}
+
 /// What a model adapter (Parakeet, the CTranslate2 bridge, later `ot-whisper`) implements so
 /// the registry can place it.
 pub trait ModelLoader: Send + Sync {
-    /// Device bytes the weights take: the profile's `models.<id>.vram.weights_mb`.
+    /// Device bytes the weights take: the profile's `models.<id>.vram.weights_mb`. For a model
+    /// that can be served at a smaller batch ([`Self::fit`]) this is its largest size.
     fn weights_bytes(&self) -> u64;
+    /// The least device bytes the model can be served in: its smallest batch. By default its
+    /// one size, [`Self::weights_bytes`].
+    fn min_weights_bytes(&self) -> u64 {
+        self.weights_bytes()
+    }
+    /// The largest lease the model can be served in within `room` bytes, from
+    /// [`Self::min_weights_bytes`] up to [`Self::weights_bytes`]; `None` when not even the
+    /// smallest fits. The registry leases it and [`Self::load`] receives that lease, so the
+    /// adapter builds the batch this answer named. By default the one size or nothing.
+    fn fit(&self, room: u64) -> Option<Fit> {
+        let bytes = self.weights_bytes();
+        (bytes <= room).then_some(Fit { bytes, batch: None })
+    }
     /// Device bytes a unit of `class` items needs beyond the weights.
     fn workspace_bytes(&self, class: u32) -> u64;
     /// Device bytes the next [`Self::load`] leases from the governor itself beyond the weights
@@ -693,7 +723,7 @@ impl ModelRegistry {
         if e.state != ModelState::Absent {
             return Ok(());
         }
-        let room = self.0.gov.room(policy::load_need(e));
+        let room = self.0.gov.room(policy::least_need(e));
         if !room.never_fits() {
             return Ok(());
         }
@@ -703,7 +733,7 @@ impl ModelRegistry {
             budget_bytes = room.budget_bytes,
             leased_bytes = room.leased_bytes,
             evictable_bytes = room.evictable_bytes,
-            "a model cannot be held under the VRAM budget: raise gpu.vram_budget_mb or unpin models"
+            "a model cannot be held under the VRAM budget, not even at its smallest batch: raise gpu.vram_budget_mb or unpin models"
         );
         Err(RegistryError::NoRoom {
             model: id.clone(),
@@ -861,7 +891,24 @@ fn can_evict_for(gov: &EvictingGovernor, bytes: u64) -> bool {
     gov.pressure(bytes) != Pressure::Shrink
 }
 
-fn lease_weights(gov: &EvictingGovernor, id: &ModelId, e: &Entry) -> Option<Lease> {
-    gov.lease_weights(id, e.loader.weights_bytes(), e.residency)
-        .ok()
+/// The weights lease of `e` in the room available now: the size its loader fits there
+/// ([`ModelLoader::fit`]), beside what its load leases itself. A model loaded at a chosen batch
+/// says so in the log, with the figures the batch was chosen by.
+fn lease_fitting(gov: &EvictingGovernor, id: &ModelId, e: &Entry) -> Option<Lease> {
+    let free = gov.available_bytes();
+    let fit = e.loader.fit(free.checked_sub(e.loader.load_bytes())?)?;
+    let lease = gov.lease_weights(id, fit.bytes, e.residency).ok()?;
+    if let Some(batch) = fit.batch {
+        let mib = |b: u64| b.div_ceil(MIB);
+        tracing::info!(
+            model = %id,
+            batch,
+            lease_mib = mib(fit.bytes),
+            largest_mib = mib(e.loader.weights_bytes()),
+            budget_mib = mib(gov.room(0).effective_bytes),
+            free_mib = mib(free),
+            "a model is loaded at the largest batch its lease fits"
+        );
+    }
+    Some(lease)
 }

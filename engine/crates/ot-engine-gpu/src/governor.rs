@@ -27,7 +27,7 @@ use crate::caps::ClassCap;
 use crate::registry::FailureReason;
 use crate::runner::Gate;
 
-const MIB: u64 = 1024 * 1024;
+pub(crate) const MIB: u64 = 1024 * 1024;
 
 /// The name of a model in the engine config (`[models.<id>]`).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]

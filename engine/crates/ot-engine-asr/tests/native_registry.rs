@@ -448,6 +448,33 @@ fn jobs_and_evictions_churning_from_two_threads_never_deadlock() -> Res {
 }
 
 #[test]
+fn a_load_with_room_for_fewer_groups_builds_that_lane() -> Res {
+    bounded(|| {
+        // Room for Whisper at three groups only while "diar" is absent; "diar" in use leaves
+        // room for a smaller lane.
+        let w = World::new(Plan::new(STAND_IN_MIB - 1), DeviceProbe::default())?;
+        let dir = w.dir.path();
+        let room = (resident(dir, 3)?.div_ceil(MIB) - 1) * MIB;
+        let groups = (1..3)
+            .rev()
+            .find(|g| resident(dir, *g).is_ok_and(|b| b <= room))
+            .ok_or("not even one group fits beside diar")?;
+        w.stand_in("diar", Class::Bulk, STAND_IN_MIB)?;
+        let diar = w
+            .reg
+            .acquire_waiting(&ModelId::new("diar"), w.reg.now(), POLL)?;
+        let (pcm, chunks) = audio()?;
+        let job = windows(&chunks, 1);
+        let want = solo(w.dir.path(), &job)?;
+        assert_eq!(segments(&run(&w.whisper, &pcm, job)?), segments(&want));
+        assert_eq!(w.leased(WHISPER), resident(w.dir.path(), groups)?);
+        assert_eq!(w.probe.builds(), 1);
+        drop(diar);
+        w.finish()
+    })
+}
+
+#[test]
 fn a_load_that_never_finds_room_fails_its_window_busy() -> Res {
     bounded(|| {
         let plan = Plan {
@@ -456,7 +483,10 @@ fn a_load_that_never_finds_room_fails_its_window_busy() -> Res {
             ..Plan::new(STAND_IN_MIB - 1)
         };
         let w = World::new(plan, DeviceProbe::default())?;
-        w.stand_in("diar", Class::Bulk, STAND_IN_MIB)?;
+        // In use, it leaves less than a lane of one group needs.
+        let dir = w.dir.path();
+        let shrinkable = (resident(dir, 3)? - resident(dir, 1)?).div_ceil(MIB);
+        w.stand_in("diar", Class::Bulk, shrinkable + STAND_IN_MIB + 1)?;
         let diar = w
             .reg
             .acquire_waiting(&ModelId::new("diar"), w.reg.now(), POLL)?;

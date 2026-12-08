@@ -127,16 +127,22 @@ pub enum LaneLeaseError<E: fmt::Display> {
     Failed(E),
 }
 
+/// `shape` with `groups` groups (at least one), and the replay rows such a lane needs.
+#[must_use]
+pub fn with_groups(shape: &LaneShape, groups: usize) -> LaneShape {
+    let mut sized = *shape;
+    sized.groups = groups.max(1);
+    if shape.replay_rows > 0 {
+        sized.replay_rows = sized.replay_rows_needed();
+    }
+    sized
+}
+
 /// The shape a refused lane retries with: half the groups (at least one), and the replay rows
 /// such a lane needs.
 #[must_use]
 pub fn shrink(shape: &LaneShape) -> LaneShape {
-    let mut smaller = *shape;
-    smaller.groups = (shape.groups / 2).max(1);
-    if shape.replay_rows > 0 {
-        smaller.replay_rows = smaller.replay_rows_needed();
-    }
-    smaller
+    with_groups(shape, shape.groups / 2)
 }
 
 /// Leases every part of a lane of `wanted` (by `footprint`) and builds it with `build`. A refused
@@ -244,6 +250,34 @@ pub fn resident_bytes(
         + LaneFootprint::of(dims, decode, device_input)?.total()
         + LaneFootprint::of(dims, detect, false)?.total()
         + mel_bytes(dims.num_mel_bins, mel_batch))
+}
+
+/// The decode lane a resident model is loaded with in `room` bytes, and its [`resident_bytes`]:
+/// the most groups, from `wanted`'s down to one ([`with_groups`]), whose resident model fits.
+/// The lane is built at that shape, so it never holds more windows than it leased for. `None`
+/// when a lane of one group does not fit either.
+///
+/// The decode lane's KV cache and cross K/V slots grow with groups × decoder layers, so a model
+/// with 32 decoder layers (large-v1/v2/v3) needs about eight times turbo's lane per group.
+///
+/// # Errors
+///
+/// [`DeviceError::Shape`] for a lane size that overflows.
+pub fn fit_lane(
+    dims: &Dims,
+    (wanted, detect): (&LaneShape, &LaneShape),
+    device_input: bool,
+    mel_batch: usize,
+    room: u64,
+) -> Result<Option<(LaneShape, u64)>, DeviceError> {
+    for groups in (1..=wanted.groups.max(1)).rev() {
+        let shape = with_groups(wanted, groups);
+        let bytes = resident_bytes(dims, (&shape, detect), device_input, mel_batch)?;
+        if bytes <= room {
+            return Ok(Some((shape, bytes)));
+        }
+    }
+    Ok(None)
 }
 
 /// The stages of a load, in order.

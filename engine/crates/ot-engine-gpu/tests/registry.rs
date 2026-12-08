@@ -229,6 +229,8 @@ fn load_wait_timeout_is_resource_exhausted_with_retry_hint() {
     w.model("a", Residency::Lazy, 6_000, 1);
     w.model("c", Residency::Lazy, 6_000, 1);
     w.load("a").unwrap();
+    // A queued item of "a": only work in flight holds a model past the load wait.
+    let queued = w.reg.work(&ModelId::new("a")).unwrap();
     let since = w.clock.now();
     w.clock.advance(29 * SECOND);
     assert!(matches!(
@@ -239,16 +241,18 @@ fn load_wait_timeout_is_resource_exhausted_with_retry_hint() {
     match w.reg.acquire(&ModelId::new("c"), since) {
         Err(e @ RegistryError::ResourceExhausted { .. }) => {
             match EngineError::from(e) {
-                // "a" leaves its minimum residency 90 s from now.
+                // Nothing idle will become evictable by itself: the busy hint.
                 EngineError::ResourceExhausted {
                     reason: RejectReason::DeviceBytes,
                     retry_after,
-                } => assert_eq!(retry_after, 90 * SECOND),
+                } => assert_eq!(retry_after, SECOND),
                 other => panic!("expected ResourceExhausted, got {other:?}"),
             }
         }
         other => panic!("expected ResourceExhausted, got {other:?}"),
     }
+    assert_eq!(w.state("a"), Some(ModelState::Ready));
+    drop(queued);
 }
 
 #[test]
@@ -380,9 +384,10 @@ fn a_waiting_acquire_ends_at_the_load_wait() {
     w.model("a", Residency::Lazy, 6_000, 1);
     w.model("c", Residency::Lazy, 6_000, 1);
     w.load("a").unwrap();
+    // "a" has work in flight, so it stays whatever the request has waited.
+    let queued = w.reg.work(&ModelId::new("a")).unwrap();
     let since = w.clock.now();
     w.clock.advance(30 * SECOND);
-    // "a" is inside its minimum residency and the request has waited admission.load_wait_s.
     let answer = w
         .reg
         .acquire_waiting(&ModelId::new("c"), since, Duration::from_millis(5));
@@ -391,6 +396,7 @@ fn a_waiting_acquire_ends_at_the_load_wait() {
         "{answer:?}"
     );
     assert_eq!(w.state("a"), Some(ModelState::Ready));
+    drop(queued);
 }
 
 #[test]

@@ -69,6 +69,8 @@ tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt", "json", "env-filter", "std", "ansi"] }
 uuid = { workspace = true, features = ["v4"] }
 zip.workspace = true
+# The NeMo checkpoint a streaming model set converts from (`models convert`).
+tar.workspace = true
 
 # Backend features of the image (plan section 2.1), forwarded to the crates that own them. A CUDA
 # image embeds the kernels of every model it serves on the card: `ot-engine-diar/kernels` for the

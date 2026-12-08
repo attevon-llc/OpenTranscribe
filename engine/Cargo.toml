@@ -223,6 +223,10 @@ rmp-serde = "=1.3.1"
 # The pinned wheel is a zip: https://docs.rs/zip/9.9.0/zip/read/struct.ZipArchive.html
 # (deflate through flate2, whose zlib backend the workspace pin above selects).
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
+# A NeMo checkpoint (`.nemo`) is a tar archive of its config, tokenizer and weights pickle:
+# https://docs.rs/tar/0.4.46/tar/struct.Archive.html (`entries`, `Entry::path`). No xattrs: the
+# members are only read.
+tar = { version = "=0.4.46", default-features = false }
 # Python `re` patterns with look-around: https://docs.rs/fancy-regex/0.21.0/fancy_regex/
 # (RegexBuilder, backtrack_limit, find_from_pos) and its docs/syntax.md.
 fancy-regex = "=0.21.0"

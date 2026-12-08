@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import mimetypes
 import os
 import uuid as uuid_pkg
 from datetime import UTC
@@ -43,7 +42,7 @@ from app.utils.file_hash import import_tenant_predicate
 from app.utils.file_validation import validate_uploaded_file
 from app.utils.filename import get_safe_storage_filename
 from app.utils.filename import sanitize_filename
-from app.utils.media_types import normalize_media_content_type
+from app.utils.media_types import guess_media_mime
 
 if TYPE_CHECKING:
     from app.services.watch_sources.base import BaseWatchSourceClient
@@ -60,30 +59,6 @@ TERMINAL_STATUSES = frozenset(
         "stitched_part",
     }
 )
-
-# Differs from storage_recovery_service.py: consulted only AFTER mimetypes misses, covers a
-# different extension set (.m4v/.ts/.oga), and a miss yields None (not media) to the caller.
-_MIMETYPES_MISS_FALLBACK_BY_EXT = {
-    ".m4a": "audio/mp4",
-    ".flac": "audio/flac",
-    ".opus": "audio/opus",
-    ".oga": "audio/ogg",
-    ".mkv": "video/x-matroska",
-    ".webm": "video/webm",
-    ".mov": "video/quicktime",
-    ".m4v": "video/mp4",
-    ".ts": "video/mp2t",
-    ".wav": "audio/wav",
-}
-
-
-def guess_media_mime(filename: str) -> str | None:
-    """Best-effort audio/video MIME from a filename; None if not media."""
-    guessed, _ = mimetypes.guess_type(filename)
-    if guessed and guessed.startswith(("audio/", "video/")):
-        # Python 3.14 names *.wav audio/vnd.wave, which browsers won't play (#1044).
-        return normalize_media_content_type(guessed)
-    return _MIMETYPES_MISS_FALLBACK_BY_EXT.get(Path(filename).suffix.lower())
 
 
 def _get_or_create_tracking_row(

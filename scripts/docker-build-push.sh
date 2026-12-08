@@ -253,8 +253,8 @@ effective_platforms_for_target() {
     local target="$1"
     local components=()
     case "${target}" in
-        backend|lite|frontend|docs|engine) components=("${target}") ;;
-        all|auto) components=(backend lite frontend docs engine) ;;
+        backend|lite|frontend|docs|engine|engine-*) components=("${target}") ;;
+        all|auto) components=(backend lite frontend docs "${ENGINE_COMPONENTS[@]}") ;;
         *) return 0 ;;
     esac
     local component seen=""
@@ -631,6 +631,7 @@ component_repo() {
         frontend) echo "${REPO_FRONTEND}" ;;
         docs) echo "${REPO_DOCS}" ;;
         engine) echo "${REPO_ENGINE}" ;;
+        engine-*) is_engine_component "$1" && echo "${REPO_ENGINE}${1#engine}" ;;
         *) return 1 ;;
     esac
 }
@@ -757,7 +758,7 @@ run_parallel_scans() {
         # local image happens to carry that tag.
         for component in "${components[@]}"; do
             case "$component" in
-                backend|lite|frontend|docs|engine)
+                backend|lite|frontend|docs|engine|engine-*)
                     return_early_if_missing "$(component_repo "${component}"):${VERSION_FULL}" || return 1
                     ;;
                 *)
@@ -790,7 +791,7 @@ run_parallel_scans() {
 
         for component in "${components[@]}"; do
             case "$component" in
-                backend|lite|frontend|docs|engine) ;;
+                backend|lite|frontend|docs|engine|engine-*) ;;
                 *)
                     print_error "No registry-pull rule for component '${component}' — it would be scanned against a stale or absent local image"
                     return 1
@@ -1039,7 +1040,7 @@ main() {
     # local mode pushes nothing; dev-<sha> throwaway tags are never signed. The release flow does
     # not come through here (it builds in local mode and signs in 80-publish.sh).
     SIGN_PUSHED_IMAGES=false
-    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|engine|all|auto)$ ]] \
+    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|engine|engine-[a-z0-9]+|all|auto)$ ]] \
         && [[ ! "${SEMVER}" =~ ^dev- ]]; then
         SIGN_PUSHED_IMAGES=true
         # shellcheck disable=SC2034  # read by imgsign_dry_run in lib/image-signing.sh
@@ -1090,19 +1091,27 @@ main() {
             build_docs
             BUILT_COMPONENTS+=("docs")
             ;;
-        engine)
-            print_info "Building engine only..."
-            build_engine
-            BUILT_COMPONENTS+=("engine")
+        engine|engine-*)
+            is_engine_component "${BUILD_TARGET}" || {
+                print_error "Invalid option: ${BUILD_TARGET}"
+                show_usage
+                exit 1
+            }
+            print_info "Building ${BUILD_TARGET} only..."
+            build_engine "${BUILD_TARGET}"
+            BUILT_COMPONENTS+=("${BUILD_TARGET}")
             ;;
         all)
-            print_info "Building backend, lite, frontend, docs, and engine..."
+            print_info "Building backend, lite, frontend, docs, and every engine image..."
             build_backend
             build_backend_lite
             build_frontend
             build_docs
-            build_engine
-            BUILT_COMPONENTS+=("backend" "lite" "frontend" "docs" "engine")
+            local engine_component
+            for engine_component in "${ENGINE_COMPONENTS[@]}"; do
+                build_engine "${engine_component}"
+            done
+            BUILT_COMPONENTS+=("backend" "lite" "frontend" "docs" "${ENGINE_COMPONENTS[@]}")
             ;;
         auto)
             print_info "Auto-detecting changes..."
@@ -1124,8 +1133,11 @@ main() {
             fi
 
             if detect_changes "engine"; then
-                build_engine
-                BUILT_COMPONENTS+=("engine")
+                local engine_component
+                for engine_component in "${ENGINE_COMPONENTS[@]}"; do
+                    build_engine "${engine_component}"
+                done
+                BUILT_COMPONENTS+=("${ENGINE_COMPONENTS[@]}")
             fi
 
             if [ ${#BUILT_COMPONENTS[@]} -eq 0 ]; then
@@ -1182,7 +1194,7 @@ main() {
     # Report what actually happened. This summary used to say "Images pushed to
     # Docker Hub" and list :latest unconditionally, which in local mode (or with
     # PUSH_LATEST=false) described a push that never occurred.
-    local _dest _tags
+    local _dest
     if [ "${BUILD_MODE}" = "local" ]; then
         _dest="loaded into the LOCAL Docker daemon (nothing pushed)"
     else
@@ -1190,28 +1202,14 @@ main() {
     fi
     print_info "Images ${_dest} with version ${VERSION_FULL}:"
 
-    _tags() {
-        local repo="$1"
+    # Listed from BUILT_COMPONENTS, so `auto` names only what it built and docs is not left out.
+    local component repo
+    for component in "${BUILT_COMPONENTS[@]}"; do
+        repo="$(component_repo "${component}")"
+        print_info "${component}:"
         print_info "  - ${repo}:${VERSION_FULL}"
-        [ "${PUSH_LATEST}" = "true" ] && print_info "  - ${repo}:latest"
-        return 0
-    }
-    if [ "${BUILD_TARGET}" = "backend" ] || [ "${BUILD_TARGET}" = "all" ] || [ "${BUILD_TARGET}" = "auto" ]; then
-        print_info "Backend:"
-        _tags "${REPO_BACKEND}"
-    fi
-    if [ "${BUILD_TARGET}" = "lite" ] || [ "${BUILD_TARGET}" = "all" ] || [ "${BUILD_TARGET}" = "auto" ]; then
-        print_info "Lite backend:"
-        _tags "${REPO_BACKEND_LITE}"
-    fi
-    if [ "${BUILD_TARGET}" = "frontend" ] || [ "${BUILD_TARGET}" = "all" ] || [ "${BUILD_TARGET}" = "auto" ]; then
-        print_info "Frontend:"
-        _tags "${REPO_FRONTEND}"
-    fi
-    if [ "${BUILD_TARGET}" = "engine" ] || [ "${BUILD_TARGET}" = "all" ] || [ "${BUILD_TARGET}" = "auto" ]; then
-        print_info "Engine:"
-        _tags "${REPO_ENGINE}"
-    fi
+        if [ "${PUSH_LATEST}" = "true" ]; then print_info "  - ${repo}:latest"; fi
+    done
 
     if [ "${BUILD_MODE}" != "local" ]; then
         print_info ""

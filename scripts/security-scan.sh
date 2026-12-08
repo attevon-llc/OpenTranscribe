@@ -110,6 +110,11 @@ declare -A SCAN_COMPONENT_DOCKERFILE=(
     [frontend]="frontend/Dockerfile.prod"
     [docs]="docs-site/Dockerfile"
     [engine]="engine/docker/Dockerfile"
+    ["engine-lite"]="engine/docker/Dockerfile"
+    ["engine-rtx40"]="engine/docker/Dockerfile"
+    ["engine-rtx50"]="engine/docker/Dockerfile"
+    ["engine-sm90"]="engine/docker/Dockerfile"
+    ["engine-sm75"]="engine/docker/Dockerfile"
 )
 declare -A SCAN_COMPONENT_REPO=(
     [backend]="${REPO_BACKEND}"
@@ -117,6 +122,11 @@ declare -A SCAN_COMPONENT_REPO=(
     [frontend]="${REPO_FRONTEND}"
     [docs]="${REPO_DOCS}"
     [engine]="${REPO_ENGINE}"
+    ["engine-lite"]="${REPO_ENGINE}-lite"
+    ["engine-rtx40"]="${REPO_ENGINE}-rtx40"
+    ["engine-rtx50"]="${REPO_ENGINE}-rtx50"
+    ["engine-sm90"]="${REPO_ENGINE}-sm90"
+    ["engine-sm75"]="${REPO_ENGINE}-sm75"
 )
 
 # One-line description per component, for the usage text only. show_usage fails loudly (rather
@@ -127,6 +137,11 @@ declare -A SCAN_COMPONENT_DESC=(
     [frontend]="frontend image"
     [docs]="docs image"
     [engine]="native engine image (opentranscribe-engine)"
+    ["engine-lite"]="CPU native engine image (opentranscribe-engine-lite)"
+    ["engine-rtx40"]="native engine image for RTX 40 (opentranscribe-engine-rtx40)"
+    ["engine-rtx50"]="native engine image for RTX 50 (opentranscribe-engine-rtx50)"
+    ["engine-sm90"]="native engine image for sm_90 (opentranscribe-engine-sm90)"
+    ["engine-sm75"]="native engine image for sm_75 (opentranscribe-engine-sm75)"
 )
 
 # Usage-text lines for the Options block, derived from the component table.

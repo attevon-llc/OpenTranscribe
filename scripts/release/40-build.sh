@@ -399,6 +399,11 @@ declare -A REPO_FOR_COMPONENT=(
     [backend]="${DOCKERHUB_USERNAME}/opentranscribe-backend"
     [lite]="${DOCKERHUB_USERNAME}/opentranscribe-backend-lite"
     [engine]="${DOCKERHUB_USERNAME}/opentranscribe-engine"
+    ["engine-lite"]="${DOCKERHUB_USERNAME}/opentranscribe-engine-lite"
+    ["engine-rtx40"]="${DOCKERHUB_USERNAME}/opentranscribe-engine-rtx40"
+    ["engine-rtx50"]="${DOCKERHUB_USERNAME}/opentranscribe-engine-rtx50"
+    ["engine-sm90"]="${DOCKERHUB_USERNAME}/opentranscribe-engine-sm90"
+    ["engine-sm75"]="${DOCKERHUB_USERNAME}/opentranscribe-engine-sm75"
 )
 
 # --- BEGIN baked-version-read ---
@@ -409,7 +414,7 @@ declare -A REPO_FOR_COMPONENT=(
 baked_version_of() {
     local component="$1" leg_tag="$2"
     case "$component" in
-        engine)
+        engine | engine-*)
             docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' \
                 "${leg_tag}" 2>/dev/null | tail -n1 | tr -d '\r'
             ;;

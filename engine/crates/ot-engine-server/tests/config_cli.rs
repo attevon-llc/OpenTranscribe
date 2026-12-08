@@ -46,7 +46,7 @@ fn check_accepts_a_file_with_pending_values_and_lists_them() {
         "{stdout}"
     );
     assert!(
-        stdout.contains("pending M0 row L0-G item 3a: gpu.vram_budget_mb"),
+        stdout.contains("pending M0 row GPU-BUDGET: gpu.vram_budget_mb"),
         "{stdout}"
     );
 }

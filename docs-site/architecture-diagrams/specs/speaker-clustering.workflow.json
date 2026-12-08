@@ -3,6 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "OpenTranscribe — Speaker Clustering & Naming",
+    "output": "speaker-clustering.html",
     "quality_profile": "showcase",
     "views": [
       { "id": "auto-match", "label": "Automatic matching", "focus": ["voiceprint", "match", "assigned"], "note": "Every new voiceprint, whoever detected the speakers, is compared against known profiles before anything reaches a human." },
@@ -35,10 +36,10 @@
     { "id": "match-cluster", "from": "match", "to": "cluster", "label": "no match", "variant": "dashed" },
     { "id": "cluster-review", "from": "cluster", "to": "review", "variant": "emphasis" },
     { "id": "review-profile", "from": "review", "to": "profile", "label": "promote", "variant": "emphasis" },
-    { "id": "profile-match", "from": "profile", "to": "match", "label": "feeds future matches", "variant": "dashed", "fromSide": "top", "toSide": "top" }
+    { "id": "profile-match", "from": "profile", "to": "match", "label": "feeds future matches", "variant": "dashed" }
   ],
   "cards": [
-    { "dot": "cyan", "title": "One voiceprint stage", "items": ["Native vectors from this server's engine, or services/voiceprint_extractor.py on the cpu queue after a vendor, pyannote.ai or a post stage", "Vendor voiceprints are never used; v0.8.0 swaps the extractor for a Rust one behind the same interface (#1231)"] },
+    { "dot": "cyan", "title": "One voiceprint stage", "items": ["Native vectors from this server's engine, or services/voiceprint_extractor.py on the cpu queue after a vendor, pyannote.ai or a post stage", "Vendor voiceprints are never used; the extractor calls the engine's Embed (pyannote community-1, 256-d)"] },
     { "dot": "rose", "title": "Removing a voice is one implementation", "items": ["services/speaker_cleanup.py: capture impact before the write, reconcile clusters, centroids and profile embeddings after the commit", "Unassign (detach_from_cluster): leaves the cluster and its profile, blacklisted by default; the cluster and profile stay for everyone else"] },
     { "dot": "emerald", "title": "Naming and corrections", "items": ["promote_cluster_to_profile creates the durable identity; merge_clusters / split_cluster fix grouping first", "Every assignment path skips a blacklisted speaker; only naming one speaker explicitly lifts its blacklist"] }
   ]

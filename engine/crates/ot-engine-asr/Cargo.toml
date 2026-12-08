@@ -91,10 +91,6 @@ parakeet-backend = ["dep:ot-engine-gpu", "dep:tracing"]
 # Needs the U1 patch (`with_cache_budget`): the image applies engine/upstream/patches itself;
 # a local build uses `cargo xtask upstream vendor` (engine/README.md, "Patched upstream crates").
 parakeet = ["parakeet-backend", "dep:scriptrs"]
-# Whisper on CTranslate2, CPU.
-ct2 = []
-# Whisper on CTranslate2 with CUDA.
-ct2-cuda = []
 # Fake backends and fake PCM for the tests of this crate and of the server.
 test-fakes = ["dep:uuid"]
 # Whisper on ot-whisper's decode lane (WN). Builds without a GPU or toolkit; the CUDA

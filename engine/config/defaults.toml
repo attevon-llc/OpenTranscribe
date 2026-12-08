@@ -269,8 +269,7 @@ dir = "/models/engine/align-en/22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
 # do not verify leaves the engine ready without speech recognition, and /healthz says why. On the
 # CPU (native.device = "cpu") it loads at start either way.
 residency = "lazy"
-# "native" (the engine's own Whisper runtime, track WN) or "ct2" (the CTranslate2 bridge, which
-# this engine does not build: such a model is not served).
+# "native": the engine's own Whisper runtime (track WN), the only one it has.
 backend = "native"
 
 [models.whisper-large-v3-turbo.native]
@@ -314,6 +313,51 @@ steps_per_check = 8
 groups = 8
 # Rows per window: the widest beam a request may ask for (v0.7.0 decodes with beam 5).
 width = 5
+
+[models.whisper-large-v3-turbo.native.on_demand]
+# The other Whisper models a job may name (a per-file choice, an admin default), by engine id: each
+# is a lazy model of the card's registry, loaded with this slot's lane and batching the first time a
+# job names it and evicted like any idle lazy model, so it takes VRAM only while it is used. Each
+# directory is `models export-whisper --model <id>`'s FP16 export at the revision
+# engine/models/manifest.toml pins in set <id>-native (install it with OT_ENGINE_OPTIONAL_SETS,
+# scripts/download-models.sh); a missing export is skipped and /healthz names it. The slot's own
+# model is skipped. Every Whisper model the catalog offers is listed (ot-engine-server's
+# tests/on_demand_whisper.rs keeps the list and the revisions equal to the descriptors and the
+# manifest); an operator file can point an entry at another directory.
+# openai/whisper-large-v3-turbo (MIT).
+whisper-large-v3-turbo = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
+# openai/whisper-large-v3 (Apache-2.0).
+whisper-large-v3 = "/models/engine/whisper-native/whisper-large-v3/06f233fe06e710322aca913c1bc4249a0d71fce1"
+# openai/whisper-large-v2 (Apache-2.0).
+whisper-large-v2 = "/models/engine/whisper-native/whisper-large-v2/ae4642769ce2ad8fc292556ccea8e901f1530655"
+# openai/whisper-large (Apache-2.0).
+whisper-large-v1 = "/models/engine/whisper-native/whisper-large-v1/4ef9b41f0d4fe232daafdb5f76bb1dd8b23e01d7"
+# openai/whisper-medium (Apache-2.0).
+whisper-medium = "/models/engine/whisper-native/whisper-medium/abdf7c39ab9d0397620ccaea8974cc764cd0953e"
+# openai/whisper-medium.en (Apache-2.0).
+"whisper-medium.en" = "/models/engine/whisper-native/whisper-medium.en/2e98eb6279edf5095af0c8dedb36bdec0acd172b"
+# distil-whisper/distil-large-v3.5 (MIT).
+"whisper-distil-large-v3.5" = "/models/engine/whisper-native/whisper-distil-large-v3.5/728a7691f3ff1d3d971528d3203a6e9559165d41"
+# distil-whisper/distil-large-v3 (MIT).
+whisper-distil-large-v3 = "/models/engine/whisper-native/whisper-distil-large-v3/8d451f7dd78e428d06b6b2f4ee2b2b43f24932f5"
+# distil-whisper/distil-large-v2 (MIT).
+whisper-distil-large-v2 = "/models/engine/whisper-native/whisper-distil-large-v2/d40498c230e09709e98baad30dc0a6de44c67400"
+# distil-whisper/distil-medium.en (MIT).
+"whisper-distil-medium.en" = "/models/engine/whisper-native/whisper-distil-medium.en/6e61418885eaf4d5cc9f64e508e80ac5b4c052b7"
+# openai/whisper-small (Apache-2.0).
+whisper-small = "/models/engine/whisper-native/whisper-small/973afd24965f72e36ca33b3055d56a652f456b4d"
+# openai/whisper-small.en (Apache-2.0).
+"whisper-small.en" = "/models/engine/whisper-native/whisper-small.en/e8727524f962ee844a7319d92be39ac1bd25655a"
+# distil-whisper/distil-small.en (MIT).
+"whisper-distil-small.en" = "/models/engine/whisper-native/whisper-distil-small.en/9e4a67ca4569c30be43a3fe7fba1621e504f0093"
+# openai/whisper-base (Apache-2.0).
+whisper-base = "/models/engine/whisper-native/whisper-base/e37978b90ca9030d5170a5c07aadb050351a65bb"
+# openai/whisper-base.en (Apache-2.0).
+"whisper-base.en" = "/models/engine/whisper-native/whisper-base.en/911407f4214e0e1d82085af863093ec0b66f9cd6"
+# openai/whisper-tiny (Apache-2.0).
+whisper-tiny = "/models/engine/whisper-native/whisper-tiny/169d4a4341b33bc18d8881c4b69c2e104e1cc0af"
+# openai/whisper-tiny.en (Apache-2.0).
+"whisper-tiny.en" = "/models/engine/whisper-native/whisper-tiny.en/87c7102498dcde7456f24cfd30239ca606ed9063"
 
 [models.whisper-large-v3-turbo.vram]
 # Weights held in VRAM, MB.

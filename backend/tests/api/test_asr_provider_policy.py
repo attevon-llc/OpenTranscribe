@@ -87,13 +87,20 @@ class TestWhoMayCall:
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
     def test_a_refused_put_changes_nothing(self, client, admin_token_headers, db_session):
-        client.put(
+        # The schema's own rows (the v496 upgrade record) are there before the call.
+        def asr_rows() -> list[tuple[str, str | None]]:
+            db_session.expire_all()
+            rows = db_session.query(SystemSettings.key, SystemSettings.value)
+            return sorted(rows.filter(SystemSettings.key.like("asr.%")).all())
+
+        before = asr_rows()
+        response = client.put(
             URL,
             json={"allowed_for_users": ["deepgram"], "users_may_add_own_keys": False},
             headers=admin_token_headers,
         )
-        stored = db_session.query(SystemSettings).filter(SystemSettings.key.like("asr.%")).count()
-        assert stored == 0
+        assert response.status_code == 403
+        assert asr_rows() == before
 
     def test_super_admin_reads_and_writes(self, client, super_admin_token_headers):
         assert client.get(URL, headers=super_admin_token_headers).status_code == 200

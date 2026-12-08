@@ -37,7 +37,7 @@ def _post(client, headers, name):
 
 @pytest.mark.parametrize(
     "name",
-    ["distil-large-v3", "someone/else-ct2", "Systran/faster-whisper-large-v3", "turbo", "large"],
+    ["someone/else-ct2", "Systran/faster-whisper-large-v3", "large-v4"],
 )
 def test_a_non_catalog_name_is_refused_with_a_code(
     client, super_admin_token_headers, db_session, hf_cache, name
@@ -91,25 +91,37 @@ def test_a_downloaded_catalog_model_is_stored(
     assert _stored(db_session) == "large-v3"
 
 
+def test_faster_whispers_short_name_is_stored_as_its_catalog_id(
+    client, super_admin_token_headers, db_session, hf_cache
+):
+    make_complete_repo(hf_cache, LARGE_V3)
+
+    response = _post(client, super_admin_token_headers, "large")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["model_name"] == "large-v3"
+    assert _stored(db_session) == "large-v3"
+
+
 @pytest.mark.parametrize(
     "alias", ["crisperwhisper", "faster_crisperwhisper", "nyrahealth/CrisperWhisper"]
 )
-def test_a_crisperwhisper_alias_is_stored_as_the_ct2_repo_id(
+def test_crisperwhisper_is_refused_as_not_served_even_when_downloaded(
     client, super_admin_token_headers, db_session, hf_cache, alias
 ):
     make_complete_repo(hf_cache, CRISPER)
 
     response = _post(client, super_admin_token_headers, alias)
 
-    assert response.status_code == 200, response.text
-    assert response.json()["model_name"] == CRISPER
-    assert _stored(db_session) == CRISPER
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]["code"] == "local_model_not_served"
+    assert _stored(db_session) is None
 
 
 def test_an_alias_of_a_model_that_is_not_downloaded_is_refused(
     client, super_admin_token_headers, hf_cache
 ):
-    response = _post(client, super_admin_token_headers, "crisperwhisper")
+    response = _post(client, super_admin_token_headers, "large")
 
     assert response.status_code == 409, response.text
     assert response.json()["detail"]["code"] == "local_model_not_downloaded"

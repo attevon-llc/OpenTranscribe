@@ -29,7 +29,7 @@ pub const NATIVE_DIR: &str = "whisper-native";
 pub const TOKENIZER: &str = "tokenizer.json";
 
 /// The manifest set holding the checkpoint the native runtime of `model` (an engine id) exports
-/// from: `<model>-native` (the set named `<model>` is the catalog's CTranslate2 snapshot).
+/// from: `<model>-native`.
 #[must_use]
 pub fn native_set(model: &str) -> String {
     format!("{model}-native")

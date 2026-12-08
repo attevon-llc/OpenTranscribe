@@ -15,7 +15,7 @@ fn descriptors_min_fixture_parses() -> Result<(), DescriptorError> {
 
     let turbo = d.by_engine_id("whisper-large-v3-turbo")?;
     assert_eq!(turbo.family, Family::Whisper);
-    assert_eq!(turbo.runtimes, [Runtime::Ct2]);
+    assert_eq!(turbo.runtimes, [Runtime::Native]);
     assert_eq!(turbo.languages, LanguageSet::Named("whisper-99".to_owned()));
     assert!(turbo.supports(Task::Transcribe) && !turbo.supports(Task::Translate));
 

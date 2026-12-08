@@ -182,7 +182,7 @@ class TestASRConfigCRUD:
 
     @pytest.mark.parametrize(
         ("model", "code"),
-        [("medium", "local_model_not_served"), ("someone/else-ct2", "unknown_local_model")],
+        [("crisperwhisper", "local_model_not_served"), ("someone/else-ct2", "unknown_local_model")],
     )
     def test_create_local_config_refuses_a_model_the_engine_cannot_run(
         self, client, user_token_headers, model, code
@@ -962,7 +962,7 @@ class TestAdminLocalModelControl:
         assert count == 1
 
     @pytest.mark.parametrize(
-        "name", ["large-v3", "medium", "crisperwhisper", "nyrahealth/CrisperWhisper"]
+        "name", ["crisperwhisper", "faster_crisperwhisper", "nyrahealth/CrisperWhisper"]
     )
     def test_set_local_model_refuses_a_model_the_engine_does_not_serve(
         self, client, super_admin_token_headers, db_session, name
@@ -1004,7 +1004,9 @@ class TestAdminLocalModelControl:
         """A stored model the engine does not serve reads as the default, and says so."""
         from app.services import system_settings_service
 
-        system_settings_service.set_setting(db_session, "asr.local_model", "medium")
+        system_settings_service.set_setting(
+            db_session, "asr.local_model", "nyrahealth/faster_CrisperWhisper"
+        )
         resp = client.get(
             "/api/asr-settings/local-model/active",
             headers=super_admin_token_headers,
@@ -1013,7 +1015,10 @@ class TestAdminLocalModelControl:
         data = resp.json()
         assert data["active_model"] == "large-v3-turbo"
         assert data["source"] == "database"
-        assert data["model_replacement"] == {"replaced_model": "medium", "source": "configuration"}
+        assert data["model_replacement"] == {
+            "replaced_model": "nyrahealth/faster_CrisperWhisper",
+            "source": "configuration",
+        }
         assert data["model_info"]["display_name"] == "Large V3 Turbo"
 
     def test_the_upgrade_notice_shows_until_dismissed(

@@ -88,6 +88,16 @@ label_enum!(
         SpeakrsCommunity1 => "speakrs-community1",
         /// Native Whisper large-v3-turbo (`ot-whisper`).
         WhisperLargeV3Turbo => "whisper-large-v3-turbo",
+        /// Native Whisper large-v3 (multilingual, translates).
+        WhisperLargeV3 => "whisper-large-v3",
+        /// Native Whisper large-v2.
+        WhisperLargeV2 => "whisper-large-v2",
+        /// Native Whisper large-v1 (`openai/whisper-large`).
+        WhisperLargeV1 => "whisper-large-v1",
+        /// Native Whisper medium, multilingual.
+        WhisperMedium => "whisper-medium",
+        /// Native Whisper medium.en.
+        WhisperMediumEn => "whisper-medium.en",
         /// Native Whisper tiny, multilingual: the engine's Whisper slot under a `light-tiny` class.
         WhisperTiny => "whisper-tiny",
         /// Native Whisper tiny.en.
@@ -100,8 +110,16 @@ label_enum!(
         WhisperSmall => "whisper-small",
         /// Native Whisper small.en.
         WhisperSmallEn => "whisper-small.en",
+        /// Native Whisper distil-large-v3.5 (English).
+        WhisperDistilLargeV35 => "whisper-distil-large-v3.5",
         /// Native Whisper distil-large-v3.
         WhisperDistilLargeV3 => "whisper-distil-large-v3",
+        /// Native Whisper distil-large-v2 (English).
+        WhisperDistilLargeV2 => "whisper-distil-large-v2",
+        /// Native Whisper distil-medium.en.
+        WhisperDistilMediumEn => "whisper-distil-medium.en",
+        /// Native Whisper distil-small.en.
+        WhisperDistilSmallEn => "whisper-distil-small.en",
         /// Parakeet TDT 0.6B v3 on scriptrs (25 European languages).
         ParakeetTdt06bV3 => "parakeet-tdt-0_6b-v3",
         /// Parakeet TDT 0.6B v2 on scriptrs (English).

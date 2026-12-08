@@ -43,7 +43,7 @@ def _payload() -> dict:
         "pipeline_plan": plan_context("local_gpu", "off"),
         "engine_result": mapping.job_result_to_engine_result(_result(), task_id="t1").serialize(),
         "engine_provenance": {
-            "asr_provider": "ot-engine/ct2",
+            "asr_provider": "ot-engine/native",
             "asr_model": "whisper-large-v3-turbo",
         },
     }
@@ -68,7 +68,7 @@ def test_engine_save_hands_the_engine_transcript_to_the_one_save_function(monkey
     assert engine_save._save_engine_transcript(ctx, _payload()) == {"status": "success"}
 
     result = seen["result"]
-    assert result["asr_provider"] == "ot-engine/ct2"
+    assert result["asr_provider"] == "ot-engine/native"
     assert result["asr_model"] == "whisper-large-v3-turbo"
     assert result["language"] == "en"
     assert result["segments"][0]["speaker"] == "SPEAKER_00"

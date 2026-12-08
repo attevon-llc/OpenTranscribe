@@ -100,14 +100,12 @@ cuda-sm90 = ["ot-engine-diar/cuda-sm90", "cuda-image"]
 cuda-rtx50 = ["ot-engine-diar/cuda-rtx50", "cuda-image"]
 cuda = ["ot-engine-diar/cuda", "cuda-image"]
 # The VAD has no feature: it is native and in every image. Parakeet comes
-# with both CUDA images; CTranslate2 is chosen per image (`ct2` lite, `ct2-cuda` the -ct2 flavour).
+# with the CUDA images.
 parakeet = ["ot-engine-asr/parakeet", "dep:scriptrs"]
 # The INT8 Whisper encoder (`native.weights = "i8"`): ot-whisper's `int8`, which needs cudakit's
 # U14 patch, so it comes with the CUDA images (which vendor it) and not with `kernels` (the gate's
 # legs, which do not).
 int8-whisper = ["native-whisper", "ot-whisper/int8"]
-ct2 = ["ot-engine-asr/ct2"]
-ct2-cuda = ["ot-engine-asr/ct2-cuda"]
 test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]
 # The engine's own kernels and `ot-engine client topk-bench`, and the native
 # Whisper backend and the text encoders, whose kernels are embedded the same way.

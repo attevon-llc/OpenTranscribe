@@ -258,6 +258,15 @@ fn list_optional_names_the_sets_a_default_install_leaves_out() {
         "whisper-small-native",
         "whisper-small.en-native",
         "whisper-distil-large-v3-native",
+        "whisper-medium-native",
+        "whisper-medium.en-native",
+        "whisper-large-v3-native",
+        "whisper-large-v2-native",
+        "whisper-large-v1-native",
+        "whisper-distil-large-v3.5-native",
+        "whisper-distil-large-v2-native",
+        "whisper-distil-medium.en-native",
+        "whisper-distil-small.en-native",
     ] {
         assert!(optional.iter().any(|o| o == set), "{set} is not optional");
     }

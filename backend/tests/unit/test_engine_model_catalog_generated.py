@@ -152,9 +152,11 @@ def test_engine_served_marks_exactly_the_models_the_engine_configures():
     expected = {m.engine_id for m in catalog.LOCAL_ASR_MODELS if m.engine_id in configured}
     served = {m.engine_id for m in catalog.LOCAL_ASR_MODELS if m.engine_served}
     assert expected == {"whisper-large-v3-turbo", "parakeet-tdt-0_6b-v2", "parakeet-tdt-0_6b-v3"}
-    # The offered light Whisper models are served from the same slot as turbo, through a class.
-    light = {f"whisper-{m}" for m in catalog.LIGHT_WHISPER_OFFERED}
-    assert served == expected | light
+    # The other offered Whisper models are served on demand beside turbo's slot
+    # ([models.whisper-large-v3-turbo.native.on_demand]).
+    on_demand = set(defaults["models"]["whisper-large-v3-turbo"]["native"]["on_demand"])
+    assert {f"whisper-{m}" for m in catalog.WHISPER_OFFERED} <= on_demand
+    assert served == expected | on_demand
 
 
 def test_a_natively_served_entry_is_satisfied_by_its_native_set(gen):

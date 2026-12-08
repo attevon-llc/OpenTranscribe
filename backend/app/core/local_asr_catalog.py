@@ -47,18 +47,39 @@ PARAKEET_110M_FILES: tuple[str, ...] = ("parakeet-tdt_ctc-110m.nemo", "README.md
 # engine's `[models.parakeet-tdt-ctc-110m]` table with the measured values.
 PARAKEET_110M_OFFERED = False
 
-# The light Whisper models the engine's native runtime serves, by catalog id. Each model's pinned
-# checkpoint is a manifest set the engine's own exporter converts (`engine/models/manifest.toml`); a
-# row gets its `native_source` and `engine_served`, and so is offered, only when its id is listed
-# here. Measured on AMI dev (18 meetings, 9.67 h, beam 5, 2026-12-08, RTX 3080 Ti), pooled WER
-# against large-v3-turbo's 27.84 %: small 30.20 %, base 31.56 %, tiny 34.55 %. The `.en` builds are
-# not offered: small.en (30.68 %) and base.en (31.61 %) are worse than the multilingual build of the
-# same size, and tiny.en (33.41 %) gains 1.14 points but its word starts are looser (within 100 ms
-# 50.1 % against 57.3 %). distil-large-v3 is not offered yet: its measurement
-# has not finished. Turning a model on is adding its id to this set, then regenerating the
-# descriptors (`scripts/generate-engine-model-catalog.py --write`) and the pipeline docs
+# The Whisper models besides the default that the engine's native runtime serves, by catalog id: the
+# one place that decides which of them are offered. Each model's pinned checkpoint is a manifest set
+# the engine's own exporter converts (`engine/models/manifest.toml`, `whisper-<id>-native`); a row
+# gets its `native_source` and `engine_served`, and so is offered, only when its id is listed here.
+# Measured on AMI dev (18 meetings, 9.67 h, beam 5, 2026-12-08, RTX 3080 Ti), pooled WER against
+# large-v3-turbo's 27.84 %: small 30.20 %, small.en 30.68 %, base 31.56 %, base.en 31.61 %, tiny.en
+# 33.41 %, tiny 34.55 % (the `.en` word starts are looser: base.en 53 % within 100 ms against base's
+# 64 %). The rest of faster-whisper 1.2.1's list (`faster_whisper.utils._MODELS`: medium, medium.en,
+# large-v3, large-v2, large-v1 and the distil-whisper builds) is served with the same exporter and
+# runtime; their rows are measured after they are offered. Switching a model off is
+# removing its id here, then regenerating the descriptors
+# (`scripts/generate-engine-model-catalog.py --write`) and the pipeline docs
 # (`scripts/generate-pipeline-docs.py --write`).
-LIGHT_WHISPER_OFFERED: frozenset[str] = frozenset({"small", "base", "tiny"})
+WHISPER_OFFERED: frozenset[str] = frozenset(
+    {
+        "distil-large-v3.5",
+        "distil-large-v3",
+        "distil-large-v2",
+        "distil-medium.en",
+        "distil-small.en",
+        "large-v3",
+        "large-v2",
+        "large-v1",
+        "medium",
+        "medium.en",
+        "small",
+        "small.en",
+        "base",
+        "base.en",
+        "tiny",
+        "tiny.en",
+    }
+)
 
 # The files faster-whisper cannot load a model without (a subset of WHISPER_CT2_FILES).
 WHISPER_CT2_REQUIRED: tuple[str, ...] = ("config.json", "model.bin")
@@ -104,7 +125,8 @@ class LocalAsrModel:
         is_default: Whether this is the model a fresh deployment uses.
         family: ``whisper`` or ``parakeet``.
         engine_id: The key of the engine's profiles and of the manifest set.
-        runtimes: Engine runtimes that can serve it (``ct2``, ``native``, ``scriptrs``).
+        runtimes: Engine runtimes that can serve it (``native``, ``scriptrs``); empty for a row
+            no runtime of the engine serves (kept for its licence facts and stored names).
         tier: ``default``, ``light`` or ``restricted``.
         languages: A named set (``whisper-99``) or an explicit tuple of codes.
         tasks: ``transcribe``, and ``translate`` only where the weights support it.
@@ -204,10 +226,11 @@ def _whisper(
     recommended_for: tuple[str, ...] = (),
     licence_url: str | None = None,
 ) -> LocalAsrModel:
-    """Build a Whisper/CT2 entry; CrisperWhisper alone overrides the licence and normaliser.
+    """Build a Whisper entry; CrisperWhisper alone overrides the licence and normaliser.
 
-    A ``native_source`` adds the engine's ``native`` runtime, which exports its weights from that
-    Hugging Face checkpoint; the engine serves exactly those Whisper models (``engine_served``).
+    A ``native_source`` gives the row the engine's ``native`` runtime, which exports its weights
+    from that Hugging Face checkpoint; the engine serves exactly those Whisper models
+    (``engine_served``). A row without one has no runtime.
     """
     crisper = model_id == "nyrahealth/faster_CrisperWhisper"
     return LocalAsrModel(
@@ -220,7 +243,7 @@ def _whisper(
         supports_translation=supports_translation,
         family="whisper",
         engine_id="whisper-" + ("crisperwhisper" if crisper else model_id),
-        runtimes=("ct2", "native") if native_source else ("ct2",),
+        runtimes=("native",) if native_source else (),
         tier=tier,
         languages=("en",) if language_support == "english_only" else WHISPER_LANGUAGES,
         tasks=("transcribe", "translate") if supports_translation else ("transcribe",),
@@ -284,142 +307,256 @@ def _parakeet(
     )
 
 
-class _Light(NamedTuple):
-    """One light Whisper model: its CTranslate2 build and the checkpoint the engine exports."""
+class _Whisper(NamedTuple):
+    """One Whisper model besides the default.
+
+    It carries its CTranslate2 snapshot (what the Settings download fetches) and the checkpoint
+    the engine exports.
+    """
 
     id: str
     display_name: str
+    ct2_repo: str
     ct2_bytes: int
     vram_hint_gb: float
-    multilingual: bool
+    language_support: LanguageSupport
     ct2_revision: str
-    native_revision: str
+    tier: Tier
+    native: tuple[str, str]
     recommended_for: tuple[str, ...] = ()
+    licence_url: str | None = None
 
 
-# The native checkpoint is `openai/whisper-<id>` at the Hub `sha` of its main branch on 2026-12-08;
-# the manifest set `whisper-<id>-native` pins the same commit and the hashes of its files.
-_LIGHT_WHISPER: tuple[_Light, ...] = (
-    _Light(
+def _light(
+    model_id: str, display_name: str, ct2_bytes: int, vram_hint_gb: float, *revisions: str
+) -> _Whisper:
+    """A light OpenAI build: ``revisions`` are its CTranslate2 and its checkpoint revision."""
+    multilingual = not model_id.endswith(".en")
+    ct2_revision, native_revision = revisions
+    return _Whisper(
+        model_id,
+        display_name,
+        f"Systran/faster-whisper-{model_id}",
+        ct2_bytes,
+        vram_hint_gb,
+        "multilingual" if multilingual else "english_only",
+        ct2_revision,
+        "light",
+        (f"openai/whisper-{model_id}", native_revision),
+        ("light_gpu", "cpu") if model_id == "small" else (),
+    )
+
+
+# Listing order: by size descending, the English-only build after its multilingual one and the
+# distillations after the model they are distilled from. distil-large-v3.5, -v3 and -v2 are
+# English-only (2-layer decoders distilled from large-v3 and large-v2), MIT, ~1.5 GB in FP16: the
+# same weight class as large-v3-turbo, so they are speed alternatives in the `default` tier. Each native
+# checkpoint is the Hub `sha` of its repository's main branch on 2026-12-08; the manifest set
+# `whisper-<id>-native` pins the same commit and the hashes of its files. The CTranslate2 revisions
+# are the Hub `sha` of each Systran repository's main branch on 2026-12-05.
+_WHISPER: tuple[_Whisper, ...] = (
+    _Whisper(
+        "large-v3",
+        "Large V3",
+        "Systran/faster-whisper-large-v3",
+        3_090_835_702,
+        10,
+        "multilingual",
+        "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+        "default",
+        ("openai/whisper-large-v3", "06f233fe06e710322aca913c1bc4249a0d71fce1"),
+        ("translation",),
+    ),
+    _Whisper(
+        "large-v2",
+        "Large V2",
+        "Systran/faster-whisper-large-v2",
+        3_089_578_858,
+        10,
+        "multilingual",
+        "f0fe81560cb8b68660e564f55dd99207059c092e",
+        "default",
+        ("openai/whisper-large-v2", "ae4642769ce2ad8fc292556ccea8e901f1530655"),
+    ),
+    # OpenAI publishes large-v1 as `openai/whisper-large`.
+    _Whisper(
+        "large-v1",
+        "Large V1",
+        "Systran/faster-whisper-large-v1",
+        3_089_578_414,
+        10,
+        "multilingual",
+        "b07c8d4be0be90092aa01a29c975077acb8d15c9",
+        "default",
+        ("openai/whisper-large", "4ef9b41f0d4fe232daafdb5f76bb1dd8b23e01d7"),
+        licence_url=_MIT_URL.format("large"),
+    ),
+    _Whisper(
+        "medium",
+        "Medium",
+        "Systran/faster-whisper-medium",
+        1_530_571_735,
+        5,
+        "multilingual",
+        "08e178d48790749d25932bbc082711ddcfdfbc4f",
+        "default",
+        ("openai/whisper-medium", "abdf7c39ab9d0397620ccaea8974cc764cd0953e"),
+    ),
+    _Whisper(
+        "medium.en",
+        "Medium (English)",
+        "Systran/faster-whisper-medium.en",
+        1_530_457_748,
+        5,
+        "english_only",
+        "a29b04bd15381511a9af671baec01072039215e3",
+        "default",
+        ("openai/whisper-medium.en", "2e98eb6279edf5095af0c8dedb36bdec0acd172b"),
+    ),
+    _Whisper(
+        "distil-large-v3.5",
+        "Distil Large V3.5 (English)",
+        "distil-whisper/distil-large-v3.5-ct2",
+        1_516_479_656,
+        4,
+        "english_only",
+        "9793ccc07920e0f830e1dba0343efcdf0ef8c903",
+        "default",
+        ("distil-whisper/distil-large-v3.5", "728a7691f3ff1d3d971528d3203a6e9559165d41"),
+        licence_url="https://huggingface.co/distil-whisper/distil-large-v3.5",
+    ),
+    _Whisper(
+        "distil-large-v3",
+        "Distil Large V3 (English)",
+        "Systran/faster-distil-whisper-large-v3",
+        1_516_479_628,
+        4,
+        "english_only",
+        "c3058b475261292e64a0412df1d2681c06260fab",
+        "default",
+        ("distil-whisper/distil-large-v3", "8d451f7dd78e428d06b6b2f4ee2b2b43f24932f5"),
+        licence_url="https://huggingface.co/distil-whisper/distil-large-v3",
+    ),
+    _Whisper(
+        "distil-large-v2",
+        "Distil Large V2 (English)",
+        "Systran/faster-distil-whisper-large-v2",
+        1_516_108_953,
+        4,
+        "english_only",
+        "fe9b404fc56de3f7c38606ef9ba6fd83526d05e4",
+        "default",
+        ("distil-whisper/distil-large-v2", "d40498c230e09709e98baad30dc0a6de44c67400"),
+        licence_url="https://huggingface.co/distil-whisper/distil-large-v2",
+    ),
+    _Whisper(
+        "distil-medium.en",
+        "Distil Medium (English)",
+        "Systran/faster-distil-whisper-medium.en",
+        792_060_626,
+        2,
+        "english_only",
+        "80ddfce281f77766d8943d63109199fc8145dfa5",
+        "default",
+        ("distil-whisper/distil-medium.en", "6e61418885eaf4d5cc9f64e508e80ac5b4c052b7"),
+        licence_url="https://huggingface.co/distil-whisper/distil-medium.en",
+    ),
+    _light(
         "small",
         "Small",
         486_212_372,
         2,
-        True,
         "536b0662742c02347bc0e980a01041f333bce120",
         "973afd24965f72e36ca33b3055d56a652f456b4d",
-        ("light_gpu", "cpu"),
     ),
-    _Light(
+    _light(
         "small.en",
         "Small (English)",
         486_098_798,
         2,
-        False,
         "d1d751a5f8271d482d14ca55d9e2deeebbae577f",
         "e8727524f962ee844a7319d92be39ac1bd25655a",
     ),
-    _Light(
+    _Whisper(
+        "distil-small.en",
+        "Distil Small (English)",
+        "Systran/faster-distil-whisper-small.en",
+        335_542_354,
+        1,
+        "english_only",
+        "ef77d90526ccd62cde3808ee70626a01e5cf83e4",
+        "light",
+        ("distil-whisper/distil-small.en", "9e4a67ca4569c30be43a3fe7fba1621e504f0093"),
+        licence_url="https://huggingface.co/distil-whisper/distil-small.en",
+    ),
+    _light(
         "base",
         "Base",
         147_882_941,
         1,
-        True,
         "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
         "e37978b90ca9030d5170a5c07aadb050351a65bb",
     ),
-    _Light(
+    _light(
         "base.en",
         "Base (English)",
         147_769_510,
         1,
-        False,
         "3d3d5dee26484f91867d81cb899cfcf72b96be6c",
         "911407f4214e0e1d82085af863093ec0b66f9cd6",
     ),
-    _Light(
+    _light(
         "tiny",
         "Tiny",
         78_203_619,
         1,
-        True,
         "d90ca5fe260221311c53c58e660288d3deb8d356",
         "169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
     ),
-    _Light(
+    _light(
         "tiny.en",
         "Tiny (English)",
         78_090_594,
         1,
-        False,
         "0d3d19a32d3338f10357c0889762bd8d64bbdeba",
         "87c7102498dcde7456f24cfd30239ca606ed9063",
     ),
 )
 
-# distil-large-v3 is English-only (a 2-layer decoder distilled from large-v3), MIT, ~1.5 GB in FP16:
-# the same weight class as large-v3-turbo, so it is a speed alternative rather than a small-card
-# model and sits in the `default` tier.
-_DISTIL_LARGE_V3 = (
-    "Systran/faster-distil-whisper-large-v3",
-    "c3058b475261292e64a0412df1d2681c06260fab",
-    ("distil-whisper/distil-large-v3", "8d451f7dd78e428d06b6b2f4ee2b2b43f24932f5"),
-)
 
-
-def light_whisper_rows(offered: Collection[str]) -> tuple[LocalAsrModel, ...]:
-    """The light Whisper rows, with the engine's native runtime on the offered ones.
+def whisper_rows(offered: Collection[str]) -> tuple[LocalAsrModel, ...]:
+    """The Whisper rows besides the default, with the engine's native runtime on the offered ones.
 
     Args:
-        offered: The catalog ids the engine serves (:data:`LIGHT_WHISPER_OFFERED`): each such row
-            gets its ``native_source`` and ``engine_served``.
+        offered: The catalog ids the engine serves (:data:`WHISPER_OFFERED`): each such row gets
+            its ``native_source`` and ``engine_served``.
 
     Returns:
-        The rows in listing order. A row not in ``offered`` is a CTranslate2-only row the engine
-        does not serve: it stays in the catalog so it has an engine descriptor (a class can
-        point the engine's Whisper slot at it) but :func:`offered_models` omits it.
+        The rows in listing order. A row not in ``offered`` has no runtime: it stays in the catalog
+        so it has an engine descriptor and an older stored name still resolves, but
+        :func:`offered_models` omits it.
     """
-    rows = [
+    return tuple(
         _whisper(
             m.id,
-            f"Systran/faster-whisper-{m.id}",
+            m.ct2_repo,
             m.display_name,
             m.ct2_bytes,
             m.vram_hint_gb,
-            "multilingual" if m.multilingual else "english_only",
-            m.multilingual,
+            m.language_support,
+            m.language_support == "multilingual",
             m.ct2_revision,
-            "light",
-            native_source=(
-                (f"openai/whisper-{m.id}", m.native_revision) if m.id in offered else None
-            ),
+            m.tier,
+            native_source=m.native if m.id in offered else None,
             recommended_for=m.recommended_for,
+            licence_url=m.licence_url,
         )
-        for m in _LIGHT_WHISPER
-    ]
-    repo_id, revision, native = _DISTIL_LARGE_V3
-    rows.insert(
-        0,
-        _whisper(
-            "distil-large-v3",
-            repo_id,
-            "Distil Large V3 (English)",
-            1_516_479_628,
-            4,
-            "english_only",
-            False,
-            revision,
-            "default",
-            native_source=native if "distil-large-v3" in offered else None,
-            licence_url="https://huggingface.co/distil-whisper/distil-large-v3",
-        ),
+        for m in _WHISPER
     )
-    return tuple(rows)
 
 
 # Order is the order the UI lists them and the provider catalog serves them: the default first,
-# then by size descending, then the English-only and legacy builds, then Parakeet. Revisions are
-# the Hub ``sha`` of each repository's main branch on 2026-12-05 (metadata API, no weights).
+# then by size descending, then CrisperWhisper, then Parakeet.
 _STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
     _whisper(
         "large-v3-turbo",
@@ -438,67 +575,11 @@ _STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
         ),
         recommended_for=("multilingual",),
     ),
-    _whisper(
-        "large-v3",
-        "Systran/faster-whisper-large-v3",
-        "Large V3",
-        3_090_835_702,
-        10,
-        "multilingual",
-        True,
-        "edaa852ec7e145841d8ffdb056a99866b5f0a478",
-        "default",
-        recommended_for=("translation",),
-    ),
-    _whisper(
-        "large-v2",
-        "Systran/faster-whisper-large-v2",
-        "Large V2",
-        3_089_578_858,
-        10,
-        "multilingual",
-        True,
-        "f0fe81560cb8b68660e564f55dd99207059c092e",
-        "default",
-    ),
-    _whisper(
-        "large-v1",
-        "Systran/faster-whisper-large-v1",
-        "Large V1",
-        3_089_578_414,
-        10,
-        "multilingual",
-        True,
-        "b07c8d4be0be90092aa01a29c975077acb8d15c9",
-        "default",
-    ),
-    _whisper(
-        "medium",
-        "Systran/faster-whisper-medium",
-        "Medium",
-        1_530_571_735,
-        5,
-        "multilingual",
-        True,
-        "08e178d48790749d25932bbc082711ddcfdfbc4f",
-        "default",
-    ),
-    _whisper(
-        "medium.en",
-        "Systran/faster-whisper-medium.en",
-        "Medium (English)",
-        1_530_457_748,
-        5,
-        "english_only",
-        False,
-        "a29b04bd15381511a9af671baec01072039215e3",
-        "default",
-    ),
-    *light_whisper_rows(LIGHT_WHISPER_OFFERED),
-    # The CTranslate2 build is the only CrisperWhisper variant faster-whisper can load; the
-    # PyTorch checkpoint nyrahealth/CrisperWhisper has no model.bin. It is a large-v3-sized
-    # model, so the old catalog's "~3 GB VRAM" was almost certainly wrong; 10 is a hint to
-    # be measured.
+    *whisper_rows(WHISPER_OFFERED),
+    # CrisperWhisper is not served: CC-BY-NC-4.0 (non-commercial), its repository has no
+    # tokenizer.json for the engine's exporter and a vocabulary of its own, and its verbatim word
+    # timing needs a normaliser the engine does not implement. The row keeps its licence facts and
+    # resolves the names older installs stored; it has no runtime. It is a large-v3-sized model.
     _whisper(
         "nyrahealth/faster_CrisperWhisper",
         "nyrahealth/faster_CrisperWhisper",
@@ -602,6 +683,9 @@ DEFAULT_MODEL_ID: str = next(m.id for m in LOCAL_ASR_MODELS if m.is_default)
 _BY_ID: dict[str, LocalAsrModel] = {m.id: m for m in LOCAL_ASR_MODELS}
 
 ALIASES: dict[str, str] = {
+    # faster-whisper 1.2.1's short names for two models (`faster_whisper.utils._MODELS`).
+    "large": "large-v3",
+    "turbo": "large-v3-turbo",
     "crisperwhisper": "nyrahealth/faster_CrisperWhisper",
     "faster_crisperwhisper": "nyrahealth/faster_CrisperWhisper",
     "nyrahealth/CrisperWhisper": "nyrahealth/faster_CrisperWhisper",

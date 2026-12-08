@@ -314,6 +314,23 @@ fn a_loaded_light_class_reports_its_derived_values_as_provisional() {
     assert!(plain.config.gpu.class_sources.is_empty());
 }
 
+/// A layer that sets a derived key back to pending is reported as pending, not as a misspelt
+/// `class_sources` key.
+#[test]
+fn a_derived_key_set_back_to_pending_is_pending_not_unknown() {
+    let l = loaded(
+        "a6000-48g",
+        &[],
+        Some("[decode]\nconcurrency = { pending = \"S8\" }\n"),
+    )
+    .unwrap();
+    assert!(
+        l.pending.iter().any(|p| p.key_path == "decode.concurrency"),
+        "{:?}",
+        l.pending
+    );
+}
+
 #[test]
 fn a_class_source_must_name_a_key_the_configuration_has() {
     let err = loaded(

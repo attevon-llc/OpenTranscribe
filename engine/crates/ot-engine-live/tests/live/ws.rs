@@ -553,6 +553,57 @@ async fn a_busy_refusal_is_reported_to_the_api_as_ended_too() {
     assert_eq!(ended_reports(&h).await.len(), 1);
 }
 
+/// An engine whose model runs only at a lookahead of 6 frames, the way a streaming model set runs
+/// only at the lookaheads it was trained with; no session reaches `open`.
+struct SixFramesOnly;
+
+impl LiveAsr for SixFramesOnly {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Parakeet
+    }
+    fn info(&self) -> AsrInfo {
+        EnglishOnly.info()
+    }
+    fn serves(&self, _language: &str) -> bool {
+        true
+    }
+    fn offers_lookahead(&self, lookahead: u32) -> bool {
+        lookahead == 6
+    }
+    fn open(
+        &self,
+        _cfg: &AsrSessionCfg,
+        _lease: &SlotLease<LiveEngineKind>,
+    ) -> Result<Box<dyn AsrSession>, LiveError> {
+        Err(LiveError::Failed("not opened in this test".into()))
+    }
+}
+
+#[tokio::test]
+async fn a_lookahead_the_engines_model_does_not_run_at_is_refused_on_the_socket() {
+    let parts = LiveParts {
+        asr: vec![Arc::new(SixFramesOnly)],
+        ..LiveParts::default()
+    };
+    let h = serve(1, parts, settings(), false).await;
+    let mut ws = connect(&h, &claims()).await;
+    // 3 is a lookahead the protocol knows (another model set's), so `start` itself is well formed.
+    let start =
+        start_for("en", "parakeet").replace(r#""frame_ms":40"#, r#""frame_ms":40,"lookahead":3"#);
+    ws.send(Message::Text(start.into())).await.unwrap();
+    let (code, events) = close_code(&mut ws).await;
+    assert_eq!(code, Some(4400), "{events:?}");
+    let error = events.first().expect("an error event first");
+    assert_eq!(error["code"], "lookahead", "{events:?}");
+    assert_eq!(error["fatal"], true);
+    assert!(events.iter().all(|e| e["type"] != "ready"), "{events:?}");
+    assert_eq!(
+        h.svc.slots.free(LiveEngineKind::Parakeet),
+        1,
+        "no slot held"
+    );
+}
+
 #[tokio::test]
 async fn the_same_language_on_auto_runs_diarization_only_instead_of_being_refused() {
     let parts = LiveParts {

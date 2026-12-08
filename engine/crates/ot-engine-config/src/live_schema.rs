@@ -61,11 +61,45 @@ pub struct LiveConfig {
     pub diar: LiveDiarConfig,
 }
 
-/// Encoder frames of lookahead the NVIDIA streaming model was trained with (scriptrs
-/// `StreamingConfig::lookahead`: 0, 1, 6 or 13 for Nemotron Speech Streaming EN, chunks of 80, 160,
-/// 560 or 1120 ms). `ot-engine-live`'s `protocol::STREAMING_LOOKAHEADS` is the same set; a server
-/// test holds the two equal.
-pub const STREAMING_LOOKAHEADS: [u32; 4] = [0, 1, 6, 13];
+/// The model set the NVIDIA streaming engine serves (`live.streaming.set`), named as in
+/// `engine/models/manifest.toml`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LiveStreamingSet {
+    /// Nemotron Speech Streaming EN 0.6B: English.
+    #[serde(rename = "nemotron-speech-streaming-en-0_6b")]
+    NemotronEn,
+    /// Nemotron 3.5 ASR Streaming 0.6B: the 32 language-locales its card calls ready, or `auto`,
+    /// by language prompt.
+    #[serde(rename = "nemotron-3_5-asr-streaming-0_6b")]
+    Nemotron35,
+}
+
+impl LiveStreamingSet {
+    /// Every set the engine can serve.
+    pub const ALL: [Self; 2] = [Self::NemotronEn, Self::Nemotron35];
+
+    /// The set's name in the model manifest.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::NemotronEn => "nemotron-speech-streaming-en-0_6b",
+            Self::Nemotron35 => "nemotron-3_5-asr-streaming-0_6b",
+        }
+    }
+
+    /// Encoder frames of lookahead (80 ms each) the model was trained with, the only ones it runs
+    /// at (scriptrs `StreamingConfig::lookahead`): 0, 1, 6 or 13 for Nemotron Speech Streaming EN
+    /// (chunks of 80, 160, 560 or 1120 ms), 0, 3, 6 or 13 for Nemotron 3.5 ASR Streaming (80, 320,
+    /// 560 or 1120 ms). `ot-engine-live`'s `protocol::STREAMING_LOOKAHEADS` is every set's
+    /// together; a server test holds the two equal.
+    #[must_use]
+    pub const fn lookaheads(self) -> &'static [u32] {
+        match self {
+            Self::NemotronEn => &[0, 1, 6, 13],
+            Self::Nemotron35 => &[0, 3, 6, 13],
+        }
+    }
+}
 
 /// Encoder GEMM precision of the NVIDIA streaming model (scriptrs `Precision`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,10 +116,12 @@ pub enum LiveStreamingPrecision {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LiveStreamingConfig {
+    /// The model set served.
+    pub set: LiveStreamingSet,
     /// The converted set's directory: `<models root>/<set dir>/<revision>`.
     pub dir: String,
-    /// Encoder frames of lookahead a session gets when its `start` names none; one of
-    /// [`STREAMING_LOOKAHEADS`].
+    /// Encoder frames of lookahead a session gets when its `start` names none; one of the set's
+    /// [`LiveStreamingSet::lookaheads`].
     pub lookahead: u32,
     /// Encoder GEMM precision.
     pub precision: LiveStreamingPrecision,

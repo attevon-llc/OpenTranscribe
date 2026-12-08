@@ -640,6 +640,54 @@ kind = "nemo-streaming-weights"
 size = 2472549324
 sha256 = "3231e4bc39d5fdaeb38464de1041c7caa58a599d23c36e26c56491adcfa910fd"
 
+# Live captions in the 32 language-locales the model card calls ready (of the 40 it lists), or with
+# the model naming the language (`auto`), on the same engine: Nemotron 3.5 ASR Streaming 0.6B, the
+# multilingual Nemotron Speech Streaming with a language prompt, also run by scriptrs'
+# `StreamingModel` (`open_stream_in`). NVIDIA publishes it under OpenMDW-1.1
+# (https://openmdw.ai/license/1-1/), a permissive licence whose one condition is that a distribution
+# keeps the licence and the notices; this project distributes none of it (the operator's deployment
+# downloads it), and the card that names the licence is a file of the set, so it is kept with the
+# weights. The set still needs the operator's acceptance, like every model under a licence of its
+# own: its card's front matter names the licence and its "License/Terms of Use" section is the
+# governing-terms line, so a changed card asks again. The weights are converted like the English
+# set's (`dev-tools/nemo/export_native.py --only nemotron-3.5`), with the prompt projector and the
+# prompt table; the archive carries the tokenizer as a SentencePiece model only.
+[sets.nemotron-3_5-asr-streaming-0_6b]
+repository = "nvidia/nemotron-3.5-asr-streaming-0.6b"
+revision = "ea30d66debe3740a08b573244286791d423d6b3e"
+dir = "nemotron-3_5-asr-streaming-0_6b"
+license = "LicenseRef-OpenMDW-1.1"
+gated = false
+
+[sets.nemotron-3_5-asr-streaming-0_6b.acceptance]
+licence_id = "openmdw-1.1"
+file = "README.md"
+url = "https://openmdw.ai/license/1-1/"
+
+[[sets.nemotron-3_5-asr-streaming-0_6b.files]]
+name = "README.md"
+size = 54239
+sha256 = "a3344caadf796c084c6b90a9fa5978068fd45e3a019790bebe50489bb3c0f7b7"
+
+[[sets.nemotron-3_5-asr-streaming-0_6b.files]]
+name = "nemotron-3.5-asr-streaming-0.6b.nemo"
+size = 2368284501
+sha256 = "210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74"
+
+[[sets.nemotron-3_5-asr-streaming-0_6b.converted]]
+name = "vocab.txt"
+from = ["nemotron-3.5-asr-streaming-0.6b.nemo"]
+kind = "nemo-streaming-vocab"
+size = 131440
+sha256 = "729cc103155bafa785f9cd45746cd41cabe97eab7182fc04d594129587958f8a"
+
+[[sets.nemotron-3_5-asr-streaming-0_6b.converted]]
+name = "model.safetensors"
+from = ["nemotron-3.5-asr-streaming-0.6b.nemo"]
+kind = "nemo-streaming-weights"
+size = 2552200368
+sha256 = "87cfa79f5873944c149116094a6c2053075201be47063a575b9c80450eab5ebc"
+
 # NLTK's Punkt sentence models (punkt_tab: parameter tables, no pickle), which Text.Sentences
 # reads (`text.punkt_dir`). NLTK publishes them only as packages/tokenizers/punkt_tab.zip in
 # nltk/nltk_data; the zip at this commit is byte for byte the one `nltk.download("punkt_tab")`

@@ -69,6 +69,9 @@ pub const FEATURES: &[&str] = &[
     // A live ASR engine kind this engine can open sessions on (slots configured and the engine
     // loaded); the API offers only advertised kinds.
     "live.nvidia_streaming",
+    // Beside `live.nvidia_streaming` while it serves the multilingual model set: the API lists
+    // that set's languages for it instead of English alone.
+    "live.nvidia_streaming.multilingual",
     "live.parakeet",
     "live.whisper",
     "media.align",

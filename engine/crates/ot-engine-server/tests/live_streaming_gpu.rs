@@ -3,9 +3,10 @@
 //! it, at the same lookahead and FP32 (scriptrs: "streams give NeMo's streaming tokens exactly").
 //! The engine's tick, its batching and its catch-up must add no drift.
 //!
-//! The reference is scriptrs' `dev-tools/nemo/stream_ref.py --dump N` output: `r6.dump.safetensors`
+//! The reference is scriptrs' `dev-tools/nemo/stream_ref.py --dump N` output: `r<L>.dump.safetensors`
 //! holds each dumped utterance's audio (`utt<i>.audio`, f32 at 16 kHz) and NeMo's final tokens
-//! (`utt<i>.tokens`). Needs a CUDA card, the converted set and the references, so it is ignored:
+//! (`utt<i>.tokens`). Needs a CUDA card, the converted set and the references, so it is ignored.
+//! English (lookahead 6):
 //!
 //! ```text
 //! OT_NEMOTRON_DIR=<models root>/nemotron-speech-streaming-en-0_6b/<revision> \
@@ -13,6 +14,12 @@
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<card> \
 //! cargo test -p ot-engine-server --features parakeet --test live_streaming_gpu -- --ignored
 //! ```
+//!
+//! Multilingual, in `en-US` at lookahead 3 (320 ms, where scriptrs gives NeMo's tokens exactly for
+//! Nemotron 3.5): `OT_NEMOTRON35_DIR` (`nemotron-3_5-asr-streaming-0_6b/<revision>`) and
+//! `OT_NEMOTRON35_STREAM_REF` (`stream_ref.py --model nemotron-3.5 --lang en-US --lookahead 3`).
+//! NeMo keeps the language tag the model emits (`<en-US>`) in its tokens; it is a special token,
+//! which scriptrs and therefore the live words leave out, and so does the reference here.
 
 #![cfg(feature = "parakeet")]
 #![expect(
@@ -25,17 +32,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ot_engine_config::LiveStreamingPrecision;
+use ot_engine_config::{LiveStreamingPrecision, LiveStreamingSet};
 use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
 use ot_engine_live::asr::streaming::{BackendFactory, Lookaheads, StreamingEngine};
 use ot_engine_live::asr::window::SpeechPoll;
-use ot_engine_live::asr::{AsrSessionCfg, LanguageCover, LiveAsr};
+use ot_engine_live::asr::{AsrSessionCfg, LiveAsr};
 use ot_engine_live::clock::SessionTime;
 use ot_engine_live::protocol::{Captions, LiveEngineKind, ServerEvent};
 use ot_engine_live::ring::PcmRing;
 use ot_engine_live::sink::EventSink;
 use ot_engine_live::slots::SlotTable;
-use ot_engine_server::live_stream::{ScriptrsStreaming, StreamingSettings};
+use ot_engine_server::live_stream::{ScriptrsStreaming, StreamingSettings, languages};
 use safetensors::SafeTensors;
 
 /// One 40 ms socket frame of 16 kHz audio.
@@ -64,11 +71,14 @@ fn vocab(dir: &std::path::Path) -> Vec<String> {
         .collect()
 }
 
-/// NeMo's tokens as words: SentencePiece pieces joined, `▁` opening a word.
+/// NeMo's tokens as words: SentencePiece pieces joined, `▁` opening a word, special tokens
+/// (`<en-US>`, scriptrs' rule: in angle brackets and not `<unk>`) left out.
 fn reference_words(tokens: &[i64], pieces: &[String]) -> Vec<String> {
     let text: String = tokens
         .iter()
-        .map(|&t| pieces[usize::try_from(t).unwrap()].replace('\u{2581}', " "))
+        .map(|&t| pieces[usize::try_from(t).unwrap()].as_str())
+        .filter(|p| !(p.starts_with('<') && p.ends_with('>') && *p != "<unk>"))
+        .map(|p| p.replace('\u{2581}', " "))
         .collect();
     text.split_whitespace().map(str::to_owned).collect()
 }
@@ -88,7 +98,12 @@ fn i64s(bytes: &[u8]) -> Vec<i64> {
 }
 
 /// The words the engine finalises for `audio`, fed as 40 ms frames as fast as they can be.
-fn live_words(engine: &StreamingEngine<ScriptrsStreaming>, id: &str, audio: &[f32]) -> Vec<String> {
+fn live_words(
+    engine: &StreamingEngine<ScriptrsStreaming>,
+    id: &str,
+    language: &str,
+    audio: &[f32],
+) -> Vec<String> {
     let ring = Arc::new(PcmRing::new(audio.len() + FRAME));
     let sink = EventSink::new();
     let slots = SlotTable::new(
@@ -100,7 +115,7 @@ fn live_words(engine: &StreamingEngine<ScriptrsStreaming>, id: &str, audio: &[f3
         .unwrap();
     let cfg = AsrSessionCfg {
         session_uuid: id.to_owned(),
-        language: "en".to_owned(),
+        language: language.to_owned(),
         lookahead_ms: 560,
         lookahead: None,
         captions: Captions::Live,
@@ -134,17 +149,18 @@ fn live_words(engine: &StreamingEngine<ScriptrsStreaming>, id: &str, audio: &[f3
     }
 }
 
-#[test]
-#[ignore = "needs a CUDA card, the converted Nemotron set and stream_ref.py references"]
-fn the_live_path_finalises_nemos_streaming_words_at_fp32() {
-    let dir = env_path("OT_NEMOTRON_DIR");
+/// One set's parity run: its converted set from `dir_env`, its `stream_ref.py` output from
+/// `ref_env`, at `lookahead` and FP32, every session in `language`.
+fn parity(set: LiveStreamingSet, dir_env: &str, ref_env: &str, lookahead: u32, language: &str) {
+    let dir = env_path(dir_env);
     let reference =
-        std::fs::read(env_path("OT_NEMOTRON_STREAM_REF").join("r6.dump.safetensors")).unwrap();
+        std::fs::read(env_path(ref_env).join(format!("r{lookahead}.dump.safetensors"))).unwrap();
     let dump = SafeTensors::deserialize(&reference).unwrap();
     let pieces = vocab(&dir);
     let settings = StreamingSettings {
+        set,
         dir,
-        lookahead: 6,
+        lookahead: usize::try_from(lookahead).unwrap(),
         precision: LiveStreamingPrecision::Fp32,
         max_streams: 1,
         max_batch: 1,
@@ -156,10 +172,10 @@ fn the_live_path_finalises_nemos_streaming_words_at_fp32() {
     let engine = StreamingEngine::start(
         make,
         Lookaheads {
-            default: 6,
-            offered: vec![6],
+            default: lookahead,
+            offered: vec![lookahead],
         },
-        LanguageCover::only(["en"]),
+        languages(set),
         speech,
         None,
     )
@@ -173,11 +189,35 @@ fn the_live_path_finalises_nemos_streaming_words_at_fp32() {
         );
         let id = format!("utt{compared}");
         assert_eq!(
-            live_words(&engine, &id, &f32s(audio.data())),
+            live_words(&engine, &id, language, &f32s(audio.data())),
             reference_words(&tokens, &pieces),
             "{id}"
         );
         compared += 1;
     }
     assert!(compared > 0, "the dump holds no utterance");
+}
+
+#[test]
+#[ignore = "needs a CUDA card, the converted Nemotron set and stream_ref.py references"]
+fn the_live_path_finalises_nemos_streaming_words_at_fp32() {
+    parity(
+        LiveStreamingSet::NemotronEn,
+        "OT_NEMOTRON_DIR",
+        "OT_NEMOTRON_STREAM_REF",
+        6,
+        "en",
+    );
+}
+
+#[test]
+#[ignore = "needs a CUDA card, the converted Nemotron 3.5 set and stream_ref.py references"]
+fn the_multilingual_live_path_finalises_nemos_streaming_words_at_fp32() {
+    parity(
+        LiveStreamingSet::Nemotron35,
+        "OT_NEMOTRON35_DIR",
+        "OT_NEMOTRON35_STREAM_REF",
+        3,
+        "en-US",
+    );
 }

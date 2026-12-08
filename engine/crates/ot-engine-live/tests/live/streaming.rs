@@ -7,8 +7,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ot_engine_asr::parakeet::words::Token;
+use ot_engine_live::asr::locales::Locales;
 use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
-use ot_engine_live::asr::streaming::{Lookaheads, StreamingBackend, StreamingEngine};
+use ot_engine_live::asr::streaming::{
+    Lookaheads, StreamingBackend, StreamingEngine, StreamingLanguages,
+};
 use ot_engine_live::asr::window::SpeechPoll;
 use ot_engine_live::asr::{AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
 use ot_engine_live::clock::SessionTime;
@@ -53,6 +56,8 @@ struct Fake {
     calls: Mutex<Vec<Vec<usize>>>,
     /// The lookahead of every model made, in order.
     made: Mutex<Vec<u32>>,
+    /// The language prompt of every stream opened, in order.
+    prompts: Mutex<Vec<Option<String>>>,
 }
 
 /// The fake as the engine holds it, at one lookahead; the test keeps another handle to read what
@@ -90,7 +95,8 @@ impl StreamingBackend for Model {
         self.held.fetch_add(1, Ordering::SeqCst);
         Ok(Claim(Arc::clone(&self.held)))
     }
-    fn open_stream(&self, _hold: &Claim) -> Result<FakeStream, LiveError> {
+    fn open_stream(&self, _hold: &Claim, prompt: Option<&str>) -> Result<FakeStream, LiveError> {
+        self.prompts.lock().unwrap().push(prompt.map(str::to_owned));
         self.open.fetch_add(1, Ordering::SeqCst);
         Ok(FakeStream {
             open: Arc::clone(&self.open),
@@ -153,6 +159,10 @@ struct Rig {
 }
 
 fn rig(cap: usize) -> Rig {
+    rig_in(cap, StreamingLanguages::Single(LanguageCover::only(["en"])))
+}
+
+fn rig_in(cap: usize, languages: StreamingLanguages) -> Rig {
     let fake = Arc::new(Fake {
         cap,
         ..Fake::default()
@@ -173,7 +183,7 @@ fn rig(cap: usize) -> Rig {
             default: 6,
             offered: vec![1, 6, 13],
         },
-        LanguageCover::only(["en"]),
+        languages,
         speech,
         None,
     )
@@ -212,6 +222,15 @@ fn open(rig: &Rig, id: &str) -> Result<Sess, LiveError> {
 }
 
 fn open_at(rig: &Rig, id: &str, lookahead: Option<u32>) -> Result<Sess, LiveError> {
+    open_with(rig, id, lookahead, "en")
+}
+
+fn open_with(
+    rig: &Rig,
+    id: &str,
+    lookahead: Option<u32>,
+    language: &str,
+) -> Result<Sess, LiveError> {
     let ring = Arc::new(PcmRing::new(16_000 * 60));
     let sink = EventSink::new();
     let lease = rig
@@ -220,7 +239,7 @@ fn open_at(rig: &Rig, id: &str, lookahead: Option<u32>) -> Result<Sess, LiveErro
         .unwrap();
     let cfg = AsrSessionCfg {
         session_uuid: id.into(),
-        language: "en".into(),
+        language: language.into(),
         lookahead_ms: 560,
         lookahead,
         captions: Captions::Live,
@@ -430,6 +449,10 @@ fn a_model_with_every_stream_open_is_busy_and_only_english_is_served() {
     ));
     assert!(rig.engine.serves("en") && rig.engine.serves("en-GB"));
     assert!(!rig.engine.serves("de") && !rig.engine.serves("auto"));
+    assert!(
+        rig.fake.prompts.lock().unwrap().iter().all(Option::is_none),
+        "a single-language model opens its streams without a prompt"
+    );
     assert_eq!(rig.engine.kind(), LiveEngineKind::NvidiaStreaming);
     assert_eq!(rig.engine.info().tick_ms, 250);
 }
@@ -478,9 +501,43 @@ fn a_session_runs_at_the_lookahead_it_asks_for_on_a_model_made_for_it() {
         open_at(&rig, "narrowest", Some(0)).map(|_| ()),
         Err(LiveError::Failed(_))
     ));
+    // What the socket checks before it takes a slot: the offered lookaheads, and no other.
+    assert!([1, 6, 13].iter().all(|l| rig.engine.offers_lookahead(*l)));
+    assert!(!rig.engine.offers_lookahead(0) && !rig.engine.offers_lookahead(3));
     assert_eq!(
         *rig.fake.made.lock().unwrap(),
         [6, 13],
         "an unoffered one is never made"
     );
+}
+
+#[test]
+fn a_multilingual_model_opens_each_stream_in_the_prompt_its_language_resolves_to() {
+    let locales = Locales::new(
+        ["en-US", "de-DE", "pt-BR", "pt-PT"],
+        [("pt", "pt-PT")],
+        true,
+    );
+    let rig = rig_in(8, StreamingLanguages::Prompted(locales));
+    assert!(rig.engine.serves("de-AT") && rig.engine.serves("auto"));
+    assert!(!rig.engine.serves("ja"));
+    for (language, prompt) in [
+        ("de", "de-DE"),
+        ("pt-br", "pt-BR"),
+        ("pt", "pt-PT"),
+        ("auto", "auto"),
+    ] {
+        let mut session = open_with(&rig, language, None, language).unwrap();
+        session.audio(CHUNK);
+        collect_until(&session.sink, has_partial("w0"));
+        assert_eq!(
+            rig.fake.prompts.lock().unwrap().last(),
+            Some(&Some(prompt.to_owned())),
+            "{language}"
+        );
+    }
+    assert!(matches!(
+        open_with(&rig, "ja", None, "ja").map(|_| ()),
+        Err(LiveError::Failed(_))
+    ));
 }

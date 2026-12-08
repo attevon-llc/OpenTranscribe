@@ -69,8 +69,10 @@ tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt", "json", "env-filter", "std", "ansi"] }
 uuid = { workspace = true, features = ["v4"] }
 zip.workspace = true
-# The NeMo checkpoint a streaming model set converts from (`models convert`).
+# The NeMo checkpoint a streaming model set converts from (`models convert`): a tar, gzipped for
+# some models.
 tar.workspace = true
+flate2.workspace = true
 # The NVIDIA streaming live engine (`StreamingModel`, src/live_stream.rs), with Parakeet's feature.
 scriptrs = { workspace = true, optional = true, features = ["cuda"] }
 

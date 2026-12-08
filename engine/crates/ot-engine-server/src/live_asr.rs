@@ -123,15 +123,16 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         .registry
         .ok_or("the process has no card, so there is no registry to load the model through")?;
     let settings = live_stream::settings(cfg);
-    live_stream::provisioned(&settings.dir)?;
+    live_stream::provisioned(settings.set, &settings.dir)?;
     let reaper = (cfg.text.idle_evict_s > 0)
         .then(|| registry.idle_reaper(Duration::from_secs(cfg.text.idle_evict_s)))
         .transpose()
         .map_err(|e| format!("the idle reaper cannot start: {e}"))?;
     let lookaheads = Lookaheads {
         default: cfg.live.streaming.lookahead,
-        offered: ot_engine_config::STREAMING_LOOKAHEADS.to_vec(),
+        offered: settings.set.lookaheads().to_vec(),
     };
+    let languages = live_stream::languages(settings.set);
     let registry = registry.clone();
     let make: BackendFactory<_> = Box::new(move |lookahead| {
         let mut at = settings.clone();
@@ -157,7 +158,7 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
     let engine = StreamingEngine::start(
         make,
         lookaheads,
-        LanguageCover::only(["en"]),
+        languages,
         speech_factory(&cfg.live, source),
         Some(observe),
     )
@@ -379,10 +380,16 @@ mod tests {
     }
 
     #[test]
-    fn the_protocol_offers_the_lookaheads_the_configuration_accepts() {
+    fn the_protocol_offers_the_lookaheads_every_streaming_set_accepts() {
+        let mut every: Vec<u32> = ot_engine_config::LiveStreamingSet::ALL
+            .iter()
+            .flat_map(|s| s.lookaheads().iter().copied())
+            .collect();
+        every.sort_unstable();
+        every.dedup();
         assert_eq!(
-            ot_engine_live::protocol::STREAMING_LOOKAHEADS,
-            ot_engine_config::STREAMING_LOOKAHEADS
+            ot_engine_live::protocol::STREAMING_LOOKAHEADS.to_vec(),
+            every
         );
     }
 

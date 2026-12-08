@@ -334,9 +334,12 @@ export interface LiveWire {
         language: string;
         /**
          * Encoder frames (80 ms each) of lookahead the NVIDIA streaming engine runs the session
-         * at: 0, 1, 6 or 13, chunks of 80, 160, 560 or 1120 ms (more is more accurate and later).
-         * Absent for the engine's configured value (`live.streaming.lookahead`); any other value
-         * closes the socket 4400. The re-decode engines ignore it.
+         * at, one its model was trained with: 0, 1, 6 or 13 for the English model (chunks of 80,
+         * 160, 560 or 1120 ms), 0, 3, 6 or 13 for the multilingual one (80, 320, 560 or
+         * 1120 ms); more is more accurate and later. Absent for the engine's configured value
+         * (`live.streaming.lookahead`). Any other value closes the socket 4400: one no model
+         * takes at once, one the served model does not take with an `error` (`lookahead`) when
+         * the session resolves to it. The re-decode engines ignore it.
          */
         lookahead?: number | null;
         /**

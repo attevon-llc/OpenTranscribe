@@ -574,9 +574,9 @@ engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
 # told `busy`). NVIDIA streaming ([live.streaming]): 0 in every shipped config until S7 and the G4
 # streaming rows measure a card's capacity (G0 row S6). The engine serves streaming slots only once
-# the nemotron-speech-streaming-en-0_6b set is accepted, pulled, converted and verified
-# (`ot-engine models pull --set nemotron-speech-streaming-en-0_6b --accept-license`); without it
-# the slots are not counted and `auto` falls through to the re-decode engines.
+# the set `live.streaming.set` names is accepted, pulled, converted and verified (`ot-engine models
+# pull --set <set>`, which shows the licence and asks; `--accept-licence <token>` unattended);
+# without it the slots are not counted and `auto` falls through to the re-decode engines.
 max_streams = 0
 # Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
 # session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
@@ -626,15 +626,25 @@ redis_url = "redis://redis:6379/0"
 redis_password_file = ""
 
 [live.streaming]
-# The NVIDIA streaming model: Nemotron Speech Streaming EN 0.6B on scriptrs' StreamingModel
-# (https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html). Used only while
-# max_streams > 0. The converted set: <models root>/<set dir>/<revision>, where `ot-engine models
-# pull` and `convert` put the set pinned in engine/models/manifest.toml.
+# The NVIDIA streaming model on scriptrs' StreamingModel
+# (https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html), used only while
+# max_streams > 0. The model set of engine/models/manifest.toml it runs:
+# "nemotron-speech-streaming-en-0_6b" (Nemotron Speech Streaming EN 0.6B, English) or
+# "nemotron-3_5-asr-streaming-0_6b" (Nemotron 3.5 ASR Streaming 0.6B: the 32 language-locales
+# its card calls ready, or `auto` for the model to name the language). Changing the set changes
+# `dir`, `lookahead` and `weights_mb` with it; for the multilingual set:
+#   set = "nemotron-3_5-asr-streaming-0_6b"
+#   dir = "/models/engine/nemotron-3_5-asr-streaming-0_6b/ea30d66debe3740a08b573244286791d423d6b3e"
+#   weights_mb = 2434
+set = "nemotron-speech-streaming-en-0_6b"
+# The converted set: <models root>/<set dir>/<revision>, where `ot-engine models pull` and
+# `convert` put it.
 dir = "/models/engine/nemotron-speech-streaming-en-0_6b/ebe59e5a817142986528bbbee5dba8db7b38ed50"
 # Encoder frames (80 ms each) the encoder looks past each chunk when a session's `start` names
-# none: 0, 1, 6 or 13, the values the model was trained with (chunks of 80, 160, 560 or 1120 ms;
-# more lookahead is more accurate and later). A session may ask for another of the four; each
-# lookahead in use is its own copy of the model on the card.
+# none, one of the values the set's model was trained with: 0, 1, 6 or 13 for the English set
+# (chunks of 80, 160, 560 or 1120 ms), 0, 3, 6 or 13 for the multilingual one (80, 320, 560 or
+# 1120 ms); more lookahead is more accurate and later. A session may ask for another of its set's
+# four; each lookahead in use is its own copy of the model on the card.
 lookahead = 6
 # Encoder GEMM precision: "fp16" (1.4 to 1.9 times as fast, WER within 0.003 points) or "fp32"
 # (NeMo's streaming tokens exactly).
@@ -642,7 +652,8 @@ precision = "fp16"
 # Most chunks encoded together in one batch (scriptrs' default); capped by max_streams.
 max_batch = 32
 # Device memory the weights are leased for while the model is loaded, MiB: the size of the
-# converted FP32 weights file (2472549324 bytes), until S7 measures the model on a card.
+# converted FP32 weights file (2472549324 bytes for the English set, 2552200368 bytes for
+# the multilingual one), until S7 measures the model on a card.
 weights_mb = 2358
 
 [live.aimd]

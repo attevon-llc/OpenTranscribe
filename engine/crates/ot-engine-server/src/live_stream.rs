@@ -1,9 +1,9 @@
-//! The NVIDIA streaming live engine of this process (FU-09): Nemotron Speech Streaming EN 0.6B on
-//! scriptrs' `StreamingModel`, served by
-//! [`StreamingEngine`](ot_engine_live::asr::streaming::StreamingEngine).
+//! The NVIDIA streaming live engine of this process (FU-09): the model set `live.streaming.set`
+//! names, Nemotron Speech Streaming EN 0.6B or Nemotron 3.5 ASR Streaming 0.6B, on scriptrs'
+//! `StreamingModel`, served by [`StreamingEngine`](ot_engine_live::asr::streaming::StreamingEngine).
 //!
 //! The engine exists only when `live.max_streams` gives it slots **and** its model set is
-//! provisioned: the NVIDIA Open Model License accepted, the set pulled, converted and verified
+//! provisioned: the set's licence accepted, the set pulled, converted and verified
 //! ([`provision::serve_status`] reads the acceptance first). Otherwise it is left out with the
 //! reason in the log, and `auto` falls through to the re-decode engines; nothing advertises a
 //! streaming slot that cannot be served.
@@ -18,22 +18,23 @@
 
 use std::path::{Path, PathBuf};
 
-use ot_engine_config::{EngineConfig, LiveStreamingPrecision};
+use ot_engine_config::{EngineConfig, LiveStreamingPrecision, LiveStreamingSet};
 
 use crate::models::provision::{self, State};
 
+mod languages;
 mod registry;
 
+pub use languages::languages;
 pub use registry::{Claim, Held, RegistryStreaming, model_id, register};
-
-/// The model set the streaming engine serves.
-pub const SET: &str = "nemotron-speech-streaming-en-0_6b";
 
 const MIB: u64 = 1024 * 1024;
 
 /// How the streaming model is loaded (`[live.streaming]`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StreamingSettings {
+    /// The model set.
+    pub set: LiveStreamingSet,
     /// The set directory: `<models root>/<set dir>/<revision>`.
     pub dir: PathBuf,
     /// Encoder frames of lookahead.
@@ -55,6 +56,7 @@ pub fn settings(cfg: &EngineConfig) -> StreamingSettings {
     let max_streams = usize::try_from(cfg.live.max_streams).unwrap_or(usize::MAX);
     let max_batch = usize::try_from(s.max_batch).unwrap_or(usize::MAX);
     StreamingSettings {
+        set: s.set,
         dir: PathBuf::from(&s.dir),
         lookahead: usize::try_from(s.lookahead).unwrap_or(usize::MAX),
         precision: s.precision,
@@ -71,13 +73,13 @@ pub const fn chunk_samples(lookahead: usize) -> usize {
     1_280 * (1 + lookahead)
 }
 
-/// Whether the set at `dir` may be served: accepted, pulled, converted and verified.
+/// Whether `set` at `dir` may be served: accepted, pulled, converted and verified.
 ///
 /// # Errors
 ///
 /// The reason it may not, naming the command that fixes it.
-pub fn provisioned(dir: &Path) -> Result<(), String> {
-    let status = provision::serve_status(SET, "the streaming model directory", dir);
+pub fn provisioned(set: LiveStreamingSet, dir: &Path) -> Result<(), String> {
+    let status = provision::serve_status(set.name(), "the streaming model directory", dir);
     match status.state {
         State::Verified => Ok(()),
         _ => Err(status.reason),
@@ -128,7 +130,7 @@ mod backend {
                 .map_err(|e| LiveError::Failed(format!("{}: {e}", settings.dir.display())))?;
             Ok(Self {
                 model,
-                name: super::SET.to_owned(),
+                name: settings.set.name().to_owned(),
             })
         }
     }
@@ -153,12 +155,21 @@ mod backend {
             Ok(())
         }
 
-        fn open_stream(&self, (): &()) -> Result<Stream, LiveError> {
-            // scriptrs refuses only when every slot is open (or the model is multilingual,
-            // which this set is not): the session is told `busy`.
-            self.model
-                .open_stream()
-                .map_err(|_| LiveError::Busy(BusyReason::LiveSlots))
+        fn open_stream(&self, (): &(), prompt: Option<&str>) -> Result<Stream, LiveError> {
+            let opened = match prompt {
+                Some(tag) if !self.model.languages().any(|l| l == tag) => {
+                    return Err(LiveError::Failed(format!(
+                        "{} has no `{tag}` language prompt",
+                        self.name
+                    )));
+                }
+                Some(tag) => self.model.open_stream_in(tag),
+                None => self.model.open_stream(),
+            };
+            // With the prompt checked, scriptrs refuses only when every slot is open (or a
+            // multilingual model is opened without a prompt, which its set never is): the session
+            // is told `busy`.
+            opened.map_err(|_| LiveError::Busy(BusyReason::LiveSlots))
         }
 
         fn push(&self, stream: &mut Stream, audio: &[f32]) -> Result<(), LiveError> {
@@ -217,7 +228,8 @@ mod tests {
     fn the_default_settings_load_the_pinned_set_where_pull_puts_it() {
         let s = settings(&config(48));
         let manifest = Manifest::embedded().unwrap();
-        let set = manifest.set(SET).unwrap();
+        assert_eq!(s.set, LiveStreamingSet::NemotronEn);
+        let set = manifest.set(s.set.name()).unwrap();
         assert_eq!(s.dir, set.path_under(Path::new("/models/engine")));
         assert_eq!((s.lookahead, s.max_streams, s.max_batch), (6, 48, 32));
         assert_eq!(s.precision, LiveStreamingPrecision::Fp16);
@@ -233,10 +245,40 @@ mod tests {
         assert_eq!(settings(&config(4)).max_batch, 4);
     }
 
+    /// The multilingual set's lines the defaults' `[live.streaming]` comment gives (`dir`,
+    /// `weights_mb`) load the set where `pull` puts it, leased for its converted weights file.
+    #[test]
+    fn the_documented_multilingual_settings_load_the_pinned_set() {
+        let text = include_str!("../../../config/defaults.toml");
+        let line = |key: &str| {
+            text.lines()
+                .find_map(|l| l.strip_prefix(&format!("#   {key} = ")))
+                .unwrap()
+                .trim_matches('"')
+                .to_owned()
+        };
+        assert_eq!(line("set"), LiveStreamingSet::Nemotron35.name());
+        let manifest = Manifest::embedded().unwrap();
+        let set = manifest.set(LiveStreamingSet::Nemotron35.name()).unwrap();
+        assert_eq!(
+            Path::new(&line("dir")),
+            set.path_under(Path::new("/models/engine"))
+        );
+        let weights = set
+            .converted
+            .iter()
+            .find(|c| c.name == "model.safetensors")
+            .unwrap()
+            .size;
+        let leased = line("weights_mb").parse::<u64>().unwrap() * MIB;
+        assert!(weights <= leased && leased - weights < MIB, "{weights}");
+    }
+
     #[test]
     fn the_settings_are_read_from_the_live_streaming_table() {
         let mut cfg = config(8);
         cfg.live.streaming = ot_engine_config::LiveStreamingConfig {
+            set: LiveStreamingSet::Nemotron35,
             dir: "/elsewhere/set".to_owned(),
             lookahead: 13,
             precision: LiveStreamingPrecision::Fp32,
@@ -244,32 +286,39 @@ mod tests {
             weights_mb: 1_000,
         };
         let s = settings(&cfg);
+        assert_eq!(s.set, LiveStreamingSet::Nemotron35);
         assert_eq!(s.dir, Path::new("/elsewhere/set"));
         assert_eq!((s.lookahead, s.max_streams, s.max_batch), (13, 8, 2));
         assert_eq!(s.precision, LiveStreamingPrecision::Fp32);
         assert_eq!(s.weights_bytes, 1_000 * MIB);
     }
 
+    /// Each set is gated on its own licence: accepting one does not serve the other.
     #[test]
-    fn the_set_is_not_served_without_the_licence_accepted() {
+    fn a_set_is_not_served_without_its_own_licence_accepted() {
         let root = tempfile::tempdir().unwrap();
         let manifest = Manifest::embedded().unwrap();
-        let set = manifest.set(SET).unwrap();
-        let dir = set.path_under(root.path());
-        std::fs::create_dir_all(&dir).unwrap();
-        let err = provisioned(&dir).unwrap_err();
-        assert!(err.contains("nvidia-open-model-license"), "{err}");
+        for (set, licence) in [
+            (LiveStreamingSet::NemotronEn, "nvidia-open-model-license"),
+            (LiveStreamingSet::Nemotron35, "openmdw-1.1"),
+        ] {
+            let pinned = manifest.set(set.name()).unwrap();
+            let dir = pinned.path_under(root.path());
+            std::fs::create_dir_all(&dir).unwrap();
+            let err = provisioned(set, &dir).unwrap_err();
+            assert!(err.contains(licence), "{err}");
 
-        // With the current licence accepted the next gate is the verification of the files.
-        let record = acceptance::Record::now(
-            SET,
-            set,
-            acceptance::AcceptedBy::from_env(),
-            acceptance::Method::Flag,
-        )
-        .unwrap();
-        acceptance::append(root.path(), &record).unwrap();
-        let err = provisioned(&dir).unwrap_err();
-        assert!(err.contains("models verify"), "{err}");
+            // With the current licence accepted the next gate is the verification of the files.
+            let record = acceptance::Record::now(
+                set.name(),
+                pinned,
+                acceptance::AcceptedBy::from_env(),
+                acceptance::Method::Flag,
+            )
+            .unwrap();
+            acceptance::append(root.path(), &record).unwrap();
+            let err = provisioned(set, &dir).unwrap_err();
+            assert!(err.contains("models verify"), "{err}");
+        }
     }
 }

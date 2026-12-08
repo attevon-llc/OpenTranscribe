@@ -28,13 +28,13 @@ use ot_engine_live::asr::streaming::StreamingBackend;
 use ot_engine_live::error::LiveError;
 use ot_engine_live::protocol::BusyReason;
 
-use super::{SET, StreamingSettings, chunk_samples};
+use super::{StreamingSettings, chunk_samples};
 
-/// The registry id of the streaming model at `lookahead` encoder frames: each lookahead a
+/// The registry id of the streaming model of `set` at `lookahead` encoder frames: each lookahead a
 /// session runs at is its own model on the card.
 #[must_use]
-pub fn model_id(lookahead: usize) -> ModelId {
-    ModelId::new(&format!("{SET}-lookahead-{lookahead}"))
+pub fn model_id(set: &str, lookahead: usize) -> ModelId {
+    ModelId::new(&format!("{set}-lookahead-{lookahead}"))
 }
 
 /// The loader a model is opened with: blocking, on the thread that asked for it first.
@@ -108,7 +108,7 @@ pub fn register<M: Send + Sync + 'static>(
     reaper: Option<Arc<IdleReaper>>,
     load: impl Fn() -> Result<M, LoadError> + Send + Sync + 'static,
 ) -> Result<RegistryStreaming<M>, String> {
-    let id = model_id(settings.lookahead);
+    let id = model_id(settings.set.name(), settings.lookahead);
     registry
         .register_as(
             ModelSpec {
@@ -127,7 +127,7 @@ pub fn register<M: Send + Sync + 'static>(
         registry: registry.clone(),
         id,
         chunk: chunk_samples(settings.lookahead),
-        name: SET.to_owned(),
+        name: settings.set.name().to_owned(),
         _reaper: reaper,
         _model: PhantomData,
     })
@@ -216,13 +216,13 @@ where
         })
     }
 
-    fn open_stream(&self, claim: &Claim) -> Result<Self::Stream, LiveError> {
+    fn open_stream(&self, claim: &Claim, prompt: Option<&str>) -> Result<Self::Stream, LiveError> {
         let handle = self
             .registry
             .acquire(&self.id, claim.since)
             .map_err(|e| failed(&e))?;
         let model = self.loaded(&handle)?;
-        let stream = model.open_stream(&())?;
+        let stream = model.open_stream(&(), prompt)?;
         Ok(Held {
             stream,
             model,
@@ -262,7 +262,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
-    use ot_engine_config::LiveStreamingPrecision;
+    use ot_engine_config::{LiveStreamingPrecision, LiveStreamingSet};
     use ot_engine_gpu::fake::FakeProbe;
     use ot_engine_gpu::{
         EvictingGovernor, Governor, ModelState, RegistrySettings, SystemClock, VramBudget,
@@ -290,7 +290,7 @@ mod tests {
         fn hold(&self) -> Result<(), LiveError> {
             Ok(())
         }
-        fn open_stream(&self, (): &()) -> Result<(), LiveError> {
+        fn open_stream(&self, (): &(), _prompt: Option<&str>) -> Result<(), LiveError> {
             Ok(())
         }
         fn push(&self, (): &mut (), _audio: &[f32]) -> Result<(), LiveError> {
@@ -344,6 +344,7 @@ mod tests {
 
     fn settings(lookahead: usize, weights_mb: u64) -> StreamingSettings {
         StreamingSettings {
+            set: LiveStreamingSet::NemotronEn,
             dir: PathBuf::from("/nowhere"),
             lookahead,
             precision: LiveStreamingPrecision::Fp16,
@@ -375,11 +376,15 @@ mod tests {
         assert_eq!(s.chunk_samples(), 8_960, "560 ms at lookahead 6");
         let claim = s.hold().unwrap();
         assert_eq!(card.loads.load(Ordering::SeqCst), 0);
-        assert_eq!(card.registry.state(&model_id(6)), Some(ModelState::Absent));
+        assert_eq!(
+            card.registry
+                .state(&model_id("nemotron-speech-streaming-en-0_6b", 6)),
+            Some(ModelState::Absent)
+        );
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
 
-        let mut a = s.open_stream(&claim).unwrap();
-        let mut b = s.open_stream(&s.hold().unwrap()).unwrap();
+        let mut a = s.open_stream(&claim, None).unwrap();
+        let mut b = s.open_stream(&s.hold().unwrap(), None).unwrap();
         assert_eq!(
             card.loads.load(Ordering::SeqCst),
             1,
@@ -394,16 +399,23 @@ mod tests {
         let card = card(4_000);
         let s = streaming(&card, 6, 2_358);
         let claim = s.hold().unwrap();
-        drop(s.open_stream(&claim).unwrap());
+        drop(s.open_stream(&claim, None).unwrap());
         // Between two utterances the session still holds the model.
         assert!(card.registry.evict_idle(Duration::ZERO).is_empty());
-        assert_eq!(card.registry.state(&model_id(6)), Some(ModelState::Ready));
+        assert_eq!(
+            card.registry
+                .state(&model_id("nemotron-speech-streaming-en-0_6b", 6)),
+            Some(ModelState::Ready)
+        );
         drop(claim);
-        assert_eq!(card.registry.evict_idle(Duration::ZERO), [model_id(6)]);
+        assert_eq!(
+            card.registry.evict_idle(Duration::ZERO),
+            [model_id("nemotron-speech-streaming-en-0_6b", 6)]
+        );
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
         // The next session loads it again.
         let claim = s.hold().unwrap();
-        drop(s.open_stream(&claim).unwrap());
+        drop(s.open_stream(&claim, None).unwrap());
         assert_eq!(card.loads.load(Ordering::SeqCst), 2);
     }
 
@@ -421,8 +433,8 @@ mod tests {
         let six = streaming(&card, 6, 1_000);
         let one = streaming(&card, 1, 1_000);
         assert_eq!(one.chunk_samples(), 2_560, "160 ms at lookahead 1");
-        drop(six.open_stream(&six.hold().unwrap()).unwrap());
-        drop(one.open_stream(&one.hold().unwrap()).unwrap());
+        drop(six.open_stream(&six.hold().unwrap(), None).unwrap());
+        drop(one.open_stream(&one.hold().unwrap(), None).unwrap());
         assert_eq!(card.loads.load(Ordering::SeqCst), 2);
         assert!(
             register(&card.registry, &settings(6, 1_000), None, || Ok(Fake {
@@ -436,7 +448,7 @@ mod tests {
             Ok(Fake { chunk: 1 })
         })
         .unwrap();
-        let err = wrong.open_stream(&wrong.hold().unwrap()).unwrap_err();
+        let err = wrong.open_stream(&wrong.hold().unwrap(), None).unwrap_err();
         assert!(err.to_string().contains("17920"), "{err}");
     }
 }

@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use ot_engine_audio::source::{S3Config, s3_store};
-use ot_engine_config::{EngineConfig, LiveConfig};
+use ot_engine_config::{EngineConfig, LiveConfig, LiveStreamingSet};
 use ot_engine_core::metrics::{EngineMetrics, LiveEngine};
 use ot_engine_live::auth::{JtiStore, KeySet, RedisJtiStore};
 use ot_engine_live::control::{
@@ -117,6 +117,8 @@ pub(crate) struct LiveMount {
     /// Keeps the voiceprint indexes true to the API; `None` when no diarization model is loaded
     /// (without its embedding space there is nothing to match against).
     voiceprints: Option<Arc<IndexSync>>,
+    /// The model set the streaming engine serves, when it runs.
+    streaming_set: LiveStreamingSet,
 }
 
 /// What a live mount reads from the rest of the server.
@@ -245,6 +247,7 @@ fn build(
         redis,
         cap,
         voiceprints: voiceprints.map(|(sync, _)| sync),
+        streaming_set: config.live.streaming.set,
     })
 }
 
@@ -269,18 +272,38 @@ const fn feature(kind: LiveEngineKind) -> &'static str {
     }
 }
 
+/// Advertised beside `live.nvidia_streaming` while the streaming engine serves the multilingual
+/// set (`live.streaming.set`): the API lists that engine's languages from it.
+const MULTILINGUAL_STREAMING: &str = "live.nvidia_streaming.multilingual";
+
+/// The features of the live engine `kinds` served, with the streaming one on `set`.
+fn advertised(
+    kinds: impl IntoIterator<Item = LiveEngineKind>,
+    set: LiveStreamingSet,
+) -> Vec<&'static str> {
+    let mut features = Vec::new();
+    for kind in kinds {
+        features.push(feature(kind));
+        if kind == LiveEngineKind::NvidiaStreaming && set == LiveStreamingSet::Nemotron35 {
+            features.push(MULTILINGUAL_STREAMING);
+        }
+    }
+    features
+}
+
 impl LiveMount {
-    /// The `live.<kind>` features to advertise: a kind with slots and a loaded ASR engine. The
-    /// API offers only these, so it never mints a token for a kind this engine cannot serve.
+    /// The `live.<kind>` features to advertise: a kind with slots and a loaded ASR engine, and
+    /// [`MULTILINGUAL_STREAMING`] with a streaming engine on the multilingual set. The API offers
+    /// only these, so it never mints a token for a kind this engine cannot serve.
     pub(crate) fn features(&self) -> Vec<&'static str> {
-        self.svc
+        let kinds = self
+            .svc
             .parts
             .asr
             .iter()
             .map(|a| a.kind())
-            .filter(|k| self.svc.slots.capacity(*k) > 0)
-            .map(feature)
-            .collect()
+            .filter(|k| self.svc.slots.capacity(*k) > 0);
+        advertised(kinds, self.streaming_set)
     }
 
     /// Runs the background work until `stop`: the revocation subscriber, key reloads every
@@ -516,6 +539,30 @@ mod tests {
                 "{kind:?}"
             );
         }
+        assert!(ot_engine_proto::FEATURES.contains(&MULTILINGUAL_STREAMING));
+    }
+
+    /// The API lists the streaming engine's languages from what the engine advertises: the
+    /// multilingual feature rides beside the streaming one, only while that serves the
+    /// multilingual set.
+    #[test]
+    fn the_multilingual_streaming_feature_follows_the_served_set() {
+        use LiveEngineKind::{NvidiaStreaming, Parakeet};
+        use ot_engine_config::LiveStreamingSet::{Nemotron35, NemotronEn};
+
+        assert_eq!(
+            advertised([NvidiaStreaming, Parakeet], Nemotron35),
+            [
+                "live.nvidia_streaming",
+                MULTILINGUAL_STREAMING,
+                "live.parakeet"
+            ]
+        );
+        assert_eq!(
+            advertised([NvidiaStreaming, Parakeet], NemotronEn),
+            ["live.nvidia_streaming", "live.parakeet"]
+        );
+        assert_eq!(advertised([Parakeet], Nemotron35), ["live.parakeet"]);
     }
 
     #[test]

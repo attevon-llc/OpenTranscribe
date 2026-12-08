@@ -9,6 +9,7 @@
 pub mod agreement;
 pub mod backend_windows;
 pub mod decoder;
+pub mod locales;
 pub mod oldest;
 pub mod parakeet;
 pub mod redecode;
@@ -77,6 +78,11 @@ pub trait LiveAsr: Send + Sync {
     /// Whether the engine transcribes `language` (a BCP-47 tag, or `auto` for language
     /// identification). An engine that is not usable now (licence not accepted) serves none.
     fn serves(&self, language: &str) -> bool;
+    /// Whether the engine runs a session that asks for `lookahead` encoder frames
+    /// (`start.lookahead`); an engine that ignores the lookahead runs every one.
+    fn offers_lookahead(&self, _lookahead: u32) -> bool {
+        true
+    }
     /// Opens a session on the slot `lease`.
     ///
     /// # Errors

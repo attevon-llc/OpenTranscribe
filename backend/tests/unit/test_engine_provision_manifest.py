@@ -147,22 +147,31 @@ def test_the_live_engines_with_slots_are_served_by_sets_provisioning_pulls():
         assert "acceptance" not in sets[name], f"{name} is gated: a default install never pulls it"
 
 
-def test_the_streaming_set_is_gated_and_no_shipped_config_gives_it_slots_yet():
-    """`max_streams` is the NVIDIA streaming engine's. Its model set needs the NVIDIA Open Model
-    License accepted, so a default install never pulls it, and the engine offers the engine only once
-    the set is accepted, pulled, converted and verified. No shipped profile gives it slots until its
-    capacity is measured on that card; an operator who installs the set sets `live.max_streams`."""
+STREAMING_SETS = {
+    "nemotron-speech-streaming-en-0_6b": "nvidia-open-model-license",
+    "nemotron-3_5-asr-streaming-0_6b": "openmdw-1.1",
+}
+
+
+def test_the_streaming_sets_are_gated_and_no_shipped_config_gives_them_slots_yet():
+    """`max_streams` is the NVIDIA streaming engine's, on one of two model sets: English
+    (NVIDIA Open Model License) or multilingual (OpenMDW-1.1). Each needs its own licence accepted,
+    so a default install never pulls it, and the engine offers the engine only once the set it is
+    configured with is accepted, pulled, converted and verified. No shipped profile gives it slots
+    until its capacity is measured on that card; an operator who installs a set sets
+    `live.max_streams`."""
     streaming = {n: s for n, s in _manifest()["sets"].items() if "streaming" in n}
-    assert list(streaming) == ["nemotron-speech-streaming-en-0_6b"]
-    model_set = streaming["nemotron-speech-streaming-en-0_6b"]
-    assert model_set["acceptance"]["licence_id"] == "nvidia-open-model-license"
-    names = {f["name"] for f in model_set["files"]}
-    assert model_set["acceptance"]["file"] in names
-    converted = {c["name"]: c["kind"] for c in model_set["converted"]}
-    assert converted == {
-        "vocab.txt": "nemo-streaming-vocab",
-        "model.safetensors": "nemo-streaming-weights",
-    }
+    assert sorted(streaming) == sorted(STREAMING_SETS)
+    for name, licence_id in STREAMING_SETS.items():
+        model_set = streaming[name]
+        assert model_set["acceptance"]["licence_id"] == licence_id
+        names = {f["name"] for f in model_set["files"]}
+        assert model_set["acceptance"]["file"] in names
+        converted = {c["name"]: c["kind"] for c in model_set["converted"]}
+        assert converted == {
+            "vocab.txt": "nemo-streaming-vocab",
+            "model.safetensors": "nemo-streaming-weights",
+        }
     assert _live_slots()["max_streams"] == 0
     for profile in sorted((ENGINE / "config" / "profiles").glob("*.toml")):
         text = tomllib.loads(profile.read_text(encoding="utf-8"))

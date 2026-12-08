@@ -93,3 +93,21 @@ def test_a_named_engine_that_cannot_detect_the_language_is_refused_for_auto(monk
     with pytest.raises(EngineNotOfferedError):
         engine_pick.choose_engine("parakeet", "auto", capacity, "auto")
     assert engine_pick.choose_engine("whisper", "auto", capacity, "auto") == "whisper"
+
+
+class _MultilingualEngine:
+    def capacity_reply(self) -> pb.CapacityResponse:
+        return pb.CapacityResponse(
+            engine_id="9b2e6c1e-process-uuid",
+            live_slots_free=2,
+            features=["live.nvidia_streaming", "live.nvidia_streaming.multilingual"],
+        )
+
+
+def test_the_multilingual_streaming_feature_is_read_but_is_not_an_engine_kind(monkeypatch) -> None:
+    monkeypatch.setattr(engine_pick, "get_client", _MultilingualEngine)
+    capacity = engine_pick.read_live_capacity()
+    assert capacity.offered == ("nvidia_streaming",)
+    assert capacity.streaming_multilingual is True
+    monkeypatch.setattr(engine_pick, "get_client", _Engine)
+    assert engine_pick.read_live_capacity().streaming_multilingual is False

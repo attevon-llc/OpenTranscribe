@@ -138,6 +138,13 @@ def test_each_timing_rule_is_named_when_it_fails(over, needle):
     assert any(needle in p for p in verdict.problems)
 
 
+def test_the_forbidden_card_comes_from_the_environment(monkeypatch):
+    monkeypatch.setenv("OT_FORBIDDEN_GPUS", "2")
+    assert hostcheck.evaluate(_obs(gpu_index=0), hostcheck.TIMING).ok
+    verdict = hostcheck.evaluate(_obs(gpu_index=2), hostcheck.TIMING)
+    assert any("forbidden" in p for p in verdict.problems)
+
+
 def test_shared_legs_tolerate_other_gpu_processes_and_heat_but_not_load_above_forty():
     assert hostcheck.evaluate(
         _obs(load1=39.0, gpu_temp_c=80.0, gpu_processes=3), hostcheck.SHARED

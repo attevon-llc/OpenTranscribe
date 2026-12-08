@@ -54,8 +54,16 @@ def test_gpu_0_and_an_empty_list_are_refused(sampler, raw):
         sampler.parse_gpus(raw)
 
 
-def test_the_project_gpus_are_accepted(sampler):
+def test_the_project_gpus_are_accepted(sampler, monkeypatch):
+    monkeypatch.delenv("OT_FORBIDDEN_GPUS", raising=False)
     assert sampler.parse_gpus("1,2") == (1, 2)
+
+
+def test_the_forbidden_list_comes_from_the_environment(sampler, monkeypatch):
+    monkeypatch.setenv("OT_FORBIDDEN_GPUS", "2")
+    assert sampler.parse_gpus("0,1") == (0, 1)
+    with pytest.raises(ValueError):
+        sampler.parse_gpus("1,2")
 
 
 def test_the_sampler_refuses_a_stack_that_is_not_fresh(sampler, capsys):

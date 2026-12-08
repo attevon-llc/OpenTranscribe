@@ -19,8 +19,7 @@ sent SIGTERM or SIGINT (``run.sh`` does that when Locust exits), or ``--duration
 - ``knn``: the OpenSearch k-NN plugin's stats (``GET /_plugins/_knn/stats``): graph memory,
   cache hits, misses and evictions, query and error counters, summed over the nodes, and
   whether the circuit breaker has tripped;
-- ``gpu``: memory used and utilisation of the ``--gpus`` cards only. GPU 0 is refused: it runs
-  unrelated work on this host.
+- ``gpu``: memory used and utilisation of the ``--gpus`` cards only. Cards in ``OT_FORBIDDEN_GPUS`` (default 0) are refused.
 
 ``holders.csv`` records WHO holds a transaction open over a second or waits on a lock (pid,
 application, client address, wait event, age, ``pg_blocking_pids``, the first 200 characters of
@@ -35,6 +34,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 import signal
 import subprocess
@@ -60,7 +60,6 @@ QUEUES = (
     'voiceprint-upgrade',
     'celery',
 )
-FORBIDDEN_GPUS = frozenset({0})
 METRIC_PREFIXES = ('db_pool_', 'http_requests_in_flight')
 COMMAND_TIMEOUT_S = 4.0
 
@@ -146,8 +145,13 @@ def parse_gpus(raw: str) -> tuple[int, ...]:
     gpus = tuple(int(part) for part in raw.split(',') if part.strip())
     if not gpus:
         raise ValueError('--gpus needs at least one card index')
-    if FORBIDDEN_GPUS & set(gpus):
-        raise ValueError('GPU 0 runs unrelated work on this host and is never sampled')
+    # scripts/ is not on the path when run.sh starts this file, so the shared policy is found here.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from bench_parallel.gpu_policy import forbidden_gpus_from_env
+
+    blocked = forbidden_gpus_from_env(os.environ) & set(gpus)
+    if blocked:
+        raise ValueError(f'GPU {sorted(blocked)} is in OT_FORBIDDEN_GPUS and is never sampled')
     return gpus
 
 

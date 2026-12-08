@@ -220,6 +220,12 @@ residency = "lazy"
 backend = "native"
 
 [models.whisper-large-v3-turbo.native]
+# The engine id of the Whisper model this slot serves (the id of its entry in the model descriptors,
+# engine/config/models.gen.json). The slot's table keeps its name whatever the model, so operator
+# files that tune `models.whisper-large-v3-turbo` keep working; a `light-*` class sets this and `dir`
+# to a light model, and that id is what provenance, /healthz, the metrics label and the registry
+# name. `dir` must hold that model's export, which the engine checks at load.
+model = "whisper-large-v3-turbo"
 # The exported model, `ot-engine models export-whisper --model whisper-large-v3-turbo` writes it:
 # <models root>/whisper-native/<engine id>/<revision of the Hugging Face snapshot>.
 dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2fbf8b568835947dd65ed9"

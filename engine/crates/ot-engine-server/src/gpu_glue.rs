@@ -160,10 +160,7 @@ impl GpuMetricsSink for MetricsSink {
 /// The `model` label of a governed model; `None` for a model no lane has given a label yet,
 /// which is then left out of the metrics rather than recorded under a free string.
 fn model_label(model: &ModelId) -> Option<ModelLabels> {
-    ModelLabel::ALL
-        .iter()
-        .find(|l| l.as_str() == model.as_str())
-        .map(|&model| ModelLabels { model })
+    ModelLabel::from_id(model.as_str()).map(|model| ModelLabels { model })
 }
 
 /// Governor and registry events into `ot_engine_vram_overrun_total{model}` and

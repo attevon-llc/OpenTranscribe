@@ -146,6 +146,11 @@ fn every_light_class_leases_what_its_lane_takes_and_points_at_the_pinned_export(
     for m in &MODELS {
         let (name, id) = (m.class, m.id);
         let slot = &class(name)["models"]["whisper-large-v3-turbo"];
+        assert_eq!(
+            slot["native"]["model"].as_str().unwrap(),
+            id,
+            "{name} model"
+        );
         let groups =
             usize::try_from(slot["native"]["lane"]["groups"].as_integer().unwrap()).unwrap();
         let width = usize::try_from(slot["native"]["lane"]["width"].as_integer().unwrap()).unwrap();

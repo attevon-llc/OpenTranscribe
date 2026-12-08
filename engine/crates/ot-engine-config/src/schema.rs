@@ -543,9 +543,10 @@ pub struct ModelsConfig {
 }
 
 impl ModelsConfig {
-    /// Every model table, with its id: the registry's view of the config.
+    /// Every model table, with the id the registry knows the model by (the Whisper slot's is the
+    /// model it serves, `native.model`): the registry's view of the config.
     #[must_use]
-    pub fn placements(&self) -> Vec<(&'static str, Residency, &VramLease)> {
+    pub fn placements(&self) -> Vec<(&str, Residency, &VramLease)> {
         let light = self
             .parakeet_tdt_ctc_110m
             .as_ref()
@@ -557,7 +558,7 @@ impl ModelsConfig {
                 &self.speakrs_community1.vram,
             ),
             (
-                "whisper-large-v3-turbo",
+                self.whisper_large_v3_turbo.native.model.as_str(),
                 self.whisper_large_v3_turbo.residency,
                 &self.whisper_large_v3_turbo.vram,
             ),
@@ -626,6 +627,10 @@ pub struct WhisperModelConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NativeWhisperConfig {
+    /// The engine id of the Whisper model the slot serves, as the model descriptors name it
+    /// (`whisper-large-v3-turbo`, `whisper-tiny`, ...). The slot's table keeps its name whatever
+    /// the model; the id is what provenance, `/healthz`, the metrics label and the registry use.
+    pub model: String,
     /// The exported model (`ot-engine models export-whisper`): `manifest.json`,
     /// `weights.safetensors` and `tokenizer.json`.
     pub dir: String,

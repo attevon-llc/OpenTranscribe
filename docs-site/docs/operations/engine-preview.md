@@ -124,8 +124,12 @@ refuses large-v3-turbo under it with the message that the lazy Whisper can never
 lane, batcher and VRAM lease. **Provisional, not measured:** the light-model measurement has not run,
 so the catalog does not offer these models yet and each class says so beside its values. The sets
 are optional downloads: `OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/download-models.sh`
-(or `all`) pulls and exports them. The engine still names the model it runs `whisper-large-v3-turbo`
-in provenance; `asr_model` carries the revision of the exported weights.
+(or `all`) pulls and exports them. The engine names the model it runs by its catalog id
+(`whisper-small`) and the revision of its exported weights, in a job's recorded model (`asr_model`),
+`/healthz`, the `model` metrics label and the card's registry; the Whisper slot's table stays
+`models.whisper-large-v3-turbo` whatever it serves, and `native.model` names the model, so existing
+operator files keep working. The export under `native.dir` must be that model's: a directory of
+another model is refused at load.
 
 The in-network MinIO is a private address, which the engine's URL fence refuses unless the
 deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows

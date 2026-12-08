@@ -4,10 +4,14 @@
 #
 # PROVISIONAL, NOT MEASURED: the light-model measurement (S9) has not run, and the catalog does not
 # offer the model until it passes (backend/app/core/local_asr_catalog.py LIGHT_WHISPER_OFFERED). The
-# engine still names the model it runs `whisper-large-v3-turbo` in provenance and metrics; its
-# `asr_model` carries the revision of the exported weights.
+# engine names the model it runs by its catalog id, `whisper-tiny`, and the revision of the exported
+# weights in provenance, /healthz, the metrics label and the registry (`models.whisper-large-v3-turbo`
+# is the Whisper slot's table, whatever model it serves).
 
 [models.whisper-large-v3-turbo.native]
+# The model the slot serves: the engine id of its descriptor, which also decides the languages, tasks
+# and licence the engine reports for it.
+model = "whisper-tiny"
 # PROVISIONAL, derived: `ot-engine models export-whisper --model whisper-tiny` writes the export under
 # <models root>/whisper-native/whisper-tiny/<revision>, the revision engine/models/manifest.toml pins in
 # set whisper-tiny-native (openai/whisper-tiny).

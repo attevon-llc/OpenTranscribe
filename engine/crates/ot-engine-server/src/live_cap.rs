@@ -111,7 +111,7 @@ impl SchedMetrics {
         let m = &config.models;
         let mut caps = vec![
             (
-                "whisper-large-v3-turbo",
+                m.whisper_large_v3_turbo.native.model.as_str(),
                 m.whisper_large_v3_turbo.batching.live_open_max_batch,
             ),
             (
@@ -132,7 +132,7 @@ impl SchedMetrics {
         let models = caps
             .into_iter()
             .filter_map(|(id, cap)| {
-                let model = *ModelLabel::ALL.iter().find(|l| l.as_str() == id)?;
+                let model = ModelLabel::from_id(id)?;
                 Some((ModelLabels { model }, cap))
             })
             .collect();

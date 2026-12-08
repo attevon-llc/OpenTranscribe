@@ -278,6 +278,13 @@ fn runtimes(k: &mut Checker<'_>, c: &EngineConfig) {
             "INT8 weights run on the CUDA lane only (device = \"cuda\")",
         );
     }
+    if !n.model.starts_with("whisper-") {
+        k.fail(
+            &format!("{p}.native.model"),
+            &n.model,
+            "must be the engine id of a Whisper model (whisper-large-v3-turbo, whisper-tiny, ...)",
+        );
+    }
     if n.dir.trim().is_empty() {
         k.fail(
             &format!("{p}.native.dir"),

@@ -196,6 +196,35 @@ fn a_process_that_serves_no_diarization_does_not_commit_the_diarization_lease() 
     );
 }
 
+/// The model each light class serves: its engine id in the model descriptors.
+fn served_model(class: &str) -> String {
+    match class.strip_prefix("light-").unwrap() {
+        n if n.ends_with("-en") => format!("whisper-{}.en", n.trim_end_matches("-en")),
+        n => format!("whisper-{n}"),
+    }
+}
+
+#[test]
+fn a_light_class_serves_the_model_it_is_named_for_and_the_default_serves_turbo() {
+    let plain = loaded("rtx3080ti-12g", &[], None).unwrap();
+    assert_eq!(
+        plain.config.models.whisper_large_v3_turbo.native.model,
+        "whisper-large-v3-turbo"
+    );
+    for class in LIGHT {
+        let l = loaded("rtx3080ti-12g", &[class], None).unwrap();
+        let native = &l.config.models.whisper_large_v3_turbo.native;
+        assert_eq!(native.model, served_model(class), "{class}");
+        assert!(
+            native
+                .dir
+                .contains(&format!("whisper-native/{}/", native.model)),
+            "{class}: the export dir is the model's: {}",
+            native.dir
+        );
+    }
+}
+
 /// Every key of a class says where its value comes from, as a profile's keys do: measured, with the
 /// row, the date and the command, or provisional, with its derivation. A class that says nothing
 /// would be read as measured.
@@ -215,6 +244,11 @@ fn every_class_value_says_whether_it_was_measured_or_is_provisional() {
                 continue;
             }
             let key = t.split('=').next().unwrap().trim();
+            if matches!(key, "model" | "dir") {
+                // What the class serves, not a number to measure.
+                comment.clear();
+                continue;
+            }
             let provisional = comment.contains("PROVISIONAL") && comment.contains("derived");
             let measured = comment.contains("GPUM")
                 && comment.contains("2026-")

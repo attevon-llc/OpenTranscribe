@@ -11,6 +11,8 @@ Source of truth: ``AdminService.Capacity`` (``engine.proto``), read fresh throug
 * An engine kind is OFFERED when the engine advertises the feature ``live.<kind>``: the engine
   advertises only kinds whose weights are installed and, for a gated model, whose licence is
   accepted, so the API never offers one the engine would refuse to load.
+* ``live.nvidia_streaming.multilingual`` beside it means the streaming engine serves the
+  multilingual model set (Nemotron 3.5 ASR Streaming) rather than the English one.
 
 The plan's Redis registry record (``engine:{id}``) does not exist yet; when it does, this module
 is the one place that changes.
@@ -29,6 +31,7 @@ from app.services.live.errors import EngineNotOfferedError
 from app.services.live.errors import NoFreeSlotError
 
 FEATURE_PREFIX = "live."
+MULTILINGUAL_STREAMING_FEATURE = "live.nvidia_streaming.multilingual"
 #: Lowest latency first: what ``auto`` picks when the operator named no default.
 PREFERENCE: tuple[str, ...] = ENGINES
 RETRY_AFTER_S = 5
@@ -42,6 +45,8 @@ class LiveCapacity:
     slots_free: int
     #: Offered kinds, in :data:`PREFERENCE` order.
     offered: tuple[str, ...]
+    #: The streaming engine serves the multilingual model set.
+    streaming_multilingual: bool = False
 
 
 def engine_name() -> str:
@@ -66,6 +71,7 @@ def read_live_capacity() -> LiveCapacity:
         engine_id=engine_name(),
         slots_free=int(reply.live_slots_free),
         offered=tuple(kind for kind in PREFERENCE if kind in advertised),
+        streaming_multilingual=MULTILINGUAL_STREAMING_FEATURE in reply.features,
     )
 
 

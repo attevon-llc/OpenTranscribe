@@ -573,9 +573,9 @@ engine_name = "ot-engine"
 # Sequence slots (one per session for its whole life, no queue: a session that finds none is
 # told `busy`). NVIDIA streaming ([live.streaming]): 0 in every shipped config until S7 and the G4
 # streaming rows measure a card's capacity (G0 row S6). The engine serves streaming slots only once
-# the nemotron-speech-streaming-en-0_6b set is accepted, pulled, converted and verified
-# (`ot-engine models pull --set nemotron-speech-streaming-en-0_6b --accept-license`); without it
-# the slots are not counted and `auto` falls through to the re-decode engines.
+# the set `live.streaming.set` names is accepted, pulled, converted and verified (`ot-engine models
+# pull --set <set>`, which shows the licence and asks; `--accept-licence <token>` unattended);
+# without it the slots are not counted and `auto` falls through to the re-decode engines.
 max_streams = 0
 # Device memory one live session holds, MiB, leased from the VRAM governor at admission: a
 # session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs

@@ -172,6 +172,14 @@ _ABORT_HANDLING_EXEMPT: dict[str, str] = {
         "one except re-raises (leaving the lease to lapse for the watchdog), so nothing is acked "
         "as an ERROR."
     ),
+    "app.tasks.live_assembly::live.assemble_archive": (
+        "Reads a finished session's parts from the object store and has the engine encode them "
+        "through the unary MediaService Render call (engine_client/media.py), never "
+        "engine_client/stream.py or an Engine stage, so no raise_if_shutting_down checkpoint "
+        "and no TranscriptionAbortedError is reachable. Assembly is idempotent (deterministic "
+        "bytes), its retryable errors are re-raised for Celery's backoff, and the one broad "
+        "except only guards a notification, so an interrupted run is redelivered, not acked."
+    ),
 }
 
 

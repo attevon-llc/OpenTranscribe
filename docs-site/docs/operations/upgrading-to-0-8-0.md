@@ -181,6 +181,13 @@ variable is documented in `.env.example` and [Environment variables](../configur
 
 The upgrade keeps going across restarts: it picks up where it stopped.
 
+The same upgrade runs again whenever a later engine computes voiceprints differently. The first
+such change is in 0.8.0 itself: a speaker heard only in a recording's last few seconds, or in a
+recording shorter than 10 seconds, used to get a distorted voiceprint, and now does not. An
+install that already holds `speakers_v5` voiceprints from an earlier 0.8.0 build (a pre-release)
+copies them to `speakers_v5_retired`, empties `speakers_v5`, and re-computes them the same way;
+the copy is deleted when the run completes.
+
 ### What works meanwhile
 
 - **Works normally:** upload, transcription, speaker detection, transcripts, editing, search,

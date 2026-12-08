@@ -32,3 +32,15 @@ fn embed_equals_inline_centroid_direction_cuda() {
 fn the_smoke_run_passes_on_the_loaded_models_cuda() {
     common::the_smoke_run_passes(Mode::Cuda);
 }
+
+#[test]
+#[ignore = "needs OT_ENGINE_TEST_MODELS (speakrs model files) and a CUDA card"]
+fn a_short_file_embeds_like_the_same_voice_in_a_long_one_cuda() {
+    common::a_short_file_embeds_like_the_same_voice_in_a_long_one(Mode::Cuda);
+}
+
+#[test]
+#[ignore = "needs OT_ENGINE_TEST_MODELS (speakrs model files) and a CUDA card"]
+fn the_identity_names_the_voiceprint_recipe_cuda() {
+    common::the_identity_names_the_voiceprint_recipe(Mode::Cuda);
+}

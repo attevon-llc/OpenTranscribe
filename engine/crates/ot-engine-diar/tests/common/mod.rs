@@ -92,11 +92,11 @@ fn fox_for(seconds: usize) -> Vec<f32> {
 
 /// A separate `Embed` over a speaker's own turn points the way the inline centroid does.
 ///
-/// The recording is 30 s, not the 3 s fixture: speakrs embeds 10 s chunks and zero-pads the
-/// last one, and the WeSpeaker filterbank subtracts each window's mean, so the one chunk of a
-/// 3 s file (70 % padding) yields an embedding no unpadded window matches (measured cosine
-/// -0.0085, while the masked `Embed` of that same padded chunk equals the inline vector). With
-/// whole chunks the inline centroid and the `Embed` of a turn agree (measured 0.99 on the CPU).
+/// The recording is 30 s, not the 3 s fixture, so the turn is long enough to tile into whole
+/// `Embed` windows. Before the U16 speakrs patch the one chunk of a 3 s file (70 % padding)
+/// embedded unlike any unpadded window (measured cosine -0.0085), because the filterbank mean
+/// took in the padding; `a_short_file_embeds_like_the_same_voice_in_a_long_one` holds that fix.
+/// With whole chunks the inline centroid and the `Embed` of a turn agree (measured 0.99 on the CPU).
 pub(crate) fn embed_equals_inline_centroid_direction(mode: Mode) {
     let dir = models_dir().expect("OT_ENGINE_TEST_MODELS");
     let (mut backend, _) = load(&spec(&dir, mode), None, None).unwrap();
@@ -136,6 +136,60 @@ pub(crate) fn embed_equals_inline_centroid_direction(mode: Mode) {
         .sum();
     // The S4b value replaces this bound when M0 supplies it (pending row S4b).
     assert!(cosine > 0.5, "cosine {cosine}");
+}
+
+/// The unit-length centroid of the speaker with the most speech in `audio`.
+fn main_centroid<B: DiarBackend>(backend: &mut B, audio: &[f32]) -> Vec<f32> {
+    let input = DiarInput {
+        audio,
+        file_id: "fox",
+    };
+    let inference = backend.infer(&[input]).into_iter().next().unwrap().unwrap();
+    let opts = DiarOptions {
+        return_centroids: true,
+        request_gender: false,
+    };
+    let d = backend.finisher().finish(inference, opts).unwrap();
+    d.centroids
+        .iter()
+        .max_by(|a, b| a.speech_seconds.total_cmp(&b.speech_seconds))
+        .expect("a centroid")
+        .vector
+        .to_vec()
+}
+
+/// The lowest cosine accepted between the voice of the 3 s fixture and the same voice in a 30 s
+/// recording (FU-25). Measured on the CPU: 0.027 with speakrs 0.8.1, whose filterbank averaged
+/// the 7 s of zero padding of the only chunk into its mean, and 0.994 with the U16 patch.
+const SHORT_FILE_COSINE: f32 = 0.9;
+
+/// A speaker heard only in a short file, whose one chunk is mostly zero padding, gets the
+/// voiceprint the same voice gets in a long recording (FU-25, the U16 speakrs patch).
+pub(crate) fn a_short_file_embeds_like_the_same_voice_in_a_long_one(mode: Mode) {
+    let dir = models_dir().expect("OT_ENGINE_TEST_MODELS");
+    let (mut backend, _) = load(&spec(&dir, mode), None, None).unwrap();
+    let short = main_centroid(&mut backend, &fox());
+    let long = main_centroid(&mut backend, &fox_for(30));
+    let cosine: f32 = short.iter().zip(&long).map(|(a, b)| a * b).sum();
+    assert!(
+        cosine > SHORT_FILE_COSINE,
+        "the 3 s file's voice has cosine {cosine} to the same voice in 30 s"
+    );
+}
+
+/// The backend reports the speaker model and the voiceprint recipe as one identity.
+pub(crate) fn the_identity_names_the_voiceprint_recipe(mode: Mode) {
+    let dir = models_dir().expect("OT_ENGINE_TEST_MODELS");
+    let (backend, _) = load(&spec(&dir, mode), None, None).unwrap();
+    assert_eq!(
+        backend.capabilities().model_revision,
+        format!(
+            "{}@{}+{}",
+            speakrs::models::MODEL_REPOSITORY,
+            speakrs::models::MODEL_REVISION,
+            ot_engine_diar::recipe::VOICEPRINT_RECIPE
+        )
+    );
 }
 
 /// The backend's own smoke run passes on the loaded models.

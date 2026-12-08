@@ -475,6 +475,41 @@ Held until our end-to-end build passes, like every PR text here.
   third named constructor, or `use_bias` handled in the GEMM epilogue. Both fit the same tests.
 - **v0.8.0 without it.** The 110M model is not offered; nothing else depends on it.
 
+## U16: speakrs, normalize a short row's filterbank over its real frames
+
+Held until our end-to-end build passes, like every PR text here.
+
+- **Problem.** The WeSpeaker front end subtracts each mel bin's mean over all 998 frames of the
+  10 s row (`src/inference/cpu/fbank.rs`, `CpuFbank::fill`; the CUDA `fbank_log_cmn` kernel). A row
+  shorter than 10 s (the zero-padded last chunk of every recording, or a whole file shorter than
+  one window) is zero padded first, and a padded frame has the log energy of the floor
+  (`ln(f32::EPSILON)`, about -15.9). Averaging those frames into the mean shifts every real frame
+  of the row by one constant per bin, so a speaker heard only in that span embeds far from the same
+  voice in a full window. Measured on the engine's CPU backend: the inline centroid of a 3 s file
+  has cosine -0.0085 to the `Embed` of the same speech in a full window. The CoreML chunk path
+  already avoids it: `src/pipeline/chunk_embedding/fbank_plan.rs` gives the model only file audio
+  and leaves frames past the end of the file at zero.
+- **Change** (local branch `ot/v080-real-frame-cmn` in `/mnt/nvm/repos/speakrs`, one commit on
+  `v0.8.1`): `native_model::fbank::normalized_frames(samples)` is the number of frames that lie
+  wholly inside a row's real samples (all 998 for a full row, and for a row too short for one
+  frame). The CPU front end averages over those frames and sets the rest to zero, the normalized
+  mean. On CUDA, `FbankBuffers::upload` and `upload_span` record each row's real length; after the
+  unchanged full-batch pass, `compute_uploaded` runs `fbank_log_cmn` again on each short row's
+  real frames alone (the kernel takes the frame count as an argument) and zeroes its padded frames
+  with one `memset`. No kernel or PTX changes; a batch of full rows launches nothing extra. The
+  ONNX (`migraphx`) and CoreML backends are unchanged.
+- **Evidence.** Host tests: `a_short_row_normalizes_over_its_real_frames_and_zeroes_its_padding`,
+  and `full_partial_short_waveforms_match_independent_f64_recipe` against an f64 recipe that
+  normalizes over the real frames (both fail on `v0.8.1`). `extract_embeddings_matches_python_fixture`
+  now compares the chunks inside the audio with pyannote's fixture and checks only the NaN layout of
+  the padded last chunk, which differs from pyannote by design. GPU (`#[ignore]`-style env gate):
+  `fbank_input_paths_agree` checks a short host row and a short span window: zero padded frames,
+  a zero mean over the real frames, one constant shift per bin against the padded row.
+- **Upstream may prefer** a `PipelineConfig` switch that keeps pyannote's padded normalization
+  for parity work, or masking the padding in the pooling weights as well. Both fit the same tests.
+- **v0.8.0 without it.** A speaker heard only in a recording's last partial chunk, or in a file
+  shorter than 10 s, gets a skewed voiceprint (OpenTranscribe follow-up FU-25).
+
 ---
 
 ## Opening sequence, once the hold lifts (for the coordinator)

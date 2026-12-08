@@ -31,7 +31,9 @@
 #
 # Cargo steps need the engine toolchain and build the speakrs backends: run them through the
 # shared heavy-job wrapper on a busy host. CARGO_TARGET_DIR defaults to a directory under
-# .claude/tmp/ (never into the tree).
+# .claude/tmp/ (never into the tree). The model steps build against the PATCHED upstream crates
+# (scripts/lib/engine-patched-cargo.sh, vendored under .claude/tmp/engine-patched), as the image
+# does: ot-engine-diar refuses to load a speakrs without the U16 patch.
 
 set -euo pipefail
 
@@ -133,11 +135,13 @@ step() { # step <name> <env...> -- <command...>
 
 step "real_device (ot-engine-gpu)" "${gpu_env[@]}" -- \
     cargo test -p ot-engine-gpu --test real_device --locked -- --include-ignored --test-threads=1
+patched=("${PROJECT_ROOT}/scripts/lib/engine-patched-cargo.sh" "${PROJECT_ROOT}/engine"
+    "${PROJECT_ROOT}/.claude/tmp/engine-patched")
 step "models_cuda (ot-engine-diar)" "${gpu_env[@]}" OT_ENGINE_TEST_MODELS="$models_dir" -- \
-    cargo test -p ot-engine-diar --features cuda-rtx30 --test models_cuda --locked -- \
+    "${patched[@]}" test -p ot-engine-diar --features cuda-rtx30 --test models_cuda -- \
     --include-ignored --test-threads=1
 step "models_cpu (ot-engine-diar)" OT_ENGINE_TEST_MODELS="$models_dir" -- \
-    cargo test -p ot-engine-diar --features cpu --test models_cpu --locked -- --include-ignored
+    "${patched[@]}" test -p ot-engine-diar --features cpu --test models_cpu -- --include-ignored
 
 if ((smoke)); then
     echo "=== engine-smoke"

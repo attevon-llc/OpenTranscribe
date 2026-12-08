@@ -24,6 +24,7 @@ from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v3_backup
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.embedding_models import get_speaker_index_v5
+from app.core.embedding_models import get_speaker_index_v5_retired
 
 logger = logging.getLogger(__name__)
 
@@ -35,13 +36,14 @@ class SourceIndexError(RuntimeError):
     """OpenSearch could not answer; the step retries instead of reading it as 'nothing'."""
 
 
-def _client() -> Any:
+def client() -> Any:
+    """The OpenSearch client, or :class:`SourceIndexError` when none is configured."""
     from app.services.opensearch_service import get_opensearch_client
 
-    client = get_opensearch_client()
-    if client is None:
+    os_client = get_opensearch_client()
+    if os_client is None:
         raise SourceIndexError("OpenSearch client unavailable")
-    return client
+    return os_client
 
 
 @dataclass(frozen=True)
@@ -70,7 +72,7 @@ def scope_page(source_index: str, after: dict[str, Any] | None) -> ScopePage:
         "aggs": {"speakers": {"composite": composite}},
     }
     try:
-        response = _client().search(index=source_index, body=body)
+        response = client().search(index=source_index, body=body)
     except NotFoundError:
         return ScopePage([], None)
     agg = response.get("aggregations", {}).get("speakers", {})
@@ -85,7 +87,7 @@ def existing_ids(index: str, doc_ids: Iterable[str]) -> set[str]:
     if not ids:
         return set()
     try:
-        response = _client().mget(index=index, body={"ids": ids}, _source=False)
+        response = client().mget(index=index, body={"ids": ids}, _source=False)
     except NotFoundError:
         return set()
     return {str(doc["_id"]) for doc in response.get("docs", []) if doc.get("found")}
@@ -100,28 +102,33 @@ def delete_v5_speakers(speaker_uuids: Iterable[str]) -> set[str]:
     if not ids:
         return set()
     index = get_speaker_index_v5()
-    client = _client()
-    client.bulk(body=[{"delete": {"_index": index, "_id": i}} for i in ids], refresh=True)
+    os_client = client()
+    os_client.bulk(body=[{"delete": {"_index": index, "_id": i}} for i in ids], refresh=True)
     return existing_ids(index, ids)
 
 
 def legacy_indices() -> tuple[str, ...]:
-    """Every legacy speaker index the finish step deletes."""
-    return (get_speaker_index_v3(), get_speaker_index_v4(), get_speaker_index_v3_backup())
+    """Every legacy speaker index the finish step deletes, the retired v5 included."""
+    return (
+        get_speaker_index_v5_retired(),
+        get_speaker_index_v3(),
+        get_speaker_index_v4(),
+        get_speaker_index_v3_backup(),
+    )
 
 
 def present_legacy_indices() -> list[str]:
     """The legacy indices that exist now (concrete names only)."""
-    client = _client()
-    return [name for name in legacy_indices() if client.indices.exists(index=name)]
+    os_client = client()
+    return [name for name in legacy_indices() if os_client.indices.exists(index=name)]
 
 
 def delete_legacy_indices() -> list[str]:
     """Delete every legacy speaker index; return those that STILL exist afterwards."""
-    client = _client()
+    os_client = client()
     for name in present_legacy_indices():
         try:
-            client.indices.delete(index=name)
+            os_client.indices.delete(index=name)
         except NotFoundError:
             continue
         logger.info("Voiceprint upgrade: deleted legacy speaker index %s", name)

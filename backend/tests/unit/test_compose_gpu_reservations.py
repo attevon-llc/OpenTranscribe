@@ -3,7 +3,8 @@
 All model work runs in the engine, so no Python service opens a CUDA context. A reservation on a
 Celery worker only pins a card (and hides it from the services that need it) for nothing.
 
-* ``ot-engine`` reserves its one card (``docker-compose.engine-gpu.yml``).
+* ``ot-engine`` reserves its one card (``docker-compose.engine-gpu.yml``), and so does each
+  further engine of ``--gpu-scale`` (``docker-compose.engine-scale.yml``).
 * The opt-in model servers (TEI embeddings, the local-LLM test overlay) reserve the card they
   serve from.
 * ``celery-cpu-worker`` keeps the one reservation a Python service still needs: NVML for
@@ -28,6 +29,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 #: (file, service) -> the driver capabilities it reserves, with the reason it may.
 EXPECTED: dict[tuple[str, str], tuple[str, ...]] = {
     ("docker-compose.engine-gpu.yml", "ot-engine"): ("gpu",),
+    # --gpu-scale: one more engine per listed card, each on the one card it serves.
+    ("docker-compose.engine-scale.yml", "ot-engine-b"): ("gpu",),
+    ("docker-compose.engine-scale.yml", "ot-engine-c"): ("gpu",),
+    ("docker-compose.engine-scale.yml", "ot-engine-d"): ("gpu",),
     ("docker-compose.embeddings-gpu-a.yml", "text-embeddings-a"): ("gpu",),
     ("docker-compose.embeddings-gpu-b.yml", "text-embeddings-b"): ("gpu",),
     ("docker-compose.embeddings-gpu-c.yml", "text-embeddings-c"): ("gpu",),

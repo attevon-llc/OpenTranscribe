@@ -4,11 +4,15 @@
 //!    compute pool every CPU model shares, run the registrations of `routes.rs`, start the job
 //!    registry, the HTTP and gRPC servers and the task that mirrors readiness into
 //!    `grpc.health.v1`; then `Ready`.
+//!    With `fleet.advertise_url` set, the engine's fleet registry record
+//!    (`registry_record.rs`) is written now and refreshed on its heartbeat.
 //! 2. Wait for the shutdown signal (SIGTERM or Ctrl-C) or a tripped fault latch.
-//! 3. `Draining`: admission answers `UNAVAILABLE`; in-flight jobs run for up to
+//! 3. The fleet record says `draining` first, so the backend routes nothing new here; then
+//!    `Draining`: admission answers `UNAVAILABLE`; in-flight jobs run for up to
 //!    `shutdown.drain_s`; the rest end with `UNAVAILABLE`. On a fault, every job has already
 //!    ended with `UNAVAILABLE`.
-//! 4. The servers stop accepting and finish what is in flight (bounded), the registry stops.
+//! 4. The servers stop accepting and finish what is in flight (bounded), the registry stops,
+//!    the fleet record is deleted.
 //! 5. Exit 0, or [`FAULT_EXIT_CODE`] after a fault so the restart policy starts a fresh process.
 //!
 //! The engine never sends a signal to anything (root `CLAUDE.md`, GPU-wedge rule).
@@ -36,6 +40,7 @@ use tonic_health::server::HealthReporter;
 use ot_engine_gpu::NvmlSampler;
 
 use crate::http::openai::transcriptions::Facade;
+use crate::registry_record::{Advertiser, Identity, RecordStore, RedisRecordStore};
 use crate::role_health::RoleHealth;
 use crate::routes::{Components, RouteCtx, RouteError};
 use crate::secret::Secret;
@@ -69,6 +74,9 @@ pub enum ServeError {
     /// The model descriptors compiled into the binary do not parse.
     #[error(transparent)]
     Catalog(#[from] ot_engine_asr::DescriptorError),
+    /// `fleet.advertise_url` is set but the Redis it writes to cannot be configured.
+    #[error("fleet registry: {0}")]
+    Fleet(String),
 }
 
 /// How the process should exit.
@@ -102,6 +110,7 @@ pub struct Bound {
     secret: Secret,
     sampler: Option<Arc<NvmlSampler>>,
     live: Option<crate::live::LiveMount>,
+    fleet: Option<Arc<dyn RecordStore>>,
 }
 
 async fn listen(addr: SocketAddr) -> Result<TcpListener, ServeError> {
@@ -218,6 +227,7 @@ pub async fn bind(
         http_router = http_router.merge(m.router.clone());
     }
     Ok(Bound {
+        fleet: fleet_store(&settings)?,
         settings,
         shared,
         http: http_listener,
@@ -228,6 +238,15 @@ pub async fn bind(
         sampler,
         live,
     })
+}
+
+/// The fleet registry's store: Redis at `live.redis_url` when `fleet.advertise_url` is set.
+fn fleet_store(settings: &Settings) -> Result<Option<Arc<dyn RecordStore>>, ServeError> {
+    if !settings.config.fleet.advertised() {
+        return Ok(None);
+    }
+    let client = crate::live::redis_client(&settings.config.live).map_err(ServeError::Fleet)?;
+    Ok(Some(Arc::new(RedisRecordStore::new(client))))
 }
 
 /// The live route, mounted on the models the registrations loaded; `None` when no live slot is
@@ -414,6 +433,13 @@ impl Bound {
         self.grpc.local_addr()
     }
 
+    /// Writes the fleet registry record to `store` instead of the configured Redis.
+    #[must_use]
+    pub fn with_record_store(mut self, store: Arc<dyn RecordStore>) -> Self {
+        self.fleet = Some(store);
+        self
+    }
+
     /// The engine's readiness (to trip its fault latch from a model runner, or in tests).
     #[must_use]
     pub fn readiness(&self) -> Readiness {
@@ -432,7 +458,19 @@ impl Bound {
             secret,
             sampler,
             live,
+            fleet,
         } = self;
+        let advertiser = fleet.map(|store| {
+            let port = grpc
+                .local_addr()
+                .map_or(settings.grpc_bind.port(), |a| a.port());
+            let identity = Identity::new(
+                &settings.config.fleet,
+                &settings.config.live.engine_name,
+                port,
+            );
+            Arc::new(Advertiser::new(store, Arc::clone(&shared), identity))
+        });
         let stop = CancellationToken::new();
         let tasks = TaskTracker::new();
         if let Some(sampler) = sampler {
@@ -471,6 +509,12 @@ impl Bound {
             shared.readiness.set_ready();
             tracing::info!(profile = %settings.profile, "ready");
         }
+        // Its own token: the record keeps beating through the drain, so it reads `draining`
+        // until the engine is gone instead of vanishing while jobs still finish here.
+        let beat_stop = CancellationToken::new();
+        let beat = advertiser
+            .as_ref()
+            .map(|a| tokio::spawn(Arc::clone(a).run(beat_stop.clone())));
         let faulted = tokio::select! {
             () = shutdown => false,
             reason = shared.readiness.faulted() => {
@@ -478,6 +522,9 @@ impl Bound {
                 true
             }
         };
+        if let Some(a) = &advertiser {
+            a.mark_draining().await;
+        }
         shared.readiness.start_draining();
         if let Some(m) = &live {
             // Open sessions end `engine_shutdown` now and new handshakes get 503.
@@ -501,7 +548,25 @@ impl Bound {
         {
             tracing::warn!("the job registry did not stop within the close grace");
         }
+        withdraw(advertiser.as_deref(), beat, beat_stop).await;
         if faulted { Exit::Faulted } else { Exit::Clean }
+    }
+}
+
+/// Stops the fleet record's heartbeat, then deletes the record.
+async fn withdraw(
+    advertiser: Option<&Advertiser>,
+    beat: Option<tokio::task::JoinHandle<()>>,
+    beat_stop: CancellationToken,
+) {
+    beat_stop.cancel();
+    if let Some(beat) = beat
+        && tokio::time::timeout(CLOSE_GRACE * 6, beat).await.is_err()
+    {
+        tracing::warn!("the fleet heartbeat did not stop within its bound");
+    }
+    if let Some(a) = advertiser {
+        a.withdraw().await;
     }
 }
 

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::resolvable::Resolvable;
 
+pub use crate::fleet_schema::*;
 pub use crate::live_schema::*;
 
 /// The whole engine configuration.
@@ -28,6 +29,8 @@ pub struct EngineConfig {
     pub auth: AuthConfig,
     /// Graceful shutdown.
     pub shutdown: ShutdownConfig,
+    /// The record this engine advertises when a deployment runs several engines.
+    pub fleet: FleetConfig,
     /// Metrics and logs.
     pub observability: ObservabilityConfig,
     /// The model registry's load and evict policy.

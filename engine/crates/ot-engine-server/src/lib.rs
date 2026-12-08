@@ -34,6 +34,7 @@ pub mod parakeet;
 pub mod playback;
 pub mod playback_gpu;
 pub mod playback_metrics;
+pub mod registry_record;
 pub mod role_health;
 pub mod routes;
 pub mod secret;

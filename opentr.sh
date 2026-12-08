@@ -38,6 +38,8 @@ source ./scripts/lib/bench-parity.sh
 source ./scripts/lib/bench-rag.sh
 # shellcheck source=scripts/lib/engine-overlay.sh
 source ./scripts/lib/engine-overlay.sh
+# shellcheck source=scripts/lib/engine-scale.sh
+source ./scripts/lib/engine-scale.sh
 # shellcheck source=scripts/lib/prod-images.sh
 source ./scripts/lib/prod-images.sh
 
@@ -200,7 +202,7 @@ show_help() {
   echo "Start/Reset Options:"
   echo "  --build              - Build prod images locally (test before push)"
   echo "  --pull               - Force pull prod images from Docker Hub"
-  echo "  --gpu-scale          - Enable multi-GPU worker scaling (multiple workers on one GPU)"
+  echo "  --gpu-scale          - One engine per GPU in ENGINE_GPU_DEVICE_IDS (default: ENGINE_GPU_DEVICE_ID,GPU_SCALE_DEVICE_ID)"
   echo "  --gpu-scale-default-worker 0|1 - With --gpu-scale: keep (1) or drop (0) the default celery-worker,"
   echo "                         applied AFTER .env (a pre-exported GPU_SCALE_DEFAULT_WORKER loses to .env)"
   echo "  --gpu-device N       - Run this stack's AI work on host GPU N, overriding .env AFTER it"
@@ -328,7 +330,7 @@ show_help() {
   echo ""
   echo "Examples:"
   echo "  ./opentr.sh start                            # Start in development mode"
-  echo "  ./opentr.sh start dev --gpu-scale            # Dev with multi-GPU scaling (parallel workers)"
+  echo "  ./opentr.sh start dev --gpu-scale            # Dev with one engine per GPU (GPU 1 + GPU 2)"
   echo "  ./opentr.sh start dev --gpu-scale --nas      # Multi-GPU + NAS/NVMe storage"
   echo "  ./opentr.sh start dev --fresh t1 --gpu-device 2   # Isolated stack on GPU 2, .env untouched"
   echo "  ./opentr.sh start dev --lite                 # Cloud-only ASR mode (no GPU)"
@@ -2301,11 +2303,8 @@ start_app() {
   # Add GPU overlay if NVIDIA GPU is detected and Container Toolkit is available
   add_gpu_overlay
 
-  # Add GPU scaling overlay if requested
-  if [ -n "$GPU_SCALE_FLAG" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-scale.yml"
-    echo "🎯 Adding GPU scaling overlay (docker-compose.gpu-scale.yml)"
-  fi
+  # --gpu-scale: one engine per listed card and the queue workers that feed them
+  engine_scale_configure
 
   # Add NAS/NVMe storage overlay if requested via --nas flag
   # or auto-detect when storage path env vars are set.
@@ -2655,7 +2654,7 @@ start_app() {
   echo "- Backend logs: docker compose logs -f backend"
   echo "- Frontend logs: docker compose logs -f frontend"
   if [ -n "$GPU_SCALE_FLAG" ]; then
-    echo "- GPU scaled workers: docker compose logs -f celery-worker-gpu-scaled"
+    echo "- Engines and their queue workers: docker compose logs -f ot-engine ot-engine-b celery-worker-gpu-scaled"
   elif [ -n "$LITE_FLAG" ]; then
     echo "- Cloud ASR worker logs: docker compose logs -f celery-cloud-asr-worker"
   else
@@ -2762,11 +2761,8 @@ reset_and_init() {
   # Add GPU overlay if NVIDIA GPU is detected and Container Toolkit is available
   add_gpu_overlay
 
-  # Add GPU scaling overlay if requested
-  if [ -n "$GPU_SCALE_FLAG" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-scale.yml"
-    echo "🎯 Adding GPU scaling overlay (docker-compose.gpu-scale.yml)"
-  fi
+  # --gpu-scale: one engine per listed card and the queue workers that feed them
+  engine_scale_configure
 
   # Add NAS/NVMe storage overlay if requested via --nas flag
   # or auto-detect when storage path env vars are set.

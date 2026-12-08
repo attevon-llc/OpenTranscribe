@@ -1,0 +1,443 @@
+From 6d7106e5216578264d66c8f6bbd737ccea02dc7c Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Tue, 8 Dec 2026 01:35:35 -0500
+Subject: [PATCH] Normalize a short row's filterbank over its real frames
+
+A row shorter than the 10 s window (the zero-padded last chunk, or a
+whole file shorter than one window) is zero padded before the
+filterbank. Each padded frame has the log energy of the floor, so
+averaging it into the per-bin mean shifts every real frame by the same
+constant, and a speaker heard only there embeds far from the same voice
+in a full window.
+
+The native CPU and CUDA front ends now normalize such a row over the
+frames that lie wholly inside its real samples and set the padded
+frames to zero, the normalized mean, which is what the CoreML chunk
+path already does for frames past the end of the file. Full rows are
+unchanged. On CUDA the full-row pass runs as before and only short rows
+run fbank_log_cmn again over their real frames, so no kernel changes.
+---
+ src/inference/cpu/fbank.rs            | 15 +++---
+ src/inference/cpu/fbank/tests.rs      | 48 +++++++++++++++++--
+ src/inference/cuda/fbank.rs           | 66 +++++++++++++++++++++++++--
+ src/inference/cuda/fbank/constants.rs |  1 +
+ src/inference/cuda/tests/fbank.rs     | 36 +++++++++++++--
+ src/inference/native_model/fbank.rs   | 17 +++++++
+ src/pipeline/tests.rs                 | 25 +++++++++-
+ 7 files changed, 191 insertions(+), 17 deletions(-)
+
+diff --git a/src/inference/cpu/fbank.rs b/src/inference/cpu/fbank.rs
+index 120b01e..2934d0b 100644
+--- a/src/inference/cpu/fbank.rs
++++ b/src/inference/cpu/fbank.rs
+@@ -2,13 +2,13 @@
+ 
+ use std::sync::Arc;
+ 
+-use ndarray::ArrayViewMut2;
++use ndarray::{ArrayViewMut2, Axis};
+ use rustfft::{Fft, FftPlanner, num_complex::Complex64};
+ 
+ use crate::inference::native_model::fbank::{
+     ENERGY_FLOOR, FBANK_FRAME_LENGTH, FBANK_FRAME_SHIFT, FBANK_FRAMES, FBANK_MEL_BINS,
+     FBANK_WINDOW_SAMPLES, FFT_SIZE, MelTable, PREEMPHASIS, SPECTRUM_BINS, WAVEFORM_SCALE,
+-    hamming_window, mel_filters,
++    hamming_window, mel_filters, normalized_frames,
+ };
+ use crate::inference::{InferenceError, TensorShapeError};
+ 
+@@ -123,11 +123,14 @@ impl CpuFbank {
+                 output[[frame, bin]] = energy.max(ENERGY_FLOOR).ln();
+             }
+         }
++        let frames = normalized_frames(count);
+         for mut column in output.columns_mut() {
+-            // f64 avoids accumulated reduction error across the full padded window
+-            let mean = (column.iter().map(|value| f64::from(*value)).sum::<f64>()
+-                / FBANK_FRAMES as f64) as f32;
+-            column.mapv_inplace(|value| value - mean);
++            let (mut real, mut padding) = column.view_mut().split_at(Axis(0), frames);
++            // f64 avoids accumulated reduction error across the full window
++            let mean =
++                (real.iter().map(|value| f64::from(*value)).sum::<f64>() / frames as f64) as f32;
++            real.mapv_inplace(|value| value - mean);
++            padding.fill(0.0);
+         }
+     }
+ }
+diff --git a/src/inference/cpu/fbank/tests.rs b/src/inference/cpu/fbank/tests.rs
+index 309a7e6..ac8ae35 100644
+--- a/src/inference/cpu/fbank/tests.rs
++++ b/src/inference/cpu/fbank/tests.rs
+@@ -3,7 +3,7 @@ use rustfft::{FftPlanner, num_complex::Complex64};
+ 
+ use super::{
+     CpuFbank, ENERGY_FLOOR, FBANK_FRAME_LENGTH, FBANK_FRAME_SHIFT, FBANK_FRAMES, FBANK_MEL_BINS,
+-    FBANK_WINDOW_SAMPLES, FFT_SIZE, WAVEFORM_SCALE, mel_filters,
++    FBANK_WINDOW_SAMPLES, FFT_SIZE, WAVEFORM_SCALE, mel_filters, normalized_frames,
+ };
+ 
+ impl CpuFbank {
+@@ -23,7 +23,7 @@ fn zero_waveform_and_reused_scratch_preserve_actual_features() {
+     let fbank = CpuFbank::new();
+     let mut workspace = fbank.workspace();
+     let pointer = workspace.signal.fft.as_ptr();
+-    let mut audio = vec![0.0; 400];
++    let mut audio = vec![0.0; 4_000];
+     audio[177] = 0.5;
+     let impulse = fbank.compute(&audio, &mut workspace).unwrap();
+     assert!(impulse.iter().all(|value| value.is_finite()));
+@@ -124,9 +124,12 @@ fn f64_reference(audio: &[f32]) -> Array2<f32> {
+             output[[frame, filter]] = energy.max(f64::from(ENERGY_FLOOR)).ln();
+         }
+     }
++    // the mean covers the frames inside the real samples; the padded ones become zero
++    let frames = normalized_frames(audio.len());
+     for mut column in output.columns_mut() {
+-        let mean = column.sum() / FBANK_FRAMES as f64;
++        let mean = column.slice(s![..frames]).sum() / frames as f64;
+         column.mapv_inplace(|value| value - mean);
++        column.slice_mut(s![frames..]).fill(0.0);
+     }
+     output.mapv(|value| value as f32)
+ }
+@@ -162,3 +165,42 @@ fn full_partial_short_waveforms_match_independent_f64_recipe() {
+         assert!(actual.iter().any(|value| value.abs() > 1.0));
+     }
+ }
++
++#[test]
++fn a_short_row_normalizes_over_its_real_frames_and_zeroes_its_padding() {
++    let audio: Vec<f32> = (0..52_623)
++        .map(|index| 0.2 * (std::f32::consts::TAU * 300.0 * index as f32 / 16_000.0).sin())
++        .collect();
++    let fbank = CpuFbank::new();
++    let mut workspace = fbank.workspace();
++    let short = fbank.compute(&audio, &mut workspace).unwrap();
++    let frames = normalized_frames(audio.len());
++    assert_eq!(
++        frames,
++        (52_623 - FBANK_FRAME_LENGTH) / FBANK_FRAME_SHIFT + 1
++    );
++    assert!(
++        short
++            .slice(s![frames.., ..])
++            .iter()
++            .all(|value| *value == 0.0)
++    );
++    for column in short.slice(s![..frames, ..]).columns() {
++        let mean = column.iter().map(|value| f64::from(*value)).sum::<f64>() / frames as f64;
++        assert!(mean.abs() < 1e-4, "mean {mean}");
++    }
++
++    // explicit zeros are samples like any other: a full row still normalizes over every frame
++    let mut padded = audio.clone();
++    padded.resize(FBANK_WINDOW_SAMPLES, 0.0);
++    let full = fbank.compute(&padded, &mut workspace).unwrap();
++    assert!(
++        full.slice(s![frames.., ..])
++            .iter()
++            .any(|value| *value != 0.0)
++    );
++    assert_eq!(normalized_frames(0), FBANK_FRAMES);
++    assert_eq!(normalized_frames(FBANK_FRAME_LENGTH - 1), FBANK_FRAMES);
++    assert_eq!(normalized_frames(FBANK_FRAME_LENGTH), 1);
++    assert_eq!(normalized_frames(FBANK_WINDOW_SAMPLES + 1), FBANK_FRAMES);
++}
+diff --git a/src/inference/cuda/fbank.rs b/src/inference/cuda/fbank.rs
+index 7de4249..a9bda3b 100644
+--- a/src/inference/cuda/fbank.rs
++++ b/src/inference/cuda/fbank.rs
+@@ -16,6 +16,9 @@
+ //!    an SGEMM against the dense `[256, 80]` filters)
+ //! 4. `fbank_log_cmn` floors at f32 epsilon, takes the log and subtracts each mel bin's
+ //!    mean over the row's frames
++//! 5. a row uploaded shorter than [`FBANK_WINDOW_SAMPLES`] runs `fbank_log_cmn` again over
++//!    only the frames inside its real samples, and its padded frames are set to zero, so
++//!    the zero padding does not shift the mean (`normalized_frames`)
+ //!
+ //! Both GEMMs run in the [`CudaMath`] the caller picks, which should be the embedding
+ //! stage's
+@@ -35,7 +38,7 @@ use super::{CudaError, CudaMath, CudaRuntime, KernelModule, PtxTier, Sgemm};
+ 
+ use constants::{
+     ENERGY_FLOOR, FBANK_FRAME_LENGTH, FBANK_FRAME_SHIFT, MEL_GEMM_BINS, PREEMPHASIS,
+-    SPECTRUM_COLUMNS, WAVEFORM_SCALE,
++    SPECTRUM_COLUMNS, WAVEFORM_SCALE, normalized_frames,
+ };
+ pub use constants::{FBANK_FRAMES, FBANK_MEL_BINS, FBANK_WINDOW_SAMPLES, FbankConstants};
+ 
+@@ -230,7 +233,9 @@ impl CudaFbank {
+     /// Computes features for the rows of the last [`FbankBuffers::upload`]
+     ///
+     /// Returns `[rows, FBANK_FRAMES, FBANK_MEL_BINS]` on the device. The work is queued
+-    /// on the runtime's stream; the view is valid until the next batch overwrites it
++    /// on the runtime's stream; the view is valid until the next batch overwrites it. A row
++    /// uploaded shorter than [`FBANK_WINDOW_SAMPLES`] is normalized over its real frames
++    /// only, and its padded frames are zero
+     pub fn compute_uploaded<'a>(
+         &self,
+         runtime: &CudaRuntime,
+@@ -239,6 +244,7 @@ impl CudaFbank {
+         let rows = buffers.uploaded_rows;
+         let waveform = buffers.waveform.slice(..rows * FBANK_WINDOW_SAMPLES);
+         self.run(runtime, &waveform, rows, &mut buffers.work)?;
++        self.renormalize_short_rows(runtime, &buffers.normalized[..rows], &mut buffers.work)?;
+         Ok(buffers
+             .work
+             .features
+@@ -295,12 +301,46 @@ impl CudaFbank {
+             self.log_cmn(
+                 runtime,
+                 rows,
++                FBANK_FRAMES,
+                 &work.energies.slice(..frames * FBANK_MEL_BINS),
+                 &mut work.features.slice_mut(..frames * FBANK_MEL_BINS),
+             )
+         })
+     }
+ 
++    /// Normalizes each row with fewer real frames than [`FBANK_FRAMES`] over those frames
++    /// only, and zeroes the rest of the row (`normalized_frames`)
++    ///
++    /// `fbank_log_cmn` reads the energies, which the first pass left unchanged, and takes
++    /// one row's frame count as an argument, so the same kernel runs on the row's real
++    /// frames alone. Full rows, the common case, launch nothing
++    fn renormalize_short_rows(
++        &self,
++        runtime: &CudaRuntime,
++        normalized: &[usize],
++        work: &mut FbankWork,
++    ) -> Result<(), CudaError> {
++        const ROW: usize = FBANK_FRAMES * FBANK_MEL_BINS;
++        for (row, &frames) in normalized.iter().enumerate() {
++            if frames >= FBANK_FRAMES {
++                continue;
++            }
++            let start = row * ROW;
++            let real_end = start + frames * FBANK_MEL_BINS;
++            self.log_cmn(
++                runtime,
++                1,
++                frames,
++                &work.energies.slice(start..real_end),
++                &mut work.features.slice_mut(start..real_end),
++            )?;
++            runtime
++                .stream()
++                .memset_zeros(&mut work.features.slice_mut(real_end..start + ROW))?;
++        }
++        Ok(())
++    }
++
+     fn produce(
+         &self,
+         runtime: &CudaRuntime,
+@@ -461,19 +501,26 @@ impl CudaFbank {
+         Ok(())
+     }
+ 
++    /// `energies` and `features` hold `rows` rows of `frames_per_row` frames each
+     fn log_cmn(
+         &self,
+         runtime: &CudaRuntime,
+         rows: usize,
++        frames_per_row: usize,
+         energies: &CudaView<'_, f32>,
+         features: &mut CudaViewMut<'_, f32>,
+     ) -> Result<(), CudaError> {
+         check_len("fbank features", energies.len(), features.len())?;
++        check_len(
++            "fbank cmn rows",
++            rows * frames_per_row * FBANK_MEL_BINS,
++            energies.len(),
++        )?;
+         let blocks = launch_u32(
+             "fbank cmn blocks",
+             rows * (FBANK_MEL_BINS / LOG_CMN_MEL_TILE),
+         )?;
+-        let frames_per_row = launch_u32("fbank frames per row", FBANK_FRAMES)?;
++        let frames_per_row = launch_u32("fbank frames per row", frames_per_row)?;
+         let mel_bins = launch_u32("fbank mel bins", FBANK_MEL_BINS)?;
+         let floor = ENERGY_FLOOR;
+         let energies_len = energies.len() as u64;
+@@ -509,6 +556,9 @@ impl CudaFbank {
+ pub struct FbankBuffers {
+     capacity: usize,
+     uploaded_rows: usize,
++    /// Frames each uploaded row is normalized over (`normalized_frames` of its real
++    /// samples); [`FBANK_FRAMES`] for a full row
++    normalized: Vec<usize>,
+     /// write-combined pinned memory, so the upload is an asynchronous DMA
+     staging: PinnedHostSlice<f32>,
+     /// recorded after each upload; the staging buffer must not change before it fires
+@@ -566,6 +616,7 @@ impl FbankBuffers {
+         Ok(Self {
+             capacity,
+             uploaded_rows: 0,
++            normalized: Vec::with_capacity(capacity),
+             staging,
+             staged: runtime.context().new_event(None)?,
+             span: stream.alloc_zeros(samples)?,
+@@ -616,6 +667,9 @@ impl FbankBuffers {
+         unsafe { cudarc::driver::result::memcpy_htod_async(device, staging, stream.cu_stream()) }?;
+         self.staged.record(stream)?;
+ 
++        self.normalized.clear();
++        self.normalized
++            .extend(waveforms.iter().map(|audio| normalized_frames(audio.len())));
+         self.uploaded_rows = rows;
+         Ok(())
+     }
+@@ -672,6 +726,12 @@ impl FbankBuffers {
+             &mut self.waveform,
+         )?;
+ 
++        self.normalized.clear();
++        self.normalized.extend(
++            starts
++                .iter()
++                .map(|&start| normalized_frames(span.len().saturating_sub(start))),
++        );
+         self.uploaded_rows = rows;
+         Ok(())
+     }
+diff --git a/src/inference/cuda/fbank/constants.rs b/src/inference/cuda/fbank/constants.rs
+index 388229b..d3af371 100644
+--- a/src/inference/cuda/fbank/constants.rs
++++ b/src/inference/cuda/fbank/constants.rs
+@@ -4,6 +4,7 @@ use crate::inference::native_model::fbank::{
+ 
+ pub(super) use crate::inference::native_model::fbank::{
+     ENERGY_FLOOR, FBANK_FRAME_LENGTH, FBANK_FRAME_SHIFT, PREEMPHASIS, WAVEFORM_SCALE,
++    normalized_frames,
+ };
+ pub use crate::inference::native_model::fbank::{
+     FBANK_FRAMES, FBANK_MEL_BINS, FBANK_WINDOW_SAMPLES,
+diff --git a/src/inference/cuda/tests/fbank.rs b/src/inference/cuda/tests/fbank.rs
+index bd38e0e..21463f4 100644
+--- a/src/inference/cuda/tests/fbank.rs
++++ b/src/inference/cuda/tests/fbank.rs
+@@ -346,8 +346,8 @@ fn fbank_b32_matches_reference() -> Result<(), CudaError> {
+     Ok(())
+ }
+ 
+-/// Host padding and truncation, partial batches and device input all give the same
+-/// features as a padded host row
++/// Truncation, partial batches and device input give the same features as a padded host
++/// row; a short row is normalized over its real frames only
+ #[test]
+ fn fbank_input_paths_agree() -> Result<(), CudaError> {
+     let test = "fbank_input_paths_agree";
+@@ -372,9 +372,39 @@ fn fbank_input_paths_agree() -> Result<(), CudaError> {
+ 
+     let expected = download(fbank.compute_host(&runtime, &[&padded], &mut buffers)?)?;
+ 
++    // a short row is normalized over its real frames only: each real frame is the padded
++    // row's frame plus one constant per mel bin, and the padded frames are zero
+     let short =
+         download(fbank.compute_host(&runtime, &[&padded[..SHORT_VALID_SAMPLES]], &mut buffers)?)?;
+-    assert_eq!(short, expected, "zero padding a short row");
++    let real = (SHORT_VALID_SAMPLES - FRAME_LENGTH) / FRAME_SHIFT + 1;
++    assert!(
++        short[real * FBANK_MEL_BINS..]
++            .iter()
++            .all(|&value| value == 0.0),
++        "padded frames of a short row"
++    );
++    for mel in 0..FBANK_MEL_BINS {
++        let shift = |frame: usize| {
++            short[frame * FBANK_MEL_BINS + mel] - expected[frame * FBANK_MEL_BINS + mel]
++        };
++        let mean = (0..real)
++            .map(|frame| f64::from(short[frame * FBANK_MEL_BINS + mel]))
++            .sum::<f64>()
++            / real as f64;
++        assert!(
++            mean.abs() < 1e-4,
++            "mel {mel}: mean {mean} over the real frames"
++        );
++        assert!(
++            (0..real).all(|frame| (shift(frame) - shift(0)).abs() < 1e-3),
++            "mel {mel}: the real frames move by one constant"
++        );
++    }
++
++    // the span path normalizes its short last window the same way
++    let span = &padded[..SHORT_VALID_SAMPLES];
++    let from_span = download(fbank.compute_span(&runtime, span, &[0], &mut buffers)?)?;
++    assert_eq!(from_span, short, "short window of a span");
+ 
+     let mut long = padded.clone();
+     long.extend(std::iter::repeat_n(0.5, 1_000));
+diff --git a/src/inference/native_model/fbank.rs b/src/inference/native_model/fbank.rs
+index a711c88..94a6bac 100644
+--- a/src/inference/native_model/fbank.rs
++++ b/src/inference/native_model/fbank.rs
+@@ -28,6 +28,23 @@ pub(crate) const ENERGY_FLOOR: f32 = f32::EPSILON;
+ const SAMPLE_RATE: f64 = 16_000.0;
+ const LOW_FREQUENCY: f64 = 20.0;
+ 
++/// Frames whose temporal mean normalization covers a row of `samples` real samples
++///
++/// A row shorter than [`FBANK_WINDOW_SAMPLES`] is zero padded, and a frame of padding has
++/// the log energy of the floor, far below speech. Averaging those frames into each mel
++/// bin's mean shifts every real frame by the same amount, so a short last chunk (or a
++/// short file) embeds far from the same voice in a full window. The mean therefore covers
++/// only the frames that lie wholly inside the real samples, and the frames after them are
++/// set to zero, the normalized mean. A full row gives [`FBANK_FRAMES`], and so does a row
++/// too short for one frame, whose padding is all there is to normalize
++pub(crate) fn normalized_frames(samples: usize) -> usize {
++    let samples = samples.min(FBANK_WINDOW_SAMPLES);
++    if samples < FBANK_FRAME_LENGTH {
++        return FBANK_FRAMES;
++    }
++    ((samples - FBANK_FRAME_LENGTH) / FBANK_FRAME_SHIFT + 1).min(FBANK_FRAMES)
++}
++
+ /// The mel filters as one contiguous run of non-zero weights per filter
+ #[derive(Debug, Clone)]
+ pub(crate) struct MelTable {
+diff --git a/src/pipeline/tests.rs b/src/pipeline/tests.rs
+index e8cbe8c..857c0f5 100644
+--- a/src/pipeline/tests.rs
++++ b/src/pipeline/tests.rs
+@@ -1,4 +1,4 @@
+-#[cfg(feature = "coreml")]
++#[cfg(any(feature = "cpu", feature = "coreml"))]
+ use ndarray::s;
+ use ndarray::{Array1, Array2, Array3, array};
+ use ndarray_npy::ReadNpyExt;
+@@ -551,7 +551,28 @@ fn extract_embeddings_matches_python_fixture() {
+     let embeddings =
+         extract_embeddings(&seg_model, &mut emb_model, harness.audio(), &segmentations).unwrap();
+ 
+-    assert_embedding_tensor_close(&embeddings, &expected, 5e-3);
++    // pyannote normalizes the zero-padded last chunk's filterbank over its padding too;
++    // the native CPU front end normalizes over the chunk's real samples, so a chunk that
++    // runs past the end of the audio differs from the fixture by design
++    let audio_len = harness.audio().len();
++    let full = (0..embeddings.shape()[0])
++        .take_while(|chunk| {
++            chunk * seg_model.step_samples() + seg_model.window_samples() <= audio_len
++        })
++        .count();
++    assert!(full > 0 && full < embeddings.shape()[0]);
++    assert_embedding_tensor_close(
++        &embeddings.slice(s![..full, .., ..]).to_owned(),
++        &expected.slice(s![..full, .., ..]).to_owned(),
++        5e-3,
++    );
++    for (actual, fixture) in embeddings
++        .slice(s![full.., .., ..])
++        .iter()
++        .zip(expected.slice(s![full.., .., ..]))
++    {
++        assert_eq!(actual.is_nan(), fixture.is_nan(), "padded chunk NaN layout");
++    }
+ }
+ 
+ #[cfg(feature = "coreml")]
+-- 
+2.43.0
+

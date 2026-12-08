@@ -34,6 +34,15 @@ them as they are.
 | U4 | scriptrs | `v0.5.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
 | U14 | cudakit | `v0.3.0` (`ba44686394c7a030f617b11e79a186a6844ff865`) | `patches/cudakit/0001-int8-operands.patch` (commit `7d99658961d9838df0b70a1451f01a357840f3c3`, branch `ot/v080-int8-operands`; `package_dir = "crates/cudakit"`) | `c04d1e92f02289c733fa4aba375ad06007da8c86a7cc61e43e1b51dfaa9508b2` | host: `matmul::tests::int8_specs_follow_the_cublaslt_imma_rules`; GPU (`CUDAKIT_REQUIRE_GPU=1`): `int8_products_are_exact_for_every_candidate`, `int8_products_accumulate_and_refuse_other_scales` | — | patch ready; **held** until our end-to-end build passes | start of Wave 3 |
 | U15 | scriptrs | `v0.5.1` (`859cea0ec49e8de73c8acf69007b2c39645c477a`), after U1 | `patches/scriptrs/0003-tdt-ctc-110m-deployment.patch` (commit `1154e7e3ab195564c21d77d64eaeef48eb836afe`, branch `ot/v080-parakeet-110m`, on top of U1's) | `c6fd808a02de14ac3b7c45d41f1312b2b518730710f47925122b23519830d6ac` | host: `deployment::tests::deployment_loads_0_6b_and_110m_layouts`, `native::spec::tests::exported_110m_config_loads_for_the_110m_deployment_only`; `cuda::encoder::tests::the_folded_norm_absorbs_the_bias_of_the_convolution_before_it`; GPU: `cuda::encoder::tests::gpu_add_bias_adds_the_scaled_bias_to_every_row`; with the converted weights (`SCRIPTRS_NATIVE_MODELS`): `native::weights::tests::exported_110m_weights_hold_every_tensor_a_biased_encoder_reads` | — | patch ready; **held** until our end-to-end build passes | start of Wave 3 |
+| U16 | speakrs | `v0.8.1` (`f359ab16a9c5f6fe4af423801c9f9a5bfd09c691`) | `patches/speakrs/0001-real-frame-cmn.patch` (commit `6d7106e5216578264d66c8f6bbd737ccea02dc7c`, branch `ot/v080-real-frame-cmn`) | `15258068199465d089a7c66982f8963083490ac7e470b045869d37bb07006d26` | host: `inference::cpu::fbank::tests::a_short_row_normalizes_over_its_real_frames_and_zeroes_its_padding`, `inference::cpu::fbank::tests::full_partial_short_waveforms_match_independent_f64_recipe`; GPU (`SPEAKRS_REQUIRE_GPU=1`): `inference::cuda::tests::fbank::fbank_input_paths_agree`; engine: `ot-engine-diar` `a_short_file_embeds_like_the_same_voice_in_a_long_one` | — | patch ready; **held** until our end-to-end build passes | release of v0.8.0 |
+
+U16 changes the voiceprint space of every short row, so the engine reports a new speaker-model
+identity with it (`ot-engine-diar` `VOICEPRINT_RECIPE`) and existing voiceprints are re-embedded
+by the voiceprint upgrade. Checked on the patched tree, no GPU: `cargo fmt --check`; `cargo clippy
+-p speakrs --all-targets --no-default-features -- -D warnings` with features `cpu`, `online cuda`
+and `online cuda-rtx30 cpu`; `cargo test -p speakrs --features cpu --lib` with the model fixtures
+(197 passed, 2 ignored). Red first: with `v0.8.1`'s `CpuFbank::fill`, both host tests above fail.
+What only a GPU proves is the CUDA renormalization (`fbank_input_paths_agree`).
 
 U15 carries the Parakeet TDT-CTC 110M deployment and the CUDA encoder's support for `use_bias`
 checkpoints. It is stacked on U1 in one local branch (`ot/v080-parakeet-110m` holds U1 then U15),

@@ -34,8 +34,19 @@ impl Drop for FakeStream {
     }
 }
 
+/// A session's claim on the fake: counted while the session lives.
+struct Claim(Arc<AtomicUsize>);
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 #[derive(Default)]
 struct Fake {
+    /// Sessions holding the model.
+    held: Arc<AtomicUsize>,
     open: Arc<AtomicUsize>,
     cap: usize,
     /// For each `process` call, how many chunks each stream of it encoded.
@@ -54,16 +65,21 @@ impl std::ops::Deref for Model {
 
 impl StreamingBackend for Model {
     type Stream = FakeStream;
+    type Hold = Claim;
     fn model(&self) -> &str {
         "fake-streaming"
     }
     fn chunk_samples(&self) -> usize {
         CHUNK
     }
-    fn open_stream(&self) -> Result<FakeStream, LiveError> {
-        if self.open.load(Ordering::SeqCst) >= self.cap {
+    fn hold(&self) -> Result<Claim, LiveError> {
+        if self.held.load(Ordering::SeqCst) >= self.cap {
             return Err(LiveError::Busy(BusyReason::LiveSlots));
         }
+        self.held.fetch_add(1, Ordering::SeqCst);
+        Ok(Claim(Arc::clone(&self.held)))
+    }
+    fn open_stream(&self, _hold: &Claim) -> Result<FakeStream, LiveError> {
         self.open.fetch_add(1, Ordering::SeqCst);
         Ok(FakeStream {
             open: Arc::clone(&self.open),
@@ -341,6 +357,24 @@ fn stop_flushes_with_eou_and_frees_the_stream_and_a_dropped_session_frees_it_too
     collect_until(&gone.sink, has_partial("w0"));
     drop(gone);
     wait_for(|| rig.fake.open.load(Ordering::SeqCst) == 0);
+}
+
+#[test]
+fn a_session_claims_the_model_at_open_and_opens_its_stream_with_its_first_audio() {
+    let rig = rig(8);
+    let mut s = open(&rig, "s").unwrap();
+    assert_eq!(rig.fake.held.load(Ordering::SeqCst), 1);
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(
+        rig.fake.open.load(Ordering::SeqCst),
+        0,
+        "no stream before audio: a model loaded on demand loads on the tick thread"
+    );
+    s.audio(CHUNK);
+    collect_until(&s.sink, has_partial("w0"));
+    assert_eq!(rig.fake.open.load(Ordering::SeqCst), 1);
+    drop(s);
+    wait_for(|| rig.fake.held.load(Ordering::SeqCst) == 0);
 }
 
 #[test]

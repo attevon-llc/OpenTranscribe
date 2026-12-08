@@ -56,9 +56,9 @@ pub struct LiveAsrDeps<'a> {
     pub sources: &'a [LiveAsrSource],
     /// Where the engines' latencies are recorded.
     pub metrics: &'a EngineMetrics,
-    /// The card's VRAM governor, when the process has a card: the streaming engine leases its
-    /// weights from it.
-    pub governor: Option<&'a dyn ot_engine_gpu::Governor>,
+    /// The card's model registry, when the process has a card: the streaming engine's model is
+    /// one of its lazy models.
+    pub registry: Option<&'a ot_engine_gpu::ModelRegistry>,
 }
 
 impl std::fmt::Debug for LiveAsrDeps<'_> {
@@ -98,11 +98,14 @@ pub(crate) fn engines(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Vec<Arc<dyn 
     engines
 }
 
-/// The NVIDIA streaming engine on the converted set; its endpointer leases the VAD models of the
-/// first loaded recogniser.
+/// The NVIDIA streaming engine on the converted set, its model a lazy model of the card's registry
+/// held loaded while sessions use it and given back by the card's idle reaper
+/// (`text.idle_evict_s`, the one idle limit of the card) or when another model needs the room. Its
+/// endpointer leases the VAD models of the first loaded recogniser.
 #[cfg(feature = "parakeet")]
 fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAsr>, String> {
     use ot_engine_core::metrics::{EngineLabels, LiveEngine};
+    use ot_engine_gpu::LoadError;
     use ot_engine_live::asr::streaming::{StreamingEngine, TickObserver};
 
     use crate::live_stream::{self, ScriptrsStreaming};
@@ -111,13 +114,19 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         .sources
         .first()
         .ok_or("no recogniser is loaded, so there is no voice activity model to end utterances")?;
+    let registry = deps
+        .registry
+        .ok_or("the process has no card, so there is no registry to load the model through")?;
     let settings = live_stream::settings(cfg);
     live_stream::provisioned(&settings.dir)?;
-    let weights = deps
-        .governor
-        .map(|g| live_stream::lease_weights(g, &settings))
-        .transpose()?;
-    let backend = ScriptrsStreaming::load(&settings, weights).map_err(|e| e.to_string())?;
+    let reaper = (cfg.text.idle_evict_s > 0)
+        .then(|| registry.idle_reaper(Duration::from_secs(cfg.text.idle_evict_s)))
+        .transpose()
+        .map_err(|e| format!("the idle reaper cannot start: {e}"))?;
+    let load = settings.clone();
+    let backend = live_stream::register(registry, &settings, reaper, move || {
+        ScriptrsStreaming::load(&load).map_err(|e| LoadError::Failed(e.to_string()))
+    })?;
     let histogram = deps
         .metrics
         .live
@@ -392,7 +401,7 @@ mod tests {
             admission: &admission,
             sources: &sources,
             metrics: &metrics,
-            governor: None,
+            registry: None,
         };
         let engines = engines(&config(2), deps);
         assert_eq!(engines.len(), 1);

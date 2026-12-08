@@ -444,7 +444,8 @@ device = "cuda"
 max_batch = 16
 # How long the oldest queued call waits for others to join its pass (us).
 max_queue_delay_us = 2000
-# An encoder unused this long gives its VRAM back (s); 0 keeps it until another needs the room.
+# An encoder unused this long gives its VRAM back (s); 0 keeps it until another needs the room. The
+# card has one idle reaper with this limit for every lazy model: the live streaming model too.
 idle_evict_s = 900
 # Threads of the CPU pool spaCy and the PII analyzer run on, and of the encoders' pool when
 # device = "cpu" (capped by the [cpu] budget).

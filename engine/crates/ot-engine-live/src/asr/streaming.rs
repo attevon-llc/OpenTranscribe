@@ -9,6 +9,10 @@
 //! caught up (scriptrs' `process`), so a late session catches up without a call of its own. Then
 //! each session's tokens become events ([`super::stream_words`]).
 //!
+//! A session claims the model when it opens ([`StreamingBackend::hold`], which never blocks) and
+//! opens its stream on the tick thread with its first audio, so a model loaded on demand loads
+//! there and not on the session task; the claim keeps it loaded until the session ends.
+//!
 //! A stream ends, and the session's next audio opens a fresh one, at a speech end of the shared
 //! endpointer (its silence rule; prior-art plan B1-1: the stream's transcript is decoded from its
 //! start on every read, so a stream is kept to one utterance), at audio the ring lost (the stream's
@@ -41,16 +45,28 @@ use crate::slots::SlotLease;
 pub trait StreamingBackend: Send + Sync + 'static {
     /// One session's stream (its device state).
     type Stream: Send + 'static;
+    /// What a session holds on the model for its whole life, between its streams too: a model
+    /// loaded on demand stays loaded while any session holds it.
+    type Hold: Send + 'static;
     /// The model id `ready` reports.
     fn model(&self) -> &str;
     /// Audio samples (16 kHz) of one chunk: the engine ticks once per chunk.
     fn chunk_samples(&self) -> usize;
-    /// Opens a stream.
+    /// Claims the model for a session as it opens, without loading it. Called from the session
+    /// task: must not block.
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError::Busy`] when the model cannot take the session (every slot taken, or a card
+    /// that can never hold the model), [`LiveError::Failed`] otherwise.
+    fn hold(&self) -> Result<Self::Hold, LiveError>;
+    /// Opens a stream for a session holding `hold`, loading the model first when it is not
+    /// loaded. Called only from the tick thread, which may block on the load.
     ///
     /// # Errors
     ///
     /// [`LiveError::Busy`] when every stream of the model is open, [`LiveError::Failed`] otherwise.
-    fn open_stream(&self) -> Result<Self::Stream, LiveError>;
+    fn open_stream(&self, hold: &Self::Hold) -> Result<Self::Stream, LiveError>;
     /// Appends mono 16 kHz audio in [-1, 1].
     ///
     /// # Errors
@@ -111,8 +127,10 @@ enum Ending {
 }
 
 /// One session as the tick thread holds it.
-struct Slot<S> {
+struct Slot<S, H> {
     shared: Arc<SessionShared>,
+    /// The session's claim on the model, held until the slot is dropped.
+    hold: H,
     stream: Option<S>,
     words: StreamWords,
     /// Session sample of the current stream's first sample, and of the sample after its last.
@@ -123,14 +141,14 @@ struct Slot<S> {
     stopped: bool,
 }
 
-struct Inbox<S> {
-    new: Vec<Slot<S>>,
+struct Inbox<S, H> {
+    new: Vec<Slot<S, H>>,
     closed: bool,
 }
 
 struct Engine<B: StreamingBackend> {
     backend: B,
-    inbox: Mutex<Inbox<B::Stream>>,
+    inbox: Mutex<Inbox<B::Stream, B::Hold>>,
     wake: Condvar,
     tick: Duration,
     calls: AtomicU64,
@@ -139,7 +157,7 @@ struct Engine<B: StreamingBackend> {
 
 impl<B: StreamingBackend> Engine<B> {
     fn work(&self) {
-        let mut slots: Vec<Slot<B::Stream>> = Vec::new();
+        let mut slots: Vec<Slot<B::Stream, B::Hold>> = Vec::new();
         let mut next = Instant::now() + self.tick;
         loop {
             {
@@ -170,7 +188,7 @@ impl<B: StreamingBackend> Engine<B> {
     }
 
     /// One tick: feed, one `process` call, events, stream ends.
-    fn tick_once(&self, slots: &mut Vec<Slot<B::Stream>>) {
+    fn tick_once(&self, slots: &mut Vec<Slot<B::Stream, B::Hold>>) {
         slots.retain(|s| !s.shared.closed.load(Ordering::Acquire));
         let mut touched = vec![false; slots.len()];
         for (slot, touched) in slots.iter_mut().zip(&mut touched) {
@@ -202,14 +220,14 @@ impl<B: StreamingBackend> Engine<B> {
 
     /// Moves the session's new pieces into its stream up to the first end; true when the stream
     /// took audio or an end (it belongs in this tick's batch).
-    fn feed(&self, slot: &mut Slot<B::Stream>) -> bool {
+    fn feed(&self, slot: &mut Slot<B::Stream, B::Hold>) -> bool {
         slot.backlog.extend(lock(&slot.shared.mailbox).drain(..));
         let mut touched = false;
         while let Some(piece) = slot.backlog.pop_front() {
             match piece {
                 Piece::Audio { start, samples } => {
                     if slot.stream.is_none() {
-                        match self.backend.open_stream() {
+                        match self.backend.open_stream(&slot.hold) {
                             Ok(s) => slot.stream = Some(s),
                             Err(e) => {
                                 tracing::warn!(error = %e, session = %slot.shared.uuid, "live stream not reopened");
@@ -254,7 +272,7 @@ impl<B: StreamingBackend> Engine<B> {
     }
 
     /// Sends what the stream now holds; ends the stream when this tick ended it or it failed.
-    fn answer(&self, slot: &mut Slot<B::Stream>) {
+    fn answer(&self, slot: &mut Slot<B::Stream, B::Hold>) {
         let Some(stream) = slot.stream.as_ref() else {
             return;
         };
@@ -379,7 +397,7 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
         if cfg.captions == Captions::AfterSession {
             return Ok(Box::new(Silent));
         }
-        let stream = self.engine.backend.open_stream()?;
+        let hold = self.engine.backend.hold()?;
         let speech = (self.speech)()?;
         let shared = Arc::new(SessionShared {
             uuid: cfg.session_uuid.clone(),
@@ -389,7 +407,8 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
         });
         lock(&self.engine.inbox).new.push(Slot {
             shared: Arc::clone(&shared),
-            stream: Some(stream),
+            hold,
+            stream: None,
             words: StreamWords::new(),
             origin: None,
             end: 0,

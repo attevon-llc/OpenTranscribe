@@ -149,7 +149,7 @@ fn the_live_path_finalises_nemos_streaming_words_at_fp32() {
         max_batch: 1,
         weights_bytes: 0,
     };
-    let backend = ScriptrsStreaming::load(&settings, None).unwrap();
+    let backend = ScriptrsStreaming::load(&settings).unwrap();
     let speech: SpeechFactory = Arc::new(|| Ok(Box::new(Never)));
     let engine =
         StreamingEngine::start(backend, LanguageCover::only(["en"]), speech, None).unwrap();

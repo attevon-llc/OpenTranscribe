@@ -7,15 +7,23 @@
 //! reason in the log, and `auto` falls through to the re-decode engines; nothing advertises a
 //! streaming slot that cannot be served.
 //!
+//! The model is a lazy model of the card's registry ([`RegistryStreaming`]): it loads when the first
+//! session's first audio needs it, its weights leased from the card's VRAM governor like every
+//! other model's, and is given back once no session holds it and it has been idle (the card's
+//! idle reaper, or another model needing the room).
+//!
 //! Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingModel.html>,
 //! <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html>.
 
 use std::path::{Path, PathBuf};
 
 use ot_engine_config::{EngineConfig, LiveStreamingPrecision};
-use ot_engine_gpu::{Governor, Lease, ModelId, Residency};
 
 use crate::models::provision::{self, State};
+
+mod registry;
+
+pub use registry::{Claim, Held, RegistryStreaming, model_id, register};
 
 /// The model set the streaming engine serves.
 pub const SET: &str = "nemotron-speech-streaming-en-0_6b";
@@ -55,30 +63,11 @@ pub fn settings(cfg: &EngineConfig) -> StreamingSettings {
     }
 }
 
-/// Leases the model's weights from the card's governor before the model loads, pinned for the
-/// engine's life: a card that cannot hold them leaves the engine off instead of failing an
-/// allocation later. Each session's stream state is leased at admission by the live-open cap
-/// (`live.stream_vram_mb`), so a full card answers `busy`.
-///
-/// # Errors
-///
-/// The governor's refusal, saying how much was asked.
-pub fn lease_weights(
-    governor: &dyn Governor,
-    settings: &StreamingSettings,
-) -> Result<Lease, String> {
-    governor
-        .lease_weights(
-            &ModelId::new(SET),
-            settings.weights_bytes,
-            Residency::Pinned,
-        )
-        .map_err(|e| {
-            format!(
-                "the card cannot hold the {} weight bytes: {e}",
-                settings.weights_bytes
-            )
-        })
+/// Audio samples of one chunk at `lookahead`: `1 + lookahead` encoder frames of 80 ms at 16 kHz
+/// (scriptrs `StreamingConfig::lookahead`), known before the model loads.
+#[must_use]
+pub const fn chunk_samples(lookahead: usize) -> usize {
+    1_280 * (1 + lookahead)
 }
 
 /// Whether the set at `dir` may be served: accepted, pulled, converted and verified.
@@ -101,7 +90,6 @@ pub use backend::ScriptrsStreaming;
 mod backend {
     use ot_engine_asr::parakeet::words::Token;
     use ot_engine_config::LiveStreamingPrecision;
-    use ot_engine_gpu::Lease;
     use ot_engine_live::asr::streaming::StreamingBackend;
     use ot_engine_live::error::LiveError;
     use ot_engine_live::protocol::BusyReason;
@@ -109,28 +97,23 @@ mod backend {
 
     use super::StreamingSettings;
 
-    /// scriptrs' streaming model as the live engine drives it.
-    #[derive(Debug)]
+    /// scriptrs' streaming model as the live engine drives it; the card's registry loads it
+    /// ([`super::RegistryStreaming`]) and clones share the one model.
+    #[derive(Debug, Clone)]
     pub struct ScriptrsStreaming {
         model: StreamingModel,
         name: String,
-        /// The governor's lease on the weights, held as long as the model.
-        _weights: Option<Lease>,
     }
 
     impl ScriptrsStreaming {
         /// Loads the converted set at `settings.dir` on CUDA device 0 of this process, with room
-        /// for `settings.max_streams` streams, at `settings.precision` (FP16 serves; FP32 gives
-        /// NeMo's tokens exactly), holding `weights` (the governor's lease, when the process has
-        /// one) for as long as the model.
+        /// for `settings.max_streams` streams, at `settings.lookahead` and `settings.precision`
+        /// (FP16 serves; FP32 gives NeMo's tokens exactly). Blocking.
         ///
         /// # Errors
         ///
         /// [`LiveError::Failed`] when the weights cannot be read or the device refuses them.
-        pub fn load(
-            settings: &StreamingSettings,
-            weights: Option<Lease>,
-        ) -> Result<Self, LiveError> {
+        pub fn load(settings: &StreamingSettings) -> Result<Self, LiveError> {
             let config = StreamingConfig {
                 lookahead: settings.lookahead,
                 max_streams: settings.max_streams.max(1),
@@ -145,7 +128,6 @@ mod backend {
             Ok(Self {
                 model,
                 name: super::SET.to_owned(),
-                _weights: weights,
             })
         }
     }
@@ -156,6 +138,7 @@ mod backend {
 
     impl StreamingBackend for ScriptrsStreaming {
         type Stream = Stream;
+        type Hold = ();
 
         fn model(&self) -> &str {
             &self.name
@@ -165,7 +148,11 @@ mod backend {
             self.model.chunk_samples()
         }
 
-        fn open_stream(&self) -> Result<Stream, LiveError> {
+        fn hold(&self) -> Result<(), LiveError> {
+            Ok(())
+        }
+
+        fn open_stream(&self, (): &()) -> Result<Stream, LiveError> {
             // scriptrs refuses only when every slot is open (or the model is multilingual,
             // which this set is not): the session is told `busy`.
             self.model
@@ -260,38 +247,6 @@ mod tests {
         assert_eq!((s.lookahead, s.max_streams, s.max_batch), (13, 8, 2));
         assert_eq!(s.precision, LiveStreamingPrecision::Fp32);
         assert_eq!(s.weights_bytes, 1_000 * MIB);
-    }
-
-    /// A governor with `usable_mb` of budget over a card with room to spare.
-    fn governor(usable_mb: u64) -> ot_engine_gpu::EvictingGovernor {
-        let budget = ot_engine_gpu::VramBudget {
-            vram_budget_mb: usable_mb,
-            headroom_mb: 0,
-            reserved_external_mb: 0,
-            pcm_arena_mb: 0,
-        };
-        let gib = 1024 * 1024 * 1024;
-        let probe = std::sync::Arc::new(ot_engine_gpu::fake::FakeProbe::new(64 * gib, 64 * gib));
-        ot_engine_gpu::EvictingGovernor::new(budget, probe).unwrap()
-    }
-
-    #[test]
-    fn the_weights_are_leased_pinned_for_the_engines_life_and_a_full_card_refuses_them() {
-        let s = settings(&config(8));
-        let small = governor(1_000);
-        let err = lease_weights(&small, &s).unwrap_err();
-        assert!(err.contains(&s.weights_bytes.to_string()), "{err}");
-        assert_eq!(small.snapshot().leased_weights_bytes, 0);
-
-        let card = governor(4_000);
-        let lease = lease_weights(&card, &s).unwrap();
-        assert_eq!(card.snapshot().leased_weights_bytes, s.weights_bytes);
-        drop(lease);
-        assert_eq!(
-            card.snapshot().leased_weights_bytes,
-            0,
-            "an engine that ends gives it back"
-        );
     }
 
     #[test]

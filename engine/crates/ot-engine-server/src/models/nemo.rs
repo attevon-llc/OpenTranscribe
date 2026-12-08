@@ -1,0 +1,592 @@
+//! A NeMo cache-aware streaming checkpoint (`.nemo`) written in scriptrs' native layout, the one
+//! `scriptrs::StreamingModel::from_native_dir` loads: `model.safetensors` and `vocab.txt`.
+//!
+//! NVIDIA publishes the streaming models as `.nemo` archives (a tar of `model_config.yaml`, the
+//! SentencePiece tokenizer and `model_weights.ckpt`, a PyTorch pickle of the state dict). scriptrs
+//! reads only its native files, which its own exporter writes from that archive
+//! (`dev-tools/nemo/export_native.py`, scriptrs 0.5.1: `export_streaming`, `float_tensors`,
+//! `streaming_config`, `write_vocab`). This module is the same conversion, run on the operator's
+//! machine by `ot-engine models convert` (FD-4: download the original, convert locally):
+//!
+//! - **weights** ([`STREAMING_WEIGHTS`]): every tensor under the prefixes the native runtime reads
+//!   (`encoder.`, `decoder.`, `joint.`, `preprocessor.featurizer.`, `prompt_kernel.`) except
+//!   BatchNorm's batch counters, as f32, under its NeMo name; the header carries the exporter's
+//!   metadata, whose `config` is the model's settings with NeMo's defaults filled in. The tensors
+//!   are not changed: layout work (folding, transposes) is the runtime's, at load.
+//! - **vocabulary** ([`STREAMING_VOCAB`]): the SentencePiece pieces in id order, `<piece> <id>` per
+//!   line, then the RNNT blank `<blk> <vocab_size>`.
+//!
+//! The exporter resolves the defaults by importing NeMo and reading each module's constructor; a
+//! Rust process cannot. The resolved `config` of each supported checkpoint is therefore kept here,
+//! keyed by the checkpoint's sha256: the manifest pins that hash, so the archive (and the YAML in
+//! it) is exactly the one the config was resolved from, and an unknown checkpoint is refused rather
+//! than guessed at. The values are the archive's `model_config.yaml` with NeMo 3.0.0's constructor
+//! defaults for the keys it leaves out (`AudioToMelSpectrogramPreprocessor`: `preemph`,
+//! `mag_power`, `log_zero_guard_*`, `exact_pad`, `lowfreq`, `highfreq`, `mel_norm`;
+//! `ConformerEncoder`: `global_tokens`; `RNNTJoint`: `num_extra_outputs`), the version scriptrs'
+//! exporter pins (`dev-tools/nemo/uv.lock`); scriptrs validates every one of them at load.
+//!
+//! Docs: <https://docs.rs/tar/0.4.46/tar/struct.Archive.html>,
+//! <https://docs.rs/candle-core/0.11.1/candle_core/pickle/fn.read_all.html>,
+//! <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingModel.html>.
+
+use std::collections::{BTreeMap, HashMap};
+use std::io::{BufRead, Read, Seek, SeekFrom, Write};
+use std::path::Path;
+
+use candle_core::{DType, Tensor, pickle};
+
+use super::ModelsError;
+
+/// `model.safetensors` of a streaming set, from its `.nemo`.
+pub const STREAMING_WEIGHTS: &str = "nemo-streaming-weights";
+/// `vocab.txt` of a streaming set, from its `.nemo`.
+pub const STREAMING_VOCAB: &str = "nemo-streaming-vocab";
+
+/// The checkpoint prefixes the native runtime reads (`STREAMING_PREFIXES` of the exporter).
+const PREFIXES: [&str; 5] = [
+    "encoder.",
+    "decoder.",
+    "joint.",
+    "preprocessor.featurizer.",
+    "prompt_kernel.",
+];
+/// The `format` and `format_version` metadata scriptrs 0.5.1 checks.
+const FORMAT: &str = "scriptrs-native";
+const FORMAT_VERSION: &str = "2";
+/// What the `exporter` metadata names (the Python exporter writes its nemo-toolkit version).
+const EXPORTER: &str = "ot-engine models convert";
+
+/// One checkpoint this module converts.
+struct Checkpoint {
+    /// sha256 of the `.nemo` the manifest pins.
+    sha256: &'static str,
+    /// The runtime's model name (the exporter's directory name).
+    model: &'static str,
+    /// The Hub repository it is published in.
+    source: &'static str,
+    /// The resolved settings, as the exporter's `json.dumps(config, sort_keys=True)` writes them.
+    config: &'static str,
+}
+
+/// Nemotron Speech Streaming EN 0.6B, `nvidia/nemotron-speech-streaming-en-0.6b` at
+/// `ebe59e5a817142986528bbbee5dba8db7b38ed50` (`nemo_version: 2.4.0rc0` in its config).
+const NEMOTRON_EN: Checkpoint = Checkpoint {
+    sha256: "283638054c44f6794e74fe9af9048d78a6d9d6c058c12131856c7859a62ac9cd",
+    model: "nemotron-speech-streaming-en-0.6b",
+    source: "nvidia/nemotron-speech-streaming-en-0.6b",
+    config: concat!(
+        r#"{"decoder": {"blank_as_pad": true, "normalization_mode": null, "pred_hidden": 640, "#,
+        r#""pred_rnn_layers": 2, "rnn_hidden_size": -1, "vocab_size": 1024}, "decoding": "#,
+        r#"{"durations": [], "max_symbols": 10, "model_type": "rnnt"}, "encoder": "#,
+        r#"{"att_context_size": [[70, 13], [70, 6], [70, 1], [70, 0]], "#,
+        r#""att_context_style": "chunked_limited", "causal_downsampling": true, "#,
+        r#""conv_context_size": "causal", "conv_kernel_size": 9, "conv_norm_type": "layer_norm", "#,
+        r#""d_model": 1024, "feat_in": 128, "feat_out": -1, "ff_expansion_factor": 4, "#,
+        r#""global_tokens": 0, "n_heads": 8, "n_layers": 24, "pos_emb_max_len": 5000, "#,
+        r#""reduction": null, "self_attention_model": "rel_pos", "subsampling": "dw_striding", "#,
+        r#""subsampling_conv_channels": 256, "subsampling_factor": 8, "untie_biases": true, "#,
+        r#""use_bias": false, "xscaling": false}, "joint": {"activation": "relu", "#,
+        r#""joint_hidden": 640, "num_classes": 1024, "num_extra_outputs": 0}, "#,
+        r#""model": "nemotron-speech-streaming-en-0.6b", "preprocessor": {"exact_pad": false, "#,
+        r#""features": 128, "frame_splicing": 1, "highfreq": null, "log": true, "#,
+        r#""log_zero_guard_type": "add", "log_zero_guard_value": 5.960464477539063e-08, "#,
+        r#""lowfreq": 0, "mag_power": 2.0, "mel_norm": "slaney", "n_fft": 512, "normalize": "NA", "#,
+        r#""pad_to": 0, "pad_value": 0.0, "preemph": 0.97, "sample_rate": 16000, "#,
+        r#""window": "hann", "window_size": 0.025, "window_stride": 0.01}}"#
+    ),
+};
+
+const CHECKPOINTS: [Checkpoint; 1] = [NEMOTRON_EN];
+
+fn failed(what: impl std::fmt::Display) -> ModelsError {
+    ModelsError::Convert(what.to_string())
+}
+
+fn checkpoint(source_sha256: &str) -> Result<&'static Checkpoint, ModelsError> {
+    CHECKPOINTS
+        .iter()
+        .find(|c| c.sha256 == source_sha256)
+        .ok_or_else(|| {
+            failed(format!(
+                "no resolved streaming config for the checkpoint with sha256 {source_sha256}"
+            ))
+        })
+}
+
+/// The vocabulary size and prompt presence the resolved config of `c` declares.
+fn declared(c: &Checkpoint) -> Result<(usize, bool), ModelsError> {
+    let config: serde_json::Value =
+        serde_json::from_str(c.config).map_err(|e| failed(format!("{}: config: {e}", c.model)))?;
+    let vocab = config["decoder"]["vocab_size"]
+        .as_u64()
+        .and_then(|v| usize::try_from(v).ok())
+        .ok_or_else(|| failed(format!("{}: config has no decoder vocab_size", c.model)))?;
+    Ok((vocab, config.get("prompt").is_some()))
+}
+
+/// Copies the one member of `archive` whose path ends with `suffix` into `out`, reading at most
+/// `limit` bytes of it.
+fn copy_member(
+    archive: &Path,
+    suffix: &str,
+    limit: u64,
+    out: &mut impl Write,
+) -> Result<(), ModelsError> {
+    let file = std::fs::File::open(archive)
+        .map_err(|e| ModelsError::io(format!("opening {}", archive.display()), e))?;
+    let mut tar = tar::Archive::new(std::io::BufReader::new(file));
+    let entries = tar
+        .entries()
+        .map_err(|e| ModelsError::io(format!("reading {}", archive.display()), e))?;
+    let mut found = 0_usize;
+    for entry in entries {
+        let mut entry =
+            entry.map_err(|e| ModelsError::io(format!("reading {}", archive.display()), e))?;
+        let matches = entry
+            .path()
+            .map_err(|e| ModelsError::io(format!("reading {}", archive.display()), e))?
+            .to_string_lossy()
+            .ends_with(suffix);
+        if !matches {
+            continue;
+        }
+        found += 1;
+        if found > 1 {
+            return Err(failed(format!(
+                "{}: more than one member ends with `{suffix}`",
+                archive.display()
+            )));
+        }
+        if entry.size() > limit {
+            return Err(failed(format!(
+                "{}: `{suffix}` is {} bytes, more than the {limit} its archive holds",
+                archive.display(),
+                entry.size()
+            )));
+        }
+        std::io::copy(&mut (&mut entry).take(limit), out)
+            .map_err(|e| ModelsError::io(format!("extracting `{suffix}`"), e))?;
+    }
+    if found == 0 {
+        return Err(failed(format!(
+            "{}: no member ends with `{suffix}`",
+            archive.display()
+        )));
+    }
+    Ok(())
+}
+
+/// The scriptrs `vocab.txt` of the `.nemo` at `source` (pinned to `source_sha256`), written to
+/// `target`: the tokenizer's pieces in id order, then the blank.
+///
+/// # Errors
+///
+/// [`ModelsError::Convert`] for an unknown checkpoint, an archive without exactly one
+/// `_tokenizer.vocab`, or a piece count that is not the model's vocabulary; an I/O error.
+pub fn streaming_vocab(
+    source: &Path,
+    source_sha256: &str,
+    target: &Path,
+) -> Result<(), ModelsError> {
+    vocab_from(checkpoint(source_sha256)?, source, target)
+}
+
+fn vocab_from(c: &Checkpoint, source: &Path, target: &Path) -> Result<(), ModelsError> {
+    let (vocab_size, _) = declared(c)?;
+    let mut raw = Vec::new();
+    let limit = source
+        .metadata()
+        .map_err(|e| ModelsError::io(format!("reading {}", source.display()), e))?
+        .len();
+    copy_member(source, "_tokenizer.vocab", limit, &mut raw)?;
+    // SentencePiece's `.vocab`: one `<piece>\t<score>` line per id, in id order.
+    let mut text = String::new();
+    let mut count = 0_usize;
+    for line in raw.lines() {
+        let line = line.map_err(|e| failed(format!("{}: tokenizer vocab: {e}", c.model)))?;
+        let piece = line
+            .split('\t')
+            .next()
+            .filter(|p| !p.is_empty())
+            .ok_or_else(|| {
+                failed(format!(
+                    "{}: tokenizer vocab line {count} is empty",
+                    c.model
+                ))
+            })?;
+        text.push_str(&format!("{piece} {count}\n"));
+        count += 1;
+    }
+    if count != vocab_size {
+        return Err(failed(format!(
+            "{}: the tokenizer has {count} pieces, the model {vocab_size}",
+            c.model
+        )));
+    }
+    text.push_str(&format!("<blk> {vocab_size}\n"));
+    std::fs::write(target, text)
+        .map_err(|e| ModelsError::io(format!("writing {}", target.display()), e))
+}
+
+/// The scriptrs `model.safetensors` of the `.nemo` at `source` (pinned to `source_sha256`),
+/// written to `target`. The weights pickle is extracted to `<target>.ckpt` first (candle reads a
+/// pickle from a file) and removed whatever happens.
+///
+/// # Errors
+///
+/// [`ModelsError::Convert`] for an unknown checkpoint, a pickle candle cannot read, a non-float
+/// tensor, or a joint or prompt that disagrees with the config; an I/O error.
+pub fn streaming_weights(
+    source: &Path,
+    source_sha256: &str,
+    target: &Path,
+) -> Result<(), ModelsError> {
+    weights_from(checkpoint(source_sha256)?, source, target)
+}
+
+fn weights_from(c: &Checkpoint, source: &Path, target: &Path) -> Result<(), ModelsError> {
+    let ckpt = target.with_extension("ckpt");
+    let result = extract_and_write(c, source, &ckpt, target);
+    let _ = std::fs::remove_file(&ckpt);
+    result
+}
+
+fn extract_and_write(
+    c: &Checkpoint,
+    source: &Path,
+    ckpt: &Path,
+    target: &Path,
+) -> Result<(), ModelsError> {
+    let limit = source
+        .metadata()
+        .map_err(|e| ModelsError::io(format!("reading {}", source.display()), e))?
+        .len();
+    let mut out = std::io::BufWriter::new(
+        std::fs::File::create(ckpt)
+            .map_err(|e| ModelsError::io(format!("creating {}", ckpt.display()), e))?,
+    );
+    copy_member(source, "model_weights.ckpt", limit, &mut out)?;
+    out.flush()
+        .map_err(|e| ModelsError::io(format!("writing {}", ckpt.display()), e))?;
+    drop(out);
+
+    let tensors = native_tensors(
+        c,
+        pickle::read_all(ckpt).map_err(|e| failed(format!("reading the weights pickle: {e}")))?,
+    )?;
+    let metadata = BTreeMap::from([
+        ("format".to_owned(), FORMAT.to_owned()),
+        ("format_version".to_owned(), FORMAT_VERSION.to_owned()),
+        ("model".to_owned(), c.model.to_owned()),
+        ("source".to_owned(), c.source.to_owned()),
+        ("source_sha256".to_owned(), c.sha256.to_owned()),
+        ("exporter".to_owned(), EXPORTER.to_owned()),
+        ("config".to_owned(), c.config.to_owned()),
+    ]);
+    let unordered: HashMap<String, String> = metadata.clone().into_iter().collect();
+    safetensors::serialize_to_file(tensors, Some(unordered), target)
+        .map_err(|e| failed(format!("writing {}: {e}", target.display())))?;
+    order_metadata(target, &metadata)?;
+    // `serialize_to_file` creates the file 0600; the serving account reads it through its group.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(target, std::fs::Permissions::from_mode(0o644))
+            .map_err(|e| ModelsError::io(format!("setting the mode of {}", target.display()), e))?;
+    }
+    Ok(())
+}
+
+/// Rewrites the header's `__metadata__` object of the safetensors file at `path` in key order.
+///
+/// safetensors 0.8.0 takes the metadata as a `HashMap` and serializes it in that map's iteration
+/// order, which differs from one map to the next (`std`'s `RandomState`), so a file with more than
+/// one metadata key would hash differently on every conversion and could never match its pin. The
+/// header is `{"__metadata__":{...},<tensors>}` (`Metadata`'s `Serialize` writes the metadata
+/// first), and the same entries in key order are the same number of bytes, so they are written
+/// over the unordered ones in place; the span is parsed first and must hold exactly `metadata`.
+fn order_metadata(path: &Path, metadata: &BTreeMap<String, String>) -> Result<(), ModelsError> {
+    const PREFIX: &[u8] = b"{\"__metadata__\":";
+    let ordered = serde_json::to_vec(metadata).map_err(|e| failed(format!("metadata: {e}")))?;
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .map_err(|e| ModelsError::io(format!("opening {}", path.display()), e))?;
+    let mut head = vec![0_u8; 8 + PREFIX.len() + ordered.len()];
+    file.read_exact(&mut head)
+        .map_err(|e| ModelsError::io(format!("reading {}", path.display()), e))?;
+    let span = &head[8 + PREFIX.len()..];
+    let written: BTreeMap<String, String> = serde_json::from_slice(span)
+        .map_err(|e| failed(format!("{}: unexpected header: {e}", path.display())))?;
+    if !head[8..].starts_with(PREFIX) || written != *metadata {
+        return Err(failed(format!(
+            "{}: the header does not start with the metadata written",
+            path.display()
+        )));
+    }
+    file.seek(SeekFrom::Start((8 + PREFIX.len()) as u64))
+        .and_then(|_| file.write_all(&ordered))
+        .and_then(|()| file.sync_all())
+        .map_err(|e| ModelsError::io(format!("writing {}", path.display()), e))
+}
+
+/// The tensors of `state` the runtime reads, as f32, checked against the config of `c`.
+fn native_tensors(
+    c: &Checkpoint,
+    state: Vec<(String, Tensor)>,
+) -> Result<Vec<(String, Tensor)>, ModelsError> {
+    let (vocab_size, prompted) = declared(c)?;
+    let mut out = Vec::with_capacity(state.len());
+    for (name, tensor) in state {
+        if !PREFIXES.iter().any(|p| name.starts_with(p)) || name.ends_with("num_batches_tracked") {
+            continue;
+        }
+        if !tensor.dtype().is_float() {
+            return Err(failed(format!(
+                "{}: unexpected non-float tensor {name}",
+                c.model
+            )));
+        }
+        let tensor = match tensor.dtype() {
+            DType::F32 => tensor,
+            _ => tensor
+                .to_dtype(DType::F32)
+                .map_err(|e| failed(format!("{name}: {e}")))?,
+        };
+        out.push((name, tensor));
+    }
+    let joint_out = out
+        .iter()
+        .find(|(n, _)| n == "joint.joint_net.2.weight")
+        .map(|(_, t)| t.dims().first().copied().unwrap_or(0))
+        .ok_or_else(|| failed(format!("{}: no joint.joint_net.2.weight", c.model)))?;
+    if joint_out != vocab_size + 1 {
+        return Err(failed(format!(
+            "{}: joint width {joint_out} != {}",
+            c.model,
+            vocab_size + 1
+        )));
+    }
+    if prompted != out.iter().any(|(n, _)| n.starts_with("prompt_kernel.")) {
+        return Err(failed(format!(
+            "{}: prompt table and prompt projector disagree",
+            c.model
+        )));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use candle_core::Device;
+
+    use super::*;
+
+    fn t(dims: &[usize], dtype: DType) -> Tensor {
+        Tensor::zeros(dims, dtype, &Device::Cpu).unwrap()
+    }
+
+    #[test]
+    fn every_resolved_config_parses_and_names_its_model() {
+        for c in &CHECKPOINTS {
+            let config: serde_json::Value = serde_json::from_str(c.config).unwrap();
+            assert_eq!(config["model"], c.model);
+            assert_eq!(c.sha256.len(), 64);
+            let (vocab, prompted) = declared(c).unwrap();
+            assert!(vocab > 0 && !prompted, "{}", c.model);
+        }
+    }
+
+    #[test]
+    fn only_the_runtime_prefixes_are_kept_as_f32_without_batch_counters() {
+        let state = vec![
+            ("encoder.layers.0.w".to_owned(), t(&[2], DType::F16)),
+            (
+                "encoder.bn.num_batches_tracked".to_owned(),
+                t(&[1], DType::I64),
+            ),
+            ("spec_augment.x".to_owned(), t(&[1], DType::F32)),
+            (
+                "joint.joint_net.2.weight".to_owned(),
+                t(&[1025, 4], DType::F32),
+            ),
+            ("preprocessor.featurizer.fb".to_owned(), t(&[3], DType::F32)),
+        ];
+        let out = native_tensors(&NEMOTRON_EN, state).unwrap();
+        let names: Vec<&str> = out.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "encoder.layers.0.w",
+                "joint.joint_net.2.weight",
+                "preprocessor.featurizer.fb"
+            ]
+        );
+        assert!(out.iter().all(|(_, t)| t.dtype() == DType::F32));
+    }
+
+    #[test]
+    fn a_joint_of_another_width_or_a_stray_prompt_projector_is_refused() {
+        let narrow = vec![(
+            "joint.joint_net.2.weight".to_owned(),
+            t(&[9, 4], DType::F32),
+        )];
+        assert!(native_tensors(&NEMOTRON_EN, narrow).is_err());
+        let prompted = vec![
+            (
+                "joint.joint_net.2.weight".to_owned(),
+                t(&[1025, 4], DType::F32),
+            ),
+            ("prompt_kernel.0.weight".to_owned(), t(&[2], DType::F32)),
+        ];
+        assert!(native_tensors(&NEMOTRON_EN, prompted).is_err());
+        let integer = vec![("encoder.ids".to_owned(), t(&[2], DType::I64))];
+        assert!(native_tensors(&NEMOTRON_EN, integer).is_err());
+    }
+
+    /// A three-token RNNT, the shape of `nemo_tiny.ckpt`.
+    const TINY: Checkpoint = Checkpoint {
+        sha256: "",
+        model: "tiny",
+        source: "acme/tiny",
+        config: r#"{"decoder": {"vocab_size": 3}, "model": "tiny"}"#,
+    };
+    const TINY_CKPT: &[u8] = include_bytes!("../../tests/fixtures/pickle/nemo_tiny.ckpt");
+    const TOKENIZER_VOCAB: &str = "<unk>\t0\n\u{2581}a\t-0\nb\t-1\n";
+
+    /// A `.nemo` in `dir` holding `members` (name, bytes), as NeMo writes them under `./`.
+    fn archive(dir: &Path, members: &[(&str, &[u8])]) -> std::path::PathBuf {
+        let path = dir.join("tiny.nemo");
+        let mut builder = tar::Builder::new(std::fs::File::create(&path).unwrap());
+        for (name, bytes) in members {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(bytes.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder.append_data(&mut header, name, *bytes).unwrap();
+        }
+        builder.finish().unwrap();
+        path
+    }
+
+    fn tiny_archive(dir: &Path) -> std::path::PathBuf {
+        archive(
+            dir,
+            &[
+                ("./1a_tokenizer.vocab", TOKENIZER_VOCAB.as_bytes()),
+                ("./model_config.yaml", b"sample_rate: 16000\n"),
+                ("./model_weights.ckpt", TINY_CKPT),
+            ],
+        )
+    }
+
+    #[test]
+    fn the_vocabulary_is_the_pieces_in_id_order_then_the_blank() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = tiny_archive(dir.path());
+        let target = dir.path().join("vocab.txt");
+        vocab_from(&TINY, &source, &target).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&target).unwrap(),
+            "<unk> 0\n\u{2581}a 1\nb 2\n<blk> 3\n"
+        );
+    }
+
+    #[test]
+    fn a_tokenizer_of_another_size_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = archive(dir.path(), &[("./x_tokenizer.vocab", b"<unk>\t0\n")]);
+        let err = vocab_from(&TINY, &source, &dir.path().join("v")).unwrap_err();
+        assert!(err.to_string().contains("1 pieces, the model 3"), "{err}");
+    }
+
+    #[test]
+    fn two_members_with_the_suffix_or_none_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let two = archive(
+            dir.path(),
+            &[
+                ("./a_tokenizer.vocab", b"x\t0\n"),
+                ("./b_tokenizer.vocab", b"y\t0\n"),
+            ],
+        );
+        let err = vocab_from(&TINY, &two, &dir.path().join("v")).unwrap_err();
+        assert!(err.to_string().contains("more than one member"), "{err}");
+        let none = archive(dir.path(), &[("./model_config.yaml", b"a: 1\n")]);
+        let err = weights_from(&TINY, &none, &dir.path().join("w")).unwrap_err();
+        assert!(err.to_string().contains("no member ends with"), "{err}");
+    }
+
+    #[test]
+    fn the_weights_are_the_runtime_tensors_as_f32_with_the_exporter_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = tiny_archive(dir.path());
+        let target = dir.path().join("model.safetensors");
+        weights_from(&TINY, &source, &target).unwrap();
+        assert!(
+            !target.with_extension("ckpt").exists(),
+            "the pickle is removed"
+        );
+        let bytes = std::fs::read(&target).unwrap();
+        let (_, meta) = safetensors::SafeTensors::read_metadata(&bytes).unwrap();
+        let info = meta.metadata().as_ref().unwrap();
+        assert_eq!(info["format"], "scriptrs-native");
+        assert_eq!(info["format_version"], "2");
+        assert_eq!(info["model"], "tiny");
+        assert_eq!(info["config"], TINY.config);
+        let file = safetensors::SafeTensors::deserialize(&bytes).unwrap();
+        let mut names: Vec<String> = file.names().into_iter().map(str::to_owned).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "decoder.prediction.embed.weight",
+                "encoder.layers.0.norm.weight",
+                "encoder.layers.0.scale",
+                "joint.joint_net.2.weight",
+                "preprocessor.featurizer.fb",
+            ]
+        );
+        for name in &names {
+            assert_eq!(
+                file.tensor(name).unwrap().dtype(),
+                safetensors::Dtype::F32,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_weights_are_the_same_bytes_every_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = tiny_archive(dir.path());
+        let runs: Vec<Vec<u8>> = (0..4)
+            .map(|i| {
+                let target = dir.path().join(format!("model{i}.safetensors"));
+                weights_from(&TINY, &source, &target).unwrap();
+                std::fs::read(&target).unwrap()
+            })
+            .collect();
+        assert!(
+            runs.windows(2).all(|w| w[0] == w[1]),
+            "the pin needs one byte sequence"
+        );
+    }
+
+    #[test]
+    fn an_unknown_checkpoint_is_refused_not_guessed() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = streaming_vocab(
+            &dir.path().join("x.nemo"),
+            &"0".repeat(64),
+            &dir.path().join("v"),
+        )
+        .unwrap_err();
+        assert!(
+            err.to_string().contains("no resolved streaming config"),
+            "{err}"
+        );
+    }
+}

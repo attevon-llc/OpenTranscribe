@@ -46,6 +46,9 @@ pub struct LiveMetrics {
     /// `ot_engine_live_voiceprint_ticks_dropped_total`: ticks the matcher was too far behind to
     /// queue.
     pub voiceprint_ticks_dropped: Counter,
+    /// `ot_engine_live_chunk_latency_seconds{engine}`: one batched step of a live engine over
+    /// every session's due audio (the streaming engine's tick: one `process` call).
+    pub chunk_latency_seconds: HistFamily<EngineLabels>,
     /// `ot_engine_live_diar_tick_seconds`: one online diarization tick that ran windows (both
     /// model calls and the clustering of every session).
     pub diar_tick_seconds: Histogram,
@@ -65,6 +68,7 @@ impl Default for LiveMetrics {
             voiceprint_profiles: Gauge::default(),
             voiceprint_ticks_dropped: Counter::default(),
             diar_tick_seconds: live_buckets(),
+            chunk_latency_seconds: Family::new_with_constructor(live_buckets),
         }
     }
 }
@@ -118,6 +122,11 @@ impl LiveMetrics {
             self.voiceprint_ticks_dropped.clone(),
         );
         r.register(
+            "live_chunk_latency_seconds",
+            "Seconds of one batched step of a live engine over every session's due audio",
+            self.chunk_latency_seconds.clone(),
+        );
+        r.register(
             "live_diar_tick_seconds",
             "Seconds of one online diarization tick that ran windows",
             self.diar_tick_seconds.clone(),
@@ -127,6 +136,10 @@ impl LiveMetrics {
     pub(crate) fn prefill(&self) {
         for &engine in LiveEngine::ALL {
             drop(self.sessions.get_or_create(&EngineLabels { engine }));
+            drop(
+                self.chunk_latency_seconds
+                    .get_or_create(&EngineLabels { engine }),
+            );
             for &state in SlotState::ALL {
                 drop(self.slots.get_or_create(&SlotLabels { engine, state }));
             }

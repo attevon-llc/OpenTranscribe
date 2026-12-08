@@ -171,7 +171,12 @@ fn build(
         speaker_model,
         diar_runner,
     } = deps;
-    let asr = LiveAsrDeps { admission, sources };
+    let asr = LiveAsrDeps {
+        admission,
+        sources,
+        metrics,
+        governor: card.map(|c| &*c.governor as &dyn Governor),
+    };
     let cfg = &config.live;
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;

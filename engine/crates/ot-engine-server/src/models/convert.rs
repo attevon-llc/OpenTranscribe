@@ -20,6 +20,9 @@
 //! imported, called or evaluated, so a pickle cannot run code; the pin on the source is what
 //! also bounds what it can ask for.
 //!
+//! A NeMo streaming checkpoint (`.nemo`, a tar) becomes scriptrs' native `model.safetensors`
+//! and `vocab.txt` ([`super::nemo`]); its pickle is read by the same candle reader.
+//!
 //! A `zip-member` file is the member of the same path inside the one pinned zip it is made from
 //! (the Punkt models, which NLTK publishes only as `punkt_tab.zip`), read with the `zip` crate
 //! (<https://docs.rs/zip/9.9.0/zip/read/struct.ZipArchive.html>) and copied out unchanged; its
@@ -38,6 +41,7 @@ use candle_core::pickle;
 
 use super::ModelsError;
 use super::manifest::{ConvertedFile, Manifest, ModelSet, PICKLE_TO_SAFETENSORS, ZIP_MEMBER};
+use super::nemo::{self, STREAMING_VOCAB, STREAMING_WEIGHTS};
 use super::provision::{file_digest, file_matches};
 
 /// What a conversion did for one output.
@@ -85,7 +89,7 @@ pub fn convert_set(
                 .map_err(|e| ModelsError::io(format!("creating {}", parent.display()), e))?;
         }
         let _ = std::fs::remove_file(&partial);
-        if let Err(e) = write_pinned(&dir, entry, &partial) {
+        if let Err(e) = write_pinned(&dir, set, entry, &partial) {
             let _ = std::fs::remove_file(&partial);
             return Err(e);
         }
@@ -143,11 +147,29 @@ fn check_sources(
 }
 
 /// Writes `entry` to `partial` and checks it is the pinned size and hash.
-fn write_pinned(dir: &Path, entry: &ConvertedFile, partial: &Path) -> Result<(), ModelsError> {
+fn write_pinned(
+    dir: &Path,
+    set: &ModelSet,
+    entry: &ConvertedFile,
+    partial: &Path,
+) -> Result<(), ModelsError> {
+    // The pinned hash of a source names the NeMo checkpoint (check_sources compared the file).
+    let pinned = |source: &str| {
+        set.files
+            .iter()
+            .find(|f| f.name == source)
+            .map_or("", |f| f.sha256.as_str())
+    };
     match (entry.kind.as_str(), entry.from.as_slice()) {
         (PICKLE_TO_SAFETENSORS, [source]) => pickle_to_safetensors(&dir.join(source), partial)?,
         (ZIP_MEMBER, [source]) => zip_member(&dir.join(source), entry, partial)?,
-        (kind @ (PICKLE_TO_SAFETENSORS | ZIP_MEMBER), _) => {
+        (STREAMING_WEIGHTS, [source]) => {
+            nemo::streaming_weights(&dir.join(source), pinned(source), partial)?;
+        }
+        (STREAMING_VOCAB, [source]) => {
+            nemo::streaming_vocab(&dir.join(source), pinned(source), partial)?;
+        }
+        (kind @ (PICKLE_TO_SAFETENSORS | ZIP_MEMBER | STREAMING_WEIGHTS | STREAMING_VOCAB), _) => {
             return Err(failed(format!(
                 "{}: `{kind}` converts exactly one file",
                 entry.name

@@ -21,6 +21,7 @@ mod live;
 pub mod live_asr;
 mod live_cap;
 mod live_diar;
+pub mod live_stream;
 mod live_voiceprint;
 pub mod logging;
 pub mod media;

@@ -212,3 +212,32 @@ fn an_unknown_conversion_kind_is_a_manifest_error() {
     let err = Manifest::parse(&text).unwrap_err().to_string();
     assert!(err.contains("unknown kind `pickle-to-gguf`"), "{err}");
 }
+
+#[test]
+fn the_streaming_set_converts_its_nemo_checkpoint_and_needs_an_acceptance() {
+    let manifest = Manifest::embedded().unwrap();
+    let set = manifest.set("nemotron-speech-streaming-en-0_6b").unwrap();
+    let kinds: Vec<(&str, &str)> = set
+        .converted
+        .iter()
+        .map(|c| (c.name.as_str(), c.kind.as_str()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("vocab.txt", "nemo-streaming-vocab"),
+            ("model.safetensors", "nemo-streaming-weights")
+        ]
+    );
+    assert!(
+        set.converted
+            .iter()
+            .all(|c| c.from == ["nemotron-speech-streaming-en-0.6b.nemo"])
+    );
+    let acceptance = set
+        .acceptance
+        .as_ref()
+        .expect("the model is under its own licence");
+    assert_eq!(acceptance.licence_id, "nvidia-open-model-license");
+    assert_eq!(acceptance.file, "README.md");
+}

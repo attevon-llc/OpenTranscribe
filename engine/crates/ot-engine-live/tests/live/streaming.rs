@@ -10,7 +10,7 @@ use ot_engine_asr::parakeet::words::Token;
 use ot_engine_live::asr::locales::Locales;
 use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
 use ot_engine_live::asr::streaming::{
-    Lookaheads, StreamingBackend, StreamingEngine, StreamingLanguages,
+    Lookaheads, StreamingBackend, StreamingEngine, StreamingLanguages, TickTimes, TickTimesObserver,
 };
 use ot_engine_live::asr::window::SpeechPoll;
 use ot_engine_live::asr::{AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
@@ -163,6 +163,14 @@ fn rig(cap: usize) -> Rig {
 }
 
 fn rig_in(cap: usize, languages: StreamingLanguages) -> Rig {
+    rig_observed(cap, languages, None)
+}
+
+fn rig_observed(
+    cap: usize,
+    languages: StreamingLanguages,
+    observe: Option<TickTimesObserver>,
+) -> Rig {
     let fake = Arc::new(Fake {
         cap,
         ..Fake::default()
@@ -186,7 +194,7 @@ fn rig_in(cap: usize, languages: StreamingLanguages) -> Rig {
         },
         languages,
         speech,
-        None,
+        observe,
     )
     .unwrap();
     Rig {
@@ -327,6 +335,34 @@ fn every_session_with_audio_shares_one_process_call_per_tick() {
         idle.sink.drain().is_empty(),
         "a session without audio is not in the batch"
     );
+}
+
+#[test]
+fn a_tick_is_reported_by_phase_only_when_its_call_ran_a_chunk() {
+    let seen: Arc<Mutex<Vec<TickTimes>>> = Arc::default();
+    let record = Arc::clone(&seen);
+    let rig = rig_observed(
+        8,
+        StreamingLanguages::Single(LanguageCover::only(["en"])),
+        Some(Arc::new(move |t: &TickTimes| {
+            record.lock().unwrap().push(*t)
+        })),
+    );
+    let mut s = open(&rig, "s").unwrap();
+    // Half a chunk: the tick calls `process`, which runs no chunk.
+    s.audio(CHUNK / 2);
+    wait_for(|| rig.engine.process_calls() >= 1);
+    assert!(
+        seen.lock().unwrap().is_empty(),
+        "a call that ran no chunk measured nothing: {:?}",
+        seen.lock().unwrap()
+    );
+    s.audio(CHUNK - CHUNK / 2);
+    collect_until(&s.sink, has_partial("w0"));
+    wait_for(|| !seen.lock().unwrap().is_empty());
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert_eq!(seen[0].chunks, 1);
 }
 
 #[test]

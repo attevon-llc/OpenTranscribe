@@ -20,7 +20,7 @@ use ot_engine_live::asr::alignatt::AlignAttConfig;
 use ot_engine_live::asr::backend_windows::JobSource;
 use ot_engine_live::asr::decoder::FamilyDecoder;
 use ot_engine_live::asr::parakeet::ParakeetDecoder;
-use ot_engine_live::asr::redecode::{RedecodeEngine, SpeechFactory};
+use ot_engine_live::asr::redecode::{RedecodeEngine, SpeechFactory, WindowTimesObserver};
 use ot_engine_live::asr::speech::EndpointSpeech;
 use ot_engine_live::asr::streaming::TickObserver;
 use ot_engine_live::asr::whisper::{LanguageLock, WhisperDecoder};
@@ -91,7 +91,9 @@ pub(crate) fn engines(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Vec<Arc<dyn 
         }
         match start(cfg, deps.admission, source, family) {
             Ok(engine) => {
-                let engine = engine.with_window_latency(window_latency(deps, family));
+                let engine = engine
+                    .with_window_latency(window_latency(deps, family))
+                    .with_window_times(window_times(deps.metrics, family));
                 engines.push(Arc::new(engine));
             }
             Err(e) => tracing::error!(error = %e, ?family, "live ASR is off for this model"),
@@ -159,11 +161,12 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
             engine: LiveEngine::NvidiaStreaming,
         })
         .clone();
-    let observe: TickObserver = crate::live_cap::observe_tick(
+    let latency: TickObserver = crate::live_cap::observe_tick(
         move |d| histogram.observe(d.as_secs_f64()),
         deps.control
             .and_then(|a| a.recorder(LiveEngine::NvidiaStreaming.as_str())),
     );
+    let observe = tick_times(deps.metrics, latency);
     let engine = StreamingEngine::start(
         make,
         lookaheads,
@@ -247,6 +250,60 @@ fn window_latency(deps: LiveAsrDeps<'_>, family: Family) -> TickObserver {
         move |d| histogram.observe(d.as_secs_f64()),
         deps.control.and_then(|a| a.recorder(engine.as_str())),
     )
+}
+
+/// The streaming engine's tick observer: each phase into `ot_engine_live_tick_seconds`, the chunk
+/// count into `ot_engine_live_tick_chunks`, and the `process` call into `latency` (the chunk
+/// latency row and the live control loop).
+#[cfg(any(feature = "parakeet", test))]
+fn tick_times(
+    metrics: &EngineMetrics,
+    latency: TickObserver,
+) -> ot_engine_live::asr::streaming::TickTimesObserver {
+    use ot_engine_core::metrics::{TickLabels, TickPhase};
+    let engine = LiveEngine::NvidiaStreaming;
+    let live = &metrics.live;
+    let [feed, process, answer] =
+        [TickPhase::Feed, TickPhase::Process, TickPhase::Answer].map(|phase| {
+            live.tick_seconds
+                .get_or_create(&TickLabels { engine, phase })
+                .clone()
+        });
+    let chunks = live
+        .tick_chunks
+        .get_or_create(&EngineLabels { engine })
+        .clone();
+    Arc::new(move |t| {
+        latency(t.process);
+        feed.observe(t.feed.as_secs_f64());
+        process.observe(t.process.as_secs_f64());
+        answer.observe(t.answer.as_secs_f64());
+        chunks.observe(t.chunks as f64);
+    })
+}
+
+/// A re-decode engine's window split: wait into `ot_engine_live_window_queue_seconds{engine}`,
+/// decode into `ot_engine_live_window_compute_seconds{engine}`.
+fn window_times(metrics: &EngineMetrics, family: Family) -> WindowTimesObserver {
+    let engine = match family {
+        Family::Parakeet => LiveEngine::Parakeet,
+        Family::Whisper => LiveEngine::Whisper,
+    };
+    let labels = EngineLabels { engine };
+    let queue = metrics
+        .live
+        .window_queue_seconds
+        .get_or_create(&labels)
+        .clone();
+    let compute = metrics
+        .live
+        .window_compute_seconds
+        .get_or_create(&labels)
+        .clone();
+    Arc::new(move |t| {
+        queue.observe(t.queue.as_secs_f64());
+        compute.observe(t.compute.as_secs_f64());
+    })
 }
 
 /// The context of one window's job: class `Live`, admitted for `seconds` of audio, with the
@@ -519,6 +576,61 @@ mod tests {
                 frame_threshold: 25
             })
         );
+    }
+
+    fn count(metrics: &EngineMetrics, series: &str) -> String {
+        let text = metrics.render().unwrap();
+        text.lines()
+            .find(|l| l.starts_with(series))
+            .map_or_else(String::new, |l| {
+                l.rsplit(' ').next().unwrap_or("").to_owned()
+            })
+    }
+
+    #[test]
+    fn a_window_s_wait_and_decode_land_in_its_engine_s_queue_and_compute_rows() {
+        let metrics = EngineMetrics::default();
+        let observe = window_times(&metrics, Family::Parakeet);
+        observe(ot_engine_live::asr::redecode::WindowTimes {
+            queue: Duration::from_millis(300),
+            compute: Duration::from_millis(20),
+        });
+        let queue = r#"ot_engine_live_window_queue_seconds_bucket{engine="parakeet",le="0.256"}"#;
+        assert_eq!(
+            count(&metrics, queue),
+            "0",
+            "300 ms is above the 256 ms bucket"
+        );
+        let queue = r#"ot_engine_live_window_queue_seconds_bucket{engine="parakeet",le="0.384"}"#;
+        assert_eq!(count(&metrics, queue), "1");
+        let compute =
+            r#"ot_engine_live_window_compute_seconds_bucket{engine="parakeet",le="0.024"}"#;
+        assert_eq!(count(&metrics, compute), "1");
+        let whisper = r#"ot_engine_live_window_queue_seconds_count{engine="whisper"}"#;
+        assert_eq!(count(&metrics, whisper), "0");
+    }
+
+    #[test]
+    fn a_tick_s_phases_its_chunks_and_its_call_reach_their_rows() {
+        let metrics = EngineMetrics::default();
+        let calls: Arc<std::sync::Mutex<Vec<Duration>>> = Arc::default();
+        let record = Arc::clone(&calls);
+        let observe = tick_times(&metrics, Arc::new(move |d| record.lock().unwrap().push(d)));
+        observe(&ot_engine_live::asr::streaming::TickTimes {
+            feed: Duration::from_millis(3),
+            process: Duration::from_millis(7),
+            answer: Duration::from_millis(1),
+            chunks: 2,
+        });
+        assert_eq!(*calls.lock().unwrap(), [Duration::from_millis(7)]);
+        for (phase, le) in [("feed", "0.004"), ("process", "0.008"), ("answer", "0.001")] {
+            let series = format!(
+                r#"ot_engine_live_tick_seconds_bucket{{engine="nvidia_streaming",phase="{phase}",le="{le}"}}"#
+            );
+            assert_eq!(count(&metrics, &series), "1", "{series}");
+        }
+        let chunks = r#"ot_engine_live_tick_chunks_sum{engine="nvidia_streaming"}"#;
+        assert_eq!(count(&metrics, chunks), "2.0");
     }
 
     #[test]

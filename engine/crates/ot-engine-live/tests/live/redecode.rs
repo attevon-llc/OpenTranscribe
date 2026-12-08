@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ot_engine_live::asr::decoder::{DecodeRequest, Decoded, FamilyDecoder, TimedWord};
-use ot_engine_live::asr::redecode::{RedecodeEngine, SpeechFactory, SpeechSource};
+use ot_engine_live::asr::redecode::{RedecodeEngine, SpeechFactory, SpeechSource, WindowTimes};
 use ot_engine_live::asr::window::{RedecodeConfig, SpeechPoll};
 use ot_engine_live::asr::{AsrSessionCfg, LanguageCover, LiveAsr};
 use ot_engine_live::clock::SessionTime;
@@ -472,4 +472,55 @@ fn each_decoded_window_reports_how_long_it_waited_for_its_answer() {
         "each covers its decode: {seen:?}"
     );
     session.on_stop();
+}
+
+#[test]
+fn a_window_queued_behind_a_slow_batch_reports_its_wait_apart_from_its_decode() {
+    // One decoder slot and a 60 ms decode: the second session's window waits for the first
+    // session's batch, then decodes in its own. Its queue time holds the wait, its compute time
+    // only its own decode.
+    let seen: Arc<Mutex<Vec<WindowTimes>>> = Arc::default();
+    let record = Arc::clone(&seen);
+    let Rig { engine, voice } = rig_on(Arc::new(Slow(Duration::from_millis(60))));
+    let engine = engine.with_window_times(Arc::new(move |t| record.lock().unwrap().push(t)));
+    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 2)], Duration::from_secs(30));
+    let mut sessions = Vec::new();
+    for id in ["s1", "s2"] {
+        let ring = Arc::new(PcmRing::new(16_000 * 60));
+        ring.write(0, &vec![0; 16_000], Instant::now()).unwrap();
+        let sink = EventSink::new();
+        let lease = slots
+            .reserve(LiveEngineKind::Parakeet, id, Instant::now())
+            .unwrap();
+        let mut cfg = cfg(Captions::Live, &ring, &sink);
+        cfg.session_uuid = id.into();
+        let session = engine.open(&cfg, &lease).unwrap();
+        sessions.push((session, ring, sink, lease));
+    }
+    for (session, ring, _, _) in &mut sessions {
+        *voice.0.lock().unwrap() = SpeechPoll {
+            started_at: Some(SessionTime(0)),
+            ended_at: None,
+        };
+        session.on_audio(ring, SessionTime(16_000));
+    }
+    for (_, _, sink, _) in &sessions {
+        collect_until(sink, |g| !g.is_empty());
+    }
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 2, "{seen:?}");
+    assert!(
+        seen.iter()
+            .all(|t| t.compute >= Duration::from_millis(60)
+                && t.compute < Duration::from_millis(500)),
+        "compute is one decode: {seen:?}"
+    );
+    let waited = seen.iter().map(|t| t.queue).max().unwrap();
+    assert!(
+        waited >= Duration::from_millis(50),
+        "the second window waited for the first batch: {seen:?}"
+    );
+    for (mut session, ..) in sessions {
+        session.on_stop();
+    }
 }

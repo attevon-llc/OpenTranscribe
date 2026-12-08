@@ -109,8 +109,25 @@ pub trait StreamingBackend: Send + Sync + 'static {
     fn failed(&self, stream: &Self::Stream) -> bool;
 }
 
-/// Records how long one tick's `process` call took (`ot_engine_live_chunk_latency_seconds`).
+/// Told one latency of a live engine (a re-decode window's wait for its answer).
 pub type TickObserver = Arc<dyn Fn(Duration) + Send + Sync>;
+
+/// What one tick whose `process` call ran at least one chunk spent, by phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TickTimes {
+    /// Moving each session's new audio into its stream (a stream opened on the way included).
+    pub feed: Duration,
+    /// The one `process` call.
+    pub process: Duration,
+    /// Reading each stream's tokens and sending its events.
+    pub answer: Duration,
+    /// Chunks the call ran.
+    pub chunks: usize,
+}
+
+/// Told every tick that ran a chunk (`ot_engine_live_tick_seconds`, `_tick_chunks`,
+/// `_chunk_latency_seconds`); a tick whose call ran none measured no chunk and is not told.
+pub type TickTimesObserver = Arc<dyn Fn(&TickTimes) + Send + Sync>;
 
 /// What a session hands its stream between ticks.
 #[derive(Debug)]
@@ -175,7 +192,7 @@ struct Engine<B: StreamingBackend> {
     wake: Condvar,
     tick: Duration,
     calls: AtomicU64,
-    observe: Option<TickObserver>,
+    observe: Option<TickTimesObserver>,
 }
 
 impl<B: StreamingBackend> Engine<B> {
@@ -213,30 +230,41 @@ impl<B: StreamingBackend> Engine<B> {
     /// One tick: feed, one `process` call, events, stream ends.
     fn tick_once(&self, slots: &mut Vec<Slot<B::Stream, B::Hold>>) {
         slots.retain(|s| !s.shared.closed.load(Ordering::Acquire));
+        let began = Instant::now();
         let mut touched = vec![false; slots.len()];
         for (slot, touched) in slots.iter_mut().zip(&mut touched) {
             *touched = self.feed(slot);
         }
+        let feed = began.elapsed();
         let mut batch: Vec<&mut B::Stream> = slots
             .iter_mut()
             .zip(&touched)
             .filter(|(_, t)| **t)
             .filter_map(|(s, _)| s.stream.as_mut())
             .collect();
+        let mut ran = None;
         if !batch.is_empty() {
             let started = Instant::now();
-            if let Err(e) = self.backend.process(&mut batch) {
+            let chunks = self.backend.process(&mut batch).unwrap_or_else(|e| {
                 tracing::warn!(error = %e, "live streaming batch failed");
-            }
+                0
+            });
+            ran = Some((started.elapsed(), chunks));
             self.calls.fetch_add(1, Ordering::Relaxed);
-            if let Some(observe) = &self.observe {
-                observe(started.elapsed());
-            }
         }
+        let answering = Instant::now();
         for (slot, touched) in slots.iter_mut().zip(touched) {
             if touched {
                 self.answer(slot);
             }
+        }
+        if let (Some(observe), Some((process, chunks @ 1..))) = (&self.observe, ran) {
+            observe(&TickTimes {
+                feed,
+                process,
+                answer: answering.elapsed(),
+                chunks,
+            });
         }
         for slot in slots.iter().filter(|s| s.stopped) {
             slot.shared.flushed.store(true, Ordering::Release);
@@ -386,7 +414,7 @@ struct Lane<B: StreamingBackend> {
 }
 
 impl<B: StreamingBackend> Lane<B> {
-    fn start(backend: B, observe: Option<TickObserver>) -> Result<Self, LiveError> {
+    fn start(backend: B, observe: Option<TickTimesObserver>) -> Result<Self, LiveError> {
         let samples = u64::try_from(backend.chunk_samples().max(1)).unwrap_or(u64::MAX);
         let tick =
             Duration::from_micros(samples.saturating_mul(1_000_000) / u64::from(SAMPLE_RATE));
@@ -442,7 +470,7 @@ pub struct StreamingEngine<B: StreamingBackend> {
     lanes: Mutex<BTreeMap<u32, Arc<Lane<B>>>>,
     languages: StreamingLanguages,
     speech: SpeechFactory,
-    observe: Option<TickObserver>,
+    observe: Option<TickTimesObserver>,
 }
 
 impl<B: StreamingBackend> std::fmt::Debug for StreamingEngine<B> {
@@ -467,7 +495,7 @@ impl<B: StreamingBackend> StreamingEngine<B> {
         lookaheads: Lookaheads,
         languages: StreamingLanguages,
         speech: SpeechFactory,
-        observe: Option<TickObserver>,
+        observe: Option<TickTimesObserver>,
     ) -> Result<Self, LiveError> {
         let engine = Self {
             make,

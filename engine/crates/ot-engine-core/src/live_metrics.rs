@@ -65,8 +65,9 @@ pub struct LiveMetrics {
     /// queue.
     pub voiceprint_ticks_dropped: Counter,
     /// `ot_engine_live_chunk_latency_seconds{engine}`: one batched step of a live engine over
-    /// every session's due audio (the streaming engine's tick: one `process` call; a re-decode
-    /// engine's window: from when it was queued to its answer, the wait included).
+    /// every session's due audio (the streaming engine's tick: one `process` call that ran at
+    /// least one chunk; a re-decode engine's window: from when it was queued to its answer, the
+    /// wait included). The live control loop reads the same span.
     pub chunk_latency_seconds: HistFamily<EngineLabels>,
     /// `ot_engine_live_tick_seconds{engine,phase}`: one streaming tick that ran at least one
     /// chunk, by phase (feed, the `process` call, answer).

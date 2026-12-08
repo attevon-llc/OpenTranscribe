@@ -244,15 +244,11 @@ docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi
 
 **Solutions**:
 1. Check what else uses the card: `nvidia-smi`. Stop the other program, or move it to another GPU.
-2. Use a smaller model:
-   ```bash
-   WHISPER_MODEL=medium  # instead of large-v3
-   ```
-3. Reduce concurrent worker groups (multi-GPU scaling):
+2. Reduce concurrent worker groups (multi-GPU scaling):
    ```bash
    GPU_SCALE_WORKERS=2  # instead of 4
    ```
-4. Check the engine's view (source checkout): `./opentr.sh engine config print --effective` shows the budget it is using.
+3. Check the engine's view (source checkout): `./opentr.sh engine config print --effective` shows the budget it is using.
 
 ### Slow Performance Despite GPU
 

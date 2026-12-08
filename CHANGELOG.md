@@ -15,7 +15,7 @@ operations work below. Upgrading from 0.6.x: read
 [Upgrading to 0.7.0](docs-site/docs/operations/upgrading-to-0-7-0.md) first. The voiceprint
 upgrade is one-way: back up the database and snapshot OpenSearch before you upgrade. Items marked
 **Action** can stop an existing install until you adjust a setting. Database revisions `v458` to
-`v495`.
+`v496`.
 
 ### Added
 
@@ -137,7 +137,8 @@ upgrade is one-way: back up the database and snapshot OpenSearch before you upgr
 - **Behaviour change:** text sent to a **remote** LLM provider is masked for personal information even when the user has content redaction off. The setting `redaction.mask_pii_for_remote_llm` ("Mask personal information before remote LLM providers", Settings, Privacy & Redaction, Redaction Policy) is on by default, and a file's first summary for a remote provider waits for its PII scan. Local models are unaffected. A super admin can turn it off.
 - **Behaviour change:** **Google Vertex AI** connections can be created, edited and tested by administrators only (the identity is the server's); an administrator can share one.
 - **Behaviour change:** the AI personal-data detector refuses a remote LLM: it makes no call and the detection is skipped, and the task menu offers local connections only.
-- **Behaviour change:** a GPU too small for Whisper is refused for transcription with the reason; hybrid mode (CPU transcription beside GPU speaker detection) is gone. CPU-only installs and the per-file Fast model (tiny or base) run on the engine's CPU backend, and the model must be downloaded first (409 `local_model_not_downloaded`).
+- **Behaviour change:** a GPU too small for Whisper is refused for transcription with the reason; hybrid mode (CPU transcription beside GPU speaker detection) is gone. CPU-only installs run on the engine's CPU backend, and a model must be downloaded first (409 `local_model_not_downloaded`).
+- **Action, behaviour change:** only the local models the engine runs are offered: Large V3 Turbo and Parakeet TDT 0.6B v3 and v2. The other Whisper builds (`tiny` to `large-v3`, `.en` builds, CrisperWhisper) and the per-file Fast choice are no longer listed, downloadable or selectable, and a request naming one is refused with `400 local_model_not_served` instead of failing at transcription. Migration `v496` replaces a saved default, local ASR configuration or unfinished file request naming one with `large-v3-turbo`, records what it changed, and the model card shows a one-time notice; a `WHISPER_MODEL` naming one is read as `large-v3-turbo`. See [Upgrading to 0.7.0](docs-site/docs/operations/upgrading-to-0-7-0.md#local-models-the-engine-does-not-run).
 - **Behaviour change:** under the default **Auto** engine setting a file in a language Parakeet covers is transcribed by Parakeet; the Whisper language check runs first.
 - **Behaviour change:** Arabic stems and stopwords come from Snowball in the engine, not NLTK's own port, so Arabic search and keyphrase results can differ from 0.6.x.
 - **Behaviour change:** a live session that an administrator switches off keeps no engine archive; the browser's backup and **Recover** is the only copy. A file under a legal hold refuses recovery.

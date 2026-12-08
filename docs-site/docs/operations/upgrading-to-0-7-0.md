@@ -24,7 +24,7 @@ backend starts), with these things to know before you start:
    [Changes that come with the engine](#changes-that-come-with-the-engine).
 5. **The NVIDIA driver must be 570 or newer** for a GPU install (the engine uses the driver's CUDA
    and the hardware video encoder).
-6. **The database migrates from revision v457 to v495** in one `migrate` step. See
+6. **The database migrates from revision v457 to v496** in one `migrate` step. See
    [Migrations in this release](#migrations-in-this-release).
 
 The rest of this page lists the changes that can stop an existing install from working until you
@@ -256,8 +256,9 @@ variable is documented in `.env.example` and [Environment variables](../configur
   `has_password` instead of the password. A script that read keys back must keep its own copy.
 - **No hybrid mode, no Python CPU Whisper.** A GPU too small for Whisper is refused for
   transcription with the reason (see [Hardware requirements](../installation/hardware-requirements.md)).
-  A per-file Fast model (tiny or base) and CPU-only installs are engine jobs; the model must be
-  downloaded first (`409 local_model_not_downloaded` otherwise).
+  CPU-only installs are engine jobs. The per-file **Fast** choice (the `base` model) is not offered,
+  because the engine does not run `base` yet; see
+  [Local models the engine does not run](#local-models-the-engine-does-not-run).
 - **English files route to Parakeet** under the default **Auto** engine setting, with Whisper for
   other languages; Parakeet's filler words are dropped by default (verbatim is an admin setting).
   See [Local transcription models](../features/local-transcription-models.md).
@@ -279,6 +280,43 @@ variable is documented in `.env.example` and [Environment variables](../configur
   turns on **Mask the audio too** or an administrator mandates it.
 - **Embedding migration v3 to v4** can no longer be started; the voiceprint upgrade below replaces
   it. See [Speaker voiceprint upgrade](../configuration/embedding-migration.md).
+
+### Local models the engine does not run
+
+0.6.x ran Whisper in a Python worker that could load thirteen Whisper builds (`tiny` to
+`large-v3`, their English-only `.en` builds and CrisperWhisper). The engine runs three local
+models: **Large V3 Turbo** (Whisper) and **Parakeet TDT 0.6B v3 and v2**. The others are no
+longer listed in the model library, the per-file model choice or a local ASR configuration, cannot
+be downloaded or made active, and an API request that names one is refused with
+`400 local_model_not_served`. None of the three translates to English, so a local translation
+request is refused until a Whisper model that translates is offered again.
+
+What happens to a choice you saved under 0.6.x:
+
+- **The deployment default** (`asr.local_model`, set under Local models): the `v496` migration
+  replaces it with `large-v3-turbo`. The model card in **Settings, Transcription, Provider &
+  Model** shows a notice naming the model you had chosen until a super admin dismisses it or
+  picks another model.
+- **`WHISPER_MODEL` in `.env`** naming one of them is not changed, but is read as
+  `large-v3-turbo`; the model card says so for as long as it is set. Remove it, or set
+  `large-v3-turbo`.
+- **A user's local ASR configuration** and **the model requested for a file that has not
+  finished** (queued, processing, failed or orphaned) are replaced with `large-v3-turbo` by the
+  migration, so a retry runs on the engine instead of being refused. A finished file keeps the
+  model it was requested and transcribed with, as history.
+- A value that is read before the migration has run (a task already queued) is treated the same
+  way when it is read.
+
+The migration writes what it changed to the system setting `asr.unserved_model_replacement`
+(JSON: the replaced default, and the old value of each configuration and file by row id):
+
+```sql
+SELECT value FROM system_settings WHERE key = 'asr.unserved_model_replacement';
+```
+
+Its downgrade puts each recorded value back where the row still holds `large-v3-turbo`. The
+smaller Whisper models are built into the engine but are offered only once they are measured;
+see [Local transcription models](../features/local-transcription-models.md#the-light-whisper-tier-not-offered-yet).
 
 ## Voiceprint upgrade
 
@@ -1052,7 +1090,7 @@ recording's summary.
 
 ## Migrations in this release
 
-All of these run by themselves in the `migrate` step, from `v457` (0.6.1) to `v495`, and none
+All of these run by themselves in the `migrate` step, from `v457` (0.6.1) to `v496`, and none
 rewrites a large table. The last column names the section that asks something of you. There is
 no `v466`, `v485` or `v487` to `v489`: those numbers were never used.
 
@@ -1081,6 +1119,7 @@ no `v466`, `v485` or `v487` to `v489`: those numbers were never used.
 | `v486` | Drops the CPU-Whisper cold-start column and the stored Hugging Face token | [Removed settings](#removed-settings-and-flags) |
 | `v490` to `v492`, `v495` | Per-task LLM assignment, connection health and provider options, per-connection usage, and the connection on/off switch | None |
 | `v493`, `v494` | Which note template and text made a summary; where a file came from (`source_kind`, for imported transcripts) | None |
+| `v496` | Replaces saved local-model choices the engine does not run (the default model, local ASR configurations, unfinished files' requests) with Large V3 Turbo, and records what it changed | [Local models](#local-models-the-engine-does-not-run) |
 
 Downgrading past `v479` is not supported once the voiceprint upgrade has finished; restore your
 backups instead. The revisions themselves are in

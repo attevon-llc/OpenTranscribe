@@ -296,7 +296,7 @@ Yes! The **TXT export** feature includes configurable options that let you contr
 The engine leases VRAM from one budget and refuses a job that cannot fit, naming the reason, instead of crashing midway.
 
 1. **Close other GPU applications**, or move them to another card (`nvidia-smi` shows who holds the memory)
-2. **Use smaller model**: `WHISPER_MODEL=medium` or `base`
+2. **Use Parakeet** (setting **Auto** or **Parakeet**) for the languages it covers; the smaller Whisper models are not offered yet
 3. **Run fewer jobs at once** (`GPU_SCALE_WORKERS`)
 4. **Upgrade GPU** (if feasible): 8 GB runs the whole engine at full speed, see [Hardware requirements](./installation/hardware-requirements.md)
 
@@ -322,7 +322,7 @@ Docker creates the directories as root, but containers run as a non-root user (U
 
 ### Transcription fails with "CUDA out of memory"
 
-See [GPU Setup](./installation/gpu-setup.md#out-of-memory-or-refused-jobs): free the card, use a smaller `WHISPER_MODEL`, or run fewer jobs at once.
+See [GPU Setup](./installation/gpu-setup.md#out-of-memory-or-refused-jobs): free the card or run fewer jobs at once.
 
 ### Speaker diarization not working
 

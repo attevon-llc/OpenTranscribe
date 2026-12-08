@@ -22,7 +22,6 @@ mod encoder;
 mod ops;
 mod stepper;
 
-use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 pub use ot_cpu::{Compute, CpuError};
@@ -45,19 +44,11 @@ pub struct CpuModel {
 }
 
 impl CpuModel {
-    /// The model `model` on `compute`'s pool.
+    /// The model `model` on `compute`'s pool: the engine's one CPU pool, which the server builds
+    /// from the `[cpu]` budget and hands to every CPU model.
     #[must_use]
     pub fn new(model: HostModel, compute: Arc<Compute>) -> Self {
         Self { model, compute }
-    }
-
-    /// The model `model` on a new pool of `threads` threads (`ot-cpu-<i>`).
-    ///
-    /// # Errors
-    ///
-    /// [`CpuError::Pool`] when the threads cannot be started.
-    pub fn with_threads(model: HostModel, threads: NonZeroUsize) -> Result<Self, CpuError> {
-        Ok(Self::new(model, Arc::new(Compute::new(threads.get())?)))
     }
 
     /// The model's dimensions.

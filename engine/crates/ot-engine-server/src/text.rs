@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use ot_cpu::Compute;
 use ot_engine_config::{TextConfig, TextDevice};
 use ot_engine_core::metrics::RoleLabel;
 use ot_engine_core::{Admission, Class};
@@ -275,15 +276,7 @@ fn pool(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Result<EncoderPool
         }
         TextDevice::Cpu => {
             let (g, r) = host_registry(ctx)?;
-            // The encoders share the `[text]` CPU pool's size, capped by the `[cpu]` budget; the
-            // pool's threads inherit the niceness the process lowered itself to.
-            let threads = ctx
-                .settings
-                .cpu
-                .cap(usize::try_from(t.cpu_threads).unwrap_or(1));
-            let placement = CpuPlacement::with_threads(threads)
-                .map_err(|e| format!("the CPU encoder pool: {e}"))?;
-            (g, r, Arc::new(placement))
+            (g, r, Arc::new(cpu_placement(ctx.cpu_pool)))
         }
     };
     let settings = PoolSettings {
@@ -300,6 +293,11 @@ fn pool(ctx: &RouteCtx<'_>, card: &mut Option<CardLedger>) -> Result<EncoderPool
         Arc::new(SystemClock),
         (settings, Arc::clone(ctx.metrics)),
     ))
+}
+
+/// The encoders' CPU placement: the engine's one CPU pool, beside every other CPU model.
+pub(crate) fn cpu_placement(pool: &Arc<Compute>) -> CpuPlacement {
+    CpuPlacement::new(Arc::clone(pool))
 }
 
 /// The native backends of `[text]` for the roles this process serves, leasing from `card`

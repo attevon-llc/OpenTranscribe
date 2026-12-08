@@ -44,6 +44,7 @@ mod real {
     use std::path::PathBuf;
     use std::sync::Arc;
 
+    use ot_cpu::Compute;
     use ot_engine_asr::Descriptors;
     use ot_engine_asr::whisper::native::{
         Budget, EngineObserver, LaneSizes, NativeConfig, NativeDevice, NativeResidence,
@@ -58,7 +59,6 @@ mod real {
     use ot_whisper::manifest::{Manifest, WeightDtype};
 
     use super::super::{ENGINE_ID, Recogniser, SileroFile, VadPool};
-    use crate::cpu::CpuBudget;
     use crate::gpu_glue::CardLedger;
     use crate::routes::RouteCtx;
 
@@ -94,7 +94,7 @@ mod real {
         let cfg = &ctx.settings.config;
         let n = &cfg.models.whisper_large_v3_turbo.native;
         match n.device {
-            CfgDevice::Cpu => Ok((cpu_device(&ctx.settings.cpu), card)),
+            CfgDevice::Cpu => Ok((cpu_device(ctx.cpu_pool), card)),
             CfgDevice::Cuda if !cfg!(feature = "native-whisper") => Err(
                 "native.device = \"cuda\": this build has no Whisper CUDA kernels (the CPU-only \
                  image); set native.device = \"cpu\""
@@ -110,10 +110,10 @@ mod real {
         }
     }
 
-    /// The CPU backend on every thread of the `[cpu]` budget.
-    pub(super) fn cpu_device(budget: &CpuBudget) -> NativeDevice {
+    /// The CPU backend on the engine's one CPU pool.
+    pub(crate) fn cpu_device(pool: &Arc<Compute>) -> NativeDevice {
         NativeDevice::Cpu {
-            threads: budget.cores,
+            compute: Arc::clone(pool),
         }
     }
 
@@ -126,7 +126,7 @@ mod real {
 
     /// The DevicePcm arena of the CUDA lane: `gpu.pcm_arena_mb` of 30 s PCM pages, or none (the
     /// host lane, or 0 MB) and every window is featurised on the host.
-    pub(super) fn pcm_arena(mb: u64, device: NativeDevice) -> Option<Arc<PcmArena>> {
+    pub(super) fn pcm_arena(mb: u64, device: &NativeDevice) -> Option<Arc<PcmArena>> {
         (mb > 0 && matches!(device, NativeDevice::Cuda { .. })).then(|| PcmArena::new(mb << 20))
     }
 
@@ -178,7 +178,7 @@ mod real {
                 Arc::clone(ctx.metrics),
             )),
             tune: (!m.native.tune_volume.is_empty()).then(|| PathBuf::from(&m.native.tune_volume)),
-            pcm_arena: pcm_arena(cfg.gpu.pcm_arena_mb, device),
+            pcm_arena: pcm_arena(cfg.gpu.pcm_arena_mb, &device),
         };
         // Whisper serves the interactive and bulk paths: evicted after the backfill and bulk
         // models (the registry's eviction order by class).
@@ -195,7 +195,7 @@ mod real {
             descriptor,
             &NativeConfig {
                 dir: PathBuf::from(&m.native.dir),
-                device,
+                device: device.clone(),
                 sizes,
                 batcher,
                 budget,
@@ -219,48 +219,69 @@ mod real {
 
 #[cfg(all(test, feature = "whisper-cpu"))]
 mod tests {
-    use std::num::NonZeroUsize;
+    use std::sync::Arc;
 
+    use ot_cpu::Compute;
     use ot_engine_asr::whisper::native::NativeDevice;
 
     use super::real::{cpu_device, pcm_arena};
-    use crate::cpu::CpuBudget;
 
     #[test]
-    fn the_cuda_lane_gets_an_arena_of_the_configured_size_and_the_host_lane_none() {
+    fn the_cuda_lane_gets_an_arena_of_the_configured_size_and_the_host_lane_none()
+    -> Result<(), ot_cpu::CpuError> {
         let cuda = NativeDevice::Cuda { graphs: true };
-        let arena = pcm_arena(512, cuda);
+        let arena = pcm_arena(512, &cuda);
         assert_eq!(arena.map(|a| a.capacity_pages()), Some(559));
-        assert!(pcm_arena(0, cuda).is_none());
-        assert!(pcm_arena(512, NativeDevice::Host).is_none());
-        assert!(pcm_arena(512, cpu_device(&budget(3))).is_none());
-    }
-
-    fn budget(cores: usize) -> CpuBudget {
-        let config = ot_engine_config::CpuConfig {
-            profile: ot_engine_config::CpuProfile::Desktop,
-            server: ot_engine_config::CpuBudgetConfig {
-                cores_share: 1.0,
-                nice: 0,
-                backfill_max_running: 0,
-            },
-            desktop: ot_engine_config::CpuBudgetConfig {
-                cores_share: 0.5,
-                nice: 10,
-                backfill_max_running: 1,
-            },
-        };
-        CpuBudget::from_config(&config, NonZeroUsize::MIN.saturating_add(cores * 2 - 1))
+        assert!(pcm_arena(0, &cuda).is_none());
+        assert!(pcm_arena(512, &NativeDevice::Host).is_none());
+        let pool = Arc::new(Compute::new(1)?);
+        assert!(pcm_arena(512, &cpu_device(&pool)).is_none());
+        Ok(())
     }
 
     #[test]
-    fn the_cpu_device_is_the_native_cpu_backend_on_the_budgets_threads() {
-        assert_eq!(
-            cpu_device(&budget(3)),
-            NativeDevice::Cpu {
-                threads: NonZeroUsize::new(3).unwrap()
-            },
-            "device = \"cpu\" serves the CPU backend, not the host reference"
+    fn the_cpu_device_is_the_native_cpu_backend_on_the_engines_pool() -> Result<(), ot_cpu::CpuError>
+    {
+        let pool = Arc::new(Compute::new(3)?);
+        assert!(
+            matches!(cpu_device(&pool), NativeDevice::Cpu { compute } if Arc::ptr_eq(&compute, &pool)),
+            "device = \"cpu\" serves the CPU backend on the engine's pool, not the host reference \
+             or a pool of its own"
         );
+        Ok(())
+    }
+
+    /// Whisper, the text encoders and the gender classifier on the CPU, as their registrations
+    /// build them from `RouteCtx::cpu_pool`: all on the one pool, of the budget's size.
+    #[cfg(feature = "gender")]
+    #[test]
+    fn every_cpu_model_computes_on_the_one_pool_of_the_budget() -> Result<(), ot_cpu::CpuError> {
+        use std::num::NonZeroUsize;
+
+        use ot_engine_config::{CpuBudgetConfig, CpuConfig, CpuProfile, SpeakrsMode};
+        use ot_engine_diar::gender_model::GenderDevice;
+
+        use crate::cpu::CpuBudget;
+
+        let share = |cores_share| CpuBudgetConfig {
+            cores_share,
+            nice: 0,
+            backfill_max_running: 0,
+        };
+        let config = CpuConfig {
+            profile: CpuProfile::Desktop,
+            server: share(1.0),
+            desktop: share(0.5),
+        };
+        let six = NonZeroUsize::MIN.saturating_add(5);
+        let pool = CpuBudget::from_config(&config, six).pool()?;
+        assert_eq!(pool.threads(), 3, "half of six cores");
+        let whisper = cpu_device(&pool);
+        let text = crate::text::cpu_placement(&pool);
+        let gender = crate::diar::gender::device(SpeakrsMode::Cpu, &pool);
+        assert!(matches!(whisper, NativeDevice::Cpu { compute } if Arc::ptr_eq(&compute, &pool)));
+        assert!(Arc::ptr_eq(text.pool(), &pool));
+        assert!(matches!(gender, GenderDevice::Cpu { compute } if Arc::ptr_eq(&compute, &pool)));
+        Ok(())
     }
 }

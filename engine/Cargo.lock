@@ -3230,6 +3230,7 @@ dependencies = [
  "hyper-util",
  "mime",
  "ot-cluster",
+ "ot-cpu",
  "ot-engine-align",
  "ot-engine-asr",
  "ot-engine-assemble",

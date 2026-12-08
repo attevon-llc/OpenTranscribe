@@ -241,7 +241,7 @@ impl NativeWhisper {
             lid_rules,
             lid_search,
             sizes: config.sizes,
-            device: config.device,
+            device: config.device.clone(),
             on_fault: Arc::clone(&on_fault),
             feed: Arc::clone(&feed),
             budget: config.budget.clone(),

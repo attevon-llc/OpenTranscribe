@@ -14,8 +14,9 @@
 //! a regenerated oracle cannot pass silently.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use ot_encoder::cpu::Cpu;
+use ot_encoder::cpu::{Compute, Cpu};
 use ot_encoder::export::{ExportOptions, export_encoder};
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::parity::row_cosines;
@@ -74,7 +75,10 @@ fn run(model: &str) -> TestResult<Vec<(&'static str, Output)>> {
     };
     let exported = export_encoder(&inputs.snapshot, &options)?;
     let host = HostEncoder::new(&exported)?;
-    let (pool, one) = (Cpu::with_threads(8)?, Cpu::with_threads(1)?);
+    let (pool, one) = (
+        Cpu::new(Arc::new(Compute::new(8)?)),
+        Cpu::new(Arc::new(Compute::new(1)?)),
+    );
     let (many, single) = (pool.encoder(&exported)?, one.encoder(&exported)?);
     let seq = inputs.ids.first().map_or(0, Vec::len);
     let flat = |rows: Vec<Vec<u32>>| rows.into_iter().flatten().collect::<Vec<u32>>();

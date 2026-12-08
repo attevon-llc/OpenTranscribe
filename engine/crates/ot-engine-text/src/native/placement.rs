@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ot_encoder::cpu::Cpu;
+use ot_encoder::cpu::{Compute, Cpu};
 use ot_encoder::device::{CudaEncoder, CudaSpan, EncoderDevice, Launch};
 use ot_encoder::export::Exported;
 use ot_encoder::manifest::{Manifest, WeightDtype};
@@ -78,28 +78,27 @@ pub trait Placement: Send + Sync + 'static {
     fn after_pass(&self) {}
 }
 
-/// The host CPU: the native CPU backend (`ot_encoder::cpu`, owner answer FD-3), FP32 weights, one
-/// thread pool shared by every model it opens. The lite image and every host without a card run
-/// on it.
+/// The host CPU: the native CPU backend (`ot_encoder::cpu`, owner answer FD-3), FP32 weights, on
+/// the engine's one CPU pool, which every model it opens shares with every other CPU model. The
+/// lite image and every host without a card run on it.
 #[derive(Debug, Clone)]
 pub struct CpuPlacement {
     cpu: Cpu,
 }
 
 impl CpuPlacement {
-    /// A placement over `cpu`, whose pool the `[cpu]` budget sized.
+    /// A placement over `compute`, the pool the server built from the `[cpu]` budget.
     #[must_use]
-    pub fn new(cpu: Cpu) -> Self {
-        Self { cpu }
+    pub fn new(compute: Arc<Compute>) -> Self {
+        Self {
+            cpu: Cpu::new(compute),
+        }
     }
 
-    /// A placement over a new pool of `threads` threads.
-    ///
-    /// # Errors
-    ///
-    /// [`EncoderError`] when the pool cannot start.
-    pub fn with_threads(threads: usize) -> Result<Self, EncoderError> {
-        Ok(Self::new(Cpu::with_threads(threads)?))
+    /// The pool its models compute on.
+    #[must_use]
+    pub fn pool(&self) -> &Arc<Compute> {
+        self.cpu.pool()
     }
 }
 

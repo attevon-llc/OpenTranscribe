@@ -35,7 +35,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use cudakit::Tuning;
-use ot_whisper::cpu::{CpuModel, CpuStepper};
+use ot_whisper::cpu::{Compute, CpuModel, CpuStepper};
 use ot_whisper::cuda::model::{ModelOptions, TuneOptions};
 use ot_whisper::cuda::{CudaLane, DeviceError, DeviceModel, StepLaunch};
 use ot_whisper::input::WindowSource;
@@ -220,8 +220,8 @@ pub(crate) fn run(args: &Args) -> Result<String, TranscribeError> {
         }
         Device::Cpu { threads } => {
             let model = HostModel::new(&weights).map_err(|e| input(&args.model, e))?;
-            let model =
-                CpuModel::with_threads(model, threads).map_err(|e| input(&args.model, e))?;
+            let compute = Compute::new(threads.get()).map_err(|e| input(&args.model, e))?;
+            let model = CpuModel::new(model, Arc::new(compute));
             let backend = Backend {
                 device: CPU_DEVICE,
                 arithmetic: Arithmetic::F32,

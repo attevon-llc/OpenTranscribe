@@ -9,9 +9,9 @@
 //! drift apart; they differ only in the arithmetic, and `tests/cpu_parity.rs` holds the
 //! backend to the same `transformers` goldens as the oracle.
 //!
-//! The pool is sized by the caller from the `[cpu]` budget (`cpu.<profile>.cores_share`,
-//! `text.cpu_threads`) and is shared by every model built from the same [`Cpu`], so concurrent
-//! calls never take more cores than the operator gave the engine.
+//! The pool is the engine's one CPU pool: the server builds it once from the `[cpu]` budget
+//! (`cpu.<profile>.cores_share`) and hands the same [`Compute`] to every CPU model, the encoders
+//! and Whisper alike, so concurrent calls never take more cores than the operator gave the engine.
 //!
 //! Numerics: weights and activations are `f32`; a product accumulates in `f32` (the
 //! micro-kernel's FMAs) where the oracle accumulates in `f64`, so the two agree to FP32 noise
@@ -23,9 +23,8 @@ mod conv;
 
 use std::sync::Arc;
 
-use ot_cpu::Compute;
+pub use ot_cpu::Compute;
 
-use crate::error::EncoderError;
 use crate::math::Math;
 use crate::reference::bert::HostEncoder;
 use crate::reference::gliner::HostSpan;
@@ -45,17 +44,14 @@ impl Cpu {
         Self { compute }
     }
 
-    /// A backend over a new pool of `threads` threads.
-    ///
-    /// # Errors
-    ///
-    /// [`EncoderError::Cpu`] when the pool cannot start.
-    pub fn with_threads(threads: usize) -> Result<Self, EncoderError> {
-        Ok(Self::new(Arc::new(Compute::new(threads)?)))
-    }
-
     /// The pool and products.
     pub(crate) fn compute(&self) -> &Compute {
+        &self.compute
+    }
+
+    /// The pool this backend computes on, to tell whether two backends share one.
+    #[must_use]
+    pub fn pool(&self) -> &Arc<Compute> {
         &self.compute
     }
 

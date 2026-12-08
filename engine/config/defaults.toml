@@ -446,8 +446,8 @@ max_batch = 16
 max_queue_delay_us = 2000
 # An encoder unused this long gives its VRAM back (s); 0 keeps it until another needs the room.
 idle_evict_s = 900
-# Threads of the CPU pool spaCy and the PII analyzer run on, and of the encoders' pool when
-# device = "cpu" (capped by the [cpu] budget).
+# Threads of the CPU pool spaCy and the PII analyzer run on (capped by the [cpu] budget). With
+# device = "cpu" the encoders run on the engine's one CPU compute pool, sized by [cpu].
 cpu_threads = 4
 
 [cpu]
@@ -460,7 +460,8 @@ profile = "server"
 [cpu.server]
 # Share of the cores the process may run on (std::thread::available_parallelism, which honours
 # the cgroup CPU quota and the affinity mask) that the engine's own CPU threads use: the async
-# runtime's workers, the Text CPU pool and diarization clustering. At least one thread.
+# runtime's workers, the one compute pool every CPU model shares (Whisper, the text encoders, the
+# gender classifier), the Text CPU pool and diarization clustering. At least one thread.
 cores_share = 1.0
 # Scheduling niceness of every engine thread, 0 (normal) to 19 (lowest). Lowering priority needs
 # no privilege; the engine never raises it above what it started with.

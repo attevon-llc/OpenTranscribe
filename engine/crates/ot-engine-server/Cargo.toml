@@ -27,6 +27,9 @@ ot-engine-align.workspace = true
 # export-whisper`), and its CUDA kernels (feature `native-whisper`).
 ot-whisper = { workspace = true, optional = true }
 ot-engine-text.workspace = true
+# The engine's one CPU compute pool (src/cpu.rs), built once from the `[cpu]` budget and handed to
+# every CPU model: Whisper, the text encoders and the gender classifier.
+ot-cpu.workspace = true
 ot-cluster.workspace = true
 # Speaker assignment of the OpenAI facade's diarized responses (the Python pipeline's rule).
 ot-engine-assemble.workspace = true

@@ -16,9 +16,10 @@
 //! checkpoint whose `id2label` is ordered differently still answers `[female, male]`.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use ot_encoder::audio::{AudioBatch, MAX_CLIP_SECONDS};
-use ot_encoder::cpu::Cpu;
+use ot_encoder::cpu::{Compute, Cpu};
 use ot_encoder::export::{ExportOptions, export_encoder};
 use ot_encoder::families::wav2vec2::DeviceWav2vec2;
 use ot_encoder::head::{Activation, Head};
@@ -30,12 +31,13 @@ use crate::gender::{
 };
 
 /// Where the gender model runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum GenderDevice {
-    /// The native CPU backend, FP32, on a pool of `threads` threads (the `[cpu]` budget's).
+    /// The native CPU backend, FP32, on `compute`: the engine's one CPU pool, which the server
+    /// built from the `[cpu]` budget.
     Cpu {
-        /// Threads of the model's pool.
-        threads: usize,
+        /// The pool the model computes on.
+        compute: Arc<Compute>,
     },
     /// The CUDA path on visible device `ordinal`.
     Cuda {
@@ -136,7 +138,7 @@ impl Wav2vec2Gender {
         device: GenderDevice,
     ) -> Result<Self, GenderError> {
         let options = ExportOptions {
-            dtype: match device {
+            dtype: match &device {
                 GenderDevice::Cpu { .. } => WeightDtype::F32,
                 GenderDevice::Cuda { .. } => WeightDtype::F16,
             },
@@ -147,9 +149,9 @@ impl Wav2vec2Gender {
         let exported = export_encoder(dir, &options)
             .map_err(|e| config(format!("gender model {}: {e}", dir.display())))?;
         let backend: Box<dyn AudioBackend> = match device {
-            GenderDevice::Cpu { threads } => Box::new(
-                Cpu::with_threads(threads)
-                    .and_then(|cpu| Ok(cpu.audio(&exported)?))
+            GenderDevice::Cpu { compute } => Box::new(
+                Cpu::new(compute)
+                    .audio(&exported)
                     .map_err(|e| config(format!("gender model {}: {e}", dir.display())))?,
             ),
             GenderDevice::Cuda { ordinal } => Box::new(
@@ -213,7 +215,7 @@ pub fn load_speaker_gender(
             model.max_clip_seconds()
         )));
     }
-    Ok(SpeakerGender::new(std::sync::Arc::new(model), policy))
+    Ok(SpeakerGender::new(Arc::new(model), policy))
 }
 
 #[cfg(test)]

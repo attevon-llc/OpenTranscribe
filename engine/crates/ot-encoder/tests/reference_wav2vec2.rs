@@ -15,10 +15,11 @@
 //! ```
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use ot_encoder::Output;
 use ot_encoder::audio::AudioBatch;
-use ot_encoder::cpu::Cpu;
+use ot_encoder::cpu::{Compute, Cpu};
 use ot_encoder::export::{ExportOptions, describe_encoder, export_encoder};
 use ot_encoder::families::wav2vec2::{device_bytes, padded_kernel, scratch_lens};
 use ot_encoder::head::Head;
@@ -224,7 +225,7 @@ fn tiny_fixtures_match_their_manifest() -> TestResult {
 
 #[test]
 fn tiny_wav2vec2_matches_transformers_at_every_stage() -> TestResult {
-    let cpu = Cpu::with_threads(3)?;
+    let cpu = Cpu::new(Arc::new(Compute::new(3)?));
     tiny_matches_transformers(None)?;
     tiny_matches_transformers(Some(&cpu))
 }
@@ -252,7 +253,7 @@ fn tiny_matches_transformers(run: Run<'_>) -> TestResult {
 
 #[test]
 fn tiny_wav2vec2_ctc_matches_transformers_at_every_stage() -> TestResult {
-    let cpu = Cpu::with_threads(3)?;
+    let cpu = Cpu::new(Arc::new(Compute::new(3)?));
     tiny_ctc_matches_transformers(None)?;
     tiny_ctc_matches_transformers(Some(&cpu))
 }
@@ -397,7 +398,7 @@ fn gender_model_matches_the_speaker_attribute_service() -> TestResult {
         license: "Apache-2.0".into(),
     };
     let exported = export_encoder(&inputs.snapshot, &options)?;
-    let cpu = Cpu::with_threads(4)?;
+    let cpu = Cpu::new(Arc::new(Compute::new(4)?));
     for run in [None, Some(&cpu)] {
         gender_matches_the_service(&dir, &exported, run, inputs.clips.len())?;
     }
@@ -460,7 +461,7 @@ fn ctc_model_matches_transformers() -> TestResult {
         .map(|i| Ok(oracle.f32(&format!("c{i}.samples"))?.1))
         .collect::<TestResult<Vec<_>>>()?;
     let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
-    let cpu = Cpu::with_threads(4)?;
+    let cpu = Cpu::new(Arc::new(Compute::new(4)?));
     for run in [None, Some(&cpu)] {
         let host = build(&exported, run)?;
         let mut stages = Stages::new();

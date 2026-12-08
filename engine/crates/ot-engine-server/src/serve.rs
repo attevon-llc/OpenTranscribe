@@ -1,8 +1,9 @@
 //! `ot-engine serve`: bind, register, serve, drain [MP §3.8].
 //!
-//! 1. Bind both listeners, build the core (metrics, readiness, admission), run the
-//!    registrations of `routes.rs`, start the job registry, the HTTP and gRPC servers and the
-//!    task that mirrors readiness into `grpc.health.v1`; then `Ready`.
+//! 1. Bind both listeners, build the core (metrics, readiness, admission) and the one CPU
+//!    compute pool every CPU model shares, run the registrations of `routes.rs`, start the job
+//!    registry, the HTTP and gRPC servers and the task that mirrors readiness into
+//!    `grpc.health.v1`; then `Ready`.
 //! 2. Wait for the shutdown signal (SIGTERM or Ctrl-C) or a tripped fault latch.
 //! 3. `Draining`: admission answers `UNAVAILABLE`; in-flight jobs run for up to
 //!    `shutdown.drain_s`; the rest end with `UNAVAILABLE`. On a fault, every job has already
@@ -56,6 +57,9 @@ pub enum ServeError {
         /// The I/O error.
         source: std::io::Error,
     },
+    /// The CPU compute pool could not start.
+    #[error(transparent)]
+    Cpu(#[from] ot_cpu::CpuError),
     /// A registration in `routes.rs` failed.
     #[error("registration failed: {0}")]
     Register(RouteError),
@@ -123,6 +127,9 @@ pub async fn bind(
         Arc::new(NoDeviceArena),
         Arc::clone(&metrics),
     );
+    // On the thread the process lowered to the budget's niceness, before any model loads, so
+    // the pool's threads inherit it and every CPU model registered below shares them.
+    let cpu_pool = settings.cpu.pool()?;
     let mut components = Components::default();
     let ctx = RouteCtx {
         settings: &settings,
@@ -131,6 +138,7 @@ pub async fn bind(
         readiness: &readiness,
         transfer: TransferMeter::new(Arc::clone(&metrics)),
         secret: &secret,
+        cpu_pool: &cpu_pool,
     };
     register(&ctx, &mut components).map_err(ServeError::Register)?;
     crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;

@@ -2,7 +2,7 @@
 //!
 //! A port of `WhisperModel.find_alignment` (the word grouping after CTranslate2's `align`),
 //! `add_word_timestamps` and `merge_punctuations` from `faster_whisper/transcribe.py`. It is
-//! written to be lifted unchanged into `ot-engine-asr/src/whisper/words.rs` (lane L2-B), where
+//! written to be lifted unchanged into `ot-engine-asr/src/whisper/words.rs`, where
 //! the CTranslate2 bridge feeds it `ct2rs::Whisper::align` output and the native engine feeds it
 //! [`crate::timing`]'s.
 //!

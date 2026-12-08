@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "ASR-side Wave 0 spike binaries (run by the coordinator in M0; the lane only compiles them)"
+description = "ASR-side first-phase spike binaries (run by the coordinator in M0; the lane only compiles them)"
 
 [features]
 default = []

@@ -1,4 +1,4 @@
-//! Shared plumbing for the engine measurement spikes (Wave 0 of the v0.8.0 optimisation plan).
+//! Shared plumbing for the engine measurement spikes (first phase of the v0.8.0 optimisation plan).
 //!
 //! Every spike binary writes one [`result::RunRecord`] JSON per run, refuses to start on a
 //! forbidden card ([`gpu::GpuTarget`]), and samples VRAM through [`vram::VramSampler`] while it

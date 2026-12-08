@@ -1,7 +1,7 @@
-# Standalone workspace for the v0.8.0 Wave 0 measurement spikes (S1-S14).
+# Standalone workspace for the v0.8.0 first-phase measurement spikes (S1-S14).
 #
 # Not part of any product build: `publish = false`, its own Cargo.lock, exact version pins.
-# If D1 = in-repo, Wave 1 moves the reusable parts to `engine/crates/ot-engine-bench/` and deletes
+# If the spikes live in-repo, a later phase moves the reusable parts to `engine/crates/ot-engine-bench/` and deletes
 # the rest. This workspace exists for measurement and must not grow into the engine.
 #
 # Members are globbed, so a lane adds a spike by adding a directory under `crates/`, never by

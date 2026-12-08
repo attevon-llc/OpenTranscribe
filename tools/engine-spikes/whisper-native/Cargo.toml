@@ -1,4 +1,4 @@
-# Spike S11 (Wave 0 lane L0-H): native Whisper on cudakit.
+# Spike S11 (first-phase whisper spike): native Whisper on cudakit.
 # The v0.8.0 engine baseline design notesA and
 # the Rust Whisper survey notes. Measurement only; never part of a product build.
 #

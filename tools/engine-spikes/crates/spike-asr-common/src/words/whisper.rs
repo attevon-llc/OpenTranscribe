@@ -4,7 +4,7 @@
 //!
 //! Scope: everything between CTranslate2's `align` output and the final word list for one
 //! segment. `hallucination_silence_threshold` and the seek loop belong to the transcribe loop
-//! (lane L2-B) and are not ported. Behaviour follows the Python line for line, including its
+//! (the engine ASR crate) and are not ported. Behaviour follows the Python line for line, including its
 //! substring membership tests (`"" in string.punctuation` is true), because the point is parity.
 
 /// Python's `string.punctuation`.

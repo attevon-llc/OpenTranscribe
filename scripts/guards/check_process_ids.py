@@ -10,7 +10,8 @@ Scope, from ``git ls-files`` plus the guard baselines on disk:
 
 * Comments and docstrings of ``.py .ts .svelte .js .mjs .sh`` files, Dockerfiles,
   ``docker-compose*.yml``, ``.github/workflows/*.yml``, and the ``#`` comments of
-  ``backend/pyproject.toml`` and ``.pre-commit-config.yaml``. Python is read with
+  every ``.toml`` file and ``.pre-commit-config.yaml``; ``.rs`` files are read for
+  ``//``, ``///``, ``//!`` and ``/* */`` comments. Python is read with
   ``tokenize`` and ``ast`` (string literals that are not docstrings are data and
   are ignored); other languages by comment prefix.
 * The reason column of every ``scripts/guards/baselines/*.txt`` and the comments of
@@ -56,9 +57,9 @@ EXCLUDED_PREFIXES = (
 )
 EXCLUDED_FILES = ('CHANGELOG.md',)
 NAME_DIRS = ('backend/tests/', 'scripts/', 'frontend/src/')
-C_STYLE = ('.ts', '.svelte', '.js', '.mjs')
-HASH_STYLE = ('.sh',)
-HASH_FILES = ('backend/pyproject.toml', '.pre-commit-config.yaml')
+C_STYLE = ('.ts', '.svelte', '.js', '.mjs', '.rs')
+HASH_STYLE = ('.sh', '.toml')
+HASH_FILES = ('.pre-commit-config.yaml',)
 WHITELIST = 'scripts/guards/vulture_whitelist.py'
 
 _W_ID = r'W\d+\.\d+[a-z]?'

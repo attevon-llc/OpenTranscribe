@@ -64,7 +64,7 @@ OpenTranscribe backend is built with modern Python technologies:
 ### AI/ML Stack
 - **ot-engine (Whisper)** - Speech recognition in the Rust engine (default: `large-v3-turbo`)
 - **ot-engine (speakrs)** - Speaker diarization and voiceprints in the Rust engine, cross-video speaker matching
-- **10 ASR Providers** - Local GPU, Deepgram, AssemblyAI, OpenAI Whisper API, Google, Azure, AWS, Speechmatics, Gladia, pyannote.ai
+- **ASR Providers** - the local engine, Deepgram, AssemblyAI, OpenAI Whisper API, Google, Azure, AWS, Speechmatics, Gladia, pyannote.ai
 - **Multi-Provider LLM Integration** - OpenAI, vLLM, Ollama, Anthropic, OpenRouter, AWS Bedrock, and custom OpenAI-compatible endpoints
 - **Intelligent Context Processing** - Section-by-section analysis for unlimited transcript lengths
 - **FFmpeg** - Media processing and conversion
@@ -92,7 +92,6 @@ Main environment variables for AI processing (`.env.example` is the authoritativ
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `WHISPER_MODEL` | Whisper model to use (`large-v3-turbo`, `large-v3`, `large-v2`) | `large-v3-turbo` |
-| `COMPUTE_TYPE` | Computation precision: `auto`, `float16`, `float32` or `int8` | `auto` |
 | `MODEL_CACHE_DIR` | Host directory to cache downloaded models | `./models` |
 | `DEPLOYMENT_MODE` | `full` or `lite` (`lite` = GPU-free, cloud ASR) | `full` |
 

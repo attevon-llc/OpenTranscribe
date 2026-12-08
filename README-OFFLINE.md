@@ -41,7 +41,6 @@ Required to create the offline package:
 - Docker Compose v2+
 - 100GB free disk space
 - Fast internet connection
-- HuggingFace account and token (build machine only; the air-gapped target needs none)
 
 ### Target System (Air-Gapped)
 System where OpenTranscribe will be installed:
@@ -235,8 +234,9 @@ Transfer the package to your air-gapped system using your preferred method:
    ```
 
 2. **No Hugging Face token or account is needed**, on the build machine or here. The installer
-   sets `HF_HUB_OFFLINE=1` and the models (including the speaker-detection models) are already
-   in `/opt/opentranscribe/models/`, so nothing is downloaded at runtime.
+   package's compose overlay sets `HF_HUB_OFFLINE=1` on every service and the models (including
+   the speaker-detection models) are already in `/opt/opentranscribe/models/`, so nothing is
+   downloaded at runtime.
 
 ### Optional Configuration
 
@@ -251,12 +251,9 @@ The `.env` file contains auto-detected settings. You may customize:
 - `WHISPER_MODEL` - Transcription model size (default: large-v3-turbo)
   - Options: tiny, base, small, medium, large-v1, large-v2, large-v3, large-v3-turbo
   - **Note:** `large-v3-turbo` is 6x faster than `large-v3` with excellent accuracy for English and most languages. Use `large-v3` for translation tasks or maximum accuracy on low-resource languages.
-- `BATCH_SIZE` - Processing batch size (default: `auto`, sized from available VRAM)
 
-**Hardware Settings (auto-detected):**
+**Hardware Settings (auto-detected).** Batch size, precision and device placement are not settings: the engine derives them from the card it opens (see the Engine page of the documentation).
 - `USE_GPU` - Enable GPU acceleration
-- `TORCH_DEVICE` - Device type (cuda/cpu)
-- `COMPUTE_TYPE` - Precision (float16/int8)
 - `GPU_DEVICE_ID` - GPU to use (default: 0)
 
 **LLM Integration (optional):**
@@ -409,8 +406,6 @@ grep USE_GPU /opt/opentranscribe/.env
 Edit `/opt/opentranscribe/.env`:
 ```bash
 USE_GPU=true
-TORCH_DEVICE=cuda
-COMPUTE_TYPE=float16
 ```
 
 Then restart:
@@ -422,7 +417,7 @@ sudo ./opentr.sh restart
 
 **Check that offline mode is on:**
 ```bash
-grep HF_HUB_OFFLINE /opt/opentranscribe/.env    # expect HF_HUB_OFFLINE=1
+sudo ./opentr.sh engine healthcheck --ready    # the engine is ready once its models are verified
 ```
 
 **Check worker logs:**
@@ -440,7 +435,6 @@ http://localhost:5175/flower
 Edit `/opt/opentranscribe/.env`:
 ```bash
 WHISPER_MODEL=medium    # or small, base
-BATCH_SIZE=8            # reduce from 16
 ```
 
 Restart services:
@@ -480,8 +474,7 @@ sudo ./opentr.sh restart
 **CPU Mode:** Transcription in CPU mode is 10-50x slower than GPU mode.
 
 **GPU Optimization:**
-- Use `COMPUTE_TYPE=float16` for NVIDIA GPUs
-- Increase `BATCH_SIZE` if you have >16GB VRAM
+- Precision and batch size are chosen by the engine from the card it opens; there is nothing to tune in `.env`
 - Use `large-v3-turbo` (default) for balanced speed/accuracy (requires 6GB+ VRAM)
 - Use `large-v3` for maximum accuracy or translation tasks (requires 10GB+ VRAM)
 
@@ -621,7 +614,7 @@ Backend (FastAPI)
 ├── OpenSearch (Search Engine)
 └── Celery Worker (AI Processing)
         ↓
-    AI Models (WhisperX, PyAnnote)
+    Engine (Whisper, Parakeet, speaker detection)
 ```
 
 ### Support

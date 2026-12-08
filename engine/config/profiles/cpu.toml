@@ -1,11 +1,24 @@
-# GPU profile cpu: no GPU (the lite image). Nothing here depends on a measurement: a CPU run
-# holds no VRAM. Only what differs from defaults.toml is set.
+# GPU profile cpu: no GPU (the lite image). Only what differs from defaults.toml is set. The VRAM
+# rows are 0 because a CPU run holds no VRAM, not because anything was measured.
+#
+# PROVISIONAL, NOT MEASURED ON A CPU HOST: the decoder count and the batching rows that defaults.toml
+# leaves pending are derived from the measured rtx3080ti-12g profile, so the lite engine starts as
+# shipped; each is listed "provisional" in [gpu.class_sources], the engine logs one WARN naming
+# them at start and /healthz reports the profile's values provisional. The rules: the decoder
+# count is the 3080 Ti rule (the fewest decoders that keep diarization fed) applied to a CPU
+# diarizer, which consumes far less than one decoder's 208x real time (S8), so 1; the batching rows
+# are copied (scheduler caps and model-intrinsic choices, not card sizes).
 
 [gpu]
 kernel_tier = "none"
 vram_budget_mb = 0
 headroom_mb = 0
 reserved_external_mb = 0
+
+[decode]
+# PROVISIONAL, derived: the 3080 Ti rule (S8: the fewest decoders that keep diarization fed) on a
+# CPU diarizer, far slower than one decoder's 208x real time: 1.
+concurrency = 1
 
 [text]
 # No card: the Text encoders (toxicity, rerank, embeddings, GLiNER) run on the native CPU backend
@@ -17,6 +30,20 @@ mode = "cpu"
 # TF32 is a GPU mode; the CPU path is fp32.
 embedding_math = "fp32"
 graphs = false
+
+[models.speakrs-community1.diar]
+# PROVISIONAL, derived: copied from the 3080 Ti (one file per unit; batching files bought nothing).
+max_files_per_unit = 1
+# PROVISIONAL, derived: copied from the 3080 Ti (a full unit never waits).
+max_queue_delay_us = 0
+
+[models.speakrs-community1.embed]
+# PROVISIONAL, derived: copied from the 3080 Ti (tiling matches speakrs' inline centroids; model-intrinsic).
+window_rule = "tile_to_10s"
+# PROVISIONAL, derived: copied from the 3080 Ti (throughput flat over batch size).
+max_windows_per_unit = 1
+# PROVISIONAL, derived: copied from the 3080 Ti (no delay buys throughput).
+max_queue_delay_us = 0
 
 [models.speakrs-community1.vram]
 weights_mb = 0
@@ -31,13 +58,37 @@ weights = "f16"
 weights_mb = 0
 workspace_mb = 0
 
+[models.whisper-large-v3-turbo.batching]
+# PROVISIONAL, derived: copied from the 3080 Ti's knee (12 windows).
+preferred_batch_sizes = [12]
+# PROVISIONAL, derived: copied from the 3080 Ti's knee.
+max_batch = 12
+# PROVISIONAL, derived: copied from the 3080 Ti (a file's windows arrive together).
+max_queue_delay_us = 0
+
 [models.parakeet-tdt-0_6b-v3.vram]
 weights_mb = 0
 workspace_mb = 0
 
+[models.parakeet-tdt-0_6b-v3.batching]
+# PROVISIONAL, derived: copied from the 3080 Ti (32, scriptrs' saturated cap).
+preferred_batch_sizes = [32]
+# PROVISIONAL, derived: copied from the 3080 Ti.
+max_batch = 32
+# PROVISIONAL, derived: copied from the 3080 Ti (a delay formed no batch).
+max_queue_delay_us = 0
+
 [models.parakeet-tdt-0_6b-v2.vram]
 weights_mb = 0
 workspace_mb = 0
+
+[models.parakeet-tdt-0_6b-v2.batching]
+# PROVISIONAL, derived: copied from the 3080 Ti (32, scriptrs' saturated cap).
+preferred_batch_sizes = [32]
+# PROVISIONAL, derived: copied from the 3080 Ti.
+max_batch = 32
+# PROVISIONAL, derived: copied from the 3080 Ti (a delay formed no batch).
+max_queue_delay_us = 0
 
 [live]
 # No live sessions without a card: a re-decode session decodes a window of up to ~15 s every
@@ -46,3 +97,21 @@ workspace_mb = 0
 max_redecode_sessions = { parakeet = 0, whisper = 0 }
 # PROVISIONAL: the zero slots are derived from the design rule above, not measured.
 capacity_source = "provisional"
+
+[gpu.class_sources]
+# Typed provenance of the derived values above (see the header).
+"decode.concurrency" = "provisional"
+"models.parakeet-tdt-0_6b-v2.batching.max_batch" = "provisional"
+"models.parakeet-tdt-0_6b-v2.batching.max_queue_delay_us" = "provisional"
+"models.parakeet-tdt-0_6b-v2.batching.preferred_batch_sizes" = "provisional"
+"models.parakeet-tdt-0_6b-v3.batching.max_batch" = "provisional"
+"models.parakeet-tdt-0_6b-v3.batching.max_queue_delay_us" = "provisional"
+"models.parakeet-tdt-0_6b-v3.batching.preferred_batch_sizes" = "provisional"
+"models.speakrs-community1.diar.max_files_per_unit" = "provisional"
+"models.speakrs-community1.diar.max_queue_delay_us" = "provisional"
+"models.speakrs-community1.embed.max_queue_delay_us" = "provisional"
+"models.speakrs-community1.embed.max_windows_per_unit" = "provisional"
+"models.speakrs-community1.embed.window_rule" = "provisional"
+"models.whisper-large-v3-turbo.batching.max_batch" = "provisional"
+"models.whisper-large-v3-turbo.batching.max_queue_delay_us" = "provisional"
+"models.whisper-large-v3-turbo.batching.preferred_batch_sizes" = "provisional"

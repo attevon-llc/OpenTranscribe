@@ -624,10 +624,15 @@ fn class_sources(k: &mut Checker<'_>, c: &EngineConfig) {
         return;
     };
     for key in c.gpu.class_sources.keys() {
+        // A value, or one an upper layer set back to `{ pending = "<row>" }` (then reported as
+        // pending, not as a misspelt key).
         let found = key
             .split('.')
             .try_fold(&root, |node, part| node.as_table()?.get(part))
-            .is_some_and(|v| !v.is_table());
+            .is_some_and(|v| {
+                v.as_table()
+                    .is_none_or(|t| t.len() == 1 && t.contains_key("pending"))
+            });
         if !found {
             k.fail(
                 "gpu.class_sources",

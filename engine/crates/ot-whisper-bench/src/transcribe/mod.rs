@@ -58,7 +58,8 @@ pub(crate) use output::{FileTiming, write_side_files};
 /// The device the lane runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Device {
-    /// The CUDA lane device on ordinal 0 of `CUDA_VISIBLE_DEVICES` (never GPU 0).
+    /// The CUDA lane device on ordinal 0 of `CUDA_VISIBLE_DEVICES` (never a card in
+    /// `OT_FORBIDDEN_GPUS`).
     Cuda,
     /// The native CPU backend (`ot_whisper::cpu`) on a pool of `threads`.
     Cpu {

@@ -1,4 +1,4 @@
-//! `/healthz` says whether the values of the applied classes were measured.
+//! `/healthz` says whether the values of the profile and the applied classes were measured.
 
 #![expect(
     clippy::unwrap_used,
@@ -16,10 +16,14 @@ use ot_engine_server::settings::Settings;
 use tokio::sync::oneshot;
 
 async fn health_with(classes: &str) -> serde_json::Value {
+    health_of("rtx3080ti-12g", classes).await
+}
+
+async fn health_of(profile: &str, classes: &str) -> serde_json::Value {
     let loaded = load(&LoadInputs {
         operator_file: None,
         env: &MapEnv::new([
-            ("OT_ENGINE__GPU__PROFILE", "rtx3080ti-12g"),
+            ("OT_ENGINE__GPU__PROFILE", profile),
             ("OT_ENGINE__GPU__CLASSES", classes),
         ]),
         gpu: None,
@@ -64,4 +68,25 @@ async fn healthz_reports_a_light_class_as_provisional_with_its_keys() {
 async fn healthz_says_nothing_about_classes_when_none_is_applied() {
     let health = health_with("[]").await;
     assert!(health.get("classes").is_none(), "{health}");
+}
+
+#[tokio::test]
+async fn healthz_reports_a_derived_profile_as_provisional_and_the_measured_one_as_measured() {
+    let health = health_of("a6000-48g", "[]").await;
+    assert_eq!(health["profile"], "a6000-48g", "{health}");
+    let values = &health["profile_values"];
+    assert_eq!(values["values"], "provisional", "{health}");
+    assert!(
+        values["provisional"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|k| k == "gpu.vram_budget_mb"),
+        "{health}"
+    );
+    let measured = health_with("[]").await;
+    assert_eq!(
+        measured["profile_values"]["values"], "measured",
+        "{measured}"
+    );
 }

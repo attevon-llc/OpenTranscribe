@@ -11,6 +11,7 @@ pub mod admission;
 pub mod class;
 pub mod dag;
 pub mod error;
+pub mod gpu_guard;
 pub mod job;
 pub mod live_metrics;
 mod metric_labels;

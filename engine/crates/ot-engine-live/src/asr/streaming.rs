@@ -365,6 +365,18 @@ pub struct Lookaheads {
     pub default: u32,
     /// Those a session may ask for; includes `default`.
     pub offered: Vec<u32>,
+    /// The model's constant word-time bias at a lookahead, ms (the streaming set's
+    /// `timing_offset_ms`); a lookahead not listed is not shifted.
+    pub timing_offsets_ms: BTreeMap<u32, i32>,
+}
+
+impl Lookaheads {
+    /// The word-time offset of a session at `lookahead` (the default for `None`), ms.
+    #[must_use]
+    pub fn timing_offset_ms(&self, lookahead: Option<u32>) -> i32 {
+        let lookahead = lookahead.unwrap_or(self.default);
+        self.timing_offsets_ms.get(&lookahead).copied().unwrap_or(0)
+    }
 }
 
 /// One lookahead's model and the thread that ticks it once per its chunk.
@@ -555,7 +567,7 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
             hold,
             prompt,
             stream: None,
-            words: StreamWords::new(),
+            words: StreamWords::with_offset_ms(self.lookaheads.timing_offset_ms(cfg.lookahead)),
             origin: None,
             end: 0,
             backlog: VecDeque::new(),

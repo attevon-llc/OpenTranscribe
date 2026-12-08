@@ -9,7 +9,7 @@
 # no longer builds a test image or runs pytest. It runs the engine's `#[ignore]`d real-hardware
 # tests, each its own verdict, and exits non-zero when any failed:
 #
-#   1. real_device  (ot-engine-gpu)   the card selection (PCI bus id, UUID, never host card 0),
+#   1. real_device  (ot-engine-gpu)   the card selection (PCI bus id, UUID, never a forbidden card),
 #                                     NVML sampling, the pinned pool and the memory governor.
 #   2. models_cuda  (ot-engine-diar)  the real speakrs model files diarize the fox fixture on the
 #                                     card, the separate Embed agrees with the inline centroid,
@@ -22,6 +22,8 @@
 #                                     ami_test16 --family diar`) for a FINISHED benchmark run.
 #
 # Never GPU 0: it runs unrelated work on this host (OT_FORBIDDEN_GPUS, default 0, also refused).
+# The engine's tests forbid no card of their own (unset = none), so the list is passed to them
+# explicitly and they refuse those cards too.
 # --gpu defaults to ENGINE_GPU_DEVICE_ID, else 1. Models: <MODEL_CACHE_DIR>/engine/speakrs/<rev>
 # (the manifest's `diar` set, provisioned by `./opentr.sh engine models pull --set diar`), resolved
 # against the MAIN checkout from a worktree like every other launcher.
@@ -112,6 +114,7 @@ gpu_env=(
     CUDA_VISIBLE_DEVICES="$gpu"
     OT_ENGINE_TEST_GPU_ORDINAL=0
     OT_ENGINE_TEST_GPU_HOST_INDEX="$gpu"
+    OT_FORBIDDEN_GPUS="${OT_FORBIDDEN_GPUS-0}"
 )
 
 failed=()

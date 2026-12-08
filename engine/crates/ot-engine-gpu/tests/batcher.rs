@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use ot_engine_config::{BatchingConfig, LoadInputs, MapEnv, Resolvable, check_file, load};
+use ot_engine_config::{BatchingConfig, Resolvable, check_file};
 use ot_engine_core::{AudioSeconds, Class, FairnessKey};
 use ot_engine_gpu::batcher::{
     Batch, BatcherConfig, BatcherConfigError, BatcherCore, Poll, Submission,
@@ -218,15 +218,12 @@ fn every_shipped_profile_batching_validates_against_batcher_config() {
     }
     // The sweep file resolves both tables.
     assert!(checked >= 2, "{checked}");
-    let defaults = load(&LoadInputs {
-        operator_file: None,
-        env: &MapEnv::default(),
-        gpu: None,
-    })
-    .unwrap();
+    // The built-in defaults alone leave the batching rows pending (every shipped profile,
+    // the cpu one included, now resolves them): the error names the row.
+    let defaults = ot_engine_config::built_in().unwrap();
     let err = BatcherConfig::from_config(
         "whisper-large-v3-turbo",
-        &defaults.config.models.whisper_large_v3_turbo.batching,
+        &defaults.models.whisper_large_v3_turbo.batching,
         0.05,
     )
     .unwrap_err();

@@ -71,3 +71,9 @@ def test_turning_it_on_yields_a_descriptor_the_engine_reads(gen):
     assert row["tier"] == "light" and row["languages"] == ["en"]
     assert row["licence"]["acceptance_required"] is True
     assert row["runtimes"] == ["scriptrs"]
+
+
+def test_the_row_carries_the_measured_word_time_offset():
+    # Measured 2026-12-08 (AMI dev, 18 meetings): words start +0.106 s late at offset 0, so the
+    # row is ready to offer with the correction, not the uncalibrated 0.
+    assert catalog.PARAKEET_110M.timing_offset_ms == -100

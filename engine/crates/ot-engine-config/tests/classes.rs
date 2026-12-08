@@ -44,9 +44,16 @@ fn loaded(profile: &str, classes: &[&str], operator: Option<&str>) -> Result<Loa
     load(&LoadInputs {
         operator_file: file.as_ref().map(NamedTempFile::path),
         env: &env,
-        gpu: Some(GpuFacts {
-            name: "NVIDIA GeForce RTX 3080 Ti".into(),
-            total_mb: 12_288,
+        // The card the profile serves: a budget is checked against the card's memory.
+        gpu: Some(match profile {
+            "a6000-48g" => GpuFacts {
+                name: "NVIDIA RTX A6000".into(),
+                total_mb: 49_140,
+            },
+            _ => GpuFacts {
+                name: "NVIDIA GeForce RTX 3080 Ti".into(),
+                total_mb: 12_288,
+            },
         }),
     })
     .map_err(|e| e.to_string())
@@ -305,6 +312,23 @@ fn a_loaded_light_class_reports_its_derived_values_as_provisional() {
     );
     let plain = loaded("rtx3080ti-12g", &[], None).unwrap();
     assert!(plain.config.gpu.class_sources.is_empty());
+}
+
+/// A layer that sets a derived key back to pending is reported as pending, not as a misspelt
+/// `class_sources` key.
+#[test]
+fn a_derived_key_set_back_to_pending_is_pending_not_unknown() {
+    let l = loaded(
+        "a6000-48g",
+        &[],
+        Some("[decode]\nconcurrency = { pending = \"S8\" }\n"),
+    )
+    .unwrap();
+    assert!(
+        l.pending.iter().any(|p| p.key_path == "decode.concurrency"),
+        "{:?}",
+        l.pending
+    );
 }
 
 #[test]

@@ -132,6 +132,12 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
     let lookaheads = Lookaheads {
         default: cfg.live.streaming.lookahead,
         offered: settings.set.lookaheads().to_vec(),
+        timing_offsets_ms: settings
+            .set
+            .lookaheads()
+            .iter()
+            .map(|&l| (l, settings.set.timing_offset_ms(l)))
+            .collect(),
     };
     let languages = live_stream::languages(settings.set);
     let registry = registry.clone();

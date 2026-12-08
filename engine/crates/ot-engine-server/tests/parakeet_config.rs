@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ot_engine_config::{GpuFacts, LoadInputs, MapEnv, load};
+use ot_engine_config::{GpuFacts, LoadInputs, MapEnv, Resolvable, load};
 use ot_engine_server::parakeet::{model_table, models, parakeet_config};
 
 const V3: &str = "parakeet-tdt-0_6b-v3";
@@ -63,20 +63,18 @@ fn the_3080_ti_profile_supplies_the_measured_values() {
     assert_eq!(c.weights_mb, 1200, "vram.weights_mb");
 }
 
-/// A profile that has not measured Parakeet leaves its values pending; the mapping names them.
+/// A configuration that has not measured Parakeet leaves its values pending; the mapping names them.
 #[test]
 fn a_pending_value_is_refused_by_name() {
-    let a6000 = Some(GpuFacts {
-        name: "NVIDIA RTX A6000".into(),
-        total_mb: 49_140,
-    });
     let loaded = load(&LoadInputs {
         operator_file: None,
         env: &MapEnv::default(),
-        gpu: a6000,
+        gpu: None,
     })
     .unwrap();
-    let err = parakeet_config(&loaded.config, V3).unwrap_err();
+    let mut config = loaded.config;
+    config.models.parakeet_tdt_0_6b_v3.batching.max_batch = Resolvable::pending("S14");
+    let err = parakeet_config(&config, V3).unwrap_err();
     assert!(err.contains("models.parakeet-tdt-0_6b-v3."), "{err}");
     assert!(err.contains("pending"), "{err}");
 }

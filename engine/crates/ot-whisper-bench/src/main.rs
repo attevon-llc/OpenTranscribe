@@ -1,7 +1,7 @@
 //! `ot-whisper-bench`: the measurement binary of `ot-whisper`.
 //!
 //! Each measurement is a subcommand. `kernels`, `mel` and `transcribe --device cuda` need a GPU
-//! (never GPU 0);
+//! (never one in `OT_FORBIDDEN_GPUS`);
 //! `determinism` and `transcribe --device host` run the decode lane on the FP32 host reference,
 //! practical on the synthetic model (or a few windows of a real one) only.
 

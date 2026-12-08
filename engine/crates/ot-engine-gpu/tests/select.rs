@@ -81,6 +81,15 @@ fn container(nvidia: &str) -> VisibleDevices {
     }
 }
 
+/// A selection on this host as its deployment configures it: host card 0 refused
+/// (`gpu.forbidden = ["0"]`), the rule every test below exercises.
+fn guarded(ordinal: u32) -> DeviceSelection {
+    DeviceSelection {
+        forbidden: Some(CardRef::HostIndex(0)),
+        ..DeviceSelection::new(ordinal)
+    }
+}
+
 fn run(
     sel: &DeviceSelection,
     e: &VisibleDevices,
@@ -94,7 +103,7 @@ fn run(
 fn pci_order_and_index_one_is_the_3080_ti() {
     let n = host_nvml();
     let d = run(
-        &DeviceSelection::new(0),
+        &guarded(0),
         &env(Some("1"), Some("PCI_BUS_ID")),
         &cuda(&[1]),
         &n,
@@ -110,7 +119,7 @@ fn pci_order_and_index_one_is_the_3080_ti() {
 #[test]
 fn fastest_first_mismatch_is_refused_naming_both_cards() {
     let err = run(
-        &DeviceSelection::new(0),
+        &guarded(0),
         &env(Some("1"), Some("FASTEST_FIRST")),
         &cuda(&[2]),
         &host_nvml(),
@@ -134,7 +143,7 @@ fn fastest_first_mismatch_is_refused_naming_both_cards() {
 fn index_arithmetic_that_lands_on_gpu_zero_is_refused_by_identity() {
     // The environment says host card 2, but the driver's ordinal 0 is the card at 03:00.
     let err = run(
-        &DeviceSelection::new(0),
+        &guarded(0),
         &env(Some("2"), None),
         &cuda(&[0]),
         &host_nvml(),
@@ -147,7 +156,7 @@ fn index_arithmetic_that_lands_on_gpu_zero_is_refused_by_identity() {
 fn gpu_zero_by_pci_bus_id_is_refused() {
     let sel = DeviceSelection {
         forbidden: Some("0000:03:00.0".parse().unwrap()),
-        ..DeviceSelection::new(0)
+        ..guarded(0)
     };
     // No variables and the order unset: ordinal 0 is whichever card CUDA ranks fastest.
     let err = run(&sel, &env(None, None), &cuda(&[0, 2, 1]), &host_nvml()).unwrap_err();
@@ -165,7 +174,7 @@ fn gpu_zero_by_uuid_is_refused_without_nvml() {
     let sel = DeviceSelection {
         forbidden: Some(CardRef::Uuid(A6000_03.to_uppercase())),
         declared: Some(CardRef::Uuid(A6000_03.to_owned())),
-        ..DeviceSelection::new(0)
+        ..guarded(0)
     };
     let err = sel
         .resolve(&env(None, None), &cuda(&[0]), None)
@@ -177,7 +186,7 @@ fn gpu_zero_by_uuid_is_refused_without_nvml() {
 fn a_uuid_pinned_card_is_accepted() {
     let sel = DeviceSelection {
         declared: Some(CardRef::Uuid(TI_04.to_owned())),
-        ..DeviceSelection::new(0)
+        ..guarded(0)
     };
     // The pin proves the card whatever the order, and the environment may name it by UUID.
     let d = run(&sel, &env(Some(TI_04), None), &cuda(&[1]), &host_nvml()).unwrap();
@@ -194,7 +203,7 @@ fn a_uuid_pinned_card_is_accepted() {
 fn order_unset_with_a_numeric_list_is_refused() {
     // CUDA's default order gives the A6000 at 84:00 for "1".
     let err = run(
-        &DeviceSelection::new(0),
+        &guarded(0),
         &env(Some("1"), None),
         &cuda(&[2]),
         &host_nvml(),
@@ -205,7 +214,7 @@ fn order_unset_with_a_numeric_list_is_refused() {
         "{err:?}"
     );
     // Without NVML the mapping cannot be proven, so it is refused too.
-    let err = DeviceSelection::new(0)
+    let err = guarded(0)
         .resolve(&env(Some("1"), None), &cuda(&[1]), None)
         .unwrap_err();
     assert!(
@@ -218,7 +227,7 @@ fn order_unset_with_a_numeric_list_is_refused() {
 fn bare_host_ordinal_zero_is_refused_before_any_driver_call() {
     // An empty CUDA fake would answer NoDevice: refusal comes first.
     let err = run(
-        &DeviceSelection::new(0),
+        &guarded(0),
         &env(None, None),
         &FakeCuda::default(),
         &host_nvml(),
@@ -230,13 +239,7 @@ fn bare_host_ordinal_zero_is_refused_before_any_driver_call() {
         nvidia: Some("2,0".to_owned()),
         ..env(Some("1"), Some("PCI_BUS_ID"))
     };
-    let err = run(
-        &DeviceSelection::new(0),
-        &e,
-        &FakeCuda::default(),
-        &host_nvml(),
-    )
-    .unwrap_err();
+    let err = run(&guarded(0), &e, &FakeCuda::default(), &host_nvml()).unwrap_err();
     assert!(matches!(err, GpuError::RefusedHostCard { .. }), "{err:?}");
 }
 
@@ -245,7 +248,7 @@ fn a_container_must_name_cards_by_identity() {
     // Inside a container NVML numbers the one card it was given 0, so host indices prove
     // nothing there.
     let n = nvml(&[1]);
-    let err = run(&DeviceSelection::new(0), &container("1"), &cuda(&[1]), &n).unwrap_err();
+    let err = run(&guarded(0), &container("1"), &cuda(&[1]), &n).unwrap_err();
     assert!(
         matches!(err, GpuError::UnverifiableDevice { .. }),
         "{err:?}"
@@ -263,7 +266,7 @@ fn a_container_must_name_cards_by_identity() {
 fn a_declared_index_the_environment_contradicts_fails_closed() {
     let sel = DeviceSelection {
         declared: Some(CardRef::HostIndex(1)),
-        ..DeviceSelection::new(0)
+        ..guarded(0)
     };
     let err = run(
         &sel,
@@ -291,7 +294,7 @@ fn cuda_and_nvml_disagreeing_fails_closed() {
     let mut liar = cuda_card(1);
     liar.uuid = A6000_84.to_owned();
     let err = run(
-        &DeviceSelection::new(0),
+        &guarded(0),
         &env(Some("1"), Some("PCI_BUS_ID")),
         &FakeCuda::new(vec![liar]),
         &host_nvml(),
@@ -305,7 +308,7 @@ fn cuda_and_nvml_disagreeing_fails_closed() {
 
 #[test]
 fn missing_or_hidden_devices_are_reported() {
-    let sel = DeviceSelection::new(2);
+    let sel = guarded(2);
     let e = VisibleDevices {
         nvidia: Some("1,2".to_owned()),
         ..VisibleDevices::default()
@@ -319,7 +322,7 @@ fn missing_or_hidden_devices_are_reported() {
         ..VisibleDevices::default()
     };
     assert!(matches!(
-        run(&DeviceSelection::new(0), &none, &cuda(&[]), &host_nvml()),
+        run(&guarded(0), &none, &cuda(&[]), &host_nvml()),
         Err(GpuError::NoDevice { visible: 0, .. })
     ));
 }
@@ -333,7 +336,7 @@ fn void_from_the_container_toolkit_hides_no_device() {
     let sel = DeviceSelection {
         declared: Some(CardRef::Pci(pci(0x04))),
         forbidden: Some(CardRef::Pci(pci(0x03))),
-        ..DeviceSelection::new(0)
+        ..guarded(0)
     };
     let d = run(&sel, &container("void"), &cuda(&[1]), &nvml(&[1])).unwrap();
     assert_eq!(d.card().uuid, TI_04);
@@ -345,7 +348,7 @@ fn void_from_the_container_toolkit_hides_no_device() {
 fn refusal_is_off_when_config_turns_it_off() {
     let open = DeviceSelection {
         forbidden: None,
-        ..DeviceSelection::new(0)
+        ..guarded(0)
     };
     let d = run(
         &open,
@@ -355,4 +358,38 @@ fn refusal_is_off_when_config_turns_it_off() {
     )
     .unwrap();
     assert_eq!(d.host_index(), Some(0));
+}
+
+/// No card is refused unless the deployment names it: on a host with one card, or one whose
+/// card 0 is free, the engine opens host card 0.
+#[test]
+fn a_selection_refuses_no_card_by_default() {
+    let d = run(
+        &DeviceSelection::new(0),
+        &env(Some("0"), Some("PCI_BUS_ID")),
+        &cuda(&[0]),
+        &host_nvml(),
+    )
+    .unwrap();
+    assert_eq!(
+        (d.host_index(), d.card().uuid.as_str()),
+        (Some(0), A6000_03)
+    );
+}
+
+/// Several forbidden cards: the device is refused when it is any of them.
+#[test]
+fn resolve_refusing_checks_every_forbidden_card() {
+    let forbidden = [CardRef::HostIndex(2), CardRef::Pci(pci(0x03))];
+    let sel = DeviceSelection::new(0);
+    let e = env(Some("0"), Some("PCI_BUS_ID"));
+    let err = sel
+        .resolve_refusing(&forbidden, &e, &cuda(&[0]), Some(&host_nvml()))
+        .unwrap_err();
+    assert!(matches!(err, GpuError::RefusedHostCard { .. }), "{err:?}");
+    let e = env(Some("1"), Some("PCI_BUS_ID"));
+    let d = sel
+        .resolve_refusing(&forbidden, &e, &cuda(&[1]), Some(&host_nvml()))
+        .unwrap();
+    assert_eq!(d.card().uuid, TI_04);
 }

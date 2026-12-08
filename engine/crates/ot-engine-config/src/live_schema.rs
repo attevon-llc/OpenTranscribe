@@ -98,6 +98,21 @@ impl LiveStreamingSet {
             Self::Nemotron35 => &[0, 3, 6, 13],
         }
     }
+
+    /// The constant bias of the set's word times at `lookahead`, ms, added to every word's start
+    /// and end (the batch descriptors' `timing_offset_ms`). Measured 2026-12-08 on an RTX A6000 at
+    /// the default lookahead 6 and FP16, one session per meeting over AMI dev (18 meetings,
+    /// 9.67 h), scored with `scripts/score_asr_parity.py`: English words start +0.29 s late
+    /// (signed median, n 74,919), Nemotron 3.5 words +0.35 s (`en-US`, n 70,294). The bias grows
+    /// with the chunk, so the other lookaheads, not measured, are not shifted (0).
+    #[must_use]
+    pub const fn timing_offset_ms(self, lookahead: u32) -> i32 {
+        match (self, lookahead) {
+            (Self::NemotronEn, 6) => -290,
+            (Self::Nemotron35, 6) => -350,
+            _ => 0,
+        }
+    }
 }
 
 /// Encoder GEMM precision of the NVIDIA streaming model (scriptrs `Precision`).
@@ -284,8 +299,22 @@ pub struct LiveRedecodeConfig {
     /// A window's job is failed, and its decoder stops waiting, this long after it was queued,
     /// ms. A newer window replaces a late partial; this only bounds a stuck model call.
     pub window_deadline_ms: u64,
+    /// The latency bound of a re-decode engine's partials is `hop_ms` plus this, ms: the engine
+    /// answers once per hop, so a partial trails its audio by up to a hop plus the decode. The
+    /// streaming engine keeps the thresholds file's first-word bound. See
+    /// [`LiveRedecodeConfig::partial_lag_bound_ms`].
+    pub partial_lag_slack_ms: u32,
     /// Whisper's own choices.
     pub whisper: LiveRedecodeWhisper,
+}
+
+impl LiveRedecodeConfig {
+    /// The p95 bound, ms, on the client-side lag of a re-decode engine's partials: its own cadence
+    /// (`hop_ms`) plus `partial_lag_slack_ms` (1500 ms at the shipped values).
+    #[must_use]
+    pub fn partial_lag_bound_ms(&self) -> f64 {
+        f64::from(self.hop_ms) + f64::from(self.partial_lag_slack_ms)
+    }
 }
 
 /// How live Whisper commits words.

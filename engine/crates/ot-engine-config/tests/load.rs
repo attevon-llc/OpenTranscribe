@@ -152,11 +152,14 @@ fn private_networks_are_refused_unless_the_deployment_allows_them() {
     assert!(allowed.decode.allow_private_networks);
 }
 
+/// The product refuses no card of its own: which cards a host keeps for other work is that
+/// host's configuration (`./opentr.sh` names them from `OT_FORBIDDEN_GPUS` on the development
+/// host), so a host with one card opens it.
 #[test]
-fn card_keys_default_to_no_declaration_and_host_card_zero_forbidden() {
+fn card_keys_default_to_no_declaration_and_no_forbidden_card() {
     let gpu = load_with(None, &MapEnv::default()).unwrap().config.gpu;
     assert_eq!(gpu.declared, "");
-    assert_eq!(gpu.forbidden, ["0"]);
+    assert!(gpu.forbidden.is_empty(), "{:?}", gpu.forbidden);
 }
 
 #[test]

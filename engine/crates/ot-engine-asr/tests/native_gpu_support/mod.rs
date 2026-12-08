@@ -41,7 +41,8 @@ pub(crate) fn model_dir() -> Res<tempfile::TempDir> {
 }
 
 /// The card of `OT_ENGINE_TEST_GPU_ORDINAL`, checked against `OT_ENGINE_TEST_GPU_HOST_INDEX`
-/// when that is set, exactly as the engine selects it.
+/// when that is set, exactly as the engine selects it, refusing the cards `OT_FORBIDDEN_GPUS`
+/// names (unset = none).
 pub(crate) fn open_card() -> Res<Arc<CudaDevice>> {
     let ordinal = u32::try_from(number("OT_ENGINE_TEST_GPU_ORDINAL", u64::MAX)?)
         .map_err(|_| format!("{PENDING}: set OT_ENGINE_TEST_GPU_ORDINAL"))?;
@@ -49,7 +50,15 @@ pub(crate) fn open_card() -> Res<Arc<CudaDevice>> {
     if let Ok(host) = std::env::var("OT_ENGINE_TEST_GPU_HOST_INDEX") {
         selection.declared = Some(ot_engine_gpu::CardRef::HostIndex(host.parse()?));
     }
-    let selected = selection.resolve_system()?;
+    let forbidden: Vec<_> = ot_engine_core::gpu_guard::forbidden_host_cards(
+        std::env::var(ot_engine_core::gpu_guard::FORBIDDEN_GPUS_VAR)
+            .ok()
+            .as_deref(),
+    )?
+    .into_iter()
+    .map(ot_engine_gpu::CardRef::HostIndex)
+    .collect();
+    let selected = selection.resolve_system_refusing(&forbidden)?;
     eprintln!("card: {}", selected.card());
     Ok(Arc::new(CudaDevice::open(&selected)?))
 }

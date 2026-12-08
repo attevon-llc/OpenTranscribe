@@ -74,19 +74,12 @@ impl CardRules {
         cuda: &dyn CudaIdentity,
         nvml: Option<&dyn NvmlSource>,
     ) -> Result<SelectedDevice, GpuError> {
-        let selection = |forbidden: Option<CardRef>| DeviceSelection {
+        DeviceSelection {
             ordinal,
             declared: self.declared.clone(),
-            forbidden,
-        };
-        let mut selected = None;
-        for rule in &self.forbidden {
-            selected = Some(selection(Some(rule.clone())).resolve(env, cuda, nvml)?);
+            forbidden: None,
         }
-        match selected {
-            Some(device) => Ok(device),
-            None => selection(None).resolve(env, cuda, nvml),
-        }
+        .resolve_refusing(&self.forbidden, env, cuda, nvml)
     }
 
     /// [`Self::resolve`] on this host: the environment, the CUDA driver and NVML.

@@ -259,7 +259,7 @@ fn transcribe_writes_hypotheses_with_the_reference_models_tokens() -> Res {
 }
 
 #[test]
-fn the_cuda_device_refuses_gpu_0_before_any_driver_call() -> Res {
+fn the_cuda_device_refuses_a_forbidden_card_before_any_driver_call() -> Res {
     let dir = tempfile::tempdir()?;
     let model = export(dir.path())?;
     let windows = dump(dir.path(), &[], "ot-wn-file-windows/v1")?;
@@ -279,10 +279,12 @@ fn the_cuda_device_refuses_gpu_0_before_any_driver_call() -> Res {
     let done = Command::new(env!("CARGO_BIN_EXE_ot-whisper-bench"))
         .args(args)
         .env("CUDA_VISIBLE_DEVICES", "0")
+        .env("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
+        .env("OT_FORBIDDEN_GPUS", "0")
         .output()?;
     assert_eq!(done.status.code(), Some(1), "{}", text(&done.stderr));
     assert!(
-        text(&done.stderr).contains("never GPU 0"),
+        text(&done.stderr).contains("refused"),
         "{}",
         text(&done.stderr)
     );

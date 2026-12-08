@@ -1,0 +1,195 @@
+//! Whether the values a shipped profile or class set were measured, said where an operator looks:
+//! one WARN per layer when the engine starts, and the `profile_values` and `classes` objects of
+//! `/healthz` (`profile` there is the profile's name).
+//!
+//! A profile for a card the project has not measured (`engine/config/profiles/`) derives its
+//! budget, decoder count and model rows from the measured RTX 3080 Ti profile so the engine starts;
+//! a class (`gpu.classes`, `engine/config/classes/`) that points the Whisper slot at a light model
+//! brings a lane, a batcher and a VRAM lease nobody measured on that model. Each lists those keys
+//! as `provisional` in `gpu.class_sources`, as a profile marks `live.capacity_source`. They still
+//! serve, but they are derivations: a measurement on the card or model replaces them.
+
+use ot_engine_config::{EngineConfig, ValueSource, class_text, profile_text};
+use serde_json::{Map, Value, json};
+
+/// The keys a layer's own text lists in `[gpu.class_sources]`.
+fn listed(text: Option<&str>) -> Vec<String> {
+    text.and_then(|t| t.parse::<toml::Table>().ok())
+        .and_then(|t| t.get("gpu")?.get("class_sources")?.as_table().cloned())
+        .map(|t| t.keys().cloned().collect())
+        .unwrap_or_default()
+}
+
+/// The provisional key paths of the applied classes and of the profile, in key order. A key both
+/// list belongs to the class, the layer applied later. A layer above them (an operator file) that
+/// sets a key `measured` takes it off both lists.
+fn provisional_keys(config: &EngineConfig) -> (Vec<&str>, Vec<&str>) {
+    let from_classes: Vec<String> = config
+        .gpu
+        .classes
+        .iter()
+        .flat_map(|c| listed(class_text(c)))
+        .collect();
+    let from_profile = listed(profile_text(&config.gpu.profile));
+    let (mut classes, mut profile) = (Vec::new(), Vec::new());
+    for (key, source) in &config.gpu.class_sources {
+        if *source != ValueSource::Provisional {
+            continue;
+        }
+        if from_classes.contains(key) {
+            classes.push(key.as_str());
+        } else if from_profile.contains(key) {
+            profile.push(key.as_str());
+        }
+    }
+    (classes, profile)
+}
+
+/// The WARNs the provisional layers earn: the classes' and the profile's, each only when it has a
+/// provisional key.
+#[must_use]
+pub fn warnings(config: &EngineConfig) -> Vec<String> {
+    let (classes, profile) = provisional_keys(config);
+    let mut out = Vec::new();
+    if !config.gpu.classes.is_empty() && !classes.is_empty() {
+        out.push(format!(
+            "gpu.classes {} sets values that are provisional, derived and not measured on this \
+             model: {}; they serve, but the light-model measurement (S9) replaces them",
+            config.gpu.classes.join(", "),
+            classes.join(", ")
+        ));
+    }
+    if !profile.is_empty() {
+        out.push(format!(
+            "gpu.profile {} sets values that are provisional, derived from the measured \
+             rtx3080ti-12g profile and not measured on this card: {}; they serve, but a \
+             measurement on the card replaces them",
+            config.gpu.profile,
+            profile.join(", ")
+        ));
+    }
+    out
+}
+
+/// Logs the WARNs and adds to the `/healthz` fields `health` the `profile_values` object (always)
+/// and the `classes` object (only when a class is applied).
+pub fn announce(config: &EngineConfig, health: &mut Map<String, Value>) {
+    for message in warnings(config) {
+        tracing::warn!("{message}");
+    }
+    let (classes, profile) = provisional_keys(config);
+    let values = |keys: &[&str]| {
+        if keys.is_empty() {
+            "measured"
+        } else {
+            "provisional"
+        }
+    };
+    health.insert(
+        "profile_values".to_owned(),
+        json!({
+            "values": values(&profile),
+            "provisional": profile,
+        }),
+    );
+    if config.gpu.classes.is_empty() {
+        return;
+    }
+    health.insert(
+        "classes".to_owned(),
+        json!({
+            "applied": config.gpu.classes,
+            "values": values(&classes),
+            "provisional": classes,
+        }),
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(profile: &str, classes: &str) -> EngineConfig {
+        ot_engine_config::load(&ot_engine_config::LoadInputs {
+            operator_file: None,
+            env: &ot_engine_config::MapEnv::new([
+                ("OT_ENGINE__GPU__PROFILE", profile),
+                ("OT_ENGINE__GPU__CLASSES", classes),
+            ]),
+            gpu: None,
+        })
+        .unwrap()
+        .config
+    }
+
+    fn health(config: &EngineConfig) -> Map<String, Value> {
+        let mut h = Map::new();
+        announce(config, &mut h);
+        h
+    }
+
+    #[test]
+    fn a_light_class_warns_once_and_names_its_provisional_keys() {
+        let w = warnings(&config("rtx3080ti-12g", r#"["light-tiny"]"#));
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].contains("light-tiny"), "{}", w[0]);
+        assert!(
+            w[0].contains("models.whisper-large-v3-turbo.native.lane.groups"),
+            "{}",
+            w[0]
+        );
+        assert!(
+            w[0].contains("models.whisper-large-v3-turbo.vram.workspace_mb"),
+            "{}",
+            w[0]
+        );
+    }
+
+    #[test]
+    fn no_class_and_a_class_of_measured_values_do_not_warn() {
+        assert!(warnings(&config("rtx3080ti-12g", "[]")).is_empty());
+        let mut measured = config("rtx3080ti-12g", r#"["light-tiny"]"#);
+        for source in measured.gpu.class_sources.values_mut() {
+            *source = ValueSource::Measured;
+        }
+        assert!(warnings(&measured).is_empty());
+    }
+
+    #[test]
+    fn a_derived_profile_warns_and_healthz_says_provisional() {
+        let c = config("a6000-48g", "[]");
+        let w = warnings(&c);
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].contains("gpu.profile a6000-48g"), "{}", w[0]);
+        assert!(w[0].contains("gpu.vram_budget_mb"), "{}", w[0]);
+        let h = health(&c);
+        assert_eq!(h["profile_values"]["values"], "provisional");
+        assert!(
+            h["profile_values"]["provisional"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("decode.concurrency"))
+        );
+        assert!(h.get("classes").is_none());
+    }
+
+    #[test]
+    fn the_measured_profile_reports_measured() {
+        let h = health(&config("rtx3080ti-12g", "[]"));
+        assert_eq!(h["profile_values"]["values"], "measured");
+        assert_eq!(h["profile_values"]["provisional"], json!([]));
+    }
+
+    #[test]
+    fn a_key_a_class_and_the_profile_both_derive_is_the_class_s() {
+        let c = config("a6000-48g", r#"["light-tiny"]"#);
+        let h = health(&c);
+        let key = json!("models.whisper-large-v3-turbo.vram.workspace_mb");
+        let classes = h["classes"]["provisional"].as_array().unwrap();
+        let profile = h["profile_values"]["provisional"].as_array().unwrap();
+        assert!(classes.contains(&key));
+        assert!(!profile.contains(&key));
+        assert!(profile.contains(&json!("gpu.vram_budget_mb")));
+        assert_eq!(warnings(&c).len(), 2);
+    }
+}

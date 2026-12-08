@@ -340,11 +340,12 @@ pub struct GpuConfig {
     /// a VRAM-budget class (`vram-4g`) or the light Whisper model the engine serves in its
     /// Whisper slot (`light-small`, ...). Empty for none.
     pub classes: Vec<String>,
-    /// Where the values a class set come from, by key path
-    /// (`models.whisper-large-v3-turbo.native.lane.groups`): a class lists the keys whose value is
-    /// a derivation nobody measured as `provisional`. `/healthz` reports them and the engine logs
-    /// one WARN naming them at start. A class or operator file that replaces a key with a
-    /// measurement sets it `measured`, with the date and command beside it. Empty for none.
+    /// Where the values a profile or class set come from, by key path
+    /// (`models.whisper-large-v3-turbo.native.lane.groups`): a profile for a card the project has
+    /// not measured, or a class, lists the keys whose value is a derivation nobody measured as
+    /// `provisional`. `/healthz` reports them (`profile_values`, `classes`) and the engine logs
+    /// one WARN per layer naming them at start. A layer that replaces a key with a measurement
+    /// sets it `measured`, with the date and command beside it. Empty for none.
     pub class_sources: BTreeMap<String, ValueSource>,
 }
 

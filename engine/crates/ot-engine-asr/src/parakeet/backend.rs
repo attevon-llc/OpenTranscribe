@@ -41,6 +41,10 @@ use crate::types::{AsrCapabilities, Family, Task, WindowSpec};
 
 const MIB: u64 = 1 << 20;
 
+/// How long dropping the backend waits for the runner to run what is queued (the compose stop
+/// grace period, 30 s); past it the threads are left to end on their own.
+const DROP_DRAIN: Duration = Duration::from_secs(30);
+
 /// What the registry calls to place the model: the weights lease from the profile, the
 /// workspace lease sized by the cache budget, and the factory that builds the scheduler.
 struct ParakeetLoader {
@@ -221,6 +225,18 @@ impl ParakeetBackend {
             )));
         }
         Ok(())
+    }
+}
+
+/// Dropping the backend is [`ParakeetBackend::shutdown`]: the runner and the waiter threads are
+/// joined on the dropping thread, so the registry handles they hold, and with the last of them the
+/// scriptrs model and its CUDA state, are released before the drop returns. A detached runner
+/// still tearing the model down while the process exits races the CUDA driver's own teardown (the
+/// `asr_file` example crashed at exit 3 times in 37 runs that way).
+impl Drop for ParakeetBackend {
+    fn drop(&mut self) {
+        // An error is a runner that did not stop in time: its threads end on their own.
+        let _ = self.shutdown(DROP_DRAIN);
     }
 }
 

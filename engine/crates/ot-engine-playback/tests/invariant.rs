@@ -382,20 +382,16 @@ async fn h264_mp4_segments_splice_after_a_restart() {
     check(&src, Route::Video, 1.0 / 30.0, dir.path()).await;
 }
 
-/// Whether the GPU leg was asked for, refusing GPU 0.
+/// Whether the GPU leg was asked for, refusing the cards the host forbids (`OT_FORBIDDEN_GPUS`,
+/// unset = none).
 fn gpu_leg() -> bool {
     if std::env::var("OT_PLAYBACK_REQUIRE_GPU").as_deref() != Ok("1") {
         eprintln!("skipped: set OT_PLAYBACK_REQUIRE_GPU=1 to run the GPU leg");
         return false;
     }
-    let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
-    assert!(
-        !visible.trim().is_empty()
-            && visible
-                .split(',')
-                .all(|c| c.trim() != "0" && c.trim().parse::<u32>().is_ok()),
-        "refused: CUDA_VISIBLE_DEVICES={visible:?} must name allowed cards only, never GPU 0"
-    );
+    if let Err(refused) = ot_engine_core::gpu_guard::check_visible_from_env() {
+        panic!("{refused}");
+    }
     true
 }
 

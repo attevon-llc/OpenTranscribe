@@ -4,9 +4,10 @@
 //! file's own `https://` URL instead, never with the Hub token, and the same size and hash
 //! check applies (such a set is always locked; the manifest refuses it otherwise).
 //!
-//! This is the only code of the engine that touches the network, and it runs only from the
-//! model-download step in a one-shot container (`./opentr.sh engine models pull`,
-//! `scripts/download-models.sh`), never in the serving container. Each file is fetched from the
+//! This is the only code of the engine that touches the network. It runs from the model-download
+//! step in a one-shot container (`./opentr.sh engine models pull`, `scripts/download-models.sh`),
+//! and from the serving process only when an administrator installs a set through the admin
+//! surface ([`super::install`]), never on its own. Each file is fetched from the
 //! Hub's documented `resolve` URL at the manifest's commit
 //! (<https://huggingface.co/docs/hub/en/models-downloading>), written to a `.partial` file while
 //! it is hashed, and moved into place only if it is the size and hash the manifest pins. A file
@@ -18,6 +19,7 @@
 
 use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
@@ -40,6 +42,35 @@ pub struct PullOptions {
     pub endpoint: String,
     /// Access token, sent only to a gated repository.
     pub token: Option<String>,
+}
+
+impl PullOptions {
+    /// The Hub, or `HF_ENDPOINT` when it is set and not empty; `HF_TOKEN` when it is not empty.
+    #[must_use]
+    pub fn from_env() -> Self {
+        let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+        Self {
+            endpoint: var("HF_ENDPOINT").unwrap_or_else(|| DEFAULT_ENDPOINT.to_owned()),
+            token: var("HF_TOKEN"),
+        }
+    }
+}
+
+/// What an install watching a pull sees and asks: every byte that is on disk with its pinned hash
+/// (a file already there counts in full when it is skipped), and a flag that stops the pull at the
+/// next chunk.
+pub struct Watch<'a> {
+    /// Called with the number of bytes just written, or of a matching file skipped.
+    pub on_bytes: &'a (dyn Fn(u64) + Send + Sync),
+    /// Set to stop: the file in flight is removed and the pull ends with
+    /// [`ModelsError::Cancelled`].
+    pub cancel: &'a AtomicBool,
+}
+
+impl Watch<'_> {
+    fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
 }
 
 /// What a pull did.
@@ -76,15 +107,40 @@ fn url(endpoint: &str, set: &ModelSet, file: &ModelFile) -> String {
 ///
 /// # Errors
 ///
-/// [`ModelsError::Download`] for a failed request or a file that is not what the manifest pins,
-/// or an I/O error.
+/// [`ModelsError::Download`] for a failed request, [`ModelsError::Mismatch`] for a file that is not
+/// what the manifest pins (it is not moved into place), or an I/O error.
 pub async fn pull(
     root: &Path,
     manifest: &Manifest,
     set_name: &str,
     options: &PullOptions,
 ) -> Result<Pulled, ModelsError> {
-    pull_files(root, manifest, set_name, options, None).await
+    pull_files(root, manifest, set_name, options, Pick::default()).await
+}
+
+/// [`pull`], reporting each byte to `watch` and stopping when it asks.
+///
+/// # Errors
+///
+/// As [`pull`]; [`ModelsError::Cancelled`] when `watch.cancel` was set.
+pub async fn pull_watched(
+    root: &Path,
+    manifest: &Manifest,
+    set_name: &str,
+    options: &PullOptions,
+    watch: &Watch<'_>,
+) -> Result<Pulled, ModelsError> {
+    pull_files(
+        root,
+        manifest,
+        set_name,
+        options,
+        Pick {
+            only: None,
+            watch: Some(watch),
+        },
+    )
+    .await
 }
 
 /// Downloads only the licence file of a set that needs acceptance, so the operator can read what
@@ -105,7 +161,24 @@ pub async fn pull_licence(
         .as_ref()
         .map(|a| a.file.clone())
         .ok_or_else(|| ModelsError::Manifest(format!("set `{set_name}` has no licence")))?;
-    pull_files(root, manifest, set_name, options, Some(&file)).await
+    pull_files(
+        root,
+        manifest,
+        set_name,
+        options,
+        Pick {
+            only: Some(&file),
+            watch: None,
+        },
+    )
+    .await
+}
+
+/// Which files a pull fetches (every one, or only the named one) and who watches it.
+#[derive(Default, Clone, Copy)]
+struct Pick<'a> {
+    only: Option<&'a str>,
+    watch: Option<&'a Watch<'a>>,
 }
 
 async fn pull_files(
@@ -113,7 +186,7 @@ async fn pull_files(
     manifest: &Manifest,
     set_name: &str,
     options: &PullOptions,
-    only: Option<&str>,
+    Pick { only, watch }: Pick<'_>,
 ) -> Result<Pulled, ModelsError> {
     let set = manifest.set(set_name)?;
     let dir = set.path_under(root);
@@ -138,8 +211,14 @@ async fn pull_files(
         .iter()
         .filter(|f| only.is_none_or(|n| f.name == n))
     {
+        if watch.is_some_and(Watch::cancelled) {
+            return Err(ModelsError::Cancelled);
+        }
         let dest = dir.join(&file.name);
         if file_matches(&dest, file.size, &file.sha256) {
+            if let Some(w) = watch {
+                (w.on_bytes)(file.size);
+            }
             out.skipped.push(file.name.clone());
             continue;
         }
@@ -153,14 +232,23 @@ async fn pull_files(
                 .map_err(|e| ModelsError::io(format!("creating {}", parent.display()), e))?;
         }
         let partial = dir.join(format!("{}.partial", file.name));
-        let (size, sha) = fetch(request, &address, &partial).await?;
+        let (size, sha) = match fetch(request, &address, &partial, watch).await {
+            Ok(fetched) => fetched,
+            Err(e) => {
+                if matches!(e, ModelsError::Cancelled) {
+                    let _ = std::fs::remove_file(&partial);
+                }
+                return Err(e);
+            }
+        };
         if set.is_locked() && (size != file.size || sha != file.sha256) {
             let _ = std::fs::remove_file(&partial);
-            return Err(ModelsError::Download {
-                url: address,
-                message: format!(
-                    "{} is {size} bytes with sha256 {sha}; the manifest pins {} bytes and {}",
-                    file.name, file.size, file.sha256
+            return Err(ModelsError::Mismatch {
+                file: file.name.clone(),
+                what: format!(
+                    "{address} sent {size} bytes with sha256 {sha}; the manifest pins {} bytes \
+                     and {}",
+                    file.size, file.sha256
                 ),
             });
         }
@@ -188,6 +276,7 @@ async fn fetch(
     request: reqwest::RequestBuilder,
     address: &str,
     partial: &Path,
+    watch: Option<&Watch<'_>>,
 ) -> Result<(u64, String), ModelsError> {
     let fail = |message: String| ModelsError::Download {
         url: address.to_owned(),
@@ -202,10 +291,16 @@ async fn fetch(
     let mut hasher = Sha256::new();
     let mut size = 0_u64;
     while let Some(chunk) = response.chunk().await.map_err(|e| fail(with_causes(&e)))? {
+        if watch.is_some_and(Watch::cancelled) {
+            return Err(ModelsError::Cancelled);
+        }
         hasher.update(&chunk);
         size += chunk.len() as u64;
         file.write_all(&chunk)
             .map_err(|e| ModelsError::io(format!("writing {}", partial.display()), e))?;
+        if let Some(w) = watch {
+            (w.on_bytes)(chunk.len() as u64);
+        }
     }
     file.sync_all()
         .map_err(|e| ModelsError::io(format!("flushing {}", partial.display()), e))?;

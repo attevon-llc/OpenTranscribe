@@ -1,0 +1,258 @@
+//! A model set installed from the admin surface (`models::install::Installer`): the hashes the
+//! manifest pins are enforced, a set whose licence has no acceptance is refused before anything is
+//! fetched, a second install resumes from the files on disk, and a finished install leaves the
+//! set verified. A local server stands in for the Hub; no GPU, no stack.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "test helpers; a failed unwrap is a failed test"
+)]
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use ot_engine_config::NativeWeights;
+use ot_engine_server::models::acceptance::{self, AcceptedBy, Method, Record};
+use ot_engine_server::models::install::{Failure, Installer, Phase, Refused};
+use ot_engine_server::models::manifest::Manifest;
+use ot_engine_server::models::provision::{MARKER, State};
+use ot_engine_server::models::pull::PullOptions;
+use sha2::{Digest, Sha256};
+use tokio::sync::Notify;
+
+const REVISION: &str = "0123456789abcdef0123456789abcdef01234567";
+const A: &[u8] = b"alpha";
+const B: &[u8] = b"bravo-bravo";
+const LICENCE: &[u8] = b"The Example Model Licence, version 1\n";
+
+fn sha(bytes: &[u8]) -> String {
+    ot_engine_server::models::hex(&Sha256::digest(bytes))
+}
+
+fn file(set: &str, name: &str, body: &[u8]) -> String {
+    format!(
+        "[[sets.{set}.files]]\nname = \"{name}\"\nsize = {}\nsha256 = \"{}\"\n",
+        body.len(),
+        sha(body)
+    )
+}
+
+/// `plain`: two ungated files. `licensed`: a licence to accept, then one file.
+fn manifest() -> Manifest {
+    let text = format!(
+        "schema = 1\n\
+         [sets.plain]\nrepository = \"acme/plain\"\nrevision = \"{REVISION}\"\ndir = \"plain\"\n\
+         license = \"MIT\"\ngated = false\n{}{}\
+         [sets.licensed]\nrepository = \"acme/licensed\"\nrevision = \"{REVISION}\"\n\
+         dir = \"licensed\"\nlicense = \"LicenseRef-Example\"\ngated = false\n\
+         [sets.licensed.acceptance]\nlicence_id = \"example-model-licence\"\nfile = \"LICENSE\"\n\
+         url = \"https://example.com/licence\"\n{}{}",
+        file("plain", "a.bin", A),
+        file("plain", "b.bin", B),
+        file("licensed", "LICENSE", LICENCE),
+        file("licensed", "w.bin", A),
+    );
+    Manifest::parse(&text).unwrap()
+}
+
+/// The fake Hub: what it answers per file name, every name asked for, and an optional gate the
+/// handler waits on before it answers.
+#[derive(Clone)]
+struct Hub {
+    files: Arc<BTreeMap<String, Vec<u8>>>,
+    asked: Arc<Mutex<Vec<String>>>,
+    hits: Arc<AtomicUsize>,
+    arrived: Arc<Notify>,
+    gate: Option<Arc<Notify>>,
+}
+
+async fn serve(files: &[(&str, &[u8])], gate: Option<Arc<Notify>>) -> (String, Hub) {
+    use axum::Router;
+    use axum::extract::{Path as AxPath, State};
+    use axum::http::StatusCode;
+    use axum::routing::get;
+
+    async fn handler(
+        State(hub): State<Hub>,
+        AxPath((_repo, _rev, name)): AxPath<(String, String, String)>,
+    ) -> Result<Vec<u8>, StatusCode> {
+        hub.hits.fetch_add(1, Ordering::SeqCst);
+        hub.asked.lock().unwrap().push(name.clone());
+        hub.arrived.notify_one();
+        if let Some(gate) = &hub.gate {
+            gate.notified().await;
+        }
+        hub.files.get(&name).cloned().ok_or(StatusCode::NOT_FOUND)
+    }
+    let hub = Hub {
+        files: Arc::new(
+            files
+                .iter()
+                .map(|(n, b)| ((*n).to_owned(), b.to_vec()))
+                .collect(),
+        ),
+        asked: Arc::default(),
+        hits: Arc::default(),
+        arrived: Arc::default(),
+        gate,
+    };
+    let app = Router::new()
+        .route("/acme/{repo}/resolve/{rev}/{*name}", get(handler))
+        .with_state(hub.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    (endpoint, hub)
+}
+
+fn installer(root: &Path, endpoint: &str) -> Arc<Installer> {
+    Arc::new(Installer::new(
+        root.to_owned(),
+        manifest(),
+        PullOptions {
+            endpoint: endpoint.to_owned(),
+            token: None,
+        },
+        NativeWeights::F16,
+    ))
+}
+
+/// Starts `set` and waits for its task to end.
+async fn install(inst: &Arc<Installer>, set: &str) -> ot_engine_server::models::install::JobView {
+    let (_, handle) = inst.start(set).unwrap();
+    handle.await.unwrap();
+    inst.job(set).unwrap()
+}
+
+#[tokio::test]
+async fn an_install_pulls_verifies_and_marks_the_set_installed() {
+    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let inst = installer(root.path(), &endpoint);
+    assert_eq!(inst.state("plain").state, State::Unverified);
+
+    let job = install(&inst, "plain").await;
+
+    assert_eq!(job.phase, Phase::Installed, "{job:?}");
+    assert_eq!(job.bytes_total, (A.len() + B.len()) as u64);
+    assert_eq!(job.bytes_done, job.bytes_total);
+    assert!(root.path().join(MARKER).is_file());
+    assert_eq!(inst.state("plain").state, State::Verified);
+}
+
+#[tokio::test]
+async fn a_file_that_is_not_its_pin_fails_the_install_and_is_not_moved_into_place() {
+    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", b"tampered")], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let inst = installer(root.path(), &endpoint);
+
+    let job = install(&inst, "plain").await;
+
+    assert_eq!(job.phase, Phase::Failed);
+    let (kind, message) = job.failure.unwrap();
+    assert_eq!(kind, Failure::Mismatch);
+    assert!(
+        message.contains("b.bin") && message.contains("the manifest pins"),
+        "{message}"
+    );
+    let dir = root.path().join("plain").join(REVISION);
+    assert!(!dir.join("b.bin").exists());
+    assert!(!dir.join("b.bin.partial").exists());
+    assert_ne!(inst.state("plain").state, State::Verified);
+}
+
+#[tokio::test]
+async fn a_set_whose_licence_is_not_accepted_is_refused_before_anything_is_fetched() {
+    let (endpoint, hub) = serve(&[("LICENSE", LICENCE), ("w.bin", A)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let inst = installer(root.path(), &endpoint);
+
+    let refused = inst.start("licensed").unwrap_err();
+
+    assert!(matches!(refused, Refused::Licence(_)), "{refused:?}");
+    assert!(refused.to_string().contains("example-model-licence"));
+    assert_eq!(hub.hits.load(Ordering::SeqCst), 0);
+    assert!(inst.job("licensed").is_none());
+}
+
+#[tokio::test]
+async fn the_acceptance_the_api_records_lets_the_licensed_set_install() {
+    let (endpoint, _hub) = serve(&[("LICENSE", LICENCE), ("w.bin", A)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let inst = installer(root.path(), &endpoint);
+    let set = inst.manifest().set("licensed").unwrap().clone();
+    let by = AcceptedBy {
+        kind: "app_user".into(),
+        os_user: None,
+        host: None,
+        user_uuid: Some("00000000-0000-0000-0000-000000000001".into()),
+    };
+    let record = Record::now("licensed", &set, by, Method::AdminUi).unwrap();
+    acceptance::append(root.path(), &record).unwrap();
+
+    let job = install(&inst, "licensed").await;
+
+    assert_eq!(job.phase, Phase::Installed, "{job:?}");
+    assert_eq!(inst.state("licensed").state, State::Verified);
+}
+
+#[tokio::test]
+async fn a_second_install_keeps_the_files_already_on_disk_with_their_pin() {
+    let (endpoint, hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("plain").join(REVISION);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.bin"), A).unwrap();
+    let inst = installer(root.path(), &endpoint);
+
+    let job = install(&inst, "plain").await;
+
+    assert_eq!(job.phase, Phase::Installed, "{job:?}");
+    assert_eq!(*hub.asked.lock().unwrap(), vec!["b.bin".to_owned()]);
+    assert_eq!(job.bytes_done, job.bytes_total);
+}
+
+#[tokio::test]
+async fn one_install_runs_at_a_time_and_a_cancel_stops_it_without_a_partial_file() {
+    let gate = Arc::new(Notify::new());
+    let (endpoint, hub) = serve(&[("a.bin", A), ("b.bin", B)], Some(Arc::clone(&gate))).await;
+    let root = tempfile::tempdir().unwrap();
+    let inst = installer(root.path(), &endpoint);
+    let (started, handle) = inst.start("plain").unwrap();
+    assert_eq!(started.phase, Phase::Pulling);
+    // The first request is in the handler, held at the gate.
+    tokio::time::timeout(std::time::Duration::from_secs(30), hub.arrived.notified())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        inst.start("plain").unwrap_err(),
+        Refused::Busy("plain".into())
+    );
+    assert!(inst.cancel("plain"));
+    gate.notify_one();
+    handle.await.unwrap();
+
+    assert_eq!(inst.job("plain").unwrap().phase, Phase::Cancelled);
+    assert!(
+        !inst.cancel("plain"),
+        "an ended install has nothing to stop"
+    );
+    let dir = root.path().join("plain").join(REVISION);
+    assert!(!dir.join("a.bin").exists() && !dir.join("a.bin.partial").exists());
+    assert_eq!(inst.state("plain").state, State::Unverified);
+}
+
+#[tokio::test]
+async fn an_unknown_set_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    let inst = installer(root.path(), "http://127.0.0.1:9");
+    assert_eq!(
+        inst.start("nope").unwrap_err(),
+        Refused::UnknownSet("nope".into())
+    );
+}

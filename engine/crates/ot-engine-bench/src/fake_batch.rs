@@ -236,4 +236,25 @@ impl pb::admin_service_server::AdminService for Fake {
             ..Default::default()
         }))
     }
+
+    async fn list_model_sets(
+        &self,
+        _request: Request<pb::ListModelSetsRequest>,
+    ) -> Result<Response<pb::ListModelSetsResponse>, Status> {
+        Err(Status::unimplemented("the fake installs no model sets"))
+    }
+
+    async fn install_model_set(
+        &self,
+        _request: Request<pb::InstallModelSetRequest>,
+    ) -> Result<Response<pb::InstallModelSetResponse>, Status> {
+        Err(Status::unimplemented("the fake installs no model sets"))
+    }
+
+    async fn cancel_model_install(
+        &self,
+        _request: Request<pb::CancelModelInstallRequest>,
+    ) -> Result<Response<pb::CancelModelInstallResponse>, Status> {
+        Err(Status::unimplemented("the fake installs no model sets"))
+    }
 }

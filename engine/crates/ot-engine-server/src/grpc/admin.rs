@@ -1,4 +1,5 @@
-//! The `Admin` service: contract version, features, identity and free capacity.
+//! The `Admin` service: contract version, features, identity and free capacity, and the model
+//! sets an administrator installs ([`super::admin_models`]).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -66,5 +67,28 @@ impl pb::admin_service_server::AdminService for AdminService {
             live_slots_free: s.live_slots.as_ref().map_or(0, |t| t.free_total()),
             live_slots_free_by_kind,
         }))
+    }
+
+    async fn list_model_sets(
+        &self,
+        _request: Request<pb::ListModelSetsRequest>,
+    ) -> Result<Response<pb::ListModelSetsResponse>, Status> {
+        super::admin_models::list(&self.shared)
+            .await
+            .map(Response::new)
+    }
+
+    async fn install_model_set(
+        &self,
+        request: Request<pb::InstallModelSetRequest>,
+    ) -> Result<Response<pb::InstallModelSetResponse>, Status> {
+        super::admin_models::install(&self.shared, &request.into_inner().set).map(Response::new)
+    }
+
+    async fn cancel_model_install(
+        &self,
+        request: Request<pb::CancelModelInstallRequest>,
+    ) -> Result<Response<pb::CancelModelInstallResponse>, Status> {
+        super::admin_models::cancel(&self.shared, &request.into_inner().set).map(Response::new)
     }
 }

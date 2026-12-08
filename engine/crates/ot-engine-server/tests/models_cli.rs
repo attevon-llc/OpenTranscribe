@@ -335,7 +335,7 @@ fn the_default_models_directory_is_where_pull_puts_the_set() {
 }
 
 #[test]
-fn only_the_models_command_can_open_a_download() {
+fn only_the_models_command_and_an_admin_install_can_open_a_download() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut stack = vec![src.clone()];
     let mut offenders = Vec::new();
@@ -353,7 +353,9 @@ fn only_the_models_command_can_open_a_download() {
                 .into_owned();
             let body = std::fs::read_to_string(&path).unwrap();
             let uses = body.contains("models::pull") || body.contains("pull::pull");
-            if uses && rel != "models_cli.rs" && rel != "models/mod.rs" {
+            // The CLI's `pull`, and an install an administrator starts from the admin surface.
+            let allowed = ["models_cli.rs", "models/mod.rs", "models/install.rs"];
+            if uses && !allowed.contains(&rel.as_str()) {
                 offenders.push(rel);
             }
         }

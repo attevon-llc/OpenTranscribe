@@ -213,8 +213,9 @@ pub async fn bind(
         roles,
         catalog: crate::catalog::CatalogPolicy::new(settings.config.catalog.profile)?,
         live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
+        installer: model_installer(&settings),
     });
-    let mut http_router = secured_http_routes(
+    let http_router = secured_http_routes(
         &shared,
         &settings,
         &secret,
@@ -223,10 +224,7 @@ pub async fn bind(
     )
     .await
     .map_err(ServeError::Register)?;
-    if let Some(m) = &live {
-        // Not behind the internal secret: the live token authenticates the browser.
-        http_router = http_router.merge(m.router.clone());
-    }
+    let http_router = with_live(http_router, live.as_ref());
     Ok(Bound {
         fleet: fleet_store(&settings)?,
         settings,
@@ -239,6 +237,27 @@ pub async fn bind(
         sampler,
         live,
     })
+}
+
+/// `router` with the live route merged when live sessions are configured. Not behind the internal
+/// secret: the live token authenticates the browser.
+fn with_live(router: axum::Router, live: Option<&crate::live::LiveMount>) -> axum::Router {
+    match live {
+        Some(m) => router.merge(m.router.clone()),
+        None => router,
+    }
+}
+
+/// The installer of model sets started from the API, over `text.models_dir` (the models root every
+/// set is pulled into) and the embedded manifest.
+fn model_installer(settings: &Settings) -> Option<Arc<crate::models::install::Installer>> {
+    crate::models::install::Installer::from_env(
+        std::path::PathBuf::from(&settings.config.text.models_dir),
+        settings.config.models.whisper_large_v3_turbo.native.weights,
+    )
+    .inspect_err(|e| tracing::warn!(error = %e, "no model set can be installed"))
+    .ok()
+    .map(Arc::new)
 }
 
 /// The fleet registry's store: Redis at `live.redis_url` when `fleet.advertise_url` is set.
@@ -283,6 +302,7 @@ fn served_features(
 ) -> Vec<&'static str> {
     let mut served = vec![
         "admin.capacity",
+        "admin.models",
         "jobs.catalog_profile",
         "jobs.forget",
         "jobs.holdings",

@@ -351,7 +351,7 @@
       />
     {/if}
 
-    <h3 class="step-heading" tabindex="-1" bind:this={headingEl} data-testid="llm-step-heading">
+    <h3 class="step-heading" tabindex="-1" data-autofocus bind:this={headingEl} data-testid="llm-step-heading">
       {heading}
     </h3>
 

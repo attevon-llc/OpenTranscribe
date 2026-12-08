@@ -51,6 +51,7 @@ from app.utils.stats_helpers import format_bytes
 #: The env vars the device-selection logic reads. Cleared per test so a developer's own
 #: shell (or the dev stack's .env) cannot decide the outcome.
 GPU_ENV_VARS = (
+    "ENGINE_GPU_DEVICE_ID",
     "GPU_SCALE_ENABLED",
     "GPU_SCALE_DEVICE_ID",
     "GPU_SCALE_DEFAULT_WORKER",
@@ -346,6 +347,27 @@ def test_both_devices_are_queried_with_the_scaled_one_first(monkeypatch, gpu_tas
 
     assert queried == [2, 1]
     assert [g["device_id"] for g in result] == [2, 1]
+
+
+def test_the_engines_card_is_queried_not_the_python_services_card(monkeypatch, gpu_task_env):
+    """The engine holds the models; ``GPU_DEVICE_ID`` names a card no Python service uses."""
+    _fake, queried = gpu_task_env
+    monkeypatch.setattr(settings, "GPU_DEVICE_ID", 0)
+    monkeypatch.setenv("ENGINE_GPU_DEVICE_ID", "1")
+
+    result = utility.update_gpu_stats()
+
+    assert queried == [1]
+    assert [g["device_id"] for g in result] == [1]
+
+
+def test_the_engines_card_falls_back_to_gpu_device_id_when_it_is_unset(monkeypatch, gpu_task_env):
+    _fake, queried = gpu_task_env
+    monkeypatch.setattr(settings, "GPU_DEVICE_ID", 2)
+
+    utility.update_gpu_stats()
+
+    assert queried == [2]
 
 
 def test_a_device_is_never_queried_twice_when_both_ids_are_the_same(monkeypatch, gpu_task_env):

@@ -4665,8 +4665,6 @@
   "settings.pipeline.liteBanner": "このデプロイにはGPUがありません。文字起こしと話者検出にはクラウドプロバイダーを使用します。声紋はこのサーバーで計算されます。",
   "settings.pipeline.engine.local_gpu": "このサーバー上のWhisper",
   "settings.pipeline.engine.asr": "文字起こしプロバイダーが付ける話者ラベル",
-  "settings.pipeline.engine.native": "diar-native エンジン",
-  "settings.pipeline.engine.pyannote": "PyAnnote エンジン",
   "settings.pipeline.engine.local": "このサーバーの話者エンジン",
   "settings.pipeline.engine.inline_native": "話者検出の間に計算されます",
   "settings.pipeline.engine.embedding_stage": "話者検出の後に計算されます",
@@ -6851,5 +6849,9 @@
   "fileDetail.imported.title": "インポートした文字起こし",
   "fileDetail.imported.noMedia": "このファイルには音声も動画もないため、再生するものがありません。文字起こしは検索でき、要約やエクスポートもできます。",
   "fileDetail.imported.source": "元: {{format}}、{{date}} にインポート。",
-  "importTranscript.failedLater": "「{{filename}}」のインポートを完了できませんでした。もう一度インポートしてください。"
+  "importTranscript.failedLater": "「{{filename}}」のインポートを完了できませんでした。もう一度インポートしてください。",
+  "importTranscript.collectionLabel": "コレクションに追加",
+  "importTranscript.collectionNone": "コレクションなし",
+  "importTranscript.duplicateCues": "前の行と時刻とテキストが同じ行: {{count}}。すべて保持されます。",
+  "transcript.importedNoVoiceprint": "この文字起こしは音声なしでインポートされたため、話者の声紋はありません。"
 }

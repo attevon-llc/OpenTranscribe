@@ -73,6 +73,7 @@ const SEVERITY_ORDER: Record<PipelineSeverity, number> = { error: 0, warning: 1,
 const SELF_DESCRIBING_ENGINES: ReadonlySet<string> = new Set([
   'local_gpu',
   'asr',
+  'local',
   'inline_native',
   'embedding_stage',
 ]);
@@ -82,12 +83,6 @@ function engineLabelKey(step: PipelineStep): string | null {
   if (!step.enabled) return null;
   if (SELF_DESCRIBING_ENGINES.has(step.engine)) {
     return PIPELINE_ENGINE_KEYS[step.engine as keyof typeof PIPELINE_ENGINE_KEYS];
-  }
-  if (step.engine === 'local') {
-    // The local engine is the administrator's choice, shown by name.
-    return step.provider === 'native' || step.provider === 'pyannote'
-      ? PIPELINE_ENGINE_KEYS[step.provider]
-      : PIPELINE_ENGINE_KEYS.local;
   }
   return null;
 }

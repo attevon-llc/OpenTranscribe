@@ -12,6 +12,9 @@ vi.mock('$lib/api/transcriptionSettings', () => ({
     available_source_languages: { auto: 'Auto-detect', en: 'English', de: 'German' },
   }),
 }));
+vi.mock('$lib/api/collections', () => ({
+  CollectionsApi: { list: vi.fn().mockResolvedValue([{ uuid: 'c-1', name: 'Board meetings' }]) },
+}));
 vi.mock('$stores/toast', () => ({
   toastStore: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
@@ -120,6 +123,7 @@ describe('ImportTranscriptDialog', () => {
       duration_seconds: 8,
       word_count: 20,
       warnings: {},
+      duplicate_cues: 0,
     });
     const view = await open();
     await pick(view, new File(['1'], 'a.srt'));
@@ -185,5 +189,30 @@ describe('ImportTranscriptDialog', () => {
     await waitFor(() =>
       expect(view.getByTestId('import-error').textContent).toContain('larger than')
     );
+  });
+
+  it('sends the chosen collection and reports duplicate cues', async () => {
+    vi.mocked(importTranscript).mockResolvedValue({
+      import_uuid: 'i',
+      file_uuid: 'f',
+      segment_count: 4,
+      speaker_count: 2,
+      speakers: ['A', 'B'],
+      duration_seconds: 8,
+      word_count: 20,
+      warnings: {},
+      duplicate_cues: 2,
+    });
+    const view = await open();
+    await pick(view, new File(['1'], 'a.srt'));
+    const picker = await waitFor(() => view.getByLabelText('Add to a collection'));
+    await fireEvent.change(picker, { target: { value: 'c-1' } });
+    await fireEvent.click(view.getByText('Import', { selector: 'button' }));
+
+    await waitFor(() => expect(importTranscript).toHaveBeenCalled());
+    expect(vi.mocked(importTranscript).mock.calls[0]?.[1]).toMatchObject({
+      collectionUuid: 'c-1',
+    });
+    expect(toastStore.info).toHaveBeenCalledWith(expect.stringContaining('repeat an earlier line'));
   });
 });

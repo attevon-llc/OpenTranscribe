@@ -4783,8 +4783,6 @@
   "settings.pipeline.liteBanner": "Questa installazione non ha una GPU: trascrizione e rilevamento dei parlanti usano provider cloud. Le impronte vocali vengono calcolate su questo server.",
   "settings.pipeline.engine.local_gpu": "Whisper su questo server",
   "settings.pipeline.engine.asr": "Etichette dei parlanti del provider di trascrizione",
-  "settings.pipeline.engine.native": "Motore diar-native",
-  "settings.pipeline.engine.pyannote": "Motore PyAnnote",
   "settings.pipeline.engine.local": "Motore dei parlanti di questo server",
   "settings.pipeline.engine.inline_native": "Calcolate durante il rilevamento dei parlanti",
   "settings.pipeline.engine.embedding_stage": "Calcolate dopo il rilevamento dei parlanti",
@@ -7029,5 +7027,9 @@
   "fileDetail.imported.title": "Trascrizione importata",
   "fileDetail.imported.noMedia": "Questo file non ha audio né video, quindi non c’è niente da riprodurre. La trascrizione è ricercabile e può essere riassunta ed esportata.",
   "fileDetail.imported.source": "Origine: {{format}}, importato il {{date}}.",
-  "importTranscript.failedLater": "Impossibile completare l’importazione di “{{filename}}”. Importalo di nuovo."
+  "importTranscript.failedLater": "Impossibile completare l’importazione di “{{filename}}”. Importalo di nuovo.",
+  "importTranscript.collectionLabel": "Aggiungi a una raccolta",
+  "importTranscript.collectionNone": "Nessuna raccolta",
+  "importTranscript.duplicateCues": "Righe che ripetono tempo e testo di una riga precedente: {{count}}. Vengono conservate tutte.",
+  "transcript.importedNoVoiceprint": "Questa trascrizione è stata importata senza audio, quindi non esiste un'impronta vocale per i suoi parlanti."
 }

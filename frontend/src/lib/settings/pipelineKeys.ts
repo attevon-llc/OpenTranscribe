@@ -41,8 +41,6 @@ export const POLICY_REFUSAL_KEYS = {
 export const PIPELINE_ENGINE_KEYS = {
   local_gpu: 'settings.pipeline.engine.local_gpu',
   asr: 'settings.pipeline.engine.asr',
-  native: 'settings.pipeline.engine.native',
-  pyannote: 'settings.pipeline.engine.pyannote',
   local: 'settings.pipeline.engine.local',
   inline_native: 'settings.pipeline.engine.inline_native',
   embedding_stage: 'settings.pipeline.engine.embedding_stage',

@@ -7,8 +7,8 @@ from typing import Any
 
 import psutil
 
-from app.core.config import settings
 from app.core.queues import CeleryQueues
+from app.utils.gpu_stats import engine_gpu_device_id
 from app.utils.gpu_stats import query_gpu_stats
 from app.utils.stats_helpers import format_bytes
 
@@ -139,7 +139,7 @@ def get_gpu_usage() -> list[dict[str, Any]]:
             return data if isinstance(data, list) else [data]
 
         # Redis empty — try nvidia-smi directly (works if backend host has NVIDIA drivers)
-        direct_stats = query_gpu_stats(settings.GPU_DEVICE_ID)
+        direct_stats = query_gpu_stats(engine_gpu_device_id())
         if direct_stats:
             result = [direct_stats]
             redis_client.setex("gpu_stats", 600, json.dumps(result))

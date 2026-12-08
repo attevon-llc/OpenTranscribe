@@ -16,12 +16,15 @@
     acceptedExtensions,
     formatForFileName,
     getTranscriptFormats,
+    IMPORT_REASON_KEYS,
     importReasonCode,
     importTranscript,
     type TranscriptFormat,
     type TranscriptFormats,
     type TranscriptImportAccepted,
   } from '$lib/api/imports';
+  import { CollectionsApi } from '$lib/api/collections';
+  import type { Collection } from '$lib/types/collection';
   import { getTranscriptionSystemDefaults } from '$lib/api/transcriptionSettings';
   import { languageChoices } from '$lib/fileDetail/reprocessStages';
   import { localizeLanguages } from '$lib/i18n/backendLabels';
@@ -44,6 +47,8 @@
   let language = '';
   let recordedDate = '';
   let runSummary = true;
+  let collections: Collection[] = [];
+  let collectionUuid = '';
   let busy = false;
   let errorMessage = '';
   let fileInput: HTMLInputElement | null = null;
@@ -69,6 +74,12 @@
       // The language is optional: without the list the field is left out, the import still works.
       languages = [];
     }
+    try {
+      collections = await CollectionsApi.list();
+    } catch {
+      // Optional too: without the list the file is simply not added to a collection.
+      collections = [];
+    }
   });
 
   function chooseFile(event: Event) {
@@ -84,7 +95,7 @@
   function errorFor(error: unknown): string {
     const reason = importReasonCode(error);
     if (reason && reason !== 'too_large') {
-      return $t('importTranscript.errorUnreadable', { reason: $t(`importTranscript.reason.${reason}`) });
+      return $t('importTranscript.errorUnreadable', { reason: $t(IMPORT_REASON_KEYS[reason]) });
     }
     if (getErrorStatus(error) === 413) {
       return $t('importTranscript.errorTooLarge', { size: formatFileSize(maxBytes) });
@@ -109,6 +120,7 @@
         recordedDate,
         speakerPrefixNames: chosenFormat?.speaker_source === 'name_prefix' && prefixNames,
         runSummary,
+        collectionUuid,
       });
       toastStore.success(
         $t('importTranscript.started', {
@@ -116,6 +128,9 @@
           speakers: accepted.speaker_count,
         })
       );
+      if (accepted.duplicate_cues > 0) {
+        toastStore.info($t('importTranscript.duplicateCues', { count: accepted.duplicate_cues }));
+      }
       if (accepted.speaker_count === 1 && chosenFormat?.speaker_source === 'name_prefix') {
         toastStore.info($t('importTranscript.oneSpeakerNote'));
       }
@@ -243,6 +258,18 @@
         </div>
       </div>
       <p class="hint">{$t('importTranscript.dateHint')}</p>
+
+      {#if collections.length}
+        <div class="field">
+          <label for="import-collection">{$t('importTranscript.collectionLabel')}</label>
+          <select id="import-collection" bind:value={collectionUuid}>
+            <option value="">{$t('importTranscript.collectionNone')}</option>
+            {#each collections as collection (collection.uuid)}
+              <option value={collection.uuid}>{collection.name}</option>
+            {/each}
+          </select>
+        </div>
+      {/if}
 
       <label class="check">
         <input type="checkbox" bind:checked={runSummary} />

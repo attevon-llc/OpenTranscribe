@@ -38,8 +38,8 @@ const RUN: ProcessingStep[] = [
   }),
   step({
     step: 'diarization',
-    provider: 'native',
-    provider_display: 'diar-native',
+    provider: 'ot-engine',
+    provider_display: 'ot-engine',
     model: 'community-1',
     where: 'server',
   }),

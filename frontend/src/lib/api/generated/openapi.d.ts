@@ -24844,6 +24844,12 @@ export interface components {
          * @description ``POST /api/imports/transcript``: the file parsed, and its import is queued.
          */
         TranscriptImportAccepted: {
+            /**
+             * Duplicate Cues
+             * @description Cues with the same span and text as an earlier one; each is kept, 1 ms apart.
+             * @default 0
+             */
+            duplicate_cues: number;
             /** Duration Seconds */
             duration_seconds: number;
             /**

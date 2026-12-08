@@ -19,6 +19,7 @@
   import { translateSpeakerLabel } from '$lib/i18n';
   import { RENAME_PROPAGATION_TIMEOUT_MS } from '$lib/api/speakerClusters';
   import { isPlaceholderSpeakerName } from '$lib/utils/speakerNames';
+  import { isImportedTranscript } from '$lib/media/hasPlayableMedia';
 
   export let file: TranscriptSourceFile | null = null;
   export let speakerList: SpeakerEditorEntry[] = [];
@@ -176,8 +177,14 @@
     </div>
   </div>
 
-  <SpeakerPrivacyNotice fileUuid={file?.uuid} show={showsGender ? 'both' : 'voiceprints'} />
-  {#if file?.uuid}
+  {#if isImportedTranscript(file)}
+    <p class="imported-no-voiceprint" data-testid="imported-no-voiceprint-notice">
+      {$t('transcript.importedNoVoiceprint')}
+    </p>
+  {:else}
+    <SpeakerPrivacyNotice fileUuid={file?.uuid} show={showsGender ? 'both' : 'voiceprints'} />
+  {/if}
+  {#if file?.uuid && !isImportedTranscript(file)}
     <FileVoiceprintConsent
       fileUuid={file.uuid}
       state={file.voiceprint_consent ?? 'unspecified'}
@@ -547,6 +554,12 @@
 </div>
 
 <style>
+  .imported-no-voiceprint {
+    margin: var(--space-2) 0;
+    font-size: var(--font-size-md);
+    color: var(--text-secondary);
+  }
+
   .speaker-editor-container {
     margin-top: var(--space-5);
     padding: var(--space-5);

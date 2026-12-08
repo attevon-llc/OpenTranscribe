@@ -49,3 +49,7 @@ class TranscriptImportAccepted(BaseModel):
         default_factory=dict,
         description="Repairs made while reading, by kind (a cue that ended before it began, ...).",
     )
+    duplicate_cues: int = Field(
+        default=0,
+        description="Cues with the same span and text as an earlier one; each is kept, 1 ms apart.",
+    )

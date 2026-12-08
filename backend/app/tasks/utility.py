@@ -13,11 +13,11 @@ from typing import Any
 from redis.exceptions import RedisError
 
 from app.core.celery import celery_app
-from app.core.config import settings
 from app.core.env import env_bool
 from app.core.env import env_int
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
+from app.utils.gpu_stats import engine_gpu_device_id
 from app.utils.gpu_stats import query_gpu_stats
 
 logger = logging.getLogger(__name__)
@@ -27,14 +27,13 @@ logger = logging.getLogger(__name__)
 def update_gpu_stats(self: Any) -> list[dict[str, Any]]:
     """Periodic task to update GPU statistics in Redis.
 
-    Runs on the cpu worker (which has 'count: all' NVIDIA device access via
-    docker-compose.gpu.yml) so it fires independently of long-running GPU
-    transcription tasks that hold the gpu queue at concurrency=1.
+    Runs on the cpu worker (its utility-only GPU reservation exists for nvidia-smi) so it
+    fires independently of long-running GPU transcription tasks that hold the gpu queue at concurrency=1.
 
     Collects stats for every GPU the app is actively using:
-      - Normal mode:      GPU_DEVICE_ID only
+      - Normal mode:      the engine's card (ENGINE_GPU_DEVICE_ID, else GPU_DEVICE_ID)
       - GPU-scale mode:   GPU_SCALE_DEVICE_ID (scaled worker) +
-                          GPU_DEVICE_ID (default worker, when GPU_SCALE_DEFAULT_WORKER=1)
+                          the engine's card (default worker, when GPU_SCALE_DEFAULT_WORKER=1)
 
     Stores a JSON array in Redis key "gpu_stats" and broadcasts it via WebSocket
     so the frontend can cycle through all active GPUs.
@@ -47,7 +46,7 @@ def update_gpu_stats(self: Any) -> list[dict[str, Any]]:
         # All values come from .env via env_file on the cpu-worker service.
         gpu_scale_enabled = env_bool("GPU_SCALE_ENABLED", default=False)
         scale_device_id = env_int("GPU_SCALE_DEVICE_ID", 2, minimum=0)
-        default_device_id = settings.GPU_DEVICE_ID
+        default_device_id = engine_gpu_device_id()
         scale_default_worker = env_bool("GPU_SCALE_DEFAULT_WORKER", default=False)
 
         if gpu_scale_enabled:

@@ -117,6 +117,8 @@ class ImportPreview:
     duration: float
     word_count: int
     warnings: dict[str, int] = field(default_factory=dict)
+    #: Cues that share a span and text with an earlier one; written 1 ms apart.
+    duplicate_cues: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +162,7 @@ def parse_import(data: bytes, request: ImportRequest, *, meeting_id: str) -> Mee
 
 def preview_of(doc: MeetingDoc) -> ImportPreview:
     """The counts the response and the dialog's result line report."""
+    _rows, _turns, duplicates = rowbuild.build_segment_rows(doc, "")
     return ImportPreview(
         segment_count=len(doc.turns),
         speaker_count=len(doc.speakers),
@@ -167,6 +170,7 @@ def preview_of(doc: MeetingDoc) -> ImportPreview:
         duration=round(max(doc.duration, doc.declared.duration or 0.0), 3),
         word_count=doc.word_count,
         warnings=dict(doc.extra.get("parse_warnings", {})),
+        duplicate_cues=duplicates,
     )
 
 

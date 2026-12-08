@@ -4665,8 +4665,6 @@
   "settings.pipeline.liteBanner": "此部署没有 GPU：转录和说话人检测使用云提供商。声纹在此服务器上计算。",
   "settings.pipeline.engine.local_gpu": "此服务器上的 Whisper",
   "settings.pipeline.engine.asr": "转录提供商返回的说话人标签",
-  "settings.pipeline.engine.native": "diar-native 引擎",
-  "settings.pipeline.engine.pyannote": "PyAnnote 引擎",
   "settings.pipeline.engine.local": "此服务器的说话人引擎",
   "settings.pipeline.engine.inline_native": "在检测说话人的过程中计算",
   "settings.pipeline.engine.embedding_stage": "在检测说话人之后计算",
@@ -6851,5 +6849,9 @@
   "fileDetail.imported.title": "已导入的转录文本",
   "fileDetail.imported.noMedia": "此文件没有音频或视频，因此没有可播放的内容。其转录文本可搜索、可生成摘要并可导出。",
   "fileDetail.imported.source": "来源：{{format}}，导入于 {{date}}。",
-  "importTranscript.failedLater": "无法完成“{{filename}}”的导入，请重新导入。"
+  "importTranscript.failedLater": "无法完成“{{filename}}”的导入，请重新导入。",
+  "importTranscript.collectionLabel": "添加到合集",
+  "importTranscript.collectionNone": "不加入合集",
+  "importTranscript.duplicateCues": "与前一行时间和文本相同的行数：{{count}}。这些行全部保留。",
+  "transcript.importedNoVoiceprint": "此转录稿是在没有音频的情况下导入的，因此其说话人没有声纹。"
 }

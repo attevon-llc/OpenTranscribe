@@ -4724,8 +4724,6 @@
   "settings.pipeline.liteBanner": "This deployment has no GPU: transcription and speaker detection use cloud providers. Voiceprints are computed on this server.",
   "settings.pipeline.engine.local_gpu": "Whisper on this server",
   "settings.pipeline.engine.asr": "Speaker labels from the transcription provider",
-  "settings.pipeline.engine.native": "diar-native engine",
-  "settings.pipeline.engine.pyannote": "PyAnnote engine",
   "settings.pipeline.engine.local": "This server's speaker engine",
   "settings.pipeline.engine.inline_native": "Computed while speakers are detected",
   "settings.pipeline.engine.embedding_stage": "Computed after speakers are detected",
@@ -6940,5 +6938,9 @@
   "fileDetail.imported.title": "Imported transcript",
   "fileDetail.imported.noMedia": "This file has no audio or video, so there is nothing to play. Its transcript is searchable and can be summarized and exported.",
   "fileDetail.imported.source": "Source: {{format}}, imported {{date}}.",
-  "importTranscript.failedLater": "The import of “{{filename}}” could not be completed. Please import it again."
+  "importTranscript.failedLater": "The import of “{{filename}}” could not be completed. Please import it again.",
+  "importTranscript.collectionLabel": "Add to a collection",
+  "importTranscript.collectionNone": "No collection",
+  "importTranscript.duplicateCues": "Lines that repeat an earlier line's time and text: {{count}}. They are all kept.",
+  "transcript.importedNoVoiceprint": "This transcript was imported without audio, so there is no voiceprint for its speakers."
 }

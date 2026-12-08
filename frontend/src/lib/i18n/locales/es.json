@@ -4783,8 +4783,6 @@
   "settings.pipeline.liteBanner": "Esta instalación no tiene GPU: la transcripción y la detección de hablantes usan proveedores en la nube. Las huellas de voz se calculan en este servidor.",
   "settings.pipeline.engine.local_gpu": "Whisper en este servidor",
   "settings.pipeline.engine.asr": "Etiquetas de hablante del proveedor de transcripción",
-  "settings.pipeline.engine.native": "Motor diar-native",
-  "settings.pipeline.engine.pyannote": "Motor PyAnnote",
   "settings.pipeline.engine.local": "Motor de hablantes de este servidor",
   "settings.pipeline.engine.inline_native": "Se calculan mientras se detectan los hablantes",
   "settings.pipeline.engine.embedding_stage": "Se calculan después de detectar los hablantes",
@@ -7029,5 +7027,9 @@
   "fileDetail.imported.title": "Transcripción importada",
   "fileDetail.imported.noMedia": "Este archivo no tiene audio ni vídeo, así que no hay nada que reproducir. Su transcripción se puede buscar, resumir y exportar.",
   "fileDetail.imported.source": "Origen: {{format}}, importado el {{date}}.",
-  "importTranscript.failedLater": "No se pudo completar la importación de “{{filename}}”. Vuelva a importarlo."
+  "importTranscript.failedLater": "No se pudo completar la importación de “{{filename}}”. Vuelva a importarlo.",
+  "importTranscript.collectionLabel": "Añadir a una colección",
+  "importTranscript.collectionNone": "Sin colección",
+  "importTranscript.duplicateCues": "Líneas que repiten el tiempo y el texto de una línea anterior: {{count}}. Se conservan todas.",
+  "transcript.importedNoVoiceprint": "Esta transcripción se importó sin audio, por lo que no hay huella de voz para sus hablantes."
 }

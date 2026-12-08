@@ -25433,6 +25433,12 @@
       "TranscriptImportAccepted": {
         "description": "``POST /api/imports/transcript``: the file parsed, and its import is queued.",
         "properties": {
+          "duplicate_cues": {
+            "default": 0,
+            "description": "Cues with the same span and text as an earlier one; each is kept, 1 ms apart.",
+            "title": "Duplicate Cues",
+            "type": "integer"
+          },
           "duration_seconds": {
             "title": "Duration Seconds",
             "type": "number"

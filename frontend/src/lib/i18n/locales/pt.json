@@ -4783,8 +4783,6 @@
   "settings.pipeline.liteBanner": "Esta implantação não tem GPU: a transcrição e a detecção de falantes usam provedores em nuvem. As impressões de voz são calculadas neste servidor.",
   "settings.pipeline.engine.local_gpu": "Whisper neste servidor",
   "settings.pipeline.engine.asr": "Rótulos de falante do provedor de transcrição",
-  "settings.pipeline.engine.native": "Motor diar-native",
-  "settings.pipeline.engine.pyannote": "Motor PyAnnote",
   "settings.pipeline.engine.local": "Motor de falantes deste servidor",
   "settings.pipeline.engine.inline_native": "São calculadas durante a detecção de falantes",
   "settings.pipeline.engine.embedding_stage": "São calculadas depois da detecção de falantes",
@@ -7029,5 +7027,9 @@
   "fileDetail.imported.title": "Transcrição importada",
   "fileDetail.imported.noMedia": "Este arquivo não tem áudio nem vídeo, portanto não há nada para reproduzir. A transcrição pode ser pesquisada, resumida e exportada.",
   "fileDetail.imported.source": "Origem: {{format}}, importado em {{date}}.",
-  "importTranscript.failedLater": "Não foi possível concluir a importação de “{{filename}}”. Importe-o novamente."
+  "importTranscript.failedLater": "Não foi possível concluir a importação de “{{filename}}”. Importe-o novamente.",
+  "importTranscript.collectionLabel": "Adicionar a uma coleção",
+  "importTranscript.collectionNone": "Nenhuma coleção",
+  "importTranscript.duplicateCues": "Linhas que repetem o tempo e o texto de uma linha anterior: {{count}}. Todas são mantidas.",
+  "transcript.importedNoVoiceprint": "Esta transcrição foi importada sem áudio, portanto não há impressão de voz para os seus falantes."
 }

@@ -4783,8 +4783,6 @@
   "settings.pipeline.liteBanner": "Ce déploiement n'a pas de GPU : la transcription et la détection des locuteurs passent par des fournisseurs cloud. Les empreintes vocales sont calculées sur ce serveur.",
   "settings.pipeline.engine.local_gpu": "Whisper sur ce serveur",
   "settings.pipeline.engine.asr": "Étiquettes de locuteurs du fournisseur de transcription",
-  "settings.pipeline.engine.native": "Moteur diar-native",
-  "settings.pipeline.engine.pyannote": "Moteur PyAnnote",
   "settings.pipeline.engine.local": "Moteur de locuteurs de ce serveur",
   "settings.pipeline.engine.inline_native": "Calculées pendant la détection des locuteurs",
   "settings.pipeline.engine.embedding_stage": "Calculées après la détection des locuteurs",
@@ -7029,5 +7027,9 @@
   "fileDetail.imported.title": "Transcription importée",
   "fileDetail.imported.noMedia": "Ce fichier n’a ni audio ni vidéo : il n’y a rien à lire. Sa transcription est consultable par recherche, peut être résumée et exportée.",
   "fileDetail.imported.source": "Source : {{format}}, importé le {{date}}.",
-  "importTranscript.failedLater": "L’import de « {{filename}} » n’a pas pu aboutir. Veuillez le réimporter."
+  "importTranscript.failedLater": "L’import de « {{filename}} » n’a pas pu aboutir. Veuillez le réimporter.",
+  "importTranscript.collectionLabel": "Ajouter à une collection",
+  "importTranscript.collectionNone": "Aucune collection",
+  "importTranscript.duplicateCues": "Lignes qui répètent l'horodatage et le texte d'une ligne précédente : {{count}}. Elles sont toutes conservées.",
+  "transcript.importedNoVoiceprint": "Cette transcription a été importée sans audio : il n'y a donc pas d'empreinte vocale pour ses intervenants."
 }

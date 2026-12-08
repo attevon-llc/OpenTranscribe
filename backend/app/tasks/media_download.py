@@ -24,6 +24,7 @@ from app.services.minio_bucket_admin import MinIOService
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
 from app.services.takedown_service import is_review_admin
 from app.services.video_processing_service import VideoProcessingService
+from app.utils.download_names import download_base_name
 
 logger = logging.getLogger(__name__)
 
@@ -61,9 +62,9 @@ def prepare_media_download_task(
         with session_scope() as db:
             review_admin = is_review_admin(db, user_id)
             row = exclude_unavailable(
-                db.query(MediaFile.uuid, MediaFile.filename, MediaFile.storage_path).filter(
-                    MediaFile.id == file_id
-                ),
+                db.query(
+                    MediaFile.uuid, MediaFile.filename, MediaFile.storage_path, MediaFile.live
+                ).filter(MediaFile.id == file_id),
                 include_quarantined=review_admin,
             ).first()
             if not row:
@@ -77,8 +78,9 @@ def prepare_media_download_task(
             file_uuid = str(row[0])
             filename = str(row[1])
             storage_path = str(row[2])
+            live = bool(row[3])
 
-        base_name = filename.rsplit(".", 1)[0] if "." in filename else filename
+        base_name = download_base_name(filename, live=live)
 
         publish_download_event(
             file_uuid,

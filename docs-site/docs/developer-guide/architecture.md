@@ -131,10 +131,10 @@ preprocess (cpu)
 1. **Preprocess** (`cpu`): downloads the media, extracts and normalizes audio with FFmpeg,
    stages the WAV for the next stage, and reads media metadata.
 2. **Transcribe** on the plan's queue:
-   - `gpu`: local Whisper (faster-whisper with word timestamps). When the plan says
-     `inline_local`, this server's speaker detection runs in the same task and returns
-     per-speaker vectors. With the optional gpu-split topology the two halves run on
-     `gpu-transcribe` and `gpu-diarize`.
+   - `gpu`: a local file. The task submits an engine job (`engine_job`) and waits for it;
+     the engine runs Whisper or Parakeet, VAD, speaker detection and, when enabled, word
+     alignment, and returns the assembled transcript with per-speaker vectors. When the plan
+     says `inline_local`, speaker detection is part of that same job.
    - `cloud-asr`: a cloud vendor. With `inline_asr` the vendor's own speakers are used; with
      `parallel_cloud` a cloud detector runs beside the transcription in the same task.
 3. **Postprocess** (`cpu`) indexes the transcript, dispatches downstream work (summary, topics,

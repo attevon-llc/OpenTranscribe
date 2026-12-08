@@ -143,6 +143,11 @@ search_query_vector_cache_total: Counter
 search_embedding_parity_ok: Gauge
 search_embedding_parity_min_cosine: Gauge
 search_embedding_space_mismatch: Gauge
+ot_dispatch_engines: Gauge
+ot_fleet_free_live_slots: Gauge
+ot_dispatch_backlog_audio_seconds: Gauge
+ot_dispatch_queued_jobs: Gauge
+ot_dispatch_latency_seconds: Histogram
 
 
 def _register() -> None:
@@ -196,6 +201,11 @@ def _register() -> None:
     global search_embedding_parity_ok
     global search_embedding_parity_min_cosine
     global search_embedding_space_mismatch
+    global ot_dispatch_engines
+    global ot_fleet_free_live_slots
+    global ot_dispatch_backlog_audio_seconds
+    global ot_dispatch_queued_jobs
+    global ot_dispatch_latency_seconds
 
     if _COLLECTORS_REGISTERED:
         return
@@ -537,6 +547,38 @@ def _register() -> None:
         ["space"],
         multiprocess_mode="mostrecent",
     )
+    # The engine fleet (engine_client/fleet_metrics.py), refreshed from the Redis registry at
+    # scrape time when OT_ENGINE_FLEET is on; absent otherwise. `engine` is the host of an
+    # engine's gRPC target, bounded by the fleet's size; `class` an admission class.
+    ot_dispatch_engines = Gauge(
+        "ot_dispatch_engines",
+        "Engines in the fleet registry by state (ready, not_ready, draining).",
+        ["state"],
+        multiprocess_mode="mostrecent",
+    )
+    ot_fleet_free_live_slots = Gauge(
+        "ot_fleet_free_live_slots",
+        "Free live-session slots each registered engine reports.",
+        ["engine"],
+        multiprocess_mode="mostrecent",
+    )
+    ot_dispatch_backlog_audio_seconds = Gauge(
+        "ot_dispatch_backlog_audio_seconds",
+        "Audio-seconds admitted and not yet finished, summed over registered engines (the "
+        "backlog-per-instance scaling signal: divide by ot_dispatch_engines{state='ready'}).",
+        multiprocess_mode="mostrecent",
+    )
+    ot_dispatch_queued_jobs = Gauge(
+        "ot_dispatch_queued_jobs",
+        "Jobs queued inside the engines, summed over registered engines, by admission class.",
+        ["class"],
+        multiprocess_mode="mostrecent",
+    )
+    ot_dispatch_latency_seconds = Histogram(
+        "ot_dispatch_latency_seconds",
+        "Seconds the dispatcher took to choose an engine for one call (registry read included).",
+        buckets=_DB_DURATION_BUCKETS,
+    )
 
     _COLLECTORS_REGISTERED = True
 
@@ -574,6 +616,11 @@ def count_query_vector_cache(hit: bool) -> None:
 def set_space_mismatch(space: str, mismatched: bool) -> None:
     """Publish whether one vector space's served model disagrees with its index."""
     search_embedding_space_mismatch.labels(space=space).set(1 if mismatched else 0)
+
+
+def observe_dispatch_latency(seconds: float) -> None:
+    """Record how long one engine choice took."""
+    ot_dispatch_latency_seconds.observe(seconds)
 
 
 def set_parity(ok: bool, min_cosine: float) -> None:

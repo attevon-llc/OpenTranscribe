@@ -593,7 +593,13 @@ class EngineClient:
             channel.close()
 
 
-_dispatcher = Dispatcher()
+def _observe_dispatch(seconds: float) -> None:
+    from app.core.metrics import observe_dispatch_latency
+
+    observe_dispatch_latency(seconds)
+
+
+_dispatcher = Dispatcher(observe=_observe_dispatch)
 _clients: tuple[int, dict[str, EngineClient]] | None = None
 _clients_lock = threading.Lock()
 

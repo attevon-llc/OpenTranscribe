@@ -9,7 +9,8 @@ nginx-denied (``location = /metrics { deny all; return 404; }``, and the same fo
 - ``/metrics`` — every collector. Queue gauges are sampled per scrape; the
   backup/media-mirror projection is DB-backed and refreshed at most once per
   ``backup_metrics.JOB_METRICS_TTL_SECONDS`` (issue #1001), as is the governance audit
-  outbox's ``audit_outbox_stuck_events``.
+  outbox's ``audit_outbox_stuck_events``. With an engine fleet (``OT_ENGINE_FLEET``), the
+  ``ot_dispatch_*`` / ``ot_fleet_*`` gauges are read from the engine registry per render.
 - ``/metrics/queues`` — ONLY the per-queue Celery gauges (``celery_queue_depth``,
   ``celery_queue_reserved``, ``celery_queue_orphaned``,
   ``celery_queue_oldest_unacked_age_seconds``, ``celery_queue_oldest_message_age_seconds``),
@@ -40,6 +41,7 @@ from app.core.metrics import celery_queue_oldest_message_age_seconds
 from app.core.metrics import celery_queue_oldest_unacked_age_seconds
 from app.core.metrics import celery_queue_orphaned
 from app.core.metrics import celery_queue_reserved
+from app.engine_client.fleet_metrics import refresh_fleet_metrics
 from app.services.audit_outbox import refresh_stuck_gauge
 
 router = APIRouter()
@@ -72,6 +74,7 @@ def _render_page() -> bytes:
         update_transcription_lease_metrics()
         refresh_job_metrics()
         refresh_stuck_gauge()
+        refresh_fleet_metrics()
         body = metrics_multiprocess.render_all()
         _page = (now, body)
         return body

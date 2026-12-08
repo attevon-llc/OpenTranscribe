@@ -19,7 +19,8 @@ fn operator(text: &str) -> NamedTempFile {
     f
 }
 
-/// A fully resolved over-budget layer: 100 + 200 + 0 + 50 + 20 = 370 > 300.
+/// A fully resolved over-budget layer: 100 + 200 + 0 + 50 + 20 = 370 > 300. The live diarizer's
+/// own copy is off, so its lease is not in the sum.
 const OVER_BUDGET: &str = "\
 [gpu]
 vram_budget_mb = 300
@@ -28,6 +29,8 @@ reserved_external_mb = 20
 [models.speakrs-community1.vram]
 weights_mb = 100
 workspace_mb = 200
+[live.diar]
+workspace_mb = 0
 ";
 
 #[test]
@@ -45,6 +48,25 @@ fn a_budget_that_fits_passes_and_reports_its_sum() {
     let loaded = check_file(f.path()).unwrap();
     assert_eq!(loaded.budget.committed_mb, Some(370));
     assert_eq!(loaded.budget.budget_mb, Some(400));
+}
+
+/// The live diarizer's own copy of speakrs is pinned at start: its weights and
+/// `live.diar.workspace_mb` count, unless speakrs runs on the CPU or diarization is not served.
+#[test]
+fn the_live_diarizer_copy_counts_against_the_budget() {
+    let copy = OVER_BUDGET.replace("= 300", "= 1000").replace(
+        "[live.diar]\nworkspace_mb = 0",
+        "[live.diar]\nworkspace_mb = 30",
+    );
+    let loaded = check_file(operator(&copy).path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, Some(370 + 100 + 30));
+    let asr_only = format!("{copy}[server]\nroles = [\"asr\"]\n");
+    let loaded = check_file(operator(&asr_only).path()).unwrap();
+    assert_eq!(
+        loaded.budget.committed_mb,
+        Some(70),
+        "no diarization, no lease"
+    );
 }
 
 #[test]
@@ -534,6 +556,44 @@ fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
     assert!(
         weights + workspace >= 2214 + 456,
         "the measured peak of speakrs and gender"
+    );
+}
+
+/// The live diarizer's own copy of the speakrs models is pinned at start beside the batch copy, so
+/// the budget counts its lease: the weights plus `live.diar.workspace_mb`. On the gate card the
+/// engine process took 868 MiB more at ready with the copy than without it (nvidia-smi, 1532 against
+/// 2400 MiB, 2026-12-08), so the lease covers that, and the gate card still holds every pinned
+/// lease and the lazy Whisper.
+#[test]
+fn the_gate_card_budget_counts_the_live_diarizer_copy_and_still_fits() {
+    let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../config/profiles/rtx3080ti-12g.toml");
+    let loaded = check_file(&profile).unwrap();
+    let c = &loaded.config;
+    let weights = *c.models.speakrs_community1.vram.weights_mb.value().unwrap();
+    let copy = weights + u64::from(c.live.diar.workspace_mb);
+    assert!(
+        copy >= 868,
+        "the copy's lease {copy} MB covers the measured 868 MiB"
+    );
+    let text = std::fs::read_to_string(&profile).unwrap();
+    let without = check_file(operator(&format!("{text}\n[live.diar]\nworkspace_mb = 0\n")).path());
+    let without = without.unwrap().budget.committed_mb.unwrap();
+    let b = &loaded.budget;
+    let (budget, committed, lazy) = (
+        b.budget_mb.unwrap(),
+        b.committed_mb.unwrap(),
+        b.lazy_asr_mb.unwrap(),
+    );
+    assert_eq!(
+        committed,
+        without + copy,
+        "the copy is in the committed sum"
+    );
+    assert_eq!((budget, committed, lazy), (11_908, 5_716, 3_167));
+    assert!(
+        committed + lazy <= budget,
+        "{committed} + {lazy} > {budget}"
     );
 }
 

@@ -976,11 +976,13 @@ tick_ms = 500
 # the VRAM it leases beyond the weights, MB. A batch diarization unit is a whole recording and
 # cannot be interrupted (speakrs has no step hook), so on the batch runner's copy a tick waits for
 # the unit in flight (up to ~4 s per unit, p95 tick 587 ms beside a batch queue on an RTX A6000).
-# On its own copy a tick only shares the card. Live ticks run 10 s windows of the open sessions
-# and their speakers' masked embeddings, far smaller than a batch unit's 3.8 GB: PROVISIONAL,
-# from those shapes, until the live-beside-batch run reads the copy's VRAM. 0 shares the batch
-# runner's copy (one copy of the weights, ticks wait for batch units). CPU mode always shares.
-workspace_mb = 512
+# On its own copy a tick only shares the card. The lease is what the copy takes: on an RTX 3080 Ti
+# (2026-12-08, nvidia-smi of the engine process at ready, idle, one reading each) the engine held
+# 1532 MiB with 0 here (no copy) and 2400 MiB with the copy, 868 MiB for the copy's weights (33 MB),
+# CUDA stream, library handles and arenas. 870 here leases 903 MB, so the VRAM governor and
+# `config check` count all of it. 0 shares the batch runner's copy (one copy of the weights, ticks
+# wait for batch units). CPU mode always shares.
+workspace_mb = 870
 # Audio between two windows of a session, ms (diart step 0.5 s).
 step_ms = 500
 # How far behind a window's end the region it answers for lies, ms (diart latency; plan C-3).

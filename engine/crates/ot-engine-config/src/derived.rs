@@ -9,7 +9,10 @@
 //! - the decoder count is the 3080 Ti's 3 scaled by SM count from its 80, rounded up;
 //! - the embedding runs in TF32 from Ampere on and in FP32 on Turing, which has no TF32;
 //! - every other value `defaults.toml` leaves pending (headroom, model weights, workspaces and
-//!   batching rows: workload and model sizes, not card sizes) is copied.
+//!   batching rows: workload and model sizes, not card sizes) is copied;
+//! - the live diarizer's own copy of the speakrs models (`live.diar.workspace_mb`) is kept only
+//!   where its lease fits beside the pinned leases and the lazy Whisper; on a smaller card it is
+//!   off (0: live ticks share the batch copy), or no recognition job could ever load Whisper.
 //!
 //! Every derived key is listed `provisional` in `[gpu.class_sources]` and the live slot counts are
 //! marked provisional, so the engine warns at start and `/healthz` and `config check` say so.
@@ -150,6 +153,11 @@ impl DerivedProfile {
             insert(&mut out, &path, value);
             sources.insert(key, "provisional".into());
         }
+        if !live_diar_copy_fits(&defaults, &out, self.vram_budget_mb()) {
+            let path = ["live".into(), "diar".into(), "workspace_mb".into()];
+            insert(&mut out, &path, toml::Value::from(0));
+            sources.insert(path.join("."), "provisional".into());
+        }
         insert(
             &mut out,
             &["gpu".into(), "kernel_tier".into()],
@@ -174,6 +182,30 @@ impl DerivedProfile {
         let _ = write!(text, "{body}");
         Ok(text)
     }
+}
+
+/// Whether `budget` holds what the budget check sums for the derived values: headroom, the
+/// external reservation, the PCM arena, speakrs's pinned lease, the lazy Whisper's lease and the
+/// live diarizer's copy (speakrs's weights plus `live.diar.workspace_mb`).
+fn live_diar_copy_fits(defaults: &toml::Table, derived: &toml::Table, budget: u64) -> bool {
+    let mb = |table: &toml::Table, key: &str| -> u64 {
+        let path: Vec<String> = key.split('.').map(str::to_owned).collect();
+        lookup(table, &path)
+            .and_then(toml::Value::as_integer)
+            .and_then(|v| u64::try_from(v).ok())
+            .unwrap_or(0)
+    };
+    let speakrs_weights = mb(derived, "models.speakrs-community1.vram.weights_mb");
+    let needed = mb(derived, "gpu.headroom_mb")
+        + mb(derived, "gpu.reserved_external_mb")
+        + mb(defaults, "gpu.pcm_arena_mb")
+        + speakrs_weights
+        + mb(derived, "models.speakrs-community1.vram.workspace_mb")
+        + mb(derived, "models.whisper-large-v3-turbo.vram.weights_mb")
+        + mb(derived, "models.whisper-large-v3-turbo.vram.workspace_mb")
+        + speakrs_weights
+        + mb(defaults, "live.diar.workspace_mb");
+    needed <= budget
 }
 
 fn saturating_i64(v: u64) -> i64 {

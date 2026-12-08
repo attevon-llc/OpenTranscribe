@@ -11,7 +11,8 @@
 #     reserved_external_mb (0: the NVML sampler measures other processes), every model's weights,
 #     workspace and batching rows (scheduler caps and lane shapes, not card sizes).
 # engine/crates/ot-engine-config/tests/profiles.rs (`derived_profiles_follow_their_rules`) checks
-# the rules against the 3080 Ti rows. A measurement on the card replaces a value and its
+# the rules against the 3080 Ti rows. The live re-decode slots are the one exception: measured on
+# this card on 2026-12-08 (row LIVE-CAP in [live]). A measurement on the card replaces a value and its
 # class_sources entry with "measured" and the date, row and command beside it.
 #
 # Cross-check, 2026-12-08: the `ot-engine-bench live-capacity --profile a6000-48g` cells run on an
@@ -103,11 +104,16 @@ max_batch = 32
 max_queue_delay_us = 0
 
 [live]
-# PROVISIONAL, not measured on this card: the slot counts are the ones derived in defaults.toml
-# from an RTX 3080 Ti's batch rows. This card has more memory and compute, so they are low, not
-# known. Measure them with `ot-engine-bench live-capacity --profile a6000-48g` while the card is
-# idle, then replace this line with `"measured"` and the date, row and command that measured them.
-capacity_source = "provisional"
+max_redecode_sessions = { parakeet = 2, whisper = 1 }
+# Row LIVE-CAP, 2026-12-08, measured by `ot-engine-bench live-capacity --profile a6000-48g
+# --mix docs/benchmark-corpus/load_mix_g5.json --vram nvml:0 --engines parakeet,whisper
+# --max-sessions 64 --seconds 180 --runs 2 --write-tune <out>/live-capacity.toml` on this card
+# (idle, with an operator file with the 3080 Ti model rows): a count is kept when every run holds every
+# bound. Parakeet: 2 sessions kept every bound, 3 broke (live.client.partial_lag_ms p95 1842.2 ms
+# against the 1500 ms bound). Whisper: 1 session kept every bound, 2 broke (p95 1640.4 ms). Both
+# equal the counts defaults.toml derived, so the measurement confirms them. `max_streams` is not
+# measured here (the streaming model set is not provisioned): it stays 0.
+capacity_source = "measured"
 
 [gpu.class_sources]
 # Typed provenance of the derived values above (see the header).
@@ -115,6 +121,8 @@ capacity_source = "provisional"
 "gpu.headroom_mb" = "provisional"
 "gpu.reserved_external_mb" = "provisional"
 "gpu.vram_budget_mb" = "provisional"
+"live.max_redecode_sessions.parakeet" = "measured"
+"live.max_redecode_sessions.whisper" = "measured"
 "models.parakeet-tdt-0_6b-v2.batching.max_batch" = "provisional"
 "models.parakeet-tdt-0_6b-v2.batching.max_queue_delay_us" = "provisional"
 "models.parakeet-tdt-0_6b-v2.batching.preferred_batch_sizes" = "provisional"

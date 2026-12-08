@@ -1276,6 +1276,10 @@ services:
       # "server" (every core, normal priority) or "desktop" (half the cores at niceness 10,
       # background Text work one call at a time) on a laptop or desktop someone is using.
       - OT_ENGINE__CPU__PROFILE=${OT_ENGINE_CPU_PROFILE:-server}
+      # The engine's catalog floor: "hosted" refuses models whose licence forbids commercial use.
+      # The API's profile is runtime-editable (a SystemSettings key) and rides on every job, which
+      # the engine can only tighten with, so this is the floor a hosted deployment sets once.
+      - OT_ENGINE__CATALOG__PROFILE=${OT_ENGINE_CATALOG_PROFILE:-self_hosted}
       - OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true
       - OT_ENGINE__DECODE__ALLOWED_HOSTS=["minio:9000"]
       # Live sessions burn each token id and hear revocations on the stack's Redis, which has a

@@ -113,6 +113,22 @@ def claim_for_discard(db: Session, session_id: int, state: str, cutoff: datetime
     return int(getattr(result, "rowcount", 0) or 0) > 0
 
 
+def claim_unopened(db: Session, session_uuid: uuid_pkg.UUID) -> tuple[int, int] | None:
+    """``minted -> abandoned`` for a session the engine refused before it opened.
+
+    Returns:
+        ``(session id, media file id)`` when this call claimed it; ``None`` when the session is
+        not ``minted`` any more (it opened, or was claimed meanwhile).
+    """
+    row = db.execute(
+        update(LiveSession)
+        .where(LiveSession.uuid == session_uuid, LiveSession.state == "minted")
+        .values(state="abandoned", end_reason="abandoned")
+        .returning(LiveSession.id, LiveSession.media_file_id)
+    ).one_or_none()
+    return None if row is None else (int(row[0]), int(row[1]))
+
+
 def release_claim(db: Session, session_id: int, state: str) -> None:
     """Undo :func:`claim_for_discard` after the file could not be removed (retried next tick)."""
     db.execute(

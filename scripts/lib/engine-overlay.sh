@@ -43,13 +43,18 @@ engine_ensure_secret() {
 
 # A --fresh deployment gets its own secret, models directory and image tag, under .fresh/<name>/,
 # so it shares no writable state with the main stack (a re-pinned service and volume are not
-# enough: the secret file and the models directory are host paths).
+# enough: the secret file and the models directory are host paths). The model sets themselves are
+# hash-pinned and immutable, so the stack READS the main cache's sets (ENGINE_SHARED_MODELS_DIR,
+# mounted read-only at /models/engine-shared) and keeps everything the engine writes (tune file,
+# CUDA kernel cache, the `models verify` marker, licence record) in its own models directory;
+# engine_link_shared_models builds that directory.
 # Usage: engine_fresh_pin <name>
 engine_fresh_pin() {
   local base
   base="${FRESH_OVERLAY_DIR}/$(fresh_sanitize_name "$1")/engine"
   export OT_ENGINE_SECRET_FILE="$base/ot_engine_internal_secret"
   export ENGINE_MODELS_DIR="$base/models"
+  export ENGINE_SHARED_MODELS_DIR="${ENGINE_SHARED_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}"
   export OT_ENGINE_IMAGE="${OT_ENGINE_IMAGE:-opentranscribe-engine:otfresh-$(fresh_sanitize_name "$1")}"
 }
 
@@ -124,19 +129,60 @@ engine_configure() {
     engine_ensure_secret "$secret"
     live_keys_ensure "$live_key" >/dev/null || exit 1
     engine_prepare_models_dir "$models"
+    if [ -n "${FRESH_NAME:-}" ]; then
+      engine_link_shared_models "$models" "${ENGINE_SHARED_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}"
+    fi
     engine_warn_unprovisioned "$models"
   fi
 }
 
 # No fallback exists, so an engine without verified models fails every job. Say so at start,
-# loudly, with the command that fixes it, instead of letting the first upload discover it.
+# loudly, with the command that fixes it, instead of letting the first upload discover it. The
+# marker must exist AND name at least one verified set. For a --fresh stack the sets come from the
+# shared main cache, so the fix is to provision THAT (one download serves every stack).
 # Usage: engine_warn_unprovisioned <models dir>
 engine_warn_unprovisioned() {
-  [ -f "$1/engine-provision.json" ] && return 0
-  echo "⚠️  The engine has no verified models in $1 (no engine-provision.json):"
+  local dir="$1" shared="${ENGINE_SHARED_MODELS_DIR:-}"
+  if [ -f "$dir/engine-provision.json" ] && grep -q '"revision"' "$dir/engine-provision.json"; then
+    return 0
+  fi
+  if [ -n "${FRESH_NAME:-}" ] && [ -n "$shared" ]; then
+    echo "⚠️  The engine has no verified models: this --fresh stack reads the model sets of the main cache"
+    echo "   ($shared, read-only) and found no verified set there (no engine-provision.json with a set)."
+    echo "   It will not become ready (/readyz) and every transcription job will fail until you provision"
+    echo "   the main cache once (every stack shares it):"
+    echo "     ./scripts/download-models.sh            (pulls, exports and verifies every engine set)"
+    echo "   then re-run ./opentr.sh start ... --fresh $FRESH_NAME to pick the verification up."
+    return 0
+  fi
+  echo "⚠️  The engine has no verified models in $dir (no engine-provision.json with a set):"
   echo "   it will not become ready (/readyz) and every transcription job will fail until you run"
   echo "     ./scripts/download-models.sh            (pulls, exports and verifies every engine set)"
   echo "   or ./opentr.sh engine${FRESH_NAME:+ --fresh $FRESH_NAME} models pull --set <set>  then  models verify --set <set>"
+}
+
+# Builds a --fresh stack's models directory from the main cache's, without copying a byte of
+# weights: every set directory becomes a symlink to the same name under /models/engine-shared (the
+# read-only mount of <shared>; dangling on the host, resolved inside the container). The marker and
+# the licence record are small and written by the engine, so they are copied in when the stack has
+# none (the marker also when the main cache's is newer); tune/ and cuda-cache/ stay the stack's own.
+# Usage: engine_link_shared_models <stack models dir> <shared models dir>
+engine_link_shared_models() {
+  local dir="$1" shared="$2" entry name
+  [ -d "$shared" ] || return 0
+  for entry in "$shared"/*; do
+    [ -e "$entry" ] || continue
+    name="$(basename "$entry")"
+    case "$name" in tune | cuda-cache | licences | engine-provision.json) continue ;; esac
+    [ -e "$dir/$name" ] || [ -L "$dir/$name" ] || ln -s "/models/engine-shared/$name" "$dir/$name"
+  done
+  if [ -f "$shared/engine-provision.json" ] \
+     && { [ ! -e "$dir/engine-provision.json" ] || [ "$shared/engine-provision.json" -nt "$dir/engine-provision.json" ]; }; then
+    cp "$shared/engine-provision.json" "$dir/engine-provision.json"
+  fi
+  if [ -d "$shared/licences" ] && [ -z "$(ls -A "$dir/licences" 2>/dev/null)" ]; then
+    cp -R "$shared/licences/." "$dir/licences/" 2>/dev/null || true
+  fi
 }
 
 # The models directory is a host bind mount: create it (and the two directories the engine writes

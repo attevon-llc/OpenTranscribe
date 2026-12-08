@@ -152,14 +152,14 @@ def test_the_format_is_required_not_guessed(client, user_token_headers, queued):
 @pytest.mark.parametrize(
     ("fields", "needle"),
     [
-        ({"format": "docx"}, "not supported"),
-        ({"language": "zz"}, "not supported"),
+        ({"format": "docx"}, "unknown_format"),
+        ({"language": "zz"}, "unsupported_language"),
     ],
 )
 def test_an_unknown_format_or_language_is_a_422(client, user_token_headers, queued, fields, needle):
     response = post(client, user_token_headers, SRT, **fields)
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert needle in response.json()["detail"]
+    assert response.json()["detail"]["reason_code"] == needle
     assert queued == []
 
 
@@ -177,7 +177,7 @@ def test_a_file_that_is_not_the_declared_format_is_refused_without_echoing_it(
 def test_an_empty_file_is_refused(client, user_token_headers, queued):
     response = post(client, user_token_headers, b"  \n", format="srt")
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"] == "The file is empty."
+    assert response.json()["detail"]["reason_code"] == "empty_file"
 
 
 def test_a_file_over_the_limit_is_413_before_it_is_parsed(
@@ -186,6 +186,7 @@ def test_a_file_over_the_limit_is_413_before_it_is_parsed(
     monkeypatch.setattr(settings, "TRANSCRIPT_IMPORT_MAX_BYTES", 2048)
     response = post(client, user_token_headers, SRT + b" " * 4096)
     assert response.status_code == status.HTTP_413_CONTENT_TOO_LARGE
+    assert response.json()["detail"]["reason_code"] == "too_large"
     assert queued == []
 
 

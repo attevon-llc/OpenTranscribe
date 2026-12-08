@@ -16,6 +16,7 @@
     acceptedExtensions,
     formatForFileName,
     getTranscriptFormats,
+    importReasonCode,
     importTranscript,
     type TranscriptFormat,
     type TranscriptFormats,
@@ -81,6 +82,10 @@
   }
 
   function errorFor(error: unknown): string {
+    const reason = importReasonCode(error);
+    if (reason && reason !== 'too_large') {
+      return $t('importTranscript.errorUnreadable', { reason: $t(`importTranscript.reason.${reason}`) });
+    }
     if (getErrorStatus(error) === 413) {
       return $t('importTranscript.errorTooLarge', { size: formatFileSize(maxBytes) });
     }

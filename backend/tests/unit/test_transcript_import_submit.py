@@ -21,4 +21,7 @@ def test_an_unparseable_file_is_refused_with_the_fixed_sentence():
             organization_id=None,
             enqueue=_never_enqueue,
         )
-    assert refused.value.message == "The file is not a valid transcript of that format."
+    detail = refused.value.detail
+    assert isinstance(detail, dict)
+    assert detail["reason_code"] in {"bad_encoding", "invalid_caption_file"}
+    assert "not text" not in str(refused.value)

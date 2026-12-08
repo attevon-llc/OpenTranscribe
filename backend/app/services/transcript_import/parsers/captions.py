@@ -35,6 +35,7 @@ from app.services.transcript_import.parsers.base import TranscriptParseError
 from app.services.transcript_import.parsers.base import Utterance
 from app.services.transcript_import.parsers.base import Warnings
 from app.services.transcript_import.parsers.base import assemble
+from app.services.transcript_import.reasons import ImportReason
 
 # A label: starts with a letter, at most 5 words, no inner colon. Digits-led text ("10:30
 # sharp") and long clauses ("The reason is: ...") are not names.
@@ -86,13 +87,9 @@ class CaptionParser:
                 io.BytesIO(data), format=self.format, encoding=hints.encoding
             )
         except UnicodeDecodeError as exc:
-            raise TranscriptParseError(
-                "The file is not valid text in the expected encoding."
-            ) from exc
+            raise TranscriptParseError(ImportReason.BAD_ENCODING) from exc
         except WebVTTError as exc:
-            raise TranscriptParseError(
-                f"The file is not a valid {self.format.upper()} caption file."
-            ) from exc
+            raise TranscriptParseError(ImportReason.INVALID_CAPTION_FILE) from exc
 
         warnings = Warnings()
         warnings.add("cues_skipped_invalid", len(captions.parse_issues))

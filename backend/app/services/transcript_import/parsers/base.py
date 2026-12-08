@@ -19,6 +19,8 @@ from app.services.transcript_import.model import MeetingDoc
 from app.services.transcript_import.model import TimingInfo
 from app.services.transcript_import.model import Turn
 from app.services.transcript_import.model import Word
+from app.services.transcript_import.reasons import SENTENCES
+from app.services.transcript_import.reasons import ImportReason
 
 #: ``MeetingDoc.corpus`` for anything a user imported (the eval adapters name their corpus).
 IMPORT_CORPUS = "import"
@@ -34,7 +36,13 @@ class TranscriptParseError(ValueError):
     """The bytes are not a valid transcript of the declared format.
 
     The message is a fixed sentence safe to show a user; it never echoes file content.
+    ``reason`` is the closed code the client translates.
     """
+
+    def __init__(self, reason: ImportReason) -> None:
+        """Carry ``reason``; the message is its fixed sentence."""
+        super().__init__(SENTENCES[reason])
+        self.reason = reason
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +164,7 @@ def assemble(
             )
         )
     if not turns:
-        raise TranscriptParseError("The file contains no transcript text.")
+        raise TranscriptParseError(ImportReason.NO_TEXT)
     return MeetingDoc(
         corpus=IMPORT_CORPUS,
         meeting_id=hints.meeting_id,

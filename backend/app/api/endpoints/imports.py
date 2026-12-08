@@ -34,13 +34,14 @@ from app.api.rate_limit import get_directory_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.core.config import settings
-from app.core.exceptions import UnprocessableInputError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed
 from app.schemas.transcript_import import TranscriptFormat
 from app.schemas.transcript_import import TranscriptFormatsResponse
 from app.schemas.transcript_import import TranscriptImportAccepted
 from app.services.transcript_import.parsers.registry import supported_formats
+from app.services.transcript_import.reasons import ImportReason
+from app.services.transcript_import.reasons import refusal
 from app.services.transcript_import.service import ImportRequest
 from app.services.transcript_import.submit import submit_import
 from app.tasks.transcript_import_task import ingest_transcript_task
@@ -109,10 +110,13 @@ async def import_transcript(
     if len(data) > ceiling:
         raise HTTPException(
             status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            f"The transcript file is larger than the {ceiling // (1024 * 1024)} MB limit.",
+            {
+                "reason_code": ImportReason.TOO_LARGE.value,
+                "message": f"The transcript file is larger than the {ceiling // (1024 * 1024)} MB limit.",
+            },
         )
     if not data.strip():
-        raise UnprocessableInputError("The file is empty.")
+        raise refusal(ImportReason.EMPTY_FILE)
 
     user_id, organization_id = int(ctx.user.id), ctx.org_id
     # The legal processing gate, before anything is parsed or staged: the file's owner will be

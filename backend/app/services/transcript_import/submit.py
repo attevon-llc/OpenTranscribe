@@ -3,7 +3,7 @@
 The route hands over the bytes it already bounded, after it has run the legal processing gate
 (an import leads to summaries and redaction scans of the owner's text; the gate lives with the
 other API-layer entry points). This parses the file so a wrong format or a damaged file is a
-422 with a fixed sentence BEFORE anything is stored, stages the bytes (``staging``) and queues
+422 with a closed reason code and a fixed sentence BEFORE anything is stored, stages the bytes (``staging``) and queues
 the import through ``enqueue`` (the route passes ``imports.ingest_transcript``'s ``delay``, so
 this package never imports a task). No row exists until the worker writes it, so a refused or
 abandoned import leaves nothing behind.
@@ -21,10 +21,11 @@ from uuid import uuid4
 from redis.exceptions import RedisError
 
 from app.core.exceptions import ServiceUnavailableError
-from app.core.exceptions import UnprocessableInputError
 from app.core.languages import WHISPER_LANGUAGES
 from app.services.transcript_import import staging
 from app.services.transcript_import.parsers.base import TranscriptParseError
+from app.services.transcript_import.reasons import ImportReason
+from app.services.transcript_import.reasons import refusal
 from app.services.transcript_import.service import ImportPreview
 from app.services.transcript_import.service import ImportRequest
 from app.services.transcript_import.service import UnknownFormatError
@@ -62,20 +63,20 @@ def submit_import(
 
     Raises:
         UnprocessableInputError: The format is unknown or the file is not valid for it (422;
-            the message is a fixed sentence that never echoes the file).
+            ``detail`` is a fixed ``{reason_code, message}`` that never echoes the file).
         ServiceUnavailableError: The bytes could not be staged or the task not queued (503);
             nothing is left staged.
     """
     if request.language is not None and request.language not in _LANGUAGES:
-        raise UnprocessableInputError("That language is not supported.")
+        raise refusal(ImportReason.UNSUPPORTED_LANGUAGE)
     import_uuid, file_uuid = uuid4(), uuid4()
     try:
         preview = preview_of(parse_import(data, request, meeting_id=str(file_uuid)))
     except UnknownFormatError as exc:
-        raise UnprocessableInputError("That transcript format is not supported.") from exc
+        raise refusal(ImportReason.UNKNOWN_FORMAT) from exc
     except TranscriptParseError as exc:
         logger.info("Transcript import %s rejected: %s", import_uuid, exc)
-        raise UnprocessableInputError("The file is not a valid transcript of that format.") from exc
+        raise refusal(exc.reason) from exc
 
     try:
         staging.stage(str(import_uuid), data)

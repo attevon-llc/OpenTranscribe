@@ -150,4 +150,40 @@ describe('ImportTranscriptDialog', () => {
     );
     expect(view.onClose).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['not_utf8', 'The file is not valid UTF-8 text.'],
+    ['bad_encoding', 'not valid text in the expected encoding'],
+    ['invalid_caption_file', 'not a valid caption file of that format'],
+    ['not_an_export', 'not an OpenTranscribe JSON transcript export'],
+    ['no_text', 'contains no transcript text'],
+    ['unknown_format', 'transcript format is not supported'],
+    ['unsupported_language', 'language is not supported'],
+    ['empty_file', 'The file is empty.'],
+  ])(
+    'explains the %s refusal from its reason code, not the server text',
+    async (code, sentence) => {
+      vi.mocked(importTranscript).mockRejectedValue({
+        response: { status: 422, data: { detail: { reason_code: code, message: 'SERVER TEXT' } } },
+      });
+      const view = await open();
+      await pick(view, new File(['1'], 'a.srt'));
+      await fireEvent.click(view.getByText('Import', { selector: 'button' }));
+
+      await waitFor(() => expect(view.getByTestId('import-error').textContent).toContain(sentence));
+      expect(view.getByTestId('import-error').textContent).not.toContain('SERVER TEXT');
+    }
+  );
+
+  it('keeps the size sentence for a too_large refusal', async () => {
+    vi.mocked(importTranscript).mockRejectedValue({
+      response: { status: 413, data: { detail: { reason_code: 'too_large', message: 'x' } } },
+    });
+    const view = await open();
+    await pick(view, new File(['1'], 'a.srt'));
+    await fireEvent.click(view.getByText('Import', { selector: 'button' }));
+    await waitFor(() =>
+      expect(view.getByTestId('import-error').textContent).toContain('larger than')
+    );
+  });
 });

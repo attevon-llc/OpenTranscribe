@@ -16,7 +16,8 @@ use crate::search::DecodeError;
 pub struct WindowInput<'a> {
     /// Log-mel features `[num_mel_bins][frames]`, mel-major.
     pub features: &'a [f32],
-    /// Prompt token ids, from `<|startofprev|>` or `<|startoftranscript|>` to the last task token.
+    /// Prompt token ids, from `<|startofprev|>` or `<|startoftranscript|>` to the last task token,
+    /// then any text prefix the decode continues after.
     pub prompt: &'a [u32],
 }
 

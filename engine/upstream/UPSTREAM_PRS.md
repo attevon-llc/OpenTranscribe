@@ -33,6 +33,17 @@ them as they are.
 | U3 | speakrs | `v0.8.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
 | U4 | scriptrs | `v0.5.1` | `patches/draft/` | — | — | — | design issue drafted; opens at G0 | start of Wave 3 |
 | U14 | cudakit | `v0.3.0` (`ba44686394c7a030f617b11e79a186a6844ff865`) | `patches/cudakit/0001-int8-operands.patch` (commit `7d99658961d9838df0b70a1451f01a357840f3c3`, branch `ot/v080-int8-operands`; `package_dir = "crates/cudakit"`) | `c04d1e92f02289c733fa4aba375ad06007da8c86a7cc61e43e1b51dfaa9508b2` | host: `matmul::tests::int8_specs_follow_the_cublaslt_imma_rules`; GPU (`CUDAKIT_REQUIRE_GPU=1`): `int8_products_are_exact_for_every_candidate`, `int8_products_accumulate_and_refuse_other_scales` | — | patch ready; **held** until our end-to-end build passes | start of Wave 3 |
+| U15 | scriptrs | `v0.5.1` (`859cea0ec49e8de73c8acf69007b2c39645c477a`), after U1 | `patches/scriptrs/0003-tdt-ctc-110m-deployment.patch` (commit `1154e7e3ab195564c21d77d64eaeef48eb836afe`, branch `ot/v080-parakeet-110m`, on top of U1's) | `c6fd808a02de14ac3b7c45d41f1312b2b518730710f47925122b23519830d6ac` | host: `deployment::tests::deployment_loads_0_6b_and_110m_layouts`, `native::spec::tests::exported_110m_config_loads_for_the_110m_deployment_only`; `cuda::encoder::tests::the_folded_norm_absorbs_the_bias_of_the_convolution_before_it`; GPU: `cuda::encoder::tests::gpu_add_bias_adds_the_scaled_bias_to_every_row`; with the converted weights (`SCRIPTRS_NATIVE_MODELS`): `native::weights::tests::exported_110m_weights_hold_every_tensor_a_biased_encoder_reads` | — | patch ready; **held** until our end-to-end build passes | start of Wave 3 |
+
+U15 carries the Parakeet TDT-CTC 110M deployment and the CUDA encoder's support for `use_bias`
+checkpoints. It is stacked on U1 in one local branch (`ot/v080-parakeet-110m` holds U1 then U15),
+so `pins.toml` names that branch for the crate. Checked as U1 was, on the patched tree, no GPU:
+`cargo fmt --check` (also `crates/scriptrs-python`), `cargo clippy --locked --all --all-targets
+--all-features -- -D warnings`, `cargo test --locked --all-features` (141 passed, 46 ignored),
+`cargo doc` with `-D warnings`. Red first: with the mel width of the 110M deployment set to 128, the
+layout and config tests fail; with the BatchNorm fold ignoring the convolution bias,
+`the_folded_norm_absorbs_the_bias_of_the_convolution_before_it` fails. What only a GPU proves is
+the encoder against NeMo for this model (U15's parity test runs in the GPU test pass).
 
 U5–U11 and U13 (scriptrs: per-request config on `submit`, a language in the result, a cancel
 handle; L2-A) are proposals with no patch yet. Each opens only on the trigger named in the proposals

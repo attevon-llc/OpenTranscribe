@@ -1,0 +1,1137 @@
+From 1154e7e3ab195564c21d77d64eaeef48eb836afe Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Mon, 7 Dec 2026 23:53:57 -0500
+Subject: [PATCH] Add the Parakeet TDT-CTC 110M deployment
+
+NVIDIA's parakeet-tdt_ctc-110m differs from the 0.6B models in the numbers the
+native engine already sizes from the weights' config (17 layers of width 512, 80
+mel features, a one-layer predictor) and in one thing it does not support: the
+model leaves NeMo's `use_bias` at its default, so every encoder linear and
+convolution has a bias.
+
+- `ParakeetDeployment::tdt_ctc_110m()` with its own layout, frontend and decoder
+  dimensions, English only, the v2 vocabulary shape and blank id; it runs from
+  native weights (no Core ML bundle, no Hub repository), so
+  `ModelManager::ensure_native` reports an error for it.
+- `ParakeetVersion::TdtCtc110m` and the config version `tdt_ctc_110m`; the spec
+  records `use_bias` and the deployment says whether it expects it. The streaming
+  spec still rejects biases.
+- The CUDA encoder adds each bias after its product (a column of ones times the
+  bias, in full FP32), folds the depthwise convolution's bias into the BatchNorm
+  shift, and keeps the fused attention off a biased encoder. A bias-less encoder
+  runs exactly the calls it ran before.
+- `dev-tools/nemo/export_native.py --only tdt-ctc-110m`.
+
+Host tests: the layouts, the vocabulary shape, the config for the 110M and what
+the deployment refuses, the BatchNorm fold. GPU test (ignored): the bias add.
+---
+ CHANGELOG.md                           |  10 ++
+ crates/scriptrs-python/src/lib.rs      |   1 +
+ crates/scriptrs-python/src/pipeline.rs |   1 +
+ dev-tools/nemo/export_native.py        |  24 ++-
+ examples/cuda_bench.rs                 |   1 +
+ src/constants.rs                       |   4 +
+ src/cuda/encoder.rs                    | 200 ++++++++++++++++++++++++-
+ src/cuda/encoder/attention.rs          |  16 ++
+ src/cuda/test_support.rs               |   1 +
+ src/deployment.rs                      | 114 +++++++++++++-
+ src/lib.rs                             |   1 +
+ src/models/hub.rs                      |  16 +-
+ src/native/spec.rs                     | 105 ++++++++++++-
+ src/native/weights.rs                  |  57 +++++++
+ src/test_support.rs                    |   2 +
+ src/vocab.rs                           |   2 +-
+ 16 files changed, 532 insertions(+), 23 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 8eab8a6..069c72e 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -17,8 +17,18 @@ one version.
+   `CacheBudget::Bytes` gives a cache a fixed size, for processes that load other
+   models on the same GPU.
+ 
++- `ParakeetDeployment::tdt_ctc_110m()` runs NVIDIA's `parakeet-tdt_ctc-110m` (17
++  FastConformer layers of width 512 over 80 mel features, a one-layer predictor) on its
++  TDT head from native weights, English only. The CUDA encoder now supports `use_bias`
++  checkpoints, which this model is (NeMo gives a model that leaves `use_bias` out a bias
++  on every linear and convolution): each bias is added after its product, and the
++  depthwise convolution's is folded into the BatchNorm shift. Native weights come from
++  `dev-tools/nemo/export_native.py --only tdt-ctc-110m`; no Hub repository publishes them,
++  so `ModelManager::ensure_native` reports an error for this deployment.
++
+ ### Changed
+ 
++- `ParakeetVersion` has a new variant, `TdtCtc110m`, so a `match` over it needs an arm.
+ - `SchedulerConfig` has a new public field, `cache_budget`. Code that builds a
+   `SchedulerConfig` with `..SchedulerConfig::default()` is unaffected; a struct
+   literal that names every field needs `cache_budget: None`.
+diff --git a/crates/scriptrs-python/src/lib.rs b/crates/scriptrs-python/src/lib.rs
+index d4601bb..016c7d8 100644
+--- a/crates/scriptrs-python/src/lib.rs
++++ b/crates/scriptrs-python/src/lib.rs
+@@ -71,6 +71,7 @@ pub(crate) fn deployment(model: &str) -> PyResult<ParakeetDeployment> {
+     match model {
+         "parakeet/v2" => Ok(ParakeetDeployment::v2()),
+         "parakeet/v3" => Ok(ParakeetDeployment::v3()),
++        "parakeet/tdt-ctc-110m" => Ok(ParakeetDeployment::tdt_ctc_110m()),
+         other => Err(scriptrs_err(
+             "configuration",
+             format!("unknown model `{other}`; expected `parakeet/v2` or `parakeet/v3`"),
+diff --git a/crates/scriptrs-python/src/pipeline.rs b/crates/scriptrs-python/src/pipeline.rs
+index c1b04cb..1c36a03 100644
+--- a/crates/scriptrs-python/src/pipeline.rs
++++ b/crates/scriptrs-python/src/pipeline.rs
+@@ -42,6 +42,7 @@ impl PyPipeline {
+         match self.deployment.version() {
+             ParakeetVersion::V2 => "parakeet/v2",
+             ParakeetVersion::V3 => "parakeet/v3",
++            ParakeetVersion::TdtCtc110m => "parakeet/tdt-ctc-110m",
+         }
+     }
+ 
+diff --git a/dev-tools/nemo/export_native.py b/dev-tools/nemo/export_native.py
+index 2cec01a..2687a16 100644
+--- a/dev-tools/nemo/export_native.py
++++ b/dev-tools/nemo/export_native.py
+@@ -5,6 +5,7 @@ Writes, under --out:
+ 
+     parakeet-v2/model.safetensors, parakeet-v2/vocab.txt
+     parakeet-v3/model.safetensors, parakeet-v3/parakeet_vocab.json
++    parakeet-tdt-ctc-110m/model.safetensors, parakeet-tdt-ctc-110m/vocab.txt
+     nemotron-speech-streaming-en-0.6b/model.safetensors, .../vocab.txt
+     nemotron-3.5-asr-streaming-0.6b/model.safetensors, .../vocab.txt
+     vad/silero-vad-v5.safetensors, vad/silero-vad-v6.safetensors
+@@ -67,6 +68,14 @@ VERSIONS = {
+         "blank_id": 8192,
+         "vocab_file": "parakeet_vocab.json",
+     },
++    # the hybrid's CTC head (`ctc_decoder.`) is not read: the runtime decodes with TDT
++    "tdt-ctc-110m": {
++        "source": "nvidia/parakeet-tdt_ctc-110m",
++        "blank_id": 1024,
++        "vocab_file": "vocab.txt",
++        "model": "parakeet-tdt_ctc-110m",
++        "config_version": "tdt_ctc_110m",
++    },
+ }
+ 
+ 
+@@ -83,6 +92,11 @@ def parse_args() -> argparse.Namespace:
+         type=Path,
+         default=Path("/shared/models/parakeet-tdt-0.6b-v3/parakeet-tdt-0.6b-v3.nemo"),
+     )
++    parser.add_argument(
++        "--tdt-ctc-110m-nemo",
++        type=Path,
++        default=Path("/shared/models/parakeet-tdt_ctc-110m/parakeet-tdt_ctc-110m.nemo"),
++    )
+     for key, spec in STREAMING.items():
+         parser.add_argument(
+             f"--{key}-nemo",
+@@ -92,7 +106,7 @@ def parse_args() -> argparse.Namespace:
+         )
+     parser.add_argument(
+         "--only",
+-        choices=["v2", "v3", *STREAMING, "vad"],
++        choices=["v2", "v3", "tdt-ctc-110m", *STREAMING, "vad"],
+         action="append",
+         help="Export only these artifacts (repeatable); default exports all",
+     )
+@@ -312,7 +326,7 @@ def export_parakeet(version: str, nemo_path: Path, out: Path) -> None:
+     print(f"[{version}] reading {nemo_path}")
+ 
+     cfg, state, tokenizer_model = read_nemo(nemo_path)
+-    config = model_config(cfg, version)
++    config = model_config(cfg, spec.get("config_version", version))
+     vocab_size = config["decoder"]["vocab_size"]
+     if vocab_size != spec["blank_id"]:
+         raise SystemExit(f"[{version}] vocab size {vocab_size} != blank id {spec['blank_id']}")
+@@ -327,7 +341,7 @@ def export_parakeet(version: str, nemo_path: Path, out: Path) -> None:
+     metadata = {
+         "format": FORMAT,
+         "format_version": FORMAT_VERSION,
+-        "model": "parakeet-tdt-0.6b",
++        "model": spec.get("model", "parakeet-tdt-0.6b"),
+         "source": spec["source"],
+         "source_sha256": sha256_file(nemo_path),
+         "exporter": f"nemo-toolkit {importlib.metadata.version('nemo-toolkit')}",
+@@ -389,11 +403,13 @@ def export_silero(version: str, out: Path) -> None:
+ 
+ def main() -> None:
+     args = parse_args()
+-    only = set(args.only or ["v2", "v3", *STREAMING, "vad"])
++    only = set(args.only or ["v2", "v3", "tdt-ctc-110m", *STREAMING, "vad"])
+     if "v2" in only:
+         export_parakeet("v2", args.v2_nemo, args.out)
+     if "v3" in only:
+         export_parakeet("v3", args.v3_nemo, args.out)
++    if "tdt-ctc-110m" in only:
++        export_parakeet("tdt-ctc-110m", args.tdt_ctc_110m_nemo, args.out)
+     for key in STREAMING:
+         if key in only:
+             export_streaming(key, getattr(args, f"{key}_nemo"), args.out)
+diff --git a/examples/cuda_bench.rs b/examples/cuda_bench.rs
+index 36e86a2..0a63ffb 100644
+--- a/examples/cuda_bench.rs
++++ b/examples/cuda_bench.rs
+@@ -377,6 +377,7 @@ fn parse_args() -> Result<Args> {
+                 deployment = match value()?.as_str() {
+                     "v2" => ParakeetDeployment::v2(),
+                     "v3" => ParakeetDeployment::v3(),
++                    "tdt-ctc-110m" => ParakeetDeployment::tdt_ctc_110m(),
+                     other => return Err(eyre!("unknown version {other}")),
+                 }
+             }
+diff --git a/src/constants.rs b/src/constants.rs
+index b034326..b4298a0 100644
+--- a/src/constants.rs
++++ b/src/constants.rs
+@@ -15,6 +15,10 @@ pub(crate) const SECONDS_PER_ENCODER_FRAME: f64 =
+ pub(crate) const ENCODER_HIDDEN_SIZE: usize = 1_024;
+ pub(crate) const DECODER_HIDDEN_SIZE: usize = 640;
+ pub(crate) const DECODER_LAYERS: usize = 2;
++// the 110M hybrid: a 17-layer, 512 wide encoder over 80 mel features and a one-layer predictor
++pub(crate) const TDT_CTC_110M_ENCODER_HIDDEN_SIZE: usize = 512;
++pub(crate) const TDT_CTC_110M_DECODER_LAYERS: usize = 1;
++pub(crate) const TDT_CTC_110M_MEL_FEATURES: usize = 80;
+ #[cfg_attr(
+     not(any(target_os = "macos", feature = "cuda")),
+     allow(dead_code, reason = "only a backend decodes")
+diff --git a/src/cuda/encoder.rs b/src/cuda/encoder.rs
+index b83ced6..5f88c52 100644
+--- a/src/cuda/encoder.rs
++++ b/src/cuda/encoder.rs
+@@ -136,6 +136,8 @@ struct Norm {
+ struct FeedForward {
+     linear1: Linear,
+     linear2: Linear,
++    /// The biases of an encoder with `use_bias`
++    biases: Option<[DeviceTensor; 2]>,
+ }
+ 
+ struct Attention {
+@@ -145,16 +147,27 @@ struct Attention {
+     out: Linear,
+     bias_u: DeviceTensor,
+     bias_v: DeviceTensor,
++    /// `linear_q`, `linear_k` and `linear_v` biases stacked to `[3 * d_model]`, and the
++    /// output projection's, of an encoder with `use_bias`
++    biases: Option<AttentionBiases>,
++}
++
++struct AttentionBiases {
++    qkv: DeviceTensor,
++    out: DeviceTensor,
+ }
+ 
+ struct ConvModule {
+     pointwise1: Linear,
+     depthwise: DeviceTensor,
+     /// The eval-mode BatchNorm folded to `x * scale + shift`, or the LayerNorm's
+-    /// `gamma` and `beta` under [`ConvNorm::Layer`]
++    /// `gamma` and `beta` under [`ConvNorm::Layer`]. With `use_bias` the depthwise
++    /// convolution's bias is folded into the shift, as the norm follows it directly
+     scale: DeviceTensor,
+     shift: DeviceTensor,
+     pointwise2: Linear,
++    /// The pointwise convolutions' biases of an encoder with `use_bias`
++    biases: Option<[DeviceTensor; 2]>,
+ }
+ 
+ struct Layer {
+@@ -242,6 +255,9 @@ struct Activations {
+     /// them in place of the FP32 activations
+     fp16: Option<Fp16Inputs>,
+     quant: QuantScratch,
++    /// `rows` ones, the column a bias is multiplied by to add it to every row, of an
++    /// encoder with `use_bias`
++    ones: Option<CudaSlice<f32>>,
+ }
+ 
+ /// The buffers the quantized linear layers quantize their activations into, empty
+@@ -299,6 +315,10 @@ impl Activations {
+             merged: zeros(stream, rows * d)?,
+             fp16,
+             quant: QuantScratch::default(),
++            ones: match spec.bias {
++                true => Some(stream.clone_htod(&vec![1.0_f32; rows])?),
++                false => None,
++            },
+         })
+     }
+ 
+@@ -306,7 +326,8 @@ impl Activations {
+         let single = [&self.x, &self.normed, &self.hidden, &self.qkv, &self.merged]
+             .iter()
+             .map(|buffer| buffer.num_bytes())
+-            .sum::<usize>();
++            .sum::<usize>()
++            + self.ones.as_ref().map_or(0, CudaSlice::num_bytes);
+         let fp16 = self.fp16.as_ref().map_or(0, |fp16| {
+             [&fp16.normed, &fp16.hidden, &fp16.merged]
+                 .iter()
+@@ -325,6 +346,46 @@ impl Activations {
+     }
+ }
+ 
++/// The scale and shift an eval-mode BatchNorm1d applies as `x * scale + shift`, from its
++/// `[gamma, beta, running_mean, running_var]`
++///
++/// `conv_bias` is the bias of the convolution the norm follows, `norm(conv + bias)`, which
++/// the shift absorbs. Folded in f64 so the constants round once
++fn fold_batch_norm(norm: [f32; 4], conv_bias: Option<f32>) -> (f32, f32) {
++    let [gamma, beta, mean, var] = norm.map(f64::from);
++    let scale = gamma / (var + f64::from(NORM_EPS)).sqrt();
++    let bias = conv_bias.map_or(0.0, f64::from);
++    (scale as f32, (beta - (mean - bias) * scale) as f32)
++}
++
++/// `c += alpha * bias` on every one of `rows` rows of a linear layer's output, when the
++/// encoder has biases
++///
++/// The product of a column of ones and the bias, accumulated onto the output in full
++/// FP32 whatever the layer's math: TF32 would round the bias to 10 bits. Taking the
++/// bias after the product keeps every precision's GEMM unchanged, and `alpha` is the
++/// product's own scale (the feed-forward residual's 0.5)
++fn add_bias<C: DevicePtrMut<f32>>(
++    runtime: &CudaRuntime,
++    ones: Option<&CudaSlice<f32>>,
++    rows: usize,
++    bias: Option<&DeviceTensor>,
++    alpha: f32,
++    c: &mut C,
++) -> Result<(), TranscriptionError> {
++    let (Some(ones), Some(bias)) = (ones, bias) else {
++        return Ok(());
++    };
++    let out = bias.shape()[0];
++    runtime.sgemm(
++        linear(rows, out, 1, alpha, 1.0, Math::Fp32),
++        &ones.slice(..rows),
++        bias.data(),
++        c,
++    )?;
++    Ok(())
++}
++
+ /// `normed` as the next linear layer reads it, borrowing only those fields so the
+ /// layer can write another
+ fn normed_in<'a>(normed: &'a CudaSlice<f32>, fp16: Option<&'a Fp16Inputs>) -> Operand<'a> {
+@@ -426,6 +487,8 @@ impl CudaEncoder {
+         // the kernels are unrolled for one head width, and cuBLAS takes any other
+         let shapes = match math {
+             _ if spec.d_model != spec.heads * ATTENTION_HEAD_DIM => None,
++            // the fused projections have no place to add a bias
++            _ if spec.bias => None,
+             EncoderMath::Fp16 => Some(FUSED_FP16),
+             EncoderMath::Single(Math::Tf32) => Some(FUSED_TF32),
+             EncoderMath::Single(_) => None,
+@@ -482,9 +545,17 @@ impl CudaEncoder {
+             })
+         };
+         let feed_forward = |name: &str| -> Result<FeedForward, TranscriptionError> {
++            let biases = match spec.bias {
++                true => Some([
++                    load(&format!("{name}.linear1.bias"), &[spec.ff_hidden])?,
++                    load(&format!("{name}.linear2.bias"), &[d])?,
++                ]),
++                false => None,
++            };
+             Ok(FeedForward {
+                 linear1: load_linear(&format!("{name}.linear1.weight"), &[spec.ff_hidden, d])?,
+                 linear2: load_linear(&format!("{name}.linear2.weight"), &[d, spec.ff_hidden])?,
++                biases,
+             })
+         };
+ 
+@@ -495,6 +566,19 @@ impl CudaEncoder {
+             qkv.extend_from_slice(tensor(&format!("self_attn.{name}.weight"), &[d, d])?);
+         }
+         let head_dim = d / spec.heads;
++        let attention_biases = match spec.bias {
++            true => {
++                let mut qkv = Vec::with_capacity(3 * d);
++                for name in ["linear_q", "linear_k", "linear_v"] {
++                    qkv.extend_from_slice(tensor(&format!("self_attn.{name}.bias"), &[d])?);
++                }
++                Some(AttentionBiases {
++                    qkv: upload_host(runtime, &qkv)?,
++                    out: load("self_attn.linear_out.bias", &[d])?,
++                })
++            }
++            false => None,
++        };
+         let attention = Attention {
+             #[cfg(not(feature = "low-precision"))]
+             qkv: to_linear(DeviceTensor::upload(runtime.stream(), &qkv, &[3 * d, d])?)?,
+@@ -505,6 +589,7 @@ impl CudaEncoder {
+             out: load_linear("self_attn.linear_out.weight", &[d, d])?,
+             bias_u: load("self_attn.pos_bias_u", &[spec.heads, head_dim])?,
+             bias_v: load("self_attn.pos_bias_v", &[spec.heads, head_dim])?,
++            biases: attention_biases,
+         };
+ 
+         // NeMo names the conv norm `batch_norm` whichever norm it is
+@@ -518,15 +603,28 @@ impl CudaEncoder {
+                     bn("running_mean")?,
+                     bn("running_var")?,
+                 );
++                let depthwise_bias = match spec.bias {
++                    true => Some(tensor("conv.depthwise_conv.bias", &[d])?),
++                    false => None,
++                };
+                 let mut scale = Vec::with_capacity(d);
+                 let mut shift = Vec::with_capacity(d);
+                 for c in 0..d {
+-                    let s = f64::from(gamma[c]) / (f64::from(var[c]) + f64::from(NORM_EPS)).sqrt();
+-                    scale.push(s as f32);
+-                    shift.push((f64::from(beta[c]) - f64::from(mean[c]) * s) as f32);
++                    let (scale_c, shift_c) = fold_batch_norm(
++                        [gamma[c], beta[c], mean[c], var[c]],
++                        depthwise_bias.map(|bias| bias[c]),
++                    );
++                    scale.push(scale_c);
++                    shift.push(shift_c);
+                 }
+                 (upload_host(runtime, &scale)?, upload_host(runtime, &shift)?)
+             }
++            // only the streaming encoder has this norm, and it has no biases
++            ConvNorm::Layer if spec.bias => {
++                return Err(TranscriptionError::InvalidWeights(
++                    "a biased encoder with a LayerNorm in its conv module".to_owned(),
++                ));
++            }
+             ConvNorm::Layer => (
+                 load("conv.batch_norm.weight", &[d])?,
+                 load("conv.batch_norm.bias", &[d])?,
+@@ -538,6 +636,13 @@ impl CudaEncoder {
+             scale,
+             shift,
+             pointwise2: load_linear("conv.pointwise_conv2.weight", &[d, d, 1])?,
++            biases: match spec.bias {
++                true => Some([
++                    load("conv.pointwise_conv1.bias", &[2 * d])?,
++                    load("conv.pointwise_conv2.bias", &[d])?,
++                ]),
++                false => None,
++            },
+         };
+ 
+         Ok(Layer {
+@@ -1004,6 +1109,14 @@ impl CudaEncoder {
+             &mut act.hidden.slice_mut(..rows * hidden),
+             &mut act.quant,
+         )?;
++        add_bias(
++            runtime,
++            act.ones.as_ref(),
++            rows,
++            weights.biases.as_ref().map(|biases| &biases[0]),
++            1.0,
++            &mut act.hidden.slice_mut(..rows * hidden),
++        )?;
+         let stream = runtime.stream();
+         match act.fp16.as_mut() {
+             Some(fp16) => self.kernels.silu_f16(
+@@ -1028,6 +1141,14 @@ impl CudaEncoder {
+             &mut act.x,
+             &mut act.quant,
+         )?;
++        add_bias(
++            runtime,
++            act.ones.as_ref(),
++            rows,
++            weights.biases.as_ref().map(|biases| &biases[1]),
++            0.5,
++            &mut act.x,
++        )?;
+         Ok(())
+     }
+ 
+@@ -1052,6 +1173,14 @@ impl CudaEncoder {
+             &mut act.hidden.slice_mut(..pw1_len),
+             &mut act.quant,
+         )?;
++        add_bias(
++            runtime,
++            act.ones.as_ref(),
++            rows,
++            weights.biases.as_ref().map(|biases| &biases[0]),
++            1.0,
++            &mut act.hidden.slice_mut(..pw1_len),
++        )?;
+         let Activations {
+             hidden,
+             merged,
+@@ -1080,6 +1209,14 @@ impl CudaEncoder {
+             &mut act.x,
+             &mut act.quant,
+         )?;
++        add_bias(
++            runtime,
++            act.ones.as_ref(),
++            rows,
++            weights.biases.as_ref().map(|biases| &biases[1]),
++            1.0,
++            &mut act.x,
++        )?;
+         Ok(())
+     }
+ }
+@@ -1159,15 +1296,64 @@ fn position_rows(highest: usize, rows: usize, d_model: usize) -> Vec<f32> {
+ 
+ #[cfg(test)]
+ mod tests {
+-    use cudakit::{Library, Math, Options};
++    use cudakit::{DeviceTensor, Library, Math, Options};
+     use ndarray::{ArrayD, Ix3};
+ 
+-    use super::{CudaEncoder, EncoderMath, relative_positions};
++    use super::{
++        CudaEncoder, EncoderMath, NORM_EPS, add_bias, fold_batch_norm, relative_positions,
++    };
+     use crate::cuda::kernels::CudaRuntime;
+     use crate::cuda::test_support::{compare, weights};
+     use crate::deployment::{ParakeetDeployment, ParakeetVersion};
+     use crate::test_support::{NemoReference, deployment};
+ 
++    /// `BatchNorm1d` in eval mode of `x`, written out
++    fn batch_norm(x: f64, [gamma, beta, mean, var]: [f64; 4]) -> f64 {
++        gamma * (x - mean) / (var + f64::from(NORM_EPS)).sqrt() + beta
++    }
++
++    #[test]
++    fn the_folded_norm_absorbs_the_bias_of_the_convolution_before_it() {
++        let norm = [1.3_f32, -0.2, 0.7, 2.5];
++        let wide = norm.map(f64::from);
++        for (conv, bias) in [(0.5_f32, 0.25_f32), (-3.0, 1.5), (0.0, -0.75)] {
++            let (scale, shift) = fold_batch_norm(norm, Some(bias));
++            let folded = f64::from(conv) * f64::from(scale) + f64::from(shift);
++            let direct = batch_norm(f64::from(conv) + f64::from(bias), wide);
++            assert!((folded - direct).abs() < 1e-6, "{folded} vs {direct}");
++        }
++        // without a bias the fold is the one the 0.6B models use
++        let (scale, shift) = fold_batch_norm(norm, None);
++        let folded = 0.5 * f64::from(scale) + f64::from(shift);
++        assert!((folded - batch_norm(0.5, wide)).abs() < 1e-6);
++    }
++
++    /// The bias goes onto every row, scaled by `alpha`, and onto nothing when the encoder
++    /// has none, so a bias-less encoder's products are the ones it had before
++    #[test]
++    #[ignore = "needs a CUDA GPU; `just gpu-parity` runs it on gpu0"]
++    fn gpu_add_bias_adds_the_scaled_bias_to_every_row() {
++        let runtime = CudaRuntime::open(0, Options::default()).expect("CUDA runtime");
++        let stream = runtime.stream();
++        let (rows, out) = (5, 3);
++        let ones = stream.clone_htod(&vec![1.0_f32; rows + 2]).expect("ones");
++        let values = [0.125_f32, -2.0, 1000.0];
++        let bias = DeviceTensor::upload(stream, &values, &[out]).expect("bias");
++        let start: Vec<f32> = (0..rows * out).map(|i| i as f32).collect();
++        let mut c = stream.clone_htod(&start).expect("c");
++
++        add_bias(&runtime, Some(&ones), rows, Some(&bias), 0.5, &mut c).expect("bias");
++        let got = stream.clone_dtoh(&c).expect("read");
++        for (i, value) in got.iter().enumerate() {
++            let expected = start[i] + 0.5 * values[i % out];
++            assert_eq!(*value, expected, "element {i}");
++        }
++
++        add_bias(&runtime, None, rows, Some(&bias), 1.0, &mut c).expect("no ones");
++        add_bias(&runtime, Some(&ones), rows, None, 1.0, &mut c).expect("no bias");
++        assert_eq!(stream.clone_dtoh(&c).expect("read"), got, "unchanged");
++    }
++
+     #[test]
+     #[should_panic(expected = "row 0 frame 1")]
+     fn compare_rejects_nan_output() {
+diff --git a/src/cuda/encoder/attention.rs b/src/cuda/encoder/attention.rs
+index 3465134..43de5aa 100644
+--- a/src/cuda/encoder/attention.rs
++++ b/src/cuda/encoder/attention.rs
+@@ -215,6 +215,14 @@ impl CudaEncoder {
+             &mut act.x,
+             &mut act.quant,
+         )?;
++        super::add_bias(
++            runtime,
++            act.ones.as_ref(),
++            act.rows,
++            weights.biases.as_ref().map(|biases| &biases.out),
++            1.0,
++            &mut act.x,
++        )?;
+         Ok(())
+     }
+ 
+@@ -329,6 +337,14 @@ impl CudaEncoder {
+             &mut act.qkv,
+             &mut act.quant,
+         )?;
++        super::add_bias(
++            runtime,
++            act.ones.as_ref(),
++            rows,
++            weights.biases.as_ref().map(|biases| &biases.qkv),
++            1.0,
++            &mut act.qkv,
++        )?;
+         self.kernels.split_qkv(
+             stream,
+             &act.qkv.slice(..),
+diff --git a/src/cuda/test_support.rs b/src/cuda/test_support.rs
+index 388266f..59f9d61 100644
+--- a/src/cuda/test_support.rs
++++ b/src/cuda/test_support.rs
+@@ -31,6 +31,7 @@ pub(crate) fn weights(version: ParakeetVersion) -> WeightFile {
+     let dir = match version {
+         ParakeetVersion::V2 => "parakeet-v2",
+         ParakeetVersion::V3 => "parakeet-v3",
++        ParakeetVersion::TdtCtc110m => "parakeet-tdt-ctc-110m",
+     };
+     WeightFile::open(&root.join(dir).join("model.safetensors")).expect("native weights")
+ }
+diff --git a/src/deployment.rs b/src/deployment.rs
+index ee6e624..e0da419 100644
+--- a/src/deployment.rs
++++ b/src/deployment.rs
+@@ -1,7 +1,8 @@
+ use crate::constants::{
+     DECODER_HIDDEN_SIZE, DECODER_LAYERS, DEFAULT_HARD_SAMPLE_MAX, DURATION_BINS,
+     ENCODER_HIDDEN_SIZE, LANGUAGE_FILTER_TOP_K, MEL_HOP_SAMPLES, SAMPLE_RATE,
+-    SAMPLES_PER_ENCODER_FRAME,
++    SAMPLES_PER_ENCODER_FRAME, TDT_CTC_110M_DECODER_LAYERS, TDT_CTC_110M_ENCODER_HIDDEN_SIZE,
++    TDT_CTC_110M_MEL_FEATURES,
+ };
+ use crate::error::TranscriptionError;
+ use crate::language::{LanguageSelection, ParakeetLanguage, V3_LANGUAGES};
+@@ -17,11 +18,20 @@ const V3_DECODER: &str = "parakeet-v3/decoder.mlmodelc";
+ const V3_JOINT: &str = "parakeet-v3/joint-decision.mlmodelc";
+ const V3_VOCAB: &str = "parakeet-v3/parakeet_vocab.json";
+ 
++// NVIDIA publishes the 110M hybrid only as a `.nemo`, so this bundle exists only in the native
++// layout that dev-tools/nemo/export_native.py writes; the Core ML paths are never read
++const TDT_CTC_110M_ENCODER: &str = "parakeet-tdt-ctc-110m/encoder.mlmodelc";
++const TDT_CTC_110M_DECODER: &str = "parakeet-tdt-ctc-110m/decoder.mlmodelc";
++const TDT_CTC_110M_JOINT: &str = "parakeet-tdt-ctc-110m/joint-decision.mlmodelc";
++const TDT_CTC_110M_VOCAB: &str = "parakeet-tdt-ctc-110m/vocab.txt";
++
+ // native weights sit beside the vocabulary, written by dev-tools/nemo/export_native.py
+ #[cfg(feature = "cuda")]
+ const V2_NATIVE_WEIGHTS: &str = "parakeet-v2/model.safetensors";
+ #[cfg(feature = "cuda")]
+ const V3_NATIVE_WEIGHTS: &str = "parakeet-v3/model.safetensors";
++#[cfg(feature = "cuda")]
++const TDT_CTC_110M_NATIVE_WEIGHTS: &str = "parakeet-tdt-ctc-110m/model.safetensors";
+ 
+ pub(crate) const V2_BLANK_ID: usize = 1_024;
+ pub(crate) const V2_VOCAB_TOKEN_COUNT: usize = V2_BLANK_ID + 1;
+@@ -36,6 +46,8 @@ pub enum ParakeetVersion {
+     V2,
+     /// Multilingual TDT v3
+     V3,
++    /// English-only TDT-CTC 110M hybrid, run on its TDT head
++    TdtCtc110m,
+ }
+ 
+ /// Relative model layout for one Parakeet version
+@@ -219,6 +231,14 @@ impl DecoderDimensions {
+             decoder_layers: DECODER_LAYERS,
+         }
+     }
++
++    const fn tdt_ctc_110m() -> Self {
++        Self {
++            encoder_hidden: TDT_CTC_110M_ENCODER_HIDDEN_SIZE,
++            decoder_hidden: DECODER_HIDDEN_SIZE,
++            decoder_layers: TDT_CTC_110M_DECODER_LAYERS,
++        }
++    }
+ }
+ 
+ /// Frontend numbers owned by a deployment
+@@ -270,9 +290,13 @@ impl FrontendSpec {
+     }
+ 
+     const fn parakeet_defaults() -> Self {
++        Self::with_feature_size(128)
++    }
++
++    const fn with_feature_size(feature_size: usize) -> Self {
+         Self {
+             sample_rate: SAMPLE_RATE,
+-            feature_size: 128,
++            feature_size,
+             n_fft: 512,
+             win_length: 400,
+             hop_length: MEL_HOP_SAMPLES,
+@@ -298,6 +322,7 @@ pub struct ParakeetDeployment {
+     duration_bins: &'static [usize],
+     language_filter_top_k: Option<usize>,
+     model_io: ModelIo,
++    linear_bias: bool,
+ }
+ 
+ impl ParakeetDeployment {
+@@ -319,6 +344,34 @@ impl ParakeetDeployment {
+             duration_bins: &DURATION_BINS,
+             language_filter_top_k: None,
+             model_io: ModelIo::v2(),
++            linear_bias: false,
++        }
++    }
++
++    /// English-only Parakeet TDT-CTC 110M deployment, which decodes with its TDT head
++    ///
++    /// This is NVIDIA's `parakeet-tdt_ctc-110m`: 17 FastConformer layers of width 512,
++    /// 80 mel features and a one-layer predictor, with a bias on every linear and
++    /// convolution (NeMo's `use_bias` default). It has no Core ML bundle, so it runs from
++    /// native weights only ([`ModelBundle::from_native_dir`](crate::ModelBundle::from_native_dir))
++    pub fn tdt_ctc_110m() -> Self {
++        Self {
++            version: ParakeetVersion::TdtCtc110m,
++            layout: ModelLayout {
++                encoder: TDT_CTC_110M_ENCODER,
++                decoder: TDT_CTC_110M_DECODER,
++                joint_decision: TDT_CTC_110M_JOINT,
++                vocab: TDT_CTC_110M_VOCAB,
++            },
++            frontend: FrontendSpec::with_feature_size(TDT_CTC_110M_MEL_FEATURES),
++            decoder: DecoderDimensions::tdt_ctc_110m(),
++            languages: &[ParakeetLanguage::English],
++            blank_id: V2_BLANK_ID,
++            hard_sample_max: DEFAULT_HARD_SAMPLE_MAX,
++            duration_bins: &DURATION_BINS,
++            language_filter_top_k: None,
++            model_io: ModelIo::v2(),
++            linear_bias: true,
+         }
+     }
+ 
+@@ -340,6 +393,7 @@ impl ParakeetDeployment {
+             duration_bins: &DURATION_BINS,
+             language_filter_top_k: Some(LANGUAGE_FILTER_TOP_K),
+             model_io: ModelIo::v3(),
++            linear_bias: false,
+         }
+     }
+ 
+@@ -358,6 +412,11 @@ impl ParakeetDeployment {
+         self.frontend
+     }
+ 
++    /// Whether the encoder's linear and convolution layers carry biases (NeMo `use_bias`)
++    pub const fn linear_bias(&self) -> bool {
++        self.linear_bias
++    }
++
+     /// Decoder and encoder hidden sizes
+     pub const fn decoder_dimensions(&self) -> DecoderDimensions {
+         self.decoder
+@@ -385,7 +444,7 @@ impl ParakeetDeployment {
+         }
+ 
+         let expected_token_count = match self.version {
+-            ParakeetVersion::V2 => V2_VOCAB_TOKEN_COUNT,
++            ParakeetVersion::V2 | ParakeetVersion::TdtCtc110m => V2_VOCAB_TOKEN_COUNT,
+             ParakeetVersion::V3 => V3_VOCAB_TOKEN_COUNT,
+         };
+         if vocabulary.len() != expected_token_count {
+@@ -398,7 +457,7 @@ impl ParakeetDeployment {
+         }
+ 
+         match self.version {
+-            ParakeetVersion::V2 => {
++            ParakeetVersion::V2 | ParakeetVersion::TdtCtc110m => {
+                 if !vocabulary.token(self.blank_id).is_some_and(is_blank_token) {
+                     return Err(TranscriptionError::InvalidVocabulary(format!(
+                         "v2 vocabulary must contain `<blk>` or `<blank>` at blank id {}",
+@@ -490,19 +549,22 @@ impl ParakeetDeployment {
+         match self.version {
+             ParakeetVersion::V2 => V2_NATIVE_WEIGHTS,
+             ParakeetVersion::V3 => V3_NATIVE_WEIGHTS,
++            ParakeetVersion::TdtCtc110m => TDT_CTC_110M_NATIVE_WEIGHTS,
+         }
+     }
+ 
++    // the other bundle a root holding the wrong layout would carry, so a mismatch is
++    // reported as one; the 110M bundle is never a Core ML sibling of v2 or v3
+     pub(crate) fn sibling_vocab_path(&self) -> &'static str {
+         match self.version {
+-            ParakeetVersion::V2 => V3_VOCAB,
++            ParakeetVersion::V2 | ParakeetVersion::TdtCtc110m => V3_VOCAB,
+             ParakeetVersion::V3 => V2_VOCAB,
+         }
+     }
+ 
+     pub(crate) fn sibling_version(&self) -> ParakeetVersion {
+         match self.version {
+-            ParakeetVersion::V2 => ParakeetVersion::V3,
++            ParakeetVersion::V2 | ParakeetVersion::TdtCtc110m => ParakeetVersion::V3,
+             ParakeetVersion::V3 => ParakeetVersion::V2,
+         }
+     }
+@@ -563,6 +625,46 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn deployment_loads_0_6b_and_110m_layouts() {
++        let small = ParakeetDeployment::tdt_ctc_110m();
++        assert_eq!(small.version(), ParakeetVersion::TdtCtc110m);
++        assert_eq!(small.blank_id(), 1_024);
++        assert_eq!(small.languages(), &[ParakeetLanguage::English]);
++        assert_eq!(small.layout().vocab(), "parakeet-tdt-ctc-110m/vocab.txt");
++        assert_eq!(small.frontend().feature_size(), 80);
++        assert_eq!(small.frontend().n_fft(), 512);
++        assert_eq!(small.frontend().win_length(), 400);
++        assert_eq!(small.frontend().hop_length(), 160);
++        assert_eq!(small.decoder_dimensions().encoder_hidden(), 512);
++        assert_eq!(small.decoder_dimensions().decoder_hidden(), 640);
++        assert_eq!(small.decoder_dimensions().decoder_layers(), 1);
++        assert!(small.linear_bias());
++        assert!(small.language_filter_top_k().is_none());
++
++        for large in [ParakeetDeployment::v2(), ParakeetDeployment::v3()] {
++            assert_eq!(large.frontend().feature_size(), 128);
++            assert_eq!(large.decoder_dimensions().encoder_hidden(), 1_024);
++            assert_eq!(large.decoder_dimensions().decoder_layers(), 2);
++            assert!(!large.linear_bias());
++        }
++    }
++
++    #[test]
++    fn the_110m_deployment_reads_the_v2_vocabulary_shape() {
++        let mut data = String::new();
++        for id in 0..1_024 {
++            data.push_str(&format!("tok{id} {id}\n"));
++        }
++        data.push_str("<blk> 1024\n");
++        let deployment = ParakeetDeployment::tdt_ctc_110m();
++        let vocabulary = crate::vocab::Vocabulary::from_bytes(data.as_bytes(), &deployment)
++            .expect("v2-shaped vocabulary");
++        assert_eq!(vocabulary.blank_id(), 1_024);
++        data.push_str("extra 1025\n");
++        assert!(crate::vocab::Vocabulary::from_bytes(data.as_bytes(), &deployment).is_err());
++    }
++
+     #[test]
+     fn v2_rejects_non_english_selection() {
+         let error = ParakeetDeployment::v2()
+diff --git a/src/lib.rs b/src/lib.rs
+index 871bf41..68e4cc2 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -64,6 +64,7 @@
+ //! ```
+ //!
+ //! Select a version with [`ParakeetDeployment::v2`] or [`ParakeetDeployment::v3`]
++//! ([`ParakeetDeployment::tdt_ctc_110m`] runs from native weights only)
+ //!
+ //! With `vad`, add both Silero VAD models:
+ //!
+diff --git a/src/models/hub.rs b/src/models/hub.rs
+index 1da01da..29dfab8 100644
+--- a/src/models/hub.rs
++++ b/src/models/hub.rs
+@@ -135,10 +135,13 @@ impl HuggingFaceModelSource {
+     }
+ 
+     #[cfg(feature = "cuda")]
+-    fn native(deployment: &ParakeetDeployment) -> Self {
++    fn native(deployment: &ParakeetDeployment) -> Option<Self> {
+         match deployment.version() {
+-            ParakeetVersion::V2 => NATIVE_V2_SOURCE,
+-            ParakeetVersion::V3 => NATIVE_V3_SOURCE,
++            ParakeetVersion::V2 => Some(NATIVE_V2_SOURCE),
++            ParakeetVersion::V3 => Some(NATIVE_V3_SOURCE),
++            // no repository publishes the 110M weights; export them with
++            // dev-tools/nemo/export_native.py and load them with `from_native_dir`
++            ParakeetVersion::TdtCtc110m => None,
+         }
+     }
+ 
+@@ -243,7 +246,12 @@ impl ModelManager {
+         deployment: ParakeetDeployment,
+         include_vad: bool,
+     ) -> Result<ModelBundle, HubError> {
+-        let repo = HuggingFaceModelSource::native(&deployment).pinned_repo(&self.hub);
++        let Some(source) = HuggingFaceModelSource::native(&deployment) else {
++            return Err(HubError::InvalidFile {
++                file: format!("no published native weights for {:?}", deployment.version()),
++            });
++        };
++        let repo = source.pinned_repo(&self.hub);
+         let weights_path = repo.get(NATIVE_HUB_WEIGHTS)?;
+         let vocab_path = repo.get(native_hub_vocab(&deployment))?;
+ 
+diff --git a/src/native/spec.rs b/src/native/spec.rs
+index 45a34f3..93a9be9 100644
+--- a/src/native/spec.rs
++++ b/src/native/spec.rs
+@@ -39,6 +39,8 @@ pub(crate) struct EncoderSpec {
+     pub conv_norm: ConvNorm,
+     /// Mel features per frame
+     pub features: usize,
++    /// A bias on every linear and convolution of the encoder (NeMo `use_bias`)
++    pub bias: bool,
+     pub layers: usize,
+     pub d_model: usize,
+     pub heads: usize,
+@@ -132,6 +134,7 @@ impl ParakeetSpec {
+         let version = match config.str("version")? {
+             "v2" => ParakeetVersion::V2,
+             "v3" => ParakeetVersion::V3,
++            "tdt_ctc_110m" => ParakeetVersion::TdtCtc110m,
+             other => return Err(invalid(format!("unknown Parakeet version `{other}`"))),
+         };
+ 
+@@ -231,6 +234,15 @@ impl ParakeetSpec {
+             }
+         }
+ 
++        if self.encoder.bias != deployment.linear_bias() {
++            return Err(invalid(format!(
++                "encoder use_bias is {} in the weights but {} in the {:?} deployment",
++                self.encoder.bias,
++                deployment.linear_bias(),
++                deployment.version()
++            )));
++        }
++
+         if self.frontend.preemphasis != frontend.preemphasis() {
+             return Err(invalid(format!(
+                 "preemphasis is {} in the weights but {} in the {:?} deployment",
+@@ -269,6 +281,8 @@ impl StreamingSpec {
+         // "causal" pads the depthwise convolution with `kernel - 1` past frames only
+         enc.expect_str("conv_context_size", "causal")?;
+         enc.expect_str("att_context_style", "chunked_limited")?;
++        // the streaming engine has no biased linears
++        enc.expect_bool("use_bias", false)?;
+         let encoder = encoder(config, ConvNorm::Layer, true)?;
+ 
+         let mut left_context = None;
+@@ -369,7 +383,6 @@ fn encoder(
+     let enc = config.object("encoder")?;
+     enc.expect_str("subsampling", "dw_striding")?;
+     enc.expect_str("self_attention_model", "rel_pos")?;
+-    enc.expect_bool("use_bias", false)?;
+     enc.expect_bool("xscaling", false)?;
+     enc.expect_bool("untie_biases", true)?;
+     enc.expect_i64("feat_out", -1)?;
+@@ -393,6 +406,7 @@ fn encoder(
+         causal,
+         conv_norm,
+         features,
++        bias: enc.bool("use_bias")?,
+         layers: enc.usize("n_layers")?,
+         d_model,
+         heads,
+@@ -577,6 +591,12 @@ impl<'a> Config<'a> {
+             .ok_or_else(|| invalid(format!("config `{key}` is not an array")))
+     }
+ 
++    fn bool(self, key: &str) -> Result<bool, TranscriptionError> {
++        self.field(key)?
++            .as_bool()
++            .ok_or_else(|| invalid(format!("config `{key}` is not a boolean")))
++    }
++
+     fn expect_str(self, key: &str, expected: &str) -> Result<(), TranscriptionError> {
+         let found = self.str(key)?;
+         if found != expected {
+@@ -700,6 +720,89 @@ mod tests {
+         assert!(!spec.encoder.causal);
+     }
+ 
++    /// The config `export_native.py --only tdt-ctc-110m` writes for NVIDIA's
++    /// `parakeet-tdt_ctc-110m` (NeMo 1.23): 17 layers of width 512 over 80 mel features,
++    /// the biased linears NeMo gives a model that leaves `use_bias` out, and a one-layer
++    /// predictor
++    fn tdt_ctc_110m_config() -> Value {
++        let mut config = v3_config();
++        config["version"] = json!("tdt_ctc_110m");
++        config["preprocessor"]["features"] = json!(80);
++        config["encoder"]["feat_in"] = json!(80);
++        config["encoder"]["n_layers"] = json!(17);
++        config["encoder"]["d_model"] = json!(512);
++        config["encoder"]["use_bias"] = json!(true);
++        config["decoder"]["vocab_size"] = json!(1024);
++        config["decoder"]["pred_rnn_layers"] = json!(1);
++        config["joint"]["num_classes"] = json!(1024);
++        config
++    }
++
++    fn load_110m(config: &Value) -> Result<ParakeetSpec, TranscriptionError> {
++        let spec = ParakeetSpec::from_config_json(&config.to_string())?;
++        spec.validate_for(&ParakeetDeployment::tdt_ctc_110m())?;
++        Ok(spec)
++    }
++
++    #[test]
++    fn exported_110m_config_loads_for_the_110m_deployment_only() {
++        let spec = load_110m(&tdt_ctc_110m_config()).unwrap();
++        assert_eq!(spec.encoder.layers, 17);
++        assert_eq!(spec.encoder.d_model, 512);
++        assert_eq!(spec.encoder.features, 80);
++        assert_eq!(spec.encoder.ff_hidden, 2048);
++        assert!(spec.encoder.bias);
++        assert_eq!(spec.transducer.predictor.layers, 1);
++        assert_eq!(spec.transducer.joint.outputs, 1024 + 1 + 5);
++        assert_eq!(spec.transducer.encoder_hidden, 512);
++
++        let for_v3 = spec.validate_for(&ParakeetDeployment::v3());
++        assert!(matches!(
++            for_v3,
++            Err(TranscriptionError::LayoutMismatch { .. })
++        ));
++        let mut v2_shaped = tdt_ctc_110m_config();
++        v2_shaped["version"] = json!("v2");
++        assert!(matches!(
++            load_110m(&v2_shaped),
++            Err(TranscriptionError::LayoutMismatch { .. })
++        ));
++    }
++
++    #[test]
++    fn the_110m_deployment_checks_the_numbers_the_native_engine_sizes_from() {
++        let changes = [
++            ("preprocessor", "features", json!(128)),
++            ("encoder", "feat_in", json!(128)),
++            ("encoder", "d_model", json!(1024)),
++            ("encoder", "use_bias", json!(false)),
++            ("decoder", "pred_rnn_layers", json!(2)),
++            ("decoder", "vocab_size", json!(8192)),
++        ];
++        for (section, key, value) in changes {
++            let mut config = tdt_ctc_110m_config();
++            config[section][key] = value.clone();
++            assert!(
++                load_110m(&config).is_err(),
++                "{section}.{key} = {value} was accepted"
++            );
++        }
++    }
++
++    #[test]
++    fn a_biased_checkpoint_is_not_a_0_6b_deployment_and_streaming_has_no_biases() {
++        let mut config = v3_config();
++        config["encoder"]["use_bias"] = json!(true);
++        assert!(matches!(
++            load(&config),
++            Err(TranscriptionError::InvalidWeights(_))
++        ));
++
++        let mut streaming = streaming_config();
++        streaming["encoder"]["use_bias"] = json!(true);
++        assert!(StreamingSpec::from_config_json(&streaming.to_string()).is_err());
++    }
++
+     #[test]
+     fn settings_that_change_the_numbers_are_rejected() {
+         let changes = [
+diff --git a/src/native/weights.rs b/src/native/weights.rs
+index 2b9760d..c4cea59 100644
+--- a/src/native/weights.rs
++++ b/src/native/weights.rs
+@@ -290,6 +290,63 @@ mod tests {
+             .unwrap_or_else(|| PathBuf::from("/shared/models/scriptrs-native"))
+     }
+ 
++    /// Every tensor the CUDA encoder reads of a biased model, at the shape its spec gives
++    #[test]
++    #[ignore = "reads parakeet-tdt-ctc-110m/model.safetensors from /shared/models/scriptrs-native"]
++    fn exported_110m_weights_hold_every_tensor_a_biased_encoder_reads() {
++        let path = native_models().join("parakeet-tdt-ctc-110m/model.safetensors");
++        let weights = WeightFile::open(&path).expect("exported weights should open");
++        let deployment = ParakeetDeployment::tdt_ctc_110m();
++        let spec = weights
++            .parakeet_spec(&deployment)
++            .expect("spec should match");
++        let (d, ff) = (spec.encoder.d_model, spec.encoder.ff_hidden);
++        assert!(spec.encoder.bias);
++        assert!(matches!(
++            weights.parakeet_spec(&ParakeetDeployment::v2()),
++            Err(TranscriptionError::LayoutMismatch { .. })
++        ));
++        for layer in 0..spec.encoder.layers {
++            let prefix = format!("encoder.layers.{layer}");
++            let expected: [(String, Vec<usize>); 14] = [
++                ("feed_forward1.linear1.bias".into(), vec![ff]),
++                ("feed_forward1.linear2.bias".into(), vec![d]),
++                ("feed_forward2.linear1.bias".into(), vec![ff]),
++                ("feed_forward2.linear2.bias".into(), vec![d]),
++                ("self_attn.linear_q.bias".into(), vec![d]),
++                ("self_attn.linear_k.bias".into(), vec![d]),
++                ("self_attn.linear_v.bias".into(), vec![d]),
++                ("self_attn.linear_out.bias".into(), vec![d]),
++                ("conv.pointwise_conv1.bias".into(), vec![2 * d]),
++                ("conv.pointwise_conv2.bias".into(), vec![d]),
++                ("conv.depthwise_conv.bias".into(), vec![d]),
++                ("conv.pointwise_conv1.weight".into(), vec![2 * d, d, 1]),
++                (
++                    "conv.depthwise_conv.weight".into(),
++                    vec![d, 1, spec.encoder.conv_kernel],
++                ),
++                ("self_attn.linear_pos.weight".into(), vec![d, d]),
++            ];
++            for (name, shape) in expected {
++                weights
++                    .tensor(&format!("{prefix}.{name}"), &shape)
++                    .unwrap_or_else(|error| panic!("{prefix}.{name}: {error}"));
++            }
++        }
++        let predictor = &spec.transducer.predictor;
++        weights
++            .tensor(
++                "decoder.prediction.dec_rnn.lstm.weight_ih_l0",
++                &[4 * predictor.hidden, predictor.hidden],
++            )
++            .expect("one predictor layer");
++        assert!(
++            weights
++                .shape("decoder.prediction.dec_rnn.lstm.weight_ih_l1")
++                .is_none()
++        );
++    }
++
+     #[test]
+     #[ignore = "reads exported weights from /shared/models/scriptrs-native"]
+     fn nemo_parity_exported_weights_load_for_their_deployment_only() {
+diff --git a/src/test_support.rs b/src/test_support.rs
+index 23a274d..a9c80c7 100644
+--- a/src/test_support.rs
++++ b/src/test_support.rs
+@@ -25,6 +25,7 @@ pub(crate) fn deployment(version: ParakeetVersion) -> ParakeetDeployment {
+     match version {
+         ParakeetVersion::V2 => ParakeetDeployment::v2(),
+         ParakeetVersion::V3 => ParakeetDeployment::v3(),
++        ParakeetVersion::TdtCtc110m => ParakeetDeployment::tdt_ctc_110m(),
+     }
+ }
+ 
+@@ -49,6 +50,7 @@ impl NemoReference {
+         let dir = match version {
+             ParakeetVersion::V2 => root.join("v2"),
+             ParakeetVersion::V3 => root,
++            ParakeetVersion::TdtCtc110m => root.join("tdt-ctc-110m"),
+         };
+         Self::open_in(dir, set)
+     }
+diff --git a/src/vocab.rs b/src/vocab.rs
+index ce26f92..8b24141 100644
+--- a/src/vocab.rs
++++ b/src/vocab.rs
+@@ -37,7 +37,7 @@ impl Vocabulary {
+     ) -> Result<Self, TranscriptionError> {
+         let blank_id = Some(deployment.blank_id());
+         let vocabulary = match deployment.version() {
+-            ParakeetVersion::V2 => {
++            ParakeetVersion::V2 | ParakeetVersion::TdtCtc110m => {
+                 parse_sentencepiece_text(utf8(data, "SentencePiece")?, blank_id)?
+             }
+             ParakeetVersion::V3 => parse_json_str(utf8(data, "JSON")?, blank_id)?,
+-- 
+2.43.0
+

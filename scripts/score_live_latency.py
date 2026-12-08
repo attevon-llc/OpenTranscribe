@@ -8,20 +8,30 @@ CPU only, no model, no network. Reads the ``ot-live-run/v1`` log that ``ot-live-
 rules of ``docs/benchmark-corpus/parity_thresholds.json``.
 
     python3 scripts/score_live_latency.py --run run.jsonl --out live-latency.json \\
-        [--hyp-dir DIR] [--truth truth.json]
+        [--hyp-dir DIR] [--truth truth.json] [--ref DIR]
 
 What is measured, and from what:
 
-* **From the event log** (the end-to-end view, network included): the first-word latency of every
-  word (first event holding it, minus the send time of the frame that held the end of the word),
-  finalisation per word and per utterance, speaker-label latency (the ``speaker`` event, minus the
-  send time of its ``first_heard`` sample), identity latency, relabels, erasure latency against
-  ``mark`` lines, and whether a committed word ever changed.
+* **From the event log** (the end-to-end view, network included), per word: first display (the
+  first event showing any text at the word's position), first correct display (the first event
+  from which the word's final text is shown and never changes), and the final; each minus the
+  send time of the frame that held the end of the word. A word is identified by its position,
+  ``(utt, index)``: a ``final``'s words sit at its ``idx``, a ``partial``'s words start at the
+  count of words already final in that utterance (a partial holds the whole uncommitted tail, so
+  a shorter partial withdraws the words it no longer shows). Keying by position, not by end time,
+  counts a word once when the engine re-times it ("Hello" 11.87 s became "Hello," 12.67 s). The
+  word end is the one the event reported; with ``--ref`` it is also the matched reference word's
+  end (``*_ref_ms`` rows and ``ref_match_rate``). Also: the unstable partial word ratio (UPWR,
+  Shangguan et al. 2020, arXiv 2006.01416: shown words that later changed or disappeared, over
+  final words), end of utterance to its last ``final``, speaker-label latency (the ``speaker``
+  event, minus the send time of its ``first_heard`` sample), identity latency, relabels, erasure
+  latency against ``mark`` lines, and whether a committed word ever changed.
 * **From the engine's own histograms** (``metrics`` lines, the end scrape minus the start scrape):
   the server-side rows of plan section 3.8, as p50 and p95 by linear interpolation inside the
   bucket (the usual ``histogram_quantile`` estimate; precision is the bucket width).
 
-Percentiles of the event log use the nearest-rank definition: the value at rank ``ceil(q * n)``.
+Percentiles of the event log use the nearest-rank definition: the value at rank ``ceil(q * n)``;
+p50, p95 and p99 are written with ``n``.
 ``--hyp-dir`` also writes one ``ot-parity-hyp/v1`` file per session (final words and the last
 ``turn`` of each start), shifted into recording time by the plan's ``audio_offset_s``, for
 ``score_asr_parity.py`` and ``score_diar_parity.py``. Exit 0 on success, 2 on bad input.
@@ -31,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import difflib
 import json
 import math
 import re
@@ -138,37 +149,169 @@ def _engine_of(events: list[tuple[int, dict[str, Any]]]) -> str:
     return 'auto'
 
 
-def _word_latencies(run: Run, session: int, ev_types: tuple[str, ...]) -> list[float]:
-    """Milliseconds from the send of each word's last sample to the first event holding it."""
-    seen: set[tuple[int, float]] = set()
-    out: list[float] = []
+@dataclass
+class Word:
+    """Everything shown at one word position: ``(us, text or None when withdrawn, end s)``."""
+
+    shown: list[tuple[int, str | None, float]] = field(default_factory=list)
+    final: tuple[int, str, float] | None = None
+
+    def show(self, us: int, text: str | None, end: float) -> None:
+        """Record what the position holds from ``us`` on."""
+        self.shown.append((us, text, end))
+
+    def first_display(self) -> tuple[int, float] | None:
+        """``(us, end)`` of the first event that showed any text here."""
+        return next(((us, end) for us, text, end in self.shown if text is not None), None)
+
+    def first_correct(self) -> tuple[int, float] | None:
+        """``(us, end)`` from which the final text is shown and never changes."""
+        if self.final is None:
+            return None
+        since = None
+        for us, text, end in self.shown:
+            if text != self.final[1]:
+                since = None
+            elif since is None:
+                since = (us, end)
+        return since
+
+    def changes(self) -> int:
+        """Times a shown text was replaced or withdrawn (a never-final word disappeared too)."""
+        texts = [text for _, text, _ in self.shown]
+        n = sum(1 for a, b in zip(texts, texts[1:], strict=False) if a is not None and b != a)
+        return n + int(self.final is None and bool(texts) and texts[-1] is not None)
+
+
+def word_positions(run: Run, session: int) -> dict[tuple[int, int], Word]:
+    """Every word position of ``session``, keyed ``(utt, index)``, in event order."""
+    words: dict[tuple[int, int], Word] = {}
+    committed: dict[int, int] = defaultdict(int)
+    shown_to: dict[int, int] = defaultdict(int)
     for us, ev in run.events.get(session, []):
-        if ev.get('type') not in ev_types:
+        kind = ev.get('type')
+        if kind not in ('partial', 'final'):
             continue
         utt = int(ev.get('utt', 0))
-        for word in ev.get('words', []):
-            key = (utt, round(float(word['end']), 3))
-            if key in seen:
+        items = ev.get('words', [])
+        base = int(ev.get('idx', committed[utt])) if kind == 'final' else committed[utt]
+        for i, item in enumerate(items):
+            word = words.setdefault((utt, base + i), Word())
+            word.show(us, str(item['w']), float(item['end']))
+            if kind == 'final' and word.final is None:
+                word.final = (us, str(item['w']), float(item['end']))
+        if kind == 'final':
+            committed[utt] = max(committed[utt], base + len(items))
+        else:
+            for index in range(base + len(items), shown_to[utt]):
+                word = words.get((utt, index))
+                if word and word.final is None and word.shown and word.shown[-1][1] is not None:
+                    word.show(us, None, word.shown[-1][2])
+            shown_to[utt] = base + len(items)
+    return dict(sorted(words.items()))
+
+
+def _normal(text: str) -> str:
+    return re.sub(r"[^\w']", '', text.lower())
+
+
+def reference_ends(
+    run: Run, session: int, words: dict[tuple[int, int], Word], ref_dir: Path
+) -> tuple[dict[tuple[int, int], float], int]:
+    """Reference word ends in session time for the final words matched to a reference word.
+
+    The session's final words are aligned to the reference words inside the session's span with
+    ``difflib.SequenceMatcher`` over normalised text. Returns ``(ends, final words)``.
+    """
+    finals = [(key, word.final) for key, word in words.items() if word.final is not None]
+    info = next((s for s in run.plan.get('sessions', []) if int(s.get('index', -1)) == session), {})
+    path = ref_dir / f'{info.get("recording_id", "")}.json'
+    if not finals or not path.is_file():
+        return {}, len(finals)
+    offset = float(info.get('audio_offset_s', 0.0))
+    samples = run.frames.get(session, ([0], []))[0]
+    span = (samples[-1] if samples else 0) / SAMPLE_RATE + 1.0
+    try:
+        ref_words = json.loads(path.read_text(encoding='utf-8'))['words']
+    except (OSError, ValueError, KeyError) as exc:
+        raise InputError(f'{path}: unreadable reference ({exc})') from exc
+    ref = sorted(
+        (float(w['start']), float(w['end']) - offset, _normal(str(w['w'])))
+        for w in ref_words
+        if offset <= float(w['start']) <= offset + span
+    )
+    hyp = [_normal(final[1]) for _, final in finals]
+    matcher = difflib.SequenceMatcher(None, hyp, [w[2] for w in ref], autojunk=False)
+    ends = {}
+    for block in matcher.get_matching_blocks():
+        for k in range(block.size):
+            ends[finals[block.a + k][0]] = ref[block.b + k][1]
+    return ends, len(finals)
+
+
+def _latency(run: Run, session: int, us: int, end: float) -> float | None:
+    sent = send_us(run, session, _sample(end))
+    return None if sent is None else (us - sent) / 1000
+
+
+@dataclass
+class WordRows:
+    """Per-word latencies of one engine prefix, in milliseconds."""
+
+    rows: dict[str, list[float]] = field(default_factory=lambda: defaultdict(list))
+    changes: int = 0
+    finals: int = 0
+    matched: int = 0
+
+    def add(self, name: str, value: float | None) -> None:
+        """Keep ``value`` under ``name`` when the frame lookup found one."""
+        if value is not None:
+            self.rows[name].append(value)
+
+
+def collect_words(
+    run: Run, session: int, out: WordRows, ref_dir: Path | None
+) -> dict[tuple[int, int], float]:
+    """Add ``session``'s word rows to ``out``; return its reference word ends."""
+    words = word_positions(run, session)
+    ends, _ = reference_ends(run, session, words, ref_dir) if ref_dir else ({}, 0)
+    for key, word in words.items():
+        out.changes += word.changes()
+        stages = {'first_word': word.first_display(), 'first_correct': word.first_correct()}
+        stages['final_word'] = (word.final[0], word.final[2]) if word.final else None
+        for name, stage in stages.items():
+            if stage is None:
                 continue
-            seen.add(key)
-            sent = send_us(run, session, _sample(float(word['end'])))
-            if sent is not None:
-                out.append((us - sent) / 1000)
-    return out
+            out.add(f'{name}_ms', _latency(run, session, stage[0], stage[1]))
+            if key in ends:
+                out.add(f'{name}_ref_ms', _latency(run, session, stage[0], ends[key]))
+        out.finals += int(word.final is not None)
+    out.matched += len(ends)
+    return ends
 
 
-def _eou_latencies(run: Run, session: int) -> list[float]:
-    """Milliseconds from the endpoint's send to the utterance's last ``final``."""
+def _eou_latencies(
+    run: Run, session: int, ref_ends: dict[tuple[int, int], float]
+) -> tuple[list[float], list[float]]:
+    """Milliseconds from the end of speech to the utterance's last ``final``.
+
+    The first list takes the end of speech from the engine's last word, the second from the
+    latest matched reference word of the utterance (empty without ``--ref``).
+    """
     last: dict[int, tuple[int, float]] = {}
     for us, ev in run.events.get(session, []):
         if ev.get('type') == 'final' and ev.get('eou') and ev.get('words'):
             last[int(ev.get('utt', 0))] = (us, float(ev['words'][-1]['end']))
-    out = []
-    for us, end in last.values():
-        sent = send_us(run, session, _sample(end))
-        if sent is not None:
-            out.append((us - sent) / 1000)
-    return out
+    hyp, ref = [], []
+    for utt, (us, end) in last.items():
+        value = _latency(run, session, us, end)
+        if value is not None:
+            hyp.append(value)
+        speech_end = max((e for (u, _), e in ref_ends.items() if u == utt), default=None)
+        value = None if speech_end is None else _latency(run, session, us, speech_end)
+        if value is not None:
+            ref.append(value)
+    return hyp, ref
 
 
 def committed_word_violations(run: Run) -> tuple[int, int]:
@@ -322,42 +465,53 @@ def engine_rows(run: Run) -> dict[str, tuple[float, float, int]]:
 
 def _add_percentiles(agg: dict[str, dict[str, float]], key: str, values: list[float]) -> None:
     if values:
-        agg[f'{key}.p50'] = {'value': nearest_rank(values, 0.5), 'n': len(values)}
-        agg[f'{key}.p95'] = {'value': nearest_rank(values, 0.95), 'n': len(values)}
+        for name, q in (('p50', 0.5), ('p95', 0.95), ('p99', 0.99)):
+            agg[f'{key}.{name}'] = {'value': nearest_rank(values, q), 'n': len(values)}
 
 
-def score(run: Run, truth: dict[str, dict[str, str]] | None = None) -> dict[str, Any]:
-    """The ``ot-live-latency/v1`` document for ``run``."""
+def _prefix(engine: str, sessions: int) -> str:
+    """Gate-key prefix: one per re-decode engine and session bucket, one for streaming."""
+    if engine not in REDECODE_ENGINES:
+        return 'live.streaming'
+    bucket = max((b for b in REDECODE_BUCKETS if b <= sessions), default=1)
+    return f'live.redecode.{engine}.s{bucket}'
+
+
+def score(
+    run: Run, truth: dict[str, dict[str, str]] | None = None, ref_dir: Path | None = None
+) -> dict[str, Any]:
+    """The ``ot-live-latency/v1`` document for ``run`` (``ref_dir``: reference anchoring)."""
     truth = truth or {}
     agg: dict[str, dict[str, float]] = {}
-    first_word: dict[str, list[float]] = defaultdict(list)
-    final_word: list[float] = []
     eou: list[float] = []
+    eou_ref: list[float] = []
     label: list[float] = []
     identity: list[float] = []
     high = right = 0
-    sessions_per_engine: dict[str, int] = defaultdict(int)
-    for session, events in run.events.items():
-        engine = _engine_of(events)
-        sessions_per_engine[engine] += 1
-        first_word[engine] += _word_latencies(run, session, ('partial', 'final'))
-        final_word += _word_latencies(run, session, ('final',))
-        eou += _eou_latencies(run, session)
+    engines = {session: _engine_of(events) for session, events in run.events.items()}
+    counts: dict[str, int] = defaultdict(int)
+    for engine in engines.values():
+        counts[engine] += 1
+    per_prefix: dict[str, WordRows] = defaultdict(WordRows)
+    for session, engine in engines.items():
+        ref_ends = collect_words(run, session, per_prefix[_prefix(engine, counts[engine])], ref_dir)
+        hyp, ref = _eou_latencies(run, session, ref_ends)
+        eou, eou_ref = eou + hyp, eou_ref + ref
         label += _speaker_latencies(run, session)
         latency, h, r = _identity(run, session, truth.get(str(session), {}))
         identity, high, right = identity + latency, high + h, right + r
-    streaming: list[float] = []
-    for engine, values in first_word.items():
-        if engine in REDECODE_ENGINES:
-            bucket = max(
-                (b for b in REDECODE_BUCKETS if b <= sessions_per_engine[engine]), default=1
-            )
-            _add_percentiles(agg, f'live.redecode.{engine}.s{bucket}.first_word_ms', values)
-        else:
-            streaming += values
-    _add_percentiles(agg, 'live.streaming.first_word_ms', streaming)
+    for prefix, rows in per_prefix.items():
+        for name, values in rows.rows.items():
+            _add_percentiles(agg, f'{prefix}.{name}', values)
+        if rows.finals:
+            agg[f'{prefix}.upwr'] = {'value': rows.changes / rows.finals, 'n': rows.finals}
+            if ref_dir:
+                agg[f'{prefix}.ref_match_rate'] = {
+                    'value': rows.matched / rows.finals,
+                    'n': rows.finals,
+                }
     _add_percentiles(agg, 'live.streaming.eou_final_ms', eou)
-    _add_percentiles(agg, 'live.final.word_ms', final_word)
+    _add_percentiles(agg, 'live.streaming.eou_final_ref_ms', eou_ref)
     _add_percentiles(agg, 'live.diar.label_ms', label)
     _add_percentiles(agg, 'live.vp.identity_ms', identity)
     for key, (p50, p95, n) in engine_rows(run).items():
@@ -428,6 +582,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--truth', type=Path, help='{"<session>": {"<speaker number>": "<profile uuid>"}}'
     )
+    parser.add_argument(
+        '--ref',
+        type=Path,
+        help='directory of ot-parity-ref/v1 files (<recording_id>.json): reference anchoring',
+    )
     args = parser.parse_args(argv)
     try:
         run = load_run(args.run)
@@ -435,7 +594,12 @@ def main(argv: list[str] | None = None) -> int:
     except (InputError, OSError, json.JSONDecodeError) as exc:
         print(f'score_live_latency: {exc}', file=sys.stderr)
         return 2
-    args.out.write_text(json.dumps(score(run, truth), indent=2, sort_keys=True) + '\n')
+    try:
+        doc = score(run, truth, args.ref)
+    except InputError as exc:
+        print(f'score_live_latency: {exc}', file=sys.stderr)
+        return 2
+    args.out.write_text(json.dumps(doc, indent=2, sort_keys=True) + '\n')
     if args.hyp_dir:
         args.hyp_dir.mkdir(parents=True, exist_ok=True)
         for name, doc in hypotheses(run).items():

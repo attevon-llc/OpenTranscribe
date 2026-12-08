@@ -1311,6 +1311,10 @@ services:
       # segments, capped by playback.cache_max_gib and wiped at every engine start.
       - playback_cache:/scratch/playback
       - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine
+      # The main cache's sets, read-only. A --fresh stack's /models/engine holds its own tune file,
+      # kernel cache and marker plus symlinks into this mount (engine_link_shared_models); any
+      # other stack mounts the same directory twice, harmlessly.
+      - ${ENGINE_SHARED_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine-shared:ro
       # The PUBLIC halves of the live token key (<kid>.pub.pem), read-only: the engine verifies a
       # live token offline and re-reads the directory every 60 s. The private key is never here.
       - ${OT_LIVE_PUBLIC_KEYS_DIR:-./secrets/live-keys}:/run/live-keys:ro

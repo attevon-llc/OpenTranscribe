@@ -65,6 +65,8 @@ verifies every set); the commands above do the same by hand for one set. `verify
 `engine-provision.json` in that directory. `./opentr.sh start` warns loudly when it is missing, and
 the engine does not become ready until the models are verified.
 
+A `--fresh` stack does not copy the models: its own `.fresh/<name>/engine/models` holds the tune file, kernel cache and marker, and the pinned sets are read from the main cache through a read-only mount (`ENGINE_SHARED_MODELS_DIR`). Provision the main cache once and every fresh stack serves from it.
+
 | State | Meaning |
 |---|---|
 | `verified` | The marker, the manifest entry and the files agree. |

@@ -303,24 +303,22 @@ def shift_offsets_through_masks(
     text and maps to ``None``; every other offset is shifted by the length change of the spans
     before it.
     """
-    if style not in VALID_STYLES:
-        style = "label"
     spans = sorted(
         (s for s in (_coerce(raw) for raw in applied) if s is not None),
         key=lambda s: s.char_start,
     )
-    deltas = [len(placeholder(text, s, style)) - (s.char_end - s.char_start) for s in spans]
-    out: list[tuple[int, int] | None] = []
-    for start, end in offsets:
-        shift = 0
-        hit = False
-        for span, delta in zip(spans, deltas, strict=True):
-            if span.char_end <= start:
-                shift += delta
-            elif span.char_start < end:
-                hit = True
-                break
-            else:
-                break
-        out.append(None if hit else (start + shift, end + shift))
-    return out
+    shifts = [(s, len(placeholder(text, s, style)) - (s.char_end - s.char_start)) for s in spans]
+    return [_shift_one(start, end, shifts) for start, end in offsets]
+
+
+def _shift_one(
+    start: int, end: int, shifts: list[tuple[RedactionSpan, int]]
+) -> tuple[int, int] | None:
+    """One offset moved by the length change of the masks before it; None if a mask touches it."""
+    shift = 0
+    for span, delta in shifts:
+        if span.char_end <= start:
+            shift += delta
+        elif span.char_start < end:
+            return None
+    return start + shift, end + shift

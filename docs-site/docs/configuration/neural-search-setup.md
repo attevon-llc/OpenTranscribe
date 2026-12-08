@@ -29,26 +29,28 @@ Semantic-only results are filtered: those in the lowest 20% of the semantic scor
 
 ## Prerequisites
 
-Before enabling neural search, ensure:
+Nothing to set up on a default install. Search embeddings are computed by the engine
+(`SEARCH_EMBEDDING_PROVIDER=remote`, the default, with `SEARCH_EMBEDDING_REMOTE_URLS` blank): it
+serves `all-MiniLM-L6-v2` from the pinned `embed-minilm-l6` set that `./scripts/download-models.sh`
+installs with the engine's other models (on the engine's card, or its CPU on a host without one). OpenSearch stores the vectors and runs the
+nearest-neighbour search; it does not run a model, download one, or need extra heap for one.
 
-- **OpenSearch with the ML Commons plugin.** The stack ships OpenSearch 3.10.1, which includes it.
-- **ML Commons Plugin Enabled** - For model management and embeddings
-- **Sufficient OpenSearch heap** -- the embedding model runs on CPU inside the OpenSearch
-  JVM and never touches the GPU, so the cost is heap, not VRAM. 1 GB runs the default
-  model; 2 GB runs every English model, including the 768-dimension ones. See
+Two other arrangements exist:
+
+- **Your own embedding server** (for example text-embeddings-inference) for another model or more
+  throughput: see [Computing Embeddings Outside OpenSearch](#computing-embeddings-outside-opensearch).
+- **The legacy `opensearch` provider** (`SEARCH_EMBEDDING_PROVIDER=opensearch`), where OpenSearch's
+  ML Commons plugin runs the model on CPU inside the OpenSearch JVM. It adopts a model the cluster
+  already has and never downloads one; the model then costs OpenSearch heap (1 GB runs the default
+  model, 2 GB every English model), see
   [Performance Tuning](../operations/performance-tuning.md#opensearch-heap-what-it-is-actually-for).
-- **Available Disk Space**: ~80-480 MB per model, depending on which you select
-
-:::note[Model Download]
-Models are downloaded automatically on first use. Ensure your OpenSearch container has internet access during initial setup.
-:::
 
 ## Available Models
 
-OpenTranscribe offers seven embedding models, every one of them verified to register,
-deploy, and return its declared dimension from a real prediction against
-OpenSearch 3.4.0 or later (the stack ships 3.10.1). Only models OpenSearch itself provides can be listed here -- a name
-that merely exists on Hugging Face fails registration at every version.
+The catalog lists seven embedding models. The engine serves the default, `all-MiniLM-L6-v2`;
+any other needs an embedding server that serves it (see Step 3). Each was verified to return its
+declared dimension, and the list matches the models OpenSearch's own pretrained registry provides,
+so the legacy `opensearch` provider can register the same ones.
 
 | Model | Tier | Dim | Languages |
 |---|---|---|---|
@@ -84,10 +86,10 @@ The default, `all-MiniLM-L6-v2`, is the smallest and fastest; choose a multiling
 
 ### Step 2: Neural search is on by default
 
-Neural search is controlled by `OPENSEARCH_NEURAL_SEARCH_ENABLED` (default `true`; `false` falls back to keyword-only search). There is no on/off toggle in the page. At startup the backend registers and deploys the default model in OpenSearch's ML Commons.
+Neural search is controlled by `OPENSEARCH_NEURAL_SEARCH_ENABLED` (default `true`; `false` falls back to keyword-only search). There is no on/off toggle in the page. At startup the backend checks that the embedding provider answers and creates the index; with the default provider no model is registered in OpenSearch.
 
 :::warning[Neural search is degraded]
-If the model cannot be prepared, the page shows a **Neural search is degraded** banner with the last error and the time of the next automatic retry. Keyword search keeps working. A common cause is too little OpenSearch JVM heap; see Prerequisites.
+If the model cannot be prepared, the page shows a **Neural search is degraded** banner with the last error and the time of the next automatic retry. Keyword search keeps working. With the default provider, check that the engine is ready (`./opentr.sh engine healthcheck --ready`); under the legacy `opensearch` provider a common cause is too little OpenSearch JVM heap.
 :::
 
 ### Step 3: Choose an Embedding Model
@@ -101,14 +103,14 @@ The Settings page no longer has a single model dropdown with **Apply & Re-index*
 Under the legacy `opensearch` provider the deployment has one space and the page offers no model change. A whole-deployment rebuild with another model, once that model is registered and deployed in OpenSearch, remains an administrator API call (`POST /api/search/rebuild` with `model_name`; the neural model endpoints are under `/api/search/models/neural`).
 
 :::note[Initial setup]
-Fetching and deploying a model can take several minutes depending on its size and the connection. Monitor the OpenSearch and backend logs (`./opentr.sh logs opensearch`) if it seems stuck.
+Under the legacy `opensearch` provider, deploying a model can take several minutes. Monitor the OpenSearch and backend logs (`./opentr.sh logs opensearch`) if it seems stuck.
 :::
 
 ## Performance Tuning
 
 ### Embedding batch size
 
-The embedding model runs on CPU inside OpenSearch, so GPU memory does not limit it. Documents sent per embedding call are set by `SEARCH_NEURAL_BATCH_SIZE` (default 5), and chunks per bulk request by `SEARCH_BULK_BATCH_SIZE` (default 100); both are environment variables listed in [Environment Variables](./environment-variables.md#search-and-indexing-tuning). Lower them if OpenSearch runs out of heap while indexing.
+With the default provider the app sends text to the engine, at most `SEARCH_EMBEDDING_INFLIGHT` (default 2) calls at once per process, and writes the vectors. Chunks per bulk request are set by `SEARCH_BULK_BATCH_SIZE` (default 100). Under the legacy `opensearch` provider the model runs inside OpenSearch's ingest pipeline and `SEARCH_NEURAL_BATCH_SIZE` (default 5) sets the documents per embedding call; lower both if OpenSearch runs out of heap while indexing. They are listed in [Environment Variables](./environment-variables.md#search-and-indexing-tuning).
 
 ### Hybrid Search Pipeline
 
@@ -122,7 +124,7 @@ flowchart TD
     end
 
     subgraph Neural["Neural Embedding Search"]
-        Na[Embed query via ML Commons] --> Nb[HNSW approximate\nnearest neighbor]
+        Na[Embed query\n(engine by default)] --> Nb[HNSW approximate\nnearest neighbor]
         Nb --> Nc[Cosine similarity\nranked results]
     end
 
@@ -234,9 +236,11 @@ administrator run them. Viewing status, index health and the model list is uncha
 
 ## How it works
 
-OpenSearch's ML Commons plugin registers, deploys and serves the embedding model server-side. The
-backend sends raw text through an ingest pipeline that generates each vector while indexing, so the
-embedding model stays out of the backend's memory. Vectors are stored in an HNSW index; keyword and
+By default the engine computes every vector: the backend sends each chunk's text to the engine's
+`POST /v1/embeddings` while indexing, and the query's text at search time, and writes or searches
+with the vectors itself, so no model runs in the backend or in OpenSearch. Under the legacy
+`opensearch` provider, OpenSearch's ML Commons plugin serves the model and an ingest pipeline
+generates each vector while indexing. Vectors are stored in an HNSW index; keyword and
 semantic results are merged with Reciprocal Rank Fusion. The index parameters and the search
 administration endpoints (under `/api/search`) are in
 [Neural search internals](../developer-guide/neural-search-internals.md).
@@ -249,7 +253,7 @@ administration endpoints (under `/api/search`) are in
 
 **Causes**:
 - OpenSearch not running
-- ML Commons plugin not enabled
+- The engine not ready (default provider), or no model deployed in ML Commons (legacy `opensearch` provider)
 - Network connectivity issue
 
 **Solutions**:
@@ -258,7 +262,11 @@ administration endpoints (under `/api/search`) are in
    ./opentr.sh status | grep opensearch
    ```
 
-2. Check ML Commons enabled:
+2. Check the engine, then (legacy `opensearch` provider only) ML Commons:
+   ```bash
+   ./opentr.sh engine healthcheck --ready
+   ```
+
    ```bash
    curl -s http://localhost:5180/_plugins/_ml/models | jq .
    ```

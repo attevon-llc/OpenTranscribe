@@ -304,7 +304,7 @@ There is no batch-size or precision setting: the engine chooses them for the car
 
 ### Can I use multiple GPUs?
 
-Yes. Multi-GPU scaling runs several parallel workers on one GPU. `GPU_SCALE_DEVICE_ID` and `GPU_SCALE_WORKERS` in `.env` tune it, and the `--gpu-scale` start flag turns it on (the flag, not an environment variable, is the switch). See [Multi-GPU Scaling](./configuration/multi-gpu-scaling.md).
+Yes. With the `--gpu-scale` start flag the stack runs one engine per card listed in `ENGINE_GPU_DEVICE_IDS` (up to four), and routes uploads and live sessions across them. The flag, not an environment variable, is the switch. See [Multi-GPU Scaling](./configuration/multi-gpu-scaling.md).
 
 ## Troubleshooting
 

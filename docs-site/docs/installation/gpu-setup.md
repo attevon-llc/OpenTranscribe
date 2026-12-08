@@ -160,22 +160,23 @@ nvidia-smi -L
 GPU_DEVICE_ID=1
 ```
 
-### Multi-GPU Worker Scaling
+### Multi-GPU Scaling
 
-The engine runs on one card (`ENGINE_GPU_DEVICE_ID`). `--gpu-scale` adds a worker that hands it
-several files at once; it adds no GPU:
+Without `--gpu-scale` the engine runs on one card (`ENGINE_GPU_DEVICE_ID`). `--gpu-scale` runs
+one engine per card listed in `ENGINE_GPU_DEVICE_IDS` (up to four) and a worker that feeds them:
 
 ```bash
-# .env configuration (GPU_SCALE_ENABLED is not the switch -- see note below)
-GPU_SCALE_WORKERS=4         # Files handed to the engine at once (if unset, follows OT_ENGINE_MAX_INFLIGHT, default 2)
+# .env configuration (GPU_SCALE_ENABLED is not the switch)
+ENGINE_GPU_DEVICE_IDS=1,2   # One engine per card (unset: ENGINE_GPU_DEVICE_ID, then GPU_SCALE_DEVICE_ID)
+#GPU_SCALE_WORKERS=4        # Jobs handed to the engines at once (unset: engines x OT_ENGINE_MAX_INFLIGHT, default 2)
 
 # The --gpu-scale flag (source checkout) is what enables scaling, not an env var
 ./opentr.sh start dev --gpu-scale
 ```
 
-**Performance**: more files in flight keep the engine busy; it does not make one file faster. See [Worker Scaling](../configuration/multi-gpu-scaling.md#throughput).
+**Performance**: each engine adds its card's worth of jobs and live sessions; one file is not made faster. See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md#throughput).
 
-See [Worker Scaling](../configuration/multi-gpu-scaling.md) for detailed configuration.
+See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) for detailed configuration.
 
 ## Sharing the card
 
@@ -184,7 +185,7 @@ The engine samples what other processes hold on its card and takes only the rest
 :::tip[Recommended Settings]
 - **8GB GPU**: `large-v3-turbo` (the default), the default lane
 - **12GB GPU**: the same, with several jobs at once
-- **24GB+ GPU**: leave room beside the engine for a local LLM, or use `--gpu-scale` for more parallel worker groups
+- **24GB+ GPU**: leave room beside the engine for a local LLM, or use `--gpu-scale` to run an engine on each card
 :::
 
 ## Monitoring GPU Usage

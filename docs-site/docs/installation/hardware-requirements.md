@@ -89,15 +89,15 @@ For maximum throughput and parallel processing:
 ```bash
 # Example: 3 GPU setup
 GPU 0: RTX A6000 (49GB) - Local LLM inference
-GPU 1: RTX 3080 Ti (12GB) - Spare, or a second service
-GPU 2: RTX A6000 (49GB) - The engine (ENGINE_GPU_DEVICE_ID=2), 4 files in flight with --gpu-scale
+GPU 1: RTX 3080 Ti (12GB) - An engine
+GPU 2: RTX A6000 (49GB) - A second engine (ENGINE_GPU_DEVICE_IDS=1,2 with --gpu-scale)
 ```
 
-See [Worker Scaling](../configuration/multi-gpu-scaling.md) for configuration details.
+See [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) for configuration details.
 
 **Performance**:
-- With `--gpu-scale`: 4+ files in flight on the engine at once
-- One engine uses one card, so extra GPUs serve other work (a local LLM, for example); see [Worker Scaling](../configuration/multi-gpu-scaling.md#throughput)
+- Without `--gpu-scale`: one engine on one card; extra GPUs serve other work (a local LLM, for example)
+- With `--gpu-scale`: one engine per listed card, each with its own jobs and live slots; see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md#throughput)
 
 ## Cloud & Server Deployments
 
@@ -241,9 +241,9 @@ For scaling throughput:
 
 1. Put the engine on the largest card (`ENGINE_GPU_DEVICE_ID`)
 2. Give a second card to a local LLM, if you run one
-3. Raise the files in flight with [Worker Scaling](../configuration/multi-gpu-scaling.md) (`--gpu-scale`)
+3. Or run one engine per card with [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md) (`--gpu-scale`, `ENGINE_GPU_DEVICE_IDS`)
 
-**Performance gain**: the engine stays busy with a queue of uploads; one engine still uses one card.
+**Performance gain**: each added engine adds its card's worth of jobs and live sessions; one file still runs on one engine.
 
 ### Local Storage → NAS
 

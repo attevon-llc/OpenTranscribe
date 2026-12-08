@@ -309,7 +309,7 @@ local diarization at all; see [Lite deployments](#lite-deployments)).
   `DIAR_NATIVE_*` settings of earlier builds are removed). If it is missing or not ready, a diarization task fails with a
   clear error and is retried; nothing else runs the job. The system status shows whether it is
   serving, and a file's processing details record the engine and model revision that ran.
-- **Running it**: see [Engine](../operations/engine-preview.md). It reserves one GPU
+- **Running it**: see [Engine](../operations/engine-preview.md). Each engine reserves one GPU
   (`ENGINE_GPU_DEVICE_ID`, default `GPU_DEVICE_ID`, else 1; never GPU 0) through
   `docker-compose.engine-gpu.yml` whenever an NVIDIA runtime is present and the stack is not lite
   or `--cpu`, and runs on CPU otherwise. Every launcher creates its internal secret file

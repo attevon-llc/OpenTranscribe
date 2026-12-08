@@ -19,7 +19,7 @@ What you can still choose:
 |---|---|---|
 | Model | `WHISPER_MODEL` or Settings, Transcription | `large-v3-turbo` (default) is much faster than `large-v3`; Parakeet (setting **Auto**) is faster still for the languages it covers |
 | Beam size | `WHISPER_BEAM_SIZE` (default 5) | `1` is greedy decoding: faster, slightly less accurate |
-| Jobs in parallel | `--gpu-scale`, `GPU_SCALE_WORKERS`, `OT_ENGINE_MAX_INFLIGHT` | More engine jobs in flight on one card |
+| Jobs in parallel | `--gpu-scale`, `ENGINE_GPU_DEVICE_IDS`, `GPU_SCALE_WORKERS`, `OT_ENGINE_MAX_INFLIGHT` | One engine per listed card, and more jobs in flight on each |
 | VRAM budget and lane size | engine profile or operator file (`OT_ENGINE__GPU__VRAM_BUDGET_MB`, `models.whisper-large-v3-turbo.native.lane.groups`) | Smaller values fit smaller cards at lower speed |
 | Reserved memory | `ENGINE_RESERVED_EXTERNAL_MB` | Keeps VRAM free for a neighbour that bursts faster than the engine samples |
 
@@ -28,6 +28,10 @@ WHISPER_BEAM_SIZE=1   # fastest, slightly less accurate
 ```
 
 **Low-VRAM cards.** There is no hybrid mode. On a 12 GB card the engine was measured with the budget lowered: 8 GB runs at full speed, about 6.2 to 6.6 GB runs with a smaller lane (10 to 30 percent slower for one job), and 6 GB or less refuses Whisper with the reason (speaker detection alone fits in about 4 GB). The figures and their conditions are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).
+
+**On the CPU** (a host without a card, or the `cpu` profile) the engine runs the same Whisper model graph on its own CPU threads. Two things keep that path fast, with no setting: the decoder's weights are packed once when the model loads, so each decoding step reads them in the layout the matrix kernel wants instead of repacking them on every call (this costs some extra RAM for the packed copy), and the voice-activity model runs on the engine's shared CPU pool rather than a single thread. Both give bit-identical results to the unpacked path on x86-64 with FMA (other CPU kernels are not yet checked). How much of the machine the engine takes is `cpu.profile`: `server` (the default) uses every core, `desktop` half of them at a lower priority (`OT_ENGINE__CPU__PROFILE=desktop`).
+
+**INT8 weights** are one switch, `models.whisper-large-v3-turbo.native.weights`: `"f16"` (the default) or `"i8"`, which serves an export whose encoder linear layers are INT8 (on a card only; the CPU path stays `f16`). It stays `f16` until INT8's accuracy has been measured against FP16; with `"i8"` set, `./scripts/download-models.sh` also writes the INT8 export.
 
 **Transcription VRAM is constant per batch**; it does not scale with audio duration. Longer files process more windows at the same peak.
 
@@ -64,12 +68,12 @@ GPU_WORKER_POOL=threads
 GPU_CONCURRENT_REQUESTS=1  # engine jobs one gpu worker keeps in flight
 ```
 
-**Multi-GPU scaling** runs more worker groups against one card:
+**Multi-GPU scaling** runs one engine per listed card:
 
 ```bash
 # The --gpu-scale flag is what enables scaling (GPU_SCALE_ENABLED does not)
-GPU_SCALE_DEVICE_ID=2       # Which GPU to use
-GPU_SCALE_WORKERS=4         # Parallel workers; keep at or below OT_ENGINE_MAX_INFLIGHT
+ENGINE_GPU_DEVICE_IDS=1,2   # One engine per card, up to four
+#GPU_SCALE_WORKERS=4        # Jobs handed to the engines at once (unset: engines x OT_ENGINE_MAX_INFLIGHT)
 ./opentr.sh start dev --gpu-scale
 ```
 
@@ -146,6 +150,8 @@ the numbers below are measured on a real cluster (2026-08-18, `opensearch:3.4.0`
 than reasoned from documentation — an earlier version of this guidance was wrong on every
 figure.
 
+That applies to the legacy `opensearch` embedding provider. With the default (`SEARCH_EMBEDDING_PROVIDER=remote`, the engine computes the vectors) OpenSearch loads no model, so the model rows below do not apply; the heap figures for that case have not been re-measured.
+
 Measured on a working install: **25 indices, 52,053 documents, 188 MB on disk**, and
 Lucene segment memory **0.0 MB** (modern Lucene keeps it off-heap). Your transcripts are
 not what consumes heap.
@@ -218,9 +224,9 @@ curl -X PUT http://localhost:5180/transcript_chunks/_settings \
 
 ### Neural Search Model
 
-OpenSearch loads a sentence-transformer model for vector/semantic search. The default `all-MiniLM-L6-v2` (384-dim, ~80 MB) runs on CPU within the OpenSearch JVM.
+The engine computes search embeddings by default (`all-MiniLM-L6-v2`, 384 dimensions), so OpenSearch runs no model; see [Neural Search Setup](../configuration/neural-search-setup.md). Only the legacy `opensearch` provider runs a sentence-transformer inside the OpenSearch JVM, on its CPU.
 
-Key ML Commons settings (already configured in `docker-compose.yml`):
+Key ML Commons settings for that provider (already configured in `docker-compose.yml`):
 
 | Setting | Value | Purpose |
 |---------|-------|---------|

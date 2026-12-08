@@ -57,8 +57,9 @@ curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/s
 On a CPU host the installer recommends the small `base` Whisper model.
 
 Everything runs locally on the CPU: it is fully private and needs no provider account, but
-processing is much slower than on a GPU. A CPU-optimised pipeline is planned; see the
-[Roadmap](/roadmap).
+processing is much slower than on a GPU. The engine runs the same models on its CPU backend; what
+it does to stay fast there is in
+[Performance tuning](../operations/performance-tuning.md#what-the-engine-decides-for-you).
 
 :::caution Speaker detection is not switched off by CPU mode
 Each file's speaker detection follows the user's **Speaker Detection** setting. On a CPU-only
@@ -73,7 +74,9 @@ A smaller, CPU-only backend image with **no local transcription and no local spe
 detection**. Every file is transcribed by a cloud provider, and speakers come from that
 provider, from pyannote.ai, or from a second provider you have saved. Voiceprints are still
 computed on this server's CPU, so cross-file speaker identification keeps working and no
-vendor ever stores a voiceprint for you.
+vendor ever stores a voiceprint for you. The engine runs its CPU image,
+`opentranscribe-engine-lite` (`docker-compose.lite.yml`; `OT_ENGINE_LITE_IMAGE` names another
+tag), which handles media, text, search embeddings and voiceprints and carries no CUDA libraries.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash -s -- --lite
@@ -110,6 +113,33 @@ from, so it always matches what is published.
 `vX.Y.Z` on a backend repository is a multi-architecture index over the per-architecture tags
 listed beside it, and `latest` points at the same index. The frontend and docs images are shared
 by every variant.
+
+## Engine images per GPU family
+
+The engine is published as one image per GPU family, plus the CPU image. They are built from the
+same source; what differs is which GPU kernels of the speaker model they carry.
+
+| Image | Cards | Used by |
+|---|---|---|
+| `opentranscribe-engine` | NVIDIA RTX 30 / Ampere (also runs RTX 40 / Ada) | Full and CPU-only, unless you name another |
+| `opentranscribe-engine-rtx40` | NVIDIA RTX 40 / Ada | Named by you |
+| `opentranscribe-engine-rtx50` | NVIDIA RTX 50 / Blackwell | Named by you |
+| `opentranscribe-engine-sm90` | NVIDIA H100 / Hopper | Named by you |
+| `opentranscribe-engine-sm75` | NVIDIA RTX 20 / Turing | Named by you |
+| `opentranscribe-engine-lite` | None (CPU only; amd64 and arm64) | Lite |
+
+Nothing picks the family for you. On a card other than RTX 30 / RTX 40, set the image in `.env`
+and restart:
+
+```bash
+OT_ENGINE_IMAGE=davidamacey/opentranscribe-engine-rtx50:latest
+```
+
+The RTX 40 and H100 images carry the same speaker-model kernels as the default image; they exist
+so the image can be named for the card. With `--gpu-scale` every engine runs the image
+`OT_ENGINE_IMAGE` names, so put cards of one family in one stack
+([Multi-GPU Scaling](../configuration/multi-gpu-scaling.md)). Lite always runs the CPU image; set
+`OT_ENGINE_LITE_IMAGE` only to pin another tag of it.
 
 ## Which cloud providers return speakers
 

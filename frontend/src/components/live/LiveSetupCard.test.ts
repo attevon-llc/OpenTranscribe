@@ -109,8 +109,9 @@ describe('LiveSetupCard', () => {
   });
 
   it('does not say it while an engine covers the language', async () => {
+    listEngines.mockResolvedValue([engine, { ...engine, engine: 'whisper' }]);
     render(LiveSetupCard);
-    await waitFor(() => expect(screen.getByTestId('live-engine-parakeet')).toBeEnabled());
+    await waitFor(() => expect(screen.getByTestId('live-engine-whisper')).toBeEnabled());
     expect(screen.queryByTestId('live-no-engine-for-language')).toBeNull();
   });
 });

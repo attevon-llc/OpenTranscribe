@@ -43,6 +43,8 @@ from media_player import speed_name
 from page_state import console_errors
 from playwright.sync_api import Page
 from playwright.sync_api import expect
+from search_results import first_occurrence_start
+from search_results import owned_result_card
 from timeouts import APP_SHELL_READY_MS
 
 from tests.fixtures.playback_matrix import BY_NAME
@@ -158,7 +160,7 @@ def _open_file(page: Page, base_url: str, file_uuid: str, query: str = "") -> Me
     player = MediaPlayer.file_detail(page)
     expect(player.container).to_be_visible(timeout=APP_SHELL_READY_MS)
     # The player is built before the media has metadata; seeking needs a duration.
-    player.wait_for_metadata()
+    player.wait_until_playable()
     return player
 
 
@@ -253,7 +255,10 @@ class TestAudioPlayback:
         row = browser_page.locator(f'[data-segment-id="{target["uuid"]}"]')
         # Not highlighted before the playhead reaches it, so the check below can fail.
         expect(row).not_to_have_class(re.compile(r"\bactive-segment\b"))
-        row.locator("button.segment-content").first.click()
+        # The timestamp, not the middle of the row: a click on a word seeks to THAT word's start
+        # (word timings), a click on anything else in the row to the segment's start less the
+        # 0.5 s lead-in, which is what this asserts.
+        row.locator("button.segment-content .segment-time").click()
         player.wait_until_near(max(0.0, target["start_time"] - 0.5), 0.3)
 
         # Play into the segment: the active highlight must move onto it.
@@ -597,17 +602,10 @@ class TestPreviewPlayers:
         page.goto(f"{base_url}/search")
         page.wait_for_selector(".search-page", timeout=APP_SHELL_READY_MS)
         page.fill(".search-input", owned_search_term)
-        with page.expect_response(
-            lambda r: re.search(r"/api/search\?", r.url) is not None and r.request.method == "GET"
-        ) as searched:
-            page.click(".search-btn")
-        hits = [h for h in searched.value.json()["results"] if h["file_uuid"] == file_uuid]
-        assert hits and hits[0]["occurrences"], (
-            f"the owned file is not on page 1 for {owned_search_term!r}"
-        )
-        start = float(hits[0]["occurrences"][0]["start_time"])
+        page.click(".search-btn")
+        card = owned_result_card(page, file_uuid)
+        start = first_occurrence_start(card)
 
-        card = page.locator(".result-card", has=page.locator(f'a[href^="/files/{file_uuid}"]'))
         card.get_by_role("button", name=app_label("search.previewClip")).first.click()
 
         preview = MediaPlayer.floating_preview(page)

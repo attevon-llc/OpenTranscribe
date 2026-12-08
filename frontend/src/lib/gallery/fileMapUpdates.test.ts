@@ -88,6 +88,32 @@ describe('applyNotificationBatch', () => {
   });
 });
 
+describe('file_created rows', () => {
+  it('refreshes instead of adding a row that carries no uuid (an `id`-keyed payload)', () => {
+    const { handlers } = run(
+      [
+        {
+          id: 'x',
+          type: 'file_created',
+          data: { file_id: 'u', file: { id: 'u', filename: 'a' } as never },
+        },
+      ],
+      new Map()
+    );
+    expect(handlers.addNewFile).not.toHaveBeenCalled();
+    expect(handlers.refresh).toHaveBeenCalledWith('new-file', 500);
+  });
+
+  it('adds a row keyed on uuid', () => {
+    const { handlers } = run(
+      [{ id: 'x', type: 'file_created', data: { file_id: 'u', file: { uuid: 'u' } } }],
+      new Map()
+    );
+    expect(handlers.addNewFile).toHaveBeenCalledWith({ uuid: 'u' });
+    expect(handlers.refresh).not.toHaveBeenCalled();
+  });
+});
+
 describe('totals', () => {
   const s = { currentPage: 1, pageSize: 50, totalFiles: 100, totalPages: 2, hasMoreFiles: true };
   it('adds one on page 1 without changing the page count', () => {

@@ -133,7 +133,7 @@ def benign_scores(model_id: str, text: str) -> dict[str, float]:
     return dict.fromkeys(labels, 0.01)
 
 
-class _FakeStream:
+class FakeStream:
     """The events of one ``Jobs.Submit`` (``SubmitStream``'s iteration and ``cancel``)."""
 
     def __init__(self, events: list[pb.JobEvent]) -> None:
@@ -264,15 +264,22 @@ class FakeTextEngine:
         self._maybe_fail("rerank")
         return pb.RerankResponse(model_revision="fake", logits=[0.5] * len(request.passages))
 
-    def submit(self, request: pb.SubmitRequest, *, timeout_s: float) -> _FakeStream:
+    def submit(self, request: pb.SubmitRequest, *, timeout_s: float) -> FakeStream:
         self.job_requests.append((request, timeout_s))
         self._maybe_fail("submit")
         result = pb.JobResult(
             language="en",
             audio_duration_s=3.0,
-            segments=[pb.Segment(text="the quick brown fox", start_s=0.1, end_s=2.0)],
+            # An ASSIGNED job (what the app and the probe ask for) answers in assigned_segments;
+            # JobResult.segments stays empty, as the engine leaves it.
+            assigned_segments=[
+                pb.AssignedSegment(
+                    text="the quick brown fox", start_s=0.1, end_s=2.0, speaker="SPEAKER_00"
+                )
+            ],
+            diarize_records=[pb.DiarizeRecord(start_s=0.0, end_s=3.0, speaker="SPEAKER_00")],
         )
-        return _FakeStream([pb.JobEvent(result=result)])
+        return FakeStream([pb.JobEvent(result=result)])
 
     def cancel(self, job_id: str) -> bool:
         return False

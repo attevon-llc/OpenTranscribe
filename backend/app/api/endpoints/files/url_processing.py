@@ -26,7 +26,6 @@ from app.api.endpoints.files.url_video_import import _check_duplicate_video
 from app.api.endpoints.files.url_video_import import _create_media_file_record
 from app.api.endpoints.files.url_video_import import _dispatch_url_video_task
 from app.api.endpoints.files.url_video_import import _extract_video_info
-from app.api.endpoints.files.url_video_import import _notify_url_file_created
 from app.core.exceptions import DomainError
 from app.core.locked_settings import effective_whisper_model
 from app.db.base import get_db
@@ -34,6 +33,7 @@ from app.legal.processing_gate import require_processing_allowed
 from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.media import MediaFile as MediaFileSchema
+from app.services.file_created_event import notify_file_created
 from app.services.local_models.model_choice import require_servable_whisper_model
 from app.services.protected_media_types import MediaRequest
 from app.services.request_context import RequestContext
@@ -323,7 +323,7 @@ def process_media_url(
         )
 
         # Send WebSocket notification
-        _notify_url_file_created(media_file, current_user.id)
+        notify_file_created(current_user.id, media_file)
 
         logger.info(f"Created placeholder MediaFile {media_file.id} for media URL processing")
         return MediaFileSchema.model_validate(media_file)

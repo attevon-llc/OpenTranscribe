@@ -84,6 +84,7 @@ import requests
 # keeps the dotted form, which is correct under the repo-root rootdir it runs in.
 from _visual_capture import login
 from _visual_capture import make_context as _make_context
+from _visual_capture import pin_server_build
 from _visual_capture import stabilize as _stabilize
 from _visual_diff import DIFF_TOLERANCE
 from _visual_diff import diff_fraction as _diff_fraction
@@ -949,6 +950,9 @@ def test_visual_regression(
             # silently lets the live gauges/DB totals back into the baseline.
             _assert_masks(page, "settings")
         elif surface in PRIVACY_SURFACES:
+            if surface == "about":
+                # Before the dialog opens: it reads the server build once, on mount.
+                pin_server_build(page)
             target = open_privacy_surface(page, base_url, surface)
             if surface == "about":
                 # The masked build line is as wide as the version strings it holds, and that

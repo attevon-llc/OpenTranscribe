@@ -57,6 +57,12 @@
   let readAloud = false;
   let announcedMinutes = false;
   let announcedRelabels = 0;
+  // Speakers a relabel just merged into: their badges ring once (SpeakerBadge's 1.2 s
+  // animation, none under reduced motion), then the set empties.
+  const RING_MS = 1200;
+  let ringing: ReadonlySet<number> = new Set();
+  let ringedRelabels = 0;
+  let ringTimer: ReturnType<typeof setTimeout> | null = null;
   let spoken = { key: '', length: 0 };
   const announcedSuggestions = new Set<number>();
   let blocks: TurnBlock[] = [];
@@ -112,6 +118,20 @@
       announcer.announce('status', $t('live.speaker.relabeled', { from: generic(from), to: generic(to) }));
     }
     announcedRelabels = relabels.length;
+  }
+
+  function ringRelabels(relabels: readonly { from: number; to: number }[]) {
+    if (relabels.length <= ringedRelabels) {
+      ringedRelabels = relabels.length;
+      return;
+    }
+    ringing = new Set(relabels.slice(ringedRelabels).map((r) => r.to));
+    ringedRelabels = relabels.length;
+    if (ringTimer) clearTimeout(ringTimer);
+    ringTimer = setTimeout(() => {
+      ringing = new Set();
+      ringTimer = null;
+    }, RING_MS);
   }
 
   function announceSuggestions(list: typeof chips, known: ReadonlyMap<string, string>) {
@@ -202,6 +222,7 @@
     identityAttempts = 0;
     identityFailureShown = false;
     announcedRelabels = 0;
+    ringedRelabels = 0;
     announcedSuggestions.clear();
     void startLive(event.detail);
   }
@@ -285,6 +306,7 @@
 
   $: if (running && state.session) announceTimeLeft(state.session.max_duration_s - latestT());
   $: announceRelabels(state.transcript.relabels);
+  $: ringRelabels(state.transcript.relabels);
   $: announceSuggestions(chips, names);
   $: if (readAloud) speakNewLines(blocks);
 
@@ -312,6 +334,7 @@
     cancelAutoRecover?.();
     announcer?.destroy();
     if (frameHandle) cancelAnimationFrame(frameHandle);
+    if (ringTimer) clearTimeout(ringTimer);
     void resetLive();
   });
 </script>
@@ -392,6 +415,7 @@
           {displays}
           {generic}
           {speaking}
+          {ringing}
           bind:follow
           bind:following
         />
@@ -425,6 +449,7 @@
   {#if showRecover}
     <LiveRecoverDialog
       backup={state.backup}
+      {failure}
       {uploading}
       outcome={recoverOutcome}
       on:upload={uploadBackup}

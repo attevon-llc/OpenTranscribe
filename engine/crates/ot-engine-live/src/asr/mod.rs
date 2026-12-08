@@ -19,6 +19,8 @@ pub mod streaming;
 pub mod whisper;
 pub mod window;
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use crate::clock::SessionTime;
@@ -97,9 +99,19 @@ pub trait LiveAsr: Send + Sync {
 pub trait AsrSession: Send {
     /// New audio is in the ring up to `now`. Must not block.
     fn on_audio(&mut self, ring: &PcmRing, now: SessionTime);
-    /// The session is stopping: flush and emit the last `final`s.
+    /// The session is stopping: flush and emit the last `final`s. Must not block; the flush may
+    /// finish later, and [`Self::stopped`] says when.
     fn on_stop(&mut self);
+    /// Resolves once every event [`Self::on_stop`] set going has been sent to the sink, so the
+    /// session's `ended` is the last event. Immediate when nothing is pending. The caller bounds
+    /// the wait.
+    fn stopped(&mut self) -> StopFlush {
+        Box::pin(std::future::ready(()))
+    }
 }
+
+/// The wait [`AsrSession::stopped`] returns.
+pub type StopFlush = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The languages an engine transcribes.
 #[derive(Debug, Clone, PartialEq, Eq)]

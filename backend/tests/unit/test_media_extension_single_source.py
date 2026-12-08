@@ -11,8 +11,8 @@ from __future__ import annotations
 import pytest
 
 from app.services import storage_recovery_service
-from app.services.watch_sources import processing
 from app.utils import file_validation
+from app.utils import media_types
 
 
 def test_recovery_uses_the_validators_table_itself():
@@ -24,7 +24,16 @@ def test_recovery_reingests_what_upload_accepts(ext):
     assert ext in storage_recovery_service.MEDIA_EXTENSIONS
 
 
-def test_every_extension_the_watch_mime_fallback_knows_is_a_media_extension():
-    assert processing._MIMETYPES_MISS_FALLBACK_BY_EXT, "the fallback map is empty"
-    unknown = set(processing._MIMETYPES_MISS_FALLBACK_BY_EXT) - file_validation.MEDIA_EXTENSIONS
+def test_every_extension_the_mime_fallback_knows_is_a_media_extension():
+    assert media_types._FALLBACK_BY_EXT, "the fallback map is empty"
+    unknown = set(media_types._FALLBACK_BY_EXT) - file_validation.MEDIA_EXTENSIONS
     assert not unknown
+
+
+def test_the_guessed_media_type_does_not_depend_on_the_images_mime_database(monkeypatch):
+    """A slim image has no ``/etc/mime.types``; the fallback table answers for the extensions."""
+    monkeypatch.setattr("mimetypes.guess_type", lambda *_a, **_k: (None, None))
+
+    assert media_types.guess_media_mime("talk.m4a") == "audio/mp4"
+    assert media_types.guess_media_mime("TALK.M4V") == "video/mp4"
+    assert media_types.guess_media_mime("notes.txt") is None

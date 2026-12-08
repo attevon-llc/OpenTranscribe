@@ -129,6 +129,12 @@ impl SessionCore {
         self.dispatch(now)
     }
 
+    /// Nothing is open, closing or being decoded: every `final` this session owes is out.
+    #[must_use]
+    pub fn is_idle(&self) -> bool {
+        !self.in_flight && self.closing.is_empty() && self.current.is_none()
+    }
+
     /// The session is stopping at `now`: the open utterance ends there.
     pub fn stop(&mut self, now: SessionTime) -> Step {
         self.end_current(now.0);

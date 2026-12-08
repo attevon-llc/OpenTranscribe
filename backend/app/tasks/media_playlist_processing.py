@@ -33,7 +33,7 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.formatting_service import FormattingService
+from app.services.file_created_event import notify_file_created
 from app.services.media_download_playlist import DOWNLOAD_DISPATCHED_KEY
 from app.services.media_download_playlist import DOWNLOAD_DUE_AT_KEY
 from app.services.media_download_playlist import DOWNLOAD_OPTIONS_KEY
@@ -43,7 +43,6 @@ from app.services.media_download_service import MediaDownloadService
 from app.tasks.youtube_processing import process_youtube_url_task
 from app.utils.error_classification import categorize_error
 from app.utils.task_utils import update_media_file_status
-from app.utils.websocket_notify import send_ws_event_for_file
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -108,42 +107,6 @@ def _create_playlist_error_result(message: str) -> YouTubePlaylistProcessingResu
         "skipped_count": 0,
         "total_videos": 0,
     }
-
-
-def _notify_playlist_file_created(user_id: int, media_file: MediaFile) -> None:
-    """Send file_created notification (differs from url_video_import's: arg order, payload keys).
-
-    Args:
-        user_id: User ID to send notification to.
-        media_file: MediaFile instance to notify about.
-    """
-    try:
-        file_data = {
-            "id": str(media_file.uuid),
-            "filename": str(media_file.filename),
-            "status": media_file.status.value if media_file.status else "processing",
-            "display_status": FormattingService.format_status(media_file.status)
-            if media_file.status
-            else "Processing",
-            "content_type": str(media_file.content_type),
-            "file_size": int(media_file.file_size),
-            "title": str(media_file.title) if media_file.title else None,
-            "author": str(media_file.author) if media_file.author else None,
-            "duration": float(media_file.duration) if media_file.duration else None,
-            "upload_time": media_file.upload_time.isoformat() if media_file.upload_time else None,
-        }
-
-        send_ws_event_for_file(
-            user_id,
-            "file_created",
-            {
-                "file_id": str(media_file.uuid),
-                "file": file_data,
-            },
-            file_uuid=media_file.uuid,
-        )
-    except Exception as e:
-        logger.exception(f"Failed to send file_created notification for video {media_file.id}: {e}")
 
 
 def _claim_playlist_dispatch(
@@ -529,7 +492,7 @@ def _handle_playlist_result(
 
     # Send file_created notifications for each video
     for media_file in created_media_files:
-        _notify_playlist_file_created(user_id, media_file)
+        notify_file_created(user_id, media_file)
 
     # Calculate staggered delays for playlist videos
     from app.services.youtube_rate_limiter import calculate_playlist_delays

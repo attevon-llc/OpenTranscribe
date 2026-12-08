@@ -57,8 +57,23 @@ const KEEPS_BACKUP: ReadonlySet<LiveFailure['kind']> = new Set([
   'token_invalid',
 ]);
 
+/**
+ * Engine errors the engine refuses a session with before it opens: the setup card is the place
+ * for them (nothing was recorded, so there is no recording to recover). The code is the engine's
+ * (`session.rs`, `refuse_engine_language`).
+ */
+const REFUSED_BEFORE_OPEN: Readonly<Record<string, string>> = {
+  engine_language: 'live.error.engineLanguage',
+};
+
 export function failureCopy(failure: LiveFailure): FailureCopy {
   if (failure.kind === 'busy') return { ...BUSY_REASONS[failure.reason], offersBackup: false };
+  if (failure.kind === 'engine_error' && failure.code in REFUSED_BEFORE_OPEN)
+    return {
+      titleKey: REFUSED_BEFORE_OPEN[failure.code] as string,
+      hintKey: null,
+      offersBackup: false,
+    };
   return { ...KEYS[failure.kind], offersBackup: KEEPS_BACKUP.has(failure.kind) };
 }
 

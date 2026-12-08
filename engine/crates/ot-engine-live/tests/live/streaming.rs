@@ -405,6 +405,22 @@ fn stop_flushes_with_eou_and_frees_the_stream_and_a_dropped_session_frees_it_too
     wait_for(|| rig.fake.open.load(Ordering::SeqCst) == 0);
 }
 
+#[tokio::test]
+async fn a_stopped_session_is_flushed_once_its_last_final_is_in_the_sink() {
+    let rig = rig(8);
+    let mut s = open(&rig, "s").unwrap();
+    s.audio(CHUNK + CHUNK / 2);
+    s.asr.on_stop();
+    tokio::time::timeout(Duration::from_secs(5), s.asr.stopped())
+        .await
+        .expect("the session flushes");
+    let sent: Vec<ServerEvent> = s.sink.drain().into_iter().map(|f| f.event).collect();
+    assert!(
+        finals(&sent).iter().any(|f| f.ends_with(":eou")),
+        "the eou final is queued before the flush resolves: {sent:?}"
+    );
+}
+
 #[test]
 fn a_session_claims_the_model_at_open_and_opens_its_stream_with_its_first_audio() {
     let rig = rig(8);

@@ -176,3 +176,27 @@ fn centroids_carry_each_numbered_centre_sum_and_its_clean_speech_only() {
     );
     assert!(second[1].evidence_s.abs() < 1e-9, "{second:?}");
 }
+
+#[test]
+fn the_newest_assignment_and_a_centre_merge_are_exposed_for_consolidation() {
+    let mut diarizer = OnlineDiarizer::new(DiarizerConfig {
+        cluster: ClusterConfig {
+            tau_active: 0.5,
+            rho_update: 0.3,
+            delta_new: 0.5,
+            max_speakers: None,
+        },
+        step_s: 1.0,
+        latency_s: 2.0,
+        window_s: 4.0,
+    })
+    .unwrap();
+    assert!(diarizer.assignment().is_none());
+    let both = Segmentation::new(8, 2, (0..8).flat_map(|_| [0.9, 0.9]).collect()).unwrap();
+    let emb = Embeddings::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap();
+    diarizer.step(0.0, &both, &emb).unwrap();
+    let map = diarizer.assignment().unwrap();
+    assert_eq!((map.target(0), map.target(1)), (Some(0), Some(1)));
+    diarizer.merge_centers(0, 1).unwrap();
+    assert_eq!(diarizer.clustering().active_centers(), vec![0]);
+}

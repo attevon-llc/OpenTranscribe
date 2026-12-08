@@ -3133,6 +3133,7 @@
   "live.error.refused": "A transcrição ao vivo não está disponível para a sua conta.",
   "live.error.sessionCap": "Você já tem o número máximo de sessões ao vivo abertas.",
   "live.error.engineNotOffered": "Esse motor não está disponível. Escolha outro.",
+  "live.error.engineLanguage": "Esse motor não consegue transcrever o idioma escolhido. Escolha o Whisper ou um idioma específico.",
   "live.error.engine": "O motor ao vivo relatou um erro.",
   "live.error.tokenInvalid": "Não foi possível verificar a sessão. Tente novamente.",
   "live.error.revoked": "A sessão foi encerrada por um administrador.",

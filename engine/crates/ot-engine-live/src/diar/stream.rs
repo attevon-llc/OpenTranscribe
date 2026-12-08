@@ -10,6 +10,10 @@
 //! diarizer time this is diart's loop exactly (window `k` starts at `k * step`); events are
 //! moved back by `lead` into session time. Audio the ring no longer holds is read as silence,
 //! so the windows always tile the stream and the aggregation stays diart's.
+//!
+//! **Consolidation** (when on): every window's placed, long local speakers go to the session's
+//! [`Consolidator`]; a join two passes agreed on merges the two centres, gives the old number's
+//! centres the new one and is sent as `speaker_relabel` after the window's own events.
 
 use std::sync::Arc;
 
@@ -18,10 +22,11 @@ use ot_diart::{
     TickOutput,
 };
 
+use super::consolidate::{ConsolidationSettings, Consolidator};
 use super::models::LocalSegmentation;
 use crate::clock::SessionTime;
 use crate::parts::SpeakerCentroid;
-use crate::protocol::{SAMPLE_RATE, ServerEvent};
+use crate::protocol::{RelabelReason, SAMPLE_RATE, ServerEvent};
 use crate::ring::PcmRing;
 
 /// The window geometry every stream of one diarizer shares.
@@ -74,11 +79,22 @@ pub(super) struct Stream {
     /// End of the newest region diart answered for, diarizer seconds: its output up to here
     /// never changes (consecutive ticks tile the time axis).
     settled: f64,
+    /// Mean activation over a window that makes a local speaker long (diart `rho_update`).
+    rho_update: f64,
+    /// `None` when consolidation is off.
+    consolidator: Option<Consolidator>,
 }
 
 impl Stream {
-    /// A stream at its start; `diart` is a fresh diarizer of the session's settings.
-    pub(super) fn new(geometry: Geometry, diart: DiartStream, ring: Arc<PcmRing>) -> Self {
+    /// A stream at its start; `diart` is a fresh diarizer of the session's settings, `rho_update`
+    /// its clustering's, and `consolidation` `None` when consolidation is off.
+    pub(super) fn new(
+        geometry: Geometry,
+        diart: DiartStream,
+        ring: Arc<PcmRing>,
+        rho_update: f64,
+        consolidation: Option<ConsolidationSettings>,
+    ) -> Self {
         Self {
             geometry,
             diart,
@@ -86,6 +102,8 @@ impl Stream {
             ring,
             next: 0,
             settled: 0.0,
+            rho_update,
+            consolidator: consolidation.map(Consolidator::new),
         }
     }
 
@@ -131,7 +149,71 @@ impl Stream {
         let start = seconds(k * self.geometry.step);
         let tick = self.diart.step(start, seg, emb)?;
         self.settled = self.settled.max(tick.region.end);
-        Ok(self.events(&tick))
+        let mut events = self.events(&tick);
+        self.observe(start, seg, emb);
+        events.extend(self.consolidate(start + seconds(self.geometry.window)));
+        Ok(events)
+    }
+
+    /// Hands the window's placed, long local speakers to the consolidator.
+    fn observe(&mut self, start: f64, seg: &Segmentation, emb: &Embeddings) {
+        let (Some(c), Some(map)) = (self.consolidator.as_mut(), self.diart.assignment()) else {
+            return;
+        };
+        let rho = self.rho_update as f32;
+        let frames = seg.frames().max(1) as f32;
+        for local in 0..seg.speakers() {
+            let Some(center) = map.target(local) else {
+                continue;
+            };
+            if seg.column(local).sum::<f32>() / frames >= rho {
+                c.observe(start, center, emb.row(local));
+            }
+        }
+    }
+
+    /// Runs a consolidation pass when one is due at diarizer time `now` and applies the joins it
+    /// confirmed: one `speaker_relabel` each.
+    fn consolidate(&mut self, now: f64) -> Vec<ServerEvent> {
+        let Some(c) = self.consolidator.as_mut() else {
+            return Vec::new();
+        };
+        let labels = &self.labels;
+        let joins = c.tick(now, |center| labels.number(center));
+        joins
+            .into_iter()
+            .filter_map(|(from, to)| self.join(from, to))
+            .collect()
+    }
+
+    /// Speaker `from` is `to` from now on: their live centres merge and the numbers follow.
+    fn join(&mut self, from: u32, to: u32) -> Option<ServerEvent> {
+        let live = |s: &Self, n: u32| {
+            s.labels
+                .centers_of(n)
+                .into_iter()
+                .find(|&c| s.diart.clustering().center(c).is_some())
+        };
+        let (into, gone) = (live(self, to)?, live(self, from)?);
+        if let Err(e) = self.diart.merge_centers(into, gone) {
+            tracing::warn!(error = %e, from, to, "live consolidation could not merge two speakers");
+            return None;
+        }
+        self.labels
+            .relabel(from, to)
+            .then_some(ServerEvent::SpeakerRelabel {
+                from,
+                to,
+                reason: RelabelReason::Consolidation,
+            })
+    }
+
+    /// The user confirmed an identity for `speaker` (`true`) or cleared it: consolidation never
+    /// relabels a confirmed speaker.
+    pub(super) fn pin(&mut self, speaker: u32, pinned: bool) {
+        if let Some(c) = self.consolidator.as_mut() {
+            c.pin(speaker, pinned);
+        }
     }
 
     /// Passes over window `k` without running it.

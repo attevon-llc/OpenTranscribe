@@ -3125,6 +3125,7 @@
   "live.error.refused": "La transcripción en vivo no está disponible para su cuenta.",
   "live.error.sessionCap": "Ya tiene abierto el número máximo de sesiones en vivo.",
   "live.error.engineNotOffered": "Ese motor no está disponible. Elija otro.",
+  "live.error.engineLanguage": "Ese motor no puede transcribir el idioma elegido. Elija Whisper o un idioma concreto.",
   "live.error.engine": "El motor en vivo informó de un error.",
   "live.error.tokenInvalid": "No se pudo verificar la sesión. Vuelva a intentarlo.",
   "live.error.revoked": "Un administrador finalizó la sesión.",

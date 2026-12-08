@@ -11,7 +11,7 @@ use ot_engine_core::StageName;
 use ot_engine_core::metrics::{
     ContainerLabel, ContainerLabels, EdgeEnd, EdgeLabels, EdgeName, EngineMetrics,
     ModelClassLabels, ModelLabel, ModelLabels, ModelOp, ModelOpLabels, ModelOpPhaseLabels,
-    ModelPhase,
+    ModelPhase, SchedAdjustLabels, SchedDirection,
 };
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
 
@@ -69,6 +69,18 @@ fn rendered() -> Result<String, std::fmt::Error> {
         .vram_lease_error_bytes
         .get_or_create(&ModelLabels { model })
         .set(0);
+    metrics
+        .live
+        .sched_adjust
+        .get_or_create(&SchedAdjustLabels {
+            direction: SchedDirection::Shrink,
+        })
+        .inc();
+    metrics
+        .live
+        .sched_batch_cap
+        .get_or_create(&ModelLabels { model })
+        .set(1);
     metrics.render()
 }
 

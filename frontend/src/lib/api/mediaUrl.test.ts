@@ -343,6 +343,20 @@ describe('openPlaybackSession', () => {
     expect(mockInstance.get).toHaveBeenCalledTimes(1);
   });
 
+  it('turns a busy stream-url answer into PlaybackBusyError and caches nothing', async () => {
+    mockInstance.get.mockRejectedValueOnce({
+      response: { status: 503, data: { detail: { code: 'playback_busy' } } },
+    });
+    await expect(getMediaStreamUrl('file-1', 'video')).rejects.toBeInstanceOf(PlaybackBusyError);
+    expect(getCachedUrlInfo('file-1', 'video')).toBeNull();
+  });
+
+  it('leaves a 503 that is not playback_busy as the original failure', async () => {
+    const failure = { response: { status: 503, data: { detail: 'storage down' } } };
+    mockInstance.get.mockRejectedValueOnce(failure);
+    await expect(getMediaStreamUrl('file-1', 'video')).rejects.toBe(failure);
+  });
+
   it('turns a 503 into PlaybackBusyError and leaves the cache alone', async () => {
     mockInstance.post.mockRejectedValueOnce({
       response: { status: 503, data: { detail: { code: 'playback_busy' } } },

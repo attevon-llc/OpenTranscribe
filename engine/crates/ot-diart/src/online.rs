@@ -5,7 +5,7 @@
 use crate::DiartError;
 use crate::aggregate::DelayedAggregation;
 use crate::binarize::{Piece, binarize};
-use crate::cluster::{ClusterConfig, OnlineClustering};
+use crate::cluster::{ClusterConfig, LocalMap, OnlineClustering};
 use crate::frames::{Embeddings, Segmentation};
 use crate::window::{Buffer, Segment, SlidingWindow};
 
@@ -40,6 +40,8 @@ pub struct OnlineDiarizer {
     clustering: OnlineClustering,
     aggregation: DelayedAggregation,
     buffers: Vec<Buffer>,
+    /// Where the newest window's local speakers went.
+    assignment: Option<LocalMap>,
 }
 
 impl OnlineDiarizer {
@@ -65,6 +67,7 @@ impl OnlineDiarizer {
             clustering: OnlineClustering::new(cfg.cluster)?,
             aggregation: DelayedAggregation::new(cfg.step_s, cfg.latency_s)?,
             buffers: Vec::new(),
+            assignment: None,
             cfg,
         })
     }
@@ -73,6 +76,23 @@ impl OnlineDiarizer {
     #[must_use]
     pub fn clustering(&self) -> &OnlineClustering {
         &self.clustering
+    }
+
+    /// Which centre each local speaker of the newest window went to; `None` before the first.
+    #[must_use]
+    pub fn assignment(&self) -> Option<&LocalMap> {
+        self.assignment.as_ref()
+    }
+
+    /// [`OnlineClustering::merge`]: centre `from` joins centre `into` and is retired. Windows
+    /// already buffered keep `from`'s column until they leave the aggregation, so the caller
+    /// maps both centres to one speaker (`Labeller::relabel`).
+    ///
+    /// # Errors
+    ///
+    /// As [`OnlineClustering::merge`].
+    pub fn merge_centers(&mut self, into: usize, from: usize) -> Result<(), DiartError> {
+        self.clustering.merge(into, from)
     }
 
     /// One tick: the window that starts at `window_start` seconds, its local segmentation and
@@ -87,7 +107,9 @@ impl OnlineDiarizer {
         seg: &Segmentation,
         emb: &Embeddings,
     ) -> Result<TickOutput, DiartError> {
-        let permuted = self.clustering.identify(seg, emb)?.apply(seg);
+        let map = self.clustering.identify(seg, emb)?;
+        let permuted = map.apply(seg);
+        self.assignment = Some(map);
         let resolution = self.cfg.window_s / seg.frames() as f64;
         self.buffers.push(Buffer::new(
             permuted,

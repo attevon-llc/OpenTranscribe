@@ -14,7 +14,9 @@ import uuid as uuid_mod
 
 import numpy as np
 import pytest
+from fixtures.engine_object_source import PresignCalls
 
+from app.core.config import settings
 from app.engine_client import embed as embed_mod
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import engine_error_for
@@ -121,7 +123,9 @@ def test_extract_speaker_embeddings_holds_no_transaction_across_audio_and_model(
     observed = tracker.seen
     assert observed["engine_embed"] == 0, leak(tracker, "engine_embed")
     (request,) = tracker.recorded["engine"].requests
-    assert request.source.s3.key == media_file.storage_path, "the engine reads the object key"
+    assert request.source.presigned_url == PresignCalls.url(
+        settings.MEDIA_BUCKET_NAME, media_file.storage_path
+    ), "the engine reads a presigned URL of the stored object"
 
     # Profile matching is pure DB/OpenSearch work — it is *supposed* to be
     # inside a scope. Asserting that pins the split rather than letting a task

@@ -159,6 +159,13 @@ export async function getMediaStreamUrl(
   return url;
 }
 
+function isPlaybackBusy(error: unknown): boolean {
+  const response = (
+    error as { response?: { status?: number; data?: { detail?: { code?: string } } } }
+  ).response;
+  return response?.status === 503 && response.data?.detail?.code === 'playback_busy';
+}
+
 /** One stream-URL request, waiting out the 202 the redacted copy answers with while it renders. */
 async function requestStreamUrl(
   fileId: string,
@@ -166,10 +173,17 @@ async function requestStreamUrl(
   redact: boolean
 ): Promise<StreamUrlResponse> {
   for (let attempt = 0; ; attempt += 1) {
-    const response = await axiosInstance.get<StreamUrlResponse | PreparingResponse>(
-      `/files/${fileId}/stream-url`,
-      { params: redact ? { media_type: mediaType } : { media_type: mediaType, redact: false } }
-    );
+    let response;
+    try {
+      response = await axiosInstance.get<StreamUrlResponse | PreparingResponse>(
+        `/files/${fileId}/stream-url`,
+        { params: redact ? { media_type: mediaType } : { media_type: mediaType, redact: false } }
+      );
+    } catch (error) {
+      // A full engine is not a missing file: the page shows "busy" with a retry.
+      if (isPlaybackBusy(error)) throw new PlaybackBusyError();
+      throw error;
+    }
     if (response.status !== 202) return response.data as StreamUrlResponse;
     const pending = response.data as PreparingResponse;
     if (attempt + 1 >= PREPARING_POLL_LIMIT) throw new MediaPreparingError(pending.forced);

@@ -75,6 +75,9 @@ pub trait LiveDiarizer: Send + Sync {
 pub trait DiarSession: Send {
     /// New audio is in the ring up to `now`. Must not block.
     fn on_audio(&mut self, ring: &PcmRing, now: SessionTime);
+    /// The user confirmed an identity for generic speaker `speaker` (`true`) or cleared it; a
+    /// diarizer that relabels speakers never relabels a confirmed one. Must not block.
+    fn on_pin(&mut self, _speaker: u32, _pinned: bool) {}
     /// The session is stopping.
     fn on_stop(&mut self);
 }

@@ -53,6 +53,8 @@ SEGMENT_SECONDS = 6.0
 #: How far ahead of the playhead a viewer fetches (hls.js keeps about 30 s; this stays inside
 #: the engine's 10-segment throttle).
 PREBUFFER_SECONDS = 12.0
+#: How many times a 503 (the engine is still preparing) is waited out before it is the answer.
+PREPARE_RETRIES = 30
 UPLOAD_PREFIX = 'loadtest-'
 _EXTINF = re.compile(r'#EXTINF:([0-9.]+)')
 
@@ -195,6 +197,21 @@ def timed_transcription(stack: Stack, path: Path) -> float:
         stack.delete(file_uuid)
 
 
+def get_when_ready(http: requests.Session, url: str) -> requests.Response:
+    """GET ``url``, waiting out ``503`` by its ``Retry-After`` as hls.js does.
+
+    A transcode route answers 503 for the playlist and for ``init.mp4`` until the first fragment
+    exists; the last response is returned so the caller decides what a persistent 503 means.
+    """
+    response = http.get(url, timeout=60)
+    for _ in range(PREPARE_RETRIES):
+        if response.status_code != 503:
+            break
+        time.sleep(float(response.headers.get('Retry-After', '2')))
+        response = http.get(url, timeout=60)
+    return response
+
+
 def run_viewer(
     stack: Stack, file_uuid: str, seek_every: int, stop: threading.Event, seed: int
 ) -> ViewerResult:
@@ -216,17 +233,11 @@ def run_viewer(
         playlist_url = urljoin(stack.base + '/', opened.json()['url'])
         result.admitted = True
 
-        playlist = None
-        for _ in range(30):  # the engine answers 503 + Retry-After while it prepares
-            playlist = http.get(playlist_url, timeout=60)
-            if playlist.status_code != 503:
-                break
-            time.sleep(float(playlist.headers.get('Retry-After', '2')))
-        assert playlist is not None
+        playlist = get_when_ready(http, playlist_url)
         playlist.raise_for_status()
         segments = parse_playlist(playlist.text)
         offsets = [sum(d for _, d in segments[:i]) for i in range(len(segments))]
-        http.get(urljoin(playlist_url, 'init.mp4'), timeout=60).raise_for_status()
+        get_when_ready(http, urljoin(playlist_url, 'init.mp4')).raise_for_status()
 
         index, fetched = 0, 0
         clock = time.monotonic() - offsets[0] + PREBUFFER_SECONDS

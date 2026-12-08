@@ -14,6 +14,7 @@ use std::process::Command;
 
 use ot_engine_server::models::export::{NATIVE_DIR, TOKENIZER, native_dir};
 use ot_engine_server::models::manifest::Manifest;
+use ot_whisper::manifest::WeightDtype;
 use ot_whisper::weights::ModelWeights;
 use sha2::{Digest, Sha256};
 
@@ -54,6 +55,10 @@ fn pulled() -> (tempfile::TempDir, PathBuf) {
 }
 
 fn export(root: &Path, manifest: &Path) -> std::process::Output {
+    export_as(root, manifest, &[])
+}
+
+fn export_as(root: &Path, manifest: &Path, extra: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_ot-engine"))
         .args([
             "models",
@@ -65,6 +70,7 @@ fn export(root: &Path, manifest: &Path) -> std::process::Output {
         .arg(root)
         .arg("--manifest")
         .arg(manifest)
+        .args(extra)
         .env_clear()
         .output()
         .unwrap()
@@ -79,7 +85,7 @@ fn a_verified_set_is_exported_into_the_native_layout() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let dir = native_dir(root.path(), "synth", REVISION);
+    let dir = native_dir(root.path(), "synth", REVISION, WeightDtype::F16);
     let weights = ModelWeights::open(&dir).unwrap();
     let source = &weights.manifest().source;
     assert_eq!(source.repository, "opentranscribe/synthetic-whisper");
@@ -88,6 +94,49 @@ fn a_verified_set_is_exported_into_the_native_layout() {
         std::fs::read(dir.join(TOKENIZER)).unwrap(),
         std::fs::read(synth().join(TOKENIZER)).unwrap()
     );
+}
+
+#[test]
+fn an_i8_export_is_written_beside_the_f16_one() {
+    let (root, manifest) = pulled();
+    for extra in [&[][..], &["--dtype", "i8"][..]] {
+        let out = export_as(root.path(), &manifest, extra);
+        assert!(
+            out.status.success(),
+            "{extra:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    let models = root.path().join(NATIVE_DIR).join("synth");
+    assert_eq!(
+        native_dir(root.path(), "synth", REVISION, WeightDtype::I8),
+        models.join(format!("{REVISION}-i8"))
+    );
+    let f16 = ModelWeights::open(&models.join(REVISION)).unwrap();
+    let i8 = ModelWeights::open(&models.join(format!("{REVISION}-i8"))).unwrap();
+    assert_eq!(f16.manifest().dtype, WeightDtype::F16);
+    assert_eq!(i8.manifest().dtype, WeightDtype::I8);
+    assert_eq!(i8.manifest().source, f16.manifest().source);
+    assert!(
+        i8.manifest()
+            .tensors
+            .keys()
+            .any(|name| name.ends_with(".qscale"))
+    );
+    assert_eq!(
+        std::fs::read(models.join(format!("{REVISION}-i8")).join(TOKENIZER)).unwrap(),
+        std::fs::read(synth().join(TOKENIZER)).unwrap()
+    );
+}
+
+#[test]
+fn a_dtype_a_deployment_does_not_serve_is_refused_and_nothing_is_written() {
+    let (root, manifest) = pulled();
+    let out = export_as(root.path(), &manifest, &["--dtype", "f32"]);
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("f16") && err.contains("i8"), "{err}");
+    assert!(!root.path().join(NATIVE_DIR).exists());
 }
 
 #[test]
@@ -131,7 +180,8 @@ fn the_shipped_turbo_set_is_the_one_the_engine_config_serves() {
         native_dir(
             Path::new("/models/engine"),
             "whisper-large-v3-turbo",
-            &set.revision
+            &set.revision,
+            WeightDtype::F16
         )
     );
 }

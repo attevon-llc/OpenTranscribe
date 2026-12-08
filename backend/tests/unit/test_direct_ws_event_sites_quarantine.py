@@ -200,15 +200,13 @@ class TestSpeakerClusteringWiring:
 
 
 # --------------------------------------------------------------------------- #
-# Real end-to-end quarantine tests: the three file_created sites
+# Real end-to-end quarantine tests: file_created (one emitter for every site)
 # --------------------------------------------------------------------------- #
 
 
-class TestFileCreatedSites:
-    def test_youtube_file_created_is_suppressed_for_a_quarantined_file(
-        self, bridge_session, monkeypatch
-    ):
-        from app.tasks import media_playlist_processing as yt
+class TestFileCreatedSite:
+    def test_file_created_is_suppressed_for_a_quarantined_file(self, bridge_session, monkeypatch):
+        from app.services.file_created_event import notify_file_created
 
         db = bridge_session
         owner = _mk_user(db)
@@ -220,12 +218,12 @@ class TestFileCreatedSites:
             _capturing_send_ws_event(sent),
         )
 
-        yt._notify_playlist_file_created(owner.id, file)
+        notify_file_created(owner.id, file)
 
         assert sent == []
 
-    def test_youtube_file_created_is_delivered_for_a_clean_file(self, bridge_session, monkeypatch):
-        from app.tasks import media_playlist_processing as yt
+    def test_file_created_is_delivered_for_a_clean_file(self, bridge_session, monkeypatch):
+        from app.services.file_created_event import notify_file_created
 
         db = bridge_session
         owner = _mk_user(db)
@@ -237,85 +235,7 @@ class TestFileCreatedSites:
             _capturing_send_ws_event(sent),
         )
 
-        yt._notify_playlist_file_created(owner.id, file)
-
-        assert len(sent) == 1
-        assert sent[0][1] == "file_created"
-
-    def test_url_processing_file_created_is_suppressed_for_a_quarantined_file(
-        self, bridge_session, monkeypatch
-    ):
-        from app.api.endpoints.files import url_video_import
-
-        db = bridge_session
-        owner = _mk_user(db)
-        file = _mk_file(db, owner=owner, quarantined=True)
-
-        sent: list[tuple] = []
-        monkeypatch.setattr(
-            "app.utils.websocket_notify.send_ws_event",
-            _capturing_send_ws_event(sent),
-        )
-
-        url_video_import._notify_url_file_created(file, owner.id)
-
-        assert sent == []
-
-    def test_url_processing_file_created_is_delivered_for_a_clean_file(
-        self, bridge_session, monkeypatch
-    ):
-        from app.api.endpoints.files import url_video_import
-
-        db = bridge_session
-        owner = _mk_user(db)
-        file = _mk_file(db, owner=owner, quarantined=False)
-
-        sent: list[tuple] = []
-        monkeypatch.setattr(
-            "app.utils.websocket_notify.send_ws_event",
-            _capturing_send_ws_event(sent),
-        )
-
-        url_video_import._notify_url_file_created(file, owner.id)
-
-        assert len(sent) == 1
-        assert sent[0][1] == "file_created"
-
-    def test_watch_source_file_created_is_suppressed_for_a_quarantined_file(
-        self, bridge_session, monkeypatch
-    ):
-        from app.services.watch_sources import processing as wsp
-
-        db = bridge_session
-        owner = _mk_user(db)
-        file = _mk_file(db, owner=owner, quarantined=True)
-
-        sent: list[tuple] = []
-        monkeypatch.setattr(
-            "app.utils.websocket_notify.send_ws_event",
-            _capturing_send_ws_event(sent),
-        )
-
-        wsp._notify_file_created(owner.id, file)
-
-        assert sent == []
-
-    def test_watch_source_file_created_is_delivered_for_a_clean_file(
-        self, bridge_session, monkeypatch
-    ):
-        from app.services.watch_sources import processing as wsp
-
-        db = bridge_session
-        owner = _mk_user(db)
-        file = _mk_file(db, owner=owner, quarantined=False)
-
-        sent: list[tuple] = []
-        monkeypatch.setattr(
-            "app.utils.websocket_notify.send_ws_event",
-            _capturing_send_ws_event(sent),
-        )
-
-        wsp._notify_file_created(owner.id, file)
+        notify_file_created(owner.id, file)
 
         assert len(sent) == 1
         assert sent[0][1] == "file_created"

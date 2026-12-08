@@ -3118,6 +3118,7 @@
   "live.error.refused": "Live transcriptie is niet beschikbaar voor uw account.",
   "live.error.sessionCap": "U heeft al het maximale aantal live sessies geopend.",
   "live.error.engineNotOffered": "Die engine is niet beschikbaar. Kies een andere.",
+  "live.error.engineLanguage": "Die engine kan de gekozen taal niet transcriberen. Kies Whisper of een specifieke taal.",
   "live.error.engine": "De live engine meldde een fout.",
   "live.error.tokenInvalid": "De sessie kon niet worden geverifieerd. Probeer het opnieuw.",
   "live.error.revoked": "De sessie is beëindigd door een beheerder.",

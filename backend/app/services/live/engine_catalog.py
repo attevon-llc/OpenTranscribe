@@ -92,7 +92,7 @@ def list_engines() -> list[LiveEngineInfo]:
                 "licence_accepted": kind in capacity.offered,
                 "languages": list(_languages(kind, capacity)),
                 "latency_class": _LATENCY_CLASS[kind],
-                "capacity_free": capacity.slots_free if kind in capacity.offered else 0,
+                "capacity_free": capacity.free(kind) if kind in capacity.offered else 0,
             }
         )
         for kind in engine_pick.PREFERENCE

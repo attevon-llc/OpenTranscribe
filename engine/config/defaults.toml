@@ -213,7 +213,7 @@ residency = "lazy"
 backend = "native"
 
 [models.whisper-large-v3-turbo.native]
-# The exported model, `ot-engine models export-whisper --set whisper-large-v3-turbo` writes it:
+# The exported model, `ot-engine models export-whisper --model whisper-large-v3-turbo` writes it:
 # <models root>/whisper-native/<engine id>/<revision of the Hugging Face snapshot>.
 dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
 # "cuda" (the engine's card) or "cpu" (the native CPU backend: the same model graph on the
@@ -221,7 +221,8 @@ dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2f
 # CPU-only image run, set in the operator file).
 device = "cuda"
 # "f16" (every tensor FP16) or "i8" (the encoder's linear layers INT8 W8A8, CUDA only; `dir` must
-# hold an `export-whisper --dtype i8` export, which the engine checks at load).
+# hold an `export-whisper --dtype i8` export, which the engine checks at load; that export is
+# written beside the FP16 one, at <revision>-i8).
 weights = "f16"
 # The volume the tuned GEMM algorithms persist under (<volume>/engine/tune/, one file per card,
 # cuBLASLt version and weights); "" takes cuBLASLt's first heuristic at every start. It defaults to
@@ -599,6 +600,11 @@ max_redecode_sessions = { parakeet = 2, whisper = 1 }
 # engine starts and shows as `live.capacity_source` in /healthz. Only a measurement sets "measured",
 # and a profile or operator file that does so keeps the measurement's date and command beside it.
 capacity_source = "provisional"
+# How batch work yields to open live sessions. "static": while a session is open every batch
+# model runs at its `live_open_max_batch` (the live-open cap). "aimd": that cap, shrunk further
+# while live latency is over its budget in [live.aimd] and grown back when it recovers. Static
+# until the live-under-batch-load rows (T14, T15) show the cap alone does not hold live p95.
+control = "static"
 # No audio from the socket for this long ends the session `idle` and frees its slot.
 max_session_idle_ms = 30000
 # Seconds of audio in each session's PCM ring; a consumer further behind skips the oldest span
@@ -649,6 +655,23 @@ max_batch = 32
 # converted FP32 weights file (2472549324 bytes for the English set, 2552200368 bytes for
 # the multilingual one), until S7 measures the model on a card.
 weights_mb = 2358
+
+[live.aimd]
+# The control loop of control = "aimd" (TCP congestion avoidance, RFC 5681 section 3.1): a
+# window whose p95 is over budget halves the share of `live_open_max_batch` batches may use
+# (floor one step); `recover_windows` healthy windows in a row add one step back, never past
+# the cap. Every value waits for T14/T15. How often the loop judges, ms; each window reads only
+# the ticks since the last judgement.
+window_ms = 2000
+# The share's resolution: one recovery adds 1/steps of `live_open_max_batch`.
+steps = 16
+# Healthy windows in a row before the share grows one step.
+recover_windows = 1
+# Ticks a window needs before its p95 counts; fewer carry over to the next window.
+min_samples = 10
+# The p95 each watched engine's tick must stay under, ms. Only engines that report a tick
+# latency can be listed (the NVIDIA streaming engine); 150 ms is the streaming chunk target.
+budget_ms = { nvidia_streaming = 150 }
 
 [live.archive]
 # The S3-compatible store each session's audio is archived in, as raw segments live-parts/<file_uuid>/<first_sample>.s16le (the API assembles the WAV).
@@ -721,6 +744,11 @@ max_profiles_per_index = 250000
 revalidate_s = 60
 # Longest wait for the next chunk of a centroid stream, ms.
 chunk_timeout_ms = 10000
+# An index holding more profiles than this keeps a half-precision copy on the card that proposes
+# candidates; the host re-scores them in f32, so the scores a session sees do not change. 0 keeps
+# every index in host memory (the shipped value until the T10 lookup measurement, row
+# live.vp.lookup_ms@100k, says the host misses p95 <= 1 ms). Needs a CUDA engine image.
+device_index_above_profiles = 0
 
 [live.voiceprint.call]
 # ValidateIndexVersion and a one-profile fetch.
@@ -765,6 +793,21 @@ max_speakers = 0
 max_windows_per_tick = 4
 # Bound on each model call of a tick, ms; a call past it is cancelled and retried next tick.
 call_deadline_ms = 2000
+# Consolidation: re-cluster the session's recent speech and join a speaker the online clustering
+# split; the client sees speaker_relabel. A confirmed identity is never relabelled. Off until the
+# online DER and label-stability rows (M4 T8/T9, AMI dev) decide; the batch pass replaces live
+# labels anyway.
+consolidation = false
+# Stream time between two consolidation passes, ms.
+consolidation_every_ms = 60000
+# Trailing stream time a pass re-clusters, ms (at least one pass interval).
+consolidation_span_ms = 600000
+# Raw cosine at or above which two pieces of speech share a cluster (complete linkage, the
+# cross-file speaker clustering's threshold).
+consolidation_min_cosine = 0.75
+# Raw cosine by which a joined speaker must be closer to the one it joins than to any other; a join
+# also needs two passes in a row to agree.
+relabel_margin = 0.1
 
 [live.endpoint]
 # Speech start and end are Silero's VADIterator; an utterance's end is sherpa-onnx's three endpoint

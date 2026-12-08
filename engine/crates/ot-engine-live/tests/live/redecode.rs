@@ -68,11 +68,15 @@ struct Rig {
 }
 
 fn rig() -> Rig {
+    rig_on(Arc::new(Counting))
+}
+
+fn rig_on(decoder: Arc<dyn FamilyDecoder>) -> Rig {
     let voice = Voice::default();
     let factory_voice = voice.clone();
     let speech: SpeechFactory = Arc::new(move || Ok(Box::new(factory_voice.clone())));
     let engine = RedecodeEngine::start(
-        Arc::new(Counting),
+        decoder,
         RedecodeConfig::default(),
         LanguageCover::every(),
         speech,
@@ -189,6 +193,77 @@ fn a_session_stop_flushes_the_open_utterance() {
         got.iter().map(words).collect::<Vec<_>>(),
         ["final:w0 w1 w2:eou"]
     );
+}
+
+/// Answers as [`Counting`] does, `delay` later: the last window of a stop is still being decoded
+/// when the session would end.
+struct Slow(Duration);
+
+impl FamilyDecoder for Slow {
+    fn kind(&self) -> LiveEngineKind {
+        Counting.kind()
+    }
+    fn model(&self) -> &str {
+        "slow"
+    }
+    fn word_separator(&self) -> &'static str {
+        " "
+    }
+    fn max_batch(&self) -> usize {
+        1
+    }
+    fn decode(&self, batch: &[DecodeRequest<'_>]) -> Vec<Result<Decoded, LiveError>> {
+        std::thread::sleep(self.0);
+        Counting.decode(batch)
+    }
+}
+
+#[tokio::test]
+async fn a_stopped_session_is_flushed_only_once_its_last_final_is_sent() {
+    let Rig { engine, voice } = rig_on(Arc::new(Slow(Duration::from_millis(150))));
+    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    ring.write(0, &vec![0; 24_000], Instant::now()).unwrap();
+    let sink = EventSink::new();
+    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
+    let lease = slots
+        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
+        .unwrap();
+    let mut session = engine
+        .open(&cfg(Captions::Live, &ring, &sink), &lease)
+        .unwrap();
+    *voice.0.lock().unwrap() = SpeechPoll {
+        started_at: Some(SessionTime(0)),
+        ended_at: None,
+    };
+    session.on_audio(&ring, SessionTime(24_000));
+    session.on_stop();
+    tokio::time::timeout(Duration::from_secs(5), session.stopped())
+        .await
+        .expect("the session flushes");
+    let sent: Vec<String> = sink.drain().iter().map(|f| words(&f.event)).collect();
+    assert_eq!(
+        sent.last().map(String::as_str),
+        Some("final:w0 w1 w2:eou"),
+        "{sent:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_session_that_shows_no_captions_is_flushed_at_once() {
+    let Rig { engine, .. } = rig();
+    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    let sink = EventSink::new();
+    let slots = SlotTable::new([(LiveEngineKind::Parakeet, 1)], Duration::from_secs(30));
+    let lease = slots
+        .reserve(LiveEngineKind::Parakeet, "s1", Instant::now())
+        .unwrap();
+    let mut session = engine
+        .open(&cfg(Captions::AfterSession, &ring, &sink), &lease)
+        .unwrap();
+    session.on_stop();
+    tokio::time::timeout(Duration::from_secs(1), session.stopped())
+        .await
+        .expect("nothing to flush");
 }
 
 #[test]

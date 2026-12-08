@@ -390,6 +390,47 @@ def test_every_oracle_prints_help_in_isolated_mode_without_loading_a_model() -> 
             assert "--limit" in result.stdout, name
 
 
+# What the gate's test image does not carry; an oracle's `--help` must not need any of it.
+_MODEL_RUNTIME_PACKAGES = (
+    "transformers",
+    "torch",
+    "sentence_transformers",
+    "gliner",
+    "presidio_analyzer",
+    "onnxruntime",
+    "pyannote",
+)
+_HELP_WITHOUT_RUNTIME = (
+    "import runpy, sys\n"
+    "class _Absent:\n"  # a finder, so `import torch` fails as on an image without it
+    "    def find_spec(self, name, path=None, target=None):\n"
+    f"        if name.split('.')[0] in {_MODEL_RUNTIME_PACKAGES!r}:\n"
+    "            raise ModuleNotFoundError(name, name=name)\n"
+    "sys.meta_path.insert(0, _Absent())\n"
+    "sys.argv = [sys.argv[1], '--help']\n"
+    "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+)
+
+
+@pytest.mark.parametrize("name", _EXPECTED_ORACLES)
+def test_an_oracle_prints_help_without_the_model_runtime_installed(name: str) -> None:
+    """The gate image has none of these packages, and an oracle's help must still print.
+
+    A module-level ``from transformers import ...`` made ``--help`` crash there while passing on
+    a host venv that has the package, so the run depended on where it ran.
+    """
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", _HELP_WITHOUT_RUNTIME, str(_DIR / name)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+
+    assert result.returncode == 0, (name, result.stderr[-300:])
+    assert "usage:" in result.stdout, name
+
+
 def test_chunking_cuts_every_size_characters_and_skips_blanks() -> None:
     units = [
         {"id": "a", "text": "x" * 4500},

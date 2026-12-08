@@ -24,6 +24,7 @@ Celery beat docs (periodic tasks, ``expires``): https://docs.celeryq.dev/en/stab
 from __future__ import annotations
 
 import logging
+import uuid as uuid_pkg
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -129,16 +130,52 @@ def _discard(
     with factory() as db:
         if not sq.claim_for_discard(db, stale.id, state, cutoff):
             return False
+    _remove_claimed_file(factory, discard_file, stale.id, stale.media_file_id, stale.uuid, state)
+    return True
+
+
+def _remove_claimed_file(
+    factory: SessionFactory,
+    discard_file: DiscardFile,
+    session_id: int,
+    file_id: int,
+    session_uuid: uuid_pkg.UUID,
+    state: str,
+) -> None:
+    """Remove the empty file of a claimed session, or give the claim back and raise."""
     try:
         with factory() as db:
-            removed = discard_file(db, stale.media_file_id)
+            removed = discard_file(db, file_id)
     except Exception:
         removed = False
-        logger.exception("Removing the file of live session %s failed", stale.uuid)
+        logger.exception("Removing the file of live session %s failed", session_uuid)
     if not removed:
         with factory() as db:
-            sq.release_claim(db, stale.id, state)
+            sq.release_claim(db, session_id, state)
         raise RuntimeError("the file of an unopened live session could not be removed")
+
+
+def discard_unopened(
+    factory: SessionFactory, discard_file: DiscardFile, session_uuid: uuid_pkg.UUID
+) -> bool:
+    """End a session the engine refused before it opened, and remove its empty file.
+
+    The engine reports such an end (a language it cannot serve, no free slot) with no recording and
+    no text; waiting for the ``minted`` sweep would hold the user's session cap for minutes.
+
+    Returns:
+        ``True`` when this call discarded it, ``False`` when the session had already opened or
+        was claimed meanwhile.
+
+    Raises:
+        RuntimeError: The file could not be removed; the claim is undone and the sweep retries.
+    """
+    with factory() as db:
+        claimed = sq.claim_unopened(db, session_uuid)
+    if claimed is None:
+        return False
+    session_id, file_id = claimed
+    _remove_claimed_file(factory, discard_file, session_id, file_id, session_uuid, "minted")
     return True
 
 

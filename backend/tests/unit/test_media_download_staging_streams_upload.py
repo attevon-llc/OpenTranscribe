@@ -60,7 +60,12 @@ def test_the_upload_receives_the_open_file_and_not_a_copy_in_memory(staged_uploa
 
 
 def test_the_staged_object_is_probed_after_the_upload_by_its_key(monkeypatch, tmp_path):
-    """The engine probes what was uploaded (a URL, no second download); the upload type is a guess."""
+    """The engine probes what was uploaded (a URL, no second download); the upload type is a guess.
+
+    The guess must not depend on the image: a slim one has no ``/etc/mime.types`` and Python's own
+    table does not name ``.m4a``, so ``mimetypes`` answers nothing there (the fallback table is
+    pinned without ``mimetypes`` in ``test_media_extension_single_source``).
+    """
     monkeypatch.setattr(staging.settings, "TEMP_DIR", tmp_path)
     service = MediaDownloadService()
     order: list[tuple[str, Any]] = []

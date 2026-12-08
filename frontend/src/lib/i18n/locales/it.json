@@ -3164,6 +3164,7 @@
   "live.error.refused": "La trascrizione in diretta non è disponibile per il tuo account.",
   "live.error.sessionCap": "Hai già aperto il numero massimo di sessioni in diretta.",
   "live.error.engineNotOffered": "Questo motore non è disponibile. Scegline un altro.",
+  "live.error.engineLanguage": "Questo motore non può trascrivere la lingua scelta. Scegli Whisper o una lingua specifica.",
   "live.error.engine": "Il motore in diretta ha segnalato un errore.",
   "live.error.tokenInvalid": "Impossibile verificare la sessione. Riprova.",
   "live.error.revoked": "La sessione è stata terminata da un amministratore.",

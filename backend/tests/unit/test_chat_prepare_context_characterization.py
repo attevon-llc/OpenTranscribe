@@ -51,6 +51,7 @@ from app.services.chat.router import Route
 from app.services.chat.settings import ChatSettings
 from app.services.search.chunk_retrieval import ChunkHit
 from tests.fixtures.list_trace_recorder import ListTraceRecorder
+from tests.fixtures.space_handles import original_space
 
 pytestmark = pytest.mark.unit
 
@@ -171,6 +172,8 @@ def _harness(monkeypatch, *, route: Route, retrieval: RetrievalResult) -> _Calls
         return False
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _lang_session)
+    # The index a retrieval reads is the tenant's vector space, which is a Postgres read.
+    monkeypatch.setattr(context_prep, "resolve", lambda _org: original_space())
     monkeypatch.setattr(
         "app.services.chat.language.supported_rag_languages", lambda _db, _org: frozenset({"en"})
     )
@@ -353,13 +356,17 @@ def test_a_scoped_summarize_turn_produces_exactly_this(monkeypatch):
         "speaker_focus_names": None,
     }
     assert calls.quarantine == [[U1, UQ, U2], [U1]]
-    # Remote provider: no `unmask_for_local` anywhere; expansion only on the chunk plane.
+    # Remote provider: no `unmask_for_local` anywhere, the remote-LLM PII floor (`remote_llm`)
+    # on the chunk mask; expansion only on the chunk plane.
     assert calls.mask_chunks == [
-        (["alpha", "beta"], {"organization_id": 7, "expand_short_chunks": True})
+        (
+            ["alpha", "beta"],
+            {"organization_id": 7, "remote_llm": True, "expand_short_chunks": True},
+        )
     ]
     assert calls.mask_digests == [
-        (["digest one"], {"organization_id": 7}),
-        (["map one", "map two"], {"organization_id": 7}),
+        (["digest one"], {"organization_id": 7, "remote_llm": True}),
+        (["map one", "map two"], {"organization_id": 7, "remote_llm": True}),
     ]
     assert calls.summaries_masked_text == [["D:map one", "D:map two"]]
     assert calls.overview == [
@@ -570,7 +577,10 @@ def test_a_planned_fan_out_turn_produces_exactly_this(monkeypatch):
     ]
     assert calls.retrieve == []
     assert calls.mask_chunks == [
-        (["alpha", "gamma"], {"organization_id": 7, "expand_short_chunks": True})
+        (
+            ["alpha", "gamma"],
+            {"organization_id": 7, "remote_llm": True, "expand_short_chunks": True},
+        )
     ]
     # Phase 1, the turn-1 planner call, the fan-out start, the leg runner's own check,
     # and the enrichment call: five checkpoints, every one on THIS turn's id.

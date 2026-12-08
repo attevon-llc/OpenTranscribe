@@ -37,9 +37,27 @@ describe('LiveEngineSelect', () => {
 
   it('enables NVIDIA streaming once the licence is accepted', () => {
     render(LiveEngineSelect, {
-      props: { engines: [info({ engine: 'nvidia_streaming', latency_class: 'low' })] },
+      props: {
+        engines: [info({ engine: 'nvidia_streaming', latency_class: 'low' })],
+        language: 'en',
+      },
     });
     expect(screen.getByTestId('live-engine-nvidia_streaming')).toBeEnabled();
+  });
+
+  it('offers only Whisper for "Detect automatically" and says why for the others', () => {
+    render(LiveEngineSelect, {
+      props: {
+        engines: [
+          info({ engine: 'parakeet', languages: ['en', 'de'] }),
+          info({ engine: 'whisper', latency_class: 'high', languages: ['en', 'de'] }),
+        ],
+        language: 'auto',
+      },
+    });
+    expect(screen.getByTestId('live-engine-parakeet')).toBeDisabled();
+    expect(screen.getByTestId('live-engine-reason-parakeet')).toBeInTheDocument();
+    expect(screen.getByTestId('live-engine-whisper')).toBeEnabled();
   });
 
   it('notes the higher latency of Whisper, and only of Whisper', () => {

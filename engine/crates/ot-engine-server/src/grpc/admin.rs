@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ot_engine_core::Class;
+use ot_engine_live::protocol::LiveEngineKind;
 use ot_engine_proto::v1 as pb;
 use tonic::{Request, Response, Status};
 
@@ -41,6 +42,16 @@ impl pb::admin_service_server::AdminService for AdminService {
                 )
             })
             .collect();
+        let live_slots_free_by_kind: HashMap<String, u32> = s
+            .live_slots
+            .as_ref()
+            .map(|t| {
+                LiveEngineKind::ALL
+                    .into_iter()
+                    .map(|k| (k.as_str().to_owned(), t.free(k)))
+                    .collect()
+            })
+            .unwrap_or_default();
         Ok(Response::new(pb::CapacityResponse {
             contract_version: Some(pb::ContractVersion { major, minor }),
             features: s.features.names(),
@@ -53,6 +64,7 @@ impl pb::admin_service_server::AdminService for AdminService {
             queue_depth,
             loaded_models: s.loaded_models.clone(),
             live_slots_free: s.live_slots.as_ref().map_or(0, |t| t.free_total()),
+            live_slots_free_by_kind,
         }))
     }
 }

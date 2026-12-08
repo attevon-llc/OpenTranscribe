@@ -111,8 +111,10 @@ const FRAME_HANDLERS: Record<string, FrameHandler> = {
   },
 };
 
+/** A row is addressed by `uuid`; a payload without one is reloaded rather than shown as a dead card. */
 function addOrRefresh(data: NotificationPayload, handlers: BatchHandlers): void {
-  if (data.file) handlers.addNewFile(data.file as MediaFile);
+  const file = data.file as Partial<MediaFile> | undefined;
+  if (file?.uuid) handlers.addNewFile(file as MediaFile);
   else handlers.refresh('new-file', 500);
 }
 

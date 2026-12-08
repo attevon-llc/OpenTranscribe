@@ -19,7 +19,7 @@ DOCKERFILES = {
     "docs": ROOT / "docs-site/Dockerfile",
 }
 LOCAL = (ROOT / "scripts/lib/prod-images.sh").read_text()
-PUSH = (ROOT / "scripts/docker-build-push.sh").read_text()
+COMPONENT_BUILDS = (ROOT / "scripts/lib/component-builds.sh").read_text()
 
 
 @pytest.mark.parametrize("name", sorted(DOCKERFILES))
@@ -51,6 +51,6 @@ def test_local_lite_build_is_conditional_on_lite_flag():
 
 
 def test_release_docs_build_passes_git_sha():
-    match = re.search(r"^build_docs\(\) \{\n.*?^\}\n", PUSH, re.S | re.M)
+    match = re.search(r"^build_docs\(\) \{\n.*?^\}\n", COMPONENT_BUILDS, re.S | re.M)
     assert match, "build_docs not found"
     assert "GIT_SHA=" in match.group(0)

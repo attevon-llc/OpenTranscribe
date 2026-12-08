@@ -417,3 +417,80 @@ fn without_a_cap_it_decides_exactly_as_diart_with_a_table_that_never_fills() {
         "the sequence must create several centres"
     );
 }
+
+/// Two centres at right angles, c0 = [1, 0] and c1 = [0, 1], with no cap.
+fn with_two_orthogonal_centers() -> OnlineClustering {
+    let mut c = OnlineClustering::new(capped(0.5, None)).unwrap();
+    c.identify(
+        &seg(&[Voice::Long, Voice::Long]),
+        &emb(&[[1.0, 0.0], [0.0, 1.0]]),
+    )
+    .unwrap();
+    c
+}
+
+#[test]
+fn a_merge_adds_the_old_centre_into_the_survivor_and_retires_it() {
+    let mut c = with_two_orthogonal_centers();
+    c.merge(0, 1).unwrap();
+    assert_eq!(c.active_centers(), vec![0], "centre 1 is retired");
+    assert_eq!(c.center(0), Some(&[1.0, 1.0][..]));
+    assert_eq!(c.center(1), None);
+    // [0, 1] is 0.293 from the merged centre: it goes there, never to the retired one.
+    let map = c
+        .identify(
+            &seg(&[Voice::Long, Voice::Silent]),
+            &emb(&[[0.0, 1.0], [0.0, 1.0]]),
+        )
+        .unwrap();
+    assert_eq!(map.target(0), Some(0));
+    assert_eq!(c.center(0), Some(&[1.0, 2.0][..]));
+}
+
+#[test]
+fn a_retired_centre_number_is_never_handed_out_again() {
+    let mut c = with_two_orthogonal_centers();
+    c.merge(0, 1).unwrap();
+    // [-1, 0] is 2.0 from the merged centre: a new centre, index 2, not the retired 1.
+    let map = c
+        .identify(
+            &seg(&[Voice::Long, Voice::Silent]),
+            &emb(&[[-1.0, 0.0], [0.0, 1.0]]),
+        )
+        .unwrap();
+    assert_eq!(map.target(0), Some(2));
+    assert_eq!(c.active_centers(), vec![0, 2]);
+}
+
+#[test]
+fn a_short_far_speaker_never_falls_back_to_a_retired_centre() {
+    let mut c = with_two_orthogonal_centers();
+    c.merge(0, 1).unwrap();
+    // Two short, far locals: the first takes the only live centre, the second finds none free
+    // (the retired one does not count) and stays unplaced.
+    let map = c
+        .identify(
+            &seg(&[Voice::Short, Voice::Short]),
+            &emb(&[[-1.0, 0.0], [-1.0, -0.1]]),
+        )
+        .unwrap();
+    let targets = [map.target(0), map.target(1)];
+    assert!(targets.contains(&Some(0)), "{targets:?}");
+    assert!(targets.contains(&None), "{targets:?}");
+    assert!(!targets.contains(&Some(1)), "{targets:?}");
+}
+
+#[test]
+fn merging_a_centre_into_itself_a_missing_one_or_a_retired_one_is_refused() {
+    let mut c = with_two_orthogonal_centers();
+    assert_eq!(c.merge(0, 0), Err(DiartError::UnknownCenter(0)));
+    assert_eq!(c.merge(0, 5), Err(DiartError::UnknownCenter(5)));
+    c.merge(0, 1).unwrap();
+    assert_eq!(c.merge(0, 1), Err(DiartError::UnknownCenter(1)));
+    assert_eq!(c.merge(1, 0), Err(DiartError::UnknownCenter(1)));
+    assert_eq!(
+        c.center(0),
+        Some(&[1.0, 1.0][..]),
+        "a refused merge changes nothing"
+    );
+}

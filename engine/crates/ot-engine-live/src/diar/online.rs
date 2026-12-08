@@ -36,6 +36,7 @@ use tokio::runtime::Handle;
 use tokio::time::{MissedTickBehavior, interval};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+use super::consolidate::ConsolidationSettings;
 use super::models::{LiveDiarModels, LocalSegmentation, MaskRequest};
 use super::stream::{DueWindow, Geometry, Stream, segmentation};
 use crate::clock::SessionTime;
@@ -57,12 +58,15 @@ pub struct OnlineSettings {
     pub cluster: ClusterConfig,
     /// Windows one session may run in one tick when it is behind.
     pub max_windows_per_tick: usize,
+    /// Periodic consolidation with `speaker_relabel`, or `None` (the default: off until the
+    /// online DER and label-stability measurement asks for it).
+    pub consolidation: Option<ConsolidationSettings>,
 }
 
 impl OnlineSettings {
     /// diart's 0.5 s step on a 0.5 s tick, a 1 s latency (prior-art plan C-3), diart's AMI
     /// thresholds (`tau_active` 0.507, `rho_update` 0.006, `delta_new` 1.057, plan C-6), no cap
-    /// on speakers, and up to four windows of catch-up per tick.
+    /// on speakers, up to four windows of catch-up per tick, and no consolidation.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -76,6 +80,7 @@ impl OnlineSettings {
                 max_speakers: None,
             },
             max_windows_per_tick: 4,
+            consolidation: None,
         }
     }
 }
@@ -404,7 +409,13 @@ impl LiveDiarizer for OnlineDiarizer {
         let slot = Arc::new(Slot {
             heard: AtomicU64::new(0),
             state: Mutex::new(SlotState {
-                stream: Stream::new(e.geometry, e.template.clone(), Arc::clone(&cfg.ring)),
+                stream: Stream::new(
+                    e.geometry,
+                    e.template.clone(),
+                    Arc::clone(&cfg.ring),
+                    e.settings.cluster.rho_update,
+                    e.settings.consolidation,
+                ),
                 sink: cfg.sink.clone(),
                 feed: cfg.centroids.clone(),
                 stopped: false,
@@ -429,6 +440,10 @@ struct OnlineSession {
 impl DiarSession for OnlineSession {
     fn on_audio(&mut self, _ring: &crate::ring::PcmRing, now: SessionTime) {
         self.slot.heard.fetch_max(now.0, Ordering::AcqRel);
+    }
+
+    fn on_pin(&mut self, speaker: u32, pinned: bool) {
+        lock(&self.slot.state).stream.pin(speaker, pinned);
     }
 
     fn on_stop(&mut self) {

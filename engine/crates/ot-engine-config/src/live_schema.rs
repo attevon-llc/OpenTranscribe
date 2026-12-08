@@ -3,6 +3,8 @@
 //! audio archive. Same rules as the rest of the schema: every struct rejects unknown keys and
 //! has no serde defaults.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// Live sessions (Wave 4 plan sections 3.9 and 4.3). Infrastructure only: the user-facing
@@ -26,6 +28,10 @@ pub struct LiveConfig {
     pub max_redecode_sessions: RedecodeSessions,
     /// Whether the slot counts were measured on this card or are a derivation.
     pub capacity_source: CapacitySource,
+    /// How batch work yields to open live sessions.
+    pub control: LiveControl,
+    /// The control loop's window, steps and latency budgets, read when `control = "aimd"`.
+    pub aimd: LiveAimdConfig,
     /// No audio from the socket for this long ends the session `idle` and frees its slot.
     pub max_session_idle_ms: u64,
     /// Seconds of audio each session's PCM ring holds.
@@ -186,6 +192,19 @@ pub struct LiveDiarConfig {
     /// Bound on each of a tick's two model calls, ms; a call past it is cancelled and the
     /// windows are tried again next tick.
     pub call_deadline_ms: u32,
+    /// Periodic consolidation: re-cluster the session's recent speech and join a speaker the
+    /// online clustering split, announced as `speaker_relabel`. Off by default until the online
+    /// DER and label-stability measurement on AMI dev asks for it.
+    pub consolidation: bool,
+    /// Stream time between two consolidation passes, ms.
+    pub consolidation_every_ms: u32,
+    /// Trailing stream time a pass re-clusters, ms; at least one pass interval.
+    pub consolidation_span_ms: u32,
+    /// Raw cosine at or above which two pieces of speech may share a cluster (complete linkage).
+    pub consolidation_min_cosine: f64,
+    /// How much closer, in raw cosine, a joined speaker must be to the one it joins than to any
+    /// other speaker; a join also needs two passes in a row to agree.
+    pub relabel_margin: f64,
 }
 
 /// The bounds of the live voiceprint matcher (L4-G1): the host indexes it holds, and how its
@@ -207,6 +226,10 @@ pub struct LiveVoiceprintConfig {
     pub revalidate_s: u64,
     /// Longest wait for the next chunk of a centroid stream, ms.
     pub chunk_timeout_ms: u64,
+    /// An index holding more profiles than this keeps a device copy that proposes candidates
+    /// for the host to re-score; 0 keeps every index in host memory. The T10 lookup measurement
+    /// (`live.vp.lookup_ms@100k`) sets it.
+    pub device_index_above_profiles: u32,
     /// `ValidateIndexVersion` and a one-profile fetch.
     pub call: LiveRetryConfig,
     /// A whole-scope load.
@@ -364,6 +387,84 @@ impl CapacitySource {
             Self::Measured => "measured",
             Self::Provisional => "provisional",
         }
+    }
+}
+
+/// How batch work yields to open live sessions (`live.control`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LiveControl {
+    /// The live-open cap alone: while a session is open every batch model runs at its
+    /// `live_open_max_batch`.
+    Static,
+    /// The live-open cap, shrunk further while live latency is over its budget and grown back
+    /// when it recovers (`live.aimd`).
+    Aimd,
+}
+
+/// The engines whose live latency the control loop can watch: those that report the time of
+/// each tick (`ot_engine_live_chunk_latency_seconds{engine}`).
+pub const LIVE_TICK_ENGINES: &[&str] = &["nvidia_streaming"];
+
+/// The live control loop (`live.aimd`): additive increase, multiplicative decrease of the share
+/// of `live_open_max_batch` batches may use while a session is open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveAimdConfig {
+    /// How often the loop judges the latency, and the span one judgement reads, ms.
+    pub window_ms: u64,
+    /// The share's resolution: one recovery adds `1 / steps` of `live_open_max_batch`.
+    pub steps: u32,
+    /// Healthy windows in a row before the share grows one step.
+    pub recover_windows: u32,
+    /// Ticks a window needs before its p95 counts; fewer carry over to the next window.
+    pub min_samples: u64,
+    /// The p95 each watched engine's tick must stay under, ms, by engine
+    /// ([`LIVE_TICK_ENGINES`]).
+    pub budget_ms: BTreeMap<String, u64>,
+}
+
+impl LiveConfig {
+    /// What is wrong with `control` and `aimd`, as `(key, value, message)`.
+    #[must_use]
+    pub fn control_problems(&self) -> Vec<(String, String, String)> {
+        let a = &self.aimd;
+        let mut out = Vec::new();
+        let mut range = |key: &str, value: u64, lo: u64, hi: u64| {
+            if !(lo..=hi).contains(&value) {
+                out.push((
+                    format!("live.aimd.{key}"),
+                    value.to_string(),
+                    format!("must be between {lo} and {hi}"),
+                ));
+            }
+        };
+        range("window_ms", a.window_ms, 100, 60_000);
+        range("steps", a.steps.into(), 1, 1_000);
+        range("recover_windows", a.recover_windows.into(), 1, 100);
+        range("min_samples", a.min_samples, 1, 10_000);
+        for (engine, &ms) in &a.budget_ms {
+            range(&format!("budget_ms.{engine}"), ms, 1, 60_000);
+        }
+        for engine in a.budget_ms.keys() {
+            if !LIVE_TICK_ENGINES.contains(&engine.as_str()) {
+                out.push((
+                    format!("live.aimd.budget_ms.{engine}"),
+                    engine.clone(),
+                    format!("only these engines report a tick latency: {LIVE_TICK_ENGINES:?}"),
+                ));
+            }
+        }
+        let watched = a.budget_ms.keys().any(|e| e == "nvidia_streaming") && self.max_streams > 0;
+        if self.control == LiveControl::Aimd && !watched {
+            out.push((
+                "live.control".to_owned(),
+                "aimd".to_owned(),
+                "the loop would watch nothing: no engine in live.aimd.budget_ms has a live slot"
+                    .to_owned(),
+            ));
+        }
+        out
     }
 }
 

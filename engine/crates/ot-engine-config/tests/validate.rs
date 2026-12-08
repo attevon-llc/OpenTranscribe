@@ -8,7 +8,8 @@
 use std::io::Write;
 
 use ot_engine_config::{
-    CpuProfile, EngineRole, GpuFacts, LiveStreamingPrecision, LoadInputs, MapEnv, check_file, load,
+    CpuProfile, EngineRole, GpuFacts, LiveControl, LiveStreamingPrecision, LoadInputs, MapEnv,
+    check_file, load,
 };
 use tempfile::NamedTempFile;
 
@@ -481,9 +482,12 @@ fn the_gate_card_profile_reserves_no_external_memory() {
     assert_eq!(c.gpu.reserved_external_mb.value(), Some(&0));
 }
 
-/// speakrs' lease covers the diarization path as it runs on the card: its own arenas (2214 MiB
-/// peak for a 66-minute file) plus the gender classifier beside it (456 MiB at peak), which leases
-/// nothing of its own (GPUM, 2026-12-06). 2593 MiB did not cover the 2670 MiB of the two.
+/// speakrs' lease covers what the diarization path takes on the card as the engine runs it: its
+/// own arenas (2214 MiB peak for a 66-minute file) plus the gender classifier beside it (456 MiB
+/// at peak), which leases nothing of its own (GPUM, 2026-12-06), and the allocations no lease
+/// names. The engine's own lease watch measured 3,536,135,420 B taken (3373 MiB) against the
+/// 3049 MiB lease when the full engine ran its role probe on the gate card (wave-9 gate run,
+/// 2026-12-08); the lease is that figure, rounded up to the MiB.
 #[test]
 fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
     let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -494,7 +498,11 @@ fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
         *vram.weights_mb.value().unwrap(),
         *vram.workspace_mb.value().unwrap(),
     );
-    assert_eq!((weights, workspace), (33, 3016));
+    assert_eq!((weights, workspace), (33, 3340));
+    assert!(
+        (weights + workspace) * 1024 * 1024 >= 3_536_135_420,
+        "what the lease watch measured taken"
+    );
     assert!(
         weights + workspace >= 2214 + 456,
         "the measured peak of speakrs and gender"
@@ -853,6 +861,12 @@ fn live_diar_settings_load_from_defaults_and_out_of_range_ones_are_rejected() {
         (0.507, 0.006, 1.057)
     );
     assert_eq!(d.max_speakers, 0, "no cap on speakers by default");
+    assert!(!d.consolidation, "consolidation is off until measured");
+    assert_eq!(
+        (d.consolidation_every_ms, d.consolidation_span_ms),
+        (60_000, 600_000)
+    );
+    assert_eq!((d.consolidation_min_cosine, d.relabel_margin), (0.75, 0.1));
     for (layer, key) in [
         ("tick_ms = 5", "live.diar.tick_ms"),
         ("step_ms = 50", "live.diar.step_ms"),
@@ -864,6 +878,23 @@ fn live_diar_settings_load_from_defaults_and_out_of_range_ones_are_rejected() {
         ("delta_new = 2.5", "live.diar.delta_new"),
         ("max_windows_per_tick = 0", "live.diar.max_windows_per_tick"),
         ("call_deadline_ms = 10", "live.diar.call_deadline_ms"),
+        (
+            "consolidation_every_ms = 1000",
+            "live.diar.consolidation_every_ms",
+        ),
+        (
+            "consolidation_span_ms = 30000",
+            "live.diar.consolidation_span_ms",
+        ),
+        (
+            "consolidation_span_ms = 7200000",
+            "live.diar.consolidation_span_ms",
+        ),
+        (
+            "consolidation_min_cosine = 0.0",
+            "live.diar.consolidation_min_cosine",
+        ),
+        ("relabel_margin = 1.5", "live.diar.relabel_margin"),
     ] {
         let f = operator(&format!("[live]\nmax_streams = 1\n[live.diar]\n{layer}\n"));
         let err = check_file(f.path()).unwrap_err();
@@ -906,4 +937,66 @@ fn the_upload_directory_defaults_under_the_spool_directory() {
     );
     let set = check_file(operator("[openai]\nupload_dir = \"/data/up\"\n").path()).unwrap();
     assert_eq!(set.config.openai_upload_dir(), "/data/up");
+}
+
+/// The live control loop ships off (`live.control = "static"`), with the plan's loop values ready
+/// for an operator who opts in; they wait for the live-under-batch-load rows.
+#[test]
+fn live_control_is_static_by_default_with_the_loop_values_ready() {
+    let live = load(&LoadInputs {
+        operator_file: None,
+        env: &MapEnv::default(),
+        gpu: None,
+    })
+    .unwrap()
+    .config
+    .live;
+    assert_eq!(live.control, LiveControl::Static);
+    let a = &live.aimd;
+    assert_eq!(
+        (a.window_ms, a.steps, a.recover_windows, a.min_samples),
+        (2_000, 16, 1, 10)
+    );
+    assert_eq!(a.budget_ms.get("nvidia_streaming"), Some(&150));
+    assert_eq!(a.budget_ms.len(), 1);
+}
+
+/// "aimd" on an engine where no watched engine has a slot would watch nothing; the defaults give
+/// only re-decode slots, whose latency the loop cannot see yet.
+#[test]
+fn live_control_that_would_watch_nothing_is_rejected() {
+    let err = check_file(operator("[live]\ncontrol = \"aimd\"\n").path()).unwrap_err();
+    assert!(
+        err.issues().iter().any(|i| i.key_path == "live.control"),
+        "{err}"
+    );
+    check_file(operator("[live]\nmax_streams = 1\ncontrol = \"aimd\"\n").path()).unwrap();
+    assert!(check_file(operator("[live]\ncontrol = \"fast\"\n").path()).is_err());
+}
+
+#[test]
+fn live_control_loop_values_out_of_range_are_rejected() {
+    for (text, key) in [
+        ("[live.aimd]\nwindow_ms = 10\n", "live.aimd.window_ms"),
+        ("[live.aimd]\nsteps = 0\n", "live.aimd.steps"),
+        (
+            "[live.aimd]\nrecover_windows = 0\n",
+            "live.aimd.recover_windows",
+        ),
+        ("[live.aimd]\nmin_samples = 0\n", "live.aimd.min_samples"),
+        (
+            "[live.aimd]\nbudget_ms = { nvidia_streaming = 0 }\n",
+            "live.aimd.budget_ms.nvidia_streaming",
+        ),
+        (
+            "[live.aimd]\nbudget_ms = { nvidia_streaming = 150, whisper = 900 }\n",
+            "live.aimd.budget_ms.whisper",
+        ),
+    ] {
+        let err = check_file(operator(text).path()).unwrap_err();
+        assert!(
+            err.issues().iter().any(|i| i.key_path == key),
+            "{key}: {err}"
+        );
+    }
 }

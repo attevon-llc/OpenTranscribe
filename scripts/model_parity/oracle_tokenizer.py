@@ -21,8 +21,6 @@ import argparse
 import json
 from pathlib import Path
 
-from transformers import PreTrainedTokenizerFast
-
 # Short and long, ASCII and not: accents, CJK (split per character by the BERT normaliser),
 # emoji (unknown to the vocabulary), combining marks, right-to-left script, and a text longer
 # than max_length so truncation shows.
@@ -58,6 +56,8 @@ def _batch(encoded: dict, n: int) -> list[dict]:
 
 def main(fixture_dir: Path) -> None:
     """Write ``goldens.json`` next to ``tokenizer.json``."""
+    from transformers import PreTrainedTokenizerFast  # heavy and optional: `--help` needs none
+
     tok = PreTrainedTokenizerFast(
         tokenizer_file=str(fixture_dir / 'tokenizer.json'),
         pad_token='[PAD]',

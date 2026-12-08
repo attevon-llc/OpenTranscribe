@@ -29,10 +29,11 @@ use ot_pii::{GlinerConfig, GlinerRecognizer, NlpArtifacts, Pipeline};
 fn package() -> PathBuf {
     std::env::var_os("OT_SPACY_PACKAGE").map_or_else(
         || {
-            PathBuf::from(
-                "/mnt/nvm/repos/transcribe-app/backend/venv/lib/python3.12/site-packages/\
-                 en_core_web_sm/en_core_web_sm-3.8.0",
-            )
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../backend/venv/lib/python3.12/site-packages/",
+                "en_core_web_sm/en_core_web_sm-3.8.0"
+            ))
         },
         PathBuf::from,
     )

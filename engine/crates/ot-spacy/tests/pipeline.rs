@@ -199,7 +199,10 @@ fn the_pipeline_matches_spacy_on_the_in_house_goldens() -> TestResult {
 fn the_pipeline_matches_spacy_on_earnings21_baseline3_and_tok_adv() -> TestResult {
     let dir = data_dir(
         "OT_SPACY_PARITY_DIR",
-        "/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/spacy",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../.claude/work/model-parity/spacy"
+        ),
     );
     let manifest = fixtures().join("pipeline_parity.sha256");
     assert_eq!(verify_manifest(&dir, &manifest)?, 3);

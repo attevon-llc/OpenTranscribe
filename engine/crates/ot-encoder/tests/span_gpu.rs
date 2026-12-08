@@ -10,7 +10,7 @@
 //!
 //! ```text
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_ENCODER_REQUIRE_GPU=1 \
-//! OT_GLINER_REFS_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/gliner-refs \
+//! OT_GLINER_REFS_DIR=<main checkout>/.claude/work/model-parity/gliner-refs \
 //!     cargo test --release -p ot-encoder --features kernels --test span_gpu -- --nocapture --test-threads 1
 //! ```
 //!

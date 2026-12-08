@@ -60,12 +60,15 @@ pub(crate) fn bounds(doc: &Doc) -> Vec<[u64; 3]> {
 pub(crate) fn full_package_dir() -> PathBuf {
     data_dir(
         "OT_SPACY_PACKAGE",
-        "/mnt/nvm/repos/transcribe-app/backend/venv/lib/python3.12/site-packages/\
-         en_core_web_sm/en_core_web_sm-3.8.0",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../backend/venv/lib/python3.12/site-packages/",
+            "en_core_web_sm/en_core_web_sm-3.8.0"
+        ),
     )
 }
 
-/// A data directory outside git: `env` if set, else the absolute `default`.
+/// A data directory outside git: `env` if set, else `default`.
 pub(crate) fn data_dir(env: &str, default: &str) -> PathBuf {
     std::env::var_os(env).map_or_else(|| PathBuf::from(default), PathBuf::from)
 }

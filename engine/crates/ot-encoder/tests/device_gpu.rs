@@ -11,8 +11,8 @@
 //!
 //! ```text
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_ENCODER_REQUIRE_GPU=1 \
-//! OT_ENCODER_REAL_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real \
-//! OT_ENCODER_RELPOS_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-relpos \
+//! OT_ENCODER_REAL_DIR=<main checkout>/.claude/work/model-parity/encoder-real \
+//! OT_ENCODER_RELPOS_DIR=<main checkout>/.claude/work/model-parity/encoder-relpos \
 //!     cargo test -p ot-encoder --features kernels --test device_gpu -- --nocapture --test-threads 1
 //! ```
 //!
@@ -41,7 +41,7 @@ struct Inputs {
     ids: Vec<Vec<u32>>,
     type_ids: Option<Vec<Vec<u32>>>,
     lengths: Vec<usize>,
-    /// The snapshot the oracle ran; the GLiNER backbone's comes from [`GLINER_MIRROR`].
+    /// The snapshot the oracle ran; the GLiNER backbone's comes from [`gliner_mirror`].
     snapshot: Option<PathBuf>,
 }
 
@@ -75,10 +75,26 @@ fn load(
     )
 }
 
+/// The parity harness's work dir: `MODEL_PARITY_WORK`, else `<repo>/.claude/work/model-parity`.
+fn parity_work() -> PathBuf {
+    std::env::var_os("MODEL_PARITY_WORK").map_or_else(
+        || {
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../.claude/work/model-parity"
+            ))
+        },
+        PathBuf::from,
+    )
+}
+
+/// The GLiNER-PII snapshot converted to safetensors in the parity work dir.
+fn gliner_mirror() -> PathBuf {
+    parity_work().join("mirror/gliner-pii")
+}
+
 /// The GLiNER-PII snapshot converted to safetensors (`scripts/model_parity/convert_for_mirror.py`:
 /// knowledgator/gliner-pii-base-v1.0 at 61726e0a, values unchanged), and its weights' sha256.
-const GLINER_MIRROR: &str =
-    "/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/mirror/gliner-pii";
 const GLINER_SHA256: &str = "fb7c68d5e0e61d637a468f84a12267388e82a12ff0e6a055139e0d9d4b82f6e4";
 /// all-mpnet-base-v2 at e8c3b32e: its `model.safetensors` blob.
 const MPNET_SHA256: &str = "78c0197b6159d92658e319bc1d72e4c73a9a03dd03815e70e555c5ef05615658";
@@ -105,12 +121,9 @@ fn load_from(
     let (snapshot, repository, revision) = match &inputs.snapshot {
         Some(path) => (path.clone(), None, None),
         None => {
-            pinned(
-                &PathBuf::from(GLINER_MIRROR).join("model.safetensors"),
-                GLINER_SHA256,
-            );
+            pinned(&gliner_mirror().join("model.safetensors"), GLINER_SHA256);
             (
-                PathBuf::from(GLINER_MIRROR),
+                gliner_mirror(),
                 Some("knowledgator/gliner-pii-base-v1.0".to_string()),
                 Some("61726e0ad791dcab3e29339bbec3ad42ded65641".to_string()),
             )
@@ -281,7 +294,7 @@ fn replay_matches_eager(
 }
 
 /// all-mpnet-base-v2 at e8c3b32e in the parity sets' Hub cache.
-const MPNET_SNAPSHOT: &str = "/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/hf-home/hub/models--sentence-transformers--all-mpnet-base-v2/snapshots/e8c3b32edf5434bc2275fc9bab85f82640a19130";
+const MPNET_SNAPSHOT: &str = "hf-home/hub/models--sentence-transformers--all-mpnet-base-v2/snapshots/e8c3b32edf5434bc2275fc9bab85f82640a19130";
 
 /// all-mpnet-base-v2's embeddings against `SentenceTransformer.encode`.
 fn check_mpnet(model: &str) {
@@ -290,7 +303,7 @@ fn check_mpnet(model: &str) {
     };
     relpos_dir();
     pinned(
-        &PathBuf::from(MPNET_SNAPSHOT).join("model.safetensors"),
+        &parity_work().join(MPNET_SNAPSHOT).join("model.safetensors"),
         MPNET_SHA256,
     );
     let (_, batch, oracle, replay) = replay_matches_eager(&device, model, Precision::Fp16);

@@ -7,7 +7,7 @@
 //!
 //! ```text
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
-//! OT_ENCODER_W2V_DIR=/mnt/nvm/repos/transcribe-app/.claude/work/model-parity/encoder-real/gender \
+//! OT_ENCODER_W2V_DIR=<main checkout>/.claude/work/model-parity/encoder-real/gender \
 //!     cargo test --locked -p ot-encoder --features kernels --test device_wav2vec2 -- --ignored --nocapture
 //! ```
 //!

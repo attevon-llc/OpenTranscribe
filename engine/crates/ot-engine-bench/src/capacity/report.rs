@@ -142,17 +142,21 @@ pub fn tune_file(report: &Report, start: &LiveConfig) -> Result<String, String> 
     for r in &report.engines {
         let _ = writeln!(out, "# {}", line(&r.summary()));
     }
+    let mut unmeasured = Vec::new();
     for engine in Engine::ALL {
-        if !report
+        let measured = report
             .engines
             .iter()
-            .any(|r| r.engine == engine && r.measured())
-        {
+            .any(|r| r.engine == engine && r.measured());
+        if !measured {
             let _ = writeln!(
                 out,
                 "# {}: not measured here; the value is the starting configuration's.",
                 engine.key()
             );
+            if engine.slots(start) > 0 {
+                unmeasured.push(engine.key());
+            }
         }
     }
     out.push_str("[live]\n");
@@ -163,12 +167,21 @@ pub fn tune_file(report: &Report, start: &LiveConfig) -> Result<String, String> 
         value(Engine::Parakeet),
         value(Engine::Whisper)
     );
+    if unmeasured.is_empty() {
+        out.push_str("capacity_source = \"measured\"\n");
+    } else {
+        let _ = writeln!(
+            out,
+            "# capacity_source stays as the starting configuration has it: {} has slots nobody measured.",
+            unmeasured.join(", ")
+        );
+    }
     Ok(out)
 }
 
 #[cfg(test)]
 mod tests {
-    use ot_engine_config::check_file;
+    use ot_engine_config::{CapacitySource, check_file};
 
     use super::*;
 
@@ -237,6 +250,55 @@ mod tests {
         ] {
             assert!(text.contains(needle), "{needle}\n{text}");
         }
+    }
+
+    fn loaded(text: &str) -> LiveConfig {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("live-capacity.toml");
+        std::fs::write(&path, text).unwrap();
+        check_file(&path).unwrap().config.live
+    }
+
+    #[test]
+    fn the_file_says_measured_only_when_every_engine_that_has_slots_was_measured() {
+        let all = vec![
+            EngineResult::new(Engine::NvidiaStreaming, 64, knee(24, Some(25))),
+            EngineResult::new(Engine::Parakeet, 64, knee(3, Some(4))),
+            EngineResult::new(Engine::Whisper, 64, knee(2, Some(3))),
+        ];
+        let text = tune_file(&report(all), &start()).unwrap();
+        assert_eq!(
+            loaded(&text).capacity_source,
+            CapacitySource::Measured,
+            "{text}"
+        );
+
+        // The shipped start has no streaming slots, so leaving that engine out leaves no
+        // unmeasured slot behind.
+        assert_eq!(start().max_streams, 0);
+        let rest = vec![
+            EngineResult::new(Engine::Parakeet, 64, knee(3, Some(4))),
+            EngineResult::new(Engine::Whisper, 64, knee(2, Some(3))),
+        ];
+        let text = tune_file(&report(rest), &start()).unwrap();
+        assert_eq!(
+            loaded(&text).capacity_source,
+            CapacitySource::Measured,
+            "{text}"
+        );
+
+        // Whisper keeps its starting slot, which nobody measured: the capacity stays provisional.
+        let some = vec![EngineResult::new(Engine::Parakeet, 64, knee(3, Some(4)))];
+        let text = tune_file(&report(some), &start()).unwrap();
+        assert_eq!(
+            loaded(&text).capacity_source,
+            CapacitySource::Provisional,
+            "{text}"
+        );
+        assert!(
+            text.contains("live.max_redecode_sessions.whisper has slots nobody measured"),
+            "{text}"
+        );
     }
 
     #[test]

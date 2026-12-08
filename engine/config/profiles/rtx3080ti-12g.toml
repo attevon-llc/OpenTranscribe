@@ -180,3 +180,10 @@ preferred_batch_sizes = [32]
 max_batch = 32
 # S14, 2026-12-05, measured by the same v3 run: a delay formed no batch, so 0, Triton's default.
 max_queue_delay_us = 0
+
+[live]
+# PROVISIONAL, not measured on this card: the slot counts are the ones derived in defaults.toml
+# (`max_redecode_sessions`, from this card's batch rows above) and `max_streams` is 0. Measure them
+# with `ot-engine-bench live-capacity --profile rtx3080ti-12g` on the idle card, then replace this
+# line with `"measured"` and the date, row and command that measured the slots.
+capacity_source = "provisional"

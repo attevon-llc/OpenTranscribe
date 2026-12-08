@@ -608,7 +608,7 @@ stages:
         severity: warn
 
       - id: capability-probe-ran
-        description: The torch.version.cuda probe actually executed in every image checked
+        description: The torch-absence probe actually executed in every backend image checked
         # Its own criterion on purpose. An image that cannot execute at all prints
         # an empty string too, so discarding the exit status turns "could not
         # check" into "CPU-only confirmed" — the #680 failure mode with a green
@@ -616,11 +616,17 @@ stages:
         severity: blocking
 
       - id: declared-capability-matches
-        description: full reports a non-empty torch.version.cuda; lite reports empty
+        description: No backend image (backend, lite) ships an importable torch
         severity: blocking
 
-      - id: diar-server-arch-correct
-        description: diar-server provision-models exits 5 (TOKEN_DENIED), not 126/127 — the wrong-arch ELF detector
+      - id: engine-binary-runs
+        description: ot-engine --version exits 0 in the published engine image — the wrong-arch ELF detector
+        severity: blocking
+
+      - id: engine-roles-reported
+        description: >-
+          After the install smoke stack is up, the engine's /healthz (read through the backend's
+          engine client) names ot-engine and reports at least one role
         severity: blocking
 
       - id: lite-arm64-checked

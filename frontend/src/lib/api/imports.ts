@@ -66,3 +66,24 @@ export function formatForFileName(
 export function acceptedExtensions(formats: readonly TranscriptFormat[]): string {
   return formats.flatMap((f) => f.extensions).join(',');
 }
+
+/** The refusal reasons the server names (`detail.reason_code`); each has an `importTranscript.reason.*` sentence. */
+export const IMPORT_REASON_CODES = [
+  'empty_file',
+  'too_large',
+  'unknown_format',
+  'unsupported_language',
+  'not_utf8',
+  'bad_encoding',
+  'invalid_caption_file',
+  'not_an_export',
+  'no_text',
+] as const;
+export type ImportReasonCode = (typeof IMPORT_REASON_CODES)[number];
+
+/** The closed reason code of a refused import, or `null` for any other error. */
+export function importReasonCode(error: unknown): ImportReasonCode | null {
+  const code = (error as { response?: { data?: { detail?: { reason_code?: unknown } } } })?.response
+    ?.data?.detail?.reason_code;
+  return IMPORT_REASON_CODES.find((known) => known === code) ?? null;
+}

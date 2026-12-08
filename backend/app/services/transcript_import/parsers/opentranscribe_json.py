@@ -34,11 +34,10 @@ from app.services.transcript_import.parsers.base import TranscriptParseError
 from app.services.transcript_import.parsers.base import Utterance
 from app.services.transcript_import.parsers.base import Warnings
 from app.services.transcript_import.parsers.base import assemble
+from app.services.transcript_import.reasons import ImportReason
 
 #: A day of audio; beyond this a "time" is a unit mix-up (milliseconds) not a recording.
 MAX_SECONDS = 86_400.0
-
-_NOT_AN_EXPORT = "The file is not an OpenTranscribe JSON transcript export."
 
 
 class _SegmentV1(BaseModel):
@@ -79,14 +78,14 @@ class OpenTranscribeJsonParser:
         try:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError as exc:
-            raise TranscriptParseError("The file is not valid UTF-8 text.") from exc
+            raise TranscriptParseError(ImportReason.NOT_UTF8) from exc
         try:
             version = _Version.model_validate_json(text).schema_version
             if version == SCHEMA_VERSION:
                 return self._parse_v2(TranscriptExportV2.model_validate_json(text), hints)
             return self._parse_v1(_ExportV1.model_validate_json(text), hints)
         except ValidationError as exc:
-            raise TranscriptParseError(_NOT_AN_EXPORT) from exc
+            raise TranscriptParseError(ImportReason.NOT_AN_EXPORT) from exc
 
     def _parse_v1(self, export: _ExportV1, hints: ParseHints) -> MeetingDoc:
         return assemble(
@@ -103,7 +102,7 @@ class OpenTranscribeJsonParser:
         utterances = []
         for segment in export.segments:
             if max(segment.start_time, segment.end_time) > MAX_SECONDS:
-                raise TranscriptParseError(_NOT_AN_EXPORT)
+                raise TranscriptParseError(ImportReason.NOT_AN_EXPORT)
             label = labels.get(segment.speaker_key or "", segment.speaker)
             words = [Word(w.word, w.start, w.end) for w in segment.words] if segment.words else None
             utterances.append(

@@ -102,8 +102,7 @@
             type="button"
             class="toggle-password"
             on:click={togglePasswordVisibility}
-            tabindex="-1"
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-label={showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
           >
             <EyeIcon visible={showPassword} />
           </button>

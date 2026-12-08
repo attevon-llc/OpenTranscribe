@@ -388,13 +388,38 @@ fi
 # is checked, not just `backend` (issue #680) — `all` also builds `lite` now,
 # and frontend/docs declare no APP_VERSION build-arg contract at all (frontend
 # takes its version from package.json, docs bakes OT_VERSION separately), so
-# only the two Dockerfile.prod/Dockerfile.lite-based backend images have this
-# baked-version contract to verify.
+# only the two Dockerfile.prod/Dockerfile.lite-based backend images have an
+# APP_VERSION contract to verify. The engine has no APP_VERSION build arg either;
+# every leg `build_one_leg` builds carries the OCI label
+# org.opencontainers.image.version (build_identity_labels), which is the documented
+# place for an image's version (OCI image-spec, annotations), so the engine's version
+# is read from that label.
 DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-davidamacey}"
 declare -A REPO_FOR_COMPONENT=(
     [backend]="${DOCKERHUB_USERNAME}/opentranscribe-backend"
     [lite]="${DOCKERHUB_USERNAME}/opentranscribe-backend-lite"
+    [engine]="${DOCKERHUB_USERNAME}/opentranscribe-engine"
 )
+
+# --- BEGIN baked-version-read ---
+# The version an image states about itself: the engine in its OCI version label, the backend
+# images in their APP_VERSION env. Metadata read, not a container: `docker run` on a CUDA image
+# attaches every GPU (nvidia default runtime + NVIDIA_VISIBLE_DEVICES), including ones this
+# project must not touch.
+baked_version_of() {
+    local component="$1" leg_tag="$2"
+    case "$component" in
+        engine)
+            docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' \
+                "${leg_tag}" 2>/dev/null | tail -n1 | tr -d '\r'
+            ;;
+        *)
+            docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' \
+                "${leg_tag}" 2>/dev/null | sed -n 's/^APP_VERSION=//p' | tail -n1 | tr -d '\r'
+            ;;
+    esac
+}
+# --- END baked-version-read ---
 
 status=pass
 declare -A baked_by_component=()
@@ -423,16 +448,13 @@ while IFS=$'\t' read -r component capability platforms; do
     fi
     leg_tag="${repo}:${VERSION}-${capability}-${HOST_PLATFORM#linux/}"
 
-    # Metadata read, not a container: `docker run` on the CUDA image attaches every GPU
-    # (nvidia default runtime + NVIDIA_VISIBLE_DEVICES), including ones this project must not touch.
-    baked=$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' \
-        "${leg_tag}" 2>/dev/null | sed -n 's/^APP_VERSION=//p' | tail -n1 | tr -d '\r')
+    baked=$(baked_version_of "$component" "$leg_tag")
     baked_by_component["$component"]="$baked"
 
     baked_checked=$((baked_checked + 1))
     if [[ "$baked" != "$VERSION" ]]; then
         echo -e "${RED}FAIL  ${component} image reports '${baked:-<empty>}', expected ${VERSION}${NC}" >&2
-        echo "      the --build-arg APP_VERSION contract is broken for ${component}" >&2
+        echo "      the version contract (APP_VERSION build arg / OCI version label) is broken for ${component}" >&2
         baked_wrong+=("${component} reports '${baked:-<empty>}'")
         status=fail
     else
@@ -442,7 +464,7 @@ done < <(./scripts/docker-build-push.sh list-platforms)
 
 if ((${#baked_wrong[@]})); then
     record baked-version-host-leg fail "${baked_wrong[*]}" \
-        "rebuild with --build-arg APP_VERSION=$VERSION — see the Dockerfile's ARG block"
+        "rebuild with --build-arg APP_VERSION=$VERSION (backend) or the OCI version label (engine) — see build_identity_labels"
 elif ((baked_checked == 0)); then
     # No backend-derived component had a host-arch leg to run. That is COULD NOT CHECK for
     # the baked-version contract, not a pass: the whole point of this assertion is that an

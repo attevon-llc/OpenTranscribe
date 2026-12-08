@@ -231,7 +231,6 @@
               type="button"
               class="settings-toggle-password"
               on:click={() => showCurrentPassword = !showCurrentPassword}
-              tabindex="-1"
               aria-label={showCurrentPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
             >
               <EyeIcon visible={showCurrentPassword} />
@@ -251,7 +250,6 @@
               type="button"
               class="settings-toggle-password"
               on:click={() => showNewPassword = !showNewPassword}
-              tabindex="-1"
               aria-label={showNewPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
             >
               <EyeIcon visible={showNewPassword} />
@@ -274,7 +272,6 @@
               type="button"
               class="settings-toggle-password"
               on:click={() => showConfirmPassword = !showConfirmPassword}
-              tabindex="-1"
               aria-label={showConfirmPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
             >
               <EyeIcon visible={showConfirmPassword} />

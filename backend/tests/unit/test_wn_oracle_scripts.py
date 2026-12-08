@@ -191,6 +191,25 @@ def test_gpu_scripts_refuse_a_forbidden_gpu(visible: str) -> None:
     assert out.returncode != 0 and "refused" in out.stderr
 
 
+def test_forbidden_gpu_list_comes_from_the_shared_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """wn_common asks scripts/bench_parallel/gpu_policy, not its own parser, which GPUs are off limits."""
+    asked: list[object] = []
+
+    def reader(environ: object) -> frozenset[int]:
+        asked.append(environ)
+        return frozenset({3})
+
+    monkeypatch.setattr(wn_common, "forbidden_gpus_from_env", reader)
+    monkeypatch.setenv("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
+    monkeypatch.setenv("OT_FORBIDDEN_GPUS", "0")
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "3")
+    with pytest.raises(SystemExit):
+        wn_common.refuse_forbidden_gpu()
+    assert asked
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
+    wn_common.refuse_forbidden_gpu()
+
+
 def test_gpu_scripts_refuse_an_unset_selection_and_honour_the_forbidden_list() -> None:
     code = f"import sys; sys.path.insert(0, {str(_DIR)!r}); import wn_common; wn_common.require_gpu_selection(); print('ok')"
     base = {

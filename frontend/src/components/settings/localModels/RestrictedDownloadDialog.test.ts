@@ -9,7 +9,7 @@ import RestrictedDownloadDialog from './RestrictedDownloadDialog.svelte';
 
 const entry = {
   id: 'nyrahealth/faster_CrisperWhisper',
-  display_name: 'CrisperWhisper (English)',
+  display_name: 'CrisperWhisper (English, German)',
   licence_id: 'CC-BY-NC-4.0',
   licence_url: 'https://huggingface.co/nyrahealth/CrisperWhisper',
 } as never;

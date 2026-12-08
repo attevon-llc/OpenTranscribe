@@ -111,6 +111,10 @@ _MIT_URL = "https://huggingface.co/openai/whisper-{}"
 # the licence version an acceptance names (engine/models/manifest.toml,
 # [sets.whisper-crisperwhisper-native.acceptance]).
 CRISPERWHISPER_LICENCE_SHA256 = "494d65eede5833ef8b14d0fb7cdda8048bfa120d45770b6c80e35e1af7fbc61f"
+# The languages CrisperWhisper's card lists (its `language:` front matter at that revision, and
+# "trained on a mixture of english and german datasets"): a large-v3 fine-tune, so it decodes
+# others, but its authors guarantee only these.
+CRISPERWHISPER_LANGUAGES = ("de", "en")
 _PARAKEET_URL = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-{}"
 
 
@@ -229,8 +233,12 @@ def _whisper(
     native_source: tuple[str, str] | None = None,
     recommended_for: tuple[str, ...] = (),
     licence_url: str | None = None,
+    languages: tuple[str, ...] | None = None,
 ) -> LocalAsrModel:
     """Build a Whisper entry; CrisperWhisper alone overrides the licence and normaliser.
+
+    ``languages`` narrows a multilingual entry to the codes its card lists; without it an
+    English-only entry speaks ``en`` and any other every Whisper language.
 
     CrisperWhisper's licence (CC-BY-NC-4.0) is accepted before its download: its card is the
     licence file the manifest set pins (:data:`CRISPERWHISPER_LICENCE_SHA256`).
@@ -252,7 +260,8 @@ def _whisper(
         engine_id="whisper-" + ("crisperwhisper" if crisper else model_id),
         runtimes=("native",) if native_source else (),
         tier=tier,
-        languages=("en",) if language_support == "english_only" else WHISPER_LANGUAGES,
+        languages=languages
+        or (("en",) if language_support == "english_only" else WHISPER_LANGUAGES),
         tasks=("transcribe", "translate") if supports_translation else ("transcribe",),
         timestamp_grid_ms=20,
         timing_offset_ms=0,
@@ -591,14 +600,15 @@ _STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
     _whisper(
         "nyrahealth/faster_CrisperWhisper",
         "nyrahealth/faster_CrisperWhisper",
-        "CrisperWhisper (English)",
+        "CrisperWhisper (English, German)",
         3_091_111_230,
         10,
-        "english_only",
+        "multilingual",
         False,
         "6a042898d09e64133d76ef09b8bb25440debaa17",
         "restricted",
         native_source=("nyralabs/CrisperWhisper", "5a513ffabb3429bb61da3521c4e24fbd33ec3e7c"),
+        languages=CRISPERWHISPER_LANGUAGES,
     ),
     _parakeet(
         "v3",

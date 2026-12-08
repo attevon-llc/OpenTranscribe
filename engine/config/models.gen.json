@@ -436,9 +436,10 @@
     {
       "catalog_id": "nyrahealth/faster_CrisperWhisper",
       "engine_id": "whisper-crisperwhisper",
-      "english_only": true,
+      "english_only": false,
       "family": "whisper",
       "languages": [
+        "de",
         "en"
       ],
       "licence": {

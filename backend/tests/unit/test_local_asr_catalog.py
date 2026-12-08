@@ -181,7 +181,7 @@ def test_capabilities_unchanged_for_the_models_the_old_catalog_listed():
         "small": ("multilingual", True),
         "base": ("multilingual", True),
         "tiny": ("multilingual", True),
-        "nyrahealth/faster_CrisperWhisper": ("english_only", False),
+        "nyrahealth/faster_CrisperWhisper": ("multilingual", False),
     }
     for model_id, (lang, translate) in expected.items():
         entry = catalog.get(model_id)

@@ -39,6 +39,7 @@
     "generate:live-types": "node scripts/generate-live-types.mjs",
     "check:live-types": "node scripts/generate-live-types.mjs --check",
     "check:i18n": "node scripts/check-i18n-parity.mjs && node scripts/check-i18n-unused.mjs",
+    "test:wasm-smoke": "node scripts/wasm-smoke.mjs",
     "test:audit": "node scripts/audit-frontend-tests.mjs",
     "test:audit:selftest": "node scripts/audit-frontend-tests.mjs --selftest"
   },
@@ -63,6 +64,7 @@
     "knip": "^6.46.1",
     "madge": "^8.0.0",
     "openapi-typescript": "7.13.0",
+    "playwright-core": "1.65.2",
     "postcss-html": "^2.0.0",
     "prettier": "3.1.0",
     "rollup-plugin-visualizer": "^7.1.3",

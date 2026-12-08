@@ -9,7 +9,7 @@
 
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
 
-use super::block::round_to;
+use super::block::{round_to, strided};
 use super::lane::flag;
 use crate::common::{MAX_WARPS, block_max, block_sum};
 
@@ -38,10 +38,7 @@ pub fn wsearch_token_prob(
     // SAFETY: a raw pointer to this block's reduction scratch.
     let scratch = unsafe { SharedArray::as_raw_mut_ptr(&raw mut SCRATCH) };
     let (t, v, f16) = (positions as usize, vocab as usize, f16_scores != 0);
-    let (tid, threads) = (
-        thread::threadIdx_x() as usize,
-        thread::blockDim_x() as usize,
-    );
+    let tid = thread::threadIdx_x() as usize;
     let r = thread::blockIdx_x() as usize;
     // SAFETY (this block): `r < R`, positions `< T`, ids `< V`, checked by the launcher; this
     // block alone writes row `r`'s position, flags and probabilities.
@@ -60,18 +57,10 @@ pub fn wsearch_token_prob(
         let text = (eot as usize).min(v);
         let row = logits[r * v..].as_ptr();
         let mut local = f32::NEG_INFINITY;
-        let mut i = tid;
-        while i < text {
-            local = local.max(round_to(*row.add(i), f16));
-            i += threads;
-        }
+        strided(row, 0, text, |_, x| local = local.max(round_to(x, f16)));
         let max = block_max(local, scratch);
         let mut sum = 0.0f32;
-        let mut i = tid;
-        while i < text {
-            sum += (round_to(*row.add(i), f16) - max).exp();
-            i += threads;
-        }
+        strided(row, 0, text, |_, x| sum += (round_to(x, f16) - max).exp());
         let total = block_sum(sum, scratch);
         if tid == 0 {
             let next = tok[r * t + p + 1] as usize;

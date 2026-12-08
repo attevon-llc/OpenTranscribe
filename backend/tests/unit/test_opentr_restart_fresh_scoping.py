@@ -29,6 +29,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 LIB = REPO_ROOT / "scripts" / "lib" / "restart-services.sh"
+ENGINE_OVERLAY = REPO_ROOT / "scripts" / "lib" / "engine-overlay.sh"
 
 
 @pytest.fixture(autouse=True)
@@ -108,7 +109,7 @@ def harness_prelude() -> str:
     )
     return (
         defaults
-        + "\n\n"
+        + f'\nsource "{ENGINE_OVERLAY}"\n\n'
         + "\n\n".join(_extract(name, source) for name in NEEDED_FUNCS)
         + "\n\n"
         + lib_funcs
@@ -355,3 +356,39 @@ def test_no_only_restarts_the_full_list_unchanged(harness_prelude, tmp_path):
         " internal-rpc"
     )
     assert argvs[1].endswith(" celery-worker-gpu-scaled")
+
+
+def _main_cache_with_new_set(tmp_path: Path) -> Path:
+    """A main cache that gained a set after the stack started; returns MODEL_CACHE_DIR."""
+    cache = tmp_path / "cache"
+    (cache / "engine" / "parakeet-tdt-ctc-110m" / "r1").mkdir(parents=True)
+    return cache
+
+
+def test_restarting_a_fresh_engine_links_sets_the_main_cache_gained_since_start(
+    harness_prelude, tmp_path
+):
+    cache = _main_cache_with_new_set(tmp_path)
+    proc = _run(
+        harness_prelude,
+        tmp_path,
+        "restart_backend --fresh test1 --only ot-engine",
+        override=f'export MODEL_CACHE_DIR="{cache}"',
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    link = tmp_path / "fresh" / "test1" / "engine" / "models" / "parakeet-tdt-ctc-110m"
+    assert link.is_symlink(), "the engine restart did not run the link step:\n" + proc.stdout
+
+
+def test_restarting_a_fresh_stack_without_the_engine_leaves_the_models_dir_alone(
+    harness_prelude, tmp_path
+):
+    cache = _main_cache_with_new_set(tmp_path)
+    proc = _run(
+        harness_prelude,
+        tmp_path,
+        "restart_backend --fresh test1 --only backend",
+        override=f'export MODEL_CACHE_DIR="{cache}"',
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert not (tmp_path / "fresh" / "test1" / "engine").exists()

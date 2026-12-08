@@ -7,7 +7,7 @@ use ot_engine_core::Class;
 
 use super::{
     Entries, Entry, FailureReason, LoadFailure, ModelState, RegistryError, Shared, can_evict_for,
-    lease_weights,
+    lease_fitting,
 };
 use crate::governor::{Governor, Lease, ModelId, Residency};
 
@@ -34,7 +34,7 @@ pub(super) fn wait(
             retry_after,
             room: entries
                 .get(id)
-                .map_or_else(|| shared.gov.room(0), |e| shared.gov.room(load_need(e))),
+                .map_or_else(|| shared.gov.room(0), |e| shared.gov.room(least_need(e))),
         }
     } else {
         RegistryError::Wait {
@@ -112,6 +112,10 @@ pub(super) fn check_order(
 /// The weights lease of `id`, evicting per rule 3 when the governor says eviction can help.
 /// Room is made for the weights and what the adapter leases itself on the load
 /// ([`super::ModelLoader::load_bytes`]), so a load is not started into memory it cannot finish in.
+///
+/// A model that can be served at a smaller batch ([`super::ModelLoader::fit`]) gets the largest
+/// that fits once eviction has given back what it can toward its largest size; nothing is
+/// evicted when not even its smallest could be held.
 pub(super) fn weights_with_room(
     shared: &Shared,
     entries: &mut Entries,
@@ -121,21 +125,14 @@ pub(super) fn weights_with_room(
 ) -> Option<Lease> {
     let e = entries.get(id)?;
     let need = load_need(e);
-    if shared.gov.available_bytes() >= need
-        && let Some(lease) = lease_weights(&shared.gov, id, e)
-    {
-        return Some(lease);
-    }
-    if !can_evict_for(&shared.gov, need) {
-        return None;
-    }
-    let waived = waived(e, waiting_since, now);
-    evict(shared, entries, need, Some(id), waived);
-    let e = entries.get(id)?;
     if shared.gov.available_bytes() < need {
-        return None;
+        if !can_evict_for(&shared.gov, least_need(e)) {
+            return None;
+        }
+        let waived = waived(e, waiting_since, now);
+        evict(shared, entries, need, Some(id), waived);
     }
-    lease_weights(&shared.gov, id, e)
+    lease_fitting(&shared.gov, id, entries.get(id)?)
 }
 
 /// After the adapter's allocator refused a load the governor's books had room for (the
@@ -183,10 +180,18 @@ pub(super) fn record_failure(
     shared.gov.events().load_failed(id, reason);
 }
 
-/// Weights plus what the adapter leases itself on its load.
+/// Weights at the model's largest size plus what the adapter leases itself on its load.
 pub(super) fn load_need(e: &Entry) -> u64 {
     e.loader
         .weights_bytes()
+        .saturating_add(e.loader.load_bytes())
+}
+
+/// [`load_need`] at the model's smallest size ([`super::ModelLoader::min_weights_bytes`]): what
+/// a load needs at the least, the figure a refusal names.
+pub(super) fn least_need(e: &Entry) -> u64 {
+    e.loader
+        .min_weights_bytes()
         .saturating_add(e.loader.load_bytes())
 }
 

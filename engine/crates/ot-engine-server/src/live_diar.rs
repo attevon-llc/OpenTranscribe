@@ -242,6 +242,7 @@ mod tests {
                 finish_workers: 1,
                 finish_capacity: 1,
                 backfill_min_share: 0.0,
+                live_reserve: Duration::ZERO,
             },
             Arc::clone(&metrics),
             readiness.fault_latch(),

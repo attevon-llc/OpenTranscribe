@@ -139,6 +139,7 @@ mod real {
             finish_workers: (cores / 4).clamp(1, 4),
             finish_capacity: count("pipeline.edges.diar_post", cfg.pipeline.edges.diar_post)?,
             backfill_min_share: cfg.admission.backfill_min_share,
+            live_reserve: Duration::from_millis(cfg.live.diar.tick_ms.into()),
         })
     }
 

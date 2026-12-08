@@ -173,6 +173,7 @@ fn runner_config() -> RunnerConfig {
         finish_workers: 2,
         finish_capacity: 4,
         backfill_min_share: 0.0,
+        live_reserve: Duration::ZERO,
     }
 }
 

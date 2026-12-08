@@ -625,8 +625,10 @@ max_retries = 3
 segment_s = 10
 # Seconds of audio queued while the store is slow; past it the oldest segment becomes a hole.
 max_pending_s = 120
-# Re-queues of a segment that still fails after object_store's retries, before it is a hole.
+# Further tries of a segment that still fails after object_store's retries, before it is a hole.
 segment_retries = 5
+# Seconds of pending audio past which the user is told saving is delayed (degraded archive_delayed).
+delayed_after_s = 30
 
 [live.redecode]
 # The re-decode engines (Parakeet, Whisper) re-decode the audio since the last trim every hop and

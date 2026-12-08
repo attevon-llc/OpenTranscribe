@@ -105,12 +105,19 @@ fn live_archive(k: &mut Checker<'_>, a: &LiveArchiveConfig) {
         600,
     );
     k.range("live.archive.max_retries", a.max_retries.into(), 0, 10);
-    k.range("live.archive.segment_s", a.segment_s.into(), 1, 60);
+    k.range("live.archive.segment_s", a.segment_s.into(), 2, 60);
+    // The segment being written plus one queued: the queue never has to drop the newest.
     k.range(
         "live.archive.max_pending_s",
         a.max_pending_s.into(),
-        a.segment_s.into(),
+        2 * u64::from(a.segment_s),
         3600,
+    );
+    k.range(
+        "live.archive.delayed_after_s",
+        a.delayed_after_s.into(),
+        1,
+        a.max_pending_s.into(),
     );
     k.range(
         "live.archive.segment_retries",

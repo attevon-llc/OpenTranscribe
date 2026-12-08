@@ -90,10 +90,17 @@ def _named_volume_mount_targets(service: dict, named_volumes: set[str]) -> set[s
 
 
 def _is_engine_service(service: dict) -> bool:
-    """True for a service built from, or pulling, the engine image (engine/docker/Dockerfile)."""
+    """True for a service built from, pulling or extending the engine image (engine/docker/Dockerfile)."""
     build = service.get("build")
     dockerfile = build.get("dockerfile", "") if isinstance(build, dict) else str(build or "")
-    return "engine" in str(service.get("image", "")) or dockerfile.startswith("engine/")
+    extends = service.get("extends")
+    # The --gpu-scale slots (ot-engine-b, ...) carry no image: they `extends` the base engine.
+    extended = str(extends.get("service", "")) if isinstance(extends, dict) else str(extends or "")
+    return (
+        "engine" in str(service.get("image", ""))
+        or dockerfile.startswith("engine/")
+        or extended == "ot-engine"
+    )
 
 
 def _all_backend_named_volume_targets(*, engine: bool = False) -> set[str]:

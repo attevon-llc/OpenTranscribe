@@ -98,9 +98,11 @@ pub(crate) struct ExportArgs {
     #[arg(long)]
     manifest: Option<PathBuf>,
     /// Storage type: f16 (every tensor FP16, what `native.weights = "f16"` serves) or i8 (the
-    /// encoder's products INT8 W8A8, what `native.weights = "i8"` serves).
-    #[arg(long, value_enum, default_value_t = ExportDtype::F16)]
-    dtype: ExportDtype,
+    /// encoder's products INT8 W8A8, what `native.weights = "i8"` serves). Default: what the
+    /// engine's built-in `native.weights` needs, the FP16 export and, when that default is "i8",
+    /// the INT8 one beside it.
+    #[arg(long, value_enum)]
+    dtype: Option<ExportDtype>,
 }
 
 /// `--dtype` of `models export-whisper`: the storage types a deployment serves (the FP32 oracle
@@ -324,25 +326,32 @@ fn lock_set(args: &LockArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
 
 #[cfg(feature = "whisper-cpu")]
 fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError> {
+    use ot_engine_server::models::export::{export_whisper, provisioned_dtypes};
+    use ot_whisper::manifest::WeightDtype;
+
     let text = match &args.manifest {
         Some(path) => std::fs::read_to_string(path)
             .map_err(|e| ModelsError::io(format!("reading {}", path.display()), e))?,
         None => ot_engine_server::models::manifest::EMBEDDED.to_owned(),
     };
     let manifest = Manifest::parse(&text)?;
-    let dir = ot_engine_server::models::export::export_whisper(
-        &args.models_dir,
-        &manifest,
-        &args.model,
-        args.dtype.into(),
-    )?;
-    let _ = writeln!(
-        out,
-        "exported {} ({:?}) to {}",
-        args.model,
-        args.dtype,
-        dir.display()
-    );
+    let dtypes: Vec<WeightDtype> = match args.dtype {
+        Some(d) => vec![d.into()],
+        None => {
+            let defaults = ot_engine_config::built_in()
+                .map_err(|e| ModelsError::Export(format!("the built-in configuration: {e}")))?;
+            provisioned_dtypes(defaults.models.whisper_large_v3_turbo.native.weights)
+        }
+    };
+    for dtype in dtypes {
+        let dir = export_whisper(&args.models_dir, &manifest, &args.model, dtype)?;
+        let _ = writeln!(
+            out,
+            "exported {} ({dtype:?}) to {}",
+            args.model,
+            dir.display()
+        );
+    }
     Ok(())
 }
 

@@ -241,9 +241,10 @@ fn a_budget_that_can_never_load_the_lazy_whisper_is_reported() {
 fn a_process_that_serves_no_recognition_or_runs_it_on_the_host_needs_no_whisper_room() {
     let diarization_only = lazy_whisper(400, "[server]\nroles = [\"diarization\"]\n");
     assert!(check_file(operator(&diarization_only).path()).is_ok());
+    // INT8 is CUDA only, so the host names FP16 whatever the built-in default is.
     let host = lazy_whisper(
         400,
-        "[models.whisper-large-v3-turbo.native]\ndevice = \"cpu\"\n",
+        "[models.whisper-large-v3-turbo.native]\ndevice = \"cpu\"\nweights = \"f16\"\n",
     );
     assert!(check_file(operator(&host).path()).is_ok());
 }
@@ -295,6 +296,10 @@ fn the_whisper_model_selects_the_native_runtime_by_default() {
             .dir
             .ends_with("41f01f3fe87f28c78e2fbf8b568835947dd65ed9")
     );
+    // The shipped default storage. INT8 becomes the default only when its accuracy rows pass
+    // (FU-20a): then this line and `weights` in config/defaults.toml change, nothing else
+    // (provisioning and the served directory follow the default: ot-engine-server's
+    // tests/export_whisper.rs).
     assert_eq!(w.native.weights, ot_engine_config::NativeWeights::F16);
 }
 

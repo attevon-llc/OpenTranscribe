@@ -56,34 +56,14 @@ mod real {
     use ot_engine_gpu::batcher::BatcherConfig;
     use ot_engine_gpu::pcm::PcmArena;
     use ot_engine_gpu::registry::residency;
-    use ot_whisper::manifest::{Manifest, WeightDtype};
 
     use super::super::{ENGINE_ID, Recogniser, SileroFile, VadPool};
     use crate::gpu_glue::CardLedger;
+    use crate::models::export::served_dir;
     use crate::routes::RouteCtx;
 
     /// VAD models kept loaded between jobs.
     const VAD_IDLE: usize = 4;
-
-    /// Refuses an export whose storage is not the configured `native.weights`: `"f16"` serves an
-    /// FP16 (or the FP32 oracle) export, `"i8"` only an INT8 one, so a setting and a directory
-    /// that disagree fail at load instead of running the other arithmetic.
-    fn check_weights(weights: NativeWeights, dir: &str) -> Result<(), String> {
-        let manifest = Manifest::load(std::path::Path::new(dir))
-            .map_err(|e| format!("native.dir {dir}: {e}"))?;
-        let fits = match weights {
-            NativeWeights::F16 => manifest.dtype != WeightDtype::I8,
-            NativeWeights::I8 => manifest.dtype == WeightDtype::I8,
-        };
-        if fits {
-            Ok(())
-        } else {
-            Err(format!(
-                "native.weights = {weights:?} but native.dir {dir} holds a {:?} export",
-                manifest.dtype
-            ))
-        }
-    }
 
     /// Where the model runs, and the card ledger it leases from on CUDA (the one another
     /// registration opened, or a new one).
@@ -162,7 +142,8 @@ mod real {
                     .into(),
             );
         }
-        check_weights(m.native.weights, &m.native.dir)?;
+        // The export `native.weights` picks: `dir`, or the INT8 export beside it.
+        let dir = served_dir(std::path::Path::new(&m.native.dir), m.native.weights)?;
         let descriptor = Descriptors::embedded()
             .and_then(|d| d.by_engine_id(ENGINE_ID).cloned())
             .map_err(|e| e.to_string())?;
@@ -201,7 +182,7 @@ mod real {
         let whisper = NativeWhisper::start(
             descriptor,
             &NativeConfig {
-                dir: PathBuf::from(&m.native.dir),
+                dir: dir.clone(),
                 device: device.clone(),
                 sizes,
                 batcher,
@@ -212,7 +193,7 @@ mod real {
                 latch.trip(format!("native Whisper: {reason}"));
             }),
         )
-        .map_err(|e| format!("native.dir {}: {e}", m.native.dir))?;
+        .map_err(|e| format!("native.dir {}: {e}", dir.display()))?;
         let model = format!("{ENGINE_ID}@{}", whisper.text().manifest().source.revision);
         let whisper = Arc::new(whisper);
         tracing::info!(%model, ?device, "the native Whisper backend is ready");

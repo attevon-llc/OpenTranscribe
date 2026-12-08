@@ -12,7 +12,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ot_engine_server::models::export::{NATIVE_DIR, TOKENIZER, native_dir};
+use ot_engine_config::NativeWeights;
+use ot_engine_server::models::export::{
+    NATIVE_DIR, TOKENIZER, native_dir, provisioned_dtypes, served_dir,
+};
 use ot_engine_server::models::manifest::Manifest;
 use ot_whisper::manifest::WeightDtype;
 use ot_whisper::weights::ModelWeights;
@@ -184,4 +187,70 @@ fn the_shipped_turbo_set_is_the_one_the_engine_config_serves() {
             WeightDtype::F16
         )
     );
+}
+
+#[test]
+fn provisioning_writes_the_fp16_export_and_the_int8_one_only_when_i8_is_the_default() {
+    assert_eq!(provisioned_dtypes(NativeWeights::F16), [WeightDtype::F16]);
+    assert_eq!(
+        provisioned_dtypes(NativeWeights::I8),
+        [WeightDtype::F16, WeightDtype::I8]
+    );
+}
+
+#[test]
+fn export_without_a_dtype_writes_what_the_built_in_weights_serve() {
+    let (root, manifest) = pulled();
+    let out = export(root.path(), &manifest);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let default = ot_engine_config::built_in()
+        .unwrap()
+        .models
+        .whisper_large_v3_turbo
+        .native
+        .weights;
+    for dtype in [WeightDtype::F16, WeightDtype::I8] {
+        let dir = native_dir(root.path(), "synth", REVISION, dtype);
+        assert_eq!(
+            dir.exists(),
+            provisioned_dtypes(default).contains(&dtype),
+            "{dtype:?} export at {}",
+            dir.display()
+        );
+    }
+}
+
+#[test]
+fn the_weights_setting_alone_picks_the_served_export() {
+    let (root, manifest) = pulled();
+    let f16 = native_dir(root.path(), "synth", REVISION, WeightDtype::F16);
+    let i8 = native_dir(root.path(), "synth", REVISION, WeightDtype::I8);
+    let out = export(root.path(), &manifest);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    if !i8.exists() {
+        // The FP16 export alone: "i8" names the missing export and the command that writes it.
+        let err = served_dir(&f16, NativeWeights::I8).unwrap_err();
+        assert!(err.contains("--dtype i8"), "{err}");
+        let out = export_as(root.path(), &manifest, &["--dtype", "i8"]);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    // The default `dir` names the FP16 export; the setting picks it or the INT8 one beside it.
+    assert_eq!(served_dir(&f16, NativeWeights::F16).unwrap(), f16);
+    assert_eq!(served_dir(&f16, NativeWeights::I8).unwrap(), i8);
+    // A `dir` naming the INT8 export is served as it is, and refused for "f16".
+    assert_eq!(served_dir(&i8, NativeWeights::I8).unwrap(), i8);
+    let err = served_dir(&i8, NativeWeights::F16).unwrap_err();
+    assert!(err.contains("I8"), "{err}");
 }

@@ -24,7 +24,7 @@ mod validate;
 pub use env::{EnvSource, MapEnv, PREFIX as ENV_PREFIX, ProcessEnv};
 pub use error::{ConfigError, Issue};
 pub use hash::{canonical, sha256};
-pub use load::{DEFAULTS, LoadInputs, Loaded, check_file, load};
+pub use load::{DEFAULTS, LoadInputs, Loaded, built_in, check_file, load};
 pub use pending::PendingField;
 pub use profile::{GpuFacts, known_profiles, profile_text, resolve as resolve_profile};
 pub use resolvable::Resolvable;

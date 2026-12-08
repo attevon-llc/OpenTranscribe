@@ -100,6 +100,15 @@ pub fn check_file(path: &Path) -> Result<Loaded, ConfigError> {
     assemble(profile, Some(file), None, None)
 }
 
+/// The built-in defaults alone (no profile, operator file or environment): what provisioning,
+/// which runs before any deployment's configuration exists, reads the engine's defaults from.
+///
+/// # Errors
+/// [`ConfigError`] as for [`load`]; only a broken `defaults.toml` gives one.
+pub fn built_in() -> Result<EngineConfig, ConfigError> {
+    assemble(None, None, None, None).map(|loaded| loaded.config)
+}
+
 fn read_operator(path: &Path) -> Result<Layer, ConfigError> {
     let shown = path.display().to_string();
     let text = std::fs::read_to_string(path).map_err(|source| ConfigError::Io {

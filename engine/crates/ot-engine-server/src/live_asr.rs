@@ -59,6 +59,8 @@ pub struct LiveAsrDeps<'a> {
     /// The card's VRAM governor, when the process has a card: the streaming engine leases its
     /// weights from it.
     pub governor: Option<&'a dyn ot_engine_gpu::Governor>,
+    /// The live control loop's recorder of the streaming engine's tick, when the loop runs.
+    pub tick_latency: Option<&'a ot_engine_gpu::sched::LatencyRecorder>,
 }
 
 impl std::fmt::Debug for LiveAsrDeps<'_> {
@@ -127,7 +129,10 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
             engine: LiveEngine::NvidiaStreaming,
         })
         .clone();
-    let observe: TickObserver = Arc::new(move |d| histogram.observe(d.as_secs_f64()));
+    let observe: TickObserver = crate::live_cap::observe_tick(
+        move |d| histogram.observe(d.as_secs_f64()),
+        deps.tick_latency.cloned(),
+    );
     let engine = StreamingEngine::start(
         backend,
         LanguageCover::only(["en"]),
@@ -394,6 +399,7 @@ mod tests {
             sources: &sources,
             metrics: &metrics,
             governor: None,
+            tick_latency: None,
         };
         let engines = engines(&config(2), deps);
         assert_eq!(engines.len(), 1);

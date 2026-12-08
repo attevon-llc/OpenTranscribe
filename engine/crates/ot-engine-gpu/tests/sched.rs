@@ -4,7 +4,7 @@
 //! window, and its timer runs on tokio's paused clock.
 
 use std::sync::Arc;
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use ot_engine_core::{AudioSeconds, Class, FairnessKey};
@@ -12,8 +12,8 @@ use ot_engine_gpu::batcher::{Batch, BatcherConfig, BatcherCore, LiveShare, Poll,
 use ot_engine_gpu::fake::FakeProbe;
 use ot_engine_gpu::runner::{Gate, ModelRunner};
 use ot_engine_gpu::sched::{
-    Adjust, Aimd, AimdConfig, AimdConfigError, LiveOpenCap, LiveOpenCapConfig, LiveRefusal, Signal,
-    drive_control, drive_gates,
+    Adjust, Aimd, AimdConfig, AimdConfigError, ControlSink, LiveOpenCap, LiveOpenCapConfig,
+    LiveRefusal, Signal, drive_control, drive_gates,
 };
 use ot_engine_gpu::{
     ClassCap, EvictingGovernor, Governor, ModelId, Residency, SystemClock, VramBudget,
@@ -552,6 +552,32 @@ fn a_dispatched_batch_is_not_touched_and_the_next_is_formed_at_the_new_share() {
     runner.shutdown(wait).unwrap();
 }
 
+/// What a control loop reported.
+#[derive(Debug, Default)]
+struct Reported {
+    shares: Mutex<Vec<LiveShare>>,
+    adjusts: Mutex<Vec<Adjust>>,
+}
+
+impl ControlSink for Reported {
+    fn share(&self, share: LiveShare) {
+        self.shares
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(share);
+    }
+    fn adjusted(&self, adjust: Adjust) {
+        self.adjusts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(adjust);
+    }
+}
+
+fn no_sink() -> Arc<dyn ControlSink> {
+    Arc::new(Reported::default())
+}
+
 /// A cap with no session open, a loop rule, and a gate for it.
 fn control_rig(cfg: AimdConfig) -> (Arc<LiveOpenCap>, Arc<Aimd>, Arc<Gate>) {
     let cap = cap(4, 15, &floor_governor());
@@ -563,10 +589,12 @@ fn control_rig(cfg: AimdConfig) -> (Arc<LiveOpenCap>, Arc<Aimd>, Arc<Gate>) {
 async fn the_loop_sets_every_gate_each_window_and_restores_them_when_the_cap_is_dropped() {
     let (cap, aimd, gate) = control_rig(aimd_cfg(16, 1));
     let other = Arc::new(Gate::default());
+    let sink = Arc::new(Reported::default());
     let task = tokio::spawn(drive_control(
         Arc::clone(&aimd),
         cap.subscribe(),
         vec![Arc::clone(&gate), Arc::clone(&other)],
+        Arc::clone(&sink) as Arc<dyn ControlSink>,
     ));
     let permit = cap.admit().unwrap();
     tokio::task::yield_now().await;
@@ -580,6 +608,16 @@ async fn the_loop_sets_every_gate_each_window_and_restores_them_when_the_cap_is_
     task.await.unwrap();
     assert_eq!(gate.live_share(), LiveShare::FULL, "no loop, no shrink");
     assert_eq!(other.live_share(), LiveShare::FULL);
+    let half = LiveShare::of_steps(8, 16);
+    assert_eq!(
+        *sink.shares.lock().unwrap(),
+        [LiveShare::FULL, half, LiveShare::FULL],
+        "the sink sees the share at the start, after the change and at the end"
+    );
+    assert_eq!(
+        *sink.adjusts.lock().unwrap(),
+        [Adjust::Shrink { from: 16, to: 8 }]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -589,6 +627,7 @@ async fn the_loop_judges_nothing_while_no_session_is_open() {
         Arc::clone(&aimd),
         cap.subscribe(),
         vec![Arc::clone(&gate)],
+        no_sink(),
     ));
     feed(&aimd, "live", 10, 400);
     for _ in 0..5 {
@@ -609,6 +648,7 @@ async fn a_stalled_loop_does_not_judge_the_missed_windows_at_once() {
         Arc::clone(&aimd),
         cap.subscribe(),
         vec![Arc::clone(&gate)],
+        no_sink(),
     ));
     tokio::task::yield_now().await;
     let first = aimd.counts().windows;

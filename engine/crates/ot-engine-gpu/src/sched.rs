@@ -475,13 +475,28 @@ impl LatencyRecorder {
     }
 }
 
+/// Where the control loop reports what it does (the engine's metrics).
+pub trait ControlSink: Send + Sync {
+    /// The share every gate has now: at the start, after each change, and whole at the end.
+    fn share(&self, share: LiveShare);
+    /// One change the loop made.
+    fn adjusted(&self, adjust: Adjust);
+}
+
 /// Run the live control loop (module docs): once a window, while a session is open, judge it and
-/// set every gate's share. Returns when the cap is dropped, with every share whole.
-pub async fn drive_control(aimd: Arc<Aimd>, mut open: watch::Receiver<u32>, gates: Vec<Arc<Gate>>) {
+/// set every gate's share, telling `sink`. Returns when the cap is dropped, with every share
+/// whole.
+pub async fn drive_control(
+    aimd: Arc<Aimd>,
+    mut open: watch::Receiver<u32>,
+    gates: Vec<Arc<Gate>>,
+    sink: Arc<dyn ControlSink>,
+) {
     let set = |share: LiveShare| {
         for g in &gates {
             g.set_live_share(share);
         }
+        sink.share(share);
     };
     set(aimd.share());
     let mut tick = tokio::time::interval(aimd.window());
@@ -495,6 +510,7 @@ pub async fn drive_control(aimd: Arc<Aimd>, mut open: watch::Receiver<u32>, gate
                 if let Some(adjust) = aimd.judge() {
                     let share = aimd.share();
                     tracing::info!(?adjust, share_permille = share.permille(), "live control changed the batch share");
+                    sink.adjusted(adjust);
                     set(share);
                 }
             }

@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use ot_engine_audio::source::{S3Config, s3_store};
 use ot_engine_config::{EngineConfig, LiveConfig};
-use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_core::metrics::{EngineMetrics, LiveEngine};
 use ot_engine_live::auth::{JtiStore, KeySet, RedisJtiStore};
 use ot_engine_live::control::{
     CHECKPOINT_RETRY, Checkpoint, ControlError, LiveControl, SessionEnd,
@@ -171,13 +171,22 @@ fn build(
         speaker_model,
         diar_runner,
     } = deps;
+    let cfg = &config.live;
+    // The control loop needs a card's gate; without one batch work never shares a device.
+    let aimd = match card {
+        Some(_) => crate::live_cap::control(cfg)?,
+        None => None,
+    };
+    let tick_latency = aimd
+        .as_ref()
+        .and_then(|a| a.recorder(LiveEngine::NvidiaStreaming.as_str()));
     let asr = LiveAsrDeps {
         admission,
         sources,
         metrics,
         governor: card.map(|c| &*c.governor as &dyn Governor),
+        tick_latency: tick_latency.as_ref(),
     };
-    let cfg = &config.live;
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;
     let redis = redis_client(cfg)?;
     let control = Arc::new(TonicLiveControl::new(&cfg.control_url, secret)?);
@@ -194,7 +203,11 @@ fn build(
     );
     let cap = card.map(|c| {
         let governor: Arc<dyn Governor> = c.governor.clone();
-        Arc::new(CardCap::new(cfg, &governor))
+        let cap = CardCap::new(cfg, &governor);
+        Arc::new(match &aimd {
+            Some(a) => cap.with_control(Arc::clone(a), config, metrics),
+            None => cap,
+        })
     });
     let svc = Arc::new(LiveService {
         settings: LiveSettings::new(

@@ -95,7 +95,7 @@ def opensearch_provider() -> EmbeddingProvider:
 
 
 def _chunk_index_generation() -> int | None:
-    """The chunk-index swap counter (#1232 Lane A); a change means the active model moved."""
+    """The chunk-index swap counter (#1232); a change means the active model moved."""
     from app.services.search.chunk_index_topology import current_generation
 
     return current_generation()

@@ -2,7 +2,7 @@
 
 Moved intact from `backend/app/services/search/CLAUDE.md`. Read before touching `model_switch.py`, `tasks/reindex_*`, `search_maintenance_task.py` or anything that creates, deletes or repopulates the chunk index.
 
-## Since #1232 Lane A: a switch is a rebuild and an alias swap
+## Since #1232: a switch is a rebuild and an alias swap
 
 The history below describes the destructive model this replaced. Today
 `apply_embedding_model_switch` validates the model and queues `search.chunk_rebuild_start`;
@@ -16,7 +16,7 @@ retained index with ITS spec, so the previous model must still be servable.
 
 ### Topology (moved from `services/search/CLAUDE.md`)
 
-- **Versioned indices behind two aliases (#1232 Lane A, `chunk_index_topology.py`).** Storage is
+- **Versioned indices behind two aliases (#1232, `chunk_index_topology.py`).** Storage is
   `transcript_chunks_v6_0001`, `_0002`, ... each carrying its `EmbeddingSpec` in `_meta.embedding`.
   `transcript_search` (`read_alias()`) names the ONE live index: every search, count,
   aggregation and kNN read. `transcript_chunks` (`settings.OPENSEARCH_CHUNKS_INDEX`, the write
@@ -47,7 +47,7 @@ with `{"strategy": "copy"}` (`copy_rebuild.dispatch_copy_rebuild`) runs the same
 `search_index_run.kind = 'copy'`: the target takes the LIVE index's own `_meta.embedding` spec, a
 background `_reindex` (`wait_for_completion=false`, polled by `tasks/chunk_copy_task.py`, which
 re-queues itself with a deadline and holds no worker) moves every document with `dest.pipeline`
-unset, then Lane A's catch-up, verify and atomic swap run unchanged. No model is activated. Extra
+unset, then the rebuild's catch-up, verify and atomic swap run unchanged. No model is activated. Extra
 verify: a stratified sample of 200 documents must have cosine >= 0.999999 between the live and the
 new vector (`chunk_rebuild_verify.vector_mismatches`; raw cosine of two stored vectors, no score
 conversion). Files written during the run are re-embedded by the catch-up, as in any rebuild.

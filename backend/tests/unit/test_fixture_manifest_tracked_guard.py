@@ -97,7 +97,7 @@ _IGNORED_DATA = {
         "own header says none of them are committed"
     ),
     "engine/crates/ot-spacy/tests/fixtures/s1_oracle.sha256": (
-        "pins the RF-S1 spaCy oracle dumps in .claude/work/model-parity/spacy/, outside git "
+        "pins the spaCy token oracle dumps in .claude/work/model-parity/spacy/, outside git "
         "(the manifest's own header says so)"
     ),
     "engine/crates/ot-spacy/tests/fixtures/tok_e21.sha256": (

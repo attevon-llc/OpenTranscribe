@@ -14,7 +14,7 @@ endpoints, and neither half was a switch:
   **old** dimension and recreated the index a second time at the wrong size. A
   dimension-changing switch was broken outright, not merely mixed.
 
-Since #1232 Lane A the switch is a rebuild into a new versioned index followed by an
+Since #1232 the switch is a rebuild into a new versioned index followed by an
 atomic alias swap (``chunk_rebuild.py``): search never sees an empty or mixed index, and
 the settings and pipeline move only at the swap (:func:`activate_embedding_model`). The
 reindex fan-out below still serves ``POST /search/reindex``, and it reaches **every
@@ -280,7 +280,7 @@ def activate_embedding_model(model_name: str, ml_model_id: str | None) -> None:
 
 
 def apply_embedding_model_switch(model_name: str, triggered_by: int) -> dict[str, Any]:
-    """Switch the embedding model by rebuilding into a new index, then swapping (#1232 Lane A).
+    """Switch the embedding model by rebuilding into a new index, then swapping (#1232).
 
     Search keeps answering from the current index, in the current model's space, for the
     whole rebuild; the alias swap moves it over at once (``chunk_rebuild.swap``), and the

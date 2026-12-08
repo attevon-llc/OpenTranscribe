@@ -4,7 +4,7 @@ A mapping-only change (a new field, a new analyzer) needs no new vectors, so re-
 corpus from Postgres (``chunk_rebuild.begin_rebuild`` with ``kind="rebuild"``) would be pure
 waste. A copy run creates the same versioned target, then ``POST _reindex`` moves every
 document from the live index to it; the dirty-set catch-up, verify and atomic swap that follow
-are Lane A's, unchanged (``chunk_rebuild.swap``), plus a check that a sample of vectors arrived
+are the rebuild's, unchanged (``chunk_rebuild.swap``), plus a check that a sample of vectors arrived
 (``chunk_rebuild_verify.vector_mismatches``).
 
 - ``dest.pipeline`` is left unset, so the target's ``final_pipeline`` (``derived_fields.py``)

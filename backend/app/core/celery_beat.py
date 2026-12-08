@@ -74,7 +74,7 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
     },
     "chunk-index-maintain": {
         "task": "search.chunk_index_maintain",
-        # #1232 Lane A: migrates a legacy concrete chunk index behind the aliases once, ends
+        # #1232: migrates a legacy concrete chunk index behind the aliases once, ends
         # an expired rollback window, and re-drives a rebuild whose swap message was lost.
         "schedule": crontab(minute=17),
         "options": {"queue": "utility", "priority": 5},  # UtilityPriority.ROUTINE

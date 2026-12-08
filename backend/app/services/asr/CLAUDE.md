@@ -74,7 +74,7 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   --write` writes `engine/config/models.gen.json` (schema `ot-engine-models/v1`); the
   `engine-model-catalog-drift` hook runs `--check`, which also fails when a catalog `repo_id` or
   `revision` differs from the `engine/models/manifest.toml` set of the same `engine_id`, or when an
-  entry with `engine_served=True` has no set. A lane that makes the engine serve a model adds its
+  entry with `engine_served=True` has no set. A change that makes the engine serve a model adds its
   manifest set and flips `engine_served`; hashes live in the manifest only.
 - **Per-file model on the engine path** (`services/local_models/model_choice.py`,
   `require_servable_whisper_model`): where `engine_client.health.engine_backend_active()` says the
@@ -88,7 +88,7 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   `core/constants.py`; `_get_user_transcription_settings()["asr_family"]` is what the engine request
   builder reads. A deployment that locks model choice ignores a stored value.
 - **Which family runs a file** is decided inside the engine job (`engine/crates/ot-engine-server/src/asr/family.rs`,
-  table in its module docs; wave-2 plan section 12): `auto` is sent to the engine as `ASR_FAMILY_AUTO` while both
+  table in its module docs): `auto` is sent to the engine as `ASR_FAMILY_AUTO` while both
   `parakeet` and `whisper` are enabled (else it is Whisper), Whisper identifies the language of the first speech, and
   Parakeet runs only for a language in its descriptor's set (v3: the 25 of its model card, v2: English). Anything else
   goes to Whisper with `Provenance.asr_routing_reason` (`user_choice`, `auto_speed`, `auto_task_translate`,

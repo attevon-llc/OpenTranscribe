@@ -1,4 +1,4 @@
-"""The run record and dirty set of a chunk-index rebuild (#1232 Lane A, plan section 3.2).
+"""The run record and dirty set of a chunk-index rebuild (#1232).
 
 One rebuild at a time. The RECORD is durable: ``search_index_run`` (v475, owner D7), whose
 partial unique index admits one active run (building, swapping, or inside its rollback window),

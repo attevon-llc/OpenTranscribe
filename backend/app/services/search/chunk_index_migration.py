@@ -1,4 +1,4 @@
-"""One-time move of the legacy concrete ``transcript_chunks`` behind the two aliases (#1232 Lane A).
+"""One-time move of the legacy concrete ``transcript_chunks`` behind the two aliases (#1232).
 
 The plan (section 3.2, step 1) builds the first versioned index by re-embedding the whole
 corpus. This uses OpenSearch's ``_clone`` instead, which copies an index's segments as hard

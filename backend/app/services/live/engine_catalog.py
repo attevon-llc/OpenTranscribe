@@ -5,7 +5,7 @@ a kind is installed when any usable engine offers it, and its free capacity is t
 every engine that offers it.
 The engine advertises a kind only when its weights are installed and, for a gated model, its
 licence is accepted, so a listed kind is both installed and licence-accepted; a kind it does not
-advertise is neither, from here. When the model-licence record of lane L4-I is merged this view
+advertise is neither, from here. When the engine's model-licence record is available this view
 reads it directly instead.
 
 Languages: Parakeet's are the catalog's (``core/local_asr_catalog``), Whisper's the Whisper

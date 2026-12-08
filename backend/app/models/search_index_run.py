@@ -1,4 +1,4 @@
-"""Durable record of a search-index rebuild (``v475``, issue #1232 Lane A, owner decision D7).
+"""Durable record of a search-index rebuild (``v475``, issue #1232).
 
 One row per rebuild of the chunk plane: what is built from what, in which vector space, and
 where the run is. Redis holds only the live lease and the dirty set; a Redis restart loses

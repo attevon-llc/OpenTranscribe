@@ -7,7 +7,7 @@ v0.7.0). The 5-step change procedure (revision → model → schema → detectio
 test both paths) lives in `app/db/CLAUDE.md` — **do not duplicate it here**. This file is about
 authoring the revision file itself.
 
-## ⚠️ PARALLEL LANES — TAKE YOUR RESERVED NUMBER (table re-derived 2026-10-27)
+## ⚠️ PARALLEL BRANCHES — TAKE YOUR RESERVED NUMBER (table re-derived 2026-10-27)
 
 Branches are worked in parallel, each in its own worktree. **Two branches that add
 the same revision number MERGE CLEANLY** — different filenames means no textual conflict, so
@@ -17,18 +17,18 @@ as a broken stack rather than a bad merge. This has already happened **twice** (
 note 2" and "Renumbering note 3" in `app/db/CLAUDE.md`); the recovery is an hour of mechanical
 renumbering across four places per revision.
 
-| Lane | Branch | Holds | **Take** |
+| Work | Branch | Holds | **Take** |
 |---|---|---|---|
-| v0.7.0 data-safety cluster (#1091, the data-safety design notes) | `v070/dsafety-*` | v463 trash (L1), v464 erasure grace index (L6), v465 hidden media (L5), v468 organization owner (L7, v466 left unused); v462 is the identity-history lane's | the number your lane holds; chain after the derived head, the coordinator re-chains at merge |
-| v0.7.0 legal holds (the legal hold design notes) | `v070/legal-hold-operator` | v467 content hold authority (Lane B) | v467; chain after the derived head, the coordinator re-chains at merge |
-| v0.10.0 bring your own model and format (the v0.10.0 design notes) | `v0100/*` | v490 task assignment, v491 connection health + `provider_options`, v492 `usage_event.llm_config_id` (L-TASK); v493 template fields (L-TPL1, re-chained after v492 at merge); v494 `media_file.source_kind` (L-IMP2); v495 `user_llm_settings.is_enabled` (connection Disable/Enable, coordinator) | the number your lane holds; chain after the derived head, the coordinator re-chains at merge |
+| v0.7.0 data-safety cluster (#1091, the data-safety design notes) | `v070/dsafety-*` | v463 trash, v464 erasure grace index, v465 hidden media, v468 organization owner (v466 left unused); v462 is the identity-history branch's | the number your branch holds; chain after the derived head, it is re-chained at merge |
+| v0.7.0 legal holds (the legal hold design notes) | `v070/legal-hold-operator` | v467 content hold authority | v467; chain after the derived head, it is re-chained at merge |
+| v0.10.0 bring your own model and format (the v0.10.0 design notes) | `v0100/*` | v490 task assignment, v491 connection health + `provider_options`, v492 `usage_event.llm_config_id`; v493 template fields (re-chained after v492 at merge); v494 `media_file.source_kind`; v495 `user_llm_settings.is_enabled` (connection Disable/Enable) | the number your branch holds; chain after the derived head, it is re-chained at merge |
 | Document ingestion | `feat/doc-ingestion` | v394–v399 (v394–v396 renumbered from v393–v395, see note 3) | not applicable to master: this branch already uses `v397`–`v399`, and `master` ALSO has a `v397` (`v397_add_platform_super_admin_link_authorized`) — a number collision to resolve when the branch merges |
 
-The RAG / chat lane (`feat/rag-corpus-scale-403`, v390–v392) and the test-hardening lane
+The RAG / chat branch (`feat/rag-corpus-scale-403`, v390–v392) and the test-hardening branch
 (`chore/test-suite-perf-and-quality-overhaul`, v389) have both **merged**; those branches no longer
-exist. `master` has since moved well past them — use the derived head, not a lane table.
+exist. `master` has since moved well past them — use the derived head, not a branch table.
 
-`master` itself published `v393_add_overlap_timing_columns` — the document-ingestion lane's
+`master` itself published `v393_add_overlap_timing_columns` — the document-ingestion branch's
 original `v393` collided with it exactly the way the paragraph above warns, and was renumbered.
 
 The chain will be re-linearised at the final merge to `master`, so these blocks are a

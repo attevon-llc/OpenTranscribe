@@ -1,6 +1,6 @@
 """Per-role health of the engine, read from its ``/healthz`` JSON.
 
-The contract read here (engine lane A3, ``v080/a3-engine-memory-and-smoke``): ``/healthz``
+The contract read here (the engine's health contract): ``/healthz``
 carries a ``roles`` object keyed by the role's feature name (``"text.embed"``; the short
 ``"embed"`` is accepted too), each value either a state string or an object
 ``{"state": "ready" | "loading" | "evicted" | "failed" | ..., "ready": bool, "reason": str}``.

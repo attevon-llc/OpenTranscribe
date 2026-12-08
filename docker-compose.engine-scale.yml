@@ -28,6 +28,11 @@
 # The engines share the models directory (weights are read-only; the CUDA JIT cache is keyed by
 # architecture) and each has its own spool and playback cache, which an engine empties at start.
 #
+# Each slot reads its own operator file, engine/config/slots/ot-engine-<slot>.toml unless
+# ENGINE_GPU_<SLOT>_OPERATOR_FILE names another: the place for what differs per card (live slots,
+# the speakrs tune file). Each engine keeps its own speakrs tune file, because speakrs tunes per
+# card and two cards sharing one file would re-tune over each other.
+#
 # Each slot `extends` the base `ot-engine` service (Compose `extends`,
 # https://docs.docker.com/reference/compose-file/services/#extends): image, build, user,
 # hardening, volumes, secret and health check are that service's, and a list here is merged with
@@ -40,7 +45,6 @@ x-engine-slot-env: &engine-slot-env
   OT_ENGINE__GPU__RESERVED_EXTERNAL_MB:
   OT_ENGINE__GPU__VRAM_BUDGET_MB:
   OT_ENGINE__GPU__FORBIDDEN:
-  SPEAKRS_CUDA_TUNE_FILE: /models/engine/tune/speakrs.json
   CUDA_CACHE_PATH: /models/engine/cuda-cache
   NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
 
@@ -62,9 +66,12 @@ services:
       OT_ENGINE__FLEET__ADVERTISE_URL: http://ot-engine-b:8710
       OT_ENGINE__LIVE__ENGINE_NAME: ot-engine-b
       OT_ENGINE__GPU__DECLARED: ${ENGINE_GPU_B_DECLARED:-}
+      SPEAKRS_CUDA_TUNE_FILE: /models/engine/tune/speakrs-ot-engine-b.json
+    command: ["serve", "--operator-file", "/etc/ot-engine/slot.toml"]
     volumes:
       - engine_spool_b:/var/lib/ot-engine/spool
       - playback_cache_b:/scratch/playback
+      - ${ENGINE_GPU_B_OPERATOR_FILE:-./engine/config/slots/ot-engine-b.toml}:/etc/ot-engine/slot.toml:ro
     deploy:
       resources:
         reservations:
@@ -82,9 +89,12 @@ services:
       OT_ENGINE__FLEET__ADVERTISE_URL: http://ot-engine-c:8710
       OT_ENGINE__LIVE__ENGINE_NAME: ot-engine-c
       OT_ENGINE__GPU__DECLARED: ${ENGINE_GPU_C_DECLARED:-}
+      SPEAKRS_CUDA_TUNE_FILE: /models/engine/tune/speakrs-ot-engine-c.json
+    command: ["serve", "--operator-file", "/etc/ot-engine/slot.toml"]
     volumes:
       - engine_spool_c:/var/lib/ot-engine/spool
       - playback_cache_c:/scratch/playback
+      - ${ENGINE_GPU_C_OPERATOR_FILE:-./engine/config/slots/ot-engine-c.toml}:/etc/ot-engine/slot.toml:ro
     deploy:
       resources:
         reservations:
@@ -102,9 +112,12 @@ services:
       OT_ENGINE__FLEET__ADVERTISE_URL: http://ot-engine-d:8710
       OT_ENGINE__LIVE__ENGINE_NAME: ot-engine-d
       OT_ENGINE__GPU__DECLARED: ${ENGINE_GPU_D_DECLARED:-}
+      SPEAKRS_CUDA_TUNE_FILE: /models/engine/tune/speakrs-ot-engine-d.json
+    command: ["serve", "--operator-file", "/etc/ot-engine/slot.toml"]
     volumes:
       - engine_spool_d:/var/lib/ot-engine/spool
       - playback_cache_d:/scratch/playback
+      - ${ENGINE_GPU_D_OPERATOR_FILE:-./engine/config/slots/ot-engine-d.toml}:/etc/ot-engine/slot.toml:ro
     deploy:
       resources:
         reservations:

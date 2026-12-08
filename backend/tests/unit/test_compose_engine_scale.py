@@ -78,6 +78,28 @@ def test_each_slot_is_an_engine_on_one_card_with_state_of_its_own(slot: str) -> 
     assert set(targets.values()) <= set(_compose(OVERLAY)["volumes"])
 
 
+@pytest.mark.parametrize("slot", SLOTS)
+def test_each_slot_reads_its_own_operator_file_and_tune_file(slot: str) -> None:
+    """speakrs keys a tune file by the card, so engines on different cards must not share one.
+
+    The engine reads the path from its configuration and speakrs from SPEAKRS_CUDA_TUNE_FILE
+    (``ot-engine-diar`` warns when they differ); model tables cannot be set from the environment,
+    so each slot gets an operator file, which an operator may replace per engine.
+    """
+    name = f"ot-engine-{slot}"
+    svc = _services(OVERLAY)[name]
+    assert svc["command"] == ["serve", "--operator-file", "/etc/ot-engine/slot.toml"]
+    upper = slot.upper()
+    default = f"./engine/config/slots/{name}.toml"
+    assert (
+        f"${{ENGINE_GPU_{upper}_OPERATOR_FILE:-{default}}}:/etc/ot-engine/slot.toml:ro"
+        in (svc["volumes"])
+    )
+    tune = f"/models/engine/tune/speakrs-{name}.json"
+    assert _env_of(svc)["SPEAKRS_CUDA_TUNE_FILE"] == tune
+    assert f'tune_file = "{tune}"' in (REPO_ROOT / default).read_text(encoding="utf-8")
+
+
 def test_no_two_engines_share_a_spool_or_a_playback_cache() -> None:
     base = _services("docker-compose.yml")["ot-engine"]["volumes"]
     sources = [
@@ -86,7 +108,8 @@ def test_no_two_engines_share_a_spool_or_a_playback_cache() -> None:
         if v.split(":")[1] in {"/var/lib/ot-engine/spool", "/scratch/playback"}
     ]
     for slot in SLOTS:
-        sources += [v.split(":", 1)[0] for v in _services(OVERLAY)[f"ot-engine-{slot}"]["volumes"]]
+        volumes = _services(OVERLAY)[f"ot-engine-{slot}"]["volumes"]
+        sources += [v.split(":", 1)[0] for v in volumes if not v.endswith(":ro")]
     assert len(sources) == 2 * (len(SLOTS) + 1)
     assert len(set(sources)) == len(sources)
 

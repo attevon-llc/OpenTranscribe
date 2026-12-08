@@ -1,0 +1,10 @@
+# Operator file of `ot-engine-c`, an engine that `./opentr.sh start ... --gpu-scale` adds on its
+# own card (docker-compose.engine-scale.yml mounts it; precedence: defaults < the card's profile <
+# this file < OT_ENGINE__* environment). To change this engine alone (its live slots, say), copy
+# this file, edit the copy and name it in ENGINE_GPU_C_OPERATOR_FILE.
+#
+# Keep its tune file: speakrs measures its kernels per card and keys the file by the device, so
+# engines on different cards sharing one would keep re-tuning over each other. The deployment
+# sets SPEAKRS_CUDA_TUNE_FILE, which speakrs reads, to the same path.
+[models.speakrs-community1]
+tune_file = "/models/engine/tune/speakrs-ot-engine-c.json"

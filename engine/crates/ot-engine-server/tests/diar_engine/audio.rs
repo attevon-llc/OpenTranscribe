@@ -11,7 +11,7 @@ use ot_engine_proto::v1 as pb;
 use tonic::Code;
 
 use crate::common::{Bearer, SECRET, events, new_id};
-use crate::harness::{DiarEngine, Options, post, start};
+use crate::harness::{DiarEngine, Options, start};
 
 /// An ID3 header and then text: a name that promises audio over bytes that are none.
 const NOT_AUDIO_MP3: &[u8] = b"ID3\x03\0\0\0\0\0\0not really audio";
@@ -54,42 +54,32 @@ fn path(dir: &tempfile::TempDir, name: &str) -> String {
     dir.path().join(name).display().to_string()
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_scratch_wav_is_diarized_end_to_end() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let e = engine(&dir).await;
-    let body = format!(r#"{{"wav_path":"{}"}}"#, path(&dir, "talk.wav"));
-    let r = post(e.http, "/diarize", &body, true, &[]).await;
-    assert_eq!(r.status, 200, "{}", r.body);
-    let j = r.json();
-    assert_eq!(j["num_speakers"], 2);
-    // The fake splits the recording the decoder found: four seconds, two speakers.
-    let end = j["exclusive_segments"][1]["end"].as_f64().expect("end");
-    assert!((end - 4.0).abs() < 1e-6, "{j}");
-    assert!(
-        j["stage_timings"]["decode"]["object_bytes"]
-            .as_u64()
-            .expect("bytes")
-            > 0
+async fn embed_status(e: &DiarEngine, name_path: String) -> tonic::Status {
+    let mut embed = pb::embed_service_client::EmbedServiceClient::with_interceptor(
+        e.channel().await,
+        Bearer(SECRET),
     );
-    // The fake backend saw the whole decoded recording as f32 PCM (64000 samples).
-    let embed = post(
-        e.http,
-        "/embed_window",
-        &format!(
-            r#"{{"wav_path":"{}","start_s":1.0,"end_s":3.0}}"#,
-            path(&dir, "talk.wav")
-        ),
-        true,
-        &[],
-    )
-    .await;
-    assert_eq!(embed.status, 200, "{}", embed.body);
-    e.stop().await;
+    embed
+        .embed(pb::EmbedRequest {
+            input: Some(pb::embed_request::Input::Source(pb::Source {
+                location: Some(pb::source::Location::ScratchPath(name_path)),
+            })),
+            items: vec![pb::EmbedItem {
+                item_id: "a".into(),
+                windows: vec![pb::TimeSpan {
+                    start_s: 0.0,
+                    end_s: 1.0,
+                }],
+            }],
+            priority: pb::Priority::Bulk.into(),
+            ..Default::default()
+        })
+        .await
+        .expect_err("the source cannot be read")
 }
 
 /// A decoder child that cannot run is the engine's fault, not the file's: the request is refused
-/// as unsupported (501), never judged a bad file. The condition is made here, by configuring an
+/// as unsupported, never judged a bad file. The condition is made here, by configuring an
 /// ffmpeg that does not exist, so the result does not depend on what the host's ffmpeg lacks.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn what_needs_the_child_gets_the_typed_refusal_when_the_child_cannot_run() {
@@ -101,41 +91,21 @@ async fn what_needs_the_child_gets_the_typed_refusal_when_the_child_cannot_run()
         ..Options::default()
     })
     .await;
-    let body = format!(r#"{{"wav_path":"{}"}}"#, path(&dir, "talk.mp3"));
-    let r = post(e.http, "/diarize", &body, true, &[]).await;
-    assert_eq!(r.status, 501, "{}", r.body);
-    assert_eq!(r.json()["error_class"], "unsupported");
+    let status = embed_status(&e, path(&dir, "talk.mp3")).await;
+    assert_eq!(status.code(), Code::FailedPrecondition, "{status:?}");
     e.stop().await;
 }
 
-/// With a working child the same bytes are a bad file: the caller's error (400), with the file's
-/// own message and no refusal.
+/// With a working child the same bytes are a bad file: the caller's error, with the file's own
+/// message and no refusal.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_file_that_is_not_audio_is_the_callers_error_when_the_child_runs() {
     let dir = tempfile::tempdir().expect("tempdir");
     let e = engine(&dir).await;
-    let body = format!(r#"{{"wav_path":"{}"}}"#, path(&dir, "talk.mp3"));
-    let r = post(e.http, "/diarize", &body, true, &[]).await;
-    assert_eq!(r.status, 400, "{}", r.body);
-    assert_eq!(r.json()["error_class"], "invalid_input");
-    e.stop().await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_missing_file_or_a_path_outside_scratch_is_the_callers_error() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let e = engine(&dir).await;
-    for p in [path(&dir, "absent.wav"), "/etc/passwd".to_owned()] {
-        let r = post(
-            e.http,
-            "/diarize",
-            &format!(r#"{{"wav_path":"{p}"}}"#),
-            true,
-            &[],
-        )
-        .await;
-        assert_eq!(r.status, 400, "{p}: {}", r.body);
-    }
+    let status = embed_status(&e, path(&dir, "talk.mp3")).await;
+    assert_eq!(status.code(), Code::InvalidArgument, "{status:?}");
+    let missing = embed_status(&e, path(&dir, "absent.wav")).await;
+    assert_eq!(missing.code(), Code::InvalidArgument, "{missing:?}");
     e.stop().await;
 }
 

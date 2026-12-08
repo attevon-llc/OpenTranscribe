@@ -449,7 +449,7 @@ pub enum EngineRole {
     /// Every part this build has.
     #[serde(rename = "all")]
     All,
-    /// Speaker diarization and voiceprints: `/diarize`, `/embed_window`, `Embed`, diarization jobs.
+    /// Speaker diarization and voiceprints: `Embed`, diarization jobs.
     #[serde(rename = "diarization")]
     Diarization,
     /// Speech recognition: transcription jobs and `/v1/audio/transcriptions`.

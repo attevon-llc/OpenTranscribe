@@ -65,6 +65,8 @@ async fn serve(args: &ServeArgs) -> Result<(), String> {
         gpu: None,
     })
     .map_err(|e| format!("configuration: {e}"))?;
+    // What a test reads in the log to see which configuration the runner handed the engine.
+    eprintln!("live.control_url={}", loaded.config.live.control_url);
     let secret = std::fs::read_to_string(&loaded.config.auth.internal_secret_file)
         .map_err(|e| format!("secret file: {e}"))?;
     let scrapes: Vec<String> = match &args.scrape_script {

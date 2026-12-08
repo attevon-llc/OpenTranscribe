@@ -23,6 +23,7 @@ use clap::Args;
 use ot_engine_config::{LoadInputs, MapEnv, load};
 use tokio::signal::unix::{SignalKind, signal};
 
+use super::detach::write_detached;
 use super::engine::{EngineProc, connect_addr, count_oom_lines};
 use super::measure::{Observed, measurement};
 use super::vram::{FORBIDDEN_ENV, FileProbe, NvmlProbe, VramProbe, VramSampler, refuse_forbidden};
@@ -30,7 +31,7 @@ use crate::load::grpc::GrpcTarget;
 use crate::load::mix::LoadMix;
 use crate::load::run::{LiveEndpoint, RunOptions, run};
 use crate::load::summary::LoadReport;
-use crate::mint_args::MintArgs;
+use crate::mint_args::{MintArgs, MintMode};
 
 /// Arguments of `cell`.
 #[derive(Debug, Args)]
@@ -165,12 +166,22 @@ async fn cell(args: &CellArgs) -> Result<(), Failure> {
         })
     };
 
+    // Locally minted tokens are unknown to the API; keep the engine from asking it about them.
+    let operator_file = if live.is_some() && matches!(mint.mint, MintMode::Local) {
+        let path = args.out.with_extension("local-mint.toml");
+        write_detached(&loaded.config, &path)
+            .map_err(|e| Failure::Harness(format!("{}: {e}", path.display())))?;
+        path
+    } else {
+        args.config.clone()
+    };
+
     let mut terminated =
         signal(SignalKind::terminate()).map_err(|e| Failure::Harness(e.to_string()))?;
     let mut engine = EngineProc::spawn(
         &args.engine_bin,
         &args.engine_args,
-        &args.config,
+        &operator_file,
         &args.out.with_extension("engine.log"),
         http,
     )

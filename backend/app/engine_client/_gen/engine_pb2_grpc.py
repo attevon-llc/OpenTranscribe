@@ -55,6 +55,11 @@ class JobsServiceStub:
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetRequest.SerializeToString,
                 response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetResponse.FromString,
                 _registered_method=True)
+        self.Holdings = channel.unary_unary(
+                '/ot_engine.v1.JobsService/Holdings',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.HoldingsRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.HoldingsResponse.FromString,
+                _registered_method=True)
 
 
 class JobsServiceServicer:
@@ -96,6 +101,15 @@ class JobsServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def Holdings(self, request, context):
+        """Erasure evidence: what the engine still holds for files, without removing anything. Read-only
+        and behind the same secret as Forget; the erasure receipt counts it before the purge and after
+        it, and a count above zero after Forget is a residual. Feature `jobs.holdings`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_JobsServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -118,6 +132,11 @@ def add_JobsServiceServicer_to_server(servicer, server):
                     servicer.Forget,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetRequest.FromString,
                     response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetResponse.SerializeToString,
+            ),
+            'Holdings': grpc.unary_unary_rpc_method_handler(
+                    servicer.Holdings,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.HoldingsRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.HoldingsResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -229,6 +248,33 @@ class JobsService:
             '/ot_engine.v1.JobsService/Forget',
             app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetRequest.SerializeToString,
             app_dot_engine__client_dot___gen_dot_engine__pb2.ForgetResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Holdings(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.JobsService/Holdings',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.HoldingsRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.HoldingsResponse.FromString,
             options,
             channel_credentials,
             insecure,

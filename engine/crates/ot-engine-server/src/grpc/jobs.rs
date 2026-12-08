@@ -1,12 +1,12 @@
-//! The `JobsService`: Submit (stream, idempotent on `job_id`), Cancel, Get (stream), Forget.
+//! The `JobsService`: Submit (stream, idempotent on `job_id`), Cancel, Get (stream), Forget, Holdings.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::pin::Pin;
 use std::sync::Arc;
 
 use futures_util::Stream;
 use ot_engine_core::registry::{JobEvent, Subscription};
-use ot_engine_core::{EngineError, JobId};
+use ot_engine_core::{EngineError, JobId, UserMessage};
 use ot_engine_proto::v1 as pb;
 use tonic::{Code, Request, Response, Status};
 
@@ -18,6 +18,9 @@ use crate::state::{Jobs, Shared};
 pub type SubmitEvents = Pin<Box<dyn Stream<Item = Result<pb::SubmitResponse, Status>> + Send>>;
 /// The stream `JobsService.Get` answers with.
 pub type GetEvents = Pin<Box<dyn Stream<Item = Result<pb::GetResponse, Status>> + Send>>;
+
+/// Most files one `Holdings` call may ask about.
+pub const MAX_HOLDINGS_REFS: usize = 1000;
 
 /// The `JobsService`.
 #[derive(Clone)]
@@ -87,6 +90,11 @@ impl pb::jobs_service_server::JobsService for JobsService {
     ) -> Result<Response<SubmitEvents>, Status> {
         let req = request.into_inner();
         self.shared.features.require(&req.required_features)?;
+        let model = req.asr.as_ref().map_or("", |a| a.model.as_str());
+        self.shared
+            .catalog
+            .check(req.catalog_profile(), model)
+            .map_err(|e| e.status())?;
         let spec = job_spec(&req).map_err(|e| self.status(&e))?;
         let jobs = self.jobs()?;
         tracing::info!(job_id = %spec.id, file_ref = %spec.file_ref, class = %spec.class, "submit");
@@ -139,6 +147,36 @@ impl pb::jobs_service_server::JobsService for JobsService {
             results_dropped: report.results_dropped,
             journal_entries_dropped: 0,
             spool_files_removed: report.files_removed,
+        }))
+    }
+
+    async fn holdings(
+        &self,
+        request: Request<pb::HoldingsRequest>,
+    ) -> Result<Response<pb::HoldingsResponse>, Status> {
+        let refs = &request.get_ref().file_refs;
+        if refs.len() > MAX_HOLDINGS_REFS {
+            return Err(
+                self.status(&EngineError::InvalidArgument(UserMessage(format!(
+                    "at most {MAX_HOLDINGS_REFS} file_refs per call"
+                )))),
+            );
+        }
+        let file_refs = refs
+            .iter()
+            .map(|r| uuid_field("file_refs", r))
+            .collect::<Result<HashSet<_>, _>>()
+            .map_err(|e| self.status(&e))?;
+        let report = self
+            .shared
+            .jobs
+            .as_ref()
+            .map(|j| j.holdings(&file_refs))
+            .unwrap_or_default();
+        Ok(Response::new(pb::HoldingsResponse {
+            results_held: report.results_held,
+            spool_files_held: report.files_held,
+            jobs_running: report.jobs_running,
         }))
     }
 }

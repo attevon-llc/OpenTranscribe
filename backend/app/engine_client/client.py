@@ -27,6 +27,7 @@ import threading
 import time
 from collections.abc import Callable
 from collections.abc import Iterator
+from collections.abc import Sequence
 from typing import Final
 
 import grpc
@@ -488,6 +489,19 @@ class EngineClient:
         try:
             reply: pb.ForgetResponse = jobs.Forget(
                 pb.ForgetRequest(file_ref=file_ref),
+                timeout=FORGET_TIMEOUT_S,
+                metadata=self._metadata(),
+            )
+        except grpc.RpcError as exc:
+            raise error_from_rpc(exc) from exc
+        return reply
+
+    def held_file_state(self, file_refs: Sequence[str]) -> pb.HoldingsResponse:
+        """What the engine still holds for ``file_refs``, summed (erasure evidence; read-only)."""
+        jobs, _ = self._stubs()
+        try:
+            reply: pb.HoldingsResponse = jobs.Holdings(
+                pb.HoldingsRequest(file_refs=file_refs),
                 timeout=FORGET_TIMEOUT_S,
                 metadata=self._metadata(),
             )

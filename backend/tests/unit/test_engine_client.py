@@ -173,6 +173,25 @@ def test_a_failed_forget_is_a_typed_error(engine_and_client):
         client.erase_file_state("f1")
 
 
+def test_holdings_is_one_read_only_call_for_a_batch_of_files(engine_and_client):
+    engine = FakeEngine()
+    engine.holdings_reply = pb.HoldingsResponse(results_held=2, spool_files_held=1, jobs_running=1)
+    client = engine_and_client(engine)
+    reply = client.held_file_state(["f1", "f2"])
+    assert (reply.results_held, reply.spool_files_held, reply.jobs_running) == (2, 1, 1)
+    assert engine.holdings_asked == [["f1", "f2"]] and engine.forgotten == []
+
+
+def test_a_failed_holdings_call_is_a_typed_error(engine_and_client):
+    import grpc
+
+    engine = FakeEngine()
+    engine.holdings_error = grpc.StatusCode.UNAVAILABLE
+    client = engine_and_client(engine)
+    with pytest.raises(errors.EngineUnavailableError):
+        client.held_file_state(["f1"])
+
+
 def test_one_client_per_process_and_target(monkeypatch):
     monkeypatch.setenv("OT_ENGINE_URL", "http://ot-engine:8710")
     monkeypatch.delenv("OT_ENGINE_GRPC_PORT", raising=False)

@@ -21,6 +21,13 @@ async fn call_without_the_secret_is_refused() {
         .await
         .unwrap_err();
     assert_eq!(err.code(), Code::Unauthenticated);
+    let err = jobs
+        .holdings(pb::HoldingsRequest {
+            file_refs: vec![uuid::Uuid::nil().to_string()],
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), Code::Unauthenticated);
 }
 
 #[tokio::test]
@@ -40,7 +47,10 @@ async fn wrong_secret_is_refused() {
         .unwrap();
     assert_eq!(
         reply.get_ref().contract_version,
-        Some(pb::ContractVersion { major: 1, minor: 2 })
+        Some(pb::ContractVersion {
+            major: ot_engine_proto::CONTRACT_VERSION.0,
+            minor: ot_engine_proto::CONTRACT_VERSION.1,
+        })
     );
 }
 

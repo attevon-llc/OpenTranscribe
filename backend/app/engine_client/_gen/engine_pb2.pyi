@@ -14,6 +14,12 @@ class Priority(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     PRIORITY_BULK: _ClassVar[Priority]
     PRIORITY_BACKFILL: _ClassVar[Priority]
 
+class CatalogProfile(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CATALOG_PROFILE_UNSPECIFIED: _ClassVar[CatalogProfile]
+    CATALOG_PROFILE_SELF_HOSTED: _ClassVar[CatalogProfile]
+    CATALOG_PROFILE_HOSTED: _ClassVar[CatalogProfile]
+
 class AsrFamily(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     ASR_FAMILY_UNSPECIFIED: _ClassVar[AsrFamily]
@@ -74,6 +80,7 @@ class ErrorReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ERROR_REASON_DURATION_LIMIT: _ClassVar[ErrorReason]
     ERROR_REASON_GPU_FAULT: _ClassVar[ErrorReason]
     ERROR_REASON_MODEL_NOT_SERVED: _ClassVar[ErrorReason]
+    ERROR_REASON_MODEL_NOT_OFFERED: _ClassVar[ErrorReason]
 
 class SkipReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -125,6 +132,9 @@ PRIORITY_UNSPECIFIED: Priority
 PRIORITY_INTERACTIVE: Priority
 PRIORITY_BULK: Priority
 PRIORITY_BACKFILL: Priority
+CATALOG_PROFILE_UNSPECIFIED: CatalogProfile
+CATALOG_PROFILE_SELF_HOSTED: CatalogProfile
+CATALOG_PROFILE_HOSTED: CatalogProfile
 ASR_FAMILY_UNSPECIFIED: AsrFamily
 ASR_FAMILY_AUTO: AsrFamily
 ASR_FAMILY_PARAKEET: AsrFamily
@@ -165,6 +175,7 @@ ERROR_REASON_NO_AUDIO_TRACK: ErrorReason
 ERROR_REASON_DURATION_LIMIT: ErrorReason
 ERROR_REASON_GPU_FAULT: ErrorReason
 ERROR_REASON_MODEL_NOT_SERVED: ErrorReason
+ERROR_REASON_MODEL_NOT_OFFERED: ErrorReason
 SKIP_REASON_UNSPECIFIED: SkipReason
 SKIP_REASON_NO_WINDOWS: SkipReason
 SKIP_REASON_TOO_SHORT: SkipReason
@@ -221,7 +232,7 @@ class TimeSpan(_message.Message):
     def __init__(self, start_s: _Optional[float] = ..., end_s: _Optional[float] = ...) -> None: ...
 
 class SubmitRequest(_message.Message):
-    __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "declared_duration_s", "asr", "diarization", "external_transcript", "assembly", "priority", "fairness_key", "deadline_s", "required_features", "return_waveform")
+    __slots__ = ("job_id", "file_ref", "source", "audio_stream_index", "declared_duration_s", "asr", "diarization", "external_transcript", "assembly", "priority", "fairness_key", "deadline_s", "required_features", "return_waveform", "catalog_profile")
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
     FILE_REF_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
@@ -236,6 +247,7 @@ class SubmitRequest(_message.Message):
     DEADLINE_S_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FEATURES_FIELD_NUMBER: _ClassVar[int]
     RETURN_WAVEFORM_FIELD_NUMBER: _ClassVar[int]
+    CATALOG_PROFILE_FIELD_NUMBER: _ClassVar[int]
     job_id: str
     file_ref: str
     source: Source
@@ -250,7 +262,8 @@ class SubmitRequest(_message.Message):
     deadline_s: int
     required_features: _containers.RepeatedScalarFieldContainer[str]
     return_waveform: bool
-    def __init__(self, job_id: _Optional[str] = ..., file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., declared_duration_s: _Optional[float] = ..., asr: _Optional[_Union[AsrOptions, _Mapping]] = ..., diarization: _Optional[_Union[DiarizationOptions, _Mapping]] = ..., external_transcript: _Optional[_Union[ExternalTranscript, _Mapping]] = ..., assembly: _Optional[_Union[AssemblyOptions, _Mapping]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., return_waveform: _Optional[bool] = ...) -> None: ...
+    catalog_profile: CatalogProfile
+    def __init__(self, job_id: _Optional[str] = ..., file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., declared_duration_s: _Optional[float] = ..., asr: _Optional[_Union[AsrOptions, _Mapping]] = ..., diarization: _Optional[_Union[DiarizationOptions, _Mapping]] = ..., external_transcript: _Optional[_Union[ExternalTranscript, _Mapping]] = ..., assembly: _Optional[_Union[AssemblyOptions, _Mapping]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., return_waveform: _Optional[bool] = ..., catalog_profile: _Optional[_Union[CatalogProfile, str]] = ...) -> None: ...
 
 class AsrOptions(_message.Message):
     __slots__ = ("family", "model", "on_unsupported", "language", "task", "beam", "batch_class_cap", "vad", "hotwords", "initial_prompt", "hallucination_silence_threshold", "repetition_penalty", "word_timestamps", "align_languages")
@@ -694,6 +707,22 @@ class ForgetResponse(_message.Message):
     journal_entries_dropped: int
     spool_files_removed: int
     def __init__(self, results_dropped: _Optional[int] = ..., journal_entries_dropped: _Optional[int] = ..., spool_files_removed: _Optional[int] = ...) -> None: ...
+
+class HoldingsRequest(_message.Message):
+    __slots__ = ("file_refs",)
+    FILE_REFS_FIELD_NUMBER: _ClassVar[int]
+    file_refs: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, file_refs: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class HoldingsResponse(_message.Message):
+    __slots__ = ("results_held", "spool_files_held", "jobs_running")
+    RESULTS_HELD_FIELD_NUMBER: _ClassVar[int]
+    SPOOL_FILES_HELD_FIELD_NUMBER: _ClassVar[int]
+    JOBS_RUNNING_FIELD_NUMBER: _ClassVar[int]
+    results_held: int
+    spool_files_held: int
+    jobs_running: int
+    def __init__(self, results_held: _Optional[int] = ..., spool_files_held: _Optional[int] = ..., jobs_running: _Optional[int] = ...) -> None: ...
 
 class EmbedRequest(_message.Message):
     __slots__ = ("source", "samples_f32le", "audio_stream_index", "items", "priority", "fairness_key", "required_features", "request_gender")

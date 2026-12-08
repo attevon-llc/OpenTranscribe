@@ -77,6 +77,10 @@ service JobsService {
   // Erasure: drops the cached results, journal entries and spool files of one file. Called by
   // `purge_media_file` on every registered engine.
   rpc Forget(ForgetRequest) returns (ForgetResponse);
+  // Erasure evidence: what the engine still holds for files, without removing anything. Read-only
+  // and behind the same secret as Forget; the erasure receipt counts it before the purge and after
+  // it, and a count above zero after Forget is a residual. Feature `jobs.holdings`.
+  rpc Holdings(HoldingsRequest) returns (HoldingsResponse);
 }
 
 // Speaker embeddings for given windows of a recording (replaces the v0.7.0 sidecar's /embed_window), and
@@ -144,6 +148,16 @@ enum Priority {
   PRIORITY_BULK = 2;
   // Re-embeds and migrations; runs on spare capacity with a minimum share.
   PRIORITY_BACKFILL = 3;
+}
+
+// Which models a deployment offers (the Python catalog's `PROFILES`).
+enum CatalogProfile {
+  // The engine's own `[catalog] profile` applies.
+  CATALOG_PROFILE_UNSPECIFIED = 0;
+  // Every compatible model, restricted ones included.
+  CATALOG_PROFILE_SELF_HOSTED = 1;
+  // Only models whose licence allows commercial use.
+  CATALOG_PROFILE_HOSTED = 2;
 }
 
 // An object in the deployment's object store.
@@ -215,6 +229,11 @@ message SubmitRequest {
   repeated string required_features = 13;
   // Compute the waveform peaks during decode and return them in `JobResult.waveform`.
   bool return_waveform = 14;
+  // The catalog profile the caller offers models under. A `hosted` job is refused when its model
+  // is not commercially usable (`ERROR_REASON_MODEL_NOT_OFFERED`); the engine's own
+  // `[catalog] profile` is a floor that a job can only tighten, never loosen. Unset is the floor.
+  // Feature `jobs.catalog_profile`.
+  CatalogProfile catalog_profile = 15;
 }
 
 // Which recogniser runs.
@@ -529,6 +548,9 @@ enum ErrorReason {
   ERROR_REASON_GPU_FAULT = 11;
   // The engine serves the capability but not the requested model (`Text` calls).
   ERROR_REASON_MODEL_NOT_SERVED = 12;
+  // The model exists but the catalog profile in force does not offer it (a `hosted` profile and
+  // a model whose licence does not allow commercial use).
+  ERROR_REASON_MODEL_NOT_OFFERED = 13;
 }
 
 // Why a job failed after it was accepted.
@@ -752,7 +774,7 @@ message AssignedSegment {
 }
 
 // ---------------------------------------------------------------------------------------------
-// JobsService: Cancel, Get, Forget
+// JobsService: Cancel, Get, Forget, Holdings
 // ---------------------------------------------------------------------------------------------
 
 // Cancel a job.
@@ -787,6 +809,24 @@ message ForgetResponse {
   uint32 journal_entries_dropped = 2;
   // Spool files removed.
   uint32 spool_files_removed = 3;
+}
+
+// Ask what the engine holds for files.
+message HoldingsRequest {
+  // The media files' public UUIDs; at most 1000 per call.
+  repeated string file_refs = 1;
+}
+
+// What the engine holds for the asked files, summed. The same kinds of thing `Forget` removes,
+// so the count before a purge matches the counters of the Forget that follows it.
+message HoldingsResponse {
+  // Cached results of finished jobs.
+  uint32 results_held = 1;
+  // Spool files and other files held by the engine's per-file holders.
+  uint32 spool_files_held = 2;
+  // Jobs queued or running for these files. Forget does not stop them, and each one caches a
+  // result when it ends, so a purge that leaves one behind leaves a result behind as well.
+  uint32 jobs_running = 3;
 }
 
 // ---------------------------------------------------------------------------------------------

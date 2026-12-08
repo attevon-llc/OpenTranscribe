@@ -8,6 +8,7 @@ pub mod align;
 pub mod align_span;
 pub mod asr;
 pub mod card_rules;
+pub mod catalog;
 pub mod cpu;
 pub mod decode_settings;
 pub mod diar;

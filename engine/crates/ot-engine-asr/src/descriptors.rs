@@ -149,6 +149,13 @@ impl ModelDescriptor {
         Ok(hub_cache.join(repo_dir).join("snapshots").join(revision))
     }
 
+    /// Whether a `hosted` catalog offers the model: its licence allows commercial use and it
+    /// gives word times (`timestamp_grid_ms` is positive for every validated descriptor).
+    #[must_use]
+    pub fn offered_when_hosted(&self) -> bool {
+        self.licence.commercial_use && self.timestamp_grid_ms > 0
+    }
+
     /// Whether the model's weights support `task`.
     #[must_use]
     pub fn supports(&self, task: Task) -> bool {

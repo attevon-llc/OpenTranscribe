@@ -450,6 +450,14 @@ idle_evict_s = 900
 # device = "cpu" (capped by the [cpu] budget).
 cpu_threads = 4
 
+[catalog]
+# Which models a job may name. "self_hosted" offers every compatible model, restricted ones
+# included. "hosted" offers only models whose licence allows commercial use, and refuses any other
+# with FAILED_PRECONDITION `model_not_offered`, on gRPC and on the OpenAI-compatible facade. A job
+# may also ask for "hosted" on its own (`SubmitRequest.catalog_profile`), never for less than this
+# floor. The API passes the profile it enforces itself (OT_ENGINE__CATALOG__PROFILE=hosted).
+profile = "self_hosted"
+
 [cpu]
 # Who else uses this machine. "server": a dedicated host or a pod with its own CPU limit, where
 # the engine may take every core. "desktop": a laptop or workstation a person is using, where

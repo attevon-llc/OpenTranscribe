@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.services.erasure_receipt.stores_engine import engine_job_cache
 from app.services.erasure_receipt.stores_pg import Disposition
 from app.services.erasure_receipt.types import Captured
 from app.services.erasure_receipt.types import ErasureScope
@@ -394,6 +395,8 @@ EXTERNAL_STORES: tuple[ExternalStore, ...] = (
     ExternalStore("s3.cache.derived", "s3", "deleted", None, _s3_cache),
     ExternalStore("redis.lockout", "redis", "deleted", None, _redis_lockout, ("user",)),
     ExternalStore("fs.temp", "fs", "deleted", None, _fs_temp),
+    # Filed under ``fs``: the receipt's key check admits no other group for per-file engine state.
+    ExternalStore("fs.engine_job_cache", "fs", "deleted", None, engine_job_cache),
     ExternalStore("mirror.media", "mirror", "deleted", None, _mirror_media),
     ExternalStore("backup.pg_dumps", "backup", "retained", "until_rotation", _backup_dumps),
 )

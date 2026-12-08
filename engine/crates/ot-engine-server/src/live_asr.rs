@@ -56,6 +56,9 @@ pub struct LiveAsrDeps<'a> {
     pub sources: &'a [LiveAsrSource],
     /// Where the engines' latencies are recorded.
     pub metrics: &'a EngineMetrics,
+    /// The card's VRAM governor, when the process has a card: the streaming engine leases its
+    /// weights from it.
+    pub governor: Option<&'a dyn ot_engine_gpu::Governor>,
 }
 
 impl std::fmt::Debug for LiveAsrDeps<'_> {
@@ -110,8 +113,12 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         .ok_or("no recogniser is loaded, so there is no voice activity model to end utterances")?;
     let settings = live_stream::settings(cfg)?;
     live_stream::provisioned(&settings.dir)?;
-    let backend =
-        ScriptrsStreaming::load(&settings, scriptrs::Precision::Fp16).map_err(|e| e.to_string())?;
+    let weights = deps
+        .governor
+        .map(|g| live_stream::lease_weights(g, &settings))
+        .transpose()?;
+    let backend = ScriptrsStreaming::load(&settings, scriptrs::Precision::Fp16, weights)
+        .map_err(|e| e.to_string())?;
     let histogram = deps
         .metrics
         .live
@@ -386,6 +393,7 @@ mod tests {
             admission: &admission,
             sources: &sources,
             metrics: &metrics,
+            governor: None,
         };
         let engines = engines(&config(2), deps);
         assert_eq!(engines.len(), 1);

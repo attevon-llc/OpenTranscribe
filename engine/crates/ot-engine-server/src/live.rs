@@ -166,6 +166,7 @@ fn build(
         admission,
         sources,
         metrics,
+        governor: card.map(|c| &*c.governor as &dyn Governor),
     };
     let cfg = &config.live;
     let keys = KeySet::load(Path::new(&cfg.keys_dir)).map_err(|e| e.to_string())?;

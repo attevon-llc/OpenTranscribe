@@ -100,8 +100,11 @@ pub fn lag_key(kind: &str) -> String {
     format!("live.client.{kind}_lag_ms")
 }
 
-/// How a measurement of `sessions` live sessions is judged: every bound, and that every session
-/// was held (a session the engine refused or that failed to connect is a count that broke).
+/// How a measurement of `sessions` live sessions is judged: every bound, that every session was
+/// held (a session the engine refused or that failed to connect is a count that broke), and that
+/// no session degraded. A session the card cannot keep up with stops sending partials and sends
+/// `degraded` instead, so the partials that still arrive stay in bound however far behind the
+/// count is: the lag bounds alone would keep a count whose finals trail by tens of seconds.
 #[must_use]
 pub fn judge(bounds: &Bounds, m: &Measurement, sessions: u32) -> Verdict {
     let mut reasons: Vec<String> = bounds
@@ -114,6 +117,12 @@ pub fn judge(bounds: &Bounds, m: &Measurement, sessions: u32) -> Verdict {
         reasons.push(format!(
             "only {} of {sessions} sessions were held",
             m.live_sessions
+        ));
+    }
+    let degraded = m.live.get(&lag_key("degraded")).map_or(0, |row| row.n);
+    if degraded > 0 {
+        reasons.push(format!(
+            "{degraded} degraded event(s): a session fell behind and lost part of its live service"
         ));
     }
     if reasons.is_empty() {
@@ -339,6 +348,47 @@ mod tests {
             panic!("two refused sessions must break");
         };
         assert_eq!(reasons, ["only 6 of 8 sessions were held"]);
+    }
+
+    /// Recorded on the RTX 3080 Ti (profile `rtx3080ti-12g`, budget 11908 MiB) on 2026-12-08:
+    /// Parakeet re-decode at 64 sessions beside the g5 batch mix. The sessions the GPU could not
+    /// keep up with stopped sending partials and sent `degraded` instead (314 events), so the
+    /// partials that still arrived stayed under the 1500 ms bound while finals trailed by 36 s.
+    #[test]
+    fn a_count_with_a_degraded_session_breaks_even_when_the_partials_that_came_are_in_bound() {
+        let bounds = Bounds {
+            constraints: Constraints {
+                live_p95_ms: BTreeMap::from([(lag_key("partial"), 1500.0)]),
+                min_headroom: 0.08,
+            },
+            vram_budget_mb: 11_908,
+        };
+        let row = |p95_ms, n| LiveP95 { p95_ms, n };
+        let mut m = Measurement {
+            schema: CELL_SCHEMA.to_owned(),
+            audio_s_per_s: 255.567,
+            live_sessions: 64,
+            live: BTreeMap::from([
+                (lag_key("partial"), row(1160.0, 62)),
+                (lag_key("final"), row(35_848.0, 955)),
+                (lag_key("degraded"), row(6529.0, 314)),
+            ]),
+            vram_peak_mb: 10_326,
+            oom_events: 0,
+            resource_exhausted: 0,
+        };
+        let Verdict::Broke { reasons } = judge(&bounds, &m, 64) else {
+            panic!("a count whose sessions fell behind must break");
+        };
+        assert_eq!(
+            reasons,
+            ["314 degraded event(s): a session fell behind and lost part of its live service"]
+        );
+        // The same count with no session degraded keeps its partial bound.
+        m.live.remove(&lag_key("degraded"));
+        assert_eq!(judge(&bounds, &m, 64), Verdict::Kept);
+        m.live.insert(lag_key("degraded"), row(0.0, 0));
+        assert_eq!(judge(&bounds, &m, 64), Verdict::Kept);
     }
 
     #[test]

@@ -43,6 +43,8 @@ from media_player import speed_name
 from page_state import console_errors
 from playwright.sync_api import Page
 from playwright.sync_api import expect
+from search_results import first_occurrence_start
+from search_results import owned_result_card
 from timeouts import APP_SHELL_READY_MS
 
 from tests.fixtures.playback_matrix import BY_NAME
@@ -600,17 +602,10 @@ class TestPreviewPlayers:
         page.goto(f"{base_url}/search")
         page.wait_for_selector(".search-page", timeout=APP_SHELL_READY_MS)
         page.fill(".search-input", owned_search_term)
-        with page.expect_response(
-            lambda r: re.search(r"/api/search\?", r.url) is not None and r.request.method == "GET"
-        ) as searched:
-            page.click(".search-btn")
-        hits = [h for h in searched.value.json()["results"] if h["file_uuid"] == file_uuid]
-        assert hits and hits[0]["occurrences"], (
-            f"the owned file is not on page 1 for {owned_search_term!r}"
-        )
-        start = float(hits[0]["occurrences"][0]["start_time"])
+        page.click(".search-btn")
+        card = owned_result_card(page, file_uuid)
+        start = first_occurrence_start(card)
 
-        card = page.locator(".result-card", has=page.locator(f'a[href^="/files/{file_uuid}"]'))
         card.get_by_role("button", name=app_label("search.previewClip")).first.click()
 
         preview = MediaPlayer.floating_preview(page)

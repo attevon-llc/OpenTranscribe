@@ -22,6 +22,7 @@ import re
 import pytest
 from playwright.sync_api import Page
 from playwright.sync_api import expect
+from search_results import owned_result_card
 from timeouts import APP_SHELL_READY_MS
 from timeouts import LOGIN_FORM_READY_MS
 
@@ -281,12 +282,8 @@ class TestSearchResultClickThrough:
         _run_search(search_page, known_query)
         # Every xdist worker uploads the same clip, so the first card can be ANOTHER
         # worker's file, deleted at its session teardown (the modal then reads "File not
-        # found"). Address this session's own upload.
-        card = search_page.locator(
-            ".results-list .result-card",
-            has=search_page.locator(f'a[href^="/files/{owned_transcribed_file["uuid"]}"]'),
-        ).first
-        expect(card).to_be_visible(timeout=15000)
+        # found"), and this session's own upload can sit past page 1. Address it.
+        card = owned_result_card(search_page, owned_transcribed_file["uuid"])
         card.locator(".view-transcript-btn").click()
 
         # `.search-transcript-modal-wrapper` is a plain, unsized wrapper div around the

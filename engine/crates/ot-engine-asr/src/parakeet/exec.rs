@@ -3,8 +3,13 @@
 //!
 //! The runner hands over one slice at a time, in the order the class queue chose. For each:
 //!
-//! 1. wait for an in-flight permit ([`Permits`]), which bounds the host `f32` of the whole
-//!    backend at `max_slices_in_flight` slices;
+//! 1. take an in-flight slot of its class ([`Slots`]): batch slices and live windows each have
+//!    `max_slices_in_flight` of their own, so a live window never waits for a batch slice to
+//!    finish, and while a live session is open batch has only `live_open_slices_in_flight`
+//!    (scaled by the live control loop's share, never below one). The runner asks
+//!    [`Slots::admits`] before it takes an item, so it never blocks on a batch slot while a
+//!    live window waits behind it: scriptrs serves its requests oldest first, and the only way
+//!    to put a live window ahead of batch work is to keep batch slices out of it;
 //! 2. take the model from the registry (loading it if it is not resident) and lease the
 //!    workspace for the unit;
 //! 3. read the slice's range from the spool into its own `Arc<[f32]>` and submit it to
@@ -16,10 +21,12 @@
 //! and its result is discarded (the latency of a cancel is that batch).
 
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
+use ot_engine_core::Class;
 use ot_engine_gpu::batcher::Batch;
+use ot_engine_gpu::runner::Gate;
 use ot_engine_gpu::{LoadedModel, ModelHandle, ModelId, ModelRegistry, UnitError};
 
 use crate::backend::{WindowFailure, WindowOutcome};
@@ -70,56 +77,138 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// A counting semaphore over `std` primitives: the in-flight bound.
-#[derive(Debug)]
-pub struct Permits {
-    free: Mutex<u32>,
-    freed: Condvar,
+/// Slices on the device now, by kind.
+#[derive(Debug, Default, Clone, Copy)]
+struct InFlight {
+    batch: u32,
+    live: u32,
 }
 
-impl Permits {
-    /// `n` permits.
+/// The in-flight bounds of the backend, per kind of work (module docs, step 1).
+pub struct Slots {
+    state: Mutex<InFlight>,
+    freed: Condvar,
+    max: u32,
+    live_open_batch: u32,
+    gate: Arc<Gate>,
+    on_free: OnceLock<Box<dyn Fn() + Send + Sync>>,
+}
+
+impl std::fmt::Debug for Slots {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Slots")
+            .field("in_flight", &*lock(&self.state))
+            .field("max", &self.max)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Slots {
+    /// `max` batch slices and `max` live windows; `live_open_batch` batch slices while `gate`
+    /// is open.
     #[must_use]
-    pub fn new(n: u32) -> Arc<Self> {
+    pub fn new(max: u32, live_open_batch: u32, gate: Arc<Gate>) -> Arc<Self> {
         Arc::new(Self {
-            free: Mutex::new(n),
+            state: Mutex::new(InFlight::default()),
             freed: Condvar::new(),
+            max: max.max(1),
+            live_open_batch: live_open_batch.max(1),
+            gate,
+            on_free: OnceLock::new(),
         })
     }
 
-    /// A permit, waiting until one is free; `None` when `stop()` turns true while waiting.
-    pub fn acquire(self: &Arc<Self>, stop: impl Fn() -> bool) -> Option<Permit> {
-        let mut free = lock(&self.free);
+    /// Called after every slot is given back (the runner's wake); later calls are ignored.
+    pub fn on_free(&self, f: impl Fn() + Send + Sync + 'static) {
+        let _ = self.on_free.set(Box::new(f));
+    }
+
+    /// Batch slices allowed on the device now.
+    fn batch_limit(&self) -> u32 {
+        if self.gate.live_open() {
+            self.gate
+                .live_share()
+                .of(self.live_open_batch)
+                .min(self.max)
+        } else {
+            self.max
+        }
+    }
+
+    fn has_room(&self, now: InFlight, class: Class) -> bool {
+        if class == Class::Live {
+            now.live < self.max
+        } else {
+            now.batch < self.batch_limit()
+        }
+    }
+
+    /// Whether a slice of `class` would get a slot now.
+    #[must_use]
+    pub fn admits(&self, class: Class) -> bool {
+        self.has_room(*lock(&self.state), class)
+    }
+
+    /// A slot for a slice of `class`, waiting until one is free; `None` when `stop()` turns true
+    /// while waiting. The runner only hands over slices [`Self::admits`], so this waits only for
+    /// a gate that closed in between.
+    pub fn acquire(self: &Arc<Self>, class: Class, stop: impl Fn() -> bool) -> Option<Permit> {
+        let live = class == Class::Live;
+        let mut now = lock(&self.state);
         loop {
             if stop() {
                 return None;
             }
-            if *free > 0 {
-                *free -= 1;
-                return Some(Permit(Arc::clone(self)));
+            if self.has_room(*now, class) {
+                if live {
+                    now.live += 1;
+                } else {
+                    now.batch += 1;
+                }
+                return Some(Permit {
+                    slots: Arc::clone(self),
+                    live,
+                    group: now.batch + now.live,
+                });
             }
-            free = self
+            now = self
                 .freed
-                .wait_timeout(free, PERMIT_POLL)
+                .wait_timeout(now, PERMIT_POLL)
                 .map_or_else(|e| e.into_inner().0, |(g, _)| g);
         }
-    }
-
-    /// Permits free now.
-    #[must_use]
-    pub fn available(&self) -> u32 {
-        *lock(&self.free)
     }
 }
 
 /// One in-flight slot; released on drop.
 #[derive(Debug)]
-pub struct Permit(Arc<Permits>);
+pub struct Permit {
+    slots: Arc<Slots>,
+    live: bool,
+    group: u32,
+}
+
+impl Permit {
+    /// Slices on the device, this one included, when it was taken: its launch group.
+    #[must_use]
+    pub fn group(&self) -> u32 {
+        self.group
+    }
+}
 
 impl Drop for Permit {
     fn drop(&mut self) {
-        *lock(&self.0.free) += 1;
-        self.0.freed.notify_one();
+        {
+            let mut now = lock(&self.slots.state);
+            if self.live {
+                now.live = now.live.saturating_sub(1);
+            } else {
+                now.batch = now.batch.saturating_sub(1);
+            }
+        }
+        self.slots.freed.notify_all();
+        if let Some(wake) = self.slots.on_free.get() {
+            wake();
+        }
     }
 }
 
@@ -150,9 +239,9 @@ pub struct Executor {
     pub model: ModelId,
     /// The feed that refills the runner's queue.
     pub feed: Arc<Feed>,
-    /// The in-flight bound.
-    pub permits: Arc<Permits>,
-    /// To the waiter threads; bounded by the number of permits.
+    /// The in-flight bounds.
+    pub slots: Arc<Slots>,
+    /// To the waiter threads; bounded by the number of slots.
     pub waiters: SyncSender<Dispatched>,
 }
 
@@ -176,7 +265,7 @@ impl Executor {
 
     fn dispatch(&self, slice: Slice, queued: Duration) {
         let job = Arc::clone(&slice.job);
-        let Some(permit) = self.permits.acquire(|| job.cancel.is_cancelled()) else {
+        let Some(permit) = self.slots.acquire(job.class, || job.cancel.is_cancelled()) else {
             return;
         };
         let started = Instant::now();

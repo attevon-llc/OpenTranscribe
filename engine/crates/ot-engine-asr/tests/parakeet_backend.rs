@@ -247,8 +247,18 @@ fn submit(rig: &Rig, id: u128, tag: u32, n: u32, fairness: u8) -> Job {
 
 /// `shape` is the job's id, its tag, its number of slices and its fairness key.
 fn submit_with(rig: &Rig, shape: (u128, u32, u32, u8), cancel: CancellationToken) -> Job {
+    submit_as(rig, Class::Bulk, shape, cancel)
+}
+
+/// A job of `class` (`Live` for a re-decode window), shaped as [`submit_with`]'s.
+fn submit_as(
+    rig: &Rig,
+    class: Class,
+    shape: (u128, u32, u32, u8),
+    cancel: CancellationToken,
+) -> Job {
     let (id, tag, n, fairness) = shape;
-    let (ctx, permit) = job_ctx_for(id, Class::Bulk, FairnessKey([fairness; 16]), cancel).unwrap();
+    let (ctx, permit) = job_ctx_for(id, class, FairnessKey([fairness; 16]), cancel).unwrap();
     let (pcm, windows) = audio(tag, n);
     let (sink, stream) = window_channel(64);
     rig.backend
@@ -520,4 +530,86 @@ fn shutdown_stops_the_runner_and_the_waiters() {
     r.scheduler.answer(0);
     next(&mut job).unwrap();
     r.backend.shutdown(Duration::from_secs(10)).unwrap();
+}
+
+fn live(rig: &Rig, id: u128, tag: u32) -> Job {
+    submit_as(
+        rig,
+        Class::Live,
+        (id, tag, 1, 200),
+        CancellationToken::new(),
+    )
+}
+
+/// The calls of the job tagged `tag`.
+fn calls_of(r: &Rig, tag: u32) -> usize {
+    r.scheduler.calls().iter().filter(|c| c.job == tag).count()
+}
+
+/// Waits a little and asserts no new call was made: the bound the test is about holds.
+fn settled(r: &Rig, n: usize, why: &str) {
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(
+        r.scheduler.calls().len(),
+        n,
+        "{why}: {:?}",
+        r.scheduler.calls()
+    );
+}
+
+#[test]
+fn a_live_window_is_dispatched_while_batch_holds_every_slot() {
+    // Two batch jobs fill the device and queue more behind it; nothing is answered. The live
+    // window reaches the scheduler anyway, ahead of the queued batch slices.
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 2;
+        c.slices_in_flight_per_job = 2;
+    });
+    let _a = submit(&r, 1, 1, 8, 1);
+    let _b = submit(&r, 2, 2, 8, 2);
+    r.scheduler.wait_for_calls(2);
+    settled(&r, 2, "batch is at its bound");
+    let mut window = live(&r, 3, 50);
+    r.scheduler.wait_for_calls(3);
+    assert_eq!(r.scheduler.calls()[2].job, 50, "{:?}", r.scheduler.calls());
+    r.scheduler.answer(2);
+    assert_eq!(next(&mut window).unwrap().index, 0);
+    settled(&r, 3, "the answered live window freed no batch slot");
+}
+
+#[test]
+fn batch_yields_to_live_open_max_batch_slices_while_a_session_is_open() {
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 4;
+        c.slices_in_flight_per_job = 2;
+        c.live_open_slices_in_flight = 1;
+    });
+    r.registry.live_gate().set_live_open(true);
+    let _a = submit(&r, 1, 1, 8, 1);
+    let _b = submit(&r, 2, 2, 8, 2);
+    r.scheduler.wait_for_calls(1);
+    settled(&r, 1, "one batch slice while a session is open");
+    // Live windows keep coming; batch keeps its one slice and is never starved.
+    let mut windows: Vec<Job> = (0..3).map(|i| live(&r, 10 + i, 50 + i as u32)).collect();
+    r.scheduler.wait_for_calls(4);
+    assert_eq!(calls_of(&r, 1) + calls_of(&r, 2), 1);
+    r.scheduler.answer(0);
+    r.scheduler.wait_for_calls(5);
+    assert_eq!(
+        calls_of(&r, 1) + calls_of(&r, 2),
+        2,
+        "the freed batch slot went to batch: {:?}",
+        r.scheduler.calls()
+    );
+    for n in 1..4 {
+        r.scheduler.answer(n);
+    }
+    for w in &mut windows {
+        next(w).unwrap();
+    }
+    settled(&r, 5, "still one batch slice in flight");
+    // The session closes: batch grows back to the whole bound.
+    r.registry.live_gate().set_live_open(false);
+    r.scheduler.wait_for_calls(8);
+    settled(&r, 8, "four batch slices with no session open");
 }

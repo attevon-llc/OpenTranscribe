@@ -353,7 +353,9 @@ max_batch = { pending = "S14" }
 max_queue_delay_us = { pending = "S14" }
 # Items each class may queue before a submission is refused with a retry hint.
 max_queue_size = 256
-# Largest batch while a live session is open; nothing opens one until L4-A.
+# While a live session is open: the batch slices on the device at once (a Parakeet batch launch
+# is one slice; scaled by the live control loop's share, never below 1), and the most live
+# windows one re-decode takes.
 live_open_max_batch = 1
 
 [models.parakeet-tdt-0_6b-v3.scriptrs]
@@ -368,7 +370,7 @@ frames_per_batch = 8192
 min_batch = 6
 # Threads that compute window features ahead of the model (workers).
 feature_workers = 4
-# Unfinished slices the scheduler holds at once (max_requests); at least slices.max_in_flight.
+# Unfinished slices the scheduler holds at once (max_requests); at least twice slices.max_in_flight.
 max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes).
 cache_budget_mb = 1024
@@ -389,7 +391,8 @@ min_cut_silence_ms = 300
 skip_silence_s = 10
 # Slices of one job queued or on the device at once; also bounds its host f32.
 in_flight_per_job = 2
-# Slices on the device at once over all jobs; the bound on the backend's host f32.
+# Batch slices on the device at once over all jobs, the bound on batch host f32; live windows
+# have as many slots again of their own, so a live window never waits for a batch slice.
 max_in_flight = 4
 
 [models.parakeet-tdt-0_6b-v2]
@@ -415,7 +418,9 @@ max_batch = { pending = "S14" }
 max_queue_delay_us = { pending = "S14" }
 # Items each class may queue before a submission is refused with a retry hint.
 max_queue_size = 256
-# Largest batch while a live session is open; nothing opens one until L4-A.
+# While a live session is open: the batch slices on the device at once (a Parakeet batch launch
+# is one slice; scaled by the live control loop's share, never below 1), and the most live
+# windows one re-decode takes.
 live_open_max_batch = 1
 
 [models.parakeet-tdt-0_6b-v2.scriptrs]
@@ -430,7 +435,7 @@ frames_per_batch = 8192
 min_batch = 6
 # Threads that compute window features ahead of the model (workers).
 feature_workers = 4
-# Unfinished slices the scheduler holds at once (max_requests); at least slices.max_in_flight.
+# Unfinished slices the scheduler holds at once (max_requests); at least twice slices.max_in_flight.
 max_requests = 1024
 # Device memory each of scriptrs' two shape caches may hold, MB (U1's CacheBudget::Bytes).
 cache_budget_mb = 1024
@@ -451,7 +456,8 @@ min_cut_silence_ms = 300
 skip_silence_s = 10
 # Slices of one job queued or on the device at once; also bounds its host f32.
 in_flight_per_job = 2
-# Slices on the device at once over all jobs; the bound on the backend's host f32.
+# Batch slices on the device at once over all jobs, the bound on batch host f32; live windows
+# have as many slots again of their own, so a live window never waits for a batch slice.
 max_in_flight = 4
 
 # Parakeet TDT-CTC 110M has no table here: it is served only where a table

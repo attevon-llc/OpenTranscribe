@@ -25,6 +25,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::hash::Hash;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ot_engine_config::{BatchingConfig, Resolvable};
@@ -237,6 +238,9 @@ pub enum Poll<T, K> {
     WaitUntil(Instant),
     /// Nothing is queued.
     Empty,
+    /// Items are queued, but the executor admits none of their classes now
+    /// ([`BatcherCore::admitting`]); poll again when it frees room.
+    Held,
 }
 
 #[derive(Debug)]
@@ -256,7 +260,12 @@ pub struct BatcherCore<T, K> {
     next_seq: u64,
     cap: ClassCap,
     last_exec: Duration,
+    /// Which classes the executor has room for now ([`BatcherCore::admitting`]).
+    admits: Option<Admits>,
 }
+
+/// A class predicate shared with the runner's thread.
+type Admits = Arc<dyn Fn(Class) -> bool + Send + Sync>;
 
 impl<T, K> fmt::Debug for BatcherCore<T, K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -284,6 +293,7 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
             next_seq: 0,
             cap,
             last_exec: Duration::ZERO,
+            admits: None,
         }
     }
 
@@ -356,6 +366,38 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
     /// [`Self::poll`] with the batch also capped at `room`, the items a continuous executor
     /// can take now (`crate::runner::Continuous::room`).
     pub fn poll_within(&mut self, now: Instant, live_open: bool, room: u32) -> Poll<T, K> {
+        match self.admits.clone() {
+            Some(admits) => self.poll_with(now, live_open, room, &*admits),
+            None => self.poll_with(now, live_open, room, &|_| true),
+        }
+    }
+
+    /// A batcher that forms batches only of items whose class `admits` accepts at that moment:
+    /// an executor that bounds its work per class (the Parakeet backend keeps batch slices and
+    /// live windows apart) says which classes it has room for. A refused item keeps its place;
+    /// a poll that finds every queued item refused is [`Poll::Held`], and the executor wakes the
+    /// runner when it frees room (`crate::runner::RunnerHandle::wake`). Draining at shutdown
+    /// ([`Self::flush`]) ignores it.
+    #[must_use]
+    pub fn admitting(mut self, admits: impl Fn(Class) -> bool + Send + Sync + 'static) -> Self {
+        self.admits = Some(Arc::new(admits));
+        self
+    }
+
+    fn poll_with(
+        &mut self,
+        now: Instant,
+        live_open: bool,
+        room: u32,
+        admits: &dyn Fn(Class) -> bool,
+    ) -> Poll<T, K> {
+        if !self.is_empty()
+            && Class::ALL
+                .into_iter()
+                .all(|c| self.queue.depth(c) == 0 || !admits(c))
+        {
+            return Poll::Held;
+        }
         let cap = self.cap(live_open).min(room.max(1));
         let mut ready: HashMap<K, u32> = HashMap::new();
         let mut next_deadline: Option<Instant> = None;
@@ -374,7 +416,7 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
             }
         }
         if !ready.is_empty()
-            && let Some(batch) = self.take(&ready, now)
+            && let Some(batch) = self.take(&ready, now, admits)
         {
             return Poll::Ready(batch);
         }
@@ -410,7 +452,7 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
                 )
             })
             .collect();
-        self.take(&ready, now)
+        self.take(&ready, now, &|_| true)
     }
 
     /// Remove every queued item whose payload matches `pred` (a cancelled job), in any class.
@@ -436,17 +478,25 @@ impl<T, K: Clone + Eq + Hash> BatcherCore<T, K> {
             .or((n >= cap).then_some(cap))
     }
 
-    /// The class queue's next item among the ready groups, then up to its group's size more of
-    /// the same key.
-    fn take(&mut self, ready: &HashMap<K, u32>, now: Instant) -> Option<Batch<T, K>> {
+    /// The class queue's next admitted item among the ready groups, then up to its group's size
+    /// more admitted items of the same key.
+    fn take(
+        &mut self,
+        ready: &HashMap<K, u32>,
+        now: Instant,
+        admits: &dyn Fn(Class) -> bool,
+    ) -> Option<Batch<T, K>> {
         let head = self
             .queue
-            .try_pop_where(|q| ready.contains_key(&q.item.key))?;
+            .try_pop_where(|q| ready.contains_key(&q.item.key) && admits(q.class))?;
         let key = head.item.key.clone();
         let size = ready.get(&key).copied().unwrap_or(1).max(1);
         let mut items = vec![head];
         while items.len() < usize::try_from(size).unwrap_or(usize::MAX) {
-            match self.queue.try_pop_where(|q| q.item.key == key) {
+            match self
+                .queue
+                .try_pop_where(|q| q.item.key == key && admits(q.class))
+            {
                 Some(q) => items.push(q),
                 None => break,
             }

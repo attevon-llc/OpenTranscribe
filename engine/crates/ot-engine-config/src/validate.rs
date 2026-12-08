@@ -377,12 +377,13 @@ fn parakeet(k: &mut Checker<'_>, id: &str, m: &ParakeetModelConfig) {
         l.in_flight_per_job.into(),
     );
     k.at_least_one(&format!("{p}.slices.max_in_flight"), l.max_in_flight.into());
-    if l.max_in_flight > s.max_requests {
+    if l.max_in_flight.saturating_mul(2) > s.max_requests {
         k.fail(
             &format!("{p}.slices.max_in_flight"),
             l.max_in_flight,
             format!(
-                "must not exceed scriptrs.max_requests ({}): a slice would wait on a full scheduler",
+                "twice it (batch slices and live windows) must not exceed scriptrs.max_requests \
+                 ({}): a slice would wait on a full scheduler",
                 s.max_requests
             ),
         );

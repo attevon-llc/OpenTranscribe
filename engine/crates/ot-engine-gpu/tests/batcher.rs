@@ -2,6 +2,8 @@
 //! is L1-C's `ClassQueue` and is tested there; here one test checks that the batcher delegates.
 
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use ot_engine_config::{BatchingConfig, LoadInputs, MapEnv, Resolvable, check_file, load};
@@ -44,7 +46,7 @@ fn item<K>(class: Class, who: u8, key: K, item: u32) -> Submission<u32, K> {
 fn ready<K>(p: Poll<u32, K>) -> Option<Batch<u32, K>> {
     match p {
         Poll::Ready(b) => Some(b),
-        Poll::WaitUntil(_) | Poll::Empty => None,
+        Poll::WaitUntil(_) | Poll::Empty | Poll::Held => None,
     }
 }
 
@@ -144,6 +146,29 @@ fn class_cap_follows_refused_lease() {
     assert_eq!(b.cap(false), 4);
     assert_eq!(ids(&ready(b.poll(t0, false)).unwrap()), [0, 1, 2, 3]);
     assert_eq!(ids(&ready(b.poll(t0, false)).unwrap()), [4, 5, 6, 7]);
+}
+
+#[test]
+fn a_class_the_executor_has_no_room_for_keeps_its_place() {
+    let t0 = Instant::now();
+    let batch_room = Arc::new(AtomicBool::new(false));
+    let room = Arc::clone(&batch_room);
+    let mut b = BatcherCore::new(cfg(&[], 1, Duration::ZERO, 64), ClassCap::default())
+        .admitting(move |c| c == Class::Live || room.load(Ordering::SeqCst));
+    for i in 0..2 {
+        b.submit(item(Class::Bulk, 1, (), i), t0).unwrap();
+    }
+    assert!(matches!(b.poll(t0, false), Poll::Held));
+    b.submit(item(Class::Live, 2, (), 9), t0).unwrap();
+    assert_eq!(ids(&ready(b.poll(t0, false)).unwrap()), [9]);
+    assert!(matches!(b.poll(t0, false), Poll::Held));
+    batch_room.store(true, Ordering::SeqCst);
+    assert_eq!(
+        ids(&ready(b.poll(t0, false)).unwrap()),
+        [0],
+        "bulk kept its order"
+    );
+    assert_eq!(ids(&ready(b.poll(t0, false)).unwrap()), [1]);
 }
 
 #[test]

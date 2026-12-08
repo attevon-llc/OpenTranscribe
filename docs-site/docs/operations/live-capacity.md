@@ -122,7 +122,9 @@ labels on time while a batch queue runs:
   submitted to the Parakeet scheduler as urgent: it starts at the next encoder batch, ahead of
   the batch audio already queued there, and no batch audio starts while it decodes. It waits at
   most for the encoder batch already on the card. While a session is open, batch also sends only
-  `batching.live_open_max_batch` slices to the card at once (per Parakeet model).
+  `batching.live_open_max_batch` slices to the card at once (per Parakeet model), and each batch
+  encoder launch holds at most `scriptrs.live_open_launch_windows` 30 s windows (`1` shipped, six
+  without the cap), so that wait is one window's encode. With no session open batch runs uncapped.
 - **Live diarization has its own copy of the speaker models.** A batch diarization unit is a whole
   recording and cannot be interrupted. With `live.diar.workspace_mb` above zero (`870` shipped),
   live diarization runs on a second copy of the speakrs models (33 MB of weights, plus the

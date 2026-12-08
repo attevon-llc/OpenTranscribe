@@ -168,18 +168,21 @@ def captured_audit():
 
 
 def _speaker_indices() -> set[str]:
-    """The speaker indices the voiceprint sweep visits (v5 + v3 + v4 + alias + v3 backup).
+    """The speaker indices the voiceprint sweep visits (alias, v5, v3, v4, v3 backup, v5 retired).
 
     ``speakers_v3_backup`` joined the set in issue #442 and is not housekeeping: the bootstrap
     used to reindex it into ``speakers_v3`` whenever v3 was found empty (that restore is gone),
     and the voiceprint upgrade still reads whatever legacy index an install has, so a voiceprint
-    left in any of them must be erased. ``speakers_v5`` is the index every new voiceprint goes to.
+    left in any of them must be erased. ``speakers_v5`` is the index every new voiceprint goes to;
+    ``speakers_v5_retired`` holds a v5 written under an older voiceprint recipe until the upgrade
+    re-embeds it, so it is a voiceprint store too.
     """
     from app.core.embedding_models import get_speaker_index
     from app.core.embedding_models import get_speaker_index_v3
     from app.core.embedding_models import get_speaker_index_v3_backup
     from app.core.embedding_models import get_speaker_index_v4
     from app.core.embedding_models import get_speaker_index_v5
+    from app.core.embedding_models import get_speaker_index_v5_retired
 
     return {
         get_speaker_index(),
@@ -187,6 +190,7 @@ def _speaker_indices() -> set[str]:
         get_speaker_index_v3(),
         get_speaker_index_v4(),
         get_speaker_index_v3_backup(),
+        get_speaker_index_v5_retired(),
     }
 
 

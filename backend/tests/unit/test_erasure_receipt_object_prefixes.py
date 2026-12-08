@@ -308,15 +308,19 @@ def test_a_live_archive_that_cannot_be_removed_is_reported_so_the_receipt_is_not
     db = db_session
     org = make_org(db, "lf")
     b = make_user(db, "lc")
-    _file(db, b, b, org.id)
+    live = _file(db, b, b, org.id)
     scope = ErasureScope("user", user_id=b.id)
     captured = capture(db, scope)
+    attempted: list[str] = []
 
     def refuse(client, bucket_name, *, names=None, prefix=None):
+        attempted.append(prefix)
         raise OSError("bucket unreachable")
 
     monkeypatch.setattr("app.services.storage_versions.remove_completely", refuse)
     errors: list = []
     destroy_extras.erase_live_archives(captured, errors)
 
-    assert [e["stage"] for e in errors] == ["live_archive"]
+    # Both roots are tried after the first fails, and each failed removal is its own entry.
+    assert attempted == [f"live-parts/{live.uuid}/", f"live/{live.uuid}/"]
+    assert [e["stage"] for e in errors] == ["live_archive", "live_archive"]

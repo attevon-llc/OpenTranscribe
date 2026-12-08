@@ -17,8 +17,11 @@ COMPOSE = Path(__file__).resolve().parents[3] / "docker-compose.yml"
 
 
 def _engine_env() -> dict[str, str]:
+    """The engine's ``KEY=value`` entries. A bare ``KEY`` (passed through only when the host sets
+    it, e.g. ``OT_ENGINE__GPU__CLASSES``) has no value in the file and is left out."""
     service = yaml.safe_load(COMPOSE.read_text())["services"]["ot-engine"]
-    return dict(item.split("=", 1) for item in service["environment"])
+    pairs = (item.split("=", 1) for item in service["environment"] if "=" in item)
+    return {key: value for key, value in pairs}
 
 
 def test_the_engine_reaches_redis_with_the_stack_password() -> None:

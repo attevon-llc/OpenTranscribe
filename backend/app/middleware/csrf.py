@@ -10,6 +10,7 @@ and Swagger UI don't use cookies and therefore aren't vulnerable to CSRF.
 """
 
 import logging
+import re
 import secrets
 
 from starlette.requests import Request
@@ -66,6 +67,12 @@ _EXEMPT_PATHS = frozenset(
     }
 )
 
+# Routes whose only credential is a signed token in the path: they read no cookie, so a forged
+# request has nothing to ride on, and their caller cannot send the header (the playback release is
+# a ``navigator.sendBeacon``, which carries the page's cookies but no custom header). Anchored full
+# matches, so no cookie-authenticated sibling under ``/api/files`` is reached.
+_TOKEN_PATH_PATTERNS = (re.compile(r"/api/files/[^/]+/hls/[^/]+/release"),)
+
 # WebSocket paths are upgraded before middleware runs but check just in case
 _WS_PREFIXES = ("/api/ws",)
 
@@ -77,10 +84,12 @@ def _is_exempt(path: str) -> bool:
         path: Request path, e.g. ``/api/auth/mfa/setup``.
 
     Returns:
-        True for pre-authentication, webhook, and docs paths.
+        True for pre-authentication, webhook, docs and path-token paths.
     """
     normalized = path.rstrip("/") or "/"
-    return normalized in _EXEMPT_PATHS or path.startswith(_EXEMPT_PREFIXES)
+    if normalized in _EXEMPT_PATHS or path.startswith(_EXEMPT_PREFIXES):
+        return True
+    return any(pattern.fullmatch(normalized) for pattern in _TOKEN_PATH_PATTERNS)
 
 
 def _csrf_failure(request: Request, path: str, reason: str) -> JSONResponse:

@@ -3,9 +3,9 @@
 Two roots (``engine/crates/ot-engine-live/src/persist.rs`` holds the Rust twin; both are pinned to
 ``engine/crates/ot-engine-live/tests/fixtures/archive_keys_golden.json``):
 
-* ``live-parts/<file_uuid>/<first_sample, 12 digits>.s16le``: raw s16le mono 16 kHz segments, the
-  engine's only write (``PutObject``). The key is the segment's position in session time, so a
-  listing is already in time order.
+* ``live-parts/<file_uuid>/<first_sample, 12 digits>.s16le``: raw s16le mono segments at
+  ``core.pipeline_constants.SAMPLE_RATE``, the engine's only write (``PutObject``). The key is the
+  segment's position in session time, so a listing is already in time order.
 * ``live/<file_uuid>/audio.flac``: the assembled recording (lossless FLAC); the file's
   ``storage_path``. ``audio.wav`` in the same prefix is a recording written before FLAC (the
   legacy multipart upload, or an earlier assembly) and stays valid.
@@ -23,7 +23,6 @@ from typing import Final
 ARCHIVE_ROOT = "live"
 PARTS_ROOT = "live-parts"
 SEGMENT_EXTENSION: Final = ".s16le"
-SAMPLE_RATE: Final = 16_000
 SEGMENT_DIGITS: Final = 12
 
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"

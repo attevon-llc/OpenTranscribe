@@ -29,6 +29,8 @@ const FRONTEND = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CORE_DIR = resolve(process.env.OT_WASM_SMOKE_CORE_DIR ?? join(FRONTEND, 'static/ffmpeg'));
 const LIB_DIR = join(FRONTEND, 'node_modules/@ffmpeg/ffmpeg/dist/esm');
 const FIXTURE = join(FRONTEND, 'ffmpeg-wasm-build/test/fixtures/mp4_aac.mp4');
+// The page loads @ffmpeg/ffmpeg from this server (the '/lib/' root), not from Node's resolver.
+const LIB_URL = '/lib/index.js';
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.mp4': 'video/mp4' };
 
 /** Maps a request path to a file under one of the three served roots, or null. */
@@ -43,10 +45,10 @@ export function resolveRequest(pathname) {
 }
 
 /** Runs in the page: the production load path, then the production extraction command. */
-async function extractInBrowser() {
+async function extractInBrowser(libURL) {
   const blobURL = async (url, type) =>
     URL.createObjectURL(new Blob([await (await fetch(url)).arrayBuffer()], { type }));
-  const { FFmpeg } = await import('/lib/index.js');
+  const { FFmpeg } = await import(libURL);
   const ffmpeg = new FFmpeg();
   try {
     await ffmpeg.load({
@@ -109,7 +111,7 @@ async function main() {
     page.on('console', (m) => m.type() === 'error' && console.error(`browser: ${m.text()}`));
     await page.goto(`${origin}/`);
     const result = await Promise.race([
-      page.evaluate(extractInBrowser),
+      page.evaluate(extractInBrowser, LIB_URL),
       new Promise((_, no) => setTimeout(() => no(new Error('timed out after 120 s')), 120_000)),
     ]);
     if (result.exitCode !== 0 || result.bytes <= 0) {

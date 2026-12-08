@@ -43,6 +43,7 @@ from typing import Final
 from typing import cast
 
 from app.core.config import settings
+from app.core.pipeline_constants import SAMPLE_RATE
 from app.engine_client import media as engine_media
 from app.services.live import archive_keys as keys
 from app.services.minio_service import delete_prefix
@@ -206,8 +207,8 @@ def wav_header(data_bytes: int) -> bytes:
         16,
         1,
         1,
-        keys.SAMPLE_RATE,
-        keys.SAMPLE_RATE * BYTES_PER_SAMPLE,
+        SAMPLE_RATE,
+        SAMPLE_RATE * BYTES_PER_SAMPLE,
         BYTES_PER_SAMPLE,
         16,
         b"data",

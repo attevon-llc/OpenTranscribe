@@ -1,5 +1,7 @@
-/** An imported transcript has no audio: the speaker panel says no voiceprints are made, and does
- * not offer the voiceprint consent control or the privacy policy lookup. */
+/**
+ * An imported transcript has no audio: the speaker panel says no voiceprints are made, and does
+ * not offer the voiceprint consent control or the privacy policy lookup.
+ */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 

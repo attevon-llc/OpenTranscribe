@@ -68,7 +68,7 @@ export function acceptedExtensions(formats: readonly TranscriptFormat[]): string
 }
 
 /** The refusal reasons the server names (`detail.reason_code`); each has an `importTranscript.reason.*` sentence. */
-export const IMPORT_REASON_CODES = [
+const IMPORT_REASON_CODES = [
   'empty_file',
   'too_large',
   'unknown_format',

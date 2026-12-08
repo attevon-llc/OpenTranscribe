@@ -1,0 +1,273 @@
+//! Word timestamps from every architecture of the Whisper family, end to end on the FP32 host
+//! reference lane: the synthetic Whisper of the fixtures as it is (multilingual, 80 mel bins, two
+//! decoder layers with its own alignment heads), as an English-only build (`.en`: no languages,
+//! the prompt is `<|startoftranscript|>` alone), with a 128-bin log-mel (large-v3 and its
+//! distillations) and as a distilled decoder (one layer, no alignment heads listed, so the export
+//! times words on the decoder's second half). Each must return words with times inside their
+//! window, the shape the app aligns speakers with.
+
+#![cfg(feature = "native")]
+
+use std::path::Path;
+use std::sync::Arc;
+
+use ot_engine_asr::testing::job_ctx;
+use ot_engine_asr::whisper::native::{
+    Budget, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper, TOKENIZER_FILE,
+};
+use ot_engine_asr::{
+    AsrBackend, AsrOptions, Descriptors, LanguageIdentifier, PcmSource, Submission, window_channel,
+};
+use ot_whisper::export::{ExportOptions, export_whisper};
+use ot_whisper::manifest::{Manifest, WeightDtype};
+use ot_whisper::st::MappedSafetensors;
+use safetensors::{Dtype, View};
+use serde_json::Value;
+use tokio_util::sync::CancellationToken;
+
+#[expect(dead_code, reason = "helpers of the other native tests")]
+mod native_support;
+
+use native_support::{Res, audio, batcher, collect, windows};
+
+fn synth() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../ot-whisper/tests/fixtures/synth/model")
+}
+
+/// One stored tensor of a rewritten checkpoint.
+struct Owned {
+    shape: Vec<usize>,
+    bytes: Vec<u8>,
+}
+
+impl View for &Owned {
+    fn dtype(&self) -> Dtype {
+        Dtype::F32
+    }
+
+    fn shape(&self) -> &[usize] {
+        &self.shape
+    }
+
+    fn data(&self) -> std::borrow::Cow<'_, [u8]> {
+        std::borrow::Cow::Borrowed(&self.bytes)
+    }
+
+    fn data_len(&self) -> usize {
+        self.bytes.len()
+    }
+}
+
+/// A copy of the fixture checkpoint: `config` and `generation` edit its two JSON files, `tensor`
+/// rewrites (or, returning `None`, drops) each weight.
+fn variant(
+    config: impl FnOnce(&mut Value),
+    generation: impl FnOnce(&mut Value),
+    tensor: impl Fn(&str, Vec<usize>, Vec<f32>) -> Option<(Vec<usize>, Vec<f32>)>,
+) -> Res<tempfile::TempDir> {
+    let dir = tempfile::tempdir()?;
+    std::fs::copy(
+        synth().join(TOKENIZER_FILE),
+        dir.path().join(TOKENIZER_FILE),
+    )?;
+    for (name, edit) in [
+        (
+            "config.json",
+            Box::new(config) as Box<dyn FnOnce(&mut Value)>,
+        ),
+        ("generation_config.json", Box::new(generation)),
+    ] {
+        let mut json: Value = serde_json::from_slice(&std::fs::read(synth().join(name))?)?;
+        edit(&mut json);
+        std::fs::write(dir.path().join(name), serde_json::to_vec_pretty(&json)?)?;
+    }
+    let source = MappedSafetensors::open(&synth().join("model.safetensors"))?;
+    let mut owned = Vec::new();
+    for name in source.tensors()?.names() {
+        let (shape, values) = source.f32(name)?;
+        if let Some((shape, values)) = tensor(name, shape, values) {
+            let bytes = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+            owned.push((name.to_owned(), Owned { shape, bytes }));
+        }
+    }
+    let views: Vec<(String, &Owned)> = owned.iter().map(|(n, t)| (n.clone(), t)).collect();
+    safetensors::serialize_to_file(views, None, &dir.path().join("model.safetensors"))?;
+    Ok(dir)
+}
+
+fn keep(_: &str, shape: Vec<usize>, values: Vec<f32>) -> Option<(Vec<usize>, Vec<f32>)> {
+    Some((shape, values))
+}
+
+/// conv1 widened to 128 input channels: the fixture's 80, then a fixed pattern.
+fn wide_conv1(name: &str, shape: Vec<usize>, values: Vec<f32>) -> Option<(Vec<usize>, Vec<f32>)> {
+    if !name.ends_with("encoder.conv1.weight") {
+        return Some((shape, values));
+    }
+    let (out, inp, k) = (shape[0], shape[1], shape[2]);
+    let mut wide = vec![0.0_f32; out * 128 * k];
+    for o in 0..out {
+        for c in 0..128 {
+            for t in 0..k {
+                wide[(o * 128 + c) * k + t] = if c < inp {
+                    values[(o * inp + c) * k + t]
+                } else {
+                    let i = u16::try_from((o * 131 + c * 7 + t) % 97).unwrap_or(0);
+                    (f32::from(i) - 48.0) / 480.0
+                };
+            }
+        }
+    }
+    Some((vec![out, 128, k], wide))
+}
+
+/// The second decoder layer dropped: a distilled decoder of one layer.
+fn one_layer(name: &str, shape: Vec<usize>, values: Vec<f32>) -> Option<(Vec<usize>, Vec<f32>)> {
+    (!name.contains("decoder.layers.1.")).then_some((shape, values))
+}
+
+/// Exports `src` for the runtime and starts it on the host lane as the model `engine_id`.
+fn start(src: &Path, engine_id: &str) -> Res<(tempfile::TempDir, NativeWhisper, Manifest)> {
+    let dir = tempfile::tempdir()?;
+    let options = ExportOptions {
+        dtype: WeightDtype::F32,
+        repository: Some("opentranscribe/synthetic-whisper".into()),
+        revision: Some("fixture".into()),
+        license: "NOASSERTION".into(),
+    };
+    let manifest = export_whisper(src, dir.path(), &options)?;
+    std::fs::copy(src.join(TOKENIZER_FILE), dir.path().join(TOKENIZER_FILE))?;
+    let config = NativeConfig {
+        dir: dir.path().to_path_buf(),
+        device: NativeDevice::Host,
+        sizes: LaneSizes {
+            groups: 3,
+            width: 2,
+            steps_per_check: 8,
+        },
+        batcher: batcher(256),
+        budget: Budget::default(),
+        residence: NativeResidence::Fixed,
+    };
+    let descriptor = Descriptors::embedded()?.by_engine_id(engine_id)?.clone();
+    let whisper = NativeWhisper::start(descriptor, &config, Arc::new(|_| {}))?;
+    Ok((dir, whisper, manifest))
+}
+
+/// Every window answers, with words timed in order inside the recording (the validator every
+/// result passes checks the rest), and the job has words at all.
+fn words_are_timed(whisper: &NativeWhisper, opts: &AsrOptions) -> Res<usize> {
+    let (pcm, mut chunks) = audio()?;
+    let end = chunks.last().map_or(0, |c| c.end);
+    // The synthetic decoder writes hundreds of tokens for any window; in the clip's last chunk
+    // (0.3 s) that is more tokens than frames, which no alignment path covers (faster-whisper's
+    // NaN word times), whatever the architecture. Windows of a second or more keep the check
+    // about the architecture.
+    chunks.retain(|c| c.end - c.start >= 16_000);
+    #[expect(clippy::cast_precision_loss, reason = "sample count of a short clip")]
+    let audio_s = end as f64 / 16_000.0;
+    let specs = windows(&chunks, 1);
+    let n = specs.len();
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let (sink, stream) = window_channel(n);
+    whisper.submit(
+        &ctx,
+        PcmSource::Host(&*pcm),
+        opts,
+        Submission {
+            windows: specs,
+            sink,
+        },
+    )?;
+    let results = collect(stream).into_iter().collect::<Result<Vec<_>, _>>()?;
+    assert_eq!(results.len(), n, "every window answered once");
+    let mut count = 0;
+    for result in &results {
+        for word in result.segments.as_slice().iter().flat_map(|s| &s.words) {
+            assert!(word.start_s <= word.end_s, "{word:?}");
+            assert!(
+                word.start_s >= 0.0 && word.end_s <= audio_s + 1.0,
+                "{word:?} outside 0..{audio_s}"
+            );
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+fn english() -> AsrOptions {
+    native_support::options()
+}
+
+#[test]
+fn the_multilingual_80_bin_model_times_its_words() -> Res {
+    let (_dir, whisper, manifest) = start(&synth(), "whisper-large-v3-turbo")?;
+    assert_eq!(manifest.dims.num_mel_bins, 80);
+    assert!(words_are_timed(&whisper, &english())? > 0);
+    Ok(())
+}
+
+#[test]
+fn an_english_only_build_times_its_words_without_a_language_or_task_token() -> Res {
+    let src = variant(
+        |_| {},
+        |g| {
+            if let Some(o) = g.as_object_mut() {
+                o.remove("lang_to_id");
+                o.remove("task_to_id");
+            }
+        },
+        keep,
+    )?;
+    let (_dir, whisper, manifest) = start(src.path(), "whisper-small.en")?;
+    assert!(manifest.languages.is_empty());
+    let t = manifest.tokens;
+    assert_eq!(
+        whisper
+            .text()
+            .start_sequence("en", ot_engine_asr::Task::Transcribe)?,
+        vec![t.sot],
+        "an English-only prompt is <|startoftranscript|> alone"
+    );
+    let (pcm, chunks) = audio()?;
+    let found = whisper.detect(
+        &job_ctx(CancellationToken::new())?.0,
+        PcmSource::Host(&*pcm),
+        &windows(&chunks, 1),
+    )?;
+    assert_eq!(
+        found[0][0].code, "en",
+        "an English-only model answers English"
+    );
+    let undetected = AsrOptions {
+        language: None,
+        ..english()
+    };
+    assert!(words_are_timed(&whisper, &undetected)? > 0);
+    Ok(())
+}
+
+#[test]
+fn a_128_bin_model_times_its_words() -> Res {
+    let src = variant(|c| c["num_mel_bins"] = Value::from(128), |_| {}, wide_conv1)?;
+    let (_dir, whisper, manifest) = start(src.path(), "whisper-large-v3-turbo")?;
+    assert_eq!(manifest.mel.n_mels, 128);
+    assert!(words_are_timed(&whisper, &english())? > 0);
+    Ok(())
+}
+
+#[test]
+fn a_distilled_decoder_without_listed_heads_times_its_words_on_its_second_half() -> Res {
+    let src = variant(
+        |c| c["decoder_layers"] = Value::from(1),
+        |g| {
+            g.as_object_mut().map(|o| o.remove("alignment_heads"));
+        },
+        one_layer,
+    )?;
+    let (_dir, whisper, manifest) = start(src.path(), "whisper-distil-large-v3")?;
+    assert_eq!(manifest.dims.decoder_layers, 1);
+    assert_eq!(manifest.alignment_heads, vec![[0, 0], [0, 1]]);
+    assert!(words_are_timed(&whisper, &english())? > 0);
+    Ok(())
+}

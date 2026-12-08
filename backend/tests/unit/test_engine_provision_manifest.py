@@ -14,6 +14,8 @@ from typing import Any
 
 import pytest
 
+from app.core import local_asr_catalog as catalog
+
 pytestmark = pytest.mark.unit
 
 ENGINE = Path(__file__).resolve().parents[3] / "engine"
@@ -198,3 +200,24 @@ def test_the_streaming_sets_are_gated_and_no_shipped_config_gives_them_slots_yet
     for profile in sorted((ENGINE / "config" / "profiles").glob("*.toml")):
         text = tomllib.loads(profile.read_text(encoding="utf-8"))
         assert text.get("live", {}).get("max_streams", 0) == 0, profile.name
+
+
+def test_every_engine_served_catalog_row_has_a_manifest_set():
+    """A row the engine serves is provisioned from a set of this manifest: its own, or for a model
+    the native runtime serves its `<engine id>-native` set, at the revision the row names. The rows
+    a switch would offer (the light Whisper tier) are held to it before the switch is flipped, so
+    flipping it can never list a model nothing provisions."""
+    offered = {m.id: m for m in (*catalog.LOCAL_ASR_MODELS, *catalog.light_whisper_rows(True))}
+    served = [m for m in offered.values() if m.engine_served]
+    assert served, "no engine-served row: this guard would pass on an empty catalog"
+    sets = _manifest()["sets"]
+    for model in served:
+        if model.native_source is not None:
+            repository, revision = model.native_source
+            name = f"{model.engine_id}-native"
+        else:
+            repository, revision, name = model.repo_id, model.revision, model.engine_id
+        assert name in sets, (
+            f"{model.id} is served by the engine but the manifest has no set {name}"
+        )
+        assert (sets[name]["repository"], sets[name]["revision"]) == (repository, revision), name

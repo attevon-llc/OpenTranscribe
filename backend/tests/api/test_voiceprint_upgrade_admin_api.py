@@ -2,7 +2,7 @@
 
 Real Postgres (``scripts/run-backend-tests.sh --throwaway-db``). Role matrix (a user 403, an
 admin reads, a super_admin operates), throttle bounds, idempotent transitions, the audit event
-and the CSV export carrying no name or title. Plan ``docs/design/v080_opt_waveE_plan.md`` §5.5.
+and the CSV export carrying no name or title. The v0.8.0 speaker-embedding cutover design notes.
 """
 
 from __future__ import annotations

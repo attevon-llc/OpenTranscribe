@@ -3,7 +3,7 @@
 Why
 ---
 v0.8.0 replaces the stored AAC/M4A ``.playback.m4a`` renditions (issue #1054) with on-demand HLS
-sessions served by the engine (``docs/design/v080_media_playback_plan.md``). The server decides
+sessions served by the engine (the media playback design notes). The server decides
 once, at preprocess, which route plays a file (``direct`` | ``hls_video`` | ``hls_audio``) and
 keeps the answer, with the facts it came from, in one JSONB document:
 ``{"v": 1, "route": ..., "route_no_video": ..., "mime": ..., "family": ..., "vcodec": ...,

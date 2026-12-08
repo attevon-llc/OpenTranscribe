@@ -12,7 +12,7 @@ snapshot of every visible element, then reports:
 A "zero" claim is falsifiable only through the computed-style diff: a 2 px padding change on
 one button is far below the pixel tolerance of a full page. Run it through
 ``scripts/e2e/styling-ab.sh`` (builds the two trees and the two dev servers); see
-``docs/design/frontend_styling_layer_plan.md`` section 6 and ``backend/tests/e2e/README.md``.
+the styling layer design notes and ``backend/tests/e2e/README.md``.
 
 Modes
 -----
@@ -63,7 +63,7 @@ NEGATIVE_CONTROL_PROPS = ("padding-left", "padding-right")
 SETTINGS_ATTR_HINT = (
     "SettingsModal has no data-section attribute on .nav-item. Add data-section={item.id} to "
     "the nav button in frontend/src/components/SettingsModal.svelte (one attribute, no "
-    "visual change); see docs/design/frontend_styling_layer_plan.md section 6.2."
+    "visual change); see the styling layer design notes."
 )
 
 # The properties recorded per element (plan 6.2), as CSS longhands.

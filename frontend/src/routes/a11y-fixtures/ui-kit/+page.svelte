@@ -14,7 +14,7 @@
   // Every shared styling primitive in every state, on one deterministic page, so the styling
   // A/B tool (backend/tests/e2e/styling_ab.py) and the axe scan (test_a11y.py, surface
   // `ui-kit`) can photograph live-progress, busy and error states that a fresh stack cannot
-  // otherwise be made to show on demand. docs/design/frontend_styling_layer_plan.md §5.7.
+  // otherwise be made to show on demand. the styling layer design notes.
   //
   // Rules for editing this page: no backend calls, no dates, no random values, labels only
   // from EXISTING locale keys (so the `ar` capture shows real RTL text), and each section

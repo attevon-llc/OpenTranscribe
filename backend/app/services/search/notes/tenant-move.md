@@ -1,6 +1,6 @@
 # Tenant moves between embedding spaces (#978 SM-C)
 
-Plan: `docs/design/v080_search_phase2_plan.md` section 10.5. Code: `tenant_move.py` (begin, flip,
+The search phase 2 design notes. Code: `tenant_move.py` (begin, flip,
 abort), `tenant_move_end.py` (rollback, retention), `space_admin.py` (validate, start, cancel,
 roll back, show), `tasks/tenant_move_task.py` (Celery), `tenant_move_db.py` / `tenant_move_queries.py`
 (the only SQL), `tenant_move_progress.py` (heartbeat and stop flag).

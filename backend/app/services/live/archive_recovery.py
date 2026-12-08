@@ -18,7 +18,7 @@ pinned in compose; lifecycle rules do not act on multipart uploads), so recovery
 deadline on the bundled store; on AWS S3 only a bucket ``AbortIncompleteMultipartUpload`` rule
 ends one (docs-site ``operations/engine-preview.md``).
 
-Plan ``v080_opt_wave4_plan.md`` 13.3 names boto3 for this; the repository has one storage client
+The v0.8.0 live transcription design notes names boto3 for this; the repository has one storage client
 (``minio_service.minio_client``) and a multipart module over it, so this uses that
 (``multipart_upload``'s module docstring gives the reason).
 

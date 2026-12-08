@@ -1,7 +1,7 @@
 /**
  * The player's transport states and what each failure does about them, in one place.
  *
- * `TransportState` is the playback plan's name set (`docs/design/v080_media_playback_plan.md`
+ * `TransportState` is the playback plan's name set (the media playback design notes
  * section 8). `lib/player/playerStatus.ts` maps it to the overlay copy (live and media UX plan
  * section 5.7); the two plans agree on these names, the playback plan wins on a clash.
  *

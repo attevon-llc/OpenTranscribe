@@ -1,4 +1,4 @@
-"""No pooled connection is held while a login hashes the password (scale_foundations_plan.md 5.6).
+"""No pooled connection is held while a login hashes the password (the scale foundations design notes).
 
 PBKDF2 at 600,000 iterations is the slowest step of a login. ``direct_authenticate_user``
 held its raw connection, idle in a transaction, across it, and the request's own Session

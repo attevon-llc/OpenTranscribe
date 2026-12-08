@@ -118,7 +118,7 @@ the dev environment stays clean.
 
 Not a pytest suite: `styling_ab.py` (with `styling_screens.py`, the screen manifest, and the shared
 `_visual_capture.py`) compares two frontends screen by screen, and `scripts/e2e/styling-ab.sh` is the
-one command. Plan: `docs/design/frontend_styling_layer_plan.md` section 6. It photographs
+one command. The styling layer design notes. It photographs
 68 screens x 4 variants (`en-light en-dark ar-light ar-dark`) and diffs **computed styles of every
 visible element** as well as pixels, because a 2 px padding change on one button is far below any
 pixel tolerance of a full page.

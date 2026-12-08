@@ -9,7 +9,7 @@ added to `VALID_FORMATS` without a builder used to be silently served as CSV.
   `transcript_export_markdown.py` holds `md` (issue #564). YAML front matter is written only through `yaml_scalar` and body text is
   escaped by `escape_line`, both in `transcript_export_markdown_text.py`. Every builder is a pure function of already-masked data
   (no DB, no clock) so a batch collector can reuse it (#796).
-- **The AI summary rides in `md` and `json`** (`include_summary`, default true; plan `docs/design/v0100_plan.md` section 11).
+- **The AI summary rides in `md` and `json`** (`include_summary`, default true; the v0.10.0 design notes).
   `transcript_export_summary.summary_for_export` masks it under the SAME `cfg` and reveal set as the segments: a category the
   viewer may reveal in the transcript is revealed in the summary too, a locked one never. `SummaryMaskingUnavailableError` becomes
   a 503 in the endpoint (`_export_summary`), never a summary-less document, which would read as "this file has no summary".

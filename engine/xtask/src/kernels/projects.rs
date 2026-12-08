@@ -102,7 +102,7 @@ like engine/kernels/",
     launched_by: &[],
 };
 
-/// The native Whisper kernels (WN-11, `docs/design/v080_opt_wn_native_whisper_plan.md`):
+/// The native Whisper kernels (WN-11, the native Whisper design notes):
 /// `ot-whisper-kernels`, tier crates `ot-whisper-ptx-sm75|sm80`, embedded by `ot-whisper`. Its
 /// own project, so it is the hand-over unit for avencera (plan section 8) and its files stay
 /// disjoint from the engine's kernels. Same pins and cubin architectures as [`ENGINE`]: one
@@ -152,7 +152,7 @@ like engine/kernels/",
     launched_by: &[("ot-engine-asr", "native")],
 };
 
-/// The shared encoder kernels (`docs/design/v080_rust_full_pipeline_plan.md` section 3.2):
+/// The shared encoder kernels (the Rust pipeline design notes):
 /// `ot-nn-kernels`, tier crates `ot-nn-ptx-sm75|sm80`, embedded by `ot-nn`. Only what no Whisper
 /// area does is here; `ot-nn`'s area enum also loads the Whisper project's `wenc`, `wgelu` and
 /// `wattn` from their built PTX (decision FD-1), so those kernels exist once. Same pins and cubin

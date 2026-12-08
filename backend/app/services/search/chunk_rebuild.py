@@ -1,6 +1,6 @@
 """Rebuild the chunk plane into a new versioned index, swap atomically, roll back (#1232 Lane A).
 
-The steps of ``docs/design/v080_search_embeddings_plan.md`` section 3.2. A model switch, a
+The steps of the search and embeddings design notes. A model switch, a
 schema-version bump and a window change are all "rebuild to a spec, then swap"; nothing deletes
 the index the reads hit. The long parts (copying the corpus, catch-up) are Celery work in
 ``tasks/chunk_rebuild_task.py``; this module owns the decisions and the cluster calls, and takes

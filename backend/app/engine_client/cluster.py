@@ -1,7 +1,6 @@
 """``Embed.Cluster``: flat complete-linkage clusters of voiceprints, computed by the engine.
 
-The one Python entry point to the engine's cross-file clustering (plan
-``docs/design/v080_rust_clustering_and_pull_in_plan.md`` A.3.2). Python keeps the database,
+The one Python entry point to the engine's cross-file clustering (the speaker clustering design notes A.3.2). Python keeps the database,
 OpenSearch, tenancy and privacy work and sends ONE call per tenant partition, so the engine can
 never link across tenants; the engine normalises, compares, links and cuts.
 

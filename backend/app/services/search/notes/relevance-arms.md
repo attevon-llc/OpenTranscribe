@@ -1,7 +1,6 @@
 # search — relevance arms (#1076 SQ-R)
 
-Read before changing a field boost, a score term or a fusion default on the Search page. Plan:
-`docs/design/v080_search_phase2_plan.md` section 8.2.
+Read before changing a field boost, a score term or a fusion default on the Search page. The search phase 2 design notes.
 
 Every arm is an **env-only measurement knob** (`core/settings_search.py`, #566) that defaults to
 the production behaviour. A winner flips a default in a later commit after a measured both-corpus

@@ -1,4 +1,4 @@
-"""Shared helpers of the model parity harness (plan v080_rust_full_pipeline_plan.md section 5).
+"""Shared helpers of the model parity harness (the Rust pipeline design notes).
 
 Standard library only, so every script's ``--help`` and the unit tests run without torch. JSON
 writing, hashing and the GPU guard are the native-Whisper harness's (``scripts/wn_oracle/wn_common``);

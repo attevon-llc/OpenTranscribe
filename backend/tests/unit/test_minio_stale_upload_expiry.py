@@ -4,8 +4,7 @@ The engine writes a live session's archive as one multipart upload (``persist.rs
 removes an upload older than ``api stale_uploads_expiry`` counted from its initiation, and
 lifecycle rules cannot act on multipart uploads
 (https://docs.min.io/aistor/administration/object-lifecycle-management/lifecycle-rule-patterns/).
-A session longer than the expiry would lose its archive mid-session (plan
-``docs/design/live_archive_production_plan.md`` 7.1, defect D5), so the value is pinned in compose
+A session longer than the expiry would lose its archive mid-session (the live archive design notes, defect D5), so the value is pinned in compose
 where the deadline is visible, and guarded here against the longest allowed recording.
 """
 

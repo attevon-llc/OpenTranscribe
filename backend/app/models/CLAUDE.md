@@ -61,7 +61,7 @@ authority. See `backend/app/db/CLAUDE.md`.
   `profile_embedding_service.update_profile_embedding`.
 - `live_session.py` — `LiveSession`, `LiveSessionCheckpoint` (`v480`, issue #69): one row per live
   transcription session, one `media_file` per session (`media_file.live`). `state` is the lifecycle
-  of `docs/design/v080_opt_wave4_plan.md` 3.1 (`STATES`; the row, not the token's `exp`, says whether
+  of the v0.8.0 live transcription design notes (`STATES`; the row, not the token's `exp`, says whether
   a session is alive). All SQL is `services/live/session_queries.py`.
 - `llm_task_assignment.py` — `LLMTaskAssignment` (`v490`): which of a user's connections serves one `LLMTask`;
   `UNIQUE (user_id, task)`, both FKs `ON DELETE CASCADE`, so a deleted connection leaves no dangling pointer.

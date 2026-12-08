@@ -3,7 +3,7 @@
 //! FP32 host reference. Checked:
 //!
 //! - the CPU device gives the host reference's text, segment and word boundaries, with times and
-//!   probabilities within the CPU path's arithmetic (`docs/design/v080_cpu_whisper_plan.md`
+//!   probabilities within the CPU path's arithmetic (the CPU Whisper design notes
 //!   section 5);
 //! - two jobs submitted at once on one CPU model each equal their solo runs, bit for bit;
 //! - the backend reports itself as a CPU backend.

@@ -6,7 +6,7 @@
 #
 # Resolves the --fresh stack's offset Postgres port the way inject-eval-corpus.sh does, then runs
 # `python -m app.scripts.scale_dataset`, which refuses the dev stack's ports (5176) and any target
-# that is not declared --fresh/--throwaway-db. Plan: docs/design/1337_query_review_plan.md 4.2.
+# that is not declared --fresh/--throwaway-db. The query review design notes.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -1,7 +1,7 @@
 """Every write path is classified for the legal-hold freeze, and a guarded one still guards.
 
 A legal hold freezes a file's content in its existing state
-(``docs/design/legal_hold_ux_freeze_plan.md`` §3): every content write refuses a held file
+(the legal hold design notes): every content write refuses a held file
 (``app/api/hold_refusal.refuse_if_frozen``, or a ``hold_guard`` predicate in a service) and every
 background write skips a frozen one. This gate keeps a NEW write path from skipping that guard.
 

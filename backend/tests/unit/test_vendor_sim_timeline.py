@@ -1,6 +1,6 @@
 """Simulated vendor speaker timelines (SX-4): recipes, cues, Embed items, the build command.
 
-Labels only: no audio and no real data. Plan: docs/design/v080_speed_experiments_plan.md section 5.4.
+Labels only: no audio and no real data. The speed experiments design notes.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Past its deadline, a request issues no more SQL (scale_foundations_plan.md 2.4.6).
+"""Past its deadline, a request issues no more SQL (the scale foundations design notes).
 
 #1337 M2 #5: API work kept running, and holding pool connections, for 120-292 s after
 clients had given up at 60 s, as a stream of short statements that neither

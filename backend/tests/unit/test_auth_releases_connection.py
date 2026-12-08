@@ -3,7 +3,7 @@
 A request used to check its connection out at the user lookup and keep it, idle in a
 transaction, until ``get_db`` closed the Session after the response was sent. Under load
 every connection sat in that state while Postgres had a handful of active backends, and
-the next request waited out the pool timeout (scale_foundations_plan.md section 2).
+the next request waited out the pool timeout (the scale foundations design notes).
 
 These run on a dedicated engine, not the ``db_session`` savepoint harness: that harness
 always has a transaction open (it restarts its savepoint on every commit), so it cannot

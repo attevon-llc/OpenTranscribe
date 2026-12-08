@@ -282,472 +282,472 @@
     "mp.toxicity-en.max_abs_delta": {
       "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
       "bound": 0.002,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 7: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.toxicity-en.flag_disagreements": {
       "metric": "flag_disagreements", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 7: flags that flip at 0.5, 0.7 or 0.9 away from a tie band against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: flags that flip at 0.5, 0.7 or 0.9 away from a tie band against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.toxicity-en.missing_or_extra": {
       "metric": "missing_or_extra", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 7: items present on one side only against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: items present on one side only against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.toxicity-multi.max_abs_delta": {
       "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
       "bound": 0.002,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 8: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.toxicity-multi.flag_disagreements": {
       "metric": "flag_disagreements", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 8: flags that flip at 0.5, 0.7 or 0.9 away from a tie band against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: flags that flip at 0.5, 0.7 or 0.9 away from a tie band against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.toxicity-multi.missing_or_extra": {
       "metric": "missing_or_extra", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 8: items present on one side only against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: items present on one side only against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.rerank-en.max_abs_delta": {
       "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
       "bound": 0.02,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 12: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.rerank-en.order_violations": {
       "metric": "order_violations", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 12: pairs the oracle separates by the gap that the Rust order swaps against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: pairs the oracle separates by the gap that the Rust order swaps against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.rerank-multi.max_abs_delta": {
       "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
       "bound": 0.02,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 13: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: largest absolute difference to the oracle against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.rerank-multi.order_violations": {
       "metric": "order_violations", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 13: pairs the oracle separates by the gap that the Rust order swaps against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: pairs the oracle separates by the gap that the Rust order swaps against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-minilm-l6.min_cosine": {
       "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
       "bound": 0.9999,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-minilm-l6.rows_below_cosine": {
       "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-minilm-l6.neighbour_mismatches": {
       "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-minilm-l12.min_cosine": {
       "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
       "bound": 0.9999,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-minilm-l12.rows_below_cosine": {
       "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-minilm-l12.neighbour_mismatches": {
       "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-multiqa-minilm.min_cosine": {
       "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
       "bound": 0.9999,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-multiqa-minilm.rows_below_cosine": {
       "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-multiqa-minilm.neighbour_mismatches": {
       "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-paraphrase-multi.min_cosine": {
       "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
       "bound": 0.9999,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-paraphrase-multi.rows_below_cosine": {
       "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-paraphrase-multi.neighbour_mismatches": {
       "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-mpnet.min_cosine": {
       "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
       "bound": 0.9999,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-mpnet.rows_below_cosine": {
       "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-mpnet.neighbour_mismatches": {
       "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-distilroberta.min_cosine": {
       "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
       "bound": 0.9999,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-distilroberta.rows_below_cosine": {
       "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-distilroberta.neighbour_mismatches": {
       "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-distiluse.min_cosine": {
       "metric": "min_cosine", "family": "model", "direction": "higher_is_better",
       "bound": 0.9999,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: smallest per-row cosine to the oracle vector against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-distiluse.rows_below_cosine": {
       "metric": "rows_below_cosine", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: rows under the cosine bar against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.embed-distiluse.neighbour_mismatches": {
       "metric": "neighbour_mismatches", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 14: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: queries whose top-10 neighbour set differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.gender.label_mismatches": {
       "metric": "label_mismatches", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 6: speakers whose label differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: speakers whose label differs against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.gender.max_prob_delta": {
       "metric": "max_prob_delta", "family": "model", "direction": "lower_is_better",
       "bound": 0.002,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 6: largest per-clip probability difference against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: largest per-clip probability difference against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.gliner-pii.missing_spans": {
       "metric": "missing_spans", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 11: oracle spans the Rust side does not find (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: oracle spans the Rust side does not find (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.gliner-pii.extra_spans": {
       "metric": "extra_spans", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 11: spans only the Rust side finds (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: spans only the Rust side finds (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.gliner-pii.max_score_delta": {
       "metric": "max_score_delta", "family": "model", "direction": "lower_is_better",
       "bound": 0.002,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 11: largest score difference on a shared span against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: largest score difference on a shared span against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.presidio-patterns.missing_spans": {
       "metric": "missing_spans", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: oracle spans the Rust side does not find (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: oracle spans the Rust side does not find (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.presidio-patterns.extra_spans": {
       "metric": "extra_spans", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: spans only the Rust side finds (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: spans only the Rust side finds (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.presidio-patterns.max_score_delta": {
       "metric": "max_score_delta", "family": "model", "direction": "lower_is_better",
       "bound": 1e-09,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: largest score difference on a shared span against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: largest score difference on a shared span against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.presidio-full.missing_spans": {
       "metric": "missing_spans", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: oracle spans the Rust side does not find (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: oracle spans the Rust side does not find (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.presidio-full.extra_spans": {
       "metric": "extra_spans", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: spans only the Rust side finds (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: spans only the Rust side finds (outside the tie band) against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.presidio-full.max_score_delta": {
       "metric": "max_score_delta", "family": "model", "direction": "lower_is_better",
       "bound": 1e-09,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 9: largest score difference on a shared span against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: largest score difference on a shared span against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.spacy-nlp.equal": {
       "metric": "equal", "family": "model", "direction": "higher_is_better",
       "bound": 1,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 10: structural equality of spaCy tokens, lemmas and entities against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: structural equality of spaCy tokens, lemmas and entities against the Python oracle; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.silero-vad.max_abs_delta": {
       "metric": "max_abs_delta", "family": "model", "direction": "lower_is_better",
       "bound": 0.0001,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 4: largest per-window probability difference against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: largest per-window probability difference against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.silero-vad.flag_disagreements": {
       "metric": "flag_disagreements", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 4: windows whose 0.5 flag flips outside a 1e-4 tie band against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: windows whose 0.5 flag flips outside a 1e-4 tie band against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.silero-vad.missing_or_extra": {
       "metric": "missing_or_extra", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 4: recordings or windows present on one side only against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: recordings or windows present on one side only against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "mp.silero-vad.equal": {
       "metric": "equal", "family": "model", "direction": "higher_is_better",
       "bound": 1,
-      "why": "Plan v080_rust_full_pipeline_plan.md 3.1 row 4: identical speech regions (app defaults) against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
+      "why": "The Rust pipeline design notes: identical speech regions (app defaults) against faster-whisper 1.2.1 on the three baseline-3 recordings; provisional, the first parity leg records the measured agreement and a limit is only loosened with a written reason"
     },
     "sx1.g1.ami_test.errors_minus_audio": {
       "metric": "ami_test.errors_minus_audio", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-1: wrong labels of the head minus the audio model's on the same AMI test speaker-meeting pairs; the head ships as default only if this is 0 or less"
+      "why": "The speed experiments design notes row G-1: wrong labels of the head minus the audio model's on the same AMI test speaker-meeting pairs; the head ships as default only if this is 0 or less"
     },
     "sx1.g1.icsi.errors_minus_audio": {
       "metric": "icsi.errors_minus_audio", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-1: the same on ICSI, a corpus the head never saw"
+      "why": "The speed experiments design notes row G-1: the same on ICSI, a corpus the head never saw"
     },
     "sx1.g2.rust-speakrs.errors_minus_audio": {
       "metric": "rust-speakrs.g2.errors_minus_audio", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-2: head errors minus audio-model errors on the engine's centroids (purity 0.8 or more, 10 s or more); pending BK-2 and its extension"
+      "why": "The speed experiments design notes row G-2: head errors minus audio-model errors on the engine's centroids (purity 0.8 or more, 10 s or more); pending BK-2 and its extension"
     },
     "sx1.g3.ami_test.recall_gap_worst": {
       "metric": "ami_test.recall_gap_worst", "family": "model", "direction": "lower_is_better",
       "bound": 0.02,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-3: the worst per-class recall of the audio model minus the head's on AMI test; each class within 2 percentage points"
+      "why": "The speed experiments design notes row G-3: the worst per-class recall of the audio model minus the head's on AMI test; each class within 2 percentage points"
     },
     "sx1.g3.icsi.recall_gap_worst": {
       "metric": "icsi.recall_gap_worst", "family": "model", "direction": "lower_is_better",
       "bound": 0.02,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-3: the same on ICSI"
+      "why": "The speed experiments design notes row G-3: the same on ICSI"
     },
     "sx1.g4.ece_pooled": {
       "metric": "pooled.head_ece", "family": "model", "direction": "lower_is_better",
       "bound": 0.05,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-4: equal-mass ECE of the head's vote over AMI test and ICSI pooled"
+      "why": "The speed experiments design notes row G-4: equal-mass ECE of the head's vote over AMI test and ICSI pooled"
     },
     "sx1.g4.ece_minus_audio": {
       "metric": "pooled.ece_minus_audio", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-4: the head's ECE minus the audio model's vote-confidence ECE on the common pairs"
+      "why": "The speed experiments design notes row G-4: the head's ECE minus the audio model's vote-confidence ECE on the common pairs"
     },
     "sx1.g5.disagreements_on_v070_correct": {
       "metric": "g5.disagreements_on_v070_correct", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-5: baseline-3 system speakers v0.7.0 labelled correctly on which the head gives another label"
+      "why": "The speed experiments design notes row G-5: baseline-3 system speakers v0.7.0 labelled correctly on which the head gives another label"
     },
     "sx1.g6.worse_buckets_without_abstain": {
       "metric": "g6.worse_buckets_without_abstain", "family": "model", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-6: speech-duration buckets where the head is less accurate than the audio model and does not abstain"
+      "why": "The speed experiments design notes row G-6: speech-duration buckets where the head is less accurate than the audio model and does not abstain"
     },
     "sx1.g8.bcubed_f_delta": {
       "metric": "g8.bcubed_f_minus_audio", "family": "model", "direction": "higher_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 2.6 row G-8: B-cubed F on xs8 and ami-test16 with the head's labels minus the audio model's; pending RC-1 score_cluster_parity.py"
+      "why": "The speed experiments design notes row G-8: B-cubed F on xs8 and ami-test16 with the head's labels minus the audio model's; pending RC-1 score_cluster_parity.py"
     },
     "sx3.s2.min_cosine": {
       "metric": "pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
       "bound": 0.98,
-      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-2: pooling alone, P-A against P-B recomputed from the same stored chunk embeddings (space.py compare --a KEY:pa --b KEY:pb), speakers of at least 30 s; provisional until the first run on the engine centroids sets it"
+      "why": "The speed experiments design notes row S-2: pooling alone, P-A against P-B recomputed from the same stored chunk embeddings (space.py compare --a KEY:pa --b KEY:pb), speakers of at least 30 s; provisional until the first run on the engine centroids sets it"
     },
     "sx3.s3.min_cosine": {
       "metric": "pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
       "bound": 0.95,
-      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-3: engine centroid against the v0.7.0 centroid of the same mapped speaker (space.py compare --min-purity 0.7), speakers of at least 30 s and purity 0.7; 0.95 is E8 of the clustering plan"
+      "why": "The speed experiments design notes row S-3: engine centroid against the v0.7.0 centroid of the same mapped speaker (space.py compare --min-purity 0.7), speakers of at least 30 s and purity 0.7; 0.95 is E8 of the clustering plan"
     },
     "sx3.s4.min_cosine": {
       "metric": "pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
       "bound": 0.95,
-      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-4: Embed vector against the centroid of the same file and speaker, windows from the system turns; 0.95 stands in for ge.migrated_vs_inline_min until S4b sets it"
+      "why": "The speed experiments design notes row S-4: Embed vector against the centroid of the same file and speaker, windows from the system turns; 0.95 stands in for ge.migrated_vs_inline_min until S4b sets it"
     },
     "sx3.s4.p1_cosine": {
       "metric": "pair_p1_cosine", "family": "voiceprint", "direction": "higher_is_better",
       "bound": 0.95,
-      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-4: the first percentile of the same cosines, same stand-in bound"
+      "why": "The speed experiments design notes row S-4: the first percentile of the same cosines, same stand-in bound"
     },
     "sx3.s5.margin": {
       "metric": "sep_margin", "family": "voiceprint", "direction": "higher_is_better",
       "bound": 0.0,
-      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-5: every same-participant cosine above every different-participant cosine across every pair of paths (space.py separation); the margin is reported, the bar is that it is positive"
+      "why": "The speed experiments design notes row S-5: every same-participant cosine above every different-participant cosine across every pair of paths (space.py separation); the margin is reported, the bar is that it is positive"
     },
     "sx3.s6.decision_mismatches": {
       "metric": "decision_mismatches", "family": "voiceprint", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-6: enrol with path X, query with path Y (space.py decisions); top-1 identity and HIGH/MEDIUM band identical for every X, Y"
+      "why": "The speed experiments design notes row S-6: enrol with path X, query with path Y (space.py decisions); top-1 identity and HIGH/MEDIUM band identical for every X, Y"
     },
     "sx3.s6.max_abs_delta_cosine": {
       "metric": "max_abs_delta_cosine", "family": "voiceprint", "direction": "lower_is_better",
       "bound": 0.03,
-      "why": "Plan v080_speed_experiments_plan.md 4.5 row S-6: the own-profile cosine of a participant moves by at most 0.03 across every X, Y"
+      "why": "The speed experiments design notes row S-6: the own-profile cosine of a participant moves by at most 0.03 across every X, Y"
     },
     "sx4.e1.min_cosine": {
       "metric": "e1.pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
       "bound": 0.95,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-1: vendor-turn voiceprint (clean timeline) against the full diarization's centroid of the same participant (vendor_sim/score.py match --baseline), participants of at least 10 s and one voice; 0.95 stands in for the S-3 and S-4 bars until those are set"
+      "why": "The speed experiments design notes row E-1: vendor-turn voiceprint (clean timeline) against the full diarization's centroid of the same participant (vendor_sim/score.py match --baseline), participants of at least 10 s and one voice; 0.95 stands in for the S-3 and S-4 bars until those are set"
     },
     "sx4.e1.p1_cosine": {
       "metric": "e1.pair_p1_cosine", "family": "voiceprint", "direction": "higher_is_better",
       "bound": 0.95,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-1: the first percentile of the same cosines"
+      "why": "The speed experiments design notes row E-1: the first percentile of the same cosines"
     },
     "sx4.e2.baseline_minus_vendor": {
       "metric": "e2.baseline_minus_vendor", "family": "voiceprint", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-2: matching on held-out meetings with vendor-turn vectors answers right at least as often as the same query with full-diarization centroids (shift up to 0.5 s, late_off up to 1 s, coarse:2, active_only); gate one recipe per run"
+      "why": "The speed experiments design notes row E-2: matching on held-out meetings with vendor-turn vectors answers right at least as often as the same query with full-diarization centroids (shift up to 0.5 s, late_off up to 1 s, coarse:2, active_only); gate one recipe per run"
     },
     "sx4.e3.errors": {
       "metric": "e3.errors", "family": "voiceprint", "direction": "lower_is_better",
       "bound": 0,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-3: the gender head on vendor-turn vectors equals the sex label for every participant with 10 s or more; pending the trained head (vendor_sim/score.py match --gender-head)"
+      "why": "The speed experiments design notes row E-3: the gender head on vendor-turn vectors equals the sex label for every participant with 10 s or more; pending the trained head (vendor_sim/score.py match --gender-head)"
     },
     "sx4.e4.tpr": {
       "metric": "e4.best.tpr", "family": "voiceprint", "direction": "higher_is_better",
       "bound": 0.95,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-4: share of shared-device participants flagged by the best statistic, its threshold chosen on the other recordings (leave-one-recording-out); provisional until the first run on xs8"
+      "why": "The speed experiments design notes row E-4: share of shared-device participants flagged by the best statistic, its threshold chosen on the other recordings (leave-one-recording-out); provisional until the first run on xs8"
     },
     "sx4.e4.fpr": {
       "metric": "e4.best.fpr", "family": "voiceprint", "direction": "lower_is_better",
       "bound": 0.05,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-4: share of single-voice participants flagged by the same rule; participants with fewer than four probes cannot be told and are reported apart (e4.cannot_tell_single)"
+      "why": "The speed experiments design notes row E-4: share of single-voice participants flagged by the same rule; participants with fewer than four probes cannot be told and are reported apart (e4.cannot_tell_single)"
     },
     "sx4.e5.der_delta": {
       "metric": "e5.der_delta", "family": "diar", "direction": "lower_is_better",
       "bound": 0.02,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-5: DER inside a flagged participant's region after the fallback (vendor turns elsewhere, our turns in the region) minus our full diarization's DER on the same region, pyannote collar 0.25; 2 pp"
+      "why": "The speed experiments design notes row E-5: DER inside a flagged participant's region after the fallback (vendor turns elsewhere, our turns in the region) minus our full diarization's DER on the same region, pyannote collar 0.25; 2 pp"
     },
     "sx4.e6.word.wser_delta": {
       "metric": "inventory_wser_minus_pipeline", "family": "diar", "direction": "lower_is_better",
       "bound": 0.005,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-6, word-timed: WSER of the reference words assigned to our turns minus our own pipeline's WSER, both on the reference words the pipeline matched (vendor_sim/score.py transcript --mode word --pipeline-hyp); the all-words WSER is reported beside it because a platform transcript also holds the back-channels our ASR omits"
+      "why": "The speed experiments design notes row E-6, word-timed: WSER of the reference words assigned to our turns minus our own pipeline's WSER, both on the reference words the pipeline matched (vendor_sim/score.py transcript --mode word --pipeline-hyp); the all-words WSER is reported beside it because a platform transcript also holds the back-channels our ASR omits"
     },
     "sx4.e6.cue.wser_delta": {
       "metric": "inventory_wser_minus_pipeline", "family": "diar", "direction": "lower_is_better",
       "bound": 0.02,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-6, cue-level: the same with each cue given to its dominant speaker or split at our turn boundaries; target within 2 pp, reported"
+      "why": "The speed experiments design notes row E-6, cue-level: the same with each cue given to its dominant speaker or split at our turn boundaries; target within 2 pp, reported"
     },
     "sx4.e9.min_speech_s": {
       "metric": "e9.min_speech_s", "family": "voiceprint", "direction": "lower_is_better",
       "bound": 10.0,
-      "why": "Plan v080_speed_experiments_plan.md 5.5 row E-9: the smallest seconds of speech whose top-1 matching accuracy is no lower than at 40 s (vendor_sim/score.py curve), against the provisional 10 s a stored vendor-turn voiceprint needs; read on xs8, wider sets are reported"
+      "why": "The speed experiments design notes row E-9: the smallest seconds of speech whose top-1 matching accuracy is no lower than at 40 s (vendor_sim/score.py curve), against the provisional 10 s a stored vendor-turn voiceprint needs; read on xs8, wider sets are reported"
     },
     "cluster.b3.bcubed_precision": {
       "metric": "bcubed_precision", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_precision",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+      "why": "The speaker clustering design notes A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
     },
     "cluster.b3.bcubed_recall": {
       "metric": "bcubed_recall", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_recall",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+      "why": "The speaker clustering design notes A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
     },
     "cluster.b3.bcubed_f1": {
       "metric": "bcubed_f1", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_f1",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+      "why": "The speaker clustering design notes A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
     },
     "cluster.b3.bcubed_precision_speech": {
       "metric": "bcubed_precision_speech", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_precision_speech",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+      "why": "The speaker clustering design notes A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
     },
     "cluster.b3.bcubed_recall_speech": {
       "metric": "bcubed_recall_speech", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_recall_speech",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+      "why": "The speaker clustering design notes A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
     },
     "cluster.b3.bcubed_f1_speech": {
       "metric": "bcubed_f1_speech", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#bcubed_f1_speech",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+      "why": "The speaker clustering design notes A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
     },
     "cluster.b3.purity": {
       "metric": "purity", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#purity",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+      "why": "The speaker clustering design notes A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
     },
     "cluster.b3.coverage": {
       "metric": "coverage", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#coverage",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+      "why": "The speaker clustering design notes A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
     },
     "cluster.b3.ari": {
       "metric": "ari", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json#ari",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
+      "why": "The speaker clustering design notes A.5.2 row X-3: the cross-file clustering must score at least what v0.7.0's rule scores on the same bank vectors (B3: the v070-native speaker vectors of Karpathy, ES2004a and IS1009a, complete linkage at raw cosine 0.75). The baseline is that rule's score; a candidate is held to it with no allowance because equal input must give an equal partition (row X-1). B3 has no participant who recurs across recordings, so its recall is vacuous: the same rules are repeated for XS-8 and AMI test-16 when those key sets are exported."
     },
     "bank.b3.der_collar_0.25": {
       "metric": "der_collar_0.25", "family": "diar", "direction": "lower_is_better",
       "max_delta_abs": 0.005, "baseline": "docs/benchmark-results/v080/bank/scores_diar_b3_v070_native.json#der_collar_0.25",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.1 rows W-1 and W-2: the Rust engine on B3 (Karpathy full, ES2004a, IS1009a) against the stored v0.7.0 native engine, scored once from the speaker bank's v070-native hypotheses. The existing diar.* rules keep reading the through-the-app Tier S file; these read the bank. Karpathy is acceptance-only: reported and gated, never used to choose a threshold."
+      "why": "The speaker clustering design notes A.5.1 rows W-1 and W-2: the Rust engine on B3 (Karpathy full, ES2004a, IS1009a) against the stored v0.7.0 native engine, scored once from the speaker bank's v070-native hypotheses. The existing diar.* rules keep reading the through-the-app Tier S file; these read the bank. Karpathy is acceptance-only: reported and gated, never used to choose a threshold."
     },
     "bank.b3.jer": {
       "metric": "jer", "family": "diar", "direction": "lower_is_better",
       "max_delta_abs": 0.005, "baseline": "docs/benchmark-results/v080/bank/scores_diar_b3_v070_native.json#jer",
-      "why": "Plan v080_rust_clustering_and_pull_in_plan.md A.5.1 rows W-1 and W-2: the Rust engine on B3 (Karpathy full, ES2004a, IS1009a) against the stored v0.7.0 native engine, scored once from the speaker bank's v070-native hypotheses. The existing diar.* rules keep reading the through-the-app Tier S file; these read the bank. Karpathy is acceptance-only: reported and gated, never used to choose a threshold."
+      "why": "The speaker clustering design notes A.5.1 rows W-1 and W-2: the Rust engine on B3 (Karpathy full, ES2004a, IS1009a) against the stored v0.7.0 native engine, scored once from the speaker bank's v070-native hypotheses. The existing diar.* rules keep reading the through-the-app Tier S file; these read the bank. Karpathy is acceptance-only: reported and gated, never used to choose a threshold."
     },
     "sx2.v1.wer_worst_file_minus_a0": {
       "metric": "wer_worst_file_minus_a0", "family": "whisper", "direction": "lower_is_better",
       "bound": 0.003,
-      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-1: the arm's WER minus A0's on the same decoder and run, worst of the three files; the VAD source may cost at most +0.3 pp on any file"
+      "why": "The speed experiments design notes row V-1: the arm's WER minus A0's on the same decoder and run, worst of the three files; the VAD source may cost at most +0.3 pp on any file"
     },
     "sx2.v1.wer_pooled_minus_a0": {
       "metric": "wer_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
       "bound": 0.0,
-      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-1: pooled WER of the arm minus A0's; must be 0 or less"
+      "why": "The speed experiments design notes row V-1: pooled WER of the arm minus A0's; must be 0 or less"
     },
     "sx2.v2.insertion_rate_worst_file_minus_a0": {
       "metric": "insertion_rate_worst_file_minus_a0", "family": "whisper", "direction": "lower_is_better",
       "bound": 0.0,
-      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-2: insertions over reference words, arm minus A0, worst file; the literature predicts fewer false alarms from segmentation, so no file may insert more"
+      "why": "The speed experiments design notes row V-2: insertions over reference words, arm minus A0, worst file; the literature predicts fewer false alarms from segmentation, so no file may insert more"
     },
     "sx2.v3.hallucination_rate_worst_file_minus_a0": {
       "metric": "hallucination_rate_worst_file_minus_a0", "family": "whisper", "direction": "lower_is_better",
       "bound": 0.0,
-      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-3: hypothesis words whose midpoint is over 1 s from any reference word, over reference words, arm minus A0, worst file"
+      "why": "The speed experiments design notes row V-3: hypothesis words whose midpoint is over 1 s from any reference word, over reference words, arm minus A0, worst file"
     },
     "sx2.v4.missed_speech_pooled_minus_a0": {
       "metric": "missed_speech_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
       "bound": 0.002,
-      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-4: reference words whose midpoint is outside every window, over reference words, pooled, arm minus A0; at most +0.2 pp (V-2 and V-4 both hold because the two move in opposite directions)"
+      "why": "The speed experiments design notes row V-4: reference words whose midpoint is outside every window, over reference words, pooled, arm minus A0; at most +0.2 pp (V-2 and V-4 both hold because the two move in opposite directions)"
     },
     "sx2.v5.start_within_100ms_pooled_minus_a0": {
       "metric": "start_within_100ms_pooled_minus_a0", "family": "whisper", "direction": "higher_is_better",
       "bound": -0.01,
-      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-5: share of matched words starting within 100 ms of the reference, arm minus A0; at most 1 pp lower"
+      "why": "The speed experiments design notes row V-5: share of matched words starting within 100 ms of the reference, arm minus A0; at most 1 pp lower"
     },
     "sx2.v5.start_median_abs_s_pooled_minus_a0": {
       "metric": "start_median_abs_s_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
       "bound": 0.01,
-      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-5: median absolute word start error in seconds, arm minus A0; at most +10 ms"
+      "why": "The speed experiments design notes row V-5: median absolute word start error in seconds, arm minus A0; at most +10 ms"
     },
     "sx2.v6.cpwer_pooled_minus_a0": {
       "metric": "cpwer_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
       "bound": 0.0,
-      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-6: speaker attribution, cpWER, arm minus A0"
+      "why": "The speed experiments design notes row V-6: speaker attribution, cpWER, arm minus A0"
     },
     "sx2.v6.wser_pooled_minus_a0": {
       "metric": "wser_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
       "bound": 0.0,
-      "why": "Plan v080_speed_experiments_plan.md 3.8 row V-6: speaker attribution, WSER, arm minus A0"
+      "why": "The speed experiments design notes row V-6: speaker attribution, WSER, arm minus A0"
     },
     "qz.whisper_i8.wer_pooled_minus_a0": {
       "metric": "wer_pooled_minus_a0", "family": "whisper", "direction": "lower_is_better",
@@ -772,102 +772,102 @@
     "live.transport.ingress_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 20,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.transport.ingress_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 50,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.streaming.chunk_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 60,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.streaming.chunk_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 150,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.streaming.first_word_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 400,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.streaming.first_word_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 700,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.streaming.eou_final_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 600,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.streaming.eou_final_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 1200,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.diar.label_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 1000,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.diar.label_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 2000,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.vp.lookup_ms@100k.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 0.2,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.vp.lookup_ms@100k.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 1.0,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.vp.identity_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 1500,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.vp.identity_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 3000,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.vp.sync_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 1000,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.vp.sync_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 2000,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.diar.relabels_per_speaker_10min": {
       "family": "live", "direction": "lower_is_better",
       "bound": 1,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.diar.online_der": {
       "metric": "der_collar_0.25", "family": "live", "direction": "lower_is_better",
       "bound": 0.35,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10); gated from a score_diar_parity.py file over --hyp-dir"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10); gated from a score_diar_parity.py file over --hyp-dir"
     },
     "live.vp.erasure_ms": {
       "family": "live", "direction": "lower_is_better",
       "bound": 1000,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.vp.high_precision": {
       "family": "live", "direction": "higher_is_better",
       "bound": 0.95,
-      "why": "Plan v080_opt_wave4_plan.md section 6.3 and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
     },
     "live.final.word_start_median_abs_s": {
       "metric": "word_start_median_abs_s", "family": "live", "direction": "lower_is_better",

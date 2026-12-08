@@ -9,7 +9,7 @@ without a window in which a writer auto-creates it again. An alias has at most o
 (``is_write_index``); a bulk ``index`` action through the alias lands only there
 (https://docs.opensearch.org/latest/im-plugin/index-alias/).
 
-Plane-agnostic on purpose (``docs/design/v080_search_embeddings_plan.md`` section 3.5): the chunk
+Plane-agnostic on purpose (the search and embeddings design notes): the chunk
 plane uses it now (``services/search/chunk_index_topology.py``), and the speaker-plane cutover
 adopts it instead of writing a second implementation.
 """

@@ -5,7 +5,7 @@ A summary records the template that produced it (:func:`template_stamp`, written
 dispatches a summary without a person choosing a template (retry, bulk action, reprocess,
 stuck-file recovery) asks :func:`template_for_redispatch` and passes the answer as
 ``prompt_uuid``, so the second summary of a file is made with the template of the first, not with
-whatever the owner's default has become (``docs/design/v0100_plan.md`` section 10.3).
+whatever the owner's default has become (the v0.10.0 design notes).
 """
 
 from __future__ import annotations

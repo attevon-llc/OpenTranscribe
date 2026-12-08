@@ -171,7 +171,7 @@ def _verify_and_upgrade_password(
 
     Runs with no pooled connection held: PBKDF2 at 600,000 iterations is the slowest step
     of a login, and a connection held idle in a transaction across it is one the rest of
-    the API waits for (scale_foundations_plan.md 5.6).
+    the API waits for (the scale foundations design notes).
 
     Args:
         user_id: User's database ID

@@ -1,6 +1,6 @@
 //! The CPU backend (`ot_whisper::cpu`, lane CPU-W) against the FP32 host reference and
 //! `transformers` on the synthetic Whisper (O-synth-T): the parity rule of
-//! `docs/design/v080_cpu_whisper_plan.md` section 5.
+//! the CPU Whisper design notes.
 
 #[expect(
     dead_code,

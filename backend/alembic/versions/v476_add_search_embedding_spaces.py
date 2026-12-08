@@ -4,8 +4,7 @@ Why
 ---
 Two embedding models give two vector spaces and a query cannot be compared across them (#437
 measured the mixed state at nDCG 0.44 against 0.66 and 0.76 for either clean space). The unit
-that is searched together is the tenant (``docs/design/v080_search_phase2_plan.md`` section
-10.1), so each tenant gets one space: an organization admin picks a model from the platform
+that is searched together is the tenant (the search phase 2 design notes), so each tenant gets one space: an organization admin picks a model from the platform
 allow-list and every document of that tenant is embedded in it. Community edition has no
 organizations, so it is one tenant: today's behaviour.
 

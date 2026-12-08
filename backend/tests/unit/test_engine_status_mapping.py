@@ -1,4 +1,4 @@
-"""One row per line of the error table in docs/design/v080_optimization_plan.md section 4.3.
+"""One row per line of the error table in the v0.8.0 engine design notes.
 
 The engine reports a failure two ways that must mean the same thing: a gRPC status on a call
 that failed before it produced an event, and a ``JobError`` event on a stream that failed after

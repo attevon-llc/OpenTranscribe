@@ -1,6 +1,6 @@
 """Which vector space a tenant reads and writes, as one value every chunk-plane caller takes (#978 SM-B).
 
-``docs/design/v080_search_phase2_plan.md`` section 10.7. :func:`resolve` turns a tenant (an
+the search phase 2 design notes. :func:`resolve` turns a tenant (an
 organization id, ``None`` for the personal scope) into a :class:`SpaceHandle`: the aliases of
 the tenant's index family, the model that embeds in that space, and the verdict of the space's
 served-model check. A query embeds with ``handle.provider`` and targets ``handle.read_alias``,

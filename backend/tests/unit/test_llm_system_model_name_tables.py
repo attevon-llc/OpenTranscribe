@@ -4,7 +4,7 @@
 provider-name dict. The first mapped ``openrouter`` to ``OPENAI_MODEL_NAME`` (it answered
 the wrong model), and both silently knew only five providers, so every provider added
 since showed ``default`` / ``User-configured``. They now read
-``ProviderSpec.env_prefix`` (``docs/design/v0100_plan.md`` §4.2, L-REG notes).
+``ProviderSpec.env_prefix`` (the v0.10.0 design notes, L-REG notes).
 """
 
 from types import SimpleNamespace

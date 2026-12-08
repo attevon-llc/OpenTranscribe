@@ -141,7 +141,7 @@ class RefreshTokenOps:
                 not import ``app.services``). The caller then delivers what it staged
                 (``audit_outbox.take_staged`` / ``deliver``); the beat relay retries.
                 The password login passes it so the response does not wait on
-                OpenSearch (scale_foundations_plan.md 5.6).
+                OpenSearch (the scale foundations design notes).
 
         Returns:
             Tuple of (token_string, RefreshToken model instance)

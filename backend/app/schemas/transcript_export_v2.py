@@ -1,6 +1,6 @@
 """The round-trippable transcript export, ``opentranscribe.transcript`` schema version 2.
 
-One model for both directions (plan ``docs/design/v0100_plan.md`` section 11.2): the exporter
+One model for both directions (the v0.10.0 design notes): the exporter
 builds it (``services/transcript_export_json``), the published JSON Schema is generated from it
 (``scripts/generate-transcript-schema.py`` writes
 ``docs-site/static/schemas/opentranscribe-transcript-v2.json``), and the importer reads it back.

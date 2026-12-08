@@ -2,7 +2,7 @@
 
 Why
 ---
-A note template is a ``summary_prompt`` row (``docs/design/v0100_plan.md`` section 10). Two
+A note template is a ``summary_prompt`` row (the v0.10.0 design notes). Two
 facts about it had nowhere to live:
 
 * ``envelope_version SMALLINT NULL``: set on a curated prompt that promises the six envelope

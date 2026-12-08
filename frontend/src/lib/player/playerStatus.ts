@@ -1,6 +1,6 @@
 /**
- * The one place the playback plan's transport and mode names (`v080_media_playback_plan.md`
- * section 8) become the overlay's states (`v080_live_and_media_ux_plan.md` section 5.7).
+ * The one place the playback plan's transport and mode names (the media playback design notes
+ * section 8) become the overlay's states (the live and media UX design notes).
  * The playback plan owns the names; if they change, change them here only.
  */
 

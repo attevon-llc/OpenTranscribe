@@ -4,7 +4,7 @@ Status: **draft, to be committed before the first timing window starts**. The co
 file is quoted in the paper's method section. Changes after the first timing window are appended
 as dated amendments with a reason; nothing above the amendment log is edited.
 
-Source of truth for design and rationale: `docs/design/v080_research_benchmark_plan.md`
+Source of truth for design and rationale: the research benchmark design notes
 (section 11.0 is the compressed schedule). This file fixes hypotheses, tests, margins and what
 happens on a failed bar. It does not repeat the rationale.
 

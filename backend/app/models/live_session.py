@@ -1,7 +1,7 @@
 """A live transcription session and its checkpoints (v0.8.0, issue #69).
 
 A session is the record of one microphone stream between a browser and the engine
-(``docs/design/v080_opt_wave4_plan.md`` section 3.1). It owns exactly one ``media_file`` row
+(the v0.8.0 live transcription design notes). It owns exactly one ``media_file`` row
 (``media_file.live`` is true) that becomes an ordinary recording when the session ends. The
 engine is the authority on audio and text while the socket is open; this row is the authority on
 whether a session is alive: the live token's ``exp`` bounds only the connect.

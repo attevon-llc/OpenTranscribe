@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""Run a leg of the Rust engine paper's benchmark, and analyse the results.
 
-Plan: docs/design/v080_research_benchmark_plan.md (section 11.0 is the schedule that is executed).
+The research benchmark design notes (section 11.0 is the schedule that is executed).
 Every command takes ``--dry-run``, which prints each step and runs nothing. Run with the repo venv
 (``backend/venv/bin/python``) from any checkout that has this script; the stacks are started from the
 ``paper-v070*`` and ``paper-v080`` worktrees under the main checkout's ``.claude/worktrees/`` (created

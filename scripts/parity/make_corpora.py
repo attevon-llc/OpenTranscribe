@@ -39,7 +39,7 @@ DEFAULT_OUT = REPO / 'docs' / 'benchmark-corpus'
 _NAMESPACE = uuid.UUID('7a1f5c84-0c3e-4b1d-9a55-6f0b2e9d3a10')
 ICSI_RULE = 'sorted by meeting_id, every 9th starting at index 0 (first 8)'
 TONIGHT_RULE = 'sorted by recording_id, every other one starting at index 0'
-#: Timing set of the one-night paper run (docs/design/v080_research_benchmark_plan.md section 11.0.4).
+#: Timing set of the one-night paper run (the research benchmark design notes).
 TIMING_T3_RULE = (
     'session a of the two shortest AMI scenario series (IS1009, ES2004) plus the shortest '
     'recording of paper_tonight_icsi4'

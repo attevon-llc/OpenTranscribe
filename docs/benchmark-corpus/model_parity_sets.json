@@ -251,7 +251,7 @@
       "tokenizer_json": false
     }
   ],
-  "note": "Fixed parity sets (plan v080_rust_full_pipeline_plan.md 5.2) and the per-model licence verdicts (10.1, FD-4). Regenerate sources and derived with scripts/model_parity/build_sets.py --update-manifest; nothing from a tier B set is ever committed or published, and its reports stay under the git-ignored work directory.",
+  "note": "Fixed parity sets (the Rust pipeline design notes) and the per-model licence verdicts (10.1, FD-4). Regenerate sources and derived with scripts/model_parity/build_sets.py --update-manifest; nothing from a tier B set is ever committed or published, and its reports stay under the git-ignored work directory.",
   "schema": "ot-model-parity-sets/v1",
   "sets": [
     {

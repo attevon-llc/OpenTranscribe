@@ -6,7 +6,7 @@ are re-owned by an administrator (``user_id`` from -> to) so the account's remov
 destroys them. Personal (``organization_id IS NULL``) rows are never touched; they stay with the
 person and go with the account.
 
-Scope (plan ``docs/design/1091_data_safety_cluster_plan.md`` §6.2, OD-5): files (trashed ones
+Scope (the data-safety design notes, OD-5): files (trashed ones
 included), speakers, speaker profiles/collections/clusters, collections, tags, summary prompts,
 custom vocabulary, watch sources and group ownership. Not chats, personal settings or comments.
 

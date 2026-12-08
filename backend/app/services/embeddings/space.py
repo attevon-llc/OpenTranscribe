@@ -1,6 +1,6 @@
 """Identity of a vector space: the key that names it and the fingerprint that proves it (#978).
 
-``docs/design/v080_search_phase2_plan.md`` section 10.3. Two vectors may be compared only when
+the search phase 2 design notes. Two vectors may be compared only when
 they came from the same model, revision, window, dtype class and tokenizer, so those are what
 the ``space_key`` (a name an index and an alias carry) and the ``fingerprint`` (a hash a served
 model is checked against) are made of. ``EmbeddingSpec.provider`` is deliberately NOT part of

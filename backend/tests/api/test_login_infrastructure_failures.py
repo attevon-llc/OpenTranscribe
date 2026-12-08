@@ -1,4 +1,4 @@
-"""The password login under a database that cannot answer (scale_foundations_plan.md 5.6).
+"""The password login under a database that cannot answer (the scale foundations design notes).
 
 ``direct_authenticate_user`` caught every exception and returned ``None``, so a pool timeout,
 a cancelled statement or a database that was down read as **bad credentials**. Login then

@@ -3,7 +3,7 @@
 Every upload format is accepted and transcribed, but some originals do not play in Firefox or
 Chromium (issue #1044's matrix, extended by issue #1055). The server decides, once per file at
 preprocess, which of four routes plays it, and stores the answer as
-``media_file.playback_profile`` (``docs/design/v080_media_playback_plan.md`` section 1):
+``media_file.playback_profile`` (the media playback design notes):
 
 * ``direct``: the original plays as uploaded (presigned URL, as always).
 * ``hls_copy``: an on-demand HLS stream by the engine that keeps the original's picture packets

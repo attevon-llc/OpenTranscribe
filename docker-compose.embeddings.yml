@@ -8,7 +8,7 @@
 # Points the backend and the search-indexing workers at this container
 # (SEARCH_EMBEDDING_PROVIDER=remote, SEARCH_EMBEDDING_REMOTE_URLS = one URL per enabled slot).
 # Nothing changes without the flag: the default provider stays `opensearch`.
-# Design: docs/design/v080_search_embeddings_plan.md section 2.7.
+# The search and embeddings design notes.
 #
 # Docs for the pinned version (v1.10.1), the pages this file was written from:
 #   CLI flags (--revision, --dtype, --max-*, --port, HUGGINGFACE_HUB_CACHE, --api-key):
@@ -36,7 +36,7 @@
 # scripts/fix-model-permissions.sh). The image listens on 80 by default, which a non-root user
 # cannot bind, hence --port 8080.
 #
-# Slots (plan docs/design/v080_search_phase2_plan.md section 10.2). TEI serves ONE model per
+# Slots (the search phase 2 design notes). TEI serves ONE model per
 # process, so each served model is its own container, `text-embeddings-<slot>`, slot in a|b|c
 # (SEARCH_EMBEDDING_MAX_SPACES bounds how many). Every slot sits behind its own profile
 # (embeddings-<slot>), which scripts/lib/embeddings-overlay.sh adds to COMPOSE_PROFILES for the

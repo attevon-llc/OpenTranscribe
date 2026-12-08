@@ -5,7 +5,7 @@ Written 2026-11-07 for v0.7.0. Target: thousands of registered users, hundreds a
 once, on one deployment, locally and as the base a managed deployment builds on.
 
 Issue #1337 fixed what ONE request costs at data scale (100k files, 1M speakers;
-`docs/design/1337_query_review_plan.md`, measured baseline `~/ot-cleanup-work/1337/perf/m1/RESULTS.md`).
+the query review design notes, measured baseline `~/ot-cleanup-work/1337/perf/m1/RESULTS.md`).
 This document is about what MANY concurrent requests do to each other: pools, threads, the event
 loop, Redis, WebSocket fan-out, Celery fairness and anything that serialises users.
 

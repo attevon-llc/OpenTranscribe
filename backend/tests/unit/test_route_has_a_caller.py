@@ -172,20 +172,20 @@ _SUPPORT_ACCESS_REASON = (
 
 _SEARCH_REBUILD_REASON = (
     "Issue #1232 Lane A: the rebuild status/start/cancel/rollback/finish API ships before its "
-    "admin panel, which is phase-2 lane SM-E's (docs/design/v080_search_phase2_plan.md §10.10). "
+    "admin panel, which is phase-2 lane SM-E's (the search phase 2 design notes). "
     "Strict xfail so the entry is deleted the moment the SPA calls the route."
 )
 
 _VOICEPRINT_UPGRADE_REASON = (
     "v0.8.0 Wave E LE-C1: the voiceprint upgrade admin, banner and review-queue API ships "
-    "before its UI, which is lane LE-C2's (docs/design/v080_opt_waveE_plan.md §6). Strict "
+    "before its UI, which is lane LE-C2's (the v0.8.0 speaker-embedding cutover design notes). Strict "
     "xfail so the entry is deleted the moment the SPA calls the route."
 )
 
 _V3_V4_EMBEDDING_REASON = (
     "v0.8.0 Wave E: the voiceprint upgrade tab replaced EmbeddingMigrationSettings and "
     "EmbeddingConsistencySettings, and 1182d1bea deleted both panels, so these v3/v4 routes lost "
-    "their only caller. They are LE-E's to delete (docs/design/v080_opt_waveE_plan.md §10, "
+    "their only caller. They are LE-E's to delete (the v0.8.0 speaker-embedding cutover design notes, "
     "'Endpoints'); test_not_yet_verified_entries_are_real_routes then fails until this entry goes."
 )
 

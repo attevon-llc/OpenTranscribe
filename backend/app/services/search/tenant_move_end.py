@@ -1,6 +1,6 @@
 """How a tenant move ends: roll back inside the window, or retire the retained copy (#978 SM-C).
 
-``docs/design/v080_search_phase2_plan.md`` section 10.5, steps 6 and 7. The start, the flip and
+the search phase 2 design notes, steps 6 and 7. The start, the flip and
 the abort paths are ``tenant_move.py``.
 
 * **Retention.** After the flip the tenant's documents stay in the source space for

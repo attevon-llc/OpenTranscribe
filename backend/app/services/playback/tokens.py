@@ -4,7 +4,7 @@ A ``<video>`` (or Safari's native HLS) cannot add an ``Authorization`` header, a
 edition's cookie would force a credentialed CORS preflight on every segment. So the playlist URL
 carries its own short-lived credential, the way a presigned storage URL does: the token is a path
 segment, the playlist references ``init.mp4`` and ``seg/<n>.m4s`` relatively, and every request
-inherits it (``docs/design/v080_media_playback_plan.md`` section 2).
+inherits it (the media playback design notes).
 
 Format: ``base64url(json payload) "." hex(hmac_sha256(key, payload)[:32])``, the key derived from
 ``settings.JWT_SECRET_KEY`` with the domain string ``opentranscribe/playback/v1`` (the pattern of

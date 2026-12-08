@@ -1,6 +1,6 @@
 """Golden snapshot of every provider seam, recorded BEFORE the provider-registry refactor.
 
-v0.10.0 lane L-REG (``docs/design/v0100_plan.md`` §4.3) replaces the ``if provider ==``
+v0.10.0 lane L-REG (the v0.10.0 design notes) replaces the ``if provider ==``
 ladders in the LLM service with one registry (``services/llm_providers.py``). That refactor
 must change no behaviour, so this test records, for every :class:`LLMProvider` member, what
 each seam produced on the pre-refactor tree and asserts the same values afterwards:

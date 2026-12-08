@@ -127,7 +127,7 @@ AUDIT_CONTENT_ACCESS_DEFAULT = False
 THUMBNAIL_BACKFILL_DONE_KEY = "thumbnail_backfill_done"
 THUMBNAIL_WEBP_MIGRATION_DONE_KEY = "thumbnail_webp_migration_done"
 
-# On-demand browser playback (docs/design/v080_media_playback_plan.md section 6). DB-backed
+# On-demand browser playback (the media playback design notes). DB-backed
 # SystemSettings ``playback.video_transcode`` and ``playback.max_height``, edited in the admin
 # UI with no restart. Resource bounds (cache size, sessions, threads) are deployment facts and live
 # in the engine's TOML, not here.
@@ -877,7 +877,7 @@ SEARCH_SYNONYMS_MAX_TERMS_PER_RULE = 10
 
 
 # =============================================================================
-# Engine routing and the thin engine task (docs/design/v080_opt_wave2_plan.md section 8)
+# Engine routing and the thin engine task (the v0.8.0 batch pipeline design notes)
 # =============================================================================
 # The engine is the only local model runtime: every local GPU transcription and this server's
 # speaker detection run there. ``engine.engine_families`` (a DB-backed ``SystemSettings`` read
@@ -928,7 +928,7 @@ ENGINE_ROLE_REDRIVE_SPACING_S = 2
 #: failing must not cycle forever. The user's own retry still works afterwards.
 ENGINE_ROLE_MAX_REDRIVES = 3
 
-# Voiceprint upgrade (v0.8.0 Wave E, plan docs/design/v080_opt_waveE_plan.md section 1.7).
+# Voiceprint upgrade (v0.8.0 Wave E, the v0.8.0 speaker-embedding cutover design notes).
 # DB-backed SystemSettings with these coded defaults; both are RAW cosine, never an OpenSearch
 # score. Provisional until L0-G measures them (S4b same-speaker intra_cosine p1; S10's tau at
 # FAR 1% for 5 s windows).
@@ -937,7 +937,7 @@ VOICEPRINT_UPGRADE_QUALITY_FLOOR = 0.35
 VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD_KEY = "voiceprint_upgrade.outlier_threshold"
 VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD = 0.45
 
-# Live transcription (v0.8.0, issue #69; plan docs/design/v080_opt_wave4_plan.md section 3.9).
+# Live transcription (v0.8.0, issue #69; the v0.8.0 live transcription design notes).
 # DB-backed SystemSettings edited in the admin UI with no restart. The engine's infrastructure
 # knobs (`max_streams`, `keys_dir`, ...) are in its own TOML, not here.
 LIVE_ENABLED_KEY = "live.enabled"
@@ -948,7 +948,7 @@ DEFAULT_LIVE_MAX_SESSIONS_PER_USER = 1
 LIVE_DEFAULT_ENGINE_KEY = "live.default_engine"
 DEFAULT_LIVE_DEFAULT_ENGINE = "auto"
 #: ``follow_batch`` | ``suggestion_only``. Restrict-only: it can only weaken what batch allows.
-#: The default is ``suggestion_only`` (H-2 of ``docs/design/v080_live_prior_art_plan.md``): a name
+#: The default is ``suggestion_only`` (H-2 of the live transcription prior-art notes): a name
 #: shown on a band nobody has measured on live windows is the failure D17 exists to prevent. An
 #: administrator raises it to ``follow_batch`` once HIGH-band precision >= 0.95 is measured (T11).
 LIVE_IDENTITY_DISPLAY_KEY = "live.identity_display"

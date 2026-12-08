@@ -1,7 +1,7 @@
 /**
  * Static WCAG 2.2 AA contrast for every documented token pair, in both themes.
  *
- * `docs/design/frontend_styling_layer_plan.md` section 3.10. The pairs are DATA, one row per
+ * the styling layer design notes. The pairs are DATA, one row per
  * pair, so a new token earns a row instead of a hand-written test. Alpha tints are composited
  * over the named surface first: a status badge paints a translucent wash UNDER its text, and
  * the ratio against the plain surface does not transfer (issue #972: 5.29:1 plain, 4.38:1

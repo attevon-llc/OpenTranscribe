@@ -20,8 +20,7 @@ whom to ask. The hold uuids are the handle for a release screen, so an organizat
 administrator is given their organization's and an instance administrator the platform's, never
 the other's; the reason is never in a refusal at all.
 
-**A hold freezes the file's content** (legal-hold plan, docs/design/legal_hold_ux_freeze_plan.md
-§3). Under FRCP 37(e) a party must take reasonable steps to preserve information; this
+**A hold freezes the file's content** (the legal hold design notes). Under FRCP 37(e) a party must take reasonable steps to preserve information; this
 deployment keeps no transcript versions (issue #46), so an edit to a held file would overwrite
 the only copy of what was held. Every content write therefore refuses a held file
 (:func:`assert_content_mutable`, or ``app.api.hold_refusal.refuse_if_frozen`` on a route) and

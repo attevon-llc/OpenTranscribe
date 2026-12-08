@@ -1,5 +1,5 @@
 /**
- * Speaker colour by ordinal (plan `docs/design/v080_live_and_media_ux_plan.md` section 2.1).
+ * Speaker colour by ordinal (the live and media UX design notes).
  *
  * A speaker's colour comes from its ORDINAL, the order of first appearance, never from a hash of
  * its name: a rename must not recolour, and two names must not collide on one colour. The eight

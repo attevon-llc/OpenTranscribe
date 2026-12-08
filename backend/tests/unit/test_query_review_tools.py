@@ -76,7 +76,6 @@ def test_openapi_path_is_the_mounted_one():
 def test_no_document_quotes_the_preload_list_as_one_string():
     quoted = re.compile(r"shared_preload_libraries\s*=\s*'[^']*,[^']*'")
     docs = [
-        ROOT / "docs" / "design" / "1337_query_review_plan.md",
         TOOLS / "README.md",
         *TOOLS.glob("*.sh"),
     ]

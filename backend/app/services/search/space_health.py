@@ -1,6 +1,6 @@
 """Startup and beat-tick health of every vector space: is the served model the index's (#978).
 
-``docs/design/v080_search_phase2_plan.md`` section 10.3. For the original index family and every
+the search phase 2 design notes. For the original index family and every
 live named space, the identity the live index recorded in ``_meta.embedding`` is compared with
 what the configured embedding servers serve (``embeddings/registry.py``). A mismatch is
 published (``search_embedding_space_mismatch{space}``, ``registry.mismatched_spaces()``) so that

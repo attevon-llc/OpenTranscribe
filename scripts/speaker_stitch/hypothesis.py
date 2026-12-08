@@ -1,7 +1,7 @@
 """Load hypotheses for scoring: RTTM, engine/app transcript JSON, or a live event log.
 
 Live log: JSON lines (or one JSON array) of protocol v1 events from
-``docs/design/v080_opt_wave4_plan.md`` section 3.4 (``turn``, ``speaker``, ``speaker_relabel``;
+the v0.8.0 live transcription design notes (``turn``, ``speaker``, ``speaker_relabel``;
 ``t`` is session seconds). Each record may be the bare event or a wrapper holding it under
 ``event`` (the ``ot-live-run/v1`` per-event records of ``ot-live-sim``). Session seconds are
 compared to reference time directly, so the simulator must stream the file from sample 0.

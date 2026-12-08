@@ -2,8 +2,7 @@
 
 * **v1** is ``{"filename", "duration", "segments": [{start_time, end_time, speaker, text}],
   "comments"?}``. Comments are not transcript text and are not imported.
-* **v2** (``"schema": "opentranscribe.transcript"``, ``"schema_version": 2``; plan
-  ``docs/design/v0100_plan.md`` 11.2) is read through the SAME Pydantic model the exporter builds
+* **v2** (``"schema": "opentranscribe.transcript"``, ``"schema_version": 2``; the v0.10.0 design notes) is read through the SAME Pydantic model the exporter builds
   (``schemas/transcript_export_v2.TranscriptExportV2``), so what ``build_json`` writes and what
   this reads cannot drift apart. It carries the speaker table (label and display name), word
   timings, the language and recorded date, and the summary with the template that made it.

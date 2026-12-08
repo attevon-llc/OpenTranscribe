@@ -400,7 +400,7 @@ Held until our end-to-end build passes, like every PR text here.
   type, so a consumer cannot run them through a plan, its tuning or its graph-safe launch.
 - **Our measured need.** Native Whisper's encoder linears are 34.5 % of its GPU time and run at
   about 56 TFLOP/s, 80-90 % of the RTX 3080 Ti's FP16-with-FP32-accumulate peak
-  (`docs/design/v080_quantization_plan.md` §1.1). GA102 runs INT8 at 4× that rate, so W8A8 is
+  (the quantization design notes). GA102 runs INT8 at 4× that rate, so W8A8 is
   the one lever left on that time (plan §5).
 - **Change** (local branch `ot/v080-int8-operands` in `/mnt/nvm/repos/cudakit`, commit
   `7d99658`, on `v0.3.0`):

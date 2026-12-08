@@ -1,6 +1,6 @@
 """The speaker-index bootstrap creates ``speakers_v5`` only, and the alias moves in one request.
 
-Wave E (docs/design/v080_opt_waveE_plan.md section 1.1): a fresh install never creates the legacy
+Wave E (the v0.8.0 speaker-embedding cutover design notes): a fresh install never creates the legacy
 ``speakers_v3`` / ``speakers_v4``; an upgraded install gets v5 beside its legacy index and the
 ``speakers`` alias moves to it atomically; and the v3 backup restore, which could resurrect erased
 voiceprints, is gone. Against a stateful in-memory cluster, so the number of ``_aliases``

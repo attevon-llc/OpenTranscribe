@@ -1,5 +1,5 @@
 //! `ot-parity-hyp/v1`: one hypothesis JSON per recording, the input of the L0-B parity scorers.
-//! The schema is fixed in `docs/design/v080_opt_wave0_baseline_and_gates_plan.md` §3.0.
+//! The schema is fixed in the v0.8.0 engine baseline design notes.
 
 use std::path::Path;
 

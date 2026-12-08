@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # styling-ab.sh - before/after screenshot + computed-style comparison for the frontend
-# styling layer (docs/design/frontend_styling_layer_plan.md, section 6).
+# styling layer (the styling layer design notes).
 #
 # Builds a BEFORE and an AFTER copy of frontend/ from git refs (or the working tree), starts
 # one Vite dev server per copy against ONE shared isolated backend, and drives

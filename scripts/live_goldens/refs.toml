@@ -1,5 +1,5 @@
 # Reference implementations the live engine ports are proven against (plan:
-# docs/design/v080_live_prior_art_plan.md section 3, "Port-with-parity rule").
+# the live transcription prior-art notes, "Port-with-parity rule").
 #
 # Each reference is pinned at a full commit and every file a generator loads is pinned by sha256.
 # `fetch_refs.py` downloads them into the git-ignored `.claude/tmp/live-refs/<id>/` and checks the

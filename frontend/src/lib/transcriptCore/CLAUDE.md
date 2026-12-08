@@ -3,7 +3,7 @@
 ## Purpose
 
 Pure helpers both transcript surfaces use, so a user who watched a live session recognises the file page
-afterwards (plan: `docs/design/v080_live_and_media_ux_plan.md` section 2). No API calls, no stores, no DOM
+afterwards (the live and media UX design notes). No API calls, no stores, no DOM
 except where a file says so.
 
 ## Key files

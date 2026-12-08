@@ -1,8 +1,7 @@
 """The engine's on-demand playback routes (``/v1/playback/*``, internal secret required).
 
 The backend owns every viewer-facing decision (authorisation, tenancy, 404 concealment, audit);
-the engine owns the transcode and its cache (``docs/design/v080_media_playback_plan.md`` sections
-2 and 3). This module is the one place the backend speaks the engine's playback HTTP contract:
+the engine owns the transcode and its cache (the media playback design notes). This module is the one place the backend speaks the engine's playback HTTP contract:
 
 * control calls (register a session, purge a file) are short, synchronous and bounded;
 * the viewer path (playlist, init segment, media segment) is a streamed async request that the

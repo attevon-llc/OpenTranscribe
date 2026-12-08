@@ -1,7 +1,7 @@
 # Paper benchmark runbook
 
 How to run the Rust engine paper's benchmark the moment a quiet window opens. The design and
-rationale are `docs/design/v080_research_benchmark_plan.md` (the plan); the hypotheses, margins and
+rationale are the research benchmark design notes (the plan); the hypotheses, margins and
 the rule on a failed bar are `docs/whitepaper/preregistration.md`. This file is only the procedure.
 
 Written 2026-12-07 against `integration/v080-w9` at `8314ed28f`, updated the same day on branch

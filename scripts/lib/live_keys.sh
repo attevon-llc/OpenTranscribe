@@ -1,5 +1,5 @@
 #!/bin/bash
-# The live-session token key (issue #69, docs/design/v080_opt_wave4_plan.md section 3.3).
+# The live-session token key (issue #69, the v0.8.0 live transcription design notes).
 #
 # The API signs live tokens with an Ed25519 private key; the engine verifies them offline with the
 # public half. This creates the pair once and prints the key id (`kid`):

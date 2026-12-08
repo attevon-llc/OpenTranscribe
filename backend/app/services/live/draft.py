@@ -3,7 +3,7 @@
 The engine's final segments carry generic speaker numbers, which are stable within one session
 and mean nothing outside it. The draft names them ``SPEAKER_XX`` in number order and sets no
 profile: whatever the engine suggested about who a speaker is stays a suggestion, and the batch
-pass that replaces the draft decides the record (plan ``v080_opt_wave4_plan.md`` section 13.3).
+pass that replaces the draft decides the record (the v0.8.0 live transcription design notes).
 """
 
 from __future__ import annotations

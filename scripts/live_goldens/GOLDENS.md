@@ -1,8 +1,7 @@
 # Live goldens: where each fixture comes from
 
 The Rust ports of the v0.8.0 live engine are proven against the output of the published reference
-implementations, not against our own reading of them (plan:
-`docs/design/v080_live_prior_art_plan.md` section 3). This file says, per reference, what was run,
+implementations, not against our own reading of them (the live transcription prior-art notes). This file says, per reference, what was run,
 on what, and how to run it again. `manifest.json` is the machine-readable form; the block at the
 end is rendered from it by `manifest.py --write`, and a unit test fails when a golden, a generator,
 the lock or this block changes without the manifest.

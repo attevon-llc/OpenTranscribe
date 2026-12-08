@@ -1,6 +1,6 @@
 # Query review run checklist (issue #1337)
 
-Run checklist for `docs/design/1337_query_review_plan.md` section 4; the plan holds the
+Run checklist for the query review design notes; the plan holds the
 reasoning. All artifacts go to `${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/perf/<run-id>/`, never `/tmp`.
 
 1. Quiet host, nobody editing the checkout (a `.py` edit under `backend/app/` hot-reloads the

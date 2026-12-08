@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Load test L-1: concurrent playback viewers while one transcription runs on the GPU.
 
-Question it answers (docs/design/v080_media_playback_plan.md section 9, gate L-1): does on-demand
+Question it answers (the media playback design notes, gate L-1): does on-demand
 HLS transcoding slow a running transcription, and do viewers get their segments in time? Viewers
 are CPU transcodes (nice 10 in the engine), the transcription is the GPU job they must not starve.
 

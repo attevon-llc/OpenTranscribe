@@ -1,7 +1,7 @@
 """No LLM provider is special-cased outside the provider registry (v0.10.0 exit criterion 1).
 
 Every provider fact lives on its :class:`~app.core.llm_providers.ProviderSpec`; seams read the
-spec instead of asking ``if provider == LLMProvider.X`` (``docs/design/v0100_plan.md`` §4).
+spec instead of asking ``if provider == LLMProvider.X`` (the v0.10.0 design notes).
 This AST guard keeps it that way across ``backend/app``. It flags:
 
 1. any ``LLMProvider.<MEMBER>`` reference (a branch, a member set, a member-keyed table);

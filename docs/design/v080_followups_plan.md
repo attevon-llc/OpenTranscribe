@@ -74,7 +74,7 @@ risk and dependencies.
 | Transcript-import error reason codes (today one fixed sentence, `backend/app/services/transcript_import/submit.py:75,78`) | release-fix batch |
 | Release `85-smoke` capability probe for the engine. Note: the probe still runs `import torch` (`scripts/release/85-smoke.sh:132`) and no backend requirements file pins torch any more, so the backend/lite capability check must change too | release-fix batch |
 | Release `40-build` baked-version check for the engine (`engine/docker/Dockerfile` bakes no `APP_VERSION`) | release-fix batch |
-| Live-session archive: true WAV header at assembly (supersedes re-uploading the header part), segmented archive, store hygiene | `docs/design/live_archive_production_plan.md` |
+| Live-session archive: true WAV header at assembly (supersedes re-uploading the header part), segmented archive, store hygiene | the live archive design notes |
 
 ### 2.3 Planned
 
@@ -90,7 +90,7 @@ risk and dependencies.
 | FU-08 | Pipeline provider label `ot-engine` in the UI | Backend emits `ot-engine` (`backend/app/services/pipeline_plan.py:275`); the UI keeps a dead `native` key and impossible fixtures | `frontend/src/lib/settings/pipelineKeys.ts:44`, `pipelineViewFixtures.ts:61,67,112`, `components/ProcessingProvenance.test.ts:41`, `lib/types/media.ts:246` | S | L |
 | FU-09 | NVIDIA streaming live backend and its model set (`max_streams` > 0) | Lowest-latency live engine; the protocol already names it | `engine/config/defaults.toml:567` `max_streams = 0`; `LiveEngineKind::NvidiaStreaming` routed (`ot-engine-live/src/service.rs:159`) with no backend; scriptrs 0.5.1 ships `StreamingModel` | L | H |
 | FU-10 | Live capacity per card: measuring command, provenance for every live value, honest provisional profiles | Re-decode slots are "PROVISIONAL, NOT MEASURED" (`defaults.toml:572-583`); the tuner does not sweep live caps (`ot-engine-bench/src/tune/space.rs:12-13`) | `profiles/a6000-48g.toml:2`, `t4-16g.toml:2` provisional | M | M |
-| FU-11 | Live diarization consolidation and `speaker_relabel` (conditional) | Label stability in long sessions | Designed, not built (`docs/design/v080_live_prior_art_plan.md` §2.5) | M–L | M |
+| FU-11 | Live diarization consolidation and `speaker_relabel` (conditional) | Label stability in long sessions | Designed, not built (the live transcription prior-art notes) | M–L | M |
 | FU-12 | Live AIMD control loop over batch sizes (conditional) | Live p95 under batch load | Static cap only (`engine/crates/ot-engine-gpu/src/sched.rs`) | M | M |
 | FU-13 | Device-resident voiceprint index (conditional) | Live speaker ID at large profile counts | Host index only (prior-art plan §2.6) | M–L | M |
 | FU-14 | Engine image legs: `cpu` (amd64 + arm64), CUDA `rtx40` (sm_89), `rtx50`, `sm90`, `sm75` | Lite and arm64 hosts have no engine image (#1231, #713); the CUDA image targets sm_86 only | `scripts/docker-build-push.sh list-platforms`: engine `cuda linux/amd64`; `engine/docker/Dockerfile:93` | L | H |
@@ -99,7 +99,7 @@ risk and dependencies.
 | FU-17 | Multiple engines: registry, dispatcher, drain, fleet metrics; one engine per card | Multi-GPU hosts use one card; `--gpu-scale` still scales Python workers that touch no GPU | `backend/app/engine_client/location.py` single `OT_ENGINE_URL` | L | H |
 | FU-18 | Forbidden-GPU policy from configuration everywhere in the tooling | Tools hard-code one host's rule | `scripts/perf/load/sampler.py` `FORBIDDEN_GPUS = frozenset({0})` | S | L |
 | FU-19 | Test harness: CI smoke of the FFmpeg.wasm core; PKI/mTLS leg ready to run; deterministic visual baselines | The wasm `INCOMING_MODULE_JS_API` regression returned once unseen; PKI e2e is always skipped; About-page visuals drift | CI only caches the core (`.github/workflows/pre-commit.yml:139-149`); `backend/tests/e2e/test_pki.py:30-33`; `scripts/pki/run-pki-e2e-leg.sh` | M | L |
-| FU-20 | Engine speed: (a) INT8 Whisper host overhead and `ot-engine models export-whisper --dtype`; (b) Whisper decode loop (decoder attention, beam search, decode GEMMs); (c) VAD: CPU hot path, then Silero on the GPU | CPU Silero VAD is 80–90 % of a job's wall under load (`docs/benchmark-results/v080/gpum/README.md:90-108`); the INT8 encoder is 11 % slower whole-file though its kernels are 16 % faster (`docs/design/v080_quantization_plan.md:441-452`) | VAD CPU-only (`engine/crates/ot-engine-vad/src/lib.rs:8-17`); export only in `ot-whisper-bench`, not in `ot-engine models` (`models_cli.rs:28-42`) | L | H |
+| FU-20 | Engine speed: (a) INT8 Whisper host overhead and `ot-engine models export-whisper --dtype`; (b) Whisper decode loop (decoder attention, beam search, decode GEMMs); (c) VAD: CPU hot path, then Silero on the GPU | CPU Silero VAD is 80–90 % of a job's wall under load (`docs/benchmark-results/v080/gpum/README.md:90-108`); the INT8 encoder is 11 % slower whole-file though its kernels are 16 % faster (the quantization design notes:441-452`) | VAD CPU-only (`engine/crates/ot-engine-vad/src/lib.rs:8-17`); export only in `ot-whisper-bench`, not in `ot-engine models` (`models_cli.rs:28-42`) | L | H |
 | FU-21 | #778 pytest collection time; mutation-test survivors of the six stale modules | Collection dominates short runs; the mutation phase reports NOT MEASURED | `scripts/notes/dev-test-gate.md:211-220` | M | L |
 | FU-22 | AlignAtt commit policy for live Whisper (conditional) | Whisper live finalisation has no latency margin (prior-art plan `:391`) | LocalAgreement-2 ships; no hook in the decode loop | L | H |
 | FU-23 | Import and connection-dialog UX: collection picker, "no voiceprint" text on imported speakers, duplicate-cue counts; connection stepper focuses its heading on open | Completes the transcript-import flow; WAI-ARIA dialog focus | `frontend/src/components/import/ImportTranscriptDialog.svelte`; `components/settings/llm/ConnectionStepper.svelte` | M | L |
@@ -146,8 +146,7 @@ conflicts with the requirement that diarization finds any number of speakers; §
 ### FU-03 Parakeet TDT-CTC 110M
 Ledgered scriptrs patch that generalises the model configuration (patch file, ledger row,
 `cargo xtask upstream check`), manifest set, catalog row offered only if the S9 measurement passes;
-otherwise a committed negative result and no catalog row. Brief: `docs/design/v080_opt_wave2_plan.md`
-§16A. **Depends on:** FU-02 (manifest edits), S9.
+otherwise a committed negative result and no catalog row. Brief: the v0.8.0 batch pipeline design notesA. **Depends on:** FU-02 (manifest edits), S9.
 
 ### FU-04 Engine-side catalog profile refusal
 Engine floor `[catalog] profile = "self_hosted" | "hosted"` (env `OT_ENGINE__CATALOG__PROFILE`, set by
@@ -183,7 +182,7 @@ Map `ot-engine` (and `ot-engine/<backend>` provenance strings) to real copy in 1
 (`pipeline_plan.py` literals) has a key (red today).
 
 ### FU-09 NVIDIA streaming live backend
-Design: `docs/design/v080_opt_wave4_plan.md` §7 and `docs/design/v080_live_prior_art_plan.md` §2. scriptrs
+The v0.8.0 live transcription design notes and the live transcription prior-art notes. scriptrs
 `StreamingModel`/`Stream`/`StreamingConfig` (docs.rs `scriptrs/0.5.1`), Direct-style sequence slots (one
 `Stream` per admitted session), a tick that coalesces every session's pending chunk into one `process`
 call, partial/final events with words from token timestamps through the existing word assembly (no
@@ -258,7 +257,7 @@ loaded models, `draining`, heartbeat TTL); dispatcher by capability and capacity
 `draining` engine; fleet metrics on the API's `/metrics`; SIGTERM sets `draining` before the existing drain.
 `--gpu-scale` becomes one `ot-engine` per listed card (each container sees one GPU, as
 `docker-compose.engine-gpu.yml` already assumes); Python worker scaling for GPUs is removed. Weight and
-kernel-cache mirrors on any S3-compatible store. Brief: `docs/design/v080_opt_wave5_wave6_plan.md` §L6-A2.
+kernel-cache mirrors on any S3-compatible store. Brief: the v0.8.0 load and soak design notes §L6-A2.
 **Tests:** fake registry (skips `draining` and mismatches, retry order, backlog arithmetic, drain order);
 overlay isolation test. **Depends on:** FU-01 (gpu-scale file).
 
@@ -388,5 +387,5 @@ before/after.
    gain.**
 5. **Q5** Evaluate Streaming Sortformer? **No** (fixed speaker cap).
 6. **Q6** Live-archive FLAC at assembly and ambient object-store credentials, listed as later in
-   `docs/design/live_archive_production_plan.md`: **FLAC in this release (generic, measured first);
+   the live archive design notes: **FLAC in this release (generic, measured first);
    ambient credentials only if useful to self-hosters on generic S3.**

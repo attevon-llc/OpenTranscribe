@@ -1,6 +1,6 @@
 #!/bin/bash
 # Model parity: every non-Whisper model's Rust output against its cached Python oracle, one command
-# (plan docs/design/v080_rust_full_pipeline_plan.md section 5.1). The coordinator runs it, never a lane.
+# (the Rust pipeline design notes). The coordinator runs it, never a lane.
 #
 # Usage: scripts/model_parity/run-model-parity.sh (--model ID | --all) [options]
 #

@@ -1,4 +1,4 @@
-"""Background work skips a frozen file (legal-hold freeze, docs/design/legal_hold_ux_freeze_plan.md §3.1).
+"""Background work skips a frozen file (legal-hold freeze, the legal hold design notes).
 
 A file is frozen when it is held AND its initial processing run has finished. A run already in
 progress when the hold lands finishes (the hold preserves the content as of its end); anything

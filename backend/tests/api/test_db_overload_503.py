@@ -1,4 +1,4 @@
-"""Database overload is a 503 with Retry-After, logged once (scale_foundations_plan.md 2.4.3).
+"""Database overload is a 503 with Retry-After, logged once (the scale foundations design notes).
 
 #1337 M2 #3/#7: at pool exhaustion the API answered 500 after the pool timeout and logged
 each one as a ~200-line chained traceback through the four BaseHTTPMiddleware layers

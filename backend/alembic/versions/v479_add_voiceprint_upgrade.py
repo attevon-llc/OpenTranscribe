@@ -3,7 +3,7 @@
 Why
 ---
 v0.8.0 replaces the v3 (512-d) and v4 (256-d) speaker embeddings with one pyannote community-1
-space (docs/design/v080_opt_waveE_plan.md). Every recording is re-embedded from its stored
+space (the v0.8.0 speaker-embedding cutover design notes). Every recording is re-embedded from its stored
 segment timestamps, profiles are rebuilt, machine-assigned identities are re-checked, and the
 legacy indexes are deleted. That job is long, throttled, resumable and reports progress, so it
 needs durable state in Postgres:

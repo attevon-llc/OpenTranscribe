@@ -4,7 +4,7 @@ Every place that once asked ``if provider == LLMProvider.X`` (endpoint map, head
 shape, stream parser, ``stream_options``, connection test, health probe, environment fallback,
 stored-credential shape, catalog) now reads the provider's :class:`ProviderSpec` instead, so a
 new provider is one entry here plus its catalog copy, not a dozen edits across the service
-(``docs/design/v0100_plan.md`` §4). The pattern is the AI SDK's provider registry
+(the v0.10.0 design notes). The pattern is the AI SDK's provider registry
 (https://ai-sdk.dev/docs/reference/ai-sdk-core/provider-registry): one registered record per
 provider, resolved by id. LiteLLM and the ``openai`` client were considered and rejected as a
 second request path beside the pinned transport (plan §4.4).

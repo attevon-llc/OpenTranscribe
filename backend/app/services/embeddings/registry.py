@@ -1,6 +1,6 @@
 """Which embedding models are served where, as ``fingerprint -> [urls]`` (#978 SM-A).
 
-``docs/design/v080_search_phase2_plan.md`` sections 10.2 and 10.3. Every URL in
+the search phase 2 design notes. Every URL in
 ``SEARCH_EMBEDDING_REMOTE_URLS`` is asked what it serves: ``GET /v1/models`` when it answers
 (a multi-model server, ``ot-engine`` later), otherwise ``GET /info`` (HF text-embeddings-
 inference, one model per process; API 1.10.1). Several URLs that serve the same fingerprint are

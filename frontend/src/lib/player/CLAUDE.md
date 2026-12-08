@@ -3,7 +3,7 @@
 ## Purpose
 
 The app's only route to a media-player library (Video.js 10; Plyr was removed in #1327, see
-`docs/design/1327_plyr_replacement_plan.md`). Everything that plays media talks to the
+the player replacement design notes). Everything that plays media talks to the
 library-neutral `PlayerHandle` here, so a library swap changes the adapter, not the app.
 
 ## Key files

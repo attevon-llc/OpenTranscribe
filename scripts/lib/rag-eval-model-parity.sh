@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sourced by scripts/fetch-rag-eval-data.sh: the model-parity group (plan
-# docs/design/v080_rust_full_pipeline_plan.md section 5.2). Whole-document text datasets that
+# the Rust pipeline design notes). Whole-document text datasets that
 # score the text models (toxicity, PII) against their Python oracles; land under
 # <root>/model-parity/. Fifth array, fifth generated manifest, same reason as the others.
 #

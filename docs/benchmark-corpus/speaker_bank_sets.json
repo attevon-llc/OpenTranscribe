@@ -1,6 +1,6 @@
 {
   "schema": "ot-speaker-bank-sets/v1",
-  "note": "Named recording sets of the speaker bank (docs/design/v080_rust_clustering_and_pull_in_plan.md A.4). A selector is {dataset, ids?, split?} or {set}. Ids and audio sha256 come from /mnt/nas/datasets/speech/MANIFEST.tsv and parity_karpathy.json; nothing is listed twice.",
+  "note": "Named recording sets of the speaker bank (the speaker clustering design notes A.4). A selector is {dataset, ids?, split?} or {set}. Ids and audio sha256 come from /mnt/nas/datasets/speech/MANIFEST.tsv and parity_karpathy.json; nothing is listed twice.",
   "sets": {
     "b3": [
       {"dataset": "karpathy", "ids": ["karpathy_full"]},

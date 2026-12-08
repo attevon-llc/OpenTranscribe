@@ -2,7 +2,7 @@
 
 The rows are the #1044/#1054/#1055 matrix (measured in Playwright Chromium and Firefox) plus the
 "picture plays, sound does not" combinations. Each row records the route the server must pick
-(``docs/design/v080_media_playback_plan.md`` section 1), so the same table drives the decision
+(the media playback design notes), so the same table drives the decision
 test, the e2e playback test (``tests/e2e/test_media_playback_formats.py``) and the load test.
 
 Content: video rows are re-encodes of the committed 5 s speech clip ``media/sample_short.mp4``

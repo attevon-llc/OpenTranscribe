@@ -26,6 +26,24 @@ HIGH-band share (cosine of at least 0.75 to the own profile) is the weaker numbe
 0.79, 0.84, 0.88, 0.91, 0.92. Reading: the provisional 10 s minimum holds. Below it top-1 is still above
 97% but the match falls out of the HIGH band in a fifth to a third of the queries.
 
+## E-10: short clips, with the clip's own frames in the feature normalisation (2026-12-08)
+
+Voiceprints from short clips before and after the speaker model's feature normalisation was made to use
+the clip's real frames instead of a padded window. RTX 3080 Ti; AMI test split (16 meetings, CC BY 4.0);
+5 clips per speaker and length, 314 clips per length (309 to 310 with a centroid);
+`scripts/voiceprint-short-clip-eval.sh --mode cuda`. Top-1 is the share of clips whose nearest speaker
+voiceprint (built from the whole meeting) is the right one; cosine is the clip's to its speaker's voiceprint.
+
+| Clip | Mean cosine before | after | Top-1 before | after |
+|---|---|---|---|---|
+| 3 s | 0.024 | **0.704** | 0.338 | **0.943** |
+| 5 s | 0.266 | **0.722** | 0.803 | **0.943** |
+| 8 s | 0.645 | 0.693 | 0.876 | 0.866 (3 clips of 314) |
+| 12 s | 0.744 | 0.746 | 0.873 | 0.876 |
+
+Reading: the short-clip skew is gone at 3 s and 5 s and nothing regresses at 12 s; the 8 s difference is
+within 3 clips.
+
 ## E-6: a vendor transcript assigned to our turns (reference words as the vendor's)
 
 ES2004a and IS1009a, our turns from `36dbe535a96708b6`, the app's own `assign_speakers`.

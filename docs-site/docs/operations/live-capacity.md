@@ -13,10 +13,10 @@ One more session is told **No free slot right now**. The slots are engine settin
 | Parakeet | `live.max_redecode_sessions.parakeet` | `2` on every GPU profile, `0` on `cpu` |
 | Whisper | `live.max_redecode_sessions.whisper` | `1` on every GPU profile, `0` on `cpu` |
 
-## The shipped values are provisional
+## The shipped values are mostly provisional
 
-Nobody has measured live capacity on any card yet. Every profile in `engine/config/profiles/`
-(`rtx3080ti-12g`, `a6000-48g`, `a10g-24g`, `l4-24g`, `t4-16g`, `cpu`) carries
+Only the RTX A6000 has been measured (see below). Every other profile in `engine/config/profiles/`
+(`rtx3080ti-12g`, `a10g-24g`, `l4-24g`, `t4-16g`, `cpu`) carries
 `capacity_source = "provisional"`: conservative slot counts derived from the batch measurements of
 the RTX 3080 Ti, with the derivation written in `engine/config/defaults.toml`. A derived value can
 be too high (sessions fall behind while batch jobs run) or too low (capacity left unused).
@@ -136,3 +136,13 @@ labels on time while a batch queue runs:
 
 See also [Engine, live sessions](./engine-preview.md#live-sessions) and
 [Live transcription](../user-guide/live-transcription.md).
+
+## Measured on the RTX A6000
+
+| Date | Card | Measurement | Result |
+|---|---|---|---|
+| 2026-12-08 | RTX A6000 | `ot-engine-bench live-capacity --profile a6000-48g`, 180 s per run, 2 runs per count, client partial lag p95 bound 1500 ms | Parakeet 2 sessions (3 broke: p95 1842 ms), Whisper 1 session (2 broke: p95 1640 ms). Equal to the provisional values; the profile now says `capacity_source = "measured"` for these two slots |
+| 2026-12-08 | RTX A6000 | 2 live sessions of 600 s beside 60 batch files (119,625 s of audio), static control, after live windows were made to skip the batch queue | Batch ran at 86 % of its solo speed (330x against 382x real time). Live first word p95 4.88 s, end of utterance to final p95 3.95 s, speaker label p50 4.6 s, no committed word changed. Live queue wait stayed at 0.5 ms p95; while the batch ran, first word p95 was 5.76 s and it returned to 2.86 s after the batch drained |
+| 2026-12-08 | RTX A6000 | Same run with `live.control = "aimd"` (Parakeet budget 500 ms) | Batch ran at 92 % of solo speed, but live first word p95 while the batch ran was 6.93 s against 5.76 s, and end of utterance to final p95 5.20 s against 3.95 s. No better for live, so `static` stays the default |
+
+The 3080 Ti figures from before the queue change were first word p95 13.26 s and end of utterance to final p95 14.94 s beside a batch queue (a different card, so the improvement is the change and the card together).

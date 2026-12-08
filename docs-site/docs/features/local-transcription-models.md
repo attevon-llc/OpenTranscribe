@@ -89,4 +89,14 @@ Below the model list, **Cloud providers for users** controls which cloud transcr
 
 ## First-time setup from the command line
 
-`scripts/download-models.sh` pre-populates the engine's pinned model sets (which include the Whisper checkpoint the engine runs) before the first start, for example on an offline host. It does not read `WHISPER_MODEL`: every set of the engine manifest is fetched.
+`scripts/download-models.sh` pre-populates the engine's pinned model sets before the first start, for example on an offline host. It does not read `WHISPER_MODEL`. It installs every default set of `engine/models/manifest.toml`: Whisper Large V3 Turbo (exported to the engine's own format), both Parakeet models, the speaker models, the voice-activity model and the text, search and redaction models. It leaves out two kinds of set unless you name them in `OT_ENGINE_OPTIONAL_SETS` (a comma list, or `all`): the light Whisper exports below, and the sets under their own licence (the NVIDIA streaming models for live sessions and Parakeet TDT-CTC 110M), which ask for the licence to be accepted. `./opentr.sh engine models status` shows what is installed.
+
+## The light Whisper tier (not offered yet)
+
+The engine can also run smaller Whisper models natively: **tiny**, **base** and **small** (each also as an English-only `.en` build) and **distil-large-v3**. They are meant for small cards and CPU-only servers. Each is a pinned optional set (`whisper-tiny-native`, `whisper-tiny.en-native`, `whisper-base-native`, `whisper-base.en-native`, `whisper-small-native`, `whisper-small.en-native`, `whisper-distil-large-v3-native`) that the engine downloads and converts on your machine:
+
+```bash
+OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/download-models.sh
+```
+
+**They are not offered in the model list until they are measured.** Their accuracy, word timing, speed and memory have not yet been measured, so the Local models list and the per-file model choice do not offer the engine-run builds, and distil-large-v3 is not listed at all. An operator can still point the engine's Whisper slot at one with a configuration class (`gpu.classes`, for example `light-small`), and the engine then names the model it runs by its id (`whisper-small`) in each file's recorded model, its health report and its metrics. The class presets, including `vram-4g` for a 4 GB card (recognition only, no speaker detection on the same card), are described on the [Engine](../operations/engine-preview.md#classes-a-4-gb-budget-and-the-light-whisper-models) page; their numbers are derived, not measured, and the engine logs a warning at start that names them.

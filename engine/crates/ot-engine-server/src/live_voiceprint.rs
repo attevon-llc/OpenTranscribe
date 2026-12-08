@@ -19,6 +19,7 @@ use ot_engine_config::{LiveRetryConfig, LiveVoiceprintConfig};
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_live::control::RetryPolicy;
 use ot_engine_live::parts::IdentityMatcher;
+use ot_engine_live::voiceprint::device::DevicePlacement;
 use ot_engine_live::voiceprint::source::{
     Bands, ChunkStream, IndexValidity, ModelPin, ProfileChunk, ProfileControl, ProfileError,
     ProfileRow,
@@ -42,8 +43,13 @@ const SMALL_CALL: Duration = Duration::from_secs(5);
 /// Bound on streaming a whole scope.
 const WHOLE_SCOPE: Duration = Duration::from_secs(60);
 
-/// The matcher's bounds from `[live.voiceprint]`.
-fn settings(cfg: &LiveVoiceprintConfig, model: ModelPin) -> VoiceprintSettings {
+/// The matcher's bounds from `[live.voiceprint]`, and where its indexes keep device copies
+/// ([`crate::live_voiceprint_device::placement`]).
+fn settings(
+    cfg: &LiveVoiceprintConfig,
+    model: ModelPin,
+    device: Option<DevicePlacement>,
+) -> VoiceprintSettings {
     let retry = |r: &LiveRetryConfig| RetryPolicy {
         timeout: Duration::from_millis(r.timeout_ms),
         attempts: r.attempts,
@@ -62,19 +68,21 @@ fn settings(cfg: &LiveVoiceprintConfig, model: ModelPin) -> VoiceprintSettings {
         call: retry(&cfg.call),
         load: retry(&cfg.load),
         chunk_timeout: Duration::from_millis(cfg.chunk_timeout_ms),
+        device,
     }
 }
 
 /// Builds the voiceprint index sync and the matcher that reads it, over `control`, bounded by
-/// `[live.voiceprint]`. `None` (with the reason logged) when the matcher's thread cannot start
+/// `[live.voiceprint]`, its indexes keeping device copies as `device` says. `None` (with the reason logged) when the matcher's thread cannot start
 /// or there is no runtime.
 pub(crate) fn mount(
     control: &Arc<TonicLiveControl>,
     cfg: &LiveVoiceprintConfig,
     model: ModelPin,
+    device: Option<DevicePlacement>,
     metrics: &Arc<EngineMetrics>,
 ) -> Option<(Arc<IndexSync>, Arc<dyn IdentityMatcher>)> {
-    let settings = settings(cfg, model);
+    let settings = settings(cfg, model, device);
     let store = IndexStore::new(settings.store, Arc::clone(metrics));
     let sync = IndexSync::new(
         store,
@@ -238,8 +246,9 @@ mod tests {
         .live
         .voiceprint;
         let model = speaker_model("r1");
+        assert_eq!(cfg.device_index_above_profiles, 0, "host index until T10");
         assert_eq!(
-            settings(&cfg, model.clone()),
+            settings(&cfg, model.clone(), None),
             VoiceprintSettings::new(model)
         );
     }
@@ -253,6 +262,7 @@ mod tests {
             max_profiles_per_index: 6,
             revalidate_s: 7,
             chunk_timeout_ms: 8,
+            device_index_above_profiles: 0,
             call: LiveRetryConfig {
                 timeout_ms: 9,
                 attempts: 10,
@@ -264,7 +274,7 @@ mod tests {
                 backoff_ms: 14,
             },
         };
-        let s = settings(&cfg, speaker_model("r1"));
+        let s = settings(&cfg, speaker_model("r1"), None);
         assert_eq!(
             s.store,
             StoreLimits {

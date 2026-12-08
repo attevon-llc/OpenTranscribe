@@ -67,6 +67,9 @@ pub enum LeaseKind {
     Weights,
     /// Activations, caches and scratch a model needs while it runs.
     Workspace,
+    /// A device-resident search index (the live voiceprint matrix): held while sessions use
+    /// it and given back by its own store, never by the model registry.
+    Index,
 }
 
 impl fmt::Display for LeaseKind {
@@ -74,6 +77,7 @@ impl fmt::Display for LeaseKind {
         f.write_str(match self {
             Self::Weights => "weights",
             Self::Workspace => "workspace",
+            Self::Index => "index",
         })
     }
 }
@@ -178,7 +182,7 @@ pub enum VramError {
 pub struct LeaseInfo {
     /// The model holding it.
     pub model: ModelId,
-    /// Weights or workspace.
+    /// Weights, workspace or index.
     pub kind: LeaseKind,
     /// Residency, for weights.
     pub residency: Option<Residency>,
@@ -195,6 +199,8 @@ pub struct VramSnapshot {
     pub leased_weights_bytes: u64,
     /// Bytes leased for workspaces.
     pub leased_workspace_bytes: u64,
+    /// Bytes leased for device-resident indexes.
+    pub leased_index_bytes: u64,
     /// Every live lease, in grant order.
     pub leases: Vec<LeaseInfo>,
     /// Free and total device bytes, if the probe answered.
@@ -202,10 +208,11 @@ pub struct VramSnapshot {
 }
 
 impl VramSnapshot {
-    /// Weights plus workspaces.
+    /// Weights, workspaces and indexes.
     pub fn leased_bytes(&self) -> u64 {
         self.leased_weights_bytes
             .saturating_add(self.leased_workspace_bytes)
+            .saturating_add(self.leased_index_bytes)
     }
 
     /// Device bytes in use that no lease explains: other processes, the CUDA context and
@@ -248,6 +255,15 @@ pub trait Governor: Send + Sync {
     ///
     /// The budget or the device cannot hold `bytes` more.
     fn lease_fixed(&self, model: &ModelId, bytes: u64) -> Result<Lease, VramError>;
+
+    /// Lease memory for a device-resident index named `index`. Like [`Self::lease_fixed`] it
+    /// never counts as evictable: the index's own store gives it back (an index with an open
+    /// session is never dropped), not the model registry.
+    ///
+    /// # Errors
+    ///
+    /// The budget or the device cannot hold `bytes` more.
+    fn lease_index(&self, index: &ModelId, bytes: u64) -> Result<Lease, VramError>;
 
     /// Budget, leases by kind, and what the device reports.
     fn snapshot(&self) -> VramSnapshot;
@@ -379,8 +395,8 @@ impl Drop for Lease {
 struct Entry {
     info: LeaseInfo,
     /// Held for an allocator the engine does not own ([`ExternalLease`]) or an arena shared by
-    /// several models ([`Governor::lease_fixed`]); the registry cannot give it back, so it never
-    /// counts as evictable.
+    /// several models ([`Governor::lease_fixed`]) or a device index ([`Governor::lease_index`]);
+    /// the registry cannot give it back, so it never counts as evictable.
     fixed: bool,
 }
 
@@ -594,6 +610,10 @@ impl Governor for EvictingGovernor {
         self.lease(info(model, LeaseKind::Workspace, None, bytes), true)
     }
 
+    fn lease_index(&self, index: &ModelId, bytes: u64) -> Result<Lease, VramError> {
+        self.lease(info(index, LeaseKind::Index, None, bytes), true)
+    }
+
     fn snapshot(&self) -> VramSnapshot {
         let device = self.probe.mem_info().ok();
         let ledger = lock(&self.ledger);
@@ -601,6 +621,7 @@ impl Governor for EvictingGovernor {
             usable_bytes: self.effective_budget(),
             leased_weights_bytes: ledger.total(|e| e.info.kind == LeaseKind::Weights),
             leased_workspace_bytes: ledger.total(|e| e.info.kind == LeaseKind::Workspace),
+            leased_index_bytes: ledger.total(|e| e.info.kind == LeaseKind::Index),
             leases: ledger.leases.values().map(|e| e.info.clone()).collect(),
             device,
         }

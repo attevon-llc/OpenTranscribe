@@ -350,12 +350,15 @@ impl IndexSync {
                 let bands = chunk
                     .bands
                     .ok_or_else(|| unavailable("the first chunk has no bands"))?;
-                index.insert(VoiceprintIndex::new(
-                    chunk.scope_key.clone(),
-                    chunk.scope_version.clone(),
-                    bands,
-                    self.settings.max_profiles,
-                ))
+                index.insert(
+                    VoiceprintIndex::new(
+                        chunk.scope_key.clone(),
+                        chunk.scope_version.clone(),
+                        bands,
+                        self.settings.max_profiles,
+                    )
+                    .placed(self.settings.device.clone()),
+                )
             };
             into.upsert_all(&chunk.rows)?;
             for gone in &chunk.not_visible {

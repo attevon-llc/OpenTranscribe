@@ -81,8 +81,8 @@ scriptrs = { workspace = true, optional = true, features = ["cuda"] }
 [features]
 default = []
 cpu = ["ot-engine-diar/cpu", "gender", "whisper-cpu"]
-cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels"]
-cuda = ["ot-engine-diar/cuda", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels"]
+cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels", "voiceprint-device"]
+cuda = ["ot-engine-diar/cuda", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels", "voiceprint-device"]
 # Wave 2 (plan section 2.2). The VAD has no feature: it is native and in every image. Parakeet comes
 # with both CUDA images; CTranslate2 is chosen per image (`ct2` lite, `ct2-cuda` the -ct2 flavour).
 parakeet = ["ot-engine-asr/parakeet", "dep:scriptrs"]
@@ -95,7 +95,10 @@ ct2-cuda = ["ot-engine-asr/ct2-cuda"]
 test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]
 # The engine's own kernels and `ot-engine client topk-bench` (plan section 9), and the native
 # Whisper backend and the text encoders, whose kernels are embedded the same way.
-kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "native-whisper", "ot-engine-text/kernels"]
+kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "native-whisper", "ot-engine-text/kernels", "voiceprint-device"]
+# The live voiceprint index's device copy (`[live.voiceprint] device_index_above_profiles`,
+# src/live_voiceprint_device.rs): ot-engine-gpu's device index on cuBLASLt and the top-k kernels.
+voiceprint-device = ["ot-engine-gpu/index"]
 # Whisper on the engine's own runtime without CUDA kernels (lane CPU-W): the backend on the native
 # CPU path (`native.device = "cpu"`) and `models export-whisper`; the CPU-only image's `cpu`
 # feature has it (docs/design/v080_cpu_whisper_plan.md section 3.4).

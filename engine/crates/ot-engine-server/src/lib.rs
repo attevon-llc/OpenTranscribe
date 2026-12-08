@@ -25,6 +25,7 @@ pub mod live_capacity;
 mod live_diar;
 pub mod live_stream;
 mod live_voiceprint;
+mod live_voiceprint_device;
 pub mod logging;
 pub mod media;
 pub mod models;

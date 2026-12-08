@@ -4,8 +4,7 @@
 //! sees as ordinal 0, host card 0 refused by the card rules as for speakrs; `"cpu"`: the native
 //! CPU backend on a pool of the `[cpu]` budget's threads). A build with
 //! `whisper-cpu` and without `native-whisper` (the CPU-only image) has no Whisper kernels and
-//! refuses `"cuda"`. `backend = "ct2"` is not served: the CTranslate2 bridge is not built into
-//! this engine. On CUDA the model is a model of the card's registry, like every other one
+//! refuses `"cuda"`. On CUDA the model is a model of the card's registry, like every other one
 //! (plan `v080_whisper_loader_and_batch_invariance` section 6.2): `residency = "pinned"` loads it
 //! at start, `"lazy"` on its first window, and the registry may evict it once idle. On the CPU it
 //! loads at start and stays.
@@ -38,6 +37,8 @@ mod none {
 
 #[cfg(feature = "whisper-cpu")]
 pub use real::load_from_config;
+#[cfg(feature = "whisper-cpu")]
+pub(super) use real::{check_export, lane_sizes};
 
 #[cfg(feature = "whisper-cpu")]
 mod real {
@@ -49,7 +50,9 @@ mod real {
         Budget, EngineObserver, LaneSizes, NativeConfig, NativeDevice, NativeResidence,
         NativeWhisper,
     };
-    use ot_engine_config::{AsrRuntime, EngineConfig, NativeDevice as CfgDevice, NativeWeights};
+    use ot_engine_config::{
+        AsrRuntime, EngineConfig, NativeDevice as CfgDevice, NativeWeights, WhisperModelConfig,
+    };
     use ot_engine_core::Class;
     use ot_engine_gpu::batcher::BatcherConfig;
     use ot_engine_gpu::pcm::PcmArena;
@@ -68,7 +71,7 @@ mod real {
     /// Refuses an export that is not the model the slot serves, so a directory of another model
     /// fails at load instead of running under this model's name. `dir` is the directory
     /// [`served_dir`] chose for `native.weights`, which already refused a storage that disagrees.
-    pub(super) fn check_export(selected: &Selected, dir: &Path) -> Result<(), String> {
+    pub(crate) fn check_export(selected: &Selected, dir: &Path) -> Result<(), String> {
         let manifest =
             Manifest::load(dir).map_err(|e| format!("native.dir {}: {e}", dir.display()))?;
         if manifest.source.repository == selected.repository {
@@ -107,6 +110,18 @@ mod real {
                 Ok((NativeDevice::Cuda { graphs: n.graphs }, Some(card)))
             }
         }
+    }
+
+    /// The decode lane of the Whisper slot, which its on-demand models share the shape of.
+    pub(crate) fn lane_sizes(m: &WhisperModelConfig) -> Result<LaneSizes, String> {
+        let width = |k: &str, v: u32| {
+            usize::try_from(v).map_err(|_| format!("native.{k} = {v} does not fit in memory"))
+        };
+        Ok(LaneSizes {
+            groups: width("lane.groups", m.native.lane.groups)?,
+            width: width("lane.width", m.native.lane.width)?,
+            steps_per_check: width("steps_per_check", m.native.steps_per_check)?,
+        })
     }
 
     /// The CPU backend on the engine's one CPU pool.
@@ -154,9 +169,7 @@ mod real {
         let cfg = &ctx.settings.config;
         let m = &cfg.models.whisper_large_v3_turbo;
         if m.backend != AsrRuntime::Native {
-            return Err(
-                "backend = \"ct2\": the CTranslate2 bridge is not built into this engine".into(),
-            );
+            return Err("a Whisper model runs on backend = \"native\"".into());
         }
         if m.native.weights == NativeWeights::I8 && !cfg!(feature = "int8-whisper") {
             return Err(
@@ -175,14 +188,7 @@ mod real {
             cfg.admission.backfill_min_share,
         )
         .map_err(|e| e.to_string())?;
-        let width = |k: &str, v: u32| {
-            usize::try_from(v).map_err(|_| format!("native.{k} = {v} does not fit in memory"))
-        };
-        let sizes = LaneSizes {
-            groups: width("lane.groups", m.native.lane.groups)?,
-            width: width("lane.width", m.native.lane.width)?,
-            steps_per_check: width("steps_per_check", m.native.steps_per_check)?,
-        };
+        let sizes = lane_sizes(m)?;
         let vad = vad(ctx)?;
         let (device, card) = device(ctx, card)?;
         let budget = Budget {

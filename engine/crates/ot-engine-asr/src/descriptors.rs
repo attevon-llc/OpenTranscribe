@@ -42,8 +42,6 @@ pub enum DescriptorError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Runtime {
-    /// CTranslate2 through `ct2rs-sys`.
-    Ct2,
     /// The engine's own Whisper runtime, `ot-whisper` (track WN).
     Native,
     /// scriptrs (Parakeet).
@@ -108,7 +106,8 @@ pub struct ModelDescriptor {
     pub repo_id: String,
     /// The model family.
     pub family: Family,
-    /// Runtimes that can serve it.
+    /// Runtimes that can serve it; empty for a model no runtime of this engine serves (listed
+    /// for its licence facts).
     pub runtimes: Vec<Runtime>,
     /// Catalog tier.
     pub tier: Tier,
@@ -202,7 +201,7 @@ impl Descriptors {
     ///
     /// [`DescriptorError::Parse`] for bad JSON, an unknown key or a wrong type;
     /// [`DescriptorError::Invalid`] for a wrong schema name, a duplicate `engine_id` or
-    /// `catalog_id`, an empty `runtimes` or `tasks` list, a `repo_id` that is not `org/name`, or
+    /// `catalog_id`, an empty `tasks` list, a `repo_id` that is not `org/name`, or
     /// a zero timestamp grid.
     #[expect(
         clippy::should_implement_trait,
@@ -232,9 +231,9 @@ impl Descriptors {
                     m.catalog_id
                 )));
             }
-            if m.runtimes.is_empty() || m.tasks.is_empty() {
+            if m.tasks.is_empty() {
                 return Err(DescriptorError::Invalid(format!(
-                    "{id}: runtimes and tasks must not be empty"
+                    "{id}: tasks must not be empty"
                 )));
             }
             let repo_ok = m.repo_id.split_once('/').is_some_and(|(org, name)| {

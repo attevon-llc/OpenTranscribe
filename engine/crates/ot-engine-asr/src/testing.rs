@@ -206,7 +206,7 @@ pub fn fake_descriptor() -> ModelDescriptor {
         catalog_id: "fake".to_owned(),
         repo_id: "opentranscribe/fake".to_owned(),
         family: Family::Whisper,
-        runtimes: vec![Runtime::Ct2],
+        runtimes: vec![Runtime::Native],
         tier: Tier::Light,
         languages: LanguageSet::Codes(vec!["en".to_owned()]),
         tasks: vec![Task::Transcribe],

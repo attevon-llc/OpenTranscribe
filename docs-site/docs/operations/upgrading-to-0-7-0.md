@@ -283,23 +283,24 @@ variable is documented in `.env.example` and [Environment variables](../configur
 
 ### Local models the engine does not run
 
-0.6.x ran Whisper in a Python worker that could load thirteen Whisper builds (`tiny` to
-`large-v3`, their English-only `.en` builds and CrisperWhisper). The engine runs three local
-models: **Large V3 Turbo** (Whisper) and **Parakeet TDT 0.6B v3 and v2**. The others are no
-longer listed in the model library, the per-file model choice or a local ASR configuration, cannot
-be downloaded or made active, and an API request that names one is refused with
-`400 local_model_not_served`. None of the three translates to English, so a local translation
-request is refused until a Whisper model that translates is offered again.
+0.6.x ran Whisper in a Python worker. The engine runs the Whisper family on its own runtime: every
+model faster-whisper 1.2.1 names (`tiny` to `large-v3` with their English-only `.en` builds,
+`large-v3-turbo`, and the distil-whisper builds `distil-small.en`, `distil-medium.en`,
+`distil-large-v2`, `distil-large-v3` and `distil-large-v3.5`), with `large` and `turbo` read as
+`large-v3` and `large-v3-turbo`, and **Parakeet TDT 0.6B v3 and v2**. A choice of any of them
+saved under 0.6.x is kept. The one model it does not run is **CrisperWhisper**: it is no longer
+listed in the model library, the per-file model choice or a local ASR configuration, cannot be
+downloaded or made active, and an API request that names it is refused with
+`400 local_model_not_served`.
 
-What happens to a choice you saved under 0.6.x:
+What happens to a CrisperWhisper choice (or a name outside the catalog) you saved under 0.6.x:
 
 - **The deployment default** (`asr.local_model`, set under Local models): the `v496` migration
   replaces it with `large-v3-turbo`. The model card in **Settings, Transcription, Provider &
   Model** shows a notice naming the model you had chosen until a super admin dismisses it or
   picks another model.
-- **`WHISPER_MODEL` in `.env`** naming one of them is not changed, but is read as
-  `large-v3-turbo`; the model card says so for as long as it is set. Remove it, or set
-  `large-v3-turbo`.
+- **`WHISPER_MODEL` in `.env`** naming it is not changed, but is read as `large-v3-turbo`; the
+  model card says so for as long as it is set. Remove it, or set a served model.
 - **A user's local ASR configuration** and **the model requested for a file that has not
   finished** (queued, processing, failed or orphaned) are replaced with `large-v3-turbo` by the
   migration, so a retry runs on the engine instead of being refused. A finished file keeps the
@@ -315,8 +316,8 @@ SELECT value FROM system_settings WHERE key = 'asr.unserved_model_replacement';
 ```
 
 Its downgrade puts each recorded value back where the row still holds `large-v3-turbo`. The
-multilingual tiny, base and small Whisper models are offered; see
-[Local transcription models](../features/local-transcription-models.md#the-light-whisper-models).
+Whisper models other than the default are installed on demand; see
+[Local transcription models](../features/local-transcription-models.md#the-whisper-models).
 
 ## Voiceprint upgrade
 

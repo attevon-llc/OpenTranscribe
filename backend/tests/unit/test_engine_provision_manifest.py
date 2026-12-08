@@ -208,12 +208,10 @@ def test_the_streaming_sets_are_gated_and_every_gpu_config_gives_them_slots():
 def test_every_engine_served_catalog_row_has_a_manifest_set():
     """A row the engine serves is provisioned from a set of this manifest: its own, or for a model
     the native runtime serves its `<engine id>-native` set, at the revision the row names. The rows
-    a switch would offer (every light Whisper model) are held to it before the switch is flipped, so
+    a switch would offer (every Whisper model) are held to it before the switch is flipped, so
     flipping it can never list a model nothing provisions."""
-    every_light = {m.id for m in catalog.light_whisper_rows(frozenset())}
-    offered = {
-        m.id: m for m in (*catalog.LOCAL_ASR_MODELS, *catalog.light_whisper_rows(every_light))
-    }
+    every_whisper = {m.id for m in catalog.whisper_rows(frozenset())}
+    offered = {m.id: m for m in (*catalog.LOCAL_ASR_MODELS, *catalog.whisper_rows(every_whisper))}
     served = [m for m in offered.values() if m.engine_served]
     assert served, "no engine-served row: this guard would pass on an empty catalog"
     sets = _manifest()["sets"]

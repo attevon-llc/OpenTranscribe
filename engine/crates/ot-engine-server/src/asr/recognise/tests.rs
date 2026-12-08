@@ -20,9 +20,9 @@ use super::*;
 use crate::asr::vad::VadSource;
 use crate::ingest::JobPcm;
 
-type Res = Result<(), Box<dyn std::error::Error>>;
+pub(super) type Res = Result<(), Box<dyn std::error::Error>>;
 
-struct Speech(usize);
+pub(super) struct Speech(pub(super) usize);
 
 impl VadSource for Speech {
     fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
@@ -31,13 +31,13 @@ impl VadSource for Speech {
 }
 
 /// Answers the languages it is given in order, the last one for every call after.
-struct ScriptedLid {
+pub(super) struct ScriptedLid {
     answers: Mutex<VecDeque<LanguageScore>>,
     calls: Mutex<u32>,
 }
 
 impl ScriptedLid {
-    fn new(answers: &[(&str, f32)]) -> Arc<Self> {
+    pub(super) fn new(answers: &[(&str, f32)]) -> Arc<Self> {
         Arc::new(Self {
             answers: Mutex::new(
                 answers
@@ -52,7 +52,7 @@ impl ScriptedLid {
         })
     }
 
-    fn calls(&self) -> u32 {
+    pub(super) fn calls(&self) -> u32 {
         *self.calls.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -82,7 +82,7 @@ struct Rig {
     lid: Arc<ScriptedLid>,
 }
 
-fn backend(engine_id: &str) -> Result<Arc<FakeBackend>, Box<dyn std::error::Error>> {
+pub(super) fn backend(engine_id: &str) -> Result<Arc<FakeBackend>, Box<dyn std::error::Error>> {
     let descriptor = Descriptors::embedded()?.by_engine_id(engine_id)?.clone();
     Ok(Arc::new(FakeBackend::named(
         descriptor,
@@ -92,7 +92,7 @@ fn backend(engine_id: &str) -> Result<Arc<FakeBackend>, Box<dyn std::error::Erro
     )))
 }
 
-const SECONDS: usize = 200;
+pub(super) const SECONDS: usize = 200;
 
 fn rig(lid: &[(&str, f32)]) -> Result<Rig, Box<dyn std::error::Error>> {
     let (whisper, v3) = (
@@ -120,7 +120,11 @@ fn rig(lid: &[(&str, f32)]) -> Result<Rig, Box<dyn std::error::Error>> {
     })
 }
 
-fn request(family: pb::AsrFamily, language: &str, policy: pb::OnUnsupported) -> pb::AsrOptions {
+pub(super) fn request(
+    family: pb::AsrFamily,
+    language: &str,
+    policy: pb::OnUnsupported,
+) -> pb::AsrOptions {
     pb::AsrOptions {
         family: family.into(),
         on_unsupported: policy.into(),

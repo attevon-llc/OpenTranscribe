@@ -31,19 +31,28 @@ pub(super) struct Selected {
 /// Why the id cannot be served: no descriptor, not a Whisper model, no metrics label, or no
 /// provisioned native set to export it from.
 pub(super) fn select(cfg: &EngineConfig) -> Result<Selected, String> {
-    let id = cfg.models.whisper_large_v3_turbo.native.model.as_str();
+    select_id(cfg.models.whisper_large_v3_turbo.native.model.as_str())
+        .map_err(|e| format!("native.model {e}"))
+}
+
+/// Looks the Whisper model `id` (an engine id) up, for the slot or as an on-demand model.
+///
+/// # Errors
+///
+/// As [`select`], the message starting with the quoted id.
+pub(super) fn select_id(id: &str) -> Result<Selected, String> {
     let descriptor = Descriptors::embedded()
         .and_then(|d| d.by_engine_id(id).cloned())
-        .map_err(|e| format!("native.model {id:?}: {e}"))?;
+        .map_err(|e| format!("{id:?}: {e}"))?;
     if descriptor.family != Family::Whisper {
-        return Err(format!("native.model {id:?} is not a Whisper model"));
+        return Err(format!("{id:?} is not a Whisper model"));
     }
     let label = ModelLabel::from_id(id)
-        .ok_or_else(|| format!("native.model {id:?}: the engine has no native runtime for it"))?;
+        .ok_or_else(|| format!("{id:?}: the engine has no native runtime for it"))?;
     let set = native_set(id);
     let repository = Manifest::embedded()
         .and_then(|m| m.set(&set).map(|s| s.repository.clone()))
-        .map_err(|e| format!("native.model {id:?}: {e}"))?;
+        .map_err(|e| format!("{id:?}: {e}"))?;
     Ok(Selected {
         descriptor,
         label,

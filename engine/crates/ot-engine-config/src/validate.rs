@@ -260,7 +260,7 @@ fn runtimes(k: &mut Checker<'_>, c: &EngineConfig) {
         k.fail(
             &format!("{p}.backend"),
             "scriptrs",
-            "a Whisper model runs on \"native\" or \"ct2\"",
+            "a Whisper model runs on \"native\"",
         );
     }
     let n = &w.native;

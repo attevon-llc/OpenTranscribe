@@ -8,8 +8,7 @@
 //! offset once and [`validate_words`] has checked the words.
 //!
 //! The backends live in feature-gated modules: Parakeet through scriptrs (`parakeet`) and
-//! Whisper on CTranslate2 (`ct2`, `ct2-cuda`). [`whisper`] holds the Whisper word timing
-//! both Whisper runtimes share.
+//! Whisper on the engine's own runtime (`native`). [`whisper`] holds the Whisper word timing.
 
 #![forbid(unsafe_code)]
 

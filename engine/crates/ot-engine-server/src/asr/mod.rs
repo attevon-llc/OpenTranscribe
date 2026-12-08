@@ -12,6 +12,8 @@
 
 mod family;
 mod load;
+#[cfg(feature = "whisper-cpu")]
+mod load_on_demand;
 mod load_parakeet;
 mod recognise;
 mod route;
@@ -25,7 +27,9 @@ use ot_engine_config::{EngineConfig, Residency};
 use ot_engine_core::metrics::{EngineMetrics, RoleLabel};
 
 pub use load::load_from_config;
-pub use recognise::{Accepted, LidSettings, ParakeetModel, Recogniser, Served, Transcript};
+pub use recognise::{
+    Accepted, LidSettings, ParakeetModel, Recogniser, Served, Transcript, WhisperModel,
+};
 pub use vad::{SileroFile, VadPool, VadSource};
 
 use crate::align::{ALIGN_FEATURE, Alignment};
@@ -75,9 +79,17 @@ pub fn install(components: &mut Components, wiring: AsrWiring) {
         align,
     } = wiring;
     let engine_id = recogniser.descriptor().engine_id.clone();
+    let on_demand: Vec<String> = recogniser
+        .on_demand_descriptors()
+        .map(|d| d.engine_id.clone())
+        .collect();
     components.transcription_models.push(engine_id.clone());
+    components
+        .transcription_models
+        .extend(on_demand.iter().cloned());
     components.live_asr.extend(recogniser.live_sources());
     components.loaded_models.push(engine_id);
+    components.loaded_models.extend(on_demand);
     components
         .health
         .insert("asr_state".into(), serde_json::json!("ready"));
@@ -153,6 +165,32 @@ fn with_parakeet(
     )
 }
 
+/// Adds the on-demand Whisper models of the configuration to a recogniser, and says in
+/// `/healthz` which are served (`whisper_on_demand`) and why the others are not
+/// (`whisper_on_demand_skipped`).
+#[cfg(feature = "whisper-cpu")]
+fn with_on_demand(
+    recogniser: Recogniser,
+    ctx: &RouteCtx<'_>,
+    components: &mut Components,
+) -> Recogniser {
+    let loaded = load_on_demand::load(ctx, components.card.as_ref());
+    for reason in &loaded.skipped {
+        tracing::warn!(%reason, "an on-demand Whisper model is not served");
+    }
+    let served: Vec<&str> = loaded.models.iter().map(WhisperModel::engine_id).collect();
+    components
+        .health
+        .insert("whisper_on_demand".into(), serde_json::json!(served));
+    if !loaded.skipped.is_empty() {
+        components.health.insert(
+            "whisper_on_demand_skipped".into(),
+            serde_json::json!(loaded.skipped),
+        );
+    }
+    recogniser.with_on_demand(loaded.models)
+}
+
 fn count(key: &str, v: u32) -> Result<usize, String> {
     usize::try_from(v).map_err(|_| format!("{key} = {v} does not fit in memory"))
 }
@@ -202,6 +240,8 @@ pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), R
                 crate::align::load_from_config(cfg, components.card.as_ref().map(|c| &c.registry))?;
             align.report_roles(&mut components.roles);
             let recogniser = with_parakeet(recogniser, cfg, components, ctx.metrics);
+            #[cfg(feature = "whisper-cpu")]
+            let recogniser = with_on_demand(recogniser, ctx, components);
             components.roles.served_by(
                 RoleLabel::JobsAsr,
                 recogniser.descriptor().engine_id.as_str(),

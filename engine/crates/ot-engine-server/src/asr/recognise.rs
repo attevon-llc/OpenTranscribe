@@ -5,7 +5,8 @@
 //! when its lane admits it.
 //!
 //! Whisper is always loaded and identifies languages; Parakeet models are loaded when the
-//! configuration and the card allow. A job that could run on Parakeet is first checked for its
+//! configuration and the card allow, and so are the on-demand Whisper models (`on_demand`), which
+//! run only for a job that names one. A job that could run on Parakeet is first checked for its
 //! language (the first speech, then probes spread over the recording) so that a language
 //! Parakeet lacks reaches Whisper instead.
 
@@ -25,6 +26,10 @@ use super::family::{self, Choice, First, Probe, Target, Want};
 use super::route::{self, Ask};
 use super::vad::VadPool;
 use crate::ingest::JobPcm;
+
+mod on_demand;
+
+pub use on_demand::WhisperModel;
 
 /// `[lid]`: how sure the language identification must be, and how many probes spread over the
 /// recording check a route to Parakeet.
@@ -127,8 +132,8 @@ pub struct Transcript {
     pub reason: String,
     /// The task the decoder ran (`Provenance.asr_task`).
     pub task: pb::AsrTask,
-    /// What the transcript is reported under when a Parakeet model made it; `None` for the
-    /// Whisper model the recogniser was installed with.
+    /// What the transcript is reported under when a Parakeet or an on-demand Whisper model made
+    /// it; `None` for the Whisper model the recogniser was installed with.
     pub served: Option<Served>,
 }
 
@@ -139,6 +144,7 @@ pub struct Recogniser {
     lid: Arc<dyn LanguageIdentifier>,
     vad: Arc<VadPool>,
     parakeet: Vec<ParakeetModel>,
+    on_demand: Vec<WhisperModel>,
     settings: LidSettings,
 }
 
@@ -187,6 +193,7 @@ impl Recogniser {
             lid,
             vad,
             parakeet: Vec::new(),
+            on_demand: Vec::new(),
             settings: LidSettings::default(),
         }
     }
@@ -234,12 +241,22 @@ impl Recogniser {
     /// task it cannot give; `FAILED_PRECONDITION` for a model it does not serve when the request
     /// forbids another; `RESOURCE_EXHAUSTED` (`device_bytes`) when the Whisper model could not
     /// be placed under the VRAM budget whatever else is evicted, which is told before the job
-    /// decodes or diarizes anything.
+    /// decodes or diarizes anything. A request that names an on-demand Whisper model is admitted
+    /// against that model instead.
     pub fn accept(&self, req: &pb::AsrOptions) -> Result<Accepted, EngineError> {
-        self.backend.admit()?;
         let Ask { opts, want } = route::ask(req)?;
-        let parakeet: Vec<&ModelDescriptor> = self.parakeet_descriptors().collect();
-        let first = family::first(&want, self.descriptor(), &parakeet)?;
+        let first = match self.on_demand_index(&want.model) {
+            Some(index) => {
+                let model = &self.on_demand[index];
+                model.backend.admit()?;
+                family::on_demand(&want, model.backend.descriptor(), index)?
+            }
+            None => {
+                self.backend.admit()?;
+                let parakeet: Vec<&ModelDescriptor> = self.parakeet_descriptors().collect();
+                family::first(&want, self.descriptor(), &parakeet)?
+            }
+        };
         Ok(Accepted {
             opts,
             want,
@@ -289,6 +306,7 @@ impl Recogniser {
         };
         let transcript = match choice.target {
             Target::Whisper => self.whisper(run, windows, verdict).await?,
+            Target::WhisperOn(index) => self.whisper_on(run, &frames, index, verdict).await?,
             Target::Parakeet(index) => self.parakeet(run, &frames, index, verdict).await?,
         };
         ctx.meter
@@ -391,17 +409,7 @@ impl Recogniser {
         pcm: &Arc<dyn JobPcm>,
         probes: Vec<WindowSpec>,
     ) -> Result<LanguageScore, EngineError> {
-        let (lid, ctx, pcm) = (Arc::clone(&self.lid), ctx.clone(), Arc::clone(pcm));
-        let found = blocking(move || {
-            lid.detect(&ctx, PcmSource::Host(&*pcm), &probes)
-                .map_err(EngineError::from)
-        })
-        .await?;
-        found
-            .into_iter()
-            .next()
-            .and_then(|scores| scores.into_iter().next())
-            .ok_or_else(|| EngineError::Internal("language detection answered nothing".into()))
+        identify_with(&self.lid, ctx, pcm, probes).await
     }
 
     async fn whisper(
@@ -413,6 +421,8 @@ impl Recogniser {
         let Verdict { reason, lid, .. } = verdict;
         let language = match (&run.opts.language, lid) {
             (Some(code), _) => code.clone(),
+            // The descriptor's rule: an English-only model decodes English, unidentified.
+            (None, _) if self.descriptor().english_only => "en".to_owned(),
             (None, Some(found)) => found.code,
             (None, None) => {
                 self.identify(&run.ctx, &run.pcm, windows.clone())
@@ -510,6 +520,26 @@ impl Recogniser {
         }
         segments
     }
+}
+
+/// `lid`'s identification of the language of `probes`, laid end to end.
+async fn identify_with(
+    lid: &Arc<dyn LanguageIdentifier>,
+    ctx: &JobCtx,
+    pcm: &Arc<dyn JobPcm>,
+    probes: Vec<WindowSpec>,
+) -> Result<LanguageScore, EngineError> {
+    let (lid, ctx, pcm) = (Arc::clone(lid), ctx.clone(), Arc::clone(pcm));
+    let found = blocking(move || {
+        lid.detect(&ctx, PcmSource::Host(&*pcm), &probes)
+            .map_err(EngineError::from)
+    })
+    .await?;
+    found
+        .into_iter()
+        .next()
+        .and_then(|scores| scores.into_iter().next())
+        .ok_or_else(|| EngineError::Internal("language detection answered nothing".into()))
 }
 
 /// Reads a job's `n` window results off `stream` and returns their segments in window order.

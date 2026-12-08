@@ -14,7 +14,6 @@
       },
       "repo_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
       "runtimes": [
-        "ct2",
         "native"
       ],
       "tasks": [
@@ -39,7 +38,7 @@
       },
       "repo_id": "Systran/faster-whisper-large-v3",
       "runtimes": [
-        "ct2"
+        "native"
       ],
       "tasks": [
         "transcribe",
@@ -64,7 +63,7 @@
       },
       "repo_id": "Systran/faster-whisper-large-v2",
       "runtimes": [
-        "ct2"
+        "native"
       ],
       "tasks": [
         "transcribe",
@@ -85,11 +84,11 @@
         "acceptance_required": false,
         "commercial_use": true,
         "id": "MIT",
-        "url": "https://huggingface.co/openai/whisper-large-v1"
+        "url": "https://huggingface.co/openai/whisper-large"
       },
       "repo_id": "Systran/faster-whisper-large-v1",
       "runtimes": [
-        "ct2"
+        "native"
       ],
       "tasks": [
         "transcribe",
@@ -114,7 +113,7 @@
       },
       "repo_id": "Systran/faster-whisper-medium",
       "runtimes": [
-        "ct2"
+        "native"
       ],
       "tasks": [
         "transcribe",
@@ -141,7 +140,33 @@
       },
       "repo_id": "Systran/faster-whisper-medium.en",
       "runtimes": [
-        "ct2"
+        "native"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "distil-large-v3.5",
+      "engine_id": "whisper-distil-large-v3.5",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/distil-whisper/distil-large-v3.5"
+      },
+      "repo_id": "distil-whisper/distil-large-v3.5-ct2",
+      "runtimes": [
+        "native"
       ],
       "tasks": [
         "transcribe"
@@ -167,7 +192,59 @@
       },
       "repo_id": "Systran/faster-distil-whisper-large-v3",
       "runtimes": [
-        "ct2"
+        "native"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "distil-large-v2",
+      "engine_id": "whisper-distil-large-v2",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/distil-whisper/distil-large-v2"
+      },
+      "repo_id": "Systran/faster-distil-whisper-large-v2",
+      "runtimes": [
+        "native"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "default",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "distil-medium.en",
+      "engine_id": "whisper-distil-medium.en",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/distil-whisper/distil-medium.en"
+      },
+      "repo_id": "Systran/faster-distil-whisper-medium.en",
+      "runtimes": [
+        "native"
       ],
       "tasks": [
         "transcribe"
@@ -191,7 +268,6 @@
       },
       "repo_id": "Systran/faster-whisper-small",
       "runtimes": [
-        "ct2",
         "native"
       ],
       "tasks": [
@@ -219,7 +295,33 @@
       },
       "repo_id": "Systran/faster-whisper-small.en",
       "runtimes": [
-        "ct2"
+        "native"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "light",
+      "timestamp_grid_ms": 20,
+      "timing_offset_ms": 0,
+      "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "distil-small.en",
+      "engine_id": "whisper-distil-small.en",
+      "english_only": true,
+      "family": "whisper",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": false,
+        "commercial_use": true,
+        "id": "MIT",
+        "url": "https://huggingface.co/distil-whisper/distil-small.en"
+      },
+      "repo_id": "Systran/faster-distil-whisper-small.en",
+      "runtimes": [
+        "native"
       ],
       "tasks": [
         "transcribe"
@@ -243,7 +345,6 @@
       },
       "repo_id": "Systran/faster-whisper-base",
       "runtimes": [
-        "ct2",
         "native"
       ],
       "tasks": [
@@ -271,7 +372,7 @@
       },
       "repo_id": "Systran/faster-whisper-base.en",
       "runtimes": [
-        "ct2"
+        "native"
       ],
       "tasks": [
         "transcribe"
@@ -295,7 +396,6 @@
       },
       "repo_id": "Systran/faster-whisper-tiny",
       "runtimes": [
-        "ct2",
         "native"
       ],
       "tasks": [
@@ -323,7 +423,7 @@
       },
       "repo_id": "Systran/faster-whisper-tiny.en",
       "runtimes": [
-        "ct2"
+        "native"
       ],
       "tasks": [
         "transcribe"
@@ -348,9 +448,7 @@
         "url": "https://huggingface.co/nyrahealth/CrisperWhisper"
       },
       "repo_id": "nyrahealth/faster_CrisperWhisper",
-      "runtimes": [
-        "ct2"
-      ],
+      "runtimes": [],
       "tasks": [
         "transcribe"
       ],

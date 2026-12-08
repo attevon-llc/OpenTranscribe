@@ -83,7 +83,7 @@ def test_require_offered_accepts_crisperwhisper_when_self_hosted(monkeypatch):
 
 
 def test_the_catalog_still_holds_models_the_engine_does_not_serve():
-    assert {"medium", "large-v3", UNSERVED_CRISPER.id} <= {m.id for m in UNSERVED}
+    assert {m.id for m in UNSERVED} == {UNSERVED_CRISPER.id}
 
 
 @pytest.mark.parametrize("profile", catalog.PROFILES)

@@ -663,8 +663,6 @@ impl ModelsConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AsrRuntime {
-    /// CTranslate2 through the bridge (Whisper).
-    Ct2,
     /// The native Whisper runtime (track WN).
     Native,
     /// scriptrs (Parakeet).
@@ -692,8 +690,7 @@ pub struct AsrModelConfig {
 pub struct WhisperModelConfig {
     /// Pinned or lazy.
     pub residency: Residency,
-    /// The runtime that serves it: `native` (track WN) or `ct2` (the CTranslate2 bridge,
-    /// which this engine does not build).
+    /// The runtime that serves it: `native`, the engine's own Whisper runtime.
     pub backend: AsrRuntime,
     /// VRAM this model holds.
     pub vram: VramLease,
@@ -729,6 +726,14 @@ pub struct NativeWhisperConfig {
     pub steps_per_check: u32,
     /// The decode lane.
     pub lane: NativeLaneConfig,
+    /// The other Whisper models this engine serves when a job names one, by engine id, each with
+    /// its exported model's directory (as `dir`). On the card each is a lazy model of the card's
+    /// registry: loaded with this slot's lane, device and batching when a job first names it,
+    /// evicted when idle or when another model needs the room, refused with `device_bytes` when
+    /// it cannot fit the budget. An entry whose export is missing is skipped and `/healthz` says
+    /// why; the slot's own model is skipped. Not served on the CPU, which runs the slot's model.
+    #[serde(default)]
+    pub on_demand: BTreeMap<String, String>,
 }
 
 /// Where a native Whisper model runs.

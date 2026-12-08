@@ -1,7 +1,8 @@
 """Models the engine does not serve: never offered, and a stored one reads as the default.
 
-The catalog keeps Whisper rows from the Python worker of earlier releases, but the engine serves
-only ``large-v3-turbo``, the two Parakeet models and the offered light sets (tiny, base, small). A value saved before the upgrade (the
+The engine serves the Whisper family faster-whisper names and the two Parakeet models; the
+catalog keeps the CrisperWhisper row of earlier releases, which nothing serves. A value saved
+before the upgrade (the
 deployment default, an env value, a queued file's request, a local ASR configuration) must run as
 the default model and be shown as it, never reach the engine as a job it refuses.
 """
@@ -27,10 +28,11 @@ from app.services.local_models import model_replacement
 
 NO_DB = cast(Any, None)
 UNSERVED_IDS = sorted(m.id for m in catalog.LOCAL_ASR_MODELS if not m.engine_served)
+CRISPER = "nyrahealth/faster_CrisperWhisper"
 DISCOVERED = [
     {"short_name": "large-v3-turbo", "repo_id": "a", "downloaded": True},
-    {"short_name": "medium", "repo_id": "b", "downloaded": True},
-    {"short_name": "tiny.en", "repo_id": "c", "downloaded": True},
+    {"short_name": CRISPER, "repo_id": "b", "downloaded": True},
+    {"short_name": "medium", "repo_id": "c", "downloaded": True},
 ]
 
 
@@ -39,21 +41,20 @@ def _self_hosted(monkeypatch):
     monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "self_hosted")
 
 
-def test_the_engine_serves_turbo_the_parakeet_models_and_the_light_sets_and_nothing_else():
+def test_the_engine_serves_the_whisper_family_and_both_parakeet_models_and_nothing_else():
     served = {m.id for m in catalog.offered_models("self_hosted")}
     assert served == {
+        *catalog.WHISPER_OFFERED,
         "large-v3-turbo",
         "parakeet-tdt-0.6b-v3",
         "parakeet-tdt-0.6b-v2",
         "parakeet-tdt-ctc-110m",
-        "tiny",
-        "base",
-        "small",
     }
+    assert CRISPER not in served
     assert catalog.DEFAULT_MODEL_ID == "large-v3-turbo"
 
 
-@pytest.mark.parametrize("name", [*UNSERVED_IDS, "crisperwhisper", "turbo", "org/custom-ct2", ""])
+@pytest.mark.parametrize("name", [*UNSERVED_IDS, "crisperwhisper", "org/custom-ct2", ""])
 def test_a_name_the_engine_does_not_serve_reads_as_the_default(name):
     assert catalog.served_model_id(name) == "large-v3-turbo"
 
@@ -65,6 +66,10 @@ def test_a_name_the_engine_does_not_serve_reads_as_the_default(name):
         ("whisper-large-v3-turbo", "large-v3-turbo"),
         ("parakeet-tdt-0.6b-v2", "parakeet-tdt-0.6b-v2"),
         ("parakeet-tdt-0_6b-v3", "parakeet-tdt-0.6b-v3"),
+        ("medium.en", "medium.en"),
+        ("whisper-distil-large-v3", "distil-large-v3"),
+        ("turbo", "large-v3-turbo"),
+        ("large", "large-v3"),
     ],
 )
 def test_a_served_name_reads_as_its_catalog_id(name, expected):
@@ -79,12 +84,12 @@ def test_the_deployment_default_from_the_environment_reads_as_a_served_model(mon
         raise OperationalError("SELECT", {}, Exception("down"))
 
     monkeypatch.setattr(session_utils, "session_scope", no_database)
-    monkeypatch.setattr("app.core.config.settings.WHISPER_MODEL", "medium")
+    monkeypatch.setattr("app.core.config.settings.WHISPER_MODEL", "crisperwhisper")
     assert TranscriptionConfig._resolve_model_name() == "large-v3-turbo"
 
 
 @pytest.mark.parametrize(
-    ("model", "code"), [("tiny.en", "local_model_not_served"), ("x/y", "unknown_local_model")]
+    ("model", "code"), [(CRISPER, "local_model_not_served"), ("x/y", "unknown_local_model")]
 )
 def test_a_local_asr_configuration_names_only_an_offered_model(model, code):
     with pytest.raises(InvalidInputError) as err:
@@ -113,12 +118,12 @@ def _stub_active(monkeypatch, stored: str | None, record: dict | None) -> None:
 
 
 def test_the_active_model_is_what_the_engine_runs_and_names_the_stored_one(monkeypatch):
-    _stub_active(monkeypatch, "medium", None)
+    _stub_active(monkeypatch, CRISPER, None)
     body = asr_local_model.get_active_local_model(db=NO_DB, current_user=cast(Any, None))
     assert body["active_model"] == "large-v3-turbo"
     assert body["model_info"]["display_name"] == "Large V3 Turbo"
-    assert body["model_replacement"] == {"replaced_model": "medium", "source": "configuration"}
-    assert [m["short_name"] for m in body["available_models"]] == ["large-v3-turbo"]
+    assert body["model_replacement"] == {"replaced_model": CRISPER, "source": "configuration"}
+    assert [m["short_name"] for m in body["available_models"]] == ["large-v3-turbo", "medium"]
 
 
 def test_the_upgrade_notice_shows_until_it_is_dismissed(monkeypatch):
@@ -170,4 +175,4 @@ def test_the_downloaded_model_list_holds_only_offered_models(monkeypatch):
         "app.services.asr.model_discovery.discover_local_models", lambda: list(DISCOVERED)
     )
     body = asr_provider_catalog.get_local_models(current_user=cast(Any, None), db=NO_DB)
-    assert [m["short_name"] for m in body["models"]] == ["large-v3-turbo"]
+    assert [m["short_name"] for m in body["models"]] == ["large-v3-turbo", "medium"]

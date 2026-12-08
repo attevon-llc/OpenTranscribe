@@ -30,7 +30,6 @@ _ENGINE_DISPLAY = {
     "local": "Whisper",
     # The engine's providers, ``ot-engine/<runtime>``: the family is what a reader wants to see.
     "ot-engine/native": "Whisper",
-    "ot-engine/ct2": "Whisper",
     "ot-engine/scriptrs": "Parakeet",
     "native": "diar-native",
     "pyannote": "PyAnnote",

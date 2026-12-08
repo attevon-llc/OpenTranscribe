@@ -64,7 +64,9 @@ def _payload(waveform):
                 ],
             )
         ],
-        provenance=pb.Provenance(asr_provider="ot-engine/ct2", asr_model="whisper-large-v3-turbo"),
+        provenance=pb.Provenance(
+            asr_provider="ot-engine/native", asr_model="whisper-large-v3-turbo"
+        ),
     )
     raw = mapping.job_result_to_engine_result(result, task_id="t1")
     return {
@@ -74,7 +76,7 @@ def _payload(waveform):
         "pipeline_plan": plan_context("local_gpu"),
         "engine_result": raw.serialize(),
         "engine_provenance": {
-            "asr_provider": "ot-engine/ct2",
+            "asr_provider": "ot-engine/native",
             "asr_model": "whisper-large-v3-turbo",
         },
         "engine_waveform": waveform,
@@ -165,9 +167,9 @@ def test_the_routing_reason_reaches_the_saved_result(monkeypatch):
 
 
 def test_an_engine_run_is_recorded_as_a_local_word_timed_transcription():
-    facts = transcription_facts("ot-engine/ct2", "whisper-large-v3-turbo")
+    facts = transcription_facts("ot-engine/native", "whisper-large-v3-turbo")
     assert facts == {
-        "provider": "ot-engine/ct2",
+        "provider": "ot-engine/native",
         "model": "whisper-large-v3-turbo",
         "where": "server",
         "engine": "local",
@@ -177,7 +179,7 @@ def test_an_engine_run_is_recorded_as_a_local_word_timed_transcription():
 
 def test_the_engine_build_and_math_ride_the_asr_stage_record(monkeypatch):
     provenance = {
-        "asr_provider": "ot-engine/ct2",
+        "asr_provider": "ot-engine/native",
         "kernel_tier": "sm86",
         "engine_version": "0.8.0",
         "segmentation_math": "fp32",
@@ -210,7 +212,7 @@ def test_the_engine_build_and_math_ride_the_asr_stage_record(monkeypatch):
     ],
 )
 def test_the_task_the_engine_ran_is_echoed_into_the_provenance(task, stored):
-    result = pb.JobResult(provenance=pb.Provenance(asr_provider="ot-engine/ct2", asr_task=task))
+    result = pb.JobResult(provenance=pb.Provenance(asr_provider="ot-engine/native", asr_task=task))
     assert engine_task._provenance(result)["asr_task"] == stored
 
 

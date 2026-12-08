@@ -47,6 +47,9 @@ ot-whisper.workspace = true
 # its fake probe.
 ot-engine-gpu = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+# tests/native_variants.rs rewrites the synthetic checkpoint's weights (a 128-bin conv1, a
+# 1-layer decoder).
+safetensors.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
 # The per-file example (examples/asr_file.rs): its CLI, WAV input, the Silero VAD and the
 # hypothesis's audio hash.
@@ -88,10 +91,6 @@ parakeet-backend = ["dep:ot-engine-gpu", "dep:tracing"]
 # Needs the U1 patch (`with_cache_budget`): the image applies engine/upstream/patches itself;
 # a local build uses `cargo xtask upstream vendor` (engine/README.md, "Patched upstream crates").
 parakeet = ["parakeet-backend", "dep:scriptrs"]
-# Whisper on CTranslate2, CPU.
-ct2 = []
-# Whisper on CTranslate2 with CUDA.
-ct2-cuda = []
 # Fake backends and fake PCM for the tests of this crate and of the server.
 test-fakes = ["dep:uuid"]
 # Whisper on ot-whisper's decode lane (WN). Builds without a GPU or toolkit; the CUDA

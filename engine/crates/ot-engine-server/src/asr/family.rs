@@ -75,8 +75,10 @@ pub(super) struct Want {
 /// The model that runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Target {
-    /// The Whisper model.
+    /// The Whisper model of the slot.
     Whisper,
+    /// The on-demand Whisper model at this index of the served ones, named by the request.
+    WhisperOn(usize),
     /// The Parakeet model at this index of the loaded ones.
     Parakeet(usize),
 }
@@ -223,6 +225,33 @@ pub(super) fn first(
         parakeet: index,
         reroute: want.reroute,
     }))
+}
+
+/// The route of a request that names an on-demand Whisper model (`index` of the served ones,
+/// `model` its descriptor): that model runs, the user's choice, whatever the family asked.
+///
+/// # Errors
+///
+/// `INVALID_ARGUMENT` when the request asks for Parakeet by name or for a task the model's
+/// weights do not do.
+pub(super) fn on_demand(
+    want: &Want,
+    model: &ModelDescriptor,
+    index: usize,
+) -> Result<First, EngineError> {
+    if want.asked == Asked::Parakeet {
+        return Err(ingest::invalid(&format!(
+            "model {:?} is not a Parakeet model",
+            want.model
+        )));
+    }
+    if !model.supports(want.task) {
+        return Err(ingest::invalid(&format!(
+            "{} does not translate",
+            model.engine_id
+        )));
+    }
+    Ok(First::Done(choice(Target::WhisperOn(index), USER_CHOICE)))
 }
 
 /// Whisper runs: refused when its weights cannot do the task.

@@ -165,7 +165,7 @@ profile and under the operator file. `vram-4g` is the budget of a 4 GB card (371
 refuses large-v3-turbo under it with the message that the lazy Whisper can never load. The
 `light-*` classes (`light-tiny`, `light-tiny-en`, `light-base`, `light-base-en`, `light-small`,
 `light-small-en`, `light-distil-large-v3`) point the Whisper slot at that model's export with its
-lane, batcher and VRAM lease. The catalog offers `tiny`, `base` and `small` (multilingual); the `.en` builds and distil-large-v3 are not offered. Their accuracy was measured on 2026-12-08 on AMI dev (see [Local transcription models](../features/local-transcription-models.md#the-light-whisper-models)); **the lane and memory values of each class are provisional, not measured**. The sets
+lane, batcher and VRAM lease. The catalog offers every one of them, and without a class each also runs on demand beside the default (see [Local transcription models](../features/local-transcription-models.md#the-whisper-models), which has their AMI dev accuracy measured on 2026-12-08); **the lane and memory values of each class are provisional, not measured**. The sets
 are optional downloads: `OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/download-models.sh`
 (or `all`) pulls and exports them. The engine names the model it runs by its catalog id
 (`whisper-small`) and the revision of its exported weights, in a job's recorded model (`asr_model`),

@@ -33,12 +33,19 @@ def test_the_record_key_is_the_one_the_application_reads():
     assert load_revision_module(REVISION).RECORD_KEY == ASR_MODEL_REPLACEMENT_RECORD_KEY
 
 
-def test_every_model_the_revision_keeps_is_still_served_and_the_default_matches():
+def test_the_revision_keeps_a_saved_choice_of_every_model_the_engine_serves():
+    """Only a name nothing serves is replaced: a v0.6.1 choice of large-v2, medium.en or a
+    distil build runs as itself, and faster-whisper's short names (`large`, `turbo`) resolve to
+    a served model."""
     from app.core import local_asr_catalog
 
     module = load_revision_module(REVISION)
     served = {m.id for m in local_asr_catalog.offered_models("self_hosted")}
-    assert set(module.SERVED_MODEL_IDS) <= served
+    assert set(module.SERVED_MODEL_IDS) == served
+    for alias in module.SERVED_ALIASES:
+        assert local_asr_catalog.canonical_id(alias) in served, alias
+    assert {"large-v2", "medium.en", "distil-large-v3"} <= set(module.SERVED_MODEL_IDS)
+    assert "nyrahealth/faster_CrisperWhisper" not in module.SERVED_MODEL_IDS
     assert module.DEFAULT_MODEL_ID == local_asr_catalog.DEFAULT_MODEL_ID
 
 
@@ -64,7 +71,11 @@ def _seed(db_session, user) -> dict[str, int]:
     from app.models.user_asr_settings import UserASRSettings
 
     ids: dict[str, int] = {}
-    for label, model in (("local_medium", "medium"), ("local_served", "parakeet-tdt-0.6b-v3")):
+    for label, model in (
+        ("local_crisper", "nyrahealth/faster_CrisperWhisper"),
+        ("local_served", "parakeet-tdt-0.6b-v3"),
+        ("local_large_v2", "large-v2"),
+    ):
         row = UserASRSettings(
             user_id=user.id,
             name=f"v496-{label}-{uuid.uuid4().hex[:6]}",
@@ -84,8 +95,9 @@ def _seed(db_session, user) -> dict[str, int]:
     db_session.flush()
     ids["cloud"] = int(cloud.id)
     for label, status, requested in (
+        ("queued_crisper", "pending", "crisperwhisper"),
+        ("done_crisper", "completed", "crisperwhisper"),
         ("queued_small", "pending", "small"),
-        ("done_small", "completed", "small"),
         ("queued_turbo", "pending", "large-v3-turbo"),
     ):
         media = MediaFile(
@@ -125,22 +137,26 @@ def test_the_upgrade_replaces_records_and_reruns_as_a_no_op_and_the_downgrade_re
     conn = db_session.connection()
     try:
         conn.execute(text("DELETE FROM system_settings WHERE key = :k"), {"k": module.RECORD_KEY})
-        _put_setting(conn, "asr.local_model", "medium")
+        _put_setting(conn, "asr.local_model", "faster_crisperwhisper")
         ids = _seed(db_session, normal_user)
 
         record = module.replace_and_record(conn)
 
         assert _setting(conn, "asr.local_model") == "large-v3-turbo"
-        assert _config_model(conn, ids["local_medium"]) == "large-v3-turbo"
+        assert _config_model(conn, ids["local_crisper"]) == "large-v3-turbo"
         assert _config_model(conn, ids["local_served"]) == "parakeet-tdt-0.6b-v3"
+        assert _config_model(conn, ids["local_large_v2"]) == "large-v2", "a served choice is kept"
         assert _config_model(conn, ids["cloud"]) == "nova-3"
-        assert _requested(conn, ids["queued_small"]) == "large-v3-turbo"
-        assert _requested(conn, ids["done_small"]) == "small", "history is kept"
+        assert _requested(conn, ids["queued_crisper"]) == "large-v3-turbo"
+        assert _requested(conn, ids["queued_small"]) == "small", "a served request is kept"
+        assert _requested(conn, ids["done_crisper"]) == "crisperwhisper", "history is kept"
         stored = json.loads(_setting(conn, module.RECORD_KEY) or "{}")
         assert stored == record
-        assert stored["local_model"] == "medium"
-        assert stored["user_asr_settings"] == {str(ids["local_medium"]): "medium"}
-        assert stored["media_file"] == {str(ids["queued_small"]): "small"}
+        assert stored["local_model"] == "faster_crisperwhisper"
+        assert stored["user_asr_settings"] == {
+            str(ids["local_crisper"]): "nyrahealth/faster_CrisperWhisper"
+        }
+        assert stored["media_file"] == {str(ids["queued_crisper"]): "crisperwhisper"}
         assert stored["notice_dismissed"] is False
 
         assert module.replace_and_record(conn) == {}, "a re-run changes nothing"
@@ -148,8 +164,9 @@ def test_the_upgrade_replaces_records_and_reruns_as_a_no_op_and_the_downgrade_re
 
         module.restore_from_record(conn)
 
-        assert _setting(conn, "asr.local_model") == "medium"
-        assert _config_model(conn, ids["local_medium"]) == "medium"
+        assert _setting(conn, "asr.local_model") == "faster_crisperwhisper"
+        assert _config_model(conn, ids["local_crisper"]) == "nyrahealth/faster_CrisperWhisper"
+        assert _requested(conn, ids["queued_crisper"]) == "crisperwhisper"
         assert _requested(conn, ids["queued_small"]) == "small"
         assert _requested(conn, ids["queued_turbo"]) == "large-v3-turbo"
         assert _setting(conn, module.RECORD_KEY) is None
@@ -163,7 +180,7 @@ def test_the_downgrade_leaves_a_value_changed_since_the_upgrade(db_session, norm
     conn = db_session.connection()
     try:
         conn.execute(text("DELETE FROM system_settings WHERE key = :k"), {"k": module.RECORD_KEY})
-        _put_setting(conn, "asr.local_model", "large-v2")
+        _put_setting(conn, "asr.local_model", "crisperwhisper")
         module.replace_and_record(conn)
         _put_setting(conn, "asr.local_model", "parakeet-tdt-0.6b-v2")
 

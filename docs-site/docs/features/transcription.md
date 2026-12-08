@@ -111,7 +111,7 @@ The full list of local models, with download state, licence and recommended pick
 CrisperWhisper is tuned for verbatim transcription: it preserves disfluencies and word-level timing precision rather than smoothing them out, which is useful for captioning or other work that needs tight word timing. It is English-only, does not support translation, and is published for non-commercial use (the download asks you to acknowledge its licence). Select it under Settings → Transcription → Provider & Model (super admin).
 
 :::info[Low-VRAM GPUs, CPU and macOS]
-There is no hybrid mode. A card too small for Whisper is refused for transcription with the reason (see [Hardware requirements](../installation/hardware-requirements.md)); with no GPU at all, the engine runs Whisper on the CPU. The smaller multilingual Whisper models (tiny, base and small) make CPU transcription quicker at some cost in accuracy (see [the light Whisper models](./local-transcription-models.md#the-light-whisper-models)).
+There is no hybrid mode. A card too small for Whisper is refused for transcription with the reason (see [Hardware requirements](../installation/hardware-requirements.md)); with no GPU at all, the engine runs Whisper on the CPU. The smaller multilingual Whisper models (tiny, base and small) make CPU transcription quicker at some cost in accuracy (see [the Whisper models](./local-transcription-models.md#the-whisper-models)).
 
 On macOS (Apple Silicon), Docker Desktop has no Metal/GPU passthrough. The image that runs natively there is the lite image, which has no local Whisper and no local speaker detection: it transcribes and detects speakers with cloud providers (see [Deployment Variants](../installation/deployment-variants.md)).
 :::

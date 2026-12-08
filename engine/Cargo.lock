@@ -3008,6 +3008,7 @@ dependencies = [
  "ot-engine-gpu",
  "ot-engine-vad",
  "ot-whisper",
+ "safetensors",
  "scriptrs",
  "serde",
  "serde_json",

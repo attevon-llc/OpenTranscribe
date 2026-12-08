@@ -8,6 +8,7 @@ starts a download or touches the network.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 
 import pytest
@@ -72,6 +73,20 @@ def audit_events(monkeypatch):
     captured: list[dict] = []
     monkeypatch.setattr(local_models.audit_logger, "log", lambda **kw: captured.append(kw))
     return captured
+
+
+@pytest.fixture
+def crisper_served(monkeypatch):
+    """CrisperWhisper as if the engine served it: the catalog's one non-commercial model stands
+    in for any restricted model the engine may serve, so the licence flow is exercised."""
+    models = tuple(
+        dataclasses.replace(m, engine_served=True, runtimes=("native",))
+        if m.id == "nyrahealth/faster_CrisperWhisper"
+        else m
+        for m in catalog.LOCAL_ASR_MODELS
+    )
+    monkeypatch.setattr(catalog, "LOCAL_ASR_MODELS", models)
+    monkeypatch.setattr(catalog, "_BY_ID", {m.id: m for m in models})
 
 
 @pytest.fixture(autouse=True)
@@ -153,7 +168,7 @@ class TestCatalog:
         assert r.status_code == 200
         body = r.json()
         by_id = {m["id"]: m for m in body["models"]}
-        assert list(by_id) == [m.id for m in catalog.LOCAL_ASR_MODELS]
+        assert list(by_id) == [m.id for m in catalog.offered_models("self_hosted")]
         assert (by_id["tiny"]["downloaded"], by_id["tiny"]["partial"]) == (True, False)
         assert (by_id["small"]["downloaded"], by_id["small"]["partial"]) == (False, True)
         assert (by_id["large-v3"]["downloaded"], by_id["large-v3"]["partial"]) == (False, False)
@@ -234,18 +249,13 @@ class TestStartDownload:
     def test_a_catalog_alias_resolves_to_its_id(
         self, client, super_admin_token_headers, store, dispatched
     ):
-        # CrisperWhisper is restricted (CC-BY-NC-4.0): the alias is resolved before the licence
-        # acknowledgement is checked against the resolved entry, so the echo is needed here too.
-        r = client.post(
-            DOWNLOAD,
-            json={"model_id": "crisperwhisper", "acknowledged_licence_id": "CC-BY-NC-4.0"},
-            headers=super_admin_token_headers,
-        )
+        # faster-whisper's short name of large-v3.
+        r = _post(client, super_admin_token_headers, "large")
 
         assert r.status_code == 202
-        assert dispatched[0]["args"][0] == "nyrahealth/faster_CrisperWhisper"
+        assert dispatched[0]["args"][0] == "large-v3"
 
-    @pytest.mark.parametrize("model_id", ["someone/else-ct2", "distil-large-v3", "", "../etc"])
+    @pytest.mark.parametrize("model_id", ["someone/else-ct2", "large-v4", "", "../etc"])
     def test_refuses_anything_outside_the_catalog(
         self, client, super_admin_token_headers, store, dispatched, model_id
     ):
@@ -577,6 +587,7 @@ class TestStreamingModelLicences:
         assert not records.exists()
 
 
+@pytest.mark.usefixtures("crisper_served")
 class TestCatalogProfile:
     """The deployment profile decides which models exist for the library (D4)."""
 
@@ -629,6 +640,7 @@ class TestCatalogProfile:
         assert r.json()["detail"]["code"] == "model_not_offered_in_profile"
 
 
+@pytest.mark.usefixtures("crisper_served")
 class TestRestrictedDownload:
     """A non-commercial model downloads only after its licence id is echoed back (D4)."""
 

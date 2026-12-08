@@ -14,7 +14,8 @@
 //!
 //! Real backends register in [`backend_for`]: Parakeet behind the feature `parakeet`
 //! (`--backend parakeet-tdt-0_6b-v3`, with `--model-dir`: the pinned `model.safetensors` and its
-//! vocabulary), Whisper behind `ct2` / `ct2-cuda`. Parakeet is loaded through the model registry
+//! vocabulary). Whisper is not registered here: the engine serves it (`ot-engine-server`, the job
+//! path). Parakeet is loaded through the model registry
 //! under a VRAM governor whose budget is `--vram-budget-mb`; it needs the patched scriptrs
 //! (engine/README.md, "Patched upstream crates"). `--vad silero` needs `--silero-model`
 //! (faster-whisper 1.2.1's `silero_vad_v6.onnx`); the VAD is native Rust, nothing else is needed.
@@ -146,7 +147,7 @@ fn backend_for(id: &str, args: &Args) -> Result<Box<dyn AsrBackend>, BoxError> {
         }
         other => Err(format!(
             "backend {other:?} is not built into this binary (Parakeet needs the feature \
-             `parakeet`, Whisper `ct2` or `ct2-cuda`)"
+             `parakeet`; Whisper runs in the engine server's job path)"
         )
         .into()),
     }

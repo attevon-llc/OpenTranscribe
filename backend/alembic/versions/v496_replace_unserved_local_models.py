@@ -2,11 +2,12 @@
 
 Why
 ---
-From v0.7.0 every local transcription runs in the engine, which serves three catalog models:
-``large-v3-turbo`` (Whisper) and Parakeet TDT 0.6B v3 and v2. Releases before it ran Whisper in a
-Python worker that loaded any of thirteen CTranslate2 builds, so an upgraded install can hold a
-choice the engine cannot run: the deployment default (``system_settings`` ``asr.local_model``,
-e.g. ``medium``), a user's local ASR configuration (``user_asr_settings.model_name`` where
+From v0.7.0 every local transcription runs in the engine, which serves the Whisper family
+faster-whisper 1.2.1 names (tiny to large-v3 and their English builds, large-v3-turbo and the
+distil-whisper builds) on its own runtime, and Parakeet TDT 0.6B v3 and v2 and TDT-CTC 110M. Releases before it
+ran Whisper in a Python worker, so an upgraded install can hold a choice the engine cannot run:
+CrisperWhisper (any of its names) or a repository name outside the catalog, as the deployment
+default (``system_settings`` ``asr.local_model``), a user's local ASR configuration (``user_asr_settings.model_name`` where
 ``provider = 'local'``) and the request of a file that has not finished
 (``media_file.requested_whisper_model``). Left alone, the default would show one model while the
 engine ran another, and a file's request would be refused by the engine at transcription time.
@@ -16,7 +17,8 @@ The application reads every such value as the default model already
 once, and records what it changed:
 
 * the default, a local configuration or an unfinished file's request naming anything other than
-  a served model is set to ``large-v3-turbo``. Completed, cancelled and quarantined files keep
+  a served model (or faster-whisper's short name of one, ``large`` or ``turbo``) is set to
+  ``large-v3-turbo``; a choice of a served model is kept as it is. Completed, cancelled and quarantined files keep
   their request: it is the history of what was asked for, and nothing replays it.
 * ``system_settings`` ``asr.unserved_model_replacement`` holds JSON ``{"revision",
   "default_model", "local_model", "user_asr_settings", "media_file", "recorded_at",
@@ -59,9 +61,33 @@ logger = logging.getLogger("alembic.runtime.migration")
 #: a migration does not import application code).
 RECORD_KEY = "asr.unserved_model_replacement"
 
-#: The catalog ids the engine serves at this revision (frozen; the consistency test checks the
-#: application still serves each of them).
-SERVED_MODEL_IDS = ("large-v3-turbo", "parakeet-tdt-0.6b-v3", "parakeet-tdt-0.6b-v2")
+#: The catalog ids the engine serves at this revision (frozen; the consistency test checks they are
+#: exactly the ones the application serves).
+SERVED_MODEL_IDS = (
+    "large-v3-turbo",
+    "large-v3",
+    "large-v2",
+    "large-v1",
+    "medium",
+    "medium.en",
+    "distil-large-v3.5",
+    "distil-large-v3",
+    "distil-large-v2",
+    "distil-medium.en",
+    "small",
+    "small.en",
+    "distil-small.en",
+    "base",
+    "base.en",
+    "tiny",
+    "tiny.en",
+    "parakeet-tdt-0.6b-v3",
+    "parakeet-tdt-0.6b-v2",
+    "parakeet-tdt-ctc-110m",
+)
+#: faster-whisper's short names of served models, which the application resolves (``large`` is
+#: large-v3, ``turbo`` large-v3-turbo); a choice stored under one is kept.
+SERVED_ALIASES = ("large", "turbo")
 DEFAULT_MODEL_ID = "large-v3-turbo"
 
 #: File states whose request a dispatch can still replay (a retry, a recovery, a queued run).
@@ -141,7 +167,7 @@ def replace_and_record(conn) -> dict:
         return {}
     params = {
         "default": DEFAULT_MODEL_ID,
-        "served": list(SERVED_MODEL_IDS),
+        "served": [*SERVED_MODEL_IDS, *SERVED_ALIASES],
         "statuses": list(REPLAYABLE_FILE_STATUSES),
     }
     replaced_default = conn.execute(sa.text(REPLACE_DEFAULT_SQL), params).scalar()
@@ -175,7 +201,7 @@ def replace_and_record(conn) -> dict:
 def restore_from_record(conn) -> None:
     """Put back every recorded value a row still holds as the default, then drop the record."""
     raw = conn.execute(sa.text(READ_RECORD_SQL), {"key": RECORD_KEY}).scalar()
-    if raw is None:
+    if not isinstance(raw, str) or not raw:
         return
     record = json.loads(raw)
     default = record.get("default_model") or DEFAULT_MODEL_ID

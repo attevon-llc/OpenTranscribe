@@ -33,19 +33,28 @@ import grpc
 from google.protobuf.message import Message
 
 from app.core.env import env_str
+from app.engine_client import affinity
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client._gen import engine_pb2_grpc
 from app.engine_client.admin_status import grpc_target
 from app.engine_client.contract import ContractMismatchError
+from app.engine_client.contract import EngineRequest
 from app.engine_client.contract import FeatureNotAdvertisedError
 from app.engine_client.contract import check_capacity
+from app.engine_client.contract import required_features
 from app.engine_client.contract import stamp_required_features
+from app.engine_client.dispatch import Dispatcher
+from app.engine_client.errors import EngineBusyError
 from app.engine_client.errors import EngineCancelledError
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import EngineFeatureMissingError
 from app.engine_client.errors import EnginePreconditionError
+from app.engine_client.errors import EngineUnavailableError
 from app.engine_client.errors import error_from_job_error
 from app.engine_client.errors import error_from_rpc
+from app.engine_client.fleet import RegistryUnavailableError
+from app.engine_client.fleet import fleet_enabled
+from app.engine_client.fleet import merge_forget
 from app.engine_client.http_auth import AUTH_FILE_ENV
 from app.engine_client.http_auth import EngineSecretError
 from app.engine_client.http_auth import engine_auth_headers
@@ -118,10 +127,16 @@ class SubmitStream:
     the job and a later ``submit`` with the same ``job_id`` reattaches to it.
     """
 
-    def __init__(self, call: grpc.Call, assembler: ResultAssembler) -> None:
-        """Wrap a started call."""
+    def __init__(
+        self,
+        call: grpc.Call,
+        assembler: ResultAssembler,
+        errors: Callable[[grpc.RpcError], EngineError] = error_from_rpc,
+    ) -> None:
+        """Wrap a started call; ``errors`` types a failed status."""
         self._call = call
         self._assembler = assembler
+        self._errors = errors
         self._detached = threading.Event()
 
     def cancel(self) -> None:
@@ -139,7 +154,7 @@ class SubmitStream:
         except grpc.RpcError as exc:
             if self._detached.is_set():
                 raise EngineCancelledError("stream detached by this client") from exc
-            raise error_from_rpc(exc) from exc
+            raise self._errors(exc) from exc
 
     def _fold(self, event: pb.JobEvent) -> pb.JobEvent | None:
         kind = event.WhichOneof("kind")
@@ -160,16 +175,40 @@ class EngineClient:
         *,
         headers: Callable[[], dict[str, str]] = engine_auth_headers,
         clock: Callable[[], float] = time.monotonic,
+        on_refused: Callable[[str, float | None], None] | None = None,
     ) -> None:
-        """Open the channel lazily on first use."""
+        """Open the channel lazily on first use.
+
+        Args:
+            target: ``host:port`` of the engine's gRPC listener.
+            headers: The internal-secret metadata source.
+            clock: Monotonic seconds, for the capacity cache.
+            on_refused: Told ``(target, retry_after_s)`` when the engine refuses a call with
+                ``RESOURCE_EXHAUSTED`` or ``UNAVAILABLE`` (the fleet dispatcher passes it over).
+        """
         self._target = target
         self._headers = headers
         self._clock = clock
+        self._on_refused = on_refused
         self._channel: grpc.Channel | None = None
         self._lock = threading.Lock()
         self._features: frozenset[str] | None = None
         self._models: frozenset[str] = frozenset()
         self._features_at = 0.0
+
+    @property
+    def target(self) -> str:
+        """``host:port`` of this engine."""
+        return self._target
+
+    def _error(self, exc: grpc.RpcError) -> EngineError:
+        """The typed error of a failed call; a refusal is reported to ``on_refused``."""
+        error = error_from_rpc(exc)
+        if self._on_refused is not None and isinstance(
+            error, (EngineBusyError, EngineUnavailableError)
+        ):
+            self._on_refused(self._target, error.retry_after_s)
+        return error
 
     def _open(self) -> grpc.Channel:
         with self._lock:
@@ -215,7 +254,7 @@ class EngineClient:
             )
         except grpc.RpcError as exc:
             self.invalidate()
-            raise error_from_rpc(exc) from exc
+            raise self._error(exc) from exc
         try:
             features = check_capacity(reply)
         except ContractMismatchError as exc:
@@ -241,7 +280,7 @@ class EngineClient:
                 pb.CapacityRequest(), timeout=UNARY_TIMEOUT_S, metadata=self._metadata()
             )
         except grpc.RpcError as exc:
-            raise error_from_rpc(exc) from exc
+            raise self._error(exc) from exc
         try:
             check_capacity(reply)
         except ContractMismatchError as exc:
@@ -265,13 +304,21 @@ class EngineClient:
                 features ``capacity()`` returned (it carries its own ``required_features``).
             timeout_s: Deadline of the whole stream.
 
+        In a fleet, a job already submitted (a reattach) goes back to the engine that holds it,
+        and a new job is remembered against this engine (``affinity``).
+
         Raises:
             EngineError: Capacity could not be read or its contract major is not ours.
         """
+        holder = _holder_of(request.job_id, self._target)
+        if holder is not None:
+            return holder.submit(request, timeout_s=timeout_s)
         self.capacity()
         jobs, _ = self._stubs()
         call = jobs.Submit(request, timeout=timeout_s, metadata=self._metadata())
-        return SubmitStream(call, ResultAssembler(MAX_MESSAGE_BYTES * 4))
+        if fleet_enabled():
+            affinity.remember(request.job_id, self._target)
+        return SubmitStream(call, ResultAssembler(MAX_MESSAGE_BYTES * 4), errors=self._error)
 
     def embed(self, request: pb.EmbedRequest, *, timeout_s: float) -> pb.EmbedResponse:
         """One ``EmbedService.Embed`` call, after the contract and feature check.
@@ -285,25 +332,16 @@ class EngineClient:
                 nothing was sent.
             EngineError: The call failed (typed by its status, with the engine's retry delay).
         """
-        try:
-            stamp_required_features(request, self.capacity())
-        except FeatureNotAdvertisedError as exc:
-            raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
-        stub = engine_pb2_grpc.EmbedServiceStub(self._open())
-        try:
-            reply: pb.EmbedResponse = stub.Embed(
-                request, timeout=timeout_s, metadata=self._metadata()
-            )
-        except grpc.RpcError as exc:
-            # A failed call may mean a restarted engine of another build: check it again.
-            self.invalidate()
-            raise error_from_rpc(exc) from exc
+        served = self._serving(request)
+        stub = engine_pb2_grpc.EmbedServiceStub(served._open())
+        reply: pb.EmbedResponse = served._unary(stub.Embed, request, timeout_s)
         return reply
 
     def align(self, request: pb.AlignRequest, *, timeout_s: float) -> pb.AlignResponse:
         """One ``MediaService.Align`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
-        reply: pb.AlignResponse = self._unary(stub.Align, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.MediaServiceStub(served._open())
+        reply: pb.AlignResponse = served._unary(stub.Align, request, timeout_s)
         return reply
 
     def cluster(
@@ -321,77 +359,78 @@ class EngineClient:
             EngineError: The call failed (typed by its status, with the engine's retry delay).
         """
         first = next(requests)
-        try:
-            stamp_required_features(first.options, self.capacity())
-        except FeatureNotAdvertisedError as exc:
-            raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
-        stub = engine_pb2_grpc.EmbedServiceStub(self._open())
-        try:
-            reply: pb.ClusterResponse = stub.Cluster(
-                itertools.chain([first], requests), timeout=timeout_s, metadata=self._metadata()
-            )
-        except grpc.RpcError as exc:
-            # A failed call may mean a restarted engine of another build: check it again.
-            self.invalidate()
-            raise error_from_rpc(exc) from exc
+        served = self._serving(first.options)
+        stub = engine_pb2_grpc.EmbedServiceStub(served._open())
+        reply: pb.ClusterResponse = served._unary(
+            stub.Cluster, itertools.chain([first], requests), timeout_s
+        )
         return reply
 
     def classify(self, request: pb.ClassifyRequest, *, timeout_s: float) -> pb.ClassifyResponse:
         """One ``Text.Classify`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
-        reply: pb.ClassifyResponse = self._unary(stub.Classify, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.TextServiceStub(served._open())
+        reply: pb.ClassifyResponse = served._unary(stub.Classify, request, timeout_s)
         return reply
 
     def detect_pii(self, request: pb.DetectPiiRequest, *, timeout_s: float) -> pb.DetectPiiResponse:
         """One ``Text.DetectPii`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
-        reply: pb.DetectPiiResponse = self._unary(stub.DetectPii, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.TextServiceStub(served._open())
+        reply: pb.DetectPiiResponse = served._unary(stub.DetectPii, request, timeout_s)
         return reply
 
     def rerank(self, request: pb.RerankRequest, *, timeout_s: float) -> pb.RerankResponse:
         """One ``Text.Rerank`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
-        reply: pb.RerankResponse = self._unary(stub.Rerank, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.TextServiceStub(served._open())
+        reply: pb.RerankResponse = served._unary(stub.Rerank, request, timeout_s)
         return reply
 
     def sentences(self, request: pb.SentencesRequest, *, timeout_s: float) -> pb.SentencesResponse:
         """One ``Text.Sentences`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
-        reply: pb.SentencesResponse = self._unary(stub.Sentences, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.TextServiceStub(served._open())
+        reply: pb.SentencesResponse = served._unary(stub.Sentences, request, timeout_s)
         return reply
 
     def stem(self, request: pb.StemRequest, *, timeout_s: float) -> pb.StemResponse:
         """One ``Text.Stem`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
-        reply: pb.StemResponse = self._unary(stub.Stem, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.TextServiceStub(served._open())
+        reply: pb.StemResponse = served._unary(stub.Stem, request, timeout_s)
         return reply
 
     def stopwords(self, request: pb.StopwordsRequest, *, timeout_s: float) -> pb.StopwordsResponse:
         """One ``Text.Stopwords`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
-        reply: pb.StopwordsResponse = self._unary(stub.Stopwords, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.TextServiceStub(served._open())
+        reply: pb.StopwordsResponse = served._unary(stub.Stopwords, request, timeout_s)
         return reply
 
     def word_tokens(
         self, request: pb.WordTokensRequest, *, timeout_s: float
     ) -> pb.WordTokensResponse:
         """One ``Text.WordTokens`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.TextServiceStub(self._stamped(request))
-        reply: pb.WordTokensResponse = self._unary(stub.WordTokens, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.TextServiceStub(served._open())
+        reply: pb.WordTokensResponse = served._unary(stub.WordTokens, request, timeout_s)
         return reply
 
     def media_probe(self, request: pb.ProbeRequest, *, timeout_s: float) -> pb.ProbeResponse:
         """One ``MediaService.Probe`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
-        reply: pb.ProbeResponse = self._unary(stub.Probe, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.MediaServiceStub(served._open())
+        reply: pb.ProbeResponse = served._unary(stub.Probe, request, timeout_s)
         return reply
 
     def media_thumbnail(
         self, request: pb.ThumbnailRequest, *, timeout_s: float
     ) -> pb.ThumbnailResponse:
         """One ``MediaService.Thumbnail`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
-        reply: pb.ThumbnailResponse = self._unary(stub.Thumbnail, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.MediaServiceStub(served._open())
+        reply: pb.ThumbnailResponse = served._unary(stub.Thumbnail, request, timeout_s)
         return reply
 
     def media_redact(
@@ -402,32 +441,36 @@ class EngineClient:
         The feature check happens here, before the stream is returned; a failure while the
         chunks arrive is raised from the iteration as the typed ``EngineError``.
         """
-        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        served = self._serving(request)
+        stub = engine_pb2_grpc.MediaServiceStub(served._open())
         call = stub.Redact(request, timeout=timeout_s, metadata=self._metadata())
-        return self._chunks(call)
+        return served._chunks(call)
 
     def media_render(
         self, request: pb.RenderRequest, *, timeout_s: float
     ) -> Iterator[pb.RenderResponse]:
         """A ``MediaService.Render`` stream, checked and consumed as ``media_redact``."""
-        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        served = self._serving(request)
+        stub = engine_pb2_grpc.MediaServiceStub(served._open())
         call = stub.Render(request, timeout=timeout_s, metadata=self._metadata())
-        return self._chunks(call)
+        return served._chunks(call)
 
     def media_stitch(
         self, request: pb.StitchRequest, *, timeout_s: float
     ) -> Iterator[pb.StitchResponse]:
         """A ``MediaService.Stitch`` stream, checked and consumed as ``media_redact``."""
-        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
+        served = self._serving(request)
+        stub = engine_pb2_grpc.MediaServiceStub(served._open())
         call = stub.Stitch(request, timeout=timeout_s, metadata=self._metadata())
-        return self._chunks(call)
+        return served._chunks(call)
 
     def media_waveform(
         self, request: pb.WaveformRequest, *, timeout_s: float
     ) -> pb.WaveformResponse:
         """One ``MediaService.Waveform`` call, after the contract and feature check (see ``embed``)."""
-        stub = engine_pb2_grpc.MediaServiceStub(self._stamped(request))
-        reply: pb.WaveformResponse = self._unary(stub.Waveform, request, timeout_s)
+        served = self._serving(request)
+        stub = engine_pb2_grpc.MediaServiceStub(served._open())
+        reply: pb.WaveformResponse = served._unary(stub.Waveform, request, timeout_s)
         return reply
 
     def _chunks[Chunk](self, call: Iterator[Chunk]) -> Iterator[Chunk]:
@@ -435,12 +478,14 @@ class EngineClient:
             yield from call
         except grpc.RpcError as exc:
             self.invalidate()
-            raise error_from_rpc(exc) from exc
+            raise self._error(exc) from exc
 
-    def _stamped(
+    def _serving(
         self,
         request: (
             pb.AlignRequest
+            | pb.ClusterOptions
+            | pb.EmbedRequest
             | pb.ClassifyRequest
             | pb.DetectPiiRequest
             | pb.ProbeRequest
@@ -455,35 +500,80 @@ class EngineClient:
             | pb.WaveformRequest
             | pb.WordTokensRequest
         ),
-    ) -> grpc.Channel:
-        """Stamp ``required_features`` (nothing is sent when one is missing); the channel."""
+    ) -> EngineClient:
+        """The engine that serves ``request``, with ``required_features`` stamped for it.
+
+        This engine when it serves every feature the request needs; in a fleet, otherwise, the
+        best engine that does (capability routing). Nothing is sent when no engine serves them.
+
+        Raises:
+            EngineFeatureMissingError: No engine serves the request's features.
+        """
         try:
             stamp_required_features(request, self.capacity())
+            return self
+        except FeatureNotAdvertisedError as exc:
+            peer = _capable_peer(request, self._target)
+            if peer is None:
+                raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
+        try:
+            stamp_required_features(request, peer.capacity())
         except FeatureNotAdvertisedError as exc:
             raise EngineFeatureMissingError(str(exc), status="FAILED_PRECONDITION") from exc
-        return self._open()
+        return peer
 
-    def _unary(self, method: Callable[..., Message], request: Message, timeout_s: float) -> Message:
+    def _unary(self, method: Callable[..., Message], request: object, timeout_s: float) -> Message:
         try:
             return method(request, timeout=timeout_s, metadata=self._metadata())
         except grpc.RpcError as exc:
             # A failed call may mean a restarted engine of another build: check it again.
             self.invalidate()
-            raise error_from_rpc(exc) from exc
+            raise self._error(exc) from exc
 
     def cancel(self, job_id: str) -> bool:
-        """Ask the engine to cancel a job; ``False`` when it did not know it (not an error)."""
+        """Ask the engine to cancel a job; ``False`` when it did not know it (not an error).
+
+        In a fleet the call goes to the engine the job was submitted to.
+        """
+        holder = _holder_of(job_id, self._target)
+        if holder is not None:
+            return holder.cancel(job_id)
         jobs, _ = self._stubs()
         try:
             reply = jobs.Cancel(
                 pb.CancelRequest(job_id=job_id), timeout=UNARY_TIMEOUT_S, metadata=self._metadata()
             )
         except grpc.RpcError as exc:
-            raise error_from_rpc(exc) from exc
+            raise self._error(exc) from exc
         return bool(reply.found)
 
     def erase_file_state(self, file_ref: str) -> pb.ForgetResponse:
-        """Erase everything the engine holds for one file (erasure)."""
+        """Erase everything the engines hold for one file (erasure).
+
+        In a fleet every registered engine is asked, draining ones included (they may hold the
+        file's results), and the counts are summed. An engine that cannot be asked fails the
+        erasure, as one unreachable engine does without a fleet.
+
+        Raises:
+            EngineUnavailableError: In a fleet, the registry cannot be read, so the engines that
+                may hold the file are unknown.
+            EngineError: An engine's ``Forget`` failed.
+        """
+        if not fleet_enabled():
+            return self._forget(file_ref)
+        try:
+            targets = set(_dispatcher.all_targets())
+        except RegistryUnavailableError as exc:
+            raise EngineUnavailableError(
+                f"the engine registry cannot be read, so the engines holding {file_ref} are "
+                "unknown",
+                status="UNAVAILABLE",
+            ) from exc
+        replies = [_client_for(t)._forget(file_ref) for t in sorted(targets | {self._target})]
+        return merge_forget(replies)
+
+    def _forget(self, file_ref: str) -> pb.ForgetResponse:
+        """``Forget`` on this engine only."""
         jobs, _ = self._stubs()
         try:
             reply: pb.ForgetResponse = jobs.Forget(
@@ -492,7 +582,7 @@ class EngineClient:
                 metadata=self._metadata(),
             )
         except grpc.RpcError as exc:
-            raise error_from_rpc(exc) from exc
+            raise self._error(exc) from exc
         return reply
 
     def close(self) -> None:
@@ -503,18 +593,55 @@ class EngineClient:
             channel.close()
 
 
-_singleton: tuple[int, str, EngineClient] | None = None
-_singleton_lock = threading.Lock()
+_dispatcher = Dispatcher()
+_clients: tuple[int, dict[str, EngineClient]] | None = None
+_clients_lock = threading.Lock()
+
+
+def _client_for(target: str) -> EngineClient:
+    """The process's client of ``target``: one channel per engine, new in a forked child."""
+    global _clients
+    with _clients_lock:
+        if _clients is None or _clients[0] != os.getpid():
+            _clients = (os.getpid(), {})
+        clients = _clients[1]
+        if target not in clients:
+            clients[target] = EngineClient(target, on_refused=_dispatcher.penalize)
+        return clients[target]
+
+
+def _capable_peer(request: EngineRequest, current: str) -> EngineClient | None:
+    """In a fleet, the best other engine serving every feature ``request`` needs."""
+    if not fleet_enabled():
+        return None
+    target = _dispatcher.pick_target(features=required_features(request))
+    return None if target is None or target == current else _client_for(target)
+
+
+def _holder_of(job_id: str, current: str) -> EngineClient | None:
+    """In a fleet, the client of the engine holding ``job_id`` when that is another engine."""
+    if not fleet_enabled():
+        return None
+    target = affinity.holder(job_id)
+    if target is None or target == current:
+        return None
+    try:
+        if target not in _dispatcher.all_targets():
+            return None  # the engine is gone, and the job with it: run it where the call is
+    except RegistryUnavailableError:
+        pass  # unknown either way: the recorded engine is the best guess
+    return _client_for(target)
 
 
 def get_client() -> EngineClient:
-    """The process's client: created on first use, recreated in a forked child."""
-    global _singleton
-    target = engine_target()
-    with _singleton_lock:
-        if _singleton is None or _singleton[0] != os.getpid() or _singleton[1] != target:
-            _singleton = (os.getpid(), target, EngineClient(target))
-        return _singleton[2]
+    """The client of the engine the next call goes to.
+
+    Without a fleet, the one engine at ``OT_ENGINE_URL``. In a fleet (``OT_ENGINE_FLEET``),
+    the best candidate in the registry (``dispatch``), falling back to ``OT_ENGINE_URL`` when
+    there is none. Created on first use, recreated in a forked child.
+    """
+    target = _dispatcher.pick_target() if fleet_enabled() else None
+    return _client_for(target or engine_target())
 
 
 __all__ = [

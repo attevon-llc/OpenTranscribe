@@ -131,6 +131,7 @@ fn run<D: LaneDevice>(
                 prompt: inputs[i].1.clone(),
                 search: search.clone(),
                 align: None,
+                capture: false,
                 tag: i,
             };
             lane.admit(window).map_err(|r| r.error)?;

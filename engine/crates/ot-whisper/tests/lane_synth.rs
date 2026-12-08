@@ -95,6 +95,7 @@ fn run_lane(
                 prompt: inputs[i].1.clone(),
                 search: search.clone(),
                 align: None,
+                capture: false,
                 tag: i,
             };
             lane.admit(window).map_err(|r| r.error)?;
@@ -230,6 +231,7 @@ fn the_lane_picks_the_most_likely_language_with_its_soft_max_probability() -> Te
             prompt: language_prompt(manifest),
             search: search.clone(),
             align: None,
+            capture: false,
             tag: input,
         };
         lane.admit(window).map_err(|r| r.error)?;

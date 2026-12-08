@@ -13,10 +13,11 @@
 //! | [`LaneDevice::read_state`] | pinned download of `flags`, `pos`, `gstate` | — |
 //! | [`LaneDevice::read_group`] | pinned download of a finished group's rows and `fin_*` | — |
 //! | [`LaneDevice::read_alignment`] | the replay's matrix, then one download of it and the probabilities | `walign_*` |
+//! | [`LaneDevice::read_capture`] | one download of a decoding row's captured heads | — |
 
 use super::LaneError;
 use super::state::{LaneShape, ctl, gstate};
-use crate::align::AlignMatrix;
+use crate::align::{AlignMatrix, HeadAttention};
 use crate::input::WindowSource;
 use crate::reference::align::AlignItem;
 
@@ -31,6 +32,9 @@ pub struct GroupStart {
     pub prompt: Vec<u32>,
     /// Whether timestamp rules apply (the rows' `TIMESTAMPS` flag).
     pub timestamps: bool,
+    /// Whether the first row captures the alignment heads while it decodes (its `CAPTURE`
+    /// flag, [`super::LaneWindow::capture`]).
+    pub capture: bool,
     /// The group's `ctl` record.
     pub ctl: [u32; ctl::WORDS],
 }
@@ -193,6 +197,20 @@ pub trait LaneDevice {
         group: usize,
         item: AlignItem,
         out: &mut AlignMatrix,
+    ) -> Result<(), LaneError>;
+
+    /// Reads what the first row of `group` captured while it decoded: the alignment heads at
+    /// its first `positions` fed positions, over every frame of the lane.
+    ///
+    /// # Errors
+    ///
+    /// [`LaneError::Fit`] when the lane does not capture, [`LaneError::Device`] for a group
+    /// that did not capture that many positions, or on failure.
+    fn read_capture(
+        &mut self,
+        group: usize,
+        positions: usize,
+        out: &mut HeadAttention,
     ) -> Result<(), LaneError>;
 
     /// Expected milliseconds of a launch group: what the gate is asked with.

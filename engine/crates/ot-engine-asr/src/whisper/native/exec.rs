@@ -355,6 +355,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
                 start_sequence: job.prompt.start_sequence.clone(),
                 num_frames: (duration.ceil() * 100.0) as usize,
             }),
+            capture: false,
             tag: Tag {
                 job: Arc::clone(&job),
                 index,
@@ -478,6 +479,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             prompt: ot_whisper::lid::language_prompt(self.text.manifest()),
             search: self.lid_search.clone(),
             align: None,
+            capture: false,
             tag: (),
         };
         self.lid

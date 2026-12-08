@@ -87,6 +87,7 @@ fn job_window<T>(job: u64, index: u32, last: bool, steps: u32, tag: T) -> TestRe
                 detect_language: false,
             },
             align: None,
+            capture: false,
             tag,
         },
     })

@@ -9,6 +9,10 @@
 //! copies home the `[rows][frames]` FP16 matrix and the text tokens' probabilities: that is all a
 //! window's alignment moves off the device, `rows × frames × 2 + text × 4` bytes
 //! ([`AlignMatrix::d2h_bytes`]).
+//!
+//! A row that captured while it decoded ([`crate::lane::LaneWindow::capture`]) is read home
+//! as captured, without the post-processing: [`DeviceAligner::read_capture`] copies its first
+//! positions, `positions × heads × pitch × 2` bytes.
 
 use std::sync::Arc;
 
@@ -18,7 +22,7 @@ use half::f16;
 
 use super::DeviceError;
 use super::model::DeviceModel;
-use crate::align::AlignMatrix;
+use crate::align::{AlignMatrix, HeadAttention};
 use crate::kernels::search::align::{ITEM_WORDS, encode_items};
 use crate::kernels::search::{AlignBatch, AlignGeometry, AlignKernels, PlacedItem};
 use crate::lane::LaneShape;
@@ -38,6 +42,8 @@ pub struct DeviceAligner {
     pub(super) heads: usize,
     /// FP16 values per captured line.
     pub(super) pitch: usize,
+    /// Encoder frames of a captured line.
+    frames: usize,
     /// Rows below this capture.
     pub(super) replay_rows: usize,
     positions: usize,
@@ -90,6 +96,7 @@ impl DeviceAligner {
             kernels: AlignKernels::load(runtime)?,
             heads: heads.len(),
             pitch,
+            frames: shape.frames,
             replay_rows: shape.replay_rows,
             positions: t,
             aslot: stream.clone_htod(&aslot)?,
@@ -159,6 +166,50 @@ impl DeviceAligner {
         out.values.clear();
         out.values
             .extend(self.host_out.iter().map(|b| f16::from_bits(*b).to_f32()));
+        Ok(())
+    }
+}
+
+impl DeviceAligner {
+    /// Copies what lane row `row` captured at its first `positions` fed positions into `out`
+    /// and waits for the device: the probabilities as the step wrote them, pitch dropped.
+    ///
+    /// # Errors
+    ///
+    /// [`DeviceError::Shape`] for a row without a capture buffer or more positions than it
+    /// holds; the driver's error when the copy fails.
+    pub fn read_capture(
+        &mut self,
+        stream: &Arc<CudaStream>,
+        row: usize,
+        positions: usize,
+        out: &mut HeadAttention,
+    ) -> Result<(), DeviceError> {
+        let (t, heads, pitch, frames) = (self.positions, self.heads, self.pitch, self.frames);
+        if row >= self.replay_rows || positions == 0 || positions > t {
+            return Err(DeviceError::Shape(format!(
+                "capture row {row} of {} or {positions} positions of {t}",
+                self.replay_rows
+            )));
+        }
+        let start = row * t * heads * pitch;
+        let lines = positions * heads;
+        self.host_out.clear();
+        self.host_out.resize(lines * pitch, 0);
+        stream.memcpy_dtoh(
+            &self.align.slice(start..start + lines * pitch),
+            self.host_out.as_mut_slice(),
+        )?;
+        stream.synchronize()?;
+        out.positions = positions;
+        out.heads = heads;
+        out.frames = frames;
+        out.values.clear();
+        out.values.reserve(lines * frames);
+        for line in self.host_out.chunks_exact(pitch) {
+            out.values
+                .extend(line[..frames].iter().map(|b| f16::from_bits(*b).to_f32()));
+        }
         Ok(())
     }
 }

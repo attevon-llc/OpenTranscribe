@@ -70,6 +70,7 @@ fn window(steps: u32, width: usize, tag: u32) -> LaneWindow<u32> {
             detect_language: false,
         },
         align: None,
+        capture: false,
         tag,
     }
 }
@@ -302,6 +303,14 @@ impl LaneDevice for Stuck {
         out: &mut AlignMatrix,
     ) -> Result<(), LaneError> {
         self.0.read_alignment(group, item, out)
+    }
+    fn read_capture(
+        &mut self,
+        group: usize,
+        positions: usize,
+        out: &mut crate::align::HeadAttention,
+    ) -> Result<(), LaneError> {
+        self.0.read_capture(group, positions, out)
     }
     fn estimate_ms(&self, launch: Launch) -> f64 {
         self.0.estimate_ms(launch)

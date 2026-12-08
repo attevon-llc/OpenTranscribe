@@ -9,6 +9,7 @@
 //! | `launch` | the span's graph replayed |
 //! | `read_state`, `read_group` | downloads of the check's buffers |
 //! | `read_alignment` | [`DeviceAligner::read`]: `walign_*` over the replay row, one download |
+//! | `read_capture` | [`DeviceAligner::read_capture`]: a decoding row's capture, one download |
 //!
 //! A lane built [`CudaLane::with_alignment`] captures the alignment heads of replay rows and
 //! launches `wsearch_token_prob` in every step, so a window's alignment replay (plan section
@@ -28,7 +29,7 @@ use super::decoder::{DeviceDecoder, StepBuffers};
 use super::encoder::{CrossSlots, DeviceEncoder};
 use super::model::DeviceModel;
 use super::state::LaneBuffers;
-use crate::align::AlignMatrix;
+use crate::align::{AlignMatrix, HeadAttention};
 use crate::encoder::{BATCH_CLASSES, attention_flops, gemms};
 use crate::input::WindowSource;
 use crate::kernels::search::align::ITEM_WORDS;
@@ -253,6 +254,11 @@ impl LaneDevice for CudaLane<'_, '_> {
         for write in writes {
             let g = match write {
                 GroupWrite::Start(s) => {
+                    if s.capture && self.aligner.is_none() {
+                        return Err(LaneError::Fit(
+                            "the lane captures no alignment heads".into(),
+                        ));
+                    }
                     self.image.start(s)?;
                     s.group
                 }
@@ -345,6 +351,27 @@ impl LaneDevice for CudaLane<'_, '_> {
             (ITEM_WORDS * 4) as u64,
         );
         observer.transfer(
+            Direction::D2h,
+            TransferKind::Alignment,
+            out.d2h_bytes() as u64,
+        );
+        Ok(())
+    }
+
+    fn read_capture(
+        &mut self,
+        group: usize,
+        positions: usize,
+        out: &mut HeadAttention,
+    ) -> Result<(), LaneError> {
+        let stream = self.model.runtime().stream();
+        let row = group * self.buffers.shape.width;
+        let aligner = self
+            .aligner
+            .as_mut()
+            .ok_or_else(|| LaneError::Fit("the lane captures no alignment heads".into()))?;
+        aligner.read_capture(stream, row, positions, out)?;
+        self.model.observer().transfer(
             Direction::D2h,
             TransferKind::Alignment,
             out.d2h_bytes() as u64,

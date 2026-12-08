@@ -400,6 +400,7 @@ fn run_lanes(
                     prompt: items[i].prompt.clone(),
                     search: items[i].search.clone(),
                     align: None,
+                    capture: false,
                     tag: i,
                 };
                 lane.admit(window).map_err(|r| r.error)?;

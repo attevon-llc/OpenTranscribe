@@ -26,6 +26,11 @@ pub struct LaneWindow<T> {
     pub search: WindowSearch,
     /// Word-timing alignment of the best hypothesis, when wanted (plan section 5.9).
     pub align: Option<AlignRequest>,
+    /// Capture the alignment heads' cross-attention at every position the row feeds while it
+    /// decodes, and return it with the result ([`crate::align::HeadAttention`]). Only a greedy
+    /// window without an alignment replay takes it (the replay writes the same buffer); a
+    /// window without it costs the lane nothing.
+    pub capture: bool,
     /// The caller's tag, returned with the result.
     pub tag: T,
 }
@@ -278,6 +283,33 @@ pub fn check_fit(
             "{needed} positions for rows of {}",
             shape.positions
         )));
+    }
+    Ok(())
+}
+
+/// Why a window that asks to capture its decode ([`LaneWindow::capture`]) does not fit: only one
+/// greedy row is captured (a group's first row is the one with a capture buffer, and beams move
+/// between rows), never beside an alignment replay, and only in a lane that captures.
+pub(super) fn check_capture(
+    plan: &WindowPlan,
+    align: bool,
+    shape: &LaneShape,
+) -> Result<(), LaneError> {
+    let greedy = matches!(&plan.mode, Mode::Rows(c) if matches!(c.as_slice(), [Choice::Best]));
+    if !greedy {
+        return Err(LaneError::Fit(
+            "only a greedy window can capture its decode".into(),
+        ));
+    }
+    if align {
+        return Err(LaneError::Fit(
+            "a window either captures its decode or replays for alignment, not both".into(),
+        ));
+    }
+    if !shape.aligns() {
+        return Err(LaneError::Fit(
+            "the window asks for a capture and the lane captures no alignment heads".into(),
+        ));
     }
     Ok(())
 }

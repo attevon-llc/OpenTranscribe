@@ -743,6 +743,7 @@ impl<'m, 'r> Probe<'m, 'r> {
                     prompt: self.prompt.clone(),
                     search: self.search.clone(),
                     align: inputs[i].1.clone(),
+                    capture: false,
                     tag: i,
                 };
                 self.lane.admit(window).map_err(|r| r.error)?;

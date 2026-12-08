@@ -124,6 +124,7 @@ pub(crate) fn decode<D: LaneDevice>(
                 prompt: windows.prompt.to_vec(),
                 search: windows.search.clone(),
                 align: windows.align.and_then(|a| a.get(i)).cloned(),
+                capture: false,
                 tag: (),
             },
         };

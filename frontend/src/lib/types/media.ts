@@ -82,10 +82,12 @@ export type MediaErrorReason =
 
 export interface MediaFile {
   uuid: string;
-  /** Authoritative takedown flag (issue #576 §B.3) — honour this over `status`
+  /**
+   * Authoritative takedown flag (issue #576 §B.3) — honour this over `status`
    * when rendering the quarantine badge. A file quarantined mid-pipeline can
    * have `status` overwritten to a terminal value by a running task
-   * (issue #824's documented residual gap) while this flag stays correct. */
+   * (issue #824's documented residual gap) while this flag stays correct.
+   */
   is_quarantined?: boolean;
   /** Who holds the file under a legal hold (issue #1276); on list rows too since v0.7.0, never with uuids. */
   hold?: HoldSummary;
@@ -208,13 +210,17 @@ export type AsrRoutingReason =
  * can't silently start depending on a field the list endpoint never sends.
  */
 export interface MediaFileDetail extends MediaFile {
-  /** For a live recording the caller owns: whether its audio is whole and whether the browser's
-   * backup may replace it (`POST /api/live/sessions/{uuid}/recover`). */
+  /**
+   * For a live recording the caller owns: whether its audio is whole and whether the browser's
+   * backup may replace it (`POST /api/live/sessions/{uuid}/recover`).
+   */
   live_recording?: LiveRecordingState | null;
   /** For an imported transcript: the display name of the format it was read from. */
   import_format?: string | null;
-  /** Detail-only takedown fields (issue #576 §B.3) — kept off the list
-   * schema, matching `is_quarantined`'s backend-side split. */
+  /**
+   * Detail-only takedown fields (issue #576 §B.3) — kept off the list
+   * schema, matching `is_quarantined`'s backend-side split.
+   */
   quarantine_reason?: string | null;
   quarantined_at?: string | null;
   legal_hold?: boolean;

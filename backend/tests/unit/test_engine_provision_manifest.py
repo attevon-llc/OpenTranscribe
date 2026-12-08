@@ -157,8 +157,9 @@ STREAMING_SETS = {
 
 def test_the_parakeet_110m_set_is_optional_and_converted_from_its_nemo_checkpoint():
     """The 110M model is NVIDIA's `.nemo` only, so it is pulled and converted like the streaming
-    set, and its CC-BY-4.0 card is an acceptance, which keeps a default install from pulling
-    ~900 MB for a model the light-model measurement (S9) has not yet decided to offer."""
+    set, and its CC-BY-4.0 card is an acceptance, which keeps a default install from pulling it
+    until the operator accepts the licence. The shipped config serves it from the directory the
+    set is converted into, once it is there."""
     model_set = _manifest()["sets"]["parakeet-tdt-ctc-110m"]
     assert model_set["license"] == "CC-BY-4.0"
     assert model_set["acceptance"]["licence_id"] == "cc-by-4.0"
@@ -169,12 +170,12 @@ def test_the_parakeet_110m_set_is_optional_and_converted_from_its_nemo_checkpoin
         "model.safetensors": "nemo-tdt-weights",
     }
     assert all(c["from"] == ["parakeet-tdt_ctc-110m.nemo"] for c in model_set["converted"])
-    assert (
-        "parakeet-tdt-ctc-110m"
-        not in tomllib.loads((ENGINE / "config" / "defaults.toml").read_text(encoding="utf-8"))[
-            "models"
-        ]
-    ), "no default config serves it until S9 decides"
+    models = tomllib.loads((ENGINE / "config" / "defaults.toml").read_text(encoding="utf-8"))[
+        "models"
+    ]
+    assert models["parakeet-tdt-ctc-110m"]["scriptrs"]["dir"] == (
+        f"/models/engine/{model_set['dir']}/{model_set['revision']}"
+    )
 
 
 def test_the_streaming_sets_are_gated_and_every_gpu_config_gives_them_slots():

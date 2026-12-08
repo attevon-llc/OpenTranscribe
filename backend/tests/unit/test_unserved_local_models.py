@@ -39,12 +39,13 @@ def _self_hosted(monkeypatch):
     monkeypatch.setattr(catalog_profile, "catalog_profile", lambda _db=None: "self_hosted")
 
 
-def test_the_engine_serves_turbo_both_parakeet_models_and_the_light_sets_and_nothing_else():
+def test_the_engine_serves_turbo_the_parakeet_models_and_the_light_sets_and_nothing_else():
     served = {m.id for m in catalog.offered_models("self_hosted")}
     assert served == {
         "large-v3-turbo",
         "parakeet-tdt-0.6b-v3",
         "parakeet-tdt-0.6b-v2",
+        "parakeet-tdt-ctc-110m",
         "tiny",
         "base",
         "small",

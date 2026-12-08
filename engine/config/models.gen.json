@@ -434,6 +434,32 @@
       "timestamp_grid_ms": 80,
       "timing_offset_ms": -40,
       "word_normaliser": "none"
+    },
+    {
+      "catalog_id": "parakeet-tdt-ctc-110m",
+      "engine_id": "parakeet-tdt-ctc-110m",
+      "english_only": true,
+      "family": "parakeet",
+      "languages": [
+        "en"
+      ],
+      "licence": {
+        "acceptance_required": true,
+        "commercial_use": true,
+        "id": "CC-BY-4.0",
+        "url": "https://huggingface.co/nvidia/parakeet-tdt_ctc-110m"
+      },
+      "repo_id": "nvidia/parakeet-tdt_ctc-110m",
+      "runtimes": [
+        "scriptrs"
+      ],
+      "tasks": [
+        "transcribe"
+      ],
+      "tier": "light",
+      "timestamp_grid_ms": 80,
+      "timing_offset_ms": -100,
+      "word_normaliser": "none"
     }
   ],
   "schema": "ot-engine-models/v1"

@@ -37,15 +37,14 @@ PARAKEET_V3_FILES: tuple[str, ...] = ("model.safetensors", "parakeet_vocab.json"
 # NVIDIA publishes the 110M model only as a `.nemo`; the engine converts it at provisioning.
 PARAKEET_110M_FILES: tuple[str, ...] = ("parakeet-tdt_ctc-110m.nemo", "README.md")
 
-# Whether the catalog offers Parakeet TDT-CTC 110M. The code is built (the engine serves it, its
-# model set is pinned, the row below is checked against the manifest) but the row is offered only
-# when the light-model measurement (S9) shows it passes: word times verified against the NeMo
-# reference, WER and timing measured. Until then it is False and the model is in no list, no
-# descriptor file and no download. Turning it on is: measure, set `timing_offset_ms` and
-# `recommended_for` from the measurement, set this True, then regenerate the descriptors
-# (`scripts/generate-engine-model-catalog.py --write`) and the pipeline docs, and add the
-# engine's `[models.parakeet-tdt-ctc-110m]` table with the measured values.
-PARAKEET_110M_OFFERED = False
+# Whether the catalog offers Parakeet TDT-CTC 110M. Offered since its measurement on 2026-12-08:
+# the encoder matches NeMo's reference (worst relative L2 below 1e-4, RTX 3080 Ti), AMI dev pooled
+# WER is 28.34 % (Parakeet 0.6B v2: 27.19 %; Whisper small 30.20 %) and its word-time offset is the
+# row's `timing_offset_ms`. The engine serves it from `[models.parakeet-tdt-ctc-110m]` once its model
+# set is accepted and provisioned (`engine/models/manifest.toml`); setting this False removes it from
+# every list again, after which the descriptors (`scripts/generate-engine-model-catalog.py --write`)
+# and the pipeline docs (`scripts/generate-pipeline-docs.py --write`) are regenerated.
+PARAKEET_110M_OFFERED = True
 
 # The light Whisper models the engine's native runtime serves, by catalog id. Each model's pinned
 # checkpoint is a manifest set the engine's own exporter converts (`engine/models/manifest.toml`); a
@@ -533,8 +532,8 @@ _STANDING_ASR_MODELS: tuple[LocalAsrModel, ...] = (
 
 # NVIDIA's Parakeet TDT-CTC 110M, the English light model of the Parakeet family, run on its TDT
 # head. The CC-BY-4.0 card says that downloading the model accepts the licence, so the set carries
-# an acceptance (engine/models/manifest.toml); `licence_sha256` is that card's sha256. The
-# recommended tasks are the measurement's to fill.
+# an acceptance (engine/models/manifest.toml); `licence_sha256` is that card's sha256. It is the
+# pick for no task: each task has one pick and the light-GPU one is a Whisper model.
 PARAKEET_110M = LocalAsrModel(
     id="parakeet-tdt-ctc-110m",
     repo_id="nvidia/parakeet-tdt_ctc-110m",

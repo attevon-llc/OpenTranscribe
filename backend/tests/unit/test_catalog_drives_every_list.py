@@ -53,8 +53,16 @@ def test_per_file_validator_set_is_the_catalog_ids():
 def test_the_model_library_lists_the_catalog_ids_the_engine_serves(monkeypatch, hf_cache):
     monkeypatch.setattr(local_models, "_active_model", lambda: "large-v3-turbo")
     monkeypatch.setattr(local_models, "_current_download", lambda: None)
+    # No database here: no licence is accepted (the 110M row needs one).
+    monkeypatch.setattr(
+        local_models.licence_acceptance,
+        "accepted_map",
+        lambda _db, entries: {e.id: False for e in entries if e.acceptance_required},
+    )
     response = local_models.list_local_models(current_user=cast(Any, None))
     served = [m.id for m in catalog.LOCAL_ASR_MODELS if m.engine_served]
+    light = next(m for m in response.models if m.id == "parakeet-tdt-ctc-110m")
+    assert light.licence_acceptance_required and not light.licence_accepted
     assert [m.id for m in response.models] == served
     assert "medium" not in served
     parakeet = next(m for m in response.models if m.id == "parakeet-tdt-0.6b-v2")

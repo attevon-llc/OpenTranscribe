@@ -113,5 +113,26 @@ Restart the engine (`./opentr.sh restart-backend --only ot-engine` in a source c
 warning is gone and `/healthz` reports `"capacity_source": "measured"`. Measure again after you
 change the card, the engine's VRAM budget or the models it serves.
 
+## Live sessions beside batch jobs
+
+Live sessions and batch jobs share one card. Three things keep a session's captions and speaker
+labels on time while a batch queue runs:
+
+- **Parakeet windows go first.** A live re-decode window has in-flight slots of its own and is
+  submitted to the Parakeet scheduler as urgent: it starts at the next encoder batch, ahead of
+  the batch audio already queued there, and no batch audio starts while it decodes. It waits at
+  most for the encoder batch already on the card. While a session is open, batch also sends only
+  `batching.live_open_max_batch` slices to the card at once (per Parakeet model).
+- **Live diarization has its own copy of the speaker models.** A batch diarization unit is a whole
+  recording and cannot be interrupted. With `live.diar.workspace_mb` above zero (`512` shipped),
+  live diarization runs on a second copy of the speakrs models (33 MB of weights, plus the
+  workspace it leases) on its own CUDA stream, so a tick never waits for a batch unit; it only
+  shares the card's compute. Set it to `0` to keep one copy of the weights: ticks then queue on the
+  batch runner and can wait for the unit in flight (seconds for a long recording). The engine
+  refuses to start when the ledger cannot hold the lease; lower it, or set `0`, on a small card.
+- **Read the effect** on the engine's `/metrics`: `ot_engine_live_chunk_latency_seconds` (a live
+  window, queued to answered), `ot_engine_live_diar_tick_seconds` (a live diarization tick), and
+  `ot_engine_model_queue_seconds{class="live"}`.
+
 See also [Engine, live sessions](./engine-preview.md#live-sessions) and
 [Live transcription](../user-guide/live-transcription.md).

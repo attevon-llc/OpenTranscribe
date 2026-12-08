@@ -157,7 +157,11 @@ impl RunnerHandle {
         op: LiveOp,
         rx: oneshot::Receiver<T>,
     ) -> Result<T, DiarError> {
-        let inner = &*self.inner;
+        let inner = self
+            .inner
+            .live
+            .get()
+            .map_or(&*self.inner, |live| &*live.inner);
         let samples: usize = windows.iter().map(|w| w.len()).sum();
         let cost = AudioSeconds(samples as f64 / SAMPLE_RATE);
         let common = inner.common(ctx);

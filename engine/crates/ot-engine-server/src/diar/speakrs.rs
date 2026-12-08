@@ -51,7 +51,7 @@ mod real {
     use ot_engine_diar::{Runner, RunnerConfig};
     use ot_engine_gpu::{Governor, ModelId, Residency, VramProbe};
 
-    use super::super::{EmbedLimits, MODEL_ID, ModelInfo, PipelineSizes, Wiring};
+    use super::super::{EmbedLimits, LIVE_MODEL_ID, MODEL_ID, ModelInfo, PipelineSizes, Wiring};
     use crate::cpu::CpuBudget;
     use crate::gpu_glue::CardLedger;
     use crate::ingest::Ingest;
@@ -140,6 +140,48 @@ mod real {
             finish_capacity: count("pipeline.edges.diar_post", cfg.pipeline.edges.diar_post)?,
             backfill_min_share: cfg.admission.backfill_min_share,
             live_reserve: Duration::from_millis(cfg.live.diar.tick_ms.into()),
+        })
+    }
+
+    /// `runner` with a live runner over the live diarizer's own copy of the models
+    /// ([`live_spec`]), or as it is when live diarization shares its copy.
+    fn attach_live(
+        runner: Runner,
+        spec: &LoadSpec,
+        runner_cfg: RunnerConfig,
+        ctx: &RouteCtx<'_>,
+        governor: Option<&dyn Governor>,
+    ) -> Result<Runner, String> {
+        let Some(live_spec) = live_spec(spec, &ctx.settings.config) else {
+            return Ok(runner);
+        };
+        let (live_backend, _) = load::load(&live_spec, governor, None)
+            .map_err(|e| format!("the live diarizer's models: {e}"))?;
+        let live = Runner::spawn(
+            live_backend,
+            RunnerConfig {
+                live_reserve: Duration::ZERO,
+                ..runner_cfg
+            },
+            Arc::clone(ctx.metrics),
+            ctx.readiness.fault_latch(),
+            tokio::runtime::Handle::current(),
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(runner.with_live_runner(live))
+    }
+
+    /// The live diarizer's own copy of the models: on a CUDA card with `live.diar.workspace_mb`
+    /// above zero, the same files and math again, leased as `speakrs-community1-live`. speakrs
+    /// loads a copy on a CUDA stream of its own, so a live tick runs beside the batch unit on
+    /// the card instead of waiting for it (a unit cannot be interrupted).
+    fn live_spec(spec: &LoadSpec, cfg: &EngineConfig) -> Option<LoadSpec> {
+        let workspace_mb = u64::from(cfg.live.diar.workspace_mb);
+        (workspace_mb > 0 && !matches!(spec.mode, Mode::Cpu)).then(|| LoadSpec {
+            model: ModelId::new(LIVE_MODEL_ID),
+            workspace_bytes: workspace_mb * MIB,
+            residency: Residency::Pinned,
+            ..spec.clone()
         })
     }
 
@@ -232,12 +274,13 @@ mod real {
         let gender = None;
         let runner = Runner::spawn(
             backend,
-            runner_cfg,
+            runner_cfg.clone(),
             Arc::clone(ctx.metrics),
             ctx.readiness.fault_latch(),
             tokio::runtime::Handle::current(),
         )
         .map_err(|e| e.to_string())?;
+        let runner = attach_live(runner, &spec, runner_cfg, ctx, governor)?;
         Ok(Wiring {
             card: device_ledger,
             runner: runner.handle(),

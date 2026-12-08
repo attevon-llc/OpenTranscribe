@@ -26,7 +26,10 @@
 //! starts in the gap and the tick waits a whole unit more), and after a batch unit, while live
 //! sessions are diarized, it waits up to `live_reserve` (one tick) for the next tick. Batch
 //! therefore gives up at most one tick period per batch unit and is never starved; live waits at
-//! most the unit in flight.
+//! most the unit in flight. A runner given a live runner of its own ([`Runner::with_live_runner`],
+//! over a second copy of the models, which speakrs loads on a CUDA stream of its own) sends every
+//! live unit there instead: no live unit reaches this queue, so a tick never waits for a batch
+//! unit and the holds never start.
 //!
 //! The thread blocks on the async queue through `Handle::block_on`, the pattern of the tokio
 //! docs' "Bridging with sync code" (<https://tokio.rs/tokio/topics/bridging>): the thread is
@@ -35,7 +38,7 @@
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, SyncSender};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -174,6 +177,8 @@ struct Inner {
     cfg: RunnerConfig,
     metrics: Arc<EngineMetrics>,
     caps: DiarCapabilities,
+    /// The runner live units go to instead of this one's queue ([`Runner::with_live_runner`]).
+    live: OnceLock<RunnerHandle>,
 }
 
 /// Removes a queued work when its waiter goes away, so a cancelled job frees its queue slot at
@@ -360,6 +365,7 @@ impl RunnerHandle {
 pub struct Runner {
     handle: RunnerHandle,
     thread: Option<JoinHandle<()>>,
+    live: Option<Box<Runner>>,
 }
 
 impl Drop for Runner {
@@ -395,6 +401,7 @@ impl Runner {
             cfg,
             metrics,
             caps,
+            live: OnceLock::new(),
         });
         let state = Loop {
             finisher: backend.finisher(),
@@ -413,7 +420,19 @@ impl Runner {
         Ok(Self {
             handle: RunnerHandle { inner },
             thread: Some(thread),
+            live: None,
         })
+    }
+
+    /// Hands every live unit (`segment`, `embed_masked`) to `live`, a runner over a second copy
+    /// of the models, and keeps it running as long as this one (module docs, "Live before
+    /// batch"). A runner that already has one keeps it and stops `live`.
+    #[must_use]
+    pub fn with_live_runner(mut self, live: Self) -> Self {
+        if self.handle.inner.live.set(live.handle()).is_ok() {
+            self.live = Some(Box::new(live));
+        }
+        self
     }
 
     /// A handle to submit work.
@@ -425,6 +444,9 @@ impl Runner {
     /// Stops taking work, fails what is queued, waits for the unit in flight and the clustering
     /// in progress, and joins the thread.
     pub async fn shutdown(mut self) {
+        if let Some(live) = self.live.take() {
+            Box::pin(live.shutdown()).await;
+        }
         self.handle.inner.stop.cancel();
         let Some(thread) = self.thread.take() else {
             return;

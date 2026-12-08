@@ -187,6 +187,11 @@ fn origins<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Err
 pub struct LiveDiarConfig {
     /// Wall time between two ticks, ms.
     pub tick_ms: u32,
+    /// VRAM the live diarizer's own copy of the speakrs models leases beyond their weights, MB.
+    /// Above zero (on a CUDA card) live ticks run on that copy and never wait for a batch
+    /// diarization unit; zero shares the batch runner's copy, where a tick waits for the unit
+    /// in flight.
+    pub workspace_mb: u32,
     /// Audio between two windows of a session, ms (diart `step`).
     pub step_ms: u32,
     /// How far behind a window's end the region it answers for lies, ms (diart `latency`).

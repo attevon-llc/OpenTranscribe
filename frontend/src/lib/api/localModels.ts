@@ -57,8 +57,36 @@ export interface LocalModelEntry {
   is_active: boolean;
 }
 
+/** An NVIDIA streaming model of the live engine: installed on the server, licence accepted here. */
+export interface StreamingModelEntry {
+  /** The engine's model set name; also what an acceptance names. */
+  id: string;
+  display_name: string;
+  approx_bytes: number;
+  multilingual: boolean;
+  language_count: number;
+  licence_id: string;
+  licence_name: string;
+  licence_url: string;
+  model_card_url: string;
+  licence_acceptance_required: boolean;
+  licence_accepted: boolean;
+  /** sha256 of the model card the acceptance must name. */
+  licence_version: string;
+  /** The engine runs live sessions on this model now; null when it could not be asked. */
+  serving: boolean | null;
+}
+
+/** What the licence dialog needs of a model (a catalog row or a streaming model). */
+export type LicensedEntry = Pick<
+  LocalModelEntry,
+  'id' | 'display_name' | 'licence_id' | 'licence_url' | 'licence_version'
+>;
+
 export interface LocalModelCatalog {
   models: LocalModelEntry[];
+  /** The NVIDIA streaming models of the live engine. */
+  streaming_models?: StreamingModelEntry[];
   /** The deployment's profile; the list holds only the models it offers. */
   profile: CatalogProfile;
   download: LocalModelDownloadState | null;

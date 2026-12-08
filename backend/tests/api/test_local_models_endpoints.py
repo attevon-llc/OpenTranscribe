@@ -78,6 +78,12 @@ def audit_events(monkeypatch):
 def _roomy_disk_and_active_model(hf_cache, monkeypatch):
     monkeypatch.setattr(cache, "free_bytes", lambda: 500 * GIB)
     monkeypatch.setattr(local_models, "_active_model", lambda: "base")
+    # No engine here: the streaming rows ask one engine that serves no streaming model.
+    from app.services.live import engine_pick
+    from app.services.live.engine_pick import LiveCapacity
+
+    no_streaming = LiveCapacity("e", 2, ("parakeet", "whisper"))
+    monkeypatch.setattr(engine_pick, "read_live_capacities", lambda: (no_streaming,))
 
 
 def _post(client, headers, model_id="tiny"):
@@ -506,6 +512,69 @@ class TestLicenceAcceptance:
         )
         body["model_id"] = "tiny"
         assert client.post(self.ACCEPT, json=body, headers=admin_token_headers).status_code == 403
+
+
+class TestStreamingModelLicences:
+    """The NVIDIA streaming models of the live engine are listed with their licence; accepting one
+    writes the record the engine reads (so `download-models.sh` installs it and the engine serves
+    it), naming the model set and the licence version the administrator was shown."""
+
+    EN = "nemotron-speech-streaming-en-0_6b"
+    ACCEPT = f"{URL}/licence-acceptances"
+
+    @pytest.fixture
+    def records(self, monkeypatch, tmp_path):
+        from app.services.live import engine_pick
+        from app.services.live.engine_pick import LiveCapacity
+        from app.services.local_models import licence_acceptance
+
+        monkeypatch.setattr(licence_acceptance, "MODEL_LICENCES_DIR", str(tmp_path))
+        engine = LiveCapacity("e", 4, ("nvidia_streaming", "parakeet"))
+        monkeypatch.setattr(engine_pick, "read_live_capacities", lambda: (engine,))
+        return tmp_path / licence_acceptance.LOG_FILE
+
+    def _row(self, client, headers) -> dict:
+        body = client.get(URL, headers=headers).json()
+        return next(m for m in body["streaming_models"] if m["id"] == self.EN)
+
+    def test_the_licence_is_listed_unaccepted_and_accepting_it_records_the_set(
+        self, client, super_admin_token_headers, records, audit_events
+    ):
+        from app.core import live_streaming_catalog
+
+        model = live_streaming_catalog.get(self.EN)
+        assert model is not None
+        row = self._row(client, super_admin_token_headers)
+        assert row["licence_name"] == "NVIDIA Open Model License"
+        assert (row["licence_acceptance_required"], row["licence_accepted"]) == (True, False)
+        assert row["licence_version"] == model.licence_sha256
+        assert row["serving"] is True
+
+        r = client.post(
+            self.ACCEPT,
+            json={"model_id": self.EN, "licence_version": model.licence_sha256},
+            headers=super_admin_token_headers,
+        )
+
+        assert r.status_code == 201
+        line = json.loads(records.read_text(encoding="utf-8").splitlines()[-1])
+        assert (line["model_id"], line["licence_id"], line["licence_sha256"]) == (
+            self.EN,
+            "nvidia-open-model-license",
+            model.licence_sha256,
+        )
+        assert line["method"] == "admin_ui"
+        assert self._row(client, super_admin_token_headers)["licence_accepted"] is True
+
+    def test_a_stale_version_and_a_plain_admin_are_refused(
+        self, client, super_admin_token_headers, admin_token_headers, records
+    ):
+        body = {"model_id": self.EN, "licence_version": "8" * 64}
+        r = client.post(self.ACCEPT, json=body, headers=super_admin_token_headers)
+        assert r.status_code == 409
+        assert r.json()["detail"]["code"] == "licence_version_changed"
+        assert client.post(self.ACCEPT, json=body, headers=admin_token_headers).status_code == 403
+        assert not records.exists()
 
 
 class TestCatalogProfile:

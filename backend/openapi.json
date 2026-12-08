@@ -10339,6 +10339,14 @@
             ],
             "title": "Profile",
             "type": "string"
+          },
+          "streaming_models": {
+            "description": "The NVIDIA streaming models of the live engine.",
+            "items": {
+              "$ref": "#/components/schemas/StreamingModelEntry"
+            },
+            "title": "Streaming Models",
+            "type": "array"
           }
         },
         "required": [
@@ -22953,6 +22961,91 @@
           "running"
         ],
         "title": "StorageSweepStatus",
+        "type": "object"
+      },
+      "StreamingModelEntry": {
+        "description": "One NVIDIA streaming model the live engine can run, and its licence.\n\nThese are installed on the engine host (``scripts/download-models.sh``), not downloaded here;\nthe page shows the licence, records its acceptance and says which one the engine serves.",
+        "properties": {
+          "approx_bytes": {
+            "title": "Approx Bytes",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "description": "The engine's model set name.",
+            "title": "Id",
+            "type": "string"
+          },
+          "language_count": {
+            "description": "How many languages live sessions can use it for.",
+            "title": "Language Count",
+            "type": "integer"
+          },
+          "licence_acceptance_required": {
+            "title": "Licence Acceptance Required",
+            "type": "boolean"
+          },
+          "licence_accepted": {
+            "title": "Licence Accepted",
+            "type": "boolean"
+          },
+          "licence_id": {
+            "title": "Licence Id",
+            "type": "string"
+          },
+          "licence_name": {
+            "title": "Licence Name",
+            "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "licence_version": {
+            "description": "sha256 of the model card the acceptance must name.",
+            "title": "Licence Version",
+            "type": "string"
+          },
+          "model_card_url": {
+            "title": "Model Card Url",
+            "type": "string"
+          },
+          "multilingual": {
+            "title": "Multilingual",
+            "type": "boolean"
+          },
+          "serving": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The engine runs live sessions on this model now; null when it cannot be asked.",
+            "title": "Serving"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "approx_bytes",
+          "multilingual",
+          "language_count",
+          "licence_id",
+          "licence_name",
+          "licence_url",
+          "model_card_url",
+          "licence_acceptance_required",
+          "licence_accepted",
+          "licence_version",
+          "serving"
+        ],
+        "title": "StreamingModelEntry",
         "type": "object"
       },
       "SubtitleValidationResult": {

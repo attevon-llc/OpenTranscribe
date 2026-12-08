@@ -59,6 +59,7 @@ def test_the_model_library_lists_the_catalog_ids_the_engine_serves(monkeypatch, 
         "accepted_map",
         lambda _db, entries: {e.id: False for e in entries if e.acceptance_required},
     )
+    monkeypatch.setattr(local_models.streaming_models, "entries", lambda _accepted: [])
     response = local_models.list_local_models(current_user=cast(Any, None))
     served = [m.id for m in catalog.LOCAL_ASR_MODELS if m.engine_served]
     light = next(m for m in response.models if m.id == "parakeet-tdt-ctc-110m")

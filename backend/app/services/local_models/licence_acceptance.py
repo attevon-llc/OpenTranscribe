@@ -21,10 +21,12 @@ import json
 import logging
 import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 from pathlib import Path
+from typing import Protocol
 from uuid import UUID
 from uuid import uuid4
 
@@ -42,6 +44,35 @@ LOG_FILE = "acceptances.jsonl"
 METHODS = ("setup_script", "download_script", "flag", "first_run_ui", "admin_ui")
 _SHA = re.compile(r"[0-9a-f]{64}")
 TOOL_VERSION = "app"
+
+
+class LicensedModel(Protocol):
+    """What an acceptance needs of a model: a catalog row or a streaming model set."""
+
+    @property
+    def id(self) -> str:
+        """The id the API names the model by."""
+        ...
+
+    @property
+    def engine_id(self) -> str:
+        """The model set an acceptance record names."""
+        ...
+
+    @property
+    def licence_id(self) -> str:
+        """The licence id written into the record."""
+        ...
+
+    @property
+    def licence_sha256(self) -> str:
+        """The licence version an acceptance must name."""
+        ...
+
+    @property
+    def acceptance_required(self) -> bool:
+        """Whether the licence must be accepted first."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -132,7 +163,7 @@ def _audit(row: dict[str, object]) -> None:
     )
 
 
-def is_accepted(db: Session, entry: catalog.LocalAsrModel) -> bool:
+def is_accepted(db: Session, entry: LicensedModel) -> bool:
     """Whether ``entry`` may be offered: it needs no acceptance, or its current licence has one."""
     if not entry.acceptance_required:
         return True
@@ -154,14 +185,14 @@ def require_accepted(db: Session, entry: catalog.LocalAsrModel) -> catalog.Local
     return entry
 
 
-def accepted_map(db: Session, entries: tuple[catalog.LocalAsrModel, ...]) -> dict[str, bool]:
+def accepted_map(db: Session, entries: Sequence[LicensedModel]) -> dict[str, bool]:
     """``catalog id -> accepted`` for a whole page with one query."""
     needing = [e for e in entries if e.acceptance_required]
     seen = queries.accepted_versions(db, [e.engine_id for e in needing])
     return {e.id: (e.engine_id, e.licence_sha256) in seen for e in needing}
 
 
-def append_admin_acceptance(entry: catalog.LocalAsrModel, *, user_uuid: UUID) -> None:
+def append_admin_acceptance(entry: LicensedModel, *, user_uuid: UUID) -> None:
     """Write an acceptance by an administrator into the record file, under an exclusive lock.
 
     Raises:

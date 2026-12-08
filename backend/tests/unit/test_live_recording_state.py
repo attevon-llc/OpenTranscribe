@@ -12,6 +12,7 @@ import pytest
 from app.models.media import FileStatus
 from app.services.live import recording_state as rs
 from app.services.live.archive_keys import archive_key
+from app.services.live.archive_keys import wav_archive_key
 
 pytestmark = pytest.mark.unit
 
@@ -52,6 +53,11 @@ def test_the_missing_time_is_the_holes_in_seconds() -> None:
 def test_filled_holes_are_what_the_recording_really_lacks() -> None:
     archive = {"holes": [[0, 16000]], "holes_filled": [[0, 16000], [32000, 16000]]}
     assert rs.missing_seconds(archive) == pytest.approx(2.0)
+
+
+def test_an_earlier_wav_recording_of_the_engine_is_still_its_own() -> None:
+    assert _ok(path=wav_archive_key(FILE))
+    assert not _ok(path=f"live/{FILE}/audio.mp3")
 
 
 def _ok(state="ended", path=OWN, archive=None, status=FileStatus.COMPLETED) -> bool:

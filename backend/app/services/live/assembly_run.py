@@ -1,7 +1,7 @@
 """Turn a finished live session's segments into its recording (issue #69).
 
 What ``live.assemble_archive`` does, with the task shell kept out: read the session, assemble the
-parts into ``live/<file uuid>/audio.wav`` with NO database session open (the object store is the
+parts into ``live/<file uuid>/audio.flac`` (the engine encodes it) with NO database session open (the object store is the
 slow part), then point the file at it in one short transaction, delete the parts and start the
 batch pass. The steps are safe to repeat (the task is ``acks_late``): assembly is deterministic,
 attaching the same key is a no-op, a retry after the parts were deleted finds the assembled
@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from typing import Final
 
 from app.core.exceptions import StorageError
+from app.engine_client.errors import EngineMediaError
 from app.models.live_session import CONTROL_STATES
 from app.services.error_categorization_service import LIVE_RECORDING_FAILED_MESSAGE
 from app.services.error_categorization_service import ErrorCategorizationService
@@ -69,6 +70,7 @@ def run(
 
     Raises:
         STORAGE_UNAVAILABLE_ERRORS: The store could not answer; the task retries the whole run.
+        EngineUnavailableError: The engine could not encode now; the task retries too.
     """
     with factory() as db:
         target = aq.assembly_target(db, uuid_pkg.UUID(session_uuid))
@@ -88,12 +90,14 @@ def run(
         logger.error("Live session %s reported audio but none is stored", session_uuid)
         _fail(factory, target, notify_failed, {"assembly_error": True, "no_audio": True})
         return NO_AUDIO
-    except assembly.AssemblyError:
+    except (assembly.AssemblyError, EngineMediaError):
         logger.exception("Live session %s cannot be assembled", session_uuid)
         _fail(factory, target, notify_failed, {"assembly_error": True})
         return REFUSED
     with factory() as db:
-        attached = aq.attach_assembled(db, target.media_file_id, key, result.size_bytes)
+        attached = aq.attach_assembled(
+            db, target.media_file_id, key, result.size_bytes, assembly.RECORDING_CONTENT_TYPE
+        )
         if attached:
             aq.merge_archive(db, target.session_id, _record(result))
     if not attached:

@@ -12,6 +12,7 @@ from app.core.exceptions import StorageUnavailableError
 from app.services.live import archive_recovery as ar
 from app.services.live.archive_keys import archive_key
 from app.services.live.archive_keys import archive_prefix
+from app.services.live.archive_keys import wav_archive_key
 
 pytestmark = pytest.mark.unit
 
@@ -87,7 +88,8 @@ def test_an_object_the_engine_already_completed_is_reported_as_it_is(monkeypatch
 
 
 def test_the_key_is_the_one_the_engine_writes() -> None:
-    assert archive_key("abc") == "live/abc/audio.wav"
+    assert archive_key("abc") == "live/abc/audio.flac"
+    assert wav_archive_key("abc") == "live/abc/audio.wav"
     assert archive_prefix("abc") == "live/abc/"
 
 
@@ -116,6 +118,8 @@ def test_discarding_the_engine_archive_removes_the_parts_and_the_assembled_objec
     ar.discard_engine_archive("abc")
     assert rec.calls == [
         "prefix:live-parts/abc/",
+        "abort:live/abc/audio.flac",
+        "file:live/abc/audio.flac",
         "abort:live/abc/audio.wav",
         "file:live/abc/audio.wav",
     ]
@@ -124,4 +128,4 @@ def test_discarding_the_engine_archive_removes_the_parts_and_the_assembled_objec
 def test_a_failure_removing_the_parts_does_not_stop_the_rest_of_the_discard(monkeypatch) -> None:
     rec = _Discards(monkeypatch, fail_parts=True)
     ar.discard_engine_archive("abc")
-    assert "file:live/abc/audio.wav" in rec.calls
+    assert "file:live/abc/audio.flac" in rec.calls and "file:live/abc/audio.wav" in rec.calls

@@ -39,7 +39,7 @@ from app.services.live import finalise
 from app.services.live import session_queries as q
 from app.services.live import sweeper_queries as sq
 from app.services.live.archive_keys import PARTS_ROOT
-from app.services.live.archive_keys import archive_key
+from app.services.live.archive_keys import wav_archive_key
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -192,4 +192,4 @@ def _legacy_key(checkpointed_key: str | None, file_uuid: str) -> str:
     """The legacy multipart object's key: the checkpoint's, unless it names the parts prefix."""
     if checkpointed_key and not checkpointed_key.startswith(f"{PARTS_ROOT}/"):
         return checkpointed_key
-    return archive_key(file_uuid)
+    return wav_archive_key(file_uuid)

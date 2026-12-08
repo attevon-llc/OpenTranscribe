@@ -37,6 +37,7 @@ from app.core.exceptions import StorageError
 from app.services import multipart_upload
 from app.services.live.archive_keys import archive_key
 from app.services.live.archive_keys import parts_prefix
+from app.services.live.archive_keys import wav_archive_key
 from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
 from app.services.minio_service import delete_file
 from app.services.minio_service import delete_prefix
@@ -96,17 +97,18 @@ def complete_or_abort(object_key: str) -> RecoveredArchive:
 
 
 def discard_assembled(file_uuid: str) -> None:
-    """Abort the unfinished upload of ``live/<file uuid>/audio.wav`` and delete the object.
+    """Abort any unfinished upload of the assembled archive and delete it, in either format.
 
+    The FLAC recording, and the WAV one (a legacy multipart upload or an assembly before FLAC).
     Best effort: a failure is logged and the leftover is the orphan sweep's (and the erasure
     receipt's) to remove and count.
     """
-    key = archive_key(file_uuid)
-    try:
-        multipart_upload.abort_uploads_for_object(key)
-        delete_file(key)
-    except (*STORAGE_UNAVAILABLE_ERRORS, StorageError):  # cleanup never fails the caller
-        logger.warning("Could not discard the assembled archive %s", key, exc_info=True)
+    for key in (archive_key(file_uuid), wav_archive_key(file_uuid)):
+        try:
+            multipart_upload.abort_uploads_for_object(key)
+            delete_file(key)
+        except (*STORAGE_UNAVAILABLE_ERRORS, StorageError):  # cleanup never fails the caller
+            logger.warning("Could not discard the assembled archive %s", key, exc_info=True)
 
 
 def discard_parts(file_uuid: str) -> None:

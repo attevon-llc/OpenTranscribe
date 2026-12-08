@@ -21,7 +21,7 @@ from app.models.live_session import CONTROL_STATES
 from app.schemas.live import LiveRecordingState
 from app.services.live import session_queries as q
 from app.services.live.archive_keys import SAMPLE_RATE
-from app.services.live.archive_keys import archive_key
+from app.services.live.archive_keys import is_archive_key
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -81,7 +81,7 @@ def recoverable(
     if not storage_path:
         return True
     return (
-        storage_path == archive_key(file_uuid)
+        is_archive_key(file_uuid, storage_path)
         and is_incomplete(archive)
         and file_status in IDLE_STATUSES
     )

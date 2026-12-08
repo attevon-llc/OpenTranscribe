@@ -6,9 +6,9 @@ once a session ends with the segments layout, and by the sweeper for a session w
 Routing is in ``core/celery_routing.py`` (the utility queue); none is set here.
 
 ``acks_late`` so a worker that dies mid-assembly hands the task back (Celery docs, task options:
-https://docs.celeryq.dev/en/stable/userguide/tasks.html#Task.acks_late), and a storage outage
-retries with exponential backoff and jitter (``autoretry_for`` / ``retry_backoff`` /
-``retry_backoff_max`` / ``max_retries``); a final failure leaves the parts for the re-dispatch
+https://docs.celeryq.dev/en/stable/userguide/tasks.html#Task.acks_late), and a storage outage, or
+an engine that cannot encode just now, retries with exponential backoff and jitter
+(``autoretry_for`` / ``retry_backoff`` / ``retry_backoff_max`` / ``max_retries``); a final failure leaves the parts for the re-dispatch
 sweep to find (a file whose session is over keeps them) and the file as it was. A refusal that no
 retry can fix (an overlap, a recording no WAV can hold) is not a retry at all: the file goes to
 ``ERROR`` and its owner is told (``assembly_run``). The soft time limit bounds a stalled
@@ -24,6 +24,10 @@ from app.core.celery import celery_app
 from app.core.exceptions import StorageUnavailableError
 from app.core.queues import UtilityPriority
 from app.db.session_utils import session_scope
+from app.engine_client.errors import EngineBusyError
+from app.engine_client.errors import EngineDeadlineError
+from app.engine_client.errors import EngineUnavailableError
+from app.engine_client.media import MediaUnavailableError
 from app.services.live import assembly_run
 from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
 from app.tasks.live_handoff import PORTS
@@ -40,7 +44,14 @@ TIME_LIMIT_S = 2100
     name="live.assemble_archive",
     priority=UtilityPriority.OPERATIONAL,
     acks_late=True,
-    autoretry_for=(*STORAGE_UNAVAILABLE_ERRORS, StorageUnavailableError),
+    autoretry_for=(
+        *STORAGE_UNAVAILABLE_ERRORS,
+        StorageUnavailableError,
+        EngineBusyError,
+        EngineDeadlineError,
+        EngineUnavailableError,
+        MediaUnavailableError,
+    ),
     retry_backoff=30,
     retry_backoff_max=900,
     retry_jitter=True,

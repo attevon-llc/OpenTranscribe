@@ -37,6 +37,11 @@ def test_prefixes_match_golden() -> None:
     assert archive_keys.parts_prefix(p["file_uuid"]) == p["parts"]
     assert archive_keys.archive_prefix(p["file_uuid"]) == p["archive"]
     assert archive_keys.archive_key(p["file_uuid"]) == p["archive_key"]
+    assert archive_keys.wav_archive_key(p["file_uuid"]) == p["wav_archive_key"]
+    assert archive_keys.work_key(p["file_uuid"]) == p["work_key"]
+    assert archive_keys.is_archive_key(p["file_uuid"], p["archive_key"])
+    assert archive_keys.is_archive_key(p["file_uuid"], p["wav_archive_key"])
+    assert not archive_keys.is_archive_key(p["file_uuid"], p["work_key"])
     assert archive_keys.archive_prefixes(p["file_uuid"]) == (p["parts"], p["archive"])
 
 

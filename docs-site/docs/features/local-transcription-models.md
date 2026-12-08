@@ -77,7 +77,7 @@ The transcription engine installs a model itself, the same way `scripts/download
 
 Only one install runs at a time across the whole deployment. All listed models are public, so no Hugging Face token is needed; `HF_ENDPOINT` on the engine points it at a mirror.
 
-**A model installed while the engine runs is served from the engine's next start.** Its row reads **Installed, not in use yet**; restart the engine (`./opentr.sh restart-backend --only ot-engine` in a source checkout) and it becomes selectable. The engine never restarts by itself, so a running transcription or live session is not interrupted.
+**A Whisper or Parakeet model is usable as soon as its install finishes**, with no restart: on a GPU engine the engine adds it to the models it serves, and its weights load on the first file that uses it, within the GPU memory budget like every other model. A **live streaming** model is the exception: the live sessions' model slots are fixed when the engine starts, so its row reads **Installed, not in use yet** until the engine restarts (`./opentr.sh restart-backend --only ot-engine` in a source checkout). A Whisper or Parakeet row that reads the same means the running engine could not add it (the engine log says why) and the next start serves it. The engine never restarts by itself, so a running transcription or live session is not interrupted.
 
 Errors are shown as fixed messages: the engine could not download the model, a file did not match its pinned checksum, the conversion failed, the disk is full, the engine's models folder is not writable, the engine could not be reached, or downloads are disabled (offline deployment). An offline deployment installs models with `scripts/download-models.sh` on a connected host instead.
 

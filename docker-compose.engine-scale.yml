@@ -1,0 +1,154 @@
+# One engine per card -- ADDITIVE, loaded by `./opentr.sh start|reset ... --gpu-scale` next to
+# docker-compose.gpu.yml and docker-compose.engine-gpu.yml (scripts/lib/engine-scale.sh).
+#
+# The cards are ENGINE_GPU_DEVICE_IDS (host indexes, comma-separated; default: ENGINE_GPU_DEVICE_ID
+# then GPU_SCALE_DEVICE_ID). The first is the `ot-engine` service of docker-compose.yml, on
+# ENGINE_GPU_DEVICE_ID as always; each further card gets one more engine, `ot-engine-b`,
+# `ot-engine-c`, `ot-engine-d`, enabled by the profile of the same name. Compose has no loop and
+# no per-service `if`, so the slots are written out and the launcher turns on the ones it needs.
+#
+# Each container sees exactly one GPU, the one `device_ids` names (Docker Compose GPU support,
+# https://docs.docker.com/compose/how-tos/gpu-support/: `device_ids` pins host devices and is
+# exclusive with `count`), and opens it as ordinal 0, as docker-compose.engine-gpu.yml assumes for
+# the first engine. No slot ever defaults to GPU 0 (it runs unrelated work on this host);
+# engine-scale.sh also refuses a card in OT_FORBIDDEN_GPUS and fills ENGINE_GPU_<SLOT>_DECLARED
+# with the card's PCI bus id, which the engine verifies against the card it opened.
+#
+# Routing: every engine advertises itself in the fleet registry in Redis (`[fleet]` of the
+# engine config, record `engine:<id>`), and the backend and every worker route by it
+# (OT_ENGINE_FLEET, backend/app/engine_client/fleet.py and dispatch.py): capability and free
+# capacity, never a draining engine, back to OT_ENGINE_URL when the registry has nothing.
+#
+# The extra engines are batch engines: their live slots are 0, so live sessions, which the API
+# binds to `ot-engine` by name, stay on the first engine and no card holds live models it never
+# serves. They share the models directory (weights are read-only; the CUDA JIT cache is keyed by
+# architecture) and each has its own spool and playback cache, which an engine empties at start.
+#
+# Each slot `extends` the base `ot-engine` service (Compose `extends`,
+# https://docs.docker.com/reference/compose-file/services/#extends): image, build, user,
+# hardening, volumes, secret and health check are that service's, and a list here is merged with
+# it (environment by name, volumes by container path). The image follows OT_ENGINE_IMAGE, which
+# engine-scale.sh exports for prod stacks so every slot runs the first engine's image.
+
+x-engine-slot-env: &engine-slot-env
+  OT_ENGINE__GPU__PROFILE: ${OT_ENGINE_GPU_PROFILE:-auto}
+  # Unset stays unset (the profile decides), as in docker-compose.engine-gpu.yml.
+  OT_ENGINE__GPU__RESERVED_EXTERNAL_MB:
+  OT_ENGINE__GPU__VRAM_BUDGET_MB:
+  OT_ENGINE__GPU__FORBIDDEN:
+  SPEAKRS_CUDA_TUNE_FILE: /models/engine/tune/speakrs.json
+  CUDA_CACHE_PATH: /models/engine/cuda-cache
+  NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+  OT_ENGINE__LIVE__MAX_STREAMS: "0"
+  OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__PARAKEET: "0"
+  OT_ENGINE__LIVE__MAX_REDECODE_SESSIONS__WHISPER: "0"
+
+x-engine-slot: &engine-slot
+  extends:
+    file: docker-compose.yml
+    service: ot-engine
+
+services:
+  ot-engine:
+    environment:
+      OT_ENGINE__FLEET__ADVERTISE_URL: http://ot-engine:8710
+
+  ot-engine-b:
+    <<: *engine-slot
+    profiles: [ot-engine-b]
+    environment:
+      <<: *engine-slot-env
+      OT_ENGINE__FLEET__ADVERTISE_URL: http://ot-engine-b:8710
+      OT_ENGINE__LIVE__ENGINE_NAME: ot-engine-b
+      OT_ENGINE__GPU__DECLARED: ${ENGINE_GPU_B_DECLARED:-}
+    volumes:
+      - engine_spool_b:/var/lib/ot-engine/spool
+      - playback_cache_b:/scratch/playback
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              capabilities: [gpu]
+              # Empty unless engine-scale.sh set it: Docker then refuses the slot loudly.
+              device_ids: ['${ENGINE_GPU_B_DEVICE_ID:-}']
+
+  ot-engine-c:
+    <<: *engine-slot
+    profiles: [ot-engine-c]
+    environment:
+      <<: *engine-slot-env
+      OT_ENGINE__FLEET__ADVERTISE_URL: http://ot-engine-c:8710
+      OT_ENGINE__LIVE__ENGINE_NAME: ot-engine-c
+      OT_ENGINE__GPU__DECLARED: ${ENGINE_GPU_C_DECLARED:-}
+    volumes:
+      - engine_spool_c:/var/lib/ot-engine/spool
+      - playback_cache_c:/scratch/playback
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              capabilities: [gpu]
+              # Empty unless engine-scale.sh set it: Docker then refuses the slot loudly.
+              device_ids: ['${ENGINE_GPU_C_DEVICE_ID:-}']
+
+  ot-engine-d:
+    <<: *engine-slot
+    profiles: [ot-engine-d]
+    environment:
+      <<: *engine-slot-env
+      OT_ENGINE__FLEET__ADVERTISE_URL: http://ot-engine-d:8710
+      OT_ENGINE__LIVE__ENGINE_NAME: ot-engine-d
+      OT_ENGINE__GPU__DECLARED: ${ENGINE_GPU_D_DECLARED:-}
+    volumes:
+      - engine_spool_d:/var/lib/ot-engine/spool
+      - playback_cache_d:/scratch/playback
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              capabilities: [gpu]
+              # Empty unless engine-scale.sh set it: Docker then refuses the slot loudly.
+              device_ids: ['${ENGINE_GPU_D_DEVICE_ID:-}']
+
+  # Every engine client routes by the registry.
+  backend:
+    environment:
+      OT_ENGINE_FLEET: "true"
+  internal-rpc:
+    environment:
+      OT_ENGINE_FLEET: "true"
+  celery-worker:
+    environment:
+      OT_ENGINE_FLEET: "true"
+  celery-worker-gpu-scaled:
+    environment:
+      OT_ENGINE_FLEET: "true"
+  celery-cpu-worker:
+    environment:
+      OT_ENGINE_FLEET: "true"
+  celery-nlp-worker:
+    environment:
+      OT_ENGINE_FLEET: "true"
+  celery-embedding-worker:
+    environment:
+      OT_ENGINE_FLEET: "true"
+  celery-redaction:
+    environment:
+      OT_ENGINE_FLEET: "true"
+  celery-download-worker:
+    environment:
+      OT_ENGINE_FLEET: "true"
+  celery-cloud-asr-worker:
+    environment:
+      OT_ENGINE_FLEET: "true"
+
+volumes:
+  engine_spool_b:
+  playback_cache_b:
+  engine_spool_c:
+  playback_cache_c:
+  engine_spool_d:
+  playback_cache_d:

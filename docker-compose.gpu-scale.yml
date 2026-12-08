@@ -1,44 +1,27 @@
 # docker-compose.gpu-scale.yml
-# Optional overlay for multi-GPU worker scaling
+# The queue workers that feed the engines of `--gpu-scale` (loaded with
+# docker-compose.engine-scale.yml by scripts/lib/engine-scale.sh; never on its own).
 #
-# This overlay runs more parallel queue workers that hand jobs to the engine. The workers reserve
-# no GPU: the card each engine uses is chosen in docker-compose.engine-gpu.yml
-# (ENGINE_GPU_DEVICE_ID). GPU_SCALE_DEVICE_ID only names the card the admin GPU panel reports.
+# `--gpu-scale` runs one engine per listed card (docker-compose.engine-scale.yml); the GPU work
+# is the engines'. This worker reserves no GPU and runs no model: it takes jobs off the `gpu`
+# queue and hands each to the engine the dispatcher picks (backend/app/engine_client/dispatch.py).
+# Its --concurrency is how many jobs it hands to the engines AT ONCE, so engine-scale.sh sets
+# GPU_SCALE_WORKERS to engines x OT_ENGINE_MAX_INFLIGHT unless it is set. Nothing in
+# backend/app reads OT_ENGINE_MAX_INFLIGHT; it is the per-engine job count this derivation uses
+# (default 2), which should match each engine's `[admission]` limits. Raise GPU_SCALE_WORKERS
+# beyond that and the extra jobs queue inside the engines; with acks_late a redelivery can pile
+# a new job onto an already saturated engine.
 #
 # Usage:
 #   ./opentr.sh start dev --gpu-scale
-#   OR
-#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.gpu-scale.yml up
+#   ENGINE_GPU_DEVICE_IDS=1,2 ./opentr.sh start dev --gpu-scale
 #
-# Note: This overlay extends the base celery-worker-gpu-scaled definition from docker-compose.yml
-# and adds GPU-specific configuration. Image/build/volumes come from environment overlays
-# (override.yml for dev, prod.yml for production, offline.yml for airgapped).
-#
-# Configuration:
-#   Set these variables in your .env file:
-#   - GPU_SCALE_DEVICE_ID=2           # GPU the admin panel reports for scaled workers (default: 2)
-#   - GPU_SCALE_WORKERS=4             # Number of parallel workers (default: OT_ENGINE_MAX_INFLIGHT, see below)
-#   - GPU_SCALE_DEFAULT_WORKER=0      # Set to 1 to keep default worker (dual-GPU mode)
-#
-# ⚠️ GPU_SCALE_WORKERS vs. OT_ENGINE_MAX_INFLIGHT — READ BEFORE CHANGING EITHER.
-# Transcription and diarization run in the engine (ot-engine), whose `[admission]` config bounds
-# its own concurrent jobs. This worker's --concurrency is how many jobs it hands the engine AT
-# ONCE. Nothing in backend/app reads OT_ENGINE_MAX_INFLIGHT; it is only this file's default
-# worker count (2), so an operator who sets neither gets numbers that already agree. If you
-# raise GPU_SCALE_WORKERS explicitly, raise the engine's admission limits to match: jobs above
-# them queue in the engine with no client-side limit, and with acks_late a redelivery can pile a
-# NEW job onto the same already-saturated engine.
-#
-# Single-GPU Mode (default): Replaces default worker with scaled workers on one GPU.
-#   GPU_SCALE_DEFAULT_WORKER=0 (default)
-#
-# Dual-GPU Mode: Keeps default worker on GPU_DEVICE_ID alongside scaled workers.
-#   GPU_SCALE_DEFAULT_WORKER=1
-#
-# Example Dual-GPU Setup (5 total workers):
-#   GPU 0: NVIDIA RTX A6000 (49GB)    - Scaled workers (4 parallel in single container)
-#   GPU 1: RTX 3080 Ti (12GB)         - Default single worker (GPU_DEVICE_ID=1)
-#   GPU 2: NVIDIA RTX A6000 (49GB)    - Running LLM model (vLLM, external)
+# Settings (.env):
+#   - ENGINE_GPU_DEVICE_IDS=1,2      # the engines' cards (default ENGINE_GPU_DEVICE_ID,GPU_SCALE_DEVICE_ID)
+#   - GPU_SCALE_WORKERS=4            # jobs handed to the engines at once (default: derived, above)
+#   - GPU_SCALE_DEFAULT_WORKER=0     # 1 keeps the default celery-worker beside this one
+#   - GPU_SCALE_DEVICE_ID=2          # the second card when ENGINE_GPU_DEVICE_IDS is unset; also the
+#                                    # card the admin GPU panel reports for this worker
 
 services:
   # Default worker: disabled in single-GPU mode, kept alive in dual-GPU mode

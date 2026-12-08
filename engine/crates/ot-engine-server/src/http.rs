@@ -1,5 +1,5 @@
 //! The HTTP server: `/healthz`, `/readyz`, `/metrics`, and the routes other lanes register
-//! (the v0.7.0 sidecar-compatible routes of L1-E, the OpenAI-compatible embeddings of RF-T1).
+//! (the OpenAI-compatible embeddings of RF-T1).
 //!
 //! - `/healthz` is 200 in every state while the process serves (the v0.7.0 sidecar's guarantee
 //!   [A §5.1]); its JSON is the version oracle [MP §3.9].
@@ -52,7 +52,6 @@ use tokio::net::TcpListener;
 use tower::limit::ConcurrencyLimitLayer;
 use tower_http::timeout::TimeoutLayer;
 
-pub mod compat;
 pub mod openai;
 pub mod playback;
 

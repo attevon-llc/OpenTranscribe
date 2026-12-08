@@ -1,4 +1,4 @@
-//! `Embed` as the gRPC service and `/embed_window` both run it: admission, then a small
+//! `Embed` as the gRPC service runs it: admission, then a small
 //! pipeline of ingest and [`EmbedStage`].
 
 use std::sync::Arc;

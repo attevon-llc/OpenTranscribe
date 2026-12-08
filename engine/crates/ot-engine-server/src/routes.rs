@@ -1,7 +1,7 @@
 //! The one place where pipelines, services and routes are registered.
 //!
 //! A lane that adds a model or a service adds **one line** to [`register`] (L1-E: diarization
-//! jobs, `Embed`, the v0.7.0 sidecar-compatible routes; L1-K and later lanes likewise). Everything
+//! jobs, `Embed`; L1-K and later lanes likewise). Everything
 //! a registration needs is in [`RouteCtx`]; everything it contributes goes into [`Components`].
 
 use std::sync::Arc;
@@ -48,7 +48,7 @@ pub struct Components {
     pub forgetters: Vec<Arc<dyn Forgettable>>,
     /// Additional gRPC services (`EmbedService`, `MediaService`), behind the internal secret.
     pub grpc: tonic::service::Routes,
-    /// Additional HTTP routes (the compatible routes), behind the secret when
+    /// Additional HTTP routes, behind the secret when
     /// `auth.compat_routes_require_secret` is set.
     pub http: axum::Router,
     /// Models loaded and ready, for `/healthz` and `AdminService.Capacity`.
@@ -92,8 +92,7 @@ pub struct Components {
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: the media child
-/// whenever a part that reads recordings is served (L1-D); speakrs diarization, `Embed` and the
-/// compatible routes (L1-E); native Whisper speech recognition and its alignment models (LN-D);
+/// whenever a part that reads recordings is served (L1-D); speakrs diarization and `Embed` (L1-E); native Whisper speech recognition and its alignment models (LN-D);
 /// the `Text` service by role (RF-T1); the `MediaService` RPCs, which share the alignment
 /// models; and last on-demand HLS playback (PB-E), which leases the card an earlier
 /// registration opened. A part that is not served loads no model, so it neither holds VRAM nor

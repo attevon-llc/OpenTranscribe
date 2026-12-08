@@ -3,7 +3,6 @@
 
 #![expect(
     clippy::expect_used,
-    clippy::panic,
     reason = "test helpers outside #[test] functions; a failed expect is a failed test"
 )]
 
@@ -308,18 +307,7 @@ impl DiarEngine {
 /// The reply of an HTTP call.
 pub(crate) struct Reply {
     pub status: u16,
-    pub headers: hyper::HeaderMap,
     pub body: String,
-}
-
-impl Reply {
-    pub(crate) fn json(&self) -> serde_json::Value {
-        serde_json::from_str(&self.body).unwrap_or_else(|e| panic!("not JSON ({e}): {}", self.body))
-    }
-
-    pub(crate) fn header(&self, name: &str) -> Option<&str> {
-        self.headers.get(name).and_then(|v| v.to_str().ok())
-    }
 }
 
 /// POSTs `body` to `path`, with the secret unless `auth` is false.
@@ -355,11 +343,9 @@ pub(crate) async fn post(
         .await
         .expect("send");
     let status = resp.status().as_u16();
-    let headers = resp.headers().clone();
     let bytes = resp.into_body().collect().await.expect("body").to_bytes();
     Reply {
         status,
-        headers,
         body: String::from_utf8_lossy(&bytes).into_owned(),
     }
 }

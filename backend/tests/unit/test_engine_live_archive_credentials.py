@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import subprocess
 import tomllib
@@ -64,8 +65,11 @@ def _mount(service: dict[str, Any], volume: str) -> tuple[str, str]:
 
 
 def _policy() -> dict[str, Any]:
-    content = _base()["configs"]["ot_engine_archive_policy"]["content"]
-    policy: dict[str, Any] = json.loads(content.replace(BUCKET_EXPR, "opentranscribe"))
+    """The policy JSON the init script writes (its heredoc), with the bucket variable resolved."""
+    script: str = _base()["services"]["minio-init"]["entrypoint"][2]
+    match = re.search(r"<<POLICY\n(.*?)\nPOLICY\n", script, re.DOTALL)
+    assert match, "the init script must write the policy itself"
+    policy: dict[str, Any] = json.loads(match[1].replace("$$OT_ARCHIVE_BUCKET", "opentranscribe"))
     return policy
 
 
@@ -140,8 +144,8 @@ def test_the_policy_allows_only_writing_under_the_archive_prefix() -> None:
     assert statement["Effect"] == "Allow"
     assert sorted(statement["Action"]) == ["s3:AbortMultipartUpload", "s3:PutObject"]
     assert statement["Resource"] == [f"arn:aws:s3:::opentranscribe/{ARCHIVE_ROOT}/*"]
-    raw = _base()["configs"]["ot_engine_archive_policy"]["content"]
-    assert f"arn:aws:s3:::{BUCKET_EXPR}/" in raw, "the policy and the engine name one bucket"
+    env = _env(_base()["services"]["minio-init"])
+    assert env["OT_ARCHIVE_BUCKET"] == BUCKET_EXPR, "the policy and the engine name one bucket"
 
 
 def test_the_init_runs_once_per_start_before_the_engine() -> None:
@@ -152,13 +156,29 @@ def test_the_init_runs_once_per_start_before_the_engine() -> None:
     assert init["depends_on"]["minio"]["condition"] == "service_healthy"
     deps = services["ot-engine"]["depends_on"]
     assert deps["minio-init"]["condition"] == "service_completed_successfully"
-    [config] = init["configs"]
-    assert config["source"] == "ot_engine_archive_policy"
-    assert _env(init)["OT_ARCHIVE_POLICY"] == config["target"]
+    assert init["read_only"] is True
+    assert "configs" not in init
+    [tmpfs] = init["tmpfs"]
+    assert _env(init)["OT_ARCHIVE_POLICY"].startswith(tmpfs.split(":")[0] + "/"), "writable tmpfs"
     assert init["cap_drop"] == ["ALL"]
     assert set(init["cap_add"]) == {"CHOWN", "DAC_OVERRIDE", "FOWNER"}
     offline = _load("docker-compose.offline.yml")["services"]
     assert offline["minio-init"]["pull_policy"] == "never"
+
+
+def test_no_read_only_service_takes_an_inline_content_config() -> None:
+    """Compose refuses ``content:`` configs for a read-only service: ``file`` is the sole option."""
+    problems: list[str] = []
+    for path in sorted(REPO.glob("docker-compose*.yml")):
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        inline = {
+            name for name, cfg in (data.get("configs") or {}).items() if "content" in (cfg or {})
+        }
+        for name, service in (data.get("services") or {}).items():
+            used = {c if isinstance(c, str) else c["source"] for c in service.get("configs") or []}
+            if service.get("read_only") and used & inline:
+                problems.append(f"{path.name}:{name}")
+    assert problems == []
 
 
 def _script() -> str:
@@ -185,7 +205,8 @@ def _run(
         "OT_MINIO_URL": "http://minio:9000",
         "OT_ARCHIVE_USER": "ot-engine-archive",
         "OT_ARCHIVE_POLICY_NAME": "ot-engine-live-archive",
-        "OT_ARCHIVE_POLICY": "/ot_engine_archive_policy.json",
+        "OT_ARCHIVE_BUCKET": "media-bkt",
+        "OT_ARCHIVE_POLICY": str(tmp_path / "policy.json"),
         "OT_ARCHIVE_CRED_DIR": str(creds),
         "OT_ENGINE_UID_GID": f"{os.getuid()}:{os.getgid()}",
         **(extra or {}),
@@ -215,11 +236,13 @@ def test_the_init_script_creates_the_user_once_and_never_prints_the_secret(
     calls = (tmp_path / "mc.log").read_text(encoding="utf-8").splitlines()
     assert calls[:4] == [
         "alias set ot http://minio:9000 minioadmin minioadmin",
-        "admin policy create ot ot-engine-live-archive /ot_engine_archive_policy.json",
+        f"admin policy create ot ot-engine-live-archive {tmp_path / 'policy.json'}",
         f"admin user add ot ot-engine-archive {secret}",
         "admin policy attach ot ot-engine-live-archive --user ot-engine-archive",
     ]
     assert calls[4:] == calls[:4]
+    written = json.loads((tmp_path / "policy.json").read_text(encoding="utf-8"))
+    assert written["Statement"][0]["Resource"] == [f"arn:aws:s3:::media-bkt/{ARCHIVE_ROOT}/*"]
 
 
 def test_the_init_script_uses_the_deployments_root_credential_and_fails_loudly(

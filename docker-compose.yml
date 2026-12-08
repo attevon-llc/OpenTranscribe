@@ -104,7 +104,7 @@ services:
 
   # One-shot, every start: the engine's own MinIO user for the live-session archive, so the engine
   # never holds the root credential. The user may only write (and abort its own unfinished upload
-  # of) objects under live/ in the media bucket: the `ot_engine_archive_policy` config below,
+  # of) objects under live/ in the media bucket: the policy this script writes to its tmpfs,
   # nothing else (no read, no list, no delete). Its secret is generated here once per deployment
   # into the `engine_archive_credentials` volume (0600, owned by the engine's uid:gid) and re-set
   # on the user every start, so a restored or rebuilt MinIO heals itself; the engine reads it as a
@@ -138,12 +138,10 @@ services:
       - OT_MINIO_URL=http://minio:9000
       - OT_ARCHIVE_USER=ot-engine-archive
       - OT_ARCHIVE_POLICY_NAME=ot-engine-live-archive
-      - OT_ARCHIVE_POLICY=/ot_engine_archive_policy.json
+      - OT_ARCHIVE_BUCKET=${MEDIA_BUCKET_NAME:-opentranscribe}
+      - OT_ARCHIVE_POLICY=/tmp/ot_engine_archive_policy.json
       - OT_ARCHIVE_CRED_DIR=/run/ot-engine-archive
       - OT_ENGINE_UID_GID=${CONTAINER_UID_GID:-1000:999}
-    configs:
-      - source: ot_engine_archive_policy
-        target: /ot_engine_archive_policy.json
     volumes:
       - engine_archive_credentials:/run/ot-engine-archive
     entrypoint:
@@ -159,6 +157,25 @@ services:
           mv "$$secret.new" "$$secret"
         fi
         printf '%s' "$$OT_ARCHIVE_USER" > "$$access"
+        # The policy is the user's whole permission set: s3:PutObject covers CreateMultipartUpload,
+        # UploadPart and CompleteMultipartUpload; s3:AbortMultipartUpload lets the engine discard a
+        # revoked session's upload (engine/crates/ot-engine-live/src/persist.rs). Written here, to
+        # the tmpfs, because a read-only service cannot take an inline `content:` config (Compose:
+        # `file` is the sole supported option) and a `file:` config would be one more file every
+        # install path (installer, offline bundle, prod download) must ship beside the compose file.
+        # The prefix is backend/app/services/live/archive_keys.py's ARCHIVE_ROOT.
+        cat > "$$OT_ARCHIVE_POLICY" <<POLICY
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
+              "Resource": ["arn:aws:s3:::$$OT_ARCHIVE_BUCKET/live/*"]
+            }
+          ]
+        }
+        POLICY
         chown "$$OT_ENGINE_UID_GID" "$$access" "$$secret"
         chmod 0600 "$$access" "$$secret"
         mc alias set ot "$$OT_MINIO_URL" "$${MINIO_ROOT_USER:-minioadmin}" "$${MINIO_ROOT_PASSWORD:-minioadmin}" >/dev/null
@@ -1429,26 +1446,6 @@ volumes:
   # project gets its own. Deleting it is harmless: the next start generates a new secret and
   # re-sets the user.
   engine_archive_credentials:
-
-# The live-archive user's whole permission set (minio-init attaches it). s3:PutObject covers
-# CreateMultipartUpload, UploadPart and CompleteMultipartUpload; s3:AbortMultipartUpload lets the
-# engine discard a revoked session's upload (engine/crates/ot-engine-live/src/persist.rs).
-# https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html#mpuAndPermissions
-# https://docs.min.io/enterprise/aistor-object-store/administration/iam/access/
-# The prefix is backend/app/services/live/archive_keys.py's ARCHIVE_ROOT.
-configs:
-  ot_engine_archive_policy:
-    content: |
-      {
-        "Version": "2012-10-17",
-        "Statement": [
-          {
-            "Effect": "Allow",
-            "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
-            "Resource": ["arn:aws:s3:::${MEDIA_BUCKET_NAME:-opentranscribe}/live/*"]
-          }
-        ]
-      }
 
 secrets:
   # The engine's internal secret (see the ot-engine service). A --fresh deployment points

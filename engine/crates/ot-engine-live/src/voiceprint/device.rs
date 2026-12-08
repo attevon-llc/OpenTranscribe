@@ -28,7 +28,7 @@ use super::source::DIM;
 pub struct DeviceError(pub String);
 
 /// One device-resident copy of an index's matrix: `capacity` rows of
-/// [`DIM`](super::source::DIM) values.
+/// [`super::source::DIM`] values.
 pub trait DeviceMatrix: Send + fmt::Debug {
     /// Rows it holds.
     fn capacity(&self) -> usize;

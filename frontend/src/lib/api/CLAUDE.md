@@ -35,8 +35,8 @@ call these functions, not `axios` directly.
   `getPipelineView` rejects a reply without `steps`/`issues` so no consumer has to.
   `asrProviderPolicy.ts` covers `/admin/asr-providers` (#1246, super administrator only): which cloud ASR providers
   plain users may use; stored keys are never readable (`ASRSettingsApi.getApiKey` was removed).
-  `localModels.ts` covers `/admin/local-models` (+ `/download`, `/download/cancel`; #1246, super administrator only): the
-  Whisper model catalog with what is on disk and the one download. Literal URLs on purpose: the route-has-a-caller scanner
+  `localModels.ts` covers `/admin/local-models` (+ `/install`, `/install/cancel`; #1246, super administrator only): the
+  model catalog with what the engine has installed and serves, and the install the engine runs. Literal URLs on purpose: the route-has-a-caller scanner
   reads them.
   `privacy.ts` covers `/privacy/*` and `/admin/privacy-policy` (#1280: effective policy, the caller's own
   voiceprint switch, instance switches, the three purges and the purge status); the organization routes

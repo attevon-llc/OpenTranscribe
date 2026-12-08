@@ -1,13 +1,14 @@
 <!--
   StreamingModelList.svelte - the NVIDIA streaming models of the live engine, in the model library.
-  Each row shows the model, its licence and whether the engine serves live sessions on it. The
-  licence is reviewed and accepted here (LicenceAcceptDialog); the model itself is installed on the
-  server, so an accepted model that the engine does not run yet says how. Presentational apart
-  from the acceptance: the library re-reads the catalog when one is recorded.
+  Each row shows the model, its licence, the engine's install and whether the engine serves live
+  sessions on it. The licence is reviewed and accepted here (LicenceAcceptDialog); once it is, the
+  row installs the model through the engine like any other. Presentational apart from the
+  acceptance: the library owns the install requests and re-reads the catalog.
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import Badge from '$components/ui/Badge.svelte';
+  import ProgressBar from '$components/ui/ProgressBar.svelte';
   import LicenceAcceptDialog from './LicenceAcceptDialog.svelte';
   import type { LicensedEntry, StreamingModelEntry } from '$lib/api/localModels';
   import { formatModelBytes } from '$lib/settings/localModelView';
@@ -16,8 +17,17 @@
 
   export let models: StreamingModelEntry[];
   export let locale = 'en';
+  /** The model whose install runs now (one at a time), or null. */
+  export let installing: string | null = null;
+  export let engineReachable = true;
+  /** Translated sentences of refused requests, by model id. */
+  export let errors: Record<string, string> = {};
 
-  const dispatch = createEventDispatcher<{ licenceAccepted: void }>();
+  const dispatch = createEventDispatcher<{
+    licenceAccepted: void;
+    install: string;
+    cancel: string;
+  }>();
   let reviewing: LicensedEntry | null = null;
 
   function review(entry: StreamingModelEntry) {
@@ -57,10 +67,43 @@
             {$t('settings.localModels.streaming.modelCard')}
           </a>
         </div>
-        {#if view.showInstallHint}
-          <p class="hint install" data-testid="streaming-install-{entry.id}">
-            {$t('settings.localModels.streaming.install')}
+        {#if view.showCancel}
+          <ProgressBar
+            percent={view.percent}
+            ariaLabel={$t('settings.localModels.progressAria', { model: entry.display_name })}
+          />
+        {/if}
+        {#if view.showRestartHint}
+          <p class="hint" data-testid="streaming-restart-{entry.id}">
+            {$t('settings.localModels.restartHint')}
           </p>
+        {/if}
+        {#if errors[entry.id] || view.errorKey}
+          <p class="row-error" role="alert">{errors[entry.id] || $t(view.errorKey ?? '')}</p>
+        {/if}
+        {#if view.showInstall || view.showCancel}
+          <div class="actions">
+            {#if view.showInstall}
+              <button
+                type="button"
+                class="btn btn-primary"
+                disabled={installing !== null || !engineReachable}
+                aria-label="{$t('settings.localModels.install')} - {entry.display_name}"
+                on:click={() => dispatch('install', entry.id)}
+              >
+                {$t('settings.localModels.install')}
+              </button>
+            {:else}
+              <button
+                type="button"
+                class="btn btn-secondary"
+                aria-label="{$t('settings.localModels.cancelInstall')} - {entry.display_name}"
+                on:click={() => dispatch('cancel', entry.id)}
+              >
+                {$t('settings.localModels.cancelInstall')}
+              </button>
+            {/if}
+          </div>
         {/if}
         {#if view.showReviewLicence}
           <div class="actions">
@@ -129,8 +172,10 @@
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
   }
-  .install {
-    font-family: var(--font-mono);
+  .row-error {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    color: var(--error-text);
   }
   .actions {
     display: flex;

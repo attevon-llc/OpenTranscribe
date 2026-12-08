@@ -1,12 +1,12 @@
 <!--
-  LocalModelLibrary.svelte - download and activate local Whisper and Parakeet models (issue #1246),
-  and accept the licences of the live engine's NVIDIA streaming models. Mounted on
+  LocalModelLibrary.svelte - install and activate local Whisper and Parakeet models (issue #1246),
+  and the live engine's NVIDIA streaming models, through the engine. Mounted on
   Transcription > Provider by ASRSettings, for administrators only.
 
   Every route here is super_admin: `locked` (an admin) renders the explanation and makes NO
-  request. Progress arrives on the `local-model-download` window event (websocket store); while a
-  download runs and the socket has been quiet, the catalog is re-read every few seconds, which also
-  covers a reload mid-download. Errors are shown as fixed translated sentences chosen by code.
+  request. The engine runs the install and reports its progress in the catalog, so while one runs
+  the catalog is re-read every few seconds; a reload mid-install picks it up the same way. Errors
+  are shown as fixed translated sentences chosen by code.
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
@@ -15,22 +15,13 @@
   import LocalModelRow from './LocalModelRow.svelte';
   import StreamingModelList from './StreamingModelList.svelte';
   import {
-    cancelLocalModelDownload,
+    cancelLocalModelInstall,
     getLocalModelCatalog,
-    startLocalModelDownload,
+    installLocalModel,
     type LocalModelCatalog,
-    type LocalModelDownloadEvent,
-    type LocalModelDownloadState,
   } from '$lib/api/localModels';
   import { ASRSettingsApi } from '$lib/api/asrSettings';
-  import {
-    apiErrorCode,
-    apiErrorNumbers,
-    errorKeyFor,
-    formatModelBytes,
-    isDownloadActive,
-    PROFILE_KEYS,
-  } from '$lib/settings/localModelView';
+  import { apiErrorCode, errorKeyFor, PROFILE_KEYS } from '$lib/settings/localModelView';
   import { toastStore } from '$stores/toast';
   import { locale, t } from '$stores/locale';
 
@@ -39,10 +30,8 @@
 
   const dispatch = createEventDispatcher<{ activated: void }>();
   const POLL_MS = 3000;
-  const SOCKET_QUIET_MS = 4000;
 
   let catalog: LocalModelCatalog | null = null;
-  let download: LocalModelDownloadState | null = null;
   let loading = false;
   let loadError = '';
   let notice = '';
@@ -51,55 +40,48 @@
   let switching = false;
   let activatedModel = '';
 
-  let lastEventAt = 0;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
 
-  $: active = isDownloadActive(download);
-  $: if (active && !pollTimer) pollTimer = setInterval(pollTick, POLL_MS);
-  $: if (!active && pollTimer) stopPolling();
+  $: installing = catalog?.installing ?? null;
+  $: if (installing && !pollTimer) pollTimer = setInterval(() => void load(true), POLL_MS);
+  $: if (!installing && pollTimer) stopPolling();
 
   function stopPolling() {
     clearInterval(pollTimer);
     pollTimer = undefined;
   }
 
-  function pollTick() {
-    if (Date.now() - lastEventAt > SOCKET_QUIET_MS) void load(true);
-  }
-
   function sentenceFor(err: unknown): string {
-    const code = apiErrorCode(err);
-    const numbers = apiErrorNumbers(err);
-    if (!numbers) return $t(errorKeyFor(code));
-    return $t(errorKeyFor(code), {
-      required: formatModelBytes(numbers.required, $locale),
-      free: formatModelBytes(numbers.free, $locale),
-    });
+    return $t(errorKeyFor(apiErrorCode(err)));
   }
 
   function nameOf(id: string): string {
-    return catalog?.models.find((m) => m.id === id)?.display_name ?? id;
+    const all = [...(catalog?.models ?? []), ...(catalog?.streaming_models ?? [])];
+    return all.find((m) => m.id === id)?.display_name ?? id;
   }
 
-  /** Adopt a newer download state; a finish while it was running toasts once and re-reads the catalog. */
-  function adopt(next: LocalModelDownloadState | null) {
-    const wasActive = isDownloadActive(download);
-    download = next;
-    if (!next || !wasActive || isDownloadActive(next)) return;
-    const model = nameOf(next.model_id);
-    if (next.status === 'completed') toastStore.success($t('settings.localModels.toast.completed', { model }));
-    else if (next.status === 'failed') toastStore.error($t('settings.localModels.toast.failed', { model }));
-    else if (next.status === 'cancelled') toastStore.info($t('settings.localModels.toast.cancelled', { model }));
-    void load(true);
+  function installOf(next: LocalModelCatalog, id: string) {
+    const all = [...next.models, ...(next.streaming_models ?? [])];
+    return all.find((m) => m.id === id)?.install ?? null;
+  }
+
+  /** Adopt a newer catalog; an install that ended since the last read toasts once. */
+  function adopt(next: LocalModelCatalog) {
+    const was = catalog?.installing ?? null;
+    catalog = next;
+    if (!was || next.installing === was) return;
+    const model = nameOf(was);
+    const ended = installOf(next, was)?.status;
+    if (ended === 'installed') toastStore.success($t('settings.localModels.toast.installed', { model }));
+    else if (ended === 'failed') toastStore.error($t('settings.localModels.toast.failed', { model }));
+    else if (ended === 'cancelled') toastStore.info($t('settings.localModels.toast.cancelled', { model }));
   }
 
   async function load(silent = false) {
     if (!silent) loading = true;
     try {
-      const next = await getLocalModelCatalog();
-      catalog = next;
+      adopt(await getLocalModelCatalog());
       loadError = '';
-      adopt(next.download);
     } catch (err) {
       if (!silent || !catalog) loadError = sentenceFor(err);
     } finally {
@@ -107,38 +89,27 @@
     }
   }
 
-  function onSocket(event: Event) {
-    const data = (event as CustomEvent<LocalModelDownloadEvent>).detail;
-    if (!data) return;
-    lastEventAt = Date.now();
-    adopt({ ...data, updated_at: new Date().toISOString() });
-  }
-
-  async function startDownload(modelId: string) {
+  async function startInstall(modelId: string) {
     rowErrors = { ...rowErrors, [modelId]: '' };
     notice = '';
     try {
       const entry = catalog?.models.find((m) => m.id === modelId);
-      adopt(
-        entry?.restricted
-          ? await startLocalModelDownload(modelId, entry.licence_id)
-          : await startLocalModelDownload(modelId)
-      );
+      if (entry?.restricted) await installLocalModel(modelId, entry.licence_id);
+      else await installLocalModel(modelId);
     } catch (err) {
       rowErrors = { ...rowErrors, [modelId]: sentenceFor(err) };
-      const code = apiErrorCode(err);
-      if (code === 'model_download_in_progress' || code === 'local_model_already_downloaded') void load(true);
     }
+    await load(true);
   }
 
-  async function cancelDownload() {
+  async function cancelInstall(modelId: string) {
     notice = '';
     try {
-      adopt(await cancelLocalModelDownload());
+      await cancelLocalModelInstall(modelId);
     } catch (err) {
       notice = sentenceFor(err);
-      void load(true);
     }
+    await load(true);
   }
 
   // The engine loads the model for each job, so setting it is the whole switch: no restart.
@@ -161,14 +132,10 @@
 
   onMount(() => {
     if (locked) return;
-    window.addEventListener('local-model-download', onSocket);
     void load();
   });
 
-  onDestroy(() => {
-    stopPolling();
-    if (typeof window !== 'undefined') window.removeEventListener('local-model-download', onSocket);
-  });
+  onDestroy(stopPolling);
 </script>
 
 <div class="library tx-form" data-testid="local-model-library">
@@ -190,13 +157,12 @@
       <p class="hint profile" data-testid="local-model-profile">
         {$t(PROFILE_KEYS[catalog.profile])}
       </p>
-      <p class="hint free-space">
-        {$t('settings.localModels.freeSpace', { free: formatModelBytes(catalog.free_bytes, $locale) })}
-      </p>
-      {#if !catalog.cache_writable}
-        <p class="error-text" role="alert">{$t('settings.localModels.error.cache_not_writable')}</p>
+      {#if !catalog.engine_reachable}
+        <p class="error-text" role="alert" data-testid="local-model-engine-unreachable">
+          {$t('settings.localModels.error.engine_unavailable')}
+        </p>
       {/if}
-      {#if active}
+      {#if installing}
         <p class="hint">{$t('settings.localModels.oneAtATime')}</p>
       {/if}
       {#if notice}
@@ -207,13 +173,13 @@
         {#each catalog.models as entry (entry.id)}
           <LocalModelRow
             {entry}
-            {download}
-            cacheWritable={catalog.cache_writable}
+            {installing}
+            engineReachable={catalog.engine_reachable}
             locale={$locale}
             {switching}
             errorText={rowErrors[entry.id] ?? ''}
-            on:download={(e) => startDownload(e.detail)}
-            on:cancel={cancelDownload}
+            on:install={(e) => startInstall(e.detail)}
+            on:cancel={(e) => cancelInstall(e.detail)}
             on:activate={(e) => activate(e.detail)}
             on:licenceAccepted={() => load(true)}
           />
@@ -223,7 +189,12 @@
       {#if catalog.streaming_models && catalog.streaming_models.length > 0}
         <StreamingModelList
           models={catalog.streaming_models}
+          {installing}
+          engineReachable={catalog.engine_reachable}
           locale={$locale}
+          errors={rowErrors}
+          on:install={(e) => startInstall(e.detail)}
+          on:cancel={(e) => cancelInstall(e.detail)}
           on:licenceAccepted={() => load(true)}
         />
       {/if}

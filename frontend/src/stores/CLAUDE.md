@@ -53,9 +53,7 @@ caches of API responses.
 
 - `websocket.ts` dispatches custom events some pages listen for (e.g. clustering progress);
   the event names and `apiCache` scopes per frame type are the `FRAME_ROUTES` table in
-  `$lib/websocket/frameRouting.ts`. Keep event names stable when refactoring. `local_model_download` (#1246, sent only to the admin who started the
-  download) becomes the `local-model-download` window event and creates NO notification: the model library toasts on a
-  finish itself.
+  `$lib/websocket/frameRouting.ts`. Keep event names stable when refactoring.
 - `llmStatus.ts` (`isLLMAvailable`, every AI button) is kept current by a poll, a re-check on
   tab focus/visibility, and `invalidate()`: **any flow that changes LLM settings calls
   `llmStatusStore.invalidate()`**. Never `reset()` there; that is sign-out only and also stops

@@ -278,9 +278,12 @@ picker and the content router all read it, so a nav entry cannot disagree with t
 - **Local models** (#1246) is `localModels/LocalModelLibrary.svelte` (+ `LocalModelRow`), mounted by
   `ASRSettings` under the model card for admins; it replaced the old select / Save / Restart controls. Every route is super_admin: `locked` (an admin) renders the explanation and makes
   NO request. Row rules and every error sentence live in `$lib/settings/localModelView` (errors are fixed i18n sentences
-  chosen by `detail.code`, never server text; keys are literal maps, not built from variables). Progress arrives on the
-  `local-model-download` window event (`$lib/websocket/frameRouting.ts`, `FRAME_ROUTES`); while a download runs and the socket has been quiet for 4 s
-  the catalog is re-read every 3 s (this also covers a reload mid-download). Activation is one `POST /asr-settings/local-model/set`: the engine loads models per job, so there is
+  chosen by `detail.code`, never server text; keys are literal maps, not built from variables). Install goes
+  through the engine (`POST /admin/local-models/install`; the engine pulls with the pinned sha256, converts, exports
+  and verifies), and its progress is part of the catalog: while one runs (`catalog.installing`) the catalog is re-read
+  every 3 s (this also covers a reload mid-install). A model installed since the engine started reads
+  `installedNotServed` and shows the restart hint; the NVIDIA streaming rows (`StreamingModelList`) install the same way
+  once their licence is accepted. Activation is one `POST /asr-settings/local-model/set`: the engine loads models per job, so there is
   no restart, no confirmation dialog and no polling; the library says the model is used from the next file.
   `ASRSettings` refreshes only its model card on `activated` (a page-level `loadData` would unmount the library mid-message).
   The model card shows `localModels/LocalModelReplacedNotice` (admins) when `/local-model/active` returns

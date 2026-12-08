@@ -78,6 +78,10 @@ export interface LiveSessionState {
   ended: LiveEnded | null;
   /** The browser's own recording of the session, kept for `/recover` after a lost socket. */
   backup: Blob | null;
+  /** The server is behind on saving the recording; the browser holds a backup meanwhile. */
+  archiveDelayed: boolean;
+  /** Part of the recording could not be saved on the server. Sticky: it survives `ended`, and the backup is then never discarded. */
+  archiveLost: boolean;
   /** Peak level of the latest 40 ms frame, 0..1. */
   level: number;
   /** Choices confirmed in the page, written through the API once the draft exists (`$lib/live/applyIdentities`). */
@@ -111,6 +115,8 @@ export const idleLiveSession = (): LiveSessionState => ({
   failure: null,
   ended: null,
   backup: null,
+  archiveDelayed: false,
+  archiveLost: false,
   level: 0,
   pendingIdentities: [],
 });
@@ -187,13 +193,20 @@ const FRAME_HANDLERS: FrameHandlers = {
           finalWords: frame.final_words,
         })
       : state,
-  degraded: (state, frame) => ({
-    ...state,
-    notices: [
-      ...state.notices,
-      { kind: 'degraded', what: frame.what, from: frame.from ?? null, to: frame.to ?? null },
-    ],
-  }),
+  degraded: (state, frame) => {
+    // Typed as string until the generated protocol carries archive_delayed / archive_lost.
+    const what: string = frame.what;
+    const lost = state.archiveLost || what === 'archive_lost';
+    return {
+      ...state,
+      archiveLost: lost,
+      archiveDelayed: !lost && (state.archiveDelayed || what === 'archive_delayed'),
+      notices: [
+        ...state.notices,
+        { kind: 'degraded', what: frame.what, from: frame.from ?? null, to: frame.to ?? null },
+      ],
+    };
+  },
   voiceprints: (state, frame) => ({
     ...state,
     voiceprints: { state: frame.state, profiles: frame.profiles },

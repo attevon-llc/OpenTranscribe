@@ -97,17 +97,41 @@ pub(super) struct Layout {
     pub clones: PathBuf,
 }
 
+/// The main checkout `repo` belongs to: itself, or for a linked worktree (which may sit inside
+/// the main checkout) the directory holding the shared git directory. `repo` when git cannot say.
+fn main_checkout(repo: &Path) -> PathBuf {
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .and_then(|out| String::from_utf8(out.stdout).ok())
+        .and_then(|dir| PathBuf::from(dir.trim()).parent().map(Path::to_path_buf))
+        .unwrap_or_else(|| repo.to_path_buf())
+}
+
 impl Layout {
     /// The layout under an engine workspace root.
     #[must_use]
     pub(super) fn new(engine: &Path) -> Self {
+        Self::new_with_clones(
+            engine,
+            std::env::var_os(CLONES_ENV).filter(|dir| !dir.is_empty()),
+        )
+    }
+
+    /// [`Layout::new`] with the clones directory given (`None`: beside the main checkout).
+    fn new_with_clones(engine: &Path, clones: Option<std::ffi::OsString>) -> Self {
         let repo = engine.parent().unwrap_or(engine);
-        let clones = std::env::var_os(CLONES_ENV)
-            .filter(|dir| !dir.is_empty())
-            .map_or_else(
-                || repo.parent().unwrap_or(repo).to_path_buf(),
-                PathBuf::from,
-            );
+        let clones = clones.map_or_else(
+            || {
+                let main = main_checkout(repo);
+                main.parent().unwrap_or(&main).to_path_buf()
+            },
+            PathBuf::from,
+        );
         Self {
             upstream: engine.join("upstream"),
             deny: engine.join("deny.toml"),
@@ -268,5 +292,62 @@ fn deny_problems(layout: &Layout) -> Vec<String> {
     match allowed {
         Some(0) => Vec::new(),
         _ => vec!["deny.toml: sources.allow-git must be an empty list (no published fork)".into()],
+    }
+}
+
+#[cfg(test)]
+mod clone_root_tests {
+    use super::*;
+    use std::process::Command;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    }
+
+    /// From a linked worktree the clones still sit beside the main checkout, not beside the
+    /// worktree inside it.
+    #[test]
+    fn a_worktree_finds_the_clones_beside_its_main_checkout() {
+        let root = tempfile::tempdir().unwrap();
+        let main = root.path().join("app");
+        std::fs::create_dir_all(main.join("engine")).unwrap();
+        git(&main, &["init", "-q"]);
+        git(
+            &main,
+            &[
+                "-c",
+                "user.email=t@example.invalid",
+                "-c",
+                "user.name=t",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "init",
+            ],
+        );
+        let worktree = main.join(".claude/worktrees/lane");
+        git(
+            &main,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "--detach",
+                worktree.to_str().unwrap(),
+            ],
+        );
+        std::fs::create_dir_all(worktree.join("engine")).unwrap();
+        let layout = Layout::new_with_clones(&worktree.join("engine"), None);
+        assert_eq!(
+            layout.clones.canonicalize().unwrap(),
+            root.path().canonicalize().unwrap()
+        );
     }
 }

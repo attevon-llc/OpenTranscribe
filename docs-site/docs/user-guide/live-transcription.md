@@ -32,7 +32,10 @@ Which languages each engine covers:
   one of its two model sets: an English-only set, or a multilingual set that covers the 32
   language-locales its publisher calls ready to transcribe (or detects the language itself). The
   8 locales its model card lists as needing fine-tuning first (Greek, Lithuanian, Latvian, Maltese,
-  Slovenian, Hebrew, Thai and Norwegian Nynorsk) are not offered on it.
+  Slovenian, Hebrew, Thai and Norwegian Nynorsk) are not offered on it. Each set has its own
+  licence, which a super admin reviews and accepts under **Settings → Transcription → Provider &
+  Model → Local models → Live streaming models** before installing it on the server; see
+  [NVIDIA models and their licences](../features/local-transcription-models.md#nvidia-models-and-their-licences).
 - **Parakeet** covers 25 European languages.
 - **Whisper** covers the rest, with a longer delay.
 

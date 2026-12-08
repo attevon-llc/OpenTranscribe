@@ -51,15 +51,14 @@ Parakeet has no "I do not know this language" answer: given Japanese it writes f
 
 The Whisper fallback is the default. A model you name for one file is the exception: if you pick a Parakeet model for a file and its language is not one the model has, the file fails with a message that says so instead of being transcribed by a model you did not pick. The result is the same shape either way: words with start and end times, assigned to speakers by the same step, so transcripts, search and exports do not depend on which family ran. The file's **Processing** section names the family and, when Whisper ran where Parakeet could have, why. A language identification counts as confident from a probability of 0.5 (`[lid] min_confidence` in the engine configuration); this value has not yet been tuned on non-European speech. A language change after the first minutes is only caught by the three samples, not per passage.
 
-The two Parakeet models and their languages, as NVIDIA's model cards list them:
+The Parakeet models and their languages, as NVIDIA's model cards list them:
 
 - **Parakeet TDT 0.6B v3** ([model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)): 25 European languages: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish, Swedish, Russian and Ukrainian. It is the model used when you choose Parakeet or Auto.
 - **Parakeet TDT 0.6B v2** ([model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)): English only. Choose it for one file from the model list on upload or reprocess.
 
-A third, smaller Parakeet model, **Parakeet TDT-CTC 110M** (English), is built into the engine
-but **not offered** yet: it appears in no list and is not downloaded. Its encoder matches NVIDIA's NeMo reference layer by layer (batch sizes 1 and 8, LibriSpeech test-clean, worst relative L2 error below 1e-4, checked on an RTX 3080 Ti on 2026-12-08). The two Parakeet models above are the ones you can use.
+- **Parakeet TDT-CTC 110M** ([model card](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m)): English only, the light Parakeet model (about 460 MB, about 1 GB of GPU memory). Choose it for one file from the model list on upload or reprocess. Its encoder matches NVIDIA's NeMo reference layer by layer (batch sizes 1 and 8, LibriSpeech test-clean, worst relative L2 error below 1e-4, RTX 3080 Ti, 2026-12-08). On the AMI meeting corpus (dev set, 18 meetings, 9.67 h) its word error rate is 28.34 %, against 27.19 % for v2 and 30.20 % for Whisper small; its word times are shifted 100 ms earlier to correct a measured lag.
 
-Both are CC-BY-4.0.
+All three are CC-BY-4.0. The 110M model's card says that downloading it accepts the licence, so it needs the licence accepted first (see [NVIDIA models and their licences](#nvidia-models-and-their-licences)).
 
 An administrator can set the deployment default under the transcription defaults; your own choice wins.
 
@@ -90,7 +89,23 @@ Below the model list, **Cloud providers for users** controls which cloud transcr
 
 ## First-time setup from the command line
 
-`scripts/download-models.sh` pre-populates the engine's pinned model sets before the first start, for example on an offline host. It does not read `WHISPER_MODEL`. It installs every default set of `engine/models/manifest.toml`: Whisper Large V3 Turbo (exported to the engine's own format), both Parakeet models, the speaker models, the voice-activity model and the text, search and redaction models. It leaves out two kinds of set unless you name them in `OT_ENGINE_OPTIONAL_SETS` (a comma list, or `all`): the light Whisper exports below, and the sets under their own licence (the NVIDIA streaming models for live sessions and Parakeet TDT-CTC 110M), which ask for the licence to be accepted. `./opentr.sh engine models status` shows what is installed.
+`scripts/download-models.sh` pre-populates the engine's pinned model sets before the first start, for example on an offline host. It does not read `WHISPER_MODEL`. It installs every default set of `engine/models/manifest.toml`: Whisper Large V3 Turbo (exported to the engine's own format), both Parakeet models, the speaker models, the voice-activity model and the text, search and redaction models. It leaves out two kinds of set unless you name them in `OT_ENGINE_OPTIONAL_SETS` (a comma list, or `all`): the light Whisper exports below, and the sets under their own licence (the NVIDIA streaming models for live sessions and Parakeet TDT-CTC 110M), which ask for the licence to be accepted. A set whose licence an administrator already accepted in the model settings is installed without asking again. `./opentr.sh engine models status` shows what is installed.
+
+## NVIDIA models and their licences
+
+Some NVIDIA models are published under a licence that asks for acceptance. You choose which of them to install, and none is installed by default:
+
+| Model | Used for | Licence | Engine model set |
+|---|---|---|---|
+| Parakeet TDT-CTC 110M | Batch transcription, English | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (the model card says that downloading it accepts the licence) | `parakeet-tdt-ctc-110m` |
+| Nemotron Speech Streaming EN 0.6B | Live sessions, English | [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/) | `nemotron-speech-streaming-en-0_6b` |
+| Nemotron 3.5 ASR Streaming 0.6B | Live sessions, 32 language-locales | [OpenMDW-1.1](https://openmdw.ai/license/1-1/) | `nemotron-3_5-asr-streaming-0_6b` |
+
+1. In **Settings → Transcription → Provider & Model → Local models**, a super admin chooses **Review licence** on the model, reads the licence (the link opens the publisher's text), ticks the confirmation and chooses **Accept**. The acceptance is recorded with the administrator's account, the date and the licence version (the hash of the model card the engine pins); a changed card asks again. The live models are listed under **Live streaming models** in the same panel.
+2. Install the engine's model set on the host: `./scripts/download-models.sh`. It installs every set whose licence is accepted (or name it: `OT_ENGINE_OPTIONAL_SETS=<set> ./scripts/download-models.sh`), downloads the model at its pinned revision, converts it to the engine's format and verifies every file.
+3. Restart the engine: `./opentr.sh restart-backend --only ot-engine` in a source checkout.
+
+The 110M model is then served for files that name it. For live sessions, the engine serves whichever streaming model is installed (the English one when both are), and the live view's engine list offers **NVIDIA streaming** for its languages; the panel shows the streaming model the engine is serving. The default model and the default live engine (**Auto**) do not change.
 
 ## The light Whisper models
 

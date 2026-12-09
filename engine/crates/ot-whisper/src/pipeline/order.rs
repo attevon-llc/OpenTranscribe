@@ -78,6 +78,18 @@ impl<T> Reorder<T> {
     pub fn open_jobs(&self) -> usize {
         self.jobs.len()
     }
+
+    /// Whether `job` has windows still outstanding.
+    #[must_use]
+    pub fn holds(&self, job: u64) -> bool {
+        self.jobs.contains_key(&job)
+    }
+
+    /// Drops `job` and the results it holds: it ended without its last window (it was
+    /// cancelled), which would otherwise keep it here for good.
+    pub fn forget(&mut self, job: u64) {
+        self.jobs.remove(&job);
+    }
 }
 
 #[cfg(test)]
@@ -107,6 +119,22 @@ mod tests {
         order.push(done(1, 0), false);
         let out: Vec<_> = order.drain().iter().map(|d| (d.job, d.index)).collect();
         assert_eq!(out, [(1, 0), (1, 1), (1, 2)]);
+        assert_eq!(order.open_jobs(), 0);
+    }
+
+    #[test]
+    fn a_forgotten_job_holds_nothing() {
+        let mut order = Reorder::default();
+        order.push(done(1, 0), false);
+        order.push(done(1, 2), false);
+        order.push(done(2, 1), true);
+        assert_eq!(order.drain().len(), 1);
+        assert!(order.holds(1));
+        order.forget(1);
+        assert!(!order.holds(1));
+        assert_eq!(order.open_jobs(), 1, "only job 2 is left");
+        order.push(done(2, 0), false);
+        assert_eq!(order.drain().len(), 2);
         assert_eq!(order.open_jobs(), 0);
     }
 }

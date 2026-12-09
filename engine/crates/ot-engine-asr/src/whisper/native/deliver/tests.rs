@@ -18,15 +18,21 @@ use crate::whisper::native::feed::tests::job_with_stream;
 /// The longest a test waits for one outcome.
 const WAIT: Duration = Duration::from_secs(10);
 
-/// Builds an empty result for every window but `panic_at`, where it panics; records the jobs it
-/// is told to forget.
+/// Builds an empty result for every window but `panic_at`, where it panics; records the windows
+/// it builds and the jobs it is told to forget.
+#[derive(Default)]
 struct Fake {
     panic_at: u32,
+    built: Arc<Mutex<Vec<(u64, u32)>>>,
     forgotten: Arc<Mutex<Vec<u64>>>,
 }
 
 impl Build for Fake {
-    fn result(&mut self, _job: &Arc<JobPlan>, d: Delivered<Tag>) -> Result<WindowResult, AsrError> {
+    fn result(&mut self, job: &Arc<JobPlan>, d: Delivered<Tag>) -> Result<WindowResult, AsrError> {
+        self.built
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((job.id, d.index));
         assert!(d.index != self.panic_at, "a result builder that panics");
         Ok(WindowResult {
             index: d.index,
@@ -99,6 +105,7 @@ fn a_panic_while_one_result_is_built_fails_that_window_only() {
     let fake = Fake {
         panic_at: 1,
         forgotten: Arc::clone(&forgotten),
+        ..Fake::default()
     };
     let mut deliverer = Deliverer::start(fake, on_fault).unwrap_or_else(|e| panic!("{e}"));
     let (first, _, mut first_stream) = job_with_stream(1, Class::Bulk, 3);
@@ -169,4 +176,40 @@ fn a_delivery_thread_found_gone_trips_on_fault_once_and_fails_the_windows() {
     );
     let got = outcomes(&mut second_stream, 1);
     assert!(got[0].0 == 0 && got[0].1.is_err(), "{got:?}");
+}
+
+#[test]
+fn a_cancelled_or_ended_job_is_not_built_and_its_timeline_is_dropped() {
+    let (_, on_fault) = faults();
+    let fake = Fake {
+        panic_at: u32::MAX,
+        ..Fake::default()
+    };
+    let (built, forgotten) = (Arc::clone(&fake.built), Arc::clone(&fake.forgotten));
+    let mut deliverer = Deliverer::start(fake, on_fault).unwrap_or_else(|e| panic!("{e}"));
+    let (job, _, mut stream) = job_with_stream(7, Class::Bulk, 5);
+    let mut windows = finished(&job).into_iter();
+    deliverer
+        .send(windows.by_ref().take(2).collect())
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(outcomes(&mut stream, 2).len(), 2);
+    job.cancel.cancel();
+    deliverer
+        .send(windows.by_ref().take(1).collect())
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    // A job that ended with nothing left in flight: only the end reaches the thread.
+    let (quiet, _, _quiet_stream) = job_with_stream(8, Class::Bulk, 5);
+    deliverer
+        .send(finished(&quiet).into_iter().take(1).collect())
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    deliverer.end(vec![8]).unwrap_or_else(|e| panic!("{e:?}"));
+    drop(deliverer);
+    let built = built.lock().unwrap_or_else(PoisonError::into_inner);
+    assert_eq!(
+        *built,
+        [(7, 0), (7, 1), (8, 0)],
+        "a cancelled job's window is not built"
+    );
+    let forgotten = forgotten.lock().unwrap_or_else(PoisonError::into_inner);
+    assert_eq!(*forgotten, [7, 8], "both jobs' timelines are dropped");
 }

@@ -7,7 +7,9 @@
 //!
 //! One thread, fed in check order, keeps each job's results in window order and each job's
 //! timeline (state carried from window to window) on one thread. The channel is bounded: when
-//! the delivery thread falls that far behind, the device thread waits.
+//! the delivery thread falls that far behind, the device thread waits. A cancelled job's windows
+//! are not built, and a job that ended without its last window is handed over as ended, so its
+//! timeline is dropped (`open`).
 //!
 //! **Failures stay where they happen.** A panic while one result is built is caught: that window
 //! fails alone (a [`WindowFailure`]), its job's timeline is dropped (an unwind may have left it
@@ -50,6 +52,14 @@ pub(super) trait Build: Send + 'static {
     fn forget(&mut self, job: u64);
 }
 
+/// What the device thread hands the delivery thread.
+enum Handed {
+    /// Finished windows, each job's in window order.
+    Windows(Vec<Delivered<Tag>>),
+    /// Jobs that ended without their last window.
+    Ended(Vec<u64>),
+}
+
 /// The delivery thread has stopped; the reason, as `on_fault` was told it.
 #[derive(Debug)]
 pub(super) struct Stopped(pub(super) String);
@@ -57,7 +67,7 @@ pub(super) struct Stopped(pub(super) String);
 /// The delivery thread and the channel into it. Dropping it delivers what was handed over,
 /// then joins the thread.
 pub(super) struct Deliverer {
-    tx: Option<SyncSender<Vec<Delivered<Tag>>>>,
+    tx: Option<SyncSender<Handed>>,
     thread: Option<JoinHandle<()>>,
     on_fault: OnFault,
     stopped: Option<String>,
@@ -107,14 +117,34 @@ impl Deliverer {
     /// [`Stopped`] the first time the thread is found gone (`on_fault` has been told). That
     /// batch's windows, and those of every later call, fail on their jobs' sinks instead.
     pub(super) fn send(&mut self, batch: Vec<Delivered<Tag>>) -> Result<(), Stopped> {
+        if batch.is_empty() {
+            return Ok(());
+        }
+        self.hand(Handed::Windows(batch))
+    }
+
+    /// Tells the delivery thread that `jobs` ended without their last window, so it drops their
+    /// timelines.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::send`].
+    pub(super) fn end(&mut self, jobs: Vec<u64>) -> Result<(), Stopped> {
+        if jobs.is_empty() {
+            return Ok(());
+        }
+        self.hand(Handed::Ended(jobs))
+    }
+
+    fn hand(&mut self, handed: Handed) -> Result<(), Stopped> {
         if let Some(reason) = &self.stopped {
-            fail_all(batch, reason);
+            fail_all(handed, reason);
             return Ok(());
         }
         let Some(tx) = &self.tx else {
             return Ok(());
         };
-        let Err(returned) = tx.send(batch) else {
+        let Err(returned) = tx.send(handed) else {
             return Ok(());
         };
         let reason = "the native Whisper delivery thread has stopped".to_owned();
@@ -137,15 +167,28 @@ impl Drop for Deliverer {
     }
 }
 
-/// The delivery thread: every result built and sent, in the order handed over.
-fn run(build: &mut impl Build, rx: &Receiver<Vec<Delivered<Tag>>>) {
-    for batch in rx {
-        for d in batch {
-            let job = Arc::clone(&d.tag.job);
-            let outcome = outcome(build, &job, d);
-            if !job.cancel.is_cancelled() {
-                // The receiver is gone when the job ended; the result has no reader then.
-                let _ = job.sink.blocking_send(outcome);
+/// The delivery thread: every result built and sent, in the order handed over; a cancelled
+/// job's windows are not built, and an ended job's timeline is dropped.
+fn run(build: &mut impl Build, rx: &Receiver<Handed>) {
+    for handed in rx {
+        match handed {
+            Handed::Windows(batch) => {
+                for d in batch {
+                    let job = Arc::clone(&d.tag.job);
+                    if job.cancel.is_cancelled() {
+                        // Nobody reads its results.
+                        build.forget(job.id);
+                        continue;
+                    }
+                    let outcome = outcome(build, &job, d);
+                    // The receiver is gone when the job ended; the result has no reader then.
+                    let _ = job.sink.blocking_send(outcome);
+                }
+            }
+            Handed::Ended(jobs) => {
+                for job in jobs {
+                    build.forget(job);
+                }
             }
         }
     }
@@ -181,8 +224,11 @@ fn panic_message(panic: &(dyn Any + Send)) -> &str {
         .unwrap_or("a panic without a message")
 }
 
-/// Fails every window of `batch` on its job's sink with `reason`.
-fn fail_all(batch: Vec<Delivered<Tag>>, reason: &str) {
+/// Fails every window `handed` holds on its job's sink with `reason`.
+fn fail_all(handed: Handed, reason: &str) {
+    let Handed::Windows(batch) = handed else {
+        return;
+    };
     for d in batch {
         let job = &d.tag.job;
         if !job.cancel.is_cancelled() {

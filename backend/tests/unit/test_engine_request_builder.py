@@ -150,13 +150,29 @@ def test_auto_language_is_empty_and_translation_is_the_translate_task():
         "whisper-large-v3-turbo",  # the default model
         "whisper-medium.en",
         "whisper-distil-large-v3",
-        "",  # the family default: the engine runs the catalog default, large-v3-turbo
     ],
 )
 def test_translation_on_a_model_that_cannot_translate_falls_back_to_transcribe(model):
     inputs = _inputs(snapshot=TRANSLATE, model=model)
     assert not rb.translation_available(inputs)
     assert _build(inputs).asr.task == pb.ASR_TASK_TRANSCRIBE
+
+
+@pytest.mark.parametrize(
+    ("deployment_model", "expected"),
+    [
+        ("large-v3", pb.ASR_TASK_TRANSLATE),  # the deployment's Whisper translates
+        ("large-v3-turbo", pb.ASR_TASK_TRANSCRIBE),  # it cannot: the engine would refuse
+        ("", pb.ASR_TASK_TRANSLATE),  # nothing known: the engine routes it (family.rs row 2)
+        ("parakeet-tdt-0.6b-v3", pb.ASR_TASK_TRANSLATE),  # auto sends a translation to Whisper
+    ],
+)
+def test_the_auto_family_judges_the_deployments_whisper_not_the_catalog_default(
+    deployment_model, expected
+):
+    inputs = _inputs(snapshot=TRANSLATE, family="auto", model="", deployment_model=deployment_model)
+    assert _build(inputs).asr.task == expected
+    assert rb.translation_available(inputs) == (expected == pb.ASR_TASK_TRANSLATE)
 
 
 def test_an_unknown_model_is_left_for_the_engine_to_judge():

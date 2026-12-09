@@ -1,6 +1,8 @@
 """Where a built dataset's records live: ``loadtest-results/datasets/<id>/`` (plan 7.4).
 
-``manifest.json``  tier, seed, seed-bundle hash, core SHA, migration head, counts, timings
+``manifest.json``  tier, seed, seed-bundle hash, core SHA, migration head, counts, timings. A
+                   provisional one (``"complete": false``: media mode and id blocks only) is
+                   written before the first row, so ``clean`` can undo a build that failed part way.
 ``files.jsonl``    one line per built file (uuid, owner, canary, upload time, object keys)
 ``roster.jsonl``   one line per active bot (persona, group, owned files, canaries)
 
@@ -70,12 +72,17 @@ def read_jsonl(path: Path) -> Iterator[dict[str, Any]]:
             yield json.loads(line)
 
 
-def read_manifest(root: Path, dataset: str) -> dict[str, Any]:
-    """The manifest of a built dataset."""
+def read_manifest(root: Path, dataset: str, *, require_complete: bool = False) -> dict[str, Any]:
+    """The manifest of a dataset; ``require_complete`` refuses the provisional one of an unfinished build."""
     path = dataset_dir(root, dataset) / "manifest.json"
     if not path.is_file():
         raise DatasetNotFoundError(f"no manifest at {path}: run `build` first")
     manifest: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    if require_complete and not manifest.get("complete", True):
+        raise DatasetNotFoundError(
+            f"the build of {dataset!r} did not finish ({path} is provisional): "
+            "`clean --yes` it and build again"
+        )
     return manifest
 
 

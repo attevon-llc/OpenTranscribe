@@ -7,6 +7,7 @@ from app.core.enums import TranscriptionStage
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.file_progress import clear_frame
 from app.services.file_progress import store_frame
 from app.utils.websocket_notify import send_ws_event_for_file
 
@@ -296,6 +297,7 @@ def send_completion_notification(
     ``MediaFile.task_started_at``, which is the only record of when the
     just-finished task began.
     """
+    clear_frame(file_id)
     # Best-effort benchmark marker (no-op when ENABLE_BENCHMARK_TIMING=false).
     try:
         from app.utils import benchmark_timing
@@ -396,6 +398,7 @@ def send_error_notification(user_id: int, file_id: int, error_message: str) -> N
     failure handlers already pass the fixed sentence they stored (#959) and log the raw
     exception themselves; a raw message passed here is logged at ERROR with the file id.
     """
+    clear_frame(file_id)
     from app.services.error_categorization_service import ErrorCategorizationService
 
     logger.error(f"Transcription failed for file {file_id}: {error_message}")

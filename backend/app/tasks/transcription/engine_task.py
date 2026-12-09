@@ -133,6 +133,7 @@ def _job_inputs(
             snapshot=snapshot,
             family=route.family,
             model=engine_model_id(route.family, model_name),
+            deployment_model=model_name or "",
             allow_reroute=not route.explicit_model,
             audio_stream_index=media.audio_stream_index,
             declared_duration_s=float(media.duration) if media.duration else None,

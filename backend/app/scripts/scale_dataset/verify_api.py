@@ -73,11 +73,15 @@ def spot_check(base_url: str, password: str, roster: list[dict[str, Any]]) -> Ch
 
 
 def foreign_file_refused(base_url: str, password: str, roster: list[dict[str, Any]]) -> Check:
-    """Item 4 (canary half): a bot asking for another bot's file is refused (403 or 404)."""
-    if len(roster) < 2 or not roster[1]["owned_files"]:
-        return Check("cross-tenant-file", "not-measured", "needs two bots with files")
+    """Item 4 (canary half): a bot asking for a file it was not given is refused (403 or 404)."""
+    if len(roster) < 2 or not roster[0].get("foreign_files"):
+        return Check(
+            "cross-tenant-file", "not-measured", "needs a file the first bot may not reach"
+        )
     s = login(base_url, roster[0]["email"], password)
-    code = s.get(f"{base_url}/api/files/{roster[1]['owned_files'][0]}", timeout=TIMEOUT).status_code
+    code = s.get(
+        f"{base_url}/api/files/{roster[0]['foreign_files'][0]}", timeout=TIMEOUT
+    ).status_code
     ok = code in REFUSED
     return Check("cross-tenant-file", "pass" if ok else "fail", f"foreign file answered {code}")
 

@@ -24,6 +24,7 @@ from sqlalchemy.engine import Engine
 
 from app.db.base import Base
 from app.scripts.scale_dataset.ids import email_regex
+from app.scripts.scale_dataset.ids import org_slug_regex
 
 BATCH = 20_000
 Cond = Callable[[str], ColumnElement[bool]]
@@ -82,6 +83,12 @@ _RUN_TABLES: tuple[tuple[str, Cond], ...] = (
 )
 
 
+def _orgs(dataset: str) -> ColumnElement[bool]:
+    """This dataset's organizations, by exact slug (a prefix would also match a longer dataset id)."""
+    match: ColumnElement[bool] = _t("organization").c.slug.regexp_match(org_slug_regex(dataset))
+    return match
+
+
 def _delete_batched(engine: Engine, table: str, cond: ColumnElement[bool]) -> int:
     t = _t(table)
     stmt = delete(t).where(t.c.id.in_(select(t.c.id).where(cond).limit(BATCH)))
@@ -99,7 +106,7 @@ def clean_dataset(
 ) -> dict[str, int]:
     """Delete every row, document and object of ``dataset``; returns what was removed per kind."""
     pattern = email_regex(dataset)
-    user, member, org = _t("user"), _t("organization_membership"), _t("organization")
+    user, member = _t("user"), _t("organization_membership")
     with engine.connect() as conn:
         user_ids = [r[0] for r in conn.execute(_users(pattern))]
     removed = {t: _delete_batched(engine, t, cond(pattern)) for t, cond in _RUN_TABLES}
@@ -107,9 +114,7 @@ def clean_dataset(
         engine, "organization_membership", member.c.user_id.in_(_users(pattern))
     )
     removed["user"] = _delete_batched(engine, "user", user.c.email.regexp_match(pattern))
-    removed["organization"] = _delete_batched(
-        engine, "organization", org.c.slug.startswith(f"{dataset}-org-", autoescape=True)
-    )
+    removed["organization"] = _delete_batched(engine, "organization", _orgs(dataset))
     marks: list[dict[str, Any]] = [{"term": {"loadtest_dataset": dataset}}]
     if user_ids:
         marks.append({"terms": {"user_id": user_ids}})

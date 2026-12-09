@@ -10,8 +10,8 @@
 #   ./opentr.sh scale-data seed-rows --fresh perf1337 --files 1000    # the #1337 query-review row seed
 #
 # Resolves the --fresh stack's OBSERVED ports (scripts/lib/stack-target.sh), then runs
-# `python -m app.scripts.scale_dataset <subcommand>`, which refuses anything that is not declared
-# --fresh/--throwaway-db and the dev stack's ports. Design: docs/design/multi-user-scale-test_plan.md 7.
+# `python -m app.scripts.scale_dataset <subcommand>`, which refuses any target whose host and ports
+# differ from the ones this script proved (OTLOAD_TARGET_*). Design: docs/design/multi-user-scale-test_plan.md 7.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,6 +43,12 @@ if [[ "$SUB" != "plan" ]]; then
     st_target --fresh "$FRESH" || exit $?
     export POSTGRES_HOST="${POSTGRES_HOST:-localhost}" OPENSEARCH_HOST="${OPENSEARCH_HOST:-localhost}"
     export MINIO_HOST="${MINIO_HOST:-localhost}"
+    # The proof the Python guard checks (isolation.py): the resolver verified these ports belong to
+    # ST_PROJECT, so the process may connect to exactly them and nowhere else.
+    export OTLOAD_TARGET_FRESH="$ST_FRESH_NAME" OTLOAD_TARGET_PROJECT="$ST_PROJECT"
+    export OTLOAD_TARGET_PG="${POSTGRES_HOST}:${POSTGRES_PORT:-}"
+    export OTLOAD_TARGET_OS="${OPENSEARCH_HOST}:${OPENSEARCH_PORT:-}"
+    export OTLOAD_TARGET_MINIO="${MINIO_HOST}:${MINIO_PORT:-}"
     if [[ "$SUB" == "verify" && -z "$HAS_API_URL" && -n "${BACKEND_PORT:-}" ]]; then
         EXTRA=(--api-url "http://localhost:${BACKEND_PORT}")
     fi

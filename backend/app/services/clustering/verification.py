@@ -278,7 +278,7 @@ def _verify_speaker(
     # indexed with, so each records the old one first (issue #432).
     # "accept" applies a DIFFERENT name per speaker, which is why the
     # tracker groups by new name rather than assuming one per batch.
-    indexed_as = canonical_speaker_label_for_row(speaker)
+    indexed_as = canonical_speaker_label_for_row(speaker, self._privacy)
 
     # The Inbox withholds a voiceprint suggestion while voiceprints are off for the file
     # (``redact_speaker_rows``); accepting it here would apply what the policy hides.
@@ -382,7 +382,10 @@ def batch_verify_speakers(
     speakers_by_uuid = {str(s.uuid): s for s, _ in speaker_rows}
     file_org_by_uuid = {str(s.uuid): org for s, org in speaker_rows}
     # A speaker on a held file keeps the identity it had when held (legal-hold freeze).
-    held_files = hold_states(self.db, {int(s.media_file_id) for s, _ in speaker_rows})
+    file_ids = {int(s.media_file_id) for s, _ in speaker_rows}
+    held_files = hold_states(self.db, file_ids)
+    # One scope read for the batch: `_verify_speaker` asks the privacy view per speaker.
+    self._privacy.preload_files(file_ids)
     b = _Batch(
         user_id=user_id,
         action=action,

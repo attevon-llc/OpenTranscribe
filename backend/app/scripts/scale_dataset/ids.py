@@ -61,3 +61,11 @@ class IdCursor:
 def email_regex(dataset: str) -> str:
     """A Postgres regex matching exactly this dataset's bot logins (not a longer dataset id)."""
     return rf"^{re.escape(check_dataset_id(dataset))}-[0-9]+@{re.escape(EMAIL_DOMAIN)}$"
+
+
+def org_slug_regex(dataset: str) -> str:
+    """A Postgres regex matching exactly this dataset's organization slugs (``<id>-org-<n>``).
+
+    A prefix would also match the organizations of a dataset whose id starts with ``<id>-org-``.
+    """
+    return rf"^{re.escape(check_dataset_id(dataset))}-org-[0-9]+$"

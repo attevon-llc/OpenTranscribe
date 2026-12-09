@@ -255,3 +255,33 @@ def test_a_bundle_round_trips_and_exposes_its_shape(tmp_path: Path) -> None:
     assert bundle.manifest["shape"][1][1] == bundle.get(1)["segments"].__len__()
     assert bundle.get(2)["key"] == "seed-2"
     assert bundle.sha256 == bundle_mod.SeedBundle.open(bundle.path).sha256
+
+
+def test_a_bots_foreign_files_exclude_what_was_shared_with_it() -> None:
+    roster = RosterCollector(2)
+    roster.note_file(1, "own-1", "canary-own-1")
+    roster.note_file(2, "shared-to-1", "canary-shared", shared_with=(1,))
+    roster.note_file(2, "private-2", "canary-private")
+    rows = {r["user"]: r for r in roster.rows({1: "a", 2: "b"}, {1: "g", 2: "g"})}
+    assert rows[1]["foreign_files"] == ["private-2"]
+    assert rows[1]["foreign_canaries"] == ["canary-private"]
+    assert rows[2]["foreign_files"] == ["own-1"]  # nothing of bot 1's was shared with bot 2
+
+
+def test_no_foreign_probe_is_reachable_by_the_bot_asking(tmp_path: Path) -> None:
+    ctx = Context("unit-s", POP, make_bundle(tmp_path), 12, 0, "hash", active_bots=6)
+    batches, _, roster = _run(ctx)
+    users = {row[2]: row[0] for row in _rows(batches, "user")}  # email -> row id
+    access = {d["file_uuid"]: set(d["accessible_user_ids"]) for b in batches for _, d in b.docs}
+    rows = roster.rows(
+        {n: user_email(ctx.dataset, n) for n in range(1, 7)}, {n: "personal" for n in range(1, 7)}
+    )
+    probes = 0
+    for row in rows:
+        asker = users[row["email"]]
+        for file_uuid in row["foreign_files"]:
+            probes += 1
+            assert asker not in access[file_uuid], f"{row['email']} was given {file_uuid}"
+    assert probes >= 6  # the check is not vacuous
+    # A rotation-only choice reaches shared files: prove the fixture contains some, so the filter bites.
+    assert any(len(a) > 1 for a in access.values())

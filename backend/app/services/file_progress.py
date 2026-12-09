@@ -9,7 +9,8 @@ current.
 
 * Key ``file_progress:{file_id}``: a small JSON object ``{percentage, step, stage,
   updated_at}``, expiring after :data:`TTL_SECONDS` so a dead job does not linger.
-* Written where the frame is published (``send_progress_notification``), read only for
+* Written where the frame is published (``send_progress_notification``), dropped by the
+  completion and error notifications, read only for
   files whose status is processing, one ``MGET`` per gallery page.
 * Never fails the caller: a Redis error is logged and reads as "no value", so the
   response falls back to the database figure.
@@ -52,6 +53,18 @@ def store_frame(file_id: int, percentage: int, step: str, stage: str | None) -> 
         get_request_redis().set(_key(file_id), json.dumps(payload), ex=TTL_SECONDS)
     except RedisError:
         logger.warning("Could not store progress frame for file %s", file_id, exc_info=True)
+
+
+def clear_frame(file_id: int) -> None:
+    """Forget the frame of ``file_id`` once its run ends (done or failed).
+
+    Without this a reprocess within :data:`TTL_SECONDS` serves the previous run's last frame
+    (say 95%) until the new run publishes its first. Never raises.
+    """
+    try:
+        get_request_redis().delete(_key(file_id))
+    except RedisError:
+        logger.warning("Could not clear progress frame for file %s", file_id, exc_info=True)
 
 
 def _parse(raw: Any, now: float) -> dict[str, Any] | None:

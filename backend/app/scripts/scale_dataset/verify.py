@@ -149,7 +149,7 @@ def run_verify(
     bundle: SeedBundle | None,
 ) -> list[Check]:  # fmt: skip
     """Run items 1 to 5 and return every result (item 6 is the load-run comparison)."""
-    manifest = df.read_manifest(root, dataset)
+    manifest = df.read_manifest(root, dataset, require_complete=True)
     out = df.dataset_dir(root, dataset)
     expected = {f["file_uuid"]: f["docs"] for f in df.read_jsonl(out / "files.jsonl")}
     roster = list(df.read_jsonl(out / "roster.jsonl"))

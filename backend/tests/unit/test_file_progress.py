@@ -33,6 +33,11 @@ class _FakeRedis:
         self.mget_calls.append(list(keys))
         return [self.store.get(k) for k in keys]
 
+    def delete(self, *keys):
+        for key in keys:
+            self.store.pop(key, None)
+        return len(keys)
+
     def get(self, key):
         self.get_calls += 1
         return self.store.get(key)
@@ -43,6 +48,9 @@ class _Down:
         raise RedisConnectionError("down")
 
     def mget(self, *a, **k):
+        raise RedisConnectionError("down")
+
+    def delete(self, *a, **k):
         raise RedisConnectionError("down")
 
 
@@ -143,4 +151,43 @@ def test_redis_error_does_not_fail_the_job_notification(monkeypatch):
 
     monkeypatch.setattr(notifications, "send_notification_with_retry", _send)
     notifications.send_progress_notification(1, 7, 0.4, "m", TranscriptionStage.DIARIZE)
+    assert len(sent) == 1
+
+
+def test_completion_clears_the_frame_so_a_reprocess_does_not_show_the_old_percentage(
+    fake, monkeypatch
+):
+    from app.services import file_availability
+
+    monkeypatch.setattr(notifications, "send_notification_with_retry", lambda *a, **k: True)
+    monkeypatch.setattr(file_availability, "is_notification_suppressed", lambda *a: True)
+    file_progress.store_frame(7, 95, "Finalizing", None)
+    assert 7 in file_progress.load_frames([7])
+    notifications.send_completion_notification(1, 7)
+    assert file_progress.load_frames([7]) == {}
+    resp = _resp()
+    file_progress.attach_live_progress([(_file(7), resp)])  # reprocessed: PROCESSING again
+    assert resp.progress is None
+
+
+def test_an_error_clears_the_frame(fake, monkeypatch):
+    monkeypatch.setattr(notifications, "send_notification_with_retry", lambda *a, **k: True)
+    file_progress.store_frame(7, 40, "Transcribing", None)
+    notifications.send_error_notification(1, 7, "boom")
+    assert file_progress.load_frames([7]) == {}
+
+
+def test_a_redis_error_does_not_fail_the_completion_notification(monkeypatch):
+    from app.services import file_availability
+
+    monkeypatch.setattr(file_progress, "get_request_redis", lambda: _Down())
+    sent: list[tuple] = []
+
+    def _send(*args, **kwargs) -> bool:
+        sent.append(args)
+        return True
+
+    monkeypatch.setattr(notifications, "send_notification_with_retry", _send)
+    monkeypatch.setattr(file_availability, "is_notification_suppressed", lambda *a: True)
+    notifications.send_completion_notification(1, 7)
     assert len(sent) == 1

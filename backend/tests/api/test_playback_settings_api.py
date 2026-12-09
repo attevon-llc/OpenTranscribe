@@ -82,8 +82,11 @@ def test_a_plain_user_can_neither_read_nor_change_the_settings(client, user_toke
 
 
 def test_an_unrecognised_stored_value_reads_as_the_default(db_session):
-    system_settings_service.set_setting(db_session, playback_settings.KEY_VIDEO_TRANSCODE, "bogus")
+    # max_height before video_transcode, the order test_a_partial_update_... writes them in. A
+    # test's rows stay locked until its transaction rolls back, so two workers writing the same
+    # two keys in opposite orders deadlock (each waits on the other's uncommitted insert).
     system_settings_service.set_setting(db_session, playback_settings.KEY_MAX_HEIGHT, "999")
+    system_settings_service.set_setting(db_session, playback_settings.KEY_VIDEO_TRANSCODE, "bogus")
 
     stored = playback_settings.get_settings(db_session)
 

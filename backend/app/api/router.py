@@ -69,6 +69,7 @@ from .endpoints import privacy
 from .endpoints import prompts
 from .endpoints import redaction_settings
 from .endpoints import search
+from .endpoints import search_chunking
 from .endpoints import search_index_health
 from .endpoints import search_models
 from .endpoints import search_occurrences
@@ -180,6 +181,9 @@ include_router_with_consistency(
 )
 include_router_with_consistency(
     search_reindex.router, prefix="/search", tags=["search"], refuse_under_grant=True
+)
+include_router_with_consistency(
+    search_chunking.router, prefix="/search", tags=["search"], refuse_under_grant=True
 )
 include_router_with_consistency(
     search_rebuild.router, prefix="/search", tags=["search"], refuse_under_grant=True

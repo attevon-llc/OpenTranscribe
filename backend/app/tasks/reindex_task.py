@@ -437,10 +437,13 @@ def reindex_batch_task(
             that pair.
     """
     from app.services.progress_tracker import ProgressTracker
+    from app.services.search.chunking_settings import resolve_chunk_params
     from app.services.search.index_inputs import requeue_if_inputs_moved
     from app.services.search.indexing_service import TranscriptIndexingService
 
     indexing_service = TranscriptIndexingService()
+    # Resolved once: an admin edit mid-batch must not chunk half of it each way.
+    chunking = resolve_chunk_params()
     redis = get_redis()
     state_key, uuids_key = _reindex_keys(user_id, run_id)
 
@@ -510,6 +513,7 @@ def reindex_batch_task(
                     accessible_user_ids=metadata.get("accessible_user_ids"),
                     organization_id=metadata.get("organization_id"),
                     availability=metadata["availability"],
+                    chunking=chunking,
                 )
 
                 requeue_if_inputs_moved(

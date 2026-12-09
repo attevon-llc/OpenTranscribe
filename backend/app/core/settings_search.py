@@ -99,8 +99,7 @@ class SearchSettings(BaseSettings):
     SEARCH_INDEX_SWEEP_BATCH_SIZE: int = 25
     SEARCH_INDEX_SWEEP_COOLDOWN_S: int = 1800
     SEARCH_INDEX_SWEEP_LOOKBACK_HOURS: int = 72
-    SEARCH_CHUNK_TARGET_WORDS: int = 200
-    SEARCH_CHUNK_OVERLAP_WORDS: int = 40
+    # Chunk size and overlap are admin settings, not env: services/search/chunking_settings.py.
     SEARCH_RRF_RANK_CONSTANT: int = 30
     SEARCH_RRF_WINDOW_SIZE: int = 500
     # Hybrid fusion strategy (issue #363). "rrf" is the shipped default;

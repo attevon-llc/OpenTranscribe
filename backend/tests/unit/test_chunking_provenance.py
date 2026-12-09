@@ -1,7 +1,7 @@
 """Where the transcript chunking settings came from, recorded with each index build (#1384).
 
 An index built with 200-word chunks cannot be told from one built with 400 unless the build
-records its values and where each came from. These tests pin the record on the run, its
+records its values and . These tests pin the record on the run, its
 round trip through the row, and the comparison the settings page warns from.
 """
 
@@ -12,15 +12,13 @@ from typing import Any
 
 import pytest
 
-from app.core.settings_search import SearchSettings
 from app.services.embeddings.types import EmbeddingSpec
 from app.services.search import chunk_rebuild
 from app.services.search import chunk_rebuild_run as runs
-from app.services.search.chunking_provenance import SOURCE_DEFAULT
-from app.services.search.chunking_provenance import SOURCE_ENVIRONMENT
 from app.services.search.chunking_provenance import chunking_report
 from app.services.search.chunking_provenance import current_chunking
 from app.services.search.chunking_provenance import differing_settings
+from app.services.search.chunking_settings import ChunkParams
 from tests.unit._rebuild_begin_world import stub_begin_world
 
 LIVE = "transcript_chunks_v6_0001"
@@ -29,29 +27,19 @@ SPEC = EmbeddingSpec(
 )
 
 
-def _chunking(target: int = 200, overlap: int = 40, source: str = SOURCE_DEFAULT) -> dict[str, Any]:
+def _chunking(target: int = 200, overlap: int = 40) -> dict[str, Any]:
     return {
         "splitter": "speaker_turns",
-        "target_words": {"value": target, "source": source},
-        "overlap_words": {"value": overlap, "source": source},
+        "target_words": {"value": target},
+        "overlap_words": {"value": overlap},
     }
 
 
-def test_an_unset_value_is_a_default_and_an_env_value_is_the_environment(monkeypatch):
-    monkeypatch.delenv("SEARCH_CHUNK_TARGET_WORDS", raising=False)
-    monkeypatch.setenv("SEARCH_CHUNK_OVERLAP_WORDS", "55")
+def test_the_chunking_in_force_carries_the_resolved_values():
+    chunking = current_chunking(ChunkParams(300, 55))
 
-    chunking = current_chunking(SearchSettings())
-
-    assert chunking["target_words"] == {"value": 200, "source": SOURCE_DEFAULT}
-    assert chunking["overlap_words"] == {"value": 55, "source": SOURCE_ENVIRONMENT}
-
-
-def test_a_source_change_with_the_same_value_is_not_a_difference():
-    assert (
-        differing_settings(_chunking(source=SOURCE_DEFAULT), _chunking(source=SOURCE_ENVIRONMENT))
-        == []
-    )
+    assert chunking["target_words"] == {"value": 300}
+    assert chunking["overlap_words"] == {"value": 55}
 
 
 def test_a_changed_value_is_named():
@@ -172,10 +160,17 @@ def _begin(kind: str) -> runs.RebuildRun:
     )
 
 
-def test_a_rebuild_records_the_chunking_it_re_chunks_with(begin_world):
+def test_a_rebuild_records_the_chunking_it_re_chunks_with(begin_world, monkeypatch):
+    monkeypatch.setattr(
+        "app.services.search.chunking_provenance.resolve_chunk_params",
+        lambda: ChunkParams(300, 55),
+    )
+
     run = _begin(runs.RUN_KIND_REBUILD)
 
-    assert run.chunking == current_chunking()
+    assert run.chunking == current_chunking(ChunkParams(300, 55))
+    assert run.chunking is not None
+    assert run.chunking["target_words"] == {"value": 300}
 
 
 def test_a_copy_moves_chunks_as_they_are_and_records_none(begin_world):

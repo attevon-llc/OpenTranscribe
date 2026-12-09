@@ -568,6 +568,7 @@ impl NativeWhisper {
             },
             offset_ms: self.descriptor.timing_offset_ms,
             hallucination_silence_s: opts.hallucination_silence_threshold.map(f64::from),
+            normaliser: self.descriptor.word_normaliser,
             sink,
             cancel: ctx.cancel.clone(),
             class: ctx.class,

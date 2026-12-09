@@ -1,16 +1,20 @@
-//! The per-window rule a request can switch on, applied to a window's words before the timeline
-//! maps them back to the file.
+//! The two per-window rules a request or a model can switch on, applied to a window's words
+//! before the timeline maps them back to the file.
 //!
-//! `hallucination_silence_threshold`: faster-whisper's rule (`ot_whisper::search::hallucination`)
-//! for silence before invented text. faster-whisper's batched pipeline, which v0.7.0 ran,
-//! discarded the option, so the setting never did anything there; here it does. The rule is
-//! defined over a sequential seek and the engine decodes each VAD window once, so the
-//! adaptation is: the window's one segment goes through the rule as a window of its own, and a
-//! segment the rule would cut away is dropped. The audio after the seek the rule would pick is
-//! not decoded a second time.
+//! - `hallucination_silence_threshold`: faster-whisper's rule (`ot_whisper::search::hallucination`)
+//!   for silence before invented text. faster-whisper's batched pipeline, which v0.7.0 ran,
+//!   discarded the option, so the setting never did anything there; here it does. The rule is
+//!   defined over a sequential seek and the engine decodes each VAD window once, so the
+//!   adaptation is: the window's one segment goes through the rule as a window of its own, and a
+//!   segment the rule would cut away is dropped. The audio after the seek the rule would pick is
+//!   not decoded a second time.
+//! - The `crisperwhisper` word normaliser: CrisperWhisper writes disfluencies as bracket tokens
+//!   (`[UM]`, `[UH]`); v0.7.0's `normalize_crisperwhisper` kept them and lower-cased them to
+//!   `[um]`. Spacing and pauses are the tokenizer split's business (`whisper::split`).
 
 use ot_whisper::search::hallucination::{self, SeekContext, Word, WordSegment};
 
+use crate::descriptors::WordNormaliser;
 use crate::whisper::words::{FRAMES_PER_SECOND, Subsegment};
 
 /// Where a window sits on the speech timeline.
@@ -72,6 +76,43 @@ pub fn drops_hallucination(sub: &Subsegment, at: &WindowFacts, threshold: f64) -
 )]
 fn frames(seconds: f64) -> i64 {
     (seconds * FRAMES_PER_SECOND).round_ties_even() as i64
+}
+
+/// A word or text with the model's bracket tokens normalised as `normaliser` says.
+#[must_use]
+pub fn normalise_text(normaliser: WordNormaliser, text: &str) -> String {
+    match normaliser {
+        WordNormaliser::None => text.to_owned(),
+        WordNormaliser::Crisperwhisper => lower_case_brackets(text),
+    }
+}
+
+/// `[UM]` to `[um]`: every bracket that holds one run of non-space characters, as v0.7.0's
+/// `_clean_word_surface` did for a word and the segment text rebuilt from them.
+fn lower_case_brackets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let (before, from_open) = rest.split_at(open);
+        out.push_str(before);
+        let inner = &from_open[1..];
+        let token = inner
+            .find(|c: char| c == ']' || c == '[' || c.is_whitespace())
+            .filter(|&at| inner[at..].starts_with(']'))
+            .map(|at| &from_open[..at + 2]);
+        match token {
+            Some(token) => {
+                out.push_str(&token.to_lowercase());
+                rest = &from_open[token.len()..];
+            }
+            None => {
+                out.push('[');
+                rest = &from_open[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 #[cfg(test)]

@@ -83,3 +83,22 @@ fn a_segment_without_words_is_not_dropped() {
         2.0
     ));
 }
+
+#[test]
+fn crisperwhisper_fillers_are_lower_cased_and_other_text_is_not() {
+    let n = WordNormaliser::Crisperwhisper;
+    assert_eq!(normalise_text(n, " [UM]"), " [um]");
+    assert_eq!(normalise_text(n, "[UH]"), "[uh]");
+    assert_eq!(
+        normalise_text(n, "I have to [UM] express [UH]. Right"),
+        "I have to [um] express [uh]. Right"
+    );
+    assert_eq!(normalise_text(n, " Code's"), " Code's");
+    // A bracket that is not one token is left as written.
+    assert_eq!(normalise_text(n, "a [Note b]"), "a [Note b]");
+}
+
+#[test]
+fn a_model_without_the_normaliser_keeps_its_words_as_written() {
+    assert_eq!(normalise_text(WordNormaliser::None, " [UM]"), " [UM]");
+}

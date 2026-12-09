@@ -35,6 +35,7 @@ use super::segments::{DecodedWindow, FileTimeline};
 use super::text::{Prompt, WhisperText};
 use crate::backend::{WindowFailure, WindowOutcome, WindowSink};
 use crate::calibration::finish_segments;
+use crate::descriptors::WordNormaliser;
 use crate::error::AsrError;
 use crate::types::{LanguageScore, WindowResult, WindowStats};
 use crate::{PcmError, PcmRead};
@@ -70,6 +71,8 @@ pub struct JobPlan {
     pub offset_ms: i32,
     /// The request's `hallucination_silence_threshold`, seconds, when it set one.
     pub hallucination_silence_s: Option<f64>,
+    /// The model's word normaliser.
+    pub normaliser: WordNormaliser,
     /// Where results go.
     pub sink: WindowSink,
     /// The job's cancellation.
@@ -457,6 +460,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         let timeline = self.timelines.entry(job.id).or_insert_with(|| {
             FileTimeline::new(&job.chunks, job.audio_len_s)
                 .with_hallucination_silence(job.hallucination_silence_s)
+                .with_word_normaliser(job.normaliser)
         });
         let segments = timeline.window(
             &self.text,

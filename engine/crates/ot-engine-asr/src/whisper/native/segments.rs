@@ -17,8 +17,9 @@
 
 use ot_whisper::align::AlignMatrix;
 
-use super::filters::{WindowFacts, drops_hallucination};
+use super::filters::{WindowFacts, drops_hallucination, normalise_text};
 use super::text::WhisperText;
+use crate::descriptors::WordNormaliser;
 use crate::error::AsrError;
 use crate::types::{Segment, Word};
 use crate::whisper::post::collect_segments;
@@ -35,6 +36,7 @@ pub struct FileTimeline {
     last_speech: f64,
     audio_len_s: f64,
     hallucination_silence_s: Option<f64>,
+    normaliser: WordNormaliser,
 }
 
 /// What one decoded window brings.
@@ -69,6 +71,7 @@ impl FileTimeline {
             last_speech: 0.0,
             audio_len_s,
             hallucination_silence_s: None,
+            normaliser: WordNormaliser::None,
         }
     }
 
@@ -77,6 +80,13 @@ impl FileTimeline {
     #[must_use]
     pub fn with_hallucination_silence(mut self, threshold_s: Option<f64>) -> Self {
         self.hallucination_silence_s = threshold_s;
+        self
+    }
+
+    /// Applies the model's word normaliser to the text and words it returns.
+    #[must_use]
+    pub fn with_word_normaliser(mut self, normaliser: WordNormaliser) -> Self {
+        self.normaliser = normaliser;
         self
     }
 
@@ -177,15 +187,16 @@ impl FileTimeline {
                     )
                 }
             };
+            let normaliser = self.normaliser;
             out.push(Segment {
-                text: decoded,
+                text: normalise_text(normaliser, &decoded),
                 start_s,
                 end_s,
                 words: sub
                     .words
                     .into_iter()
                     .map(|tw| Word {
-                        text: tw.word,
+                        text: normalise_text(normaliser, &tw.word),
                         start_s: tw.start,
                         end_s: tw.end,
                         probability: tw.probability as f32,

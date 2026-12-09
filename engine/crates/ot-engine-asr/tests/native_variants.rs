@@ -12,6 +12,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use ot_engine_asr::WordNormaliser;
 use ot_engine_asr::testing::job_ctx;
 use ot_engine_asr::whisper::WordSpacing;
 use ot_engine_asr::whisper::native::segments::{DecodedWindow, FileTimeline};
@@ -450,6 +451,31 @@ fn crisper_window(
             no_speech_prob: 0.0,
         },
     )?)
+}
+
+#[test]
+fn crisperwhispers_bracket_fillers_are_lower_cased_only_when_the_model_says_so() -> Res {
+    let as_written = crisper_window(|t| t, 0.9, 0.0)?;
+    let texts = |segments: &[ot_engine_asr::Segment]| -> Vec<String> {
+        segments
+            .iter()
+            .flat_map(|s| &s.words)
+            .map(|w| w.text.clone())
+            .collect()
+    };
+    assert_eq!(texts(&as_written), ["so", " [UM]", " it"], "{as_written:?}");
+    let normalised = crisper_window(
+        |t| t.with_word_normaliser(WordNormaliser::Crisperwhisper),
+        0.9,
+        0.0,
+    )?;
+    assert_eq!(texts(&normalised), ["so", " [um]", " it"], "{normalised:?}");
+    assert!(
+        normalised[0].text.contains("[um]"),
+        "{:?}",
+        normalised[0].text
+    );
+    Ok(())
 }
 
 #[test]

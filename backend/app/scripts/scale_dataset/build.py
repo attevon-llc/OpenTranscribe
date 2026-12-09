@@ -76,7 +76,8 @@ def refuse_existing(engine: Engine, dataset: str) -> None:
         ).scalar_one()
     if found:
         raise DatasetExistsError(
-            f"dataset {dataset!r} already exists on this stack; clean it first"
+            f"dataset {dataset!r} already exists on this stack (a build that failed part way "
+            "included); `clean --yes` it first"
         )
 
 
@@ -99,6 +100,13 @@ def run_build(
     cursor = IdCursor(bases)
     out = df.dataset_dir(root, ctx.dataset)
     out.mkdir(parents=True, exist_ok=True)
+    # Before the first commit: `clean` and `reset-run` read it, so a build that dies part way
+    # (a bulk error, a COPY error, Ctrl-C) can be undone with the tool instead of hand-written SQL.
+    df.write_manifest(root, ctx.dataset, {
+        "dataset": ctx.dataset, "complete": False, "tier": tier, "users": ctx.users,
+        "orgs": ctx.orgs, "media_mode": media,
+        "id_ranges": {t: [b + 1, b + counts[t]] for t, b in bases.items()},
+    })  # fmt: skip
     (out / "files.jsonl").write_text("", encoding="utf-8")
     roster = RosterCollector(ctx.active_bots)
     pg = PgWriter(engine)
@@ -123,8 +131,8 @@ def run_build(
     }
     df.write_jsonl(out / "roster.jsonl", roster.rows(emails, groups))
     manifest = {
-        "dataset": ctx.dataset, "tier": tier, "users": ctx.users, "orgs": ctx.orgs,
-        "active_bots": ctx.active_bots, "media_mode": media,
+        "dataset": ctx.dataset, "complete": True, "tier": tier, "users": ctx.users,
+        "orgs": ctx.orgs, "active_bots": ctx.active_bots, "media_mode": media,
         "seed_bundle": {"name": ctx.bundle.manifest.get("name"), "sha256": ctx.bundle.sha256},
         "core_sha": df.core_sha(), "migration_head": migration_head(engine),
         "id_ranges": {t: [b + 1, b + counts[t]] for t, b in bases.items()},

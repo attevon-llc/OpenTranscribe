@@ -1,7 +1,7 @@
 #!/bin/bash
 # `./opentr.sh start prod --fresh <name>`: the production half of --fresh isolation (#1264 item 5).
 # Sourced by opentr.sh (it appends to start_app's locals _port_vars/_aux_files/_aux_services and
-# reads ENVIRONMENT/BUILD_FLAG/WITH_PKI_FLAG), never run on its own.
+# reads ENVIRONMENT/BUILD_FLAG/LOCAL_IMAGES_TAG/WITH_PKI_FLAG), never run on its own.
 #
 # Dev --fresh needs none of this: its base chain is docker-compose.override.yml. A prod chain
 # also loads docker-compose.prod.yml (+ local.yml for --build), and optionally the nginx proxy,
@@ -35,7 +35,11 @@ fresh_prod_dispatch() {
   _aux_files+=("docker-compose.prod.yml")
   # --build runs under docker-compose.local.yml, and its images must not retag the main
   # stack's `:latest` (docker-compose.prod.yml interpolates OT_IMAGE_TAG).
-  if [ "${BUILD_FLAG:-}" = "--build" ]; then
+  # --local-images <tag> runs the release legs already built under that tag (local-images.sh).
+  if [ -n "${LOCAL_IMAGES_TAG:-}" ]; then
+    _aux_files+=("docker-compose.local.yml")
+    export OT_IMAGE_TAG="$LOCAL_IMAGES_TAG"
+  elif [ "${BUILD_FLAG:-}" = "--build" ]; then
     _aux_files+=("docker-compose.local.yml")
     export OT_IMAGE_TAG="$FRESH_PROJECT"
   fi

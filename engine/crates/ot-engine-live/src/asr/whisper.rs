@@ -28,7 +28,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ot_engine_asr::{
-    AlignAttRequest, AsrBackend, AsrOptions, Family, LanguageIdentifier, PcmSource, VadOptions,
+    AlignAttRequest, AsrBackend, AsrOptions, Family, LanguageIdentifier, ModelHold, PcmSource,
+    VadOptions,
 };
 
 use super::backend_windows::{
@@ -249,5 +250,11 @@ impl FamilyDecoder for WhisperDecoder {
 
     fn end_session(&self, session_uuid: &str) {
         self.locked().remove(session_uuid);
+    }
+
+    fn hold(&self) -> Result<Option<ModelHold>, LiveError> {
+        self.backend
+            .hold()
+            .map_err(|e| LiveError::Failed(format!("the Whisper model cannot be held: {e}")))
     }
 }

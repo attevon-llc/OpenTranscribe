@@ -14,7 +14,7 @@ pub enum AsrError {
         /// When a retry may succeed.
         retry_after_ms: u64,
     },
-    /// The model cannot be put on the card: the VRAM budget has no room for it (now, or at all).
+    /// The model cannot be put on the card yet: it waited `admission.load_wait_s` for room.
     /// The detail names what it needs and what the budget holds.
     #[error("no VRAM for the model; retry after {retry_after_ms} ms: {detail}")]
     NoRoom {
@@ -23,6 +23,11 @@ pub enum AsrError {
         /// The registry's figures.
         detail: String,
     },
+    /// The model can never be put on the card: the VRAM budget cannot hold it whatever else is
+    /// evicted. Not retryable (`FAILED_PRECONDITION`, reason `EXCEEDS_VRAM_BUDGET`); the text
+    /// carries the registry's figures.
+    #[error("the model cannot be held under the VRAM budget: {0}")]
+    ExceedsBudget(String),
     /// The job was cancelled before or while the window ran.
     #[error("cancelled")]
     Cancelled,
@@ -62,6 +67,7 @@ impl From<AsrError> for EngineError {
                 reason: RejectReason::DeviceBytes,
                 retry_after: Duration::from_millis(retry_after_ms),
             },
+            AsrError::ExceedsBudget(figures) => Self::ExceedsVramBudget(figures),
             AsrError::Cancelled => Self::Cancelled,
             AsrError::Unsupported(what) => Self::InvalidArgument(UserMessage(what)),
             AsrError::ModelMissing(what) => Self::FailedPrecondition(what),
@@ -79,12 +85,9 @@ impl From<AsrError> for EngineError {
     }
 }
 
-/// The retry hint of a model that can never fit: nothing changes by itself within a minute.
-#[cfg(any(feature = "native", feature = "parakeet-backend"))]
-const NO_ROOM_RETRY_MS: u64 = 60_000;
-
 /// What a registry refusal means to a window: a wait past `admission.load_wait_s` is
-/// [`AsrError::NoRoom`] with the registry's figures, a load that failed is
+/// [`AsrError::NoRoom`] with the registry's figures, a model that can never fit is
+/// [`AsrError::ExceedsBudget`], a load that failed is
 /// [`AsrError::ModelMissing`], memory that ran out is [`AsrError::Oom`].
 #[cfg(any(feature = "native", feature = "parakeet-backend"))]
 impl From<ot_engine_gpu::RegistryError> for AsrError {
@@ -98,10 +101,7 @@ impl From<ot_engine_gpu::RegistryError> for AsrError {
                 retry_after_ms: u64::try_from(retry_after.as_millis()).unwrap_or(u64::MAX),
                 detail: e.to_string(),
             },
-            RegistryError::NoRoom { .. } => Self::NoRoom {
-                retry_after_ms: NO_ROOM_RETRY_MS,
-                detail: e.to_string(),
-            },
+            RegistryError::NoRoom { .. } => Self::ExceedsBudget(e.to_string()),
             RegistryError::UnitOutOfMemory { .. } | RegistryError::Shrink { .. } => {
                 Self::Oom(e.to_string())
             }

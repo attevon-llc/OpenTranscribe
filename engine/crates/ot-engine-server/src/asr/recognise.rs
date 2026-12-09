@@ -333,9 +333,9 @@ impl Recogniser {
     ///
     /// `INVALID_ARGUMENT` for options this engine does not serve or a request for a model or a
     /// task it cannot give; `FAILED_PRECONDITION` for a model it does not serve when the request
-    /// forbids another; `RESOURCE_EXHAUSTED` (`device_bytes`) when the Whisper model could not
-    /// be placed under the VRAM budget whatever else is evicted, which is told before the job
-    /// decodes or diarizes anything. A request that names an on-demand Whisper model is admitted
+    /// forbids another; `FAILED_PRECONDITION` (`exceeds_vram_budget`, not retryable) when the
+    /// Whisper model could not be placed under the VRAM budget whatever else is evicted, which is
+    /// told before the job decodes or diarizes anything. A request that names an on-demand Whisper model is admitted
     /// against that model instead.
     pub fn accept(&self, req: &pb::AsrOptions) -> Result<Accepted, EngineError> {
         let Ask { opts, want } = route::ask(req)?;

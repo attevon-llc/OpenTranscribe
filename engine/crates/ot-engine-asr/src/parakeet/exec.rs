@@ -9,8 +9,8 @@
 //!    [`Slots::admits`] before it takes an item, so it never blocks on a batch slot while a
 //!    live window waits behind it, and fewer batch slices in scriptrs leave fewer batch windows
 //!    decoding beside a live window;
-//! 2. take the model from the registry (loading it if it is not resident) and lease the
-//!    workspace for the unit;
+//! 2. take the model from the registry (loading it if it is not resident; its lease covers
+//!    scriptrs' shape caches, so the unit's workspace is empty);
 //! 3. read the slice's range from the spool into its own `Arc<[f32]>` and submit it to
 //!    scriptrs' scheduler, which batches its 30 s windows with every other slice's. scriptrs
 //!    serves requests oldest first, so a live window is submitted urgent (patch U18): it waits

@@ -8,7 +8,7 @@ use std::time::Duration;
 use ot_engine_asr::testing::{FakeBackend, fake_descriptor, job_ctx_for, word_per_second};
 use ot_engine_asr::{
     AsrBackend, AsrCapabilities, AsrError, AsrOptions, Family, LanguageSet, ModelDescriptor,
-    PcmSource, Submission, WindowPlanner,
+    ModelHold, PcmSource, Submission, WindowPlanner,
 };
 use ot_engine_core::{Class, FairnessKey, JobCtx};
 use ot_engine_live::asr::backend_windows::JobSource;
@@ -20,6 +20,17 @@ use tokio_util::sync::CancellationToken;
 struct AsParakeet {
     inner: FakeBackend,
     descriptor: ModelDescriptor,
+    /// Holds on the model alive now.
+    held: Arc<AtomicU64>,
+}
+
+/// One hold on [`AsParakeet`]'s model, counted while it lives.
+struct Held(Arc<AtomicU64>);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl AsrBackend for AsParakeet {
@@ -31,6 +42,10 @@ impl AsrBackend for AsParakeet {
     }
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {
         self.inner.planner(opts)
+    }
+    fn hold(&self) -> Result<Option<ModelHold>, AsrError> {
+        self.held.fetch_add(1, Ordering::SeqCst);
+        Ok(Some(Box::new(Held(Arc::clone(&self.held)))))
     }
     fn submit(
         &self,
@@ -52,6 +67,7 @@ fn backend(family: Family) -> Arc<AsParakeet> {
     Arc::new(AsParakeet {
         inner: FakeBackend::new(Arc::new(word_per_second), 8, Duration::ZERO),
         descriptor,
+        held: Arc::default(),
     })
 }
 
@@ -100,6 +116,18 @@ fn a_batch_of_windows_comes_back_as_trimmed_words_and_segment_ends() {
     assert!(texts.iter().all(|t| t.starts_with('w') && !t.contains(' ')));
     assert_eq!(first.segment_ends.len(), 1);
     assert_eq!(out[1].as_ref().unwrap().words.len(), 2);
+}
+
+/// A live session's hold on the decoder is a hold on the backend's model.
+#[test]
+fn the_decoder_holds_the_backend_model() {
+    let backend = backend(Family::Parakeet);
+    let decoder = ParakeetDecoder::new(Arc::clone(&backend) as _, jobs(), 4).unwrap();
+    let hold = decoder.hold().unwrap();
+    assert!(hold.is_some());
+    assert_eq!(backend.held.load(Ordering::SeqCst), 1);
+    drop(hold);
+    assert_eq!(backend.held.load(Ordering::SeqCst), 0);
 }
 
 #[test]

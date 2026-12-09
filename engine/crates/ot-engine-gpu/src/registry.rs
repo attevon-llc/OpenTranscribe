@@ -487,7 +487,8 @@ impl ModelRegistry {
     /// # Errors
     ///
     /// [`RegistryError::Wait`] while room cannot be made yet, then
-    /// [`RegistryError::ResourceExhausted`]; [`RegistryError::LoadOrder`];
+    /// [`RegistryError::ResourceExhausted`]; [`RegistryError::NoRoom`] at once for a model that
+    /// can never be held under the budget (as [`Self::admit`]); [`RegistryError::LoadOrder`];
     /// [`RegistryError::Load`] when the adapter fails for another reason than memory.
     pub fn acquire(
         &self,
@@ -548,6 +549,7 @@ impl ModelRegistry {
                             FailureReason::InsufficientMemory
                         }
                         RegistryError::Load { .. } => FailureReason::LoadFailed,
+                        RegistryError::NoRoom { .. } => FailureReason::InsufficientMemory,
                         _ => return Err(err),
                     };
                     policy::record_failure(&self.0, &mut self.0.lock(), id, reason, &err);
@@ -585,6 +587,12 @@ impl ModelRegistry {
             }
             (ModelState::Absent, _) => {}
             _ => return Err(policy::wait(shared, &entries, id, waiting_since, now)),
+        }
+        if let Some(refused) = entries
+            .get(id)
+            .and_then(|e| policy::never_fits(shared, id, e))
+        {
+            return Err(refused);
         }
         let later = policy::check_order(shared, &mut entries, id, waiting_since, now)?;
         if !later.is_empty() {
@@ -698,22 +706,7 @@ impl ModelRegistry {
         if e.state != ModelState::Absent {
             return Ok(());
         }
-        let room = self.0.gov.room(policy::least_need(e));
-        if !room.never_fits() {
-            return Ok(());
-        }
-        tracing::warn!(
-            model = %id,
-            need_bytes = room.need_bytes,
-            budget_bytes = room.budget_bytes,
-            leased_bytes = room.leased_bytes,
-            evictable_bytes = room.evictable_bytes,
-            "a model cannot be held under the VRAM budget, not even at its smallest batch: raise gpu.vram_budget_mb or unpin models"
-        );
-        Err(RegistryError::NoRoom {
-            model: id.clone(),
-            room,
-        })
+        policy::never_fits(&self.0, id, e).map_or(Ok(()), Err)
     }
 
     /// Every registered model's health, by id.

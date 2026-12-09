@@ -455,10 +455,7 @@ impl AsrBackend for FakeBackend {
 
     fn admit(&self) -> Result<(), AsrError> {
         match &self.admission {
-            Some(detail) => Err(AsrError::NoRoom {
-                retry_after_ms: 60_000,
-                detail: detail.clone(),
-            }),
+            Some(detail) => Err(AsrError::ExceedsBudget(detail.clone())),
             None => Ok(()),
         }
     }

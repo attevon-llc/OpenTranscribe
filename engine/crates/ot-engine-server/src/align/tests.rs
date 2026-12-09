@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ot_engine_align::{AlignDevice, AlignProvenance, device_bytes};
+use ot_engine_core::EngineError;
 use ot_engine_core::metrics::{RoleLabel, RoleStateLabel};
-use ot_engine_core::{EngineError, RejectReason};
 use ot_engine_gpu::fake::FakeProbe;
 use ot_engine_gpu::{
     EvictingGovernor, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry,
@@ -120,13 +120,7 @@ fn a_budget_that_cannot_hold_it_refuses_before_any_work_as_for_every_model() {
     let served = align.get("en").unwrap();
     let refused = served.admit().unwrap_err();
     assert!(
-        matches!(
-            refused,
-            EngineError::ResourceExhausted {
-                reason: RejectReason::DeviceBytes,
-                ..
-            }
-        ),
+        matches!(refused, EngineError::ExceedsVramBudget(_)),
         "{refused:?}"
     );
     // The answer a registry model of any other role gets for the same refusal.
@@ -134,10 +128,7 @@ fn a_budget_that_cannot_hold_it_refuses_before_any_work_as_for_every_model() {
     assert_eq!(format!("{refused:?}"), format!("{other:?}"));
     assert!(matches!(
         served.acquire().err(),
-        Some(EngineError::ResourceExhausted {
-            reason: RejectReason::DeviceBytes,
-            ..
-        })
+        Some(EngineError::ExceedsVramBudget(_))
     ));
     assert_eq!(reg.state(&ModelId::new(ID)), Some(ModelState::Absent));
 }

@@ -45,7 +45,8 @@
 //     status codes: RESOURCE_EXHAUSTED (refused by admission; retry
 //     later), UNAVAILABLE (draining, CUDA fault: requeue on infrastructure), INVALID_ARGUMENT
 //     (bad request, undecodable media), FAILED_PRECONDITION (contract major, unknown required
-//     feature, model revision), DEADLINE_EXCEEDED, CANCELLED, INTERNAL; and NOT_FOUND from Get
+//     feature, model revision, a model the VRAM budget can never hold: not retryable),
+//     DEADLINE_EXCEEDED, CANCELLED, INTERNAL; and NOT_FOUND from Get
 //     for an unknown job (Cancel never fails on an unknown job: its reply says `found = false`).
 //     The status uses gRPC's richer error model
 //     (https://grpc.io/docs/guides/error/): google.rpc.ErrorInfo with domain "ot-engine.v1" and
@@ -65,7 +66,8 @@ service JobsService {
   // Starts a job, or reattaches to the running or finished job with the same `job_id` (the
   // call is idempotent on `job_id`). The stream ends after one terminal event: `result` (or the
   // ResultChunk with `last` set), `error` or `cancelled`. The job keeps running when the stream
-  // is dropped; re-submitting reattaches to it.
+  // is dropped; re-submitting reattaches to it. A job that finished with a retryable `error`
+  // (`JobError.retryable`) is run again by the next Submit of its `job_id`, not replayed.
   rpc Submit(SubmitRequest) returns (stream SubmitResponse);
   // Cancels a job. Idempotent; cancelling a finished job is not an error, and neither is an
   // unknown job: the reply carries `found = false` (there is no NOT_FOUND status).
@@ -600,6 +602,11 @@ enum ErrorReason {
   // The model set, or this engine's build or device, does not serve the requested precision
   // (INT8 needs a `<model>-native` Whisper set and the CUDA lane of a build with the INT8 encoder).
   ERROR_REASON_PRECISION_UNSUPPORTED = 20;
+  // FAILED_PRECONDITION: the model a request needs cannot be held under the engine's VRAM budget
+  // whatever else is evicted (its smallest size beside the pinned models and fixed arenas). No
+  // retry helps until the operator raises gpu.vram_budget_mb, unpins a model or the request names
+  // a smaller model.
+  ERROR_REASON_EXCEEDS_VRAM_BUDGET = 21;
 }
 
 // Why a job failed after it was accepted.

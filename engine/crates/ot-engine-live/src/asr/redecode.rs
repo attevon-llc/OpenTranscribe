@@ -15,6 +15,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use ot_engine_asr::ModelHold;
 use tokio::sync::Notify;
 
 use super::decoder::{DecodeRequest, Decoded, FamilyDecoder};
@@ -97,6 +98,9 @@ struct Shared {
     applying: AtomicUsize,
     /// Woken after every answer's events are sent; a stop waits on it for the last `final`.
     answered: Notify,
+    /// The decoder's model kept on the card for the session's life ([`FamilyDecoder::hold`]),
+    /// given back with the last holder.
+    _model: Option<ModelHold>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -386,6 +390,7 @@ impl LiveAsr for RedecodeEngine {
         if cfg.captions == Captions::AfterSession {
             return Ok(Box::new(Silent));
         }
+        let model = self.engine.decoder.hold()?;
         let shared = Arc::new(Shared {
             id: self.engine.next_session.fetch_add(1, Ordering::Relaxed),
             uuid: cfg.session_uuid.clone(),
@@ -401,6 +406,7 @@ impl LiveAsr for RedecodeEngine {
             skipping: AtomicBool::new(false),
             applying: AtomicUsize::new(0),
             answered: Notify::new(),
+            _model: model,
         });
         Ok(Box::new(Session {
             shared,

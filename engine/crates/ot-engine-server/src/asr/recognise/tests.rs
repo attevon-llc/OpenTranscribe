@@ -415,14 +415,9 @@ fn a_whisper_model_that_no_budget_can_hold_is_refused_when_the_request_is_read()
     let vad = Arc::new(VadPool::new(Box::new(Speech(1)), 1)?);
     let recogniser = Recogniser::new(whisper.clone(), ScriptedLid::new(&[("en", 0.9)]), vad);
     let refused = recogniser.accept(&reroute(pb::AsrFamily::Auto, ""));
+    // An answer no retry changes, with the figures.
     assert!(
-        matches!(
-            refused,
-            Err(EngineError::ResourceExhausted {
-                reason: ot_engine_core::RejectReason::DeviceBytes,
-                ..
-            })
-        ),
+        matches!(&refused, Err(EngineError::ExceedsVramBudget(text)) if text.contains("3167 MiB")),
         "{refused:?}"
     );
     assert!(whisper.submitted().is_empty());

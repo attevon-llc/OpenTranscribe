@@ -24,7 +24,9 @@ pub const fn code(e: &EngineError) -> Code {
         EngineError::ResourceExhausted { .. } => Code::ResourceExhausted,
         EngineError::Unavailable(_) => Code::Unavailable,
         EngineError::InvalidArgument(_) => Code::InvalidArgument,
-        EngineError::FailedPrecondition(_) => Code::FailedPrecondition,
+        EngineError::FailedPrecondition(_) | EngineError::ExceedsVramBudget(_) => {
+            Code::FailedPrecondition
+        }
         EngineError::DeadlineExceeded => Code::DeadlineExceeded,
         EngineError::Cancelled => Code::Cancelled,
         EngineError::Internal(_) => Code::Internal,
@@ -49,6 +51,7 @@ pub const fn reason(e: &EngineError, state: &ReadyState) -> pb::ErrorReason {
             ReadyState::Starting => pb::ErrorReason::NotReady,
             ReadyState::Ready => pb::ErrorReason::Unspecified,
         },
+        EngineError::ExceedsVramBudget(_) => pb::ErrorReason::ExceedsVramBudget,
         EngineError::InvalidArgument(_)
         | EngineError::FailedPrecondition(_)
         | EngineError::DeadlineExceeded
@@ -116,6 +119,25 @@ pub fn to_job_error(e: &EngineError, state: &ReadyState) -> pb::JobError {
 mod tests {
     use super::*;
     use ot_engine_core::UserMessage;
+
+    /// A model no budget can hold is an answer no retry changes: no `RetryInfo`, not retryable,
+    /// and not `RESOURCE_EXHAUSTED`, which the client's channel retries by itself.
+    #[test]
+    fn a_model_that_exceeds_the_vram_budget_is_a_precondition_without_retry() {
+        let e = EngineError::ExceedsVramBudget("it needs 3167 MiB".into());
+        let s = to_status(&e, &ReadyState::Ready);
+        assert_eq!(s.code(), Code::FailedPrecondition);
+        assert_eq!(
+            s.get_details_error_info().unwrap().reason,
+            "ERROR_REASON_EXCEEDS_VRAM_BUDGET"
+        );
+        assert!(s.get_details_retry_info().is_none());
+        let je = to_job_error(&e, &ReadyState::Ready);
+        assert!(!je.retryable);
+        assert_eq!(je.retry_after_ms, 0);
+        assert_eq!(je.code(), pb::ErrorCode::FailedPrecondition);
+        assert_eq!(je.reason(), pb::ErrorReason::ExceedsVramBudget);
+    }
 
     #[test]
     fn resource_exhausted_carries_reason_and_retry_info() {

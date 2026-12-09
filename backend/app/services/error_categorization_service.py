@@ -200,6 +200,16 @@ LIVE_RECORDING_FAILED_MESSAGE = (
     "browser kept a backup, you can use it to replace the recording."
 )
 
+#: Stored when the engine refuses a transcription model it can never hold on its GPU, whatever
+#: else it unloads (``EngineCapacityError``, engine reason ``EXCEEDS_VRAM_BUDGET``). No retry
+#: changes it: a smaller model or a bigger VRAM budget does. Read back as a pipeline refusal, so
+#: it is permanent for the retry paths. Must not contain any substring the retry classifier
+#: treats as transient.
+MODEL_EXCEEDS_GPU_MESSAGE = (
+    "The transcription model chosen for this file does not fit on this server's GPU. Choose a "
+    "smaller model in Settings, or ask your administrator to free GPU capacity, then retry."
+)
+
 #: User-facing reasons caused by the user's own settings, not the input or the
 #: infrastructure: permanent for the automatic retry paths.
 CONFIGURATION_ERROR_REASONS: frozenset[UserErrorReason] = frozenset(
@@ -211,8 +221,8 @@ def _pipeline_refusal_messages() -> tuple[str, ...]:
     """The fixed sentences a run refused by its pipeline plan can store (issue #1225).
 
     Every ``error`` code of ``services/pipeline_plan`` (dispatch refuses a run whose plan
-    has one) plus the two stages' own configuration failures (a speaker detector or a
-    cloud transcription provider that cannot be built). Read back by exact match, so a
+    has one) plus the stages' own configuration failures (a speaker detector or a cloud
+    transcription provider that cannot be built, a local model the engine's GPU can never hold). Read back by exact match, so a
     stored refusal keeps its reason and its permanent retry category.
     """
     from app.services.pipeline_plan import BLOCKING_CODES
@@ -222,6 +232,7 @@ def _pipeline_refusal_messages() -> tuple[str, ...]:
         *(ISSUE_MESSAGES[code] for code in BLOCKING_CODES),
         DIARIZER_CONFIG_UNUSABLE_MESSAGE,
         CLOUD_ASR_UNUSABLE_MESSAGE,
+        MODEL_EXCEEDS_GPU_MESSAGE,
     )
 
 

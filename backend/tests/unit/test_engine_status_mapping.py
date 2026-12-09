@@ -23,6 +23,7 @@ from app.services.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
 from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
 from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.error_categorization_service import UserErrorReason
+from app.utils.error_classification import ErrorCategory
 
 pytestmark = pytest.mark.unit
 
@@ -121,6 +122,41 @@ def test_a_model_the_catalog_profile_does_not_offer_is_an_operator_alert_never_r
     exc = errors.error_from_job_error(event)
     assert type(exc) is errors.EnginePreconditionError
     assert exc.reason == "MODEL_NOT_OFFERED"
+    assert exc.outcome is errors.Outcome.ALERT_OPERATOR
+
+
+def _exceeds_budget(text: str = "it needs 3167 MiB of VRAM; the budget for leases is 2597 MiB"):
+    return errors.engine_error_for("FAILED_PRECONDITION", "EXCEEDS_VRAM_BUDGET", text)
+
+
+def test_a_model_no_vram_budget_can_hold_fails_the_file_and_is_never_retried():
+    """The R6a run: a refusal no retry changes, answered as retry-later, looped for hours."""
+    exc = _exceeds_budget()
+    assert isinstance(exc, errors.EngineCapacityError)
+    assert exc.outcome is errors.Outcome.FAIL_FILE
+    assert exc.retry_after_s is None
+    # The fixed sentence, never the engine's figures.
+    assert "MiB" not in exc.user_message
+    failure = ErrorCategorizationService.classify_failure(exc.user_message)
+    assert failure.user_message == exc.user_message
+    assert failure.retry_category is ErrorCategory.CONFIGURATION_REQUIRED
+
+
+def test_the_same_refusal_as_a_job_error_event_means_the_same():
+    event = pb.JobError(
+        code=pb.ERROR_CODE_FAILED_PRECONDITION,
+        retryable=False,
+        message="it needs 3167 MiB",
+        reason=pb.ERROR_REASON_EXCEEDS_VRAM_BUDGET,
+    )
+    exc = errors.error_from_job_error(event)
+    assert type(exc) is errors.EngineCapacityError
+    assert exc.reason == "EXCEEDS_VRAM_BUDGET"
+
+
+def test_another_precondition_failure_is_still_an_operator_alert():
+    exc = errors.engine_error_for("FAILED_PRECONDITION", "MODEL_REVISION")
+    assert type(exc) is errors.EnginePreconditionError
     assert exc.outcome is errors.Outcome.ALERT_OPERATOR
 
 

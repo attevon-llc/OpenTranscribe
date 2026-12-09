@@ -58085,7 +58085,7 @@
         ]
       },
       "put": {
-        "description": "Store the chunk size and overlap. Files already indexed keep their chunks until reindexed.",
+        "description": "Store the chunk size and overlap. Files already indexed keep their chunks until reindexed.\n\nThe setting is deployment-wide, so a multi-tenant deployment lets only a super admin write it.",
         "operationId": "update_chunking_api_search_chunking_put",
         "requestBody": {
           "content": {

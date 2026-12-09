@@ -9949,6 +9949,8 @@ export interface paths {
         /**
          * Update Chunking
          * @description Store the chunk size and overlap. Files already indexed keep their chunks until reindexed.
+         *
+         *     The setting is deployment-wide, so a multi-tenant deployment lets only a super admin write it.
          */
         put: operations["update_chunking_api_search_chunking_put"];
         post?: never;

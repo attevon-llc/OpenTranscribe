@@ -170,6 +170,9 @@ Usage: scripts/test-matrix.sh <1|2|3|4|all|pre-release> [options]
                 a decision this script gets to make silently. The restart command
                 is printed when it stops the stack and again in the summary.
 
+Environment: OT_LOCAL_IMAGES_TAG=vX.Y.Z runs 3-pki on the legs `release.sh build vX.Y.Z`
+made (start prod --local-images) instead of building prod images again.
+
 Exit codes: 0 pass, 1 gate failed, 2 misuse, 3 precondition unmet, 4 operator abort.
 EOF
 }

@@ -66,6 +66,7 @@ from .endpoints import org_admin_search_model
 from .endpoints import org_admin_takedown
 from .endpoints import pipeline_settings
 from .endpoints import privacy
+from .endpoints import privacy_rights
 from .endpoints import prompts
 from .endpoints import redaction_settings
 from .endpoints import search
@@ -507,6 +508,21 @@ include_router_with_consistency(
 # a grant on the routes that change or delete anything, per route. The instance layer is
 # super_admin and, being under /admin, refuses a grant by prefix.
 include_router_with_consistency(privacy.user_router, prefix="/privacy", tags=["privacy"])
+# Exports and data subject requests (issues #1132, #796). The person's routes refuse a support
+# grant (an export is data leaving the system); /admin refuses it by prefix; the organization
+# administrator's half sits behind org.defaults like the rest of the privacy policy.
+include_router_with_consistency(privacy_rights.user_router, prefix="/privacy", tags=["privacy"])
+include_router_with_consistency(
+    privacy_rights.admin_router, prefix="/admin/privacy", tags=["admin"]
+)
+include_router_with_consistency(
+    privacy_rights.org_router,
+    prefix="/org-admin/privacy",
+    tags=["org-admin"],
+    capability="org.defaults",
+    platform_admin_bypass=False,
+    refuse_under_grant=True,
+)
 include_router_with_consistency(
     privacy.admin_router, prefix="/admin/privacy-policy", tags=["admin"]
 )

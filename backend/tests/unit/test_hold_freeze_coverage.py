@@ -316,6 +316,13 @@ _MIGRATION = "admin migration or maintenance control of derived data (embeddings
 _ORPHANS = "data-integrity sweep of rows/objects with no live media file"
 _NOTICE = "takedown notice records: the notice, not the file's content"
 _ERASURE_CONTROL = "cancels or configures an erasure request: destroys nothing"
+_RIGHTS_EXPORT = (
+    "queues or links a privacy export (#1132): the worker only READS the person's data into an "
+    "archive, and reading a held file stays allowed (plan §3.1); no file's record is written"
+)
+_RIGHTS_LOG = (
+    "the data subject request log and its deadlines (#1132): request rows, not a file's content"
+)
 
 ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
     **{
@@ -328,6 +335,26 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "voiceprint_upgrade.py::resume_upgrade",
             "voiceprint_upgrade.py::stop_upgrade",
             "voiceprint_upgrade.py::set_upgrade_throttle",
+        )
+    },
+    **{
+        _r(k): _RIGHTS_EXPORT
+        for k in (
+            "privacy_rights.py::request_my_export",
+            "privacy_rights.py::download_my_export",
+            "privacy_rights.py::admin_export",
+            "privacy_rights.py::org_export",
+        )
+    },
+    **{
+        _r(k): _RIGHTS_LOG
+        for k in (
+            "privacy_rights.py::create_my_request",
+            "privacy_rights.py::cancel_my_request",
+            "privacy_rights.py::admin_record_request",
+            "privacy_rights.py::admin_patch_request",
+            "privacy_rights.py::org_record_request",
+            "privacy_rights.py::org_patch_request",
         )
     },
     _r("files/playback.py::hls_release"): (

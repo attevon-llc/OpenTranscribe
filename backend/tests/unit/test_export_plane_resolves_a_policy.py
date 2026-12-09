@@ -57,6 +57,15 @@ _DEFERRED_DISPATCH = frozenset(
     {"delay", "apply_async", "si", "s", "signature", "apply", "map", "starmap", "chunks"}
 )
 
+_PRIVACY_EXPORT_REASON = (
+    "Privacy export of the person's own data (#1132, #796). The route queues or reads a JOB; the "
+    "archive is built by privacy.export_build, which resolves the person's policy at run time "
+    "per file (services/privacy/export/collect.py: export_locked wins, a pending scan or an "
+    "unreadable policy withholds the transcript, and reveal is never requested), pinned by "
+    "tests/unit/test_export_collect_gates.py. The response carries counts, a state and a "
+    "presigned link, never transcript text."
+)
+
 #: Routes in the plane that legitimately resolve nothing. ``"<METHOD> <path>": "<reason>"``.
 #: A reason is mandatory: every one of these is a claim that the route emits no
 #: transcript-derived content, or that its content is masked somewhere this scan cannot see.
@@ -104,6 +113,12 @@ EXEMPT: dict[str, str] = {
         "The caller's own vocabulary terms, which they typed into the vocabulary editor. "
         "Not recording-derived content, so there is no owner policy to resolve against."
     ),
+    "POST /api/privacy/me/exports": _PRIVACY_EXPORT_REASON,
+    "GET /api/privacy/me/exports": _PRIVACY_EXPORT_REASON,
+    "GET /api/privacy/me/exports/{export_uuid}": _PRIVACY_EXPORT_REASON,
+    "POST /api/privacy/me/exports/{export_uuid}/download": _PRIVACY_EXPORT_REASON,
+    "POST /api/admin/privacy/exports": _PRIVACY_EXPORT_REASON,
+    "POST /api/org-admin/privacy/exports": _PRIVACY_EXPORT_REASON,
     "GET /api/user-settings/download": "Download PREFERENCES. Matched on the group's name.",
     "PUT /api/user-settings/download": "Download PREFERENCES. Matched on the group's name.",
     "DELETE /api/user-settings/download": "Download PREFERENCES. Matched on the group's name.",

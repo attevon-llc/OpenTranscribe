@@ -84,12 +84,11 @@ def seed_values(environ_target: int | None, environ_overlap: int | None) -> tupl
     return target, overlap
 
 
-def upgrade():
+def seed_settings(conn) -> None:
     """Write each missing chunk-size row from the environment, else from the defaults."""
     target, overlap = seed_values(
         _env_int("SEARCH_CHUNK_TARGET_WORDS"), _env_int("SEARCH_CHUNK_OVERLAP_WORDS")
     )
-    conn = op.get_bind()
     for key, value, description in (
         (TARGET_KEY, target, "Transcript chunk size for search and RAG, in words"),
         (OVERLAP_KEY, overlap, "Words shared between the pieces of a long speaker turn"),
@@ -103,6 +102,19 @@ def upgrade():
         )
 
 
-def downgrade():
+def remove_settings(conn) -> None:
     """Delete both rows."""
-    op.execute(f"DELETE FROM system_settings WHERE key IN ('{TARGET_KEY}', '{OVERLAP_KEY}')")
+    conn.execute(
+        sa.text("DELETE FROM system_settings WHERE key IN (:a, :b)"),
+        {"a": TARGET_KEY, "b": OVERLAP_KEY},
+    )
+
+
+def upgrade():
+    """Seed the chunk-size settings."""
+    seed_settings(op.get_bind())
+
+
+def downgrade():
+    """Remove the chunk-size settings."""
+    remove_settings(op.get_bind())

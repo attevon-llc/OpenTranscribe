@@ -1,7 +1,8 @@
 """v497 migration + detection-arm consistency (chunk size moves from the environment to settings).
 
-The seeding rule is a pure function, tested without a database. The two tests that run the
-revision's SQL are inside a rolled-back transaction on the shared test database.
+The seeding rule is a pure function, tested without a database. The test that runs the
+revision's seed and remove functions is inside a rolled-back transaction on the shared test
+database.
 """
 
 from __future__ import annotations
@@ -69,8 +70,7 @@ def test_the_upgrade_seeds_from_the_environment_never_overwrites_and_the_downgra
     monkeypatch.setenv("SEARCH_CHUNK_OVERLAP_WORDS", "60")
     try:
         conn.execute(text("DELETE FROM system_settings WHERE key IN (:a, :b)"), _keys(module))
-        monkeypatch.setattr(module, "op", _Op(conn))
-        module.upgrade()
+        module.seed_settings(conn)
         assert _setting(conn, module.TARGET_KEY) == "300"
         assert _setting(conn, module.OVERLAP_KEY) == "60"
 
@@ -78,10 +78,10 @@ def test_the_upgrade_seeds_from_the_environment_never_overwrites_and_the_downgra
             text("UPDATE system_settings SET value = '250' WHERE key = :k"),
             {"k": module.TARGET_KEY},
         )
-        module.upgrade()
+        module.seed_settings(conn)
         assert _setting(conn, module.TARGET_KEY) == "250", "an admin's edit survives a re-run"
 
-        module.downgrade()
+        module.remove_settings(conn)
         assert _setting(conn, module.TARGET_KEY) is None
         assert _setting(conn, module.OVERLAP_KEY) is None
     finally:
@@ -90,19 +90,6 @@ def test_the_upgrade_seeds_from_the_environment_never_overwrites_and_the_downgra
 
 def _keys(module) -> dict[str, str]:
     return {"a": module.TARGET_KEY, "b": module.OVERLAP_KEY}
-
-
-class _Op:
-    """Stands in for ``alembic.op`` so the revision's own functions run on the test connection."""
-
-    def __init__(self, conn):
-        self._conn = conn
-
-    def get_bind(self):
-        return self._conn
-
-    def execute(self, sql):
-        self._conn.execute(text(sql) if isinstance(sql, str) else sql)
 
 
 def test_detection_arm_returns_v497_or_later_on_current_schema(db_session):

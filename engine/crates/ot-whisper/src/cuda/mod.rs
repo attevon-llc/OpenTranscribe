@@ -14,6 +14,8 @@
 //! - [`footprint`]: the device bytes of a lane by part, what it leases before it allocates.
 //! - [`encoder`]: the encoder pass over a batch of windows and the cross K/V slots it fills.
 //! - [`state`]: the lane's device state and the copies of a check.
+//! - [`record`]: the packed records a check and an admission copy in one piece.
+//! - [`staging`]: the page-locked host buffers every hot-path copy goes through.
 //! - [`decoder`]: one decode step over a span of groups, decoder then search.
 //! - [`lane`]: [`CudaLane`], the [`crate::lane::LaneDevice`] on CUDA, with a step graph per span.
 //! - [`align`]: the alignment replay's capture buffers and their post-processing.
@@ -38,7 +40,14 @@ pub mod invariant;
 )]
 pub mod lane;
 pub mod model;
+pub mod record;
 pub mod rows;
+#[expect(
+    unsafe_code,
+    reason = "page-locked staging buffers and 32-bit views of the lane buffers; each SAFETY note \
+              states the allocation and layout contract"
+)]
+pub mod staging;
 pub mod state;
 pub mod tune;
 pub mod weights;

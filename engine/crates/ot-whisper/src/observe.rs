@@ -25,6 +25,16 @@ pub enum Direction {
     D2h,
 }
 
+/// The host memory a copy read from or wrote to (the `memory` label of
+/// `ot_engine_pcie_copies_total`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Memory {
+    /// Page-locked: the driver DMAs it directly and the copy is queued on the stream.
+    Pinned,
+    /// Pageable: the driver stages it through a buffer of its own, and the host waits.
+    Pageable,
+}
+
 /// What a copy carried.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TransferKind {
@@ -154,8 +164,8 @@ impl CheckPhase {
 
 /// Receives what a model reports.
 pub trait ModelObserver: Send + Sync + std::fmt::Debug {
-    /// One copy of `bytes`.
-    fn transfer(&self, direction: Direction, kind: TransferKind, bytes: u64);
+    /// One copy of `bytes` through `memory`.
+    fn transfer(&self, direction: Direction, kind: TransferKind, bytes: u64, memory: Memory);
 
     /// One execution of `op` over `items` windows that took `seconds` of host wall time, its
     /// device work included where the lane waits for it (a check, a read back).
@@ -181,13 +191,14 @@ pub trait ModelObserver: Send + Sync + std::fmt::Debug {
 pub struct NoObserver;
 
 impl ModelObserver for NoObserver {
-    fn transfer(&self, _direction: Direction, _kind: TransferKind, _bytes: u64) {}
+    fn transfer(&self, _direction: Direction, _kind: TransferKind, _bytes: u64, _memory: Memory) {}
 }
 
-/// Bytes copied so far, by direction and kind.
+/// Bytes copied so far, by direction and kind, and copies by host memory.
 #[derive(Debug, Default)]
 pub struct TransferCounts {
     bytes: [[AtomicU64; TransferKind::ALL.len()]; 2],
+    copies: [[[AtomicU64; TransferKind::ALL.len()]; 2]; 2],
 }
 
 impl TransferCounts {
@@ -195,6 +206,12 @@ impl TransferCounts {
     #[must_use]
     pub fn bytes(&self, direction: Direction, kind: TransferKind) -> u64 {
         self.bytes[direction as usize][kind.index()].load(Ordering::Relaxed)
+    }
+
+    /// Copies `direction` of `kind` made through `memory`.
+    #[must_use]
+    pub fn copies(&self, direction: Direction, kind: TransferKind, memory: Memory) -> u64 {
+        self.copies[memory as usize][direction as usize][kind.index()].load(Ordering::Relaxed)
     }
 
     /// Bytes copied `direction` of every kind but weights: what a run moves per audio.
@@ -209,8 +226,10 @@ impl TransferCounts {
 }
 
 impl ModelObserver for TransferCounts {
-    fn transfer(&self, direction: Direction, kind: TransferKind, bytes: u64) {
+    fn transfer(&self, direction: Direction, kind: TransferKind, bytes: u64, memory: Memory) {
         self.bytes[direction as usize][kind.index()].fetch_add(bytes, Ordering::Relaxed);
+        self.copies[memory as usize][direction as usize][kind.index()]
+            .fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -221,14 +240,25 @@ mod tests {
     #[test]
     fn counts_add_up_by_direction_and_kind() {
         let counts = TransferCounts::default();
-        counts.transfer(Direction::H2d, TransferKind::Pcm, 10);
-        counts.transfer(Direction::H2d, TransferKind::Pcm, 5);
-        counts.transfer(Direction::H2d, TransferKind::Weights, 100);
-        counts.transfer(Direction::D2h, TransferKind::Alignment, 7);
+        counts.transfer(Direction::H2d, TransferKind::Pcm, 10, Memory::Pinned);
+        counts.transfer(Direction::H2d, TransferKind::Pcm, 5, Memory::Pinned);
+        counts.transfer(Direction::H2d, TransferKind::Weights, 100, Memory::Pageable);
+        counts.transfer(Direction::D2h, TransferKind::Alignment, 7, Memory::Pinned);
         assert_eq!(counts.bytes(Direction::H2d, TransferKind::Pcm), 15);
         assert_eq!(counts.bytes(Direction::H2d, TransferKind::Features), 0);
         assert_eq!(counts.streamed(Direction::H2d), 15);
         assert_eq!(counts.streamed(Direction::D2h), 7);
         assert_eq!(TransferKind::Control.engine_label(), "other");
+        let copies = |d, k, m| counts.copies(d, k, m);
+        assert_eq!(copies(Direction::H2d, TransferKind::Pcm, Memory::Pinned), 2);
+        assert_eq!(
+            copies(Direction::H2d, TransferKind::Weights, Memory::Pageable),
+            1
+        );
+        assert_eq!(
+            copies(Direction::H2d, TransferKind::Weights, Memory::Pinned),
+            0
+        );
+        assert_eq!(copies(Direction::D2h, TransferKind::Pcm, Memory::Pinned), 0);
     }
 }

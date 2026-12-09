@@ -10,7 +10,7 @@ use super::host::{HostLane, RowStepper};
 use super::*;
 use crate::align::{AlignMatrix, HeadAttention};
 use crate::input::WindowSource;
-use crate::observe::{CheckPhase, Direction, ModelObserver, StepKind, TransferKind};
+use crate::observe::{CheckPhase, Direction, Memory, ModelObserver, StepKind, TransferKind};
 use crate::reference::align::AlignItem;
 use crate::reference::align::AlignPost;
 use crate::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
@@ -54,7 +54,7 @@ impl RowStepper for Flat {
 struct Steps(Mutex<[u64; 3]>, Mutex<[f64; 5]>);
 
 impl ModelObserver for Steps {
-    fn transfer(&self, _: Direction, _: TransferKind, _: u64) {}
+    fn transfer(&self, _: Direction, _: TransferKind, _: u64, _: Memory) {}
 
     fn group_steps(&self, kind: StepKind, steps: u64) {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)[kind as usize] += steps;

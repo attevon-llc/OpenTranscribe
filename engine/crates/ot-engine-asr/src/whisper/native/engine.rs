@@ -17,7 +17,9 @@ use ot_engine_core::metrics::{
     WhisperCheckLabels, WhisperCheckPhase, WhisperStepKind, WhisperStepLabels,
 };
 use ot_engine_core::transfer::{HostMemory, TransferKind as EngineKind, TransferMeter};
-use ot_whisper::observe::{CheckPhase, Direction, ModelObserver, ModelOp, StepKind, TransferKind};
+use ot_whisper::observe::{
+    CheckPhase, Direction, Memory, ModelObserver, ModelOp, StepKind, TransferKind,
+};
 use ot_whisper::residency::{LeasePart, Leases, Refused};
 
 /// `ot-whisper`'s reports as the engine's metrics of one model.
@@ -41,7 +43,7 @@ impl EngineObserver {
 }
 
 impl ModelObserver for EngineObserver {
-    fn transfer(&self, direction: Direction, kind: TransferKind, bytes: u64) {
+    fn transfer(&self, direction: Direction, kind: TransferKind, bytes: u64, memory: Memory) {
         let kind = match kind {
             TransferKind::Pcm => EngineKind::Pcm,
             TransferKind::Features => EngineKind::Features,
@@ -49,8 +51,11 @@ impl ModelObserver for EngineObserver {
             TransferKind::Alignment => EngineKind::Alignment,
             TransferKind::Weights | TransferKind::Control => EngineKind::Other,
         };
-        // cudarc copies from host vectors: pageable until the lane stages through the pool.
-        let (memory, stage) = (HostMemory::Pageable, StageName::Asr);
+        let memory = match memory {
+            Memory::Pinned => HostMemory::Pinned,
+            Memory::Pageable => HostMemory::Pageable,
+        };
+        let stage = StageName::Asr;
         match direction {
             Direction::H2d => self.meter.h2d(None, kind, bytes, memory, stage),
             Direction::D2h => self.meter.d2h(None, kind, bytes, memory, stage),

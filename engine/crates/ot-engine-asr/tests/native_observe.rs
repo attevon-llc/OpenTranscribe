@@ -16,7 +16,9 @@ use ot_engine_asr::whisper::native::{
 };
 use ot_engine_asr::{AsrBackend, PcmSource, Submission, window_channel};
 use ot_engine_core::{Class, FairnessKey};
-use ot_whisper::observe::{CheckPhase, Direction, ModelObserver, ModelOp, StepKind, TransferKind};
+use ot_whisper::observe::{
+    CheckPhase, Direction, Memory, ModelObserver, ModelOp, StepKind, TransferKind,
+};
 use tokio_util::sync::CancellationToken;
 
 mod native_support;
@@ -31,7 +33,7 @@ struct Recorder {
 }
 
 impl ModelObserver for Recorder {
-    fn transfer(&self, _: Direction, _: TransferKind, _: u64) {}
+    fn transfer(&self, _: Direction, _: TransferKind, _: u64, _: Memory) {}
 
     fn group_steps(&self, kind: StepKind, steps: u64) {
         self.steps.lock().unwrap_or_else(PoisonError::into_inner)[kind as usize] += steps;
@@ -99,7 +101,7 @@ fn a_job_reports_its_lane_steps_and_every_check_phase() -> Res {
 struct Aligned(AtomicUsize);
 
 impl ModelObserver for Aligned {
-    fn transfer(&self, _: Direction, _: TransferKind, _: u64) {}
+    fn transfer(&self, _: Direction, _: TransferKind, _: u64, _: Memory) {}
 
     fn exec(&self, op: ModelOp, items: usize, _seconds: f64) {
         if op == ModelOp::Align {

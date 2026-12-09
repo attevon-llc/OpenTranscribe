@@ -14,6 +14,8 @@
 //!   output, not asserted.
 //! - Step graphs and eager steps give bit-identical results at the same group count and order,
 //!   and run to run.
+//! - Every copy of the lane goes through page-locked memory, one download per check and one per
+//!   finished window, and the results are those of the default run.
 //!
 //! Why the decode path is not judged against `transformers`' tokens directly: the synthetic
 //! model's weights are wide (`init_std` 0.4), its cross-attention nearly one-hot, and its K/V
@@ -31,15 +33,20 @@ mod common;
 mod gpu;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
 use ot_whisper::cuda::encoder::{CrossSlots, DeviceEncoder};
+use ot_whisper::cuda::model::ModelOptions;
 use ot_whisper::cuda::{CudaLane, DeviceModel, StepLaunch};
 use ot_whisper::input::WindowSource;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::state::flag;
 use ot_whisper::lane::{
     LaneConfig, LaneDevice, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane,
+};
+use ot_whisper::observe::{
+    Direction, Memory, ModelObserver, ModelOp, TransferCounts, TransferKind,
 };
 use ot_whisper::parity::compare_f32;
 use ot_whisper::reference::dec::Rounding;
@@ -389,5 +396,96 @@ fn graphs_equal_eager_steps_at_the_same_group_count_and_order() -> TestResult {
         let again = device(&model, ctx, order, (groups, 5), StepLaunch::Graphs)?;
         assert_eq!(again, graphs, "run to run, G = {groups}");
     }
+    Ok(())
+}
+
+/// Checks and finished windows a lane reported.
+#[derive(Debug, Default)]
+struct Checks(AtomicUsize);
+
+impl ModelObserver for Checks {
+    fn transfer(&self, _: Direction, _: TransferKind, _: u64, _: Memory) {}
+
+    fn exec(&self, op: ModelOp, _items: usize, _seconds: f64) {
+        if op == ModelOp::Decode {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+}
+
+#[test]
+fn every_lane_copy_is_pinned_one_per_check_and_one_per_finished_window() -> TestResult {
+    let Some(runtime) = gpu::runtime() else {
+        return Ok(());
+    };
+    let loaded = loaded()?;
+    let inputs = inputs()?;
+    let search = search(loaded, 5, 24)?;
+    let order: Vec<usize> = (0..inputs.len()).collect();
+    let plain = DeviceModel::new(&runtime, &loaded.weights)?;
+    let want = device(
+        &plain,
+        (loaded, &inputs, &search),
+        &order,
+        (3, 5),
+        StepLaunch::Graphs,
+    )?;
+    drop(plain);
+    let counts = Arc::new(TransferCounts::default());
+    let options = ModelOptions {
+        observer: Arc::clone(&counts) as Arc<dyn ModelObserver>,
+        tune: None,
+    };
+    let model = DeviceModel::with_options(&runtime, &loaded.weights, options)?;
+    let rules = LaneRules::of(&search.rules);
+    let lane = CudaLane::new(&model, shape(loaded, 3, 5), &rules, StepLaunch::Graphs)?;
+    let checks = Arc::new(Checks::default());
+    let config = LaneConfig {
+        steps_per_check: 8,
+        rules,
+    };
+    let mut lane = WhisperLane::new(lane, config)?
+        .with_observer(Arc::clone(&checks) as Arc<dyn ModelObserver>);
+    let mut got: Vec<Option<WindowResult>> = vec![None; inputs.len()];
+    let mut queue = order.iter().copied().peekable();
+    while queue.peek().is_some() || !lane.is_idle() {
+        while lane.free_groups() > 0 {
+            let Some(i) = queue.next() else { break };
+            let window = LaneWindow {
+                input: Arc::clone(&inputs[i].0).into(),
+                prompt: inputs[i].1.clone(),
+                search: search.clone(),
+                align: None,
+                capture: false,
+                tag: i,
+            };
+            lane.admit(window).map_err(|r| r.error)?;
+        }
+        for done in lane.advance(&mut OpenGate)?.finished {
+            got[done.tag] = Some(done.result?);
+        }
+    }
+    let got: Vec<WindowResult> = got.into_iter().flatten().collect();
+    assert_eq!(got, want, "staged copies changed a result");
+    for kind in TransferKind::ALL {
+        if kind == TransferKind::Weights {
+            continue;
+        }
+        for direction in [Direction::H2d, Direction::D2h] {
+            assert_eq!(
+                counts.copies(direction, kind, Memory::Pageable),
+                0,
+                "pageable {direction:?} copies of {kind:?}"
+            );
+        }
+    }
+    let downloads = counts.copies(Direction::D2h, TransferKind::Tokens, Memory::Pinned);
+    let checks = checks.0.load(Ordering::SeqCst) as u64;
+    assert_eq!(
+        downloads,
+        checks + inputs.len() as u64,
+        "one download per check ({checks}) and per finished window ({})",
+        inputs.len()
+    );
     Ok(())
 }

@@ -16,6 +16,7 @@ use super::DeviceError;
 use super::align::capture_pitch;
 use super::encoder::scratch_lens;
 use super::input::DeviceInput;
+use super::state::pack_words;
 use crate::encoder::BATCH_CLASSES;
 use crate::kernels::dec::CrossScratch;
 use crate::kernels::search::MAX_CANDIDATES;
@@ -78,7 +79,8 @@ fn lane_state(s: &LaneShape) -> Result<u64, DeviceError> {
         + count("fin_hist", &[g, f, t])?
         + count("ctl", &[g, ctl::WORDS])?
         + count("gstate", &[g, gstate::WORDS])?
-        + 2 * count("cand", &[r, MAX_CANDIDATES])?;
+        + 2 * count("cand", &[r, MAX_CANDIDATES])?
+        + count("pack", &[pack_words(s)])?;
     let cache = 2 * count("kc", &[s.layers, r, t, s.d_model])?;
     Ok(words * 4 + cache * 2)
 }

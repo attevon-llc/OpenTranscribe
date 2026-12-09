@@ -6,6 +6,11 @@
 //! same code the host reference lane admits with, then uploads that group's rows alone: no step
 //! runs between a check and an admission, so the other rows on the device are what they were
 //! (scriptrs `DecodeLane::admit`, `src/cuda/decoder.rs:1040-1110` at `fdc42fd`).
+//!
+//! Every copy is one packed record ([`super::record`]) through a page-locked buffer
+//! ([`super::staging`]): the buffers it covers are gathered into (or scattered from) the device
+//! scratch `pack` by device-to-device copies, and the record crosses PCIe once. A check reads one
+//! record, a finished window one, an admission writes one per group.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -14,6 +19,8 @@ use cudakit::cudarc::driver::{CudaSlice, CudaStream, DeviceRepr, ValidAsZeroBits
 use cudakit::element_count;
 
 use super::DeviceError;
+use super::record::{GroupRecord, StateRecord, UploadRecord};
+use super::staging::{Staging, Way, Word, words, words_mut};
 use crate::kernels::search::MAX_CANDIDATES;
 use crate::lane::device::{GroupReadback, LaneMirror};
 use crate::lane::host::LaneArrays;
@@ -61,6 +68,49 @@ pub struct LaneBuffers {
     pub cand_score: CudaSlice<f32>,
     /// `[R][MAX_CANDIDATES]`: the beam step's candidate tokens (workspace).
     pub cand_token: CudaSlice<u32>,
+    /// The device side of a packed record: [`pack_words`] words.
+    pack: CudaSlice<u32>,
+    /// Page-locked: where a check's state and a finished group land.
+    down: Staging<u32>,
+    /// Page-locked, write-combined: an admitted group's record.
+    up: Staging<u32>,
+}
+
+/// Words of the device scratch a packed record passes through: the largest of the three.
+#[must_use]
+pub fn pack_words(shape: &LaneShape) -> usize {
+    StateRecord::of(shape)
+        .len()
+        .max(GroupRecord::of(shape).len())
+        .max(UploadRecord::of(shape).len())
+}
+
+/// Copies `src` into words `at` of `pack`, device to device.
+fn gather<T: Word>(
+    stream: &Arc<CudaStream>,
+    src: &CudaSlice<T>,
+    from: Range<usize>,
+    pack: &mut CudaSlice<u32>,
+    at: &Range<usize>,
+) -> Result<(), DeviceError> {
+    let view = src.slice(from);
+    let bits = words(&view)?;
+    stream.memcpy_dtod(&bits, &mut pack.slice_mut(at.clone()))?;
+    Ok(())
+}
+
+/// Copies words `at` of `pack` into `dst[to]`, device to device.
+fn scatter<T: Word>(
+    stream: &Arc<CudaStream>,
+    pack: &CudaSlice<u32>,
+    at: &Range<usize>,
+    dst: &mut CudaSlice<T>,
+    to: Range<usize>,
+) -> Result<(), DeviceError> {
+    let mut view = dst.slice_mut(to);
+    let mut bits = words_mut(&mut view)?;
+    stream.memcpy_dtod(&pack.slice(at.clone()), &mut bits)?;
+    Ok(())
 }
 
 fn zeros<T: DeviceRepr + ValidAsZeroBits>(
@@ -69,28 +119,6 @@ fn zeros<T: DeviceRepr + ValidAsZeroBits>(
     shape: &[usize],
 ) -> Result<CudaSlice<T>, DeviceError> {
     Ok(stream.alloc_zeros(element_count(context, shape)?.max(1))?)
-}
-
-fn put<T: DeviceRepr>(
-    stream: &Arc<CudaStream>,
-    host: &[T],
-    device: &mut CudaSlice<T>,
-    range: Range<usize>,
-) -> Result<(), DeviceError> {
-    stream.memcpy_htod(&host[range.clone()], &mut device.slice_mut(range))?;
-    Ok(())
-}
-
-fn get<T: DeviceRepr + Default + Clone>(
-    stream: &Arc<CudaStream>,
-    device: &CudaSlice<T>,
-    range: Range<usize>,
-    host: &mut Vec<T>,
-) -> Result<(), DeviceError> {
-    host.clear();
-    host.resize(range.len(), T::default());
-    stream.memcpy_dtoh(&device.slice(range), host.as_mut_slice())?;
-    Ok(())
 }
 
 impl LaneBuffers {
@@ -127,6 +155,15 @@ impl LaneBuffers {
             vc: zeros(stream, "vc", &cache)?,
             cand_score: zeros(stream, "cand_score", &[r, MAX_CANDIDATES])?,
             cand_token: zeros(stream, "cand_token", &[r, MAX_CANDIDATES])?,
+            pack: zeros(stream, "pack", &[pack_words(&shape)])?,
+            down: Staging::new(
+                stream,
+                StateRecord::of(&shape)
+                    .len()
+                    .max(GroupRecord::of(&shape).len()),
+                Way::Download,
+            )?,
+            up: Staging::new(stream, UploadRecord::of(&shape).len(), Way::Upload)?,
         })
     }
 
@@ -134,32 +171,23 @@ impl LaneBuffers {
     /// its per-row words, slot, finished lengths and records.
     #[must_use]
     pub fn upload_group_bytes(&self) -> u64 {
-        let (w, t, f) = (
-            self.shape.width,
-            self.shape.positions,
-            self.shape.finished_slots(),
-        );
-        ((2 * w * t + 6 * w + 1 + f + ctl::WORDS + gstate::WORDS) * 4) as u64
+        (UploadRecord::of(&self.shape).len() * 4) as u64
     }
 
     /// Bytes [`Self::read_state`] copies to the host.
     #[must_use]
     pub fn read_state_bytes(&self) -> u64 {
-        ((2 * self.shape.rows() + self.shape.groups * gstate::WORDS) * 4) as u64
+        (StateRecord::of(&self.shape).len() * 4) as u64
     }
 
     /// Bytes [`Self::read_group`] copies to the host.
     #[must_use]
     pub fn read_group_bytes(&self) -> u64 {
-        let (w, t, f) = (
-            self.shape.width,
-            self.shape.positions,
-            self.shape.finished_slots(),
-        );
-        ((2 * w * t + 2 * w + 1 + 2 * f + f * t) * 4) as u64
+        (GroupRecord::of(&self.shape).len() * 4) as u64
     }
 
-    /// Uploads group `g`'s rows, counters and records from the host image `a`.
+    /// Uploads group `g`'s rows, counters and records from the host image `a`: one record
+    /// through the upload staging, scattered on the device.
     ///
     /// # Errors
     ///
@@ -175,23 +203,37 @@ impl LaneBuffers {
             self.shape.positions,
             self.shape.finished_slots(),
         );
+        let record = UploadRecord::of(&self.shape);
+        record.pack(a, g, self.up.write()?);
+        self.up
+            .upload(stream, 0, &mut self.pack.slice_mut(..record.len()))?;
         let rows = g * w..(g + 1) * w;
         let cells = rows.start * t..rows.end * t;
-        put(stream, &a.tok, &mut self.tok, cells.clone())?;
-        put(stream, &a.hist, &mut self.hist, cells)?;
-        put(stream, &a.pos, &mut self.pos, rows.clone())?;
-        put(stream, &a.plen, &mut self.plen, rows.clone())?;
-        put(stream, &a.flags, &mut self.flags, rows.clone())?;
-        put(stream, &a.score, &mut self.score, rows.clone())?;
-        put(stream, &a.len, &mut self.len, rows.clone())?;
-        put(stream, &a.nsp, &mut self.nsp, rows)?;
-        put(stream, &a.xslot, &mut self.xslot, g..g + 1)?;
-        put(stream, &a.fin_len, &mut self.fin_len, g * f..(g + 1) * f)?;
+        let pack = &self.pack;
+        scatter(stream, pack, &record.tok, &mut self.tok, cells.clone())?;
+        scatter(stream, pack, &record.hist, &mut self.hist, cells)?;
+        scatter(stream, pack, &record.pos, &mut self.pos, rows.clone())?;
+        scatter(stream, pack, &record.plen, &mut self.plen, rows.clone())?;
+        scatter(stream, pack, &record.flags, &mut self.flags, rows.clone())?;
+        scatter(stream, pack, &record.score, &mut self.score, rows.clone())?;
+        scatter(stream, pack, &record.len, &mut self.len, rows.clone())?;
+        scatter(stream, pack, &record.nsp, &mut self.nsp, rows)?;
+        scatter(stream, pack, &record.xslot, &mut self.xslot, g..g + 1)?;
+        scatter(
+            stream,
+            pack,
+            &record.fin_len,
+            &mut self.fin_len,
+            g * f..(g + 1) * f,
+        )?;
         let words = |n: usize| g * n..(g + 1) * n;
-        stream.memcpy_htod(&a.ctl[g][..], &mut self.ctl.slice_mut(words(ctl::WORDS)))?;
-        stream.memcpy_htod(
-            &a.gstate[g][..],
-            &mut self.gstate.slice_mut(words(gstate::WORDS)),
+        scatter(stream, pack, &record.ctl, &mut self.ctl, words(ctl::WORDS))?;
+        scatter(
+            stream,
+            pack,
+            &record.gstate,
+            &mut self.gstate,
+            words(gstate::WORDS),
         )?;
         Ok(())
     }
@@ -203,24 +245,24 @@ impl LaneBuffers {
     ///
     /// The driver's error when a copy fails.
     pub fn read_state(
-        &self,
+        &mut self,
         stream: &Arc<CudaStream>,
         mirror: &mut LaneMirror,
     ) -> Result<(), DeviceError> {
         let (r, g) = (self.shape.rows(), self.shape.groups);
-        get(stream, &self.flags, 0..r, &mut mirror.flags)?;
-        get(stream, &self.pos, 0..r, &mut mirror.pos)?;
-        let mut words = Vec::new();
-        get(stream, &self.gstate, 0..g * gstate::WORDS, &mut words)?;
-        stream.synchronize()?;
-        mirror.gstate = words
-            .chunks_exact(gstate::WORDS)
-            .map(|c| {
-                let mut record = [0; gstate::WORDS];
-                record.copy_from_slice(c);
-                record
-            })
-            .collect();
+        let record = StateRecord::of(&self.shape);
+        gather(stream, &self.flags, 0..r, &mut self.pack, &record.flags)?;
+        gather(stream, &self.pos, 0..r, &mut self.pack, &record.pos)?;
+        gather(
+            stream,
+            &self.gstate,
+            0..g * gstate::WORDS,
+            &mut self.pack,
+            &record.gstate,
+        )?;
+        self.down
+            .download(stream, &self.pack.slice(..record.len()))?;
+        record.unpack(&self.down.read()?[..record.len()], mirror);
         Ok(())
     }
 
@@ -230,7 +272,7 @@ impl LaneBuffers {
     ///
     /// [`DeviceError::Shape`] for a group outside the lane; the driver's error when a copy fails.
     pub fn read_group(
-        &self,
+        &mut self,
         stream: &Arc<CudaStream>,
         g: usize,
         out: &mut GroupReadback,
@@ -243,38 +285,40 @@ impl LaneBuffers {
         if g >= self.shape.groups {
             return Err(DeviceError::Shape(format!("group {g} outside the lane")));
         }
+        let record = GroupRecord::of(&self.shape);
         let rows = g * w..(g + 1) * w;
-        get(
+        let cells = rows.start * t..rows.end * t;
+        let pack = &mut self.pack;
+        gather(stream, &self.tok, cells.clone(), pack, &record.tok)?;
+        gather(stream, &self.hist, cells, pack, &record.hist)?;
+        gather(stream, &self.score, rows.clone(), pack, &record.score)?;
+        gather(stream, &self.len, rows.clone(), pack, &record.len)?;
+        gather(
             stream,
-            &self.tok,
-            rows.start * t..rows.end * t,
-            &mut out.tok,
+            &self.nsp,
+            rows.start..rows.start + 1,
+            pack,
+            &record.nsp,
         )?;
-        get(
-            stream,
-            &self.hist,
-            rows.start * t..rows.end * t,
-            &mut out.hist,
-        )?;
-        get(stream, &self.score, rows.clone(), &mut out.score)?;
-        get(stream, &self.len, rows.clone(), &mut out.len)?;
-        let mut nsp = Vec::new();
-        get(stream, &self.nsp, rows.start..rows.start + 1, &mut nsp)?;
-        get(
+        let fin = g * f..(g + 1) * f;
+        gather(
             stream,
             &self.fin_score,
-            g * f..(g + 1) * f,
-            &mut out.fin_score,
+            fin.clone(),
+            pack,
+            &record.fin_score,
         )?;
-        get(stream, &self.fin_len, g * f..(g + 1) * f, &mut out.fin_len)?;
-        get(
+        gather(stream, &self.fin_len, fin, pack, &record.fin_len)?;
+        gather(
             stream,
             &self.fin_hist,
             g * f * t..(g + 1) * f * t,
-            &mut out.fin_hist,
+            pack,
+            &record.fin_hist,
         )?;
-        stream.synchronize()?;
-        out.nsp = nsp.first().copied().unwrap_or(0.0);
+        self.down
+            .download(stream, &self.pack.slice(..record.len()))?;
+        record.unpack(&self.down.read()?[..record.len()], out);
         Ok(())
     }
 }

@@ -21,7 +21,7 @@ use ot_engine_core::metrics::{
 use ot_engine_core::transfer::{HostMemory, TransferKind as EngineKind, TransferMeter};
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane};
-use ot_whisper::observe::{Direction, ModelObserver, ModelOp, TransferKind};
+use ot_whisper::observe::{Direction, Memory, ModelObserver, ModelOp, TransferKind};
 use ot_whisper::reference::search::{Strategy, WindowSearch};
 
 /// `ot-whisper`'s reports as the engine's metrics of one model.
@@ -33,7 +33,7 @@ struct EngineObserver {
 }
 
 impl ModelObserver for EngineObserver {
-    fn transfer(&self, direction: Direction, kind: TransferKind, bytes: u64) {
+    fn transfer(&self, direction: Direction, kind: TransferKind, bytes: u64, memory: Memory) {
         let kind = match kind {
             TransferKind::Pcm => EngineKind::Pcm,
             TransferKind::Features => EngineKind::Features,
@@ -41,8 +41,11 @@ impl ModelObserver for EngineObserver {
             TransferKind::Alignment => EngineKind::Alignment,
             TransferKind::Weights | TransferKind::Control => EngineKind::Other,
         };
-        // cudarc copies from host vectors: pageable until the lane stages through the pool.
-        let (memory, stage) = (HostMemory::Pageable, StageName::Asr);
+        let memory = match memory {
+            Memory::Pinned => HostMemory::Pinned,
+            Memory::Pageable => HostMemory::Pageable,
+        };
+        let stage = StageName::Asr;
         match direction {
             Direction::H2d => self.meter.h2d(None, kind, bytes, memory, stage),
             Direction::D2h => self.meter.d2h(None, kind, bytes, memory, stage),
@@ -140,8 +143,13 @@ fn a_whisper_lane_reports_its_encodes_and_decode_rounds_as_engine_model_metrics(
         finished += lane.advance(&mut OpenGate)?.finished.len();
     }
     assert_eq!(finished, 3);
-    observer.transfer(Direction::H2d, TransferKind::Pcm, 1_920_000);
-    observer.transfer(Direction::D2h, TransferKind::Alignment, 4_096);
+    observer.transfer(Direction::H2d, TransferKind::Pcm, 1_920_000, Memory::Pinned);
+    observer.transfer(
+        Direction::D2h,
+        TransferKind::Alignment,
+        4_096,
+        Memory::Pinned,
+    );
 
     let text = metrics.render()?;
     let series =

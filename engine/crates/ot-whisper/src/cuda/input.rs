@@ -14,7 +14,7 @@ use crate::input::{DevicePages, PcmWindow};
 use crate::kernels::mel::PcmPages;
 use crate::mel::device::{DeviceMel, MelBatch, MelScratch, MelWindow};
 use crate::mel::{PadMode, WINDOW_SAMPLES};
-use crate::observe::{Direction, TransferKind};
+use crate::observe::{Direction, Memory, TransferKind};
 
 /// Bytes of the control tables one batch of `windows` uploads: a page address and a start per
 /// window, and four geometry words (`kernels::mel::MelKernels::frames`).
@@ -110,6 +110,8 @@ impl DeviceInput {
             Direction::H2d,
             TransferKind::Control,
             control_bytes(windows.len()),
+            // The mel launcher's page tables, copied from host vectors (`kernels::mel`).
+            Memory::Pageable,
         );
         Ok(())
     }

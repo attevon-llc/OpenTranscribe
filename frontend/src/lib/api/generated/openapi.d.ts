@@ -1708,6 +1708,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/privacy-notices/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Notice
+         * @description Replace the text of a notice with the operator's own. Audited as privacy.notice.change.
+         */
+        put: operations["put_notice_api_admin_privacy_notices__key__put"];
+        post?: never;
+        /**
+         * Delete Notice
+         * @description Go back to the shipped template. Audited as privacy.notice.change.
+         */
+        delete: operations["delete_notice_api_admin_privacy_notices__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/privacy-policy": {
         parameters: {
             query?: never;
@@ -9169,6 +9193,26 @@ export interface paths {
          * @description Irreversibly delete the caller's own voiceprints and/or inferred gender in the active scope.
          */
         post: operations["purge_my_data_api_privacy_me_purge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Notices
+         * @description Every consent notice in force: the operator's text where set, else the shipped template.
+         */
+        get: operations["list_notices_api_privacy_notices_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20064,6 +20108,48 @@ export interface components {
             part_number?: number | null;
         };
         /**
+         * NoticeOut
+         * @description One consent notice as served.
+         */
+        NoticeOut: {
+            /** Key */
+            key: string;
+            /**
+             * Locale
+             * @description Notices are English only; an operator supplies a translation.
+             */
+            locale: string;
+            /** Markdown */
+            markdown: string;
+            /** Purpose */
+            purpose: string;
+            /**
+             * Sha256
+             * @description Hex SHA-256 of the UTF-8 bytes of ``markdown``.
+             */
+            sha256: string;
+            /**
+             * Source
+             * @description ``built_in`` template, or the operator's own text.
+             * @enum {string}
+             */
+            source: "built_in" | "operator";
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * NoticeOverrideIn
+         * @description ``PUT /admin/privacy-notices/{key}``: the operator's own text.
+         */
+        NoticeOverrideIn: {
+            /** Markdown */
+            markdown: string;
+            /** Version */
+            version: string;
+        };
+        /**
          * NotifyRequest
          * @description Tell the affected owners about a notice's takedowns (or releases).
          */
@@ -29977,6 +30063,89 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    put_notice_api_admin_privacy_notices__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeOverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeOut"];
+                };
+            };
+            /** @description unknown_notice. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description version_exists: that version was already served with other text. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_notice: empty or over its bounds. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_notice_api_admin_privacy_notices__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unknown_notice. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -40737,6 +40906,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notices_api_privacy_notices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeOut"][];
                 };
             };
         };

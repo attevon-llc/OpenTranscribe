@@ -152,6 +152,10 @@ class AuditEventType(StrEnum):
     # ``admin.settings.change`` event). The consent, restriction, notice, export, request and
     # profile-delete events are added with the code that writes them (lanes L2-L4), here.
     PRIVACY_PRESET_APPLY = "privacy.preset.apply"
+    # A super_admin set or cleared the operator's text of a consent notice. ``details`` holds the
+    # notice key, the action (``set`` / ``clear``), the version and the sha256 of the text now in
+    # force; never the text itself.
+    PRIVACY_NOTICE_CHANGE = "privacy.notice.change"
 
     # An audit-log export, by a platform admin or an organization admin (issue #1277):
     # ``details`` holds the format, the row count and whether it was truncated, never the rows.

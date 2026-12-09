@@ -14464,6 +14464,86 @@
         "title": "MultipartRegexTestResponse",
         "type": "object"
       },
+      "NoticeOut": {
+        "description": "One consent notice as served.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "locale": {
+            "description": "Notices are English only; an operator supplies a translation.",
+            "title": "Locale",
+            "type": "string"
+          },
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "Hex SHA-256 of the UTF-8 bytes of ``markdown``.",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "source": {
+            "description": "``built_in`` template, or the operator's own text.",
+            "enum": [
+              "built_in",
+              "operator"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "sha256",
+          "title",
+          "purpose",
+          "markdown",
+          "source",
+          "locale"
+        ],
+        "title": "NoticeOut",
+        "type": "object"
+      },
+      "NoticeOverrideIn": {
+        "additionalProperties": false,
+        "description": "``PUT /admin/privacy-notices/{key}``: the operator's own text.",
+        "properties": {
+          "markdown": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Markdown",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "markdown"
+        ],
+        "title": "NoticeOverrideIn",
+        "type": "object"
+      },
       "NotifyRequest": {
         "description": "Tell the affected owners about a notice's takedowns (or releases).",
         "properties": {
@@ -35619,6 +35699,105 @@
         ]
       }
     },
+    "/api/admin/privacy-notices/{key}": {
+      "delete": {
+        "description": "Go back to the shipped template. Audited as privacy.notice.change.",
+        "operationId": "delete_notice_api_admin_privacy_notices__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "unknown_notice."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Notice",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Replace the text of a notice with the operator's own. Audited as privacy.notice.change.",
+        "operationId": "put_notice_api_admin_privacy_notices__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeOverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "unknown_notice."
+          },
+          "409": {
+            "description": "version_exists: that version was already served with other text."
+          },
+          "422": {
+            "description": "invalid_notice: empty or over its bounds."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Notice",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/privacy-policy": {
       "get": {
         "description": "The instance privacy policy: switches, every privacy setting, linked settings, preset.",
@@ -53697,6 +53876,37 @@
           }
         ],
         "summary": "Purge My Data",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/privacy/notices": {
+      "get": {
+        "description": "Every consent notice in force: the operator's text where set, else the shipped template.",
+        "operationId": "list_notices_api_privacy_notices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NoticeOut"
+                  },
+                  "title": "Response List Notices Api Privacy Notices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Notices",
         "tags": [
           "privacy"
         ]

@@ -412,6 +412,8 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "privacy.py::put_instance_privacy_policy",
             "privacy.py::apply_privacy_preset",
             "privacy.py::reverify_pending_purges",
+            "privacy_consent.py::put_notice",
+            "privacy_consent.py::delete_notice",
             "redaction_settings.py::update_redaction_settings",
             "redaction_settings.py::reset_redaction_settings",
             "redaction_settings.py::update_redaction_policy",

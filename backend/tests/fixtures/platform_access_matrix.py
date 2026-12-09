@@ -190,6 +190,12 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "data, it reads none back)",
     ),
     (
+        r"^\w+ /api/admin/privacy-notices",
+        "settings",
+        "the operator's own text of a consent notice (issue #1132); returns the text and its "
+        "fingerprint, never tenant content",
+    ),
+    (
         r"^\w+ /api/admin/legal-processing-gate",
         "settings",
         "which legal documents a file owner must accept before processing; document keys and a "

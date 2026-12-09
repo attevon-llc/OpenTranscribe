@@ -155,6 +155,9 @@ WHITELIST = (
     _.due_expiry_batch,
     _.stale_running_batch,
     _.clamp_limit,
+    # [extension-seam] The consent notice reference and its check (#1132, lane L3): built and unit-tested with the notices; the callers are the consent routes and the upload consent of the next commit of the same lane. Delete both entries when they land.
+    _.NoticeRefIn,
+    _.require_current,
     # [operator-entrypoint] Run by a person or a script, never imported by app code: generate_encryption_key is the command the security docs and the entropy error message tell an operator to run; export_word_reference is the in-container reference exporter (issue #193); survey_speaker_id_coverage is the measurement instrument services/search/CLAUDE.md names.
     _.generate_encryption_key,
     _.export_word_reference,

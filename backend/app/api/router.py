@@ -66,6 +66,7 @@ from .endpoints import org_admin_search_model
 from .endpoints import org_admin_takedown
 from .endpoints import pipeline_settings
 from .endpoints import privacy
+from .endpoints import privacy_consent
 from .endpoints import prompts
 from .endpoints import redaction_settings
 from .endpoints import search
@@ -509,6 +510,12 @@ include_router_with_consistency(
 include_router_with_consistency(privacy.user_router, prefix="/privacy", tags=["privacy"])
 include_router_with_consistency(
     privacy.admin_router, prefix="/admin/privacy-policy", tags=["admin"]
+)
+# Consent notices and records (issue #1132, lane L3): the notices in force for any user, the
+# operator's own text for a notice for super_admin (under /admin, so a grant is refused by prefix).
+include_router_with_consistency(privacy_consent.user_router, prefix="/privacy", tags=["privacy"])
+include_router_with_consistency(
+    privacy_consent.notices_admin_router, prefix="/admin/privacy-notices", tags=["admin"]
 )
 # Legal documents required before processing (super_admin). Enforcement is
 # app.legal.processing_gate, at every entry point that starts processing.

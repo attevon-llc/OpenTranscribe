@@ -70,8 +70,8 @@ impl ServedAligner {
     ///
     /// # Errors
     ///
-    /// `RESOURCE_EXHAUSTED` (`device_bytes`) when the model can never be held under the VRAM
-    /// budget, the answer every model of the card gives.
+    /// `FAILED_PRECONDITION` (`exceeds_vram_budget`, not retryable) when the model can never be
+    /// held under the VRAM budget, the answer every model of the card gives.
     pub fn admit(&self) -> Result<(), EngineError> {
         match &self.source {
             Source::Fixed(_) => Ok(()),

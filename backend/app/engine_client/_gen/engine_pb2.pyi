@@ -88,6 +88,7 @@ class ErrorReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ERROR_REASON_MODEL_STORE_NOT_WRITABLE: _ClassVar[ErrorReason]
     ERROR_REASON_MODEL_NOT_INSTALLED: _ClassVar[ErrorReason]
     ERROR_REASON_PRECISION_UNSUPPORTED: _ClassVar[ErrorReason]
+    ERROR_REASON_EXCEEDS_VRAM_BUDGET: _ClassVar[ErrorReason]
 
 class SkipReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -228,6 +229,7 @@ ERROR_REASON_MODEL_REQUIRED: ErrorReason
 ERROR_REASON_MODEL_STORE_NOT_WRITABLE: ErrorReason
 ERROR_REASON_MODEL_NOT_INSTALLED: ErrorReason
 ERROR_REASON_PRECISION_UNSUPPORTED: ErrorReason
+ERROR_REASON_EXCEEDS_VRAM_BUDGET: ErrorReason
 SKIP_REASON_UNSPECIFIED: SkipReason
 SKIP_REASON_NO_WINDOWS: SkipReason
 SKIP_REASON_TOO_SHORT: SkipReason

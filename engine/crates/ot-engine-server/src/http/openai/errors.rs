@@ -133,6 +133,14 @@ impl From<EngineError> for Failure {
                 "invalid_request",
                 None,
             ),
+            // The model can never be held on this card: no retry helps (no `Retry-After`, a
+            // 4xx the OpenAI clients do not retry); a smaller model or a bigger budget does.
+            EngineError::ExceedsVramBudget(_) => (
+                StatusCode::BAD_REQUEST,
+                "invalid_request_error",
+                "exceeds_vram_budget",
+                None,
+            ),
             EngineError::DeadlineExceeded => (
                 StatusCode::GATEWAY_TIMEOUT,
                 "server_error",

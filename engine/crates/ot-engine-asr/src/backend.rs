@@ -167,7 +167,7 @@ pub trait AsrBackend: Send + Sync {
     ///
     /// # Errors
     ///
-    /// [`AsrError::NoRoom`] when the model can never be placed under the VRAM budget.
+    /// [`AsrError::ExceedsBudget`] when the model can never be placed under the VRAM budget.
     fn admit(&self) -> Result<(), AsrError> {
         Ok(())
     }

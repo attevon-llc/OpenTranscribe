@@ -11,7 +11,7 @@
 mod common;
 
 use common::{MIB, SECOND, World};
-use ot_engine_core::{Class, EngineError, RejectReason};
+use ot_engine_core::{Class, EngineError};
 use ot_engine_gpu::{Clock, Governor, ModelId, RegistryError, Residency};
 
 fn world_with_pinned_diar_and_lazy(lazy_mib: u64) -> World {
@@ -43,14 +43,14 @@ fn a_model_that_cannot_fit_beside_the_pinned_ones_is_refused_with_the_figures() 
     for figure in ["6500 MiB", "10000 MiB", "4000 MiB"] {
         assert!(text.contains(figure), "{figure} missing from: {text}");
     }
-    // The client sees a device-memory refusal, not a full queue.
-    assert!(matches!(
-        EngineError::from(err),
-        EngineError::ResourceExhausted {
-            reason: RejectReason::DeviceBytes,
-            ..
-        }
-    ));
+    // The client sees that the model can never fit, an answer no retry changes (the R6a run
+    // retried a device-memory refusal for three hours), with the figures.
+    let refused = EngineError::from(err);
+    assert!(
+        matches!(&refused, EngineError::ExceedsVramBudget(text) if text.contains("6500 MiB")),
+        "{refused:?}"
+    );
+    assert!(!refused.retryable());
 }
 
 #[test]
@@ -88,4 +88,21 @@ fn a_load_that_waited_out_its_time_says_why_in_figures() {
     for figure in ["5500 MiB", "10000 MiB", "7000 MiB", "4000 MiB"] {
         assert!(text.contains(figure), "{figure} missing from: {text}");
     }
+}
+
+/// A load of a model that can never fit is refused at once with the figures, not after
+/// `admission.load_wait_s` as a retry-later answer: the job fails with an answer no retry changes.
+#[test]
+fn a_load_that_can_never_fit_is_refused_at_once_not_after_the_wait() {
+    let w = world_with_pinned_diar_and_lazy(6_500);
+    let err = w
+        .reg
+        .acquire(&ModelId::new("whisper"), w.clock.now())
+        .unwrap_err();
+    assert!(matches!(err, RegistryError::NoRoom { .. }), "{err:?}");
+    assert!(!EngineError::from(err).retryable());
+    assert_eq!(
+        w.reg.state(&ModelId::new("whisper")),
+        Some(ot_engine_gpu::ModelState::Absent)
+    );
 }

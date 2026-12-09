@@ -28,8 +28,6 @@ use crate::governor::{EvictReason, Governor, Lease, MIB, ModelId, Residency};
 pub(super) const MIN_RETRY: Duration = Duration::from_millis(50);
 /// The hint when nothing on the card will become evictable by itself (work in flight).
 pub(super) const BUSY_RETRY: Duration = Duration::from_secs(1);
-/// The hint when a model can never fit: nothing changes by itself within a minute.
-pub(super) const NO_ROOM_RETRY: Duration = Duration::from_secs(60);
 /// The load rate assumed before a load has been measured on this card (review plan GS-R R1).
 pub(super) const SEED_LOAD_RATE: u64 = 500 * MIB;
 
@@ -277,6 +275,29 @@ pub(super) fn evict_after_oom(
         Some(id),
         waived,
     )
+}
+
+/// [`RegistryError::NoRoom`] when `id` (entry `e`) cannot be held even with every evictable lease
+/// given back, not even at its smallest size: only a bigger budget or fewer pinned models makes
+/// room, so a load is refused at once instead of waiting `admission.load_wait_s` for room that
+/// never comes. Logged with the figures.
+pub(super) fn never_fits(shared: &Shared, id: &ModelId, e: &Entry) -> Option<RegistryError> {
+    let room = shared.gov.room(least_need(e));
+    if !room.never_fits() {
+        return None;
+    }
+    tracing::warn!(
+        model = %id,
+        need_bytes = room.need_bytes,
+        budget_bytes = room.budget_bytes,
+        leased_bytes = room.leased_bytes,
+        evictable_bytes = room.evictable_bytes,
+        "a model cannot be held under the VRAM budget, not even at its smallest batch: raise gpu.vram_budget_mb or unpin models"
+    );
+    Some(RegistryError::NoRoom {
+        model: id.clone(),
+        room,
+    })
 }
 
 /// Records why `id`'s load did not succeed; the next load that does clears it.

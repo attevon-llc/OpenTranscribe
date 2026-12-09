@@ -65,7 +65,7 @@ cargo_metadata = "=0.23.1"
 prost = "=0.14.6"
 proptest = "=1.12.0"
 protox = "=0.10.0"
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 sha2 = "=0.11.3"
 # zlib's own deflate (bundled, static): Python's `zlib.compress` is what faster-whisper's
 # compression ratio measures, and miniz_oxide and zlib-rs give different lengths.

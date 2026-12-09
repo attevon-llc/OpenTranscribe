@@ -14,6 +14,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   (header and `--help` say how): N HLS viewers at 1x pace with seeks while one transcription runs; fails
   when the transcription slows over 10 % or p95 segment wait passes 6 s. A wave run on GPU 1 under the
   host lock; the gate arithmetic is unit-tested (`tests/unit/test_playback_load_test.py`).
+- **AMI-dev ASR rows through an engine (M5)** — `engine-asr-runs.py run|score` (header and `--help` say how; backend venv): per-job `asr.model`, `allow_reroute` False, bounded busy retries, WER with the Whisper normaliser via `score_asr_parity.py`, words-timed count, RTF and engine VRAM peak, one run directory per model. A wave run on GPU 1; the retry and scoring glue is unit-tested (`tests/unit/test_engine_asr_runs.py`).
 - **OpenAPI schema snapshot** (issue #798 step 1) — `generate-openapi.py --write` regenerates
   `backend/openapi.json`; `--check` (no default — the flag is mutually-exclusive-required)
   verifies it is current, which is what CI's `backend-tests` job runs as its

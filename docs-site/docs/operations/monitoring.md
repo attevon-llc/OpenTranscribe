@@ -85,11 +85,15 @@ Under `./opentr.sh start dev --fresh <name> --port-offset N --with-monitoring`, 
 
 Omit the flag and the stack runs completely unchanged — the overlay adds nothing to the base services.
 
-Verify after start: Prometheus → **Status → Targets** shows `opentranscribe-backend` UP; Grafana → **Dashboards → OpenTranscribe** lists both dashboards and renders data after you click around the app.
+Verify after start: Prometheus → **Status → Targets** shows `opentranscribe-backend` UP; Grafana → **Dashboards → OpenTranscribe** lists the dashboards and renders data after you click around the app.
 
 ### Dashboard tour
 
-Two dashboards are auto-provisioned into the **OpenTranscribe** folder:
+Four dashboards are auto-provisioned into the **OpenTranscribe** folder:
+
+**OpenTranscribe — Pipeline Stage Timing** (`pipeline-stages.json`, Prometheus datasource): per-stage p50 / p95 / p99 of `pipeline_stage_duration_seconds`, each stage's share of pipeline wall time, runs per minute by outcome and the failure ratio, with a stage selector. Per-file detail is the waterfall on the file page.
+
+**OpenTranscribe — Load Test** (`load.json`, Prometheus datasource): the web tier, API pool, Postgres, Redis, queues and per-service containers during a [load run](../developer-guide/performance-testing.md#concurrent-users). It needs the `load-monitoring` exporters.
 
 **OpenTranscribe — Backend Ops** (`opentranscribe.json`, Prometheus datasource):
 
@@ -223,6 +227,14 @@ ORDER BY started_at, id;
 `./opentr.sh bench parity` scores a finished benchmark run against the parity thresholds and,
 with `--engine-metrics`, records the engine's efficiency counters (`eff.*`) from its `/metrics`
 page; run `./opentr.sh bench parity --help` for the flags.
+
+To summarize the stage records of a set of files (after a benchmark run, or any batch), use the
+report CLI. It reads `GET /api/files/{uuid}/stage-timings` and prints runs, failures, median, p95,
+max, total seconds and mean realtime factor per stage; `--json` and `--csv` export the rows:
+
+```bash
+scripts/stage_timing_report.py <file-uuid> [<file-uuid> ...] [--files-from uuids.txt] --csv stages.csv
+```
 
 ### Worker-loss metrics (alert on these, never scale on them)
 

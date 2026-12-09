@@ -213,7 +213,9 @@ scripts/perf/load/run.sh --fresh perf1337 --profile soak-8h -- --target-users 10
 ```
 
 That is a two-minute run of the 8 h shape (the same users, personas and verdict). Fault
-injection, the multi-GPU `--gpu-devices` overlay and Kubernetes are follow-ups, not built.
+injection (`--faults`, below) and multi-GPU ingest (start the fresh stack with `--gpu-scale`: one
+engine per card in `ENGINE_GPU_DEVICE_IDS`, `docker-compose.engine-scale.yml`) are built. Only
+Kubernetes load runs are a follow-up (they wait on #864).
 
 ## Watch it: the exporters
 
@@ -234,7 +236,24 @@ project. The samples in `samples.csv` stay the pass/fail source; the exporters a
 looking around (Prometheus on the stack's `PROMETHEUS_PORT`). The sampler also reads the OpenSearch k-NN plugin's stats
 ([API](https://docs.opensearch.org/latest/vector-search/api/knn/#stats)) into the `knn` rows of the
 summary: graph memory, cache hits, misses and evictions, query and error counters, and the circuit
-breaker. A load dashboard is not built yet.
+breaker; these exist only in `samples.csv`, not in Prometheus.
+
+The **OpenTranscribe - Load Test** Grafana dashboard (`monitoring/grafana/dashboards/load.json`,
+provisioned with the others) plots the same run live: requests, p95/p99, 5xx and 429, the API pool,
+Postgres connections and deadlocks, queue depth, Redis, per-service container CPU and memory, and
+host load.
+
+## Is a fast-built dataset faithful? (`tools/fidelity_ab.py`)
+
+Run the same profile and mix once on the realistic dataset and once on the fast-built one, then:
+
+```bash
+python3 scripts/perf/load/tools/fidelity_ab.py RUN_REAL RUN_FAST   # exit 1 when they drift
+```
+
+Per endpoint, p50 and p95 must agree within 15 %; the sampler's Postgres, API pool and k-NN means
+within 20 % (`--latency-tol`, `--store-tol`). Fix the builder before fast-path results count
+(`docs/design/multi-user-scale-test_plan.md` section 7.5).
 
 ## Run: one command per profile
 

@@ -32,6 +32,7 @@ entry_points = [
   "wenc_xkv_pack",
   "wenc_q8_rows",
   "wenc_q8_dequant",
+  "wenc_softmax_rows",
 ]
 
 [[area]]

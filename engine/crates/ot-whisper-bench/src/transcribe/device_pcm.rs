@@ -10,7 +10,7 @@ use cudakit::cudarc::driver::{CudaSlice, CudaView};
 use ot_whisper::cuda::DeviceError;
 use ot_whisper::input::{DevicePages, PcmSource, PcmWindow, WindowSource};
 use ot_whisper::kernels::WhisperRuntime;
-use ot_whisper::observe::{Direction, ModelObserver, TransferKind};
+use ot_whisper::observe::{Direction, Memory, ModelObserver, TransferKind};
 
 use super::dump::Window;
 
@@ -47,7 +47,12 @@ impl BenchPcm {
         for page in pcm.chunks(PAGE_SAMPLES) {
             let bytes: Vec<u8> = page.iter().flat_map(|s| s.to_le_bytes()).collect();
             pages.push(stream.clone_htod(&bytes)?);
-            observer.transfer(Direction::H2d, TransferKind::Pcm, bytes.len() as u64);
+            observer.transfer(
+                Direction::H2d,
+                TransferKind::Pcm,
+                bytes.len() as u64,
+                Memory::Pageable,
+            );
         }
         Ok(Self { pages })
     }

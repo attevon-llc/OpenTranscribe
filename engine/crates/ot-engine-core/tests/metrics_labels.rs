@@ -11,7 +11,8 @@ use ot_engine_core::StageName;
 use ot_engine_core::metrics::{
     ContainerLabel, ContainerLabels, EdgeEnd, EdgeLabels, EdgeName, EngineMetrics,
     ModelClassLabels, ModelLabel, ModelLabels, ModelOp, ModelOpLabels, ModelOpPhaseLabels,
-    ModelPhase, SchedAdjustLabels, SchedDirection,
+    ModelPhase, SchedAdjustLabels, SchedDirection, WhisperCheckLabels, WhisperCheckPhase,
+    WhisperStepKind, WhisperStepLabels,
 };
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
 
@@ -77,6 +78,21 @@ fn rendered() -> Result<String, std::fmt::Error> {
         .registry_wait_seconds
         .get_or_create(&ModelLabels { model })
         .observe(0.0);
+    let whisper = ModelLabel::WhisperLargeV3Turbo;
+    metrics
+        .whisper_lane_group_steps
+        .get_or_create(&WhisperStepLabels {
+            model: whisper,
+            kind: WhisperStepKind::Replay,
+        })
+        .inc();
+    metrics
+        .whisper_check_seconds
+        .get_or_create(&WhisperCheckLabels {
+            model: whisper,
+            phase: WhisperCheckPhase::WaitGraph,
+        })
+        .observe(0.01);
     metrics
         .live
         .sched_adjust
@@ -170,6 +186,8 @@ fn every_metric_of_the_plan_is_registered() {
         "ot_engine_model_load_seconds",
         "ot_engine_model_evictions_total",
         "ot_engine_registry_wait_seconds",
+        "ot_engine_whisper_lane_group_steps_total",
+        "ot_engine_whisper_check_seconds",
         "ot_engine_vram_bytes",
         "ot_engine_vram_lease_error_bytes",
         "ot_engine_gpu_utilization_ratio",

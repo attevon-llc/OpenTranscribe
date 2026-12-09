@@ -10,6 +10,8 @@
 //! window's alignment moves off the device, `rows × frames × 2 + text × 4` bytes
 //! ([`AlignMatrix::d2h_bytes`]).
 //!
+//! Each of those copies goes through a page-locked buffer of its own ([`super::staging`]).
+//!
 //! A row that captured while it decoded ([`crate::lane::LaneWindow::capture`]) is read home
 //! as captured, without the post-processing: [`DeviceAligner::read_capture`] copies its first
 //! positions, `positions × heads × pitch × 2` bytes.
@@ -22,6 +24,7 @@ use half::f16;
 
 use super::DeviceError;
 use super::model::DeviceModel;
+use super::staging::{Staging, Way};
 use crate::align::{AlignMatrix, HeadAttention};
 use crate::kernels::search::align::{ITEM_WORDS, encode_items};
 use crate::kernels::search::{AlignBatch, AlignGeometry, AlignKernels, PlacedItem};
@@ -56,7 +59,12 @@ pub struct DeviceAligner {
     pub(super) tprob: CudaSlice<f32>,
     items: CudaSlice<i32>,
     out: CudaSlice<u16>,
-    host_out: Vec<u16>,
+    /// Page-locked: the item record going up.
+    items_up: Staging<i32>,
+    /// Page-locked: a matrix or a capture coming home.
+    host_out: Staging<u16>,
+    /// Page-locked: the text tokens' probabilities coming home.
+    host_tprob: Staging<f32>,
 }
 
 impl DeviceAligner {
@@ -95,6 +103,8 @@ impl DeviceAligner {
         let stream = runtime.stream();
         let (t, pitch) = (shape.positions, capture_pitch(shape.frames));
         let align_len = element_count("align", &[shape.replay_rows, t, heads.len(), pitch])?;
+        let out_len = element_count("align out", &[t, shape.frames])?;
+        let line_len = element_count("capture line", &[t, heads.len(), pitch])?;
         Ok(Self {
             kernels: AlignKernels::load(runtime)?,
             post,
@@ -107,8 +117,10 @@ impl DeviceAligner {
             align: stream.alloc_zeros(align_len)?,
             tprob: stream.alloc_zeros(element_count("tprob", &[shape.rows(), t])?)?,
             items: stream.alloc_zeros(ITEM_WORDS)?,
-            out: stream.alloc_zeros(element_count("align out", &[t, shape.frames])?)?,
-            host_out: Vec::new(),
+            out: stream.alloc_zeros(out_len)?,
+            items_up: Staging::new(stream, ITEM_WORDS, Way::Upload)?,
+            host_out: Staging::new(stream, out_len.max(line_len), Way::Download)?,
+            host_tprob: Staging::new(stream, t, Way::Download)?,
         })
     }
 
@@ -136,7 +148,10 @@ impl DeviceAligner {
         }
         let placed = [PlacedItem { item, offset: 0 }];
         let words = encode_items(&placed)?;
-        stream.memcpy_htod(&words, &mut self.items)?;
+        let staged = self.items_up.write()?;
+        staged[..words.len()].copy_from_slice(&words);
+        self.items_up
+            .upload(stream, 0, &mut self.items.slice_mut(..words.len()))?;
         let line = t * heads * pitch;
         let mut capture = self.align.slice_mut(row * line..(row + 1) * line);
         let items = self.items.as_view();
@@ -155,22 +170,21 @@ impl DeviceAligner {
         let mut matrix = self.out.slice_mut(..cells);
         self.kernels
             .post(stream, &mut capture, &batch, &mut matrix)?;
-        self.host_out.clear();
-        self.host_out.resize(cells, 0);
-        stream.memcpy_dtoh(&self.out.slice(..cells), self.host_out.as_mut_slice())?;
+        self.host_out.download(stream, &self.out.slice(..cells))?;
         let first = row * t + item.first;
+        self.host_tprob
+            .download(stream, &self.tprob.slice(first..first + text))?;
         out.text_token_probs.clear();
-        out.text_token_probs.resize(text, 0.0);
-        stream.memcpy_dtoh(
-            &self.tprob.slice(first..first + text),
-            out.text_token_probs.as_mut_slice(),
-        )?;
-        stream.synchronize()?;
+        out.text_token_probs
+            .extend_from_slice(&self.host_tprob.read()?[..text]);
         out.rows = item.rows();
         out.frames = item.frames;
         out.values.clear();
-        out.values
-            .extend(self.host_out.iter().map(|b| f16::from_bits(*b).to_f32()));
+        out.values.extend(
+            self.host_out.read()?[..cells]
+                .iter()
+                .map(|b| f16::from_bits(*b).to_f32()),
+        );
         Ok(())
     }
 }
@@ -199,19 +213,14 @@ impl DeviceAligner {
         }
         let start = row * t * heads * pitch;
         let lines = positions * heads;
-        self.host_out.clear();
-        self.host_out.resize(lines * pitch, 0);
-        stream.memcpy_dtoh(
-            &self.align.slice(start..start + lines * pitch),
-            self.host_out.as_mut_slice(),
-        )?;
-        stream.synchronize()?;
+        self.host_out
+            .download(stream, &self.align.slice(start..start + lines * pitch))?;
         out.positions = positions;
         out.heads = heads;
         out.frames = frames;
         out.values.clear();
         out.values.reserve(lines * frames);
-        for line in self.host_out.chunks_exact(pitch) {
+        for line in self.host_out.read()?[..lines * pitch].chunks_exact(pitch) {
             out.values
                 .extend(line[..frames].iter().map(|b| f16::from_bits(*b).to_f32()));
         }

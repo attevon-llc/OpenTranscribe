@@ -344,6 +344,9 @@ pub(crate) fn run(args: &Args) -> Result<Report, ProductsError> {
         let scenarios: &[usize] = match p.site {
             Site::Decoder | Site::Logits => &DECODER_ROWS,
             Site::Encoder | Site::Mel => &WINDOWS,
+            // One window and one head per product, whatever the batch (the unfused attention);
+            // `products` lists none of its products.
+            Site::Attention => &[1],
         };
         for &scenario in scenarios {
             let spec = p.spec(scenario * p.unit);

@@ -19,7 +19,7 @@ use ot_engine_gpu::pcm::{PAGE_SAMPLES, PagePermit, PcmArena};
 use ot_whisper::cuda::DeviceError;
 use ot_whisper::input::{DevicePages, PcmSource};
 use ot_whisper::kernels::WhisperRuntime;
-use ot_whisper::observe::{Direction, ModelObserver, TransferKind};
+use ot_whisper::observe::{Direction, Memory, ModelObserver, TransferKind};
 
 use crate::PcmRead;
 
@@ -125,7 +125,13 @@ impl JobPages {
                 .stream()
                 .clone_htod(&bytes)
                 .map_err(|e| Unplaced::Failed(format!("uploading page {page}: {e}")))?;
-            observer.transfer(Direction::H2d, TransferKind::Pcm, bytes.len() as u64);
+            // A page is read into a host vector and uploaded into its own allocation.
+            observer.transfer(
+                Direction::H2d,
+                TransferKind::Pcm,
+                bytes.len() as u64,
+                Memory::Pageable,
+            );
             uploaded += bytes.len() as u64;
             held[page] = Some(Page {
                 buffer,

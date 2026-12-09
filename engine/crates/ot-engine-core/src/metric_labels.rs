@@ -183,6 +183,36 @@ impl ModelLabel {
 }
 
 label_enum!(
+    /// What a Whisper lane group spent a step on
+    /// (`ot_engine_whisper_lane_group_steps_total{kind}`).
+    WhisperStepKind {
+        /// Feeding the prompt but its last token.
+        Prompt => "prompt",
+        /// Choosing tokens.
+        Search => "search",
+        /// The alignment replay of a decoded window.
+        Replay => "replay",
+    }
+);
+
+label_enum!(
+    /// A part of a Whisper model's device-thread time around a lane check
+    /// (`ot_engine_whisper_check_seconds{phase}`).
+    WhisperCheckPhase {
+        /// Queueing the step graphs and waiting for them.
+        WaitGraph => "wait_graph",
+        /// Reading the lane state and finished windows back.
+        ReadState => "read_state",
+        /// Handing finished windows on to be turned into results.
+        Deliver => "deliver",
+        /// Taking windows in: audio, encoder, group writes.
+        Admit => "admit",
+        /// Log-mel features on the host.
+        Featurise => "featurise",
+    }
+);
+
+label_enum!(
     /// Why a model's load did not succeed (`ot_engine_model_load_failures_total{reason}`).
     LoadFailureLabel {
         /// The device allocator ran out, and evicting idle models did not make room.
@@ -590,6 +620,14 @@ label_set!(ModelEvictionLabels {
 label_set!(ModelFailureLabels {
     model: ModelLabel,
     reason: LoadFailureLabel
+});
+label_set!(WhisperStepLabels {
+    model: ModelLabel,
+    kind: WhisperStepKind
+});
+label_set!(WhisperCheckLabels {
+    model: ModelLabel,
+    phase: WhisperCheckPhase
 });
 label_set!(RoleStateLabels {
     role: RoleLabel,

@@ -13,7 +13,9 @@
 //! - `products`: every linear product of the model at every row count a site presents: row `r`
 //!   of a batch equals the same row computed alone (the smallest batch), heuristic and tuned.
 //! - `kernels`: layer norm, add-layer-norm and the encoder attention, per row or window.
-//! - `encoder`: a window's cross K/V alone and inside batches of 2 to 16 at every position.
+//! - `encoder`: a window's cross K/V alone and inside batches of 2 to 16 at every position, on
+//!   the fused attention and, with the runtime's tier limited to sm_75, on the unfused attention
+//!   a Turing card runs.
 //! - `mel`: a window's features alone and in batches, from device pages and from host windows.
 //! - `int8` (feature `int8`, turbo's INT8 export, `OT_WHISPER_TURBO_I8_DIR`): each W8A8 product
 //!   of one window equals its host emulation (`ot_whisper::quant::linear_w8a8`) bit for bit and
@@ -409,6 +411,27 @@ fn the_encoder_pass_is_batch_invariant() -> ProbeResult {
         &model,
         weights.manifest().tokens.no_timestamps,
         "encoder",
+    )
+}
+
+/// The same probe with the runtime's tier limited to sm_75: the unfused attention (cuBLASLt
+/// score and value products around a row softmax) a Turing card runs.
+#[test]
+fn the_unfused_sm75_encoder_pass_is_batch_invariant() -> ProbeResult {
+    let _card = one_at_a_time();
+    let Some(runtime) = gpu::runtime_with(cudakit::Options {
+        tier: Some(cudakit::PtxTier::Sm75),
+        ..cudakit::Options::default()
+    }) else {
+        return Ok(());
+    };
+    let weights = turbo()?;
+    let model = model(&runtime, &weights, None)?;
+    encoder_identity(
+        &runtime,
+        &model,
+        weights.manifest().tokens.no_timestamps,
+        "unfused sm_75 encoder",
     )
 }
 

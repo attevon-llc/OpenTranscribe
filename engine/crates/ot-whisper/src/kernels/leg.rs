@@ -54,6 +54,9 @@ pub enum LegError {
     /// The comparison or the tolerance lookup failed.
     #[error(transparent)]
     Parity(#[from] ParityError),
+    /// A device path built on the kernels (the unfused attention) failed.
+    #[error(transparent)]
+    Device(#[from] crate::cuda::DeviceError),
     /// An oracle file is missing or malformed.
     #[error("oracle {path}: {reason}")]
     Oracle {
@@ -102,6 +105,7 @@ pub fn run(
     let mut rows = enc::gelu_rows(runtime, tolerances, &oracles.gelu_table)?;
     rows.extend(enc::rows(runtime, tolerances)?);
     rows.extend(attn::rows(runtime, tolerances)?);
+    rows.extend(attn::unfused_rows(runtime, tolerances)?);
     rows.extend(dec::rows(runtime, tolerances)?);
     rows.extend(mel::rows(runtime, tolerances, &oracles.mel)?);
     rows.extend(search::rows(runtime, tolerances, &oracles.search_goldens)?);

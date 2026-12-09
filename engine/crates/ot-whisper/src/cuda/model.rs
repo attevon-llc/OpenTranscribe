@@ -14,7 +14,7 @@ use crate::kernels::enc::{EncoderGlue, Gelu, LN_EPS, Norm};
 use crate::manifest::{Dims, WeightDtype};
 use crate::mel::MelError;
 use crate::mel::device::DeviceMel;
-use crate::observe::{Direction, ModelObserver, NoObserver, TransferKind};
+use crate::observe::{Direction, Memory, ModelObserver, NoObserver, TransferKind};
 use crate::tune::{Origin, TuneError, TuneKey, TuneTable};
 use crate::weights::ModelWeights;
 
@@ -105,6 +105,8 @@ impl<'r> DeviceModel<'r> {
             Direction::H2d,
             TransferKind::Weights,
             device_weights.bytes() as u64,
+            // Once per load, from the mapped file: no staging is worth a second copy.
+            Memory::Pageable,
         );
         #[cfg(feature = "int8")]
         let q8 = if device_weights.has_int8() {

@@ -108,6 +108,11 @@ max_differing_fraction = 1.2e-3
 [kernels.wattn_enc_flash_f16]
 class = "fused"
 
+# The unfused attention of the sm_75 tier: FP32 scores from a cuBLASLt product, this row softmax,
+# FP16 probabilities into a second product; judged as the fused kernel is.
+[kernels.wenc_softmax_rows]
+class = "fused"
+
 # Raw samples: s16 / 32768 is exact in FP32, so the frames equal the host's bit for bit.
 [kernels.wmel_frames]
 class = "front_end"

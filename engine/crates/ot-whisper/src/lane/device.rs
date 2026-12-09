@@ -8,12 +8,13 @@
 //! |---|---|---|
 //! | [`LaneDevice::prepare`] | capture one step graph per span (cudakit `Gpu::capture`) | — |
 //! | [`LaneDevice::encode_segment`] | one encoder layer segment; the last packs K/V into the slots | `wenc_*`, `wattn_*` |
-//! | [`LaneDevice::write_groups`] | one pinned upload of the admitted groups' rows | — |
+//! | [`LaneDevice::write_groups`] | one pinned upload per admitted group: its packed record, scattered on the device | — |
 //! | [`LaneDevice::launch`] | replay the span's graph: `steps` × (step, then search) | `wdec_*`, `wsearch_*` |
-//! | [`LaneDevice::read_state`] | pinned download of `flags`, `pos`, `gstate` | — |
-//! | [`LaneDevice::read_group`] | pinned download of a finished group's rows and `fin_*` | — |
-//! | [`LaneDevice::read_alignment`] | the replay's matrix, then one download of it and the probabilities | `walign_*` |
-//! | [`LaneDevice::read_capture`] | one download of a decoding row's captured heads | — |
+//! | [`LaneDevice::wait`] | the stream synchronised | — |
+//! | [`LaneDevice::read_state`] | one pinned download: `flags`, `pos`, `gstate` packed on the device | — |
+//! | [`LaneDevice::read_group`] | one pinned download: a finished group's rows and `fin_*` packed on the device | — |
+//! | [`LaneDevice::read_alignment`] | the replay's matrix, then pinned downloads of it and of the probabilities | `walign_*` |
+//! | [`LaneDevice::read_capture`] | one pinned download of a decoding row's captured heads | — |
 
 use super::LaneError;
 use super::state::{LaneShape, ctl, gstate};
@@ -171,6 +172,16 @@ pub trait LaneDevice {
     ///
     /// [`LaneError::Model`] or [`LaneError::Device`]; the lane's state is then unknown.
     fn launch(&mut self, span: usize, steps: usize) -> Result<(), LaneError>;
+
+    /// Waits for every launch queued so far. [`Self::read_state`] waits too; a device that
+    /// runs its launches as they are made has nothing to wait for.
+    ///
+    /// # Errors
+    ///
+    /// [`LaneError::Device`] when the device failed.
+    fn wait(&mut self) -> Result<(), LaneError> {
+        Ok(())
+    }
 
     /// Reads every row's flags and position and every group's counters; waits for the device.
     ///

@@ -160,8 +160,9 @@ fn embedded_variants(area: WhisperKernels) -> AreaPtx {
         WhisperKernels::Gelu => embedded::wgelu(),
         // The sm75 variant of `wattn` exists only because cudakit-build requires every area to
         // ship the baseline; its kernels trap. Dropping it makes an sm_75 device fail to load
-        // the area with a typed error, which selects the unfused path, as scriptrs
-        // declares its attention area.
+        // the area with a typed error; the encoder never asks there, it runs the unfused
+        // attention (`cuda::unfused`) below the sm_80 tier, as scriptrs declares its attention
+        // area.
         WhisperKernels::Attn => {
             AreaPtx::EMPTY.with(PtxTier::Sm80, embedded::wattn().embedded(PtxTier::Sm80))
         }

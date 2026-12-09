@@ -1,8 +1,12 @@
 //! Kernel-leg cases of the `wattn` area.
 
+use std::sync::Arc;
+
 use super::{LegError, LegRow, fp16_values, judge_f16, upload};
+use crate::cuda::unfused::{Planner, UnfusedAttention};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::attn::EncoderAttention;
+use crate::kernels::enc::EncoderGlue;
 use crate::parity::{Scale, ToleranceFile};
 use crate::reference::attn::{EncAttention, plain};
 
@@ -75,6 +79,66 @@ pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<
         );
         rows.push(judge_f16(
             "wattn_enc_flash_f16",
+            case,
+            (&stream.clone_dtoh(&out)?, &plain(&qkv, shape)),
+            Scale::Plain,
+            tolerances,
+        )?);
+    }
+    Ok(rows)
+}
+
+/// The unfused encoder attention of the sm_75 tier (`wenc_softmax_rows` between two cuBLASLt
+/// products, `crate::cuda::unfused`) against [`plain`] (class *fused*, as the fused kernel):
+/// turbo's width over two full windows, and a short window of two heads. Runs on any tier.
+///
+/// # Errors
+///
+/// A device error.
+pub fn unfused_rows(
+    runtime: &WhisperRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
+    let stream = runtime.stream();
+    let gpu = runtime.gpu();
+    let glue = EncoderGlue::load(runtime)?;
+    let plan = |spec| gpu.matmul_plan(spec).map(Arc::new);
+    let cases = [
+        (
+            EncAttention {
+                batch: 2,
+                frames: 1500,
+                d: 1280,
+            },
+            3.0,
+        ),
+        (
+            EncAttention {
+                batch: 3,
+                frames: 100,
+                d: 128,
+            },
+            6.0,
+        ),
+    ];
+    let mut rows = Vec::new();
+    for (seed, (shape, scale)) in (40..).zip(cases) {
+        let mut attention = UnfusedAttention::new(stream, shape.frames)?;
+        let qkv = fp16_values(shape.batch * shape.frames * 3 * shape.d, seed, scale, 0.0);
+        let qkv_dev = upload(stream, &qkv)?;
+        let mut out = stream.alloc_zeros::<u16>(shape.batch * shape.frames * shape.d)?;
+        attention.run(
+            (gpu, &glue, &plan as Planner<'_>),
+            &qkv_dev.as_view(),
+            &mut out.as_view_mut(),
+            shape,
+        )?;
+        let case = format!(
+            "{} x [{}, {}], inputs to {scale}",
+            shape.batch, shape.frames, shape.d
+        );
+        rows.push(judge_f16(
+            "wenc_softmax_rows",
             case,
             (&stream.clone_dtoh(&out)?, &plain(&qkv, shape)),
             Scale::Plain,

@@ -3,7 +3,8 @@
 //! One pass over `B` windows, in the order of the host reference
 //! ([`crate::reference::model::HostModel::encode`]), with the kernels' FP16 rounding points:
 //! `wenc_im2col1`, conv1, GELU, `wenc_im2col2`, conv2, GELU, `wenc_add_pos`; per layer
-//! the fused QKV, `wattn_enc_flash_f16`, the output projection, `wenc_add_layernorm` into the MLP
+//! the fused QKV, `wattn_enc_flash_f16` (on the sm_75 tier, which lacks it, the unfused
+//! attention of [`super::unfused`]), the output projection, `wenc_add_layernorm` into the MLP
 //! norm, fc1, GELU, fc2, and `wenc_add_layernorm` into the next layer's norm (the last one is the
 //! encoder's final norm). Each decoder layer's fused cross K/V product of the output is then
 //! packed into the windows' slots by `wenc_xkv_pack`. On an INT8 export the layer products (QKV,
@@ -17,20 +18,22 @@
 //! takes about 70 ms), and layer segments are a later step.
 
 use cudakit::cudarc::driver::{CudaSlice, CudaView, CudaViewMut};
-use cudakit::element_count;
+use cudakit::{PtxTier, element_count};
 
 use super::DeviceError;
 use super::gemm::Layer;
 use super::input::DeviceInput;
 use super::model::{DeviceModel, norm};
 use super::rows::Site;
+use super::staging::{Staging, Way};
+use super::unfused::{Planner, UnfusedAttention};
 use crate::input::{InputRun, PcmWindow, WindowSource, runs};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::attn::EncoderAttention;
 use crate::kernels::enc::{Im2col, Positions, XkvPack};
 use crate::layout::{self, part};
 use crate::manifest::Dims;
-use crate::observe::{Direction, TransferKind};
+use crate::observe::{Direction, Memory, TransferKind};
 use crate::reference::attn::EncAttention;
 use crate::xkv::XkvLayout;
 
@@ -123,10 +126,35 @@ impl CrossSlots {
     }
 }
 
+/// The encoder attention a device runs.
+#[derive(Debug)]
+enum Attention {
+    /// `wattn_enc_flash_f16`: sm_80 and newer.
+    Fused(EncoderAttention),
+    /// cuBLASLt products around a row softmax: the sm_75 tier.
+    Unfused(UnfusedAttention),
+}
+
+impl Attention {
+    /// The fused kernel where the runtime's tier has it, else the unfused route.
+    fn load(model: &DeviceModel<'_>) -> Result<Self, DeviceError> {
+        let runtime = model.runtime();
+        if runtime.ptx_tier() >= PtxTier::Sm80 {
+            Ok(Self::Fused(EncoderAttention::load(runtime, ATTN_WARPS)?))
+        } else {
+            let frames = model.dims().max_source_positions;
+            Ok(Self::Unfused(UnfusedAttention::new(
+                runtime.stream(),
+                frames,
+            )?))
+        }
+    }
+}
+
 /// The device encoder of one model for batches of up to `max_batch` windows.
 #[derive(Debug)]
 pub struct DeviceEncoder {
-    attn: EncoderAttention,
+    attn: Attention,
     max_batch: usize,
     mel: CudaSlice<u16>,
     wide: CudaSlice<u16>,
@@ -136,6 +164,10 @@ pub struct DeviceEncoder {
     slots: CudaSlice<i32>,
     front: Option<DeviceInput>,
     int8: Int8Buffers,
+    /// Page-locked, write-combined: host features of a batch, FP16 bits.
+    mel_up: Staging<u16>,
+    /// Page-locked, write-combined: a batch's slot ids.
+    slots_up: Staging<i32>,
 }
 
 /// One layer's `(weight, bias)` of encoder layer `layer`.
@@ -234,7 +266,7 @@ impl DeviceEncoder {
         #[cfg(not(feature = "int8"))]
         let int8 = ();
         Ok(Self {
-            attn: EncoderAttention::load(runtime, ATTN_WARPS)?,
+            attn: Attention::load(model)?,
             max_batch,
             mel: stream.alloc_zeros(mel)?,
             wide: stream.alloc_zeros(wide)?,
@@ -244,6 +276,8 @@ impl DeviceEncoder {
             slots: stream.alloc_zeros(max_batch)?,
             front: None,
             int8,
+            mel_up: Staging::new(stream, mel, Way::Upload)?,
+            slots_up: Staging::new(stream, max_batch, Way::Upload)?,
         })
     }
 
@@ -296,28 +330,37 @@ impl DeviceEncoder {
             )));
         }
         let stream = model.runtime().stream();
+        // Every window of host features is written into the staging first, at its place in the
+        // batch, so the uploads of several host runs wait on one earlier copy at most.
+        let staged = self.mel_up.write()?;
+        for (i, input) in inputs.iter().enumerate() {
+            let WindowSource::Features(f) = input else {
+                continue;
+            };
+            if f.len() != per_window {
+                return Err(DeviceError::Shape(format!(
+                    "{} features for a window of {per_window}",
+                    f.len()
+                )));
+            }
+            let at = &mut staged[i * per_window..(i + 1) * per_window];
+            for (o, v) in at.iter_mut().zip(f.iter()) {
+                *o = half::f16::from_f32(*v).to_bits();
+            }
+        }
         for run in runs(inputs) {
             match run {
                 InputRun::Host(r) => {
-                    let mut mel = Vec::with_capacity(r.len() * per_window);
-                    for input in &inputs[r.clone()] {
-                        let WindowSource::Features(f) = input else {
-                            continue;
-                        };
-                        if f.len() != per_window {
-                            return Err(DeviceError::Shape(format!(
-                                "{} features for a window of {per_window}",
-                                f.len()
-                            )));
-                        }
-                        mel.extend(f.iter().map(|v| half::f16::from_f32(*v).to_bits()));
-                    }
-                    let at = r.start * per_window;
-                    stream.memcpy_htod(&mel, &mut self.mel.slice_mut(at..at + mel.len()))?;
-                    let bytes = (mel.len() * 2) as u64;
-                    model
-                        .observer()
-                        .transfer(Direction::H2d, TransferKind::Features, bytes);
+                    let span = r.start * per_window..r.end * per_window;
+                    let bytes = (span.len() * 2) as u64;
+                    self.mel_up
+                        .upload(stream, span.start, &mut self.mel.slice_mut(span))?;
+                    model.observer().transfer(
+                        Direction::H2d,
+                        TransferKind::Features,
+                        bytes,
+                        Memory::Pinned,
+                    );
                 }
                 InputRun::Device(r) => {
                     let front = self.front.as_mut().ok_or_else(|| {
@@ -337,14 +380,18 @@ impl DeviceEncoder {
                 }
             }
         }
-        let slot_ids: Vec<i32> = slots
-            .iter()
-            .map(|s| i32::try_from(*s).unwrap_or(-1))
-            .collect();
-        stream.memcpy_htod(&slot_ids, &mut self.slots.slice_mut(..batch))?;
-        model
-            .observer()
-            .transfer(Direction::H2d, TransferKind::Control, (batch * 4) as u64);
+        let ids = self.slots_up.write()?;
+        for (o, s) in ids.iter_mut().zip(slots) {
+            *o = i32::try_from(*s).unwrap_or(-1);
+        }
+        self.slots_up
+            .upload(stream, 0, &mut self.slots.slice_mut(..batch))?;
+        model.observer().transfer(
+            Direction::H2d,
+            TransferKind::Control,
+            (batch * 4) as u64,
+            Memory::Pinned,
+        );
         self.stem(model, batch)?;
         for layer in 0..dims.encoder_layers {
             self.block(model, batch, layer)?;
@@ -437,7 +484,14 @@ impl DeviceEncoder {
             frames: positions,
             d,
         };
-        self.attn.launch(stream, &qkv.as_view(), &mut att, shape)?;
+        match &mut self.attn {
+            Attention::Fused(fused) => fused.launch(stream, &qkv.as_view(), &mut att, shape)?,
+            Attention::Unfused(unfused) => {
+                let plan = |spec| model.product_plan(Site::Attention, spec);
+                let route = (model.runtime().gpu(), model.glue(), &plan as Planner<'_>);
+                unfused.run(route, &qkv.as_view(), &mut att, shape)?;
+            }
+        }
         product(
             model,
             &mut self.int8,

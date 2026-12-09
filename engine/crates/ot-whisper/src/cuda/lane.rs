@@ -37,7 +37,7 @@ use crate::lane::device::{GroupReadback, GroupWrite, LaneDevice, LaneMirror, Lau
 use crate::lane::host::LaneArrays;
 use crate::lane::state::LaneShape;
 use crate::lane::{LaneError, LaneRules};
-use crate::observe::{Direction, TransferKind};
+use crate::observe::{Direction, Memory, TransferKind};
 use crate::reference::align::{AlignItem, AlignPost};
 use crate::xkv::XkvLayout;
 
@@ -294,6 +294,7 @@ impl LaneDevice for CudaLane<'_, '_> {
                 Direction::H2d,
                 TransferKind::Tokens,
                 self.buffers.upload_group_bytes(),
+                Memory::Pinned,
             );
         }
         Ok(())
@@ -321,13 +322,22 @@ impl LaneDevice for CudaLane<'_, '_> {
         Ok(())
     }
 
+    fn wait(&mut self) -> Result<(), LaneError> {
+        self.model
+            .runtime()
+            .stream()
+            .synchronize()
+            .map_err(DeviceError::from)?;
+        Ok(())
+    }
+
     fn read_state(&mut self, mirror: &mut LaneMirror) -> Result<(), LaneError> {
         let stream = self.model.runtime().stream();
         self.buffers.read_state(stream, mirror)?;
         let bytes = self.buffers.read_state_bytes();
         self.model
             .observer()
-            .transfer(Direction::D2h, TransferKind::Tokens, bytes);
+            .transfer(Direction::D2h, TransferKind::Tokens, bytes, Memory::Pinned);
         Ok(())
     }
 
@@ -337,7 +347,7 @@ impl LaneDevice for CudaLane<'_, '_> {
         let bytes = self.buffers.read_group_bytes();
         self.model
             .observer()
-            .transfer(Direction::D2h, TransferKind::Tokens, bytes);
+            .transfer(Direction::D2h, TransferKind::Tokens, bytes, Memory::Pinned);
         Ok(())
     }
 
@@ -359,11 +369,21 @@ impl LaneDevice for CudaLane<'_, '_> {
             Direction::H2d,
             TransferKind::Control,
             (ITEM_WORDS * 4) as u64,
+            Memory::Pinned,
+        );
+        // The matrix and the token probabilities: two copies.
+        let probs = out.text_token_probs.len() * 4;
+        observer.transfer(
+            Direction::D2h,
+            TransferKind::Alignment,
+            (out.d2h_bytes() - probs) as u64,
+            Memory::Pinned,
         );
         observer.transfer(
             Direction::D2h,
             TransferKind::Alignment,
-            out.d2h_bytes() as u64,
+            probs as u64,
+            Memory::Pinned,
         );
         Ok(())
     }
@@ -385,6 +405,7 @@ impl LaneDevice for CudaLane<'_, '_> {
             Direction::D2h,
             TransferKind::Alignment,
             out.d2h_bytes() as u64,
+            Memory::Pinned,
         );
         Ok(())
     }

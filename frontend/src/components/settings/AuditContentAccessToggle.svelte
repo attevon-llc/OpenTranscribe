@@ -106,14 +106,14 @@
 
   .help {
     margin: var(--space-1) 0 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     line-height: 1.4;
     color: var(--text-secondary);
   }
 
   .note {
     margin: var(--space-1-5) 0 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-color);
   }
 </style>

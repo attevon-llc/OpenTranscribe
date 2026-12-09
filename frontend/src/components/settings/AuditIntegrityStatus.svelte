@@ -55,7 +55,7 @@
 
   .state {
     margin: var(--space-1) 0 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     line-height: 1.4;
     color: var(--text-secondary);
   }
@@ -67,7 +67,7 @@
   .docs {
     display: inline-block;
     margin-top: var(--space-1);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--primary-on-surface);
   }
 </style>

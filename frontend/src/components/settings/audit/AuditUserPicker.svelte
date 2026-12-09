@@ -99,17 +99,17 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-0-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .label-text {
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   input {
     padding: var(--space-1) var(--space-1-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     height: 1.75rem;
     min-width: 11rem;
   }
@@ -163,7 +163,7 @@
     border-radius: var(--radius-sm);
     cursor: pointer;
     color: var(--text-color);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .results button:hover {
@@ -173,7 +173,7 @@
   .sub,
   .hint {
     color: var(--text-secondary);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
   }
 
   .hint {

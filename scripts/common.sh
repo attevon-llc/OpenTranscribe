@@ -431,35 +431,6 @@ effective_deployment_mode() {
 #######################
 
 #######################
-# DOCKER FUNCTIONS
-#######################
-
-# Wait for backend to be healthy with timeout
-# Uses $COMPOSE_CMD if set (for prod mode), otherwise uses 'docker compose' (for dev mode)
-wait_for_backend_health() {
-  local TIMEOUT=60
-  local INTERVAL=2
-  local ELAPSED=0
-
-  # Use COMPOSE_CMD if set (prod mode), otherwise default to 'docker compose' (dev mode)
-  local CMD="${COMPOSE_CMD:-docker compose}"
-
-  while [ $ELAPSED -lt $TIMEOUT ]; do
-    if $CMD ps | grep backend | grep "(healthy)" > /dev/null; then
-      echo "✅ Backend is healthy!"
-      return 0
-    fi
-    sleep $INTERVAL
-    ELAPSED=$((ELAPSED + INTERVAL))
-    echo "⏳ Waiting for backend... ($ELAPSED/$TIMEOUT seconds)"
-  done
-
-  echo "⚠️ Backend health check timed out, but continuing anyway..."
-  $CMD logs backend --tail 20
-  return 1
-}
-
-#######################
 # DATABASE RESTORE HELPERS (issue #599, extended for #600)
 #######################
 #

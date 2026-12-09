@@ -2872,9 +2872,9 @@ reset_and_init() {
   # Fix pipeline_scratch volume permissions (recreated after reset).
   fix_pipeline_scratch_permissions
 
-  # Wait for backend to be ready for database operations
-  echo "⏳ Waiting for backend to be ready..."
-  wait_for_backend_health
+  # `up --wait` already waited for every healthcheck, the backend's included; verify_stack_health
+  # closes its known race (issue #962), the same check `start` makes. No poll.
+  verify_stack_health "$COMPOSE_FILES" || exit 1
 
   # Note: Database tables, admin user, default tags, and system prompts are
   # automatically created by Alembic migrations and initial_data.py on backend startup

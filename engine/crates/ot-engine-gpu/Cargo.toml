@@ -31,6 +31,9 @@ half = { workspace = true, optional = true }
 ot-engine-gpu = { path = ".", features = ["test-support"] }
 proptest.workspace = true
 toml_edit.workspace = true
+# Captures the registry's wait log in tests/registry_hold.rs:
+# https://docs.rs/tracing-subscriber/0.3.23/tracing_subscriber/fmt/index.html
+tracing-subscriber = { workspace = true, features = ["fmt", "std"] }
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 
 [lints]

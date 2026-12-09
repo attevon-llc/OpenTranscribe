@@ -186,8 +186,10 @@ nvml_sample_ms = 1000
 log_format = "json"
 
 [registry]
-# Seconds a lazy model stays on the card after its last use before it may be evicted; a model
-# waiting for room may evict it sooner once it has waited twice its own measured load time.
+# The longest an idle lazy model holds its memory against a waiting load. It holds twice its own
+# measured load time (the cost of loading it again), at most this; a waiter of a higher class, or
+# one that has waited twice its own load time, does not wait for it. The idle reaper never unloads
+# a model sooner than this after its last use.
 min_residency_s = 120
 # Model ids that must load in this order (S7: Parakeet last, if its caches cannot be bounded);
 # empty for no constraint.

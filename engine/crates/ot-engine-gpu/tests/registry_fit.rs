@@ -17,8 +17,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use common::{FakeModel, MIB, SECOND, World};
 use ot_engine_core::Class;
 use ot_engine_gpu::{
-    Fit, Governor, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelState, RegistryError,
-    Residency,
+    Clock, Fit, Governor, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelState,
+    RegistryError, Residency,
 };
 
 /// A model of `base` MiB plus `per_batch` MiB per item of its batch, served at batch 1 to 8;
@@ -137,4 +137,41 @@ fn a_model_whose_smallest_batch_cannot_fit_is_refused_with_that_size() {
     assert!(err.to_string().contains("4250 MiB"), "{err}");
     assert!(w.load("large").is_err());
     assert!(leases(&leased).is_empty());
+}
+
+/// REALAPP 23:25:15: medium.en loaded at batch 1 (2 249 of 5 695 MiB) beside a distil-large-v3
+/// idle for 8 s that loads in 2 s. Past twice its load time it gives its room to the larger batch.
+#[test]
+fn an_idle_model_past_its_hold_is_evicted_before_the_batch_is_cut() {
+    // 3 918 pinned and an idle 1 500 MiB model: 4 582 free (batch 1), 6 082 once it is evicted.
+    let (w, leased) = world(3_918);
+    w.model_as("distil", Class::Bulk, Residency::Lazy, (1_500, 2));
+    w.load("distil").unwrap();
+    w.clock.advance(8 * SECOND);
+    w.load("large").unwrap();
+    assert_eq!(w.state("distil"), Some(ModelState::Absent));
+    assert_eq!(leases(&leased), [5_550]);
+}
+
+/// A lease is fixed for the model's whole residency, so a load that would be cut to a smaller
+/// batch only because an idle model is inside its hold waits for that hold instead.
+#[test]
+fn a_load_waits_out_an_idle_model_s_hold_rather_than_run_at_a_smaller_batch() {
+    let (w, leased) = world(3_918);
+    // Of the waiter's class: a lower class would give way at once.
+    w.model_as("distil", Class::Interactive, Residency::Lazy, (1_500, 10));
+    w.load("distil").unwrap();
+    let since = w.clock.now();
+    match w.reg.acquire(&ModelId::new("large"), since) {
+        Err(RegistryError::Wait { retry_after, .. }) => assert_eq!(retry_after, 20 * SECOND),
+        other => panic!("expected Wait, got {other:?}"),
+    }
+    assert!(leases(&leased).is_empty());
+    w.clock.advance(20 * SECOND);
+    w.reg
+        .acquire(&ModelId::new("large"), since)
+        .map(drop)
+        .unwrap();
+    assert_eq!(w.state("distil"), Some(ModelState::Absent));
+    assert_eq!(leases(&leased), [5_550]);
 }

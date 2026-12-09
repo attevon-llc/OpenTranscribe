@@ -307,7 +307,8 @@ pub enum TextRole {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RegistryConfig {
-    /// Seconds a lazy model stays on the card after its last use before it may be evicted.
+    /// The longest an idle lazy model holds its memory against a waiting load (it holds twice
+    /// its measured load time, at most this); the idle reaper's floor.
     pub min_residency_s: u64,
     /// Model ids that must load in this order (S7's workaround: Parakeet last); empty for none.
     pub load_order: Vec<String>,

@@ -1,15 +1,28 @@
-//! The eviction and wait policy, over the registry's entries. Every
-//! function here runs with the registry's lock held.
+//! The eviction and wait policy, over the registry's entries. Every function here runs with the
+//! registry's lock held; an adapter's unload never does ([`Unloading`]).
+//!
+//! **How long an idle model holds its memory.** An idle lazy model (no queued or running work)
+//! gives way to a waiting load once it has been idle for twice its own measured load time, at most
+//! `registry.min_residency_s`: the cost of loading it again if it is asked for next, so a waiter
+//! pays at most that before an idle model makes room and two models asked for in turn do not
+//! thrash (the ski-rental bound, at most twice the best choice in hindsight). Ollama does the same
+//! without a hold at all ("as prior models become idle, one or more will be unloaded to make
+//! room", <https://docs.ollama.com/faq>); vLLM's multi-LoRA cache evicts the least recently used
+//! adapter. A waiter of a higher class (live over interactive over bulk over backfill) does not
+//! wait for a hold, and nor does any waiter once it has waited twice its own load time (measured,
+//! or estimated from its bytes at the card's last measured load rate) or `admission.load_wait_s`.
+//! Work in flight always holds a model.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ot_engine_core::Class;
 
 use super::{
-    Entries, Entry, FailureReason, LoadFailure, ModelState, RegistryError, Shared, can_evict_for,
-    lease_fitting,
+    Entries, Entry, FailureReason, LoadFailure, LoadedModel, ModelLoader, ModelState,
+    RegistryError, Shared, can_evict_for, lease_fitting,
 };
-use crate::governor::{Governor, Lease, ModelId, Residency};
+use crate::governor::{Governor, Lease, MIB, ModelId, Residency};
 
 /// The shortest retry hint, so a caller never spins.
 pub(super) const MIN_RETRY: Duration = Duration::from_millis(50);
@@ -17,6 +30,17 @@ pub(super) const MIN_RETRY: Duration = Duration::from_millis(50);
 pub(super) const BUSY_RETRY: Duration = Duration::from_secs(1);
 /// The hint when a model can never fit: nothing changes by itself within a minute.
 pub(super) const NO_ROOM_RETRY: Duration = Duration::from_secs(60);
+/// The load rate assumed before a load has been measured on this card (review plan GS-R R1).
+pub(super) const SEED_LOAD_RATE: u64 = 500 * MIB;
+
+/// A model taken off the books under the lock, to be unloaded outside it by [`finish_unloads`]:
+/// another model's work bookkeeping never waits on this model's free (review plan GS-R R4).
+pub(super) struct Unloading {
+    id: ModelId,
+    loader: Arc<dyn ModelLoader>,
+    model: Option<Arc<dyn LoadedModel>>,
+    leases: (Option<Lease>, Option<Lease>),
+}
 
 /// The answer for a model that cannot load now: [`RegistryError::Wait`] inside
 /// `admission.load_wait_s`, [`RegistryError::ResourceExhausted`] after it.
@@ -44,8 +68,8 @@ pub(super) fn wait(
     }
 }
 
-/// When an idle lazy model next becomes evictable for `id`: at the end of its minimum
-/// residency, or once the request has waited twice `id`'s measured load time.
+/// When an idle model that holds against `id` next gives way: at the end of its hold, or once
+/// the request has waited twice `id`'s load time.
 fn retry_hint(
     shared: &Shared,
     entries: &Entries,
@@ -53,14 +77,14 @@ fn retry_hint(
     waiting_since: Instant,
     now: Instant,
 ) -> Duration {
-    let load_time = entries.get(id).and_then(|e| e.load_time);
-    let waived_at = load_time.map(|t| waiting_since + t.saturating_mul(2));
+    let waiter = entries.get(id);
+    let waived_at = waiter.map(|e| waiting_since + load_time(shared, e).saturating_mul(2));
     entries
         .iter()
-        .filter(|(k, e)| *k != id && is_idle_lazy(e))
+        .filter(|(k, e)| *k != id && is_idle_lazy(e) && !outranks(waiter, e))
         .map(|(_, e)| {
-            let resident_until = e.last_used + shared.settings.min_residency;
-            waived_at.map_or(resident_until, |w| resident_until.min(w))
+            let held_until = e.last_used + hold(shared, e);
+            waived_at.map_or(held_until, |w| held_until.min(w))
         })
         .min()
         .map_or(BUSY_RETRY, |at| at.saturating_duration_since(now))
@@ -69,6 +93,40 @@ fn retry_hint(
 
 fn is_idle_lazy(e: &Entry) -> bool {
     e.state == ModelState::Ready && e.residency == Residency::Lazy && e.work == 0
+}
+
+/// How long an idle model holds its memory after its last use: twice its measured load time, at
+/// most `registry.min_residency_s` (module docs).
+pub(super) fn hold(shared: &Shared, e: &Entry) -> Duration {
+    let cap = shared.settings.min_residency;
+    e.load_time.map_or(cap, |t| t.saturating_mul(2).min(cap))
+}
+
+/// Whether the waiter `waiter` serves a higher class than the idle model `idle`.
+fn outranks(waiter: Option<&Entry>, idle: &Entry) -> bool {
+    waiter.is_some_and(|w| eviction_rank(w.class) > eviction_rank(idle.class))
+}
+
+/// Whether the idle model `idle` may be evicted now for `waiter`.
+fn gives_way(
+    shared: &Shared,
+    waiter: Option<&Entry>,
+    idle: &Entry,
+    waived: bool,
+    now: Instant,
+) -> bool {
+    waived
+        || outranks(waiter, idle)
+        || now.saturating_duration_since(idle.last_used) >= hold(shared, idle)
+}
+
+/// `e`'s load time: measured if it has loaded in this process, else estimated from the bytes
+/// its load needs at the card's last measured load rate ([`SEED_LOAD_RATE`] before any).
+fn load_time(shared: &Shared, e: &Entry) -> Duration {
+    e.load_time.unwrap_or_else(|| {
+        let rate = shared.load_rate().max(1);
+        Duration::from_secs_f64(load_need(e) as f64 / rate as f64)
+    })
 }
 
 /// `registry.load_order`: an earlier pinned model loads first, and a later model already on the
@@ -80,9 +138,9 @@ pub(super) fn check_order(
     id: &ModelId,
     waiting_since: Instant,
     now: Instant,
-) -> Result<(), RegistryError> {
+) -> Result<Vec<Unloading>, RegistryError> {
     let Some(pos) = entries.get(id).and_then(|e| e.order) else {
-        return Ok(());
+        return Ok(Vec::new());
     };
     let mut to_evict = Vec::new();
     for (k, e) in entries.iter() {
@@ -103,10 +161,20 @@ pub(super) fn check_order(
             to_evict.push(k.clone());
         }
     }
-    for k in to_evict {
-        unload(shared, entries, &k);
-    }
-    Ok(())
+    Ok(to_evict
+        .iter()
+        .filter_map(|k| take_for_unload(entries, k))
+        .collect())
+}
+
+/// What [`weights_with_room`] found.
+pub(super) enum Room {
+    /// The weights lease, sized by the model's fit.
+    Lease(Lease),
+    /// Models to unload (outside the lock) before asking again.
+    Unload(Vec<Unloading>),
+    /// No room yet: answer [`wait`].
+    Wait,
 }
 
 /// The weights lease of `id`, evicting per rule 3 when the governor says eviction can help.
@@ -115,39 +183,86 @@ pub(super) fn check_order(
 ///
 /// A model that can be served at a smaller batch ([`super::ModelLoader::fit`]) gets the largest
 /// that fits once eviction has given back what it can toward its largest size; nothing is
-/// evicted when not even its smallest could be held.
+/// evicted when not even its smallest could be held. Its lease is fixed for its residency, so
+/// while an idle model inside its hold is all that stands between it and a larger batch it waits
+/// for that hold (at most twice that model's load time) rather than run its whole residency small.
 pub(super) fn weights_with_room(
     shared: &Shared,
     entries: &mut Entries,
     id: &ModelId,
     waiting_since: Instant,
     now: Instant,
-) -> Option<Lease> {
-    let e = entries.get(id)?;
+) -> Room {
+    let Some(e) = entries.get(id) else {
+        return Room::Wait;
+    };
     let need = load_need(e);
     if shared.gov.available_bytes() < need {
         if !can_evict_for(&shared.gov, least_need(e)) {
-            return None;
+            return Room::Wait;
         }
         let waived = waived(shared, e, waiting_since, now);
-        evict(shared, entries, need, Some(id), waived);
+        let victims = evict(shared, entries, need, Some(id), waived);
+        if !victims.is_empty() {
+            return Room::Unload(victims);
+        }
+        if !waived && held_room_buys_a_larger_lease(shared, entries, id, now) {
+            return Room::Wait;
+        }
     }
-    lease_fitting(&shared.gov, id, entries.get(id)?)
+    entries
+        .get(id)
+        .and_then(|e| lease_fitting(&shared.gov, id, e))
+        .map_or(Room::Wait, Room::Lease)
+}
+
+/// Whether the bytes idle models hold against `id` inside their hold would let `id` lease more
+/// than the room available now.
+fn held_room_buys_a_larger_lease(
+    shared: &Shared,
+    entries: &Entries,
+    id: &ModelId,
+    now: Instant,
+) -> bool {
+    let Some(waiter) = entries.get(id) else {
+        return false;
+    };
+    let held: u64 = entries
+        .iter()
+        .filter(|(k, e)| {
+            *k != id && is_idle_lazy(e) && !gives_way(shared, Some(waiter), e, false, now)
+        })
+        .map(|(_, e)| lease_bytes(e.weights.as_ref()) + lease_bytes(e.workspace.as_ref()))
+        .sum();
+    if held == 0 {
+        return false;
+    }
+    let fit = |room: u64| {
+        room.checked_sub(waiter.loader.load_bytes())
+            .and_then(|r| waiter.loader.fit(r))
+            .map(|f| f.bytes)
+    };
+    let free = shared.gov.available_bytes();
+    fit(free.saturating_add(held)) > fit(free)
+}
+
+fn lease_bytes(lease: Option<&Lease>) -> u64 {
+    lease.map_or(0, Lease::bytes)
 }
 
 /// After the adapter's allocator refused a load the governor's books had room for (the
 /// device holds less than they say: fragmentation, memory nobody leased): give back idle
-/// memory worth another whole load of `id` beyond what is available now. Returns whether
-/// anything was given back, so the load is worth trying once more.
+/// memory worth another whole load of `id` beyond what is available now. Returns the models to
+/// unload; none means the load is not worth trying again.
 pub(super) fn evict_after_oom(
     shared: &Shared,
     entries: &mut Entries,
     id: &ModelId,
     waiting_since: Instant,
     now: Instant,
-) -> bool {
+) -> Vec<Unloading> {
     let Some(e) = entries.get(id) else {
-        return false;
+        return Vec::new();
     };
     let need = load_need(e);
     let waived = waived(shared, e, waiting_since, now);
@@ -158,8 +273,7 @@ pub(super) fn evict_after_oom(
         before.saturating_add(need),
         Some(id),
         waived,
-    );
-    shared.gov.available_bytes() > before
+    )
 }
 
 /// Records why `id`'s load did not succeed; the next load that does clears it.
@@ -195,25 +309,24 @@ pub(super) fn least_need(e: &Entry) -> u64 {
         .saturating_add(e.loader.load_bytes())
 }
 
-/// Whether the request has waited long enough to lift the minimum residency of the models it
-/// would evict: more than twice `e`'s measured load time, or `admission.load_wait_s`, where it
-/// would otherwise be refused. A model that has never loaded has no measured time, and refusing
-/// its request while an idle model sits on the memory it needs starves it for as long as that
-/// model is used now and then.
+/// Whether the request has waited long enough that no hold stands against it: twice `e`'s load
+/// time (measured, or estimated for a model that has not loaded in this process), or
+/// `admission.load_wait_s`, where it would otherwise be refused.
 fn waived(shared: &Shared, e: &Entry, waiting_since: Instant, now: Instant) -> bool {
     let waited = now.saturating_duration_since(waiting_since);
-    waited >= shared.settings.load_wait || e.load_time.is_some_and(|t| waited > t.saturating_mul(2))
+    waited >= shared.settings.load_wait || waited > load_time(shared, e).saturating_mul(2)
 }
 
-/// A workspace for a `class`-item unit: the cached one if it is big enough, else a new lease,
-/// evicting idle memory first if needed, whatever its minimum residency. A refusal lowers the
-/// model's batch-class cap and is a retryable busy answer ([`RegistryError::Shrink`]).
-pub(super) fn take_workspace(
+/// A workspace for a `class`-item unit from the cached one or the governor, or the bytes it needs
+/// and the idle models to unload (outside the lock) before asking once more. The unit is ready to run on a resident
+/// model, so no hold stands against it (REALAPP bug 1: a Parakeet unit refused beside three idle
+/// models).
+pub(super) fn workspace_or_room(
     shared: &Shared,
+    entries: &mut Entries,
     id: &ModelId,
     class: u32,
-) -> Result<Lease, RegistryError> {
-    let mut entries = shared.lock();
+) -> Result<Result<Lease, (u64, Vec<Unloading>)>, RegistryError> {
     let e = entries
         .get_mut(id)
         .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
@@ -221,40 +334,29 @@ pub(super) fn take_workspace(
     if let Some(cached) = e.workspace.take()
         && cached.bytes() >= need
     {
-        return Ok(cached);
+        return Ok(Ok(cached));
     }
     if let Ok(lease) = shared.gov.lease_workspace(id, need) {
-        return Ok(lease);
+        return Ok(Ok(lease));
     }
-    // The unit is ready to run on a resident model: an idle model's minimum residency does not
-    // hold against it (REALAPP bug 1: a Parakeet unit refused beside three idle models).
-    if can_evict_for(&shared.gov, need) {
-        evict(shared, &mut entries, need, Some(id), true);
-        if let Ok(lease) = shared.gov.lease_workspace(id, need) {
-            return Ok(lease);
-        }
+    if !can_evict_for(&shared.gov, need) {
+        return Ok(Err((need, Vec::new())));
     }
-    let class_cap = shared.gov.class_cap(id).shrink_below(class);
-    Err(RegistryError::Shrink {
-        model: id.clone(),
-        class,
-        class_cap,
-    })
+    Ok(Err((need, evict(shared, entries, need, Some(id), true))))
 }
 
-/// Rule 3: give back idle cached workspaces (least recently used first), then the weights of
-/// idle lazy models past their minimum residency (or any idle lazy model when `waived`), until
-/// `needed` bytes are available. Never touches `exclude`, a pinned model or a model with work.
-/// Returns whether `needed` bytes are now available.
+/// Rule 3: give back idle cached workspaces (least recently used first), then take off the books
+/// the idle lazy models that give way to `waiter` (past their hold, of a lower class, or any when
+/// `waived`) until `needed` bytes would be available once they are unloaded. Never touches
+/// `waiter`, a pinned model or a model with work. Returns the models to unload.
 pub(super) fn evict(
     shared: &Shared,
     entries: &mut Entries,
     needed: u64,
-    exclude: Option<&ModelId>,
+    waiter: Option<&ModelId>,
     waived: bool,
-) -> bool {
+) -> Vec<Unloading> {
     let now = shared.clock.now();
-    let room = |shared: &Shared| shared.gov.available_bytes() >= needed;
     let mut cached: Vec<(Instant, ModelId)> = entries
         .iter()
         .filter(|(_, e)| e.workspace.is_some())
@@ -262,29 +364,36 @@ pub(super) fn evict(
         .collect();
     cached.sort();
     for (_, k) in cached {
-        if room(shared) {
-            return true;
+        if shared.gov.available_bytes() >= needed {
+            return Vec::new();
         }
         if let Some(e) = entries.get_mut(&k) {
             e.workspace = None;
         }
     }
-    let min_residency = shared.settings.min_residency;
-    let lazy: Vec<ModelId> = idle_lazy_in_order(entries, exclude)
+    let waiter_entry = waiter.and_then(|id| entries.get(id));
+    let lazy: Vec<ModelId> = idle_lazy_in_order(entries, waiter)
         .into_iter()
         .filter(|k| {
-            entries.get(k).is_some_and(|e| {
-                waived || now.saturating_duration_since(e.last_used) >= min_residency
-            })
+            entries
+                .get(k)
+                .is_some_and(|e| gives_way(shared, waiter_entry, e, waived, now))
         })
         .collect();
+    let mut freed = 0u64;
+    let mut victims = Vec::new();
     for k in lazy {
-        if room(shared) {
-            return true;
+        if shared.gov.available_bytes().saturating_add(freed) >= needed {
+            break;
         }
-        unload(shared, entries, &k);
+        if let Some(v) = take_for_unload(entries, &k) {
+            freed = freed.saturating_add(
+                lease_bytes(v.leases.0.as_ref()) + lease_bytes(v.leases.1.as_ref()),
+            );
+            victims.push(v);
+        }
     }
-    room(shared)
+    victims
 }
 
 /// The idle lazy models other than `exclude`, in eviction order: the lowest
@@ -309,18 +418,41 @@ const fn eviction_rank(class: Class) -> usize {
     }
 }
 
-/// Unload one idle model: the adapter frees its memory, then its leases are given back.
-pub(super) fn unload(shared: &Shared, entries: &mut Entries, id: &ModelId) {
-    let Some(e) = entries.get_mut(id) else { return };
+/// Takes an idle model off the books: it is `Evicting` (a request for it waits) and holds its
+/// leases until [`finish_unloads`] has freed it.
+pub(super) fn take_for_unload(entries: &mut Entries, id: &ModelId) -> Option<Unloading> {
+    let e = entries.get_mut(id)?;
     e.state = ModelState::Evicting;
-    let model = e.model.take();
-    let weights = e.weights.take();
-    let workspace = e.workspace.take();
-    if let Some(model) = model {
-        e.loader.unload(model);
+    Some(Unloading {
+        id: id.clone(),
+        loader: Arc::clone(&e.loader),
+        model: e.model.take(),
+        leases: (e.weights.take(), e.workspace.take()),
+    })
+}
+
+/// Unloads the models [`take_for_unload`] took, without the registry's lock: each adapter frees
+/// its memory, then its leases are given back and it is `Absent`. Blocking.
+pub(super) fn finish_unloads(shared: &Shared, victims: Vec<Unloading>) {
+    for v in victims {
+        let Unloading {
+            id,
+            loader,
+            model,
+            leases,
+        } = v;
+        if let Some(model) = model {
+            loader.unload(model);
+        }
+        drop(leases);
+        let mut entries = shared.lock();
+        if let Some(e) = entries.get_mut(&id)
+            && e.state == ModelState::Evicting
+        {
+            e.state = ModelState::Absent;
+        }
+        drop(entries);
+        tracing::info!(model = %id, "model evicted");
+        shared.gov.events().model_loaded(&id, false);
     }
-    drop((weights, workspace));
-    e.state = ModelState::Absent;
-    tracing::info!(model = %id, "model evicted");
-    shared.gov.events().model_loaded(id, false);
 }

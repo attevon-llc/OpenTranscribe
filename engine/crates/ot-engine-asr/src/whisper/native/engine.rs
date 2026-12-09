@@ -112,6 +112,7 @@ impl ModelObserver for EngineObserver {
             CheckPhase::ReadState => WhisperCheckPhase::ReadState,
             CheckPhase::Deliver => WhisperCheckPhase::Deliver,
             CheckPhase::Admit => WhisperCheckPhase::Admit,
+            CheckPhase::Encode => WhisperCheckPhase::Encode,
             CheckPhase::Featurise => WhisperCheckPhase::Featurise,
         };
         self.metrics

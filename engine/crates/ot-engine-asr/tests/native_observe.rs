@@ -29,7 +29,7 @@ use native_support::{Res, audio, batcher, collect, descriptor, model, options, r
 #[derive(Debug, Default)]
 struct Recorder {
     steps: Mutex<[u64; 3]>,
-    phases: Mutex<[(usize, f64); 5]>,
+    phases: Mutex<[(usize, f64); CheckPhase::ALL.len()]>,
 }
 
 impl ModelObserver for Recorder {

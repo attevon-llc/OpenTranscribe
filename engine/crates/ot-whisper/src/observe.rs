@@ -131,21 +131,26 @@ pub enum CheckPhase {
     WaitGraph,
     /// Reading the lane state, finished groups and alignments back, and retiring groups.
     ReadState,
-    /// Turning finished windows into results and handing them to their jobs.
+    /// Handing finished windows, in their jobs' order, to the delivery thread, which turns them
+    /// into results (the device thread waits here only when that thread is a full backlog behind).
     Deliver,
-    /// Taking windows in: placing their audio, encoding them and writing their groups.
+    /// Taking windows in on the host: placing their audio (device PCM, or the PCM the host front
+    /// end reads), the featurising aside.
     Admit,
+    /// The lane encoding the windows taken in and writing their groups, before it steps.
+    Encode,
     /// Log-mel features computed on the host.
     Featurise,
 }
 
 impl CheckPhase {
     /// Every phase.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::WaitGraph,
         Self::ReadState,
         Self::Deliver,
         Self::Admit,
+        Self::Encode,
         Self::Featurise,
     ];
 
@@ -157,6 +162,7 @@ impl CheckPhase {
             Self::ReadState => "read_state",
             Self::Deliver => "deliver",
             Self::Admit => "admit",
+            Self::Encode => "encode",
             Self::Featurise => "featurise",
         }
     }

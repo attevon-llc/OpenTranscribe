@@ -24,6 +24,19 @@ MANIFEST = ROOT / "scripts" / "lib" / "librispeech_manifest.py"
 DIGEST = "sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58"
 
 
+@pytest.fixture(autouse=True)
+def _isolated_host_state(tmp_path_factory, monkeypatch):
+    """Keep the script off the host: its uv cache and the scriptrs clone it needs both default to
+    paths outside the test's tmp dir (the main checkout's scratch, a sibling upstream clone), so a
+    unit run on a host or in a gate container without them failed on state no test creates."""
+    host = tmp_path_factory.mktemp("nemo-host")
+    nemo = host / "clones" / "scriptrs" / "dev-tools" / "nemo"
+    nemo.mkdir(parents=True)
+    (nemo / "uv.lock").write_text("")
+    monkeypatch.setenv("OT_UPSTREAM_CLONES", str(host / "clones"))
+    monkeypatch.setenv("UV_CACHE_DIR", str(host / "uv-cache"))
+
+
 def _run(*args: str, forbidden: str | None = "0") -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k not in ("OT_FORBIDDEN_GPUS", "NEMO_REFS_DIR")}
     if forbidden is not None:

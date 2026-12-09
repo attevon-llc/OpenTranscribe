@@ -7,6 +7,7 @@ import {
   apiErrorCode,
   formatModelBytes,
   isInstallActive,
+  recommendedKey,
   LOCAL_MODEL_ERROR_CODES,
 } from './localModelView';
 import type { LocalModelEntry, LocalModelInstallState } from '$lib/api/localModels';
@@ -35,6 +36,7 @@ const entry = (over: Partial<LocalModelEntry> = {}): LocalModelEntry => ({
   served: false,
   install: null,
   is_active: false,
+  precision_pending: false,
   ...over,
 });
 
@@ -322,5 +324,13 @@ describe('rowView and a restricted (non-commercial) model (D4)', () => {
     expect(errorKeyFor('model_not_offered_in_profile')).toBe(
       'settings.localModels.error.model_not_offered_in_profile'
     );
+  });
+});
+
+describe('recommendedKey', () => {
+  it('maps a known task to its key and skips one this build has no label for', () => {
+    expect(recommendedKey('light_gpu')).toBe('settings.localModels.recommended.light_gpu');
+    expect(recommendedKey('toString')).toBeNull();
+    expect(recommendedKey('quantum')).toBeNull();
   });
 });

@@ -114,6 +114,11 @@ export const RECOMMENDED_KEYS: Record<RecommendedTask, string> = {
   cpu: 'settings.localModels.recommended.cpu',
 };
 
+/** The contract types `recommended_for` as free strings; a task this build has no label for is skipped. */
+export function recommendedKey(task: string): string | null {
+  return Object.hasOwn(RECOMMENDED_KEYS, task) ? RECOMMENDED_KEYS[task as RecommendedTask] : null;
+}
+
 /** Literal keys (no key is built from a variable: `keyMaps.test.ts`). */
 export const PRECISION_KEYS: Record<PrecisionName, string> = {
   fp16: 'settings.localModels.precision.fp16',

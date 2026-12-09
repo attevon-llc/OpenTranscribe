@@ -74,13 +74,25 @@ pub fn validate(
     gpu: Option<&GpuFacts>,
     origin: &dyn Fn(&str) -> String,
 ) -> Result<BudgetSummary, Vec<Issue>> {
+    validate_sized(c, gpu, origin, None)
+}
+
+/// [`validate`], with the least the lazy Whisper can lease when the model's dimensions gave it
+/// (`smallest_whisper_mb`, the whole resident model at one group). Without it the smallest lane
+/// is bounded from the turbo slot's measured rows ([`smallest_lane_workspace_mb`]).
+pub(crate) fn validate_sized(
+    c: &EngineConfig,
+    gpu: Option<&GpuFacts>,
+    origin: &dyn Fn(&str) -> String,
+    smallest_whisper_mb: Option<u64>,
+) -> Result<BudgetSummary, Vec<Issue>> {
     let mut k = Checker {
         origin,
         issues: Vec::new(),
     };
     ranges(&mut k, c);
     live::live(&mut k, &c.live);
-    let summary = budget(&mut k, c, gpu);
+    let summary = budget(&mut k, c, gpu, smallest_whisper_mb);
     if k.issues.is_empty() {
         Ok(summary)
     } else {
@@ -710,7 +722,12 @@ fn model_ranges(k: &mut Checker<'_>, c: &EngineConfig) {
 }
 
 /// Sum every term; a pending term leaves the sum unknown instead of guessing it.
-fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> BudgetSummary {
+fn budget(
+    k: &mut Checker<'_>,
+    c: &EngineConfig,
+    gpu: Option<&GpuFacts>,
+    smallest_whisper_mb: Option<u64>,
+) -> BudgetSummary {
     let g = &c.gpu;
     let budget_mb = g.vram_budget_mb.value().copied();
     if let (Some(budget), Some(card)) = (budget_mb, gpu)
@@ -765,7 +782,7 @@ fn budget(k: &mut Checker<'_>, c: &EngineConfig, gpu: Option<&GpuFacts>) -> Budg
             ),
         );
     }
-    let lazy_asr_mb = lazy_asr(k, c, budget_mb, committed_mb);
+    let lazy_asr_mb = lazy_asr(k, c, (budget_mb, committed_mb), smallest_whisper_mb);
     BudgetSummary {
         budget_mb,
         committed_mb,
@@ -788,10 +805,11 @@ fn live_diar_copy(c: &EngineConfig, diarization: bool) -> Option<u64> {
 /// The turbo slot's decode lane at its default 8 groups leases `workspace_mb`; a lane of two groups
 /// leases at most 622 MiB of workspace, and fewer groups never lease more (GPUM, 2026-12-06,
 /// `[gpu] vram_budget_mb` steps: a lane at 4 groups takes at most 2567 MiB in all, at 2 groups at
-/// most 2167 MiB, 1545 of it the weights; row comments in `rtx3080ti-12g.toml`). The config crate
-/// cannot compute `ot_whisper::residency::resident_bytes` (it depends on no engine crate), so the
-/// smallest lane, which `ot_whisper::residency::fit_lane` falls back to, is bounded by that
-/// two-group figure.
+/// most 2167 MiB, 1545 of it the weights; row comments in `rtx3080ti-12g.toml`). This crate cannot
+/// compute `ot_whisper::residency::resident_bytes` (it depends on no engine crate); the caller of
+/// `load_with` does, through a `WhisperSizer`, and then the smallest lane is exact. Without a
+/// sizer (a build without the native Whisper, or no export on the host) the smallest lane, which
+/// `ot_whisper::residency::fit_lane` falls back to, is bounded by that two-group figure.
 const TURBO_SMALL_LANE_WORKSPACE_MB: u64 = 622;
 /// The workspace row the two-group bound was measured against: the default 8 groups.
 const TURBO_DEFAULT_LANE_WORKSPACE_MB: u64 = 1622;
@@ -819,8 +837,8 @@ pub(crate) fn smallest_lane_workspace_mb(workspace_mb: u64, model: &str, groups:
 fn lazy_asr(
     k: &mut Checker<'_>,
     c: &EngineConfig,
-    budget_mb: Option<u64>,
-    committed_mb: Option<u64>,
+    (budget_mb, committed_mb): (Option<u64>, Option<u64>),
+    smallest_whisper_mb: Option<u64>,
 ) -> Option<u64> {
     let m = &c.models.whisper_large_v3_turbo;
     let on_the_card = m.backend == AsrRuntime::Native
@@ -836,12 +854,14 @@ fn lazy_asr(
         .value()
         .zip(m.vram.workspace_mb.value())
         .map(|(w, ws)| w + ws)?;
-    let smallest = m.vram.weights_mb.value().copied().unwrap_or(0)
-        + smallest_lane_workspace_mb(
-            m.vram.workspace_mb.value().copied().unwrap_or(0),
-            &m.native.model,
-            m.native.lane.groups,
-        );
+    let smallest = smallest_whisper_mb.unwrap_or_else(|| {
+        m.vram.weights_mb.value().copied().unwrap_or(0)
+            + smallest_lane_workspace_mb(
+                m.vram.workspace_mb.value().copied().unwrap_or(0),
+                &m.native.model,
+                m.native.lane.groups,
+            )
+    });
     if let (Some(budget), Some(committed)) = (budget_mb, committed_mb)
         && committed + smallest > budget
     {

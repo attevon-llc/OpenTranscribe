@@ -25,7 +25,14 @@ proptest! {
             toml_layer("operator file", file),
             toml_layer("environment", env),
         ];
-        let loaded = build(layers, Some("cpu"), None).unwrap();
+        let loaded = build(
+            layers,
+            Some("cpu"),
+            &crate::load::Card {
+                gpu: None,
+                sizer: None,
+            },
+        ).unwrap();
         // The default is 512.
         prop_assert_eq!(u64::from(loaded.config.server.result_cache_max), env.or(file).or(profile).unwrap_or(512));
     }

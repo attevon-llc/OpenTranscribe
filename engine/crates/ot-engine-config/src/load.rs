@@ -14,10 +14,11 @@ use crate::env::{EnvSource, dict_from_env};
 use crate::error::{ConfigError, Issue};
 use crate::hash;
 use crate::layer::Layer;
+use crate::lease::{self, WhisperLease, WhisperLeaseSource, WhisperSizer};
 use crate::pending::{PendingField, pending_fields};
 use crate::profile::{GpuFacts, layer_text, resolve};
 use crate::schema::EngineConfig;
-use crate::validate::{BudgetSummary, validate};
+use crate::validate::{BudgetSummary, validate_sized};
 
 /// The compiled-in defaults.
 pub const DEFAULTS: &str = include_str!("../../../config/defaults.toml");
@@ -51,6 +52,9 @@ pub struct Loaded {
     pub pending: Vec<PendingField>,
     /// The VRAM budget check.
     pub budget: BudgetSummary,
+    /// Where the Whisper slot's `vram` figures come from: its export's dimensions when the caller
+    /// passed a [`WhisperSizer`] and the slot is on the card, else the profile's rows.
+    pub whisper_lease: WhisperLeaseSource,
 }
 
 impl Loaded {
@@ -81,6 +85,19 @@ impl Loaded {
 /// # Errors
 /// [`ConfigError`] naming the key path, the value and the layer of every problem found.
 pub fn load(inputs: &LoadInputs<'_>) -> Result<Loaded, ConfigError> {
+    load_with(inputs, None)
+}
+
+/// [`load`], with the Whisper slot's VRAM lease sized by `sizer` from the model's dimensions: the
+/// slot's `vram` rows, the derived profile's placement and the budget check all use that lease
+/// (see [`WhisperSizer`]) instead of the profile's hand-kept rows.
+///
+/// # Errors
+/// [`ConfigError`] as for [`load`].
+pub fn load_with(
+    inputs: &LoadInputs<'_>,
+    sizer: Option<&dyn WhisperSizer>,
+) -> Result<Loaded, ConfigError> {
     let operator = match inputs.operator_file {
         Some(path) => Some(read_operator(path)?.by_operator()),
         None => None,
@@ -92,9 +109,11 @@ pub fn load(inputs: &LoadInputs<'_>) -> Result<Loaded, ConfigError> {
     assemble(
         Some(&name),
         &classes,
-        operator,
-        Some(env),
-        inputs.gpu.as_ref(),
+        (operator, Some(env)),
+        &Card {
+            gpu: inputs.gpu.as_ref(),
+            sizer,
+        },
     )
 }
 
@@ -105,6 +124,17 @@ pub fn load(inputs: &LoadInputs<'_>) -> Result<Loaded, ConfigError> {
 /// # Errors
 /// [`ConfigError`] as for [`load`].
 pub fn check_file(path: &Path) -> Result<Loaded, ConfigError> {
+    check_file_with(path, None)
+}
+
+/// [`check_file`], with the Whisper slot sized by `sizer` as [`load_with`] does.
+///
+/// # Errors
+/// [`ConfigError`] as for [`load`].
+pub fn check_file_with(
+    path: &Path,
+    sizer: Option<&dyn WhisperSizer>,
+) -> Result<Loaded, ConfigError> {
     let file = read_operator(path)?;
     let requested = requested_profile(Some(&file), &Layer::from_env(Default::default()))?;
     let profile = (requested != "auto")
@@ -118,7 +148,12 @@ pub fn check_file(path: &Path) -> Result<Loaded, ConfigError> {
     } else {
         file
     };
-    assemble(profile.as_deref(), &classes, Some(file), None, None)
+    assemble(
+        profile.as_deref(),
+        &classes,
+        (Some(file), None),
+        &Card { gpu: None, sizer },
+    )
 }
 
 /// The built-in defaults alone (no profile, operator file or environment): what provisioning,
@@ -127,7 +162,16 @@ pub fn check_file(path: &Path) -> Result<Loaded, ConfigError> {
 /// # Errors
 /// [`ConfigError`] as for [`load`]; only a broken `defaults.toml` gives one.
 pub fn built_in() -> Result<EngineConfig, ConfigError> {
-    assemble(None, &[], None, None, None).map(|loaded| loaded.config)
+    assemble(
+        None,
+        &[],
+        (None, None),
+        &Card {
+            gpu: None,
+            sizer: None,
+        },
+    )
+    .map(|loaded| loaded.config)
 }
 
 fn read_operator(path: &Path) -> Result<Layer, ConfigError> {
@@ -169,38 +213,81 @@ fn defaults_layer() -> Result<Layer, ConfigError> {
         .map_err(|i| ConfigError::Invalid(vec![i]))
 }
 
+/// What a load knows of the machine it loads for: the card, and the sizer of the Whisper slot.
+pub(crate) struct Card<'a> {
+    pub(crate) gpu: Option<&'a GpuFacts>,
+    pub(crate) sizer: Option<&'a dyn WhisperSizer>,
+}
+
 fn assemble(
     profile: Option<&str>,
     classes: &[String],
-    operator: Option<Layer>,
-    env: Option<Layer>,
-    gpu: Option<&GpuFacts>,
+    (operator, env): (Option<Layer>, Option<Layer>),
+    card: &Card<'_>,
 ) -> Result<Loaded, ConfigError> {
+    // Everything above the profile: its lane and export, which a derived profile is placed
+    // against, are set here.
+    let mut above = Vec::new();
+    for name in classes {
+        let (name, text) = classes::resolve(name)?;
+        above.push(
+            Layer::from_toml(format!("class {name}"), text)
+                .map_err(|i| ConfigError::Invalid(vec![i]))?,
+        );
+    }
+    above.extend(operator);
+    above.extend(env);
     let mut layers = vec![defaults_layer()?];
     if let Some(name) = profile {
-        let text = layer_text(name)?;
+        let text = {
+            let sized = derived_lease(&layers, &above, card.sizer);
+            layer_text(
+                name,
+                sized
+                    .as_ref()
+                    .map(|f| f as &dyn Fn(bool) -> Option<WhisperLease>),
+            )?
+        };
         layers.push(
             Layer::from_toml(format!("profile {name}"), &text)
                 .map_err(|i| ConfigError::Invalid(vec![i]))?,
         );
     }
-    for name in classes {
-        let (name, text) = classes::resolve(name)?;
-        layers.push(
-            Layer::from_toml(format!("class {name}"), text)
-                .map_err(|i| ConfigError::Invalid(vec![i]))?,
-        );
+    layers.extend(above);
+    build(layers, profile, card)
+}
+
+/// The Whisper slot's lease as a derived profile asks for it, by whether the lane reads the
+/// device PCM arena: sized by `sizer` over the slot the layers below the profile configure.
+/// `None` without a sizer, or when those layers alone do not deserialise (the full build reports why).
+fn derived_lease<'a>(
+    base: &'a [Layer],
+    above: &'a [Layer],
+    sizer: Option<&'a dyn WhisperSizer>,
+) -> Option<impl Fn(bool) -> Option<WhisperLease> + 'a> {
+    let sizer = sizer?;
+    let figment = base
+        .iter()
+        .chain(above)
+        .cloned()
+        .fold(Figment::new(), Figment::merge);
+    let probe: EngineConfig = figment.extract().ok()?;
+    if !lease::on_the_card(&probe.models.whisper_large_v3_turbo) {
+        return None;
     }
-    layers.extend(operator);
-    layers.extend(env);
-    build(layers, profile, gpu)
+    Some(move |device_input| {
+        sizer
+            .size(&probe.models.whisper_large_v3_turbo, device_input)
+            .ok()
+    })
 }
 
 pub(crate) fn build(
     layers: Vec<Layer>,
     profile: Option<&str>,
-    gpu: Option<&GpuFacts>,
+    card: &Card<'_>,
 ) -> Result<Loaded, ConfigError> {
+    let (gpu, sizer) = (card.gpu, card.sizer);
     let sources = layers.iter().map(|l| l.name().to_owned()).collect();
     let operator_layers: Vec<String> = layers
         .iter()
@@ -219,7 +306,14 @@ pub(crate) fn build(
     let resolved = profile.unwrap_or("(unnamed)").to_owned();
     config.gpu.profile.clone_from(&resolved);
     let origin = |key: &str| layer_of(&figment, key);
-    let budget = validate(&config, gpu, &origin).map_err(ConfigError::Invalid)?;
+    let whisper_lease = lease::apply(&mut config, sizer);
+    let budget = validate_sized(
+        &config,
+        gpu,
+        &origin,
+        whisper_lease.lease().map(|l| l.smallest_mb),
+    )
+    .map_err(ConfigError::Invalid)?;
     let pending = pending_fields(&config, &origin);
     let operator_values = operator_keys
         .into_iter()
@@ -236,6 +330,7 @@ pub(crate) fn build(
         operator_values,
         pending,
         budget,
+        whisper_lease,
     })
 }
 

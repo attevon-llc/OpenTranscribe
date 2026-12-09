@@ -33,6 +33,7 @@ from app.services.file_availability import unavailable_list_exempt
 from app.services.permission_service import PermissionService
 from app.services.permission_service import org_scope_pred
 from app.services.platform_bypass import PlatformBypass
+from app.services.privacy import profile_access_log
 from app.services.privacy import profile_lifecycle
 from app.services.privacy.policy_admin import PurgeNotQueuedError
 from app.services.privacy.redact_view import derived_profile_genders
@@ -126,6 +127,7 @@ def _profile_list_entry(
 
 @router.get("/profiles", response_model=list[dict[str, Any]])
 def list_speaker_profiles(
+    request: Request,
     collection_uuid: str | None = Query(None, description="Filter by collection UUID"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
@@ -210,6 +212,14 @@ def list_speaker_profiles(
                 )
             )
 
+        profile_access_log.record_profile_list_view(
+            db,
+            request,
+            actor=current_user,
+            organization_id=ctx.org_id,
+            profile_uuids=[entry["uuid"] for entry in result],
+            bypass=ctx.bypass,
+        )
         return result
 
     except (HTTPException, DomainError):
@@ -408,6 +418,7 @@ router.include_router(speaker_profiles_matching.router)
 @router.get("/profiles/{profile_uuid}/occurrences", response_model=list[dict[str, Any]])
 def get_speaker_profile_occurrences(
     profile_uuid: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
@@ -431,6 +442,14 @@ def get_speaker_profile_occurrences(
             organization_id=ctx.org_id,
         )
 
+        profile_access_log.record_profile_view(
+            db,
+            request,
+            actor=current_user,
+            profile=profile,
+            surface=profile_access_log.SURFACE_OCCURRENCES,
+            bypass=ctx.bypass,
+        )
         return occurrences
 
     except (HTTPException, DomainError):

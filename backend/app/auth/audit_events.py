@@ -235,6 +235,10 @@ class AuditEventType(StrEnum):
     #: ``details.format``, ``details.surface`` (``transcript`` | ``subtitles`` | ``summary`` |
     #: ``bulk`` | ``chat``) and ``details.file_count``
     CONTENT_EXPORT = "content.export"
+    #: A speaker profile (a person's voice identity) was read: ``details.surface`` is ``list`` or
+    #: ``occurrences``; a list event carries a ``count`` and at most 100 profile uuids. Opt-in
+    #: like the other three (the access log of issue #1132, R10).
+    CONTENT_SPEAKER_PROFILE_VIEW = "content.speaker_profile.view"
 
     # A transcript was revealed past the owner's redaction policy (issue #85), on any read or
     # export surface (services/redaction/reveal_audit.py); ``details`` names the categories.

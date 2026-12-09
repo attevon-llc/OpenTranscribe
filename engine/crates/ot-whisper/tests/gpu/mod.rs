@@ -14,6 +14,13 @@ use ot_whisper::kernels::WhisperRuntime;
 
 /// The runtime on the one allowed card, or `None` when the leg was not asked for.
 pub(crate) fn runtime() -> Option<WhisperRuntime> {
+    runtime_with(Options::default())
+}
+
+/// [`runtime`] opened with `options`; `Options { tier: Some(..) }` limits the kernel tier, so
+/// every area loads the variant a card of that tier runs (an sm_80 card JIT-compiles the sm_75
+/// PTX) and a newer card tests the paths an older one takes.
+pub(crate) fn runtime_with(options: Options) -> Option<WhisperRuntime> {
     if std::env::var("OT_WHISPER_REQUIRE_GPU").as_deref() != Ok("1") {
         eprintln!("skipped: set OT_WHISPER_REQUIRE_GPU=1 to run the GPU tests");
         return None;
@@ -21,5 +28,5 @@ pub(crate) fn runtime() -> Option<WhisperRuntime> {
     if let Err(refused) = ot_engine_core::gpu_guard::check_visible_from_env() {
         panic!("{refused}");
     }
-    Some(WhisperRuntime::open(0, Options::default()).unwrap())
+    Some(WhisperRuntime::open(0, options).unwrap())
 }

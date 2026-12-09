@@ -16,7 +16,7 @@
 
 use std::cell::RefCell;
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
 use ot_engine_gpu::pcm::PcmArena;
@@ -29,7 +29,7 @@ use ot_whisper::input::{PcmSource, PcmWindow, WindowSource};
 use ot_whisper::kernels::WhisperRuntime;
 use ot_whisper::lane::host::{HostLane, ModelStepper};
 use ot_whisper::lane::{LaneConfig, LaneDevice, LaneRules, LaneShape, WhisperLane};
-use ot_whisper::manifest::Dims;
+use ot_whisper::manifest::{Dims, Manifest};
 use ot_whisper::mel::PadMode;
 use ot_whisper::mel::device::{DeviceMel, HOST_FEATURES_BATCH, host_features_padded};
 use ot_whisper::observe::{ModelObserver, NoObserver};
@@ -284,18 +284,36 @@ pub(crate) struct LaneSizing {
 
 impl LaneSizing {
     pub(crate) fn new(setup: &Setup) -> Result<Self, String> {
-        let (decode, detect) = shapes(setup);
         let device_input =
             setup.budget.pcm_arena.is_some() && matches!(setup.device, NativeDevice::Cuda { .. });
-        let dims = setup.weights.manifest().dims;
+        let manifest = setup.weights.manifest();
+        Self::of(
+            &manifest.dims,
+            manifest.alignment_heads.len(),
+            setup.sizes,
+            device_input,
+        )
+    }
+
+    /// The sizing of a model of `dims` whose decode lane `sizes` shapes, aligning on `aligning`
+    /// heads, reading its windows from the device PCM arena (`device_input`) or from host features.
+    /// [`Self::new`] over a loaded model, and [`slot_lease`] over an export not yet loaded, size
+    /// the same bytes.
+    pub(crate) fn of(
+        dims: &Dims,
+        aligning: usize,
+        sizes: LaneSizes,
+        device_input: bool,
+    ) -> Result<Self, String> {
+        let (decode, detect) = shapes_of(dims, aligning, sizes);
         let resident = |decode: &LaneShape| {
-            resident_bytes(&dims, (decode, &detect), device_input, HOST_FEATURES_BATCH)
+            resident_bytes(dims, (decode, &detect), device_input, HOST_FEATURES_BATCH)
                 .map_err(|e| e.to_string())
         };
         Ok(Self {
             largest: resident(&decode)?,
             smallest: resident(&with_groups(&decode, 1))?,
-            dims,
+            dims: *dims,
             decode,
             detect,
             device_input,
@@ -318,12 +336,47 @@ impl LaneSizing {
 
 fn shapes(setup: &Setup) -> (LaneShape, LaneShape) {
     let manifest = setup.weights.manifest();
-    let dims = &manifest.dims;
-    let s = setup.sizes;
+    shapes_of(&manifest.dims, manifest.alignment_heads.len(), setup.sizes)
+}
+
+fn shapes_of(dims: &Dims, aligning: usize, s: LaneSizes) -> (LaneShape, LaneShape) {
     (
-        LaneShape::of_model(dims, s.groups, s.width).aligning(manifest.alignment_heads.len()),
+        LaneShape::of_model(dims, s.groups, s.width).aligning(aligning),
         LaneShape::of_model(dims, 1, 1),
     )
+}
+
+/// What a Whisper export leases from the card, in bytes, before anything is loaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SlotLease {
+    /// The FP16 weights (`ot_whisper::residency::weights_bytes`).
+    pub weights: u64,
+    /// The whole resident model at the slot's decode lane: [`LaneSizing::largest`].
+    pub largest: u64,
+    /// The whole resident model at a lane of one group: [`LaneSizing::smallest`].
+    pub smallest: u64,
+}
+
+/// The lease of the export in `dir` with a decode lane of `sizes`, by the sizing the card's
+/// registry leases at load ([`LaneSizing`]), read from the export's `manifest.json` alone.
+/// `device_input` is whether the lane reads its windows from the device PCM arena.
+///
+/// # Errors
+/// Why the export cannot be sized: no readable manifest in `dir`, or dimensions the lane cannot
+/// take.
+pub fn slot_lease(dir: &Path, sizes: LaneSizes, device_input: bool) -> Result<SlotLease, String> {
+    let manifest = Manifest::load(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let sizing = LaneSizing::of(
+        &manifest.dims,
+        manifest.alignment_heads.len(),
+        sizes,
+        device_input,
+    )?;
+    Ok(SlotLease {
+        weights: weights_bytes(&manifest.dims),
+        largest: sizing.largest,
+        smallest: sizing.smallest,
+    })
 }
 
 fn lanes<D: LaneDevice, L: LaneDevice>(

@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 use native_support::{Res, audio, batcher, collect, descriptor, model, run, submit, windows};
 use ot_engine_asr::whisper::native::{
     Budget, DeviceProbe, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper,
-    OnFault,
+    OnFault, slot_lease,
 };
 use ot_engine_asr::{AsrError, WindowResult};
 use ot_engine_core::Class;
@@ -272,6 +272,10 @@ fn a_lazy_model_loads_once_for_two_jobs_and_leases_its_whole_footprint() -> Res 
         assert_eq!(w.probe.builds(), 1, "one load for both jobs");
         assert_eq!(w.state(WHISPER), Some(ModelState::Ready));
         assert_eq!(w.leased(WHISPER), resident(w.dir.path(), 3)?);
+        // The sizing config check reads from the export alone is the one the registry leased.
+        let sized = slot_lease(w.dir.path(), sizes(3), false)?;
+        assert_eq!(w.leased(WHISPER), sized.largest);
+        assert!(sized.smallest < sized.largest && sized.weights < sized.smallest);
         w.finish()
     })
 }

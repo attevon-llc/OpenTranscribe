@@ -126,3 +126,35 @@ def test_clean_uses_the_provisional_manifest_of_a_failed_build(
     assert cli.main(["--results-dir", str(tmp_path / "out"), "clean", "--fresh", "x",
                      "--dataset", "ds1", "--yes"]) == 0  # fmt: skip
     assert cleaned == {"drop_objects": True, "dataset": "ds1"}
+
+
+def test_index_settings_are_restored_when_the_final_postgres_flush_fails(
+    stubbed: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    router = FakeRouter()
+    monkeypatch.setattr(builder, "PgWriter", lambda e: FakePg(e, close_error=True))
+    with pytest.raises(RuntimeError, match="final flush failed"):
+        builder.run_build(_ctx(tmp_path), _ENGINE, tmp_path / "out", media="rows", tier=None,
+                          os_router=cast(OsRouter, router))  # fmt: skip
+    assert router.restored
+
+
+def test_every_alias_is_restored_even_when_the_first_restore_raises() -> None:
+    from app.scripts.scale_dataset import writers_os
+
+    class Writer(writers_os.OsWriter):
+        def __init__(self, fail: bool) -> None:
+            super().__init__(object(), "idx")
+            self.fail, self.done = fail, False
+
+        def restore(self) -> None:
+            self.done = True
+            if self.fail:
+                raise RuntimeError("put_settings failed")
+
+    first, second = Writer(True), Writer(False)
+    router = writers_os.OsRouter(object(), lambda _org: ("a", "s"))
+    router._writers = {"a": first, "b": second}
+    with pytest.raises(RuntimeError, match="put_settings failed"):
+        router.restore()
+    assert first.done and second.done

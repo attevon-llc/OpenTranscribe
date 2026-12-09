@@ -119,8 +119,12 @@ def run_build(
             media_objects.materialize(media, batch.files)
             df.write_jsonl(out / "files.jsonl", batch.files, append=True)
     finally:
-        pg.close()
-        os_router.restore()
+        # A failed final flush must not leave the chunk aliases at refresh_interval -1: new
+        # documents on that stack would never become searchable.
+        try:
+            pg.close()
+        finally:
+            os_router.restore()
     if cursor.taken != counts_taken(counts):
         raise RuntimeError(f"id use {dict(cursor.taken)} differs from the planned {counts}")
     analyze(engine, [t for t in FK_ORDER if counts.get(t)])

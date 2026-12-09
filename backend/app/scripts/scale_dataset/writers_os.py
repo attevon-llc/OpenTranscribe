@@ -110,6 +110,13 @@ class OsRouter:
         return sum(self._writer(a).write(items) for a, items in by_alias.items())
 
     def restore(self) -> None:
-        """Restore every alias's refresh interval and replicas."""
-        for writer in self._writers.values():
-            writer.restore()
+        """Restore every alias's refresh interval and replicas; a failing alias does not skip the rest."""
+        _restore_each(list(self._writers.values()))
+
+
+def _restore_each(writers: list[OsWriter]) -> None:
+    if writers:
+        try:
+            writers[0].restore()
+        finally:
+            _restore_each(writers[1:])

@@ -41,14 +41,22 @@ def _speaker(uuid="s1", media_file_id=10):
     return SimpleNamespace(uuid=uuid, media_file_id=media_file_id)
 
 
-def _run(db, *, strict, enabled=True, embeddings=(), declined=(), stored=True):
+def _run(
+    db, *, strict, enabled=True, profile_enabled=True, embeddings=(), declined=(), stored=True
+):
     decision = SimpleNamespace(enabled=enabled, locked_by="org")
     privacy = MagicMock()
     privacy.return_value.voiceprints_for_scope.return_value = decision
+    # ``enabled`` drives the owner-scope layer; ``profile_enabled`` the profile layer behind it
+    # (#1132: the profile's own consent and restriction, decided in test_profile_consent_gate).
+    allowed = SimpleNamespace(
+        enabled=profile_enabled, locked_by=None if profile_enabled else "profile"
+    )
     with (
         patch(_P + "file_ids_in_scope", return_value=[]),
         patch(_P + "declined_file_ids", return_value=set(declined)),
         patch(_P + "PrivacyView", privacy),
+        patch(_P + "profile_decision", return_value=allowed),
         patch(_P + "get_speaker_embedding", side_effect=list(embeddings)),
         patch(_P + "_process_profile_with_no_speakers") as cleared,
         patch(_P + "_process_profile_with_embeddings", return_value=stored) as written,
@@ -126,6 +134,19 @@ def test_voiceprints_disabled_by_policy(strict):
             _run(db, strict=True, enabled=False)
     else:
         result, run = _run(db, strict=False, enabled=False)
+        assert result is False
+        run.written.assert_not_called()
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_a_profile_the_profile_layer_refuses_is_not_averaged(strict):
+    """Withdrawn consent or a restriction (#1132) stops the average as the owner scope does."""
+    db = _db(_profile(), [_speaker()])
+    if strict:
+        with pytest.raises(ProfileEmbeddingRecomputeError, match="disabled by privacy policy"):
+            _run(db, strict=True, profile_enabled=False, embeddings=[[1.0]])
+    else:
+        result, run = _run(db, strict=False, profile_enabled=False, embeddings=[[1.0]])
         assert result is False
         run.written.assert_not_called()
 

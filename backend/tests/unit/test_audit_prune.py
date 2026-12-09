@@ -75,4 +75,9 @@ def test_the_sweep_task_does_nothing_while_retention_is_keep_forever(monkeypatch
     from app.tasks.audit_retention import audit_retention_sweep
 
     monkeypatch.setattr(settings, "AUDIT_LOG_RETENTION_DAYS", 0)
-    assert audit_retention_sweep.run() == {"status": "disabled", "removed": {}}
+    # The OpenSearch audit indices are pruned by the same setting since #1132: nothing either.
+    assert audit_retention_sweep.run() == {
+        "status": "disabled",
+        "removed": {},
+        "indices": {"deleted": [], "failed": []},
+    }

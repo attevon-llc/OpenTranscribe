@@ -51,6 +51,8 @@ def _neutralise_bootstrap(stack_modules: tuple[Any, ...]) -> list[Any]:
             ("ensure_indices_exist", MagicMock()),
             ("get_active_speaker_index", MagicMock(return_value="idx")),
             ("assert_voiceprint_write_allowed", MagicMock(return_value=True)),
+            # The profile layer of the write backstop (#1132): its own suite covers it.
+            ("assert_profile_embedding_allowed", MagicMock(return_value=True)),
             ("get_speaker_index", MagicMock(return_value="idx")),
             ("query_embedding_dimension_mismatch", MagicMock(return_value=False)),
         ):

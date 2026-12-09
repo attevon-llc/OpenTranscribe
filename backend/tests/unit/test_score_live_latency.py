@@ -320,6 +320,11 @@ def test_every_committed_live_rule_is_produced_by_the_scorer_or_named_as_externa
             for q in ("p50", "p95")
         }
         | {
+            f"live.la6.streaming.{name}.{q}"
+            for name in ("chunk_ms", "first_word_ms", "eou_final_ms")
+            for q in ("p50", "p95")
+        }
+        | {
             "live.committed_word_changes",
             "live.diar.relabels_per_speaker_10min",
             "live.vp.high_precision",
@@ -472,3 +477,19 @@ def test_a_frame_sent_late_is_measured_from_when_it_was_due(tmp_path):
     frames = [{**f, "due": f["us"], "us": f["us"] + 30_000} for f in _frames(0, 12)]
     doc = _score(tmp_path, [*frames, *_partials(250)])
     assert _value(doc, "live.streaming.first_word_ms.p50") == pytest.approx(250)
+
+
+def test_a_streaming_run_at_lookahead_6_also_reports_its_rows_under_its_lookahead(tmp_path):
+    # `ready` says the tick: 560 ms is lookahead 6 (80 ms encoder frames, 1 + 6 per chunk).
+    rows = [*_frames(0, 12), *_partials(250)]
+    rows[len(_frames(0, 12))] = _event(
+        0, 0, {"type": "ready", "engine": "nvidia_streaming", "tick_ms": 560, "seq": 1}
+    )
+    doc = _score(tmp_path, rows)
+    assert _value(doc, "live.la6.streaming.first_word_ms.p50") == pytest.approx(250)
+    assert _value(doc, "live.streaming.first_word_ms.p50") == pytest.approx(250)
+    one = [*_frames(0, 12), *_partials(250)]
+    one[len(_frames(0, 12))] = _event(
+        0, 0, {"type": "ready", "engine": "nvidia_streaming", "tick_ms": 160, "seq": 1}
+    )
+    assert not any(".la" in k for k in _score(tmp_path, one)["aggregate"])

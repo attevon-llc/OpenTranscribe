@@ -144,6 +144,14 @@ def _sample(seconds: float) -> int:
     return round(seconds * SAMPLE_RATE) - 1
 
 
+def _lookahead_of(events: list[tuple[int, dict[str, Any]]]) -> int | None:
+    """A streaming session's lookahead from its ``ready`` tick: a chunk is ``1 + L`` 80 ms frames."""
+    for _, ev in events:
+        if ev.get('type') == 'ready' and ev.get('tick_ms'):
+            return max(round(float(ev['tick_ms']) / 80) - 1, 0)
+    return None
+
+
 def _engine_of(events: list[tuple[int, dict[str, Any]]]) -> str:
     for _, ev in events:
         if ev.get('type') == 'ready':
@@ -479,6 +487,28 @@ def _prefix(engine: str, sessions: int) -> str:
     return f'live.redecode.{engine}.s{bucket}'
 
 
+def _add_lookahead_rows(
+    agg: dict[str, dict[str, float]], run: Run, engines: dict[int, str]
+) -> None:
+    """Copy the ``live.streaming.*`` rows to ``live.la<L>.streaming.*`` at one lookahead.
+
+    Done when every streaming session ran at one lookahead ``L`` other than 1: the plain rows'
+    bounds are lookahead-1 figures, and ``parity_gate.py --key-prefix live.la<L>.streaming.``
+    gates the run by its own.
+    """
+    lookaheads = {
+        _lookahead_of(run.events[s])
+        for s, engine in engines.items()
+        if engine not in REDECODE_ENGINES
+    }
+    if len(lookaheads) != 1 or None in lookaheads or 1 in lookaheads:
+        return
+    lookahead = lookaheads.pop()
+    for key, row in list(agg.items()):
+        if key.startswith('live.streaming.'):
+            agg[key.replace('live.streaming.', f'live.la{lookahead}.streaming.', 1)] = dict(row)
+
+
 def score(
     run: Run, truth: dict[str, dict[str, str]] | None = None, ref_dir: Path | None = None
 ) -> dict[str, Any]:
@@ -527,6 +557,7 @@ def score(
     erasure = _erasure_ms(run)
     if erasure:
         agg['live.vp.erasure_ms'] = {'value': max(erasure), 'n': len(erasure)}
+    _add_lookahead_rows(agg, run, engines)
     return {
         'schema': OUT_SCHEMA,
         'sessions': len(run.events),

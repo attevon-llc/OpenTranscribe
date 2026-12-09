@@ -276,7 +276,8 @@ PROFILE_ROUTES = [
     ("GET", f"{PROF}/profiles/{{p}}/occurrences", 200),
     ("POST", f"{PROF}/profiles/{{p}}/confirm-gender?gender=female", 200),
     ("DELETE", f"{PROF}/profiles/{{p}}/avatar", 204),
-    ("DELETE", f"{PROF}/profiles/{{p}}", 204),
+    # 202: the profile is gone and its purge queued (the deletion report, #1132).
+    ("DELETE", f"{PROF}/profiles/{{p}}", 202),
 ]
 
 

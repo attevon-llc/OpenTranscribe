@@ -16,6 +16,8 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerProfile
+from tests.fixtures.privacy_purge import assert_profile_delete_accepted
+from tests.fixtures.privacy_purge import capture_purges
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import VOICE_B
 from tests.fixtures.speaker_cleanup_seams import VOICE_C
@@ -176,9 +178,11 @@ def test_deleting_a_cluster_reports_a_centroid_it_could_not_erase(
 
 
 def test_deleting_a_profile_takes_its_name_and_voice_back(
-    client, user_token_headers, db_session, normal_user, speaker_os_seams
+    client, user_token_headers, db_session, normal_user, speaker_os_seams, monkeypatch
 ):
-    """Members named by the profile lose the name; a member named otherwise keeps it."""
+    """Members named by the profile lose the name; a member named otherwise keeps it. The 202
+    names the purge queued for both members' voiceprints (#1132)."""
+    queued = capture_purges(monkeypatch)
     profile = make_profile(db_session, normal_user, name="Dana")
     _fa, _fb, sa, sb, cluster = make_pair(db_session, normal_user, speaker_os_seams)
     sa.profile_id, sa.display_name, sa.verified = profile.id, "Dana", True
@@ -193,7 +197,7 @@ def test_deleting_a_profile_takes_its_name_and_voice_back(
         f"/api/speaker-profiles/profiles/{profile_uuid}", headers=_headers(user_token_headers)
     )
 
-    assert resp.status_code == 204, resp.text
+    assert_profile_delete_accepted(resp, queued, profile_uuid, [sa.id, sb.id])
     db_session.expire_all()
     a, b = db_session.get(Speaker, sa.id), db_session.get(Speaker, sb.id)
     assert (a.display_name, a.profile_id, a.verified) == (None, None, False)

@@ -296,3 +296,51 @@ def run_org_purge(client, gov, broker, in_process_task, targets=("voiceprints",)
     response = purge_via_api(client, gov, gov.admin, ORG_PURGE, body)
     assert response.status_code == status.HTTP_202_ACCEPTED, response.text
     return response.json()["task_id"], in_process_task(broker[-1])
+
+
+# --------------------------------------------------------------------------- #
+# The profile delete contract (#1132): 202 and the purge that proves it
+# --------------------------------------------------------------------------- #
+
+
+def capture_purges(monkeypatch) -> list[dict[str, Any]]:
+    """Stand in for the broker: the kwargs of every privacy purge queued, in order.
+
+    Each entry also carries the Celery ``task_id`` the purge was queued under, which is the id a
+    route hands back. ``publish_scope_changed`` is stubbed with it: a profile delete or
+    withdrawal tells the live workers their scope changed, which needs Redis.
+    """
+    from app.services.live import voiceprint_events
+    from app.tasks.privacy_purge_task import privacy_purge_task
+
+    queued: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        privacy_purge_task,
+        "apply_async",
+        lambda args=None, kwargs=None, **options: queued.append(
+            {**(kwargs or {}), "task_id": options.get("task_id")}
+        ),
+    )
+    monkeypatch.setattr(voiceprint_events, "publish_scope_changed", lambda **kw: True)
+    return queued
+
+
+def assert_profile_delete_accepted(
+    response, queued: list[dict[str, Any]], profile_uuid: str, speaker_ids: list[int]
+) -> str:
+    """``DELETE /speaker-profiles/profiles/{uuid}`` answered 202 and queued exactly its purge.
+
+    The body is ``{"purge_task_id": ...}`` (the deletion report's id); the one purge queued is a
+    ``profile`` purge of the voiceprints of that profile, naming its linked speakers by the
+    snapshot taken before they were unlinked. Returns the task id.
+    """
+    assert response.status_code == status.HTTP_202_ACCEPTED, response.text
+    body = response.json()
+    assert set(body) == {"purge_task_id"} and body["purge_task_id"], body
+    (call,) = queued
+    assert call["task_id"] == body["purge_task_id"], "the body must name the purge it queued"
+    assert call["purge_reason"] == "profile_delete" and call["targets"] == ["voiceprints"]
+    assert call["scope"]["kind"] == "profile"
+    assert call["scope"]["profile_uuids"] == [str(profile_uuid)]
+    assert sorted(call["scope"]["speaker_ids"]) == sorted(speaker_ids)
+    return str(body["purge_task_id"])

@@ -892,7 +892,12 @@ def test_deleting_a_promoted_profile_restores_member_labels(api, engine, admin_i
         ), "control: promotion names the cluster"
 
     resp = api.delete(f"/api/speaker-profiles/profiles/{profile_uuid}")
-    assert resp.status_code == 204, resp.text
+    # 202 and the purge that proves the delete (#1132): its report is the caller's to read.
+    assert resp.status_code == 202, resp.text
+    task_id = resp.json()["purge_task_id"]
+    report = api.get(f"/api/privacy/purge/{task_id}")
+    assert report.status_code == 200, report.text
+    assert report.json()["task_id"] == task_id
 
     with engine.connect() as conn:
         rows = conn.execute(

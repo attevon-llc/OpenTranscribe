@@ -24,6 +24,8 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.services.permission_service import PermissionService
+from tests.fixtures.privacy_purge import assert_profile_delete_accepted
+from tests.fixtures.privacy_purge import capture_purges
 
 # These routes now run the shared speaker cleanup (#1214), which reports a store it cannot reach
 # as a failure. CI has no OpenSearch, so stand the stores in with the recorders; the live
@@ -599,16 +601,25 @@ class TestOwnerOnlyMutations:
         assert response.status_code == 200
         assert response.json()["name"] == "Senator Jones"
 
-    def test_owner_can_delete_own_profile(self, client, db_session, user_a, sharing_setup):
-        """User A can delete their own profile."""
+    def test_owner_can_delete_own_profile(
+        self, client, db_session, user_a, sharing_setup, monkeypatch
+    ):
+        """User A can delete their own profile: 202, the row gone, its purge queued (#1132)."""
+        queued = capture_purges(monkeypatch)
         headers = self._get_auth_headers(client, user_a, "pass_a")
-        profile_uuid = str(sharing_setup["profile_a"].uuid)
+        profile = sharing_setup["profile_a"]
+        profile_id, profile_uuid = profile.id, str(profile.uuid)
+        linked = [
+            s.id for s in db_session.query(Speaker).filter(Speaker.profile_id == profile_id).all()
+        ]
 
         response = client.delete(
             f"/api/speaker-profiles/profiles/{profile_uuid}",
             headers=headers,
         )
-        assert response.status_code == 204
+        assert_profile_delete_accepted(response, queued, profile_uuid, linked)
+        db_session.expire_all()
+        assert db_session.get(SpeakerProfile, profile_id) is None
 
 
 # ---------------------------------------------------------------------------

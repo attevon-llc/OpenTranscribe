@@ -4,6 +4,9 @@
   import { toastStore } from '$stores/toast';
   import ConfirmationModal from '$components/ConfirmationModal.svelte';
   import ProfilesTab from '$components/speakers/ProfilesTab.svelte';
+  import BaseModal from '$components/ui/BaseModal.svelte';
+  import ProfileConsentPanel from '$components/privacy/ProfileConsentPanel.svelte';
+  import PurgeReportDialog from '$components/privacy/PurgeReportDialog.svelte';
   import {
     updateProfile,
     deleteProfile,
@@ -13,7 +16,7 @@
   } from '$lib/api/speakerClusters';
   import type { SpeakerProfile } from '$lib/types/speakerCluster';
   import { avatarFileError } from '$lib/speakers/pageHelpers';
-  import { getErrorMessage } from '$lib/utils/apiError';
+  import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
 
   /** The page owns loading; this owns the profile edit / delete / avatar / gender flows. */
   export let profiles: SpeakerProfile[] = [];
@@ -29,6 +32,10 @@
   let deleteProfileUuid = '';
   let showDeleteProfileModal = false;
   let removeAvatarUuid = '';
+  /** The profile whose voice identification consent is open, if any. */
+  let consentProfile: SpeakerProfile | null = null;
+  /** The purge task of a deleted profile: its report is the deletion report. */
+  let deleteReportTask = '';
 
   async function handleAvatarUpload(profileUuid: string, event: Event) {
     const input = event.target as HTMLInputElement;
@@ -103,11 +110,22 @@
 
   async function handleDeleteProfile() {
     try {
-      await deleteProfile(deleteProfileUuid);
+      const accepted = await deleteProfile(deleteProfileUuid);
       toastStore.success($t('speakers.profiles.deleted'));
+      deleteReportTask = accepted.purge_task_id;
       await reload();
-    } catch {
-      toastStore.error($t('speakers.error.deleteProfile'));
+    } catch (error) {
+      const status = getErrorStatus(error);
+      // 503: nothing was changed and a repeat is safe; 409: a speaker is on a held recording.
+      toastStore.error(
+        $t(
+          status === 503
+            ? 'speakers.error.deleteProfileRetry'
+            : status === 409
+              ? 'speakers.error.deleteProfileHeld'
+              : 'speakers.error.deleteProfile'
+        )
+      );
     }
     showDeleteProfileModal = false;
     deleteProfileUuid = '';
@@ -151,6 +169,7 @@
     on:cancelEdit={cancelEditProfile}
     on:confirmDelete={(e) => confirmDeleteProfile(e.detail)}
     on:confirmGender={(e) => handleConfirmProfileGender(e.detail.profile, e.detail.gender)}
+    on:openConsent={(e) => (consentProfile = e.detail)}
   />
 {/if}
 
@@ -175,4 +194,30 @@
   on:confirm={handleRemoveAvatar}
   on:cancel={() => { removeAvatarUuid = ''; }}
   on:close={() => { removeAvatarUuid = ''; }}
+/>
+
+<BaseModal
+  isOpen={consentProfile !== null}
+  onClose={() => (consentProfile = null)}
+  size="md"
+  title={$t('privacyData.profile.title')}
+>
+  {#if consentProfile}
+    {#key consentProfile.uuid}
+      <ProfileConsentPanel profileUuid={consentProfile.uuid} profileName={consentProfile.name} />
+    {/key}
+  {/if}
+  <svelte:fragment slot="footer">
+    <button class="btn btn-secondary" type="button" on:click={() => (consentProfile = null)}>
+      {$t('common.close')}
+    </button>
+  </svelte:fragment>
+</BaseModal>
+
+<PurgeReportDialog
+  isOpen={deleteReportTask !== ''}
+  taskId={deleteReportTask}
+  title={$t('speakers.profiles.deleteReportTitle')}
+  onClose={() => (deleteReportTask = '')}
+  onDone={() => void reload()}
 />

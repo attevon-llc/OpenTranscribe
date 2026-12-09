@@ -929,3 +929,51 @@ describe('per-file transcription choices from the upload wizard', () => {
     expect(lastCall('/files/prepare')).toMatchObject({ whisper_model: 'base' });
   });
 });
+
+describe('consent notice', () => {
+  const NOTICE = { key: 'us-biometric-release' as const, version: '2', sha256: 'c'.repeat(64) };
+
+  it('sends the notice the uploader saw with a granted statement', async () => {
+    mockAxiosInstance.post.mockResolvedValueOnce(prepared());
+    mockAxiosDefault.put.mockResolvedValueOnce({ headers: { etag: '"x"' } });
+
+    const id = uploadService.addUpload('file', new File(['a'], 'a.mp3'), undefined, {
+      voiceprintConsent: 'granted',
+      voiceprintConsentNotice: NOTICE,
+    });
+    await vi.waitFor(() => expect(uploadService.getUpload(id)?.status).toBe('completed'));
+
+    const prepare = mockAxiosInstance.post.mock.calls.find((c) => c[0] === '/files/prepare');
+    expect(prepare?.[1]).toMatchObject({
+      voiceprint_consent: 'granted',
+      voiceprint_consent_notice: NOTICE,
+    });
+  });
+
+  it('stops, with its own sentence, when the server says the notice is no longer the one in force', async () => {
+    mockAxiosInstance.post.mockRejectedValueOnce({
+      response: { status: 409, data: { detail: { code: 'consent_notice_outdated' } } },
+    });
+
+    vi.useFakeTimers();
+    try {
+      const id = uploadService.addUpload('file', new File(['a'], 'a.mp3'), undefined, {
+        voiceprintConsent: 'granted',
+        voiceprintConsentNotice: NOTICE,
+      });
+      await vi.waitFor(() => expect(uploadService.getUpload(id)?.status).toBe('failed'), {
+        timeout: 5000,
+      });
+      expect(uploadService.getUpload(id)?.error).toBe('upload.consentNoticeChanged');
+
+      // A retry of the same request would be refused the same way: none is scheduled.
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(
+        mockAxiosInstance.post.mock.calls.filter((c) => c[0] === '/files/prepare')
+      ).toHaveLength(1);
+      expect(uploadService.getUpload(id)?.retryCount).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

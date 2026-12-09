@@ -25,6 +25,7 @@ from app.core import constants
 from app.core import privacy_defaults as d
 from app.services.live import voiceprint_events
 from app.services.privacy import consent_record_queries as queries
+from app.services.privacy import profile_privacy_queries
 from app.services.privacy.notices import Notice
 from app.services.privacy.notices import NoticeRef
 from app.services.privacy.notices import effective_notice
@@ -210,12 +211,7 @@ def publish_scope_changed(db: Session, profile: SpeakerProfile) -> None:
     Call AFTER the commit that changed the profile's consent (the event makes engines re-read it).
     Best effort and never raises: a lost message delays the change, the 60 s re-validation heals it.
     """
-    from app.models.user import User
-    from app.services.privacy import policy_admin
-
-    owner = db.get(User, int(profile.user_id))
-    org_uuid = policy_admin.organization_uuid(db, profile.organization_id)
-    voiceprint_events.publish_scope_changed(
-        user_uuid=str(owner.uuid) if owner is not None else None,
-        org_uuid=str(org_uuid) if org_uuid is not None else None,
+    user_uuid, org_uuid = profile_privacy_queries.owner_and_org_uuids(
+        db, int(profile.user_id), profile.organization_id
     )
+    voiceprint_events.publish_scope_changed(user_uuid=user_uuid, org_uuid=org_uuid)

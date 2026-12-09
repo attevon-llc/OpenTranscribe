@@ -76,13 +76,12 @@ def world(db_session) -> dict[str, Any]:
 
 
 def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
-    uid, pid, fid = w["user"].id, w["profile"].id, w["file"].id
+    uid, pid = w["user"].id, w["profile"].id
     return {
         "set_profile_consent": lambda: consent.set_profile_consent(db, pid, "granted", None),
         "set_profile_restricted": lambda: consent.set_profile_restricted(db, pid, True),
         "latest_for_profile": lambda: consent.latest_for_profile(db, pid),
         "records_for_profile_page": lambda: consent.records_for_profile_page(db, pid, 10**9, 50),
-        "records_for_file_page": lambda: consent.records_for_file_page(db, fid, None, 50),
         "profiles_by_state_page": lambda: consent.profiles_by_state_page(
             db, organization_id=None, state="unspecified", after_id=10**9, limit=50
         ),
@@ -91,7 +90,6 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
         ),
         "consent_counts_for_owner": lambda: consent.consent_counts_for_owner(db, uid, None),
         "expired_records_batch": lambda: consent.expired_records_batch(db, _NOW, 200),
-        "subject_uuid_of_profile": lambda: consent.subject_uuid_of_profile(db, pid),
         "get_request": lambda: dsr.get_request(db, w["dsr"].uuid, subject_user_id=uid),
         "requests_page": lambda: dsr.requests_page(
             db, organization_id=None, status="received", kind=None, after_id=None, limit=50
@@ -123,9 +121,9 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
 #: Every repository function with a query of its own (``delete_*`` is pinned separately).
 _NAMES = [
     "set_profile_consent", "set_profile_restricted", "latest_for_profile",
-    "records_for_profile_page", "records_for_file_page", "profiles_by_state_page",
+    "records_for_profile_page", "profiles_by_state_page",
     "profiles_by_state_page_org", "consent_counts_for_owner", "expired_records_batch",
-    "subject_uuid_of_profile", "get_request", "requests_page", "requests_page_org",
+    "get_request", "requests_page", "requests_page_org",
     "requests_for_subject_page", "overdue_page", "transition", "expired_closed_batch",
     "insert_or_get_active", "get_for_owner", "page_for_owner", "mark_running",
     "due_expiry_batch", "stale_running_batch", "stale_profiles_batch",

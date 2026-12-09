@@ -168,4 +168,7 @@ class MyConsentSummaryOut(BaseModel):
     files: ConsentStateCounts
     consent_required: bool = Field(description="privacy.profile_consent_required is on.")
     upload_consent_required: bool = Field(description="Upload consent is required.")
+    upload_notice_key: str = Field(
+        description="The notice to show (and send back) with a per-recording consent."
+    )
     profile_rows: ProfileConsentPage

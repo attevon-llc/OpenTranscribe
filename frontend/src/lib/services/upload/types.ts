@@ -1,6 +1,10 @@
 import type { CancelTokenSource } from 'axios';
 import type { ExtractedAudioMetadata } from '$lib/types/audioExtraction';
 import type { MultipartPlan } from '$lib/services/multipartUploader';
+import type { components } from '$lib/api/generated/openapi';
+
+/** The notice a consent was given against: `GET /privacy/notices` key, version and sha256. */
+export type ConsentNoticeRef = components['schemas']['NoticeRefIn'];
 
 // Upload item types
 export type UploadType = 'file' | 'url' | 'recording' | 'extracted-audio';
@@ -23,6 +27,8 @@ export interface UploadTranscriptionParams {
   skipSummary?: boolean;
   /** The uploader's statement that the speakers agreed to voice identification (a claim, not verified). */
   voiceprintConsent?: 'granted' | null;
+  /** The consent notice the uploader saw (key, version, sha256); the server refuses a stale one. */
+  voiceprintConsentNotice?: ConsentNoticeRef | null;
 }
 
 export interface UploadItem {
@@ -66,6 +72,7 @@ export interface UploadItem {
   whisperModel?: string | null;
   skipSummary?: boolean;
   voiceprintConsent?: 'granted' | null;
+  voiceprintConsentNotice?: ConsentNoticeRef | null;
   // Organization parameters
   collectionIds?: string[];
   tagNames?: string[];

@@ -355,6 +355,7 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     expect(Object.keys(transcriptionParams).sort()).toEqual([
       'skipSummary',
       'voiceprintConsent',
+      'voiceprintConsentNotice',
       'whisperModel',
     ]);
     expect(transcriptionParams.skipSummary).toBe(true);

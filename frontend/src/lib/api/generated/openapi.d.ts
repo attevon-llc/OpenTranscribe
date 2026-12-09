@@ -20846,6 +20846,11 @@ export interface components {
              * @description Upload consent is required.
              */
             upload_consent_required: boolean;
+            /**
+             * Upload Notice Key
+             * @description The notice to show (and send back) with a per-recording consent.
+             */
+            upload_notice_key: string;
         };
         /**
          * NoticeOut

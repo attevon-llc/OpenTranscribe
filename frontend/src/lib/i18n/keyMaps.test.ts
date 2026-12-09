@@ -130,3 +130,26 @@ describe('ORG_AUDIT_EVENT_KEYS: legal-hold freeze events (v0.7.0)', () => {
     );
   });
 });
+
+describe('ORG_AUDIT_EVENT_KEYS: privacy and data rights events (#1132)', () => {
+  const EVENTS: Record<string, string> = {
+    'privacy.consent.grant': 'orgAudit.event.consentGranted',
+    'privacy.consent.withdraw': 'orgAudit.event.consentWithdrawn',
+    'privacy.profile.restrict': 'orgAudit.event.profileRestricted',
+    'privacy.notice.change': 'orgAudit.event.noticeChanged',
+    'privacy.preset.apply': 'orgAudit.event.presetApplied',
+    'privacy.export.requested': 'orgAudit.event.exportRequested',
+    'privacy.export.completed': 'orgAudit.event.exportCompleted',
+    'privacy.export.downloaded': 'orgAudit.event.exportDownloaded',
+    'privacy.dsr.received': 'orgAudit.event.requestReceived',
+    'privacy.dsr.status_change': 'orgAudit.event.requestStatusChanged',
+    'speaker_profile.delete': 'orgAudit.event.profileDeleted',
+    'content.speaker_profile.view': 'orgAudit.event.profileViewed',
+  };
+
+  it('labels every event the privacy layer writes, by its wire identifier', () => {
+    for (const [event, key] of Object.entries(EVENTS)) {
+      expect(ORG_AUDIT_EVENT_KEYS[event], event).toBe(key);
+    }
+  });
+});

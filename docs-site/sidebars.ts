@@ -150,6 +150,29 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'Compliance',
+      items: [
+        'compliance/index',
+        'compliance/admin-guide',
+        'compliance/user-guide',
+        'compliance/data-inventory',
+        'compliance/data-subject-requests',
+        'compliance/presets',
+        {
+          type: 'category',
+          label: 'Templates',
+          items: [
+            'compliance/templates/privacy-notice-template',
+            'compliance/templates/retention-schedule-template',
+            'compliance/templates/records-of-processing-template',
+            'compliance/templates/dpia-template',
+            'compliance/templates/consent-wording',
+          ],
+        },
+      ],
+    },
+    {
+      type: 'category',
       label: 'Developer Guide',
       items: [
         'developer-guide/architecture',

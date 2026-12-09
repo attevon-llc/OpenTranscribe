@@ -1,5 +1,6 @@
 import type { AudioExtractionSettings } from '$lib/api/audioExtractionSettings';
 import type { UploadTranscriptionParams } from '$lib/services/uploadService';
+import type { ConsentNoticeRef } from '$lib/services/upload/types';
 import { DEFAULT_EXTRACTION_CONFIG } from '$lib/types/audioExtraction';
 
 type StepId = 'media' | 'extraction' | 'tags' | 'collections' | 'speakers' | 'model' | 'review';
@@ -91,6 +92,8 @@ export interface TranscriptionChoices {
   selectedWhisperModel: string | null;
   skipSummary: boolean;
   voiceprintConsent: boolean;
+  /** The notice the uploader saw with the statement; sent only together with a `granted` statement. */
+  voiceprintConsentNotice: ConsentNoticeRef | null;
   voiceprintsOn: boolean;
 }
 
@@ -100,9 +103,11 @@ export interface TranscriptionChoices {
  * has reset its own state, so a lazy read there would see the defaults.
  */
 export function buildTranscriptionParams(c: TranscriptionChoices): UploadTranscriptionParams {
+  const granted = c.voiceprintConsent && c.voiceprintsOn && c.speakersApply;
   return {
     whisperModel: c.selectedWhisperModel,
     skipSummary: c.skipSummary,
-    voiceprintConsent: c.voiceprintConsent && c.voiceprintsOn && c.speakersApply ? 'granted' : null,
+    voiceprintConsent: granted ? 'granted' : null,
+    voiceprintConsentNotice: granted ? c.voiceprintConsentNotice : null,
   };
 }

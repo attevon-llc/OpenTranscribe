@@ -15443,6 +15443,11 @@
             "description": "Upload consent is required.",
             "title": "Upload Consent Required",
             "type": "boolean"
+          },
+          "upload_notice_key": {
+            "description": "The notice to show (and send back) with a per-recording consent.",
+            "title": "Upload Notice Key",
+            "type": "string"
           }
         },
         "required": [
@@ -15450,6 +15455,7 @@
           "files",
           "consent_required",
           "upload_consent_required",
+          "upload_notice_key",
           "profile_rows"
         ],
         "title": "MyConsentSummaryOut",

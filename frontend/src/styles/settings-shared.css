@@ -173,3 +173,25 @@
     font-size: var(--font-size-base);
   }
 }
+
+/* A plain data table inside a settings card (consent overview, retention list). */
+.settings-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  margin-block-end: var(--space-3);
+  font-size: var(--settings-text-size);
+}
+
+.settings-table th,
+.settings-table td {
+  padding: var(--space-2);
+  text-align: start;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: middle;
+}
+
+.settings-table th {
+  font-size: var(--settings-help-size);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+}

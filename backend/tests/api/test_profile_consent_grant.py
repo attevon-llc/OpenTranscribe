@@ -268,6 +268,8 @@ def test_my_summary_counts_my_profiles_and_files_by_state(as_owner, as_guest):
     assert {r["state"] for r in summary["profile_rows"]["items"]} == {"granted", "unspecified"}
     assert len(summary["profile_rows"]["items"]) == 2  # never the other user's
     assert summary["consent_required"] is False
+    # The notice an upload form shows: a non-admin cannot read the setting that names it.
+    assert summary["upload_notice_key"] == KEY
 
 
 def test_the_admin_list_pages_every_profile_and_filters_by_state(
@@ -304,3 +306,22 @@ def test_the_admin_list_is_for_super_admins_and_the_org_list_is_off_without_orga
     assert (
         client.get("/api/org-admin/privacy/consent", headers=user_token_headers).status_code == 404
     )
+
+
+def test_reading_a_profiles_consent_is_recorded_in_the_profile_access_log(as_owner, monkeypatch):
+    profile = _profile(as_owner)
+    views: list[dict[str, Any]] = []
+
+    def record(db, request, **kw: Any) -> bool:
+        views.append(kw)
+        return True
+
+    monkeypatch.setattr(privacy_consent.profile_access_log, "record_profile_view", record)
+
+    response = as_owner.get(f"{BASE}/profiles/{profile.uuid}")
+
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert len(views) == 1
+    assert views[0]["profile"].id == profile.id
+    assert views[0]["actor"].id == as_owner.user.id
+    assert views[0]["surface"] == "consent"

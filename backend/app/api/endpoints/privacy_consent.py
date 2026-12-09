@@ -57,6 +57,7 @@ from app.services.platform_bypass import audit_metadata_access
 from app.services.privacy import consent_admin
 from app.services.privacy import consent_service
 from app.services.privacy import notices
+from app.services.privacy import profile_access_log
 from app.services.privacy.id_cursor import InvalidCursorError
 from app.services.privacy.id_cursor import decode_cursor
 from app.services.privacy.notices import NoticeRef
@@ -181,6 +182,7 @@ def _cursor(value: str | None) -> int | None:
 )
 def get_profile_consent(
     profile_uuid: UUID,
+    request: Request,
     ctx: ProfileCtx,
     db: Session = Depends(get_db),
     cursor: CursorQuery = None,
@@ -188,9 +190,18 @@ def get_profile_consent(
 ) -> ProfileConsentOut:
     """A profile's consent state, the current record and its history (newest first)."""
     profile = require_manageable_profile(db, profile_uuid, ctx)
-    return consent_admin.profile_consent_view(
+    view = consent_admin.profile_consent_view(
         db, profile, int(ctx.user.id), after_id=_cursor(cursor), limit=limit
     )
+    profile_access_log.record_profile_view(
+        db,
+        request,
+        actor=ctx.user,
+        profile=profile,
+        surface=profile_access_log.SURFACE_CONSENT,
+        bypass=ctx.bypass,
+    )
+    return view
 
 
 @user_router.post(

@@ -57,3 +57,14 @@ export function getErrorMessage(error: unknown): string {
 
   return get(t)('common.unknownError');
 }
+
+/**
+ * True when the server refused the consent notice sent with the upload (409
+ * `consent_notice_outdated` or `consent_notice_required`). A retry of the same request would be
+ * refused the same way, so the caller stops and asks the person to start again.
+ */
+export function isConsentNoticeProblem(error: unknown): boolean {
+  const detail = (error as { response?: { status?: number; data?: { detail?: unknown } } })
+    ?.response?.data?.detail as { code?: unknown } | undefined;
+  return detail?.code === 'consent_notice_outdated' || detail?.code === 'consent_notice_required';
+}

@@ -455,3 +455,34 @@ fn unregister_keeps_a_model_with_work_or_pinned() {
     w.reg.unregister(&ModelId::new("a")).unwrap();
     assert_eq!(w.state("p"), Some(ModelState::Ready));
 }
+
+/// A batch class halved by an OOM doubles back after a run of successful units at the cap
+/// (review plan GS-R R3): one tight moment does not cut the batch for the rest of the process.
+#[test]
+fn a_shrunk_batch_class_grows_back_after_a_run_of_successful_units() {
+    let w = World::new(&[]).unwrap();
+    w.model("m", Residency::Pinned, 4_000, 1);
+    w.reg.load_pinned().unwrap();
+    let handle = w.reg.acquire(&ModelId::new("m"), w.clock.now()).unwrap();
+    let mut calls = 0;
+    let first: Result<(), RunError<String>> = w.reg.run_unit(&handle, 16, |_, _| {
+        calls += 1;
+        if calls == 1 {
+            Err(UnitError::OutOfMemory)
+        } else {
+            Ok(())
+        }
+    });
+    first.unwrap();
+    let cap = || w.gov.class_cap(&ModelId::new("m")).get();
+    assert_eq!(cap(), 8);
+    // REGROW_AFTER (32) successful units at the cap.
+    for _ in 1..32 {
+        let ok: Result<(), RunError<String>> = w.reg.run_unit(&handle, 8, |_, _| Ok(()));
+        ok.unwrap();
+    }
+    assert_eq!(cap(), 8, "not before the run is complete");
+    let ok: Result<(), RunError<String>> = w.reg.run_unit(&handle, 8, |_, _| Ok(()));
+    ok.unwrap();
+    assert_eq!(cap(), 16);
+}

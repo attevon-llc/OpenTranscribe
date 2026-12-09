@@ -175,3 +175,22 @@ fn a_load_waits_out_an_idle_model_s_hold_rather_than_run_at_a_smaller_batch() {
     assert_eq!(w.state("distil"), Some(ModelState::Absent));
     assert_eq!(leases(&leased), [5_550]);
 }
+
+/// A model leased small while another process held memory is loaded again at the larger size
+/// once that memory is back and a request finds it idle (review plan GS-R R3); never while it has
+/// work.
+#[test]
+fn a_model_leased_small_grows_back_when_it_is_idle_and_the_room_is_free() {
+    let (w, leased) = world(3_918);
+    w.gov.observe_external(1_500 * MIB);
+    w.load("large").unwrap();
+    assert_eq!(leases(&leased), [4_250], "batch 1 beside the other process");
+    w.gov.observe_external(0);
+    let busy = w.reg.work(&ModelId::new("large")).unwrap();
+    w.load("large").unwrap();
+    assert_eq!(leases(&leased), [4_250], "never while it has work");
+    drop(busy);
+    w.load("large").unwrap();
+    assert_eq!(leases(&leased), [4_250, 5_550]);
+    assert_eq!(w.state("large"), Some(ModelState::Ready));
+}

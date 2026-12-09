@@ -37,6 +37,9 @@
 //!   that hold instead (its lease is fixed for its residency). Past the wait, with nothing idle to
 //!   evict, the answer is `RESOURCE_EXHAUSTED` with a retry hint. A wait is logged once per load
 //!   and summarised when it ends.
+//! - **A model leased small grows back.** A lazy model leased below its largest size is, when a
+//!   request finds it idle and the room for a larger lease is free, unloaded and loaded again at
+//!   the larger size, at most once per `registry.min_residency_s` ([`regrow`]).
 //! - **OOM is handled once** ([`ModelRegistry::run_unit`]): the model's batch-class cap shrinks,
 //!   idle memory is evicted (whatever its minimum residency: the unit is running now) and the
 //!   unit is retried once; a second OOM fails that unit alone, as a retryable busy answer. A
@@ -58,6 +61,7 @@ mod error;
 mod health;
 mod policy;
 mod reaper;
+mod regrow;
 mod wait_log;
 
 use std::any::Any;
@@ -227,6 +231,8 @@ struct Entry {
     failure: Option<LoadFailure>,
     /// The wait for device memory in progress, logged once ([`wait_log`]).
     waiting: Option<wait_log::Waiting>,
+    /// When the model was last reloaded to grow its lease ([`regrow`]).
+    regrown_at: Option<Instant>,
 }
 
 type Entries = BTreeMap<ModelId, Entry>;
@@ -390,6 +396,7 @@ impl ModelRegistry {
                 load_time: None,
                 failure: None,
                 waiting: None,
+                regrown_at: None,
             },
         );
         Ok(())
@@ -550,6 +557,12 @@ impl ModelRegistry {
             .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
         match (e.state, e.model.clone()) {
             (ModelState::Ready, Some(model)) => {
+                if let Some(itself) = regrow::due(shared, &mut entries, id, now) {
+                    return Ok(Attempt::Unload(vec![itself]));
+                }
+                let Some(e) = entries.get_mut(id) else {
+                    return Err(RegistryError::Unknown(id.clone()));
+                };
                 e.work += 1;
                 return Ok(Attempt::Ready(self.handle(id, model)));
             }
@@ -766,6 +779,7 @@ impl ModelRegistry {
             match unit(handle.model(), &workspace) {
                 Ok(r) => {
                     self.cache_workspace(id, workspace);
+                    self.0.gov.class_cap(id).note_success(class);
                     return Ok(r);
                 }
                 Err(UnitError::Failed(e)) => {

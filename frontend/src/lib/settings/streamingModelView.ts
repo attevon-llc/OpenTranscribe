@@ -9,7 +9,7 @@
 import type { StreamingModelEntry } from '$lib/api/localModels';
 import { errorKeyFor, isInstallActive } from '$lib/settings/localModelView';
 
-export type StreamingStatus =
+type StreamingStatus =
   | 'serving'
   | 'licenceNeeded'
   | 'installing'
@@ -30,8 +30,10 @@ export interface StreamingRowView {
   percent: number | null;
   /** Installed since the engine started: it serves the model after a restart. */
   showRestartHint: boolean;
-  /** Installed and not yet serving live sessions: the row offers Remove. A model the engine
-   * serves keeps its files while the engine runs. */
+  /**
+   * Installed and not yet serving live sessions: the row offers Remove. A model the engine
+   * serves keeps its files while the engine runs.
+   */
   showUninstall: boolean;
   errorKey: string | null;
 }

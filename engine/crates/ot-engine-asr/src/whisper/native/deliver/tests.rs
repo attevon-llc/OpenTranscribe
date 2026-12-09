@@ -7,13 +7,16 @@ use ot_engine_core::Class;
 use ot_whisper::lane::LaneError;
 use ot_whisper::pipeline::Delivered;
 
-use super::{Build, Deliverer};
+use super::{BACKLOG, Build, Deliverer, Handed, channel};
 use crate::backend::{WindowOutcome, WindowStream};
 use crate::calibration::finish_segments;
 use crate::error::AsrError;
 use crate::types::{WindowResult, WindowStats};
 use crate::whisper::native::exec::{JobPlan, OnFault, Tag};
 use crate::whisper::native::feed::tests::job_with_stream;
+
+/// Rows of the largest alignment matrix: `<|notimestamps|>` and the decoder's 448 positions.
+const MAX_ALIGNMENT_ROWS: usize = 449;
 
 /// The longest a test waits for one outcome.
 const WAIT: Duration = Duration::from_secs(10);
@@ -212,4 +215,22 @@ fn a_cancelled_or_ended_job_is_not_built_and_its_timeline_is_dropped() {
     );
     let forgotten = forgotten.lock().unwrap_or_else(PoisonError::into_inner);
     assert_eq!(*forgotten, [7, 8], "both jobs' timelines are dropped");
+}
+
+#[test]
+fn the_backlog_is_bounded_in_windows_and_in_alignment_bytes() {
+    let (tx, _rx) = channel();
+    for _ in 0..BACKLOG {
+        assert!(tx.try_send(Handed::Ended(Vec::new())).is_ok());
+    }
+    assert!(
+        tx.try_send(Handed::Ended(Vec::new())).is_err(),
+        "the channel refuses past {BACKLOG}"
+    );
+    let largest_alignment = MAX_ALIGNMENT_ROWS * ot_whisper::mel::FRAMES / 2 * 4;
+    assert!(
+        BACKLOG * largest_alignment < 200 << 20,
+        "a full backlog holds {} MB of alignments",
+        (BACKLOG * largest_alignment) >> 20
+    );
 }

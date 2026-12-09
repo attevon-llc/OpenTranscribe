@@ -21000,6 +21000,11 @@ export interface components {
          * @description One step of how a file was processed, ready to render.
          */
         ProcessingStepOut: {
+            /**
+             * Embed Window Rule
+             * @description Speaker detection only, on the engine path: how voiceprint windows were cut
+             */
+            embed_window_rule?: string | null;
             /** Model */
             model?: string | null;
             /**
@@ -21022,7 +21027,7 @@ export interface components {
              * Routing
              * @description Transcription only, on the engine path: why this model family ran (for example lid_unsupported_language: the language is not Parakeet's, so Whisper)
              */
-            routing?: ("user_choice" | "auto_speed" | "auto_task_translate" | "auto_language_not_supported" | "lid_unsupported_language" | "lid_low_confidence" | "lid_recheck" | "parakeet_not_served") | null;
+            routing?: ("user_choice" | "auto_speed" | "auto_task_translate" | "auto_language_not_supported" | "lid_unsupported_language" | "lid_low_confidence" | "lid_recheck" | "parakeet_not_served" | "translate_unsupported") | null;
             /**
              * Status
              * @description done: the step ran (see provider/model/where); off: skipped by choice; not_run: recorded run, this step has not completed; not_recorded: the file was processed before this was tracked
@@ -21044,6 +21049,11 @@ export interface components {
              * @description Where the step ran; null when not known or not run
              */
             where?: ("server" | "cloud") | null;
+            /**
+             * Word Timing
+             * @description Transcription only, on the engine path: set when forced alignment re-timed the words (ctc-align:<repository>@<revision>); null when the recogniser's own times stand
+             */
+            word_timing?: string | null;
         };
         /**
          * ProjectCreate

@@ -744,8 +744,9 @@ message Provenance {
   // How the word times were made: empty for the recogniser's own, or
   // `ctc-align:<repository>@<revision>` when CTC forced alignment re-timed them.
   string word_timing = 11;
-  // The task the recogniser ran: the request's, unless the family cannot do it (a family
-  // without translation transcribes, and `asr_routing_reason` says why).
+  // The task the recogniser ran: always the request's. A model that cannot do the requested
+  // task is refused (`INVALID_ARGUMENT`), never run as another; the backend asks for
+  // `TRANSCRIBE` when the chosen model cannot translate and records that itself.
   AsrTask asr_task = 12;
 }
 

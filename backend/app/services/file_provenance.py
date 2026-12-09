@@ -133,12 +133,17 @@ def record_stage(
 
 
 def transcription_facts(
-    asr_provider: str | None, asr_model: str | None, asr_routing: str | None = None
+    asr_provider: str | None,
+    asr_model: str | None,
+    asr_routing: str | None = None,
+    word_timing: str | None = None,
 ) -> dict[str, Any]:
     """Facts for the transcription step, from the provider id and model that ran.
 
     ``asr_routing`` is the engine's routing reason; it is kept only when it is one of the
     closed set (the engine also words a "model not served" reroute as a sentence).
+    ``word_timing`` is the engine's ``ctc-align:<repository>@<revision>`` when forced alignment
+    re-timed the words, empty when the recogniser's own times stand.
     """
     if asr_provider is None:
         return {"model": asr_model}
@@ -153,6 +158,8 @@ def transcription_facts(
         }
         if asr_routing in ROUTING_REASONS:
             facts["routing"] = asr_routing
+        if word_timing:
+            facts["word_timing"] = word_timing
         return facts
     from app.services.asr.factory import ASRProviderFactory
 
@@ -234,6 +241,8 @@ def record_transcription_run(
     diarization_execution: str | None = None,
     diarization_merge: str | None = None,
     asr_routing: str | None = None,
+    word_timing: str | None = None,
+    embed_window_rule: str | None = None,
 ) -> None:
     """A transcript was saved: start a new run with its transcription and speaker steps.
 
@@ -247,7 +256,7 @@ def record_transcription_run(
         file_id,
         "transcription",
         new_run=True,
-        **transcription_facts(asr_provider, asr_model, asr_routing),
+        **transcription_facts(asr_provider, asr_model, asr_routing, word_timing),
     )
     if diarization_disabled:
         record_stage(db, file_id, "diarization", engine="off")
@@ -258,6 +267,7 @@ def record_transcription_run(
             "diarization",
             execution=diarization_execution,
             merge=diarization_merge,
+            embed_window_rule=embed_window_rule,
             **diarization_facts(
                 diarization_provider,
                 diarization_model,

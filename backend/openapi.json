@@ -16491,6 +16491,18 @@
       "ProcessingStepOut": {
         "description": "One step of how a file was processed, ready to render.",
         "properties": {
+          "embed_window_rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Speaker detection only, on the engine path: how voiceprint windows were cut",
+            "title": "Embed Window Rule"
+          },
           "model": {
             "anyOf": [
               {
@@ -16547,7 +16559,8 @@
                   "lid_unsupported_language",
                   "lid_low_confidence",
                   "lid_recheck",
-                  "parakeet_not_served"
+                  "parakeet_not_served",
+                  "translate_unsupported"
                 ],
                 "type": "string"
               },
@@ -16613,6 +16626,18 @@
             ],
             "description": "Where the step ran; null when not known or not run",
             "title": "Where"
+          },
+          "word_timing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Transcription only, on the engine path: set when forced alignment re-timed the words (ctc-align:<repository>@<revision>); null when the recogniser's own times stand",
+            "title": "Word Timing"
           }
         },
         "required": [

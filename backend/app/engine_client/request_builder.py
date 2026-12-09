@@ -19,6 +19,7 @@ from dataclasses import field as dataclass_field
 from typing import Any
 from typing import Final
 
+from app.core import local_asr_catalog
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.contract import FeatureNotAdvertisedError
 from app.engine_client.contract import stamp_required_features
@@ -140,6 +141,38 @@ def build_job_request(
     return request
 
 
+def translation_available(inputs: EngineJobInputs) -> bool:
+    """Whether the model the engine will run can translate (the catalog's ``tasks``).
+
+    An empty ``model`` is the family default, which for translation is the catalog default
+    Whisper. A model the catalog does not know is left to the engine to judge.
+    """
+    entry = (
+        local_asr_catalog.find(inputs.model)
+        if inputs.model
+        else local_asr_catalog.find(local_asr_catalog.DEFAULT_MODEL_ID)
+    )
+    return entry is None or entry.supports_translation
+
+
+def _task(inputs: EngineJobInputs) -> pb.AsrTask:
+    """Translate only when asked and the model can; otherwise transcribe, as v0.7.0 did.
+
+    The engine refuses a task the model cannot do, which would fail the whole file over a saved
+    toggle that outlived a model change.
+    """
+    if not inputs.snapshot.get("translate_to_english"):
+        return pb.ASR_TASK_TRANSCRIBE
+    if translation_available(inputs):
+        return pb.ASR_TASK_TRANSLATE
+    logger.warning(
+        "Model %r cannot translate; transcribing job %s instead of translating to English",
+        inputs.model or local_asr_catalog.DEFAULT_MODEL_ID,
+        inputs.job_id,
+    )
+    return pb.ASR_TASK_TRANSCRIBE
+
+
 def _asr(inputs: EngineJobInputs, snap: Mapping[str, Any]) -> pb.AsrOptions:
     language = snap.get("source_language") or ""
     asr = pb.AsrOptions(
@@ -149,7 +182,7 @@ def _asr(inputs: EngineJobInputs, snap: Mapping[str, Any]) -> pb.AsrOptions:
         if inputs.allow_reroute
         else pb.ON_UNSUPPORTED_FAIL,
         language="" if language == "auto" else language,
-        task=pb.ASR_TASK_TRANSLATE if snap.get("translate_to_english") else pb.ASR_TASK_TRANSCRIBE,
+        task=_task(inputs),
         beam=int(snap.get("beam_size") or 0),
         hotwords=list(snap.get("vocabulary") or ()),
         vad=_vad(snap),

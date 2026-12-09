@@ -35,6 +35,8 @@ RoutingReason = Literal[
     "lid_low_confidence",
     "lid_recheck",
     "parakeet_not_served",
+    # Set by the backend, not the engine: translation was asked and the model cannot do it.
+    "translate_unsupported",
 ]
 ROUTING_REASONS: tuple[str, ...] = get_args(RoutingReason)
 
@@ -64,13 +66,18 @@ class ProvenanceEntry(BaseModel):
     merge: Timing | None = None
     #: Transcription: why the engine ran this model family (the engine path only).
     routing: RoutingReason | None = None
+    #: Transcription: how the word times were made, ``ctc-align:<repository>@<revision>`` when
+    #: forced alignment re-timed them; absent for the recogniser's own.
+    word_timing: str | None = Field(default=None, max_length=200)
+    #: Speaker detection: how voiceprint windows were cut (``tile_to_10s`` or ``native_length``).
+    embed_window_rule: str | None = Field(default=None, max_length=32)
     dims: int | None = Field(default=None, ge=1, le=8192)
     #: Summary step: the note template (``summary_prompt.uuid``) that made it. Read back when a
     #: summary is dispatched again after its own record was cleared (reprocess).
     template_uuid: str | None = Field(default=None, min_length=36, max_length=36)
     completed_at: datetime | None = None
 
-    @field_validator("provider", "model", "engine", "execution")
+    @field_validator("provider", "model", "engine", "execution", "word_timing")
     @classmethod
     def _no_urls(cls, value: str | None) -> str | None:
         if value is not None and "://" in value:
@@ -109,6 +116,17 @@ class ProcessingStepOut(BaseModel):
     )
     timing: Timing | None = Field(
         default=None, description="Transcription only: timestamp granularity of the text"
+    )
+    word_timing: str | None = Field(
+        default=None,
+        description=(
+            "Transcription only, on the engine path: set when forced alignment re-timed the "
+            "words (ctc-align:<repository>@<revision>); null when the recogniser's own times stand"
+        ),
+    )
+    embed_window_rule: str | None = Field(
+        default=None,
+        description="Speaker detection only, on the engine path: how voiceprint windows were cut",
     )
     routing: RoutingReason | None = Field(
         default=None,

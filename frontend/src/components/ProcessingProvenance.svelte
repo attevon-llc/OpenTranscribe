@@ -28,14 +28,16 @@
     segment: 'fileProcessing.timing.segment',
     none: 'fileProcessing.timing.none'
   };
-  // Only the reasons that mean "Whisper ran where Parakeet could have": the others (the user's
+  // The reasons that mean "Whisper ran where Parakeet could have", or that the model could not
+  // do the asked task: the others (the user's
   // own choice, Parakeet running for speed) need no explanation.
   const ROUTING_NOTICE_KEYS: Partial<Record<AsrRoutingReason, string>> = {
     lid_unsupported_language: 'asrRouting.notice.lid_unsupported_language',
     lid_low_confidence: 'asrRouting.notice.lid_low_confidence',
     lid_recheck: 'asrRouting.notice.lid_recheck',
     auto_language_not_supported: 'asrRouting.notice.auto_language_not_supported',
-    auto_task_translate: 'asrRouting.notice.auto_task_translate'
+    auto_task_translate: 'asrRouting.notice.auto_task_translate',
+    translate_unsupported: 'asrRouting.notice.translate_unsupported'
   };
 
   function routingNotice(row: ProcessingStep): string | null {
@@ -66,6 +68,9 @@
             {/if}
             {#if row.timing}
               <Badge>{$t(TIMING_KEYS[row.timing])}</Badge>
+            {/if}
+            {#if row.step === 'transcription' && row.word_timing}
+              <Badge title={row.word_timing}>{$t('fileProcessing.wordTiming.aligned')}</Badge>
             {/if}
           {:else}
             <span class="muted">{$t(STATUS_KEYS[row.status])}</span>

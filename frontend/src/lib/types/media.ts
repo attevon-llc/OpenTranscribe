@@ -188,6 +188,10 @@ export interface ProcessingStep {
   timing: 'word' | 'segment' | 'none' | null;
   /** Transcription on the engine path only: why this model family ran. */
   routing?: AsrRoutingReason | null;
+  /** Transcription on the engine path: `ctc-align:<repo>@<rev>` when forced alignment re-timed the words. */
+  word_timing?: string | null;
+  /** Speaker detection on the engine path: how voiceprint windows were cut. */
+  embed_window_rule?: string | null;
 }
 
 /** `RoutingReason` of `schemas/processing_provenance.py`. */
@@ -199,7 +203,8 @@ export type AsrRoutingReason =
   | 'lid_unsupported_language'
   | 'lid_low_confidence'
   | 'lid_recheck'
-  | 'parakeet_not_served';
+  | 'parakeet_not_served'
+  | 'translate_unsupported';
 
 /**
  * What `GET /files/{uuid}` actually returns — `MediaFile` plus everything the

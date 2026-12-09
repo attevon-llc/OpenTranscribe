@@ -226,6 +226,7 @@ def test_the_routing_reasons_are_the_ones_the_engine_emits():
         "user_choice",
         "auto_speed",
         "auto_task_translate",
+        "auto_vocabulary",
         "auto_language_not_supported",
         "lid_unsupported_language",
         "lid_low_confidence",

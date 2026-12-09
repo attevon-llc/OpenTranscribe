@@ -140,8 +140,10 @@ fn check_fresh(entry: &CrateEntry, layout: &Layout) -> Result<(), String> {
 }
 
 /// The local clone is clean, has the branch checked out, and the branch is exactly the tag plus
-/// the listed patches: same commit count, each commit's patch-id equal to its file's, and the
-/// same tree as the replay.
+/// the listed patches: its non-merge commits since the tag are the patches in order (same count,
+/// each commit's patch-id equal to its file's), and its tree is the replay's. The patches may sit
+/// in a linear run or be merged in from topic branches (a branch two projects share); the tree
+/// comparison is what rules out a merge that carries a change of its own.
 fn check_local(entry: &CrateEntry, layout: &Layout) -> Result<(), String> {
     if entry.local_clone.is_empty() || entry.local_branch.is_empty() {
         return Err("local_clone and local_branch are not set in pins.toml".into());
@@ -166,31 +168,30 @@ fn check_local(entry: &CrateEntry, layout: &Layout) -> Result<(), String> {
             entry.upstream_tag, entry.upstream_commit
         ));
     }
-    let range = format!("{tag}..{}", entry.local_branch);
-    let commits: Vec<String> = git_in(&["rev-list", "--reverse", &range])?
-        .lines()
-        .map(str::to_owned)
-        .collect();
-    let linear = git_in(&["rev-list", "--reverse", "--no-merges", &range])?
-        .lines()
-        .count();
-    if linear != commits.len()
-        || git(
-            clone,
-            &["merge-base", "--is-ancestor", &tag, "HEAD"],
-            &[],
-            None,
-        )
-        .is_err()
+    if git(
+        clone,
+        &["merge-base", "--is-ancestor", &tag, "HEAD"],
+        &[],
+        None,
+    )
+    .is_err()
     {
-        return Err(format!(
-            "the branch is not a linear run of commits on {}",
-            entry.upstream_tag
-        ));
+        return Err(format!("the branch is not based on {}", entry.upstream_tag));
     }
+    let range = format!("{tag}..{}", entry.local_branch);
+    let commits: Vec<String> = git_in(&[
+        "rev-list",
+        "--reverse",
+        "--topo-order",
+        "--no-merges",
+        &range,
+    ])?
+    .lines()
+    .map(str::to_owned)
+    .collect();
     if commits.len() != entry.patch.len() {
         return Err(format!(
-            "the branch has {} commit(s) over {}, pins.toml lists {} patch(es)",
+            "the branch has {} non-merge commit(s) over {}, pins.toml lists {} patch(es)",
             commits.len(),
             entry.upstream_tag,
             entry.patch.len()

@@ -27,7 +27,7 @@
 Twelve stages, each independently runnable, skippable and resumable:
 
 ```
-preflight → bump → verify → test → build → scan → rehearse
+preflight → bump → verify → build → test → scan → rehearse
           → tag → publish → smoke → promote → finish
 ```
 

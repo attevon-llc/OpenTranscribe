@@ -28,6 +28,13 @@ SUPERSEDED: dict[str, tuple[str, set[str]]] = {
     "guard-stylelint-staged": ("guard-stylelint", {' "$@"\' --'}),
 }
 
+#: superseding push-stage hook -> {token only it carries: the push-stage hook that does that work}.
+#: frontend-build passes --no-eslint because guard-eslint-ratchet lints the same tree in the same
+#: stage (fails on every eslint error, ratchets warnings): one eslint run per push, not two.
+WIDENED: dict[str, dict[str, str]] = {
+    "frontend-build": {"--no-eslint": "guard-eslint-ratchet"},
+}
+
 
 def _hooks(config: dict[str, Any]) -> list[dict[str, Any]]:
     return [h for repo in config["repos"] for h in repo["hooks"]]
@@ -72,7 +79,21 @@ def _check(config: dict[str, Any], skip_ids: list[str], files: list[str]) -> lis
         narrowed = str(sub.get("entry", ""))
         for text in narrowing:
             narrowed = narrowed.replace(text, "'" if text.endswith("'") or "'" in text else "")
-        if narrowed.split() != str(sup.get("entry", "")).split():
+        sup_entry = str(sup.get("entry", "")).split()
+        for token, cover_id in WIDENED.get(sup_id, {}).items():
+            if token not in sup_entry:
+                continue
+            sup_entry.remove(token)
+            try:
+                cover = _find(hooks, cover_id, "pre-push")
+            except AssertionError as exc:
+                errors.append(f"{sup_id} {token}: {exc}")
+                continue
+            cover_re = re.compile(cover["files"])
+            uncovered = [f for f in files if sub_re.search(f) and not cover_re.search(f)]
+            if uncovered:
+                errors.append(f"{sup_id} {token} but {cover_id} misses files: {uncovered[:3]}")
+        if narrowed.split() != sup_entry:
             errors.append(f"{sid} and {sup_id} entries differ beyond {narrowing}")
         if sub.get("additional_dependencies") != sup.get("additional_dependencies"):
             errors.append(f"{sid} and {sup_id} differ in additional_dependencies")
@@ -112,6 +133,22 @@ def test_must_fire_when_superseding_hook_loses_coverage() -> None:
         if h["id"] == "frontend-build":
             h["files"] = r"^frontend/src/lib/"
     assert _check(cfg, ["frontend-check"], _tracked())
+
+
+def test_must_fire_when_the_eslint_run_frontend_build_drops_is_not_covered() -> None:
+    cfg, _ = _load()
+    for h in _hooks(cfg):
+        if h["id"] == "guard-eslint-ratchet":
+            h["files"] = r"^frontend/scripts/"
+    assert _check(cfg, ["frontend-check"], _tracked())
+
+
+def test_frontend_build_skips_eslint_only_because_the_ratchet_runs_it() -> None:
+    cfg, _ = _load()
+    entry = _find(_hooks(cfg), "frontend-build", "pre-push")["entry"].split()
+    assert "--no-eslint" in entry
+    ratchet = _find(_hooks(cfg), "guard-eslint-ratchet", "pre-push")
+    assert "check_eslint_ratchet.py" in ratchet["entry"]
 
 
 def test_must_fire_on_skip_id_not_in_table() -> None:

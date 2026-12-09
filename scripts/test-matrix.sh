@@ -170,6 +170,9 @@ Usage: scripts/test-matrix.sh <1|2|3|4|all|pre-release> [options]
                 a decision this script gets to make silently. The restart command
                 is printed when it stops the stack and again in the summary.
 
+Environment: OT_LOCAL_IMAGES_TAG=vX.Y.Z runs 3-pki on the legs `release.sh build vX.Y.Z`
+made (start prod --local-images) instead of building prod images again.
+
 Exit codes: 0 pass, 1 gate failed, 2 misuse, 3 precondition unmet, 4 operator abort.
 EOF
 }
@@ -303,11 +306,9 @@ check_stage3_precondition() {
         info ""
         info "${YELLOW}--auto-stop-stack: stopping the dev stack so stage 3 can bind the stock ports${NC}"
         info "${YELLOW}  restart it afterwards with: ./opentr.sh start dev${NC}"
+        # `opentr.sh stop` returns once compose has stopped the containers, which releases their
+        # published ports; the port check below judges the result, with no poll in between.
         ./opentr.sh stop >/dev/null 2>&1 || info "  ${YELLOW}warn${NC}: ./opentr.sh stop reported a problem; continuing to the port check"
-        for _ in $(seq 1 30); do
-            service_reachable localhost 5174 || break
-            sleep 2
-        done
         STACK_WAS_STOPPED_BY_US=true
     fi
 
@@ -361,10 +362,8 @@ check_stage3_precondition() {
                     sed 's/^/    /' "$_clean_log" >&2
                 fi
             done
-            for _ in $(seq 1 30); do
-                service_reachable localhost 5174 || break
-                sleep 2
-            done
+            # Each --cleanup returns after `compose down`, so the ports are free or the check
+            # below says they are not; no poll.
         fi
         if service_reachable localhost 5174; then
             err "Stage 3 requires the dev stack STOPPED (it rebuilds and rehearses against prod images). Run: ./opentr.sh stop"

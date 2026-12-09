@@ -174,3 +174,34 @@ def test_an_unhealthy_or_stale_stack_is_a_precondition_failure_and_is_stopped(
     calls = _calls(fake_repo)
     assert "require code=image healthy" in calls and "opentr stop" in calls, calls
     assert "pytest" not in calls, calls
+
+
+def test_with_a_tag_the_leg_runs_the_built_legs_and_builds_nothing(fake_repo: Path) -> None:
+    """Owner rule: build once. `release.sh build <tag>` made the legs; 3-pki must run them."""
+    proc = _run(fake_repo, "--local-images", "v9.9.9")
+    out, _ = proc.communicate(timeout=60)
+    assert proc.returncode == 0, out
+    starts = [c for c in _calls(fake_repo) if c.startswith("opentr start")]
+    assert starts == ["opentr start prod --with-pki --local-images v9.9.9"], starts
+
+
+def test_the_tag_can_come_from_the_environment(fake_repo: Path) -> None:
+    proc = _run(fake_repo, OT_LOCAL_IMAGES_TAG="v9.9.9")
+    proc.communicate(timeout=60)
+    assert "opentr start prod --with-pki --local-images v9.9.9" in _calls(fake_repo)
+
+
+def test_without_a_tag_a_standalone_run_still_builds(fake_repo: Path) -> None:
+    proc = _run(fake_repo)
+    proc.communicate(timeout=60)
+    assert "opentr start prod --with-pki --build" in _calls(fake_repo)
+
+
+def test_an_mtls_listener_that_does_not_answer_fails_without_polling(fake_repo: Path) -> None:
+    """`up --wait` already waited for the frontend nginx's healthcheck: one probe, no loop."""
+    (fake_repo / "stubs" / "curl").write_text("#!/bin/bash\nexit 7\n")
+    proc = _run(fake_repo)
+    out, _ = proc.communicate(timeout=60)
+    assert proc.returncode == 1, out
+    assert "does not answer" in out
+    assert _calls(fake_repo).count("opentr stop") == 1

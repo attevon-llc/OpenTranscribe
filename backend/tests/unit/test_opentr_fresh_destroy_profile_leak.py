@@ -44,6 +44,11 @@ def _fresh_destroy_body() -> str:
     return match.group(1)
 
 
+def _fresh_images_lib() -> str:
+    """The image-tag listing and reclaim fresh_destroy() calls (scripts/lib/fresh-images.sh)."""
+    return (REPO_ROOT / "scripts" / "lib" / "fresh-images.sh").read_text(encoding="utf-8")
+
+
 def test_fresh_destroy_down_call_enables_every_profile() -> None:
     body = _fresh_destroy_body()
     down_call_match = re.search(r"^.*docker compose \$chain down\b.*$", body, re.MULTILINE)
@@ -85,7 +90,10 @@ def test_fresh_destroy_removes_project_scoped_image_tags() -> None:
     ``opentranscribe-backend:otfresh-xcard711`` still present with containers, volumes
     and generated files all correctly gone.
     """
-    body = _fresh_destroy_body()
+    body = _fresh_destroy_body() + _fresh_images_lib()
+    assert 'fresh_images_reclaim "$proj"' in _fresh_destroy_body(), (
+        "fresh_destroy() no longer reclaims"
+    )
     assert "docker rmi" in body, (
         "fresh_destroy() never removes the project-scoped image tags a --fresh build "
         "creates (opentranscribe-{backend,frontend,docs}:otfresh-<name>, written because "
@@ -102,13 +110,15 @@ def test_fresh_destroy_image_removal_is_scoped_to_this_projects_tag() -> None:
     would delete the shared ``:latest`` the main dev stack runs on -- a far worse bug
     than the leak being fixed. Assert the filter is anchored to ``:${proj}``.
     """
-    body = _fresh_destroy_body()
+    # The lookup lives in scripts/lib/fresh-images.sh, called with the project as $1.
+    assert 'fresh_images_reclaim "$proj"' in _fresh_destroy_body()
+    body = _fresh_images_lib()
     rmi_lines = [ln for ln in body.splitlines() if "docker rmi" in ln or "docker images" in ln]
-    assert rmi_lines, "no image-removal lines found in fresh_destroy()"
+    assert rmi_lines, "no image-removal lines found in scripts/lib/fresh-images.sh"
     joined = "\n".join(rmi_lines)
-    assert "reference=*:${proj}" in joined, (
+    assert "reference=*:$1" in joined, (
         "fresh_destroy()'s image lookup is not anchored to this project's TAG "
-        "(reference=*:${proj}). Matching on the repository instead would make "
+        "(reference=*:$1, the project). Matching on the repository instead would make "
         "fresh-destroy delete the shared :latest image the MAIN dev stack runs on."
     )
     assert "latest" not in joined, (
@@ -128,7 +138,8 @@ def test_fresh_destroy_lists_image_tags_before_the_confirmation_prompt() -> None
     prompt_idx = body.find("Proceed?")
     assert prompt_idx != -1, "fresh_destroy() no longer has a 'Proceed?' confirmation prompt"
     preamble = body[:prompt_idx]
-    assert "image tags to remove" in preamble.lower(), (
+    assert 'fresh_images_announce "$proj"' in preamble
+    assert "image tags to remove" in _fresh_images_lib().lower(), (
         "fresh_destroy() removes project-scoped image tags but does not list them before "
         "the confirmation prompt -- every other destroyed category (containers, volumes, "
         "generated files, the diar-native export dir) is shown first"

@@ -116,6 +116,9 @@ WITH_GPU_SCALE=false
 NO_OVERLAYS=false
 LIST_OVERLAYS=false
 PRINT_OVERLAY_FLAGS=false
+# The one stack start (setup_overlays) collects its flags here: overlays + these.
+NEED_OVERLAY_SETUP=false
+EXTRA_START_FLAGS=()
 DRY_RUN=false
 WITH_GPU_DIARIZATION=false
 WITH_MUTATION_TESTS=false
@@ -406,7 +409,8 @@ sys.exit(2)
         exit "$EXIT_PRECONDITION"
     fi
 
-    setup_overlays
+    # Started below, ONCE, together with --gpu-scale / --with-llm-test when those are asked for.
+    NEED_OVERLAY_SETUP=true
 fi
 if [[ ( "$RUN_E2E" == "true" && "$E2E_SMOKE" == "false" ) || "$WITH_PIPELINE_SMOKE" == "true" ]]; then
     if ! curl -sf "http://localhost:${FRONTEND_PORT:?}" >/dev/null 2>&1; then
@@ -471,7 +475,7 @@ if $WITH_GPU_SCALE; then
     else
         echo -e "${YELLOW}==>${NC} --with-gpu-scale: $PROJECT_GPU_COUNT distinct project GPUs configured" \
              "— bringing up the --gpu-scale worker topology"
-        start_stack_or_die "the --gpu-scale worker topology" "gpu-scale-bringup" --gpu-scale
+        EXTRA_START_FLAGS+=(--gpu-scale)
         echo -e "  ${YELLOW}NOTE:${NC} this run does not revert the --gpu-scale topology automatically —" \
              "run './opentr.sh start dev' (no --gpu-scale) afterward to drop back to the single default worker."
     fi
@@ -490,23 +494,23 @@ if $WITH_PIPELINE_SMOKE || $WITH_SUMMARY_EVAL; then
         echo -e "${YELLOW}==>${NC} --with-pipeline-smoke: bringing up --with-llm-test (real GPU-backed model," \
              "can take several minutes on a cold model download)"
         # Set BEFORE the start: a start or health wait that fails (exit 3) or is interrupted
-        # still stops the GPU-holding container from the exit trap.
+        # still stops the GPU-holding container from the exit trap. No poll afterwards: the one
+        # start below is `up --wait`, which waits for llm-test-vllm's healthcheck
+        # (docker-compose.llm-test.yml, GET /v1/models).
         LLM_TEST_STARTED_BY_US=true
-        start_stack_or_die "--with-llm-test (GPU-backed vLLM)" "llm-test-bringup" --with-llm-test
-        echo -e "${YELLOW}==>${NC} waiting for the vLLM OpenAI-compatible endpoint on :$LLM_TEST_PORT..."
-        LLM_TEST_DEADLINE=$(( $(date +%s) + 600 ))
-        until curl -sf "http://localhost:$LLM_TEST_PORT/v1/models" >/dev/null 2>&1; do
-            if [[ $(date +%s) -ge $LLM_TEST_DEADLINE ]]; then
-                echo -e "${RED}error:${NC} llm-test-vllm did not become healthy within 10 min — check" \
-                     "'./opentr.sh logs llm-test-vllm'" >&2
-                exit "$EXIT_PRECONDITION"
-            fi
-            sleep 5
-        done
-        echo -e "${GREEN}==>${NC} llm-test-vllm is healthy"
+        EXTRA_START_FLAGS+=(--with-llm-test)
     fi
     # Only the pipeline smoke reads this; the summary eval talks to the vLLM endpoint directly.
     $WITH_PIPELINE_SMOKE && export RUN_PIPELINE_SMOKE=1
+fi
+
+# ONE stack start for the whole run, with the union of every flag this run needs: the phase
+# overlays, --gpu-scale and --with-llm-test. Each used to be its own `opentr.sh start dev`, and
+# each start recreated the app services with only its own flag, so a later start dropped an
+# earlier overlay's env (dev-test-overlays.sh, setup_overlays) and the stack was recreated up to
+# three times.
+if $NEED_OVERLAY_SETUP || ((${#EXTRA_START_FLAGS[@]})); then
+    setup_overlays ${EXTRA_START_FLAGS[@]+"${EXTRA_START_FLAGS[@]}"}
 fi
 
 # Phases are about to write to the stack: arm the end-of-run sweep (see the trap above).

@@ -373,9 +373,14 @@ cannot terminate mTLS.
 
 ```
 ./scripts/pki/setup-test-pki.sh
-./opentr.sh start prod --build --with-pki
+./opentr.sh start prod --with-pki --local-images vX.Y.Z   # the legs release.sh build made
 RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py -v
 ```
+
+Before a release, run the leg on the images `./scripts/release.sh build vX.Y.Z` already made:
+`OT_LOCAL_IMAGES_TAG=vX.Y.Z scripts/test-matrix.sh --only 3-pki --yes` (or
+`scripts/pki/run-pki-e2e-leg.sh --yes --local-images vX.Y.Z`). Without a tag the leg builds prod images
+itself (`start prod --build`).
 
 Pass: a client cert from `scripts/pki/test-certs/clients/*.p12` authenticates at
 `https://localhost:5182`; a request with no cert is rejected at the TLS layer (nginx), not served
@@ -491,6 +496,42 @@ Stage 4 happens naturally as part of an actual `release.sh run` — don't schedu
 Stage 3's rehearsal (`rehearse`) and Stage 4's scan (`scan`). `scripts/test-matrix.sh pre-release` runs only
 the rest: `2a-overlays` (`run-dev-tests.sh --overlay-only --search-quality`: only the tests marked `overlay_gated`, the watch-sources e2e and the mock-ASR lite-mode integration tests, with their overlays up, plus the search harness; the rest of the backend gate is not repeated; `release.sh test` runs without the watch overlay, so the watch tests only execute here; add the marker to any new test that skips without an overlay and `test_overlay_gated_selection.py` enforces it), `2a-auth`, `2b`, `2c`, `2d` and
 `3-pki`. Those two `2a-*` legs carry stage `pre`, so `all` and stage 2 do not run them a second time.
+
+## Build once: test wave, soak and release checks on one set of images
+
+Images are built once and every check runs against those images. The tools that make that
+checkable:
+
+| Tool | What it does |
+|---|---|
+| `./scripts/release.sh build vX.Y.Z` | Builds every leg once. `BUILD_TIME`/`SOURCE_DATE_EPOCH` come from the commit, and a re-run at the same clean HEAD reuses the legs (`legs.meta`); `RELEASE_BUILD_FORCE=1` rebuilds |
+| `./opentr.sh start dev\|prod ... --local-images vX.Y.Z` | Runs those legs; builds nothing (dev builds only its dev-only frontend/docs images, unless `--no-build`) |
+| `./opentr.sh start ... --no-build` | `up --no-build --pull never`: the images already in the daemon, never a build |
+| `./opentr.sh fresh-destroy <name> --yes --keep-images` | New database, same images |
+| `python3 scripts/stack-images.py record\|assert --fresh <name>` | Writes, then later asserts, the image ID of every service |
+| `OT_GATE_START_FLAGS="--local-images vX.Y.Z"` | Makes every stack start `run-dev-tests.sh` makes keep those images |
+
+The order, with `N` a free port offset:
+
+```bash
+# 1. Build once (pushes nothing).
+./scripts/release.sh build vX.Y.Z
+# 2. The pre-soak test wave on those images, then record their IDs.
+./opentr.sh start dev --fresh gs --port-offset N --gpu-device 1 --local-images vX.Y.Z
+python3 scripts/stack-images.py record --fresh gs --out .release/vX.Y.Z/wave-images.tsv
+scripts/safe-precommit.sh run --all-files
+scripts/safe-precommit.sh run --all-files --hook-stage pre-push
+OT_GATE_START_FLAGS="--local-images vX.Y.Z" ./scripts/run-dev-tests.sh --full --fresh gs
+./opentr.sh stop --fresh gs                # never fresh-destroy without --keep-images here
+# 3. The multi-GPU soak on the SAME images, asserted.
+./opentr.sh start dev --fresh gs --gpu-scale --local-images vX.Y.Z --no-build
+python3 scripts/stack-images.py assert --fresh gs --in .release/vX.Y.Z/wave-images.tsv
+# 4. Final release checks: build is reused, test and scan run on the legs.
+./scripts/release.sh run vX.Y.Z --only build,test,scan
+OT_LOCAL_IMAGES_TAG=vX.Y.Z scripts/test-matrix.sh pre-release --yes
+# 5. Rehearse the unpushed commit (the live stack stopped).
+RELEASE_REHEARSE_SOURCE=local ./scripts/release.sh rehearse vX.Y.Z --yes
+```
 
 ## Anti-staleness
 

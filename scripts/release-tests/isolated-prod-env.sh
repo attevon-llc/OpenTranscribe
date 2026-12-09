@@ -292,13 +292,11 @@ settle_pki_trust() {
 if [[ "$MODE" == pki ]]; then
     settle_pki_trust || exit 1
     PORT=$((${PKI_HTTPS_PORT:-5182} + ${OFFSET:-0}))
-    deadline=$(($(date +%s) + 600))
-    until curl -sk --max-time 5 "https://localhost:${PORT}/" >/dev/null 2>&1; do
-        [[ $(date +%s) -lt $deadline ]] || {
-            err "mTLS listener :${PORT} never answered"; exit 1
-        }
-        sleep 5
-    done
+    # `opentr.sh start` returned from `up --wait`, which waits for the frontend container's
+    # HEALTHCHECK, and that nginx serves the mTLS listener too: one probe, no poll.
+    curl -sk --max-time 10 "https://localhost:${PORT}/" >/dev/null 2>&1 || {
+        err "mTLS listener :${PORT} does not answer although the stack reported healthy"; exit 1
+    }
     PKI_HTTPS_PORT="$PORT" RUN_PKI_E2E=true "$REPO_ROOT/backend/venv/bin/python" -m pytest \
         "$TREE/backend/tests/e2e/test_pki.py" -v || exit 1
 elif [[ -n "$BUNDLE" ]]; then

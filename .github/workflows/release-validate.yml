@@ -261,8 +261,12 @@ jobs:
             tests/unit/test_installer_download.py \
             tests/unit/test_env_example_coverage.py
 
+  # Tags (and the timer and manual runs) only: deploy-docs.yml does not fire on a tag push, so
+  # this is what proves a TAG's docs build. On a PR the `docs-build` pre-push hook in
+  # pre-commit.yml already builds the same site; running it here too built it twice.
   docs:
     name: Docs build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

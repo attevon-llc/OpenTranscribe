@@ -67,6 +67,7 @@ def run_destroy(
         fresh_compose_chain() {{ echo ""; }}
         ot_drain_gpu_workers() {{ :; }}
         FRESH_OVERLAY_DIR="$OVERLAY_DIR"
+        source "{REPO_ROOT}/scripts/lib/fresh-images.sh"
         {_function_source()}
         set -- fresh-destroy {args}
         {_dispatch_arm()}

@@ -125,6 +125,66 @@ if [[ "$HOST_ONLY" == "true" ]]; then
     echo -e "${BLUE}host-arch-only: ${skipped_remote} non-host leg(s) will NOT be built; this release cannot be published${NC}" >&2
 fi
 
+# ── Skip a build that already happened at HEAD ─────────────────────────────────
+#
+# A re-run used to rebuild every leg, and with a wall-clock BUILD_TIME every leg got a new image
+# ID, so legs.tsv was rewritten and the scan, rehearse and test evidence recorded against the
+# first build silently stopped describing what would ship. The legs are now reused when
+# legs.meta says they were built from a CLEAN tree at HEAD with the same host-arch-only choice
+# and every recorded leg tag still names the recorded image ID (the same ID check as 70-tag.sh's
+# reuse_evidence_ok). Anything else builds. RELEASE_BUILD_FORCE=1 always builds.
+#
+# --- BEGIN build-reuse ---
+# (extracted verbatim and driven against a fake docker by
+#  backend/tests/unit/test_build_reuses_legs_at_head.py — keep the markers)
+build_reuse_why=""
+build_reuse_ok() {
+    local legs="$1" meta="$2" head rec_sha rec_clean rec_host_only tag want have
+    build_reuse_why=""
+    if [[ "${RELEASE_BUILD_FORCE:-0}" == "1" ]]; then
+        build_reuse_why="RELEASE_BUILD_FORCE=1"; return 1
+    fi
+    if [[ ! -s "$legs" || ! -s "$meta" ]]; then
+        build_reuse_why="no previous build record ($legs, $meta)"; return 1
+    fi
+    head="$(git rev-parse HEAD 2>/dev/null || true)"
+    rec_sha="$(sed -n 's/^sha=//p' "$meta")"
+    rec_clean="$(sed -n 's/^clean=//p' "$meta")"
+    rec_host_only="$(sed -n 's/^host_only=//p' "$meta")"
+    if [[ -z "$head" || "$rec_sha" != "$head" ]]; then
+        build_reuse_why="built at ${rec_sha:-unknown}, HEAD is ${head:-unknown}"; return 1
+    fi
+    if [[ "$rec_clean" != "yes" ]]; then
+        build_reuse_why="the recorded build was made from a tree with uncommitted changes"; return 1
+    fi
+    if [[ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
+        build_reuse_why="the tree has uncommitted tracked changes"; return 1
+    fi
+    if [[ "$rec_host_only" != "${HOST_ONLY:-false}" ]]; then
+        build_reuse_why="recorded host_only=${rec_host_only:-unset}, this run host_only=${HOST_ONLY:-false}"; return 1
+    fi
+    while IFS=$'\t' read -r _ _ _ tag want; do
+        have="$(docker image inspect "$tag" --format '{{.Id}}' 2>/dev/null || true)"
+        if [[ -z "$want" || "$have" != "$want" ]]; then
+            build_reuse_why="$tag is no longer the recorded image"; return 1
+        fi
+    done <"$legs"
+    return 0
+}
+# --- END build-reuse ---
+LEGS_FILE="${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}"
+LEGS_META="${LEGS_FILE%.tsv}.meta"
+BUILD_REUSED=false
+if build_reuse_ok "$LEGS_FILE" "$LEGS_META"; then
+    BUILD_REUSED=true
+    legs_built=$((${#host_legs[@]} + ${#remote_legs[@]}))
+    host_legs=()
+    remote_legs=()
+    echo -e "${GREEN}build: reusing the ${legs_built} leg(s) built at HEAD (${LEGS_META}); RELEASE_BUILD_FORCE=1 rebuilds${NC}" >&2
+else
+    echo -e "${BLUE}build: building (${build_reuse_why})${NC}" >&2
+fi
+
 # R4, OPT-IN and default OFF (measure the arm64 chain's length first; RELEASE_SPEED_PLAN R4):
 # the non-host legs run on the remote builder as one background chain, serial among
 # themselves, while host legs run here. Builder selection is per-process (BUILDX_BUILDER in
@@ -228,6 +288,8 @@ if [[ "$HOST_ONLY" == "true" ]]; then
     record every-declared-leg-built not-measured \
         "host-arch-only: ${skipped_remote} non-host legs not built" \
         "run ./scripts/release.sh build ${VERSION} without --host-arch-only before publish" waived
+elif [[ "$BUILD_REUSED" == "true" ]]; then
+    record every-declared-leg-built pass "$legs_built leg(s) reused: built at HEAD from a clean tree, image IDs unchanged"
 else
     record every-declared-leg-built pass "$legs_built leg(s) built"
 fi
@@ -329,7 +391,7 @@ fi
 # --- BEGIN leg-image-ids ---
 # (extracted verbatim and driven against a fake docker by
 #  backend/tests/unit/test_publish_pushes_built_legs.py — keep the markers)
-LEGS_FILE="${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}"
+LEGS_FILE="${LEGS_FILE:-${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}}"
 leg_rows=()
 leg_problems=()
 while IFS=$'\t' read -r component capability platforms; do
@@ -371,6 +433,13 @@ else
     record leg-image-ids-recorded pass "${#leg_rows[@]} leg image ID(s) -> ${LEGS_FILE}"
 fi
 # --- END leg-image-ids ---
+
+# What build_reuse_ok compares on the next run: the commit, whether the tree was clean (a dirty
+# tree's images do not belong to any commit) and the host-arch-only choice.
+build_tree_clean=yes
+[[ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]] || build_tree_clean=no
+printf 'sha=%s\nclean=%s\nhost_only=%s\n' "$(git rev-parse HEAD)" "$build_tree_clean" "$HOST_ONLY" >"${LEGS_META}.tmp" &&
+    mv "${LEGS_META}.tmp" "$LEGS_META"
 
 # Every failure above exited, so legs.tsv was just written. The marker is the ledger evidence
 # 80-publish.sh / 90-promote.sh read to refuse a partial release; a full build clears it.
@@ -507,7 +576,7 @@ if [[ "$JSON_OUT" == "true" ]]; then
     artifacts+="}"
     printf '{"stage":"build","version":"%s","status":"%s","artifacts":%s,"criteria":[%s],"next":%s}\n' \
         "$VERSION" "$status" "$artifacts" "$(criteria_json)" \
-        "$([[ "$status" == pass ]] && echo '["scan"]' || echo '["fix the build-arg contract and rebuild"]')"
+        "$([[ "$status" == pass ]] && echo '["test"]' || echo '["fix the build-arg contract and rebuild"]')"
 fi
 
 [[ "$status" == pass ]] || exit 1

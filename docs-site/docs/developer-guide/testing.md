@@ -145,6 +145,9 @@ pipeline to finish, pulls a word out of the *actual* transcript and confirms sea
 asks a real local model (not the deterministic `--with-mock-llm`) a real question about the file
 through the real chat UI. It brings up `--with-llm-test` itself if not already running (a real
 GPU-backed vLLM on `LLM_TEST_GPU_DEVICE_ID`; it takes several minutes cold) and stops it again on exit if this run was the one that started it.
+`run-dev-tests.sh` starts the stack at most once per run, with the union of the flags it needs (the
+phase overlays, `--gpu-scale`, `--with-llm-test`); that start is `up --wait`, so it returns when vLLM's
+healthcheck passes.
 
 Per-phase logs are written to a fresh `/tmp/ot-run-dev-tests.*` directory and the path is
 printed in the final report. Exit codes follow `scripts/release.sh`'s convention: `0` pass, `1`
@@ -519,7 +522,11 @@ class TestMyFeature:
 
 GitHub Actions (`.github/workflows/pre-commit.yml`) runs the pre-commit hooks, the backend
 unit/API suite (job "Backend Tests (pytest)", against a fresh Postgres with the CPU-only
-`requirements-ci.txt`) and the frontend vitest suite (job "Frontend Unit Tests (Vitest)").
+`requirements-ci.txt`) and the frontend suite. The frontend suite runs once per PR, as the
+push-stage `frontend-build` hook in the pre-commit job's pre-push leg (svelte-check, vitest with the
+coverage floors, both test auditors, the vite build); the required check "Frontend Unit Tests
+(Vitest)" reports that leg's result and runs nothing itself. ESLint runs once per push, in
+`guard-eslint-ratchet` (`frontend-build` passes `--no-eslint`).
 The complete suite, including E2E, needs the live stack and runs locally — see
 `./scripts/run-integration-tests.sh` and `./scripts/run-dev-tests.sh` above.
 
@@ -656,11 +663,11 @@ Run in `frontend/`. Each one fails the gate; none of them is report-only.
 
 | Command | What it checks | Where it runs |
 |---|---|---|
-| `npm run lint` | ESLint, untyped (`eslint.config.js`) | commit stage (`frontend-check`), CI |
+| `npm run lint` | ESLint, untyped (`eslint.config.js`) | commit stage (`frontend-check`); at push stage and in CI the same lint runs once inside `guard-eslint-ratchet` |
 | `npm run lint:types` | type-aware typescript-eslint: unhandled promises, async callbacks in void slots, non-exhaustive switches (`eslint.typed.config.js`) | push stage (`eslint-typed`), CI |
 | `npm run lint:css` | Stylelint over `src/**/*.css` and Svelte `<style>` blocks, ratcheted per file (`scripts/guards/baselines/stylelint.txt`) | commit stage on staged files, push stage whole tree, CI |
 | `npm run check` | svelte-check (types) | commit stage, CI |
-| `npm run test:coverage` | vitest plus the coverage floors in `vitest.config.ts` | commit stage, CI |
+| `npm run test:coverage` | vitest plus the coverage floors in `vitest.config.ts` | push stage (`frontend-build`), CI's pre-push leg; the commit stage runs `vitest related` |
 | `python3 scripts/guards/check_nuia_ratchet.py` | `noUncheckedIndexedAccess` (`frontend/tsconfig.ratchets.json`, one svelte-check run shared with `guard-svelte-unused`): array and record lookups must handle the missing case; production code at zero, test files baselined per file (`scripts/guards/baselines/nuia.txt`) | push stage (`guard-nuia`), CI |
 | `python3 scripts/guards/check_knip.py` | knip (dead files, exports, dependencies) and madge (import cycles), ratcheted | push stage (`guard-knip`), CI |
 

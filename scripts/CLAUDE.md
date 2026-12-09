@@ -105,7 +105,10 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   `docker buildx` for the FFmpeg.wasm core — measured 91.8 s of a 328 s whole-tree run), and
   `frontend-build` runs it in full at **pre-push**. On a PR that hook is the only `vite build`
   in CI at all, so `.github/workflows/pre-commit.yml` invokes both stages; see
-  `backend/tests/unit/test_precommit_stage_ci_parity.py`.
+  `backend/tests/unit/test_precommit_stage_ci_parity.py`. It is also CI's only frontend suite run
+  (the required "Frontend Unit Tests (Vitest)" job just reports that leg), and it passes
+  `--no-eslint` because `guard-eslint-ratchet` lints the same tree in the same stage
+  (`test_superseded_hook_skips.py`, `WIDENED`).
 - **Requirements resolve check** — `check-requirements-resolve.py [--only FILE]` (a variant named in `--only` also pulls in requirements.txt, the drift reference): `pip install --dry-run` of requirements.txt, -nodeps (`--no-deps`), -dev, -lite and -ci, failing on ResolutionImpossible and on any package lite/CI/dev resolve at a different version than prod (CI job `Requirements resolve`; run with the images' Python 3.13; ~5 min, needs network; offline logic in `test_check_requirements_resolve.py`).
 - **Prometheus rules check** — `check-prometheus-rules.sh` (issue #791). Runs `promtool check config`/`check rules`/`test rules` and `amtool check-config` in the digest-pinned images read from `docker-compose.monitoring.yml` (the single home of the pins), network off. Needs Docker; CI runs it in the always-run pre-commit job. Rules: `monitoring/prometheus/rules/`, their unit tests: `monitoring/prometheus/tests/`.
 - **mypy hook negative control** — `mypy-hook-negative-control.sh [--ref REF]` (issue #1271). Builds a

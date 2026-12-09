@@ -42,6 +42,10 @@ source ./scripts/lib/engine-overlay.sh
 source ./scripts/lib/engine-scale.sh
 # shellcheck source=scripts/lib/prod-images.sh
 source ./scripts/lib/prod-images.sh
+# shellcheck source=scripts/lib/image-source.sh
+source ./scripts/lib/image-source.sh
+# shellcheck source=scripts/lib/fresh-images.sh
+source ./scripts/lib/fresh-images.sh
 
 # .env is gitignored, so a git worktree (e.g. .claude/worktrees/<name>) does not
 # get one automatically -- only the main checkout does. Left alone, every
@@ -197,11 +201,13 @@ show_help() {
   echo "  status --fresh [name]                  - Status of a fresh deployment"
   echo "  fresh-list [--names]                   - List all fresh deployments + their volumes (--names: bare names, one per line)"
   echo "  scale-data <subcommand> --fresh <name> - Build/verify/snapshot the multi-user scale dataset (plan, build, verify, ...; see scripts/scale-data.sh)"
-  echo "  fresh-destroy <name> [--yes]           - Remove a fresh deployment (containers+volumes, confirmed;"
-  echo "                                           --yes skips the prompt, needed without a tty)"
+  echo "  fresh-destroy <name> [--yes] [--keep-images] - Remove a fresh deployment (containers+volumes,"
+  echo "                                           confirmed; --yes skips the prompt, needed without a tty;"
+  echo "                                           --keep-images keeps its image tags for a --no-build restart)"
   echo ""
   echo "Start/Reset Options:"
   echo "  --build              - Build prod images locally (test before push)"
+  image_source_help
   echo "  --pull               - Force pull prod images from Docker Hub"
   echo "  --gpu-scale          - One engine per GPU in ENGINE_GPU_DEVICE_IDS (default: ENGINE_GPU_DEVICE_ID,GPU_SCALE_DEVICE_ID)"
   echo "  --gpu-scale-default-worker 0|1 - With --gpu-scale: keep (1) or drop (0) the default celery-worker,"
@@ -1606,8 +1612,9 @@ fresh_destroy() {
   # to read, and the prompt used to treat that as "cancelled" and exit 0 -- a destroy that
   # reported success without happening.
   local assume_yes="${2:-}"
+  local keep_images="${3:-}" # "yes" = `--keep-images`: leave the otfresh-<name> image tags
   if [ -z "$raw" ]; then
-    echo "❌ Usage: ./opentr.sh fresh-destroy <name> [--yes]"
+    echo "❌ Usage: ./opentr.sh fresh-destroy <name> [--yes] [--keep-images]"
     exit 1
   fi
   local name
@@ -1646,18 +1653,7 @@ fresh_destroy() {
     echo "   Isolated models directory to remove:"
     echo "     - $engine_dir"
   fi
-  # Project-scoped IMAGE TAGS (#759). A --fresh build writes
-  # `opentranscribe-{backend,frontend,docs}:otfresh-<name>` because start_app() exports
-  # OT_DEV_IMAGE_TAG="$FRESH_PROJECT"; without reclaiming them here, every fresh
-  # deployment that ever built leaves multi-GB images behind forever. Matched on the
-  # TAG being exactly this project's name, so `:latest` and every other deployment's
-  # tag are structurally unreachable from here.
-  local imgs
-  imgs="$(docker images --filter "reference=*:${proj}" --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | sort -u || true)"
-  if [ -n "$imgs" ]; then
-    echo "   Project-scoped image tags to remove:"
-    echo "$imgs" | sed 's/^/     - /'
-  fi
+  fresh_images_announce "$proj" "$keep_images" # scripts/lib/fresh-images.sh
   echo ""
   echo "   This touches ONLY this isolated project and its own directories — no LIVE"
   echo "   bind paths, no other stack."
@@ -1741,18 +1737,7 @@ fresh_destroy() {
   if [ -n "$vols" ]; then
     echo "$vols" | xargs -r docker volume rm 2>/dev/null || true
   fi
-  # Reclaim the project-scoped image tags (#759). `docker compose down --rmi local` is NOT
-  # a substitute: it removes images the compose chain can still see, and a fresh deployment
-  # whose overlay has already been deleted, or which was built and then stopped, leaves tags
-  # the chain no longer resolves. Re-resolved here rather than reusing the `$imgs` captured
-  # before the confirmation prompt, so a build that finished in between is still caught.
-  # `docker rmi` on a tag UNTAGS when other tags share the image id, so this cannot delete
-  # an image `:latest` still points at.
-  local imgs_now
-  imgs_now="$(docker images --filter "reference=*:${proj}" --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | sort -u || true)"
-  if [ -n "$imgs_now" ]; then
-    echo "$imgs_now" | xargs -r docker rmi 2>/dev/null || true
-  fi
+  fresh_images_reclaim "$proj" "$keep_images"
   rm -f "${FRESH_OVERLAY_DIR}/${name}.yml" "${FRESH_OVERLAY_DIR}/${name}.offset" \
         "${FRESH_OVERLAY_DIR}/${name}.aux" \
         "${FRESH_OVERLAY_DIR}/${name}-ports.yml" \
@@ -1801,12 +1786,11 @@ fresh_destroy() {
 parse_stack_options() {
   local verb="$1"
   shift
-  BUILD_FLAG=""
+  image_source_reset_options
   GPU_SCALE_FLAG=""
   GPU_DEVICE_OVERRIDE=""
   GPU_SCALE_DEFAULT_WORKER_OVERRIDE=""
   NAS_FLAG=""
-  PULL_FLAG=""
   WITH_PKI_FLAG=""
   WITH_LDAP_TEST_FLAG=""
   WITH_MOCK_LLM_FLAG=""
@@ -1847,13 +1831,9 @@ parse_stack_options() {
       esac
     fi
     case "$1" in
-      --build)
-        BUILD_FLAG="--build"
-        shift
-        ;;
-      --pull)
-        PULL_FLAG="--pull"
-        shift
+      --build | --pull | --no-build | --local-images)
+        image_source_parse_option "$@"
+        shift "$(image_source_option_arity "$1")"
         ;;
       --gpu-scale)
         GPU_SCALE_FLAG="--gpu-scale"
@@ -1992,6 +1972,7 @@ start_app() {
   shift "${START_ENV_SHIFT:-0}"
 
   parse_stack_options start "$@"
+  image_source_init start
 
   # ── Fresh deployment mode ───────────────────────────────────────────────
   # Isolated project + named volumes; NAS overlay forced OFF; container_name
@@ -2262,44 +2243,8 @@ start_app() {
     ensure_env_permissions ".env"
   fi
 
-  # Build compose file list based on environment and flags
-  COMPOSE_FILES="-f docker-compose.yml"
-
-  if [ "$ENVIRONMENT" = "prod" ]; then
-    # Production: Use base + prod override files
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.prod.yml"
-
-    # Note: Database schema is managed by Alembic migrations on backend startup
-
-    if [ "$PULL_FLAG" = "--pull" ] && [ -z "$DRY_RUN_FLAG" ]; then
-      echo "⬇️  Forcing pull of latest production images from Docker Hub..."
-      # shellcheck disable=SC2086
-      docker compose $COMPOSE_FILES pull || {
-        echo "❌ Failed to pull production images"
-        exit 1
-      }
-    fi
-
-    if [ "$BUILD_FLAG" = "--build" ]; then
-      echo "🔄 Starting services in PRODUCTION mode with LOCAL BUILD (testing before push)..."
-      echo "⚠️  Building backend and frontend images locally instead of pulling from Docker Hub"
-      [ -n "$DRY_RUN_FLAG" ] || build_prod_images "$LITE_FLAG" # a dry run must not build
-      # Add local override to prevent pulling from Docker Hub (overrides pull_policy: always)
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.local.yml"
-      # Force no-pull at `up` time. pull_policy:never in the override is NOT reliably honored
-      # when a service also defines a build: context — `docker compose up` still pulls the
-      # referenced image: tag and clobbers the locally-built one. `--pull never` is explicit.
-      BUILD_CMD="--pull never"
-    else
-      echo "🔄 Starting services in PRODUCTION mode (pulling from Docker Hub)..."
-      BUILD_CMD=""
-    fi
-  else
-    # Development: Auto-loads docker-compose.override.yml (always builds)
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.override.yml"
-    echo "🔄 Starting services in DEVELOPMENT mode (auto-loads docker-compose.override.yml)..."
-    BUILD_CMD="--build"
-  fi
+  # Compose file list and `up` build flags from where the images come from (image-source.sh).
+  image_source_select "Starting services"
 
   # Add GPU overlay if NVIDIA GPU is detected and Container Toolkit is available
   add_gpu_overlay
@@ -2539,6 +2484,8 @@ start_app() {
     RECREATE_CMD="--force-recreate"
   fi
 
+  image_source_prepare "$COMPOSE_FILES"
+
   # Dry-run: print exactly what WOULD run and exit without touching Docker.
   if [ -n "$DRY_RUN_FLAG" ]; then
     echo ""
@@ -2689,6 +2636,7 @@ reset_and_init() {
   shift || true  # Remove first argument
 
   parse_stack_options reset "$@"
+  image_source_init reset
 
 
   if [ -n "$GPU_SCALE_FLAG" ]; then
@@ -2721,43 +2669,8 @@ reset_and_init() {
   # Set build environment
   export BUILD_ENV="$ENVIRONMENT"
 
-  # Build compose file list based on environment and flags
-  COMPOSE_FILES="-f docker-compose.yml"
-
-  if [ "$ENVIRONMENT" = "prod" ]; then
-    # Production: Use base + prod override files
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.prod.yml"
-    # Note: Database schema is managed by Alembic migrations on backend startup
-
-    if [ "$PULL_FLAG" = "--pull" ]; then
-      echo "⬇️  Forcing pull of latest production images from Docker Hub..."
-      # shellcheck disable=SC2086
-      docker compose $COMPOSE_FILES pull || {
-        echo "❌ Failed to pull production images"
-        exit 1
-      }
-    fi
-
-    if [ "$BUILD_FLAG" = "--build" ]; then
-      echo "🔄 Resetting in PRODUCTION mode with LOCAL BUILD (testing before push)..."
-      echo "⚠️  Building backend and frontend images locally instead of pulling from Docker Hub"
-      build_prod_images "$LITE_FLAG"
-      # Add local override to prevent pulling from Docker Hub (overrides pull_policy: always)
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.local.yml"
-      # Force no-pull at `up` time so the locally-built image isn't clobbered by a
-      # Hub pull (pull_policy:never is not reliably honored when a build: context
-      # is also defined). Mirrors start prod --build.
-      BUILD_CMD="--pull never"
-    else
-      echo "🔄 Resetting in PRODUCTION mode (pulling from Docker Hub)..."
-      BUILD_CMD=""
-    fi
-  else
-    # Development: Auto-loads docker-compose.override.yml (always builds)
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.override.yml"
-    echo "🔄 Resetting in DEVELOPMENT mode (auto-loads docker-compose.override.yml)..."
-    BUILD_CMD="--build"
-  fi
+  # Compose file list and `up` build flags from where the images come from (image-source.sh).
+  image_source_select "Resetting"
 
   # Add GPU overlay if NVIDIA GPU is detected and Container Toolkit is available
   add_gpu_overlay
@@ -2959,9 +2872,9 @@ reset_and_init() {
   # Fix pipeline_scratch volume permissions (recreated after reset).
   fix_pipeline_scratch_permissions
 
-  # Wait for backend to be ready for database operations
-  echo "⏳ Waiting for backend to be ready..."
-  wait_for_backend_health
+  # `up --wait` already waited for every healthcheck, the backend's included; verify_stack_health
+  # closes its known race (issue #962), the same check `start` makes. No poll.
+  verify_stack_health "$COMPOSE_FILES" || exit 1
 
   # Note: Database tables, admin user, default tags, and system prompts are
   # automatically created by Alembic migrations and initial_data.py on backend startup
@@ -3463,13 +3376,15 @@ case "$1" in
     shift
     _fd_name=""
     _fd_yes=""
+    _fd_keep=""
     for _fd_arg in "$@"; do
       case "$_fd_arg" in
         --yes|-y) _fd_yes="yes" ;;
+        --keep-images) _fd_keep="yes" ;;
         *) [ -z "$_fd_name" ] && _fd_name="$_fd_arg" ;;
       esac
     done
-    fresh_destroy "$_fd_name" "$_fd_yes"
+    fresh_destroy "$_fd_name" "$_fd_yes" "$_fd_keep"
     ;;
 
   shell)

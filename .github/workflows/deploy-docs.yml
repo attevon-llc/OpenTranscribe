@@ -11,28 +11,12 @@ on:
       # The homepage version badge is read from VERSION at build time, so a release
       # bump has to redeploy the site or the badge stays on the previous version.
       - 'VERSION'
-  # Issue #793: a broken Docusaurus build was only ever caught by a FAILED DEPLOY on
-  # master, after merge — docs-site is built into a published image, so that is a real
-  # pre-merge hole. This PR trigger runs the `build` job only (see the `deploy` job's
-  # `if:`, gated on push+master); it never touches GitHub Pages.
-  #
-  # Path-filtered at the TRIGGER, not deliberately NOT wired as a required check
-  # (see the concurrency comment below for why that pairing matters here): issue #793
-  # itself records run 34017549729 / PR #774, where a path-filtered required check that
-  # simply didn't run for an unrelated PR was reported `skipped`, and branch protection
-  # counted `skipped` as satisfied. This workflow's `deploy-docs / build` is NOT added to
-  # branch protection's required-checks list for that reason — a path filter and a
-  # required check are safe together only via the job-level `changes`-detection pattern
-  # (see `.github/workflows/pre-commit.yml`'s `changes` job), which this workflow does not
-  # need because it is advisory, not required.
-  pull_request:
-    branches:
-      - master
-      - main
-    paths:
-      - 'docs-site/**'
-      - '.github/workflows/deploy-docs.yml'
-      - 'VERSION'
+  # No pull_request trigger. Issue #793 added one because a broken Docusaurus build was only
+  # caught by a failed deploy after merge; that hole is now closed by the `docs-build` pre-push
+  # hook, which CI's pre-commit.yml runs in its pre-push leg on every PR that touches docs-site
+  # (scripts/docs-build.sh, the same `npm run build`). A PR used to build Docusaurus three
+  # times (that hook, this job, release-validate.yml's docs job); it now builds it once.
+  # This workflow builds only to deploy: push to master, the daily roadmap refresh, a manual run.
   # The roadmap page is DERIVED from the issue tracker and regenerated in the build
   # below, so the published page goes stale whenever issues move without anything
   # under `paths:` changing — which is most days. A daily redeploy keeps it at most a

@@ -200,9 +200,12 @@ repos:
         types: [json]
         pass_filenames: false
         stages: [pre-commit]
+      # --no-eslint: eslint runs ONCE at push stage, in guard-eslint-ratchet (same `eslint .` over
+      # frontend/, fails on every error and ratchets warnings; its files: cover this hook's).
+      # test_superseded_hook_skips.py checks that pairing.
       - id: frontend-build
-        name: Frontend Build Verification (eslint + svelte-check + vite build)
-        entry: scripts/frontend-check.sh --no-claude
+        name: Frontend Build Verification (svelte-check + vitest + vite build)
+        entry: scripts/frontend-check.sh --no-claude --no-eslint
         language: system
         files: ^frontend/src/
         types_or: [svelte, ts, javascript, css, html]

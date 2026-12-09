@@ -9,8 +9,13 @@
 # section, around a stack that is neither the dev stack nor a release-test stack.
 #
 #   ./scripts/pki/setup-test-pki.sh
-#   ./opentr.sh start prod --build --with-pki
+#   ./opentr.sh start prod --with-pki --local-images <tag>    (or --build without a tag)
 #   RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py -v
+#
+# IMAGES: with `--local-images <tag>` (or OT_LOCAL_IMAGES_TAG) the leg runs the legs
+# `release.sh build <tag>` already made and builds nothing (owner rule: build once, every check
+# against those images; scripts/lib/image-source.sh). Without a tag it builds prod images itself,
+# for a standalone run.
 #
 # WHY PROD: Vite cannot terminate mTLS, so there is no dev-mode PKI variant and none should
 # be invented (that sentence is in the doc verbatim). nginx does the client-cert termination,
@@ -19,7 +24,7 @@
 # Exit codes — the STANDARD contract shared with scripts/release.sh and scripts/test-matrix.sh:
 #   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 4 operator abort
 #
-# Usage: scripts/pki/run-pki-e2e-leg.sh [--yes] [--keep-stack]
+# Usage: scripts/pki/run-pki-e2e-leg.sh [--yes] [--keep-stack] [--local-images <tag>]
 
 set -uo pipefail
 
@@ -42,6 +47,7 @@ err() { echo -e "${RED}error:${NC} $*" >&2; }
 
 ASSUME_YES=false
 KEEP_STACK=false
+LOCAL_IMAGES_TAG="${OT_LOCAL_IMAGES_TAG:-}"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --yes)
@@ -50,8 +56,14 @@ while [[ $# -gt 0 ]]; do
         --keep-stack)
             KEEP_STACK=true; shift
             ;;
+        --local-images)
+            [[ $# -ge 2 && "${2#-}" == "$2" ]] || {
+                err "--local-images needs an image tag (e.g. v0.8.0)"; exit $EXIT_MISUSE
+            }
+            LOCAL_IMAGES_TAG="$2"; shift 2
+            ;;
         -h | --help)
-            sed -n '3,22p' "$0"; exit 0
+            sed -n '3,28p' "$0"; exit 0
             ;;
         *)
             err "unknown option: $1"; exit $EXIT_MISUSE
@@ -145,10 +157,17 @@ st_require_prestart env:FLOWER_PASSWORD asset:nginx-ssl || {
     exit $EXIT_PRECONDITION
 }
 
-info "${BLUE}==>${NC} starting the prod+nginx+PKI stack (builds prod images; several minutes)"
+START=(./opentr.sh start prod --with-pki)
+if [[ -n "$LOCAL_IMAGES_TAG" ]]; then
+    START+=(--local-images "$LOCAL_IMAGES_TAG")
+    info "${BLUE}==>${NC} starting the prod+nginx+PKI stack on the built legs :${LOCAL_IMAGES_TAG} (nothing built)"
+else
+    START+=(--build)
+    info "${BLUE}==>${NC} starting the prod+nginx+PKI stack (builds prod images; several minutes)"
+fi
 STACK_TOUCHED=true
-if ! ./opentr.sh start prod --build --with-pki; then
-    err "./opentr.sh start prod --build --with-pki failed"
+if ! "${START[@]}"; then
+    err "${START[*]} failed"
     rc=$EXIT_GATE
 fi
 
@@ -162,19 +181,15 @@ if [[ $rc -eq 0 ]]; then
 fi
 
 if [[ $rc -eq 0 ]]; then
-    # nginx terminates mTLS on PKI_HTTPS_PORT (docker-compose.pki.yml default 5182); wait for it
-    # rather than racing the build's tail.
+    # The frontend nginx terminates mTLS on PKI_HTTPS_PORT (docker-compose.pki.yml default 5182).
+    # `opentr.sh start` returned from `up --wait`, which waits for that container's HEALTHCHECK
+    # (frontend/Dockerfile.prod), and the same nginx process serves the mTLS listener, so it is
+    # answering now: one probe, no poll. A refusal here is a real failure.
     PKI_PORT="${PKI_HTTPS_PORT:-5182}"
-    info "${BLUE}==>${NC} waiting for the mTLS listener on :${PKI_PORT}"
-    deadline=$(($(date +%s) + 600))
-    until curl -sk --max-time 5 "https://localhost:${PKI_PORT}/" >/dev/null 2>&1; do
-        if [[ $(date +%s) -ge $deadline ]]; then
-            err "https://localhost:${PKI_PORT} never answered within 10 min"
-            rc=$EXIT_GATE
-            break
-        fi
-        sleep 5
-    done
+    if ! curl -sk --max-time 10 "https://localhost:${PKI_PORT}/" >/dev/null 2>&1; then
+        err "https://localhost:${PKI_PORT} does not answer although the stack reported healthy"
+        rc=$EXIT_GATE
+    fi
 fi
 
 if [[ $rc -eq 0 ]]; then

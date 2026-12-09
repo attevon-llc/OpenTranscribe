@@ -43,9 +43,14 @@ start_stack_or_die() {
     case "$project" in
         otfresh-?*) fresh_args=(--fresh "${project#otfresh-}") ;;
     esac
+    # OT_GATE_START_FLAGS: how the caller started this stack's images (the release `test` stage
+    # exports `--local-images <version>`). Without it this start would pass `--build` and replace
+    # the built legs the gate is meant to test with freshly built dev images.
+    local start_flags=()
+    read -r -a start_flags <<<"${OT_GATE_START_FLAGS:-}"
     local t0=$SECONDS
-    echo "==> $what: opentr.sh start dev started $(date -u +%FT%TZ)" >&2
-    if "$REPO_ROOT/opentr.sh" start dev ${fresh_args[@]+"${fresh_args[@]}"} "$@" >"$log" 2>&1; then
+    echo "==> $what: opentr.sh start dev ${start_flags[*]} started $(date -u +%FT%TZ)" >&2
+    if "$REPO_ROOT/opentr.sh" start dev ${fresh_args[@]+"${fresh_args[@]}"} ${start_flags[@]+"${start_flags[@]}"} "$@" >"$log" 2>&1; then
         echo "==> $what: up, duration_s=$((SECONDS - t0))" >&2
         return 0
     fi
@@ -448,12 +453,20 @@ reconcile_auth_config() {
     done
 }
 
+# setup_overlays [extra start flag...]
+#   Extra flags (--gpu-scale, --with-llm-test) join the overlays' flags in ONE start; with them,
+#   a start happens even when every overlay is already up or none is needed.
 setup_overlays() {
-    if $NO_OVERLAYS; then
-        echo -e "${YELLOW}==>${NC} --no-overlays: assuming the stack is already configured, skipping auto-detection"
+    local extra=("$@")
+    if $NO_OVERLAYS || [[ ${#OVERLAYS_NEEDED[@]} -eq 0 ]]; then
+        if $NO_OVERLAYS; then
+            echo -e "${YELLOW}==>${NC} --no-overlays: assuming the stack is already configured, skipping auto-detection"
+        fi
+        if [[ ${#extra[@]} -gt 0 ]]; then
+            start_stack_or_die "stack (${extra[*]})" "stack-bringup" "${extra[@]}"
+        fi
         return 0
     fi
-    [[ ${#OVERLAYS_NEEDED[@]} -eq 0 ]] && return 0
 
     detect_overlay_state
 
@@ -462,7 +475,7 @@ setup_overlays() {
         echo -e "${YELLOW}==>${NC} $flag overlay already up — leaving it (not ours to stop)"
     done
 
-    if [[ ${#OVERLAYS_TO_START[@]} -gt 0 ]]; then
+    if [[ ${#OVERLAYS_TO_START[@]} -gt 0 || ${#extra[@]} -gt 0 ]]; then
         # ⚠️ Flags for EVERY needed overlay, not just the missing ones — including those
         # already up.
         #
@@ -485,6 +498,7 @@ setup_overlays() {
         # teardown never stops a container this run did not start.
         local with_flags=() f
         for f in "${OVERLAYS_NEEDED[@]}"; do with_flags+=("--with-$f"); done
+        with_flags+=(${extra[@]+"${extra[@]}"})
         echo -e "${YELLOW}==>${NC} bringing up overlays in one batched call: ${with_flags[*]}"
         # Recorded BEFORE the start, so a start that dies part-way (exit 3 below, Ctrl-C)
         # still tears down whatever it brought up; teardown resolves the containers itself.

@@ -2,6 +2,9 @@
 # Sourced by opentr.sh: build_prod_images (backend + frontend + docs, concurrently).
 # Needs APP_VERSION and GIT_SHA exported by the caller.
 
+# shellcheck source=scripts/lib/build-identity.sh
+source "$(dirname "${BASH_SOURCE[0]}")/build-identity.sh"
+
 # Build production images locally (backend + frontend + engine + docs; plus backend-lite and the
 # CPU engine instead of the CUDA one when $1 is --lite).
 # A --lite stack runs davidamacey/opentranscribe-backend-lite, not the full backend, so without
@@ -16,8 +19,10 @@ build_prod_images() {
   # "unknown", which silences the About modal's stale-tab warning and its exact source link.
   # APP_VERSION and GIT_SHA are exported at the top of this script; the frontend takes the
   # same GIT_SHA so both sides of one build name the same commit.
+  # The commit time, not the wall clock, so a rebuild of one commit keeps its image IDs
+  # (scripts/lib/build-identity.sh).
   local build_time
-  build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  build_time="$(build_time_from_commit)"
 
   # The three builds share nothing, so run them concurrently (owner 2026-11-12, WASTE_AUDIT W14).
   # Each logs to its own file (replayed in order afterwards so output is not interleaved) and is

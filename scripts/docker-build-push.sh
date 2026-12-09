@@ -14,6 +14,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/builder-select.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/image-signing.sh"
 # shellcheck source=scripts/lib/docker-build-push-usage.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/docker-build-push-usage.sh"
+# shellcheck source=scripts/lib/build-identity.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/build-identity.sh"
 
 # Configuration
 DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-davidamacey}"
@@ -85,7 +87,7 @@ DRY_RUN="${DRY_RUN:-false}"
 # so the repo-root VERSION file is NOT in the image — these args are the only
 # source a prod container has for its own version. See backend/app/core/version.py.
 GIT_SHA_FULL="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
-BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+BUILD_TIME="$(build_time_from_commit)"
 
 # Function to check if Docker is running
 check_docker() {
@@ -555,18 +557,6 @@ assemble_capability_index() {
         print_info "Assembling ${repo}:latest from: ${legs[*]}"
         docker buildx imagetools create --tag "${repo}:latest" "${legs[@]}"
     fi
-}
-
-# OCI provenance labels. Safe on every image — labels need no ARG declaration,
-# unlike build args, which warn when the Dockerfile does not declare them.
-# These are what makes `docker inspect` able to answer "what is this image?";
-# nothing set them before, which is why opentranscribe.sh's label-based version
-# fallback always came back empty.
-build_identity_labels() {
-    printf '%s\n' \
-        "--label" "org.opencontainers.image.version=${VERSION_FULL}" \
-        "--label" "org.opencontainers.image.revision=${GIT_SHA_FULL}" \
-        "--label" "org.opencontainers.image.created=${BUILD_TIME}"
 }
 
 # Build args for the BACKEND only. backend/Dockerfile.prod declares all three;
@@ -1052,8 +1042,8 @@ main() {
         fi
     fi
 
-    # Cache control - set NO_CACHE=true to force rebuild without cache
     CACHE_FLAG=""
+    # shellcheck disable=SC2034  # NO_CACHE=true forces a rebuild; CACHE_FLAG is read by lib/component-builds.sh
     if [ "${NO_CACHE}" = "true" ]; then
         CACHE_FLAG="--no-cache"
         print_info "Building without cache (NO_CACHE=true)"

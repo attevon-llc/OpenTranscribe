@@ -69,7 +69,7 @@ EXIT_ABORT=4
 
 # Stage order. Mirrors `order:` in release-criteria.yaml; the YAML is the
 # documentation, this array is what runs.
-STAGES=(preflight bump verify test build scan rehearse tag publish smoke promote finish)
+STAGES=(preflight bump verify build test scan rehearse tag publish smoke promote finish)
 
 # Stages that touch the outside world. Each requires explicit intent even with
 # --yes, and each has an `ask` rule in .claude/settings.json.
@@ -407,7 +407,7 @@ cmd_run() {
 
     local rc=0
     if [[ "$SERIAL" != "true" && "${DRY_RUN:-false}" != "true" &&
-        " ${to_run[*]} " == *" test "* && " ${to_run[*]} " == *" build "* ]]; then
+        " ${to_run[*]} " == *" test "* && " ${to_run[*]} " == *" scan "* ]]; then
         run_stages_overlapped "$version" "${to_run[@]}" || rc=$?
     else
         local stage
@@ -421,17 +421,18 @@ cmd_run() {
     ok "all selected stages complete"
 }
 
-# R2: `test` (fresh stack, GPU 1) runs beside `build -> scan` (docker build, scanners). The docs
-# have always allowed that overlap and fresh-stack-lib.sh's competitor check exempts build/scan.
-# Same stage scripts, same arguments; only the schedule changes.
+# R2: `test` (fresh stack, GPU 1) runs beside `scan` (scanners). Both only READ the images `build`
+# made: test runs them (60-test.sh, `--local-images`) and scan examines them, so `build` runs
+# first and alone (owner rule: build once, every check runs against those images).
+# fresh-stack-lib.sh's competitor check exempts build/scan.
 #
-#   pre stages (preflight bump verify)  serial
-#   test  ||  build -> scan (+ R7: scenario D right after build, beside scan)
-#   post stages (rehearse tag ...)      serial, only after BOTH branches finished
+#   pre stages (preflight bump verify build)  serial (+ R7: scenario D right after build, beside scan)
+#   test  ||  scan
+#   post stages (rehearse tag ...)            serial, only after BOTH branches finished
 #
 # Both branches always run to completion and every failure is reported, not just the first;
 # nothing is killed on failure. `wait <pid>` returns the job's own status (GNU Bash manual,
-# "Job Control Builtins"). `--serial` / RELEASE_SERIAL=1 restores the old strictly-ordered run.
+# "Job Control Builtins"). `--serial` / RELEASE_SERIAL=1 restores the strictly-ordered run.
 run_stages_overlapped() {
     local version="$1"; shift
     local -a pre=() chain=() post=()
@@ -439,7 +440,7 @@ run_stages_overlapped() {
     for stage in "$@"; do
         case "$stage" in
             test) have_test=true ;;
-            build | scan)
+            scan)
                 chain+=("$stage")
                 have_chain=true
                 ;;
@@ -447,18 +448,18 @@ run_stages_overlapped() {
         esac
     done
 
-    local rc=0
-    for stage in "${pre[@]}"; do
-        run_stage "$version" "$stage" || return $?
-    done
-
-    local logdir
+    local rc=0 logdir
     logdir="$(ledger_dir "$version")/logs"
     mkdir -p "$logdir"
+    COLD_EARLY_PID=""
+    for stage in "${pre[@]}"; do
+        run_stage "$version" "$stage" || return $?
+        if [[ "$stage" == "build" ]]; then start_cold_cache_early "$version" "$logdir"; fi
+    done
+
     log "overlap: test (log: $logdir/test.log) beside ${chain[*]}"
 
     local test_rc=0 chain_rc=0 test_pid
-    COLD_EARLY_PID=""
     if [[ "${JSON_OUT:-false}" == "true" ]]; then
         run_stage "$version" test >"$logdir/test.json" 2>"$logdir/test.log" &
     else
@@ -470,7 +471,6 @@ run_stages_overlapped() {
         run_stage "$version" "$stage" || {
             chain_rc=$?; break
         }
-        if [[ "$stage" == "build" ]]; then start_cold_cache_early "$version" "$logdir"; fi
     done
     # Advisory: rehearse reuses the evidence only if valid, else runs D itself.
     if [[ -n "$COLD_EARLY_PID" ]]; then wait "$COLD_EARLY_PID" || warn "early scenario D exited non-zero (see $logdir/cold-cache.log); rehearse will re-run it"; fi

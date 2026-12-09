@@ -47,7 +47,10 @@ def test_local_build_passes_git_sha_for_every_dockerfile(dockerfile):
 
 def test_local_lite_build_is_conditional_on_lite_flag():
     assert "-f backend/Dockerfile.lite" in LOCAL
-    assert 'build_prod_images "$LITE_FLAG"' in (ROOT / "opentr.sh").read_text()
+    # opentr.sh's start/reset choose the image source in scripts/lib/image-source.sh.
+    assert (
+        'build_prod_images "${LITE_FLAG:-}"' in (ROOT / "scripts/lib/image-source.sh").read_text()
+    )
 
 
 def test_release_docs_build_passes_git_sha():

@@ -206,7 +206,7 @@ Stage order (each independently runnable, skippable with `--skip`, resumable wit
 `--from`):
 
 ```
-preflight → bump → verify → test → build → scan → rehearse
+preflight → bump → verify → build → test → scan → rehearse
           → tag → publish → smoke → promote → finish
 ```
 
@@ -227,8 +227,16 @@ preflight → bump → verify → test → build → scan → rehearse
   upgrade, lite. It **requires the live
   stack stopped**: without approval it refuses (exit 3) and prints the command; with `--yes` or
   `RELEASE_AUTO_STOP_STACK=true` it runs `./opentr.sh stop`, rehearses, and restarts dev from a
-  trap. It also needs the release branch pushed to origin. `smoke` needs the stack stopped too,
-  and `test` needs the dev stack UP (`docs/design/v060_release_runbook.md` has the sequence).
+  trap. By default it installs from origin and needs the branch pushed there and equal to HEAD;
+  `RELEASE_REHEARSE_SOURCE=local` serves `git archive HEAD` of the manifest files from a loopback
+  `http.server` instead (`rehearse-local-source.sh`, `OPENTRANSCRIBE_RAW_BASE`; every served file
+  is checked against HEAD; a dirty tree is refused). `smoke` needs the stack stopped too. `test`
+  runs AFTER `build`, on its own `--fresh` stack started `--local-images <version>`: the dev chain
+  on the built backend and engine legs; `tested-legs-lib.sh` compares their image IDs with
+  `legs.tsv` there and again at `tag` (`shipped-images-equal-tested`; image_parity.py is gone).
+  `build` is reproducible (`lib/build-identity.sh`: BUILD_TIME and SOURCE_DATE_EPOCH from the
+  commit) and reuses the legs at an unchanged clean HEAD (`legs.meta`, block `build-reuse`;
+  `RELEASE_BUILD_FORCE=1` rebuilds). `run` builds first, then runs `test` beside `scan`.
   `test-upgrade.sh` now runs to completion across all 18 phases, including the
   backup/rollback tail — previously masked by a `set -e` harness bug that
   silently truncated the script at the first non-fatal-by-design digest mismatch

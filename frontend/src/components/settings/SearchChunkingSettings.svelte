@@ -176,7 +176,7 @@
   }
 
   .help-text.invalid {
-    color: var(--error-color);
+    color: var(--error-text);
   }
 
   @media (max-width: 768px) {

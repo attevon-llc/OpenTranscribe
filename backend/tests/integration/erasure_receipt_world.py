@@ -224,6 +224,7 @@ def cleanup(world: World) -> None:
             "DELETE FROM erasure_ledger WHERE subject_user_id = ANY(:ids)",
             "DELETE FROM comment WHERE user_id = ANY(:ids)",
             "DELETE FROM media_file WHERE user_id = ANY(:ids)",
+            "DELETE FROM speaker_profile WHERE user_id = ANY(:ids)",
             'DELETE FROM "user" WHERE id = ANY(:ids)',
         ):
             db.execute(text(stmt), {"ids": ids})

@@ -121,6 +121,11 @@ AdminTaskHealthPanel).
   value string (`languageDefaultsValue` takes `{{source}}`/`{{translate}}`) (#1220).
 - Keep panels under ~300 lines; split large ones into nested modals.
 
+## Settings type and density (the settings standard)
+
+One size per role from the `--settings-*` tokens (`theme.css`); cards are `transcription/SettingsCard`.
+Table, selection-control rules and sources: `notes/settings-standard.md`. Every panel follows it.
+
 ## How it connects
 
 - Parent: `SettingsModal.svelte`, opened via `$stores/settingsModalStore`. Backend admin/user
@@ -294,12 +299,7 @@ picker and the content router all read it, so a nav entry cannot disagree with t
 
 ## Transcription forms
 
-`TranscriptionLanguageSettings`, `TranscriptionAccuracySettings` and `SpeakerDetectionSettings` are three
-self-contained forms; each saves only its own fields and resets only its own group
-(`resetTranscriptionSettings(group)`), and reports dirty state by dispatching `change` `{ hasChanges }`
-(never `setDirty`); the two section shells mount them and own the dirty flag. Shared cards, tooltips, buttons and styles live
-in `transcription/` (styles are global CSS scoped under `.tx-form`). Deployment locks: `transcription.advanced`
-hides and omits the VAD/accuracy fields; `transcription.diarization_source` makes the source read-only and omits it from the save.
+The three Transcription forms and their shared `transcription/` pieces: `transcription/CLAUDE.md`.
 
 ## Gotchas
 

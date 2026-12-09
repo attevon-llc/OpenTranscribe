@@ -174,7 +174,7 @@ describe('Recovery tab: lists and page consistency', () => {
     // inconsistent files
     expect(cards).toHaveLength(7);
     for (const card of cards) {
-      expect(card.querySelector('h3.section-title')).not.toBeNull();
+      expect(card.querySelector('h4.settings-card-title')).not.toBeNull();
     }
   });
 

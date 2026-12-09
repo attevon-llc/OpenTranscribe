@@ -125,3 +125,21 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
 }
+
+/* The one-line purpose under a tab strip (Settings scale: help text). */
+.settings-tab-intro {
+  max-inline-size: var(--measure-prose);
+  margin: 0 0 var(--settings-card-gap);
+  font-size: var(--settings-help-size);
+  line-height: var(--line-height-snug);
+  color: var(--text-secondary);
+}
+
+/* Native checkboxes and radios in settings: 16px, brand-coloured (zero specificity, so a
+   component's own control, such as ui/Toggle's hidden input, still wins). Their <label> is the
+   rest of the target (WCAG 2.2 SC 2.5.8). */
+:where(.settings-content) :where(input[type='checkbox'], input[type='radio']) {
+  inline-size: var(--icon-size-md);
+  block-size: var(--icon-size-md);
+  accent-color: var(--primary-color);
+}

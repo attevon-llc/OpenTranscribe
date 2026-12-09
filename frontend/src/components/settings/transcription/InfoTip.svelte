@@ -166,12 +166,16 @@
     vertical-align: middle;
   }
 
+  /* A 24px target around the 14px glyph (WCAG 2.2 SC 2.5.8), with the extra size taken back
+     by a negative block margin so the line it sits on keeps its height. */
   .trigger {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    min-inline-size: var(--target-min);
+    min-block-size: var(--target-min);
     padding: 0;
-    margin: 0;
+    margin: calc(-1 * var(--space-1)) 0;
     border: none;
     border-radius: var(--radius-round);
     background: none;

@@ -144,6 +144,9 @@ def _run_command(tmp_path: Path, command: str) -> str:
             'docker() { echo "DOCKER ${COMPOSE_PROJECT_NAME:-none} $*"; }',
             "OT_STOP_GRACE_GPU=1",
             f'source "{REPO / "scripts" / "lib" / "restart-services.sh"}"',
+            # restart_backend / restart_all relink a --fresh engine's models first; sourced
+            # for real so the restart path under test is the one opentr.sh runs.
+            f'source "{REPO / "scripts" / "lib" / "engine-overlay.sh"}"',
             *(_body(text, name) for name in wanted),
             "mkdir -p .fresh; : > .fresh/x.yml",
             "FRESH_FLAG=--fresh; FRESH_NAME=x; fresh_synonyms_prepare",

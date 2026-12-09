@@ -3471,9 +3471,8 @@ case "$1" in
     service_cmd_run shell "$@"
     ;;
 
-  engine)
-    shift
-    engine_run "$@"
+  engine|engine-tune)
+    engine_dispatch "$@"
     ;;
 
   backup)

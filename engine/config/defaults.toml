@@ -199,7 +199,10 @@ residency = "pinned"
 # Directory of the model files: <models root>/speakrs/<revision>, where `ot-engine models pull`
 # puts the set pinned in engine/models/manifest.toml (a test keeps the two in step).
 dir = "/models/engine/speakrs/67f963b6a1d94fcd4678948237b3cc8bd69bf1d8"
-# "cuda", "cuda-fast" or "cpu".
+# "cuda", "cuda-fast" or "cpu". "cuda" runs the segmentation at a 1 s step, the shipped default;
+# "cuda-fast" runs it at a 2 s step, for higher throughput (speakrs README, "Choosing a mode").
+# Its accuracy cost is not stated upstream and no row of ours measures "cuda-fast" yet, so the default does
+# not change; the measured row goes here once the GPU session has run it on AMI dev.
 mode = "cuda"
 # Segmentation precision: "fp32" or "tf32".
 segmentation_math = "fp32"

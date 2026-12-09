@@ -296,6 +296,24 @@ download_engine_models() {
         print_error "engine set(s) did not verify: ${unverified[*]} (the engine will not serve them; re-run this script)"
         return 1
     fi
+    tune_engine_diar "$image" "$models_dir"
+}
+
+# speakrs picks kernels from a tune file that only an explicit tune run writes, and the file is keyed
+# to this host's driver (speakrs docs/cuda.md, Tune files), so it is written here, not shipped.
+# Runs on a CUDA host with no file yet; the engine refuses a busy card itself (exit 5). A failure
+# is a warning: an untuned engine serves with speakrs' recipes and defaults.
+tune_engine_diar() {
+    local image="$1" models_dir="$2"
+    command -v nvidia-smi >/dev/null 2>&1 || return 0
+    [ -f "$models_dir/tune/speakrs.json" ] && return 0
+    print_info "Tuning speakrs' CUDA kernels for this card (up to 15 minutes; the card must be idle)"
+    if ! timeout 900 docker run --rm --gpus "device=${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}" \
+        -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine" \
+        "$image" models tune --set diar; then
+        print_warning "speakrs tuning did not finish; the engine serves untuned. Stop the engine and run ./opentr.sh engine-tune"
+    fi
+    return 0
 }
 
 # The NLTK corpora (punkt_tab, stopwords, ...), fetched by scripts/download-models.py in a

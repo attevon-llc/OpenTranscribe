@@ -60,25 +60,7 @@ impl Mode {
     }
 }
 
-/// Matrix-multiply precision of a model.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Math {
-    /// Full fp32.
-    Fp32,
-    /// TensorFloat-32.
-    Tf32,
-}
-
-impl Math {
-    /// The config spelling.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Fp32 => "fp32",
-            Self::Tf32 => "tf32",
-        }
-    }
-}
+pub use crate::types::Math;
 
 /// The scheduling priority of the CUDA stream the models run on.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

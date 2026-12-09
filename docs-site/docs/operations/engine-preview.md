@@ -102,6 +102,19 @@ treats the file as data and never executes anything in it), writes `model.safete
 moves it into place only when it hashes to the pinned `model.safetensors`. Until it ran, `verify`
 and `models status` report the set as failed and name this command.
 
+### The speakrs tune file
+
+speakrs picks each diarization layer's kernel from a tune file when one matches this card. A file is only written by an explicit tune run ("There is no automatic tuning at startup"), and it is keyed to the device name, compute capability, SM count, NVIDIA driver release, speakrs version, embedded artifact digest and accuracy policy version, so it is written on the host that serves and cannot be shipped. Provisioning (`download-models.sh`) runs the tuner once on a CUDA host that has no file, with a 15-minute limit; a failure is a warning and the engine serves untuned with speakrs' recipes and defaults.
+
+```bash
+./opentr.sh stop                          # the tuner needs an idle card; the engine refuses above 768 MiB in use
+./opentr.sh engine-tune --dry-run         # measure and print the table, write nothing
+./opentr.sh engine-tune                   # write models.speakrs-community1.tune_file
+./opentr.sh engine-tune --fresh <name>    # the same for a fresh stack
+```
+
+Re-run it after a NVIDIA driver upgrade or an engine upgrade: speakrs rejects a file whose key no longer matches, as a whole, and falls back to its defaults. `/healthz` reports `diar.tune` as `active` (the file is present and read), `absent` (no file) or `rejected` (the file is present but speakrs is not reading it). The tuner never changes precision: it only chooses among kernels speakrs has reviewed for the configured math (speakrs `docs/cuda.md`, Accuracy rules).
+
 ## Configuration and the pending values
 
 The engine reads layered TOML: built-in defaults, the GPU profile, an operator file, then

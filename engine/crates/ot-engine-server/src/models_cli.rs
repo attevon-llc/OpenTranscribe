@@ -19,6 +19,7 @@ use ot_engine_server::models::provision::{self, State};
 use ot_engine_server::models::pull::{self, PullOptions};
 
 use crate::licence_cli;
+use crate::models_tune;
 
 /// The models root inside the engine containers.
 const DEFAULT_ROOT: &str = "/models/engine";
@@ -41,6 +42,9 @@ pub(crate) enum ModelsCommand {
     Lock(LockArgs),
     /// Print the provisioning state of a set; exit 0 only when it is `verified`.
     Status(SetArgs),
+    /// Benchmark this card and write speakrs' CUDA tune file (`--set diar`). Needs the CUDA
+    /// image and an idle card; see `models_tune.rs`.
+    Tune(models_tune::TuneArgs),
     /// Print the name of every set in the manifest, one per line: what provisioning pulls.
     List(ListArgs),
     /// Re-hash a model's pulled native checkpoint (set `<model>-native`) against the manifest
@@ -181,6 +185,7 @@ pub(crate) fn run(command: &ModelsCommand, out: &mut dyn Write) -> ExitCode {
         ModelsCommand::Verify(a) => verify_set(a, out),
         ModelsCommand::Lock(a) => lock_set(a, out),
         ModelsCommand::Status(a) => return status(a, out),
+        ModelsCommand::Tune(a) => return models_tune::run(a, out),
         ModelsCommand::List(a) => list(a, out),
         #[cfg(feature = "whisper-cpu")]
         ModelsCommand::ExportWhisper(a) => export_set(a, out),

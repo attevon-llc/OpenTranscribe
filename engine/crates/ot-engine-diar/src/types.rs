@@ -2,6 +2,26 @@
 
 use std::fmt;
 
+/// Matrix-multiply precision of a model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Math {
+    /// Full fp32.
+    Fp32,
+    /// TensorFloat-32.
+    Tf32,
+}
+
+impl Math {
+    /// The config spelling.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Fp32 => "fp32",
+            Self::Tf32 => "tf32",
+        }
+    }
+}
+
 /// Dimension of a speaker embedding (WeSpeaker ResNet34).
 pub const EMBEDDING_DIM: usize = 256;
 

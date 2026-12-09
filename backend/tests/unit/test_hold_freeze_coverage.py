@@ -450,6 +450,7 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "redaction_settings.py::update_redaction_settings",
             "redaction_settings.py::reset_redaction_settings",
             "redaction_settings.py::update_redaction_policy",
+            "search_chunking.py::update_chunking",
             "search_models.py::register_neural_model",
             "search_models.py::deploy_neural_model",
             "search_models.py::undeploy_neural_model",

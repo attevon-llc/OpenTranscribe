@@ -104,8 +104,8 @@ pub fn register(registry: &ModelRegistry, id: &str, model: AlignModel) -> Result
     Ok(id)
 }
 
-/// The room check before any work: `RESOURCE_EXHAUSTED` (`device_bytes`) when the model can
-/// never be held under this budget, as for every other model of the card.
+/// The room check before any work: `FAILED_PRECONDITION` (`exceeds_vram_budget`, not retryable)
+/// when the model can never be held under this budget, as for every other model of the card.
 ///
 /// # Errors
 ///

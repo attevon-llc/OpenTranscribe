@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use ot_engine_asr::{AsrBackend, AsrOptions, Family, LanguageSet, VadOptions};
+use ot_engine_asr::{AsrBackend, AsrOptions, Family, LanguageSet, ModelHold, VadOptions};
 
 use super::LanguageCover;
 use super::backend_windows::{JobSource, WindowJob, decoded, primary_language, run_windows};
@@ -118,5 +118,11 @@ impl FamilyDecoder for ParakeetDecoder {
             .into_iter()
             .map(|r| r.map(|r| decoded(r.segments.as_slice(), |t| t.trim().to_owned())))
             .collect()
+    }
+
+    fn hold(&self) -> Result<Option<ModelHold>, LiveError> {
+        self.backend
+            .hold()
+            .map_err(|e| LiveError::Failed(format!("the Parakeet model cannot be held: {e}")))
     }
 }

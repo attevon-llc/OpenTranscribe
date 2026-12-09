@@ -13,6 +13,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app import models
+from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_admin_user
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
@@ -21,6 +22,7 @@ from app.core import constants
 from app.db.base import get_db
 from app.schemas.search import SearchChunkingSettings
 from app.schemas.search import SearchChunkingUpdate
+from app.services.request_context import RequestContext
 from app.services.search.chunking_settings import resolve_chunk_params
 from app.services.search.chunking_settings import validate_chunk_params
 from app.services.system_settings_service import set_setting
@@ -55,10 +57,15 @@ def get_chunking(
 def update_chunking(
     request: Request,
     body: SearchChunkingUpdate,
+    ctx: RequestContext = Depends(get_current_context),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_admin_user),
 ) -> SearchChunkingSettings:
-    """Store the chunk size and overlap. Files already indexed keep their chunks until reindexed."""
+    """Store the chunk size and overlap. Files already indexed keep their chunks until reindexed.
+
+    The setting is deployment-wide, so a multi-tenant deployment lets only a super admin write it.
+    """
+    ctx.bypass.require_deployment_scope("Search chunking")
     problem = validate_chunk_params(body.target_words, body.overlap_words)
     if problem:
         raise HTTPException(status_code=422, detail=problem)

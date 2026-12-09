@@ -1,19 +1,21 @@
 """
-E2E: Settings > Transcription > Provider > Local models (issue #1246).
+E2E: Settings > Transcription > Model library (issue #1246).
 
 Every route the library uses is fulfilled in the browser with scripted responses, so nothing
-reaches the backend for them: no download starts, no network, no cache or worker change, no dev
-data touched. The real downloader (subprocess, Hugging Face protocol, cancel) is covered by the
-backend supervisor tests; the live stack by the manual check in the plan's section 9.
+reaches the backend for them: no install starts, no engine call, no model file or worker change,
+no dev data touched. The real engine install (``AdminService.InstallModelSet``), its cancel and the
+uninstall are covered by the backend endpoint tests and the engine's own tests.
 
 Scripted routes (a fixed-sentence UI must work from the error *code* alone):
-    GET  /api/admin/local-models                 catalog + the download state of the script
-    POST /api/admin/local-models/download        202 queued
-    POST /api/admin/local-models/download/cancel 200 downloading (the backend's real reply)
-    POST /api/asr-settings/local-model/set       200
-    GET  /api/asr-settings/local-model/active    the active model
+    GET  /api/admin/local-models                catalog + the engine's install state per model
+    POST /api/admin/local-models/install        202 the install the engine started
+    POST /api/admin/local-models/install/cancel 200 cancelled
+    POST /api/admin/local-models/uninstall      200 removed
+    POST /api/asr-settings/local-model/set      200
+    GET  /api/asr-settings/local-model/active   the active model
 
-The library polls every 3 s while a download runs, so a scripted download finishes in ~7 s.
+The library re-reads the catalog every 3 s while an install runs, so a scripted install finishes
+in ~7 s: first read 40% downloaded, second "checking files", third installed and served.
 
 Requirements: dev environment running, super_admin ``admin@example.com`` / ``password``.
 
@@ -26,8 +28,6 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import UTC
-from datetime import datetime
 from typing import Any
 
 import pytest
@@ -39,6 +39,7 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.settings
 
 GB = 1_000_000_000
+MODEL = "large-v3"
 
 
 def _model(model_id: str, **over: Any) -> dict[str, Any]:
@@ -51,101 +52,135 @@ def _model(model_id: str, **over: Any) -> dict[str, Any]:
         "language_support": "multilingual",
         "supports_translation": True,
         "is_default": False,
-        # Required by LocalModelEntry; "Set active" is offered only for the whisper family.
+        # "Set active" is offered only for the whisper family.
         "family": "whisper",
         "language_count": 99,
         "timestamp_grid_ms": 20,
         "licence_id": "MIT",
-        "downloaded": False,
-        "partial": False,
-        "present_bytes": 0,
+        "licence_url": "https://opensource.org/license/mit",
+        "commercial_use": True,
+        "restricted": False,
+        "recommended_for": [],
+        "licence_acceptance_required": False,
+        "licence_accepted": True,
+        "licence_version": None,
+        "installed": False,
+        "served": False,
+        "install": None,
         "is_active": False,
+        "precisions": [],
+        "precision": None,
+        "precision_pending": False,
     }
     base.update(over)
     return base
 
 
-class ScriptedBackend:
-    """The six library routes, with the request order recorded for assertions."""
+def _job(status: str, done: int, percent: float | None) -> dict[str, Any]:
+    return {
+        "model_id": MODEL,
+        "status": status,
+        "bytes_done": done,
+        "bytes_total": 3 * GB,
+        "percent": percent,
+        "error_code": None,
+    }
+
+
+class ScriptedEngine:
+    """The library routes, with the requests recorded for assertions."""
 
     def __init__(self) -> None:
-        self.large_downloaded = False
+        self.installed = False
         self.active = "tiny"
-        self.download: dict[str, Any] | None = None
-        self.polls_since_start = 0
-        self.cancelled = False
+        self.job: dict[str, Any] | None = None
+        self.reads_since_start = 0
         self.calls: list[str] = []
 
+    def _advance(self) -> None:
+        """One catalog read of a running install: downloading, then checking, then installed."""
+        if self.job is None or self.job["status"] not in ("pulling", "verifying"):
+            return
+        self.reads_since_start += 1
+        if self.reads_since_start == 1:
+            self.job = _job("pulling", int(1.2 * GB), 40.0)
+        elif self.reads_since_start == 2:
+            self.job = _job("verifying", 3 * GB, None)
+        else:
+            self.installed = True
+            self.job = _job("installed", 3 * GB, 100.0)
+
     def catalog(self) -> dict[str, Any]:
-        if self.download and self.download["status"] == "downloading":
-            self.polls_since_start += 1
-            if self.cancelled:
-                self.download = {**self.download, "status": "cancelled"}
-            elif self.polls_since_start >= 2:
-                self.large_downloaded = True
-                self.download = {**self.download, "status": "completed", "percent": 100.0}
+        self._advance()
+        running = self.job is not None and self.job["status"] in ("pulling", "verifying")
         return {
             "models": [
                 _model(
                     "tiny",
                     approx_bytes=75_000_000,
                     vram_hint_gb=1,
-                    downloaded=True,
+                    installed=True,
+                    served=True,
                     is_active=self.active == "tiny",
                 ),
                 _model(
-                    "large-v3",
-                    downloaded=self.large_downloaded,
-                    is_active=self.active == "large-v3",
+                    MODEL,
+                    installed=self.installed,
+                    served=self.installed,
+                    install=self.job,
+                    is_active=self.active == MODEL,
                 ),
                 _model("medium", approx_bytes=int(1.5 * GB), vram_hint_gb=5),
             ],
-            "download": self.download,
-            "free_bytes": 120 * GB,
-            "cache_writable": True,
+            "streaming_models": [],
+            "profile": "self_hosted",
+            "engine_reachable": True,
+            "installing": MODEL if running else None,
             "active_model": self.active,
         }
 
     def start(self) -> dict[str, Any]:
-        self.polls_since_start = 0
-        self.cancelled = False
-        self.download = self._state("queued", 0, None)
-        return self.download
+        self.reads_since_start = 0
+        self.job = _job("pulling", 0, 0.0)
+        return self.job
 
-    def _state(self, status: str, done: int, percent: float | None) -> dict[str, Any]:
-        return {
-            "model_id": "large-v3",
-            "status": status,
-            "bytes_done": done,
-            "bytes_total": 3 * GB,
-            "percent": percent,
-            "error_code": None,
-            "updated_at": datetime.now(UTC).isoformat(),
-        }
+    def cancel(self) -> None:
+        self.job = _job("cancelled", int(1.2 * GB), None)
+
+    def uninstall(self) -> None:
+        self.installed = False
+        self.job = None
 
 
 def _json(route: Route, body: dict[str, Any], status: int = 200) -> None:
     route.fulfill(status=status, content_type="application/json", body=json.dumps(body))
 
 
-def _install(context: BrowserContext, script: ScriptedBackend) -> None:
+def _model_id(route: Route) -> str:
+    body = json.loads(route.request.post_data or "{}")
+    assert body["model_id"] == MODEL
+    return str(body["model_id"])
+
+
+def _install(context: BrowserContext, script: ScriptedEngine) -> None:
     def catalog(route: Route) -> None:
         script.calls.append("GET catalog")
-        body = script.catalog()
-        if script.download and script.download["status"] == "queued":
-            script.download = script._state("downloading", int(1.2 * GB), 40.0)
-            body["download"] = script.download
-        _json(route, body)
+        _json(route, script.catalog())
 
     def start(route: Route) -> None:
-        script.calls.append("POST download")
-        assert json.loads(route.request.post_data or "{}") == {"model_id": "large-v3"}
+        script.calls.append("POST install")
+        assert json.loads(route.request.post_data or "{}") == {"model_id": MODEL}
         _json(route, script.start(), 202)
 
     def cancel(route: Route) -> None:
         script.calls.append("POST cancel")
-        script.cancelled = True
-        _json(route, script._state("downloading", int(1.2 * GB), 40.0))
+        script.cancel()
+        _json(route, {"model_id": _model_id(route), "cancelled": True})
+
+    def uninstall(route: Route) -> None:
+        script.calls.append("POST uninstall")
+        script.uninstall()
+        _json(route, {"model_id": _model_id(route), "removed": True})
 
     def set_model(route: Route) -> None:
         script.calls.append("POST set")
@@ -169,10 +204,11 @@ def _install(context: BrowserContext, script: ScriptedBackend) -> None:
             },
         )
 
-    # Exact-path globs: `**/local-models` does not match `/local-models/download`.
+    # Exact-path patterns: `.../local-models$` does not match `.../local-models/install`.
     context.route(re.compile(r".*/api/admin/local-models$"), catalog)
-    context.route(re.compile(r".*/api/admin/local-models/download$"), start)
-    context.route(re.compile(r".*/api/admin/local-models/download/cancel$"), cancel)
+    context.route(re.compile(r".*/api/admin/local-models/install$"), start)
+    context.route(re.compile(r".*/api/admin/local-models/install/cancel$"), cancel)
+    context.route(re.compile(r".*/api/admin/local-models/uninstall$"), uninstall)
     context.route(re.compile(r".*/api/asr-settings/local-model/set$"), set_model)
     context.route(re.compile(r".*/api/asr-settings/local-model/active$"), active)
 
@@ -185,13 +221,15 @@ def library_page(browser, shared_auth_state: str, base_url: str):
         viewport={"width": 1600, "height": 1200},
         ignore_https_errors=True,
     )
-    script = ScriptedBackend()
+    script = ScriptedEngine()
     _install(context, script)
-    page = context.new_page()
-    page.goto(base_url)
-    page.wait_for_selector(".user-button", timeout=30000)
-    yield page, script
-    context.close()
+    try:
+        page = context.new_page()
+        page.goto(base_url)
+        page.wait_for_selector(".user-button", timeout=30000)
+        yield page, script
+    finally:
+        context.close()
 
 
 def _open_library(page: Page) -> None:
@@ -201,60 +239,84 @@ def _open_library(page: Page) -> None:
     page.locator(".settings-sidebar .nav-item", has_text=re.compile("^Transcription")).first.click()
     page.locator("#tab-tx-library").click()
     expect(page.get_by_test_id("local-model-library")).to_be_visible(timeout=15000)
-    expect(page.get_by_test_id("local-model-large-v3")).to_be_visible(timeout=10000)
+    expect(page.get_by_test_id(f"local-model-{MODEL}")).to_be_visible(timeout=10000)
 
 
-def test_download_then_activate_a_model(library_page) -> None:
-    """Download shows progress and completes; activating sets the model with no restart."""
+def _button(row, name: str):
+    """A row button by its visible label (its accessible name is "<label> - <model>")."""
+    return row.get_by_role("button", name=re.compile(f"^{name} - "))
+
+
+def _status(row):
+    """The row's status word (the screen-reader live region repeats the visible badge)."""
+    return row.get_by_role("status")
+
+
+def test_install_activate_and_uninstall_a_model(library_page) -> None:
+    """Install shows progress and completes; the model is then activatable and removable."""
     page, script = library_page
     _open_library(page)
-    row = page.get_by_test_id("local-model-large-v3")
+    row = page.get_by_test_id(f"local-model-{MODEL}")
+    tiny = page.get_by_test_id("local-model-tiny")
 
-    # Not on disk: Download is offered and Set active is disabled; the active model has neither.
-    expect(row.get_by_role("button", name=re.compile("^Set active"))).to_be_disabled()
-    expect(
-        page.get_by_test_id("local-model-tiny").get_by_role(
-            "button", name=re.compile("^Set active")
-        )
-    ).to_have_count(0)
+    # Not on the engine: Install is offered and nothing to activate or remove. The active model
+    # has neither Install nor Remove.
+    expect(_status(row)).to_have_text("Not installed")
+    expect(_button(row, "Install")).to_be_enabled()
+    expect(_button(row, "Set active")).to_have_count(1)
+    expect(_button(row, "Set active")).to_be_disabled()
+    expect(_button(row, "Remove")).to_have_count(0)
+    expect(_button(tiny, "Install")).to_have_count(0)
+    expect(_button(tiny, "Remove")).to_have_count(0)
 
-    row.get_by_role("button", name=re.compile("^Download")).click()
+    _button(row, "Install").click()
     bar = row.get_by_role("progressbar")
     expect(bar).to_be_visible(timeout=10000)
     expect(bar).to_have_attribute("aria-valuenow", "40")
-    expect(row.get_by_role("button", name="Cancel download")).to_be_visible()
-    # One download at a time: another model cannot start one meanwhile.
-    expect(
-        page.get_by_test_id("local-model-medium").get_by_role(
-            "button", name=re.compile("^Download")
-        )
-    ).to_be_disabled()
+    expect(_status(row)).to_have_text("Downloading 40%")
+    expect(_button(row, "Cancel install")).to_be_visible()
+    # One install at a time: another model cannot start one meanwhile.
+    expect(_button(page.get_by_test_id("local-model-medium"), "Install")).to_be_disabled()
 
-    # The scripted download finishes on the next polls; the row becomes activatable.
-    activate = row.get_by_role("button", name=re.compile("^Set active"))
-    expect(activate).to_be_enabled(timeout=20000)
+    # The scripted install finishes on the next polls; the engine now serves the model.
+    expect(_status(row)).to_have_text("Installed", timeout=20000)
+    expect(row.get_by_role("progressbar")).to_have_count(0)
+    assert script.calls.count("POST install") == 1
+    activate = _button(row, "Set active")
+    expect(activate).to_be_enabled()
     assert "POST set" not in script.calls
 
-    activate.click()
-
     # The engine loads models per job, so there is no confirmation and no worker restart: the
-    # model is set and the row becomes the active one.
-    expect(activate).to_have_count(0, timeout=10000)
-    assert "POST set" in script.calls
+    # model is set and the row becomes the active one, which cannot be removed.
+    activate.click()
+    expect(_status(row)).to_have_text("In use", timeout=10000)
+    expect(_button(row, "Remove")).to_have_count(0)
+    assert script.active == MODEL
     assert not any("restart" in call for call in script.calls)
 
+    # Back to the model the stack started with, then remove the installed one.
+    _button(tiny, "Set active").click()
+    expect(_status(tiny)).to_have_text("In use", timeout=10000)
+    _button(row, "Remove").click()
+    page.get_by_test_id("confirm-dialog-confirm").click()
+    expect(_status(row)).to_have_text("Not installed", timeout=10000)
+    expect(_button(row, "Install")).to_be_enabled()
+    assert script.calls.count("POST uninstall") == 1
 
-def test_cancel_a_running_download(library_page) -> None:
-    """Cancel is sent once and the row goes back to Download when the cancelled state arrives."""
+
+def test_cancel_a_running_install(library_page) -> None:
+    """Cancel is sent once and the row goes back to Install when the cancelled state arrives."""
     page, script = library_page
     _open_library(page)
-    row = page.get_by_test_id("local-model-large-v3")
+    row = page.get_by_test_id(f"local-model-{MODEL}")
 
-    row.get_by_role("button", name=re.compile("^Download")).click()
-    cancel = row.get_by_role("button", name="Cancel download")
+    _button(row, "Install").click()
+    cancel = _button(row, "Cancel install")
     expect(cancel).to_be_visible(timeout=10000)
     cancel.click()
 
-    expect(row.get_by_role("button", name=re.compile("^Download"))).to_be_visible(timeout=15000)
+    expect(_button(row, "Install")).to_be_visible(timeout=15000)
     expect(row.get_by_role("progressbar")).to_have_count(0)
+    expect(_status(row)).to_have_text("Not installed")
     assert script.calls.count("POST cancel") == 1
+    assert not script.installed

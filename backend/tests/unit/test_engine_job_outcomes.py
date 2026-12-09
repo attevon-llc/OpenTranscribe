@@ -113,6 +113,19 @@ def test_a_precondition_failure_never_marks_the_file(ctx, seams, caplog):
     assert any("OPERATOR ALERT" in r.message for r in caplog.records)
 
 
+def test_a_model_no_vram_budget_can_hold_fails_the_file_without_a_retry(ctx, seams, caplog):
+    task = _Task()
+    exc = errors.engine_error_for(
+        "FAILED_PRECONDITION", "EXCEEDS_VRAM_BUDGET", "it needs 3167 MiB of VRAM"
+    )
+    assert isinstance(exc, errors.EngineCapacityError)
+    with pytest.raises(errors.EngineCapacityError), caplog.at_level("ERROR"):
+        engine_task._on_engine_error(task, ctx, exc)
+    assert task.retried == []
+    assert seams["failures"] == [exc.user_message]
+    assert not any("OPERATOR ALERT" in r.message for r in caplog.records)
+
+
 def test_an_internal_error_spends_the_retry_budget(ctx, seams):
     with pytest.raises(errors.EngineInternalError):
         engine_task._on_engine_error(

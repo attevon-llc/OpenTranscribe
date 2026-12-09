@@ -36,6 +36,12 @@ pub enum EngineError {
     /// Contract, feature or model revision mismatch (`FAILED_PRECONDITION`).
     #[error("failed precondition: {0}")]
     FailedPrecondition(String),
+    /// The request needs more device memory than this engine's VRAM budget can hold whatever
+    /// else is evicted (`FAILED_PRECONDITION`, reason `EXCEEDS_VRAM_BUDGET`). Not retryable: only
+    /// the operator changes it, with a bigger `gpu.vram_budget_mb`, fewer pinned models or a
+    /// smaller model. The text carries the registry's figures.
+    #[error("exceeds the VRAM budget: {0}")]
+    ExceedsVramBudget(String),
     /// The job's deadline passed (`DEADLINE_EXCEEDED`).
     #[error("deadline exceeded")]
     DeadlineExceeded,
@@ -64,7 +70,9 @@ impl EngineError {
         match self {
             Self::ResourceExhausted { .. } | Self::Unavailable(_) => JobOutcome::Unavailable,
             Self::InvalidArgument(_) => JobOutcome::InvalidArgument,
-            Self::FailedPrecondition(_) => JobOutcome::FailedPrecondition,
+            Self::FailedPrecondition(_) | Self::ExceedsVramBudget(_) => {
+                JobOutcome::FailedPrecondition
+            }
             Self::DeadlineExceeded => JobOutcome::DeadlineExceeded,
             Self::Cancelled => JobOutcome::Cancelled,
             Self::Internal(_) => JobOutcome::Internal,

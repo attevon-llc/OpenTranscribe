@@ -57,8 +57,9 @@ pub fn stage_dir(cfg: &EngineConfig, id: &str) -> PathBuf {
 }
 
 /// The configuration of the Parakeet backend of model `id`: `batching.max_batch` and `max_queue_delay_us` are
-/// scriptrs' `max_batch` and `batch_wait`, `vram.weights_mb` sizes the weights lease and
-/// `scriptrs.cache_budget_mb` the workspace lease. Its `stage_dir` is [`stage_dir`].
+/// scriptrs' `max_batch` and `batch_wait`, and `vram.weights_mb` plus `scriptrs.cache_budget_mb`
+/// size the model's one lease (scriptrs keeps its shape caches until the model is unloaded). Its
+/// `stage_dir` is [`stage_dir`].
 ///
 /// # Errors
 ///

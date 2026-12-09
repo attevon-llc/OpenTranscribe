@@ -44,7 +44,6 @@ from app.services.opensearch_service.client import get_opensearch_client
 from app.services.opensearch_service.client import probe_knn_health
 from app.services.opensearch_service.client import probe_knn_health_cached
 from app.services.opensearch_service.client import reset_knn_health_cache
-from app.services.opensearch_service.clusters import delete_cluster_embedding
 from app.services.opensearch_service.clusters import find_matching_clusters
 from app.services.opensearch_service.clusters import store_cluster_embedding
 from app.services.opensearch_service.clusters import update_cluster_embedding
@@ -135,7 +134,6 @@ __all__ = [
     "check_and_repair_indices",
     "cleanup_orphaned_speaker_embeddings",
     "create_speaker_index_v4",
-    "delete_cluster_embedding",
     "ensure_indices_exist",
     "ensure_alias_on_v5",
     "ensure_speaker_index_v5",

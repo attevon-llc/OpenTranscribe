@@ -99,24 +99,13 @@ def _index_metadata(
     chunking: ChunkParams | None = None,
 ) -> None:
     from app.services.search.indexing_service import TranscriptIndexingService
+    from app.services.search.reindex_metadata import reindex_from_metadata
 
-    TranscriptIndexingService(target_index=target).reindex_transcript(
-        file_id=metadata["file_id"],
+    reindex_from_metadata(
+        TranscriptIndexingService(target_index=target),
+        metadata,
         file_uuid=file_uuid,
         user_id=metadata["user_id"],
-        segments=metadata["segments"],
-        title=metadata["title"],
-        speakers=metadata["speakers"],
-        tags=metadata["tags"],
-        upload_time=metadata["upload_time"],
-        language=metadata["language"],
-        content_type=metadata["content_type"],
-        duration=metadata["duration"],
-        file_size=metadata["file_size"],
-        collection_ids=metadata["collection_ids"],
-        accessible_user_ids=metadata.get("accessible_user_ids"),
-        organization_id=metadata.get("organization_id"),
-        availability=metadata["availability"],
         chunking=chunking,
     )
 

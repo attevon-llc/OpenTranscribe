@@ -37,7 +37,8 @@ pub enum RegistryError {
         room: Room,
     },
     /// The model cannot be held under this budget, whatever else is evicted: waiting would not
-    /// help, only a bigger `gpu.vram_budget_mb` or fewer pinned models would.
+    /// help, only a bigger `gpu.vram_budget_mb` or fewer pinned models would
+    /// ([`EngineError::ExceedsVramBudget`], not retryable).
     #[error("model {model} can never be loaded under this VRAM budget: {room}")]
     NoRoom {
         /// The model asked for.
@@ -94,10 +95,8 @@ impl From<RegistryError> for EngineError {
                 reason: RejectReason::DeviceBytes,
                 retry_after,
             },
-            RegistryError::NoRoom { .. } => Self::ResourceExhausted {
-                reason: RejectReason::DeviceBytes,
-                retry_after: policy::NO_ROOM_RETRY,
-            },
+            // Waiting would not help: a retry-later answer made clients resubmit for hours.
+            RegistryError::NoRoom { .. } => Self::ExceedsVramBudget(e.to_string()),
             RegistryError::Shrink { .. } => Self::ResourceExhausted {
                 reason: RejectReason::DeviceBytes,
                 retry_after: policy::MIN_RETRY,

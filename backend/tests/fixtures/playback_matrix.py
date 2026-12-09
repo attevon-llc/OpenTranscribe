@@ -9,11 +9,12 @@ Content: video rows are re-encodes of the committed 5 s speech clip ``media/samp
 (real picture, real voice), audio rows of ``media/sample_short.wav``, so every upload goes through
 the real pipeline and ends with a transcript, and "picture" and "sound" are checkable.
 
-Which ffmpeg: never the host's. :func:`pinned_ffmpeg` resolves the extracted pinned build
-(``PLAYBACK_FFMPEG_DIR``, else ``.claude/tmp/ffmpeg-8.1.4`` or ``ffmpeg-9.1`` of the main
-checkout) and runs it with ``LD_LIBRARY_PATH=<dir>/lib``. Authoring the matrix needs a build with
-the wide encoder set (8.1.4); the 9.1 minimal build only has what the app ships, and
-:func:`generate_matrix` says which encoders a build lacks instead of failing inside ffmpeg. Inside the backend image the pinned
+Which ffmpeg: never the host's distro build. :func:`pinned_ffmpeg` resolves ``PLAYBACK_FFMPEG_DIR``,
+else the host's pinned static build ``/opt/ffmpeg-9.1`` (a ``bin/`` directory; a ``lib/`` is
+optional and put on ``LD_LIBRARY_PATH`` only when present). Authoring the matrix needs a build
+with the wide encoder set (mpeg4, ac3, alac, mp2 ...); the 9.1 minimal build the backend image
+ships (``/opt/ffmpeg``) only has what the app uses, and :func:`generate_matrix` says which
+encoders a build lacks instead of failing inside ffmpeg. Inside the backend image the shipped
 build is the ``ffmpeg`` on ``PATH``: pass ``Ffmpeg.on_path()``. That build has no libtheora, libx265
 or libvpx, so those three rows are committed files (``media/README.md`` says how they were made).
 
@@ -37,10 +38,10 @@ Route = Literal["direct", "hls_copy", "hls_video", "hls_audio"]
 MEDIA_DIR = Path(__file__).resolve().parent / "media"
 SPEECH_VIDEO = MEDIA_DIR / "sample_short.mp4"
 SPEECH_AUDIO = MEDIA_DIR / "sample_short.wav"
-_REPO = Path(__file__).resolve().parents[3]
-# 8.1.4 first: the 9.1 minimal build keeps only the 11 encoders the app ships (no mpeg4, wmv2,
-# prores, mp2, ac3 ...), which this matrix needs to AUTHOR files. Decoding is complete in both.
-_PINNED_DIRS = (".claude/tmp/ffmpeg-8.1.4", ".claude/tmp/ffmpeg-9.1")
+# The host's pinned wide-encoder build (BtbN GPL static, bin/ only). Not the backend image's
+# minimal 9.1, which keeps only the 11 encoders the app ships (no mpeg4, wmv2, prores, mp2, ac3 ...)
+# that this matrix needs to AUTHOR files; decoding is complete in both.
+_PINNED_DIRS = ("/opt/ffmpeg-9.1",)
 
 #: Segments are 6 s (plan section 3.4): a 60 s file has 10, enough to seek across.
 SEEK_ROW = "seek_long.avi"
@@ -51,7 +52,7 @@ LOAD_LOOPS = 119  # 5 s x 120 = 600 s
 
 
 class PinnedFfmpegMissingError(RuntimeError):
-    """The pinned ffmpeg is not extracted; the host's distro build must not stand in for it."""
+    """The pinned ffmpeg is not installed; the host's distro build must not stand in for it."""
 
 
 @dataclass(frozen=True)
@@ -65,8 +66,9 @@ class Ffmpeg:
     @classmethod
     def from_dir(cls, directory: Path) -> Ffmpeg:
         env = dict(os.environ)
+        libs = [str(directory / "lib")] if (directory / "lib").is_dir() else []
         env["LD_LIBRARY_PATH"] = ":".join(
-            part for part in (str(directory / "lib"), env.get("LD_LIBRARY_PATH", "")) if part
+            part for part in (*libs, env.get("LD_LIBRARY_PATH", "")) if part
         )
         return cls(directory / "bin" / "ffmpeg", directory / "bin" / "ffprobe", env)
 
@@ -93,18 +95,17 @@ class Ffmpeg:
 
 
 def pinned_ffmpeg() -> Ffmpeg:
-    """The extracted pinned build, from ``PLAYBACK_FFMPEG_DIR`` or the main checkout's tmp."""
+    """The pinned wide-encoder build: ``PLAYBACK_FFMPEG_DIR``, else ``/opt/ffmpeg-9.1``."""
     candidates = [os.environ["PLAYBACK_FFMPEG_DIR"]] if "PLAYBACK_FFMPEG_DIR" in os.environ else []
-    # A lane worktree lives at <repo>/.claude/worktrees/<lane>; the pins are in the main checkout.
-    roots = [_REPO, *(p.parent.parent for p in _REPO.parents if p.name == "worktrees")]
-    candidates += [str(root / rel) for root in roots for rel in _PINNED_DIRS]
+    candidates += _PINNED_DIRS
     for candidate in candidates:
         directory = Path(candidate)
         if (directory / "bin" / "ffmpeg").is_file():
             return Ffmpeg.from_dir(directory)
     raise PinnedFfmpegMissingError(
-        "the pinned ffmpeg is not extracted; set PLAYBACK_FFMPEG_DIR to <dir> holding bin/ and lib/ "
-        f"(tried: {', '.join(candidates)})"
+        "the pinned ffmpeg is not installed; set PLAYBACK_FFMPEG_DIR to a directory holding bin/ffmpeg "
+        "and bin/ffprobe of a build with the wide encoder set (the host's pinned /opt/ffmpeg-9.1; "
+        f"not the backend image's minimal /opt/ffmpeg). Tried: {', '.join(candidates)}"
     )
 
 
@@ -316,7 +317,7 @@ def generate_matrix(
     if missing:
         raise PinnedFfmpegMissingError(
             f"{tool.ffmpeg} lacks the encoders {sorted(missing)}; point PLAYBACK_FFMPEG_DIR at a "
-            "build with the wide encoder set (the extracted 8.1.4 backend build)"
+            "build with the wide encoder set (the host's pinned /opt/ffmpeg-9.1)"
         )
     return {row.name: generate(row, out_dir, tool) for row in rows}
 

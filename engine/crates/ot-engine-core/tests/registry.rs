@@ -30,6 +30,10 @@ enum Work {
     Unit,
     /// Correct the duration, report progress, then wait for the gate.
     CorrectAndReport(f64),
+    /// Fail with a retry-later answer (a model that could not get its device memory).
+    Refused,
+    /// Fail with an answer no retry changes.
+    Invalid,
 }
 
 struct Fake {
@@ -72,6 +76,17 @@ impl Stage for Fake {
                 ctx.correct_duration(AudioSeconds(actual));
                 ctx.progress.report(StageName::Diarization, 0.5);
                 wait(&self.gate).await;
+            }
+            Work::Refused => {
+                return Err(EngineError::ResourceExhausted {
+                    reason: RejectReason::DeviceBytes,
+                    retry_after: Duration::from_secs(5),
+                });
+            }
+            Work::Invalid => {
+                return Err(EngineError::InvalidArgument(ot_engine_core::UserMessage(
+                    "unreadable".into(),
+                )));
             }
         }
         Ok(format!("done {}", ctx.id))
@@ -227,6 +242,56 @@ async fn reattach_after_finish_replays_the_result() {
         h.reg.peek(id),
         Some(JobEvent::Terminal(Terminal::Result(_)))
     ));
+}
+
+fn error_of(events: &[JobEvent<String>]) -> Option<EngineError> {
+    match events.last() {
+        Some(JobEvent::Terminal(Terminal::Error(e))) => Some(e.clone()),
+        _ => None,
+    }
+}
+
+/// The client retries a retry-later failure with the same job id (the Celery task id). A replay
+/// of the stored failure would answer every retry with it until `result_ttl` (the R6a run: 660
+/// refusals in 3 h and no job admitted): the retry runs the job again.
+#[tokio::test(start_paused = true)]
+async fn a_retryable_failure_is_run_again_on_resubmit_not_replayed() {
+    let h = harness();
+    let id = new_id();
+    let refused = collect(h.reg.submit(spec(id, 10.0), Work::Refused).unwrap()).await;
+    assert!(
+        error_of(&refused).is_some_and(|e| e.retryable()),
+        "{refused:?}"
+    );
+    let retried = collect(h.reg.submit(spec(id, 10.0), Work::Quick).unwrap()).await;
+    assert!(
+        matches!(
+            retried[0],
+            JobEvent::Accepted {
+                reattached: false,
+                ..
+            }
+        ),
+        "{retried:?}"
+    );
+    assert_eq!(result_of(&retried), Some(format!("done {id}")));
+    assert_eq!(h.runs.load(Ordering::SeqCst), 2, "the retry ran the job");
+    // The rerun's result is the one stored, once.
+    let replay = collect(h.reg.submit(spec(id, 10.0), Work::Quick).unwrap()).await;
+    assert_eq!(result_of(&replay), Some(format!("done {id}")));
+    assert_eq!(h.runs.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failure_no_retry_changes_is_replayed() {
+    let h = harness();
+    let id = new_id();
+    let failed = collect(h.reg.submit(spec(id, 10.0), Work::Invalid).unwrap()).await;
+    let replay = collect(h.reg.submit(spec(id, 10.0), Work::Quick).unwrap()).await;
+    assert_eq!(replay.len(), 1, "only the stored terminal event");
+    assert_eq!(error_of(&replay), error_of(&failed));
+    assert!(error_of(&replay).is_some_and(|e| !e.retryable()));
+    assert_eq!(h.runs.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test(start_paused = true)]

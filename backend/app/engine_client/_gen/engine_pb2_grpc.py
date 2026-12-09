@@ -70,7 +70,8 @@ class JobsServiceServicer:
         """Starts a job, or reattaches to the running or finished job with the same `job_id` (the
         call is idempotent on `job_id`). The stream ends after one terminal event: `result` (or the
         ResultChunk with `last` set), `error` or `cancelled`. The job keeps running when the stream
-        is dropped; re-submitting reattaches to it.
+        is dropped; re-submitting reattaches to it. A job that finished with a retryable `error`
+        (`JobError.retryable`) is run again by the next Submit of its `job_id`, not replayed.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

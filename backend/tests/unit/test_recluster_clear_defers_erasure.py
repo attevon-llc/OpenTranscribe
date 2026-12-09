@@ -25,8 +25,10 @@ pytestmark = pytest.mark.unit
 
 
 def test_clear_records_old_centroids_for_after_the_commit(monkeypatch) -> None:
-    deleted: list[str] = []
-    monkeypatch.setattr("app.services.opensearch_service.delete_cluster_embedding", deleted.append)
+    from app.services import opensearch_erasure as ose
+
+    erased: list[list[str]] = []
+    monkeypatch.setattr(ose, "_erase_cluster_docs", lambda uuids, fail: erased.append(uuids))
     old = [SimpleNamespace(id=1, uuid="u-1"), SimpleNamespace(id=2, uuid="u-2")]
     db = MagicMock()
     db.query.return_value.filter.return_value.all.return_value = old
@@ -34,7 +36,7 @@ def test_clear_records_old_centroids_for_after_the_commit(monkeypatch) -> None:
 
     recluster._clear_old_clusters(cast(Any, service), 5, set())
 
-    assert deleted == [], "a centroid was erased before the pass committed"
+    assert erased == [], "a centroid was erased before the pass committed"
     assert service._assigned.erase_cluster_uuids == {"u-1", "u-2"}
     assert [c.args[0] for c in db.delete.call_args_list] == old
 

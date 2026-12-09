@@ -57,15 +57,15 @@
     <SettingsSkeleton variant="form" count={1} label={$t('common.loading')} />
   {:else}
     <div class="setting-row">
-      <label class="inline-input" for="fair-share-threshold">
-        <span class="input-label">{$t('settings.fairShare.label')}</span>
+      <label class="settings-number-field" for="fair-share-threshold">
+        <span class="settings-number-label">{$t('settings.fairShare.label')}</span>
         <input
           id="fair-share-threshold"
           type="number"
           bind:value={threshold}
           min="0"
           max={MAX_THRESHOLD}
-          class="form-input number-input"
+          class="settings-number-input"
           aria-describedby="fair-share-help"
         />
       </label>
@@ -103,26 +103,9 @@
     flex-wrap: wrap;
   }
 
-  .inline-input {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
 
-  .input-label {
-    font-size: var(--settings-text-size);
-    color: var(--text-color);
-  }
 
-  .form-input {
-    padding: var(--space-1-5) var(--space-2);
-    font-size: var(--settings-text-size);
-  }
 
-  .number-input {
-    width: 70px;
-    text-align: center;
-  }
 
   .button-row {
     display: flex;
@@ -145,11 +128,6 @@
     .button-row .btn {
       width: 100%;
       min-height: 44px;
-    }
-
-    .number-input {
-      min-height: 44px;
-      font-size: var(--font-size-base);
     }
   }
 </style>

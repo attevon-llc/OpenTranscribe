@@ -195,6 +195,8 @@ fi
 # Its own criterion, because it is a separate runner with its own exit code; the integration
 # gate above only runs the 5-file smoke set.
 journeys_rc=0
+# Same stack, so the engine smoke the first call ran (engine-smoke-phase.sh) is not repeated.
+export OT_ENGINE_SMOKE_AT_ENTRY=parent
 ./scripts/run-dev-tests.sh --e2e-release || journeys_rc=$?
 # 5 = NOT MEASURED (see above): the journeys verified nothing, so this blocking criterion fails.
 if ((journeys_rc == 0)); then

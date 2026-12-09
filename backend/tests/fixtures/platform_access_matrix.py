@@ -208,6 +208,12 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "never tenant content",
     ),
     (
+        r"^\w+ /api/search/chunking$",
+        "settings",
+        "admin-gated deployment transcript chunk size and overlap (two word counts and their "
+        "limits); never tenant content",
+    ),
+    (
         r"^\w+ /api/admin/media-private-hosts$",
         "settings",
         "super_admin-gated allowlist of private-network media hosts (an SSRF boundary, hence "

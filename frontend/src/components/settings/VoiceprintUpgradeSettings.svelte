@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   /**
    * The "Voiceprint upgrade" tab of Data & Storage: where the v0.8.0 speaker-voice upgrade stands
    * and, for a super admin, its controls. Every figure and string (percent, rate, ETA, which
@@ -103,8 +104,8 @@
 </script>
 
 <div class="voiceprint-upgrade" data-testid="voiceprint-upgrade">
-  <h3 class="heading">{$t('voiceprintUpgrade.title')}</h3>
-  <p class="description">{$t('voiceprintUpgrade.description')}</p>
+  <SettingsCard title={$t('voiceprintUpgrade.title')} description={$t('voiceprintUpgrade.description')}>
+    <div class="voiceprint-upgrade-body">
 
   {#if locked}
     <div class="locked" data-testid="voiceprint-upgrade-locked">
@@ -199,27 +200,15 @@
       </details>
     {/if}
   {/if}
+    </div>
+  </SettingsCard>
 </div>
 
 <style>
-  .voiceprint-upgrade {
+  .voiceprint-upgrade-body {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
-
-  .heading {
-    margin: 0;
-    font-size: var(--font-size-base);
-    font-weight: var(--font-weight-semibold);
-    color: var(--text-color);
-  }
-
-  .description {
-    margin: 0;
-    max-width: 800px;
-    color: var(--text-secondary);
-    font-size: var(--font-size-body);
   }
 
   .locked,
@@ -257,7 +246,7 @@
 
   .muted {
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .phases {
@@ -275,7 +264,7 @@
 
   .counts dt {
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .counts dd {
@@ -287,7 +276,7 @@
   .fingerprint summary {
     cursor: pointer;
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .fingerprint pre {
@@ -295,7 +284,7 @@
     padding: var(--space-2) var(--space-3);
     background: var(--hover-color);
     border-radius: var(--radius-md);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-color);
   }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
   import { formatDateTime, formatFileSize } from '$lib/utils/formatting';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
@@ -298,10 +299,7 @@
 </script>
 
 <div class="backup-settings ops-panel">
-  <div class="title-row">
-    <h3 class="section-title">{$t('settings.backup.title')}</h3>
-  </div>
-  <p class="section-desc">{$t('settings.backup.description')}</p>
+  <SettingsCard title={$t('settings.backup.title')} description={$t('settings.backup.description')}>
 
   {#if loading}
     <div class="loading-state">
@@ -611,18 +609,19 @@
     <!-- Media Mirror (issue #242) — separate destination + schedule, own save -->
     <MediaMirrorSettings on:dirty={(e) => (mirrorDirty = e.detail)} />
   {/if}
+  </SettingsCard>
 </div>
 
 <style>
   .subsection-title {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     margin: var(--space-5) 0 var(--space-1) 0;
     color: var(--text-color);
   }
 
   .subsection-desc {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-3) 0;
   }
@@ -669,7 +668,7 @@
 
   .toggle-text {
     cursor: pointer;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
@@ -680,7 +679,7 @@
 
   /* Status */
   .empty-note {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
     margin: var(--space-1) 0 var(--space-3) 0;
   }
@@ -696,7 +695,7 @@
   .preview-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .preview-table th {

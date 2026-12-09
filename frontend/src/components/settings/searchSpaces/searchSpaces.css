@@ -5,7 +5,7 @@
 }
 
 .ss-panel-title {
-  font-size: var(--font-size-body);
+  font-size: var(--settings-card-title-size);
   font-weight: var(--font-weight-semibold);
   margin: 0 0 var(--space-1);
   color: var(--text-color);
@@ -13,7 +13,7 @@
 
 .ss-panel-help {
   margin: 0 0 var(--space-3);
-  font-size: var(--font-size-sm);
+  font-size: var(--settings-help-size);
   color: var(--text-secondary);
   max-width: 72ch;
 }
@@ -25,7 +25,7 @@
 .ss-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-size-sm);
+  font-size: var(--settings-help-size);
 }
 
 .ss-table th,
@@ -37,7 +37,7 @@
 }
 
 .ss-table thead th {
-  font-size: var(--font-size-xs);
+  font-size: var(--settings-badge-size);
   font-weight: var(--font-weight-semibold);
   color: var(--text-secondary);
   background: var(--surface-color);
@@ -49,12 +49,12 @@
 }
 
 .ss-table code {
-  font-size: var(--font-size-xs);
+  font-size: var(--settings-badge-size);
   color: var(--text-secondary);
 }
 
 .ss-meta {
-  font-size: var(--font-size-xs);
+  font-size: var(--settings-badge-size);
   color: var(--text-secondary);
 }
 
@@ -68,5 +68,5 @@
 .ss-error {
   margin: 0 0 var(--space-2);
   color: var(--error-text);
-  font-size: var(--font-size-sm);
+  font-size: var(--settings-help-size);
 }

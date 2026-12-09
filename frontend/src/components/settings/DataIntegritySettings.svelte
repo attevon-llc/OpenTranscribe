@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { isRecord } from '$lib/utils/typeGuards';
   import { formatCompactDuration, formatDateTime } from '$lib/utils/formatting';
   import { onMount, onDestroy } from 'svelte';
@@ -197,11 +198,7 @@
       <p>{error}</p>
     </div>
   {:else}
-    <div class="settings-section">
-      <div class="title-row">
-        <h3 class="section-title">{$t('settings.dataIntegrity.title')}</h3>
-      </div>
-      <p class="section-desc">{$t('settings.dataIntegrity.description')}</p>
+    <SettingsCard title={$t('settings.dataIntegrity.title')} description={$t('settings.dataIntegrity.description')}>
 
       <!-- Status Chips -->
       <div class="status-chips-row">
@@ -362,7 +359,7 @@
           </div>
         </div>
       {/if}
-    </div>
+    </SettingsCard>
   {/if}
 </div>
 
@@ -387,14 +384,14 @@
   }
 
   .overview-title {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     margin: 0 0 var(--space-2) 0;
     color: var(--text-color);
   }
 
   .pg-stats {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     margin-bottom: var(--space-2);
     display: flex;
@@ -433,20 +430,20 @@
   }
 
   .index-label {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
 
   .index-name {
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-family: monospace;
     color: var(--text-secondary);
   }
 
   .index-body {
     padding: var(--space-1-5) var(--space-2-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .index-body.empty {
@@ -469,7 +466,7 @@
 
   .breakdown-row.muted {
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .breakdown-val {
@@ -485,7 +482,7 @@
     border-top: 1px solid var(--border-color);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .breakdown-total.solo {
@@ -528,13 +525,13 @@
 
   .action-content h4 {
     margin: 0 0 var(--space-1) 0;
-    font-size: var(--font-size-body);
+    font-size: var(--settings-item-title-size);
     color: var(--text-color);
   }
 
   .action-content p {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -552,31 +549,31 @@
   }
 
   .progress-text {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   .progress-percent {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-semibold);
     color: var(--primary-on-surface);
   }
 
   .results-title {
     margin: 0 0 var(--space-1) 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
 
   .results-meta {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-3) 0;
   }
 
   .results-table {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .results-row {
@@ -629,7 +626,7 @@
 
     .results-row {
       grid-template-columns: 1fr 60px 60px 60px;
-      font-size: var(--font-size-xs);
+      font-size: var(--settings-badge-size);
     }
 
     .col-index {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
   import { formatDateTime, formatFileSize } from '$lib/utils/formatting';
   import { onMount, onDestroy } from 'svelte';
@@ -280,9 +281,7 @@
 </script>
 
 <div class="retention-settings ops-panel">
-  <div class="title-row">
-    <h3 class="section-title">{$t('settings.retention.title')}</h3>
-  </div>
+  <SettingsCard title={$t('settings.retention.title')}>
   <p class="section-desc warning-banner">{$t('settings.retention.warningBanner')}</p>
 
   {#if loading}
@@ -499,6 +498,7 @@
 
     <TrashRetentionSetting />
   {/if}
+  </SettingsCard>
 </div>
 
 <style>
@@ -529,7 +529,7 @@
   }
 
   .toggle-text {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
@@ -557,7 +557,7 @@
   }
 
   .confirm-warning {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--warning-text);
     margin: 0 0 var(--space-2) 0;
     line-height: 1.4;
@@ -567,7 +567,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
     cursor: pointer;
     margin-bottom: var(--space-2-5);
@@ -631,14 +631,14 @@
 
   .preview-empty {
     padding: var(--space-3) var(--space-4);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
     margin: 0;
   }
 
   .preview-summary {
     padding: var(--space-2) var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     border-bottom: 1px solid var(--border-color);
     margin: 0;
@@ -652,7 +652,7 @@
   .preview-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .preview-table th {

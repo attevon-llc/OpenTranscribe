@@ -3460,7 +3460,7 @@
   "settings.customVocabulary.domains.government": "정부",
   "settings.customVocabulary.domains.technical": "기술",
   "settings.customVocabulary.domains.general": "일반",
-  "settings.customVocabulary.localNote": "로컬 faster-whisper 전사에도 핫워드로 적용됩니다",
+  "settings.customVocabulary.localNote": "로컬 전사에서 핫워드로 사용됩니다. 어휘를 설정하면 로컬 전사가 Whisper 모델로 전환됩니다.",
   "settings.asrProvider.deleteAll": "모든 구성 삭제",
   "settings.asrProvider.deleteAllConfirmTitle": "모든 ASR 구성 삭제",
   "settings.asrProvider.deleteAllConfirmMessage": "모든 클라우드 ASR 구성을 제거하시겠습니까? 시스템은 로컬 GPU 전사로 대체됩니다.",

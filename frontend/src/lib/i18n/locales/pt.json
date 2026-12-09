@@ -3533,7 +3533,7 @@
   "settings.customVocabulary.domains.government": "Governo",
   "settings.customVocabulary.domains.technical": "Técnico",
   "settings.customVocabulary.domains.general": "Geral",
-  "settings.customVocabulary.localNote": "Também aplicado como palavras-chave à transcrição local do faster-whisper",
+  "settings.customVocabulary.localNote": "Usado como palavras-chave na transcrição local. Quando um vocabulário é definido, a transcrição local passa para um modelo Whisper.",
   "settings.asrProvider.deleteAll": "Excluir todas as configurações",
   "settings.asrProvider.deleteAllConfirmTitle": "Excluir todas as configurações ASR",
   "settings.asrProvider.deleteAllConfirmMessage": "Remover todas as configurações ASR na nuvem? O sistema voltará à transcrição local por GPU.",

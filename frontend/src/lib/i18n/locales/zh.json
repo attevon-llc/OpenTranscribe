@@ -3427,7 +3427,7 @@
   "settings.customVocabulary.domains.government": "政府",
   "settings.customVocabulary.domains.technical": "技术",
   "settings.customVocabulary.domains.general": "通用",
-  "settings.customVocabulary.localNote": "同时作为热词应用于本地 faster-whisper 转录",
+  "settings.customVocabulary.localNote": "在本地转录中用作热词。设置词汇表后,本地转录会切换到 Whisper 模型。",
   "settings.asrProvider.deleteAll": "删除所有配置",
   "settings.asrProvider.deleteAllConfirmTitle": "删除所有 ASR 配置",
   "settings.asrProvider.deleteAllConfirmMessage": "删除所有云端 ASR 配置？系统将回退到本地 GPU 转录。",

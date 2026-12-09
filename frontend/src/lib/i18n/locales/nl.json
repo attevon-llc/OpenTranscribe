@@ -3513,7 +3513,7 @@
   "settings.customVocabulary.domains.government": "Overheid",
   "settings.customVocabulary.domains.technical": "Technisch",
   "settings.customVocabulary.domains.general": "Algemeen",
-  "settings.customVocabulary.localNote": "Wordt ook als hotwords toegepast bij lokale faster-whisper-transcriptie",
+  "settings.customVocabulary.localNote": "Wordt als hotwords gebruikt bij lokale transcriptie. Als er een vocabulaire is ingesteld, schakelt lokale transcriptie over naar een Whisper-model.",
   "settings.asrProvider.deleteAll": "Alle configuraties verwijderen",
   "settings.asrProvider.deleteAllConfirmTitle": "Alle ASR-configuraties verwijderen",
   "settings.asrProvider.deleteAllConfirmMessage": "Alle cloud-ASR-configuraties verwijderen? Het systeem valt terug op lokale GPU-transcriptie.",

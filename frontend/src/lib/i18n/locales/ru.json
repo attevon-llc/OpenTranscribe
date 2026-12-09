@@ -3619,7 +3619,7 @@
   "settings.customVocabulary.domains.government": "Государственная",
   "settings.customVocabulary.domains.technical": "Техническая",
   "settings.customVocabulary.domains.general": "Общая",
-  "settings.customVocabulary.localNote": "Также применяется как список hotwords при локальном транскрибировании через faster-whisper",
+  "settings.customVocabulary.localNote": "Используется как hotwords при локальном транскрибировании. Если задан словарь, локальное транскрибирование переключается на модель Whisper.",
   "settings.asrProvider.deleteAll": "Удалить все конфигурации",
   "settings.asrProvider.deleteAllConfirmTitle": "Удаление всех конфигураций ASR",
   "settings.asrProvider.deleteAllConfirmMessage": "Удалить все конфигурации облачного ASR? Система вернётся к локальному транскрибированию на GPU.",

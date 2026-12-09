@@ -3725,7 +3725,7 @@
   "settings.customVocabulary.domains.government": "حكومي",
   "settings.customVocabulary.domains.technical": "تقني",
   "settings.customVocabulary.domains.general": "عام",
-  "settings.customVocabulary.localNote": "تُطبَّق أيضًا ككلمات مفتاحية مرشدة في التفريغ المحلي عبر faster-whisper",
+  "settings.customVocabulary.localNote": "تُستخدم ككلمات مفتاحية مرشدة في التفريغ المحلي. عند تعيين مفردات، يتحول التفريغ المحلي إلى نموذج Whisper.",
   "settings.asrProvider.deleteAll": "حذف جميع الإعدادات",
   "settings.asrProvider.deleteAllConfirmTitle": "حذف جميع إعدادات التعرّف على الكلام",
   "settings.asrProvider.deleteAllConfirmMessage": "إزالة جميع إعدادات التعرّف السحابي على الكلام؟ سيعود النظام إلى التفريغ المحلي عبر GPU.",

@@ -3427,7 +3427,7 @@
   "settings.customVocabulary.domains.government": "行政",
   "settings.customVocabulary.domains.technical": "技術",
   "settings.customVocabulary.domains.general": "一般",
-  "settings.customVocabulary.localNote": "ローカルのfaster-whisper文字起こしのホットワードとしても適用されます",
+  "settings.customVocabulary.localNote": "ローカルの文字起こしでホットワードとして使われます。語彙を設定すると、ローカルの文字起こしはWhisperモデルに切り替わります。",
   "settings.asrProvider.deleteAll": "すべての設定を削除",
   "settings.asrProvider.deleteAllConfirmTitle": "すべてのASR設定を削除",
   "settings.asrProvider.deleteAllConfirmMessage": "すべてのクラウドASR設定を削除しますか？システムはローカルGPU文字起こしに戻ります。",

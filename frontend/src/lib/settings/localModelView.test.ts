@@ -99,7 +99,14 @@ describe('rowView', () => {
     expect(v.activateDisabled).toBe(true);
   });
 
-  it.each(['converting', 'exporting', 'verifying'] as const)(
+  it('shows an export (conversion) by its steps, as a percent', () => {
+    const v = rowView(entry({ install: job({ status: 'exporting', percent: 40 }) }), 'small');
+    expect(v.status).toBe('exporting');
+    expect(v.percent).toBe(40);
+    expect(v.showCancel).toBe(true);
+  });
+
+  it.each(['converting', 'verifying'] as const)(
     'treats %s as in flight with an indeterminate bar',
     (status) => {
       const v = rowView(entry({ install: job({ status, percent: 100 }) }), 'small');

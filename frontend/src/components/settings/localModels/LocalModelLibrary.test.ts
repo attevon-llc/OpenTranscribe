@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   installLocalModel: vi.fn(),
   cancelLocalModelInstall: vi.fn(),
   uninstallLocalModel: vi.fn(),
+  setLocalModelPrecision: vi.fn(),
 }));
 const asr = vi.hoisted(() => ({
   setLocalModel: vi.fn(),
@@ -289,6 +290,47 @@ describe('LocalModelLibrary removal', () => {
 
     expect(await within(row).findByRole('alert')).toHaveTextContent(
       'settings.localModels.error.local_model_in_use'
+    );
+    expect(screen.queryByText('server text')).toBeNull();
+  });
+});
+
+describe('LocalModelLibrary precision', () => {
+  const precisions = [
+    { precision: 'fp16', is_default: true, trade: null },
+    { precision: 'int8', is_default: false, trade: null },
+  ];
+  const withPrecisions = () =>
+    catalog({
+      models: [model('tiny', { installed: true, served: true, precision: 'fp16', precisions })],
+    });
+
+  async function chooseInt8() {
+    const select = (await screen.findByTestId('precision-select-tiny')) as HTMLSelectElement;
+    select.value = 'int8';
+    await fireEvent.change(select);
+    await fireEvent.click(await screen.findByTestId('precision-confirm'));
+  }
+
+  it('asks the engine for the confirmed precision and re-reads the catalog', async () => {
+    api.getLocalModelCatalog.mockResolvedValue(withPrecisions());
+    api.setLocalModelPrecision.mockResolvedValue(job({ model_id: 'tiny', status: 'exporting' }));
+    render(LocalModelLibrary);
+    await chooseInt8();
+    await waitFor(() => expect(api.setLocalModelPrecision).toHaveBeenCalledWith('tiny', 'int8'));
+    await waitFor(() => expect(api.getLocalModelCatalog).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows a refused precision as the fixed sentence of its code', async () => {
+    api.getLocalModelCatalog.mockResolvedValue(withPrecisions());
+    api.setLocalModelPrecision.mockRejectedValue({
+      response: { data: { detail: { code: 'precision_unsupported', message: 'server text' } } },
+    });
+    render(LocalModelLibrary);
+    await chooseInt8();
+    const row = screen.getByTestId('local-model-tiny');
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      'settings.localModels.error.precision_unsupported'
     );
     expect(screen.queryByText('server text')).toBeNull();
   });

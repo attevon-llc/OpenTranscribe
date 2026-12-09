@@ -88,6 +88,16 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
         "profiles_by_state_page_org": lambda: consent.profiles_by_state_page(
             db, organization_id=1, state=None, after_id=None, limit=50
         ),
+        # The multi-tenant platform list: the caller's own, in the personal workspace.
+        "profiles_by_state_page_own_tenant": lambda: consent.profiles_by_state_page(
+            db,
+            organization_id=None,
+            owner_user_id=uid,
+            tenant_scoped=True,
+            state=None,
+            after_id=None,
+            limit=50,
+        ),  # fmt: skip
         "consent_counts_for_owner": lambda: consent.consent_counts_for_owner(db, uid, None),
         "expired_records_batch": lambda: consent.expired_records_batch(db, _NOW, 200),
         "get_request": lambda: dsr.get_request(db, w["dsr"].uuid, subject_user_id=uid),
@@ -122,7 +132,8 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
 _NAMES = [
     "set_profile_consent", "set_profile_restricted", "latest_for_profile",
     "records_for_profile_page", "profiles_by_state_page",
-    "profiles_by_state_page_org", "consent_counts_for_owner", "expired_records_batch",
+    "profiles_by_state_page_org", "profiles_by_state_page_own_tenant",
+    "consent_counts_for_owner", "expired_records_batch",
     "get_request", "requests_page", "requests_page_org",
     "requests_for_subject_page", "overdue_page", "transition", "expired_closed_batch",
     "insert_or_get_active", "get_for_owner", "page_for_owner", "mark_running",

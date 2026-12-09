@@ -1850,10 +1850,13 @@ export interface paths {
         };
         /**
          * List Consent Admin
-         * @description Every profile with its consent, across tenants, newest first (super_admin).
+         * @description Profiles with their consent, newest first (super_admin).
          *
-         *     Names and owners of other tenants' profiles are metadata: in a multi-tenant deployment the
-         *     response is recorded as one ``platform_admin.metadata_access`` event (ids and counts only).
+         *     A single-tenant deployment lists every profile: that is instance administration. In a
+         *     multi-tenant one a profile's name is its tenant's content, which platform staff reach only
+         *     through a grant (#1281), so the list is the active tenant's: every profile when the
+         *     request's bypass sees the whole scope, the caller's own otherwise. An organization's
+         *     consent list is its administrators' (``GET /org-admin/privacy/consent``).
          */
         get: operations["list_consent_admin_api_admin_privacy_consent_get"];
         put?: never;

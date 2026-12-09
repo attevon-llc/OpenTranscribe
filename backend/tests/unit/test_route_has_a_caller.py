@@ -177,13 +177,6 @@ _SEARCH_REBUILD_REASON = (
     "Strict xfail so the entry is deleted the moment the SPA calls the route."
 )
 
-_PRIVACY_RIGHTS_REASON = (
-    "Issue #1132 lanes L1 to L4: the privacy preset, consent, notice, export and data-request APIs "
-    "ship before their screens, which are lane L5's "
-    "(the 'Privacy & data rights' section, docs/design/1132_privacy_controls_plan.md section 8). "
-    "Strict xfail so the entry is deleted the moment the SPA calls the route."
-)
-
 _VOICEPRINT_UPGRADE_REASON = (
     "v0.8.0 Wave E LE-C1: the voiceprint upgrade admin, banner and review-queue API ships "
     "before its UI, which is lane LE-C2's (the v0.8.0 speaker-embedding cutover design notes). Strict "
@@ -213,31 +206,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/search/rebuild/cancel": _SEARCH_REBUILD_REASON,
     "/api/search/rebuild/finish": _SEARCH_REBUILD_REASON,
     "/api/search/rebuild/rollback": _SEARCH_REBUILD_REASON,
-    # --- privacy presets (#1132): backend lands first (L1), the SPA follows (L5) ---
-    "/api/admin/privacy-policy/presets": _PRIVACY_RIGHTS_REASON,
-    "/api/admin/privacy-policy/presets/{name}/apply": _PRIVACY_RIGHTS_REASON,
-    # --- profile consent withdrawal and restriction (#1132 lane L2): the SPA follows (L5) ---
-    "/api/privacy/profiles/{profile_uuid}/withdraw-consent": _PRIVACY_RIGHTS_REASON,
-    "/api/privacy/profiles/{profile_uuid}/restriction": _PRIVACY_RIGHTS_REASON,
-    "/api/privacy/me/exports": _PRIVACY_RIGHTS_REASON,
-    "/api/privacy/me/exports/{export_uuid}": _PRIVACY_RIGHTS_REASON,
-    "/api/privacy/me/exports/{export_uuid}/download": _PRIVACY_RIGHTS_REASON,
-    "/api/privacy/me/requests": _PRIVACY_RIGHTS_REASON,
-    "/api/privacy/me/requests/{request_uuid}/cancel": _PRIVACY_RIGHTS_REASON,
-    "/api/admin/privacy/exports": _PRIVACY_RIGHTS_REASON,
-    "/api/admin/privacy/requests": _PRIVACY_RIGHTS_REASON,
-    "/api/admin/privacy/requests/{request_uuid}": _PRIVACY_RIGHTS_REASON,
-    "/api/org-admin/privacy/exports": _PRIVACY_RIGHTS_REASON,
-    "/api/org-admin/privacy/requests": _PRIVACY_RIGHTS_REASON,
-    "/api/org-admin/privacy/requests/{request_uuid}": _PRIVACY_RIGHTS_REASON,
-    # --- consent notices (#1132): backend lands first (L3), the SPA follows (L5) ---
-    "/api/privacy/notices": _PRIVACY_RIGHTS_REASON,
-    "/api/admin/privacy-notices/{key}": _PRIVACY_RIGHTS_REASON,
-    "/api/privacy/consent/me": _PRIVACY_RIGHTS_REASON,
-    "/api/privacy/consent/profiles/{profile_uuid}": _PRIVACY_RIGHTS_REASON,
-    "/api/privacy/consent/profiles/{profile_uuid}/grant": _PRIVACY_RIGHTS_REASON,
-    "/api/admin/privacy/consent": _PRIVACY_RIGHTS_REASON,
-    "/api/org-admin/privacy/consent": _PRIVACY_RIGHTS_REASON,
     # --- support-access grants (#1122): backend lands first, the SPA follows ---
     "/api/support-access/grants/{grant_uuid}/uses": _SUPPORT_ACCESS_REASON,
     "/api/org-admin/support-access": _SUPPORT_ACCESS_REASON,

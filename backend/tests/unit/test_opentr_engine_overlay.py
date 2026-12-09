@@ -583,3 +583,28 @@ def test_rebuild_backend_refuses_the_removed_flags(tmp_path: Path, flag: str) ->
 def test_the_engine_catalog_floor_is_a_deployment_setting_defaulting_to_self_hosted() -> None:
     env = _env(_engine())
     assert env["OT_ENGINE__CATALOG__PROFILE"] == "${OT_ENGINE_CATALOG_PROFILE:-self_hosted}"
+
+
+def test_engine_tune_runs_in_a_one_shot_container_never_in_the_serving_one(
+    tmp_path: Path,
+) -> None:
+    """The tuner needs an idle card; `exec` into the serving engine would tune beside its jobs."""
+    root, env = _scratch(tmp_path)
+    plain = _run(root, env, "engine-tune", "--show-command")
+    assert plain.returncode == 0, plain.stdout + plain.stderr
+    assert " run --rm --no-deps " in plain.stdout and " exec " not in plain.stdout
+    assert "models tune --set diar" in plain.stdout
+    assert "--dry-run" not in plain.stdout.split("models tune")[1]
+    measured = _run(root, env, "engine-tune", "--dry-run", "--show-command")
+    assert "models tune --set diar --dry-run" in measured.stdout
+
+
+def test_engine_tune_targets_the_fresh_project(tmp_path: Path) -> None:
+    root, env = _scratch(tmp_path)
+    fresh = root / ".fresh"
+    fresh.mkdir()
+    (fresh / "x.yml").write_text("services: {}\n")
+    (fresh / "x.aux").write_text("")
+    out = _run(root, env, "engine-tune", "--fresh", "x", "--show-command")
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "COMPOSE_PROJECT_NAME=otfresh-x " in out.stdout

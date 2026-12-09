@@ -245,6 +245,8 @@ engine_prepare_models_dir() {
 
 engine_usage() {
   echo "  --with-engine-sweep  - Mount engine/config/operator.sweep.toml into the engine (SWEEP-ONLY, not measured)."
+  echo "  engine-tune [--fresh <name>] [--dry-run] [--show-command]  - Write speakrs' CUDA tune file on this card (stop the engine first;"
+  echo "                         --dry-run measures without writing, --show-command prints the docker command only)."
   echo "  engine [--fresh <name>] [--dry-run] <args>  - Run ot-engine <args> in the engine container (config print,"
   echo "                         selftest, healthcheck --ready, models list|verify|status); models pull|lock use a one-shot container."
 }
@@ -256,6 +258,7 @@ engine_run() {
     case "$1" in
       --fresh) fresh_args=(--fresh "${2:-}"); name="${2:-}"; shift; [ $# -gt 0 ] && shift ;;
       --dry-run) dry=1; shift ;;
+      --) shift; args+=("$@"); break ;;
       *) args+=("$1"); shift ;;
     esac
   done
@@ -274,7 +277,7 @@ engine_run() {
   local chain_files action=(exec -T) extra=() tail_args=("${args[@]}")
   read -ra chain_files <<< "$chain"
   case "${args[0]} ${args[1]:-}" in
-    "models pull" | "models lock")
+    "models pull" | "models lock" | "models tune")
       action=(run --rm --no-deps -T -e HF_ENDPOINT -e HF_TOKEN)
       if [ "${args[1]}" = "lock" ]; then
         # lock rewrites the manifest in the working tree, so the one-shot gets that directory.
@@ -297,4 +300,28 @@ engine_run() {
   else
     "${cmd[@]}"
   fi
+}
+
+# `./opentr.sh engine-tune`: `ot-engine models tune --set diar` in a one-shot container (it needs an
+# idle card, so never `exec` into the serving engine). Re-run after a driver or engine upgrade:
+# speakrs rejects a tune file whose key (driver release, speakrs version, ...) no longer matches
+# (speakrs docs/cuda.md, Tune files).
+engine_tune() {
+  local pass=() tune=(models tune --set diar)
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --fresh) pass+=(--fresh "${2:-}"); shift; [ $# -gt 0 ] && shift ;;
+      --show-command) pass+=(--dry-run); shift ;;
+      --dry-run) tune+=(--dry-run); shift ;;
+      *) echo "engine-tune: unknown argument $1" >&2; return 2 ;;
+    esac
+  done
+  engine_run ${pass[@]+"${pass[@]}"} -- "${tune[@]}"
+}
+
+# `./opentr.sh engine ...` and `./opentr.sh engine-tune ...`: the command word comes first.
+engine_dispatch() {
+  local command="$1"
+  shift
+  if [ "$command" = "engine-tune" ]; then engine_tune "$@"; else engine_run "$@"; fi
 }

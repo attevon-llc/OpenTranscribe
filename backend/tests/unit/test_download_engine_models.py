@@ -65,6 +65,7 @@ def _step(tmp_path: Path, stub: Path, env: dict[str, str] | None = None):
             extract_function(DOWNLOADER, "resolve_engine_image"),
             extract_function(DOWNLOADER, "pull_licensed_engine_sets"),
             extract_function(DOWNLOADER, "pull_optional_engine_sets"),
+            extract_function(DOWNLOADER, "tune_engine_diar"),
             extract_function(DOWNLOADER, "download_engine_models"),
             f'MODEL_CACHE_DIR="{tmp_path / "models"}"',
             "download_engine_models",
@@ -270,3 +271,66 @@ def test_an_unknown_flag_is_refused_rather_than_used_as_the_cache_directory(
     assert done.returncode == 2
     assert "--bogus" in done.stderr and "Usage:" in done.stderr
     assert list(tmp_path.iterdir()) == []
+
+
+def _tune(tmp_path: Path, *, nvidia_smi: bool, tune_exists: bool, docker_body: str = ""):
+    """Run `tune_engine_diar` with a stub docker (records calls) and an optional stub nvidia-smi."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    stub = _stub_docker(tmp_path, docker_body)
+    (stub.parent / "timeout").symlink_to("/usr/bin/timeout")
+    if nvidia_smi:
+        smi = stub.parent / "nvidia-smi"
+        smi.write_text("#!/bin/bash\nexit 0\n")
+        smi.chmod(0o755)
+    models = tmp_path / "models" / "engine"
+    (models / "tune").mkdir(parents=True)
+    if tune_exists:
+        (models / "tune" / "speakrs.json").write_text("{}")
+    script = "\n".join(
+        [
+            "print_info() { :; }",
+            'print_warning() { echo "WARN $*"; }',
+            extract_function(DOWNLOADER, "tune_engine_diar"),
+            f'tune_engine_diar img "{models}"',
+            'echo "rc=$?"',
+        ]
+    )
+    # Only the stub directory: a host's own nvidia-smi must not leak into the case.
+    done = subprocess.run(
+        ["/bin/bash", "-c", script],
+        capture_output=True,
+        text=True,
+        env={"PATH": f"{stub.parent}:/nonexistent", "HOME": str(tmp_path)},
+        cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
+        timeout=60,
+        check=False,
+    )
+    calls = (tmp_path / "calls").read_text().splitlines() if (tmp_path / "calls").exists() else []
+    return done, calls
+
+
+def test_a_cuda_host_without_a_tune_file_runs_the_tuner_in_the_engine_image(
+    tmp_path: Path,
+) -> None:
+    done, calls = _tune(tmp_path, nvidia_smi=True, tune_exists=False)
+    assert "rc=0" in done.stdout, done.stdout + done.stderr
+    assert len(calls) == 1 and calls[0].endswith("img models tune --set diar"), calls
+    assert "--gpus" in calls[0] and "/models/engine" in calls[0]
+
+
+def test_the_tuner_is_skipped_without_a_gpu_or_with_a_tune_file_already_present(
+    tmp_path: Path,
+) -> None:
+    assert _tune(tmp_path / "a", nvidia_smi=False, tune_exists=False)[1] == []
+    assert _tune(tmp_path / "b", nvidia_smi=True, tune_exists=True)[1] == []
+
+
+def test_a_failed_tune_is_a_warning_and_never_a_failed_install(tmp_path: Path) -> None:
+    done, _ = _tune(
+        tmp_path,
+        nvidia_smi=True,
+        tune_exists=False,
+        docker_body='case "$*" in *"models tune"*) exit 5 ;; esac\n',
+    )
+    assert "rc=0" in done.stdout and "WARN" in done.stdout, done.stdout + done.stderr

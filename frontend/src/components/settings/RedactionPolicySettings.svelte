@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount } from 'svelte';
@@ -75,8 +76,7 @@
         {$t(policy.force_mask_audio ? 'settings.contentRedaction.scopeNoteAudio' : 'settings.contentRedaction.scopeNote')}
       </p>
 
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.redactionPolicy.forceCategoriesTitle')}</h3>
+      <SettingsCard title={$t('settings.redactionPolicy.forceCategoriesTitle')}>
         <p class="section-desc">{$t('settings.redactionPolicy.forceCategoriesDesc')}</p>
 
         <div class="setting-row">
@@ -112,10 +112,9 @@
             <label class="toggle-text" for="redactionpolicysettings-toggle-3">{$t('settings.redactionPolicy.forceProfanity')}</label>
           </div>
         </div>
-      </div>
+      </SettingsCard>
 
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.redactionPolicy.mandatesTitle')}</h3>
+      <SettingsCard title={$t('settings.redactionPolicy.mandatesTitle')}>
 
         <div class="setting-row">
           <div class="toggle-label">
@@ -148,10 +147,9 @@
           </div>
         </div>
         <p class="field-desc">{$t('settings.redactionPolicy.forceMaskAudioHelp')}</p>
-      </div>
+      </SettingsCard>
 
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.redactionPolicy.enhancedTitle')}</h3>
+      <SettingsCard title={$t('settings.redactionPolicy.enhancedTitle')}>
         <div class="setting-row">
           <div class="toggle-label">
             <Toggle id="redactionpolicysettings-toggle-6" checked={policy.pii_use_gliner} onchange={(v) => { if (policy) policy.pii_use_gliner = v; }} />
@@ -159,15 +157,14 @@
           </div>
         </div>
         <p class="field-desc">{$t('settings.redactionPolicy.piiUseGlinerHelp')}</p>
-      </div>
+      </SettingsCard>
 
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.redactionPolicy.maintenanceTitle')}</h3>
+      <SettingsCard title={$t('settings.redactionPolicy.maintenanceTitle')}>
         <p class="section-desc">{$t('settings.redactionPolicy.reindexHelp')}</p>
         <button class="btn btn-secondary" on:click={reindex} disabled={reindexing}>
           {reindexing ? $t('common.saving') : $t('settings.redactionPolicy.reindex')}
         </button>
-      </div>
+      </SettingsCard>
 
       <div class="button-row">
         <button class="btn btn-primary" on:click={save} disabled={saving || !hasChanges}>
@@ -187,19 +184,13 @@
   }
 
   .intro-desc {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
     margin: 0;
     line-height: 1.5;
   }
-  .section-title {
-    font-size: var(--font-size-base);
-    font-weight: var(--font-weight-semibold);
-    margin: 0 0 var(--space-1) 0;
-    color: var(--text-color);
-  }
   .section-desc {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-4) 0;
   }
@@ -217,7 +208,7 @@
     user-select: none;
   }
   .toggle-text {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 </style>

@@ -153,7 +153,7 @@
   .files-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
   .files-table th,
   .files-table td {
@@ -163,7 +163,7 @@
     vertical-align: top;
   }
   .files-table th {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: var(--text-secondary);
@@ -183,7 +183,7 @@
   }
   .row-hint {
     margin-top: var(--space-1);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     font-style: italic;
     color: var(--warning-text);
   }

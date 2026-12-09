@@ -776,12 +776,12 @@
       </FormField>
     </form>
     <svelte:fragment slot="footer">
-      <button type="button" class="btn btn-secondary btn-lg"
+      <button type="button" class="btn btn-secondary"
               on:click={() => closeForm()} disabled={saving}>
         {$t('prompts.cancel')}
       </button>
       <button type="submit" form="prompt-form"
-              class="btn btn-primary btn-lg"
+              class="btn btn-primary"
               disabled={saving || !isFormValid}>
         {#if saving}<Spinner size="small" color="white" />{/if}
         {editingPrompt ? $t('prompts.updatePrompt') : $t('prompts.createPromptBtn')}
@@ -862,7 +862,7 @@
 
   /* Additional styles to match LLM provider structure */
   .section-header h4 {
-    font-size: 1.125rem;
+    font-size: var(--settings-card-title-size);
   }
 
   .config-item {
@@ -879,7 +879,7 @@
   .config-name {
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     margin-bottom: var(--space-1);
     display: flex;
     align-items: center;
@@ -910,7 +910,7 @@
     color: var(--tooltip-text);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-md);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: normal;
     max-width: 320px;
     white-space: normal;
@@ -923,7 +923,7 @@
   }
 
   .config-url {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     max-width: 400px;
     display: -webkit-box;
@@ -941,12 +941,12 @@
     align-items: center;
     gap: var(--space-1-5);
     margin-top: var(--space-1-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
   }
 
   .linked-label {
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     white-space: nowrap;
   }
 
@@ -957,7 +957,7 @@
     background: rgba(var(--accent-rgb), 0.1);
     color: var(--primary-on-surface);
     border-radius: var(--radius-xl);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-medium);
     white-space: nowrap;
   }
@@ -989,19 +989,19 @@
 
   label {
     font-weight: var(--font-weight-medium);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-color);
   }
 
   .form-control {
     padding: var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .form-control.textarea {
     resize: vertical;
     font-family: Monaco, Menlo, 'Ubuntu Mono', monospace;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.5;
   }
 
@@ -1035,7 +1035,7 @@
     border: 1px solid var(--color-info-border);
     color: var(--text-color);
     border-radius: var(--radius-md);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.3;
   }
 
@@ -1058,7 +1058,7 @@
 
   .detail-row {
     margin-bottom: var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .detail-row strong {
@@ -1078,7 +1078,7 @@
 
   .prompt-text-display {
     font-family: Monaco, Menlo, 'Ubuntu Mono', monospace;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.6;
     color: var(--text-color);
     white-space: pre-wrap;
@@ -1106,7 +1106,7 @@
     align-items: center;
     padding: 1px var(--space-1-5);
     border-radius: var(--radius-xl);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     background: rgba(var(--accent-rgb), 0.12);
     color: var(--primary-on-surface);
@@ -1123,7 +1123,7 @@
     align-items: center;
     padding: 1px var(--space-1-5);
     border-radius: var(--radius-xl);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     background: rgba(var(--warning-color-rgb), 0.12);
     color: var(--warning-text);
@@ -1136,7 +1136,7 @@
   }
 
   .shared-by {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin-top: var(--space-1-5);
     font-style: italic;
@@ -1167,7 +1167,7 @@
   }
 
   .toggle-text {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 

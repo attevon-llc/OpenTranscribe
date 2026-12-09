@@ -123,7 +123,7 @@
   .section-header h4,
   .shared-heading {
     margin: 0;
-    font-size: var(--font-size-lg);
+    font-size: var(--settings-card-title-size);
   }
 
   .shared-heading {

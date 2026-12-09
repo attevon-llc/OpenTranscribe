@@ -1,5 +1,6 @@
 <script lang="ts">
   import FormField from '$components/ui/FormField.svelte';
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
@@ -138,8 +139,7 @@
       </p>
 
       <!-- General -->
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.contentRedaction.general')}</h3>
+      <SettingsCard title={$t('settings.contentRedaction.general')}>
         <div class="setting-row">
           <div class="toggle-label">
             <Toggle checked={settings.enabled} onchange={(next) => (settings.enabled = next)} id="redaction-toggle-label-1" />
@@ -174,11 +174,10 @@
           </div>
         </FormField>
         </div>
-      </div>
+      </SettingsCard>
 
       <!-- Detectors -->
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.contentRedaction.detectors')}</h3>
+      <SettingsCard title={$t('settings.contentRedaction.detectors')}>
         <p class="section-desc">{$t('settings.contentRedaction.detectorsDesc')}</p>
         {#if defaults}
           <p class="lang-note">
@@ -206,11 +205,10 @@
             </label>
           {/each}
         </div>
-      </div>
+      </SettingsCard>
 
       <!-- Categories -->
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.contentRedaction.categories')}</h3>
+      <SettingsCard title={$t('settings.contentRedaction.categories')}>
         <div class="chip-grid">
           {#each defaults?.available_categories ?? [] as cat (cat)}
             {@const locked = lockedCategories.has(cat)}
@@ -234,11 +232,10 @@
             </label>
           {/each}
         </div>
-      </div>
+      </SettingsCard>
 
       <!-- PII entity types -->
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.contentRedaction.piiEntities')}</h3>
+      <SettingsCard title={$t('settings.contentRedaction.piiEntities')}>
         <div class="chip-grid">
           {#each defaults?.available_pii_entities ?? [] as ent (ent)}
             <label class="chip small" class:active={settings.pii_entities.includes(ent)}>
@@ -258,11 +255,10 @@
           <span class="perf-icon"><MenuIcon name="warning" size={14} /></span>
           {$t('settings.contentRedaction.piiEntitiesWarning')}
         </p>
-      </div>
+      </SettingsCard>
 
       <!-- Toxicity threshold -->
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.contentRedaction.toxicity')}</h3>
+      <SettingsCard title={$t('settings.contentRedaction.toxicity')}>
         <div class="form-field">
           <RangeSlider
             id="tox-threshold"
@@ -274,11 +270,10 @@
             bind:value={settings.toxicity_threshold}
           />
         </div>
-      </div>
+      </SettingsCard>
 
       <!-- Custom words & allowlist -->
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.contentRedaction.wordLists')}</h3>
+      <SettingsCard title={$t('settings.contentRedaction.wordLists')}>
         <div class="form-stack">
         <FormField id="custom-words" label={$t('settings.contentRedaction.customWords')} labelSize="sm">
           <textarea
@@ -299,11 +294,10 @@
           ></textarea>
         </FormField>
         </div>
-      </div>
+      </SettingsCard>
 
       <!-- Privacy -->
-      <div class="settings-section">
-        <h3 class="section-title">{$t('settings.contentRedaction.privacy')}</h3>
+      <SettingsCard title={$t('settings.contentRedaction.privacy')}>
         <div class="setting-row" class:disabled-toggle={llmLocked}>
           <div class="toggle-label">
             <Toggle checked={settings.redact_before_llm} onchange={(next) => (settings.redact_before_llm = next)} disabled={llmLocked} id="redaction-toggle-label-2" />
@@ -349,7 +343,7 @@
             </FormField>
           </div>
         {/if}
-      </div>
+      </SettingsCard>
 
       <div class="button-row">
         <button class="btn btn-secondary" on:click={reset} disabled={saving}>
@@ -373,21 +367,14 @@
   }
 
   .intro-desc {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
     margin: 0;
     line-height: 1.5;
   }
 
-  .section-title {
-    font-size: var(--font-size-base);
-    font-weight: var(--font-weight-semibold);
-    margin: 0 0 var(--space-1) 0;
-    color: var(--text-color);
-  }
-
   .section-desc {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-4) 0;
   }
@@ -405,7 +392,7 @@
     align-items: flex-start;
     gap: var(--space-1-5);
     margin: var(--space-2) 0 0 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-color);
     background: rgba(var(--warning-color-rgb), 0.12);
     border-radius: var(--radius-md);
@@ -422,12 +409,12 @@
   }
   .example-label {
     display: block;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin-bottom: var(--space-1);
   }
   .example-text {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
@@ -454,7 +441,7 @@
     background: var(--background-color);
     color: var(--text-secondary);
     cursor: pointer;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     user-select: none;
     transition:
       background-color var(--duration-fast) ease,
@@ -462,7 +449,7 @@
       color var(--duration-fast) ease;
   }
   .chip.small {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     padding: var(--space-1) var(--space-2-5);
   }
   .chip:hover {
@@ -503,7 +490,7 @@
   }
 
   .lang-note {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     background: var(--background-color);
     border: 1px solid var(--border-color);
@@ -535,7 +522,7 @@
   }
   .toggle-text {
     cursor: pointer;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
     display: inline-flex;
     align-items: center;

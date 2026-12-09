@@ -66,7 +66,7 @@
   .intro,
   .skip {
     margin: 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
   }
 </style>

@@ -161,7 +161,7 @@
     flex-wrap: wrap;
   }
   .badge {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-xl);
     font-weight: var(--font-weight-semibold);
@@ -192,10 +192,10 @@
   }
   .source-name {
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-base);
+    font-size: var(--settings-item-title-size);
   }
   .source-meta {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
   .scan-msg {
@@ -203,7 +203,7 @@
   }
   .disk-banner {
     margin-top: var(--space-1-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--warning-text);
   }
   .source-actions {

@@ -135,6 +135,7 @@
   }
   .section-head h4 {
     margin: 0;
+    font-size: var(--settings-card-title-size);
   }
   .email-list {
     display: flex;
@@ -152,7 +153,7 @@
     background: var(--surface-color);
   }
   .badge {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-xl);
     font-weight: var(--font-weight-semibold);
@@ -176,11 +177,11 @@
   }
   .email-name {
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-base);
+    font-size: var(--settings-item-title-size);
   }
   .email-from {
     color: var(--text-secondary);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     margin-inline-start: var(--space-2);
   }
   .email-actions {
@@ -191,7 +192,7 @@
   }
   .muted {
     color: var(--text-secondary);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
   .email-heading {
     display: flex;
@@ -208,6 +209,8 @@
     background: transparent;
     border: none;
     box-shadow: none;
+    min-inline-size: var(--target-min);
+    min-block-size: var(--target-min);
     padding: var(--space-0-5);
     cursor: pointer;
     color: var(--text-secondary);
@@ -220,7 +223,7 @@
     box-shadow: none;
   }
   .experimental-note {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-2-5);
   }
@@ -234,11 +237,11 @@
   }
   .email-help h5 {
     margin: 0 0 var(--space-1-5);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
   .email-help p {
     margin: var(--space-1) 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.5;
   }

@@ -65,7 +65,7 @@
     align-items: flex-start;
     gap: var(--space-2);
     margin: 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
@@ -83,7 +83,7 @@
 
   .details {
     margin-top: var(--space-2);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 

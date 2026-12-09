@@ -27,11 +27,8 @@ font-size::frontend/src/components/fileDetail/SpeakerProfileConfirmModal.svelte	
 font-size::frontend/src/components/legal/LegalProse.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/navbar/UserDropdown.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/EmailConfigModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/PromptSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/SettingsModalFrame.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/WatchSourceModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/watchSources/WatchSourceEmailLinksModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/watchSources/WatchSourceFilesModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/transcript/SpeakerEditorPanel.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/ui/BaseModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/ui/EmptyState.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes

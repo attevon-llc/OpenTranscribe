@@ -466,6 +466,7 @@
   }
   .section-head h4 {
     margin: 0;
+    font-size: var(--settings-card-title-size);
   }
   .source-list {
     display: flex;

@@ -169,7 +169,7 @@
     border: none;
     border-radius: var(--radius-sm);
     color: var(--text-color);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     text-align: start;
     cursor: pointer;
   }

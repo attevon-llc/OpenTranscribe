@@ -56,20 +56,20 @@
     align-items: center;
     gap: var(--space-2);
     margin: 0;
-    font-size: var(--font-size-body);
+    font-size: var(--settings-card-title-size);
     color: var(--success-text);
   }
 
   .next {
     margin: 0;
     color: var(--text-secondary);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .error {
     margin: 0;
     color: var(--error-text);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .actions {

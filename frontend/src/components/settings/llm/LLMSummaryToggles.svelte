@@ -137,7 +137,7 @@
     align-items: center;
     gap: var(--space-2);
     margin: 0 0 var(--space-4);
-    font-size: var(--font-size-lg);
+    font-size: var(--settings-card-title-size);
   }
 
   .summary-toggle-row {
@@ -171,12 +171,12 @@
 
   .toggle-title {
     font-weight: var(--font-weight-medium);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-color);
   }
 
   .toggle-desc {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.4;
   }
@@ -193,7 +193,7 @@
   }
 
   .summary-hint {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     padding: var(--space-2) var(--space-4);
     background: var(--surface-color);

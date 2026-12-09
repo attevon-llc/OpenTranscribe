@@ -48,7 +48,7 @@
   }
 
   .meta {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 </style>

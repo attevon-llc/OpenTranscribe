@@ -50,13 +50,13 @@
 
   dt {
     min-width: 7rem;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   dd {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     overflow-wrap: anywhere;
   }
 </style>

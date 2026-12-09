@@ -159,7 +159,7 @@
       <!-- Save Button -->
       <div class="form-actions">
         <button
-          class="btn btn-primary btn-lg save-button"
+          class="btn btn-primary save-button"
           on:click={saveSettings}
           disabled={saving || !settingsChanged}
         >
@@ -231,9 +231,8 @@
     color: var(--text-secondary);
   }
 
-  .form-input {
-    padding: var(--space-3);
-    font-size: var(--font-size-sm);
+  .label-hint {
+    margin-inline-start: var(--space-2);
   }
 
   .form-actions {
@@ -270,7 +269,7 @@
     margin: 0;
     padding-inline-start: var(--space-5);
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.6;
   }
 

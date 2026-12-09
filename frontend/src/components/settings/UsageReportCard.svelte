@@ -71,7 +71,7 @@
 
 <section class="usage-report" data-testid="usage-report-card" aria-labelledby="usage-report-heading">
   <div class="head">
-    <h3 id="usage-report-heading" class="heading">{$t('settings.usageReport.heading')}</h3>
+    <h4 id="usage-report-heading" class="heading">{$t('settings.usageReport.heading')}</h4>
     {#if !loading && status}
       <span class="settings-pill chip-{badge}" data-testid="usage-report-status">
         {$t(usageReportBadgeKey(badge))}
@@ -137,7 +137,7 @@
 
   .heading {
     margin: 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
@@ -155,14 +155,14 @@
   .reasons {
     margin: var(--space-3) 0 0;
     padding-inline-start: var(--space-5);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-color);
   }
 
   .meta,
   .note {
     margin: var(--space-2) 0 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -174,13 +174,13 @@
   }
 
   .meta code {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-color);
   }
 
   .preview-heading {
     margin: var(--space-4) 0 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
@@ -193,7 +193,7 @@
     border-radius: var(--radius-md);
     background: var(--background-color);
     color: var(--text-color);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     line-height: 1.4;
     text-align: start;
   }

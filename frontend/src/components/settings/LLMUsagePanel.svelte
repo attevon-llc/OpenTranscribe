@@ -133,19 +133,19 @@
 
 <style>
   .figure {
-    font-size: var(--font-size-base);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
     margin: 0;
   }
 
   .hint {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: var(--space-2) 0 0;
   }
 
   .notice {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--color-warning-text);
     margin: var(--space-2) 0 0;
   }
@@ -153,7 +153,7 @@
   .usage-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 

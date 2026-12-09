@@ -256,7 +256,7 @@
     {#if hasChanges}
       <div class="save-section">
         <button
-          class="btn btn-primary btn-lg btn-save"
+          class="btn btn-primary btn-save"
           on:click={saveSettings}
           disabled={saving}
         >
@@ -272,7 +272,7 @@
         <span class="setting-help">{$t('autoLabel.retroactiveHelp')}</span>
       </div>
       <button
-        class="btn btn-primary btn-lg btn-retroactive"
+        class="btn btn-primary btn-retroactive"
         on:click={triggerRetroactiveApply}
         disabled={retroactiveRunning || !enabled}
       >
@@ -327,19 +327,19 @@
   }
 
   .setting-label {
-    font-size: var(--font-size-body);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
 
   .setting-help {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.3;
   }
 
   .setting-note {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.3;
   }

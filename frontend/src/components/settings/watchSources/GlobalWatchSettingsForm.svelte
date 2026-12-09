@@ -1,5 +1,6 @@
 <script lang="ts">
   import FormField from '$components/ui/FormField.svelte';
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   /**
    * Deployment-wide watch settings (super_admin tier).
    *
@@ -16,9 +17,7 @@
   const dispatch = createEventDispatcher<{ save: void }>();
 </script>
 
-<div class="section-head">
-  <h4>{$t('settings.watchSources.globalHeading')}</h4>
-</div>
+<SettingsCard title={$t('settings.watchSources.globalHeading')}>
 <div class="global-settings">
   <label class="checkbox-row">
     <input type="checkbox" bind:checked={settings.enabled} />
@@ -75,24 +74,20 @@
     </button>
   </div>
 </div>
+</SettingsCard>
 
 <style>
-  .section-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin: var(--space-2) 0 var(--space-3);
-  }
-  .section-head h4 {
-    margin: 0;
-  }
   .form-actions {
     display: flex;
     justify-content: flex-end;
     padding-top: var(--space-2);
     border-top: 1px solid var(--border-color);
   }
-  .global-settings,
+  .global-settings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--settings-stack-gap);
+  }
   .form-row > :global(.form-field) {
     flex: 1;
   }
@@ -105,7 +100,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-body);
+    min-block-size: var(--target-min);
+    font-size: var(--settings-text-size);
     cursor: pointer;
   }
   /* Override the global `input { width:100% }` base so checkboxes stay square. */

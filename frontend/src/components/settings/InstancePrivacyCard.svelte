@@ -168,14 +168,14 @@
 
   .heading {
     margin: 0;
-    font-size: var(--font-size-base);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
 
   .intro {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.5;
     color: var(--text-secondary);
     max-width: var(--measure-prose);
@@ -188,7 +188,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 

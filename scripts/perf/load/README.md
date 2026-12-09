@@ -95,6 +95,63 @@ The team lead also queues a PDF or DOCX transcript export (`files.export_documen
 `write`, weight 1) because each one is a render on the download worker; the load is the queued
 job, and the job stream is not opened.
 
+### The fast-built dataset (`./opentr.sh scale-data`)
+
+For tiers T1 to T3 the seed above is replaced by a library built from a **seed bundle** (a small,
+hashed set of real files with their speakers, segments and search documents, vectors included).
+`build` clones it into N users with fixed remapping, so the same dataset id gives the same library
+every time. Design: `docs/design/multi-user-scale-test_plan.md` section 7. Every subcommand except
+`plan` refuses a target that is not a `--fresh` stack.
+
+```bash
+./opentr.sh scale-data plan --dataset t1 --tier T1                    # exact row counts, no stack
+./opentr.sh scale-data seed-synthetic --fresh seedstack --owner admin@example.com --name synth --meetings 50
+./opentr.sh scale-data seed-export --from-stack --fresh seedstack --name private1 [--owner EMAIL] [--api-url URL]
+export OTLOAD_BOT_PASSWORD=...                                         # never read from a file
+./opentr.sh scale-data build  --fresh perf --dataset t1 --tier T1 --bundle synth [--orgs 4] [--media rows|stub|copy]
+./opentr.sh scale-data verify --fresh perf --dataset t1 [--bundle synth]
+./opentr.sh scale-data snapshot|restore --fresh perf --name base       # stop the backend and workers first
+./opentr.sh scale-data reset-run --fresh perf --dataset t1             # drop what a load run added
+./opentr.sh scale-data clean --fresh perf --dataset t1 --yes
+./opentr.sh scale-data seed-rows --fresh perf1337 ...                  # the query-review row seed above
+```
+
+Bundles live in `loadtest-results/seed/<name>/` and datasets in `loadtest-results/datasets/<id>/`
+(`manifest.json`, `files.jsonl`, `roster.jsonl`); neither is committed. A bundle from a private
+corpus stays local.
+
+What a clone is: users `<dataset>-<n>@loadtest.invalid` (one password, from `OTLOAD_BOT_PASSWORD`,
+hashed once); files, speakers and segments with the seed's speaker names replaced per clone and
+light sentence jitter; search documents with Gaussian noise on every vector (sigma 0.02,
+renormalised) so HNSW does not hold identical points; one canary token per file, written into its
+first transcript segment and first chunk; upload times spread over twelve months on a workday
+rhythm; per-user tags, collections (20 % shared), comments and tag links drawn from
+`population.yaml`. With `--orgs N` the users are spread over N organizations and every row and
+document carries its tenant stamp; organization tags are shared by the members. Every row and
+document is selectable by its mark (the login pattern, `metadata_important.loadtest`, and the
+`loadtest_dataset` keyword on search documents).
+
+Postgres is written with `COPY` in foreign-key order, committed every 50,000 rows, then
+`ANALYZE`d. OpenSearch is written with the bulk helper in 8 MB requests with refresh and replicas
+suspended and restored to the values read first. `--media stub` stores a one-second WAV per file;
+`--media copy` copies the seed object; `rows` (default) stores nothing, so a media request 404s.
+
+`verify` runs the plan's items 1 to 5: database against search documents per file and orphans in
+both directions, zero unstamped rows, a 1 % object sample (media modes other than `rows`),
+`/api/search/index-health`, a 20-bot API check including the cross-tenant canary (a bot must not
+find another bot's canary phrase, and must be refused another bot's file), and the JSON shape of
+the main GETs against `shapes.json` recorded in the bundle (`seed-export --api-url`, owner
+password in `OTLOAD_SEED_OWNER_PASSWORD`). Without `--api-url` the HTTP items print
+`not-measured` and the command exits 4. Item 6 is `tools/fidelity_ab.py` above.
+
+Drive a built dataset with `locust ... --roster loadtest-results/datasets/t1/roster.jsonl`: the
+roster's bots fill the identity pools from `perf-4` up (they wrap if the pool is larger); the
+admin, heavy-owner and organization-admin personas still need the query-review seed's
+`perf-1` to `perf-3`.
+
+`reset-run` removes rows above the built id blocks that belong to the dataset's users (what a
+run's bots created). It does not revert in-place edits to built rows: restore a snapshot for that.
+
 ### What the seed does not give a route
 
 Each of these changes which code path a route runs, so read a result with them in mind: the seed
@@ -363,3 +420,4 @@ directory):
 | `ramp_stages.py RUN` | per held user level: req/s, error share, p50/p95 |
 | `access_stats.py RUN` | server-side time per route from the backend's access log |
 | `build_snapshot.sh FRESH OUT.dump [--from-snapshot OLD.dump]` | seed or upgrade, `ANALYZE`, `pg_dump`, sha256 |
+| `../../scale-data.sh SUBCOMMAND --fresh NAME ...` | the dataset builder (`./opentr.sh scale-data`), see above |

@@ -8,7 +8,7 @@
 //! the job's [`FileTimeline`] turns them into segments in that order (the word timing carries
 //! state from window to window), which then go to the job's sink.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::ops::Range;
 use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex};
@@ -29,15 +29,14 @@ use ot_whisper::reference::model::ModelError;
 use ot_whisper::reference::search::{WindowResult as LaneResult, WindowSearch};
 use tokio_util::sync::CancellationToken;
 
-use super::alignatt::{self, AlignAttJob};
+use super::alignatt::AlignAttJob;
+use super::deliver::Deliverer;
 use super::feed::Feed;
 use super::resident::Resident;
-use super::segments::{DecodedWindow, FileTimeline};
 use super::text::{Prompt, WhisperText};
-use crate::backend::{WindowFailure, WindowOutcome, WindowSink};
-use crate::calibration::finish_segments;
+use crate::backend::{WindowFailure, WindowSink};
 use crate::error::AsrError;
-use crate::types::{LanguageScore, WindowResult, WindowStats};
+use crate::types::LanguageScore;
 use crate::{PcmError, PcmRead};
 
 /// The batch key: transcription windows and language detections never share a batch.
@@ -100,7 +99,7 @@ impl std::fmt::Debug for JobPlan {
 }
 
 impl JobPlan {
-    fn last_index(&self) -> u32 {
+    pub(super) fn last_index(&self) -> u32 {
         u32::try_from(self.windows.len().saturating_sub(1)).unwrap_or(u32::MAX)
     }
 }
@@ -188,11 +187,11 @@ pub trait Featurize {
 /// What travels with a window through the lane.
 #[derive(Debug)]
 pub struct Tag {
-    job: Arc<JobPlan>,
-    index: u32,
-    admitted: Instant,
-    queued: Duration,
-    h2d_bytes: u64,
+    pub(super) job: Arc<JobPlan>,
+    pub(super) index: u32,
+    pub(super) admitted: Instant,
+    pub(super) queued: Duration,
+    pub(super) h2d_bytes: u64,
 }
 
 /// Told once when the device fails (the engine trips its fault latch there); shared by the
@@ -213,7 +212,7 @@ pub struct Exec<D: LaneDevice, L: LaneDevice, F: Featurize> {
     features: F,
     text: Arc<WhisperText>,
     reorder: Reorder<Tag>,
-    timelines: HashMap<u64, FileTimeline>,
+    deliverer: Deliverer,
     in_flight: BTreeMap<(u64, u32), Arc<JobPlan>>,
     broken: Option<String>,
     on_fault: OnFault,
@@ -235,27 +234,33 @@ const MAX_DETECT_ADVANCES: usize = 64;
 impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
     /// An executor over a decode lane and a detection lane. `on_fault` is told once when the
     /// device fails; every later window then fails at once. `feed` is pumped after every batch
-    /// taken from the batcher.
+    /// taken from the batcher. Finished windows become results on a delivery thread of their
+    /// own (`deliver`).
+    ///
+    /// # Errors
+    ///
+    /// The OS refused the delivery thread.
     pub fn new(
         (lane, lid): Lanes<D, L>,
         lid_search: WindowSearch,
         features: F,
         text: Arc<WhisperText>,
         (on_fault, feed): (OnFault, Arc<Feed>),
-    ) -> Self {
-        Self {
+    ) -> std::io::Result<Self> {
+        let deliverer = Deliverer::spawn(Arc::clone(&text), features.n_mels())?;
+        Ok(Self {
             lane,
             lid,
             lid_search,
             features,
             text,
             reorder: Reorder::default(),
-            timelines: HashMap::new(),
+            deliverer,
             in_flight: BTreeMap::new(),
             broken: None,
             on_fault,
             feed,
-        }
+        })
     }
 
     fn fail(&mut self, job: &Arc<JobPlan>, index: u32, error: LaneError) {
@@ -404,161 +409,17 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         }
     }
 
-    /// Hands every result now in order to its job.
+    /// Hands every result now in order to the delivery thread.
     fn deliver(&mut self) {
+        let batch = self.reorder.drain();
+        if batch.is_empty() {
+            return;
+        }
         let started = Instant::now();
-        let mut delivered = false;
-        for d in self.reorder.drain() {
-            delivered = true;
-            let job = Arc::clone(&d.tag.job);
-            let outcome = self.outcome(&job, d);
-            if !job.cancel.is_cancelled() {
-                // The receiver is gone when the job ended; the result has no reader then.
-                let _ = job.sink.blocking_send(outcome);
-            }
-        }
-        if delivered {
-            self.lane
-                .observer()
-                .check_phase(CheckPhase::Deliver, started.elapsed().as_secs_f64());
-        }
-    }
-
-    fn outcome(&mut self, job: &Arc<JobPlan>, d: Delivered<Tag>) -> WindowOutcome {
-        let index = d.index;
-        let last = index == job.last_index();
-        let result = self.window_result(job, d);
-        if last {
-            self.timelines.remove(&job.id);
-        }
-        result.map_err(|error| WindowFailure { index, error })
-    }
-
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "token counts are far below 2^23"
-    )]
-    fn window_result(
-        &mut self,
-        job: &Arc<JobPlan>,
-        d: Delivered<Tag>,
-    ) -> Result<WindowResult, AsrError> {
-        if let Some(live) = &job.alignatt {
-            return self.alignatt_result(job, live, d);
-        }
-        let decoded = d.result.map_err(|e| AsrError::Backend(e.to_string()))?;
-        let alignment = d.alignment.ok_or_else(|| {
-            AsrError::Backend("the window came back without its alignment".into())
-        })?;
-        let best = decoded
-            .hypotheses
-            .first()
-            .ok_or_else(|| AsrError::Backend("the window has no hypothesis".into()))?;
-        let (offset_s, duration_s) = job
-            .windows
-            .get(d.index as usize)
-            .copied()
-            .unwrap_or_default();
-        let n = best.tokens.len() as f32;
-        // faster-whisper: cum_logprob = score * len ^ length_penalty, avg = cum / (len + 1).
-        let length_penalty = job.search.length_penalty;
-        let avg_logprob = best.score * n.powf(length_penalty) / (n + 1.0);
-        let non_finite = alignment.non_finite();
-        if non_finite > 0 {
-            tracing::warn!(
-                job = job.id,
-                window = d.index,
-                model = %self.text.manifest().source.repository,
-                values = non_finite,
-                "the window's alignment matrix has values that are not finite; they count as 0"
-            );
-        }
-        let timeline = self
-            .timelines
-            .entry(job.id)
-            .or_insert_with(|| FileTimeline::new(&job.chunks, job.audio_len_s));
-        let segments = timeline.window(
-            &self.text,
-            &job.language.code,
-            &DecodedWindow {
-                tokens: &best.tokens,
-                alignment: &alignment,
-                offset_s,
-                duration_s,
-                avg_logprob,
-                no_speech_prob: decoded.no_speech_prob,
-            },
-        )?;
-        let probs = &alignment.text_token_probs;
-        let mean_token_confidence = if probs.is_empty() {
-            0.0
-        } else {
-            probs.iter().sum::<f32>() / probs.len() as f32
-        };
-        let features_d2h = (self.features.n_mels() * FRAMES * 2) as u64;
-        Ok(WindowResult {
-            index: d.index,
-            segments: finish_segments(segments, job.offset_ms, job.audio_len_s)?,
-            language: Some(job.language.clone()),
-            mean_token_confidence,
-            stats: WindowStats {
-                queue_s: d.tag.queued.as_secs_f64(),
-                compute_s: d.tag.admitted.elapsed().as_secs_f64(),
-                h2d_bytes: d.tag.h2d_bytes,
-                d2h_bytes: features_d2h + alignment.d2h_bytes() as u64,
-            },
-            alignatt: None,
-        })
-    }
-
-    /// The result of a live AlignAtt update: the words of the tokens the policy kept, timed by
-    /// the attention the row captured ([`alignatt::result`]).
-    fn alignatt_result(
-        &self,
-        job: &Arc<JobPlan>,
-        live: &AlignAttJob,
-        d: Delivered<Tag>,
-    ) -> Result<WindowResult, AsrError> {
-        let decoded = d.result.map_err(|e| AsrError::Backend(e.to_string()))?;
-        let capture = d.capture.ok_or_else(|| {
-            AsrError::Backend("the update came back without its attention".into())
-        })?;
-        let (_, duration_s) = job
-            .windows
-            .get(d.index as usize)
-            .copied()
-            .unwrap_or_default();
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "at most 30 s of samples"
-        )]
-        let samples = (duration_s * 16_000.0).round() as usize;
-        let update = alignatt::Update {
-            job: live,
-            prompt: &job.prompt.tokens,
-            language: &job.language.code,
-            samples,
-        };
-        let (segments, outcome) = alignatt::result(&self.text, &update, &decoded, &capture)?;
-        let mean_token_confidence = segments
-            .first()
-            .and_then(|s| s.words.first())
-            .map_or(0.0, |w| w.probability);
-        let features_d2h = (self.features.n_mels() * FRAMES * 2) as u64;
-        Ok(WindowResult {
-            index: d.index,
-            segments: finish_segments(segments, job.offset_ms, job.audio_len_s)?,
-            language: Some(job.language.clone()),
-            mean_token_confidence,
-            stats: WindowStats {
-                queue_s: d.tag.queued.as_secs_f64(),
-                compute_s: d.tag.admitted.elapsed().as_secs_f64(),
-                h2d_bytes: d.tag.h2d_bytes,
-                d2h_bytes: features_d2h + capture.d2h_bytes() as u64,
-            },
-            alignatt: Some(outcome),
-        })
+        self.deliverer.send(batch);
+        self.lane
+            .observer()
+            .check_phase(CheckPhase::Deliver, started.elapsed().as_secs_f64());
     }
 
     fn detect(&mut self, pcm: &[Vec<i16>]) -> Result<LanguageScore, AsrError> {

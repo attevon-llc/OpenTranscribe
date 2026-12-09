@@ -357,7 +357,7 @@ fn exec<D: LaneDevice, L: LaneDevice, F: Featurize>(
     setup: &Setup,
     lanes: Lanes<D, L>,
     features: F,
-) -> Exec<D, L, F> {
+) -> Result<Exec<D, L, F>, String> {
     Exec::new(
         lanes,
         setup.lid_search.clone(),
@@ -365,6 +365,7 @@ fn exec<D: LaneDevice, L: LaneDevice, F: Featurize>(
         Arc::clone(&setup.text),
         (Arc::clone(&setup.on_fault), Arc::clone(&setup.feed)),
     )
+    .map_err(|e| format!("the delivery thread did not start: {e}"))
 }
 
 /// The CUDA frame over the decode lane of [`decode_shape`]. With a `budget` (the registry's lease
@@ -491,7 +492,7 @@ fn cuda_in<L: Leases>(
         mel,
         pcm: arena.map(|a| (a, RefCell::default())),
     };
-    let mut exec = exec(setup, lanes, features);
+    let mut exec = exec(setup, lanes, features)?;
     let exit = serve(&mut exec);
     drop(exec);
     if let Err(e) = model.save_tuning() {
@@ -522,7 +523,7 @@ fn host(
         setup.lid_rules.clone(),
     );
     let lanes = lanes(setup, decode, detect)?;
-    let mut exec = exec(setup, lanes, HostFeatures { n_mels });
+    let mut exec = exec(setup, lanes, HostFeatures { n_mels })?;
     Ok(serve(&mut exec))
 }
 
@@ -552,7 +553,7 @@ fn cpu(
         setup.lid_rules.clone(),
     );
     let lanes = lanes(setup, decode, detect)?;
-    let mut exec = exec(setup, lanes, HostFeatures { n_mels });
+    let mut exec = exec(setup, lanes, HostFeatures { n_mels })?;
     Ok(serve(&mut exec))
 }
 

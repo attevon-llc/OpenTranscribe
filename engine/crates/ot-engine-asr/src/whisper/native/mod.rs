@@ -20,6 +20,7 @@
 //! - [`alignatt`]: a live update under the AlignAtt policy (its input and its words).
 //! - [`segments`]: a decoded window to its segments on the file's timeline.
 //! - [`exec`]: the executor over the lanes.
+//! - `deliver`: finished windows turned into results off the device thread.
 //! - [`device`]: the CUDA or host lanes it drives, built on the device thread.
 //! - `resident`: the device thread and the link to it.
 //! - `proxy`: the runner thread's side of that link.
@@ -29,6 +30,7 @@
 //! as v0.7.0 never ran it.
 
 pub mod alignatt;
+mod deliver;
 pub mod device;
 pub mod devpcm;
 pub mod engine;

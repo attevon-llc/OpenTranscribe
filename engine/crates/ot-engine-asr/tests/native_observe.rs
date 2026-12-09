@@ -6,17 +6,22 @@
 #![cfg(feature = "native")]
 
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use ot_engine_asr::testing::job_ctx_for;
 use ot_engine_asr::whisper::native::{
     Budget, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper,
 };
-use ot_whisper::observe::{CheckPhase, Direction, ModelObserver, StepKind, TransferKind};
+use ot_engine_asr::{AsrBackend, PcmSource, Submission, window_channel};
+use ot_engine_core::{Class, FairnessKey};
+use ot_whisper::observe::{CheckPhase, Direction, ModelObserver, ModelOp, StepKind, TransferKind};
+use tokio_util::sync::CancellationToken;
 
 mod native_support;
 
-use native_support::{Res, audio, batcher, descriptor, model, run, windows};
+use native_support::{Res, audio, batcher, collect, descriptor, model, options, run, windows};
 
 /// Group-steps by kind and phase reports by phase.
 #[derive(Debug, Default)]
@@ -39,7 +44,7 @@ impl ModelObserver for Recorder {
     }
 }
 
-fn backend(dir: &Path, observer: Arc<Recorder>) -> Res<NativeWhisper> {
+fn backend(dir: &Path, observer: Arc<dyn ModelObserver>) -> Res<NativeWhisper> {
     let config = NativeConfig {
         dir: dir.to_path_buf(),
         device: NativeDevice::Host,
@@ -66,7 +71,7 @@ fn backend(dir: &Path, observer: Arc<Recorder>) -> Res<NativeWhisper> {
 fn a_job_reports_its_lane_steps_and_every_check_phase() -> Res {
     let dir = model()?;
     let recorder = Arc::new(Recorder::default());
-    let whisper = backend(dir.path(), Arc::clone(&recorder))?;
+    let whisper = backend(dir.path(), Arc::clone(&recorder) as Arc<dyn ModelObserver>)?;
     let (pcm, chunks) = audio()?;
     let results = run(&whisper, &pcm, windows(&chunks, 1))?;
     whisper.shutdown(Duration::from_secs(30))?;
@@ -86,5 +91,93 @@ fn a_job_reports_its_lane_steps_and_every_check_phase() -> Res {
         let (count, seconds) = phases[phase as usize];
         assert!(count > 0 && seconds > 0.0, "no {phase:?}: {phases:?}");
     }
+    Ok(())
+}
+
+/// Windows aligned so far: one `ModelOp::Align` per finished replay.
+#[derive(Debug, Default)]
+struct Aligned(AtomicUsize);
+
+impl ModelObserver for Aligned {
+    fn transfer(&self, _: Direction, _: TransferKind, _: u64) {}
+
+    fn exec(&self, op: ModelOp, items: usize, _seconds: f64) {
+        if op == ModelOp::Align {
+            self.0.fetch_add(items, Ordering::SeqCst);
+        }
+    }
+}
+
+/// Waits up to `limit` for `aligned` to reach `n`; returns what it reached.
+fn aligned_within(aligned: &Aligned, n: usize, limit: Duration) -> usize {
+    let start = Instant::now();
+    loop {
+        let got = aligned.0.load(Ordering::SeqCst);
+        if got >= n || start.elapsed() > limit {
+            return got;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn a_job_that_reads_its_results_slowly_does_not_stop_the_lane() -> Res {
+    let dir = model()?;
+    let aligned = Arc::new(Aligned::default());
+    let whisper = backend(dir.path(), Arc::clone(&aligned) as Arc<dyn ModelObserver>)?;
+    let (pcm, chunks) = audio()?;
+    let (one, two) = (windows(&chunks, 1), windows(&chunks, 2));
+    // A sink of one result that nobody reads: its second result has nowhere to go.
+    let (ctx, _permit) = job_ctx_for(
+        1,
+        Class::Bulk,
+        FairnessKey::default(),
+        CancellationToken::new(),
+    )?;
+    let (sink, stalled) = window_channel(1);
+    let first = one.len();
+    whisper.submit(
+        &ctx,
+        PcmSource::Host(&*pcm),
+        &options(),
+        Submission { windows: one, sink },
+    )?;
+    assert_eq!(
+        aligned_within(&aligned, first, Duration::from_secs(60)),
+        first
+    );
+    // A second job behind it: decoding it must not wait for the first job's reader.
+    let (ctx2, _permit2) = job_ctx_for(
+        2,
+        Class::Bulk,
+        FairnessKey::default(),
+        CancellationToken::new(),
+    )?;
+    let (sink2, stream2) = window_channel(two.len());
+    let second = two.len();
+    whisper.submit(
+        &ctx2,
+        PcmSource::Host(&*pcm),
+        &options(),
+        Submission {
+            windows: two,
+            sink: sink2,
+        },
+    )?;
+    let reached = aligned_within(&aligned, first + second, Duration::from_secs(60));
+    // The first job's reader arrives: every result, in window order.
+    let got = collect(stalled);
+    let indices: Vec<u32> = got
+        .iter()
+        .map(|o| o.as_ref().map_or(u32::MAX, |w| w.index))
+        .collect();
+    assert_eq!(
+        reached,
+        first + second,
+        "the lane stopped behind a slow reader"
+    );
+    assert_eq!(indices, (0..first as u32).collect::<Vec<_>>());
+    assert_eq!(collect(stream2).len(), second);
+    whisper.shutdown(Duration::from_secs(30))?;
     Ok(())
 }

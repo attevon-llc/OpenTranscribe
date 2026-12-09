@@ -143,14 +143,14 @@
   .no-match {
     margin: 0;
     color: var(--text-secondary);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .search {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-medium);
   }
 
@@ -162,7 +162,7 @@
 
   legend {
     margin-bottom: var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-secondary);
   }
@@ -215,7 +215,7 @@
   }
 
   .name {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
@@ -229,7 +229,7 @@
 
   .credential,
   .admin-only {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 </style>

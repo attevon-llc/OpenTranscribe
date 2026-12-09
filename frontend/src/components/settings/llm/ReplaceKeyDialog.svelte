@@ -107,19 +107,19 @@
 
   .help {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   .error {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--error-text);
   }
 
   .done {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-color);
   }
 </style>

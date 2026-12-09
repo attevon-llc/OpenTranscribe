@@ -471,7 +471,7 @@
 
   .step-heading {
     margin: 0;
-    font-size: var(--font-size-lg);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }

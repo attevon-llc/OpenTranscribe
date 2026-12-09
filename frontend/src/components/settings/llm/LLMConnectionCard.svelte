@@ -246,26 +246,26 @@
     align-items: center;
     gap: var(--space-2);
     margin: 0 0 var(--space-1);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
     overflow-wrap: anywhere;
   }
 
   .config-provider {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   .config-url {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     font-family: var(--font-mono);
     overflow-wrap: anywhere;
   }
 
   .shared-by {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -283,7 +283,7 @@
     align-items: center;
     gap: var(--space-2);
     margin-top: var(--space-3);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -299,7 +299,7 @@
   .usage,
   .probe-status {
     margin-top: var(--space-2);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
   }
 
@@ -315,7 +315,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -331,7 +331,7 @@
   }
 
   .default-note {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-medium);
     color: var(--primary-on-surface);
   }
@@ -342,7 +342,7 @@
     align-items: center;
     padding: 1px var(--space-1-5);
     border-radius: var(--radius-xl);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.5px;

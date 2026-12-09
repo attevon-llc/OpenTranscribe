@@ -180,7 +180,7 @@
 
   h4 {
     margin: 0 0 var(--space-1);
-    font-size: var(--font-size-lg);
+    font-size: var(--settings-card-title-size);
   }
 
   h4:focus {
@@ -194,7 +194,7 @@
 
   .intro {
     margin: 0 0 var(--space-4);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -218,7 +218,7 @@
   }
 
   .label {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
@@ -226,7 +226,7 @@
   .desc,
   .rule {
     margin: var(--space-1) 0 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -236,7 +236,7 @@
     align-items: center;
     gap: var(--space-2);
     margin-top: var(--space-2);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
   }
 

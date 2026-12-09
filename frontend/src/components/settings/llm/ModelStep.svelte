@@ -220,13 +220,13 @@
 
   .list-header h4 {
     margin: 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .status {
     min-height: var(--space-6);
     margin-top: var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -236,7 +236,7 @@
 
   .details {
     margin-top: var(--space-1);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
   }
 
   .details p {
@@ -249,7 +249,7 @@
     flex-direction: column;
     gap: var(--space-1);
     margin-bottom: var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .rows {
@@ -282,19 +282,19 @@
 
   .id {
     font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     overflow-wrap: anywhere;
   }
 
   .detail {
     margin-inline-start: auto;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   .more {
     margin: var(--space-1) 0 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 

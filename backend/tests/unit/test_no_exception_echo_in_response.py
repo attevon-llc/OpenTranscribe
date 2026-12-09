@@ -690,6 +690,20 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         "subclass a real EACCES anywhere in this call chain could raise, which this "
         "narrowing keeps out of the except clause that echoes str(e) into the response",
     ),
+    "api/endpoints/privacy.py::put_instance_privacy_policy": (
+        1,
+        "PrivacySettingError.detail(): codes only, every one a literal at its raise site in "
+        "services/privacy/settings_registry.py and settings_admin.py (unknown_setting, "
+        "invalid_type, invalid_choice, out_of_range, conflicting_values, bound_by_platform), the "
+        "registry key or the field name the caller sent, and the bound's reason, which "
+        "settings_bounds.SettingBound documents as a short code, never free text; the class "
+        "carries no caught library exception (tests/api/test_admin_privacy_policy_settings.py)",
+    ),
+    "api/endpoints/privacy.py::apply_privacy_preset": (
+        1,
+        "PresetError.code only: preset_not_found or preset_diff_changed, the two literals "
+        "services/privacy/presets.py raises; the class wraps no caught exception",
+    ),
     "api/endpoints/auth_config.py::update_config_category": (
         1,
         "already has a written justification in the source: 'A rejected payload is "

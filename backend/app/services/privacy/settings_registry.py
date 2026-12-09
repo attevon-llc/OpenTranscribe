@@ -339,17 +339,26 @@ def validate_value(setting: PrivacySetting, value: Any) -> SettingValue:
     return value
 
 
+#: The refusal code of a value the platform's bounds forbid.
+BOUND_BY_PLATFORM = "bound_by_platform"
+
+
+def bound_forbids(key: str, value: SettingValue, bounds: PrivacySettingsBounds) -> bool:
+    """Whether the platform's bound on ``key`` forbids ``value`` (a key with no bound: never)."""
+    bound = bounds.by_key.get(key)
+    if bound is None:
+        return False
+    forced_off = bound.forced is not None and value != bound.forced
+    too_low = isinstance(value, int) and bound.minimum is not None and value < bound.minimum
+    too_high = isinstance(value, int) and bound.maximum is not None and value > bound.maximum
+    return forced_off or too_low or too_high
+
+
 def check_bounds(changes: Mapping[str, SettingValue], bounds: PrivacySettingsBounds) -> None:
     """:class:`PrivacySettingError` 409 ``bound_by_platform`` for a value the platform forbids."""
     for key, value in changes.items():
-        bound = bounds.by_key.get(key)
-        if bound is None:
-            continue
-        forced_off = bound.forced is not None and value != bound.forced
-        too_low = isinstance(value, int) and bound.minimum is not None and value < bound.minimum
-        too_high = isinstance(value, int) and bound.maximum is not None and value > bound.maximum
-        if forced_off or too_low or too_high:
-            raise PrivacySettingError(409, "bound_by_platform", key, bound.reason)
+        if bound_forbids(key, value, bounds):
+            raise PrivacySettingError(409, BOUND_BY_PLATFORM, key, bounds.by_key[key].reason)
 
 
 def write_privacy_settings(

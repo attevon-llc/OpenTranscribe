@@ -26,14 +26,21 @@ def seeded_library(db_session):
     free to pick ``uq_media_file_storage_path`` (the lookup also filters on ``storage_path``) over
     the uuid index: the same query passed or failed by tie-break. Seeding distinct rows and
     ANALYZE makes the choice the one production makes (as the stage-record plan tests do).
+
+    The id-cursor pages need the same: on a table whose statistics say few rows carry a profile
+    (the shared test database, filled by other suites), sorting a bitmap scan of
+    ``uq_media_file_storage_path`` beats walking the key, and the page passed or failed by
+    whatever ran first. Half the rows carry a profile, as a library does while the profile
+    backfill is under way, so both the profiled and the profileless pages have real matches.
     """
     owner = make_user(db_session, "plans")
     db_session.execute(
         text(
             "INSERT INTO media_file (uuid, user_id, filename, storage_path, file_size, "
-            "content_type, status) "
+            "content_type, status, playback_profile) "
             "SELECT gen_random_uuid(), :owner, 'p' || n || '.mp4', "
-            "'plans/' || gen_random_uuid() || '.mp4', 1, 'video/mp4', 'completed' "
+            "'plans/' || gen_random_uuid() || '.mp4', 1, 'video/mp4', 'completed', "
+            "CASE WHEN n % 2 = 0 THEN '{}'::jsonb END "
             "FROM generate_series(1, 2000) n"
         ),
         {"owner": owner.id},
@@ -54,7 +61,7 @@ def test_the_legacy_rendition_page_is_served_by_an_index(db_session):
     assert "Seq Scan on media_file" not in plan, plan
 
 
-def test_the_profileless_page_walks_the_primary_key(db_session):
+def test_the_profileless_page_walks_the_primary_key(db_session, seeded_library):
     plan = plan_of(db_session, lambda: queries.profileless_page(db_session, 0, 100))
 
     assert "Seq Scan on media_file" not in plan, plan
@@ -68,7 +75,7 @@ def test_the_pre_render_lookup_is_one_index_scan_on_the_uuid(db_session, seeded_
     assert "Index Scan using idx_media_file_uuid on media_file" in plan, plan
 
 
-def test_the_pre_render_page_walks_the_primary_key(db_session):
+def test_the_pre_render_page_walks_the_primary_key(db_session, seeded_library):
     plan = plan_of(db_session, lambda: queries.pre_render_page(db_session, 0, 100))
 
     assert "Seq Scan on media_file" not in plan, plan

@@ -89,6 +89,15 @@ HAND_BUILT_EXEMPTIONS = {
         "card). The files are appended to opentr.sh's own COMPOSE_FILES; the shipped "
         "opentranscribe.sh has no engine scale-out."
     ),
+    "lib/image-source.sh": (
+        "not a second front end: like lib/lite-demo-overlay.sh it is a piece OF ./opentr.sh, "
+        "sourced by it alone, and the single home of `start`/`reset` image-source selection "
+        "(default, --build, --pull, --no-build, --local-images): the base compose chain "
+        "(docker-compose.yml plus override for dev, prod plus local for a local-image prod run) "
+        "and the matching `up` build/pull flags. Both verbs call it instead of each keeping a "
+        "copy. The shipped opentranscribe.sh selects its chain in get_compose_files() and has "
+        "no local-image mode."
+    ),
     "lib/bench-stack.sh": (
         "not a second front end: like lib/lite-demo-overlay.sh it is a piece OF ./opentr.sh, "
         "sourced by it alone, and bench_stack_env is the single home of the `opentr.sh bench` "

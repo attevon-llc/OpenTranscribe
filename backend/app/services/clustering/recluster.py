@@ -52,7 +52,12 @@ def _progress_reporter(progress_callback: Any | None) -> Report:
 def _clear_old_clusters(
     self: "SpeakerClusteringService", user_id: int, off_scopes: set[int | None]
 ) -> None:
-    """Clear ALL old clusters (including promoted); Phase 1 recreates promoted ones."""
+    """Clear ALL old clusters (including promoted); Phase 1 recreates promoted ones.
+
+    The rows are only flushed here, so their centroids are NOT erased here: the UUIDs go into
+    the pending impact and ``speaker_cleanup`` erases (and verifies) them after the pass
+    commits. A failed pass discards the impact and the rollback restores rows and centroids.
+    """
     old_clusters_query = self.db.query(SpeakerCluster).filter(SpeakerCluster.user_id == user_id)
     if off_scopes:
         old_clusters_query = old_clusters_query.filter(
@@ -60,13 +65,7 @@ def _clear_old_clusters(
         )
     old_clusters = old_clusters_query.all()
     for oc in old_clusters:
-        # Remove centroid from OpenSearch
-        try:
-            from app.services.opensearch_service import delete_cluster_embedding
-
-            delete_cluster_embedding(str(oc.uuid))
-        except OpenSearchException:
-            logger.warning("Failed to remove centroid for cluster %s", oc.uuid, exc_info=True)
+        self._assigned.erase_cluster_uuids.add(str(oc.uuid))
         self.db.query(Speaker).filter(Speaker.cluster_id == oc.id).update({"cluster_id": None})
         self.db.delete(oc)
     self.db.flush()

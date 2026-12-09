@@ -382,7 +382,10 @@ $DC exec minio sh -c 'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER
 
 Server-side encryption (AES-256-GCM) is **on by default**. A production install refuses to start
 until `MINIO_KMS_SECRET_KEY` is set, and the object store itself will not start without it. The
-installer generates one on a fresh install. To set it by hand in `.env`:
+installer generates one on a fresh install. That key is a MinIO static key, the evaluation default:
+MinIO documents it as for testing only and it cannot be rotated. For production, use MinIO KMS, KES
+or S3 SSE-KMS as described in [Object storage](./object-storage.md#encryption-at-rest). To set the
+static key by hand in `.env`:
 
 ```bash
 # Generate a key

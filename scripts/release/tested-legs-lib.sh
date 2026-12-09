@@ -7,12 +7,10 @@
 #   legs.tsv:           component, repo, platform, leg tag, image ID   (40-build.sh)
 #   tested-images.tsv:  service, image ID, image reference; `#` lines skipped (stack-images.py)
 # Returns 0 when the `backend` and `ot-engine` services ran exactly the `backend` and `engine`
-# legs of linux/<arch>; otherwise 1 with the reason in tested_legs_why. A side that is missing is
-# a failure, never a pass.
-tested_legs_why=""
+# legs of linux/<arch>; otherwise 1, printing the reason on stdout. A side that is missing is a
+# failure, never a pass.  Use:  if ! why="$(tested_images_are_built_legs ...)"; then ...
 tested_images_are_built_legs() {
-    local legs="$1" tested="$2" arch="$3" svc component want have
-    tested_legs_why=""
+    local legs="$1" tested="$2" arch="$3" svc component want have tested_legs_why=""
     for svc in backend ot-engine; do
         component="$svc"
         [[ "$svc" == "ot-engine" ]] && component="engine"
@@ -24,5 +22,7 @@ tested_images_are_built_legs() {
             tested_legs_why+="${svc}: tested ${have:0:19} is not the built leg ${want:0:19}; "
         fi
     done
-    [[ -z "$tested_legs_why" ]]
+    [[ -z "$tested_legs_why" ]] && return 0
+    printf '%s\n' "$tested_legs_why"
+    return 1
 }

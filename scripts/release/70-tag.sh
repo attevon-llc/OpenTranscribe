@@ -171,10 +171,10 @@ if [[ ! -s "$parity_dir/tested-images.tsv" || ! -s "$parity_dir/legs.tsv" ]]; th
 fi
 # shellcheck source=scripts/release/tested-legs-lib.sh
 source "$SCRIPT_DIR/tested-legs-lib.sh"
-if ! tested_images_are_built_legs "$parity_dir/legs.tsv" "$parity_dir/tested-images.tsv" "$host_arch"; then
-    record shipped-images-equal-tested fail "the legs that would ship are not the images the gate ran: ${tested_legs_why}" \
+if ! legs_why="$(tested_images_are_built_legs "$parity_dir/legs.tsv" "$parity_dir/tested-images.tsv" "$host_arch")"; then
+    record shipped-images-equal-tested fail "the legs that would ship are not the images the gate ran: ${legs_why}" \
         "re-run test on the current build (./scripts/release.sh test $VERSION); override only with --force-tag \"reason\""
-    echo -e "${RED}refusing to tag: ${tested_legs_why}${NC}" >&2
+    echo -e "${RED}refusing to tag: ${legs_why}${NC}" >&2
     fail_out 1
 fi
 record shipped-images-equal-tested pass "backend and engine legs are the image IDs the test stage ran"

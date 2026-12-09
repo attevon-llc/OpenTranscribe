@@ -35,8 +35,7 @@ def _check(tmp_path: Path, tested: str, arch: str = "amd64") -> tuple[int, str]:
         [
             "bash",
             "-c",
-            f'source "{LIB}"; tested_images_are_built_legs "{legs}" "{rec}" {arch}; '
-            'rc=$?; echo "$tested_legs_why"; exit $rc',
+            f'source "{LIB}"; tested_images_are_built_legs "{legs}" "{rec}" {arch}',
         ],
         capture_output=True,
         text=True,

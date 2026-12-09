@@ -126,8 +126,8 @@ if ! python3 scripts/stack-images.py record --project "$ST_PROJECT" --out "$TEST
     record tested-images-recorded not-measured "could not list the running images of ${ST_PROJECT}" \
         "python3 scripts/stack-images.py show --project ${ST_PROJECT}"
     parity_rc=1
-elif ! tested_images_are_built_legs "$LEGS_FILE" "$TESTED_FILE" "$HOST_ARCH"; then
-    record tested-images-recorded fail "the stack does not run the built legs: ${tested_legs_why}" \
+elif ! legs_why="$(tested_images_are_built_legs "$LEGS_FILE" "$TESTED_FILE" "$HOST_ARCH")"; then
+    record tested-images-recorded fail "the stack does not run the built legs: ${legs_why}" \
         "./scripts/release.sh build ${VERSION}, then re-run test (it starts with --local-images ${VERSION})"
     parity_rc=1
 else

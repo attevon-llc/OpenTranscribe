@@ -43,6 +43,14 @@ __all__ = [
 # ``backend/tests/fixtures/extension_surface.txt`` and checked by
 # ``tests/unit/test_extension_import_surface.py``.
 #
+# v15 (0.8.0, issue #1132): new seam ``app.services.privacy.settings_bounds``
+# (``PrivacySettingsBounds``, ``SettingBound``, ``set_privacy_settings_bounds_resolver`` /
+# ``reset_privacy_settings_bounds_resolver``): an edition bounds or forces the privacy-policy
+# settings per organization; a raising resolver forces the consent requirements on. New tables
+# (``voiceprint_consent_record`` with its own guard, ``data_subject_request``, ``privacy_export``),
+# new ``speaker_profile`` columns, new audit events and erasure stores (``INVENTORY_VERSION`` 2).
+# Full table: ``docs/design/v080_downstream_changes.md`` section 2.
+#
 # v14 (0.7.0): import paths moved, no behaviour change. ``CeleryQueues`` ->
 # ``app.core.queues``; ``RECOVERED_AFTER_STUCK`` -> ``app.core.task_config``; the
 # ``DEFAULT_CHAT_*`` defaults -> ``app.core.chat_defaults``; ``query_audit_logs`` ->
@@ -205,7 +213,7 @@ __all__ = [
 # candidate-window hook flipped from max to MIN override
 # (set_retention_resolver(resolver, min_resolver=...)), and
 # TenantUploadLimits.max_duration_seconds is now enforced at dispatch.
-CLOUD_SEAM_VERSION = 14
+CLOUD_SEAM_VERSION = 15
 
 # Auth types that support local password fallback (have local password capability)
 AUTH_TYPES_SUPPORT_LOCAL_FALLBACK = [AUTH_TYPE_PKI, AUTH_TYPE_OIDC]

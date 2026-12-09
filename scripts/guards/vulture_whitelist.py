@@ -125,13 +125,7 @@ WHITELIST = (
     _.set_privacy_settings_bounds_resolver,
     _.reset_privacy_settings_bounds_resolver,
     # [extension-seam] Privacy-rights repository layer of #1132 Wave A (lane L1): built, unit-tested and query-plan-tested (tests/unit/test_privacy_rights_query_plans.py) here, but the callers are the Wave B lanes of the same plan (docs/design/1132_privacy_controls_plan.md section 11): L2 profile lifecycle and retention calls set_profile_consent, set_profile_restricted, subject_uuid_of_profile, stale_profiles_batch, profile_ids_linked_speakers, expired_closed_batch, delete_batch, due_expiry_batch, mark_expired, stale_running_batch; L3 consent calls insert_record, set_profile_consent, latest_for_profile, records_for_profile_page, records_for_file_page, profiles_by_state_page, consent_counts_for_owner; L2 retention also calls expired_records_batch, delete_expired_records; L4 requests and exports call insert_request, get_request, requests_page, requests_for_subject_page, overdue_page, insert_or_get_active, get_for_owner, page_for_owner, mark_running, mark_ready, mark_failed, clamp_limit. Delete each entry as its caller lands.
-    _.insert_record,
-    _.set_profile_consent,
-    _.latest_for_profile,
-    _.records_for_profile_page,
     _.records_for_file_page,
-    _.profiles_by_state_page,
-    _.consent_counts_for_owner,
     _.expired_records_batch,
     _.delete_expired_records,
     _.set_profile_restricted,
@@ -155,9 +149,6 @@ WHITELIST = (
     _.due_expiry_batch,
     _.stale_running_batch,
     _.clamp_limit,
-    # [extension-seam] The consent notice reference and its check (#1132, lane L3): built and unit-tested with the notices; the callers are the consent routes and the upload consent of the next commit of the same lane. Delete both entries when they land.
-    _.NoticeRefIn,
-    _.require_current,
     # [operator-entrypoint] Run by a person or a script, never imported by app code: generate_encryption_key is the command the security docs and the entropy error message tell an operator to run; export_word_reference is the in-container reference exporter (issue #193); survey_speaker_id_coverage is the measurement instrument services/search/CLAUDE.md names.
     _.generate_encryption_key,
     _.export_word_reference,

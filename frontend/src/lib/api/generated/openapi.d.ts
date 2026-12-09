@@ -1841,6 +1841,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/privacy/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Consent Admin
+         * @description Every profile with its consent, across tenants, newest first (super_admin).
+         *
+         *     Names and owners of other tenants' profiles are metadata: in a multi-tenant deployment the
+         *     response is recorded as one ``platform_admin.metadata_access`` event (ids and counts only).
+         */
+        get: operations["list_consent_admin_api_admin_privacy_consent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/profile-embeddings/repair": {
         parameters: {
             query?: never;
@@ -8983,6 +9006,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/org-admin/privacy/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Consent Org Admin
+         * @description The caller's organization's profiles with their consent, newest first.
+         */
+        get: operations["list_consent_org_admin_api_org_admin_privacy_consent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/org-admin/search-model": {
         parameters: {
             query?: never;
@@ -9129,6 +9172,66 @@ export interface paths {
         get: operations["list_org_grant_uses_api_org_admin_support_access__grant_uuid__uses_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/consent/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Consent Summary
+         * @description Counts by consent state of the caller's own profiles and recordings, and a page of profiles.
+         */
+        get: operations["get_my_consent_summary_api_privacy_consent_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/consent/profiles/{profile_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile Consent
+         * @description A profile's consent state, the current record and its history (newest first).
+         */
+        get: operations["get_profile_consent_api_privacy_consent_profiles__profile_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/consent/profiles/{profile_uuid}/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant Profile Consent Route
+         * @description Record the consent of the person a profile stands for, against the notice they saw.
+         */
+        post: operations["grant_profile_consent_route_api_privacy_consent_profiles__profile_uuid__grant_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16134,6 +16237,91 @@ export interface components {
             tokens: number;
         };
         /**
+         * ConsentRecordOut
+         * @description One record of a consent change: evidence of who agreed to what, on which text.
+         */
+        ConsentRecordOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "grant" | "decline" | "withdraw";
+            /**
+             * Evidence Reference
+             * @description The operator's own text, e.g. 'signed release R-123'.
+             */
+            evidence_reference?: string | null;
+            /**
+             * Lawful Basis
+             * @enum {string}
+             */
+            lawful_basis: "consent" | "explicit_consent" | "contract" | "legal_obligation" | "legitimate_interests" | "employment" | "other";
+            /** Locale */
+            locale?: string | null;
+            /** Method */
+            method: string;
+            /** Notice Key */
+            notice_key?: string | null;
+            /** Notice Sha256 */
+            notice_sha256?: string | null;
+            /** Notice Version */
+            notice_version?: string | null;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "voiceprint_create" | "cross_recording_identification" | "profile_sharing";
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /**
+             * Recorded By Me
+             * @description True when the caller recorded it.
+             * @default false
+             */
+            recorded_by_me: boolean;
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "file" | "profile";
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * ConsentStateCounts
+         * @description How many rows of one kind sit in each consent state.
+         */
+        ConsentStateCounts: {
+            /**
+             * Declined
+             * @description Recordings only.
+             * @default 0
+             */
+            declined: number;
+            /**
+             * Granted
+             * @default 0
+             */
+            granted: number;
+            /**
+             * Unspecified
+             * @default 0
+             */
+            unspecified: number;
+            /**
+             * Withdrawn
+             * @description Profiles only.
+             * @default 0
+             */
+            withdrawn: number;
+        };
+        /**
          * ContentAccessAuditStatus
          * @description The switch, whether it is in effect, and what leaving it on costs.
          */
@@ -17450,6 +17638,11 @@ export interface components {
             /** Changed */
             changed: boolean;
             /**
+             * Consent Record Uuid
+             * @description The consent record this change wrote; none when nothing changed.
+             */
+            consent_record_uuid?: string | null;
+            /**
              * Previous State
              * @enum {string}
              */
@@ -17476,6 +17669,8 @@ export interface components {
          * @description ``PATCH /files/{uuid}/voiceprint-consent``.
          */
         FileVoiceprintConsentUpdate: {
+            /** @description The consent notice the owner saw (from GET /privacy/notices). Required with 'granted' while upload consent is required; not the one in force is a 409 consent_notice_outdated, none is a 409 consent_notice_required. */
+            notice?: components["schemas"]["NoticeRefIn"] | null;
             /**
              * State
              * @description 'declined' stops voiceprints for this file and deletes the ones it has. 'granted' records that the uploader states the speakers agreed; it creates nothing by itself (reprocess speakers to create voiceprints).
@@ -20108,6 +20303,25 @@ export interface components {
             part_number?: number | null;
         };
         /**
+         * MyConsentSummaryOut
+         * @description ``GET /privacy/consent/me``: counts, and a page of the caller's own profiles.
+         */
+        MyConsentSummaryOut: {
+            /**
+             * Consent Required
+             * @description privacy.profile_consent_required is on.
+             */
+            consent_required: boolean;
+            files: components["schemas"]["ConsentStateCounts"];
+            profile_rows: components["schemas"]["ProfileConsentPage"];
+            profiles: components["schemas"]["ConsentStateCounts"];
+            /**
+             * Upload Consent Required
+             * @description Upload consent is required.
+             */
+            upload_consent_required: boolean;
+        };
+        /**
          * NoticeOut
          * @description One consent notice as served.
          */
@@ -20146,6 +20360,21 @@ export interface components {
         NoticeOverrideIn: {
             /** Markdown */
             markdown: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * NoticeRefIn
+         * @description The notice a person saw when they consented.
+         */
+        NoticeRefIn: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent";
+            /** Sha256 */
+            sha256: string;
             /** Version */
             version: string;
         };
@@ -21116,6 +21345,8 @@ export interface components {
              * @description The uploader's statement about voice identification for this recording: 'granted' = the speakers agreed (the uploader's claim, recorded and not verified), 'declined' = no voiceprints for this file. Omit for 'unspecified'.
              */
             voiceprint_consent?: ("granted" | "declined") | null;
+            /** @description The consent notice the uploader saw (key, version, sha256 of the text served, from GET /privacy/notices). Required with 'granted' while upload consent is required; a notice that is not the one in force is a 409 consent_notice_outdated. */
+            voiceprint_consent_notice?: components["schemas"]["NoticeRefIn"] | null;
             /**
              * Whisper Model
              * @description Whisper model to use for this file. None = use admin-configured default. Only applies to local ASR provider. Accepts the deployment's model or a lightweight CPU model (tiny, base); anything else is rejected with 422.
@@ -21513,6 +21744,118 @@ export interface components {
              * @description Transcription only, on the engine path: set when forced alignment re-timed the words (ctc-align:<repository>@<revision>); null when the recogniser's own times stand
              */
             word_timing?: string | null;
+        };
+        /**
+         * ProfileConsentGrantIn
+         * @description ``POST /privacy/consent/profiles/{profile_uuid}/grant``.
+         */
+        ProfileConsentGrantIn: {
+            /** Evidence Reference */
+            evidence_reference?: string | null;
+            /**
+             * Lawful Basis
+             * @description Omit for the instance's default lawful basis.
+             */
+            lawful_basis?: ("consent" | "explicit_consent" | "contract" | "legal_obligation" | "legitimate_interests" | "employment" | "other") | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "subject_self" | "written_release_on_file" | "admin_recorded";
+            notice: components["schemas"]["NoticeRefIn"];
+            /**
+             * Purpose
+             * @default cross_recording_identification
+             * @enum {string}
+             */
+            purpose: "voiceprint_create" | "cross_recording_identification" | "profile_sharing";
+        };
+        /**
+         * ProfileConsentOut
+         * @description ``GET /privacy/consent/profiles/{profile_uuid}``: a profile's consent and its history.
+         */
+        ProfileConsentOut: {
+            /**
+             * Consent Required
+             * @description While true, a profile that is not 'granted' is not matched against.
+             */
+            consent_required: boolean;
+            current_record?: components["schemas"]["ConsentRecordOut"] | null;
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /**
+             * Notice Key
+             * @description The notice to show when asking for this consent.
+             */
+            notice_key: string;
+            /**
+             * Notice Outdated
+             * @description The current record was given against text that has since changed.
+             */
+            notice_outdated: boolean;
+            /**
+             * Profile Uuid
+             * Format: uuid
+             */
+            profile_uuid: string;
+            /** Records */
+            records: components["schemas"]["ConsentRecordOut"][];
+            /** Restricted */
+            restricted: boolean;
+            /** Restricted At */
+            restricted_at?: string | null;
+            /** Sharing Consent Required */
+            sharing_consent_required: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "unspecified" | "granted" | "withdrawn";
+        };
+        /**
+         * ProfileConsentPage
+         * @description A cursor-paged list of profiles with their consent, newest first.
+         */
+        ProfileConsentPage: {
+            /** Items */
+            items: components["schemas"]["ProfileConsentRow"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ProfileConsentRow
+         * @description One profile in an administrator's consent list.
+         */
+        ProfileConsentRow: {
+            /** Name */
+            name: string;
+            /** Notice Key */
+            notice_key?: string | null;
+            /** Notice Outdated */
+            notice_outdated: boolean;
+            /** Notice Version */
+            notice_version?: string | null;
+            /**
+             * Owner Uuid
+             * Format: uuid
+             */
+            owner_uuid: string;
+            /**
+             * Profile Uuid
+             * Format: uuid
+             */
+            profile_uuid: string;
+            /** Purpose */
+            purpose?: ("voiceprint_create" | "cross_recording_identification" | "profile_sharing") | null;
+            /** Recorded At */
+            recorded_at?: string | null;
+            /** Restricted */
+            restricted: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "unspecified" | "granted" | "withdrawn";
         };
         /**
          * ProjectCreate
@@ -30363,6 +30706,40 @@ export interface operations {
             };
         };
     };
+    list_consent_admin_api_admin_privacy_consent_get: {
+        parameters: {
+            query?: {
+                state?: ("unspecified" | "granted" | "withdrawn") | null;
+                /** @description Opaque cursor from next_cursor. */
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConsentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     repair_profile_embeddings_api_admin_profile_embeddings_repair_post: {
         parameters: {
             query?: never;
@@ -38274,7 +38651,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The file is under a legal hold; its voiceprints are kept. */
+            /** @description The file is under a legal hold, or the consent notice is missing or not the one in force (consent_notice_required, consent_notice_outdated). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -40501,6 +40878,40 @@ export interface operations {
             };
         };
     };
+    list_consent_org_admin_api_org_admin_privacy_consent_get: {
+        parameters: {
+            query?: {
+                state?: ("unspecified" | "granted" | "withdrawn") | null;
+                /** @description Opaque cursor from next_cursor. */
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConsentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_search_model_api_org_admin_search_model_get: {
         parameters: {
             query?: never;
@@ -40775,6 +41186,128 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_my_consent_summary_api_privacy_consent_me_get: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from next_cursor. */
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyConsentSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_profile_consent_api_privacy_consent_profiles__profile_uuid__get: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from next_cursor. */
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                profile_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConsentOut"];
+                };
+            };
+            /** @description No such profile, or not the caller's to manage. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grant_profile_consent_route_api_privacy_consent_profiles__profile_uuid__grant_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileConsentGrantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentRecordOut"];
+                };
+            };
+            /** @description No such profile, or not the caller's to manage. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description consent_notice_outdated, or profile_restricted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_consent_method. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

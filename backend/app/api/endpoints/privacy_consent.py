@@ -1,11 +1,15 @@
-"""``/privacy/notices`` and ``/admin/privacy-notices``: the consent notices (issue #1132).
+"""Consent notices and consent records (issue #1132, lane L3).
 
 Routers, mounted in ``api/router.py``:
 
-* ``user_router`` (``/privacy``, any signed-in user): the notices in force, so a consent dialog can
-  show the text and send back what it showed.
+* ``user_router`` (``/privacy``, any signed-in user): the notices in force (``GET /notices``), a
+  person's own consent for a speaker profile (``GET`` and ``POST /consent/profiles/{uuid}``,
+  ``GET /consent/me``). A profile that is not the caller's to manage is a 404. Withdrawing is the
+  profile lifecycle's route (``POST /privacy/profiles/{uuid}/withdraw-consent``).
 * ``notices_admin_router`` (``/admin/privacy-notices``, super_admin): set or clear the operator's
   own text for a notice. Under ``/admin``, so a support-access grant is refused by prefix.
+* ``admin_consent_router`` (``/admin/privacy/consent``) and ``org_admin_consent_router``
+  (``/org-admin/privacy/consent``, capability ``org.defaults``): who has consented, cursor-paged.
 
 Every shipped text is a template, not legal advice; counsel to review. Contract and error codes:
 ``app.schemas.privacy_consent``.
@@ -14,36 +18,55 @@ Every shipped text is a template, not legal advice; counsel to review. Contract 
 from __future__ import annotations
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
+from fastapi import Query
 from fastapi import Request
 from fastapi import Response
 from fastapi import status
 from sqlalchemy.orm import Session
 
+from app.api.consent_errors import consent_http_error
+from app.api.deps_context import get_current_context
+from app.api.deps_context import refuse_under_support_grant
+from app.api.deps_context import require_org_admin
 from app.api.endpoints.auth import get_current_active_superuser
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.auth.lifecycle_gates import _get_client_info
+from app.api.endpoints.org_admin import org_id_of
+from app.api.rate_limit import get_directory_rate_limit
+from app.api.rate_limit import limiter
+from app.api.rate_limit import user_or_ip_key
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.privacy_consent import ConsentRecordOut
+from app.schemas.privacy_consent import MyConsentSummaryOut
 from app.schemas.privacy_consent import NoticeOut
 from app.schemas.privacy_consent import NoticeOverrideIn
+from app.schemas.privacy_consent import ProfileConsentGrantIn
+from app.schemas.privacy_consent import ProfileConsentOut
+from app.schemas.privacy_consent import ProfileConsentPage
+from app.schemas.privacy_consent import ProfileConsentState
+from app.services.platform_bypass import audit_metadata_access
+from app.services.privacy import consent_admin
+from app.services.privacy import consent_service
 from app.services.privacy import notices
+from app.services.privacy.id_cursor import InvalidCursorError
+from app.services.privacy.id_cursor import decode_cursor
+from app.services.privacy.notices import NoticeRef
+from app.services.privacy.profile_authority import require_manageable_profile
+from app.services.request_context import RequestContext
 
 user_router = APIRouter()
 notices_admin_router = APIRouter()
 
 SuperAdmin = Annotated[User, Depends(get_current_active_superuser)]
-
-
-def _notice_error(exc: notices.NoticeError) -> HTTPException:
-    """The notice error as its HTTP form: the stable code only, never the text."""
-    return HTTPException(status_code=exc.status, detail={"code": exc.code})
 
 
 def _out(notice: notices.Notice) -> NoticeOut:
@@ -108,7 +131,7 @@ def put_notice(
     try:
         notice = notices.set_override(db, key, body.version, body.markdown)
     except notices.NoticeError as exc:
-        raise _notice_error(exc) from exc
+        raise consent_http_error(exc) from exc
     _audit_notice_change(request, actor, notice, "set")
     return _out(notice)
 
@@ -125,6 +148,166 @@ def delete_notice(
     try:
         notice = notices.clear_override(db, key)
     except notices.NoticeError as exc:
-        raise _notice_error(exc) from exc
+        raise consent_http_error(exc) from exc
     _audit_notice_change(request, actor, notice, "clear")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- profile consent -------------------------------------------------------------------------
+
+org_admin_consent_router = APIRouter()
+admin_consent_router = APIRouter()
+
+ProfileCtx = Annotated[RequestContext, Depends(get_current_context)]
+NoGrant = Depends(refuse_under_support_grant)
+CursorQuery = Annotated[str | None, Query(description="Opaque cursor from next_cursor.")]
+LimitQuery = Annotated[int | None, Query(ge=1, le=100)]
+
+
+def _cursor(value: str | None) -> int | None:
+    try:
+        return decode_cursor(value)
+    except InvalidCursorError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"code": "invalid_cursor"}
+        ) from exc
+
+
+@user_router.get(
+    "/consent/profiles/{profile_uuid}",
+    response_model=ProfileConsentOut,
+    dependencies=[NoGrant],
+    responses={404: {"description": "No such profile, or not the caller's to manage."}},
+)
+def get_profile_consent(
+    profile_uuid: UUID,
+    ctx: ProfileCtx,
+    db: Session = Depends(get_db),
+    cursor: CursorQuery = None,
+    limit: LimitQuery = None,
+) -> ProfileConsentOut:
+    """A profile's consent state, the current record and its history (newest first)."""
+    profile = require_manageable_profile(db, profile_uuid, ctx)
+    return consent_admin.profile_consent_view(
+        db, profile, int(ctx.user.id), after_id=_cursor(cursor), limit=limit
+    )
+
+
+@user_router.post(
+    "/consent/profiles/{profile_uuid}/grant",
+    response_model=ConsentRecordOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[NoGrant],
+    responses={
+        404: {"description": "No such profile, or not the caller's to manage."},
+        409: {"description": "consent_notice_outdated, or profile_restricted."},
+        422: {"description": "invalid_consent_method."},
+    },
+)
+@limiter.shared_limit(
+    get_directory_rate_limit(), scope="privacy-consent-grant", key_func=user_or_ip_key
+)
+def grant_profile_consent_route(
+    profile_uuid: UUID,
+    body: ProfileConsentGrantIn,
+    request: Request,
+    response: Response,
+    ctx: ProfileCtx,
+    db: Session = Depends(get_db),
+) -> ConsentRecordOut:
+    """Record the consent of the person a profile stands for, against the notice they saw."""
+    profile = require_manageable_profile(db, profile_uuid, ctx)
+    try:
+        grant = consent_service.grant_profile_consent(
+            db,
+            profile,
+            purpose=body.purpose,
+            method=body.method,
+            notice_ref=NoticeRef(body.notice.key, body.notice.version, body.notice.sha256),
+            lawful_basis=body.lawful_basis,
+            evidence_reference=body.evidence_reference,
+            actor_user_id=int(ctx.user.id),
+            # Not the owner, yet let in: an organization or platform administrator.
+            actor_is_admin=int(profile.user_id) != int(ctx.user.id),
+        )
+    except (notices.NoticeError, consent_service.ConsentError) as exc:
+        raise consent_http_error(exc) from exc
+    out = consent_admin.record_out(grant.record, int(ctx.user.id))
+    organization_id = profile.organization_id
+    audit_details = {
+        "profile_uuid": str(profile.uuid),
+        "record_uuid": str(grant.record.uuid),
+        "purpose": grant.record.purpose,
+        "method": grant.record.method,
+        "lawful_basis": grant.record.lawful_basis,
+        "notice": grant.record.notice_key,
+        "notice_version": grant.record.notice_version,
+    }
+    db.commit()
+    consent_service.publish_scope_changed(db, profile)
+    source_ip, user_agent = _get_client_info(request)
+    audit_logger.log(
+        event_type=AuditEventType.PRIVACY_CONSENT_GRANT,
+        outcome=AuditOutcome.SUCCESS,
+        user_id=ctx.user.id,
+        username=str(ctx.user.email),
+        source_ip=source_ip,
+        user_agent=user_agent,
+        details=audit_details,
+        organization_id=organization_id,
+    )
+    return out
+
+
+@user_router.get("/consent/me", response_model=MyConsentSummaryOut)
+def get_my_consent_summary(
+    ctx: ProfileCtx,
+    _grant: RequestContext = NoGrant,
+    db: Session = Depends(get_db),
+    cursor: CursorQuery = None,
+    limit: LimitQuery = None,
+) -> MyConsentSummaryOut:
+    """Counts by consent state of the caller's own profiles and recordings, and a page of profiles."""
+    return consent_admin.my_summary(
+        db, int(ctx.user.id), ctx.org_id, after_id=_cursor(cursor), limit=limit
+    )
+
+
+@admin_consent_router.get("", response_model=ProfileConsentPage)
+def list_consent_admin(
+    admin: SuperAdmin,
+    db: Session = Depends(get_db),
+    state: ProfileConsentState | None = None,
+    cursor: CursorQuery = None,
+    limit: LimitQuery = None,
+) -> ProfileConsentPage:
+    """Every profile with its consent, across tenants, newest first (super_admin).
+
+    Names and owners of other tenants' profiles are metadata: in a multi-tenant deployment the
+    response is recorded as one ``platform_admin.metadata_access`` event (ids and counts only).
+    """
+    page, organization_ids = consent_admin.consent_page_with_tenants(
+        db, state=state, after_id=_cursor(cursor), limit=limit
+    )
+    audit_metadata_access(
+        db,
+        admin,
+        route="GET /api/admin/privacy/consent",
+        count=len(page.items),
+        organization_ids=organization_ids,
+    )
+    return page
+
+
+@org_admin_consent_router.get("", response_model=ProfileConsentPage)
+def list_consent_org_admin(
+    ctx: RequestContext = Depends(require_org_admin),
+    db: Session = Depends(get_db),
+    state: ProfileConsentState | None = None,
+    cursor: CursorQuery = None,
+    limit: LimitQuery = None,
+) -> ProfileConsentPage:
+    """The caller's organization's profiles with their consent, newest first."""
+    return consent_admin.consent_page(
+        db, organization_id=org_id_of(ctx), state=state, after_id=_cursor(cursor), limit=limit
+    )

@@ -517,6 +517,19 @@ include_router_with_consistency(privacy_consent.user_router, prefix="/privacy", 
 include_router_with_consistency(
     privacy_consent.notices_admin_router, prefix="/admin/privacy-notices", tags=["admin"]
 )
+include_router_with_consistency(
+    privacy_consent.admin_consent_router, prefix="/admin/privacy/consent", tags=["admin"]
+)
+# Who has consented, for an organization's own administrators: the same capability as the
+# organization's privacy policy (``org.defaults``), no platform-admin bypass, refused under a grant.
+include_router_with_consistency(
+    privacy_consent.org_admin_consent_router,
+    prefix="/org-admin/privacy/consent",
+    tags=["org-admin"],
+    capability="org.defaults",
+    platform_admin_bypass=False,
+    refuse_under_grant=True,
+)
 # Legal documents required before processing (super_admin). Enforcement is
 # app.legal.processing_gate, at every entry point that starts processing.
 include_router_with_consistency(

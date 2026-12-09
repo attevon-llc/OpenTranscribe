@@ -76,3 +76,19 @@ def test_the_sharing_grant_read_uses_the_profile_record_index(db_session, world)
 
     assert "ix_vcr_profile_recorded" in plan, plan
     assert "Seq Scan on voiceprint_consent_record" not in plan, plan
+
+
+def test_the_consent_page_filtered_by_owner_uses_an_index(db_session, world):
+    plan = plan_of(
+        db_session,
+        lambda: consent.profiles_by_state_page(
+            db_session,
+            organization_id=None,
+            owner_user_id=world.user_id,
+            state=None,
+            after_id=None,
+            limit=50,
+        ),
+    )
+
+    assert "Seq Scan on speaker_profile" not in plan, plan

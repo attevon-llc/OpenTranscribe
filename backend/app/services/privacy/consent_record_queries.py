@@ -102,11 +102,13 @@ def profiles_by_state_page(
     state: str | None,
     after_id: int | None,
     limit: int,
+    owner_user_id: int | None = None,
 ) -> list[Row[Any]]:
     """A page of profiles with their consent state and current record, newest first.
 
     ``organization_id`` None means every tenant (the platform administrator's list); an id limits
-    the page to that organization. Rows: ``id, uuid, name, owner_uuid, consent_state,
+    the page to that organization. ``owner_user_id`` limits it to one person's profiles (their own
+    summary; ``uq_speaker_profile_user_tenant_name`` leads with ``user_id``). Rows: ``id, uuid, name, organization_id, owner_uuid, consent_state,
     restricted_at, purpose, notice_key, notice_version, recorded_at``. Index: the primary key
     (or ``ix_speaker_profile_consent_state_id`` with a state, ``ix_speaker_profile_organization_id``
     with an organization); the record and the owner are primary-key joins.
@@ -116,6 +118,7 @@ def profiles_by_state_page(
             _P.id,
             _P.uuid,
             _P.name,
+            _P.organization_id,
             User.uuid.label("owner_uuid"),
             _P.consent_state,
             _P.restricted_at,
@@ -129,6 +132,8 @@ def profiles_by_state_page(
     )
     if organization_id is not None:
         stmt = stmt.where(_P.organization_id == organization_id)
+    if owner_user_id is not None:
+        stmt = stmt.where(_P.user_id == owner_user_id)
     if state is not None:
         stmt = stmt.where(_P.consent_state == state)
     if after_id is not None:

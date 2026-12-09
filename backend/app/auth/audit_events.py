@@ -156,6 +156,10 @@ class AuditEventType(StrEnum):
     # notice key, the action (``set`` / ``clear``), the version and the sha256 of the text now in
     # force; never the text itself.
     PRIVACY_NOTICE_CHANGE = "privacy.notice.change"
+    # A person's consent was recorded for a speaker profile. ``details`` holds the profile and
+    # record uuids, the purpose, method, lawful basis and the notice key and version; never the
+    # profile name or the evidence reference. Org-stamped when the profile has an organization.
+    PRIVACY_CONSENT_GRANT = "privacy.consent.grant"
 
     # An audit-log export, by a platform admin or an organization admin (issue #1277):
     # ``details`` holds the format, the row count and whether it was truncated, never the rows.

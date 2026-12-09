@@ -311,7 +311,7 @@ def complete_upload(
         raise refusal_error(refusal)
 
     # Per-file voiceprint consent may only be tightened here (issue #1356).
-    file_consent.restrict_at_complete(db_file, request.voiceprint_consent, int(current_user.id))
+    file_consent.restrict_at_complete(db, db_file, request.voiceprint_consent, int(current_user.id))
 
     # Reject an unservable model before the storage phase does any work. One recorded at
     # /prepare is re-checked (and dropped if the deployment has since locked model choice)

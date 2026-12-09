@@ -218,6 +218,11 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # --- consent notices (#1132): backend lands first (L3), the SPA follows (L5) ---
     "/api/privacy/notices": _PRIVACY_RIGHTS_REASON,
     "/api/admin/privacy-notices/{key}": _PRIVACY_RIGHTS_REASON,
+    "/api/privacy/consent/me": _PRIVACY_RIGHTS_REASON,
+    "/api/privacy/consent/profiles/{profile_uuid}": _PRIVACY_RIGHTS_REASON,
+    "/api/privacy/consent/profiles/{profile_uuid}/grant": _PRIVACY_RIGHTS_REASON,
+    "/api/admin/privacy/consent": _PRIVACY_RIGHTS_REASON,
+    "/api/org-admin/privacy/consent": _PRIVACY_RIGHTS_REASON,
     # --- support-access grants (#1122): backend lands first, the SPA follows ---
     "/api/support-access/grants/{grant_uuid}/uses": _SUPPORT_ACCESS_REASON,
     "/api/org-admin/support-access": _SUPPORT_ACCESS_REASON,

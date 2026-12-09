@@ -10,6 +10,12 @@
 //! - the embedding runs in TF32 from Ampere on and in FP32 on Turing, which has no TF32;
 //! - every other value `defaults.toml` leaves pending (headroom, model weights, workspaces and
 //!   batching rows: workload and model sizes, not card sizes) is copied;
+//! - the device PCM arena (`gpu.pcm_arena_mb`, the base profile's 512) is taken where the budget
+//!   holds the pinned speakrs lease, headroom, the arena and the lazy Whisper's smallest lane; a
+//!   smaller card keeps 0 (its windows are featurised on the host);
+//! - Parakeet v3 and the Whisper slot are pinned (loaded at start, never evicted for room) on a
+//!   24 GB class card (`PINNED_FROM_MB` and up) whose budget holds every pinned lease, headroom,
+//!   the arena and the live diarizer's copy; a smaller card keeps them lazy;
 //! - the live diarizer's own copy of the speakrs models (`live.diar.workspace_mb`) is kept only
 //!   where its lease fits beside the pinned leases and the lazy Whisper; on a smaller card it is
 //!   off (0: live ticks share the batch copy), or no recognition job could ever load Whisper.
@@ -36,6 +42,11 @@ const BASE_SMS: u64 = 80;
 const BASE_DECODERS: u64 = 3;
 
 const PREFIX: &str = "derived-";
+
+/// NVML total MiB from which Parakeet v3 and the Whisper slot are pinned: a 24 GB class card
+/// (nominally 22,888 MiB; the L4 reports 23,034 and the A10G 22,731). Provisional, awaiting a
+/// measurement of what pinning buys on such a card (review plan R6).
+const PINNED_FROM_MB: u64 = 22_000;
 
 /// What a derived profile is derived from: the card's tier, NVML total memory and SM count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,7 +165,31 @@ impl DerivedProfile {
             insert(&mut out, &path, value);
             sources.insert(key, "provisional".into());
         }
-        if !live_diar_copy_fits(&defaults, &out, self.vram_budget_mb()) {
+        let place = Placement::of(&defaults, &base, &out, self);
+        let on = |path: [&str; 3],
+                  value: toml::Value,
+                  sources: &mut toml::Table,
+                  out: &mut toml::Table| {
+            let path = path.map(String::from);
+            insert(out, &path, value);
+            sources.insert(path.join("."), "provisional".into());
+        };
+        if place.arena_mb > 0 {
+            let path = ["gpu".into(), "pcm_arena_mb".into()];
+            insert(&mut out, &path, saturating_i64(place.arena_mb).into());
+            sources.insert(path.join("."), "provisional".into());
+        }
+        if place.pinned {
+            for model in ["parakeet-tdt-0_6b-v3", "whisper-large-v3-turbo"] {
+                on(
+                    ["models", model, "residency"],
+                    "pinned".into(),
+                    &mut sources,
+                    &mut out,
+                );
+            }
+        }
+        if !place.live_copy {
             let path = ["live".into(), "diar".into(), "workspace_mb".into()];
             insert(&mut out, &path, toml::Value::from(0));
             sources.insert(path.join("."), "provisional".into());
@@ -185,34 +220,67 @@ impl DerivedProfile {
     }
 }
 
-/// Whether `budget` holds what the budget check sums for the derived values: headroom, the
-/// external reservation, the PCM arena, speakrs's pinned lease, the lazy Whisper's smallest lease and the
-/// live diarizer's copy (speakrs's weights plus `live.diar.workspace_mb`).
-fn live_diar_copy_fits(defaults: &toml::Table, derived: &toml::Table, budget: u64) -> bool {
-    let mb = |table: &toml::Table, key: &str| -> u64 {
-        let path: Vec<String> = key.split('.').map(str::to_owned).collect();
-        lookup(table, &path)
-            .and_then(toml::Value::as_integer)
-            .and_then(|v| u64::try_from(v).ok())
-            .unwrap_or(0)
-    };
-    let speakrs_weights = mb(derived, "models.speakrs-community1.vram.weights_mb");
-    let needed = mb(derived, "gpu.headroom_mb")
-        + mb(derived, "gpu.reserved_external_mb")
-        + mb(defaults, "gpu.pcm_arena_mb")
-        + speakrs_weights
-        + mb(derived, "models.speakrs-community1.vram.workspace_mb")
-        + mb(derived, "models.whisper-large-v3-turbo.vram.weights_mb")
-        + smallest_lane_workspace_mb(
-            mb(derived, "models.whisper-large-v3-turbo.vram.workspace_mb"),
-            "whisper-large-v3-turbo",
-            mb(defaults, "models.whisper-large-v3-turbo.native.lane.groups")
-                .try_into()
+/// What the card's budget holds of the optional leases, in the order the budget check sums them:
+/// the PCM arena, the pinned Parakeet v3 and Whisper, and the live diarizer's copy of speakrs.
+struct Placement {
+    arena_mb: u64,
+    pinned: bool,
+    live_copy: bool,
+}
+
+impl Placement {
+    fn of(
+        defaults: &toml::Table,
+        base: &toml::Table,
+        derived: &toml::Table,
+        card: &DerivedProfile,
+    ) -> Self {
+        let budget = card.vram_budget_mb();
+        let weights = mb(derived, "models.speakrs-community1.vram.weights_mb");
+        let whisper_w = mb(derived, "models.whisper-large-v3-turbo.vram.weights_mb");
+        let whisper_ws = mb(derived, "models.whisper-large-v3-turbo.vram.workspace_mb");
+        let whisper_full = whisper_w + whisper_ws;
+        let whisper_smallest = whisper_w
+            + smallest_lane_workspace_mb(
+                whisper_ws,
+                "whisper-large-v3-turbo",
+                u32::try_from(mb(
+                    defaults,
+                    "models.whisper-large-v3-turbo.native.lane.groups",
+                ))
                 .unwrap_or(0),
-        )
-        + speakrs_weights
-        + mb(defaults, "live.diar.workspace_mb");
-    needed <= budget
+            );
+        let parakeet = mb(derived, "models.parakeet-tdt-0_6b-v3.vram.weights_mb")
+            + mb(derived, "models.parakeet-tdt-0_6b-v3.vram.workspace_mb");
+        let live = weights + mb(defaults, "live.diar.workspace_mb");
+        let fixed = mb(derived, "gpu.headroom_mb")
+            + mb(derived, "gpu.reserved_external_mb")
+            + weights
+            + mb(derived, "models.speakrs-community1.vram.workspace_mb");
+        let wanted_arena = mb(base, "gpu.pcm_arena_mb");
+        let arena_mb = if fixed + wanted_arena + whisper_smallest <= budget {
+            wanted_arena
+        } else {
+            0
+        };
+        let pinned = card.total_mb >= PINNED_FROM_MB
+            && fixed + arena_mb + live + parakeet + whisper_full <= budget;
+        let live_copy = pinned || fixed + arena_mb + live + whisper_smallest <= budget;
+        Self {
+            arena_mb,
+            pinned,
+            live_copy,
+        }
+    }
+}
+
+/// A whole-MiB value of a table, 0 when absent.
+fn mb(table: &toml::Table, key: &str) -> u64 {
+    let path: Vec<String> = key.split('.').map(str::to_owned).collect();
+    lookup(table, &path)
+        .and_then(toml::Value::as_integer)
+        .and_then(|v| u64::try_from(v).ok())
+        .unwrap_or(0)
 }
 
 fn saturating_i64(v: u64) -> i64 {

@@ -9,7 +9,7 @@ use super::{
     Entries, Entry, FailureReason, LoadFailure, ModelState, RegistryError, Shared, can_evict_for,
     lease_fitting,
 };
-use crate::governor::{Governor, Lease, ModelId, Residency};
+use crate::governor::{EvictReason, Governor, Lease, MIB, ModelId, Residency};
 
 /// The shortest retry hint, so a caller never spins.
 pub(super) const MIN_RETRY: Duration = Duration::from_millis(50);
@@ -104,7 +104,7 @@ pub(super) fn check_order(
         }
     }
     for k in to_evict {
-        unload(shared, entries, &k);
+        unload(shared, entries, &k, Some(EvictReason::Room));
     }
     Ok(())
 }
@@ -130,7 +130,7 @@ pub(super) fn weights_with_room(
             return None;
         }
         let waived = waived(shared, e, waiting_since, now);
-        evict(shared, entries, need, Some(id), waived);
+        evict(shared, entries, (need, EvictReason::Room), Some(id), waived);
     }
     lease_fitting(&shared.gov, id, entries.get(id)?)
 }
@@ -155,7 +155,7 @@ pub(super) fn evict_after_oom(
     evict(
         shared,
         entries,
-        before.saturating_add(need),
+        (before.saturating_add(need), EvictReason::Room),
         Some(id),
         waived,
     );
@@ -226,7 +226,13 @@ pub(super) fn take_workspace(
         return Ok(lease);
     }
     if can_evict_for(&shared.gov, need) {
-        evict(shared, &mut entries, need, Some(id), false);
+        evict(
+            shared,
+            &mut entries,
+            (need, EvictReason::Workspace),
+            Some(id),
+            false,
+        );
         if let Ok(lease) = shared.gov.lease_workspace(id, need) {
             return Ok(lease);
         }
@@ -242,11 +248,12 @@ pub(super) fn take_workspace(
 /// Rule 3: give back idle cached workspaces (least recently used first), then the weights of
 /// idle lazy models past their minimum residency (or any idle lazy model when `waived`), until
 /// `needed` bytes are available. Never touches `exclude`, a pinned model or a model with work.
-/// Returns whether `needed` bytes are now available.
+/// Returns whether `needed` bytes are now available. `reason` is what the room is for, as the
+/// eviction counter records it.
 pub(super) fn evict(
     shared: &Shared,
     entries: &mut Entries,
-    needed: u64,
+    (needed, reason): (u64, EvictReason),
     exclude: Option<&ModelId>,
     waived: bool,
 ) -> bool {
@@ -279,7 +286,7 @@ pub(super) fn evict(
         if room(shared) {
             return true;
         }
-        unload(shared, entries, &k);
+        unload(shared, entries, &k, Some(reason));
     }
     room(shared)
 }
@@ -306,18 +313,41 @@ const fn eviction_rank(class: Class) -> usize {
     }
 }
 
-/// Unload one idle model: the adapter frees its memory, then its leases are given back.
-pub(super) fn unload(shared: &Shared, entries: &mut Entries, id: &ModelId) {
+/// Unload one idle model: the adapter frees its memory, its leases are given back, and what the
+/// process still holds but no allocation uses is given back to the device
+/// ([`crate::EvictingGovernor::release_unused`]). `reason` is `None` for a model unregistered
+/// because its files are removed, which is not an eviction. Logs one line per unload.
+pub(super) fn unload(
+    shared: &Shared,
+    entries: &mut Entries,
+    id: &ModelId,
+    reason: Option<EvictReason>,
+) {
     let Some(e) = entries.get_mut(id) else { return };
     e.state = ModelState::Evicting;
     let model = e.model.take();
     let weights = e.weights.take();
     let workspace = e.workspace.take();
+    let lease_bytes =
+        weights.as_ref().map_or(0, Lease::bytes) + workspace.as_ref().map_or(0, Lease::bytes);
+    let started = shared.clock.now();
     if let Some(model) = model {
         e.loader.unload(model);
     }
     drop((weights, workspace));
+    let released = shared.gov.release_unused();
     e.state = ModelState::Absent;
-    tracing::info!(model = %id, "model evicted");
+    let took = shared.clock.now().saturating_duration_since(started);
+    tracing::info!(
+        model = %id,
+        reason = reason.map_or("unregistered", EvictReason::as_str),
+        lease_mib = lease_bytes.div_ceil(MIB),
+        took_ms = took.as_millis(),
+        released_mib = released / MIB,
+        "model unloaded"
+    );
+    if let Some(reason) = reason {
+        shared.gov.events().evicted(id, reason);
+    }
     shared.gov.events().model_loaded(id, false);
 }

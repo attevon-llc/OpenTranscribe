@@ -62,7 +62,9 @@ use ot_engine_config::{EngineConfig, Residency as CfgResidency};
 use ot_engine_core::{Class, EngineError, RejectReason};
 
 use crate::clock::Clock;
-use crate::governor::{EvictingGovernor, Governor, Lease, MIB, ModelId, Pressure, Residency, Room};
+use crate::governor::{
+    EvictReason, EvictingGovernor, Governor, Lease, MIB, ModelId, Pressure, Residency, Room,
+};
 
 pub use health::{FailureReason, LoadFailure, ModelHealth};
 pub use reaper::IdleReaper;
@@ -508,7 +510,7 @@ impl ModelRegistry {
         match e.state {
             ModelState::Absent if e.work == 0 => {}
             ModelState::Ready if e.work == 0 && e.residency == Residency::Lazy => {
-                policy::unload(shared, &mut entries, id);
+                policy::unload(shared, &mut entries, id, None);
             }
             _ => return Err(RegistryError::InUse(id.clone())),
         }
@@ -602,6 +604,9 @@ impl ModelRegistry {
                 Err(err) => {
                     let reason = match &err {
                         RegistryError::ResourceExhausted { .. } => {
+                            let waited =
+                                self.0.clock.now().saturating_duration_since(waiting_since);
+                            self.0.gov.events().waited(id, waited);
                             FailureReason::InsufficientMemory
                         }
                         RegistryError::Load { .. } => FailureReason::LoadFailed,
@@ -632,11 +637,16 @@ impl ModelRegistry {
             (ModelState::Absent, _) => {}
             _ => return Err(policy::wait(shared, &entries, id, waiting_since, now)),
         }
+        let resident_before = resident(&entries);
         policy::check_order(shared, &mut entries, id, waiting_since, now)?;
         let Some(lease) = policy::weights_with_room(shared, &mut entries, id, waiting_since, now)
         else {
             return Err(policy::wait(shared, &entries, id, waiting_since, now));
         };
+        let evicted: Vec<ModelId> = resident_before
+            .into_iter()
+            .filter(|k| entries.get(k).is_none_or(|e| e.state == ModelState::Absent))
+            .collect();
         let loader = match entries.get_mut(id) {
             Some(e) => {
                 e.state = ModelState::Loading;
@@ -647,6 +657,10 @@ impl ModelRegistry {
         };
         drop(entries);
         let started = shared.clock.now();
+        shared
+            .gov
+            .events()
+            .waited(id, started.saturating_duration_since(waiting_since));
         let loaded = loader.load(&lease);
         let done = shared.clock.now();
         let mut entries = shared.lock();
@@ -655,13 +669,23 @@ impl ModelRegistry {
             .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
         match loaded {
             Ok(model) => {
+                let took = done.saturating_duration_since(started);
+                tracing::info!(
+                    model = %id,
+                    lease_mib = lease.bytes().div_ceil(MIB),
+                    batch = loader.fit(lease.bytes()).and_then(|f| f.batch),
+                    took_ms = took.as_millis(),
+                    evicted = ?evicted.iter().map(ModelId::as_str).collect::<Vec<_>>(),
+                    "model loaded"
+                );
                 e.state = ModelState::Ready;
                 e.weights = Some(lease);
                 e.model = Some(Arc::clone(&model));
-                e.load_time = Some(done.saturating_duration_since(started));
+                e.load_time = Some(took);
                 e.last_used = done;
                 e.failure = None;
                 drop(entries);
+                shared.gov.events().load_took(id, took);
                 shared.gov.events().model_loaded(id, true);
                 Ok(Attempt::Ready(self.handle(id, model)))
             }
@@ -781,9 +805,17 @@ impl ModelRegistry {
             })
             .collect::<Vec<_>>();
         for id in &ids {
-            policy::unload(shared, &mut entries, id);
+            policy::unload(shared, &mut entries, id, Some(EvictReason::Idle));
         }
         ids
+    }
+
+    /// Gives memory the process holds but no allocation uses back to the device
+    /// ([`EvictingGovernor::release_unused`]); returns the bytes given back. Every unload does
+    /// this; the idle reaper also calls it on each tick, for blocks whose frees the device had
+    /// not reached when their model's unload trimmed.
+    pub fn release_unused(&self) -> u64 {
+        self.0.gov.release_unused()
     }
 
     /// The registry's idle reaper ([`IdleReaper`]), started by the first caller and shared by
@@ -850,7 +882,13 @@ impl ModelRegistry {
                         .into());
                     }
                     retried = true;
-                    policy::evict(&self.0, &mut self.0.lock(), u64::MAX, Some(id), false);
+                    policy::evict(
+                        &self.0,
+                        &mut self.0.lock(),
+                        (u64::MAX, EvictReason::Workspace),
+                        Some(id),
+                        false,
+                    );
                 }
             }
         }
@@ -883,6 +921,15 @@ enum Attempt {
     Ready(ModelHandle),
     /// The adapter's allocator refused the load.
     OutOfMemory,
+}
+
+/// The models on the card or on their way to it.
+fn resident(entries: &Entries) -> Vec<ModelId> {
+    entries
+        .iter()
+        .filter(|(_, e)| e.state != ModelState::Absent)
+        .map(|(k, _)| k.clone())
+        .collect()
 }
 
 /// Whether evicting can make room for `bytes` at all, from the governor's books; when it

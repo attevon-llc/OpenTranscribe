@@ -29,9 +29,10 @@ impl IdleReaper {
                 while let Err(mpsc::RecvTimeoutError::Timeout) =
                     stopped.recv_timeout(REAP_EVERY.min(idle))
                 {
-                    for id in registry.evict_idle(idle) {
-                        tracing::info!(model = %id, idle_s = idle.as_secs(), "idle model unloaded");
-                    }
+                    // Each unload logs its own line (reason "idle"); the trim catches blocks whose
+                    // frees the device had not reached when their unload trimmed.
+                    drop(registry.evict_idle(idle));
+                    registry.release_unused();
                 }
             })?;
         Ok(Self {

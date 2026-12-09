@@ -70,6 +70,14 @@ fn rendered() -> Result<String, std::fmt::Error> {
         .get_or_create(&ModelLabels { model })
         .set(0);
     metrics
+        .model_load_seconds
+        .get_or_create(&ModelLabels { model })
+        .observe(1.0);
+    metrics
+        .registry_wait_seconds
+        .get_or_create(&ModelLabels { model })
+        .observe(0.0);
+    metrics
         .live
         .sched_adjust
         .get_or_create(&SchedAdjustLabels {
@@ -159,6 +167,9 @@ fn every_metric_of_the_plan_is_registered() {
         "ot_engine_model_pending",
         "ot_engine_model_request_total",
         "ot_engine_model_loaded",
+        "ot_engine_model_load_seconds",
+        "ot_engine_model_evictions_total",
+        "ot_engine_registry_wait_seconds",
         "ot_engine_vram_bytes",
         "ot_engine_vram_lease_error_bytes",
         "ot_engine_gpu_utilization_ratio",
@@ -285,4 +296,27 @@ fn metric_names_follow_the_prometheus_practices() {
             );
         }
     }
+}
+
+/// `/healthz` lists what is on the card, not what is registered: a load adds the model and sets
+/// its gauge, an unload removes it, and a model without a label is listed all the same.
+#[test]
+fn residency_feeds_the_gauge_and_the_resident_list() {
+    let metrics = EngineMetrics::default();
+    metrics.model_residency("parakeet-tdt-0_6b-v3", true);
+    metrics.model_residency("nemotron-speech-streaming-en-0_6b-lookahead-6", true);
+    metrics.model_residency("a-model-without-a-label", true);
+    metrics.model_residency("parakeet-tdt-0_6b-v3", false);
+    assert_eq!(
+        metrics.resident_models(),
+        [
+            "a-model-without-a-label",
+            "nemotron-speech-streaming-en-0_6b-lookahead-6"
+        ]
+    );
+    let text = metrics.render().unwrap();
+    assert!(text.contains(
+        "ot_engine_model_loaded{model=\"nemotron-speech-streaming-en-0_6b-lookahead-6\"} 1"
+    ));
+    assert!(text.contains("ot_engine_model_loaded{model=\"parakeet-tdt-0_6b-v3\"} 0"));
 }

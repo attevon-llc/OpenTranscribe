@@ -4,7 +4,8 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
 use ot_whisper::export::{ExportOptions, export_whisper};
-use ot_whisper::manifest::{MANIFEST_FILE, WEIGHTS_FILE, WeightDtype};
+use ot_whisper::layout::stored_tensors;
+use ot_whisper::manifest::{MANIFEST_FILE, Manifest, WEIGHTS_FILE, WeightDtype};
 use ot_whisper::st::MappedSafetensors;
 use ot_whisper::weights::{ModelWeights, UploadRegistry};
 
@@ -63,6 +64,36 @@ fn a_changed_byte_fails_the_hash() -> TestResult {
     std::fs::write(&path, bytes)?;
     let message = refusal(dir.path())?;
     assert!(message.contains("sha256"), "{message}");
+    Ok(())
+}
+
+/// The tensors are hashed on several threads; the refusal still names the first bad tensor in
+/// the layout's order, whichever thread finished first.
+#[test]
+fn of_several_changed_tensors_the_first_in_layout_order_is_named() -> TestResult {
+    let dir = exported(WeightDtype::F32)?;
+    let manifest = Manifest::load(dir.path())?;
+    let order: Vec<String> = stored_tensors(&manifest.dims, manifest.dtype)
+        .into_iter()
+        .map(|(name, _, _)| name)
+        .collect();
+    assert!(
+        order.len() > 8,
+        "the fixture has too few tensors to hash in parallel"
+    );
+    let (first, middle, last) = (&order[1], &order[order.len() / 2], &order[order.len() - 1]);
+    edit_manifest(dir.path(), |doc| {
+        for name in [last, middle, first] {
+            doc["tensors"][name]["sha256"] = serde_json::json!("0".repeat(64));
+        }
+    })?;
+    for _ in 0..8 {
+        let message = refusal(dir.path())?;
+        assert!(
+            message.contains(&format!("`{first}`")) && message.contains("sha256"),
+            "{message}"
+        );
+    }
     Ok(())
 }
 

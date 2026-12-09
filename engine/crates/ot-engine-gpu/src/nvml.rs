@@ -285,6 +285,12 @@ pub struct GpuSample {
     pub leased_index_bytes: u64,
     /// `kind="external"`: NVML used minus this process's own use.
     pub external_bytes: u64,
+    /// `kind="pool_used"`: the default memory pool's live allocations (0 without a pool).
+    pub pool_used_bytes: u64,
+    /// `kind="pool_used_high"`: their high-water mark since the process started.
+    pub pool_used_high_bytes: u64,
+    /// `kind="pool_reserved"`: what the pool holds from the device, used or not.
+    pub pool_reserved_bytes: u64,
     /// `ot_engine_gpu_utilization_ratio`, 0.0 to 1.0.
     pub utilization: f64,
 }
@@ -304,6 +310,7 @@ pub struct NvmlSampler {
     sink: Arc<dyn GpuMetricsSink>,
     period: Duration,
     pid: u32,
+    context_bytes: u64,
 }
 
 impl std::fmt::Debug for NvmlSampler {
@@ -331,7 +338,16 @@ impl NvmlSampler {
             sink,
             period,
             pid: std::process::id(),
+            context_bytes: 0,
         }
+    }
+
+    /// The same sampler, counting `bytes` (the process's CUDA context, measured when the card
+    /// was opened) as its own beside what its memory pool holds.
+    #[must_use]
+    pub fn with_context_bytes(mut self, bytes: u64) -> Self {
+        self.context_bytes = bytes;
+        self
     }
 
     /// Take one sample, record it, and tell the governor what other processes hold (it takes
@@ -339,8 +355,10 @@ impl NvmlSampler {
     /// the driver.
     ///
     /// When NVML does not list this process (inside a container it reports host PIDs), its
-    /// own use is taken to be what it has leased, so `external` also counts the CUDA context
-    /// and anything allocated without a lease.
+    /// own use is what its default memory pool holds plus its CUDA context
+    /// ([`Self::with_context_bytes`]), or what it has leased when that is more (and without a
+    /// pool). Counting only the leases made every unleased byte the process held (a model's
+    /// overrun, a freed block the pool kept) "external" and took it off the budget again.
     ///
     /// # Errors
     ///
@@ -348,7 +366,13 @@ impl NvmlSampler {
     pub fn sample_once(&self) -> Result<GpuSample, GpuError> {
         let reading = self.nvml.reading(&self.uuid, self.pid)?;
         let snapshot = self.governor.snapshot();
-        let own = reading.own_bytes.unwrap_or_else(|| snapshot.leased_bytes());
+        let pool = snapshot.pool.unwrap_or_default();
+        let own = reading.own_bytes.unwrap_or_else(|| {
+            let held = snapshot
+                .pool
+                .map_or(0, |p| p.reserved_bytes.saturating_add(self.context_bytes));
+            snapshot.leased_bytes().max(held)
+        });
         let sample = GpuSample {
             nvml_used_bytes: reading.used_bytes,
             nvml_total_bytes: reading.total_bytes,
@@ -356,6 +380,9 @@ impl NvmlSampler {
             leased_workspace_bytes: snapshot.leased_workspace_bytes,
             leased_index_bytes: snapshot.leased_index_bytes,
             external_bytes: reading.used_bytes.saturating_sub(own),
+            pool_used_bytes: pool.used_bytes,
+            pool_used_high_bytes: pool.used_high_bytes,
+            pool_reserved_bytes: pool.reserved_bytes,
             utilization: f64::from(reading.utilization_percent.min(100)) / 100.0,
         };
         self.governor.observe_external(sample.external_bytes);

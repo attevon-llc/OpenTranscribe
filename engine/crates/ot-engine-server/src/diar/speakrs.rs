@@ -189,6 +189,29 @@ mod real {
         })
     }
 
+    /// `load::load`, logging the one INFO line every model load logs.
+    fn logged_load(
+        spec: &LoadSpec,
+        governor: Option<&dyn Governor>,
+        probe: Option<&dyn VramProbe>,
+    ) -> Result<
+        (
+            ot_engine_diar::speakrs_backend::SpeakrsBackend,
+            load::LoadReport,
+        ),
+        String,
+    > {
+        let started = std::time::Instant::now();
+        let (backend, report) = load::load(spec, governor, probe).map_err(|e| e.to_string())?;
+        tracing::info!(
+            model = %spec.model,
+            lease_mib = (report.leased_bytes.0 + report.leased_bytes.1).div_ceil(1 << 20),
+            took_ms = started.elapsed().as_millis(),
+            "model loaded"
+        );
+        Ok((backend, report))
+    }
+
     /// Loads and starts speakrs for the registration.
     ///
     /// # Errors
@@ -238,7 +261,7 @@ mod real {
             .map(|c| &*c.governor as &dyn Governor);
         let probe: Option<&dyn VramProbe> =
             device_ledger.as_ref().map(|c| &*c.device as &dyn VramProbe);
-        let (backend, report) = load::load(&spec, governor, probe).map_err(|e| e.to_string())?;
+        let (backend, report) = logged_load(&spec, governor, probe)?;
         if spec.tune_file.is_some() && !report.tune_file_active {
             tracing::warn!(
                 tune_file = %m.tune_file,

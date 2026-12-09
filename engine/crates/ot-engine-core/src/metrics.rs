@@ -13,7 +13,9 @@
 //! Docs: prometheus-client 0.26.0 (`Registry`, `Family`, `EncodeLabelSet`,
 //! `encoding::prometheus_text::encode`); <https://prometheus.io/docs/practices/instrumentation/>.
 
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicI64, AtomicU64};
+use std::sync::{Mutex, PoisonError};
 
 use prometheus_client::metrics::counter::Counter;
 use prometheus_client::metrics::family::{Family, MetricConstructor};
@@ -133,6 +135,15 @@ pub struct EngineMetrics {
     pub model_loaded: Family<ModelLabels, Gauge>,
     /// `ot_engine_model_load_failures_total{model,reason}`: loads that did not succeed.
     pub model_load_failures: Family<ModelFailureLabels, Counter>,
+    /// `ot_engine_model_load_seconds{model}`: how long each load took.
+    pub model_load_seconds: HistFamily<ModelLabels>,
+    /// `ot_engine_model_evictions_total{model,reason}`: unloads to give memory back.
+    pub model_evictions: Family<ModelEvictionLabels, Counter>,
+    /// `ot_engine_registry_wait_seconds{model}`: how long a request waited for room before its
+    /// model's load started (or before it was refused).
+    pub registry_wait_seconds: HistFamily<ModelLabels>,
+    /// The models on the card now, by registry id (`/healthz` `resident_models`).
+    resident: Mutex<BTreeSet<String>>,
     /// `ot_engine_role_state{role,state}`: 1 for the state each configured role is in, 0 for
     /// the others (a state set, as kube-state-metrics' `*_status_phase`).
     pub role_state: Family<RoleStateLabels, Gauge>,
@@ -209,6 +220,10 @@ impl EngineMetrics {
             model_request: Family::default(),
             model_loaded: Family::default(),
             model_load_failures: Family::default(),
+            model_load_seconds: Family::new_with_constructor(Buckets(seconds_buckets)),
+            model_evictions: Family::default(),
+            registry_wait_seconds: Family::new_with_constructor(Buckets(seconds_buckets)),
+            resident: Mutex::default(),
             role_state: Family::default(),
             vram_bytes: Family::default(),
             vram_lease_error_bytes: Family::default(),
@@ -394,6 +409,21 @@ impl EngineMetrics {
             self.model_load_failures.clone(),
         );
         r.register(
+            "model_load_seconds",
+            "Seconds each model load took",
+            self.model_load_seconds.clone(),
+        );
+        r.register(
+            "model_evictions",
+            "Models unloaded to give their memory back, by reason (room, idle, workspace)",
+            self.model_evictions.clone(),
+        );
+        r.register(
+            "registry_wait_seconds",
+            "Seconds a request waited for room before its model's load started or it was refused",
+            self.registry_wait_seconds.clone(),
+        );
+        r.register(
             "role_state",
             "1 for the state each configured role is in (ready, degraded, unavailable)",
             self.role_state.clone(),
@@ -535,6 +565,12 @@ impl EngineMetrics {
         for &model in ModelLabel::ALL {
             drop(self.model_loaded.get_or_create(&ModelLabels { model }));
             drop(self.vram_overrun.get_or_create(&ModelLabels { model }));
+            for &reason in EvictionReasonLabel::ALL {
+                drop(
+                    self.model_evictions
+                        .get_or_create(&ModelEvictionLabels { model, reason }),
+                );
+            }
             for &reason in LoadFailureLabel::ALL {
                 drop(
                     self.model_load_failures
@@ -564,6 +600,34 @@ impl EngineMetrics {
                 );
             }
         }
+    }
+
+    /// Records that the model `id` (its registry id) was loaded or unloaded: the
+    /// `ot_engine_model_loaded` gauge of its label, when it has one, and the resident list.
+    pub fn model_residency(&self, id: &str, loaded: bool) {
+        let mut resident = self.resident.lock().unwrap_or_else(PoisonError::into_inner);
+        if loaded {
+            resident.insert(id.to_owned());
+        } else {
+            resident.remove(id);
+        }
+        if let Some(model) = ModelLabel::from_id(id) {
+            self.model_loaded
+                .get_or_create(&ModelLabels { model })
+                .set(i64::from(loaded));
+        }
+    }
+
+    /// The models on the card now, by registry id, sorted: every model whose load or unload
+    /// went through [`Self::model_residency`].
+    #[must_use]
+    pub fn resident_models(&self) -> Vec<String> {
+        self.resident
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .cloned()
+            .collect()
     }
 
     /// Renders the Prometheus text exposition format (version 0.0.4).

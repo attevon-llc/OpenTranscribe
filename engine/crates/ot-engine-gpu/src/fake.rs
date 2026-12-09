@@ -9,22 +9,40 @@ use crate::card::{CudaCard, CudaIdentity, NvmlCard, PciAddress};
 use crate::clock::Clock;
 use crate::device::{CopySpan, CopyToken, DeviceBackend, Direction, check_fits};
 use crate::nvml::{NvmlDeviceInfo, NvmlReading, NvmlSource};
-use crate::{FailureReason, GpuError, MemoryProbe, ModelEvents, ModelId, VramProbe};
+use crate::{
+    EvictReason, FailureReason, GpuError, MemoryProbe, ModelEvents, ModelId, PoolStats, VramProbe,
+};
 
-/// A [`VramProbe`] whose free memory the test sets.
+/// A [`VramProbe`] whose free memory and memory pool the test sets. Its
+/// [`VramProbe::release_unused`] trims the pool's reservation down to what is used, as
+/// `cuMemPoolTrimTo(pool, 0)` does, and counts the calls.
 #[derive(Debug)]
 pub struct FakeProbe {
     free: AtomicU64,
     total: u64,
+    pool: Mutex<Option<PoolStats>>,
+    releases: AtomicU64,
 }
 
 impl FakeProbe {
-    /// A device of `total` bytes with `free` bytes free.
+    /// A device of `total` bytes with `free` bytes free, without a memory pool.
     pub fn new(free: u64, total: u64) -> Self {
         Self {
             free: AtomicU64::new(free),
             total,
+            pool: Mutex::new(None),
+            releases: AtomicU64::new(0),
         }
+    }
+
+    /// Set what the device's default memory pool reports.
+    pub fn set_pool(&self, pool: PoolStats) {
+        *self.pool.lock().unwrap_or_else(PoisonError::into_inner) = Some(pool);
+    }
+
+    /// How many times [`VramProbe::release_unused`] was called.
+    pub fn releases(&self) -> u64 {
+        self.releases.load(Ordering::SeqCst)
     }
 
     /// Change what the device reports free, as another process would.
@@ -36,6 +54,20 @@ impl FakeProbe {
 impl VramProbe for FakeProbe {
     fn mem_info(&self) -> Result<(u64, u64), GpuError> {
         Ok((self.free.load(Ordering::SeqCst), self.total))
+    }
+
+    fn pool(&self) -> Option<PoolStats> {
+        *self.pool.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn release_unused(&self) -> Result<u64, GpuError> {
+        self.releases.fetch_add(1, Ordering::SeqCst);
+        let mut pool = self.pool.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(pool.as_mut().map_or(0, |p| {
+            let freed = p.reserved_bytes.saturating_sub(p.used_bytes);
+            p.reserved_bytes = p.used_bytes;
+            freed
+        }))
     }
 }
 
@@ -355,6 +387,12 @@ pub enum ModelEvent {
     Loaded(String, bool),
     /// `load_failed(model, reason)`.
     LoadFailed(String, FailureReason),
+    /// `load_took(model, took)`.
+    LoadTook(String, Duration),
+    /// `evicted(model, reason)`.
+    Evicted(String, EvictReason),
+    /// `waited(model, waited)`.
+    Waited(String, Duration),
 }
 
 /// [`ModelEvents`] that keeps every call, in order.
@@ -389,6 +427,18 @@ impl ModelEvents for RecordingEvents {
 
     fn load_failed(&self, model: &ModelId, reason: FailureReason) {
         self.push(ModelEvent::LoadFailed(model.as_str().to_owned(), reason));
+    }
+
+    fn load_took(&self, model: &ModelId, took: Duration) {
+        self.push(ModelEvent::LoadTook(model.as_str().to_owned(), took));
+    }
+
+    fn evicted(&self, model: &ModelId, reason: EvictReason) {
+        self.push(ModelEvent::Evicted(model.as_str().to_owned(), reason));
+    }
+
+    fn waited(&self, model: &ModelId, waited: Duration) {
+        self.push(ModelEvent::Waited(model.as_str().to_owned(), waited));
     }
 }
 

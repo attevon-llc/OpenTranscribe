@@ -2,21 +2,22 @@
 //! emits one word per chunk of audio it encodes, as scriptrs' `process` does it: every chunk a
 //! stream has audio for, one chunk per stream per batch.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use ot_engine_asr::parakeet::words::Token;
 use ot_engine_live::asr::locales::Locales;
 use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
+use ot_engine_live::asr::stream_trigger::TickTiming;
 use ot_engine_live::asr::streaming::{
-    Lookaheads, StreamingBackend, StreamingEngine, StreamingLanguages,
+    Lookaheads, StreamingBackend, StreamingEngine, StreamingLanguages, TickSettings,
 };
 use ot_engine_live::asr::window::SpeechPoll;
 use ot_engine_live::asr::{AsrSession, AsrSessionCfg, LanguageCover, LiveAsr};
 use ot_engine_live::clock::SessionTime;
 use ot_engine_live::error::LiveError;
-use ot_engine_live::protocol::{BusyReason, Captions, LiveEngineKind, ServerEvent};
+use ot_engine_live::protocol::{BusyReason, Captions, DegradedWhat, LiveEngineKind, ServerEvent};
 use ot_engine_live::ring::PcmRing;
 use ot_engine_live::sink::EventSink;
 use ot_engine_live::slots::{SlotLease, SlotTable};
@@ -58,6 +59,13 @@ struct Fake {
     made: Mutex<Vec<u32>>,
     /// The language prompt of every stream opened, in order.
     prompts: Mutex<Vec<Option<String>>>,
+    /// Opens refused as "the model is loading" before the next one succeeds.
+    loading: AtomicUsize,
+    /// While set, `process` blocks (a stalled device).
+    stalled: Mutex<bool>,
+    unstall: Condvar,
+    /// A `process` call is blocked on `stalled`.
+    in_stall: AtomicBool,
 }
 
 /// The fake as the engine holds it, at one lookahead; the test keeps another handle to read what
@@ -96,6 +104,13 @@ impl StreamingBackend for Model {
         Ok(Claim(Arc::clone(&self.held)))
     }
     fn open_stream(&self, _hold: &Claim, prompt: Option<&str>) -> Result<FakeStream, LiveError> {
+        if self
+            .loading
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+        {
+            return Err(LiveError::Busy(BusyReason::ModelLoading));
+        }
         self.prompts.lock().unwrap().push(prompt.map(str::to_owned));
         self.open.fetch_add(1, Ordering::SeqCst);
         Ok(FakeStream {
@@ -114,6 +129,13 @@ impl StreamingBackend for Model {
         Ok(())
     }
     fn process(&self, streams: &mut [&mut FakeStream]) -> Result<usize, LiveError> {
+        let mut stalled = self.stalled.lock().unwrap();
+        while *stalled {
+            self.in_stall.store(true, Ordering::SeqCst);
+            stalled = self.unstall.wait(stalled).unwrap();
+        }
+        self.in_stall.store(false, Ordering::SeqCst);
+        drop(stalled);
         let mut ran = Vec::with_capacity(streams.len());
         for s in streams.iter_mut() {
             let mut n = 0;
@@ -163,6 +185,10 @@ fn rig(cap: usize) -> Rig {
 }
 
 fn rig_in(cap: usize, languages: StreamingLanguages) -> Rig {
+    rig_with(cap, languages, TickTiming::default())
+}
+
+fn rig_with(cap: usize, languages: StreamingLanguages, timing: TickTiming) -> Rig {
     let fake = Arc::new(Fake {
         cap,
         ..Fake::default()
@@ -186,7 +212,10 @@ fn rig_in(cap: usize, languages: StreamingLanguages) -> Rig {
         },
         languages,
         speech,
-        None,
+        TickSettings {
+            timing,
+            observe: None,
+        },
     )
     .unwrap();
     Rig {
@@ -303,30 +332,151 @@ fn wait_for(what: impl Fn() -> bool) {
 }
 
 #[test]
-fn every_session_with_audio_shares_one_process_call_per_tick() {
+fn sessions_whose_chunks_complete_together_share_one_process_call() {
     let rig = rig(8);
     let mut sessions: Vec<Sess> = (0..3)
         .map(|i| open(&rig, &format!("s{i}")).unwrap())
         .collect();
     let idle = open(&rig, "idle").unwrap();
     for s in &mut sessions {
-        s.audio(CHUNK);
+        s.audio(CHUNK / 2);
+    }
+    // Every stream is open and none is ready; the chunks then complete within the batching
+    // window of the first, so they share its call.
+    wait_for(|| rig.fake.open.load(Ordering::SeqCst) == 3);
+    for s in &mut sessions {
+        s.audio(CHUNK / 2);
     }
     for s in &sessions {
         collect_until(&s.sink, has_partial("w0"));
     }
     let calls = rig.fake.calls.lock().unwrap().clone();
     assert_eq!(rig.engine.process_calls() as usize, calls.len());
+    let with_chunks: Vec<&Vec<usize>> = calls
+        .iter()
+        .filter(|c| c.iter().sum::<usize>() > 0)
+        .collect();
     assert_eq!(
-        calls.iter().map(Vec::len).sum::<usize>(),
-        3,
-        "three streams took audio and each was in a call once: {calls:?}"
+        with_chunks,
+        [&vec![1, 1, 1]],
+        "one call for the three chunks: {calls:?}"
     );
-    assert_eq!(calls[0], [1, 1, 1], "one call for the tick: {calls:?}");
     assert!(
         idle.sink.drain().is_empty(),
         "a session without audio is not in the batch"
     );
+}
+
+/// A chunk is processed when it is complete, not at the next turn of a free-running timer: the
+/// engine starts its thread one chunk length before this audio arrives, so a timer would make the
+/// partial wait about that long.
+#[test]
+fn a_complete_chunk_is_processed_when_it_is_ready_not_at_the_next_tick() {
+    let rig = rig(8);
+    let mut s = open(&rig, "s").unwrap();
+    let sent = Instant::now();
+    s.audio(CHUNK);
+    collect_until(&s.sink, has_partial("w0"));
+    let waited = sent.elapsed();
+    assert!(
+        waited < Duration::from_millis(120),
+        "the only open stream's complete chunk waited {waited:?} (a 250 ms tick)"
+    );
+}
+
+/// A chunk complete while another open stream is still filling waits the batching window for it,
+/// not a chunk length; with no window it runs at once.
+#[test]
+fn a_complete_chunk_waits_only_the_batching_window_for_a_stream_still_filling() {
+    for (window_ms, at_least, under) in [(150, 120, 400), (0, 0, 100)] {
+        let timing = TickTiming {
+            batch_window: Duration::from_millis(window_ms),
+            ..TickTiming::default()
+        };
+        let rig = rig_with(
+            8,
+            StreamingLanguages::Single(LanguageCover::only(["en"])),
+            timing,
+        );
+        let mut filling = open(&rig, "filling").unwrap();
+        let mut s = open(&rig, "s").unwrap();
+        filling.audio(CHUNK / 2);
+        // Let the half chunk reach its stream: it is now an open stream that is not ready.
+        wait_for(|| rig.fake.open.load(Ordering::SeqCst) == 1);
+        let sent = Instant::now();
+        s.audio(CHUNK);
+        collect_until(&s.sink, has_partial("w0"));
+        let waited = sent.elapsed();
+        assert!(
+            waited >= Duration::from_millis(at_least) && waited < Duration::from_millis(under),
+            "window {window_ms} ms: the complete chunk waited {waited:?}"
+        );
+    }
+}
+
+/// Audio that arrives while the model is still loading (the claim started the load elsewhere)
+/// waits for it: no chunk of it is lost.
+#[test]
+fn audio_that_arrives_while_the_model_loads_waits_for_it() {
+    let rig = rig(8);
+    rig.fake.loading.store(3, Ordering::SeqCst);
+    let mut s = open(&rig, "s").unwrap();
+    s.audio(CHUNK);
+    wait_for(|| rig.fake.loading.load(Ordering::SeqCst) == 0);
+    s.audio(CHUNK);
+    let got = collect_until(&s.sink, has_partial("w1"));
+    assert_eq!(finals(&got), ["w0"], "the first chunk was kept: {got:?}");
+}
+
+/// A round of the thread that runs past the deadline (a device that stalls in `process`) is
+/// reported once to every session it holds up, and the next late round is reported again.
+#[test]
+fn a_round_past_the_deadline_tells_its_sessions_their_partials_are_late() {
+    let timing = TickTiming {
+        deadline: Duration::from_millis(100),
+        ..TickTiming::default()
+    };
+    let rig = rig_with(
+        8,
+        StreamingLanguages::Single(LanguageCover::only(["en"])),
+        timing,
+    );
+    let mut a = open(&rig, "a").unwrap();
+    let mut b = open(&rig, "b").unwrap();
+    let late = |sink: &EventSink| {
+        sink.drain()
+            .into_iter()
+            .filter(|f| {
+                matches!(
+                    f.event,
+                    ServerEvent::Degraded {
+                        what: DegradedWhat::PartialsSkipped,
+                        ..
+                    }
+                )
+            })
+            .count()
+    };
+    *rig.fake.stalled.lock().unwrap() = true;
+    a.audio(CHUNK);
+    b.audio(CHUNK);
+    wait_for(|| rig.fake.in_stall.load(Ordering::SeqCst));
+    std::thread::sleep(Duration::from_millis(150));
+    a.audio(CHUNK / 4);
+    a.audio(CHUNK / 4);
+    b.audio(CHUNK / 4);
+    let reported = (late(&a.sink), late(&b.sink));
+    // Released before any assertion: a failed one must not leave the thread blocked.
+    *rig.fake.stalled.lock().unwrap() = false;
+    rig.fake.unstall.notify_all();
+    assert_eq!(
+        reported,
+        (1, 1),
+        "one report per late round, to each session"
+    );
+    collect_until(&a.sink, has_partial("w0"));
+    a.audio(CHUNK / 4);
+    assert_eq!(late(&a.sink), 0, "a round in time is not reported");
 }
 
 #[test]
@@ -334,12 +484,17 @@ fn a_session_three_chunks_behind_catches_up_in_the_same_call_as_an_on_time_one()
     let rig = rig(8);
     let mut late = open(&rig, "late").unwrap();
     let mut on_time = open(&rig, "on-time").unwrap();
-    late.audio(3 * CHUNK);
-    on_time.audio(CHUNK);
+    late.audio(CHUNK / 2);
+    on_time.audio(CHUNK / 2);
+    wait_for(|| rig.fake.open.load(Ordering::SeqCst) == 2);
+    late.audio(2 * CHUNK + CHUNK / 2);
+    on_time.audio(CHUNK / 2);
     let got = collect_until(&late.sink, has_partial("w2"));
     assert_eq!(finals(&got), ["w0 w1"]);
     collect_until(&on_time.sink, has_partial("w0"));
-    assert_eq!(rig.fake.calls.lock().unwrap()[0], [3, 1]);
+    let calls = rig.fake.calls.lock().unwrap().clone();
+    let first = calls.iter().find(|c| c.iter().sum::<usize>() > 0);
+    assert_eq!(first, Some(&vec![3, 1]), "{calls:?}");
 }
 
 #[test]
@@ -353,14 +508,15 @@ fn a_speech_end_flushes_the_utterance_with_eou_and_the_next_audio_opens_a_new_st
         ended_at: Some(SessionTime(2 * CHUNK as u64)),
     };
     s.audio(CHUNK);
+    // The end and the next utterance's first chunk may arrive in one round.
+    let next_utt = |e: &ServerEvent| matches!(e, ServerEvent::Partial { utt: 1, .. });
     got.extend(collect_until(&s.sink, |e| {
-        finals(e).iter().any(|f| f.ends_with(":eou"))
+        finals(e).iter().any(|f| f.ends_with(":eou")) && e.iter().any(next_utt)
     }));
     assert_eq!(finals(&got), ["w0", "w1:eou"]);
     // The audio after the end went to a new stream: a new utterance from its own origin.
-    let got = collect_until(&s.sink, has_partial("w0"));
     let start = got.iter().find_map(|e| match e {
-        ServerEvent::Partial { utt, words, .. } => Some((*utt, words[0].start)),
+        ServerEvent::Partial { utt: 1, words, .. } => Some((1, words[0].start)),
         _ => None,
     });
     assert_eq!(start, Some((1, 0.5)));
@@ -487,15 +643,19 @@ fn a_session_runs_at_the_lookahead_it_asks_for_on_a_model_made_for_it() {
     assert_eq!(rig.engine.session_info(&cfg(None)).tick_ms, 250);
 
     default.audio(CHUNK);
-    wide.audio(2 * CHUNK);
-    wide_too.audio(2 * CHUNK);
+    // Both wide streams open before either chunk completes, so the two share one call.
+    wide.audio(CHUNK);
+    wide_too.audio(CHUNK);
+    wait_for(|| rig.fake.open.load(Ordering::SeqCst) == 3);
+    wide.audio(CHUNK);
+    wide_too.audio(CHUNK);
     collect_until(&default.sink, has_partial("w0"));
     collect_until(&wide.sink, has_partial("w0"));
     collect_until(&wide_too.sink, has_partial("w0"));
     let calls = rig.fake.calls.lock().unwrap().clone();
     assert!(
         calls.contains(&vec![1]) && calls.contains(&vec![1, 1]),
-        "one call per lookahead's tick, its sessions together: {calls:?}"
+        "one call per lookahead's chunk, its sessions together: {calls:?}"
     );
 
     assert!(matches!(

@@ -16,6 +16,7 @@ pub mod oldest;
 pub mod parakeet;
 pub mod redecode;
 pub mod speech;
+pub mod stream_trigger;
 pub mod stream_words;
 pub mod streaming;
 pub mod whisper;

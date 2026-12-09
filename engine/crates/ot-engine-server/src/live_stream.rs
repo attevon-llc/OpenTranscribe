@@ -341,6 +341,8 @@ mod tests {
             precision: LiveStreamingPrecision::Fp32,
             max_batch: 2,
             weights_mb: 1_000,
+            batch_window_ms: 0,
+            tick_deadline_ms: 500,
         };
         let s = settings(&cfg);
         assert_eq!(s.set, LiveStreamingSet::Nemotron35);

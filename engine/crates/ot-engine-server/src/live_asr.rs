@@ -114,7 +114,10 @@ pub(crate) fn engines(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Vec<Arc<dyn 
 #[cfg(feature = "parakeet")]
 fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAsr>, String> {
     use ot_engine_gpu::LoadError;
-    use ot_engine_live::asr::streaming::{BackendFactory, Lookaheads, StreamingEngine};
+    use ot_engine_live::asr::stream_trigger::TickTiming;
+    use ot_engine_live::asr::streaming::{
+        BackendFactory, Lookaheads, StreamingEngine, TickSettings,
+    };
 
     use crate::live_stream::{self, ScriptrsStreaming};
 
@@ -164,12 +167,19 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         deps.control
             .and_then(|a| a.recorder(LiveEngine::NvidiaStreaming.as_str())),
     );
+    let ticks = TickSettings {
+        timing: TickTiming {
+            batch_window: Duration::from_millis(cfg.live.streaming.batch_window_ms.into()),
+            deadline: Duration::from_millis(cfg.live.streaming.tick_deadline_ms.into()),
+        },
+        observe: Some(observe),
+    };
     let engine = StreamingEngine::start(
         make,
         lookaheads,
         languages,
         speech_factory(&cfg.live, source),
-        Some(observe),
+        ticks,
     )
     .map_err(|e| e.to_string())?;
     Ok(Arc::new(engine))

@@ -143,6 +143,12 @@ pub struct LiveStreamingConfig {
     pub max_batch: u32,
     /// Device memory the weights are leased for while the model is loaded, MiB.
     pub weights_mb: u64,
+    /// How long a complete chunk waits for other sessions' chunks to join its `process` call,
+    /// ms; 0 processes every chunk as soon as it is complete.
+    pub batch_window_ms: u32,
+    /// How long one round of the streaming thread (feed, `process`, answer) may run before the
+    /// sessions it holds up are sent `degraded`, ms.
+    pub tick_deadline_ms: u32,
 }
 
 /// `live.allowed_origins` as a list, or as the text the API's `CORS_ORIGINS` holds: an empty value

@@ -298,6 +298,16 @@ def _s3_avatars(scope: ErasureScope, captured: Captured) -> int:
     )
 
 
+def _s3_exports(scope: ErasureScope, captured: Captured) -> int:
+    """Versions of the subject's export archives (``captured.export_targets``)."""
+    from app.core.config import settings
+
+    return sum(
+        _count_versions(settings.MEDIA_BUCKET_NAME, target, exact=not target.endswith("/"))
+        for target in captured.export_targets
+    )
+
+
 def _s3_temp(scope: ErasureScope, captured: Captured) -> int:
     from app.core.config import settings
     from app.services.minio_service import TEMP_PREPROCESS_PREFIX
@@ -389,6 +399,7 @@ EXTERNAL_STORES: tuple[ExternalStore, ...] = (
     ExternalStore("os.unclassified", "os", "deleted", None, _os_unclassified),
     ExternalStore("s3.media.file_objects", "s3", "deleted", None, _s3_file_objects),
     ExternalStore("s3.media.avatars", "s3", "deleted", None, _s3_avatars),
+    ExternalStore("s3.media.exports", "s3", "deleted", None, _s3_exports, ("user", "org_member")),
     ExternalStore("s3.media.temp", "s3", "deleted", None, _s3_temp),
     ExternalStore("s3.media.live", "s3", "deleted", None, _s3_live),
     ExternalStore("s3.media.multipart", "s3", "deleted", None, _s3_multipart),

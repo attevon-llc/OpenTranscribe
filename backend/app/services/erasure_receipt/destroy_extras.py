@@ -87,6 +87,28 @@ def erase_object_prefixes(
             _fail(errors, "object_residue", e)
 
 
+def erase_exports(captured: Captured, errors: list[dict[str, Any]]) -> None:
+    """Remove the subject's privacy export archives, every version (issue #1132).
+
+    An entry of ``captured.export_targets`` ending in ``/`` is a prefix (an account erasure takes
+    the user's whole ``exports/<user uuid>/``); any other entry is one archive key (an
+    organization-member erasure takes only that organization's).
+    """
+    from app.core.config import settings
+    from app.services.minio_service import minio_client
+    from app.services.storage_versions import remove_completely
+
+    for target in captured.export_targets:
+        try:
+            if target.endswith("/"):
+                remove_completely(minio_client, settings.MEDIA_BUCKET_NAME, prefix=target)
+            else:
+                remove_completely(minio_client, settings.MEDIA_BUCKET_NAME, names=[target])
+        except Exception as e:
+            logger.exception("Erasure cleanup stage export_archive failed")
+            _fail(errors, "export_archive", e)
+
+
 def erase_derived_cache(captured: Captured, errors: list[dict[str, Any]]) -> None:
     """Remove the regenerable derived cache of every erased file, every version.
 
@@ -187,6 +209,7 @@ def erase_extras(scope: ErasureScope, captured: Captured, errors: list[dict[str,
     if scope.kind == "user":
         erase_lockout(captured, errors)
     erase_object_prefixes(scope, captured, errors)
+    erase_exports(captured, errors)
     erase_derived_cache(captured, errors)
     erase_temp_objects(captured, errors)
     erase_live_archives(captured, errors)

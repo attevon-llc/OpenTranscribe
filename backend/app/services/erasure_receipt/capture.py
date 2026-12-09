@@ -16,7 +16,9 @@ from sqlalchemy import exists
 from sqlalchemy import or_
 from sqlalchemy import select
 
+from app.core.privacy_defaults import PRIVACY_EXPORT_OBJECT_PREFIX
 from app.models.media import MediaFile
+from app.models.privacy_export import PrivacyExport
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
@@ -195,6 +197,33 @@ def _surviving_avatar_keys(db: Session, prefix: str, erased_profile_uuids: list[
     return sorted(keep)
 
 
+def _export_targets(db: Session, scope: ErasureScope) -> list[str]:
+    """The subject's export archives (issue #1132): the account's whole prefix, or a member's keys.
+
+    An account erasure takes every archive of the user (``ix_privacy_export_user_id`` backs the
+    row read of the member case; the account case is one primary-key lookup). An
+    organization-member erasure takes the archives stamped with that organization only: the
+    person's account, and what they exported of their own, stays.
+    """
+    if scope.user_id is None:
+        return []
+    if scope.kind == "user":
+        user_uuid = db.execute(
+            select(User.uuid).where(User.id == scope.user_id)
+        ).scalar_one_or_none()
+        return [f"{PRIVACY_EXPORT_OBJECT_PREFIX}{user_uuid}/"] if user_uuid else []
+    if scope.kind == "org_member":
+        keys = db.execute(
+            select(PrivacyExport.object_key).where(
+                PrivacyExport.user_id == scope.user_id,
+                PrivacyExport.organization_id == scope.organization_id,
+                PrivacyExport.object_key.is_not(None),
+            )
+        ).scalars()
+        return sorted({str(k) for k in keys})
+    return []
+
+
 def capture(db: Session, scope: ErasureScope) -> Captured:
     """Read the subject's identifiers. Opens no transaction of its own and writes nothing."""
     from app.services.hold_guard import hold_states
@@ -282,4 +311,5 @@ def capture(db: Session, scope: ErasureScope) -> Captured:
         captured.whole_avatar_prefix = not captured.avatar_prefix_keep
         email = db.execute(select(User.email).where(User.id == scope.user_id)).scalar_one_or_none()
         captured.email = str(email) if email else None
+    captured.export_targets = _export_targets(db, scope)
     return captured

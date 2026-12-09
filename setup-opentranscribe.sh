@@ -2103,6 +2103,21 @@ model_download_failed_prompt() {
     return 0  # Return success to allow setup to continue
 }
 
+# Offers the INT8 copy of the default Whisper model, with its measured trade, default no. FP16 stays
+# the precision the model is served at until an administrator chooses INT8 in Settings.
+offer_int8_whisper() {
+    local model=whisper-large-v3-turbo
+    echo -e "${YELLOW}Optional: a smaller, faster INT8 copy of the default Whisper model (Large V3 Turbo)${NC}"
+    echo "  $(bash scripts/download-models.sh --describe-int8 "$model")"
+    echo "  FP16 stays the default; you choose INT8 later in Settings > Transcription > Local models."
+    read -p "Also prepare the INT8 copy? (y/N) " -n 1 -r </dev/tty
+    echo
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        export OT_ENGINE_INT8_MODELS="$model"
+    fi
+    echo
+}
+
 download_ai_models() {
     print_header "AI Model Provisioning"
 
@@ -2148,6 +2163,8 @@ download_ai_models() {
         echo ""
         return 0
     fi
+
+    offer_int8_whisper
 
     print_info "Starting model download..."
     echo ""

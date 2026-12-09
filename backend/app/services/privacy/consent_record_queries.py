@@ -27,6 +27,7 @@ from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
+from app.services.file_availability import available_pred
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -136,7 +137,9 @@ def consent_counts_for_owner(
     """Counts by consent state of the owner's profiles and files in one tenant (one query).
 
     Profiles use ``uq_speaker_profile_user_tenant_name`` (``user_id, COALESCE(organization_id,
-    0)``); files the owner's ``media_file`` index. Returns ``{"profiles": {...}, "files": {...}}``.
+    0)``); files the owner's ``media_file`` index, counting only the files the owner can see
+    (``file_availability.available_pred``: not trashed, not quarantined). Returns
+    ``{"profiles": {...}, "files": {...}}``.
     """
     tenant = func.coalesce(literal(organization_id), 0)
     profiles = (
@@ -153,7 +156,7 @@ def consent_counts_for_owner(
         .where(
             MediaFile.user_id == user_id,
             func.coalesce(MediaFile.organization_id, 0) == tenant,
-            MediaFile.deleted_at.is_(None),
+            available_pred(),
         )
         .group_by(MediaFile.voiceprint_consent)
     )

@@ -5,6 +5,15 @@
 # OpenTranscribe model provisioning
 #
 # Usage: ./scripts/download-models.sh [-h|--help] [model_cache_dir]
+#        ./scripts/download-models.sh --int8 <models> [model_cache_dir]
+#        ./scripts/download-models.sh --describe-int8 <model>
+#
+# Options:
+#   --int8 <models>          also write the INT8 copy of these Whisper models (engine ids, comma
+#                            list, or `all`) once their FP16 sets verify; same as
+#                            OT_ENGINE_INT8_MODELS. FP16 stays the default: choose INT8 for a model
+#                            in Settings > Transcription > Local models to serve it.
+#   --describe-int8 <model>  print the measured trade of a model's INT8 copy and exit
 #
 # What it provisions, and nothing else (the Rust engine is the only processing path; there is no
 # Python speech or ML model to fetch):
@@ -28,6 +37,7 @@
 #   DOWNLOADER_IMAGE     - the backend image that runs the NLTK step (default: this deployment's)
 #   CONTAINER_UID_GID    - the account the containers run as (default 1000:999)
 #   HF_ENDPOINT, HF_TOKEN - forwarded to `models pull` (a Hub mirror, or a private repository)
+#   OT_ENGINE_INT8_MODELS - Whisper models whose INT8 copy is also written (see --int8; default none)
 #
 # Examples:
 #   ./scripts/download-models.sh
@@ -47,15 +57,27 @@ NC='\033[0m' # No Color
 # Usage text: the header comment from "Usage:" to the end of its block.
 usage() { sed -n '/^# Usage:/,/^# neural model is downloaded\./p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-case "${1:-}" in
-    -h | --help)
-        usage; exit 0
-        ;;
-    -*)
-        echo "download-models.sh: unknown option '$1'" >&2
-        usage >&2; exit 2
-        ;;
-esac
+DESCRIBE_INT8=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h | --help)
+            usage; exit 0
+            ;;
+        --int8 | --describe-int8)
+            if [ -z "${2:-}" ] || [[ "$2" == -* ]]; then
+                echo "download-models.sh: $1 needs a value, e.g. $1 whisper-large-v3-turbo" >&2
+                exit 2
+            fi
+            if [ "$1" = "--int8" ]; then OT_ENGINE_INT8_MODELS="$2"; else DESCRIBE_INT8="$2"; fi
+            shift 2
+            ;;
+        -*)
+            echo "download-models.sh: unknown option '$1'" >&2
+            usage >&2; exit 2
+            ;;
+        *) break ;;
+    esac
+done
 
 # Configuration
 MODEL_CACHE_DIR="${1:-./models}"
@@ -248,6 +270,58 @@ pull_optional_engine_sets() {
     echo "$pulled"
 }
 
+# The measured trade of serving a Whisper model (engine id) from its INT8 copy instead of FP16, or
+# "not measured". The same facts as the model library's table
+# (backend/app/core/local_asr_precision.py); tests/unit/test_download_engine_int8.py keeps them equal.
+int8_disclosure() {
+    case "$1" in
+        whisper-large-v3-turbo)
+            echo "measured 2026-12-08 on AMI dev (18 meetings, 94,430 words) with an NVIDIA RTX 3080 Ti:" \
+                "word errors +0.18 percentage points (worst recording +0.64), 12% faster, 450 MiB less GPU memory"
+            ;;
+        *)
+            echo "not measured: its accuracy, speed and memory at INT8 have not been measured yet;" \
+                "try it on your own recordings before relying on it"
+            ;;
+    esac
+}
+
+# Writes the INT8 copy of each Whisper model OT_ENGINE_INT8_MODELS (the environment, else .env)
+# names (engine ids, or `all`)
+# whose `<model>-native` set is among the provisioned sets, printing its trade first. A model whose
+# set was not provisioned is skipped with a warning; a failed export fails the step.
+# Args: image, the provisioned set names (one word), then the docker run prefix.
+export_int8_whisper() {
+    local image="$1" sets="$2" wanted="${OT_ENGINE_INT8_MODELS:-}" set model env_file
+    shift 2
+    for env_file in "$REPO_ROOT/.env" ./.env; do
+        [ -n "$wanted" ] || [ ! -f "$env_file" ] || wanted=$(read_env_value OT_ENGINE_INT8_MODELS "$env_file")
+    done
+    [ -n "$wanted" ] || return 0
+    local -a native=()
+    for set in $sets; do
+        case "$set" in *-native) native+=("${set%-native}") ;; esac
+    done
+    local -a models=()
+    if [ "$wanted" = "all" ]; then
+        models=(${native[@]+"${native[@]}"})
+    else
+        IFS=',' read -r -a models <<<"$wanted"
+    fi
+    for model in ${models[@]+"${models[@]}"}; do
+        if [[ " ${native[*]-} " != *" $model "* ]]; then
+            print_warning "INT8: '$model' is not a provisioned Whisper model; skipped"
+            continue
+        fi
+        print_info "INT8 copy of $model: $(int8_disclosure "$model")"
+        print_info "  FP16 stays the default; choose INT8 for $model in Settings > Transcription > Local models"
+        if ! "$@" "$image" models export-whisper --model "$model" --dtype i8; then
+            print_error "the INT8 copy of $model could not be written (re-run this script)"
+            return 1
+        fi
+    done
+}
+
 # The engine's pinned model sets, pulled and verified by one-shot containers of the engine image:
 # the only code of the engine that touches the network, never run in the serving container. The
 # order is pull (every set `models list` names, then the licensed and optional ones asked for),
@@ -276,18 +350,24 @@ download_engine_models() {
     local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine")
     sets="$("${run[@]}" "$image" models list)" || return 1
     for set in $sets; do
+        print_info "Downloading $set (progress below; files already verified are kept)"
         "${run[@]}" -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$set" || return 1
     done
     sets="$sets $(pull_licensed_engine_sets "$image" "$models_dir")" || return 1
     sets="$sets $(pull_optional_engine_sets "$image" "$models_dir")" || return 1
+    print_info "Converting the sets that need it"
     for set in $sets; do
         "${run[@]}" "$image" models convert --set "$set" || return 1
     done
     for set in $sets; do
         case "$set" in
-            *-native) "${run[@]}" "$image" models export-whisper --model "${set%-native}" || return 1 ;;
+            *-native)
+                print_info "Converting ${set%-native} for the engine (FP16; progress below)"
+                "${run[@]}" "$image" models export-whisper --model "${set%-native}" || return 1
+                ;;
         esac
     done
+    print_info "Verifying every set (re-hashing the files)"
     local unverified=()
     for set in $sets; do
         "${run[@]}" "$image" models verify --set "$set" || unverified+=("$set")
@@ -296,6 +376,8 @@ download_engine_models() {
         print_error "engine set(s) did not verify: ${unverified[*]} (the engine will not serve them; re-run this script)"
         return 1
     fi
+    export_int8_whisper "$image" "$sets" "${run[@]}" || return 1
+    print_info "Engine models ready"
     tune_engine_diar "$image" "$models_dir"
 }
 
@@ -384,4 +466,8 @@ main() {
 }
 
 # Run main function
+if [ -n "$DESCRIBE_INT8" ]; then
+    int8_disclosure "$DESCRIBE_INT8"
+    exit 0
+fi
 main

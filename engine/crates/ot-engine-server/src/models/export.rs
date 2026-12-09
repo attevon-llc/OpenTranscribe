@@ -15,7 +15,7 @@
 use std::path::{Path, PathBuf};
 
 use ot_engine_config::NativeWeights;
-use ot_whisper::export::{ExportOptions, export_whisper as convert};
+use ot_whisper::export::{ExportOptions, export_whisper_with_progress as convert};
 use ot_whisper::manifest::{Manifest as ExportManifest, WeightDtype};
 use ot_whisper::weights::ModelWeights;
 
@@ -108,8 +108,12 @@ fn failed(what: impl std::fmt::Display) -> ModelsError {
     ModelsError::Export(what.to_string())
 }
 
+/// How far an export is: `(steps done, steps in all)`, a step per tensor stored and one for the
+/// files written (`ot_whisper::export::export_whisper_with_progress`).
+pub type Progress<'a> = &'a (dyn Fn(u64, u64) + Sync);
+
 /// Exports the pulled checkpoint of `model` (its set [`native_set`]) under `root`, stored as
-/// `dtype`, and returns the directory written ([`native_dir`]).
+/// `dtype`, reporting each step to `progress`, and returns the directory written ([`native_dir`]).
 ///
 /// # Errors
 ///
@@ -120,6 +124,7 @@ pub fn export_whisper(
     manifest: &Manifest,
     model: &str,
     dtype: WeightDtype,
+    progress: Progress<'_>,
 ) -> Result<PathBuf, ModelsError> {
     let set_name = native_set(model);
     let set = manifest.set(&set_name)?;
@@ -137,7 +142,13 @@ pub fn export_whisper(
         revision: Some(set.revision.clone()),
         license: set.license.clone(),
     };
-    convert(&source, &partial, &options).map_err(failed)?;
+    let mut report = |done: usize, total: usize| {
+        progress(
+            u64::try_from(done).unwrap_or(u64::MAX),
+            u64::try_from(total).unwrap_or(u64::MAX),
+        );
+    };
+    convert(&source, &partial, &options, &mut report).map_err(failed)?;
     ModelWeights::open(&partial).map_err(|e| failed(format!("the export does not load: {e}")))?;
     if out.exists() {
         std::fs::remove_dir_all(&out)
@@ -149,7 +160,7 @@ pub fn export_whisper(
 }
 
 /// Writes every export provisioning makes of `model` for an engine whose `native.weights` is
-/// `weights` ([`provisioned_dtypes`]): what `models export-whisper` without `--dtype` and an install
+/// `weights` ([`provisioned_dtypes`]), reporting each export's steps to `progress`: what `models export-whisper` without `--dtype` and an install
 /// from the admin surface both run. Returns each storage type with the directory written.
 ///
 /// # Errors
@@ -160,10 +171,11 @@ pub fn export_provisioned(
     manifest: &Manifest,
     model: &str,
     weights: NativeWeights,
+    progress: Progress<'_>,
 ) -> Result<Vec<(WeightDtype, PathBuf)>, ModelsError> {
     provisioned_dtypes(weights)
         .into_iter()
-        .map(|dtype| export_whisper(root, manifest, model, dtype).map(|dir| (dtype, dir)))
+        .map(|dtype| export_whisper(root, manifest, model, dtype, progress).map(|dir| (dtype, dir)))
         .collect()
 }
 

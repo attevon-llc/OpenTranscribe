@@ -641,6 +641,12 @@ async fn pull_downloads_hashes_verifies_and_skips_what_is_already_there() {
         text(&out.stdout)
     );
     assert!(text(&out.stdout).contains("CC-BY-4.0"));
+    // The download says how far it is on stderr, ending at the whole set.
+    assert!(
+        text(&out.stderr).contains("downloading fixture: 100%"),
+        "{}",
+        text(&out.stderr)
+    );
     let parsed = Manifest::parse(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
     provision::verify(root.path(), &parsed, "fixture").unwrap();
     assert!(

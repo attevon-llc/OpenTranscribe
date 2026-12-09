@@ -10487,6 +10487,37 @@
             "description": "sha256 of the licence file the acceptance must name.",
             "title": "Licence Version"
           },
+          "precision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fp32",
+                  "fp16",
+                  "int8"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The precision the engine serves the model at (or will).",
+            "title": "Precision"
+          },
+          "precision_pending": {
+            "default": false,
+            "description": "The chosen precision applies from the model's next load (the default Whisper model: the engine's next start).",
+            "title": "Precision Pending",
+            "type": "boolean"
+          },
+          "precisions": {
+            "description": "The precisions the engine can serve this model at, the default first; empty when the engine offers no choice of precision for it.",
+            "items": {
+              "$ref": "#/components/schemas/PrecisionOption"
+            },
+            "title": "Precisions",
+            "type": "array"
+          },
           "recommended_for": {
             "description": "The tasks this model is the recommended pick for.",
             "items": {
@@ -10642,6 +10673,31 @@
           "status"
         ],
         "title": "LocalModelInstallState",
+        "type": "object"
+      },
+      "LocalModelPrecisionRequest": {
+        "description": "Serve one installed model at one of the precisions the engine lists for it.",
+        "properties": {
+          "model_id": {
+            "maxLength": 100,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "precision": {
+            "enum": [
+              "fp32",
+              "fp16",
+              "int8"
+            ],
+            "title": "Precision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "precision"
+        ],
+        "title": "LocalModelPrecisionRequest",
         "type": "object"
       },
       "LocalModelUninstallRequest": {
@@ -16027,6 +16083,91 @@
           "status"
         ],
         "title": "PreRenderBackfillResponse",
+        "type": "object"
+      },
+      "PrecisionOption": {
+        "description": "One precision the engine can serve a model at, with its disclosure.",
+        "properties": {
+          "is_default": {
+            "description": "The precision the engine serves the model at unless told.",
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "precision": {
+            "enum": [
+              "fp32",
+              "fp16",
+              "int8"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "trade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrecisionTradeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The measured trade against the default; null for the default itself and for a variant that was not measured (never a guessed number)."
+          }
+        },
+        "required": [
+          "precision",
+          "is_default"
+        ],
+        "title": "PrecisionOption",
+        "type": "object"
+      },
+      "PrecisionTradeOut": {
+        "description": "What a precision costs and saves against the model's default, as measured.",
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "hardware": {
+            "title": "Hardware",
+            "type": "string"
+          },
+          "measured_on": {
+            "description": "ISO date of the measurement.",
+            "title": "Measured On",
+            "type": "string"
+          },
+          "speed_change_pct": {
+            "description": "Throughput change in percent (+ = faster).",
+            "title": "Speed Change Pct",
+            "type": "number"
+          },
+          "vram_change_mib": {
+            "description": "Peak GPU memory change in MiB (- = less).",
+            "title": "Vram Change Mib",
+            "type": "integer"
+          },
+          "wer_delta_pp": {
+            "description": "Pooled WER change, percentage points (+ = worse).",
+            "title": "Wer Delta Pp",
+            "type": "number"
+          },
+          "worst_file_wer_delta_pp": {
+            "description": "Largest one-file WER change (+ = worse).",
+            "title": "Worst File Wer Delta Pp",
+            "type": "number"
+          }
+        },
+        "required": [
+          "wer_delta_pp",
+          "worst_file_wer_delta_pp",
+          "speed_change_pct",
+          "vram_change_mib",
+          "dataset",
+          "measured_on",
+          "hardware"
+        ],
+        "title": "PrecisionTradeOut",
         "type": "object"
       },
       "PrepareUploadRequest": {
@@ -34108,6 +34249,53 @@
           }
         ],
         "summary": "Accept Model Licence",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/local-models/precision": {
+      "post": {
+        "description": "Ask the engine to serve one installed model at one of the precisions it lists for it.",
+        "operationId": "set_local_model_precision_api_admin_local_models_precision_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalModelPrecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelInstallState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Local Model Precision",
         "tags": [
           "admin"
         ]

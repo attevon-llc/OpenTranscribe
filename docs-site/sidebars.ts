@@ -58,6 +58,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'features/transcription',
         'features/local-transcription-models',
+        'features/model-precision',
         'features/speaker-diarization',
         'features/boundary-correction',
         'features/content-redaction',

@@ -7,6 +7,7 @@
   import Badge from '$components/ui/Badge.svelte';
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import LicenceAcceptDialog from './LicenceAcceptDialog.svelte';
+  import PrecisionChoice from './PrecisionChoice.svelte';
   import RestrictedDownloadDialog from './RestrictedDownloadDialog.svelte';
   import { t } from '$stores/locale';
   import {
@@ -18,7 +19,7 @@
     STATUS_KEYS,
     type RowStatus,
   } from '$lib/settings/localModelView';
-  import type { LocalModelEntry } from '$lib/api/localModels';
+  import type { LocalModelEntry, PrecisionName } from '$lib/api/localModels';
 
   export let entry: LocalModelEntry;
   /** The model whose install runs now (one at a time), or null. */
@@ -37,6 +38,7 @@
     activate: string;
     uninstall: string;
     licenceAccepted: void;
+    precision: { modelId: string; precision: PrecisionName };
   }>();
 
   let reviewing = false;
@@ -61,17 +63,20 @@
       verifying: 'info',
     } as Record<RowStatus, 'success' | 'info' | 'warning' | 'default'>
   )[view.status];
+  // A download and an export (conversion) say how far they are; the other phases say which.
+  function progressText(percent: number): string {
+    return view.status === 'exporting'
+      ? $t('settings.localModels.status.convertingPercent', { percent })
+      : $t('settings.localModels.status.downloadingPercent', { percent });
+  }
+  $: measured = (view.status === 'pulling' || view.status === 'exporting') && view.percent !== null;
   $: statusText =
-    view.status === 'pulling' && view.percent !== null
-      ? $t('settings.localModels.status.downloadingPercent', { percent: Math.round(view.percent) })
+    measured && view.percent !== null
+      ? progressText(Math.round(view.percent))
       : $t(STATUS_KEYS[view.status]);
   // Screen readers hear progress in 10% steps, not every tick.
   $: announced =
-    view.status === 'pulling' && view.percent !== null
-      ? $t('settings.localModels.status.downloadingPercent', {
-          percent: Math.floor(view.percent / 10) * 10,
-        })
-      : statusText;
+    measured && view.percent !== null ? progressText(Math.floor(view.percent / 10) * 10) : statusText;
   $: shownError = errorText || (view.errorKey ? $t(view.errorKey) : '');
 </script>
 
@@ -108,6 +113,12 @@
           : $t('settings.localModels.noTranslation')}
       </span>
     </div>
+    <PrecisionChoice
+      {entry}
+      {locale}
+      disabled={view.inFlight || installing !== null || switching}
+      on:choose={(e) => dispatch('precision', { modelId: entry.id, precision: e.detail })}
+    />
   </div>
 
   <div class="actions">

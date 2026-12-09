@@ -17,6 +17,7 @@ InstallStatus = Literal[
     "pulling", "converting", "exporting", "verifying", "installed", "failed", "cancelled"
 ]
 LanguageSupport = Literal["multilingual", "english_only", "english_optimized"]
+Precision = Literal["fp32", "fp16", "int8"]
 
 
 class LocalModelInstallState(BaseModel):
@@ -29,6 +30,32 @@ class LocalModelInstallState(BaseModel):
     percent: float | None = None
     error_code: str | None = Field(
         default=None, description="Why it failed: a code the SPA translates."
+    )
+
+
+class PrecisionTradeOut(BaseModel):
+    """What a precision costs and saves against the model's default, as measured."""
+
+    wer_delta_pp: float = Field(description="Pooled WER change, percentage points (+ = worse).")
+    worst_file_wer_delta_pp: float = Field(description="Largest one-file WER change (+ = worse).")
+    speed_change_pct: float = Field(description="Throughput change in percent (+ = faster).")
+    vram_change_mib: int = Field(description="Peak GPU memory change in MiB (- = less).")
+    dataset: str
+    measured_on: str = Field(description="ISO date of the measurement.")
+    hardware: str
+
+
+class PrecisionOption(BaseModel):
+    """One precision the engine can serve a model at, with its disclosure."""
+
+    precision: Precision
+    is_default: bool = Field(
+        description="The precision the engine serves the model at unless told."
+    )
+    trade: PrecisionTradeOut | None = Field(
+        default=None,
+        description="The measured trade against the default; null for the default itself and "
+        "for a variant that was not measured (never a guessed number).",
     )
 
 
@@ -75,6 +102,19 @@ class LocalModelEntry(BaseModel):
         default=None, description="The install in progress, or the last one that ended."
     )
     is_active: bool = Field(description="The model the transcription workers are set to use.")
+    precisions: list[PrecisionOption] = Field(
+        default_factory=list,
+        description="The precisions the engine can serve this model at, the default first; "
+        "empty when the engine offers no choice of precision for it.",
+    )
+    precision: Precision | None = Field(
+        default=None, description="The precision the engine serves the model at (or will)."
+    )
+    precision_pending: bool = Field(
+        default=False,
+        description="The chosen precision applies from the model's next load (the default "
+        "Whisper model: the engine's next start).",
+    )
 
 
 class StreamingModelEntry(BaseModel):
@@ -132,6 +172,13 @@ class LocalModelInstallRequest(BaseModel):
         description="Required for a restricted (non-commercial) model: its licence id, echoed "
         "back to show the administrator was shown the licence.",
     )
+
+
+class LocalModelPrecisionRequest(BaseModel):
+    """Serve one installed model at one of the precisions the engine lists for it."""
+
+    model_id: str = Field(max_length=100)
+    precision: Precision
 
 
 class LocalModelCancelRequest(BaseModel):

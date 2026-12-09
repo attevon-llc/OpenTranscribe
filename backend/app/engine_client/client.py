@@ -609,6 +609,25 @@ class EngineClient:
         )
         return bool(reply.removed)
 
+    def set_model_precision(
+        self, name: str, precision: pb.ModelPrecision
+    ) -> pb.SetModelPrecisionResponse:
+        """Serve one installed model set at ``precision``.
+
+        The engine answers at once; an INT8 choice exports in the background (an EXPORTING job).
+
+        Raises:
+            EnginePreconditionError: Refused (``reason`` ``MODEL_NOT_INSTALLED``,
+                ``PRECISION_UNSUPPORTED``, ``MODEL_NOT_OFFERED`` or ``INSTALL_IN_PROGRESS``).
+            EngineError: Any other failure of the call.
+        """
+        stub = self._model_admin()
+        request = pb.SetModelPrecisionRequest(set=name, precision=precision)
+        reply: pb.SetModelPrecisionResponse = self._unary(
+            stub.SetModelPrecision, request, UNARY_TIMEOUT_S
+        )
+        return reply
+
     def erase_file_state(self, file_ref: str) -> pb.ForgetResponse:
         """Erase everything the engines hold for one file (erasure).
 

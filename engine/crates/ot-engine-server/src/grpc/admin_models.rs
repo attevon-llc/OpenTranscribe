@@ -1,5 +1,6 @@
-//! `AdminService.ListModelSets`, `InstallModelSet`, `CancelModelInstall` and `UninstallModelSet`:
-//! the model sets an administrator installs and removes from the API, over
+//! `AdminService.ListModelSets`, `InstallModelSet`, `CancelModelInstall`, `UninstallModelSet` and
+//! `SetModelPrecision`: the model sets an administrator installs, removes and chooses the weight
+//! precision of from the API, over
 //! [`crate::models::install::Installer`].
 //!
 //! The catalog floor applies here as it does to a job: under `hosted` a set whose model the
@@ -14,6 +15,7 @@ use tonic::{Code, Status};
 use super::status::status_with_reason;
 use crate::models::acceptance;
 use crate::models::install::{Failure, Installer, JobView, Kept, Phase, Refused};
+use crate::models::precision::Precision;
 use crate::models::provision::State;
 use crate::state::Shared;
 
@@ -67,6 +69,16 @@ pub fn job(view: &JobView) -> pb::ModelInstallJob {
         bytes_total: view.bytes_total,
         failure: kind.into(),
         message,
+        step_done: view.step_done,
+        step_total: view.step_total,
+    }
+}
+
+const fn precision(p: Precision) -> pb::ModelPrecision {
+    match p {
+        Precision::Fp32 => pb::ModelPrecision::Fp32,
+        Precision::Fp16 => pb::ModelPrecision::Fp16,
+        Precision::Int8 => pb::ModelPrecision::Int8,
     }
 }
 
@@ -114,6 +126,16 @@ fn list_now(shared: &Shared) -> Result<pb::ListModelSetsResponse, Status> {
                 reason: status.reason,
                 job: inst.job(name).as_ref().map(job),
                 served: loaded.iter().any(|m| m == model),
+                precisions: inst
+                    .precisions(name)
+                    .into_iter()
+                    .map(|w| precision(w).into())
+                    .collect(),
+                precision: inst
+                    .precision(name)
+                    .map_or(pb::ModelPrecision::Unspecified, precision)
+                    .into(),
+                precision_pending: inst.precision_pending(name),
             }
         })
         .collect();
@@ -143,20 +165,56 @@ pub fn install(shared: &Shared, set: &str) -> Result<pb::InstallModelSetResponse
         Ok((view, _detached)) => Ok(pb::InstallModelSetResponse {
             job: Some(job(&view)),
         }),
-        Err(e @ Refused::UnknownSet(_)) => Err(Status::invalid_argument(e.to_string())),
-        Err(e @ Refused::Licence(_)) => Err(status_with_reason(
-            Code::FailedPrecondition,
-            &e.to_string(),
-            pb::ErrorReason::LicenceNotAccepted,
-            None,
-        )),
-        Err(e @ (Refused::Busy(_) | Refused::Removing)) => Err(status_with_reason(
-            Code::FailedPrecondition,
-            &e.to_string(),
-            pb::ErrorReason::InstallInProgress,
-            None,
-        )),
+        Err(e) => Err(refused(&e)),
     }
+}
+
+/// The status a refused job start answers with.
+fn refused(e: &Refused) -> Status {
+    let reason = match e {
+        Refused::UnknownSet(_) => return Status::invalid_argument(e.to_string()),
+        Refused::Licence(_) => pb::ErrorReason::LicenceNotAccepted,
+        Refused::Busy(_) | Refused::Removing => pb::ErrorReason::InstallInProgress,
+        Refused::NotInstalled(_) => pb::ErrorReason::ModelNotInstalled,
+        Refused::Unsupported(_) => pb::ErrorReason::PrecisionUnsupported,
+    };
+    status_with_reason(Code::FailedPrecondition, &e.to_string(), reason, None)
+}
+
+/// Starts serving the installed set `set` at the precision `wanted`.
+///
+/// # Errors
+///
+/// `INVALID_ARGUMENT` for an unknown set or an unspecified precision; `FAILED_PRECONDITION` with
+/// `MODEL_NOT_OFFERED`, `MODEL_NOT_INSTALLED`, `PRECISION_UNSUPPORTED` or `INSTALL_IN_PROGRESS`,
+/// or without an installer.
+pub fn set_precision(
+    shared: &Shared,
+    set: &str,
+    wanted: pb::ModelPrecision,
+) -> Result<pb::SetModelPrecisionResponse, Status> {
+    let inst = installer(shared)?;
+    let wanted = match wanted {
+        pb::ModelPrecision::Fp32 => Precision::Fp32,
+        pb::ModelPrecision::Fp16 => Precision::Fp16,
+        pb::ModelPrecision::Int8 => Precision::Int8,
+        pb::ModelPrecision::Unspecified => {
+            return Err(Status::invalid_argument("a precision must be named"));
+        }
+    };
+    if inst.manifest().set(set).is_ok() && !shared.catalog.offers(model_of(set)) {
+        return Err(status_with_reason(
+            Code::FailedPrecondition,
+            &format!("model set `{set}` is not offered under the hosted catalog profile"),
+            pb::ErrorReason::ModelNotOffered,
+            None,
+        ));
+    }
+    inst.start_precision(set, wanted)
+        .map(|(view, _detached)| pb::SetModelPrecisionResponse {
+            job: Some(job(&view)),
+        })
+        .map_err(|e| refused(&e))
 }
 
 /// Stops the install of `set`.

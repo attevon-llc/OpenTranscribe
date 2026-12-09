@@ -14,6 +14,7 @@
 //! - [`convert`]: `ot-engine models convert`, the files a set makes at provisioning from pulled
 //!   ones (a PyTorch pickle to safetensors), written only as the manifest's pinned bytes.
 //! - [`nemo`]: a NeMo streaming checkpoint in scriptrs' native layout, one of those conversions.
+//! - [`precision`]: the weight precision an administrator chose per native Whisper model.
 //! - [`provision`]: `verify` (re-hash, write `engine-provision.json`) and [`provision::evaluate`],
 //!   the cheap read the serving process does at start.
 
@@ -24,6 +25,7 @@ pub mod export;
 pub mod install;
 pub mod manifest;
 pub mod nemo;
+pub mod precision;
 pub mod provision;
 pub mod pull;
 

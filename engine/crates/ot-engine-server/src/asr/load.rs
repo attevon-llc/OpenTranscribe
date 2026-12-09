@@ -38,7 +38,7 @@ mod none {
 #[cfg(feature = "whisper-cpu")]
 pub use real::load_from_config;
 #[cfg(feature = "whisper-cpu")]
-pub(super) use real::{check_export, lane_sizes};
+pub(super) use real::{check_export, chosen_export, lane_sizes};
 
 #[cfg(feature = "whisper-cpu")]
 mod real {
@@ -85,6 +85,32 @@ mod real {
                 manifest.source.repository
             ))
         }
+    }
+
+    /// The export served for `model` from the FP16 export `dir`: the precision an administrator
+    /// chose (`models::precision`), else `default`. A chosen precision this engine cannot serve
+    /// (`int8` false) or whose export is gone falls back to `default` with a warning, so a record
+    /// never stops a model from serving.
+    pub(crate) fn chosen_export(
+        root: &Path,
+        model: &str,
+        dir: &Path,
+        default: NativeWeights,
+        int8: bool,
+    ) -> Result<PathBuf, String> {
+        let chosen = crate::models::precision::chosen(root, model).unwrap_or(default);
+        if chosen == default {
+            return served_dir(dir, default);
+        }
+        let served = if chosen == NativeWeights::I8 && !int8 {
+            Err("this engine has no INT8 Whisper encoder on its lane".to_owned())
+        } else {
+            served_dir(dir, chosen)
+        };
+        served.or_else(|reason| {
+            tracing::warn!(%model, ?chosen, %reason, "the chosen precision cannot be served; serving the default");
+            served_dir(dir, default)
+        })
     }
 
     /// Where the model runs, and the card ledger it leases from on CUDA (the one another
@@ -179,8 +205,16 @@ mod real {
             );
         }
         let selected = select(cfg)?;
-        // The export `native.weights` picks: `dir`, or the INT8 export beside it.
-        let dir = served_dir(Path::new(&m.native.dir), m.native.weights)?;
+        // The export the administrator's choice or `native.weights` picks: `dir`, or the INT8
+        // export beside it.
+        let int8 = cfg!(feature = "int8-whisper") && m.native.device == CfgDevice::Cuda;
+        let dir = chosen_export(
+            Path::new(&cfg.text.models_dir),
+            &m.native.model,
+            Path::new(&m.native.dir),
+            m.native.weights,
+            int8,
+        )?;
         check_export(&selected, &dir)?;
         let batcher = BatcherConfig::from_config(
             &selected.descriptor.engine_id,

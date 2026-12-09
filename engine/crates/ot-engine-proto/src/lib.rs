@@ -45,7 +45,7 @@ pub mod inference {
 }
 
 /// The contract version this build speaks, `(major, minor)`. Clients refuse another major.
-pub const CONTRACT_VERSION: (u32, u32) = (1, 5);
+pub const CONTRACT_VERSION: (u32, u32) = (1, 6);
 
 /// Every feature name contract v1 defines. An engine advertises the subset it serves in
 /// `CapacityResponse.features`; a request lists the ones its populated fields need in
@@ -53,8 +53,9 @@ pub const CONTRACT_VERSION: (u32, u32) = (1, 5);
 /// whose tests check it against this list).
 pub const FEATURES: &[&str] = &[
     "admin.capacity",
-    // ListModelSets, InstallModelSet, CancelModelInstall and UninstallModelSet: model sets
-    // installed and removed from the API.
+    // ListModelSets, InstallModelSet, CancelModelInstall, UninstallModelSet and
+    // SetModelPrecision: model sets installed, removed and served at a chosen precision from the
+    // API.
     "admin.models",
     "embed.gender",
     "embed.quality",

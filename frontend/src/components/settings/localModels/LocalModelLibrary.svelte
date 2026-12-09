@@ -19,8 +19,10 @@
     cancelLocalModelInstall,
     getLocalModelCatalog,
     installLocalModel,
+    setLocalModelPrecision,
     uninstallLocalModel,
     type LocalModelCatalog,
+    type PrecisionName,
   } from '$lib/api/localModels';
   import { ASRSettingsApi } from '$lib/api/asrSettings';
   import { apiErrorCode, errorKeyFor, PROFILE_KEYS } from '$lib/settings/localModelView';
@@ -129,6 +131,18 @@
     await load(true);
   }
 
+  // The engine runs it as a job (an INT8 copy is converted first), polled like an install.
+  async function choosePrecision(modelId: string, precision: PrecisionName) {
+    rowErrors = { ...rowErrors, [modelId]: '' };
+    notice = '';
+    try {
+      await setLocalModelPrecision(modelId, precision);
+    } catch (err) {
+      rowErrors = { ...rowErrors, [modelId]: sentenceFor(err) };
+    }
+    await load(true);
+  }
+
   // The engine loads the model for each job, so setting it is the whole switch: no restart.
   async function activate(modelId: string) {
     notice = '';
@@ -200,6 +214,7 @@
             on:activate={(e) => activate(e.detail)}
             on:uninstall={(e) => (removing = e.detail)}
             on:licenceAccepted={() => load(true)}
+            on:precision={(e) => choosePrecision(e.detail.modelId, e.detail.precision)}
           />
         {/each}
       </ul>

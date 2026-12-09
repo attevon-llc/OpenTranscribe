@@ -100,4 +100,13 @@ impl pb::admin_service_server::AdminService for AdminService {
             .await
             .map(Response::new)
     }
+
+    async fn set_model_precision(
+        &self,
+        request: Request<pb::SetModelPrecisionRequest>,
+    ) -> Result<Response<pb::SetModelPrecisionResponse>, Status> {
+        let request = request.into_inner();
+        super::admin_models::set_precision(&self.shared, &request.set, request.precision())
+            .map(Response::new)
+    }
 }

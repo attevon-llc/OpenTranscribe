@@ -12,6 +12,7 @@ import type {
   RecommendedTask,
   LocalModelEntry,
   LocalModelInstallState,
+  PrecisionName,
 } from '$lib/api/localModels';
 
 /** Every code the library can show: install failures plus the refusals of its routes. */
@@ -43,6 +44,7 @@ export const LOCAL_MODEL_ERROR_CODES = [
   'local_model_in_use',
   'local_model_store_read_only',
   'local_model_remove_failed',
+  'precision_unsupported',
 ] as const;
 
 const FALLBACK_CODE = 'install_failed';
@@ -111,6 +113,22 @@ export const RECOMMENDED_KEYS: Record<RecommendedTask, string> = {
   light_gpu: 'settings.localModels.recommended.light_gpu',
   cpu: 'settings.localModels.recommended.cpu',
 };
+
+/** Literal keys (no key is built from a variable: `keyMaps.test.ts`). */
+export const PRECISION_KEYS: Record<PrecisionName, string> = {
+  fp16: 'settings.localModels.precision.fp16',
+  int8: 'settings.localModels.precision.int8',
+  fp32: 'settings.localModels.precision.fp32',
+};
+
+/** A measured change with its sign ("+0.18", "-450"), in the active language. */
+export function signedNumber(value: number, locale: string, digits: number): string {
+  return new Intl.NumberFormat(locale, {
+    signDisplay: 'exceptZero',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+}
 
 /** Literal keys (no key is built from a variable: `keyMaps.test.ts`). */
 export const PROFILE_KEYS: Record<CatalogProfile, string> = {
@@ -194,7 +212,11 @@ function progressOf(
   if (!job) return { status: restingStatus(entry), percent: null, errorKey: null };
   return {
     status: inFlight ? (job.status as RowStatus) : restingStatus(entry),
-    percent: inFlight && job.status === 'pulling' ? job.percent ?? null : null,
+    // A download counts bytes and an export (conversion) its steps; the others have no measure.
+    percent:
+      inFlight && (job.status === 'pulling' || job.status === 'exporting')
+        ? job.percent ?? null
+        : null,
     errorKey: job.status === 'failed' ? errorKeyFor(job.error_code) : null,
   };
 }

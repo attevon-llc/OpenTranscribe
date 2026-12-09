@@ -11,6 +11,12 @@ import type { components } from '$lib/api/generated/openapi';
 /** Where the engine's install of one model stands, or how the last one ended. */
 export type LocalModelInstallState = components['schemas']['LocalModelInstallState'];
 
+/** A precision the engine can serve a native Whisper model at. */
+export type PrecisionName = components['schemas']['PrecisionOption']['precision'];
+
+/** One precision with its disclosure: the measured trade against the default, or null. */
+export type PrecisionOption = components['schemas']['PrecisionOption'];
+
 export type LanguageSupport = 'multilingual' | 'english_only' | 'english_optimized';
 
 export type ModelFamily = 'whisper' | 'parakeet';
@@ -50,6 +56,12 @@ export interface LocalModelEntry {
   /** The install in progress, or the last one that ended. */
   install?: LocalModelInstallState | null;
   is_active: boolean;
+  /** The precisions the engine can serve this model at, the default first; empty: no choice. */
+  precisions?: PrecisionOption[];
+  /** The precision the engine serves the model at (or will). */
+  precision?: PrecisionName | null;
+  /** The chosen precision applies from the model's next load (the default model: next start). */
+  precision_pending?: boolean;
 }
 
 /** An NVIDIA streaming model of the live engine: licence accepted and model installed here. */
@@ -135,4 +147,16 @@ export async function acceptModelLicence(modelId: string, licenceVersion: string
     model_id: modelId,
     licence_version: licenceVersion,
   });
+}
+
+/** Serve an installed model at one of the precisions the catalog lists for it (an engine job). */
+export async function setLocalModelPrecision(
+  modelId: string,
+  precision: PrecisionName
+): Promise<LocalModelInstallState> {
+  const response = await axiosInstance.post('/admin/local-models/precision', {
+    model_id: modelId,
+    precision,
+  });
+  return response.data;
 }

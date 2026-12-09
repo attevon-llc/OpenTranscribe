@@ -142,6 +142,35 @@ label_enum!(
         Spacy => "spacy",
         /// `Text.Ner` and `Text.DetectPii`'s `use_ner`: GLiNER-PII (model set `gliner-pii`).
         GlinerPii => "gliner-pii",
+        /// Live: Nemotron Speech Streaming EN 0.6B at lookahead 0 (each lookahead a session runs
+        /// at is its own model on the card; `live_stream::registry::model_id`).
+        NemotronEnLookahead0 => "nemotron-speech-streaming-en-0_6b-lookahead-0",
+        /// Live: Nemotron Speech Streaming EN 0.6B at lookahead 1.
+        NemotronEnLookahead1 => "nemotron-speech-streaming-en-0_6b-lookahead-1",
+        /// Live: Nemotron Speech Streaming EN 0.6B at lookahead 6.
+        NemotronEnLookahead6 => "nemotron-speech-streaming-en-0_6b-lookahead-6",
+        /// Live: Nemotron Speech Streaming EN 0.6B at lookahead 13.
+        NemotronEnLookahead13 => "nemotron-speech-streaming-en-0_6b-lookahead-13",
+        /// Live: Nemotron 3.5 ASR Streaming 0.6B at lookahead 0.
+        Nemotron35Lookahead0 => "nemotron-3_5-asr-streaming-0_6b-lookahead-0",
+        /// Live: Nemotron 3.5 ASR Streaming 0.6B at lookahead 3.
+        Nemotron35Lookahead3 => "nemotron-3_5-asr-streaming-0_6b-lookahead-3",
+        /// Live: Nemotron 3.5 ASR Streaming 0.6B at lookahead 6.
+        Nemotron35Lookahead6 => "nemotron-3_5-asr-streaming-0_6b-lookahead-6",
+        /// Live: Nemotron 3.5 ASR Streaming 0.6B at lookahead 13.
+        Nemotron35Lookahead13 => "nemotron-3_5-asr-streaming-0_6b-lookahead-13",
+    }
+);
+
+label_enum!(
+    /// Why the registry unloaded a model (`ot_engine_model_evictions_total{reason}`).
+    EvictionReasonLabel {
+        /// Another model's load needed the room.
+        Room => "room",
+        /// Unused for longer than the idle limit.
+        Idle => "idle",
+        /// A unit's workspace needed the room.
+        Workspace => "workspace",
     }
 );
 
@@ -377,6 +406,12 @@ label_enum!(
         LeasedIndex => "leased_index",
         /// Held by other processes.
         External => "external",
+        /// The default memory pool: held by live allocations.
+        PoolUsed => "pool_used",
+        /// The default memory pool: the high-water mark of `pool_used`.
+        PoolUsedHigh => "pool_used_high",
+        /// The default memory pool: held from the device, used or not.
+        PoolReserved => "pool_reserved",
     }
 );
 
@@ -526,6 +561,10 @@ label_set!(ModelOutcomeLabels {
     outcome: ModelOutcome
 });
 label_set!(ModelLabels { model: ModelLabel });
+label_set!(ModelEvictionLabels {
+    model: ModelLabel,
+    reason: EvictionReasonLabel
+});
 label_set!(ModelFailureLabels {
     model: ModelLabel,
     reason: LoadFailureLabel

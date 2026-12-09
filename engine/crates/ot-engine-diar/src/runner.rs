@@ -555,11 +555,7 @@ struct Loop<B: DiarBackend> {
 
 impl<B: DiarBackend> Loop<B> {
     fn run(mut self) {
-        self.inner
-            .metrics
-            .model_loaded
-            .get_or_create(&ot_engine_core::metrics::ModelLabels { model: MODEL })
-            .set(1);
+        self.inner.metrics.model_residency(MODEL.as_str(), true);
         let mut hold = LiveHold::new(self.inner.cfg.live_reserve);
         loop {
             let inner = Arc::clone(&self.inner);
@@ -592,11 +588,7 @@ impl<B: DiarBackend> Loop<B> {
                 Work::Live(w) => self.live_unit(w),
             }
         }
-        self.inner
-            .metrics
-            .model_loaded
-            .get_or_create(&ot_engine_core::metrics::ModelLabels { model: MODEL })
-            .set(0);
+        self.inner.metrics.model_residency(MODEL.as_str(), false);
         while let Some(q) = self.inner.queue.try_pop_where(|_| true) {
             self.take(&q);
             match q.item {

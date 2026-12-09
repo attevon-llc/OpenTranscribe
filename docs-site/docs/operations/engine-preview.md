@@ -316,7 +316,12 @@ archive" in the API log); the browser's backup can still be attached with
 ```
 
 `/healthz` reports `engine = "ot-engine"`, the engine version, the profile, the configuration hash
-and the contract version. The admin stats payload carries them (`models.diarization.sidecar.engine`,
+and the contract version. `loaded_models` lists every model the engine serves (the backend routes by
+it); `resident_models` lists the ones on the card now, which change as models load and are evicted.
+Each load and unload logs one INFO line (`model loaded` with the lease, batch, time and the models
+it evicted; `model unloaded` with the reason, lease, time and the MiB given back to the card), and
+`/metrics` carries `ot_engine_model_load_seconds`, `ot_engine_model_evictions_total{reason}`,
+`ot_engine_registry_wait_seconds` and the memory pool's `ot_engine_vram_bytes{kind="pool_*"}`. The admin stats payload carries them (`models.diarization.sidecar.engine`,
 with `AdminService.Capacity` checked against this client's contract major: another major is reported as a
 reason, not served). `/readyz` is 503, and `/healthz` says `degraded`, while a decoder child
 outlives its session (`ot_engine_decode_unreaped_children` above 0): its slot stays taken until

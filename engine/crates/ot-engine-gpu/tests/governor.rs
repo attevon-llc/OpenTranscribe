@@ -8,7 +8,7 @@ use ot_engine_gpu::fake::{FakeMemoryProbe, FakeNvml, FakeProbe, ModelEvent, Reco
 use ot_engine_gpu::nvml::{NvmlDeviceInfo, NvmlReading};
 use ot_engine_gpu::{
     EvictingGovernor, Governor, GpuIdentity, GpuMetricsSink, GpuSample, ModelId, NvmlSampler,
-    NvmlSource, Pressure, Residency, VramBudget, VramError,
+    NvmlSource, PoolStats, Pressure, Residency, VramBudget, VramError,
 };
 
 const MIB: u64 = 1024 * 1024;
@@ -170,4 +170,57 @@ fn a_fixed_lease_counts_against_the_budget_but_is_never_evictable() {
     assert_eq!(gov.snapshot().leased_workspace_bytes, 6_000 * MIB);
     drop(arena);
     assert_eq!(gov.available_bytes(), 8_200 * MIB);
+}
+
+/// Inside a container NVML lists no own PID. What the process's memory pool holds beyond its
+/// leases (a freed block it kept, an overrun) is its own, not another process's: counting it as
+/// external took it off the budget a second time.
+#[test]
+fn own_unleased_pool_memory_is_not_external() {
+    let nvml = Arc::new(FakeNvml::new(vec![NvmlDeviceInfo {
+        name: "NVIDIA GeForce RTX 3080 Ti".to_owned(),
+        uuid: UUID.to_owned(),
+        total_bytes: 12_288 * MIB,
+        compute_capability: (8, 6),
+    }]));
+    let identity = GpuIdentity::query(Some(nvml.as_ref() as &dyn NvmlSource), UUID)
+        .unwrap()
+        .unwrap();
+    let probe = Arc::new(FakeProbe::new(64 * GIB, 64 * GIB));
+    let gov = Arc::new(EvictingGovernor::new(budget(), Arc::clone(&probe) as _).unwrap());
+    let sampler = NvmlSampler::new(
+        Arc::clone(&nvml) as Arc<dyn NvmlSource>,
+        &identity,
+        Arc::clone(&gov) as Arc<dyn Governor>,
+        Arc::new(NoSink),
+        Duration::from_secs(1),
+    )
+    .with_context_bytes(400 * MIB);
+    let _weights = gov
+        .lease_weights(&ModelId::new("a"), 1_000 * MIB, Residency::Lazy)
+        .unwrap();
+    probe.set_pool(PoolStats {
+        used_bytes: 1_200 * MIB,
+        used_high_bytes: 4_000 * MIB,
+        reserved_bytes: 3_000 * MIB,
+    });
+    // 4 500 used on the card: 3 000 pool + 400 context are ours, 1 100 another process's.
+    nvml.set_reading(NvmlReading {
+        used_bytes: 4_500 * MIB,
+        total_bytes: 12_288 * MIB,
+        utilization_percent: 0,
+        own_bytes: None,
+    });
+    let sample = sampler.sample_once().unwrap();
+    assert_eq!(sample.external_bytes, 1_100 * MIB);
+    assert_eq!(
+        (
+            sample.pool_used_bytes,
+            sample.pool_used_high_bytes,
+            sample.pool_reserved_bytes
+        ),
+        (1_200 * MIB, 4_000 * MIB, 3_000 * MIB)
+    );
+    // Within the 2 000 reserved for other processes: the budget is untouched.
+    assert_eq!(gov.effective_budget(), 8_200 * MIB);
 }

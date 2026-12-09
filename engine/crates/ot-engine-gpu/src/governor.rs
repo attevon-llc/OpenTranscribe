@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 pub use external::{ExternalLease, MemoryProbe, Overrun};
 
@@ -125,6 +126,36 @@ pub trait VramProbe: Send + Sync {
     ///
     /// The driver or NVML call failed.
     fn mem_info(&self) -> Result<(u64, u64), GpuError>;
+
+    /// The device's default stream-ordered memory pool, the one `cuMemAllocAsync` (cudarc's
+    /// stream allocations, and so cudakit, scriptrs, speakrs and `ot-whisper`) draws from;
+    /// `None` where there is none (a host probe, a card without memory pools).
+    fn pool(&self) -> Option<PoolStats> {
+        None
+    }
+
+    /// Gives what the process holds but no allocation uses back to the device: the default
+    /// pool's free blocks and the memory cached for CUDA graphs. Returns the bytes the pool's
+    /// reservation shrank by.
+    ///
+    /// # Errors
+    ///
+    /// A driver call failed.
+    fn release_unused(&self) -> Result<u64, GpuError> {
+        Ok(0)
+    }
+}
+
+/// The default memory pool's counters (`CU_MEMPOOL_ATTR_*` of the CUDA driver API's
+/// stream-ordered allocator, section "Stream Ordered Memory Allocator").
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PoolStats {
+    /// `USED_MEM_CURRENT`: bytes of the pool live allocations hold.
+    pub used_bytes: u64,
+    /// `USED_MEM_HIGH`: the high-water mark of `used_bytes` since the process started.
+    pub used_high_bytes: u64,
+    /// `RESERVED_MEM_CURRENT`: bytes the pool holds from the device, used or not.
+    pub reserved_bytes: u64,
 }
 
 /// Why a lease was refused.
@@ -205,6 +236,8 @@ pub struct VramSnapshot {
     pub leases: Vec<LeaseInfo>,
     /// Free and total device bytes, if the probe answered.
     pub device: Option<(u64, u64)>,
+    /// The device's default memory pool, if it has one.
+    pub pool: Option<PoolStats>,
 }
 
 impl VramSnapshot {
@@ -357,6 +390,36 @@ pub trait ModelEvents: Send + Sync {
     fn model_loaded(&self, model: &ModelId, loaded: bool);
     /// A model's load did not succeed (`ot_engine_model_load_failures_total{model,reason}`).
     fn load_failed(&self, model: &ModelId, reason: FailureReason);
+    /// A model loaded in `took` (`ot_engine_model_load_seconds{model}`).
+    fn load_took(&self, _model: &ModelId, _took: Duration) {}
+    /// A model was unloaded to give its memory back (`ot_engine_model_evictions_total`).
+    fn evicted(&self, _model: &ModelId, _reason: EvictReason) {}
+    /// A request waited `waited` for room before its model's load started, or before it was
+    /// refused (`ot_engine_registry_wait_seconds{model}`).
+    fn waited(&self, _model: &ModelId, _waited: Duration) {}
+}
+
+/// Why the registry unloaded a model (`reason` of `ot_engine_model_evictions_total`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EvictReason {
+    /// Another model's load needed the room (or `registry.load_order` asked for it).
+    Room,
+    /// Unused for longer than the idle limit (the idle reaper).
+    Idle,
+    /// A unit's workspace needed the room.
+    Workspace,
+}
+
+impl EvictReason {
+    /// The label value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Room => "room",
+            Self::Idle => "idle",
+            Self::Workspace => "workspace",
+        }
+    }
 }
 
 /// Records nothing: the governor and registry of tests and of a server without metrics.
@@ -476,6 +539,19 @@ impl EvictingGovernor {
     pub fn with_events(mut self, events: Arc<dyn ModelEvents>) -> Self {
         self.events = events;
         self
+    }
+
+    /// Gives memory the process holds but no allocation uses back to the device
+    /// ([`VramProbe::release_unused`]); the registry calls it after every unload. A failure is
+    /// logged, never returned: the unload itself succeeded.
+    pub fn release_unused(&self) -> u64 {
+        match self.probe.release_unused() {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                tracing::warn!(error = %e, "unused device memory could not be released");
+                0
+            }
+        }
     }
 
     /// Where model events go; the registry reports loads here too.
@@ -624,6 +700,7 @@ impl Governor for EvictingGovernor {
             leased_index_bytes: ledger.total(|e| e.info.kind == LeaseKind::Index),
             leases: ledger.leases.values().map(|e| e.info.clone()).collect(),
             device,
+            pool: self.probe.pool(),
         }
     }
 

@@ -272,6 +272,21 @@ mod tests {
 
     const MIB: u64 = 1024 * 1024;
 
+    /// Every streaming model the card can load has a `model` label, so its loads reach
+    /// `ot_engine_model_loaded` (the real-app run of 2026-12-08 never saw Nemotron there).
+    #[test]
+    fn every_streaming_model_has_a_metric_label() {
+        for set in LiveStreamingSet::ALL {
+            for &lookahead in set.lookaheads() {
+                let id = model_id(set.name(), lookahead as usize);
+                assert!(
+                    ot_engine_core::metrics::ModelLabel::from_id(id.as_str()).is_some(),
+                    "{id} has no model label"
+                );
+            }
+        }
+    }
+
     /// A loaded model that counts its streams.
     #[derive(Clone)]
     struct Fake {

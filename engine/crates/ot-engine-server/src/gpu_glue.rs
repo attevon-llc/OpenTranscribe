@@ -3,18 +3,21 @@
 //! traits so it does not need the core's types; the binary joins them here.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use ot_engine_config::EngineConfig;
 use ot_engine_core::StageName;
 use ot_engine_core::admission::DeviceCapacity;
 use ot_engine_core::job::JobMeter;
 use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels, VramKind, VramLabels};
-use ot_engine_core::metrics::{LoadFailureLabel, ModelFailureLabels};
+use ot_engine_core::metrics::{
+    EvictionReasonLabel, LoadFailureLabel, ModelEvictionLabels, ModelFailureLabels,
+};
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
 use ot_engine_gpu::{
-    CudaDevice, Direction, EvictingGovernor, FailureReason, Governor, GpuError, GpuIdentity,
-    GpuMetricsSink, GpuSample, ModelEvents, ModelId, ModelRegistry, NvmlLib, NvmlSampler,
-    NvmlSource, RegistrySettings, SystemClock, TransferSink, VramBudget, VramProbe,
+    CudaDevice, Direction, EvictReason, EvictingGovernor, FailureReason, Governor, GpuError,
+    GpuIdentity, GpuMetricsSink, GpuSample, ModelEvents, ModelId, ModelRegistry, NvmlLib,
+    NvmlSampler, NvmlSource, RegistrySettings, SystemClock, TransferSink, VramBudget, VramProbe,
 };
 
 use crate::card_rules::CardRules;
@@ -33,6 +36,9 @@ pub struct CardLedger {
     pub registry: ModelRegistry,
     /// The card's `GPU-...` UUID, the key NVML knows it by.
     pub uuid: String,
+    /// What opening the CUDA context took on the card (NVML used after minus before; 0 without
+    /// NVML): the process's own use beside its memory pool when NVML lists no own PID.
+    pub context_bytes: u64,
 }
 
 impl std::fmt::Debug for CardLedger {
@@ -54,8 +60,24 @@ impl CardLedger {
             .resolve_system(0)
             .map_err(|e| format!("the card cannot be selected: {e}"))?;
         let uuid = selected.card().uuid.clone();
+        let nvml = NvmlLib::load().ok().flatten();
+        let used = || {
+            nvml.as_ref()
+                .and_then(|n| n.reading(&uuid, std::process::id()).ok())
+                .map_or(0, |r| r.used_bytes)
+        };
+        let before = used();
         let device = Arc::new(
             CudaDevice::open(&selected).map_err(|e| format!("cannot open the card: {e}"))?,
+        );
+        let context_bytes = if before == 0 {
+            0
+        } else {
+            used().saturating_sub(before)
+        };
+        tracing::info!(
+            context_mib = context_bytes >> 20,
+            "the card's CUDA context is open"
         );
         let budget = VramBudget {
             vram_budget_mb: need("gpu.vram_budget_mb", &cfg.gpu.vram_budget_mb)?,
@@ -78,6 +100,7 @@ impl CardLedger {
             governor,
             registry,
             uuid,
+            context_bytes,
         })
     }
 
@@ -98,34 +121,50 @@ impl CardLedger {
             return Ok(None);
         };
         let governor: Arc<dyn Governor> = self.governor.clone();
-        let period = std::time::Duration::from_millis(cfg.observability.nvml_sample_ms.max(1));
-        sampler_over(Arc::new(nvml), &self.uuid, governor, period, metrics)
+        let period = Duration::from_millis(cfg.observability.nvml_sample_ms.max(1));
+        let card = SampledCard {
+            uuid: &self.uuid,
+            context_bytes: self.context_bytes,
+        };
+        sampler_over(Arc::new(nvml), card, governor, period, metrics)
     }
 }
 
-/// The NVML sampler of the card `uuid` over `nvml`, feeding `governor` and the metrics every
-/// `period`; `None` when NVML is absent.
+/// The card a sampler reads: its NVML UUID and what its CUDA context took when it was opened.
+#[derive(Debug, Clone, Copy)]
+pub struct SampledCard<'a> {
+    /// The card's `GPU-...` UUID.
+    pub uuid: &'a str,
+    /// [`CardLedger::context_bytes`].
+    pub context_bytes: u64,
+}
+
+/// The NVML sampler of `card` over `nvml`, feeding `governor` and the metrics every `period`;
+/// `None` when NVML is absent.
 ///
 /// # Errors
 ///
 /// NVML fails, or does not know the card.
 pub fn sampler_over(
     nvml: Arc<dyn NvmlSource>,
-    uuid: &str,
+    card: SampledCard<'_>,
     governor: Arc<dyn Governor>,
-    period: std::time::Duration,
+    period: Duration,
     metrics: &Arc<EngineMetrics>,
 ) -> Result<Option<Arc<NvmlSampler>>, GpuError> {
-    let Some(identity) = GpuIdentity::query(Some(nvml.as_ref()), uuid)? else {
+    let Some(identity) = GpuIdentity::query(Some(nvml.as_ref()), card.uuid)? else {
         return Ok(None);
     };
-    Ok(Some(Arc::new(NvmlSampler::new(
-        nvml,
-        &identity,
-        governor,
-        Arc::new(MetricsSink(Arc::clone(metrics))),
-        period,
-    ))))
+    Ok(Some(Arc::new(
+        NvmlSampler::new(
+            nvml,
+            &identity,
+            governor,
+            Arc::new(MetricsSink(Arc::clone(metrics))),
+            period,
+        )
+        .with_context_bytes(card.context_bytes),
+    )))
 }
 
 fn gauge_value(bytes: u64) -> i64 {
@@ -147,6 +186,9 @@ impl GpuMetricsSink for MetricsSink {
             (VramKind::LeasedWorkspace, s.leased_workspace_bytes),
             (VramKind::LeasedIndex, s.leased_index_bytes),
             (VramKind::External, s.external_bytes),
+            (VramKind::PoolUsed, s.pool_used_bytes),
+            (VramKind::PoolUsedHigh, s.pool_used_high_bytes),
+            (VramKind::PoolReserved, s.pool_reserved_bytes),
         ] {
             m.vram_bytes
                 .get_or_create(&VramLabels { kind })
@@ -173,11 +215,38 @@ impl ModelEvents for MetricsSink {
     }
 
     fn model_loaded(&self, model: &ModelId, loaded: bool) {
+        self.0.model_residency(model.as_str(), loaded);
+    }
+
+    fn load_took(&self, model: &ModelId, took: Duration) {
         if let Some(labels) = model_label(model) {
             self.0
-                .model_loaded
+                .model_load_seconds
                 .get_or_create(&labels)
-                .set(i64::from(loaded));
+                .observe(took.as_secs_f64());
+        }
+    }
+
+    fn evicted(&self, model: &ModelId, reason: EvictReason) {
+        let reason = match reason {
+            EvictReason::Room => EvictionReasonLabel::Room,
+            EvictReason::Idle => EvictionReasonLabel::Idle,
+            EvictReason::Workspace => EvictionReasonLabel::Workspace,
+        };
+        if let Some(ModelLabels { model }) = model_label(model) {
+            self.0
+                .model_evictions
+                .get_or_create(&ModelEvictionLabels { model, reason })
+                .inc();
+        }
+    }
+
+    fn waited(&self, model: &ModelId, waited: Duration) {
+        if let Some(labels) = model_label(model) {
+            self.0
+                .registry_wait_seconds
+                .get_or_create(&labels)
+                .observe(waited.as_secs_f64());
         }
     }
 
@@ -258,12 +327,17 @@ mod tests {
             leased_workspace_bytes: 500,
             leased_index_bytes: 200,
             external_bytes: 700,
+            pool_used_bytes: 100,
+            pool_used_high_bytes: 900,
+            pool_reserved_bytes: 400,
             utilization: 0.5,
         });
         let text = metrics.render().unwrap();
         assert!(text.contains("ot_engine_vram_bytes{kind=\"nvml_used\"} 3000"));
         assert!(text.contains("ot_engine_vram_bytes{kind=\"external\"} 700"));
         assert!(text.contains("ot_engine_vram_bytes{kind=\"leased_index\"} 200"));
+        assert!(text.contains("ot_engine_vram_bytes{kind=\"pool_used_high\"} 900"));
+        assert!(text.contains("ot_engine_vram_bytes{kind=\"pool_reserved\"} 400"));
         assert!(text.contains("ot_engine_gpu_utilization_ratio 0.5"));
         assert!(text.contains("ot_engine_gpu_memory_used_bytes 3000"));
     }
@@ -331,9 +405,12 @@ mod tests {
         let metrics = Arc::new(EngineMetrics::default());
         let sampler = sampler_over(
             Arc::clone(&nvml) as Arc<dyn NvmlSource>,
-            UUID,
+            SampledCard {
+                uuid: UUID,
+                context_bytes: 0,
+            },
             Arc::clone(&gov) as Arc<dyn Governor>,
-            std::time::Duration::from_secs(1),
+            Duration::from_secs(1),
             &metrics,
         )
         .unwrap()
@@ -392,9 +469,12 @@ mod tests {
         let metrics = Arc::new(EngineMetrics::default());
         let sampler = sampler_over(
             nvml as Arc<dyn NvmlSource>,
-            UUID,
+            SampledCard {
+                uuid: UUID,
+                context_bytes: 0,
+            },
             gov as Arc<dyn Governor>,
-            std::time::Duration::from_millis(5),
+            Duration::from_millis(5),
             &metrics,
         )
         .unwrap()
@@ -408,7 +488,7 @@ mod tests {
             if text.contains(&want) {
                 break;
             }
-            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            tokio::time::sleep(Duration::from_millis(5)).await;
         }
         stop.cancel();
         task.await.unwrap();

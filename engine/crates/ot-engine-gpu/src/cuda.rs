@@ -12,14 +12,14 @@ use std::sync::Arc;
 use cudakit::cudarc::driver::sys::{CU_MEMHOSTALLOC_WRITECOMBINED, CUdevice_attribute};
 use cudakit::cudarc::driver::{
     CudaContext, CudaEvent, CudaSlice, CudaStream, DevicePtr, DevicePtrMut, DriverError, HostSlice,
-    PinnedHostSlice, result,
+    PinnedHostSlice, result, sys,
 };
 
 use crate::card::{CudaCard, CudaIdentity, PciAddress};
 use crate::device::{CopySpan, CopyToken, DeviceBackend, Direction, check_fits};
 use crate::nvml::format_cuda_uuid;
 use crate::select::SelectedDevice;
-use crate::{GpuError, VramProbe};
+use crate::{GpuError, PoolStats, VramProbe};
 
 /// Maps a driver error to [`GpuError::Driver`] naming `call`.
 pub(crate) fn driver(call: &'static str) -> impl FnOnce(DriverError) -> GpuError {
@@ -165,9 +165,85 @@ impl CudaDevice {
     }
 }
 
+impl CudaDevice {
+    /// The device's default memory pool, or `None` when the device has no stream-ordered
+    /// allocator (cudarc then allocates with `cuMemAlloc`, which keeps nothing back).
+    fn default_pool(&self) -> Result<Option<sys::CUmemoryPool>, GpuError> {
+        if !self.context.has_async_alloc() {
+            return Ok(None);
+        }
+        // SAFETY: the device handle is the one the context was opened on.
+        unsafe { result::device::get_default_mem_pool(self.context.cu_device()) }
+            .map(Some)
+            .map_err(driver("cuDeviceGetDefaultMemPool"))
+    }
+
+    fn pool_attribute(
+        pool: sys::CUmemoryPool,
+        attribute: sys::CUmemPool_attribute,
+    ) -> Result<u64, GpuError> {
+        let mut value: u64 = 0;
+        // SAFETY: the byte-count attributes read here are `cuuint64_t` (the driver API's
+        // `cuMemPoolGetAttribute`), and `value` is one.
+        unsafe { result::mem_pool::get_attribute(pool, attribute, (&raw mut value).cast()) }
+            .map_err(driver("cuMemPoolGetAttribute"))?;
+        Ok(value)
+    }
+
+    fn pool_stats(&self) -> Result<Option<PoolStats>, GpuError> {
+        use sys::CUmemPool_attribute_enum::{
+            CU_MEMPOOL_ATTR_RESERVED_MEM_CURRENT, CU_MEMPOOL_ATTR_USED_MEM_CURRENT,
+            CU_MEMPOOL_ATTR_USED_MEM_HIGH,
+        };
+        let Some(pool) = self.default_pool()? else {
+            return Ok(None);
+        };
+        Ok(Some(PoolStats {
+            used_bytes: Self::pool_attribute(pool, CU_MEMPOOL_ATTR_USED_MEM_CURRENT)?,
+            used_high_bytes: Self::pool_attribute(pool, CU_MEMPOOL_ATTR_USED_MEM_HIGH)?,
+            reserved_bytes: Self::pool_attribute(pool, CU_MEMPOOL_ATTR_RESERVED_MEM_CURRENT)?,
+        }))
+    }
+}
+
 impl VramProbe for CudaDevice {
     fn mem_info(&self) -> Result<(u64, u64), GpuError> {
         DeviceBackend::mem_info(self)
+    }
+
+    fn pool(&self) -> Option<PoolStats> {
+        self.pool_stats().ok().flatten()
+    }
+
+    /// `cuMemPoolTrimTo(pool, 0)` and `cuDeviceGraphMemTrim`. The default pool's release
+    /// threshold is 0, but the driver returns freed blocks only "on the next call to stream,
+    /// event or context synchronize" (driver API, `CU_MEMPOOL_ATTR_RELEASE_THRESHOLD`); an
+    /// unloaded model's frees (`cuMemFreeAsync` from its slices' drops) are followed by no
+    /// synchronise while the card is otherwise idle, so the process kept them (3.1 GB after
+    /// the idle reaper unloaded three models, 2026-12-08). Trimming is not a synchronising
+    /// call: blocks whose frees the device has not reached yet stay in the pool and go at
+    /// the next trim (the idle reaper trims on every tick).
+    fn release_unused(&self) -> Result<u64, GpuError> {
+        let Some(pool) = self.default_pool()? else {
+            return Ok(0);
+        };
+        let reserved = |pool| {
+            Self::pool_attribute(
+                pool,
+                sys::CUmemPool_attribute_enum::CU_MEMPOOL_ATTR_RESERVED_MEM_CURRENT,
+            )
+        };
+        let before = reserved(pool)?;
+        self.context
+            .bind_to_thread()
+            .map_err(driver("cuCtxSetCurrent"))?;
+        // SAFETY: `pool` is the device's default pool, which lives as long as the device.
+        unsafe { result::mem_pool::trim_to(pool, 0) }.map_err(driver("cuMemPoolTrimTo"))?;
+        // SAFETY: the device handle is the one the context was opened on.
+        unsafe { sys::cuDeviceGraphMemTrim(self.context.cu_device()) }
+            .result()
+            .map_err(driver("cuDeviceGraphMemTrim"))?;
+        Ok(before.saturating_sub(reserved(pool)?))
     }
 }
 

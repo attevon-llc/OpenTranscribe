@@ -12,8 +12,9 @@
 #                                   VERSION points at names both. A trailing * on the name
 #                                   is a prefix match (a group of constants).
 
-seam_version 14
+seam_version 15
 downstream_doc 14 docs/design/v070_downstream_changes.md
+downstream_doc 15 docs/design/v080_downstream_changes.md
 
 # Seam version and auth-type vocabulary
 app.auth.constants:CLOUD_SEAM_VERSION
@@ -96,6 +97,10 @@ app.services.privacy.gates:voiceprints_allowed
 app.services.privacy.gates:gender_allowed
 app.services.privacy.label_reindex:ResyncScope
 app.services.privacy.label_reindex:request_label_resync
+app.services.privacy.settings_bounds:PrivacySettingsBounds
+app.services.privacy.settings_bounds:SettingBound
+app.services.privacy.settings_bounds:set_privacy_settings_bounds_resolver(resolver)
+app.services.privacy.settings_bounds:reset_privacy_settings_bounds_resolver()
 app.services.collection_visibility:visible_collection_ids
 app.services.search.access_filter:access_filter_clause
 app.services.erasure_receipt.inventory:ErasureStore

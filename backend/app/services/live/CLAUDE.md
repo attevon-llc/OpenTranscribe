@@ -45,7 +45,12 @@ the row that says whether the session is alive.
 - **Voiceprint scope is the batch matcher's** (`PermissionService.get_matchable_profile_ids` in
   the session's tenant) minus profiles with no usable voiceprint (`voice_state != ok`, no
   embedding); the user, tenant and file come from the session row the token names, never from
-  the request. `vp` is checked twice (the claim and a fresh policy read). Vectors are read by
+  the request. The **profile layer** (#1132) is part of that scope twice over: the matcher drops a
+  restricted profile, and one that is not `granted` while `privacy.profile_consent_required` is on,
+  and `profile_scope_queries.profiles_with_voiceprint(consent_required=)` applies the same clause
+  (`profile_consent_gate.profile_consent_clause`) again, so live is never wider than batch
+  (`tests/unit/test_live_profile_scope_consent.py`). A grant publishes `scope_changed`
+  (`consent_service.publish_scope_changed`, after the commit). `vp` is checked twice (the claim and a fresh policy read). Vectors are read by
   `mget` (real time, no query to plan), normalised, and a corrupt vector is dropped, never sent.
 - **Voiceprint change events** are published after the OpenSearch write has succeeded, from the
   choke points: `store_profile_embedding(_v4)` (upsert), `remove_profile_embedding` and the

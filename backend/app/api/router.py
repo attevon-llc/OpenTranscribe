@@ -66,6 +66,8 @@ from .endpoints import org_admin_search_model
 from .endpoints import org_admin_takedown
 from .endpoints import pipeline_settings
 from .endpoints import privacy
+from .endpoints import privacy_consent
+from .endpoints import privacy_rights
 from .endpoints import prompts
 from .endpoints import redaction_settings
 from .endpoints import search
@@ -80,6 +82,7 @@ from .endpoints import search_synonyms
 from .endpoints import self_erasure
 from .endpoints import speaker_attribute_migration
 from .endpoints import speaker_clusters
+from .endpoints import speaker_profile_privacy
 from .endpoints import speaker_profiles
 from .endpoints import speaker_reviews
 from .endpoints import speakers
@@ -223,6 +226,13 @@ include_router_with_consistency(
 )
 include_router_with_consistency(
     self_erasure.admin_router, prefix="/admin/self-erasure", tags=["admin"]
+)
+# A speaker profile's consent withdrawal and restriction (issue #1132).
+include_router_with_consistency(
+    speaker_profile_privacy.router,
+    prefix="/privacy/profiles",
+    tags=["privacy"],
+    refuse_under_grant=True,
 )
 # Accounts an administrator removed, waiting out their grace period (issue #1104).
 include_router_with_consistency(
@@ -507,8 +517,42 @@ include_router_with_consistency(
 # a grant on the routes that change or delete anything, per route. The instance layer is
 # super_admin and, being under /admin, refuses a grant by prefix.
 include_router_with_consistency(privacy.user_router, prefix="/privacy", tags=["privacy"])
+# Exports and data subject requests (issues #1132, #796). The person's routes refuse a support
+# grant (an export is data leaving the system); /admin refuses it by prefix; the organization
+# administrator's half sits behind org.defaults like the rest of the privacy policy.
+include_router_with_consistency(privacy_rights.user_router, prefix="/privacy", tags=["privacy"])
+include_router_with_consistency(
+    privacy_rights.admin_router, prefix="/admin/privacy", tags=["admin"]
+)
+include_router_with_consistency(
+    privacy_rights.org_router,
+    prefix="/org-admin/privacy",
+    tags=["org-admin"],
+    capability="org.defaults",
+    platform_admin_bypass=False,
+    refuse_under_grant=True,
+)
 include_router_with_consistency(
     privacy.admin_router, prefix="/admin/privacy-policy", tags=["admin"]
+)
+# Consent notices and records (issue #1132, lane L3): the notices in force for any user, the
+# operator's own text for a notice for super_admin (under /admin, so a grant is refused by prefix).
+include_router_with_consistency(privacy_consent.user_router, prefix="/privacy", tags=["privacy"])
+include_router_with_consistency(
+    privacy_consent.notices_admin_router, prefix="/admin/privacy-notices", tags=["admin"]
+)
+include_router_with_consistency(
+    privacy_consent.admin_consent_router, prefix="/admin/privacy/consent", tags=["admin"]
+)
+# Who has consented, for an organization's own administrators: the same capability as the
+# organization's privacy policy (``org.defaults``), no platform-admin bypass, refused under a grant.
+include_router_with_consistency(
+    privacy_consent.org_admin_consent_router,
+    prefix="/org-admin/privacy/consent",
+    tags=["org-admin"],
+    capability="org.defaults",
+    platform_admin_bypass=False,
+    refuse_under_grant=True,
 )
 # Legal documents required before processing (super_admin). Enforcement is
 # app.legal.processing_gate, at every entry point that starts processing.

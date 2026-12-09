@@ -34,6 +34,9 @@ EXACT: dict[str, str] = {
         "self-scoped to current_user.id even for an admin; reads only the caller's own speakers"
     ),
     "GET /api/custom-vocabulary/domains": "static vocabulary domain list, no tenant content",
+    "GET /api/privacy/notices": (
+        "the consent texts in force, identical for every user; no tenant content (#1132)"
+    ),
 }
 
 #: Prefix-level reasons, keyed by a path prefix.

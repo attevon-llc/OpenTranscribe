@@ -16,6 +16,7 @@ from .collection import CollectionMember
 from .content_hold import ContentHold
 from .content_hold import ContentHoldFile
 from .custom_vocabulary import CustomVocabulary
+from .data_subject_request import DataSubjectRequest
 from .email_notification_config import EmailNotificationConfig
 from .email_notification_config import WatchSourceEmail
 from .erasure import ErasureLedgerEntry
@@ -46,6 +47,7 @@ from .password_history import PasswordHistory
 from .password_reset import PasswordResetToken
 from .pipeline_stage_record import PipelineStageRecord
 from .pipeline_timing import FilePipelineTiming
+from .privacy_export import PrivacyExport
 from .privacy_purge_pending import PrivacyPurgePending
 from .prompt import SummaryPrompt
 from .prompt import UserSetting
@@ -82,6 +84,7 @@ from .user_diarization_settings import UserDiarizationSettings
 from .user_llm_settings import UserLLMSettings
 from .user_media_source import UserMediaSource
 from .user_mfa import UserMFA
+from .voiceprint_consent_record import VoiceprintConsentRecord
 from .voiceprint_upgrade import SpeakerIdentityReview
 from .voiceprint_upgrade import VoiceprintUpgradeItem
 from .voiceprint_upgrade import VoiceprintUpgradeRun
@@ -163,6 +166,9 @@ __all__ = [
     "UsageEvent",
     "LLMTokenBudget",
     "PrivacyPurgePending",
+    "PrivacyExport",
+    "DataSubjectRequest",
+    "VoiceprintConsentRecord",
     "ChatConversation",
     "ChatMessage",
     "ChatMessageSource",

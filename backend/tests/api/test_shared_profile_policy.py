@@ -16,15 +16,18 @@ from typing import Any
 
 import pytest
 
+from app.core import privacy_defaults as d
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.sharing import CollectionShare
 from app.models.speaker import SpeakerProfile
 from app.services.permission_service import PermissionService
+from app.services.privacy import consent_record_queries as consent_queries
 from app.services.privacy.consent import VoiceprintConsentRequest
 from app.services.privacy.consent import clear_voiceprint_consent_hooks
 from app.services.privacy.consent import register_voiceprint_consent_hook
 from tests.fixtures.privacy_switches import set_user_switch
+from tests.fixtures.privacy_switches import upsert_system_setting
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
@@ -175,3 +178,70 @@ def test_the_suggestions_endpoint_hands_the_knn_only_matchable_profiles(
     set_user_switch(db_session, normal_user, "voiceprints", False)
     assert client.get(url, headers=other_user_auth_headers).status_code == 200
     assert shared["profile"].id not in (scopes[-1] or set())
+
+
+def _record(db, profile, action: str, purpose: str) -> None:
+    consent_queries.insert_record(
+        db,
+        subject_kind="profile",
+        speaker_profile_id=profile.id,
+        subject_uuid=profile.uuid,
+        action=action,
+        purpose=purpose,
+        lawful_basis="consent",
+        method="subject_self",
+        notice_key=None if action == "withdraw" else "voiceprint-upload-statement",
+        notice_version=None if action == "withdraw" else "1",
+        notice_sha256=None if action == "withdraw" else "a" * 64,
+    )
+    db.commit()
+
+
+def test_with_sharing_consent_required_a_shared_profile_is_matched_only_after_a_sharing_grant(
+    db_session, other_user, shared
+):
+    """Issue #1132: the owner's consent to be matched by OTHER people is its own grant."""
+    profile = shared["profile"]
+    own = SpeakerProfile(uuid=uuid_pkg.uuid4(), user_id=other_user.id, name="Mine")
+    db_session.add(own)
+    db_session.commit()
+    upsert_system_setting(db_session, d.PRIVACY_PROFILE_SHARING_CONSENT_REQUIRED_KEY, "true")
+
+    assert profile.id not in _matchable(db_session, other_user)
+    assert profile.id in _visible(db_session, other_user)  # hidden from matching, not from sight
+    assert own.id in _matchable(db_session, other_user)  # the requester's own are never shared
+
+    _record(db_session, profile, "grant", "profile_sharing")
+
+    assert profile.id in _matchable(db_session, other_user)
+
+
+def test_a_consent_for_identification_alone_does_not_share_a_profile(
+    db_session, other_user, shared
+):
+    upsert_system_setting(db_session, d.PRIVACY_PROFILE_SHARING_CONSENT_REQUIRED_KEY, "true")
+    _record(db_session, shared["profile"], "grant", "cross_recording_identification")
+
+    assert shared["profile"].id not in _matchable(db_session, other_user)
+
+
+def test_a_withdrawal_ends_a_sharing_grant(db_session, other_user, shared):
+    upsert_system_setting(db_session, d.PRIVACY_PROFILE_SHARING_CONSENT_REQUIRED_KEY, "true")
+    _record(db_session, shared["profile"], "grant", "profile_sharing")
+    assert shared["profile"].id in _matchable(db_session, other_user)
+
+    _record(db_session, shared["profile"], "withdraw", "cross_recording_identification")
+
+    assert shared["profile"].id not in _matchable(db_session, other_user)
+
+
+def test_with_profile_consent_required_a_shared_profile_must_itself_be_granted(
+    db_session, other_user, shared
+):
+    upsert_system_setting(db_session, d.PRIVACY_PROFILE_CONSENT_REQUIRED_KEY, "true")
+    assert shared["profile"].id not in _matchable(db_session, other_user)
+
+    shared["profile"].consent_state = "granted"
+    db_session.commit()
+
+    assert shared["profile"].id in _matchable(db_session, other_user)

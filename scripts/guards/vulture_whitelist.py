@@ -121,6 +121,9 @@ WHITELIST = (
     _.set_allowed_models,
     _.effective_allow_list,
     _.select_model,
+    # [extension-seam] Restore-default and register halves of the privacy settings bounds seam (#1132, CLOUD_SEAM_VERSION 15); both are listed in tests/fixtures/extension_surface.txt, so an out-of-tree extension calls them and they are not test-only.
+    _.set_privacy_settings_bounds_resolver,
+    _.reset_privacy_settings_bounds_resolver,
     # [operator-entrypoint] Run by a person or a script, never imported by app code: generate_encryption_key is the command the security docs and the entropy error message tell an operator to run; export_word_reference is the in-container reference exporter (issue #193); survey_speaker_id_coverage is the measurement instrument services/search/CLAUDE.md names.
     _.generate_encryption_key,
     _.export_word_reference,

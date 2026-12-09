@@ -8,8 +8,8 @@ holds) calls :func:`record_content_event`, so the rules below exist once:
   uses it so a member's own-file event is never readable by their org admins.
   ``target_user_id`` is the resource owner when that is not the actor, so "who looked at
   Alice's files" is one filter.
-* **High-volume events are opt-in.** ``content.file.view``, ``content.media.access`` and
-  ``content.export`` are recorded only when the ``audit.content_access`` capability AND the
+* **High-volume events are opt-in.** ``content.file.view``, ``content.media.access``,
+  ``content.export`` and ``content.speaker_profile.view`` are recorded only when the ``audit.content_access`` capability AND the
   super_admin ``audit.content_access.enabled`` setting (default off) are both true.
   Governance events (membership, visibility, holds, and a transcript edit on a held file) are
   always recorded: they are low volume and the features require them. They go through
@@ -65,6 +65,7 @@ GATED_EVENTS = frozenset(
         AuditEventType.CONTENT_FILE_VIEW,
         AuditEventType.CONTENT_MEDIA_ACCESS,
         AuditEventType.CONTENT_EXPORT,
+        AuditEventType.CONTENT_SPEAKER_PROFILE_VIEW,
     }
 )
 
@@ -105,6 +106,11 @@ class AuditedResource:
     @classmethod
     def file(cls, row: Any) -> AuditedResource:
         return cls.of("media_file", row)
+
+    @classmethod
+    def speaker_profile(cls, row: Any) -> AuditedResource:
+        """A speaker profile: its organization and owner stamp the event, never its name."""
+        return cls.of("speaker_profile", row)
 
     @classmethod
     def collection(cls, row: Any) -> AuditedResource:
@@ -160,7 +166,7 @@ def _already_recorded(
 
 
 def _is_view_class(event: AuditEventType, details: dict[str, Any]) -> bool:
-    if event is AuditEventType.CONTENT_FILE_VIEW:
+    if event in (AuditEventType.CONTENT_FILE_VIEW, AuditEventType.CONTENT_SPEAKER_PROFILE_VIEW):
         return True
     return (
         event is AuditEventType.CONTENT_MEDIA_ACCESS and details.get("kind") in _DEDUP_MEDIA_KINDS

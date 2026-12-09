@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 
+from app.core import constants
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CeleryQueues
@@ -38,6 +39,7 @@ from app.services.privacy.label_reindex import detect_label_drift
 from app.services.privacy.label_reindex import read_pending
 from app.services.privacy.label_reindex import request_label_resync
 from app.services.privacy.label_reindex import run_label_resync
+from app.services.privacy.settings_registry import write_privacy_settings
 from app.services.search.reindex_dispatch import ReindexDispatch
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.provenance_world import ALICE
@@ -400,10 +402,9 @@ def test_the_instance_switch_records_the_acting_administrator(
     affected = build_world(db_session, normal_user).file
     db_session.commit()
 
-    policy_admin.update_instance_policy(
+    write_privacy_settings(
         db_session,
-        voiceprint_matching=False,
-        gender_inference=None,
+        {constants.PRIVACY_VOICEPRINT_MATCHING_KEY: False},
         actor_user_id=super_admin_user.id,
     )
     run_label_resync(db_session)

@@ -146,6 +146,39 @@ class AuditEventType(StrEnum):
     # ``dry_run`` or ``applied``; ``details`` hold the scope, the counts, the v449 record and the
     # uuids of the speakers cleared: never a name.
     PRIVACY_IDENTITY_REVERIFY = "privacy.identity_source.reverify"
+    # Privacy rights (issue #1132). Ids and codes only, never a name, a message or notice text;
+    # org-stamped when the record has an organization. A super_admin applied a privacy preset:
+    # ``details`` holds the preset name and the KEYS it changed (each value change is also an
+    # ``admin.settings.change`` event). The consent, restriction, notice, export, request and
+    # profile-delete events are added with the code that writes them (lanes L2-L4), here.
+    PRIVACY_PRESET_APPLY = "privacy.preset.apply"
+    # Lane L2: a profile's consent was withdrawn (its voiceprints are purged through the purge
+    # events), and a profile was restricted or released (Art. 18). ``details``: ids, state, task id.
+    PRIVACY_CONSENT_WITHDRAW = "privacy.consent.withdraw"
+    PRIVACY_PROFILE_RESTRICT = "privacy.profile.restrict"
+    # A speaker profile was deleted, whoever asked (the person, an administrator, or the
+    # retention sweep with ``details.reason == "retention"``); ``details.purge_task_id`` names
+    # the purge that is the deletion report. Always recorded. Never the profile's name.
+    SPEAKER_PROFILE_DELETE = "speaker_profile.delete"
+    # Export of a person's data (issues #1132, #796). ``requested`` / ``completed`` / ``downloaded``;
+    # ``details`` holds the export scope, its uuid and (completed) the counts and size, never a
+    # name or file title. ``user_id`` is who acted, ``target_user_id`` whose data it is.
+    PRIVACY_EXPORT_REQUESTED = "privacy.export.requested"
+    PRIVACY_EXPORT_COMPLETED = "privacy.export.completed"
+    PRIVACY_EXPORT_DOWNLOADED = "privacy.export.downloaded"
+    # A data subject request was received, then moved (issue #1132). ``details`` holds the request
+    # uuid, its kind and status (and, on a move, the from/to status and the outcome code), never
+    # the message or a response note.
+    PRIVACY_DSR_RECEIVED = "privacy.dsr.received"
+    PRIVACY_DSR_STATUS_CHANGE = "privacy.dsr.status_change"
+    # A super_admin set or cleared the operator's text of a consent notice. ``details`` holds the
+    # notice key, the action (``set`` / ``clear``), the version and the sha256 of the text now in
+    # force; never the text itself.
+    PRIVACY_NOTICE_CHANGE = "privacy.notice.change"
+    # A person's consent was recorded for a speaker profile. ``details`` holds the profile and
+    # record uuids, the purpose, method, lawful basis and the notice key and version; never the
+    # profile name or the evidence reference. Org-stamped when the profile has an organization.
+    PRIVACY_CONSENT_GRANT = "privacy.consent.grant"
 
     # An audit-log export, by a platform admin or an organization admin (issue #1277):
     # ``details`` holds the format, the row count and whether it was truncated, never the rows.
@@ -221,6 +254,10 @@ class AuditEventType(StrEnum):
     #: ``details.format``, ``details.surface`` (``transcript`` | ``subtitles`` | ``summary`` |
     #: ``bulk`` | ``chat``) and ``details.file_count``
     CONTENT_EXPORT = "content.export"
+    #: A speaker profile (a person's voice identity) was read: ``details.surface`` is ``list`` or
+    #: ``occurrences``; a list event carries a ``count`` and at most 100 profile uuids. Opt-in
+    #: like the other three (the access log of issue #1132, R10).
+    CONTENT_SPEAKER_PROFILE_VIEW = "content.speaker_profile.view"
 
     # A transcript was revealed past the owner's redaction policy (issue #85), on any read or
     # export surface (services/redaction/reveal_audit.py); ``details`` names the categories.

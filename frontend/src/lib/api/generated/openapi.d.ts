@@ -1708,6 +1708,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/privacy-notices/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Notice
+         * @description Replace the text of a notice with the operator's own. Audited as privacy.notice.change.
+         */
+        put: operations["put_notice_api_admin_privacy_notices__key__put"];
+        post?: never;
+        /**
+         * Delete Notice
+         * @description Go back to the shipped template. Audited as privacy.notice.change.
+         */
+        delete: operations["delete_notice_api_admin_privacy_notices__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/privacy-policy": {
         parameters: {
             query?: never;
@@ -1717,15 +1741,55 @@ export interface paths {
         };
         /**
          * Get Instance Privacy Policy
-         * @description The instance layer of the privacy policy (super_admin).
+         * @description The instance privacy policy: switches, every privacy setting, linked settings, preset.
          */
         get: operations["get_instance_privacy_policy_api_admin_privacy_policy_get"];
         /**
          * Put Instance Privacy Policy
-         * @description Partial update of the instance layer (super_admin). Audited as admin.settings.change.
+         * @description Partial update (super_admin). Each changed key is audited as admin.settings.change.
          */
         put: operations["put_instance_privacy_policy_api_admin_privacy_policy_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy-policy/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Privacy Presets
+         * @description Every preset and the diff applying it would make now (super_admin). Writes nothing.
+         */
+        get: operations["list_privacy_presets_api_admin_privacy_policy_presets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy-policy/presets/{name}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Privacy Preset
+         * @description Apply a preset exactly as previewed (super_admin). Audited per key and as a whole.
+         */
+        post: operations["apply_privacy_preset_api_admin_privacy_policy_presets__name__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1775,6 +1839,97 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Consent Admin
+         * @description Every profile with its consent, across tenants, newest first (super_admin).
+         *
+         *     Names and owners of other tenants' profiles are metadata: in a multi-tenant deployment the
+         *     response is recorded as one ``platform_admin.metadata_access`` event (ids and counts only).
+         */
+        get: operations["list_consent_admin_api_admin_privacy_consent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Export
+         * @description Export a person's data (super_admin), optionally linking it to one of their requests.
+         */
+        post: operations["admin_export_api_admin_privacy_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin List Requests
+         * @description Every request, newest first; ``overdue=true`` is the overdue view.
+         */
+        get: operations["admin_list_requests_api_admin_privacy_requests_get"];
+        put?: never;
+        /**
+         * Admin Record Request
+         * @description Record a request that arrived outside the app; its deadline runs from ``received_at``.
+         */
+        post: operations["admin_record_request_api_admin_privacy_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy/requests/{request_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Get Request
+         * @description One request with its links.
+         */
+        get: operations["admin_get_request_api_admin_privacy_requests__request_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Admin Patch Request
+         * @description Extend, link, start, complete or reject a request.
+         */
+        patch: operations["admin_patch_request_api_admin_privacy_requests__request_uuid__patch"];
         trace?: never;
     };
     "/api/admin/profile-embeddings/repair": {
@@ -8919,6 +9074,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/org-admin/privacy/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Consent Org Admin
+         * @description The caller's organization's profiles with their consent, newest first.
+         */
+        get: operations["list_consent_org_admin_api_org_admin_privacy_consent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-admin/privacy/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Org Export
+         * @description Export a member's rows stamped with the caller's organization (nothing else of theirs).
+         */
+        post: operations["org_export_api_org_admin_privacy_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-admin/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Org List Requests
+         * @description The organization's requests, newest first; ``overdue=true`` is the overdue view.
+         */
+        get: operations["org_list_requests_api_org_admin_privacy_requests_get"];
+        put?: never;
+        /**
+         * Org Record Request
+         * @description Record a request for a member of the organization (or a named non-member subject).
+         */
+        post: operations["org_record_request_api_org_admin_privacy_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-admin/privacy/requests/{request_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Org Get Request
+         * @description One of the organization's requests. Another organization's is a 404.
+         */
+        get: operations["org_get_request_api_org_admin_privacy_requests__request_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Org Patch Request
+         * @description Extend, link, start, complete or reject one of the organization's requests.
+         */
+        patch: operations["org_patch_request_api_org_admin_privacy_requests__request_uuid__patch"];
+        trace?: never;
+    };
     "/api/org-admin/search-model": {
         parameters: {
             query?: never;
@@ -9071,6 +9314,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/privacy/consent/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Consent Summary
+         * @description Counts by consent state of the caller's own profiles and recordings, and a page of profiles.
+         */
+        get: operations["get_my_consent_summary_api_privacy_consent_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/consent/profiles/{profile_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile Consent
+         * @description A profile's consent state, the current record and its history (newest first).
+         */
+        get: operations["get_profile_consent_api_privacy_consent_profiles__profile_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/consent/profiles/{profile_uuid}/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant Profile Consent Route
+         * @description Record the consent of the person a profile stands for, against the notice they saw.
+         */
+        post: operations["grant_profile_consent_route_api_privacy_consent_profiles__profile_uuid__grant_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/privacy/effective": {
         parameters: {
             query?: never;
@@ -9115,6 +9418,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/privacy/me/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Exports
+         * @description The caller's exports, newest first (including ones an administrator requested for them).
+         */
+        get: operations["list_my_exports_api_privacy_me_exports_get"];
+        put?: never;
+        /**
+         * Request My Export
+         * @description Queue an archive of the caller's own data (account, or one of their speaker profiles).
+         *
+         *     An export of the same scope that is already queued or running is returned instead of a new one.
+         */
+        post: operations["request_my_export_api_privacy_me_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/exports/{export_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Export
+         * @description One of the caller's exports. Anyone else's is a 404.
+         */
+        get: operations["get_my_export_api_privacy_me_exports__export_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/exports/{export_uuid}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download My Export
+         * @description A ten-minute presigned link to a ready archive. 409 ``export_not_ready`` until then.
+         */
+        post: operations["download_my_export_api_privacy_me_exports__export_uuid__download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/privacy/me/purge": {
         parameters: {
             query?: never;
@@ -9129,6 +9498,114 @@ export interface paths {
          * @description Irreversibly delete the caller's own voiceprints and/or inferred gender in the active scope.
          */
         post: operations["purge_my_data_api_privacy_me_purge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Requests
+         * @description The caller's own requests, newest first.
+         */
+        get: operations["list_my_requests_api_privacy_me_requests_get"];
+        put?: never;
+        /**
+         * Create My Request
+         * @description Record a request about the caller's own data and start its deadline.
+         *
+         *     ``access`` and ``export`` also queue the archive while self-service export is on; ``erasure``
+         *     schedules the existing self-service erasure when it is on and the caller re-authenticates in
+         *     the body (``password`` or ``mfa_code``); every other kind waits for an administrator.
+         */
+        post: operations["create_my_request_api_privacy_me_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/requests/{request_uuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel My Request
+         * @description Withdraw one of the caller's open requests. Anyone else's is a 404.
+         */
+        post: operations["cancel_my_request_api_privacy_me_requests__request_uuid__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Notices
+         * @description Every consent notice in force: the operator's text where set, else the shipped template.
+         */
+        get: operations["list_notices_api_privacy_notices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/profiles/{profile_uuid}/restriction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Profile Restriction
+         * @description Restrict (Art. 18) or release a profile: it is kept, but no longer matched or updated.
+         */
+        put: operations["put_profile_restriction_api_privacy_profiles__profile_uuid__restriction_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/profiles/{profile_uuid}/withdraw-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Profile Consent
+         * @description Withdraw consent for a profile and delete its voiceprints (the person's own decision).
+         */
+        post: operations["withdraw_profile_consent_api_privacy_profiles__profile_uuid__withdraw_consent_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9472,6 +9949,8 @@ export interface paths {
         /**
          * Update Chunking
          * @description Store the chunk size and overlap. Files already indexed keep their chunks until reindexed.
+         *
+         *     The setting is deployment-wide, so a multi-tenant deployment lets only a super admin write it.
          */
         put: operations["update_chunking_api_search_chunking_put"];
         post?: never;
@@ -10703,18 +11182,14 @@ export interface paths {
         post?: never;
         /**
          * Delete Speaker Profile
-         * @description Delete a speaker profile, taking its name and voice back from everything it reached.
+         * @description Delete a speaker profile everywhere and queue the purge that proves it (202).
          *
-         *     A linked speaker carries the profile's name as its display name (the invariant
-         *     ``services/speaker_profile_rename`` documents), so unlinking alone left every member
-         *     still labelled as the deleted identity. ``speaker_identity_moves.unlink_from_profile`` — the
-         *     same rule a cluster unassign applies (#1233) — clears a display name or suggestion
-         *     that IS the profile's name (the label falls back to the diarizer label, and the chunk
-         *     plane is told), and a cluster named after the profile loses that label.
-         *     The profile's embedding is erased and verified, and every cluster that held a member
-         *     or was promoted to the profile is rebuilt by ``speaker_cleanup`` — an emptied
-         *     promoted cluster is deleted with its centroid instead of being left listed with
-         *     nobody in it (issue #1214). A display name the user set to something else survives.
+         *     The row, its links, its averaged embedding, the avatar objects and the voiceprint documents
+         *     of every speaker that was linked to it all go; the profile's name and voice are taken back
+         *     from everything it reached (``services/privacy/profile_lifecycle.delete_profile``). The
+         *     body names the purge task: ``GET /api/privacy/purge/{purge_task_id}`` is the deletion
+         *     report (counts per store, the residual measured afterwards). A profile that still has a
+         *     speaker on a legal-hold file is refused (409) like any other write to that file's speakers.
          */
         delete: operations["delete_speaker_profile_api_speaker_profiles_profiles__profile_uuid__delete"];
         options?: never;
@@ -14101,6 +14576,45 @@ export interface components {
             prompt_id: string;
         };
         /**
+         * AdminDsrCreate
+         * @description A request recorded by an administrator (it arrived by mail, phone or in person).
+         */
+        AdminDsrCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "access" | "export" | "erasure" | "rectification" | "restriction" | "objection";
+            /** Message */
+            message?: string | null;
+            /** Received At */
+            received_at?: string | null;
+            /** Subject Reference */
+            subject_reference?: string | null;
+            /** Subject User Uuid */
+            subject_user_uuid?: string | null;
+        };
+        /**
+         * AdminExportCreate
+         * @description A super administrator exports a person's data (for example to answer a request).
+         */
+        AdminExportCreate: {
+            /** Dsr Uuid */
+            dsr_uuid?: string | null;
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "profile";
+            /**
+             * User Uuid
+             * Format: uuid
+             */
+            user_uuid: string;
+        };
+        /**
          * AdminFileHit
          * @description One file an administrator's hold or takedown picker may offer.
          */
@@ -16050,6 +16564,91 @@ export interface components {
             tokens: number;
         };
         /**
+         * ConsentRecordOut
+         * @description One record of a consent change: evidence of who agreed to what, on which text.
+         */
+        ConsentRecordOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "grant" | "decline" | "withdraw";
+            /**
+             * Evidence Reference
+             * @description The operator's own text, e.g. 'signed release R-123'.
+             */
+            evidence_reference?: string | null;
+            /**
+             * Lawful Basis
+             * @enum {string}
+             */
+            lawful_basis: "consent" | "explicit_consent" | "contract" | "legal_obligation" | "legitimate_interests" | "employment" | "other";
+            /** Locale */
+            locale?: string | null;
+            /** Method */
+            method: string;
+            /** Notice Key */
+            notice_key?: string | null;
+            /** Notice Sha256 */
+            notice_sha256?: string | null;
+            /** Notice Version */
+            notice_version?: string | null;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "voiceprint_create" | "cross_recording_identification" | "profile_sharing";
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /**
+             * Recorded By Me
+             * @description True when the caller recorded it.
+             * @default false
+             */
+            recorded_by_me: boolean;
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "file" | "profile";
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * ConsentStateCounts
+         * @description How many rows of one kind sit in each consent state.
+         */
+        ConsentStateCounts: {
+            /**
+             * Declined
+             * @description Recordings only.
+             * @default 0
+             */
+            declined: number;
+            /**
+             * Granted
+             * @default 0
+             */
+            granted: number;
+            /**
+             * Unspecified
+             * @default 0
+             */
+            unspecified: number;
+            /**
+             * Withdrawn
+             * @description Profiles only.
+             * @default 0
+             */
+            withdrawn: number;
+        };
+        /**
          * ContentAccessAuditStatus
          * @description The switch, whether it is in effect, and what leaving it on costs.
          */
@@ -16756,6 +17355,127 @@ export interface components {
             video_quality: string;
         };
         /**
+         * DsrCreate
+         * @description The caller's own request. ``password`` / ``mfa_code`` only matter for ``erasure``.
+         */
+        DsrCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "access" | "export" | "erasure" | "rectification" | "restriction" | "objection";
+            /** Message */
+            message?: string | null;
+            /** Mfa Code */
+            mfa_code?: string | null;
+            /** Password */
+            password?: string | null;
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+        };
+        /**
+         * DsrOut
+         * @description A request as its subject and an administrator see it.
+         */
+        DsrOut: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "self_service" | "admin_recorded";
+            /** Completed At */
+            completed_at?: string | null;
+            /** Consent Record Uuid */
+            consent_record_uuid?: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /**
+             * Effective Due At
+             * Format: date-time
+             */
+            effective_due_at: string;
+            /** Erasure Ledger Uuid */
+            erasure_ledger_uuid?: string | null;
+            export?: components["schemas"]["ExportOut"] | null;
+            /** Extended Due At */
+            extended_due_at?: string | null;
+            /** Extension Reason */
+            extension_reason?: string | null;
+            /** Handled By User Uuid */
+            handled_by_user_uuid?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "access" | "export" | "erasure" | "rectification" | "restriction" | "objection";
+            /** Message */
+            message?: string | null;
+            /** Outcome */
+            outcome?: ("fulfilled" | "partially_fulfilled" | "refused_identity" | "refused_exemption" | "withdrawn_by_subject" | "no_data") | null;
+            /** Overdue */
+            overdue: boolean;
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Requested By User Uuid */
+            requested_by_user_uuid?: string | null;
+            /** Response Note */
+            response_note?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "in_progress" | "completed" | "rejected" | "cancelled";
+            /** Subject Reference */
+            subject_reference?: string | null;
+            /** Subject User Uuid */
+            subject_user_uuid?: string | null;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * DsrPage
+         * @description A page of requests; the administrator's list puts overdue ones first via ``overdue=true``.
+         */
+        DsrPage: {
+            /** Items */
+            items: components["schemas"]["DsrOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * DsrPatch
+         * @description Move, extend or link a request. Applied in that order, in one transaction.
+         */
+        DsrPatch: {
+            /** Consent Record Uuid */
+            consent_record_uuid?: string | null;
+            /** Erasure Ledger Uuid */
+            erasure_ledger_uuid?: string | null;
+            /** Export Uuid */
+            export_uuid?: string | null;
+            /** Extended Due At */
+            extended_due_at?: string | null;
+            /** Extension Reason */
+            extension_reason?: string | null;
+            /** Outcome */
+            outcome?: ("fulfilled" | "partially_fulfilled" | "refused_identity" | "refused_exemption" | "withdrawn_by_subject" | "no_data") | null;
+            /** Response Note */
+            response_note?: string | null;
+            /** Status */
+            status?: ("in_progress" | "completed" | "rejected") | null;
+        };
+        /**
          * EffectivePrivacy
          * @description ``GET /privacy/effective``: the policy as it applies to one file or to the caller.
          */
@@ -17230,6 +17950,84 @@ export interface components {
             uuid: string;
         };
         /**
+         * ExportCreate
+         * @description Ask for an export of the caller's own data.
+         */
+        ExportCreate: {
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "profile";
+        };
+        /**
+         * ExportDownload
+         * @description A short-lived presigned link; ``expires_at`` is when the ARCHIVE goes away.
+         */
+        ExportDownload: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ExportOut
+         * @description An export job and, once ready, what the archive holds. Never the object key.
+         */
+        ExportOut: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "profile" | "org_member";
+            /** Sha256 */
+            sha256?: string | null;
+            /** Size Bytes */
+            size_bytes?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "ready" | "failed" | "expired";
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * ExportPage
+         * @description A page of the caller's exports, newest first.
+         */
+        ExportPage: {
+            /** Items */
+            items: components["schemas"]["ExportOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
          * ExtractTopicsRequest
          * @description Request to extract AI suggestions from transcript
          *
@@ -17366,6 +18164,11 @@ export interface components {
             /** Changed */
             changed: boolean;
             /**
+             * Consent Record Uuid
+             * @description The consent record this change wrote; none when nothing changed.
+             */
+            consent_record_uuid?: string | null;
+            /**
              * Previous State
              * @enum {string}
              */
@@ -17392,6 +18195,8 @@ export interface components {
          * @description ``PATCH /files/{uuid}/voiceprint-consent``.
          */
         FileVoiceprintConsentUpdate: {
+            /** @description The consent notice the owner saw (from GET /privacy/notices). Required with 'granted' while upload consent is required; not the one in force is a 409 consent_notice_outdated, none is a 409 consent_notice_required. */
+            notice?: components["schemas"]["NoticeRefIn"] | null;
             /**
              * State
              * @description 'declined' stops voiceprints for this file and deletes the ones it has. 'granted' records that the uploader states the speakers agreed; it creates nothing by itself (reprocess speakers to create voiceprints).
@@ -17870,18 +18675,6 @@ export interface components {
              * @default false
              */
             voiceprint_upload_consent_required: boolean;
-        };
-        /**
-         * InstancePrivacyPolicyUpdate
-         * @description ``PUT /admin/privacy-policy``: partial. At least one field must be given.
-         */
-        InstancePrivacyPolicyUpdate: {
-            /** Gender Inference Enabled */
-            gender_inference_enabled?: boolean | null;
-            /** Voiceprint Matching Enabled */
-            voiceprint_matching_enabled?: boolean | null;
-            /** Voiceprint Upload Consent Required */
-            voiceprint_upload_consent_required?: boolean | null;
         };
         /** InterruptionStats */
         InterruptionStats: {
@@ -18413,6 +19206,19 @@ export interface components {
             success: boolean;
         };
         /**
+         * LinkedBoolOut
+         * @description A switch another screen edits.
+         */
+        LinkedBoolOut: {
+            /**
+             * Section Id
+             * @description The settings section that edits it.
+             */
+            section_id: string | null;
+            /** Value */
+            value: boolean;
+        };
+        /**
          * LinkedCollection
          * @description Minimal collection info for display in prompt listings
          */
@@ -18424,6 +19230,37 @@ export interface components {
              * Format: uuid
              */
             uuid: string;
+        };
+        /**
+         * LinkedIntOut
+         * @description A number another screen edits (``section_id`` None: environment only, or no editor).
+         */
+        LinkedIntOut: {
+            /**
+             * Section Id
+             * @description The settings section that edits it.
+             */
+            section_id: string | null;
+            /** Value */
+            value: number;
+        };
+        /**
+         * LinkedPrivacySettingsOut
+         * @description Privacy-relevant settings with their own editor elsewhere, shown read-only here.
+         */
+        LinkedPrivacySettingsOut: {
+            access_log_enabled: components["schemas"]["LinkedBoolOut"];
+            audit_log_retention_days: components["schemas"]["LinkedIntOut"];
+            chat_retention_days: components["schemas"]["LinkedIntOut"];
+            files_retention_days: components["schemas"]["LinkedIntOut"];
+            files_retention_enabled: components["schemas"]["LinkedBoolOut"];
+            legal_acceptance_retention_days: components["schemas"]["LinkedIntOut"];
+            org_erasure_delay_hours: components["schemas"]["LinkedIntOut"];
+            org_member_erasure_delay_hours: components["schemas"]["LinkedIntOut"];
+            removed_member_grace_days: components["schemas"]["LinkedIntOut"];
+            self_erasure_enabled: components["schemas"]["LinkedBoolOut"];
+            self_erasure_grace_days: components["schemas"]["LinkedIntOut"];
+            trash_retention_days: components["schemas"]["LinkedIntOut"];
         };
         /**
          * LiveEngineInfo
@@ -19992,6 +20829,87 @@ export interface components {
             part_number?: number | null;
         };
         /**
+         * MyConsentSummaryOut
+         * @description ``GET /privacy/consent/me``: counts, and a page of the caller's own profiles.
+         */
+        MyConsentSummaryOut: {
+            /**
+             * Consent Required
+             * @description privacy.profile_consent_required is on.
+             */
+            consent_required: boolean;
+            files: components["schemas"]["ConsentStateCounts"];
+            profile_rows: components["schemas"]["ProfileConsentPage"];
+            profiles: components["schemas"]["ConsentStateCounts"];
+            /**
+             * Upload Consent Required
+             * @description Upload consent is required.
+             */
+            upload_consent_required: boolean;
+            /**
+             * Upload Notice Key
+             * @description The notice to show (and send back) with a per-recording consent.
+             */
+            upload_notice_key: string;
+        };
+        /**
+         * NoticeOut
+         * @description One consent notice as served.
+         */
+        NoticeOut: {
+            /** Key */
+            key: string;
+            /**
+             * Locale
+             * @description Notices are English only; an operator supplies a translation.
+             */
+            locale: string;
+            /** Markdown */
+            markdown: string;
+            /** Purpose */
+            purpose: string;
+            /**
+             * Sha256
+             * @description Hex SHA-256 of the UTF-8 bytes of ``markdown``.
+             */
+            sha256: string;
+            /**
+             * Source
+             * @description ``built_in`` template, or the operator's own text.
+             * @enum {string}
+             */
+            source: "built_in" | "operator";
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * NoticeOverrideIn
+         * @description ``PUT /admin/privacy-notices/{key}``: the operator's own text.
+         */
+        NoticeOverrideIn: {
+            /** Markdown */
+            markdown: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * NoticeRefIn
+         * @description The notice a person saw when they consented.
+         */
+        NoticeRefIn: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent";
+            /** Sha256 */
+            sha256: string;
+            /** Version */
+            version: string;
+        };
+        /**
          * NotifyRequest
          * @description Tell the affected owners about a notice's takedowns (or releases).
          */
@@ -20060,6 +20978,19 @@ export interface components {
             mfa_code?: string | null;
             /** Password */
             password?: string | null;
+        };
+        /**
+         * OrgExportCreate
+         * @description An organization administrator exports a member's rows stamped with the organization.
+         */
+        OrgExportCreate: {
+            /** Dsr Uuid */
+            dsr_uuid?: string | null;
+            /**
+             * User Uuid
+             * Format: uuid
+             */
+            user_uuid: string;
         };
         /**
          * OrgMediaRevocation
@@ -20958,6 +21889,8 @@ export interface components {
              * @description The uploader's statement about voice identification for this recording: 'granted' = the speakers agreed (the uploader's claim, recorded and not verified), 'declined' = no voiceprints for this file. Omit for 'unspecified'.
              */
             voiceprint_consent?: ("granted" | "declined") | null;
+            /** @description The consent notice the uploader saw (key, version, sha256 of the text served, from GET /privacy/notices). Required with 'granted' while upload consent is required; a notice that is not the one in force is a 409 consent_notice_outdated. */
+            voiceprint_consent_notice?: components["schemas"]["NoticeRefIn"] | null;
             /**
              * Whisper Model
              * @description Whisper model to use for this file. None = use admin-configured default. Only applies to local ASR provider. Accepts the deployment's model or a lightweight CPU model (tiny, base); anything else is rejected with 422.
@@ -20966,6 +21899,122 @@ export interface components {
              * @example large-v3-turbo
              */
             whisper_model?: string | null;
+        };
+        /**
+         * PresetApplyRequest
+         * @description ``POST /admin/privacy-policy/presets/{name}/apply``.
+         */
+        PresetApplyRequest: {
+            /**
+             * Confirm
+             * @constant
+             */
+            confirm: true;
+            /** Expected Diff Sha256 */
+            expected_diff_sha256: string;
+        };
+        /**
+         * PresetApplyResult
+         * @description What the preset wrote, what it skipped, and the policy afterwards.
+         */
+        PresetApplyResult: {
+            /** Changes */
+            changes: components["schemas"]["PresetChangeOut"][];
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "self_hosted_default" | "us_biometric" | "eu_strict";
+            policy: components["schemas"]["PrivacyPolicyAdmin"];
+            /** Skipped */
+            skipped: components["schemas"]["PresetSkipRow"][];
+        };
+        /**
+         * PresetChangeOut
+         * @description One key a preset wrote.
+         */
+        PresetChangeOut: {
+            /** Key */
+            key: string;
+            /** Previous */
+            previous: boolean | number | string | null;
+            /** Value */
+            value: boolean | number | string;
+        };
+        /**
+         * PresetDiffRow
+         * @description One key the preset would change.
+         */
+        PresetDiffRow: {
+            /** Current */
+            current: boolean | number | string | null;
+            /** Key */
+            key: string;
+            /** Preset */
+            preset: boolean | number | string;
+        };
+        /**
+         * PresetOut
+         * @description ``GET /admin/privacy-policy/presets``: one preset and what applying it would change.
+         */
+        PresetOut: {
+            /** Diff */
+            diff: components["schemas"]["PresetDiffRow"][];
+            /**
+             * Diff Sha256
+             * @description Send back as expected_diff_sha256 to apply this diff.
+             */
+            diff_sha256: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "self_hosted_default" | "us_biometric" | "eu_strict";
+            /** Recommendations */
+            recommendations: components["schemas"]["PresetRecommendation"][];
+            /** Skipped */
+            skipped: components["schemas"]["PresetSkipRow"][];
+            /** Values */
+            values: {
+                [key: string]: boolean | number | string;
+            };
+        };
+        /**
+         * PresetRecommendation
+         * @description A value the preset recommends but never writes (deletion of primary content).
+         */
+        PresetRecommendation: {
+            /** Key */
+            key: string;
+            /** Section Id */
+            section_id: string;
+            /** Value */
+            value: boolean | number | string;
+        };
+        /**
+         * PresetSkipRow
+         * @description One key the preset cannot write on this deployment, and why (a code).
+         */
+        PresetSkipRow: {
+            /** Key */
+            key: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * PresetStateOut
+         * @description The last preset applied.
+         */
+        PresetStateOut: {
+            /** Applied At */
+            applied_at: string;
+            /**
+             * Changed Since Applied
+             * @description True when any key the preset wrote has been changed since.
+             */
+            changed_since_applied: boolean;
+            /** Name */
+            name: string;
         };
         /**
          * PrivacyDecision
@@ -20978,7 +22027,155 @@ export interface components {
              * Locked By
              * @description None exactly when enabled is true.
              */
-            locked_by?: ("platform" | "instance" | "organization" | "user" | "consent" | "file") | null;
+            locked_by?: ("platform" | "instance" | "organization" | "user" | "consent" | "file" | "profile") | null;
+        };
+        /**
+         * PrivacyPolicyAdmin
+         * @description ``GET|PUT /admin/privacy-policy``: the instance switches plus every privacy setting.
+         */
+        PrivacyPolicyAdmin: {
+            /** Bounds */
+            bounds?: components["schemas"]["SettingBoundOut"][];
+            /** Gender Inference Enabled */
+            gender_inference_enabled: boolean;
+            linked: components["schemas"]["LinkedPrivacySettingsOut"];
+            preset?: components["schemas"]["PresetStateOut"] | null;
+            settings: components["schemas"]["PrivacySettingsOut"];
+            /** Voiceprint Matching Enabled */
+            voiceprint_matching_enabled: boolean;
+            /**
+             * Voiceprint Upload Consent Required
+             * @description When on, a file is treated as opted out of voice identification unless its uploader recorded 'granted'. Existing files are 'unspecified', so turning this on hides their voiceprints; nothing is deleted.
+             * @default false
+             */
+            voiceprint_upload_consent_required: boolean;
+        };
+        /**
+         * PrivacyPolicyAdminUpdate
+         * @description ``PUT /admin/privacy-policy``: the three switches as before and/or ``settings``.
+         *
+         *     A key given both at the top level and in ``settings`` with different values is a 422.
+         */
+        PrivacyPolicyAdminUpdate: {
+            /** Gender Inference Enabled */
+            gender_inference_enabled?: boolean | null;
+            settings?: components["schemas"]["PrivacySettingsUpdate"] | null;
+            /** Voiceprint Matching Enabled */
+            voiceprint_matching_enabled?: boolean | null;
+            /** Voiceprint Upload Consent Required */
+            voiceprint_upload_consent_required?: boolean | null;
+        };
+        /**
+         * PrivacySettingsOut
+         * @description Every privacy setting's effective value (after the platform bounds), by wire field.
+         *
+         *     One field per ``settings_registry.PRIVACY_SETTINGS`` entry, the key minus ``privacy.``;
+         *     ``tests/unit/test_privacy_settings_registry.py`` pins the two equal (names, types, choices).
+         */
+        PrivacySettingsOut: {
+            /**
+             * Consent Record Retention Days
+             * @description 0 = keep; else 365-3650.
+             */
+            consent_record_retention_days: number;
+            /**
+             * Dsr Log Retention Days
+             * @description 0 = keep; else 365-3650.
+             */
+            dsr_log_retention_days: number;
+            /**
+             * Dsr Response Days
+             * @description 7-90.
+             */
+            dsr_response_days: number;
+            /**
+             * Export Retention Hours
+             * @description 1-720.
+             */
+            export_retention_hours: number;
+            /** Export Self Service Enabled */
+            export_self_service_enabled: boolean;
+            /** Gender Inference Enabled */
+            gender_inference_enabled: boolean;
+            /** Profile Consent Required */
+            profile_consent_required: boolean;
+            /**
+             * Profile Expiry Action
+             * @enum {string}
+             */
+            profile_expiry_action: "erase_voiceprints" | "delete_profile";
+            /**
+             * Profile Inactivity Expiry Days
+             * @description 0 = never; else 30-3650.
+             */
+            profile_inactivity_expiry_days: number;
+            /**
+             * Profile Notice Key
+             * @enum {string}
+             */
+            profile_notice_key: "voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent";
+            /** Profile Sharing Consent Required */
+            profile_sharing_consent_required: boolean;
+            /**
+             * Upload Notice Key
+             * @enum {string}
+             */
+            upload_notice_key: "voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent";
+            /**
+             * Voiceprint Lawful Basis
+             * @enum {string}
+             */
+            voiceprint_lawful_basis: "consent" | "explicit_consent" | "contract" | "legal_obligation" | "legitimate_interests" | "employment" | "other";
+            /** Voiceprint Matching Enabled */
+            voiceprint_matching_enabled: boolean;
+            /**
+             * Voiceprint Retention Months
+             * @description 0 = keep; else 1-120.
+             */
+            voiceprint_retention_months: number;
+            /** Voiceprint Upload Consent Required */
+            voiceprint_upload_consent_required: boolean;
+        };
+        /**
+         * PrivacySettingsUpdate
+         * @description A partial update of the privacy settings: only the fields sent are written.
+         *
+         *     Types are strict (``"no"`` or ``0`` is not a switch value); ranges are checked by the
+         *     registry (422 ``out_of_range``) because a 0 is allowed beside a range for some keys.
+         */
+        PrivacySettingsUpdate: {
+            /** Consent Record Retention Days */
+            consent_record_retention_days?: number | null;
+            /** Dsr Log Retention Days */
+            dsr_log_retention_days?: number | null;
+            /** Dsr Response Days */
+            dsr_response_days?: number | null;
+            /** Export Retention Hours */
+            export_retention_hours?: number | null;
+            /** Export Self Service Enabled */
+            export_self_service_enabled?: boolean | null;
+            /** Gender Inference Enabled */
+            gender_inference_enabled?: boolean | null;
+            /** Profile Consent Required */
+            profile_consent_required?: boolean | null;
+            /** Profile Expiry Action */
+            profile_expiry_action?: ("erase_voiceprints" | "delete_profile") | null;
+            /** Profile Inactivity Expiry Days */
+            profile_inactivity_expiry_days?: number | null;
+            /** Profile Notice Key */
+            profile_notice_key?: ("voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent") | null;
+            /** Profile Sharing Consent Required */
+            profile_sharing_consent_required?: boolean | null;
+            /** Upload Notice Key */
+            upload_notice_key?: ("voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent") | null;
+            /** Voiceprint Lawful Basis */
+            voiceprint_lawful_basis?: ("consent" | "explicit_consent" | "contract" | "legal_obligation" | "legitimate_interests" | "employment" | "other") | null;
+            /** Voiceprint Matching Enabled */
+            voiceprint_matching_enabled?: boolean | null;
+            /** Voiceprint Retention Months */
+            voiceprint_retention_months?: number | null;
+            /** Voiceprint Upload Consent Required */
+            voiceprint_upload_consent_required?: boolean | null;
         };
         /**
          * PrivateHosts
@@ -21091,6 +22288,147 @@ export interface components {
              * @description Transcription only, on the engine path: set when forced alignment re-timed the words (ctc-align:<repository>@<revision>); null when the recogniser's own times stand
              */
             word_timing?: string | null;
+        };
+        /**
+         * ProfileConsentGrantIn
+         * @description ``POST /privacy/consent/profiles/{profile_uuid}/grant``.
+         */
+        ProfileConsentGrantIn: {
+            /** Evidence Reference */
+            evidence_reference?: string | null;
+            /**
+             * Lawful Basis
+             * @description Omit for the instance's default lawful basis.
+             */
+            lawful_basis?: ("consent" | "explicit_consent" | "contract" | "legal_obligation" | "legitimate_interests" | "employment" | "other") | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "subject_self" | "written_release_on_file" | "admin_recorded";
+            notice: components["schemas"]["NoticeRefIn"];
+            /**
+             * Purpose
+             * @default cross_recording_identification
+             * @enum {string}
+             */
+            purpose: "voiceprint_create" | "cross_recording_identification" | "profile_sharing";
+        };
+        /**
+         * ProfileConsentOut
+         * @description ``GET /privacy/consent/profiles/{profile_uuid}``: a profile's consent and its history.
+         */
+        ProfileConsentOut: {
+            /**
+             * Consent Required
+             * @description While true, a profile that is not 'granted' is not matched against.
+             */
+            consent_required: boolean;
+            current_record?: components["schemas"]["ConsentRecordOut"] | null;
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /**
+             * Notice Key
+             * @description The notice to show when asking for this consent.
+             */
+            notice_key: string;
+            /**
+             * Notice Outdated
+             * @description The current record was given against text that has since changed.
+             */
+            notice_outdated: boolean;
+            /**
+             * Profile Uuid
+             * Format: uuid
+             */
+            profile_uuid: string;
+            /** Records */
+            records: components["schemas"]["ConsentRecordOut"][];
+            /** Restricted */
+            restricted: boolean;
+            /** Restricted At */
+            restricted_at?: string | null;
+            /** Sharing Consent Required */
+            sharing_consent_required: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "unspecified" | "granted" | "withdrawn";
+        };
+        /**
+         * ProfileConsentPage
+         * @description A cursor-paged list of profiles with their consent, newest first.
+         */
+        ProfileConsentPage: {
+            /** Items */
+            items: components["schemas"]["ProfileConsentRow"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ProfileConsentRow
+         * @description One profile in an administrator's consent list.
+         */
+        ProfileConsentRow: {
+            /** Name */
+            name: string;
+            /** Notice Key */
+            notice_key?: string | null;
+            /** Notice Outdated */
+            notice_outdated: boolean;
+            /** Notice Version */
+            notice_version?: string | null;
+            /**
+             * Owner Uuid
+             * Format: uuid
+             */
+            owner_uuid: string;
+            /**
+             * Profile Uuid
+             * Format: uuid
+             */
+            profile_uuid: string;
+            /** Purpose */
+            purpose?: ("voiceprint_create" | "cross_recording_identification" | "profile_sharing") | null;
+            /** Recorded At */
+            recorded_at?: string | null;
+            /** Restricted */
+            restricted: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "unspecified" | "granted" | "withdrawn";
+        };
+        /**
+         * ProfileDeleteAccepted
+         * @description 202 of ``DELETE /api/speaker-profiles/profiles/{uuid}``: the row is gone, the purge runs.
+         *
+         *     ``GET /api/privacy/purge/{purge_task_id}`` is the deletion report: counts removed per store,
+         *     the residual measured afterwards, and whether it verified clean.
+         */
+        ProfileDeleteAccepted: {
+            /** Purge Task Id */
+            purge_task_id: string;
+        };
+        /**
+         * ProfileRestriction
+         * @description The profile's restriction state; ``restricted_at`` is null while it is not restricted.
+         */
+        ProfileRestriction: {
+            /** Restricted */
+            restricted: boolean;
+            /** Restricted At */
+            restricted_at: string | null;
+        };
+        /**
+         * ProfileRestrictionUpdate
+         * @description Restrict (``true``) or release (``false``) a profile's biometric processing (Art. 18).
+         */
+        ProfileRestrictionUpdate: {
+            /** Restricted */
+            restricted: boolean;
         };
         /**
          * ProjectCreate
@@ -23076,6 +24414,25 @@ export interface components {
              * Format: uuid
              */
             configuration_id: string;
+        };
+        /**
+         * SettingBoundOut
+         * @description A limit the platform puts on one setting (never present in a self-hosted install).
+         */
+        SettingBoundOut: {
+            /** Forced */
+            forced?: boolean | number | string | null;
+            /** Key */
+            key: string;
+            /** Maximum */
+            maximum?: number | null;
+            /** Minimum */
+            minimum?: number | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /**
          * Share
@@ -27176,6 +28533,37 @@ export interface components {
             sources: components["schemas"]["WatchSourceResponse"][];
         };
         /**
+         * WithdrawConsentAccepted
+         * @description 202: consent is withdrawn and the purge is queued. Follow it at ``GET /api/privacy/purge/{id}``.
+         */
+        WithdrawConsentAccepted: {
+            /**
+             * Consent Record Uuid
+             * Format: uuid
+             * @description The append-only withdrawal record.
+             */
+            consent_record_uuid: string;
+            /**
+             * Purge Task Id
+             * @description The purge whose status is the deletion report.
+             */
+            purge_task_id: string;
+        };
+        /**
+         * WithdrawConsentRequest
+         * @description Withdraw consent for a profile. Its voiceprints are then deleted: irreversible.
+         *
+         *     ``confirm`` must be the literal ``WITHDRAW``; the UI makes the person type it (the same
+         *     shape as the purge confirmation), so a stray request cannot delete data.
+         */
+        WithdrawConsentRequest: {
+            /**
+             * Confirm
+             * @constant
+             */
+            confirm: "WITHDRAW";
+        };
+        /**
          * YoutubeSettings
          * @description The effective policy.
          */
@@ -29625,6 +31013,89 @@ export interface operations {
             };
         };
     };
+    put_notice_api_admin_privacy_notices__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeOverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeOut"];
+                };
+            };
+            /** @description unknown_notice. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description version_exists: that version was already served with other text. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_notice: empty or over its bounds. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_notice_api_admin_privacy_notices__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unknown_notice. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_instance_privacy_policy_api_admin_privacy_policy_get: {
         parameters: {
             query?: never;
@@ -29640,7 +31111,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InstancePrivacyPolicy"];
+                    "application/json": components["schemas"]["PrivacyPolicyAdmin"];
                 };
             };
         };
@@ -29654,7 +31125,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InstancePrivacyPolicyUpdate"];
+                "application/json": components["schemas"]["PrivacyPolicyAdminUpdate"];
             };
         };
         responses: {
@@ -29664,8 +31135,82 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InstancePrivacyPolicy"];
+                    "application/json": components["schemas"]["PrivacyPolicyAdmin"];
                 };
+            };
+            /** @description bound_by_platform: the platform does not allow this value. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_type, invalid_choice, out_of_range, conflicting_values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_privacy_presets_api_admin_privacy_policy_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetOut"][];
+                };
+            };
+        };
+    };
+    apply_privacy_preset_api_admin_privacy_policy_presets__name__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetApplyResult"];
+                };
+            };
+            /** @description preset_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description preset_diff_changed: preview again; bound_by_platform. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -29762,6 +31307,208 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_consent_admin_api_admin_privacy_consent_get: {
+        parameters: {
+            query?: {
+                state?: ("unspecified" | "granted" | "withdrawn") | null;
+                /** @description Opaque cursor from next_cursor. */
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConsentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_export_api_admin_privacy_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminExportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_requests_api_admin_privacy_requests_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                kind?: string | null;
+                /** @description Open requests past their deadline only */
+                overdue?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_record_request_api_admin_privacy_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminDsrCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_get_request_api_admin_privacy_requests__request_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_patch_request_api_admin_privacy_requests__request_uuid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DsrPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -37676,7 +39423,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The file is under a legal hold; its voiceprints are kept. */
+            /** @description The file is under a legal hold, or the consent notice is missing or not the one in force (consent_notice_required, consent_notice_outdated). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -39903,6 +41650,207 @@ export interface operations {
             };
         };
     };
+    list_consent_org_admin_api_org_admin_privacy_consent_get: {
+        parameters: {
+            query?: {
+                state?: ("unspecified" | "granted" | "withdrawn") | null;
+                /** @description Opaque cursor from next_cursor. */
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConsentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_export_api_org_admin_privacy_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgExportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_list_requests_api_org_admin_privacy_requests_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                kind?: string | null;
+                overdue?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_record_request_api_org_admin_privacy_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminDsrCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_get_request_api_org_admin_privacy_requests__request_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_patch_request_api_org_admin_privacy_requests__request_uuid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DsrPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_search_model_api_org_admin_search_model_get: {
         parameters: {
             query?: never;
@@ -40180,6 +42128,128 @@ export interface operations {
             };
         };
     };
+    get_my_consent_summary_api_privacy_consent_me_get: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from next_cursor. */
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyConsentSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_profile_consent_api_privacy_consent_profiles__profile_uuid__get: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from next_cursor. */
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                profile_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConsentOut"];
+                };
+            };
+            /** @description No such profile, or not the caller's to manage. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grant_profile_consent_route_api_privacy_consent_profiles__profile_uuid__grant_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileConsentGrantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentRecordOut"];
+                };
+            };
+            /** @description No such profile, or not the caller's to manage. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description consent_notice_outdated, or profile_restricted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_consent_method. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_effective_privacy_api_privacy_effective_get: {
         parameters: {
             query?: {
@@ -40272,6 +42342,133 @@ export interface operations {
             };
         };
     };
+    list_my_exports_api_privacy_me_exports_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_my_export_api_privacy_me_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_export_api_privacy_me_exports__export_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_my_export_api_privacy_me_exports__export_uuid__download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportDownload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     purge_my_data_api_privacy_me_purge_post: {
         parameters: {
             query?: never;
@@ -40309,6 +42506,199 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_my_requests_api_privacy_me_requests_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_my_request_api_privacy_me_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DsrCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_my_request_api_privacy_me_requests__request_uuid__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notices_api_privacy_notices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeOut"][];
+                };
+            };
+        };
+    };
+    put_profile_restriction_api_privacy_profiles__profile_uuid__restriction_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRestrictionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRestriction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_profile_consent_api_privacy_profiles__profile_uuid__withdraw_consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawConsentAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The purge could not be queued. Consent IS withdrawn and recorded; repeat the call to queue the purge again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -42511,11 +44901,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProfileDeleteAccepted"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -42525,6 +44917,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description An avatar object could not be deleted (nothing was changed: repeat the request), or the profile is deleted but its purge could not be queued. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -64,7 +64,15 @@ def test_the_fake_refuses_a_settings_read_without_the_settings_table():
 
 def test_every_era_is_probed_oldest_first_before_the_first_arm_is_tried(monkeypatch):
     events: list[str] = []
-    eras = ("legacy", "cloud_seams", "auth_identity", "ingest_tenancy", "governance", "data_safety")
+    eras = (
+        "legacy",
+        "cloud_seams",
+        "auth_identity",
+        "ingest_tenancy",
+        "governance",
+        "data_safety",
+        "privacy_rights",
+    )
     for era in eras:
         module = getattr(ladder, era)
 
@@ -102,9 +110,10 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # more (summary_prompt's digest CHECK), v494 one more (media_file's source_kind CHECK) and
     # v495 one more (user_llm_settings.is_enabled), each asked of every schema. v496 asks for its
     # record row only where system_settings exists: one more for a head schema, none for an
-    # empty one. v497 asks for its settings row the same way.
-    assert len(head.calls) == 138
-    assert len(empty.calls) == 120
+    # empty one. v497 asks for its settings row the same way. v498 and v499 (privacy_rights.py)
+    # each add one constraint marker probe, asked of every schema.
+    assert len(head.calls) == 140
+    assert len(empty.calls) == 122
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

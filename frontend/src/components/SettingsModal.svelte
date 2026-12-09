@@ -67,6 +67,7 @@
     aliasIdsOf,
     dataTabFor,
     statusTabFor,
+    privacyDataTabFor,
     sidebarRowFor,
     speakerIdTabFor,
     transcriptionTabFor,
@@ -1112,6 +1113,22 @@
       </div>
     {/if}
 
+    <!-- Privacy & data rights: my data for everyone; policy, consent, retention and requests for
+         administrators (tabs; 'privacy-policy' and 'privacy-requests' open their tab). -->
+    {#if sidebarRowFor(activeSection) === 'privacy-data'}
+      <div class="content-section">
+        <h3 class="section-title">{$t('privacyData.title')}</h3>
+        <p class="section-description">{$t('privacyData.description')}</p>
+        <LazySection load={sectionLoaders.privacyData} let:Component>
+          <Component
+            {isAdmin}
+            {isSuperAdmin}
+            initialTab={privacyDataTabFor(activeSection) ?? 'pd-mine'}
+          />
+        </LazySection>
+      </div>
+    {/if}
+
     <!-- Cloud edition — Billing (org admins only) -->
     {#if activeSection === 'billing' && orgAdminCapOn(capState, 'billing')}
       <div class="content-section">
@@ -1180,6 +1197,16 @@
         <h3 class="section-title">{$t('holds.title')}</h3>
         <LazySection load={sectionLoaders.legalHolds} let:Component>
           <Component scope="organization" />
+        </LazySection>
+      </div>
+    {/if}
+
+    <!-- Cloud edition — organization consent overview and data subject requests (issue #1132) -->
+    {#if activeSection === 'org-privacy-rights' && orgPrivacyOn(capState, $userStore?.org_role)}
+      <div class="content-section">
+        <h3 class="section-title">{$t('privacyData.title')}</h3>
+        <LazySection load={sectionLoaders.orgPrivacyRights} let:Component>
+          <Component />
         </LazySection>
       </div>
     {/if}

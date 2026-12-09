@@ -18,6 +18,7 @@ from pydantic import model_validator
 from app.core.languages import WHISPER_LANGUAGES
 from app.core.local_asr_catalog import LOCAL_ASR_MODEL_IDS
 from app.core.pipeline_stages import ReprocessStage
+from app.schemas.privacy_consent import NoticeRefIn
 
 # The catalog is the one list of local Whisper models (#1246).
 VALID_LOCAL_ASR_MODELS = LOCAL_ASR_MODEL_IDS
@@ -173,6 +174,14 @@ class PrepareUploadRequest(BaseModel):
             "The uploader's statement about voice identification for this recording: "
             "'granted' = the speakers agreed (the uploader's claim, recorded and not verified), "
             "'declined' = no voiceprints for this file. Omit for 'unspecified'."
+        ),
+    )
+    voiceprint_consent_notice: NoticeRefIn | None = Field(
+        None,
+        description=(
+            "The consent notice the uploader saw (key, version, sha256 of the text served, from "
+            "GET /privacy/notices). Required with 'granted' while upload consent is required; a "
+            "notice that is not the one in force is a 409 consent_notice_outdated."
         ),
     )
     collection_ids: list[UUID] | None = Field(

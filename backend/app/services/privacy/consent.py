@@ -1,8 +1,10 @@
 """Voiceprint consent seam (issue #1280), implemented by whatever records consent.
 
-Core ships no consent record. This module is the one place a consent implementation (a derived
-deployment now, core's own built-in hook with #1132 later) plugs in, so there is a single gate
-and never a second one beside it.
+Core's own consent is the built-in **file** and **profile** layers of ``policy.py`` (issue #1132:
+``media_file.voiceprint_consent``, ``speaker_profile.consent_state`` and the append-only
+``voiceprint_consent_record``), not a hook. This module is the extension seam beside them: the one
+place a derived deployment plugs in its own consent source, so there is a single gate and never a
+second one.
 
 Contract (covered by ``CLOUD_SEAM_VERSION`` in ``app.auth.constants``):
 

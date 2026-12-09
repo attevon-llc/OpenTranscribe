@@ -69,6 +69,77 @@ voiceprints.
 treated as `declined` unless it is `granted`. Every existing recording is `unspecified`, so turning
 it on **hides the voiceprints of all existing recordings**. It deletes nothing.
 
+## Requiring consent (opt-in)
+
+Both consent controls are **off by default**: with them off, voice identification works exactly as
+described above. An administrator turns them on in the privacy policy settings (or applies the
+`us_biometric` or `eu_strict` preset, which turns both on). Neither deletes anything: a recording or
+profile without consent is **hidden from matching**, and switching the control off shows it again.
+
+| Setting | When on | Every existing item |
+|---|---|---|
+| `privacy.voiceprint_upload_consent_required` | A recording is treated as `declined` unless its uploader stated consent (see above) | Is `unspecified`, so its voiceprints are hidden |
+| `privacy.profile_consent_required` | A speaker profile is matched, and its averaged voiceprint written, only while its consent is `granted` | Is `unspecified`, so every profile is hidden from matching until someone records a consent |
+| `privacy.profile_sharing_consent_required` | Matching against **another user's** shared profile also needs a `profile_sharing` consent recorded on that profile | Has none |
+
+A profile under **restriction** (the person asked the operator to stop processing, GDPR Art. 18) is
+never matched or updated, whatever these settings say. It is kept, with its name and links, and
+reported as `locked_by: "profile"`. Live transcription uses the same rule: a live session's voiceprint
+scope is the batch matcher's candidates, so a profile that is not matched in a recording is not
+matched live either, and an open session refreshes its scope when consent is recorded.
+
+### What a consent record holds
+
+Every change of a recording's or a profile's consent writes one append-only record: who recorded it
+and when, the **purpose** (`voiceprint_create`, `cross_recording_identification` or
+`profile_sharing`), the **lawful basis** (`consent`, `explicit_consent` or another GDPR Art. 6 basis;
+the default is the setting `privacy.voiceprint_lawful_basis`), the **method**, and the **notice** the
+person saw: its key, its version and the SHA-256 of its exact text. The record is evidence; the
+state it sets is what the policy reads. Records cannot be edited. Deleting a profile or file keeps
+its record in pseudonymised form for the period the operator set (default: kept).
+
+| Method | Meaning |
+|---|---|
+| `uploader_statement` | The uploader states the participants agreed (a recording). Not verified |
+| `subject_self` | The person the profile stands for recorded it themselves |
+| `written_release_on_file` | The operator holds a signed release; the evidence reference names it (required) |
+| `admin_recorded` | An organization or platform administrator recorded it |
+
+### Notices
+
+The text a person agrees to is a **notice**. Three ship with the software, each a template that is
+**not legal advice; have counsel review it** before you rely on it:
+
+| Notice | For |
+|---|---|
+| `voiceprint-upload-statement` | The uploader's statement that the speakers agreed (the default) |
+| `us-biometric-release` | A written release for the US biometric-privacy laws (Illinois BIPA, Texas CUBI, Washington, California) |
+| `eu-art9-explicit-consent` | Explicit consent to biometric processing under GDPR Art. 9 |
+
+Which notice each consent uses is a setting (`privacy.upload_notice_key`, `privacy.profile_notice_key`;
+the presets pick the right one). A super admin can replace the text of any notice with their own
+counsel-reviewed wording (`PUT /api/admin/privacy-notices/{key}`, a new version number each time; a
+version number already served is never reused for other text). The texts are English only: for
+another language supply your own wording as the override. Gender inference is on by default, so each
+template tells the person it happens and that it can be turned off.
+
+A consent names the notice it was given against. A client that shows a notice and then records a
+consent sends the notice's key, version and hash, and is refused with `409 consent_notice_outdated`
+if the text has changed in between, or `409 consent_notice_required` if it sent none while upload
+consent is required. A consent given against older text stays valid and is flagged "notice
+outdated" in the administrator's list.
+
+### Granting and withdrawing a profile's consent
+
+The profile's owner, an administrator of its organization, or a platform administrator records a
+consent with `POST /api/privacy/consent/profiles/{profile_uuid}/grant` and reads the state and the
+history with `GET` on the same path. Anyone else gets a 404. Withdrawing is the profile lifecycle's
+`POST /api/privacy/profiles/{profile_uuid}/withdraw-consent`: it records the withdrawal, then deletes
+the profile's voiceprints and those of every speaker linked to it. Withdrawal is as easy as
+granting: one request, no reason needed. Administrators list who has consented with
+`GET /api/admin/privacy/consent` (every tenant, super admin) and
+`GET /api/org-admin/privacy/consent` (the organization's own profiles).
+
 ## What "off" does
 
 Turning a switch off **hides data and stops new data. It never deletes anything.** Switching the

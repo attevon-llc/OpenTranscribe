@@ -132,7 +132,12 @@ PostgreSQL tables reachable from a user, file, speaker or organization by a fore
 OpenSearch transcript, chunk, summary and speaker (voiceprint) indices; the media bucket
 (originals, thumbnails, renditions, `temp/preprocess`, avatars, **every noncurrent version and
 delete marker**, unfinished multipart uploads) and the derived cache; the login-lockout record in
-Redis (which holds the address); temporary files; and the media mirror. A test derives the
+Redis (which holds the address); temporary files; and the media mirror. Since the privacy rights
+work (inventory version 2) it also counts the consent records and data subject requests
+(`pg.voiceprint_consent_record`, `pg.data_subject_request`: kept without the person, see below), the
+export jobs (`pg.privacy_export`) and the export archives (`s3.media.exports`, under
+`exports/<user uuid>/`, every version; an organization-member erasure takes only the archives
+stamped with that organization). A test derives the
 foreign-key closure from the live schema and fails when a table is neither counted nor exempted
 with a reason, so a new table cannot silently become a store an erasure forgets.
 
@@ -160,6 +165,7 @@ index on its own retention.
 | Acceptance records of legal documents | Pseudonymised (the account link, address and browser string are removed; document, version, hash, time, scope and organization remain) and kept until the retention date, `legal.acceptance_retention_days`. The operator states the lawful basis | `pg.legal_acceptance` (counted as de-attributed) |
 | A recording under a legal hold (see [Legal holds](../user-guide/legal-holds.md)), and the account that owns it | Art. 17(3)(e). The erasure is `deferred` and retried when the hold lifts | `pg.media_file.legal_hold`, `pg.user` |
 | The voiceprints of a held recording's speakers, the speaker profiles linked to one of them (with their photos) and the voice clusters that contain one | Art. 17(3)(e). The hold freezes the recording, and rebuilding a voiceprint means reprocessing it, which the hold refuses. Each kept profile also defers the erasure; they go when it is retried after the hold lifts | not counted as residual in `os.speakers` |
+| Consent records (who agreed to what, when, which notice version) and the data subject request log | Art. 5(2) accountability and Art. 7(1): the controller must be able to show consent. The record is **de-attributed**: its file, profile and recorder links go to null, the evidence reference and locale are blanked by a database trigger, and a request's message and reference are blanked; the record, the request kind, dates and outcome stay until `privacy.consent_record_retention_days` and `privacy.dsr_log_retention_days` (0 keeps them). The operator states the lawful basis | `pg.voiceprint_consent_record`, `pg.data_subject_request` (counted as de-attributed) |
 | Database backups and OpenSearch snapshots | Until they rotate. A restore is reconciled: the ledger journal re-erases a subject that comes back | `backup.pg_dumps` |
 | An organization's tags and collections the subject created | They belong to the tenant and sit on colleagues' files. They stay with the subject removed | `pg.tag.org`, `pg.collection.org` |
 

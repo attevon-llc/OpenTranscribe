@@ -322,7 +322,18 @@ function billingTeamGroup(ctx: SidebarContext): RawSection {
         ? [{ id: 'org-holds' as SettingsSection, label: t('holds.navLabel'), icon: 'shield' }]
         : []),
       ...(orgPrivacyOn(capState, ctx.orgRole)
-        ? [{ id: 'org-privacy' as SettingsSection, label: t('privacy.org.navLabel'), icon: 'lock' }]
+        ? [
+            {
+              id: 'org-privacy' as SettingsSection,
+              label: t('privacy.org.navLabel'),
+              icon: 'lock',
+            },
+            {
+              id: 'org-privacy-rights' as SettingsSection,
+              label: t('privacyData.title'),
+              icon: 'shield',
+            },
+          ]
         : []),
       ...(orgSearchModelOn(capState, ctx.orgRole)
         ? [
@@ -420,6 +431,8 @@ function systemGroup(ctx: SidebarContext): RawSection {
         label: t('settings.fileStatus.title'),
         icon: 'activity',
       },
+      // Everyone: a person's own consent, exports and requests; administrators get the policy tabs.
+      { id: 'privacy-data' as SettingsSection, label: t('privacyData.title'), icon: 'shield' },
       // Hidden when the deployment ships no legal documents (cloud edition) or the list fails.
       ...(legalAvailable
         ? [{ id: 'legal' as SettingsSection, label: t('settings.legal.title'), icon: 'file-text' }]

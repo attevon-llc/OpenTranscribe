@@ -32,4 +32,17 @@ export const ORG_AUDIT_EVENT_KEYS: Record<string, string> = {
   'gdpr.erasure.execution_started': 'orgAudit.event.erasureStarted',
   'org.owner.change': 'orgAudit.event.ownerChange',
   'org.content.transfer': 'orgAudit.event.contentTransfer',
+  // Privacy and data rights (#1132): ids and codes only, never a name.
+  'privacy.consent.grant': 'orgAudit.event.consentGranted',
+  'privacy.consent.withdraw': 'orgAudit.event.consentWithdrawn',
+  'privacy.profile.restrict': 'orgAudit.event.profileRestricted',
+  'privacy.notice.change': 'orgAudit.event.noticeChanged',
+  'privacy.preset.apply': 'orgAudit.event.presetApplied',
+  'privacy.export.requested': 'orgAudit.event.exportRequested',
+  'privacy.export.completed': 'orgAudit.event.exportCompleted',
+  'privacy.export.downloaded': 'orgAudit.event.exportDownloaded',
+  'privacy.dsr.received': 'orgAudit.event.requestReceived',
+  'privacy.dsr.status_change': 'orgAudit.event.requestStatusChanged',
+  'speaker_profile.delete': 'orgAudit.event.profileDeleted',
+  'content.speaker_profile.view': 'orgAudit.event.profileViewed',
 };

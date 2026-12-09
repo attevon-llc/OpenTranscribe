@@ -30,6 +30,10 @@ export type SettingsSection =
   | 'file-status'
   | 'legal'
   | 'my-takedowns'
+  // 'Privacy & data rights': 'privacy-policy' and 'privacy-requests' open its tabs (aliases).
+  | 'privacy-data'
+  | 'privacy-policy'
+  | 'privacy-requests'
   // Cloud edition — org-admin sections (gated by audience='org_admin')
   | 'billing'
   | 'usage'
@@ -38,6 +42,7 @@ export type SettingsSection =
   | 'org-audit-logs'
   | 'org-holds'
   | 'org-privacy'
+  | 'org-privacy-rights'
   | 'org-search-model'
   | 'org-erasures'
   // Admin sections

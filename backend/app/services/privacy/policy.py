@@ -15,6 +15,12 @@ Voiceprint CREATION additionally asks the consent hooks (``consent.py``), report
 ``consent``. ``Decision.locked_by`` names the highest layer that turned the feature off, so a UI
 can say who to ask.
 
+Two built-in layers sit below the user, each answering for one record and never cached: **file**
+(``media_file.voiceprint_consent``, issue #1356) and **profile** (``speaker_profile.consent_state``
+and ``restricted_at``, issue #1132, ``profile_consent_gate.py``). The profile layer hides a profile
+from matching and refuses to write its averaged embedding while consent is required and not
+granted, or while it is restricted. Both are no-ops under the default settings.
+
 Failure policy: **every error path denies.** A resolver that raises or returns the wrong shape, a
 database read that fails, a file that no longer exists, a hook that raises: each reads as "off".
 A policy that fails open is a policy that leaks the moment its storage hiccups.
@@ -45,13 +51,17 @@ from app.db.savepoint import isolated
 from app.services.privacy.consent import VoiceprintConsentRequest
 from app.services.privacy.consent import has_voiceprint_consent_hooks
 from app.services.privacy.consent import voiceprint_consent_granted
+from app.services.privacy.profile_consent_gate import consented_ids
+from app.services.privacy.profile_consent_gate import profile_allowed
+from app.services.privacy.profile_consent_gate import profile_sharing_consent_required
+from app.services.privacy.profile_consent_gate import sharing_granted_ids
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
-Layer = Literal["platform", "instance", "organization", "user", "consent", "file"]
+Layer = Literal["platform", "instance", "organization", "user", "consent", "file", "profile"]
 
 
 @dataclass(frozen=True)
@@ -565,7 +575,70 @@ def filter_shareable_profiles(
             continue  # unknown profile: nothing to vouch for
         if scope[0] == requester_user_id or scope in allowed_groups:
             kept.append(pid)
-    return kept
+    return _with_sharing_grants(db, requester_user_id, kept, owner_of)
+
+
+def _with_sharing_grants(
+    db: Session,
+    requester_user_id: int,
+    kept: list[int],
+    owner_of: dict[int, tuple[int, int | None]],
+) -> list[int]:
+    """Drop another user's profile that has no ``profile_sharing`` grant, while that is required.
+
+    Applies only to profiles the requester does not own, and only when
+    ``privacy.profile_sharing_consent_required`` is on (an unreadable setting reads as on).
+    """
+    shared = [p for p in kept if owner_of[p][0] != requester_user_id]
+    if not shared or not profile_sharing_consent_required(db):
+        return kept
+    granted = sharing_granted_ids(db, shared)
+    return [p for p in kept if owner_of[p][0] == requester_user_id or p in granted]
+
+
+def filter_consented_profiles(
+    db: Session, profile_ids: Iterable[int], *, organization_id: int | None = None
+) -> list[int]:
+    """Keep the profiles the profile layer lets be matched, in input order (never raises).
+
+    Restricted profiles are always dropped; while ``privacy.profile_consent_required`` is on, so
+    is every profile whose consent is not ``granted``. ``organization_id`` selects the platform
+    bound that applies to the switch (the tenant being matched in).
+    """
+    return consented_ids(db, profile_ids, organization_id=organization_id)
+
+
+def profile_decision(db: Session, profile_id: int) -> Decision:
+    """The profile layer for one profile: ``Decision(False, "profile")`` when it may not be used."""
+    return Decision(True) if profile_allowed(db, profile_id) else Decision(False, "profile")
+
+
+def assert_profile_embedding_allowed(profile_id: int, *, db: Session | None = None) -> bool:
+    """Backstop for every write of a profile's averaged embedding. True = it may be written.
+
+    The profile twin of :func:`assert_voiceprint_write_allowed`, fresh on every call (a consent
+    withdrawn a second ago must bite at once; the caller's own write is slower than this read). It
+    returns instead of raising: a denied write logs and the caller returns its "not written"
+    value. Any error denies. Without ``db`` a short session is opened and closed here.
+    """
+    try:
+        if db is not None:
+            decision = profile_decision(db, profile_id)
+        else:
+            from app.db.session_utils import session_scope
+
+            with session_scope() as short:
+                decision = profile_decision(short, profile_id)
+    except Exception:
+        logger.exception("privacy profile write backstop could not decide; denying")
+        return False
+    if not decision.enabled:
+        logger.warning(
+            "profile embedding write refused by policy (locked_by=%s, profile=%s)",
+            decision.locked_by,
+            profile_id,
+        )
+    return decision.enabled
 
 
 # --- Tier 3: the write backstop ----------------------------------------------------------

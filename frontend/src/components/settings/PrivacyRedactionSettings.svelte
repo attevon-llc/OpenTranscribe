@@ -16,7 +16,6 @@
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ContentRedactionSettings from '$components/settings/ContentRedactionSettings.svelte';
   import RedactionPolicySettings from '$components/settings/RedactionPolicySettings.svelte';
-  import InstancePrivacyCard from '$components/settings/InstancePrivacyCard.svelte';
   import SelfErasureAdminCard from '$components/settings/SelfErasureAdminCard.svelte';
   import RemovedMembersCard from '$components/settings/RemovedMembersCard.svelte';
   import UsageReportCard from '$components/settings/UsageReportCard.svelte';
@@ -98,7 +97,6 @@
       hidden={activeId !== 'policy'}
     >
       {#if visited.policy}
-        <InstancePrivacyCard />
         <SelfErasureAdminCard />
         <RemovedMembersCard />
         <UsageReportCard />

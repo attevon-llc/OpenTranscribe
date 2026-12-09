@@ -9,6 +9,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.api.consent_errors import consent_http_error
 from app.api.endpoints.files.upload import create_media_file_record
 from app.api.error_handlers import ErrorHandler
 from app.api.service_scopes import MediaSubmitContext
@@ -21,7 +22,11 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.processing_request import PrepareUploadRequest
 from app.services.local_models.model_choice import require_servable_whisper_model
+from app.services.privacy import consent_service
 from app.services.privacy import file_consent
+from app.services.privacy.notices import Notice
+from app.services.privacy.notices import NoticeError
+from app.services.privacy.notices import NoticeRef
 from app.services.upload_prepare_queries import UploadBatchInUseError
 from app.services.upload_prepare_queries import add_file_to_collections
 from app.services.upload_prepare_queries import add_tags_to_file
@@ -66,6 +71,7 @@ def create_prepared_record(
     current_user: User,
     organization_id: int | None,
     requested_whisper_model: str | None,
+    consent_notice: Notice | None = None,
 ) -> tuple[MediaFile, int, str, str]:
     """Create and commit the prepared ``MediaFile`` row with its batch/collection/tag links.
 
@@ -112,7 +118,9 @@ def create_prepared_record(
     db_file.audio_stream_index = request.audio_stream_index
 
     # The uploader's stated voiceprint consent (issue #1356), recorded with the row and who said it.
-    file_consent.stamp_new_file(db_file, request.voiceprint_consent, int(current_user.id))
+    file_consent.stamp_new_file(
+        db, db_file, request.voiceprint_consent, int(current_user.id), notice=consent_notice
+    )
 
     db.flush()
 
@@ -148,6 +156,23 @@ def create_prepared_record(
     # Commit all assignments (batch, collections, tags)
     db.commit()
     return db_file, int(db_file.id), str(db_file.uuid), storage_path
+
+
+def checked_consent_notice(db: Session, request: PrepareUploadRequest) -> Notice | None:
+    """The notice a ``granted`` consent is recorded against, refused (409) when it is not current.
+
+    Runs before any row exists, so a stale form creates no file. Only ``granted`` names a notice:
+    a decline records the notice in force and needs none.
+    """
+    if request.voiceprint_consent != "granted":
+        return None
+    ref = request.voiceprint_consent_notice
+    try:
+        return consent_service.notice_for_file_grant(
+            db, NoticeRef(ref.key, ref.version, ref.sha256) if ref is not None else None
+        )
+    except (NoticeError, consent_service.ConsentError) as exc:
+        raise consent_http_error(exc) from exc
 
 
 def _discard_prepared_record(db: Session, db_file: MediaFile) -> None:
@@ -227,6 +252,7 @@ async def prepare_upload(
         from app.api.endpoints.files.upload import validate_file_size_for_tenant
 
         await run_in_threadpool(validate_file_size_for_tenant, request.file_size, ctx.org_id)
+        consent_notice = await run_in_threadpool(checked_consent_notice, db, request)
 
         db_file, file_id, file_uuid, storage_path = await run_in_threadpool(
             create_prepared_record,
@@ -235,6 +261,7 @@ async def prepare_upload(
             current_user,
             ctx.org_id,
             requested_whisper_model,
+            consent_notice,
         )
 
         response: dict[str, Any] = {"file_id": file_uuid, "is_duplicate": 0}

@@ -154,6 +154,22 @@ PROTECTED_TABLES: tuple[ProtectedTable, ...] = (
         own_guard="trg_speaker_identity_event_guard",
         app_delete=True,
     ),
+    ProtectedTable(
+        name="voiceprint_consent_record",
+        mutable_columns=("retain_until",),
+        nullable_on_cascade=(
+            "media_file_id",
+            "speaker_profile_id",
+            "recorded_by_user_id",
+            "organization_id",
+        ),
+        reason=(
+            "consent evidence (v498, issue #1132): its own guard pseudonymises on the subject's "
+            "deletion and allows only the retention sweep's delete, after retain_until"
+        ),
+        own_guard="trg_voiceprint_consent_record_guard",
+        app_delete=True,
+    ),
 )
 
 #: Audit-shaped tables that are deliberately not protected, each with the reason.
@@ -167,6 +183,14 @@ EXEMPT_TABLES: dict[str, str] = {
     "audit_outbox": (
         "a delivery queue, not the record: the relay must update its delivery state and delete "
         "rows the audit sink already holds (v459, issue #1329)"
+    ),
+    "data_subject_request": (
+        "a workflow table (v499, issue #1132): status moves forward and the retention sweep "
+        "deletes closed rows; every change is an audit event (privacy.dsr.*)"
+    ),
+    "privacy_export": (
+        "job state (v499, issue #1132); the archive is personal data deleted with the account "
+        "and by its expiry"
     ),
     "usage_event": (
         "cloud-edition seam table: a downstream edition owns its lifecycle and may opt in "

@@ -26,12 +26,14 @@ from app.db.schema_detect import data_safety
 from app.db.schema_detect import governance
 from app.db.schema_detect import ingest_tenancy
 from app.db.schema_detect import legacy
+from app.db.schema_detect import privacy_rights
 from app.db.schema_detect.auth_identity import AuthIdentityFacts
 from app.db.schema_detect.cloud_seams import CloudSeamsFacts
 from app.db.schema_detect.data_safety import DataSafetyFacts
 from app.db.schema_detect.governance import GovernanceFacts
 from app.db.schema_detect.ingest_tenancy import IngestTenancyFacts
 from app.db.schema_detect.legacy import LegacyFacts
+from app.db.schema_detect.privacy_rights import PrivacyRightsFacts
 
 if TYPE_CHECKING:
     from app.db.schema_detect.catalog import Catalog
@@ -48,6 +50,7 @@ class SchemaFacts:
     tenancy: IngestTenancyFacts
     governance: GovernanceFacts
     data_safety: DataSafetyFacts
+    privacy: PrivacyRightsFacts
 
 
 #: One ladder entry: a predicate over the facts, and the revision to stamp when it holds.
@@ -65,11 +68,13 @@ def collect_facts(cat: Catalog, tables: list[str]) -> SchemaFacts:
         tenancy=ingest_tenancy.probe(cat, tables),
         governance=governance.probe(cat, tables),
         data_safety=data_safety.probe(cat, tables),
+        privacy=privacy_rights.probe(cat, tables),
     )
 
 
 LADDER: tuple[Arm, ...] = (
-    data_safety.ARMS
+    privacy_rights.ARMS
+    + data_safety.ARMS
     + governance.ARMS
     + ingest_tenancy.ARMS
     + auth_identity.ARMS

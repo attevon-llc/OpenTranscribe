@@ -104,7 +104,7 @@ def test_complete_may_only_restrict(db_session, normal_user, stored, requested, 
     row = make_file(db_session, normal_user)
     row.voiceprint_consent = stored
 
-    did_change = file_consent.restrict_at_complete(row, requested, normal_user.id)
+    did_change = file_consent.restrict_at_complete(db_session, row, requested, normal_user.id)
 
     assert (row.voiceprint_consent, did_change) == (expected, changed)
 

@@ -23,6 +23,8 @@ Disposition = Literal["deleted", "de_attributed", "retained", "ttl"]
 
 _ANY_F = "CAST(:fids AS integer[])"
 _ORG_FILES = "SELECT id FROM media_file WHERE organization_id = :org"
+_OWN_PROFILES = "SELECT id FROM speaker_profile WHERE user_id = :uid"
+_OWN_ORG_PROFILES = "SELECT id FROM speaker_profile WHERE user_id = :uid AND organization_id = :org"
 
 
 @dataclass(frozen=True)
@@ -238,6 +240,39 @@ PG_STORES: tuple[PgStore, ...] = (
         {"user": "user_id = :uid"},
         disposition="de_attributed",
         reason="legal_acceptance_retention",
+    ),
+    # Privacy rights (v498/v499, issue #1132). A consent record is evidence: its file, profile
+    # and recorder keys go to NULL with the subject and the guard pseudonymises it, kept until
+    # ``privacy.consent_record_retention_days``. A request log row loses its subject the same
+    # way (message and reference blanked). An export job (and its archive) goes with the user.
+    PgStore(
+        "pg.voiceprint_consent_record",
+        "voiceprint_consent_record",
+        {
+            "user": (
+                f"recorded_by_user_id = :uid OR media_file_id = ANY({_ANY_F}) OR "
+                f"speaker_profile_id IN ({_OWN_PROFILES})"
+            ),
+            "org_member": (
+                f"media_file_id = ANY({_ANY_F}) OR speaker_profile_id IN ({_OWN_ORG_PROFILES})"
+            ),
+            "organization": f"organization_id = :org OR media_file_id = ANY({_ANY_F})",
+            "file": f"media_file_id = ANY({_ANY_F})",
+        },
+        disposition="de_attributed",
+        reason="consent_evidence",
+    ),
+    PgStore(
+        "pg.data_subject_request",
+        "data_subject_request",
+        {"user": "subject_user_id = :uid", "organization": "organization_id = :org"},
+        disposition="de_attributed",
+        reason="request_log",
+    ),
+    PgStore(
+        "pg.privacy_export",
+        "privacy_export",
+        {"user": "user_id = :uid", "org_member": "user_id = :uid AND organization_id = :org"},
     ),
     PgStore(
         "pg.erasure_ledger",

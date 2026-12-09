@@ -5,9 +5,10 @@ Two routers, mounted in ``api/router.py``:
 * ``user_router`` (``/privacy``, any signed-in user): the policy that applies to a file or to the
   caller (``GET /effective``), the caller's own voiceprint switch (``GET|PUT /me``), purging the
   caller's own data (``POST /me/purge``) and reading the status of a purge the caller started.
-* ``admin_router`` (``/admin/privacy-policy``, super_admin): the instance layer
-  (``GET|PUT``), the instance purge (``POST /purge``) and the re-verify of purges a lost worker
-  left unfinished (``POST /purge-reverify``).
+* ``admin_router`` (``/admin/privacy-policy``, super_admin): the instance layer and every privacy
+  setting (``GET|PUT``, issue #1132), the presets (``GET /presets``, ``POST /presets/{name}/apply``),
+  the instance purge (``POST /purge``) and the re-verify of purges a lost worker left unfinished
+  (``POST /purge-reverify``).
 
 Turning a switch off hides data and never deletes it; a purge is the separate, explicit,
 audited deletion. Contract and error codes: ``app.schemas.privacy``.
@@ -40,8 +41,6 @@ from app.db.base import get_db
 from app.models.media import Task
 from app.schemas.privacy import AdminPurgeRequest
 from app.schemas.privacy import EffectivePrivacy
-from app.schemas.privacy import InstancePrivacyPolicy
-from app.schemas.privacy import InstancePrivacyPolicyUpdate
 from app.schemas.privacy import PrivacyDecision
 from app.schemas.privacy import PurgeAccepted
 from app.schemas.privacy import PurgeAuditRef
@@ -51,14 +50,23 @@ from app.schemas.privacy import PurgeReverifyRequest
 from app.schemas.privacy import PurgeStatus
 from app.schemas.privacy import UserPrivacyPolicy
 from app.schemas.privacy import UserPrivacyPolicyUpdate
+from app.schemas.privacy_settings import PresetApplyRequest
+from app.schemas.privacy_settings import PresetApplyResult
+from app.schemas.privacy_settings import PresetOut
+from app.schemas.privacy_settings import PrivacyPolicyAdmin
+from app.schemas.privacy_settings import PrivacyPolicyAdminUpdate
 from app.services.platform_access import TenancyMode
 from app.services.platform_access import tenancy_mode
 from app.services.privacy import policy_admin
+from app.services.privacy import settings_admin
 from app.services.privacy.policy import gender_decision
 from app.services.privacy.policy import voiceprint_decision
+from app.services.privacy.presets import PresetError
 from app.services.privacy.purge import PurgeScope
 from app.services.privacy.purge import purge_audit_event_types
 from app.services.privacy.purge import read_record
+from app.services.privacy.settings_registry import ChangeRecord
+from app.services.privacy.settings_registry import PrivacySettingError
 from app.services.request_context import RequestContext
 from app.services.uuid_helpers import get_file_by_uuid_with_permission
 from app.tasks.privacy_purge_task import TASK_TYPE
@@ -259,42 +267,103 @@ def get_purge_status(
     )
 
 
-@admin_router.get("", response_model=InstancePrivacyPolicy)
+@admin_router.get("", response_model=PrivacyPolicyAdmin)
 def get_instance_privacy_policy(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_superuser),
-) -> InstancePrivacyPolicy:
-    """The instance layer of the privacy policy (super_admin)."""
-    return policy_admin.read_instance_policy(db)
+) -> PrivacyPolicyAdmin:
+    """The instance privacy policy: switches, every privacy setting, linked settings, preset."""
+    return settings_admin.read_admin_policy(db)
 
 
-@admin_router.put("", response_model=InstancePrivacyPolicy)
+@admin_router.put(
+    "",
+    response_model=PrivacyPolicyAdmin,
+    responses={
+        409: {"description": "bound_by_platform: the platform does not allow this value."},
+        422: {"description": "invalid_type, invalid_choice, out_of_range, conflicting_values."},
+    },
+)
 def put_instance_privacy_policy(
-    body: InstancePrivacyPolicyUpdate,
+    body: PrivacyPolicyAdminUpdate,
     request: Request,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_superuser),
-) -> InstancePrivacyPolicy:
-    """Partial update of the instance layer (super_admin). Audited as admin.settings.change."""
-    changes = policy_admin.update_instance_policy(
-        db,
-        voiceprint_matching=body.voiceprint_matching_enabled,
-        gender_inference=body.gender_inference_enabled,
-        actor_user_id=int(current_user.id),
-        voiceprint_upload_consent_required=body.voiceprint_upload_consent_required,
-    )
+) -> PrivacyPolicyAdmin:
+    """Partial update (super_admin). Each changed key is audited as admin.settings.change."""
+    try:
+        changes = settings_admin.update_admin_policy(db, body, actor_user_id=int(current_user.id))
+    except PrivacySettingError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail()) from exc
+    _audit_setting_changes(request, current_user, changes)
+    return settings_admin.read_admin_policy(db)
+
+
+def _audit_setting_changes(
+    request: Request, actor: models.User, changes: list[ChangeRecord]
+) -> None:
     source_ip, user_agent = _get_client_info(request)
     for change in changes:
         audit_logger.log(
             event_type=AuditEventType.ADMIN_SETTINGS_CHANGE,
             outcome=AuditOutcome.SUCCESS,
-            user_id=current_user.id,
-            username=str(current_user.email),
+            user_id=actor.id,
+            username=str(actor.email),
             source_ip=source_ip,
             user_agent=user_agent,
-            details=change,
+            details=change.as_details(),
         )
-    return policy_admin.read_instance_policy(db)
+
+
+@admin_router.get("/presets", response_model=list[PresetOut])
+def list_privacy_presets(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_active_superuser),
+) -> list[PresetOut]:
+    """Every preset and the diff applying it would make now (super_admin). Writes nothing."""
+    return settings_admin.list_presets(db, request)
+
+
+@admin_router.post(
+    "/presets/{name}/apply",
+    response_model=PresetApplyResult,
+    responses={
+        404: {"description": "preset_not_found"},
+        409: {"description": "preset_diff_changed: preview again; bound_by_platform."},
+    },
+)
+def apply_privacy_preset(
+    name: str,
+    body: PresetApplyRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_active_superuser),
+) -> PresetApplyResult:
+    """Apply a preset exactly as previewed (super_admin). Audited per key and as a whole."""
+    try:
+        result = settings_admin.apply_preset(
+            db, name, body, actor_user_id=int(current_user.id), request=request
+        )
+    except PresetError as exc:
+        raise HTTPException(status_code=exc.status, detail={"code": exc.code}) from exc
+    changes = [ChangeRecord(c.key, c.previous, c.value) for c in result.changes]
+    _audit_setting_changes(request, current_user, changes)
+    source_ip, user_agent = _get_client_info(request)
+    audit_logger.log(
+        event_type=AuditEventType.PRIVACY_PRESET_APPLY,
+        outcome=AuditOutcome.SUCCESS,
+        user_id=current_user.id,
+        username=str(current_user.email),
+        source_ip=source_ip,
+        user_agent=user_agent,
+        details={
+            "preset": result.name,
+            "keys": [c.key for c in changes],
+            "skipped": [s.key for s in result.skipped],
+        },
+    )
+    return result
 
 
 @admin_router.post(

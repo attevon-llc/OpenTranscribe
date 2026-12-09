@@ -2,6 +2,7 @@
  * API client for speaker clustering operations
  */
 import axiosInstance from '$lib/axios';
+import type { components } from '$lib/api/generated/openapi';
 import type {
   SpeakerCluster,
   SpeakerClusterDetail,
@@ -13,6 +14,8 @@ import type {
   SpeakerProfile,
 } from '$lib/types/speakerCluster';
 import type { MergeSpeakersResponse } from '$lib/types/speaker';
+
+export type ProfileDeleteAccepted = components['schemas']['ProfileDeleteAccepted'];
 
 /**
  * How long a UI shows "propagating" after a speaker rename before giving up on
@@ -162,8 +165,15 @@ export async function updateProfile(
   return response.data;
 }
 
-export async function deleteProfile(uuid: string): Promise<void> {
-  await axiosInstance.delete(`/speaker-profiles/profiles/${uuid}`);
+/**
+ * Delete a profile. The server answers 202 with the purge task that removes every copy of the
+ * voiceprints (read the report with `PrivacyApi.getPurgeStatus`); 503 means nothing changed (an
+ * avatar object could not be deleted) and a repeat is safe, 409 means a speaker of the profile is
+ * on a recording under a legal hold.
+ */
+export async function deleteProfile(uuid: string): Promise<ProfileDeleteAccepted> {
+  const response = await axiosInstance.delete(`/speaker-profiles/profiles/${uuid}`);
+  return response.data;
 }
 
 /**

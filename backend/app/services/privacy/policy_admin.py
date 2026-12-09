@@ -27,7 +27,6 @@ from app.core.env import parse_bool
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
-from app.models.system_settings import SystemSettings
 from app.schemas.privacy import InstancePrivacyPolicy
 from app.schemas.privacy import OrgEffectivePrivacy
 from app.schemas.privacy import OrgPolicy
@@ -35,6 +34,7 @@ from app.schemas.privacy import OrgPolicyUpdate
 from app.schemas.privacy import PrivacyDecision
 from app.schemas.privacy import RedactionFloorOut
 from app.schemas.privacy import UserLockLayer
+from app.services.privacy import settings_registry
 from app.services.privacy.label_reindex import ResyncScope
 from app.services.privacy.label_reindex import request_label_resync
 from app.services.privacy.policy import clear_write_backstop_cache
@@ -43,20 +43,11 @@ from app.services.privacy.purge import PurgeScope
 from app.services.privacy.purge import audit_purge
 from app.services.privacy.purge import targets_still_enabled
 from app.services.privacy.purge import write_record
-from app.services.system_settings_service import set_setting
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
-
-_INSTANCE_DESCRIPTIONS = {
-    constants.PRIVACY_VOICEPRINT_MATCHING_KEY: "Allow speaker voiceprints to be created and matched",
-    constants.PRIVACY_GENDER_INFERENCE_KEY: "Allow speaker gender to be inferred from voice or names",
-    constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY: (
-        "Treat a file as opted out of voice identification unless its uploader recorded consent"
-    ),
-}
 
 #: ``RedactionFloorIn`` field -> ``organization_policy`` column.
 _FLOOR_COLUMNS = {
@@ -69,11 +60,6 @@ _FLOOR_COLUMNS = {
 }
 
 
-def _instance_value(db: Session, key: str, default: bool) -> bool:
-    row = db.execute(select(SystemSettings.value).where(SystemSettings.key == key)).first()
-    return default if row is None else parse_bool(row[0], default)
-
-
 def _decision(value: Any) -> PrivacyDecision:
     return PrivacyDecision(enabled=value.enabled, locked_by=value.locked_by)
 
@@ -82,71 +68,15 @@ def _decision(value: Any) -> PrivacyDecision:
 
 
 def read_instance_policy(db: Session) -> InstancePrivacyPolicy:
-    """The deployment's two switches, read straight from the database (never cached)."""
+    """The deployment's three switches, read through the settings registry (never cached)."""
+    values = settings_registry.read_privacy_settings(db)
     return InstancePrivacyPolicy(
-        voiceprint_matching_enabled=_instance_value(
-            db,
-            constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
-            constants.DEFAULT_PRIVACY_VOICEPRINT_MATCHING_ENABLED,
-        ),
-        gender_inference_enabled=_instance_value(
-            db,
-            constants.PRIVACY_GENDER_INFERENCE_KEY,
-            constants.DEFAULT_PRIVACY_GENDER_INFERENCE_ENABLED,
-        ),
-        voiceprint_upload_consent_required=_instance_value(
-            db,
-            constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
-            constants.DEFAULT_PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED,
+        voiceprint_matching_enabled=bool(values.get(constants.PRIVACY_VOICEPRINT_MATCHING_KEY)),
+        gender_inference_enabled=bool(values.get(constants.PRIVACY_GENDER_INFERENCE_KEY)),
+        voiceprint_upload_consent_required=bool(
+            values.get(constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY)
         ),
     )
-
-
-def update_instance_policy(
-    db: Session,
-    *,
-    voiceprint_matching: bool | None,
-    gender_inference: bool | None,
-    actor_user_id: int | None = None,
-    voiceprint_upload_consent_required: bool | None = None,
-) -> list[dict[str, Any]]:
-    """Write the switches that were given. Returns one ``{setting, from, to}`` per change.
-
-    A switch set to its current value is not written and not reported. A changed voiceprint
-    switch records a label resync of the whole instance (``actor_user_id`` is who asked).
-    """
-    before = read_instance_policy(db)
-    wanted = (
-        (
-            constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
-            before.voiceprint_matching_enabled,
-            voiceprint_matching,
-        ),
-        (constants.PRIVACY_GENDER_INFERENCE_KEY, before.gender_inference_enabled, gender_inference),
-        (
-            constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
-            before.voiceprint_upload_consent_required,
-            voiceprint_upload_consent_required,
-        ),
-    )
-    changes: list[dict[str, Any]] = []
-    for key, current, new in wanted:
-        if new is None or new == current:
-            continue
-        set_setting(db, key, new, _INSTANCE_DESCRIPTIONS[key])
-        changes.append({"setting": key, "from": current, "to": new})
-    clear_write_backstop_cache()
-    for change in changes:
-        if change["setting"] == constants.PRIVACY_VOICEPRINT_MATCHING_KEY:
-            request_label_resync(
-                db,
-                ResyncScope("instance"),
-                actor_user_id=actor_user_id,
-                switch=change["setting"],
-                from_value=bool(change["from"]),
-                to_value=bool(change["to"]),
-            )
-    return changes
 
 
 # --- user layer --------------------------------------------------------------------------
@@ -342,13 +272,16 @@ def start_purge(
     scope: PurgeScope,
     targets: list[str],
     *,
-    actor_user_id: int,
+    actor_user_id: int | None,
     actor_username: str | None,
     source_ip: str | None = None,
     user_agent: str | None = None,
     purge_reason: str | None = None,
 ) -> str:
     """Check, record and queue a purge. Returns the task id.
+
+    ``actor_user_id`` is ``None`` for a purge no person asked for (the retention sweep): there is
+    then no task row (it needs an owner) and the status record is the audit trail's task id.
 
     ``purge_reason`` is ``purge.OPT_OUT`` for an owner's per-file opt-out (a ``files`` scope);
     it is exempt from the "switch must be off" check and recorded in the audit event.
@@ -371,8 +304,9 @@ def start_purge(
         raise PurgeStillEnabledError(blocked)
 
     task_id = str(uuid.uuid4())
-    create_task_record(db, task_id, actor_user_id, None, TASK_TYPE)
-    write_record(task_id, actor_user_id, {})
+    if actor_user_id is not None:
+        create_task_record(db, task_id, actor_user_id, None, TASK_TYPE)
+        write_record(task_id, actor_user_id, {})
 
     def audit(phase: str, outcome: AuditOutcome = AuditOutcome.SUCCESS) -> None:
         audit_purge(
@@ -400,7 +334,8 @@ def start_purge(
         )
     except Exception as exc:
         logger.exception("privacy purge %s could not be queued", task_id)
-        update_task_status(db, task_id, TASK_STATUS_FAILED, completed=True)
+        if actor_user_id is not None:
+            update_task_status(db, task_id, TASK_STATUS_FAILED, completed=True)
         audit("not_queued", AuditOutcome.FAILURE)
         raise PurgeNotQueuedError from exc
     audit("requested")

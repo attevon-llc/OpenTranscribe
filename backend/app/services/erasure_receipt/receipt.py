@@ -46,6 +46,8 @@ RETAINED_REASONS: dict[str, str] = {
     "tenant_vocabulary": "the organization's own vocabulary, kept with the subject removed",
     "legal_acceptance_retention": "Art. 17(3)(e): pseudonymised, kept to the retention date",
     "chat_provenance": "that a chat answer drew on a recording, kept with the recording removed",
+    "consent_evidence": "Art. 7(1): the consent record, pseudonymised, kept to its retention date",
+    "request_log": "Art. 5(2): that a rights request was answered, kept without the subject",
 }
 
 

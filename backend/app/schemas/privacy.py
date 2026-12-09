@@ -36,8 +36,10 @@ from pydantic import model_validator
 
 from app.core import redaction_defaults
 
-#: Every layer a decision can be locked by. ``consent`` only ever appears for voiceprint creation.
-PrivacyLayer = Literal["platform", "instance", "organization", "user", "consent", "file"]
+#: Every layer a decision can be locked by. ``consent`` only ever appears for voiceprint creation;
+#: ``profile`` (issue #1132) only for a decision about one speaker profile (its consent or its
+#: restriction), never for a user or file scope.
+PrivacyLayer = Literal["platform", "instance", "organization", "user", "consent", "file", "profile"]
 #: The layers ABOVE a user's own switch, i.e. the ones that can lock it.
 UserLockLayer = Literal["platform", "instance", "organization"]
 #: What a purge deletes. ``voiceprints`` is every stored embedding and what is derived from it;

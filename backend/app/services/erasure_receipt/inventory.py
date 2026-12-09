@@ -31,7 +31,8 @@ from app.services.erasure_receipt.types import ErasureScope
 
 logger = logging.getLogger(__name__)
 
-INVENTORY_VERSION = 1
+#: 2 (issue #1132): the consent record, request log and export job stores.
+INVENTORY_VERSION = 2
 
 #: ``(scope, captured, db) -> count``; raises when the store could not be asked.
 Counter = Callable[[ErasureScope, Captured, Any], int]

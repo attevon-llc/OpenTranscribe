@@ -11,6 +11,7 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerProfile
 from app.services.clustering.thresholds import CLUSTER_ASSIGNMENT_THRESHOLD
+from app.services.hold_guard import hold_states
 from app.services.privacy.policy import declined_file_ids
 from app.services.speaker_identity_moves import unlink_from_profile
 from app.services.speaker_identity_rules import blacklisted_profile_ids
@@ -49,6 +50,9 @@ def _unlink_stale_profile_links(
     """
     blacklisted = blacklisted_profile_ids(self.db, [int(s.id) for s in profile_speakers])
     stale_links = [s for s in profile_speakers if int(s.profile_id or 0) in blacklisted[int(s.id)]]
+    # A speaker on a held file keeps its link and name (legal-hold freeze).
+    held = hold_states(self.db, {int(s.media_file_id) for s in stale_links})
+    stale_links = [s for s in stale_links if int(s.media_file_id) not in held]
     for stale in stale_links:
         if stale.profile_id is None:
             continue
@@ -226,6 +230,10 @@ def match_singletons_to_profile_clusters(
     if not profile_cluster_map:
         return 0
     singleton_speakers = self.db.query(Speaker).filter(Speaker.id.in_(singleton_ids)).all()
+    # Joining a profile cluster links the profile and takes its name: an identity write a
+    # held file's speaker must not receive (legal-hold freeze). It stays a singleton.
+    held = hold_states(self.db, {int(s.media_file_id) for s in singleton_speakers})
+    singleton_speakers = [s for s in singleton_speakers if int(s.media_file_id) not in held]
     # Tenant gate: each singleton's cluster search is scoped by
     # ITS file's org (batch-resolved to avoid N queries).
     org_by_file: dict[int, int | None] = {

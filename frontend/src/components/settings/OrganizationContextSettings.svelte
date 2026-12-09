@@ -352,9 +352,12 @@
     padding: var(--space-6) 0;
   }
 
+  .label-hint {
+    margin-inline-start: var(--space-2);
+  }
+
   .form-textarea {
     padding: var(--space-3);
-    font-size: var(--font-size-sm);
     resize: vertical;
     min-height: 120px;
     line-height: 1.5;
@@ -366,7 +369,7 @@
   }
 
   .char-counter {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     text-align: end;
   }
@@ -411,7 +414,7 @@
     align-items: center;
     gap: var(--space-2);
     color: var(--primary-on-surface);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-medium);
   }
 
@@ -430,7 +433,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-body);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     margin: 0 0 var(--space-3) 0;
@@ -468,7 +471,7 @@
 
   .shared-owner {
     font-weight: var(--font-weight-medium);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
@@ -477,7 +480,7 @@
     align-items: center;
     padding: 1px var(--space-1-5);
     border-radius: var(--radius-xl);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -486,7 +489,7 @@
   }
 
   .shared-card-preview {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.5;
     white-space: pre-wrap;

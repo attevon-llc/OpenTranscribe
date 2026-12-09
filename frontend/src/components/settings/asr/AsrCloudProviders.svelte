@@ -29,7 +29,14 @@
   export let isAdmin = false;
 
   let saving = false;
-  let testingId: string | null = null;
+  // Tests run independently per row: a Set, so one finishing never clears another's spinner.
+  let testingIds = new Set<string>();
+  const setTesting = (uuid: string, on: boolean) => {
+    const next = new Set(testingIds);
+    if (on) next.add(uuid);
+    else next.delete(uuid);
+    testingIds = next;
+  };
   let showEditor = false;
   let editing: UserASRSettingsResponse | null = null;
 
@@ -88,7 +95,7 @@
     });
 
   async function test(config: UserASRSettingsResponse) {
-    testingId = config.uuid;
+    setTesting(config.uuid, true);
     try {
       const result = await ASRSettingsApi.testSavedConfig(config.uuid);
       await asr.reload();
@@ -97,7 +104,7 @@
     } catch (err: unknown) {
       toastStore.error(`${config.name}: ${getErrorMessage(err, $t('settings.asrProvider.testFailed'))}`, 8000);
     } finally {
-      testingId = null;
+      setTesting(config.uuid, false);
     }
   }
 
@@ -230,7 +237,7 @@
               experimental={experimental(config.provider)}
               capabilities={capabilitiesFor(config)}
               {saving}
-              testing={testingId === config.uuid}
+              testing={testingIds.has(config.uuid)}
               on:activate={() => onRow(config, 'activate')}
               on:test={() => onRow(config, 'test')}
               on:edit={() => onRow(config, 'edit')}
@@ -253,7 +260,7 @@
               notEnabled={notEnabled(config.provider)}
               capabilities={capabilitiesFor(config)}
               {saving}
-              testing={testingId === config.uuid}
+              testing={testingIds.has(config.uuid)}
               on:activate={() => onRow(config, 'activate')}
               on:test={() => onRow(config, 'test')}
             />

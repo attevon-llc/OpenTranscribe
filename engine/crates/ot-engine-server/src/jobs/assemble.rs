@@ -112,22 +112,21 @@ fn speaker_gender(d: &Diarization) -> std::collections::HashMap<String, pb::Gend
 impl AssembleStage {
     /// The speaker-assigned transcript, computed off the async workers: a long recording holds
     /// tens of thousands of words. With the acoustic re-check on, the short words it asks about
-    /// are embedded between the two blocking halves.
+    /// are embedded between the two blocking halves. `records` (the diarization's, built once
+    /// per job) are handed back for the result.
     async fn assigned(
         &self,
         ctx: &JobCtx,
         plan: AssemblyPlan,
-        segments: Vec<pb::Segment>,
+        (segments, records): (Vec<pb::Segment>, Vec<pb::DiarizeRecord>),
         diarized: Option<&Diarized>,
-    ) -> Result<Vec<pb::AssignedSegment>, EngineError> {
-        let records = diarized
-            .map(|d| records(&d.done.diarization))
-            .unwrap_or_default();
+    ) -> Result<(Vec<pb::AssignedSegment>, Vec<pb::DiarizeRecord>), EngineError> {
         let recheck = diarized.and_then(|d| recheck::decision(plan.recheck, &d.done));
         let punkt = self.punkt.clone();
         let first = recheck.clone();
-        let prepared = tokio::task::spawn_blocking(move || {
+        let (prepared, records) = tokio::task::spawn_blocking(move || {
             prepare(&plan, &segments, &records, punkt.as_deref(), first.as_ref())
+                .map(|p| (p, records))
         })
         .await
         .map_err(|e| EngineError::Internal(format!("assembly failed: {e}")))??;
@@ -159,7 +158,7 @@ impl AssembleStage {
         if moved > 0 {
             tracing::info!(job_id = %ctx.id, moved, "acoustic re-check moved short words to another speaker");
         }
-        Ok(assigned)
+        Ok((assigned, records))
     }
 }
 
@@ -178,7 +177,7 @@ impl Stage for AssembleStage {
             audio_duration_s: worked.duration.0,
             ..pb::JobResult::default()
         };
-        let records = worked
+        let mut records = worked
             .diarization
             .as_ref()
             .map(|d| records(&d.done.diarization))
@@ -189,8 +188,9 @@ impl Stage for AssembleStage {
             plan.drop_fillers &= self.model(&transcript).starts_with("parakeet");
             result.language = transcript.language;
             if plan.assigned {
-                result.assigned_segments = self
-                    .assigned(ctx, plan, transcript.segments, worked.diarization.as_ref())
+                let input = (transcript.segments, std::mem::take(&mut records));
+                (result.assigned_segments, records) = self
+                    .assigned(ctx, plan, input, worked.diarization.as_ref())
                     .await?;
             } else if plan.drop_fillers {
                 result.segments = without_fillers(&transcript.segments);

@@ -187,13 +187,14 @@ fn gcd(a: u64, b: u64) -> u64 {
 
 /// The display aspect ratio of a video stream as `W:H`, reduced: the container's own
 /// `display_aspect_ratio`, else the pixel size times the `sample_aspect_ratio` (square pixels
-/// when the stream gives none).
+/// when the stream gives none). `None` when the picture has no size, whatever the container
+/// says.
 fn display_aspect_ratio(value: &Value) -> Option<String> {
+    let (width, height) = (
+        whole(value.get("width")).filter(|w| *w > 0)?,
+        whole(value.get("height")).filter(|h| *h > 0)?,
+    );
     let (num, den) = ratio(value.get("display_aspect_ratio")).or_else(|| {
-        let (width, height) = (
-            whole(value.get("width")).filter(|w| *w > 0)?,
-            whole(value.get("height")).filter(|h| *h > 0)?,
-        );
         let (sar_num, sar_den) = ratio(value.get("sample_aspect_ratio")).unwrap_or((1, 1));
         Some((width.checked_mul(sar_num)?, height.checked_mul(sar_den)?))
     })?;
@@ -448,6 +449,17 @@ mod tests {
         assert_eq!(aspect_of(r#"{"codec_type":"video"}"#), None);
         assert_eq!(
             aspect_of(r#"{"codec_type":"video","width":0,"height":0}"#),
+            None
+        );
+        assert_eq!(
+            aspect_of(r#"{"codec_type":"video","display_aspect_ratio":"16:9"}"#),
+            None,
+            "a container's ratio without a picture size"
+        );
+        assert_eq!(
+            aspect_of(
+                r#"{"codec_type":"video","width":0,"height":0,"display_aspect_ratio":"4:3"}"#
+            ),
             None
         );
     }

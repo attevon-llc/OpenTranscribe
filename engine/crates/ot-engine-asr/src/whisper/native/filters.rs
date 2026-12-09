@@ -10,7 +10,9 @@
 //!   not decoded a second time.
 //! - The `crisperwhisper` word normaliser: CrisperWhisper writes disfluencies as bracket tokens
 //!   (`[UM]`, `[UH]`); v0.7.0's `normalize_crisperwhisper` kept them and lower-cased them to
-//!   `[um]`. Spacing and pauses are the tokenizer split's business (`whisper::split`).
+//!   `[um]`. Spacing and pauses are the tokenizer split's business (`whisper::split`). A batch
+//!   window's timeline applies it as it builds the segments; a live AlignAtt update, which never
+//!   reaches a timeline, gets it through [`normalise_segments`], so live and batch read alike.
 
 use ot_whisper::search::hallucination::{self, SeekContext, Word, WordSegment};
 
@@ -84,6 +86,19 @@ pub fn normalise_text(normaliser: WordNormaliser, text: &str) -> String {
     match normaliser {
         WordNormaliser::None => text.to_owned(),
         WordNormaliser::Crisperwhisper => lower_case_brackets(text),
+    }
+}
+
+/// `segments` with their text and every word normalised as `normaliser` says.
+pub fn normalise_segments(normaliser: WordNormaliser, segments: &mut [crate::types::Segment]) {
+    if normaliser == WordNormaliser::None {
+        return;
+    }
+    for segment in segments {
+        segment.text = normalise_text(normaliser, &segment.text);
+        for word in &mut segment.words {
+            word.text = normalise_text(normaliser, &word.text);
+        }
     }
 }
 

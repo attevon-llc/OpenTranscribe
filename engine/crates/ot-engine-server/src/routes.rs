@@ -94,6 +94,9 @@ pub struct Components {
     /// The hooks that serve a model set installed from the admin surface without a restart
     /// (`models::install::Activate`), left by the registrations that can take one.
     pub activators: Vec<Arc<dyn crate::models::install::Activate>>,
+    /// The storage each native Whisper model was started at, noted by its loader, for the
+    /// installer's precision status.
+    pub served_precision: crate::models::precision::StartedAt,
 }
 
 /// The engine's registrations, each only when `server.roles` serves its part: the media child

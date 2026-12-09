@@ -112,6 +112,7 @@ impl ModelObserver for EngineObserver {
             CheckPhase::ReadState => WhisperCheckPhase::ReadState,
             CheckPhase::Deliver => WhisperCheckPhase::Deliver,
             CheckPhase::Admit => WhisperCheckPhase::Admit,
+            CheckPhase::Encode => WhisperCheckPhase::Encode,
             CheckPhase::Featurise => WhisperCheckPhase::Featurise,
         };
         self.metrics
@@ -203,9 +204,7 @@ impl Leases for Unbudgeted {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ot_engine_core::metrics::{
-        WhisperCheckLabels, WhisperCheckPhase, WhisperStepKind, WhisperStepLabels,
-    };
+    use ot_engine_core::metrics::{WhisperStepKind, WhisperStepLabels};
     use ot_whisper::observe::{CheckPhase, StepKind};
 
     #[test]
@@ -227,11 +226,6 @@ mod tests {
         assert_eq!(steps(WhisperStepKind::Prompt), 1);
         assert_eq!(steps(WhisperStepKind::Search), 0);
         let rendered = metrics.render().unwrap_or_default();
-        let deliver = WhisperCheckLabels {
-            model,
-            phase: WhisperCheckPhase::Deliver,
-        };
-        drop(metrics.whisper_check_seconds.get_or_create(&deliver));
         assert!(
             rendered.contains(
                 "ot_engine_whisper_check_seconds_sum{model=\"whisper-large-v3-turbo\",phase=\"deliver\"} 0.25"

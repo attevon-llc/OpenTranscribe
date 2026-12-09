@@ -272,7 +272,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         let started = self.start_waiting(gate, &mut out)?;
         if out.encodes > 0 {
             self.observer
-                .check_phase(CheckPhase::Admit, admitting.elapsed().as_secs_f64());
+                .check_phase(CheckPhase::Encode, admitting.elapsed().as_secs_f64());
         }
         if !started {
             out.gated = true;

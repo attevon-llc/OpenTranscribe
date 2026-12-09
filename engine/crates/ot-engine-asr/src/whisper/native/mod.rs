@@ -21,6 +21,7 @@
 //! - [`segments`]: a decoded window to its segments on the file's timeline.
 //! - [`exec`]: the executor over the lanes.
 //! - `deliver`: finished windows turned into results off the device thread.
+//! - `open`: the jobs held in the executor's reorder buffer, let go of when they end early.
 //! - [`device`]: the CUDA or host lanes it drives, built on the device thread.
 //! - `resident`: the device thread and the link to it.
 //! - `proxy`: the runner thread's side of that link.
@@ -39,6 +40,7 @@ mod feed;
 pub mod filters;
 mod launch;
 mod loader;
+mod open;
 #[cfg(feature = "test-fakes")]
 mod probe;
 mod proxy;

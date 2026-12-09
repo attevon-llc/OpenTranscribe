@@ -175,7 +175,7 @@ fn with_on_demand(
     ctx: &RouteCtx<'_>,
     components: &mut Components,
 ) -> Recogniser {
-    let loaded = load_on_demand::load(ctx, components.card.as_ref());
+    let loaded = load_on_demand::load(ctx, components.card.as_ref(), &components.served_precision);
     for reason in &loaded.skipped {
         tracing::warn!(%reason, "an on-demand Whisper model is not served");
     }
@@ -229,7 +229,7 @@ pub fn sizes(cfg: &EngineConfig) -> Result<PipelineSizes, String> {
 /// The real ingest cannot be built (its scratch directory cannot be created).
 pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     let cfg = &ctx.settings.config;
-    let loaded = load_from_config(ctx, components.card.clone())
+    let loaded = load_from_config(ctx, components.card.clone(), &components.served_precision)
         .and_then(|(recogniser, model, card)| Ok((recogniser, model, card, sizes(cfg)?)));
     match loaded {
         Ok((recogniser, model, card, sizes)) => {

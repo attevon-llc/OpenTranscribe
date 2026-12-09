@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Args;
-use ot_engine_config::{ConfigError, LoadInputs, Loaded, ProcessEnv, load_with};
+use ot_engine_config::{
+    ConfigError, LoadInputs, Loaded, ProcessEnv, WhisperLeaseSource, load_with,
+};
 use ot_engine_server::asr::whisper_sizer;
 use ot_engine_server::card_rules::card_facts_system;
 use ot_engine_server::cpu::CpuBudget;
@@ -125,11 +127,17 @@ fn runtime(budget: &CpuBudget) -> Result<tokio::runtime::Runtime, ExitCode> {
 
 /// `serve`: refuses a configuration with pending values, then serves until SIGTERM.
 pub(crate) fn serve(args: &ServeArgs) -> ExitCode {
-    let (_loaded, settings) = match settings(&args.config, true, Card::Opened) {
+    let (loaded, settings) = match settings(&args.config, true, Card::Opened) {
         Ok(s) => s,
         Err(code) => return code,
     };
     logging::init(settings.log_format);
+    if let WhisperLeaseSource::Unsized(why) = &loaded.whisper_lease {
+        tracing::warn!(
+            reason = %why,
+            "the Whisper lease is the profile's vram rows: the export at native.dir cannot be sized"
+        );
+    }
     let rt = match runtime(&settings.cpu) {
         Ok(rt) => rt,
         Err(code) => return code,

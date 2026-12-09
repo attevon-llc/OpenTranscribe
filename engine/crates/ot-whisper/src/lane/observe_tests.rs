@@ -222,12 +222,17 @@ fn the_check_phases_cover_the_wall_time_of_every_advance() {
         "phases {phases:?} sum to {sum} s of {wall} s"
     );
     for phase in [
-        CheckPhase::Admit,
+        CheckPhase::Encode,
         CheckPhase::WaitGraph,
         CheckPhase::ReadState,
     ] {
         assert!(phases[phase as usize] > 0.0, "no {phase:?}");
     }
+    assert_eq!(
+        phases[CheckPhase::Admit as usize],
+        0.0,
+        "host admission is the executor's phase; the lane reports its encoder as encode"
+    );
 }
 
 #[test]

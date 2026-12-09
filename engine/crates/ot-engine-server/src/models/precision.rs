@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use ot_engine_config::NativeWeights;
 use serde::{Deserialize, Serialize};
@@ -70,6 +71,33 @@ impl Lane {
             Self::Cuda { int8: false } => vec![Precision::Fp16],
             Self::Cuda { int8: true } => vec![Precision::Fp16, Precision::Int8],
         }
+    }
+}
+
+/// The storage each native Whisper model was started at, as its loader resolved it: a chosen
+/// precision it could not serve (no INT8 export, or a build without the INT8 encoder) falls back
+/// to the default, so this is what the card runs, not what the record says. The loaders note it,
+/// the installer reports it. Clones share the map.
+#[derive(Debug, Clone, Default)]
+pub struct StartedAt(Arc<Mutex<BTreeMap<String, NativeWeights>>>);
+
+impl StartedAt {
+    /// `model` was started at `weights`.
+    pub fn note(&self, model: &str, weights: NativeWeights) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(model.to_owned(), weights);
+    }
+
+    /// The storage `model` was last started at, `None` when it has not been started.
+    #[must_use]
+    pub fn get(&self, model: &str) -> Option<NativeWeights> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(model)
+            .copied()
     }
 }
 

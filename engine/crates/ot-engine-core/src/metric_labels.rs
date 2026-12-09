@@ -205,8 +205,10 @@ label_enum!(
         ReadState => "read_state",
         /// Handing finished windows on to be turned into results.
         Deliver => "deliver",
-        /// Taking windows in: audio, encoder, group writes.
+        /// Taking windows in on the host: placing their audio.
         Admit => "admit",
+        /// The lane encoding the windows taken in and writing their groups.
+        Encode => "encode",
         /// Log-mel features on the host.
         Featurise => "featurise",
     }

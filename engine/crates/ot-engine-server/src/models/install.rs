@@ -180,8 +180,9 @@ struct Job {
     progress: Mutex<(Phase, Option<(Failure, String)>)>,
     bytes_done: AtomicU64,
     bytes_total: u64,
-    step_done: AtomicU64,
-    step_total: AtomicU64,
+    /// `(done, total)` steps of the phase, one word so a reader never sees one updated without
+    /// the other ([`pack_steps`]).
+    steps: AtomicU64,
     cancel: AtomicBool,
 }
 
@@ -192,19 +193,19 @@ impl Job {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
+        let (step_done, step_total) = unpack_steps(self.steps.load(Ordering::Relaxed));
         JobView {
             phase,
             bytes_done: self.bytes_done.load(Ordering::Relaxed),
-            step_done: self.step_done.load(Ordering::Relaxed),
-            step_total: self.step_total.load(Ordering::Relaxed),
+            step_done,
+            step_total,
             bytes_total: self.bytes_total,
             failure,
         }
     }
 
     fn set(&self, phase: Phase, failure: Option<(Failure, String)>) {
-        self.step_done.store(0, Ordering::Relaxed);
-        self.step_total.store(0, Ordering::Relaxed);
+        self.steps.store(0, Ordering::Relaxed);
         *self.progress.lock().unwrap_or_else(PoisonError::into_inner) = (phase, failure);
     }
 
@@ -229,6 +230,7 @@ pub struct Installer {
     removing: AtomicBool,
     slot_model: String,
     slot_started: NativeWeights,
+    served: super::precision::StartedAt,
     lane: super::precision::Lane,
     pending: Mutex<BTreeSet<String>>,
 }
@@ -255,6 +257,7 @@ impl Installer {
             removing: AtomicBool::new(false),
             slot_model: String::new(),
             slot_started: weights,
+            served: super::precision::StartedAt::default(),
             lane: super::precision::Lane::Cuda { int8: false },
             pending: Mutex::new(BTreeSet::new()),
         }
@@ -382,8 +385,7 @@ impl Installer {
             progress: Mutex::new((Phase::Pulling, None)),
             bytes_done: AtomicU64::new(0),
             bytes_total,
-            step_done: AtomicU64::new(0),
-            step_total: AtomicU64::new(0),
+            steps: AtomicU64::new(0),
             cancel: AtomicBool::new(false),
         });
         jobs.insert(set.to_owned(), Arc::clone(&job));
@@ -486,8 +488,9 @@ impl Installer {
         let counter = Arc::clone(job);
         tokio::task::spawn_blocking(move || {
             let progress = move |done: u64, total: u64| {
-                counter.step_total.store(total, Ordering::Relaxed);
-                counter.step_done.store(done, Ordering::Relaxed);
+                counter
+                    .steps
+                    .store(pack_steps(done, total), Ordering::Relaxed);
             };
             work(&root, &manifest, &set, weights, &progress)
         })
@@ -498,6 +501,18 @@ impl Installer {
 
 /// A step's progress callback: `(steps done, steps in all)`.
 type StepProgress<'a> = &'a (dyn Fn(u64, u64) + Sync);
+
+/// `(done, total)` in one word: `done` in the high half, `total` in the low, each held to
+/// `u32::MAX` (an export counts its tensors).
+fn pack_steps(done: u64, total: u64) -> u64 {
+    let half = |n: u64| n.min(u64::from(u32::MAX));
+    (half(done) << 32) | half(total)
+}
+
+/// The `(done, total)` of [`pack_steps`].
+const fn unpack_steps(word: u64) -> (u64, u64) {
+    (word >> 32, word & 0xFFFF_FFFF)
+}
 
 /// One blocking step of a job.
 type Work = fn(&Path, &Manifest, &str, NativeWeights, StepProgress<'_>) -> Result<(), ModelsError>;
@@ -525,4 +540,17 @@ fn export(
     Err(ModelsError::Export(format!(
         "this build has no native Whisper exporter, so set `{set}` cannot be served"
     )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{pack_steps, unpack_steps};
+
+    #[test]
+    fn the_steps_done_and_in_all_travel_together() {
+        assert_eq!(unpack_steps(pack_steps(3, 5)), (3, 5));
+        assert_eq!(unpack_steps(pack_steps(0, 0)), (0, 0));
+        let most = u64::from(u32::MAX);
+        assert_eq!(unpack_steps(pack_steps(u64::MAX, 7)), (most, 7));
+    }
 }

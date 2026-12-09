@@ -31,7 +31,8 @@ pub enum Way {
     Download,
 }
 
-/// A page-locked buffer of `len` values and the event of its last queued copy.
+/// A page-locked buffer of `len` values and the event of its last queued copy. Dropping it waits
+/// for that copy before the memory is freed.
 #[derive(Debug)]
 pub struct Staging<T> {
     buffer: PinnedHostSlice<T>,
@@ -135,6 +136,24 @@ impl<T: DeviceRepr + ValidAsZeroBits> Staging<T> {
             )));
         }
         Ok(n)
+    }
+}
+
+impl<T> Drop for Staging<T> {
+    fn drop(&mut self) {
+        // Runs before the fields drop, so before `buffer` is freed. A copy still queued reads
+        // or writes that page-locked memory, and nothing else waits for it: cudarc 0.19.10 gives
+        // a copy through a plain slice no event of the buffer's own (`HostSlice for [T]` answers
+        // `SyncOnDrop::Sync(None)`), so `PinnedHostSlice::drop` waits on an event that was never
+        // recorded and then calls `cuMemFreeHost`, which the CUDA documentation does not say
+        // waits for the copy. `done` is recorded after every queued copy. A failed wait means the
+        // context has failed, and a Drop cannot return the error, so it is logged.
+        if let Err(error) = self.done.synchronize() {
+            tracing::warn!(
+                %error,
+                "waiting for a staging buffer's last copy failed before the buffer was freed"
+            );
+        }
     }
 }
 

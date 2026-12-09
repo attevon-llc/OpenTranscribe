@@ -1,10 +1,10 @@
 <!--
   CloudProviderPolicy.svelte - which cloud transcription providers plain users may choose, and
   whether they may save keys of their own (issue #1246). Mounted under the saved-provider list
-  on Transcription > Provider.
+  on Transcription > Provider policy (AsrPolicyPanel).
 
-  `/admin/asr-providers` is super_admin only: `locked` (an admin) renders the explanation and
-  makes NO request. Credentials are write-only here: only "key set" chips are shown. Entering
+  `/admin/asr-providers` is super_admin only; the Provider policy tab is locked for an admin
+  before this mounts. Credentials are write-only here: only "key set" chips are shown. Entering
   one reuses the existing config editor; this panel just asks its parent to open it
   (`addshared`) and re-reads the policy through `reload()` once a shared config was saved.
 -->
@@ -23,9 +23,6 @@
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
   import '$components/settings/transcription/formControls.css';
-
-  /** An admin who is not a super administrator: read-only, and nothing is requested. */
-  export let locked = false;
 
   const dispatch = createEventDispatcher<{ addshared: { providerId: string } }>();
 
@@ -49,7 +46,6 @@
 
   /** Re-reads the policy (shared credentials changed); unsaved toggles are replaced. */
   export async function reload() {
-    if (locked) return;
     loading = saved === null;
     loadFailed = false;
     try {
@@ -88,9 +84,7 @@
     description={$t('settings.asrPolicy.description')}
     tooltip={$t('settings.asrPolicy.tip')}
   >
-    {#if locked}
-      <p class="locked-hint" data-testid="asr-policy-locked">{$t('settings.asrPolicy.locked')}</p>
-    {:else if loading}
+    {#if loading}
       <div class="state"><Spinner size="medium" /></div>
     {:else if loadFailed}
       <p class="error-text" role="alert">{$t('settings.asrPolicy.loadFailed')}</p>
@@ -136,16 +130,10 @@
     margin: 0;
     padding: 0;
   }
-  .muted,
-  .locked-hint {
+  .muted {
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
     margin: 0;
-  }
-  .locked-hint {
-    padding: var(--space-3) var(--space-4);
-    border: 1px dashed var(--border-color);
-    border-radius: var(--radius-lg);
   }
   .keys-note {
     margin-top: var(--space-2);

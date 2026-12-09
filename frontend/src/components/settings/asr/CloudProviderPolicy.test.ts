@@ -45,15 +45,8 @@ beforeEach(() => {
 });
 
 describe('CloudProviderPolicy', () => {
-  it('makes no API call while locked and shows the locked state', () => {
-    render(CloudProviderPolicy, { locked: true });
-    expect(screen.getByTestId('asr-policy-locked')).toBeTruthy();
-    expect(api.getProviderPolicy).not.toHaveBeenCalled();
-    expect(screen.queryByRole('checkbox')).toBeNull();
-  });
-
   it('lists providers with their key flags and never a key value', async () => {
-    render(CloudProviderPolicy, { locked: false });
+    render(CloudProviderPolicy);
     await screen.findByText('Deepgram');
     expect(screen.getByText('settings.asrPolicy.apiKeySet')).toBeTruthy();
     expect(screen.queryByText('settings.asrPolicy.accessKeySet')).toBeNull();
@@ -64,7 +57,7 @@ describe('CloudProviderPolicy', () => {
 
   it('keeps Save disabled until something changes, then sends the exact body', async () => {
     api.updateProviderPolicy.mockResolvedValue(structuredClone(POLICY));
-    render(CloudProviderPolicy, { locked: false });
+    render(CloudProviderPolicy);
     await screen.findByText('Deepgram');
     const save = screen.getByRole('button', {
       name: 'settings.asrPolicy.save',
@@ -92,7 +85,7 @@ describe('CloudProviderPolicy', () => {
     policy.providers[1].allowed_for_users = false;
     api.getProviderPolicy.mockResolvedValue(policy);
     api.updateProviderPolicy.mockResolvedValue(structuredClone(POLICY));
-    render(CloudProviderPolicy, { locked: false });
+    render(CloudProviderPolicy);
     await screen.findByText('Deepgram');
     await fireEvent.click(
       screen.getByRole('checkbox', { name: 'settings.asrPolicy.allowFor{"name":"AssemblyAI"}' })
@@ -113,7 +106,7 @@ describe('CloudProviderPolicy', () => {
         data: { detail: { code: 'unknown_asr_provider', message: 'raw!' } },
       },
     });
-    render(CloudProviderPolicy, { locked: false });
+    render(CloudProviderPolicy);
     await screen.findByText('Deepgram');
     await fireEvent.click(screen.getByRole('checkbox', { name: 'settings.asrPolicy.ownKeys' }));
     await fireEvent.click(screen.getByRole('button', { name: 'settings.asrPolicy.save' }));
@@ -124,7 +117,6 @@ describe('CloudProviderPolicy', () => {
   it('asks the parent to open the credential editor for that provider', async () => {
     const seen: string[] = [];
     render(CloudProviderPolicy, {
-      props: { locked: false },
       events: {
         addshared: (e: CustomEvent<{ providerId: string }>) => seen.push(e.detail.providerId),
       },

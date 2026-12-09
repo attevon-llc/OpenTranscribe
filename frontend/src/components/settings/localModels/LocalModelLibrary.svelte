@@ -3,8 +3,8 @@
   and the live engine's NVIDIA streaming models, through the engine. Mounted on
   the Transcription > Model library tab (TranscriptionSection), for administrators only.
 
-  Every route here is super_admin: `locked` (an admin) renders the explanation and makes NO
-  request. The engine runs the install and reports its progress in the catalog, so while one runs
+  Every route here is super_admin; the Model library tab is locked for an admin before this
+  mounts. The engine runs the install and reports its progress in the catalog, so while one runs
   the catalog is re-read every few seconds; a reload mid-install picks it up the same way. Errors
   are shown as fixed translated sentences chosen by code.
 -->
@@ -30,7 +30,6 @@
   import { locale, t } from '$stores/locale';
 
   /** An admin who is not a super administrator: read-only, and nothing is requested. */
-  export let locked = false;
 
   const dispatch = createEventDispatcher<{ activated: void }>();
   const POLL_MS = 3000;
@@ -162,7 +161,6 @@
   }
 
   onMount(() => {
-    if (locked) return;
     void load();
   });
 
@@ -175,9 +173,7 @@
     description={$t('settings.localModels.description')}
     tooltip={$t('settings.localModels.tip')}
   >
-    {#if locked}
-      <p class="hint locked" data-testid="local-model-locked-hint">{$t('settings.localModels.locked')}</p>
-    {:else if loading && !catalog}
+    {#if loading && !catalog}
       <div class="state"><Spinner label={$t('common.loading')} size="medium" /></div>
     {:else if loadError && !catalog}
       <p class="error-text" role="alert">{loadError}</p>
@@ -270,11 +266,6 @@
     margin: 0 0 var(--space-2);
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
-  }
-  .locked {
-    padding: var(--space-3) var(--space-4);
-    border: 1px dashed var(--border-color);
-    border-radius: var(--radius-lg);
   }
   .error-text {
     margin: 0 0 var(--space-2);

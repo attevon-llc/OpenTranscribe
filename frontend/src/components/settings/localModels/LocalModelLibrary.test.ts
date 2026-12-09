@@ -91,15 +91,8 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('LocalModelLibrary', () => {
-  it('is locked for an admin and makes no request', async () => {
-    render(LocalModelLibrary, { props: { locked: true } });
-    expect(await screen.findByTestId('local-model-locked-hint')).toBeInTheDocument();
-    expect(api.getLocalModelCatalog).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: /settings.localModels.install/ })).toBeNull();
-  });
-
   it("lists every catalog model with the engine's install state", async () => {
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     const large = await screen.findByTestId('local-model-large-v3');
     expect(within(large).getAllByText('settings.localModels.status.notInstalled')).not.toHaveLength(
       0
@@ -122,7 +115,7 @@ describe('LocalModelLibrary', () => {
 
   it('asks the engine to install the chosen model and shows its progress', async () => {
     api.installLocalModel.mockResolvedValue(job({ percent: 0, bytes_done: 0 }));
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     const row = await screen.findByTestId('local-model-large-v3');
     api.getLocalModelCatalog.mockResolvedValue(installing());
 
@@ -150,7 +143,7 @@ describe('LocalModelLibrary', () => {
       })
     );
     api.cancelLocalModelInstall.mockResolvedValue({ model_id: 'large-v3', cancelled: true });
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     const row = await screen.findByTestId('local-model-large-v3');
     expect(
       within(screen.getByTestId('local-model-base')).getByRole('button', {
@@ -173,7 +166,7 @@ describe('LocalModelLibrary', () => {
         },
       },
     });
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     const row = await screen.findByTestId('local-model-large-v3');
     await fireEvent.click(
       within(row).getByRole('button', { name: /settings.localModels.install/ })
@@ -187,7 +180,7 @@ describe('LocalModelLibrary', () => {
   it('re-reads the catalog every few seconds while an install runs, toasts the finish, then stops', async () => {
     vi.useFakeTimers();
     api.getLocalModelCatalog.mockResolvedValue(installing());
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     await vi.advanceTimersByTimeAsync(0);
     expect(api.getLocalModelCatalog).toHaveBeenCalledTimes(1);
 
@@ -217,7 +210,7 @@ describe('LocalModelLibrary', () => {
   it("shows a failed install by the engine's code and toasts it", async () => {
     vi.useFakeTimers();
     api.getLocalModelCatalog.mockResolvedValue(installing());
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     await vi.advanceTimersByTimeAsync(0);
     api.getLocalModelCatalog.mockResolvedValue(
       catalog({
@@ -247,7 +240,7 @@ describe('LocalModelLibrary', () => {
         models: [model('large-v3', { installed: true, served: false })],
       })
     );
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     expect(await screen.findByTestId('local-model-restart-large-v3')).toHaveTextContent(
       'settings.localModels.restartHint'
     );
@@ -340,7 +333,7 @@ describe('LocalModelLibrary activation', () => {
   it('sets the model on one click, with no confirmation dialog and no restart', async () => {
     asr.setLocalModel.mockResolvedValue({ model_name: 'tiny', message: 'ok' });
     const onActivated = vi.fn();
-    render(LocalModelLibrary, { props: { locked: false }, events: { activated: onActivated } });
+    render(LocalModelLibrary, { events: { activated: onActivated } });
 
     const row = await screen.findByTestId('local-model-tiny');
     await fireEvent.click(
@@ -362,7 +355,7 @@ describe('LocalModelLibrary activation', () => {
         data: { detail: { code: 'local_model_not_installed', message: 'SERVER' } },
       },
     });
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     const row = await screen.findByTestId('local-model-tiny');
     await fireEvent.click(
       within(row).getByRole('button', { name: /settings.localModels.activate/ })
@@ -388,7 +381,7 @@ describe('LocalModelLibrary activation', () => {
           models: [model('large-v3', { recommended_for: ['translation'] }), crisper()],
         })
       );
-      render(LocalModelLibrary, { props: { locked: false } });
+      render(LocalModelLibrary);
       const open = await screen.findByTestId('local-model-large-v3');
       expect(within(open).getByText('MIT')).toBeInTheDocument();
       expect(within(open).getByTestId('recommended-translation')).toBeInTheDocument();
@@ -401,7 +394,7 @@ describe('LocalModelLibrary activation', () => {
 
     it('shows the profile, read-only', async () => {
       api.getLocalModelCatalog.mockResolvedValue(catalog({ profile: 'hosted' }));
-      render(LocalModelLibrary, { props: { locked: false } });
+      render(LocalModelLibrary);
       expect(await screen.findByTestId('local-model-profile')).toHaveTextContent(
         'settings.localModels.profile.hosted'
       );
@@ -410,7 +403,7 @@ describe('LocalModelLibrary activation', () => {
     it('installs a restricted model only after the licence is acknowledged, and sends its id', async () => {
       api.getLocalModelCatalog.mockResolvedValue(catalog({ models: [crisper()] }));
       api.installLocalModel.mockResolvedValue(job({ model_id: 'crisper' }));
-      render(LocalModelLibrary, { props: { locked: false } });
+      render(LocalModelLibrary);
       const row = await screen.findByTestId('local-model-crisper');
       await fireEvent.click(
         within(row).getByRole('button', { name: /settings.localModels.install/ })
@@ -426,7 +419,7 @@ describe('LocalModelLibrary activation', () => {
 
     it('cancelling the acknowledgement starts nothing', async () => {
       api.getLocalModelCatalog.mockResolvedValue(catalog({ models: [crisper()] }));
-      render(LocalModelLibrary, { props: { locked: false } });
+      render(LocalModelLibrary);
       const row = await screen.findByTestId('local-model-crisper');
       await fireEvent.click(
         within(row).getByRole('button', { name: /settings.localModels.install/ })

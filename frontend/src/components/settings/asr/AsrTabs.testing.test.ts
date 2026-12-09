@@ -22,7 +22,7 @@ const toast = vi.hoisted(() => ({
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
-import ASRSettings from './AsrTabsTestHost.svelte';
+import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 const config = (uuid: string) => ({
   id: 1,
@@ -75,7 +75,7 @@ describe('testing two saved configs at once', () => {
     asrApi.testSavedConfig.mockImplementation(
       () => new Promise((resolve) => done.push(() => resolve({ success: true, message: 'ok' })))
     );
-    const { container } = render(ASRSettings, { props: { isAdmin: false } });
+    const { container } = render(AsrTabsHost, { props: { isAdmin: false } });
     await waitFor(() => expect(container.querySelectorAll('.config-card').length).toBe(2));
 
     await startTest(container, 'a');

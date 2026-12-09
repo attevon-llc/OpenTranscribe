@@ -22,7 +22,7 @@ const toast = vi.hoisted(() => ({
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
-import ASRSettings from './AsrTabsTestHost.svelte';
+import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 const PROVIDERS = [
   {
@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 
 async function renderLoaded() {
-  const result = render(ASRSettings, { props: { isAdmin: false } });
+  const result = render(AsrTabsHost, { props: { isAdmin: false } });
   const select = await waitFor(() => {
     const el = result.container.querySelector<HTMLSelectElement>('#asr-in-use-select');
     expect(el).not.toBeNull();

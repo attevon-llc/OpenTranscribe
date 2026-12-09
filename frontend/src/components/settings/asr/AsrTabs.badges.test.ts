@@ -14,7 +14,7 @@ vi.mock('$lib/api/transcriptionSettings', () => speakerApi);
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
-import ASRSettings from './AsrTabsTestHost.svelte';
+import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 // The catalog as the server sends it: OpenAI is text-only at provider level, and three of
 // its models differ (whisper-1 times by segment, gpt-4o-transcribe has no timestamps at all,
@@ -106,7 +106,7 @@ beforeEach(() => {
 });
 
 async function renderLoaded() {
-  const result = render(ASRSettings, { props: { isAdmin: false } });
+  const result = render(AsrTabsHost, { props: { isAdmin: false } });
   await waitFor(() =>
     expect(result.container.querySelectorAll('.config-card').length).toBe(CONFIGS.length)
   );

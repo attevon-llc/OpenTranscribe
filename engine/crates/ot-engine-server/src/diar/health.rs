@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ot_engine_config::EngineConfig;
 use ot_engine_diar::DiarCapabilities;
 use ot_engine_diar::embed::WindowRule;
+use ot_engine_diar::tune::TuneState;
 use ot_engine_proto::v1 as pb;
 use serde_json::{Map, Value, json};
 
@@ -26,6 +27,8 @@ pub struct ModelInfo {
     pub models_dir: String,
     /// When the smoke run passed.
     pub verified_at: SystemTime,
+    /// Whether speakrs reads a tune file (`diar.tune` in `/healthz`).
+    pub tune: TuneState,
 }
 
 impl ModelInfo {
@@ -60,6 +63,7 @@ impl ModelInfo {
             ),
             ("models_smoke_at".into(), json!(rfc3339(self.verified_at))),
             ("models_gender".into(), json!(gender)),
+            ("diar".into(), json!({"tune": self.tune.as_str()})),
             (
                 "math".into(),
                 json!({
@@ -164,6 +168,37 @@ mod tests {
         assert_eq!(rfc3339(t), "2026-09-05T03:25:09Z");
         let leap = UNIX_EPOCH + Duration::from_secs(1_709_164_800); // 2024-02-29
         assert_eq!(rfc3339(leap), "2024-02-29T00:00:00Z");
+    }
+
+    fn info(tune: TuneState) -> ModelInfo {
+        ModelInfo {
+            caps: DiarCapabilities {
+                mode: "cuda".into(),
+                segmentation_math: "fp32".into(),
+                embedding_math: "tf32".into(),
+                model_revision: "rev".into(),
+                min_embed_samples: 1,
+                step_samples: 16_000,
+                batch_windows: 32,
+                window_samples: 160_000,
+            },
+            models_dir: "/m".into(),
+            verified_at: UNIX_EPOCH,
+            tune,
+        }
+    }
+
+    #[test]
+    fn healthz_reports_the_tune_state_of_each_load() {
+        let cfg = ot_engine_config::built_in().unwrap();
+        for (state, word) in [
+            (TuneState::Active, "active"),
+            (TuneState::Absent, "absent"),
+            (TuneState::Rejected, "rejected"),
+        ] {
+            let fields = info(state).health_fields(&cfg, false);
+            assert_eq!(fields["diar"]["tune"], word);
+        }
     }
 
     #[test]

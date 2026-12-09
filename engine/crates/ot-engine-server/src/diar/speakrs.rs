@@ -57,6 +57,8 @@ mod real {
     use crate::ingest::Ingest;
     use crate::ingest::audio::AudioIngest;
     use crate::routes::RouteCtx;
+    use ot_engine_diar::tune::TuneState;
+
     use crate::settings::need;
 
     const MIB: u64 = 1024 * 1024;
@@ -235,6 +237,8 @@ mod real {
         let probe: Option<&dyn VramProbe> =
             device_ledger.as_ref().map(|c| &*c.device as &dyn VramProbe);
         let (backend, report) = load::load(&spec, governor, probe).map_err(|e| e.to_string())?;
+        let tune = TuneState::classify(spec.tune_file.is_some(), report.tune_file_active);
+        tracing::info!(tune = tune.as_str(), tune_file = %m.tune_file, "speakrs tune file");
         if spec.tune_file.is_some() && !report.tune_file_active {
             tracing::warn!(
                 tune_file = %m.tune_file,
@@ -266,6 +270,7 @@ mod real {
             caps: ot_engine_diar::DiarBackend::capabilities(&backend).clone(),
             models_dir: spec.dir.display().to_string(),
             verified_at: SystemTime::now(),
+            tune,
         };
         // Before the runner starts, so a gender model that cannot load leaves nothing running.
         #[cfg(feature = "gender")]

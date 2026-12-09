@@ -258,6 +258,7 @@ pub(crate) async fn start(opts: Options) -> DiarEngine {
                     caps,
                     models_dir: "/models".into(),
                     verified_at: SystemTime::UNIX_EPOCH,
+                    tune: ot_engine_diar::tune::TuneState::Absent,
                 },
                 window_rule: WindowRule::TileTo10s,
                 embed: EmbedLimits {

@@ -83,7 +83,7 @@
   <svelte:fragment slot="footer">
     <button
       type="button"
-      class="btn btn-lg btn-secondary"
+      class="btn btn-secondary"
       on:click={handleClose}
     >
       {$t('modal.cancel')}
@@ -91,7 +91,7 @@
     <button
       type="submit"
       form="group-create-form"
-      class="btn btn-lg btn-primary"
+      class="btn btn-primary"
       disabled={!name.trim() || isCreating}
     >
       {isCreating ? $t('groups.creating') : $t('groups.createGroup')}
@@ -110,8 +110,7 @@
 
 
   .form-control {
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
+    font-size: var(--field-font-size);
   }
 
   .form-control::placeholder {
@@ -126,14 +125,8 @@
 
 
   @media (max-width: 768px) {
-    .btn-lg {
-      min-height: 44px;
-      width: 100%;
-    }
-
     .form-control {
       min-height: 44px;
-      font-size: var(--font-size-base);
     }
   }
 

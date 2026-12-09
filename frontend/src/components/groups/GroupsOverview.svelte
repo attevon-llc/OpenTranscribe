@@ -137,7 +137,7 @@
   <div class="groups-overview">
     <!-- Header with Create button -->
     <div class="overview-header">
-      <button class="btn btn-lg btn-primary btn-create" on:click={() => (showCreateModal = true)}>
+      <button class="btn btn-primary btn-create" on:click={() => (showCreateModal = true)}>
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -250,7 +250,7 @@
     gap: var(--space-3);
     padding: var(--space-8) 0;
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .loading-state p {
@@ -261,7 +261,7 @@
     text-align: center;
     padding: var(--space-6) 0;
     color: var(--error-text);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .error-state p {
@@ -284,7 +284,7 @@
   .search-input {
     width: 100%;
     padding: var(--space-2) var(--space-8) var(--space-2) 2.25rem;
-    font-size: var(--font-size-sm);
+    font-size: var(--field-font-size);
     box-sizing: border-box;
   }
 
@@ -318,7 +318,7 @@
     text-align: center;
     padding: var(--space-4) 0;
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .no-results p {
@@ -333,7 +333,7 @@
 
   .groups-section-title {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
   }
@@ -376,7 +376,7 @@
   }
 
   .card-name {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
     white-space: nowrap;
@@ -386,7 +386,7 @@
 
   .card-description {
     margin: 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.4;
     display: -webkit-box;
@@ -407,12 +407,12 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   .card-date {
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     white-space: nowrap;
     overflow: hidden;

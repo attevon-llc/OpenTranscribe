@@ -198,7 +198,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-semibold);
     flex-shrink: 0;
   }
@@ -209,7 +209,7 @@
   }
 
   .member-name {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
     white-space: nowrap;
@@ -220,11 +220,11 @@
   .you-label {
     font-weight: var(--font-weight-regular);
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
   }
 
   .member-email {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     white-space: nowrap;
     overflow: hidden;
@@ -240,7 +240,7 @@
   }
 
   .member-joined {
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     white-space: nowrap;
   }
@@ -254,7 +254,7 @@
 
   .role-select {
     padding: var(--space-1) var(--space-2);
-    font-size: var(--font-size-xs);
+    font-size: var(--field-font-size);
     cursor: pointer;
   }
 

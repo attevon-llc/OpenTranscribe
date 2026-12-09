@@ -21,7 +21,7 @@
     align-items: center;
     padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-pill);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-medium);
     line-height: 1.25rem;
     white-space: nowrap;

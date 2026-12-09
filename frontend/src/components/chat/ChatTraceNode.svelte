@@ -228,7 +228,7 @@
   }
 
   .trace-ms {
-    margin-left: auto;
+    margin-inline-start: auto;
     opacity: 0.75;
   }
 

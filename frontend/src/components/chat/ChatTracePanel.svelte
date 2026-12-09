@@ -242,7 +242,7 @@
   }
 
   .trace-close {
-    margin-left: auto;
+    margin-inline-start: auto;
     display: inline-flex;
     padding: var(--space-1);
     border: none;

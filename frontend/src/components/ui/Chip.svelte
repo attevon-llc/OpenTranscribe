@@ -58,7 +58,7 @@
     border: 1px solid transparent;
   }
   .chip.removable {
-    padding-right: var(--space-1);
+    padding-inline-end: var(--space-1);
   }
   .chip-content {
     display: inline-flex;

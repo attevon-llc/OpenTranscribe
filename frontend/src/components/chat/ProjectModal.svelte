@@ -276,7 +276,7 @@
   }
 
   .confirm-text {
-    margin-right: auto;
+    margin-inline-end: auto;
     font-size: var(--font-size-md);
     color: var(--text-secondary);
   }

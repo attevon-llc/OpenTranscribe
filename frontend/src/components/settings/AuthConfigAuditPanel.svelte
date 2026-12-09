@@ -204,12 +204,12 @@
 
   .label-text {
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   select {
     padding: var(--space-1) var(--space-1-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     min-width: 12rem;
     height: 1.75rem;
   }
@@ -225,7 +225,7 @@
   .audit-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .audit-table th,
@@ -243,7 +243,7 @@
     z-index: var(--z-base);
     background: var(--color-bg-secondary);
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     text-transform: uppercase;
     letter-spacing: 0.025em;
     color: var(--text-secondary);
@@ -255,7 +255,7 @@
 
   .mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
   }
 
@@ -268,7 +268,7 @@
   .change-type {
     padding: var(--space-0-5) var(--space-1-5);
     border-radius: var(--radius-sm);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.025em;

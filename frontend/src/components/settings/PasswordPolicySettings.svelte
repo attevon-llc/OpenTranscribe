@@ -135,7 +135,7 @@
 </script>
 
 <div class="policy-panel">
-  <h3>{$t('settings.passwordTier.heading')}</h3>
+  <h4>{$t('settings.passwordTier.heading')}</h4>
   <p class="intro">{$t('settings.passwordTier.intro')}</p>
 
   <div
@@ -315,14 +315,16 @@
 </div>
 
 <style>
-  .policy-panel h3 {
+  .policy-panel h4 {
     margin: 0 0 var(--space-2) 0;
+    font-size: var(--settings-card-title-size);
+    font-weight: var(--font-weight-semibold);
   }
 
   .intro,
   .tradeoffs {
     margin: 0 0 var(--space-4) 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.5;
     color: var(--text-secondary);
   }
@@ -370,12 +372,12 @@
 
   .tier-name {
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-body);
+    font-size: var(--settings-card-title-size);
     color: var(--text-color);
   }
 
   .tier-desc {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     line-height: 1.4;
     color: var(--text-secondary);
   }
@@ -386,7 +388,7 @@
     border-radius: var(--radius-sm);
     padding: var(--space-3);
     margin-bottom: var(--space-4);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .policy-preview ul {
@@ -401,7 +403,7 @@
     border-radius: var(--radius-md);
     background: var(--color-info-bg);
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     line-height: 1.5;
   }
 
@@ -435,7 +437,7 @@
   .help-text {
     display: block;
     margin-top: var(--space-1);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--color-text-tertiary);
   }
 
@@ -446,7 +448,7 @@
 
   .field-error {
     margin: calc(-1 * var(--space-2)) 0 var(--space-4) 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--error-text);
   }
 
@@ -462,7 +464,7 @@
     align-items: center;
     gap: var(--space-2);
     cursor: pointer;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     margin-bottom: var(--space-2);
   }
 
@@ -481,7 +483,7 @@
     padding: var(--space-2-5) var(--space-3);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.5;
     color: var(--text-secondary);
   }
@@ -495,7 +497,7 @@
   .list-status code {
     display: block;
     margin-top: var(--space-1-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     user-select: all;
   }
 

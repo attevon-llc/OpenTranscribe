@@ -137,7 +137,7 @@
   .approvals-loading {
     padding: var(--space-4) 0;
     color: var(--text-secondary);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .approvals {
@@ -156,14 +156,14 @@
 
   .approvals-head h4 {
     margin: 0;
-    font-size: var(--font-size-body);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
 
   .approvals-note {
     margin: var(--space-1-5) 0 var(--space-3-5);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.5;
   }
@@ -175,13 +175,13 @@
   .approvals-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .approvals-table th {
     text-align: start;
     padding: var(--space-1-5) var(--space-2-5);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -205,7 +205,7 @@
 
   .name {
     display: block;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
   }
 
@@ -226,7 +226,7 @@
 
   .btn-row {
     padding: var(--space-1) var(--space-3);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     margin-inline-start: var(--space-1-5);
   }
 

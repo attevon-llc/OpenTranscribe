@@ -228,7 +228,7 @@
 
   .toolbar h4 {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
 
@@ -243,7 +243,7 @@
 
   .scope-cell code {
     font-family: var(--font-mono);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     background: var(--color-bg-secondary);
     border-radius: var(--radius-sm);
     padding: 0 var(--space-1);

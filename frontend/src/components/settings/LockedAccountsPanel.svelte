@@ -196,7 +196,7 @@
 
   .panel-title {
     margin: 0 0 var(--space-3);
-    font-size: var(--font-size-body);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
   }
 
@@ -215,13 +215,13 @@
     border-radius: var(--radius-md);
     background: rgba(var(--warning-color-rgb), 0.12);
     color: var(--warning-text);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .locked-accounts-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .locked-accounts-table th,
@@ -251,7 +251,7 @@
     color: var(--primary-on-surface);
     cursor: pointer;
     padding: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .action-link:disabled {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
@@ -92,138 +93,141 @@
   </div>
 
   <div class="section" class:disabled={!formData.proxy_enabled}>
-    <h3>{$t('settings.proxy.trustBoundary')}</h3>
+    <SettingsCard title={$t('settings.proxy.trustBoundary')}>
 
-    <FormField size="lg" id="proxy_trusted_proxies" label={$t('settings.proxy.trustedProxies')} hint={$t('settings.proxy.trustedProxiesHelp')} let:describedby>
-      <input dir="ltr"
-        id="proxy_trusted_proxies" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.proxy_trusted_proxies}
-        on:input={handleChange}
-        placeholder={$t('settings.proxy.trustedProxiesPlaceholder')}
-        disabled={!formData.proxy_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="proxy_shared_secret" label={$t('settings.proxy.sharedSecret')} hint={sharedSecretSet ? $t('settings.proxy.sharedSecretSetHelp') : $t('settings.proxy.sharedSecretHelp')} let:describedby>
-      <div class="input-with-toggle">
+      <FormField size="lg" id="proxy_trusted_proxies" label={$t('settings.proxy.trustedProxies')} hint={$t('settings.proxy.trustedProxiesHelp')} let:describedby>
         <input dir="ltr"
-          id="proxy_shared_secret"
-        aria-describedby={describedby}
-          type={showSecret ? 'text' : 'password'}
-          bind:value={sharedSecretInput}
+          id="proxy_trusted_proxies" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.proxy_trusted_proxies}
           on:input={handleChange}
-          autocomplete="new-password"
-          placeholder={sharedSecretSet
-            ? $t('settings.proxy.sharedSecretKeepPlaceholder')
-            : $t('settings.proxy.enterSharedSecret')}
+          placeholder={$t('settings.proxy.trustedProxiesPlaceholder')}
           disabled={!formData.proxy_enabled}
         />
-        <button
-          type="button"
-          class="toggle-visibility"
-          on:click={() => showSecret = !showSecret}
-          disabled={!formData.proxy_enabled}
-        >
-          {showSecret ? $t('common.hide') : $t('common.show')}
-        </button>
+      </FormField>
+
+      <FormField size="lg" id="proxy_shared_secret" label={$t('settings.proxy.sharedSecret')} hint={sharedSecretSet ? $t('settings.proxy.sharedSecretSetHelp') : $t('settings.proxy.sharedSecretHelp')} let:describedby>
+        <div class="input-with-toggle">
+          <input dir="ltr"
+            id="proxy_shared_secret"
+          aria-describedby={describedby}
+            type={showSecret ? 'text' : 'password'}
+            bind:value={sharedSecretInput}
+            on:input={handleChange}
+            autocomplete="new-password"
+            placeholder={sharedSecretSet
+              ? $t('settings.proxy.sharedSecretKeepPlaceholder')
+              : $t('settings.proxy.enterSharedSecret')}
+            disabled={!formData.proxy_enabled}
+          />
+          <button
+            type="button"
+            class="toggle-visibility"
+            on:click={() => showSecret = !showSecret}
+            disabled={!formData.proxy_enabled}
+          >
+            {showSecret ? $t('common.hide') : $t('common.show')}
+          </button>
+        </div>
+      </FormField>
+    </SettingsCard>
+  </div>
+
+  <div class="section" class:disabled={!formData.proxy_enabled}>
+    <SettingsCard title={$t('settings.proxy.headerConfiguration')}>
+
+      <div class="form-row">
+        <FormField size="lg" id="proxy_email_header" label={$t('settings.proxy.emailHeader')} hint={$t('settings.proxy.emailHeaderHelp')} let:describedby>
+          <input dir="ltr"
+            id="proxy_email_header" aria-describedby={describedby}
+            type="text"
+            bind:value={formData.proxy_email_header}
+            on:input={handleChange}
+            placeholder="X-Forwarded-Email"
+            disabled={!formData.proxy_enabled}
+          />
+        </FormField>
+
+        <FormField size="lg" id="proxy_name_header" label={$t('settings.proxy.nameHeader')} hint={$t('settings.proxy.nameHeaderHelp')} let:describedby>
+          <input dir="ltr"
+            id="proxy_name_header" aria-describedby={describedby}
+            type="text"
+            bind:value={formData.proxy_name_header}
+            on:input={handleChange}
+            placeholder="X-Forwarded-User"
+            disabled={!formData.proxy_enabled}
+          />
+        </FormField>
       </div>
-    </FormField>
+
+      <div class="form-row">
+        <FormField size="lg" id="proxy_groups_header" label={$t('settings.proxy.groupsHeader')} hint={$t('settings.proxy.groupsHeaderHelp')} let:describedby>
+          <input dir="ltr"
+            id="proxy_groups_header" aria-describedby={describedby}
+            type="text"
+            bind:value={formData.proxy_groups_header}
+            on:input={handleChange}
+            placeholder="X-Forwarded-Groups"
+            disabled={!formData.proxy_enabled}
+          />
+        </FormField>
+
+        <FormField size="lg" id="proxy_groups_separator" label={$t('settings.proxy.groupsSeparator')} hint={$t('settings.proxy.groupsSeparatorHelp')} let:describedby>
+          <input dir="ltr"
+            id="proxy_groups_separator" aria-describedby={describedby}
+            type="text"
+            bind:value={formData.proxy_groups_separator}
+            on:input={handleChange}
+            placeholder=","
+            disabled={!formData.proxy_enabled}
+          />
+        </FormField>
+      </div>
+    </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.proxy_enabled}>
-    <h3>{$t('settings.proxy.headerConfiguration')}</h3>
+    <SettingsCard title={$t('settings.proxy.authorization')}>
 
-    <div class="form-row">
-      <FormField size="lg" id="proxy_email_header" label={$t('settings.proxy.emailHeader')} hint={$t('settings.proxy.emailHeaderHelp')} let:describedby>
+      <FormField size="lg" id="proxy_role_header" label={$t('settings.proxy.roleHeader')} hint={$t('settings.proxy.roleHeaderHelp')} let:describedby>
         <input dir="ltr"
-          id="proxy_email_header" aria-describedby={describedby}
+          id="proxy_role_header" aria-describedby={describedby}
           type="text"
-          bind:value={formData.proxy_email_header}
+          bind:value={formData.proxy_role_header}
           on:input={handleChange}
-          placeholder="X-Forwarded-Email"
+          placeholder="X-Forwarded-Role"
           disabled={!formData.proxy_enabled}
         />
       </FormField>
 
-      <FormField size="lg" id="proxy_name_header" label={$t('settings.proxy.nameHeader')} hint={$t('settings.proxy.nameHeaderHelp')} let:describedby>
-        <input dir="ltr"
-          id="proxy_name_header" aria-describedby={describedby}
-          type="text"
-          bind:value={formData.proxy_name_header}
-          on:input={handleChange}
-          placeholder="X-Forwarded-User"
-          disabled={!formData.proxy_enabled}
-        />
-      </FormField>
-    </div>
+      {#if roleHeaderOff}
+        <p class="ceiling-warning" role="status">
+          {$t('settings.proxy.roleHeaderOffNotice')}
+        </p>
+      {/if}
 
-    <div class="form-row">
-      <FormField size="lg" id="proxy_groups_header" label={$t('settings.proxy.groupsHeader')} hint={$t('settings.proxy.groupsHeaderHelp')} let:describedby>
+      <FormField size="lg" id="proxy_allowed_domains" label={$t('settings.proxy.allowedDomains')} hint={$t('settings.proxy.allowedDomainsHelp')} let:describedby>
         <input dir="ltr"
-          id="proxy_groups_header" aria-describedby={describedby}
+          id="proxy_allowed_domains" aria-describedby={describedby}
           type="text"
-          bind:value={formData.proxy_groups_header}
+          bind:value={formData.proxy_allowed_domains}
           on:input={handleChange}
-          placeholder="X-Forwarded-Groups"
+          placeholder="example.com, example.org"
           disabled={!formData.proxy_enabled}
         />
       </FormField>
 
-      <FormField size="lg" id="proxy_groups_separator" label={$t('settings.proxy.groupsSeparator')} hint={$t('settings.proxy.groupsSeparatorHelp')} let:describedby>
-        <input dir="ltr"
-          id="proxy_groups_separator" aria-describedby={describedby}
-          type="text"
-          bind:value={formData.proxy_groups_separator}
-          on:input={handleChange}
-          placeholder=","
+      <label class="checkbox-label">
+        <input
+          type="checkbox"
+          bind:checked={formData.proxy_jit_provisioning}
+          on:change={handleChange}
           disabled={!formData.proxy_enabled}
         />
-      </FormField>
-    </div>
-  </div>
-
-  <div class="section" class:disabled={!formData.proxy_enabled}>
-    <h3>{$t('settings.proxy.authorization')}</h3>
-
-    <FormField size="lg" id="proxy_role_header" label={$t('settings.proxy.roleHeader')} hint={$t('settings.proxy.roleHeaderHelp')} let:describedby>
-      <input dir="ltr"
-        id="proxy_role_header" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.proxy_role_header}
-        on:input={handleChange}
-        placeholder="X-Forwarded-Role"
-        disabled={!formData.proxy_enabled}
-      />
-    </FormField>
-
-    {#if roleHeaderOff}
-      <p class="ceiling-warning" role="status">
-        {$t('settings.proxy.roleHeaderOffNotice')}
-      </p>
-    {/if}
-
-    <FormField size="lg" id="proxy_allowed_domains" label={$t('settings.proxy.allowedDomains')} hint={$t('settings.proxy.allowedDomainsHelp')} let:describedby>
-      <input dir="ltr"
-        id="proxy_allowed_domains" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.proxy_allowed_domains}
-        on:input={handleChange}
-        placeholder="example.com, example.org"
-        disabled={!formData.proxy_enabled}
-      />
-    </FormField>
-
-    <label class="checkbox-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.proxy_jit_provisioning}
-        on:change={handleChange}
-        disabled={!formData.proxy_enabled}
-      />
-      <span>{$t('settings.proxy.jitProvisioning')}</span>
-    </label>
-    <span class="help-text indented">{$t('settings.proxy.jitProvisioningHelp')}</span>
+        <span>{$t('settings.proxy.jitProvisioning')}</span>
+      </label>
+      <span class="help-text indented">{$t('settings.proxy.jitProvisioningHelp')}</span>
+    </SettingsCard>
   </div>
 
   <div class="actions">
@@ -274,7 +278,7 @@
     border-radius: var(--radius-md);
     background: var(--color-warning-bg);
     color: var(--color-warning-text);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .checkbox-label {
@@ -282,7 +286,7 @@
     align-items: center;
     gap: var(--space-2);
     cursor: pointer;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     margin-bottom: var(--space-2);
   }
 

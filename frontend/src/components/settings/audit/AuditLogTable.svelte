@@ -140,7 +140,7 @@
   .audit-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .audit-table th,
@@ -154,7 +154,7 @@
   .audit-table th {
     background: var(--color-bg-secondary);
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     text-transform: uppercase;
     letter-spacing: 0.025em;
     color: var(--text-secondary);
@@ -183,13 +183,13 @@
   .uuid,
   .ip {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
   }
 
   .event-type {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     background: var(--color-bg-secondary);
     padding: var(--space-0-5) var(--space-1-5);
     border-radius: var(--radius-sm);
@@ -197,13 +197,13 @@
   }
 
   .event-label {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .outcome {
     padding: var(--space-0-5) var(--space-1-5);
     border-radius: var(--radius-sm);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.025em;
@@ -223,7 +223,7 @@
     text-align: center;
     padding: var(--space-4);
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   /* Scrollable table container for many logs */
@@ -239,7 +239,7 @@
     position: sticky;
     top: 0;
     text-align: end;
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     padding: var(--space-1) var(--space-2);
     background: var(--surface-color);
@@ -249,7 +249,7 @@
   .loading-more {
     text-align: center;
     padding: var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -258,7 +258,7 @@
     padding: var(--space-4);
     margin: 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     line-height: 1.5;
     color: var(--text-color);
     white-space: pre-wrap;

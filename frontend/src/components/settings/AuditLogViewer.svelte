@@ -145,7 +145,7 @@
 <style>
   .audit-log-viewer {
     padding: var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   /* Coming Soon Section Styles */
@@ -166,14 +166,14 @@
 
   .coming-soon h3 {
     margin: 0 0 var(--space-2) 0;
-    font-size: var(--font-size-base);
+    font-size: var(--settings-card-title-size);
     color: var(--text-color);
   }
 
   .coming-soon p {
     color: var(--text-secondary);
     margin: var(--space-1) 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .note {
@@ -183,7 +183,7 @@
     padding: var(--space-3);
     margin-top: var(--space-3);
     text-align: start;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .note strong {

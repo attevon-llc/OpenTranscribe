@@ -109,18 +109,18 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-0-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .label-text {
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .filter-row input,
   .filter-row select {
     padding: var(--space-1) var(--space-1-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     height: 1.75rem;
   }
 

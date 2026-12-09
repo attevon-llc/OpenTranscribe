@@ -80,7 +80,7 @@
     gap: var(--space-1-5);
     padding: var(--space-1-5) var(--space-3);
     border-radius: var(--radius-pill);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     background: var(--surface-color);
     border: 1px solid var(--border-color);
     color: var(--text-color);
@@ -88,12 +88,12 @@
 
   .chip-value {
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .chip-label {
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .chip.success {

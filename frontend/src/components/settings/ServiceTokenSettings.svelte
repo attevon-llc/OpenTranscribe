@@ -83,7 +83,7 @@
     </button>
   </form>
 
-  <h3 class="section-title">{$t('settings.serviceTokens.accountsTitle')}</h3>
+  <h4 class="section-title">{$t('settings.serviceTokens.accountsTitle')}</h4>
 
   {#if loading && accounts.length === 0}
     <SettingsSkeleton variant="rows" count={2} label={$t('common.loading')} />
@@ -162,7 +162,8 @@
   }
 
   .section-title {
-    font-size: var(--font-size-base);
+    font-size: var(--settings-card-title-size);
+    font-weight: var(--font-weight-semibold);
     margin: 0 0 var(--space-3);
   }
 
@@ -196,7 +197,7 @@
 
   .meta {
     margin-inline-start: auto;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
   }
 

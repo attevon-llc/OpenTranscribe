@@ -14,38 +14,28 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-block-size: var(--target-min);
   cursor: pointer;
 }
 
 .auth-panel .toggle-label input[type='checkbox'] {
-  width: 1.25rem;
-  height: 1.25rem;
   cursor: pointer;
 }
 
 .auth-panel .toggle-text {
   font-weight: var(--font-weight-medium);
-  font-size: var(--font-size-base);
+  font-size: var(--settings-item-title-size);
 }
 
+/* Wrapper around a SettingsCard: only spacing and the disabled state; the card draws itself. */
 .auth-panel .section {
-  margin-bottom: var(--space-8);
-  padding: var(--space-4);
-  background: var(--color-bg-secondary);
-  border-radius: var(--radius-lg);
+  margin-bottom: var(--settings-card-gap);
   transition: opacity var(--duration-base);
 }
 
 .auth-panel .section.disabled {
   opacity: 0.5;
   pointer-events: none;
-}
-
-.auth-panel .section > h3 {
-  margin: 0 0 var(--space-4) 0;
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
-  color: var(--text-secondary);
 }
 
 .auth-panel .form-row {
@@ -57,13 +47,15 @@
 .auth-panel .help-text {
   display: block;
   margin-top: var(--space-1);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
+  font-size: var(--settings-help-size);
+  color: var(--text-secondary);
+}
+
+.auth-panel .checkbox-label {
+  min-block-size: var(--target-min);
 }
 
 .auth-panel .checkbox-label input[type='checkbox'] {
-  width: 1rem;
-  height: 1rem;
   cursor: pointer;
 }
 
@@ -96,7 +88,8 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
-  font-size: var(--font-size-xs);
+  font-size: var(--settings-help-size);
+  min-block-size: var(--target-min);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -124,6 +117,11 @@
 
 .auth-panel .warning-box p {
   margin: var(--space-2) 0 0 0;
-  font-size: var(--font-size-md);
+  font-size: var(--settings-text-size);
   color: var(--text-secondary);
+}
+
+/* SettingsCard has no title-to-content gap of its own when it carries no description. */
+.auth-panel .section .title-row {
+  margin-block-end: var(--settings-stack-gap);
 }

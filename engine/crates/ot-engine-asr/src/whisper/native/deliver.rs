@@ -154,10 +154,11 @@ impl Delivery {
                 "the window's alignment matrix has values that are not finite; they count as 0"
             );
         }
-        let timeline = self
-            .timelines
-            .entry(job.id)
-            .or_insert_with(|| FileTimeline::new(&job.chunks, job.audio_len_s));
+        let timeline = self.timelines.entry(job.id).or_insert_with(|| {
+            FileTimeline::new(&job.chunks, job.audio_len_s)
+                .with_hallucination_silence(job.hallucination_silence_s)
+                .with_word_normaliser(job.normaliser)
+        });
         let segments = timeline.window(
             &self.text,
             &job.language.code,

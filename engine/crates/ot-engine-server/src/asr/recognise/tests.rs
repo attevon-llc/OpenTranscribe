@@ -182,6 +182,74 @@ async fn decoding_fires_at_the_first_answered_window_and_not_for_a_job_that_neve
     Ok(())
 }
 
+fn with_vocabulary(req: pb::AsrOptions) -> pb::AsrOptions {
+    pb::AsrOptions {
+        hotwords: vec!["Karpathy".into(), "nanoGPT".into()],
+        ..req
+    }
+}
+
+#[tokio::test]
+async fn a_vocabulary_sends_auto_to_whisper_which_can_use_it() -> Res {
+    let rig = rig(&[("en", 0.9)])?;
+    let t = run(&rig, &with_vocabulary(reroute(pb::AsrFamily::Auto, ""))).await?;
+    assert_eq!(t.reason, "auto_vocabulary");
+    assert!(t.served.is_none(), "the slot's Whisper ran");
+    assert!(rig.v3.submitted().is_empty(), "Parakeet ran no window");
+    assert!(!rig.whisper.submitted().is_empty());
+    assert_eq!(rig.lid.calls(), 1, "Whisper still identifies the language");
+    assert!(t.warnings.is_empty(), "{:?}", t.warnings);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_vocabulary_on_a_job_that_pins_parakeet_still_runs_and_says_it_was_not_applied() -> Res {
+    let rig = rig(&[("en", 0.9)])?;
+    let t = run(&rig, &with_vocabulary(reroute(pb::AsrFamily::Parakeet, ""))).await?;
+    assert_eq!(t.reason, "user_choice");
+    assert!(!rig.v3.submitted().is_empty(), "the pinned family ran");
+    assert_eq!(t.warnings, ["vocabulary_not_applied"]);
+    // The same job without a vocabulary has nothing to report.
+    let plain = run(&rig, &reroute(pb::AsrFamily::Parakeet, "")).await?;
+    assert!(plain.warnings.is_empty(), "{:?}", plain.warnings);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_english_only_slot_decodes_english_and_reports_the_language_it_was_forced_from() -> Res {
+    let english = backend("whisper-medium.en")?;
+    let lid = ScriptedLid::new(&[("ja", 1.0)]);
+    let vad = Arc::new(VadPool::new(
+        Box::new(Speech(SECONDS * 16_000 / 512 + 1)),
+        1,
+    )?);
+    let rig = Rig {
+        recogniser: Recogniser::new(english.clone(), lid.clone(), vad),
+        whisper: english.clone(),
+        v3: backend("parakeet-tdt-0_6b-v3")?,
+        lid,
+    };
+    let forced = run(&rig, &reroute(pb::AsrFamily::Whisper, "de")).await?;
+    assert_eq!(
+        forced.language, "en",
+        "decoded as English, labelled as English"
+    );
+    assert_eq!(forced.warnings, ["language_forced:de"]);
+    let asked_for_english = run(&rig, &reroute(pb::AsrFamily::Whisper, "en")).await?;
+    assert!(asked_for_english.warnings.is_empty());
+    let unnamed = run(&rig, &reroute(pb::AsrFamily::Whisper, "")).await?;
+    assert_eq!(
+        (unnamed.language.as_str(), unnamed.warnings.len()),
+        ("en", 0)
+    );
+    assert_eq!(
+        rig.lid.calls(),
+        0,
+        "an English-only model identifies nothing"
+    );
+    Ok(())
+}
+
 fn reroute(family: pb::AsrFamily, language: &str) -> pb::AsrOptions {
     request(family, language, pb::OnUnsupported::Reroute)
 }

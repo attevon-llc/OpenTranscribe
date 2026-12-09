@@ -646,7 +646,7 @@ class Gender(_message.Message):
     def __init__(self, label: _Optional[str] = ..., confidence: _Optional[float] = ..., windows: _Optional[int] = ...) -> None: ...
 
 class Provenance(_message.Message):
-    __slots__ = ("diarization_provider", "diarization_model", "asr_provider", "asr_model", "asr_routing_reason", "engine_version", "kernel_tier", "segmentation_math", "embedding_math", "embed_window_rule", "word_timing", "asr_task")
+    __slots__ = ("diarization_provider", "diarization_model", "asr_provider", "asr_model", "asr_routing_reason", "engine_version", "kernel_tier", "segmentation_math", "embedding_math", "embed_window_rule", "word_timing", "asr_task", "asr_warnings")
     DIARIZATION_PROVIDER_FIELD_NUMBER: _ClassVar[int]
     DIARIZATION_MODEL_FIELD_NUMBER: _ClassVar[int]
     ASR_PROVIDER_FIELD_NUMBER: _ClassVar[int]
@@ -659,6 +659,7 @@ class Provenance(_message.Message):
     EMBED_WINDOW_RULE_FIELD_NUMBER: _ClassVar[int]
     WORD_TIMING_FIELD_NUMBER: _ClassVar[int]
     ASR_TASK_FIELD_NUMBER: _ClassVar[int]
+    ASR_WARNINGS_FIELD_NUMBER: _ClassVar[int]
     diarization_provider: str
     diarization_model: str
     asr_provider: str
@@ -671,7 +672,8 @@ class Provenance(_message.Message):
     embed_window_rule: str
     word_timing: str
     asr_task: AsrTask
-    def __init__(self, diarization_provider: _Optional[str] = ..., diarization_model: _Optional[str] = ..., asr_provider: _Optional[str] = ..., asr_model: _Optional[str] = ..., asr_routing_reason: _Optional[str] = ..., engine_version: _Optional[str] = ..., kernel_tier: _Optional[str] = ..., segmentation_math: _Optional[str] = ..., embedding_math: _Optional[str] = ..., embed_window_rule: _Optional[str] = ..., word_timing: _Optional[str] = ..., asr_task: _Optional[_Union[AsrTask, str]] = ...) -> None: ...
+    asr_warnings: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, diarization_provider: _Optional[str] = ..., diarization_model: _Optional[str] = ..., asr_provider: _Optional[str] = ..., asr_model: _Optional[str] = ..., asr_routing_reason: _Optional[str] = ..., engine_version: _Optional[str] = ..., kernel_tier: _Optional[str] = ..., segmentation_math: _Optional[str] = ..., embedding_math: _Optional[str] = ..., embed_window_rule: _Optional[str] = ..., word_timing: _Optional[str] = ..., asr_task: _Optional[_Union[AsrTask, str]] = ..., asr_warnings: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class StageTimings(_message.Message):
     __slots__ = ("seconds", "transfer", "decode")
@@ -981,7 +983,7 @@ class ProbeRequest(_message.Message):
     def __init__(self, file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class MediaStream(_message.Message):
-    __slots__ = ("kind", "codec", "sample_rate", "channels", "index", "bits_per_sample", "width", "height", "frame_rate", "frame_count", "duration_s", "bit_rate", "is_default", "tags", "pix_fmt", "profile", "level", "is_attached_picture")
+    __slots__ = ("kind", "codec", "sample_rate", "channels", "index", "bits_per_sample", "width", "height", "frame_rate", "frame_count", "duration_s", "bit_rate", "is_default", "tags", "pix_fmt", "profile", "level", "is_attached_picture", "display_aspect_ratio")
     class TagsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -1007,6 +1009,7 @@ class MediaStream(_message.Message):
     PROFILE_FIELD_NUMBER: _ClassVar[int]
     LEVEL_FIELD_NUMBER: _ClassVar[int]
     IS_ATTACHED_PICTURE_FIELD_NUMBER: _ClassVar[int]
+    DISPLAY_ASPECT_RATIO_FIELD_NUMBER: _ClassVar[int]
     kind: MediaStreamKind
     codec: str
     sample_rate: int
@@ -1025,7 +1028,8 @@ class MediaStream(_message.Message):
     profile: str
     level: int
     is_attached_picture: bool
-    def __init__(self, kind: _Optional[_Union[MediaStreamKind, str]] = ..., codec: _Optional[str] = ..., sample_rate: _Optional[int] = ..., channels: _Optional[int] = ..., index: _Optional[int] = ..., bits_per_sample: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., frame_rate: _Optional[float] = ..., frame_count: _Optional[int] = ..., duration_s: _Optional[float] = ..., bit_rate: _Optional[int] = ..., is_default: _Optional[bool] = ..., tags: _Optional[_Mapping[str, str]] = ..., pix_fmt: _Optional[str] = ..., profile: _Optional[str] = ..., level: _Optional[int] = ..., is_attached_picture: _Optional[bool] = ...) -> None: ...
+    display_aspect_ratio: str
+    def __init__(self, kind: _Optional[_Union[MediaStreamKind, str]] = ..., codec: _Optional[str] = ..., sample_rate: _Optional[int] = ..., channels: _Optional[int] = ..., index: _Optional[int] = ..., bits_per_sample: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., frame_rate: _Optional[float] = ..., frame_count: _Optional[int] = ..., duration_s: _Optional[float] = ..., bit_rate: _Optional[int] = ..., is_default: _Optional[bool] = ..., tags: _Optional[_Mapping[str, str]] = ..., pix_fmt: _Optional[str] = ..., profile: _Optional[str] = ..., level: _Optional[int] = ..., is_attached_picture: _Optional[bool] = ..., display_aspect_ratio: _Optional[str] = ...) -> None: ...
 
 class ProbeResponse(_message.Message):
     __slots__ = ("format_name", "major_brand", "duration_s", "streams", "format_long_name", "bit_rate", "tags")

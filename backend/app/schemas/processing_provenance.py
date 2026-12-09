@@ -30,6 +30,7 @@ RoutingReason = Literal[
     "user_choice",
     "auto_speed",
     "auto_task_translate",
+    "auto_vocabulary",
     "auto_language_not_supported",
     "lid_unsupported_language",
     "lid_low_confidence",

@@ -204,6 +204,8 @@ mod tests {
                 probability: 1.0,
             },
             offset_ms: 0,
+            hallucination_silence_s: None,
+            normaliser: crate::descriptors::WordNormaliser::None,
             sink: window_channel(windows).0,
             cancel: CancellationToken::new(),
             class,

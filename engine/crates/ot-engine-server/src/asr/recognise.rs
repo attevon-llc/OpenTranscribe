@@ -178,6 +178,8 @@ pub struct Transcript {
     /// What the transcript is reported under when a Parakeet or an on-demand Whisper model made
     /// it; `None` for the Whisper model the recogniser was installed with.
     pub served: Option<Served>,
+    /// What the recogniser did not do as asked (`Provenance.asr_warnings`).
+    pub warnings: Vec<String>,
 }
 
 /// The Whisper model, its language identification, the Parakeet models and the VAD the windows
@@ -290,6 +292,35 @@ impl Recogniser {
             .collect()
     }
 
+    /// Whether the model a route settled on biases decoding with hotwords.
+    fn boosts_vocabulary(&self, target: Target) -> Result<bool, EngineError> {
+        Ok(match target {
+            Target::Whisper => self.backend.capabilities().vocabulary_boost,
+            Target::WhisperOn(index) => {
+                self.on_demand_model(index)?
+                    .backend
+                    .capabilities()
+                    .vocabulary_boost
+            }
+            Target::Parakeet(index) => {
+                self.parakeet_model(index)?
+                    .backend
+                    .capabilities()
+                    .vocabulary_boost
+            }
+        })
+    }
+
+    /// Whether each loaded Parakeet model biases decoding with hotwords, in the order of
+    /// [`Self::parakeet_descriptors`].
+    fn parakeet_boosts(&self) -> Vec<bool> {
+        self.parakeet
+            .snapshot()
+            .iter()
+            .map(|m| m.backend.capabilities().vocabulary_boost)
+            .collect()
+    }
+
     /// Reads a request and settles what the request alone settles.
     ///
     /// # Errors
@@ -319,7 +350,12 @@ impl Recogniser {
                 self.backend.admit()?;
                 let parakeet = self.parakeet_descriptors();
                 let parakeet: Vec<&ModelDescriptor> = parakeet.iter().collect();
-                family::first(&want, self.descriptor(), &parakeet)?
+                let parakeet_boost = self.parakeet_boosts();
+                let boost = family::Boost {
+                    whisper: self.backend.capabilities().vocabulary_boost,
+                    parakeet: &parakeet_boost,
+                };
+                family::first(&want, self.descriptor(), &parakeet, boost)?
             }
         };
         Ok(Accepted {
@@ -361,6 +397,7 @@ impl Recogniser {
             scan,
             ..
         } = job;
+        let hotwords = want.hotwords;
         let (frames, windows, vad_s) = self.plan(ctx, &pcm, &opts, scan).await?;
         ctx.meter.add_stage(StageName::Vad, vad_s);
         let started = Instant::now();
@@ -383,11 +420,17 @@ impl Recogniser {
             opts,
             decoding,
         };
-        let transcript = match choice.target {
+        let boosts = self.boosts_vocabulary(choice.target)?;
+        let mut transcript = match choice.target {
             Target::Whisper => self.whisper(run, windows, verdict).await?,
             Target::WhisperOn(index) => self.whisper_on(run, &frames, index, verdict).await?,
             Target::Parakeet(index) => self.parakeet(run, &frames, index, verdict).await?,
         };
+        if family::vocabulary_dropped(hotwords, boosts) {
+            transcript
+                .warnings
+                .push(family::WARN_VOCABULARY_NOT_APPLIED.to_owned());
+        }
         ctx.meter
             .add_stage(StageName::Asr, started.elapsed().as_secs_f64());
         Ok(transcript)
@@ -522,10 +565,16 @@ impl Recogniser {
         verdict: Verdict,
     ) -> Result<Transcript, EngineError> {
         let Verdict { reason, lid, .. } = verdict;
+        let mut warnings = Vec::new();
         let language = match (&run.opts.language, lid) {
+            // The descriptor's rule: an English-only model decodes English, unidentified, and
+            // whatever else was asked for is reported.
+            _ if self.descriptor().english_only => {
+                let (code, warning) = family::english_only_language(run.opts.language.as_deref());
+                warnings.extend(warning);
+                code
+            }
             (Some(code), _) => code.clone(),
-            // The descriptor's rule: an English-only model decodes English, unidentified.
-            (None, _) if self.descriptor().english_only => "en".to_owned(),
             (None, Some(found)) => found.code,
             (None, None) => {
                 self.identify(&run.ctx, &run.pcm, windows.clone())
@@ -551,6 +600,7 @@ impl Recogniser {
             reason,
             task,
             served: None,
+            warnings,
         })
     }
 
@@ -591,6 +641,7 @@ impl Recogniser {
             // Parakeet only transcribes: `family` routes a translation to Whisper.
             task: pb::AsrTask::Transcribe,
             served: Some(model.served.clone()),
+            warnings: Vec::new(),
         })
     }
 

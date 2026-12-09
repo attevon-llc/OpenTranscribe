@@ -35,6 +35,7 @@ use super::feed::Feed;
 use super::resident::Resident;
 use super::text::{Prompt, WhisperText};
 use crate::backend::{WindowFailure, WindowSink};
+use crate::descriptors::WordNormaliser;
 use crate::error::AsrError;
 use crate::types::LanguageScore;
 use crate::{PcmError, PcmRead};
@@ -68,6 +69,10 @@ pub struct JobPlan {
     pub language: LanguageScore,
     /// The model's timing offset, ms.
     pub offset_ms: i32,
+    /// The request's `hallucination_silence_threshold`, seconds, when it set one.
+    pub hallucination_silence_s: Option<f64>,
+    /// The model's word normaliser.
+    pub normaliser: WordNormaliser,
     /// Where results go.
     pub sink: WindowSink,
     /// The job's cancellation.

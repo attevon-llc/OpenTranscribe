@@ -122,6 +122,7 @@ pub(super) fn ask(req: &pb::AsrOptions) -> Result<Ask, EngineError> {
         reroute,
         language: opts.language.clone(),
         task,
+        hotwords: opts.hotwords.is_some(),
     };
     Ok(Ask { opts, want })
 }
@@ -180,6 +181,7 @@ mod tests {
                 reroute: false,
                 language: None,
                 task: Task::Transcribe,
+                hotwords: true,
             }
         );
         let auto = pb::AsrOptions {

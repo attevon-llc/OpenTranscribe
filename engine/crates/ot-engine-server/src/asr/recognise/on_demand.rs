@@ -9,7 +9,7 @@ use ot_engine_core::EngineError;
 use ot_engine_proto::v1 as pb;
 use ot_engine_vad::VadFrames;
 
-use super::{Recogniser, Run, Served, Transcript, Verdict, blocking, identify_with};
+use super::{Recogniser, Run, Served, Transcript, Verdict, blocking, family, identify_with};
 use crate::asr::hot_list::HotList;
 
 /// A loaded on-demand Whisper model.
@@ -112,9 +112,14 @@ impl Recogniser {
             Ok(windows)
         })
         .await?;
+        let mut warnings = Vec::new();
         let language = match &run.opts.language {
+            _ if model.backend.descriptor().english_only => {
+                let (code, warning) = family::english_only_language(run.opts.language.as_deref());
+                warnings.extend(warning);
+                code
+            }
             Some(code) => code.clone(),
-            None if model.backend.descriptor().english_only => "en".to_owned(),
             None => {
                 identify_with(&model.lid, &run.ctx, &run.pcm, windows.clone())
                     .await?
@@ -139,6 +144,7 @@ impl Recogniser {
             reason: verdict.reason,
             task,
             served: Some(model.served.clone()),
+            warnings,
         })
     }
 }

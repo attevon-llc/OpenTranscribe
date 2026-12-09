@@ -178,3 +178,28 @@ def test_valid_create_date_wins_without_reaching_later_fields() -> None:
     assert media_file.creation_date == datetime.datetime(
         2023, 12, 25, 14, 30, 45, tzinfo=datetime.UTC
     )
+
+
+# --- 6. aspect ratio and GPS survive into the stored fields (lost with exiftool) ------------
+
+
+def test_a_probed_aspect_ratio_fills_the_media_file_column_and_gps_the_important_metadata() -> None:
+    """``AspectRatio`` and the GPS pair are keys ``get_important_metadata`` must keep, or
+    ``_set_video_metadata`` never sees the ratio and the location never reaches
+    ``metadata_important``."""
+    media_file = MediaFile()
+    probed = {
+        "FileType": "MP4",
+        "ImageWidth": 1920,
+        "ImageHeight": 1080,
+        "AspectRatio": "16:9",
+        "GPSLatitude": 37.3861,
+        "GPSLongitude": -122.0839,
+    }
+
+    update_media_file_metadata(media_file, probed, content_type="video/mp4")
+
+    important = media_file.metadata_important
+    assert media_file.aspect_ratio == "16:9"
+    assert important is not None
+    assert (important["GPSLatitude"], important["GPSLongitude"]) == (37.3861, -122.0839)

@@ -748,6 +748,11 @@ message Provenance {
   // task is refused (`INVALID_ARGUMENT`), never run as another; the backend asks for
   // `TRANSCRIBE` when the chosen model cannot translate and records that itself.
   AsrTask asr_task = 12;
+  // What the recogniser did not do as asked, as stable codes: `vocabulary_not_applied` (the job
+  // had a custom vocabulary and the model that ran cannot use one) and
+  // `language_forced:<requested>` (an English-only model decoded English although another
+  // language was named). Empty when the job ran as asked.
+  repeated string asr_warnings = 13;
 }
 
 // Per-job measurements (the per-job home of the efficiency budgets).
@@ -1161,6 +1166,10 @@ message MediaStream {
   // The stream is a still picture attached to the file (an MP3's or M4A's cover art,
   // `disposition.attached_pic`), not a video track.
   bool is_attached_picture = 18;
+  // The display aspect ratio of a video stream, reduced (`16:9`, `4:3`), as ffprobe's
+  // `display_aspect_ratio` or, when the container gives none, the frame size scaled by the
+  // sample aspect ratio. Absent for other streams and when the picture has no size.
+  optional string display_aspect_ratio = 19;
 }
 
 // The container header of a recording.

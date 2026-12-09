@@ -12,6 +12,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use ot_engine_asr::WordNormaliser;
 use ot_engine_asr::testing::job_ctx;
 use ot_engine_asr::whisper::WordSpacing;
 use ot_engine_asr::whisper::native::segments::{DecodedWindow, FileTimeline};
@@ -366,8 +367,8 @@ fn planted(tokens: &[u32], space: u32) -> AlignMatrix {
     }
 }
 
-#[test]
-fn the_word_after_a_pause_starts_where_the_speech_does() -> Res {
+/// The tokenizer of a model in CrisperWhisper's layout, exported.
+fn crisper_text() -> Res<WhisperText> {
     let src = crisper_layout()?;
     let out = tempfile::tempdir()?;
     let options = ExportOptions {
@@ -377,7 +378,15 @@ fn the_word_after_a_pause_starts_where_the_speech_does() -> Res {
         license: "NOASSERTION".into(),
     };
     let manifest = export_whisper(src.path(), out.path(), &options)?;
-    let text = WhisperText::new(&out.path().join(TOKENIZER_FILE), manifest)?;
+    Ok(WhisperText::new(
+        &out.path().join(TOKENIZER_FILE),
+        manifest,
+    )?)
+}
+
+#[test]
+fn the_word_after_a_pause_starts_where_the_speech_does() -> Res {
+    let text = crisper_text()?;
     let tokens = text.encode("so it")?;
     let space = text.encode(" ")?;
     assert_eq!(space.len(), 1, "a space is one token");
@@ -412,6 +421,73 @@ fn the_word_after_a_pause_starts_where_the_speech_does() -> Res {
         (words[1].start_s - (speech + 0.8)).abs() < 0.05,
         "{words:?}"
     );
+    Ok(())
+}
+
+/// The words of `"so [UM] it"` over a planted alignment, for a timeline built by `with`.
+fn crisper_window(
+    with: impl FnOnce(FileTimeline) -> FileTimeline,
+    probability: f32,
+    silence_after_s: f64,
+) -> Res<Vec<ot_engine_asr::Segment>> {
+    let text = crisper_text()?;
+    let tokens = text.encode("so [UM] it")?;
+    let space = text.encode(" ")?;
+    let mut alignment = planted(&tokens, space[0]);
+    alignment.text_token_probs = vec![probability; tokens.len()];
+    #[expect(clippy::cast_precision_loss, reason = "a few hundred frames")]
+    let duration_s = alignment.frames as f64 / 50.0 + silence_after_s;
+    let timeline = with(FileTimeline::new(&[[0, 16_000 * 30]], 30.0));
+    let mut timeline = timeline;
+    Ok(timeline.window(
+        &text,
+        "en",
+        &DecodedWindow {
+            tokens: &tokens,
+            alignment: &alignment,
+            offset_s: 0.0,
+            duration_s,
+            avg_logprob: -0.1,
+            no_speech_prob: 0.0,
+        },
+    )?)
+}
+
+#[test]
+fn crisperwhispers_bracket_fillers_are_lower_cased_only_when_the_model_says_so() -> Res {
+    let as_written = crisper_window(|t| t, 0.9, 0.0)?;
+    let texts = |segments: &[ot_engine_asr::Segment]| -> Vec<String> {
+        segments
+            .iter()
+            .flat_map(|s| &s.words)
+            .map(|w| w.text.clone())
+            .collect()
+    };
+    assert_eq!(texts(&as_written), ["so", " [UM]", " it"], "{as_written:?}");
+    let normalised = crisper_window(
+        |t| t.with_word_normaliser(WordNormaliser::Crisperwhisper),
+        0.9,
+        0.0,
+    )?;
+    assert_eq!(texts(&normalised), ["so", " [um]", " it"], "{normalised:?}");
+    assert!(
+        normalised[0].text.contains("[um]"),
+        "{:?}",
+        normalised[0].text
+    );
+    Ok(())
+}
+
+#[test]
+fn a_window_of_improbable_words_between_silences_is_dropped_only_when_the_rule_is_on() -> Res {
+    // Two seconds of speech at 5 % probability, then eight seconds of nothing.
+    let kept = crisper_window(|t| t, 0.05, 8.0)?;
+    assert!(!kept.is_empty(), "off: the words are kept");
+    let dropped = crisper_window(|t| t.with_hallucination_silence(Some(2.0)), 0.05, 8.0)?;
+    assert!(dropped.is_empty(), "on: {dropped:?}");
+    // The same words, probable: the rule leaves them.
+    let speech = crisper_window(|t| t.with_hallucination_silence(Some(2.0)), 0.9, 8.0)?;
+    assert!(!speech.is_empty());
     Ok(())
 }
 

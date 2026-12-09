@@ -2,10 +2,38 @@
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
+
 import pytest
 from fastapi import status
 
+from app.core.config import settings
+from tests.state_resets import reset_tenancy_mode_cache
+
 URL = "/api/search/chunking"
+
+
+@pytest.fixture(autouse=True)
+def shared_read_session(monkeypatch, db_session) -> None:
+    """``resolve_chunk_params`` opens its own session, which cannot see the request's
+    uncommitted write in the test transaction; give it the test's session."""
+
+    @contextlib.contextmanager
+    def shared_scope() -> Iterator[object]:
+        yield db_session
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", shared_scope)
+
+
+@pytest.fixture
+def single_tenant(monkeypatch) -> Iterator[None]:
+    """An admin may write a deployment-wide setting only here; ``test_deployment_ops_gating``
+    pins the multi-tenant refusal."""
+    monkeypatch.setattr(settings, "TENANCY_MODE", "single")
+    reset_tenancy_mode_cache()
+    yield
+    reset_tenancy_mode_cache()
 
 
 def test_a_non_admin_cannot_read_or_write_the_chunk_size(client, user_token_headers):
@@ -16,7 +44,9 @@ def test_a_non_admin_cannot_read_or_write_the_chunk_size(client, user_token_head
     assert put.status_code == status.HTTP_403_FORBIDDEN
 
 
-def test_an_admin_edit_is_stored_and_read_back_with_the_limits(client, admin_token_headers):
+def test_an_admin_edit_is_stored_and_read_back_with_the_limits(
+    client, admin_token_headers, single_tenant
+):
     put = client.put(
         URL, headers=admin_token_headers, json={"target_words": 320, "overlap_words": 64}
     )
@@ -37,7 +67,9 @@ def test_an_admin_edit_is_stored_and_read_back_with_the_limits(client, admin_tok
         {"target_words": 200, "overlap_words": -1},
     ],
 )
-def test_an_unusable_pair_is_refused_and_changes_nothing(client, admin_token_headers, payload):
+def test_an_unusable_pair_is_refused_and_changes_nothing(
+    client, admin_token_headers, single_tenant, payload
+):
     before = client.get(URL, headers=admin_token_headers).json()
 
     put = client.put(URL, headers=admin_token_headers, json=payload)

@@ -183,6 +183,29 @@ change to drop it is a kernel change with its own parity run. Upstream reference
   registers and spills old against new are in
   `docs/benchmark-results/v080/oxide-v0.5.0-kernels.md`.
 
+### Found by OpenProcessor
+
+Generic cuda-oxide v0.5.0 workarounds from OpenProcessor's kernel build. The commits are on
+OpenProcessor's `int/v080` branch, not in this repository.
+
+- A non-kernel helper that reads the thread index must be `#[device]`, or the build fails with
+  "thread::index_1d only works inside #[kernel]/#[device]". A `#[device]` function cannot take an
+  `impl Fn` parameter, so use a named generic `F: Fn(f32) -> f32`. Do not add `#[inline(always)]`
+  beside `#[device]`: it already inlines, and the pair is a duplicate-attribute warning
+  (`da98103c33`).
+- A crate that embeds cubins cannot write `&include_bytes!(..)[..]` in a `static` (E0658:
+  `core::ops::Index` is not `const`). Use `(arch, include_bytes!(..))` tuples, which rustfmt also
+  keeps on one line, so formatting and the artifact check agree (`d68ae1117e`).
+- FP32 and FP16 twins of one kernel can come from one macro body
+  (`<kind>_entry!(name, in_t, out_t)`). Scope each macro with `cfg` to the areas that use it, or
+  every other area warns of an unused macro or import (`6e98dbceea`, `621d98d03a`).
+- An FP16 path with FP32 heads can report overflow from the device: the FP16/FP32 cast kernels
+  set a flag word when a stored value is not finite, and the host reruns the batch in FP32 when it
+  reads the flag after the launch. The flag covers the cast points only, not every FP16 step
+  (`6e98dbceea`, `84dc4a1347`).
+- `mma.m16n8k16`, `ldmatrix`, `cp.async` and flash attention built on v0.5.0 with no source
+  change; the `sm75` variant stays a trap stub the host refuses (row 3 above) (`621d98d03a`).
+
 ## Top-k (`topk`)
 
 The first area, the voiceprint matcher's last step (the live voiceprint match calls it on

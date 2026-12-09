@@ -1878,10 +1878,11 @@ print_https_intro() {
     echo "  • Secure access from your local network"
     echo "  • Production/homelab deployments"
     echo ""
-    echo "If you skip HTTPS:"
-    echo "  • Sign-in passwords and transcripts travel across your network as plain text; anyone on it can read them"
-    echo "  • The microphone works only in a browser on this computer, not on phones or other computers"
+    echo "If you skip HTTPS, OpenTranscribe runs over plain HTTP:"
+    echo "  • Anyone on your network can read sign-in passwords, session cookies and recordings as they travel"
+    echo "  • Browsers allow the microphone (live transcription) only on this computer (localhost) or over HTTPS, so phones and other computers cannot use it"
     echo "  • Sign-in can also fail on other devices (browsers refuse the session cookie over plain HTTP)"
+    echo "  • To turn HTTPS on later: ./opentranscribe.sh setup-ssl"
     echo ""
 
     # On re-run where user previously said No, add context to avoid nagging

@@ -109,7 +109,14 @@ impl Installer {
             return Err(Refused::NotInstalled(set.to_owned()));
         }
         let job = self.begin(set, 0)?;
-        job.set(Phase::Exporting, None);
+        // EXPORTING only while an INT8 export is written; any other change goes straight to
+        // recording and reloading.
+        let first = if weights == NativeWeights::I8 {
+            Phase::Exporting
+        } else {
+            Phase::Verifying
+        };
+        job.set(first, None);
         let view = job.view();
         let this = Arc::clone(self);
         let name = set.to_owned();
@@ -294,6 +301,36 @@ mod tests {
             "a lane with one precision has nothing to choose"
         );
         assert!(cuda.job(SMALL).is_none(), "a refusal starts no job");
+    }
+
+    /// A native set is installed once it is verified and exported, which only a build with the
+    /// exporter (`whisper-cpu`) can tell.
+    #[cfg(feature = "whisper-cpu")]
+    #[tokio::test]
+    async fn a_change_to_fp16_never_answers_exporting() {
+        use ot_whisper::manifest::WeightDtype;
+
+        use super::super::Phase;
+        use crate::models::export::native_dir;
+        use crate::models::manifest::Manifest;
+
+        let root = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        crate::models::provision::test_support::provisioned_for_test(root.path(), SMALL);
+        let manifest = Manifest::embedded().unwrap_or_else(|e| panic!("{e}"));
+        let revision = &manifest
+            .set(SMALL)
+            .unwrap_or_else(|e| panic!("{e}"))
+            .revision;
+        let fp16 = native_dir(root.path(), "whisper-small", revision, WeightDtype::F16);
+        std::fs::create_dir_all(&fp16).unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(fp16.join("manifest.json"), "{}").unwrap_or_else(|e| panic!("{e}"));
+        let inst = installer(root.path(), Lane::Cuda { int8: true });
+        let (view, handle) = inst
+            .start_precision(SMALL, Precision::Fp16)
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(view.phase, Phase::Verifying);
+        handle.await.unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(inst.job(SMALL).map(|j| j.phase), Some(Phase::Installed));
     }
 
     #[test]

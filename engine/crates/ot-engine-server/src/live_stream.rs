@@ -362,44 +362,9 @@ mod tests {
         assert_eq!(s.weights_bytes, 1_000 * MIB);
     }
 
-    /// Makes `set` provisioned under `root` as `pull`, `convert` and `verify` leave it: its licence
-    /// accepted, every pinned file at its size (sparse) and the marker naming the set's digest.
+    /// Makes `set` provisioned under `root` (`provision::test_support`).
     fn provision(root: &Path, set: LiveStreamingSet) {
-        let manifest = Manifest::embedded().unwrap();
-        let pinned = manifest.set(set.name()).unwrap();
-        let record = acceptance::Record::now(
-            set.name(),
-            pinned,
-            acceptance::AcceptedBy::from_env(),
-            acceptance::Method::Flag,
-        )
-        .unwrap();
-        acceptance::append(root, &record).unwrap();
-        let dir = pinned.path_under(root);
-        std::fs::create_dir_all(&dir).unwrap();
-        let sizes = pinned.files.iter().map(|f| (&f.name, f.size));
-        for (name, size) in sizes.chain(pinned.converted.iter().map(|c| (&c.name, c.size))) {
-            std::fs::File::create(dir.join(name))
-                .unwrap()
-                .set_len(size)
-                .unwrap();
-        }
-        let mut marker = provision::read_marker(root).unwrap().unwrap_or_default();
-        marker.schema = 1;
-        marker.sets.insert(
-            set.name().to_owned(),
-            provision::Verified {
-                revision: pinned.revision.clone(),
-                manifest_digest: pinned.digest(),
-                verified_at: 0,
-                files: std::collections::BTreeMap::new(),
-            },
-        );
-        std::fs::write(
-            root.join(provision::MARKER),
-            serde_json::to_string(&marker).unwrap(),
-        )
-        .unwrap();
+        provision::test_support::provisioned_for_test(root, set.name());
     }
 
     /// The shipped table pointed at `root`: the English set at the directory `pull` fills there.

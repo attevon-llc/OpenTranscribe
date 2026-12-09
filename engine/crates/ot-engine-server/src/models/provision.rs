@@ -416,3 +416,54 @@ pub fn serve_status(set_name: &str, key: &str, dir: &Path) -> Status {
         ),
     }
 }
+
+/// Sets provisioned on disk for the tests of other modules.
+#[cfg(test)]
+pub(crate) mod test_support {
+    use std::path::Path;
+
+    use crate::models::acceptance;
+    use crate::models::manifest::Manifest;
+    use crate::models::provision;
+
+    /// Makes `set` provisioned under `root` as `pull`, `convert` and `verify` leave it: its licence
+    /// accepted (when it has one), every pinned file at its size (sparse) and the marker naming the set's digest.
+    pub(crate) fn provisioned_for_test(root: &Path, set: &str) {
+        let manifest = Manifest::embedded().unwrap();
+        let pinned = manifest.set(set).unwrap();
+        // A set with no licence to accept has no record to write.
+        if let Some(record) = acceptance::Record::now(
+            set,
+            pinned,
+            acceptance::AcceptedBy::from_env(),
+            acceptance::Method::Flag,
+        ) {
+            acceptance::append(root, &record).unwrap();
+        }
+        let dir = pinned.path_under(root);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sizes = pinned.files.iter().map(|f| (&f.name, f.size));
+        for (name, size) in sizes.chain(pinned.converted.iter().map(|c| (&c.name, c.size))) {
+            std::fs::File::create(dir.join(name))
+                .unwrap()
+                .set_len(size)
+                .unwrap();
+        }
+        let mut marker = provision::read_marker(root).unwrap().unwrap_or_default();
+        marker.schema = 1;
+        marker.sets.insert(
+            set.to_owned(),
+            provision::Verified {
+                revision: pinned.revision.clone(),
+                manifest_digest: pinned.digest(),
+                verified_at: 0,
+                files: std::collections::BTreeMap::new(),
+            },
+        );
+        std::fs::write(
+            root.join(provision::MARKER),
+            serde_json::to_string(&marker).unwrap(),
+        )
+        .unwrap();
+    }
+}

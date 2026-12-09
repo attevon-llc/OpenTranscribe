@@ -440,6 +440,7 @@ def reindex_batch_task(
     from app.services.search.chunking_settings import resolve_chunk_params
     from app.services.search.index_inputs import requeue_if_inputs_moved
     from app.services.search.indexing_service import TranscriptIndexingService
+    from app.services.search.reindex_metadata import reindex_from_metadata
 
     indexing_service = TranscriptIndexingService()
     # Resolved once: an admin edit mid-batch must not chunk half of it each way.
@@ -496,23 +497,11 @@ def reindex_batch_task(
                 continue
 
             try:
-                chunk_count = indexing_service.reindex_transcript(
-                    file_id=metadata["file_id"],
+                chunk_count = reindex_from_metadata(
+                    indexing_service,
+                    metadata,
                     file_uuid=metadata["file_uuid"],
                     user_id=user_id,
-                    segments=metadata["segments"],
-                    title=metadata["title"],
-                    speakers=metadata["speakers"],
-                    tags=metadata["tags"],
-                    upload_time=metadata["upload_time"],
-                    language=metadata["language"],
-                    content_type=metadata["content_type"],
-                    duration=metadata["duration"],
-                    file_size=metadata["file_size"],
-                    collection_ids=metadata["collection_ids"],
-                    accessible_user_ids=metadata.get("accessible_user_ids"),
-                    organization_id=metadata.get("organization_id"),
-                    availability=metadata["availability"],
                     chunking=chunking,
                 )
 

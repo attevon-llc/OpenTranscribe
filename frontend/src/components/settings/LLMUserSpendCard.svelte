@@ -78,7 +78,7 @@
 
 <style>
   .hint {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: var(--space-2) 0 0;
   }
@@ -86,7 +86,7 @@
   .spend-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
@@ -113,7 +113,7 @@
 
   .email {
     display: block;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     overflow-wrap: anywhere;
   }

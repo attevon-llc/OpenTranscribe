@@ -159,7 +159,8 @@
   }
 
   .field-label {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-label-size);
+    font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
 
@@ -167,18 +168,18 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
   .hint {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0;
   }
 
   .error {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--error-text);
     margin: var(--space-2) 0 0;
   }

@@ -218,8 +218,9 @@ def test_downloader_prompts_only_for_a_licence_on_a_terminal():
     "skip the download?" question to ask, and a stdin `read` would hang an unattended run for
     good. The one question it may ask is whether to install an optional licensed engine set
     (plan D15): it reads that answer from the terminal device, never from stdin, and only when
-    stdin and stderr are terminals and OPENTRANSCRIBE_UNATTENDED is unset. The loop that
-    parses `models list --gated` reads a here-string, not stdin.
+    stdin and stderr are terminals and OPENTRANSCRIBE_UNATTENDED is unset. Every other `read`
+    takes its input from a here-string (the `models list --gated` loop, the comma-separated
+    model list), never from stdin.
     """
     lines = [
         line
@@ -233,9 +234,12 @@ def test_downloader_prompts_only_for_a_licence_on_a_terminal():
         guard = next(lines[j] for j in range(i, -1, -1) if re.match(r"\s*(el)?if\b", lines[j]))
         assert "OPENTRANSCRIBE_UNATTENDED" in guard and "tty" in guard, guard
     for i in set(reads) - set(prompts):
-        assert "IFS=" in lines[i] and any(
+        loop_fed_by_here_string = "IFS=" in lines[i] and any(
             line.strip() == 'done <<<"$gated"' for line in lines[i:]
-        ), f"download-models.sh must not read stdin: {lines[i].strip()}"
+        )
+        assert "<<<" in lines[i] or loop_fed_by_here_string, (
+            f"download-models.sh must not read stdin: {lines[i].strip()}"
+        )
 
 
 # --------------------------------------------------------------------------- #

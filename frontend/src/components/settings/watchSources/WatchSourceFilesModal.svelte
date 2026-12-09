@@ -372,7 +372,7 @@
     margin-bottom: var(--space-2-5);
     border-radius: var(--radius-md);
     background: var(--button-hover);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
   .files-loading {
     display: flex;
@@ -381,6 +381,6 @@
   }
   .modal-title {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--settings-card-title-size);
   }
 </style>

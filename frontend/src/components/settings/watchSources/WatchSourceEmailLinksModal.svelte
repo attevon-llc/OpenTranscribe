@@ -276,7 +276,7 @@
   }
   .scope-note {
     margin: 0 0 var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     font-style: italic;
   }
@@ -304,13 +304,13 @@
   }
   .link-name {
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-base);
+    font-size: var(--settings-item-title-size);
   }
   .unlink {
     margin-inline-start: auto;
   }
   .badge {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-xl);
     font-weight: var(--font-weight-semibold);
@@ -329,7 +329,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-body);
+    font-size: var(--settings-text-size);
     cursor: pointer;
   }
   /* Override the global `input { width:100% }` base so checkboxes stay square. */
@@ -349,7 +349,7 @@
     border-radius: var(--radius-md);
     border-inline-start: 3px solid var(--warning-color);
     background: rgba(var(--warning-color-rgb), 0.1);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
   .link-actions {
@@ -367,11 +367,11 @@
   }
   .muted {
     color: var(--text-secondary);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     margin: 0;
   }
   .modal-title {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--settings-card-title-size);
   }
 </style>

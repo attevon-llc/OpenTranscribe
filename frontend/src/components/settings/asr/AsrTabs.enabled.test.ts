@@ -22,7 +22,7 @@ const toast = vi.hoisted(() => ({
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
-import ASRSettings from './AsrTabsTestHost.svelte';
+import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 const PROVIDERS = [
   {
@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 
 async function renderLoaded() {
-  const result = render(ASRSettings, { props: { isAdmin: false } });
+  const result = render(AsrTabsHost, { props: { isAdmin: false } });
   await waitFor(() => expect(result.container.querySelectorAll('.config-card').length).toBe(2));
   return result;
 }

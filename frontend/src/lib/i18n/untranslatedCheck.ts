@@ -48,7 +48,6 @@ export const SAME_IN_EVERY_LANGUAGE: Record<string, string> = {
   'settings.asrProvider.providers.aws': 'vendor or product name',
   'settings.asrProvider.providers.speechmatics': 'vendor or product name',
   'settings.asrProvider.providers.gladia': 'vendor or product name',
-  'settings.authentication.method.ldap': 'protocol, standard or format term',
   'settings.ldap.bindDn': 'protocol, standard or format term',
   'settings.oidc.oidcTitle': 'protocol, standard or format term',
   'settings.oidc.presetKeycloak': 'vendor or product name',

@@ -55,7 +55,7 @@ const modelCatalog = (m = model()) => ({
 });
 
 async function openDialog() {
-  render(LocalModelLibrary, { props: { locked: false } });
+  render(LocalModelLibrary);
   const row = await screen.findByTestId('local-model-streaming');
   await fireEvent.click(
     within(row).getByRole('button', { name: /settings.localModels.licence.review/ })
@@ -68,7 +68,7 @@ describe('model licence acceptance', () => {
   });
 
   it('offers Review licence instead of Install until the licence is accepted', async () => {
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     const row = await screen.findByTestId('local-model-streaming');
     expect(within(row).queryByRole('button', { name: /settings.localModels.install/ })).toBeNull();
     expect(
@@ -159,7 +159,7 @@ describe('live streaming models in the model library', () => {
     api.getLocalModelCatalog.mockResolvedValue(
       streamingCatalog([streaming(EN), streaming(MULTI, { licence_accepted: true, serving: true })])
     );
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
 
     const en = await screen.findByTestId(`streaming-model-${EN}`);
     expect(within(en).getByText('NVIDIA Open Model License')).toBeInTheDocument();
@@ -181,7 +181,7 @@ describe('live streaming models in the model library', () => {
       .mockResolvedValueOnce(streamingCatalog([streaming(EN)]))
       .mockResolvedValue(streamingCatalog([streaming(EN, { licence_accepted: true })]));
     api.acceptModelLicence.mockResolvedValue(undefined);
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
 
     const row = await screen.findByTestId(`streaming-model-${EN}`);
     await fireEvent.click(
@@ -207,7 +207,7 @@ describe('live streaming models in the model library', () => {
     api.getLocalModelCatalog.mockResolvedValue(
       streamingCatalog([streaming(EN, { licence_accepted: true, installed: true })])
     );
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     expect(await screen.findByTestId(`streaming-restart-${EN}`)).toHaveTextContent(
       'settings.localModels.restartHint'
     );
@@ -215,7 +215,7 @@ describe('live streaming models in the model library', () => {
 
   it('shows no streaming section when the server lists none', async () => {
     api.getLocalModelCatalog.mockResolvedValue(streamingCatalog([]));
-    render(LocalModelLibrary, { props: { locked: false } });
+    render(LocalModelLibrary);
     await screen.findByTestId('local-model-profile');
     expect(screen.queryByTestId('streaming-models')).toBeNull();
   });

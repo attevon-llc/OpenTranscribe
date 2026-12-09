@@ -14,7 +14,7 @@
     FAMILY_KEYS,
     formatModelBytes,
     LANGUAGE_KEYS,
-    RECOMMENDED_KEYS,
+    recommendedKey,
     rowView,
     STATUS_KEYS,
     type RowStatus,
@@ -91,9 +91,12 @@
           : `${entry.licence_id} - ${$t('settings.localModels.licence.nonCommercial')}`}
       </Badge>
       {#each entry.recommended_for as task (task)}
-        <span data-testid="recommended-{task}">
-          <Badge variant="info">{$t(RECOMMENDED_KEYS[task])}</Badge>
-        </span>
+        {@const key = recommendedKey(task)}
+        {#if key}
+          <span data-testid="recommended-{task}">
+            <Badge variant="info">{$t(key)}</Badge>
+          </span>
+        {/if}
       {/each}
       {#if view.showReviewLicence}
         <Badge variant="warning">{$t('settings.localModels.licence.required')}</Badge>

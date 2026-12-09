@@ -9,7 +9,7 @@
   import { createEventDispatcher } from 'svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import type { LocalModelEntry, PrecisionName, PrecisionOption } from '$lib/api/localModels';
-  import { PRECISION_KEYS, signedNumber } from '$lib/settings/localModelView';
+  import { PRECISION_KEYS, formatMeasuredOn, signedNumber } from '$lib/settings/localModelView';
   import { t } from '$stores/locale';
 
   export let entry: LocalModelEntry;
@@ -106,7 +106,7 @@
         </ul>
         <p class="source">
           {$t('settings.localModels.precision.measuredOn', {
-            date: asking.trade.measured_on,
+            date: formatMeasuredOn(asking.trade.measured_on, locale),
             hardware: asking.trade.hardware,
           })}
           <bdi>{asking.trade.dataset}</bdi>
@@ -142,16 +142,8 @@
     align-items: center;
     gap: var(--space-2);
     margin-top: var(--space-1);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
-  }
-  select {
-    padding: var(--space-0-5) var(--space-2);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: var(--input-background);
-    color: var(--text-color);
-    font-size: var(--font-size-sm);
   }
   .pending {
     color: var(--warning-text);
@@ -159,7 +151,8 @@
   p {
     margin: 0 0 var(--space-3);
     color: var(--text-secondary);
-    line-height: 1.5;
+    font-size: var(--settings-text-size);
+    line-height: var(--line-height-snug);
   }
   .trade {
     margin: 0 0 var(--space-3);
@@ -167,6 +160,6 @@
     color: var(--text-color);
   }
   .source {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
   }
 </style>

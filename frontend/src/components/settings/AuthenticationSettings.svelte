@@ -1,5 +1,4 @@
 <script lang="ts">
-  import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { onMount } from 'svelte';
   import {
     AuthConfigApi,
@@ -34,7 +33,6 @@
   let configsReady = false;
   let configs: Record<string, AuthConfigValues> = {};
   let policyRefresh = 0;
-  const backendNotReady = false; // Backend is fully implemented
 
   /**
    * The Local tab renders one form, but its fields belong to FOUR backend
@@ -351,44 +349,6 @@
     </button>
   </div>
 
-  {#if backendNotReady}
-    <!-- Database-backed configuration UI - Coming Soon -->
-    <div class="coming-soon">
-      <div class="coming-soon-icon" aria-hidden="true"><MenuIcon name="lock" size="xl" /></div>
-      <h3>{$t('settings.authentication.dbBackedTitle')}</h3>
-      <p>{$t('settings.authentication.comingSoonDesc')}</p>
-
-      <div class="config-methods">
-        <div class="config-method">
-          <h4>{$t('settings.authentication.method.ldap')}</h4>
-          <code>LDAP_ENABLED=true</code>
-          <p>{$t('settings.authentication.seeDoc')} <a href="https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/LDAP_AUTH.md" target="_blank" rel="noopener noreferrer">LDAP_AUTH.md</a></p>
-        </div>
-
-        <div class="config-method">
-          <h4>{$t('settings.authentication.method.oidc')}</h4>
-          <code>OIDC_ENABLED=true</code>
-          <p>{$t('settings.authentication.seeDoc')} <a href="https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/OIDC_SETUP.md" target="_blank" rel="noopener noreferrer">OIDC_SETUP.md</a></p>
-        </div>
-
-        <div class="config-method">
-          <h4>{$t('settings.authentication.method.pki')}</h4>
-          <code>PKI_ENABLED=true</code>
-          <p>{$t('settings.authentication.seeDoc')} <a href="https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/PKI_SETUP.md" target="_blank" rel="noopener noreferrer">PKI_SETUP.md</a></p>
-        </div>
-
-        <div class="config-method">
-          <h4>{$t('settings.authentication.method.mfa')}</h4>
-          <code>MFA_ENABLED=true</code>
-          <p>{$t('settings.authentication.seeDoc')} <a href="https://github.com/attevon-llc/OpenTranscribe/blob/master/.env.example" target="_blank" rel="noopener noreferrer">.env.example</a></p>
-        </div>
-      </div>
-
-      <p class="note">
-        <strong>{$t('settings.authentication.noteLabel')}</strong> {$t('settings.authentication.comingSoonNote')}
-      </p>
-    </div>
-  {:else}
     <Tabs
       sticky
       wrap
@@ -511,7 +471,6 @@
         <LazySection load={authTabLoaders.audit} let:Component><Component /></LazySection>
       {/if}
     </div>
-  {/if}
 </div>
 
 <style>
@@ -538,99 +497,5 @@
 
   .tab-content {
     padding: var(--space-4) 0;
-  }
-
-  /* Coming Soon Section Styles */
-  .coming-soon {
-    text-align: center;
-    padding: var(--space-8);
-    background: var(--surface-color);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-color);
-  }
-
-  .coming-soon-icon {
-    display: flex;
-    justify-content: center;
-    color: var(--text-secondary);
-    margin-bottom: var(--space-4);
-  }
-
-  .coming-soon h3 {
-    margin: 0 0 var(--space-2) 0;
-    font-size: var(--settings-card-title-size);
-    color: var(--text-color);
-  }
-
-  .coming-soon p {
-    color: var(--text-secondary);
-    margin: var(--space-2) 0;
-  }
-
-  .config-methods {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: var(--space-4);
-    margin: var(--space-6) 0;
-    text-align: start;
-  }
-
-  .config-method {
-    background: var(--color-background);
-    padding: var(--space-4);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border-color);
-  }
-
-  .config-method h4 {
-    margin: 0 0 var(--space-2) 0;
-    font-size: var(--settings-text-size);
-    font-weight: var(--font-weight-semibold);
-    color: var(--text-color);
-  }
-
-  .config-method code {
-    display: block;
-    background: var(--surface-color);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    font-size: var(--settings-badge-size);
-    margin-bottom: var(--space-2);
-    color: var(--primary-on-surface);
-  }
-
-  .config-method p {
-    font-size: var(--settings-badge-size);
-    margin: 0;
-  }
-
-  .config-method a {
-    color: var(--primary-on-surface);
-    text-decoration: none;
-  }
-
-  .config-method a:hover {
-    text-decoration: underline;
-  }
-
-  .note {
-    background: var(--color-info-bg);
-    border: 1px solid var(--color-info-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-4);
-    margin-top: var(--space-4);
-    text-align: start;
-    font-size: var(--settings-text-size);
-  }
-
-  .note strong {
-    color: var(--info-text);
-  }
-
-  @media (max-width: 768px) {
-    .config-methods {
-      grid-template-columns: 1fr;
-    }
-
   }
 </style>

@@ -25,44 +25,8 @@ export type RecommendedTask = 'speed' | 'multilingual' | 'translation' | 'light_
 
 export type CatalogProfile = 'self_hosted' | 'hosted';
 
-export interface LocalModelEntry {
-  id: string;
-  display_name: string;
-  repo_id: string;
-  approx_bytes: number;
-  vram_hint_gb: number;
-  language_support: LanguageSupport;
-  supports_translation: boolean;
-  is_default: boolean;
-  family: ModelFamily;
-  language_count: number;
-  timestamp_grid_ms: number;
-  licence_id: string;
-  licence_url: string;
-  commercial_use: boolean;
-  /** Non-commercial weights: the download needs the licence acknowledged first. */
-  restricted: boolean;
-  /** The tasks this model is the recommended pick for. */
-  recommended_for: RecommendedTask[];
-  /** The operator must accept the licence before the model is offered or loaded (D15). */
-  licence_acceptance_required: boolean;
-  licence_accepted: boolean;
-  /** sha256 of the licence file an acceptance must name; null when none is required. */
-  licence_version: string | null;
-  /** The engine has the model's set on disk, verified against its pinned hashes. */
-  installed: boolean;
-  /** The engine serves it now; a set installed since the engine started is served after a restart. */
-  served: boolean;
-  /** The install in progress, or the last one that ended. */
-  install?: LocalModelInstallState | null;
-  is_active: boolean;
-  /** The precisions the engine can serve this model at, the default first; empty: no choice. */
-  precisions?: PrecisionOption[];
-  /** The precision the engine serves the model at (or will). */
-  precision?: PrecisionName | null;
-  /** The chosen precision applies from the model's next load (the default model: next start). */
-  precision_pending?: boolean;
-}
+/** One catalog model with what the engine has installed and serves (the generated contract). */
+export type LocalModelEntry = components['schemas']['LocalModelEntry'];
 
 /** An NVIDIA streaming model of the live engine: licence accepted and model installed here. */
 export interface StreamingModelEntry {
@@ -154,9 +118,10 @@ export async function setLocalModelPrecision(
   modelId: string,
   precision: PrecisionName
 ): Promise<LocalModelInstallState> {
-  const response = await axiosInstance.post('/admin/local-models/precision', {
+  const body: components['schemas']['LocalModelPrecisionRequest'] = {
     model_id: modelId,
     precision,
-  });
+  };
+  const response = await axiosInstance.post('/admin/local-models/precision', body);
   return response.data;
 }

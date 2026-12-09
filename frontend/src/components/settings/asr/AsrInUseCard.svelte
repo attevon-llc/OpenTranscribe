@@ -73,7 +73,8 @@
       } else {
         const result = await ASRSettingsApi.setActive(value);
         asr.update((s) => ({ ...s, activeConfigurationId: value, usingLocalDefault: false }));
-        toastStore.success($t('settings.asrProvider.setActive'));
+        const name = state.configurations.find((c) => c.uuid === value)?.name ?? '';
+        toastStore.success(`${$t('settings.asrProvider.setActive')} — ${name}`);
         announceChanges(changeMessages(result), $t);
       }
     } catch (err: unknown) {

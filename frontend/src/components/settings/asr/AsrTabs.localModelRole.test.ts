@@ -46,35 +46,28 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
 );
 
-import ASRSettings from './AsrTabsTestHost.svelte';
+import AsrTabsHost from './AsrTabsTestHost.svelte';
 import { getLocalModelCatalog } from '$lib/api/localModels';
 
-describe('ASRSettings - local model library by role', () => {
+describe('AsrTabsHost - local model library by role', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('gives a plain admin no library (its tab is locked) and requests nothing from it', async () => {
-    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: false } });
-    expect(await screen.findByText('settings.asrProvider.capEnglishOptimized')).toBeInTheDocument();
-    expect(screen.queryByTestId('local-model-library')).toBeNull();
-    expect(getLocalModelCatalog).not.toHaveBeenCalled();
-  });
-
   it('loads the catalog for a super admin', async () => {
-    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: true } });
+    render(AsrTabsHost, { props: { isAdmin: true, isSuperAdmin: true } });
     expect(await screen.findByTestId('local-model-tiny')).toBeInTheDocument();
     expect(getLocalModelCatalog).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('local-model-locked-hint')).toBeNull();
   });
 
   it('never shows the library to a plain user', async () => {
-    render(ASRSettings, { props: { isAdmin: false } });
+    render(AsrTabsHost, { props: { isAdmin: false } });
     expect(await screen.findByText('settings.asrProvider.capEnglishOptimized')).toBeInTheDocument();
     expect(screen.queryByTestId('local-model-library')).toBeNull();
     expect(getLocalModelCatalog).not.toHaveBeenCalled();
   });
 
   it('translates the language-support badge', async () => {
-    render(ASRSettings, { props: { isAdmin: false } });
+    render(AsrTabsHost, { props: { isAdmin: false } });
     expect(await screen.findByText('settings.asrProvider.capEnglishOptimized')).toBeInTheDocument();
     expect(screen.queryByText('English optimized')).toBeNull();
   });

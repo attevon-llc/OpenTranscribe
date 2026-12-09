@@ -357,12 +357,21 @@ describe('Transcription and Speaker Identification sections', () => {
       const { container, unmount } = await openAs(role, 'recording');
       for (const key of [
         'settings.engineSettings.title',
-        'settings.asrProvider.title',
         'settings.customVocabulary.title',
         'settings.speakerAttributes.navTitle',
       ]) {
         expect(navItem(container, key)).toBeNull();
       }
+      // These ids still open a tab as aliases, but no sidebar row carries them.
+      for (const id of [
+        'asr-provider',
+        'asr-provider-policy',
+        'local-models',
+        'custom-vocabulary',
+      ]) {
+        expect(container.querySelector(`.section-nav [data-section="${id}"]`)).toBeNull();
+      }
+      expect(container.querySelector('.section-nav [data-section="transcription"]')).not.toBeNull();
       unmount();
     }
   });

@@ -491,6 +491,16 @@ describe('files/[id]/+page — focus mode (plan F-h)', () => {
     expect(rule('.focus-mode .transcript-block')).toMatch(/flex:\s*4 1 0/);
     expect(rule('.focus-mode .comments-block')).toMatch(/display:\s*none/);
   });
+
+  it('hides the file header in focus mode instead of reserving its height twice', async () => {
+    const source = (await import('./+page.svelte?raw')).default as string;
+    const rule = (selector: string) =>
+      new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(source)?.[1] ?? '';
+    expect(source).toMatch(
+      /\.focus-mode \.video-column > :global\(\.file-header-main\)\s*\{[^}]*display:\s*none/
+    );
+    expect(rule('.main-content-grid.focus-mode')).not.toMatch(/6rem/);
+  });
 });
 
 describe('files/[id]/+page — an imported transcript has no media', () => {

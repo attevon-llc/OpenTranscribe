@@ -37,7 +37,7 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
 );
 
-import ASRSettings from './AsrTabsTestHost.svelte';
+import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,9 +63,9 @@ beforeEach(() => {
   });
 });
 
-describe('ASRSettings without bring-your-own providers', () => {
+describe('AsrTabsHost without bring-your-own providers', () => {
   it('keeps the local model and its library, and never calls the provider endpoints', async () => {
-    render(ASRSettings, {
+    render(AsrTabsHost, {
       props: { isAdmin: true, isSuperAdmin: true, userProvidersCap: false },
     });
 
@@ -79,7 +79,7 @@ describe('ASRSettings without bring-your-own providers', () => {
   });
 
   it('shows the provider controls and calls their endpoints when the capability is on', async () => {
-    render(ASRSettings, { props: { isAdmin: false, userProvidersCap: true } });
+    render(AsrTabsHost, { props: { isAdmin: false, userProvidersCap: true } });
 
     expect(await screen.findByTestId('in-use-flags')).toBeInTheDocument();
     expect(api.getProviders).toHaveBeenCalledTimes(1);
@@ -88,7 +88,7 @@ describe('ASRSettings without bring-your-own providers', () => {
   });
 
   it('does not ask for the local model when model selection is off', async () => {
-    render(ASRSettings, { props: { isAdmin: false, modelSelectionCap: false } });
+    render(AsrTabsHost, { props: { isAdmin: false, modelSelectionCap: false } });
 
     expect(await screen.findByTestId('in-use-flags')).toBeInTheDocument();
     expect(api.getActiveLocalModel).not.toHaveBeenCalled();

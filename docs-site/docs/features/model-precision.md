@@ -7,7 +7,7 @@ sidebar_label: Model precision (FP16, INT8)
 A Whisper model can be served at more than one **precision**, the number format its weights and
 arithmetic use. **FP16 is the default** and stays the default. **INT8** is an opt-in, per model,
 that makes the model smaller and faster at a small, measured cost in accuracy. You choose it in
-**Settings → Transcription → Provider & Model → Local models**, on the row of an installed model,
+**Settings → Transcription → Model library**, on the row of an installed model,
 or provision it from the setup script.
 
 <div className="row margin-bottom--lg">

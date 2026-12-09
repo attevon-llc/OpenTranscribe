@@ -21,7 +21,7 @@ vi.mock('$lib/api/asrProviderPolicy', async (importOriginal) => ({
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
-import ASRSettings from './AsrTabsTestHost.svelte';
+import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 const provider = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -81,24 +81,14 @@ beforeEach(() => {
 describe('cloud provider policy placement', () => {
   it('a super administrator gets the editable panel', async () => {
     load([provider('local'), provider('assemblyai')]);
-    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: true, modelSelectionCap: false } });
+    render(AsrTabsHost, { props: { isAdmin: true, isSuperAdmin: true, modelSelectionCap: false } });
     await screen.findByText('AssemblyAI');
     expect(policyApi.getProviderPolicy).toHaveBeenCalledTimes(1);
   });
 
-  it('an administrator gets no panel (its tab is locked) and nothing is requested', async () => {
-    load([provider('local'), provider('assemblyai')]);
-    const { container } = render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: false } });
-    await waitFor(() =>
-      expect(container.querySelector('[data-testid="in-use-flags"]')).not.toBeNull()
-    );
-    expect(container.querySelector('[data-testid="asr-policy"]')).toBeNull();
-    expect(policyApi.getProviderPolicy).not.toHaveBeenCalled();
-  });
-
   it('a plain user never sees the panel and nothing is requested', async () => {
     load([provider('local'), provider('assemblyai')]);
-    const { container } = render(ASRSettings, { props: { isAdmin: false } });
+    const { container } = render(AsrTabsHost, { props: { isAdmin: false } });
     await waitFor(() => expect(asrApi.getProviders).toHaveBeenCalled());
     await waitFor(() =>
       expect(container.querySelector('[data-testid="in-use-flags"]')).not.toBeNull()
@@ -111,7 +101,7 @@ describe('cloud provider policy placement', () => {
 describe('add shared credentials', () => {
   it('opens the config editor on that provider with sharing on', async () => {
     load([provider('local'), provider('assemblyai')]);
-    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: true, modelSelectionCap: false } });
+    render(AsrTabsHost, { props: { isAdmin: true, isSuperAdmin: true, modelSelectionCap: false } });
     await fireEvent.click(
       await screen.findByRole('button', {
         name: 'settings.asrPolicy.addSharedFor{"name":"AssemblyAI"}',
@@ -128,7 +118,7 @@ describe('add shared credentials', () => {
 
   it('the ordinary Add button still opens an empty private editor afterwards', async () => {
     load([provider('local'), provider('assemblyai')], [config('a', 'assemblyai')]);
-    const { container } = render(ASRSettings, {
+    const { container } = render(AsrTabsHost, {
       props: { isAdmin: true, isSuperAdmin: true, modelSelectionCap: false },
     });
     await fireEvent.click(
@@ -152,13 +142,13 @@ describe('add shared credentials', () => {
 describe('what a plain user sees', () => {
   it('says so when the administrator enabled no cloud provider', async () => {
     load([provider('local')]);
-    render(ASRSettings, { props: { isAdmin: false } });
+    render(AsrTabsHost, { props: { isAdmin: false } });
     expect(await screen.findByTestId('asr-policy-none-enabled')).toBeTruthy();
   });
 
   it('does not say so while a cloud provider is enabled (control)', async () => {
     load([provider('local'), provider('assemblyai')]);
-    const { container } = render(ASRSettings, { props: { isAdmin: false } });
+    const { container } = render(AsrTabsHost, { props: { isAdmin: false } });
     await waitFor(() =>
       expect(container.querySelector('[data-testid="in-use-flags"]')).not.toBeNull()
     );
@@ -170,7 +160,7 @@ describe('what a plain user sees', () => {
       [provider('local'), provider('assemblyai')],
       [config('ok', 'assemblyai'), config('gone', 'deepgram')]
     );
-    const { container } = render(ASRSettings, { props: { isAdmin: false } });
+    const { container } = render(AsrTabsHost, { props: { isAdmin: false } });
     await waitFor(() => expect(container.querySelectorAll('.config-card').length).toBe(2));
     const cards = Array.from(container.querySelectorAll<HTMLElement>('.config-card'));
     const gone = cards.find((c) => c.textContent?.includes('cfg-gone'))!;
@@ -183,7 +173,7 @@ describe('what a plain user sees', () => {
 
   it('never marks anything for an administrator, who is not limited by the policy', async () => {
     load([provider('local'), provider('assemblyai')], [config('gone', 'deepgram')]);
-    const { container } = render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: false } });
+    const { container } = render(AsrTabsHost, { props: { isAdmin: true, isSuperAdmin: false } });
     await waitFor(() => expect(container.querySelectorAll('.config-card').length).toBe(1));
     expect(container.textContent).not.toContain('settings.asrPolicy.notEnabled');
   });

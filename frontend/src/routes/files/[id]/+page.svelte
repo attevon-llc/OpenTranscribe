@@ -1099,12 +1099,18 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    block-size: calc(100dvh - var(--content-top) - var(--space-8) * 2 - 6rem);
+    block-size: calc(100dvh - var(--content-top) - var(--space-8) * 2);
   }
 
   .focus-mode .video-column,
   .focus-mode .transcript-column {
     display: contents;
+  }
+
+  /* The title bar sits inside .video-column now, so focus mode drops it; the exit button is in
+     .video-header, not in FileHeader. */
+  .focus-mode .video-column > :global(.file-header-main) {
+    display: none;
   }
 
   .focus-mode .actions-block,

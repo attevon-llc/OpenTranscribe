@@ -83,3 +83,25 @@ class FileMatchPage(BaseModel):
 # Do NOT add a second `include_*`-style flag next to this one — see
 # `api/endpoints/search.py::search_transcripts`.
 SEARCH_RESULT_TYPES = ("transcripts", "summaries", "all")
+
+
+class SearchChunkingSettings(BaseModel):
+    """The transcript chunk size in force and the limits an edit must stay inside (#566)."""
+
+    target_words: int
+    overlap_words: int
+    default_target_words: int
+    default_overlap_words: int
+    target_words_min: int
+    target_words_max: int
+    overlap_words_min: int
+    overlap_words_max: int
+
+
+class SearchChunkingUpdate(BaseModel):
+    """Both values, together: the overlap is only valid against its target."""
+
+    target_words: int = Field(..., description="Words per chunk")
+    overlap_words: int = Field(
+        ..., description="Words shared between the pieces of a long speaker turn"
+    )

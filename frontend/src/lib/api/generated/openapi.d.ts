@@ -9457,6 +9457,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/chunking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Chunking
+         * @description The chunk size and overlap in force, with their defaults and limits.
+         */
+        get: operations["get_chunking_api_search_chunking_get"];
+        /**
+         * Update Chunking
+         * @description Store the chunk size and overlap. Files already indexed keep their chunks until reindexed.
+         */
+        put: operations["update_chunking_api_search_chunking_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/count": {
         parameters: {
             query?: never;
@@ -22549,6 +22573,44 @@ export interface components {
             subject_type: "org_member" | "organization";
             /** Subject User Uuid */
             subject_user_uuid?: string | null;
+        };
+        /**
+         * SearchChunkingSettings
+         * @description The transcript chunk size in force and the limits an edit must stay inside (#566).
+         */
+        SearchChunkingSettings: {
+            /** Default Overlap Words */
+            default_overlap_words: number;
+            /** Default Target Words */
+            default_target_words: number;
+            /** Overlap Words */
+            overlap_words: number;
+            /** Overlap Words Max */
+            overlap_words_max: number;
+            /** Overlap Words Min */
+            overlap_words_min: number;
+            /** Target Words */
+            target_words: number;
+            /** Target Words Max */
+            target_words_max: number;
+            /** Target Words Min */
+            target_words_min: number;
+        };
+        /**
+         * SearchChunkingUpdate
+         * @description Both values, together: the overlap is only valid against its target.
+         */
+        SearchChunkingUpdate: {
+            /**
+             * Overlap Words
+             * @description Words shared between the pieces of a long speaker turn
+             */
+            overlap_words: number;
+            /**
+             * Target Words
+             * @description Words per chunk
+             */
+            target_words: number;
         };
         /**
          * SearchCountResponse
@@ -40745,6 +40807,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoveRefusal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_chunking_api_search_chunking_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchChunkingSettings"];
+                };
+            };
+        };
+    };
+    update_chunking_api_search_chunking_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchChunkingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchChunkingSettings"];
                 };
             };
             /** @description Validation Error */

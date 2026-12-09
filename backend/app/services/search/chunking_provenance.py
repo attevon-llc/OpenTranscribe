@@ -1,54 +1,39 @@
 """Where the transcript chunking settings come from, recorded with each index build (#1384).
 
-Chunk size and overlap are settings (``SEARCH_CHUNK_TARGET_WORDS`` / ``SEARCH_CHUNK_OVERLAP_WORDS``),
-and a rebuild re-chunks every transcript with whatever they are at the time. Nothing recorded the
-values or whether they were the shipped defaults or an operator's environment, so an index built
-with one set could not be told from one built with another. The run record
-(``chunk_rebuild_run.RebuildRun.chunking``) now carries what this module reports, and the
-settings page compares it with the values in force.
-
-These two settings are env-only (``Settings``), so the only sources are the coded default and
-the environment; ``pydantic-settings`` puts every value it read from the environment or a dotenv
-file in ``model_fields_set``, which is how a default is told from a set value.
+Chunk size and overlap are admin settings (``search.chunk_target_words`` /
+``search.chunk_overlap_words``, ``chunking_settings``), and a rebuild re-chunks every transcript
+with whatever they are at the time. Nothing recorded the values, so an index built with one set
+could not be told from one built with another. The run record
+(``chunk_rebuild_run.RebuildRun.chunking``) carries what this module reports, and the settings
+page compares it with the values in force.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from pydantic_settings import BaseSettings
-
-from app.core.config import settings
 from app.services.search.chunk_rebuild_run import RUN_KIND_REBUILD
 from app.services.search.chunk_rebuild_run import RebuildRun
 from app.services.search.chunk_rebuild_run import RebuildState
 from app.services.search.chunking_service import CHUNKER_ID
+from app.services.search.chunking_settings import ChunkParams
+from app.services.search.chunking_settings import resolve_chunk_params
 
-SOURCE_DEFAULT = "default"
-SOURCE_ENVIRONMENT = "environment"
-
-#: Report key -> the setting that carries it.
-_SETTINGS = {
-    "target_words": "SEARCH_CHUNK_TARGET_WORDS",
-    "overlap_words": "SEARCH_CHUNK_OVERLAP_WORDS",
-}
+#: The chunking values a run records, each as ``{"value": n}``.
+_PARAMS = ("target_words", "overlap_words")
 
 #: A run in one of these states built the index that is (or was last) live; a failed, cancelled
 #: or rolled-back run built an index that never served, or no longer does.
 _LIVE_STATES = frozenset({RebuildState.SWAPPED.value, RebuildState.RETIRED.value})
 
 
-def current_chunking(cfg: BaseSettings = settings) -> dict[str, Any]:
-    """The chunking in force: the splitter, and each value with where it came from."""
+def current_chunking(params: ChunkParams | None = None) -> dict[str, Any]:
+    """The chunking in force: the splitter and each value."""
+    params = params or resolve_chunk_params()
     return {
         "splitter": CHUNKER_ID,
-        **{
-            key: {
-                "value": int(getattr(cfg, name)),
-                "source": SOURCE_ENVIRONMENT if name in cfg.model_fields_set else SOURCE_DEFAULT,
-            }
-            for key, name in _SETTINGS.items()
-        },
+        "target_words": {"value": params.target_words},
+        "overlap_words": {"value": params.overlap_words},
     }
 
 
@@ -57,7 +42,7 @@ def differing_settings(recorded: dict[str, Any], current: dict[str, Any]) -> lis
     differing: list[str] = []
     if recorded.get("splitter") != current.get("splitter"):
         differing.append("splitter")
-    for key in _SETTINGS:
+    for key in _PARAMS:
         if (recorded.get(key) or {}).get("value") != (current.get(key) or {}).get("value"):
             differing.append(key)
     return differing

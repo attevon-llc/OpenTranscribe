@@ -12,7 +12,7 @@ import logging
 import re
 import uuid as uuid_pkg
 
-from app.core.config import settings
+from app.core.constants import DEFAULT_SEARCH_CHUNK_TARGET_WORDS
 from app.services.chat.redactor import MaskedChunk
 from app.services.ingest_artifacts.sizing import DIGEST_SECTION_MAX_WORDS
 
@@ -26,16 +26,16 @@ _CITATION_RE = re.compile(r"\[(\d{1,3})\]")
 #: excerpt is shown, not necessarily a quote-bearing one.
 #:
 #: **Derivation (issue #913).** 10 chars/word against
-#: :data:`~app.core.config.Settings.SEARCH_CHUNK_TARGET_WORDS` — the same
+#: :data:`~app.core.constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS` — the same
 #: per-chunk target :func:`~app.services.search.chunking_service` builds a
 #: chunk against (``chunking_service.py``'s accumulate-until-target loop), and
 #: the same 10-chars/word estimate :data:`DIGEST_SNIPPET_CHARS` and
 #: :data:`OVERVIEW_SNIPPET_CHARS` below already use. This is that method's
 #: THIRD ratified application, not a new one — #832 applied it twice
 #: (digest, overview) and #526 once (``EXPANDED_SNIPPET_CHARS``); "cover the
-#: whole chunk" replaces what used to be a flat, unexplained 240. Baked in at
-#: import time: changing ``SEARCH_CHUNK_TARGET_WORDS`` after the process has
-#: started does not move this constant.
+#: whole chunk" replaces what used to be a flat, unexplained 240. Derived from the
+#: coded default, not the admin's ``search.chunk_target_words``: a constant cannot follow a setting
+#: edited at runtime, so a deployment that raises the target keeps this cap.
 #:
 #: **A TARGET, not a hard ceiling.** ``chunking_service.py`` finalises a chunk
 #: when the NEXT sentence would exceed the target (a one-sentence overshoot is
@@ -68,7 +68,7 @@ _CITATION_RE = re.compile(r"\[(\d{1,3})\]")
 #: ``quote_fidelity`` number on record (0.527 pooled, 0.328/0.671
 #: truncated/complete) was measured at the old 240 cap and is not comparable
 #: to a number measured at this one without it.
-SNIPPET_CHARS = 10 * settings.SEARCH_CHUNK_TARGET_WORDS
+SNIPPET_CHARS = 10 * DEFAULT_SEARCH_CHUNK_TARGET_WORDS
 
 #: Snippet ceiling for an EXPANDED citation (issue #526). ``context_expansion``
 #: already bounds a widened chunk to ``MAX_EXPANDED_WORDS`` (250) words before

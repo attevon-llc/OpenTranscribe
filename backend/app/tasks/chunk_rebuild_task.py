@@ -15,6 +15,7 @@ embed), the start, swap, rollback and hourly maintenance on ``utility``.
 
 from __future__ import annotations
 
+import functools
 import logging
 import math
 import time
@@ -31,6 +32,7 @@ from app.services.search import chunk_rebuild
 from app.services.search import chunk_rebuild_run as runs
 from app.services.search.chunk_index_topology import ChunkIndexTarget
 from app.services.search.chunk_rebuild_run import RebuildState
+from app.services.search.chunking_settings import ChunkParams
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +92,12 @@ def _corpus_bounds() -> tuple[int, int]:
     return int(max_id or 0), int(count or 0)
 
 
-def _index_metadata(target: ChunkIndexTarget, file_uuid: str, metadata: dict[str, Any]) -> None:
+def _index_metadata(
+    target: ChunkIndexTarget,
+    file_uuid: str,
+    metadata: dict[str, Any],
+    chunking: ChunkParams | None = None,
+) -> None:
     from app.services.search.indexing_service import TranscriptIndexingService
 
     TranscriptIndexingService(target_index=target).reindex_transcript(
@@ -110,6 +117,21 @@ def _index_metadata(target: ChunkIndexTarget, file_uuid: str, metadata: dict[str
         accessible_user_ids=metadata.get("accessible_user_ids"),
         organization_id=metadata.get("organization_id"),
         availability=metadata["availability"],
+        chunking=chunking,
+    )
+
+
+def _run_chunking(run: runs.RebuildRun) -> ChunkParams | None:
+    """The chunking the run recorded when it started, so every batch builds with the same values.
+
+    ``None`` for a run recorded before the field: its batches resolve the setting themselves.
+    """
+    recorded = run.chunking
+    if not recorded:
+        return None
+    return ChunkParams(
+        target_words=int(recorded["target_words"]["value"]),
+        overlap_words=int(recorded["overlap_words"]["value"]),
     )
 
 
@@ -131,7 +153,9 @@ def _load_by_ids(file_ids: list[int]) -> list[tuple[str, dict[str, Any] | None]]
     return page
 
 
-def copy_files_into(target: ChunkIndexTarget, file_uuids: list[str]) -> set[str]:
+def copy_files_into(
+    target: ChunkIndexTarget, file_uuids: list[str], chunking: ChunkParams | None = None
+) -> set[str]:
     """Copy files from Postgres into ``target``; delete there the ones Postgres no longer has.
 
     Returns:
@@ -159,7 +183,7 @@ def copy_files_into(target: ChunkIndexTarget, file_uuids: list[str]) -> set[str]
         if metadata is None:
             service.delete_transcript_chunks(file_uuid)
         else:
-            _index_metadata(target, file_uuid, metadata)
+            _index_metadata(target, file_uuid, metadata, chunking)
     return gone
 
 
@@ -227,12 +251,13 @@ def chunk_rebuild_batch_task(run_id: str, file_ids: list[int]) -> dict[str, Any]
     ):
         return {"status": "stood_down"}
     target = run.target()
+    chunking = _run_chunking(run)
     failed: list[str] = []
     for file_uuid, metadata in _load_by_ids(file_ids):
         if metadata is None:
             continue
         try:
-            _index_metadata(target, file_uuid, metadata)
+            _index_metadata(target, file_uuid, metadata, chunking)
         except Exception:
             # Retried by the catch-up before the swap; a file that fails there aborts it.
             logger.exception("Rebuild %s could not copy %s", run_id, file_uuid)
@@ -257,7 +282,7 @@ def finalize_chunk_rebuild_task(run_id: str) -> dict[str, Any]:
         ):
             return {"status": "not_building"}
         try:
-            chunk_rebuild.swap(run, copy_files_into)
+            chunk_rebuild.swap(run, functools.partial(copy_files_into, chunking=_run_chunking(run)))
         except (chunk_rebuild.RebuildVerificationError, OpenSearchException) as exc:
             chunk_rebuild.fail(run, "The rebuilt index failed verification.")
             return {"status": "failed", "reason": type(exc).__name__}

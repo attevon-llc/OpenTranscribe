@@ -7,7 +7,7 @@ answer against the recording. They are built from OUR chunk data and only
 
 from __future__ import annotations
 
-from app.core.config import settings
+from app.core.constants import DEFAULT_SEARCH_CHUNK_TARGET_WORDS
 from app.services.chat.citations import DIGEST_SNIPPET_CHARS
 from app.services.chat.citations import OVERVIEW_SNIPPET_CHARS
 from app.services.chat.citations import SNIPPET_CHARS
@@ -241,7 +241,7 @@ def test_an_ordinary_chunk_citations_snippet_is_capped_at_its_own_derived_consta
 
     The old premise here was "the chunk cap must stay narrower than the digest
     cap" -- true only by accident while SNIPPET_CHARS was a flat 240. #913
-    derives SNIPPET_CHARS from SEARCH_CHUNK_TARGET_WORDS (2000 today), which is
+    derives SNIPPET_CHARS from DEFAULT_SEARCH_CHUNK_TARGET_WORDS (2000 today), which is
     now WIDER than DIGEST_SNIPPET_CHARS (700) -- so that ordering is inverted
     by design and asserting it would fail the very change it is meant to
     protect. The rule that actually holds, and the one this asserts: each kind
@@ -272,7 +272,7 @@ def test_a_chunk_at_the_indexing_word_target_is_not_truncated():
     SEARCH_CHUNK_TARGET_WORDS-word chunk is always well past 240 chars, so
     this always truncated.
     """
-    content = " ".join(["word"] * settings.SEARCH_CHUNK_TARGET_WORDS)
+    content = " ".join(["word"] * DEFAULT_SEARCH_CHUNK_TARGET_WORDS)
     citation = build_offered_citations([_masked(0, content)])[0]
 
     assert citation["kind"] == "chunk"
@@ -284,7 +284,7 @@ def test_the_chunk_cap_is_derived_from_the_indexing_target_not_a_literal():
     """Pins the derivation itself (issue #913): SNIPPET_CHARS must move with
     SEARCH_CHUNK_TARGET_WORDS, not sit as an independent number that happens
     to agree with it today."""
-    assert SNIPPET_CHARS == 10 * settings.SEARCH_CHUNK_TARGET_WORDS
+    assert SNIPPET_CHARS == 10 * DEFAULT_SEARCH_CHUNK_TARGET_WORDS
 
 
 def test_a_chunk_far_longer_than_its_cap_is_still_truncated_with_content_chars_intact():

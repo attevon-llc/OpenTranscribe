@@ -93,6 +93,38 @@ struct Run {
     ctx: JobCtx,
     pcm: Arc<dyn JobPcm>,
     opts: AsrOptions,
+    decoding: Decoding,
+}
+
+/// Tells a job's other GPU stages that its recognition has started to decode: fired when the
+/// model answers the job's first window (so every model recognition needs is loaded: a model
+/// that cannot be loaded answers with an error instead), or when there is no window to decode.
+/// The job's diarization waits for it, so a job whose recognition model is refused spends no GPU
+/// time on diarization first. Fired at most once; a job that fails before it never fires it.
+#[derive(Debug, Clone, Default)]
+pub struct Decoding(Arc<std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>>);
+
+impl Decoding {
+    /// A signal and the receiver that resolves when it fires (and errs when it is dropped
+    /// unfired).
+    #[must_use]
+    pub fn channel() -> (Self, tokio::sync::oneshot::Receiver<()>) {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        (Self(Arc::new(std::sync::Mutex::new(Some(tx)))), rx)
+    }
+
+    /// Fires the signal, once.
+    pub fn fire(&self) {
+        let sender = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(sender) = sender {
+            // A receiver that is gone (the job ended) does not need it.
+            let _ = sender.send(());
+        }
+    }
 }
 
 /// How a job was routed, with what is needed to report it.
@@ -295,11 +327,14 @@ impl Recogniser {
     /// The backend's refusal of the options (`INVALID_ARGUMENT`), a language Parakeet lacks when
     /// the request forbids another model, a full queue (`RESOURCE_EXHAUSTED`), cancellation, or
     /// a failure of the VAD or a model.
+    ///
+    /// `decoding` is fired once the first window is answered ([`Decoding`]).
     pub async fn run(
         &self,
         ctx: &JobCtx,
         pcm: Arc<dyn JobPcm>,
         job: Accepted,
+        decoding: Decoding,
     ) -> Result<Transcript, EngineError> {
         let Accepted {
             opts, want, first, ..
@@ -326,6 +361,7 @@ impl Recogniser {
             ctx: ctx.clone(),
             pcm,
             opts,
+            decoding,
         };
         let transcript = match choice.target {
             Target::Whisper => self.whisper(run, windows, verdict).await?,
@@ -523,9 +559,15 @@ impl Recogniser {
         backend: &Arc<dyn AsrBackend>,
         windows: Vec<WindowSpec>,
     ) -> Result<Vec<pb::Segment>, EngineError> {
-        let Run { ctx, pcm, opts } = run;
+        let Run {
+            ctx,
+            pcm,
+            opts,
+            decoding,
+        } = run;
         let n = windows.len();
         if n == 0 {
+            decoding.fire();
             return Ok(Vec::new());
         }
         // Room for every window: the runner thread never waits on this job's reader. The
@@ -540,7 +582,7 @@ impl Recogniser {
                 .map_err(EngineError::from)
         })
         .await?;
-        let segments = in_window_order(&mut stream, n, &ctx).await;
+        let segments = in_window_order(&mut stream, n, &ctx, &decoding).await;
         if ctx.cancel.is_cancelled() {
             return Err(EngineError::Cancelled);
         }
@@ -579,11 +621,13 @@ async fn in_window_order(
     stream: &mut WindowStream,
     n: usize,
     ctx: &JobCtx,
+    decoding: &Decoding,
 ) -> Result<Vec<pb::Segment>, EngineError> {
     let mut held: BTreeMap<usize, WindowResult> = BTreeMap::new();
     let (mut segments, mut next, mut early) = (Vec::new(), 0_usize, 0_usize);
     while let Some(outcome) = stream.recv().await {
         let window = outcome.map_err(|f| EngineError::from(f.error))?;
+        decoding.fire();
         let index = window.index as usize;
         if index < next || index >= n || held.contains_key(&index) {
             tracing::warn!(job = %ctx.id, index, windows = n, "a window result arrived twice or out of range");

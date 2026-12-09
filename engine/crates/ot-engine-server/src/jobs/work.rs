@@ -1,4 +1,6 @@
-//! Speech recognition and diarization of one recording, at the same time.
+//! Speech recognition and diarization of one recording, at the same time once recognition has
+//! started to decode ([`Decoding`]): a job whose recognition model is refused runs no
+//! diarization.
 //!
 //! Both read the one decoded copy. Recognition queues the job's windows on the shared Whisper
 //! runner and diarization a unit on the speakrs runner, so the two models work on the job
@@ -16,7 +18,7 @@ use super::JobParts;
 use super::assigned::AssemblyPlan;
 use super::request::Planned;
 use crate::align::{Alignment, align_segments};
-use crate::asr::{Recogniser, Transcript};
+use crate::asr::{Decoding, Recogniser, Transcript};
 use crate::diar::diarization_stage;
 use crate::ingest::JobPcm;
 
@@ -153,8 +155,13 @@ impl Stage for WorkStage {
             reason = "a sample count is far below 2^52"
         )]
         let duration = AudioSeconds(pcm.samples().len() as f64 / SAMPLE_RATE);
+        // Diarization starts once recognition decodes (its models are loaded and admitted), so a
+        // job whose recognition model is refused spends no GPU time on diarization first. A job
+        // without recognition diarizes at once.
+        let (decoding, decoded) = Decoding::channel();
         let recognise = async {
             let Some(ask) = asr else {
+                decoding.fire();
                 return Ok(None);
             };
             let recogniser = self
@@ -162,7 +169,11 @@ impl Stage for WorkStage {
                 .as_ref()
                 .ok_or_else(|| missing("jobs.asr"))?;
             let asked = ask.align_languages().to_vec();
-            let mut transcript = recogniser.run(ctx, Arc::clone(&pcm), ask).await?;
+            let mut transcript = recogniser
+                .run(ctx, Arc::clone(&pcm), ask, decoding.clone())
+                .await?;
+            // Recognition is done: whatever path it took, diarization must not wait longer.
+            decoding.fire();
             let word_timing = self.align(ctx, &pcm, &asked, &mut transcript).await?;
             Ok::<_, EngineError>(Some((transcript, word_timing)))
         };
@@ -170,6 +181,11 @@ impl Stage for WorkStage {
             let Some(ask) = diar else {
                 return Ok(None);
             };
+            if decoded.await.is_err() {
+                // The signal was dropped unfired: recognition ended without decoding, and its
+                // answer is the job's.
+                return Ok(None);
+            }
             let stage = self
                 .diarizer
                 .as_ref()

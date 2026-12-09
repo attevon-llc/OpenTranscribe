@@ -36,14 +36,22 @@ image_source_help() {
 
 # parse_stack_options starts from these (it parses `start` and `reset`).
 image_source_reset_options() {
+    BUILD_FLAG=""
+    PULL_FLAG=""
     NO_BUILD_FLAG=""
     LOCAL_IMAGES_TAG=""
 }
 
-# parse_stack_options calls this for `--no-build` and `--local-images <tag>`, then shifts
+# parse_stack_options calls this for `--build`, `--pull`, `--no-build` and `--local-images <tag>`, then shifts
 # `image_source_option_arity <option>` arguments.
 image_source_parse_option() {
     case "$1" in
+        --build)
+            BUILD_FLAG="--build"
+            ;;
+        --pull)
+            PULL_FLAG="--pull"
+            ;;
         --no-build)
             NO_BUILD_FLAG="--no-build"
             ;;

@@ -1786,13 +1786,11 @@ fresh_destroy() {
 parse_stack_options() {
   local verb="$1"
   shift
-  BUILD_FLAG=""
   image_source_reset_options
   GPU_SCALE_FLAG=""
   GPU_DEVICE_OVERRIDE=""
   GPU_SCALE_DEFAULT_WORKER_OVERRIDE=""
   NAS_FLAG=""
-  PULL_FLAG=""
   WITH_PKI_FLAG=""
   WITH_LDAP_TEST_FLAG=""
   WITH_MOCK_LLM_FLAG=""
@@ -1833,17 +1831,9 @@ parse_stack_options() {
       esac
     fi
     case "$1" in
-      --build)
-        BUILD_FLAG="--build"
-        shift
-        ;;
-      --no-build | --local-images)
+      --build | --pull | --no-build | --local-images)
         image_source_parse_option "$@"
         shift "$(image_source_option_arity "$1")"
-        ;;
-      --pull)
-        PULL_FLAG="--pull"
-        shift
         ;;
       --gpu-scale)
         GPU_SCALE_FLAG="--gpu-scale"

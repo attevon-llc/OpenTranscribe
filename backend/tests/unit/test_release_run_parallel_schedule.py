@@ -1,4 +1,7 @@
-"""`release.sh run` schedules `test` beside `build -> scan`, and ledgers durations.
+"""`release.sh run` runs `build` first, then `test` beside `scan`, and ledgers durations.
+
+`test` runs on the legs `build` made (60-test.sh, `--local-images`), so it cannot start
+before `build` finishes; it overlaps `scan`, which also only reads those images.
 
 Drives the REAL scripts/release.sh copied into a scratch tree beside stub stage scripts that
 sleep and log start/end times, so the schedule is observed, not read from source. Nothing here
@@ -92,7 +95,7 @@ def _run(tree: Path, *args: str, env: dict[str, str] | None = None):
     return proc, events, order
 
 
-def test_test_overlaps_build_and_scan_and_rehearse_waits_for_both(tree: Path):
+def test_test_follows_build_overlaps_scan_and_rehearse_waits_for_both(tree: Path):
     proc, ev, _ = _run(
         tree,
         "--only",
@@ -100,8 +103,9 @@ def test_test_overlaps_build_and_scan_and_rehearse_waits_for_both(tree: Path):
         env={"STUB_SLEEP_TEST": "1.5", "STUB_SLEEP_BUILD": "0.3", "STUB_SLEEP_SCAN": "0.3"},
     )
     assert proc.returncode == 0, proc.stderr
-    assert ev["test.start"] < ev["build.end"], "test must start before build finishes (overlap)"
+    assert ev["test.start"] >= ev["build.end"], "test runs on the built legs: after build"
     assert ev["scan.start"] >= ev["build.end"], "scan must still follow build"
+    assert ev["test.start"] < ev["scan.end"], "test overlaps scan"
     assert ev["scan.end"] < ev["test.end"], "scan finished while the slow test was still running"
     assert ev["rehearse.start"] >= ev["test.end"], "rehearse starts only after BOTH branches"
     assert ev["rehearse.start"] >= ev["scan.end"]
@@ -110,18 +114,18 @@ def test_test_overlaps_build_and_scan_and_rehearse_waits_for_both(tree: Path):
 def test_serial_flag_keeps_the_old_strict_order(tree: Path):
     proc, ev, _ = _run(tree, "--serial", "--only", "test,build,scan")
     assert proc.returncode == 0, proc.stderr
-    assert ev["test.end"] <= ev["build.start"] <= ev["build.end"] <= ev["scan.start"]
+    assert ev["build.end"] <= ev["test.start"] <= ev["test.end"] <= ev["scan.start"]
 
 
-def test_a_failing_test_still_fails_the_run_after_build_and_scan_finished(tree: Path):
+def test_a_failing_test_still_fails_the_run_after_scan_finished(tree: Path):
     proc, ev, _ = _run(
         tree,
         "--only",
         "test,build,scan,rehearse",
-        env={"STUB_RC_TEST": "1", "STUB_SLEEP_TEST": "0.2", "STUB_SLEEP_BUILD": "0.6"},
+        env={"STUB_RC_TEST": "1", "STUB_SLEEP_TEST": "0.2", "STUB_SLEEP_SCAN": "0.6"},
     )
     assert proc.returncode == 1, proc.stderr
-    assert "scan.end" in ev, "build->scan must run to completion beside a failing test"
+    assert "scan.end" in ev, "scan must run to completion beside a failing test"
     assert "rehearse.start" not in ev, "rehearse must not start after a failed branch"
     steps = tree / ".release" / "v1.2.3" / "steps"
     assert "status=failed" in (steps / "test").read_text()
@@ -130,17 +134,21 @@ def test_a_failing_test_still_fails_the_run_after_build_and_scan_finished(tree: 
 
 def test_every_failure_is_reported_not_only_the_first(tree: Path):
     proc, _, _ = _run(
-        tree, "--only", "test,build,scan", env={"STUB_RC_TEST": "1", "STUB_RC_BUILD": "1"}
+        tree, "--only", "test,build,scan", env={"STUB_RC_TEST": "1", "STUB_RC_SCAN": "1"}
     )
     assert proc.returncode == 1
-    assert "test failed" in proc.stderr and "build failed" in proc.stderr
-    assert "scan" not in "".join(
-        p.name for p in (tree / ".release" / "v1.2.3" / "steps").iterdir() if p.name == "scan"
-    ), "scan must not run after build failed"
+    assert "test failed" in proc.stderr and "scan failed" in proc.stderr
+
+
+def test_a_failed_build_runs_neither_test_nor_scan(tree: Path):
+    """Both only read the built legs; without them there is nothing to test or scan."""
+    proc, ev, _ = _run(tree, "--only", "test,build,scan", env={"STUB_RC_BUILD": "1"})
+    assert proc.returncode == 1
+    assert "test.start" not in ev and "scan.start" not in ev
 
 
 def test_without_test_nothing_overlaps(tree: Path):
-    """CONTROL: the overlap engages only when test AND build are both selected."""
+    """CONTROL: the overlap engages only when test AND scan are both selected."""
     _, ev, order = _run(tree, "--only", "build,scan")
     assert order == ["build.start", "build.end", "scan.start", "scan.end"], order
     assert "test.start" not in ev

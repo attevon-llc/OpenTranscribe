@@ -111,7 +111,6 @@ _SITES = {
     "backend/tests/integration/test_chown_scripts_real_tree.py": "no_compose_identity(",
     "scripts/lib/gate-container.sh": "cl_blank_label_args",
     "scripts/release-tests/test-cold-model-download.sh": "cl_blank_label_args",
-    "scripts/release/image_parity.py": "blank_label_args(",
 }
 
 

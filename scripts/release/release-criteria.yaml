@@ -392,9 +392,9 @@ stages:
         # is a documented mode; treating that as a failure would break it.
         severity: blocking
 
-  # ─── The test gate. Runs against the live dev stack. ────────────────────
+  # ─── The test gate. An isolated --fresh stack on the legs `build` made. ──
   test:
-    description: The pre-merge integration gate, run against the live stack
+    description: The pre-merge integration gate, run on an isolated fresh stack running the built legs
     criteria:
       - id: dev-stack-up
         description: the isolated --fresh test stack is up and Postgres answers on its offset port — the gate never runs against the dev stack or the NAS data
@@ -410,10 +410,11 @@ stages:
 
       - id: tested-images-recorded
         description: >-
-          The service images the gate ran against and a fingerprint of the tested backend
-          (sha256 of the installed-package list and of the git-tracked /app files that survive
-          backend/.dockerignore) are written to .release/<version>/tested-images.tsv and
-          tested-fingerprint.txt, for the tag stage to compare against the shipped backend.
+          The stack ran on the built legs (started with --local-images <version>): the image ID
+          of every running service is written to .release/<version>/tested-images.tsv
+          (scripts/stack-images.py), and the backend and ot-engine IDs equal the host-arch
+          backend and engine legs in legs.tsv (scripts/release/tested-legs-lib.sh). Could not
+          record is not-measured; a different image is a failure.
         severity: blocking
 
       - id: release-e2e-journeys
@@ -492,12 +493,12 @@ stages:
           scanned = rehearsed = tagged. Every stale stage is named. Overridable only via --force-tag with a reason.
         severity: blocking
 
-      - id: shipped-python-equals-tested
+      - id: shipped-images-equal-tested
         description: >-
-          The host-arch backend leg in legs.tsv has the same installed packages and the same
-          /app file bytes as the tested-fingerprint.txt the test stage recorded (scripts/release/
-          image_parity.py). Missing record is not-measured. The apt layer legitimately differs
-          and is covered by scan and rehearse. Both fingerprints land in steps/tag.parity.
+          The host-arch backend and engine legs in legs.tsv are, by image ID, the images the test
+          stage recorded running in tested-images.tsv (scripts/release/tested-legs-lib.sh, the
+          same check the test stage made). A rebuild after test changes the IDs and fails here.
+          Missing record is not-measured.
         severity: blocking
 
       - id: version-consistency-pre-tag
@@ -869,6 +870,11 @@ stages:
 #     Validated bytes reach Docker Hub only after the scenarios pass, because
 #     :latest is what every existing user pulls.
 #
+#   build -> test, test beside scan
+#     The gate runs on the legs build made (60-test.sh starts --local-images <version>) and
+#     tag compares their image IDs again, so the tested images are the shipped images. Build
+#     once, every check against those images.
+#
 #   tag before publish
 #     So CI validates the metadata while the 13.8 GB build runs.
 #
@@ -883,8 +889,8 @@ order:
   - preflight
   - bump
   - verify
-  - test
   - build
+  - test
   - scan
   - rehearse
   - tag

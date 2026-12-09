@@ -9,7 +9,6 @@ replacement is backend/scripts/http_probe.py (its behaviour: test_http_probe.py)
 
 from __future__ import annotations
 
-import importlib.util
 import re
 from functools import cache
 from pathlib import Path
@@ -17,15 +16,12 @@ from pathlib import Path
 import pytest
 import yaml
 
+# The repo's one model of Docker's .dockerignore semantics (its own matcher tests live there).
+from tests.unit.test_image_hygiene import is_excluded
+
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-_spec = importlib.util.spec_from_file_location(
-    "image_parity", REPO / "scripts" / "release" / "image_parity.py"
-)
-assert _spec and _spec.loader
-image_parity = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(image_parity)
 BACKEND_DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite"]
 # Third-party images that ship their own curl and are probed with it.
 #: The text-embeddings-* services run Hugging Face's TEI image (cpu-1.10.1 and 86-1.10.1, as
@@ -119,11 +115,9 @@ def test_the_shape_check_rejects_a_fall_through() -> None:
 def test_the_probe_is_not_dockerignored() -> None:
     """backend/.dockerignore drops scripts/ except named files; a probe left out of the image
     turns every healthcheck that runs it into "unhealthy forever" (the issue #631 shape)."""
-    rules = image_parity.load_dockerignore(
-        (REPO / "backend" / ".dockerignore").read_text(encoding="utf-8")
-    )
-    assert image_parity.is_ignored("scripts/some_other_script.py", rules), "control"
-    assert not image_parity.is_ignored("scripts/http_probe.py", rules)
+    ignore = REPO / "backend" / ".dockerignore"
+    assert is_excluded(ignore, "scripts/some_other_script.py"), "control"
+    assert not is_excluded(ignore, "scripts/http_probe.py")
 
 
 @pytest.mark.parametrize("name", BACKEND_DOCKERFILES)

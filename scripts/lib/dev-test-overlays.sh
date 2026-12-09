@@ -43,9 +43,14 @@ start_stack_or_die() {
     case "$project" in
         otfresh-?*) fresh_args=(--fresh "${project#otfresh-}") ;;
     esac
+    # OT_GATE_START_FLAGS: how the caller started this stack's images (the release `test` stage
+    # exports `--local-images <version>`). Without it this start would pass `--build` and replace
+    # the built legs the gate is meant to test with freshly built dev images.
+    local start_flags=()
+    read -r -a start_flags <<<"${OT_GATE_START_FLAGS:-}"
     local t0=$SECONDS
-    echo "==> $what: opentr.sh start dev started $(date -u +%FT%TZ)" >&2
-    if "$REPO_ROOT/opentr.sh" start dev ${fresh_args[@]+"${fresh_args[@]}"} "$@" >"$log" 2>&1; then
+    echo "==> $what: opentr.sh start dev ${start_flags[*]} started $(date -u +%FT%TZ)" >&2
+    if "$REPO_ROOT/opentr.sh" start dev ${fresh_args[@]+"${fresh_args[@]}"} ${start_flags[@]+"${start_flags[@]}"} "$@" >"$log" 2>&1; then
         echo "==> $what: up, duration_s=$((SECONDS - t0))" >&2
         return 0
     fi

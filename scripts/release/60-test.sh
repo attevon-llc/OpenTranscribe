@@ -7,6 +7,13 @@
 #
 # Brings up (and destroys) its own isolated --fresh stack; the dev stack is neither required nor used.
 #
+# Runs AFTER `build`, on the legs it built (owner rule: build once, every check runs against
+# those images). The stack is the dev chain (bind mounts, dev env, Vite frontend: what the gate's
+# suites are written against) started with `--local-images <version>`, so the backend and engine
+# containers run the SHIPPED backend and engine leg images, OS packages and ffmpeg included. Their
+# image IDs are compared with legs.tsv here and again at `tag`. The nginx prod frontend is
+# exercised by `rehearse`, which installs the built images the way a user does.
+#
 # Exit: 0 pass · 1 failures · 3 precondition unmet
 
 set -uo pipefail
@@ -60,6 +67,14 @@ trap teardown_fresh EXIT
 PREFLIGHT_WHY="$(fresh_stack_preflight_before "$FRESH_NAME" 2>&1)" ||
     fail_precondition "preflight: ${PREFLIGHT_WHY}" "fix the cause above, then re-run the test stage"
 
+# The legs `build` recorded: the images this stage runs and must find running.
+LEGS_FILE=".release/${VERSION}/legs.tsv"
+[[ -s "$LEGS_FILE" ]] || fail_precondition "no ${LEGS_FILE}: the test stage runs on the built legs" \
+    "./scripts/release.sh build ${VERSION}"
+# Every opentr.sh start this stage causes (run-dev-tests.sh's overlay start included) runs the
+# legs and never builds: dev-test-overlays.sh's start_stack_or_die appends these flags.
+export OT_GATE_START_FLAGS="--local-images ${VERSION}"
+
 # The first-run wizard e2e consumes the wizard's one-time state, so the stack is brought up with
 # the wizard still pending and it is completed right after that test (issue #1366).
 export FRESH_STACK_DEFER_FIRST_RUN=1
@@ -79,9 +94,10 @@ for _phases in "--backend-only --e2e-smoke" "--e2e-release"; do
     done
 done
 echo -e "${BLUE}Overlays for the whole stage: ${OVERLAY_FLAGS[*]:-(none)}${NC}" >&2
-if ! fresh_stack_up "$FRESH_NAME" "$PORT_OFFSET" ${OVERLAY_FLAGS[@]+"${OVERLAY_FLAGS[@]}"}; then
+# shellcheck disable=SC2086  # OT_GATE_START_FLAGS is a fixed, space-separated flag set
+if ! fresh_stack_up "$FRESH_NAME" "$PORT_OFFSET" ${OVERLAY_FLAGS[@]+"${OVERLAY_FLAGS[@]}"} $OT_GATE_START_FLAGS; then
     fail_precondition "could not start the isolated fresh stack '${FRESH_NAME}'" \
-        "./opentr.sh start dev --fresh ${FRESH_NAME} --port-offset ${PORT_OFFSET}"
+        "./opentr.sh start dev --fresh ${FRESH_NAME} --port-offset ${PORT_OFFSET} ${OT_GATE_START_FLAGS}"
 fi
 if ! (exec 3<>/dev/tcp/127.0.0.1/"$POSTGRES_PORT") 2>/dev/null; then
     fail_precondition "nothing answering on 127.0.0.1:${POSTGRES_PORT} after the fresh stack started" \
@@ -99,35 +115,24 @@ PREFLIGHT_WHY="$(fresh_stack_preflight_after "$FRESH_NAME" 2>&1)" ||
     fail_precondition "preflight: ${PREFLIGHT_WHY}" "fix the cause above, then re-run the test stage"
 record dev-stack-up pass
 
-# TR-P: record WHICH images this gate tests and fingerprint the Python bytes, so `tag` can prove the
-# backend that ships has the same pip set and /app files (image_parity.py is the one implementation).
-# Resolved by compose labels, never by container name.
-PARITY_DIR=".release/${VERSION}"
-mkdir -p "$PARITY_DIR"
-parity_services="$(mktemp -t ot-tested-services.XXXXXX)"
-parity_fail=""
-while IFS=$'\t' read -r _cid _svc; do
-    [[ -n "$_cid" ]] || continue
-    _img="$(docker inspect --format '{{.Image}}' "$_cid" 2>/dev/null)" || {
-        parity_fail="docker inspect $_svc"; break
-    }
-    _sha="$(docker exec "$_cid" printenv GIT_SHA 2>/dev/null || true)"
-    printf '%s\t%s\t%s\n' "$_svc" "$_img" "${_sha:-none}" >>"$parity_services"
-done < <(docker ps --filter "label=com.docker.compose.project=${ST_PROJECT}" \
-    --format '{{.ID}}\t{{.Label "com.docker.compose.service"}}')
-backend_cid="$(st_container backend 2>/dev/null)" || backend_cid=""
-backend_image=""
-[[ -n "$backend_cid" ]] && backend_image="$(docker inspect --format '{{.Image}}' "$backend_cid" 2>/dev/null)"
-if [[ -z "$parity_fail" && -n "$backend_image" ]] && python3 "$SCRIPT_DIR/image_parity.py" record-tested \
-    --services "$parity_services" --backend-image "$backend_image" \
-    --tsv "$PARITY_DIR/tested-images.tsv" --fingerprint "$PARITY_DIR/tested-fingerprint.txt" >&2; then
-    record tested-images-recorded pass "$(wc -l <"$PARITY_DIR/tested-images.tsv") service image(s) in $PARITY_DIR/tested-images.tsv"
-else
-    record tested-images-recorded fail "could not save the tested-image list or fingerprint (${parity_fail:-backend image unresolved or fingerprint failed})" \
-        "docker ps --filter label=com.docker.compose.project=${ST_PROJECT}; python3 scripts/release/image_parity.py record-tested --help"
+# Record WHICH images this gate tests (scripts/stack-images.py, resolved by compose labels), and
+# prove the backend and engine among them are the host-arch legs `build` recorded, by image ID.
+# `tag` compares the same two IDs again, against legs.tsv as it stands then.
+TESTED_FILE=".release/${VERSION}/tested-images.tsv"
+# shellcheck source=scripts/release/tested-legs-lib.sh
+source "$SCRIPT_DIR/tested-legs-lib.sh"
+HOST_ARCH="$(docker version --format '{{.Server.Arch}}' 2>/dev/null || echo amd64)"
+if ! python3 scripts/stack-images.py record --project "$ST_PROJECT" --out "$TESTED_FILE" >&2; then
+    record tested-images-recorded not-measured "could not list the running images of ${ST_PROJECT}" \
+        "python3 scripts/stack-images.py show --project ${ST_PROJECT}"
     parity_rc=1
+elif ! tested_images_are_built_legs "$LEGS_FILE" "$TESTED_FILE" "$HOST_ARCH"; then
+    record tested-images-recorded fail "the stack does not run the built legs: ${tested_legs_why}" \
+        "./scripts/release.sh build ${VERSION}, then re-run test (it starts with --local-images ${VERSION})"
+    parity_rc=1
+else
+    record tested-images-recorded pass "backend and engine are the ${HOST_ARCH} legs of legs.tsv; all services in ${TESTED_FILE}"
 fi
-rm -f "$parity_services"
 
 # First, on the untouched stack: run-e2e.sh excludes the `first_run` marker from every phase and
 # the gates below dismiss the wizard, so this is the only place the wizard itself is exercised.
@@ -209,6 +214,6 @@ criteria_assert_all_checked
 if [[ "$JSON_OUT" == "true" ]]; then
     printf '{"stage":"test","version":"%s","status":"%s","criteria":[%s],"next":%s}\n' \
         "$VERSION" "$([[ $rc -eq 0 ]] && echo pass || echo fail)" "$(criteria_json)" \
-        "$([[ $rc -eq 0 ]] && echo '["build"]' || echo '["fix the failing suites"]')"
+        "$([[ $rc -eq 0 ]] && echo '["scan"]' || echo '["fix the failing suites"]')"
 fi
 exit $rc

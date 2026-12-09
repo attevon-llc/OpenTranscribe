@@ -576,7 +576,7 @@ if [[ "$JSON_OUT" == "true" ]]; then
     artifacts+="}"
     printf '{"stage":"build","version":"%s","status":"%s","artifacts":%s,"criteria":[%s],"next":%s}\n' \
         "$VERSION" "$status" "$artifacts" "$(criteria_json)" \
-        "$([[ "$status" == pass ]] && echo '["scan"]' || echo '["fix the build-arg contract and rebuild"]')"
+        "$([[ "$status" == pass ]] && echo '["test"]' || echo '["fix the build-arg contract and rebuild"]')"
 fi
 
 [[ "$status" == pass ]] || exit 1

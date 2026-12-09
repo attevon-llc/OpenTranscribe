@@ -13,6 +13,7 @@ from .availability_field import AVAILABILITY_FIELD
 from .availability_field import AVAILABLE
 from .chunk_index_topology import ChunkIndexTarget
 from .chunking_service import chunk_transcript_by_speaker_turns
+from .chunking_settings import ChunkParams
 from .embedding_provenance import active_embedding_model
 from .index_admin import ensure_chunks_index_exists
 from .indexing.bulk import _suspended_refresh_for_large_index
@@ -79,6 +80,7 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
         accessible_user_ids: list[int] | None = None,
         organization_id: int | None = None,
         availability: str = AVAILABLE,
+        chunking: ChunkParams | None = None,
     ) -> dict[str, Any]:
         """Chunk and index a transcript.
 
@@ -109,6 +111,8 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
                 every chunk, digest and summary document, so a reindex of a trashed or
                 quarantined file writes documents that stay excluded. Every production caller passes it
                 (``tests/unit/test_index_writers_stamp_availability.py``).
+            chunking: Chunk size and overlap resolved once by a batch caller; ``None`` resolves
+                the admin setting for this file.
 
         Returns:
             Dict of indexing stats. ``chunk_count`` 0 with a ``reason`` means there
@@ -158,6 +162,8 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             file_size=file_size,
             collection_ids=collection_ids,
             organization_id=organization_id,
+            target_words=chunking.target_words if chunking else None,
+            overlap_words=chunking.overlap_words if chunking else None,
         )
         chunk_ms = round((time.time() - t_chunk_start) * 1000)
 
@@ -359,6 +365,7 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
         accessible_user_ids: list[int] | None = None,
         organization_id: int | None = None,
         availability: str = AVAILABLE,
+        chunking: ChunkParams | None = None,
     ) -> int:
         """Re-chunk and re-index a single transcript.
 
@@ -400,6 +407,7 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             accessible_user_ids=accessible_user_ids,
             organization_id=organization_id,
             availability=availability,
+            chunking=chunking,
         )
         chunk_count: int = result.get("chunk_count", 0)
         return chunk_count

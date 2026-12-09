@@ -57,7 +57,7 @@ plumbed through before any A/B is possible. "RRF is the standard choice" is not 
 
 `chunk_transcript_by_speaker_turns` groups consecutive segments from the same speaker into one
 turn, then splits over-long turns at sentence boundaries with a sliding window
-(`SEARCH_CHUNK_TARGET_WORDS` 200, `SEARCH_CHUNK_OVERLAP_WORDS` 40).
+(chunk size 200 and overlap 40 by default; both are admin settings under Settings, Search, Transcript chunking, and a change applies to files indexed afterwards, so reindex to apply it to the rest).
 
 **Why turns and not fixed windows:** a fixed 200-word window over a conversation straddles
 speakers. The moment it does, speaker attribution in an answer becomes a guess, and the

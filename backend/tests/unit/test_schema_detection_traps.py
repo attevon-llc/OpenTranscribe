@@ -102,8 +102,8 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # more (summary_prompt's digest CHECK), v494 one more (media_file's source_kind CHECK) and
     # v495 one more (user_llm_settings.is_enabled), each asked of every schema. v496 asks for its
     # record row only where system_settings exists: one more for a head schema, none for an
-    # empty one.
-    assert len(head.calls) == 137
+    # empty one. v497 asks for its settings row the same way.
+    assert len(head.calls) == 138
     assert len(empty.calls) == 120
 
 

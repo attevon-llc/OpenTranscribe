@@ -280,6 +280,17 @@ DEFAULT_GARBAGE_CLEANUP_THRESHOLD = 50
 TRANSCRIPTION_FAIR_SHARE_THRESHOLD_KEY = "transcription.fair_share_threshold"
 DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD = 5
 
+# Transcript chunk size for search and RAG (services/search/chunking_settings.py). DB-backed
+# (SystemSettings keys below, read through the settings cache, no restart); a change only applies
+# to files indexed afterwards, so the admin UI offers a reindex. Words per chunk and the overlap
+# between the pieces of a long speaker turn. The overlap must stay below the target.
+SEARCH_CHUNK_TARGET_WORDS_KEY = "search.chunk_target_words"
+SEARCH_CHUNK_OVERLAP_WORDS_KEY = "search.chunk_overlap_words"
+DEFAULT_SEARCH_CHUNK_TARGET_WORDS = 200
+DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS = 40
+SEARCH_CHUNK_TARGET_WORDS_RANGE = (50, 1000)
+SEARCH_CHUNK_OVERLAP_WORDS_RANGE = (0, 200)
+
 # The ASR engine preference (`asr_family`): which model family the engine uses. `auto` lets the
 # engine route by speed and language. The deployment default is stored as
 # SystemSettings `transcription.default_asr_family`; a user's own choice wins.

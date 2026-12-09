@@ -32,6 +32,17 @@ const REINDEX_STATUS = {
   last_indexed_at: null,
 };
 
+const CHUNKING = {
+  target_words: 200,
+  overlap_words: 40,
+  default_target_words: 200,
+  default_overlap_words: 40,
+  target_words_min: 50,
+  target_words_max: 1000,
+  overlap_words_min: 0,
+  overlap_words_max: 200,
+};
+
 function mockRoutes(degraded: Record<string, unknown> | null) {
   get.mockImplementation((url: string) => {
     if (url === '/search/models') {
@@ -39,6 +50,9 @@ function mockRoutes(degraded: Record<string, unknown> | null) {
     }
     if (url === '/search/reindex/status') {
       return Promise.resolve({ data: REINDEX_STATUS });
+    }
+    if (url === '/search/chunking') {
+      return Promise.resolve({ data: CHUNKING });
     }
     if (url === '/search/index-health') {
       return Promise.resolve({ data: {} });
@@ -174,6 +188,9 @@ describe('SearchSettings — degraded-file re-embed preview+confirm (#626)', () 
       }
       if (url === '/search/reindex/status') {
         return Promise.resolve({ data: REINDEX_STATUS });
+      }
+      if (url === '/search/chunking') {
+        return Promise.resolve({ data: CHUNKING });
       }
       if (url === '/search/index-health') {
         return Promise.resolve({ data: {} });

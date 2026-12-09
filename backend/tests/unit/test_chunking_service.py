@@ -50,10 +50,18 @@ import pytest
 
 from app.services.search import chunking_service
 from app.services.search.chunking_service import chunk_transcript_by_speaker_turns
+from app.services.search.chunking_settings import ChunkParams
 
 pytestmark = pytest.mark.usefixtures("fake_text_engine")
 
+
 #: Metadata every call needs; none of it participates in boundary decisions.
+@pytest.fixture(autouse=True)
+def _default_chunking(monkeypatch):
+    """These tests pin the splitter, not the admin setting: resolve to the coded defaults."""
+    monkeypatch.setattr(chunking_service, "resolve_chunk_params", ChunkParams)
+
+
 BASE_KWARGS: dict[str, Any] = {
     "file_uuid": "11111111-2222-3333-4444-555555555555",
     "file_id": 42,

@@ -261,7 +261,7 @@ def _segments(count: int, *, marker: str) -> list[dict[str, Any]]:
     """``count`` segments with alternating speakers → exactly ``count`` chunks.
 
     Alternating the speaker prevents turn merging, and each segment is well under
-    ``SEARCH_CHUNK_TARGET_WORDS``, so the chunker emits one chunk per segment.
+    the chunk target, so the chunker emits one chunk per segment.
     """
     return [
         {

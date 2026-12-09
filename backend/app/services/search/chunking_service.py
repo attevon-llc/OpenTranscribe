@@ -3,7 +3,7 @@
 import logging
 from typing import Any
 
-from app.core.config import settings
+from app.services.search.chunking_settings import resolve_chunk_params
 from app.services.search.sentence_splitter import _sentence_joiner
 from app.services.search.sentence_splitter import _word_spans
 from app.services.search.sentence_splitter import count_words
@@ -87,16 +87,16 @@ def chunk_transcript_by_speaker_turns(
         tags: Tags associated with the file
         upload_time: ISO timestamp of upload
         language: Language code
-        target_words: Target words per chunk (default from settings)
-        overlap_words: Overlap words between chunks (default from settings)
+        target_words: Target words per chunk (default: the admin setting)
+        overlap_words: Overlap words between chunks (default: the admin setting)
 
     Returns:
         List of chunk dicts ready for indexing.
     """
-    if target_words is None:
-        target_words = settings.SEARCH_CHUNK_TARGET_WORDS
-    if overlap_words is None:
-        overlap_words = settings.SEARCH_CHUNK_OVERLAP_WORDS
+    if target_words is None or overlap_words is None:
+        resolved = resolve_chunk_params()
+        target_words = resolved.target_words if target_words is None else target_words
+        overlap_words = resolved.overlap_words if overlap_words is None else overlap_words
 
     # Step 1: Group consecutive segments by same speaker into turns
     turns = _group_segments_into_speaker_turns(segments)

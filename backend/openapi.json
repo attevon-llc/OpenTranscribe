@@ -20154,6 +20154,76 @@
         "title": "ScheduledErasureReceipt",
         "type": "object"
       },
+      "SearchChunkingSettings": {
+        "description": "The transcript chunk size in force and the limits an edit must stay inside (#566).",
+        "properties": {
+          "default_overlap_words": {
+            "title": "Default Overlap Words",
+            "type": "integer"
+          },
+          "default_target_words": {
+            "title": "Default Target Words",
+            "type": "integer"
+          },
+          "overlap_words": {
+            "title": "Overlap Words",
+            "type": "integer"
+          },
+          "overlap_words_max": {
+            "title": "Overlap Words Max",
+            "type": "integer"
+          },
+          "overlap_words_min": {
+            "title": "Overlap Words Min",
+            "type": "integer"
+          },
+          "target_words": {
+            "title": "Target Words",
+            "type": "integer"
+          },
+          "target_words_max": {
+            "title": "Target Words Max",
+            "type": "integer"
+          },
+          "target_words_min": {
+            "title": "Target Words Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_words",
+          "overlap_words",
+          "default_target_words",
+          "default_overlap_words",
+          "target_words_min",
+          "target_words_max",
+          "overlap_words_min",
+          "overlap_words_max"
+        ],
+        "title": "SearchChunkingSettings",
+        "type": "object"
+      },
+      "SearchChunkingUpdate": {
+        "description": "Both values, together: the overlap is only valid against its target.",
+        "properties": {
+          "overlap_words": {
+            "description": "Words shared between the pieces of a long speaker turn",
+            "title": "Overlap Words",
+            "type": "integer"
+          },
+          "target_words": {
+            "description": "Words per chunk",
+            "title": "Target Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_words",
+          "overlap_words"
+        ],
+        "title": "SearchChunkingUpdate",
+        "type": "object"
+      },
       "SearchCountResponse": {
         "description": "``GET /search/count``: matching chunks, and the parsed query the count was run for.",
         "properties": {
@@ -53866,6 +53936,78 @@
           }
         ],
         "summary": "Set Allowed Models",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/chunking": {
+      "get": {
+        "description": "The chunk size and overlap in force, with their defaults and limits.",
+        "operationId": "get_chunking_api_search_chunking_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchChunkingSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Chunking",
+        "tags": [
+          "search"
+        ]
+      },
+      "put": {
+        "description": "Store the chunk size and overlap. Files already indexed keep their chunks until reindexed.",
+        "operationId": "update_chunking_api_search_chunking_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchChunkingUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchChunkingSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Chunking",
         "tags": [
           "search"
         ]

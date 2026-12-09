@@ -15,6 +15,10 @@
   border: none;
   cursor: pointer;
   padding: var(--space-1);
+  min-inline-size: var(--target-min);
+  min-block-size: var(--target-min);
+  justify-content: center;
+  font-size: var(--settings-text-size);
   color: var(--text-secondary);
   display: flex;
   align-items: center;

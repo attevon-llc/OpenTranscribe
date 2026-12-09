@@ -6,14 +6,17 @@ below measured coverage. Three things are pinned here:
 
   * all four metrics have a threshold;
   * each is >= the value in FLOOR_TABLE below (raise the table with the config, never lower it);
-  * the frontend CI job and the local frontend gate (scripts/frontend-check.sh, the commit-stage
-    hook) both run the suite with coverage.
+  * the local frontend gate (scripts/frontend-check.sh) runs the suite with coverage, and CI runs
+    it ONCE: as the push-stage `frontend-build` hook in the pre-push leg. The required
+    "Frontend Unit Tests (Vitest)" job only reports that leg's result (it used to run the suite
+    a second time).
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -23,6 +26,8 @@ VITEST_CONFIG = REPO / "frontend" / "vitest.config.ts"
 FRONTEND_CHECK = REPO / "scripts" / "frontend-check.sh"
 CI_WORKFLOW = REPO / ".github" / "workflows" / "pre-commit.yml"
 FRONTEND_JOB = "frontend-tests"
+PRECOMMIT_CONFIG = REPO / ".pre-commit-config.yaml"
+PACKAGE_JSON = REPO / "frontend" / "package.json"
 
 # Ratchet table: the lowest floor each metric may ever have. Raise together with the config.
 FLOOR_TABLE: dict[str, float] = {
@@ -63,19 +68,47 @@ def test_threshold_has_not_been_lowered(metric: str) -> None:
     )
 
 
-def test_ci_frontend_job_runs_coverage() -> None:
-    commands = frontend_run_commands(CI_WORKFLOW.read_text())
-    assert any(re.search(r"\bnpm run test:coverage\b", c) for c in commands), (
-        "the frontend CI job must run `npm run test:coverage`, or the thresholds are never evaluated"
+def _push_hook(hook_id: str) -> dict[str, Any]:
+    config: dict[str, Any] = yaml.safe_load(PRECOMMIT_CONFIG.read_text(encoding="utf-8"))
+    for repo in config["repos"]:
+        for hook in repo["hooks"]:
+            if hook["id"] == hook_id and "pre-push" in hook.get("stages", []):
+                found: dict[str, Any] = hook
+                return found
+    raise AssertionError(f"no pre-push hook {hook_id!r}")
+
+
+def test_ci_runs_the_suite_with_coverage_once_in_the_push_leg() -> None:
+    entry = _push_hook("frontend-build")["entry"].split()
+    assert entry[0] == "scripts/frontend-check.sh"
+    # Full mode: --check-only / --related-only would drop the build or the coverage run.
+    assert "--check-only" not in entry and "--related-only" not in entry
+    jobs = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    push = next(
+        s
+        for s in jobs["pre-commit-stage"]["steps"]
+        if s.get("name") == "Run pre-commit (pre-push stage)"
     )
+    assert "--hook-stage pre-push" in push["run"]
+    # Skipped only with the other frontend-only hooks on a PR that touches no frontend file.
+    assert "frontend-build" not in push["env"]["SKIP"].replace("FRONTEND_ONLY_HOOKS", "")
 
 
-def test_ci_syncs_sveltekit_before_coverage() -> None:
+def test_the_required_frontend_job_reports_and_does_not_rerun_the_suite() -> None:
+    commands = "\n".join(frontend_run_commands(CI_WORKFLOW.read_text()))
+    for duplicate in ("npm run test", "npm run lint", "check:i18n", "test:audit"):
+        assert duplicate not in commands, f"{FRONTEND_JOB} runs `{duplicate}` again"
+    job = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"][FRONTEND_JOB]
+    assert job["name"] == "Frontend Unit Tests (Vitest)", "the required check's name"
+    assert "pre-commit-stage" in job["needs"]
+    assert "needs.pre-commit-stage.result" in str(job["steps"])
+    assert job["if"].startswith("always()"), "a failed leg must report red, not skip"
+
+
+def test_coverage_syncs_sveltekit_first() -> None:
     # Without `svelte-kit sync` vitest cannot resolve the generated tsconfig and dies at startup.
-    # package.json's `pretest:coverage` does it too; CI keeps the explicit step.
-    commands = frontend_run_commands(CI_WORKFLOW.read_text())
-    joined = "\n".join(commands)
-    assert re.search(r"svelte-kit sync[\s\S]*npm run test:coverage", joined)
+    package = PACKAGE_JSON.read_text(encoding="utf-8")
+    assert '"pretest:coverage": "svelte-kit sync"' in package
 
 
 def test_local_frontend_gate_runs_coverage() -> None:

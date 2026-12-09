@@ -518,7 +518,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      # Mirrors the frontend-tests job below: self-test the auditor, THEN run it.
+      # Same order as scripts/frontend-check.sh: self-test the auditor, THEN run it.
       # Duplicated with the pre-commit hooks on purpose — this is where the verdict
       # belongs in the log, right next to the suite whose quality it is judging, and
       # the auditor is stdlib-only so it costs ~10 s and needs no extra install.
@@ -801,56 +801,25 @@ jobs:
           tests/test_auth_config_service.py tests/test_admin_security.py
           -o addopts="" -n auto --dist loadgroup -q --tb=short
 
+  # The frontend suite runs ONCE per PR: in the pre-push leg above, as the `frontend-build`
+  # hook (scripts/frontend-check.sh: i18n, svelte-check, vitest WITH the coverage floors, both
+  # test auditors, the vite build, then the FFmpeg.wasm smoke on that build). This job used to
+  # run eslint, check:i18n, test:coverage and both auditors a second time on another runner.
+  # It stays only because "Frontend Unit Tests (Vitest)" is a REQUIRED status check (branch
+  # protection on master); it reports the pre-commit-stage result under that name. The result
+  # covers both legs, so a non-frontend hook failure also turns it red. Job dependencies and
+  # `needs.<job>.result`: https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idneeds
+  # Same trigger as the frontend-only hooks: a frontend change, or a manual run.
   frontend-tests:
     name: Frontend Unit Tests (Vitest)
-    needs: changes
-    permissions:
-      contents: read
-    if: needs.changes.outputs.frontend == 'true'
+    needs: [changes, pre-commit-stage]
+    if: always() && (needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js and install frontend dependencies
-        uses: ./.github/actions/setup-frontend-node
-        with:
-          install: 'true'
-
-      - name: Run ESLint
-        working-directory: frontend
-        run: npm run lint
-
-      - name: Check i18n key parity
-        working-directory: frontend
-        run: npm run check:i18n
-
-      # Runs the suite WITH coverage so the ratchet floors in frontend/vitest.config.ts
-      # are evaluated here; plain `npm run test` never checks them.
-      - name: Run Vitest with coverage
-        working-directory: frontend
-        # `npm run test` gets `svelte-kit sync` from its pretest hook; test:coverage has no
-        # such hook, and without the generated .svelte-kit/tsconfig.json vitest cannot start.
+      - name: The push-stage leg ran the frontend suite and it passed
+        env:
+          RESULT: ${{ needs.pre-commit-stage.result }}
         run: |
-          npx svelte-kit sync
-          npm run test:coverage
-
-      # Self-test FIRST: the auditor's detectors are themselves code that can silently stop
-      # matching, and a broken detector is indistinguishable from a clean suite.
-      - name: Self-test the test auditor
-        working-directory: frontend
-        run: npm run test:audit:selftest
-
-      # Fails on any test that passes whether the code works or not (.only leaks, assertions
-      # that cannot fail, conditional-only assertions, un-awaited rejects chains). Exemptions
-      # go in frontend/test-audit-allowlist.txt with a mandatory reason.
-      - name: Audit test quality
-        working-directory: frontend
-        run: npm run test:audit
-
-      # Dead code (knip) and import cycles (madge) are not a step here: they are the
-      # `guard-knip` pre-commit hook (push stage), which the pre-commit job above runs on every
-      # PR that touches the frontend (skipped on backend-only PRs), so local
-      # `--hook-stage pre-push` and CI run the same command.
+          echo "pre-commit-stage result (its pre-push leg runs the frontend-build hook): $RESULT"
+          test "$RESULT" = "success"

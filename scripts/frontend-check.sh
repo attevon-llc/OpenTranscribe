@@ -13,6 +13,10 @@
 #                    frontend files (`vitest related`), without the coverage floors. The full
 #                    suite with floors runs at push stage (frontend-build), in CI, and in
 #                    every caller that does not pass this flag.
+#   --no-eslint      Push-stage hook only (frontend-build): skip `npm run lint`. The push stage
+#                    runs eslint once, in guard-eslint-ratchet, which fails on every error this
+#                    step fails on and also ratchets the warnings; running both linted the whole
+#                    tree twice per push.
 #   --verbose        Show full output from checks
 #   -h, --help       Show this help message
 #
@@ -50,6 +54,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 FRONTEND_DIR="$PROJECT_ROOT/frontend"
 CLAUDE_FIX_ENABLED=true
 BUILD_ENABLED=true
+ESLINT_ENABLED=true
 VERBOSE=false
 CLAUDE_TIMEOUT=120
 
@@ -68,12 +73,16 @@ while [[ $# -gt 0 ]]; do
             RELATED_ONLY=true
             shift
             ;;
+        --no-eslint)
+            ESLINT_ENABLED=false
+            shift
+            ;;
         --verbose)
             VERBOSE=true
             shift
             ;;
         -h | --help)
-            sed -n '2,14p' "$0" | sed 's/^# \?//'
+            sed -n '2,22p' "$0" | sed 's/^# \?//'
             exit 0
             ;;
         *)
@@ -252,7 +261,11 @@ run_all_checks() {
     # ESLint (lint gate — passes on warnings, fails only on errors)
     # Content-keyed result cache (base config only; never the type-aware lint:types). The lockfile
     # hash partitions it so a plugin upgrade cannot replay stale findings.
-    ESLINT_CACHE_KEY=$(sha256sum "$FRONTEND_DIR/package-lock.json" | cut -c1-12) run_step "eslint" "" npm run lint
+    if [ "$ESLINT_ENABLED" = true ]; then
+        ESLINT_CACHE_KEY=$(sha256sum "$FRONTEND_DIR/package-lock.json" | cut -c1-12) run_step "eslint" "" npm run lint
+    else
+        print_info "eslint: skipped (--no-eslint); guard-eslint-ratchet lints the tree in this stage"
+    fi
 
     # i18n key parity across all 12 locales.
     # This ran in CI only (.github/workflows/pre-commit.yml), so a local commit that added a

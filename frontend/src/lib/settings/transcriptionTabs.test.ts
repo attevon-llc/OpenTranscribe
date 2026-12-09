@@ -7,6 +7,8 @@ import {
 } from './transcriptionTabs';
 
 const access = (over: Partial<TranscriptionAccess> = {}): TranscriptionAccess => ({
+  isAdmin: true,
+  isSuperAdmin: true,
   prefsCap: true,
   asrCap: true,
   modelSelectionCap: true,
@@ -17,16 +19,37 @@ const access = (over: Partial<TranscriptionAccess> = {}): TranscriptionAccess =>
 const ids = (a: TranscriptionAccess) => transcriptionTabs(a).map((tab) => tab.id);
 
 describe('transcriptionTabs', () => {
-  it('offers all four tabs, unlocked, in the documented order', () => {
+  it('offers a super admin all seven tabs, unlocked, in the documented order', () => {
     expect(transcriptionTabs(access())).toEqual([
       { id: 'tx-language', locked: false },
-      { id: 'tx-provider', locked: false },
+      { id: 'tx-model', locked: false },
+      { id: 'tx-library', locked: false },
+      { id: 'tx-cloud', locked: false },
+      { id: 'tx-policy', locked: false },
       { id: 'tx-vocabulary', locked: false },
       { id: 'tx-accuracy', locked: false },
     ]);
   });
 
-  it('drops the provider tab only when neither ASR capability is on', () => {
+  it('shows an admin the library and policy tabs locked', () => {
+    const tabs = transcriptionTabs(access({ isSuperAdmin: false }));
+    expect(tabs.filter((tab) => tab.locked).map((tab) => tab.id)).toEqual([
+      'tx-library',
+      'tx-policy',
+    ]);
+  });
+
+  it('never offers a plain user the library or policy tabs', () => {
+    expect(ids(access({ isAdmin: false, isSuperAdmin: false }))).toEqual([
+      'tx-language',
+      'tx-model',
+      'tx-cloud',
+      'tx-vocabulary',
+      'tx-accuracy',
+    ]);
+  });
+
+  it('drops the model tab only when neither ASR capability is on', () => {
     expect(ids(access({ asrCap: false, modelSelectionCap: false }))).toEqual([
       'tx-language',
       'tx-vocabulary',
@@ -34,17 +57,34 @@ describe('transcriptionTabs', () => {
     ]);
   });
 
-  it('keeps the provider tab for local-model pinning when bring-your-own providers are off (#1207)', () => {
-    expect(ids(access({ asrCap: false }))).toContain('tx-provider');
-    expect(ids(access({ modelSelectionCap: false }))).toContain('tx-provider');
+  it('keeps the model and library tabs when bring-your-own providers are off (#1207)', () => {
+    expect(ids(access({ asrCap: false }))).toEqual([
+      'tx-language',
+      'tx-model',
+      'tx-library',
+      'tx-vocabulary',
+      'tx-accuracy',
+    ]);
+  });
+
+  it('drops the library without model selection and on a lite deployment', () => {
+    expect(ids(access({ modelSelectionCap: false }))).not.toContain('tx-library');
+    expect(ids(access({ modelSelectionCap: false }))).toContain('tx-model');
+    expect(ids(access({ lite: true }))).not.toContain('tx-library');
   });
 
   it('drops language and accuracy without the prefs capability', () => {
-    expect(ids(access({ prefsCap: false }))).toEqual(['tx-provider', 'tx-vocabulary']);
+    expect(ids(access({ prefsCap: false }))).toEqual([
+      'tx-model',
+      'tx-library',
+      'tx-cloud',
+      'tx-policy',
+      'tx-vocabulary',
+    ]);
   });
 
   it('drops the vocabulary tab without the vocabulary capability', () => {
-    expect(ids(access({ vocabCap: false }))).toEqual(['tx-language', 'tx-provider', 'tx-accuracy']);
+    expect(ids(access({ vocabCap: false }))).not.toContain('tx-vocabulary');
   });
 
   it('hides the whole section when every capability is off', () => {
@@ -67,7 +107,12 @@ describe('resolveTranscriptionTab', () => {
   });
 
   it('falls back to the first tab when the requested one is absent', () => {
-    expect(resolveTranscriptionTab('tx-language', tabs)).toBe('tx-provider');
+    expect(resolveTranscriptionTab('tx-language', tabs)).toBe('tx-model');
+  });
+
+  it('never lands an admin on a locked tab', () => {
+    const adminTabs = transcriptionTabs(access({ isSuperAdmin: false }));
+    expect(resolveTranscriptionTab('tx-policy', adminTabs)).toBe('tx-language');
   });
 
   it('returns null with no tabs', () => {

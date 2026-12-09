@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
-import LLMCardMenu from './LLMCardMenu.svelte';
+import CardMenu from './CardMenu.svelte';
 
 const items = [
   { id: 'edit', label: 'Edit' },
@@ -16,13 +16,13 @@ const items = [
 ];
 
 async function open() {
-  const view = render(LLMCardMenu, { props: { items, label: 'Actions for X' } });
+  const view = render(CardMenu, { props: { items, label: 'Actions for X' } });
   const trigger = screen.getByRole('button', { name: 'Actions for X' });
   await fireEvent.click(trigger);
   return { view, trigger };
 }
 
-describe('LLMCardMenu', () => {
+describe('CardMenu', () => {
   it('announces itself as a menu button and opens a menu of items', async () => {
     const { trigger } = await open();
     expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
@@ -76,7 +76,7 @@ describe('LLMCardMenu', () => {
 
   it('raises the chosen item and closes, returning focus', async () => {
     const chosen = vi.fn();
-    render(LLMCardMenu, {
+    render(CardMenu, {
       props: { items, label: 'Actions for X' },
       events: { select: (e: CustomEvent) => chosen(e.detail) },
     });

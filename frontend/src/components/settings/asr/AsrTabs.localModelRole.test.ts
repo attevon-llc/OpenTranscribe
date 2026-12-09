@@ -46,17 +46,16 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
 );
 
-import ASRSettings from './ASRSettings.svelte';
+import ASRSettings from './AsrTabsTestHost.svelte';
 import { getLocalModelCatalog } from '$lib/api/localModels';
 
 describe('ASRSettings - local model library by role', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('shows a plain admin the library locked and requests nothing from it', async () => {
+  it('gives a plain admin no library (its tab is locked) and requests nothing from it', async () => {
     render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: false } });
-    expect(await screen.findByTestId('local-model-locked-hint')).toHaveTextContent(
-      'settings.localModels.locked'
-    );
+    expect(await screen.findByText('settings.asrProvider.capEnglishOptimized')).toBeInTheDocument();
+    expect(screen.queryByTestId('local-model-library')).toBeNull();
     expect(getLocalModelCatalog).not.toHaveBeenCalled();
   });
 

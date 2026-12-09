@@ -15,6 +15,8 @@ describe('buildSectionAccess', () => {
   it('is fail-open: an unknown capability reads as enabled (community edition)', () => {
     const access = buildSectionAccess(state(), true, false);
     expect(access.transcription).toEqual({
+      isAdmin: true,
+      isSuperAdmin: false,
       prefsCap: true,
       asrCap: true,
       modelSelectionCap: true,

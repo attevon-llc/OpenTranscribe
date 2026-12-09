@@ -815,8 +815,6 @@
         <p class="section-description">{$t('settings.transcription.description')}</p>
         <LazySection load={sectionLoaders.transcription} let:Component>
           <Component
-            {isAdmin}
-            {isSuperAdmin}
             {...transcriptionAccess}
             initialTab={transcriptionTabFor(activeSection) ?? 'tx-language'}
           />

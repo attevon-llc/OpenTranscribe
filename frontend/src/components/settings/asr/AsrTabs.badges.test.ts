@@ -14,7 +14,7 @@ vi.mock('$lib/api/transcriptionSettings', () => speakerApi);
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
-import ASRSettings from './ASRSettings.svelte';
+import ASRSettings from './AsrTabsTestHost.svelte';
 
 // The catalog as the server sends it: OpenAI is text-only at provider level, and three of
 // its models differ (whisper-1 times by segment, gpt-4o-transcribe has no timestamps at all,
@@ -187,13 +187,15 @@ describe('lite deployment', () => {
   it('offers no way back to the local model while a cloud config is active', async () => {
     asrApi.getStatus.mockResolvedValue({ deployment_mode: 'lite' });
     const { container } = await renderLoaded();
-    expect(container.querySelector('.btn-use-local')).toBeNull();
+    const local = container.querySelector<HTMLOptionElement>('#asr-in-use-select option[value=""]');
+    expect(local === null || local.disabled).toBe(true);
   });
 
   it('keeps the local model card and the switch back on a full deployment', async () => {
     const { container } = await renderLoaded();
     expect(container.querySelector('.local-model-section')).not.toBeNull();
-    expect(container.querySelector('.btn-use-local')).not.toBeNull();
+    const local = container.querySelector<HTMLOptionElement>('#asr-in-use-select option[value=""]');
+    expect(local?.disabled).toBe(false);
     expect(container.querySelector('[data-testid="asr-lite-note"]')).toBeNull();
   });
 });

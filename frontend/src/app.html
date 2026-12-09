@@ -149,11 +149,15 @@
         overscroll-behavior-y: none;
       }
 
-      /* Prevent iOS input zoom (requires font-size >= 16px) */
-      input,
-      select,
-      textarea {
-        font-size: max(16px, 1rem);
+      /* Prevent iOS input zoom (requires font-size >= 16px), on touch screens only: unscoped,
+         this element rule out-ranked form-elements.css's zero-specificity field size and drew
+         every desktop field at 16px instead of the documented 14px. */
+      @media (pointer: coarse) {
+        input,
+        select,
+        textarea {
+          font-size: max(16px, 1rem);
+        }
       }
 
       /* Faster taps — remove 300ms delay on touch devices */

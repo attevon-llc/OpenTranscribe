@@ -18,12 +18,6 @@ const OWN_SKELETON_ALLOWLIST: Record<string, string> = {
     'the pre-hydration shell paints the whole dialog frame and must import nothing heavy',
 };
 
-/** Panels still on the old bare-text state, with the reason they are not converted here. */
-const BARE_TEXT_ALLOWLIST: Record<string, string> = {
-  'ASRSettings.svelte':
-    'owned by the ASR provider/model-dropdown workstream (#1243 item 4); convert it there',
-};
-
 const OWN_SKELETON_CSS = /^\s*\.skeleton-[\w-]+[^{]*\{/m;
 const BARE_LOADING_TEXT = /<div class="loading(?:-state)?">\s*\{\$t\(/;
 
@@ -51,20 +45,8 @@ describe('settings loading states', () => {
   });
 
   it('no panel shows bare "Loading" text in place of its content', () => {
-    const offenders = panels
-      .filter((p) => !(p.name in BARE_TEXT_ALLOWLIST))
-      .filter((p) => BARE_LOADING_TEXT.test(p.source))
-      .map((p) => p.name);
+    const offenders = panels.filter((p) => BARE_LOADING_TEXT.test(p.source)).map((p) => p.name);
     expect(offenders).toEqual([]);
-  });
-
-  it('bare-text allowlist entries carry a reason and still match', () => {
-    for (const [file, reason] of Object.entries(BARE_TEXT_ALLOWLIST)) {
-      expect(reason.trim().length, file).toBeGreaterThan(10);
-      expect(BARE_LOADING_TEXT.test(panels.find((p) => p.name === file)?.source ?? ''), file).toBe(
-        true
-      );
-    }
   });
 
   it('the detectors fire on each shape they forbid and stay quiet otherwise', () => {

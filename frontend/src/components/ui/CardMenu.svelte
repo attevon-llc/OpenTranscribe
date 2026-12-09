@@ -14,7 +14,7 @@
 
 <script lang="ts">
   /**
-   * The "more actions" menu of a connection card, as the WAI-ARIA menu button pattern: the
+   * The "more actions" menu of a card or list row (LLM connections, saved ASR providers), as the WAI-ARIA menu button pattern: the
    * button opens a `menu` whose items are `menuitem`s; focus moves to the first item on open,
    * Arrow Up/Down, Home and End move between items, Escape closes and returns focus to the
    * button, Tab closes. The panel is placed by `anchoredPanel` (flips, clamps, portals to

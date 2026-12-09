@@ -277,16 +277,24 @@ class TestTranscriptionSpeakerTabs:
     """
 
     def test_transcription_tabs_render_and_follow_arrow_keys(self, app_page: Page) -> None:
-        """Four tabs by id; ArrowRight moves selection and focus to the next tab."""
+        """The super admin's seven tabs by id; ArrowRight moves selection and focus to the next tab."""
         _open_section(app_page, "Transcription")
-        for tab_id in ("tx-language", "tx-provider", "tx-vocabulary", "tx-accuracy"):
+        for tab_id in (
+            "tx-language",
+            "tx-model",
+            "tx-library",
+            "tx-cloud",
+            "tx-policy",
+            "tx-vocabulary",
+            "tx-accuracy",
+        ):
             expect(app_page.locator(f"#tab-{tab_id}")).to_be_visible(timeout=8000)
         first = app_page.locator("#tab-tx-language")
         expect(first).to_have_attribute("aria-selected", "true")
         first.focus()
         first.press("ArrowRight")
-        expect(app_page.locator("#tab-tx-provider")).to_have_attribute("aria-selected", "true")
-        expect(app_page.locator("#tab-tx-provider")).to_be_focused()
+        expect(app_page.locator("#tab-tx-model")).to_have_attribute("aria-selected", "true")
+        expect(app_page.locator("#tab-tx-model")).to_be_focused()
 
     def test_speaker_identification_tabs_and_engine(self, app_page: Page) -> None:
         """The super admin sees all four tabs, and Speaker Engine shows the engine family switches."""
@@ -299,10 +307,12 @@ class TestTranscriptionSpeakerTabs:
         expect(app_page.locator("#engine-family-whisper")).to_be_attached(timeout=8000)
 
     def test_tab_ids_are_the_aliases_old_section_ids_open(self, app_page: Page) -> None:
-        """Provider & Model and Vocabulary tabs render their panels (old ids: asr-provider, custom-vocabulary)."""
+        """Model, Cloud providers and Vocabulary render their panels (asr-provider, custom-vocabulary)."""
         _open_section(app_page, "Transcription")
-        app_page.locator("#tab-tx-provider").click()
-        expect(app_page.locator("#tabpanel-tx-provider .asr-settings")).to_be_visible(timeout=8000)
+        app_page.locator("#tab-tx-model").click()
+        expect(app_page.locator("#tabpanel-tx-model .asr-model-panel")).to_be_visible(timeout=8000)
+        app_page.locator("#tab-tx-cloud").click()
+        expect(app_page.locator("#tabpanel-tx-cloud .asr-cloud")).to_be_visible(timeout=8000)
         app_page.locator("#tab-tx-vocabulary").click()
         expect(app_page.locator("#tabpanel-tx-vocabulary .vocab-settings")).to_be_visible(
             timeout=8000

@@ -199,7 +199,7 @@ def _open_library(page: Page) -> None:
     page.locator(".dropdown-menu .dropdown-item", has_text="Settings").first.click()
     expect(page.locator(".settings-modal")).to_be_visible(timeout=10000)
     page.locator(".settings-sidebar .nav-item", has_text=re.compile("^Transcription")).first.click()
-    page.locator("#tab-tx-provider").click()
+    page.locator("#tab-tx-library").click()
     expect(page.get_by_test_id("local-model-library")).to_be_visible(timeout=15000)
     expect(page.get_by_test_id("local-model-large-v3")).to_be_visible(timeout=10000)
 

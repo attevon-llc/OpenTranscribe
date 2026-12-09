@@ -123,14 +123,12 @@ numpy==2.4.6
 # Imported by app/services/embeddings/truncation.py (token counting).
 tokenizers==0.22.2
 tqdm==4.70.1  # via huggingface-hub
-# huggingface-hub is held at 1.17.0, the last release that downloads into the shared
-# `<etag>.incomplete` blob. 1.18+ downloads into a process-unique `<etag>.<rand>.incomplete`
-# and deletes it on failure: no resume, and services/local_models/downloader.bytes_on_disk
-# (the model-download progress bar) cannot see the in-flight file. Moving past 1.17 needs
-# that code adapted first; tests/unit/test_local_model_downloader.py fails on it.
+# huggingface-hub is pinned at 1.17.0. The hold below 1.18 existed for the in-app model
+# downloader's progress bar, which was deleted when local models moved to the engine's
+# install (6f8b4d472), so moving past 1.17 is now an ordinary measured bump.
 # The 1.x client is httpx, not requests, and it has no reset_sessions(): see
-# app/utils/hf_hub_offline.py and services/local_models/downloader.py. Do not move to hub
-# 2.x without re-running that path (dependabot.yml holds the major).
+# app/utils/hf_hub_offline.py. Do not move to hub 2.x without re-running that path
+# (dependabot.yml holds the major).
 huggingface-hub==1.17.0
 # Transitive (huggingface_hub) — pinned after the dependency-parity gate caught the venv
 # and the image resolving different patch releases (issue #492's exact failure mode).

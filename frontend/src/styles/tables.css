@@ -13,7 +13,7 @@ table {
 
 /* Table headers */
 table th {
-  text-align: left;
+  text-align: start;
   padding: var(--space-3) var(--space-4);
   font-weight: var(--font-weight-semibold);
   background-color: var(--table-header-bg);

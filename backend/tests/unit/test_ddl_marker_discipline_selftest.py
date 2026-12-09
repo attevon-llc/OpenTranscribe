@@ -347,3 +347,68 @@ def test_a_module_with_no_engine_is_not_exempt() -> None:
         conn.execute(text("ALTER TABLE media_file ADD COLUMN x int"))
 """
     assert discipline._only_private_sqlite(ast.parse(textwrap.dedent(source))) is False
+
+
+_PRIVATE_POSTGRES_FIXTURE = """
+    import pytest
+
+    @pytest.fixture
+    def source():
+        name = f"snapt_{uuid.uuid4().hex[:8]}"
+        admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+        with admin.connect() as conn:
+            conn.execute(text(f'CREATE DATABASE "{name}"'))
+        setup = create_engine(admin.url.set(database=name))
+        with setup.begin() as conn:
+            conn.execute(text("CREATE TABLE t (n int)"))
+        yield setup
+"""
+
+#: The same fixture, plus DDL on the ADMIN connection, which reuses the name ``conn``.
+_PRIVATE_POSTGRES_AND_SHARED_DDL = """
+    import pytest
+
+    @pytest.fixture
+    def source():
+        name = f"snapt_{uuid.uuid4().hex[:8]}"
+        admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+        with admin.connect() as conn:
+            conn.execute(text(f'CREATE DATABASE "{name}"'))
+            conn.execute(text("ALTER TABLE media_file ADD COLUMN x int"))
+        setup = create_engine(admin.url.set(database=name))
+        with setup.begin() as conn:
+            conn.execute(text("CREATE TABLE t (n int)"))
+        yield setup
+"""
+
+#: An engine on ``database=name`` where nothing created ``name``: an existing database.
+_NAMED_BUT_NOT_CREATED = """
+    import pytest
+
+    @pytest.fixture
+    def source():
+        name = "opentranscribe"
+        setup = create_engine(url.set(database=name))
+        with setup.begin() as conn:
+            conn.execute(text("CREATE TABLE t (n int)"))
+        yield setup
+"""
+
+
+def _ddl_fixture_names(source: str) -> set[str]:
+    return discipline._ddl_fixtures(ast.parse(textwrap.dedent(source)), set(), frozenset())
+
+
+def test_ddl_on_a_postgres_database_the_fixture_created_is_exempt() -> None:
+    """MUST STAY CLEAN. Nobody else can see a database until the fixture hands it out."""
+    assert _ddl_fixture_names(_PRIVATE_POSTGRES_FIXTURE) == set()
+
+
+def test_ddl_on_the_admin_connection_beside_a_private_database_is_detected() -> None:
+    """MUST FIRE. The same ``conn`` name on the shared engine is not the private database."""
+    assert _ddl_fixture_names(_PRIVATE_POSTGRES_AND_SHARED_DDL) == {"source"}
+
+
+def test_ddl_on_an_engine_for_a_database_nobody_created_is_detected() -> None:
+    """MUST FIRE. ``database=name`` alone proves nothing without the fixture creating it."""
+    assert _ddl_fixture_names(_NAMED_BUT_NOT_CREATED) == {"source"}

@@ -76,7 +76,7 @@
     align-items: center;
     gap: var(--space-1-5);
     padding: var(--space-1) var(--space-1-5);
-    margin-left: calc(-1 * var(--space-1-5));
+    margin-inline-start: calc(-1 * var(--space-1-5));
     border: none;
     border-radius: var(--radius-md);
     background: none;

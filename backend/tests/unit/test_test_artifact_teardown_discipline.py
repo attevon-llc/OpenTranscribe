@@ -108,10 +108,25 @@ def _argv(call: ast.Call) -> list[str]:
 
 
 def _sql(call: ast.Call) -> str:
+    """The string literals a call is handed, minus those it only looks FOR.
+
+    ``any("CREATE DATABASE" in s for s in statements)`` searches recorded text; the literal on
+    the left of an ``in`` / ``not in`` is never executed, so it creates nothing.
+    """
     texts: list[str] = []
     for arg in [*call.args, *(k.value for k in call.keywords)]:
+        searched_for = {
+            id(node.left)
+            for node in ast.walk(arg)
+            if isinstance(node, ast.Compare)
+            and all(isinstance(op, (ast.In, ast.NotIn)) for op in node.ops)
+        }
         for node in ast.walk(arg):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and id(node) not in searched_for
+            ):
                 texts.append(node.value)
     return " ".join(texts).upper()
 
@@ -625,6 +640,10 @@ def test_x(minio):
 def test_x(conn):
     conn.execute('CREATE DATABASE "d"')
 """,
+    "database-created-by-a-call-that-also-searches": """
+def test_x(conn, sql):
+    conn.execute(sql if "x" in sql else 'CREATE DATABASE "d"')
+""",
     "docker-detached-no-finally": """
 import subprocess
 def test_x():
@@ -730,6 +749,10 @@ def test_x(engine):
 import subprocess
 def test_x():
     subprocess.run(["docker", "run", "--rm", "img", "true"])
+""",
+    "sql-text-searched-for-not-executed": """
+def test_x(admin):
+    assert not any("CREATE DATABASE" in s for s in admin.statements)
 """,
     "database-dropped-in-finally": """
 def test_x(conn):

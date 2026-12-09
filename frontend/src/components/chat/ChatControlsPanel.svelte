@@ -367,7 +367,7 @@
   .controls-panel {
     position: absolute;
     top: 3.25rem;
-    right: 0.75rem;
+    inset-inline-end: 0.75rem;
     z-index: calc(var(--z-sticky) + 10);
     width: min(22rem, calc(100vw - 2rem));
     display: flex;

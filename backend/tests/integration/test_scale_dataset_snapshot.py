@@ -59,21 +59,25 @@ def source() -> Iterator[Engine]:
     with primer.connect() as conn:
         conn.execute(text("SELECT 1"))
     primer.dispose()
-    with admin.connect() as conn:
-        conn.execute(text(f'CREATE DATABASE "{name}"'))
-    setup = create_engine(admin.url.set(database=name), poolclass=NullPool)
-    with setup.begin() as conn:
-        conn.execute(text("CREATE TABLE t (n int)"))
-        conn.execute(text("INSERT INTO t VALUES (1)"))
-    setup.dispose()
-    _wait_until_unconnected(admin, name)
-    app_like = create_engine(admin.url.set(database=name), pool_size=2)
-    yield app_like
-    app_like.dispose()
-    with admin.connect() as conn:
-        for db in (f"{name}_snap_a", f"{name}_snap_b", name):
-            conn.execute(text(f'DROP DATABASE IF EXISTS "{db}" WITH (FORCE)'))
-    admin.dispose()
+    try:
+        with admin.connect() as conn:
+            conn.execute(text(f'CREATE DATABASE "{name}"'))
+        setup = create_engine(admin.url.set(database=name), poolclass=NullPool)
+        with setup.begin() as conn:
+            conn.execute(text("CREATE TABLE t (n int)"))
+            conn.execute(text("INSERT INTO t VALUES (1)"))
+        setup.dispose()
+        _wait_until_unconnected(admin, name)
+        app_like = create_engine(admin.url.set(database=name), pool_size=2)
+        try:
+            yield app_like
+        finally:
+            app_like.dispose()
+    finally:
+        with admin.connect() as conn:
+            for db in (f"{name}_snap_a", f"{name}_snap_b", name):
+                conn.execute(text(f'DROP DATABASE IF EXISTS "{db}" WITH (FORCE)'))
+        admin.dispose()
 
 
 def _rows(engine: Engine) -> list[int]:

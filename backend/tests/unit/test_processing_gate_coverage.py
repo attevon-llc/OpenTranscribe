@@ -68,7 +68,6 @@ EXEMPT_TASKS: dict[str, str] = {
     "artifacts.generate_file_facts": (
         "deterministic, local pipeline stage dispatched after a run that passed the gate"
     ),
-    "asr.download_local_model": "downloads a model, touches no user content",
     "backup.mirror_run": "copies stored objects for backup; processes nothing",
     "download.prepare_media": "export of a stored file; processes nothing new",
     "download.prepare_bulk_subtitles": "export of stored transcripts",

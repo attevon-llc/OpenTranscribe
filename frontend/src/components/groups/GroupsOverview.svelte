@@ -284,7 +284,6 @@
   .search-input {
     width: 100%;
     padding: var(--space-2) var(--space-8) var(--space-2) 2.25rem;
-    font-size: var(--field-font-size);
     box-sizing: border-box;
   }
 

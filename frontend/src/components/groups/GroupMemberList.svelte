@@ -254,7 +254,6 @@
 
   .role-select {
     padding: var(--space-1) var(--space-2);
-    font-size: var(--field-font-size);
     cursor: pointer;
   }
 

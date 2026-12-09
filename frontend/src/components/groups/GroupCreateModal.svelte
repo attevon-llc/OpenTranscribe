@@ -109,9 +109,6 @@
 
 
 
-  .form-control {
-    font-size: var(--field-font-size);
-  }
 
   .form-control::placeholder {
     color: var(--text-secondary);

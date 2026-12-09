@@ -315,9 +315,6 @@
     color: var(--text-color);
   }
 
-  .form-control {
-    font-size: var(--field-font-size);
-  }
 
   .actions {
     display: flex;

@@ -200,7 +200,6 @@
     width: 100%;
     min-width: 120px;
     padding: var(--space-2) var(--space-2-5) var(--space-2) var(--space-8);
-    font-size: var(--field-font-size);
   }
 
   .search-input::placeholder {
@@ -210,7 +209,6 @@
 
   .role-picker {
     padding: var(--space-2) var(--space-2-5);
-    font-size: var(--field-font-size);
     flex-shrink: 0;
     max-width: 120px;
   }

@@ -69,7 +69,6 @@
       border-color var(--duration-fast),
       box-shadow var(--duration-fast);
     cursor: pointer;
-    font-size: var(--field-font-size);
     /* A native option cannot wrap, so the select takes the whole field: a 300px cap cut
        "Português (Portuguese) · tradução automática". */
     inline-size: 100%;

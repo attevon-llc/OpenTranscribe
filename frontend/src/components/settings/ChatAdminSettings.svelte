@@ -328,7 +328,6 @@
 
   input[type='number'] {
     width: 100%;
-    font-size: var(--field-font-size);
     font-variant-numeric: tabular-nums;
   }
 

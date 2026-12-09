@@ -407,11 +407,9 @@
 
   .form-control {
     padding: var(--space-2) var(--space-2-5);
-    font-size: var(--field-font-size);
   }
 
   .edit-name-input {
-    font-size: var(--field-font-size);
     font-weight: var(--font-weight-semibold);
   }
 

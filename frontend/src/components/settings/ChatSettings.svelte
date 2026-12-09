@@ -213,12 +213,6 @@
   }
 
   select,
-  textarea,
-  input[type='number'] {
-    font-size: var(--field-font-size);
-  }
-
-  select,
   textarea {
     width: 100%;
     resize: vertical;

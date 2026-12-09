@@ -376,9 +376,6 @@
     gap: var(--space-4);
   }
 
-  .form-control {
-    font-size: var(--field-font-size);
-  }
 
   .form-control:disabled {
     opacity: 0.6;

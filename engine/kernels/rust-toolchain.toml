@@ -1,11 +1,13 @@
-# The toolchain every kernel crate under engine/kernels/ builds with: the nightly that cuda-oxide
-# pins in its own rust-toolchain.toml at the rev the xtask Projects pin (918bbde). rustup finds
-# this file from any crate below it. The engine workspace itself stays on the stable pin in
-# engine/rust-toolchain.toml; `cargo xtask kernels build` runs `cargo +<this nightly>` itself.
+# The toolchain every kernel crate under engine/kernels/ builds with: the one cuda-oxide pins in
+# its own rust-toolchain.toml at the rev the xtask Projects pin (32b93c1, cuda-oxide v0.5.0). Since
+# v0.5.0 that is a stable release with the rustc-dev and llvm-tools components, not a nightly.
+# rustup finds this file from any crate below it. The engine workspace itself stays on its own
+# stable pin in engine/rust-toolchain.toml; `cargo xtask kernels build` runs `cargo +<this
+# toolchain>` itself.
 #
-# Docs: https://github.com/NVlabs/cuda-oxide/blob/918bbde123671153b29a89542f1781f1c7494c14/rust-toolchain.toml
+# Docs: https://github.com/NVIDIA/cuda-rust/blob/32b93c104dc6e6445a9884f8e16f4862f2da951f/cuda-oxide/rust-toolchain.toml
 #       https://rust-lang.github.io/rustup/overrides.html#the-toolchain-file
 [toolchain]
-channel = "nightly-2026-08-28"
+channel = "1.99.1"
 components = ["rust-src", "rustc-dev", "llvm-tools", "rustfmt", "clippy"]
 profile = "minimal"

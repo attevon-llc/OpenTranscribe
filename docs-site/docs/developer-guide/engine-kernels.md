@@ -6,10 +6,10 @@ description: How the v0.7.0 engine's own CUDA kernels are written, built into co
 # Engine kernels
 
 The v0.7.0 engine (`engine/`) writes its own CUDA kernels only where no library does the job.
-They are Rust, written with NVIDIA's [cuda-oxide](https://github.com/NVlabs/cuda-oxide), and
+They are Rust, written with NVIDIA's [cuda-oxide](https://github.com/NVIDIA/cuda-rust/tree/32b93c104dc6e6445a9884f8e16f4862f2da951f/cuda-oxide) (v0.5.0, in the `cuda-rust` repository), and
 built **offline** by [cudakit-build](https://docs.rs/cudakit-build/0.3.0) into PTX plus
 exact-architecture cubins. The artifacts are **committed** in generated `ot-ptx-<tier>` crates,
-so building or running the engine needs no CUDA toolkit, no nightly compiler and no GPU. This
+so building or running the engine needs no CUDA toolkit, no kernel toolchain and no GPU. This
 is the scheme speakrs and scriptrs use (cudakit's guide, "Kernel toolchain").
 
 :::info[Who builds what]
@@ -23,7 +23,7 @@ builder image, by a maintainer, and committed as their own commit
 
 | Path | What it is |
 |---|---|
-| `engine/kernels/rust-toolchain.toml` | The nightly cuda-oxide pins (`nightly-2026-08-28`), shared by every kernel crate below it |
+| `engine/kernels/rust-toolchain.toml` | The Rust toolchain cuda-oxide pins (stable `1.99.1` with `rust-src`, `rustc-dev`, `llvm-tools`), shared by every kernel crate below it |
 | `engine/kernels/ot-engine-kernels/` | The engine project's kernel crate: its own `[workspace]` and `Cargo.lock`, one Cargo feature per **area** (`topk`), Apache-2.0 |
 | `engine/kernels/manifest.toml` | Per area: `state` (`source-only` or `built`) and `entry_points` |
 | `engine/kernels/manifests/<project>/<area>.manifest` | cudakit-build's record binding sources, pins, PTX and cubins by sha256 (written by `build`) |
@@ -46,8 +46,8 @@ built with the same image and pins. See [Whisper kernels](#whisper-kernels-whisp
 
 | Pin | Value | Where it is written |
 |---|---|---|
-| cuda-oxide rev | `918bbde123671153b29a89542f1781f1c7494c14` | `engine/xtask/src/kernels/projects.rs` (`PINS`), each kernel crate's `cuda-device` dependency, the builder's `CUDA_OXIDE_REV` |
-| nightly | `nightly-2026-08-28` | `PINS`, `engine/kernels/rust-toolchain.toml`, the builder's `CUDA_OXIDE_NIGHTLY` |
+| cuda-oxide rev | `32b93c104dc6e6445a9884f8e16f4862f2da951f` (the commit of tag `cuda-oxide/v0.5.0` in `https://github.com/NVIDIA/cuda-rust.git`; pin the commit, never the tag) | `engine/xtask/src/kernels/projects.rs` (`PINS`), each kernel crate's `cuda-device` dependency, the builder's `CUDA_OXIDE_REV`. The `cuda-device` rev must equal the installed `cargo-oxide` rev |
+| kernel toolchain | `1.99.1` (stable; no nightly since cuda-oxide v0.5.0) | `PINS` (cudakit-build's field is still named `cuda_oxide_nightly`), `engine/kernels/rust-toolchain.toml`, the builder's `CUDA_OXIDE_TOOLCHAIN` |
 | ptxas | `Cuda compilation tools, release 13.0, V13.0.88` | `PINS`, the builder's `PTXAS_PIN` (asserted at image build) |
 | max PTX ISA | 9.0 (what a CUDA 13.0 / R580 driver can JIT) | `PINS` |
 | LLVM (`llc`) | `21.1.8` (exact apt version) | the builder's `LLVM_VERSION` |
@@ -70,7 +70,7 @@ repository root:
 
 ```bash
 # 1. The builder image (once per pin change; the probe build warms cuda-oxide's backend).
-docker build -f engine/docker/Dockerfile.kernel-builder -t ot-kernel-builder:918bbde engine/docker
+docker build -f engine/docker/Dockerfile.kernel-builder -t ot-kernel-builder:32b93c1 engine/docker
 
 # 2. The one step with network: fetch the crates (again after any Cargo.lock change).
 scripts/kernel-builder.sh fetch
@@ -123,7 +123,7 @@ hook (`scripts/engine-cargo-hook.sh kernels`):
    `[[area]]` with `state = "source-only"` and its `entry_points` to `manifest.toml`.
 2. Run `cargo xtask kernels embeds` and wire the area into `OtKernels` in
    `ot-engine-gpu/src/runtime.rs` with its host launcher and a host reference.
-3. Type-check the device code with the pinned nightly if it is installed:
+3. Type-check the device code with the pinned kernel toolchain (`1.99.1`) if it is installed:
    `cd engine/kernels/ot-engine-kernels && cargo clippy --features <area> -- -D warnings`.
 4. `cargo xtask kernels check` must pass. The build runs separately in the builder image: note it
    as pending with the commands above.

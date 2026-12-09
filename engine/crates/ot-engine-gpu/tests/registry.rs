@@ -166,7 +166,15 @@ fn second_oom_fails_only_that_unit() {
     assert_eq!(calls, 2, "retried exactly once");
     match out {
         Err(RunError::Registry(e @ RegistryError::UnitOutOfMemory { class: 8, .. })) => {
-            assert!(matches!(EngineError::from(e), EngineError::Unavailable(_)));
+            // A retryable busy answer (the backend backs off), never UNAVAILABLE (REALAPP bug 1:
+            // the backend failed the file after two infrastructure requeues).
+            assert!(matches!(
+                EngineError::from(e),
+                EngineError::ResourceExhausted {
+                    reason: RejectReason::DeviceBytes,
+                    ..
+                }
+            ));
         }
         other => panic!("expected UnitOutOfMemory, got {other:?}"),
     }

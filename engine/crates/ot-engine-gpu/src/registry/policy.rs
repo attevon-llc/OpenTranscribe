@@ -14,7 +14,7 @@ use crate::governor::{Governor, Lease, ModelId, Residency};
 /// The shortest retry hint, so a caller never spins.
 pub(super) const MIN_RETRY: Duration = Duration::from_millis(50);
 /// The hint when nothing on the card will become evictable by itself (work in flight).
-const BUSY_RETRY: Duration = Duration::from_secs(1);
+pub(super) const BUSY_RETRY: Duration = Duration::from_secs(1);
 /// The hint when a model can never fit: nothing changes by itself within a minute.
 pub(super) const NO_ROOM_RETRY: Duration = Duration::from_secs(60);
 
@@ -206,7 +206,8 @@ fn waived(shared: &Shared, e: &Entry, waiting_since: Instant, now: Instant) -> b
 }
 
 /// A workspace for a `class`-item unit: the cached one if it is big enough, else a new lease,
-/// evicting per rule 3 first if needed. A refusal lowers the model's batch-class cap.
+/// evicting idle memory first if needed, whatever its minimum residency. A refusal lowers the
+/// model's batch-class cap and is a retryable busy answer ([`RegistryError::Shrink`]).
 pub(super) fn take_workspace(
     shared: &Shared,
     id: &ModelId,
@@ -225,8 +226,10 @@ pub(super) fn take_workspace(
     if let Ok(lease) = shared.gov.lease_workspace(id, need) {
         return Ok(lease);
     }
+    // The unit is ready to run on a resident model: an idle model's minimum residency does not
+    // hold against it (REALAPP bug 1: a Parakeet unit refused beside three idle models).
     if can_evict_for(&shared.gov, need) {
-        evict(shared, &mut entries, need, Some(id), false);
+        evict(shared, &mut entries, need, Some(id), true);
         if let Ok(lease) = shared.gov.lease_workspace(id, need) {
             return Ok(lease);
         }

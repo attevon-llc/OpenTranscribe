@@ -33,7 +33,8 @@ pub enum AsrError {
     /// The model's files are not provisioned or do not verify.
     #[error("model missing: {0}")]
     ModelMissing(String),
-    /// The device refused an allocation; the window may succeed with a smaller batch.
+    /// The device refused an allocation; the window may succeed later or with a smaller batch
+    /// (`RESOURCE_EXHAUSTED`, device bytes).
     #[error("out of device memory: {0}")]
     Oom(String),
     /// The runtime failed on this window.
@@ -61,13 +62,23 @@ impl From<AsrError> for EngineError {
             AsrError::Cancelled => Self::Cancelled,
             AsrError::Unsupported(what) => Self::InvalidArgument(UserMessage(what)),
             AsrError::ModelMissing(what) => Self::FailedPrecondition(what),
-            AsrError::Oom(what) => Self::Unavailable(format!("out of device memory: {what}")),
+            // Device memory frees as other work ends: a busy answer the client backs off on
+            // (RESOURCE_EXHAUSTED), never UNAVAILABLE, which the backend treats as a broken
+            // engine and fails the file after two requeues (REALAPP bug 1, 2026-12-09).
+            AsrError::Oom(_) => Self::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after: OOM_RETRY,
+            },
             other @ (AsrError::Backend(_) | AsrError::Words(_) | AsrError::Pcm(_)) => {
                 Self::Internal(other.to_string())
             }
         }
     }
 }
+
+/// The retry hint of a window that ran out of device memory: the registry has already evicted
+/// what was idle, so memory comes back only as other work ends.
+const OOM_RETRY: Duration = Duration::from_secs(1);
 
 /// The retry hint of a model that can never fit: nothing changes by itself within a minute.
 #[cfg(any(feature = "native", feature = "parakeet-backend"))]

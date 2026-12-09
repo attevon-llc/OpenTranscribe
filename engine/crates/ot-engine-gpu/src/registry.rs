@@ -34,7 +34,9 @@
 //!   holds. Past the wait, with nothing idle to evict, the answer is `RESOURCE_EXHAUSTED` with
 //!   a retry hint.
 //! - **OOM is handled once** ([`ModelRegistry::run_unit`]): the model's batch-class cap shrinks,
-//!   idle memory is evicted and the unit is retried once; a second OOM fails that unit alone.
+//!   idle memory is evicted (whatever its minimum residency: the unit is running now) and the
+//!   unit is retried once; a second OOM fails that unit alone, as a retryable busy answer. A
+//!   workspace that does not fit evicts idle memory the same way before it is refused.
 //! - **Load order** (`registry.load_order`): a model listed earlier never loads after one listed
 //!   later, which is how "Parakeet loads last" (S7's workaround for scriptrs' caches sizing
 //!   themselves from free memory) is enforced.
@@ -267,7 +269,8 @@ pub enum RegistryError {
         /// The cap after the shrink.
         class_cap: u32,
     },
-    /// The unit ran out of device memory twice; only this unit fails, and it may be retried.
+    /// The unit ran out of device memory twice; only this unit fails, and it may be retried
+    /// (`RESOURCE_EXHAUSTED`, device bytes).
     #[error("a {class}-item unit of {model} ran out of device memory twice")]
     UnitOutOfMemory {
         /// The model.
@@ -293,12 +296,16 @@ impl From<RegistryError> for EngineError {
                 reason: RejectReason::DeviceBytes,
                 retry_after: policy::MIN_RETRY,
             },
+            // Memory that ran out under a unit frees itself as other work ends: a busy answer
+            // the client backs off on, never UNAVAILABLE (the backend's infrastructure requeue).
+            RegistryError::UnitOutOfMemory { .. } => Self::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after: policy::BUSY_RETRY,
+            },
             RegistryError::LoadOrder { .. } | RegistryError::InUse(_) => {
                 Self::FailedPrecondition(e.to_string())
             }
-            RegistryError::Load { .. } | RegistryError::UnitOutOfMemory { .. } => {
-                Self::Unavailable(e.to_string())
-            }
+            RegistryError::Load { .. } => Self::Unavailable(e.to_string()),
             RegistryError::Unknown(_) | RegistryError::Duplicate(_) => {
                 Self::Internal(e.to_string())
             }
@@ -850,7 +857,7 @@ impl ModelRegistry {
                         .into());
                     }
                     retried = true;
-                    policy::evict(&self.0, &mut self.0.lock(), u64::MAX, Some(id), false);
+                    policy::evict(&self.0, &mut self.0.lock(), u64::MAX, Some(id), true);
                 }
             }
         }

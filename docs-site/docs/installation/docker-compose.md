@@ -116,6 +116,9 @@ OPENSEARCH_PASSWORD=strong-opensearch-password
 FLOWER_PASSWORD=strong-flower-password
 MINIO_KMS_SECRET_KEY=opentranscribe-key:<base64-32-bytes>   # encryption at rest; generate with: echo "opentranscribe-key:$(openssl rand -base64 32)"
 
+# MINIO_KMS_SECRET_KEY is a single static key: the evaluation default. MinIO documents it as
+# not for production, and it cannot be rotated. See operations/object-storage for the production options.
+
 # Generate secrets with
 openssl rand -hex 32
 

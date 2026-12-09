@@ -450,3 +450,19 @@ def test_env_example_placeholder_is_exactly_what_the_function_recognizes():
         f"but ensure_minio_kms_secret() only recognizes {PLACEHOLDER!r} — "
         "generation would silently never fire on a real fresh checkout"
     )
+
+
+def test_generating_a_key_warns_that_the_static_key_is_for_evaluation(tmp_path):
+    env_file = tmp_path / "scratch.env"
+    env_file.write_text(f"MINIO_KMS_SECRET_KEY={PLACEHOLDER}\n")
+    proc = subprocess.run(
+        ["bash", "-c", f'source "{COMMON}"; ensure_minio_kms_secret "{env_file}"'],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "evaluation default" in proc.stdout
+    assert "not for production" in proc.stdout
+    assert "object-storage.md" in proc.stdout

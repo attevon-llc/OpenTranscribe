@@ -234,6 +234,8 @@ ensure_minio_kms_secret() {
       # written must not stay world-readable (as install-offline-package.sh also does).
       ensure_env_permissions "$env_file"
       echo "🔑 Generated MINIO_KMS_SECRET_KEY in ${env_file} (replaced the .env.example placeholder) so MinIO KMS auto-encryption can boot."
+      echo "⚠️  This static key is the evaluation default: MinIO documents it as not for production and it cannot be rotated."
+      echo "   For production use MinIO KMS/KES or AWS SSE-KMS: docs-site/docs/operations/object-storage.md (Encryption at rest)."
       echo "⚠️  BACK UP this value now: ${env_file}'s MINIO_KMS_SECRET_KEY. MinIO decrypts every"
       echo "   object written under KMS auto-encryption with this exact key -- if it is lost,"
       echo "   everything encrypted with it becomes permanently unreadable, with no recovery."

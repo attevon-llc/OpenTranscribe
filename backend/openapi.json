@@ -16535,6 +16535,21 @@
       "ProcessingStepOut": {
         "description": "One step of how a file was processed, ready to render.",
         "properties": {
+          "asr_warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Transcription only, on the engine path: what ran differently from what was asked (vocabulary_not_applied, language_forced:<asked language code>)",
+            "title": "Asr Warnings"
+          },
           "embed_window_rule": {
             "anyOf": [
               {

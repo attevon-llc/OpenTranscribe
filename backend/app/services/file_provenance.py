@@ -24,6 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.savepoint import isolated
+from app.schemas.processing_provenance import ASR_WARNING_RE
 from app.schemas.processing_provenance import ROUTING_REASONS
 from app.schemas.processing_provenance import STEP_ORDER
 from app.schemas.processing_provenance import ProvenanceEntry
@@ -137,13 +138,15 @@ def transcription_facts(
     asr_model: str | None,
     asr_routing: str | None = None,
     word_timing: str | None = None,
+    asr_warnings: list[str] | None = None,
 ) -> dict[str, Any]:
     """Facts for the transcription step, from the provider id and model that ran.
 
     ``asr_routing`` is the engine's routing reason; it is kept only when it is one of the
     closed set (the engine also words a "model not served" reroute as a sentence).
     ``word_timing`` is the engine's ``ctc-align:<repository>@<revision>`` when forced alignment
-    re-timed the words, empty when the recogniser's own times stand.
+    re-timed the words, empty when the recogniser's own times stand. ``asr_warnings`` are the
+    engine's "this ran differently from what was asked" codes; only the closed shapes are kept.
     """
     if asr_provider is None:
         return {"model": asr_model}
@@ -160,6 +163,9 @@ def transcription_facts(
             facts["routing"] = asr_routing
         if word_timing:
             facts["word_timing"] = word_timing
+        warnings = [w for w in asr_warnings or [] if ASR_WARNING_RE.fullmatch(w)]
+        if warnings:
+            facts["asr_warnings"] = warnings
         return facts
     from app.services.asr.factory import ASRProviderFactory
 
@@ -243,6 +249,7 @@ def record_transcription_run(
     asr_routing: str | None = None,
     word_timing: str | None = None,
     embed_window_rule: str | None = None,
+    asr_warnings: list[str] | None = None,
 ) -> None:
     """A transcript was saved: start a new run with its transcription and speaker steps.
 
@@ -256,7 +263,7 @@ def record_transcription_run(
         file_id,
         "transcription",
         new_run=True,
-        **transcription_facts(asr_provider, asr_model, asr_routing, word_timing),
+        **transcription_facts(asr_provider, asr_model, asr_routing, word_timing, asr_warnings),
     )
     if diarization_disabled:
         record_stage(db, file_id, "diarization", engine="off")

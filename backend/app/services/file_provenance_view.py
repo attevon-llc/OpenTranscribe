@@ -98,6 +98,7 @@ def _from_entry(step: StepName, entry: ProvenanceEntry) -> ProcessingStepOut:
         timing=entry.timing if step == "transcription" else None,
         routing=entry.routing if step == "transcription" else None,
         word_timing=entry.word_timing if step == "transcription" else None,
+        asr_warnings=entry.asr_warnings if step == "transcription" else None,
         embed_window_rule=entry.embed_window_rule if step == "diarization" else None,
     )
 

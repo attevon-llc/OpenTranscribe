@@ -149,6 +149,7 @@ def update_media_file_transcription_status(
     diarization_merge: str | None = None,
     asr_routing: str | None = None,
     word_timing: str | None = None,
+    asr_warnings: list[str] | None = None,
     embed_window_rule: str | None = None,
 ) -> None:
     """
@@ -262,6 +263,7 @@ def update_media_file_transcription_status(
         diarization_merge=diarization_merge,
         asr_routing=asr_routing,
         word_timing=word_timing,
+        asr_warnings=asr_warnings,
         embed_window_rule=embed_window_rule,
     )
     db.commit()

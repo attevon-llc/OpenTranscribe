@@ -21009,6 +21009,11 @@ export interface components {
          */
         ProcessingStepOut: {
             /**
+             * Asr Warnings
+             * @description Transcription only, on the engine path: what ran differently from what was asked (vocabulary_not_applied, language_forced:<asked language code>)
+             */
+            asr_warnings?: string[] | null;
+            /**
              * Embed Window Rule
              * @description Speaker detection only, on the engine path: how voiceprint windows were cut
              */

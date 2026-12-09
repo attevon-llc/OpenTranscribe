@@ -178,6 +178,8 @@ def _provenance(result: pb.JobResult) -> dict[str, str]:
         "embedding_math": p.embedding_math,
         "embed_window_rule": p.embed_window_rule,
         "word_timing": p.word_timing,
+        # Joined here because the facts are one string each; ``engine_save`` splits it again.
+        "asr_warnings": ",".join(p.asr_warnings),
     }
     return {k: v for k, v in facts.items() if v}
 

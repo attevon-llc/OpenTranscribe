@@ -312,3 +312,30 @@ def test_the_saved_result_carries_alignment_and_window_rule(save_seams, monkeypa
         "ctc-align:org/m@r",
         "native_length",
     )
+
+
+def test_the_engines_run_warnings_reach_the_provenance():
+    result = pb.JobResult(
+        provenance=pb.Provenance(
+            asr_provider="ot-engine/native",
+            asr_warnings=["vocabulary_not_applied", "language_forced:fr"],
+        )
+    )
+    assert engine_task._provenance(result)["asr_warnings"] == (
+        "vocabulary_not_applied,language_forced:fr"
+    )
+    assert "asr_warnings" not in engine_task._provenance(pb.JobResult(provenance=pb.Provenance()))
+
+
+def test_the_saved_result_carries_the_warnings_as_a_list(save_seams, monkeypatch):
+    seen: dict = {}
+    monkeypatch.setattr(
+        core,
+        "_validate_and_save_stage_result",
+        lambda ctx, result, payload, off: seen.update(result) or {"status": "error"},
+    )
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    payload = _payload(None)
+    payload["engine_provenance"]["asr_warnings"] = "vocabulary_not_applied,language_forced:fr"
+    engine_save._save_engine_transcript(ctx, payload)
+    assert seen["asr_warnings"] == ["vocabulary_not_applied", "language_forced:fr"]

@@ -51,6 +51,58 @@ compose` command above runs against the right stack. A deployment that still sho
 `quay.io/minio/minio` has not picked up the current compose file: run `./opentranscribe.sh
 update-full`.
 
+## Encryption at rest
+
+The bundled store encrypts every object (recordings, derived assets, live-session archives) with
+the key in `MINIO_KMS_SECRET_KEY`. That is a MinIO **static key**: one key, held in `.env`.
+
+**What the static key is for.** It is the evaluation default. MinIO's documentation says static
+keys are intended for testing and evaluation only, that they implement only a subset of the KMS
+API, and that they cannot create more keys or rotate. It protects the disk contents against
+someone who gets the volume or a copy of it, but not against someone who also gets `.env`. For a
+home or evaluation install that is a reasonable trade. For a production deployment, use one of
+the options below.
+
+**Rotation limits.** You cannot rotate a static key. Changing `MINIO_KMS_SECRET_KEY` makes every
+object written under the old key unreadable, so never edit it in place. Back it up when it is
+generated: losing it loses the data.
+
+### Production on self-hosted MinIO or Silo
+
+MinIO names MinIO KMS as the recommended key manager for new deployments, and KES as the older
+option that is still supported for connecting a third-party key manager (Vault, AWS KMS, and
+others). Either gives you named keys, key rotation and an audit trail, and keeps the master key
+out of `.env`. Follow MinIO's server-side-encryption and KES pages for the server settings; we
+do not wrap them. These settings are MinIO server settings, so check that the pinned Silo build
+supports the option you choose before relying on it.
+
+### Production on AWS S3
+
+Set `STORAGE_BACKEND=s3` (see below) and turn on default encryption with SSE-KMS and an S3 Bucket
+Key on the bucket. A Bucket Key makes S3 use a short-lived bucket-level key, which AWS says can cut
+KMS request cost by up to 99 percent. Keep three things in mind from the AWS documentation:
+objects already in the bucket do not use the Bucket Key until you copy them (`CopyObject`); IAM
+and KMS key policies that use the object ARN as encryption context must use the bucket ARN
+instead; and the application identity needs `kms:GenerateDataKey` and `kms:Decrypt` on the key.
+With this setup the key lives in AWS KMS and rotation is the AWS KMS key's own rotation.
+
+### Moving an existing deployment off the static key
+
+There is no in-place key swap, because the old key is needed to read the old objects. Migrate by
+copying:
+
+1. Back up `.env` and take a [backup](./backup-restore.md).
+2. Stand up the new store (MinIO with KMS/KES configured, or the S3 bucket with SSE-KMS).
+3. Copy every object from the old store to the new one through the S3 API, for example
+   `mc mirror` or `aws s3 sync`. The old store decrypts on read and the new store encrypts on write.
+4. Point `.env` at the new store, start, and check that a recording plays and an export
+   downloads.
+5. Keep the old volume and its key until you have verified the copy, then retire both.
+
+Sources read: [MinIO server-side encryption settings](https://docs.min.io/aistor/reference/aistor-server/settings/server-side-encryption/),
+[MinIO KES settings](https://docs.min.io/community/minio-object-store/reference/minio-server/settings/kes.html),
+[AWS S3 Bucket Keys for SSE-KMS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html).
+
 ## Using your own S3
 
 You do not have to use the bundled store. Setting `STORAGE_BACKEND=s3` points OpenTranscribe at

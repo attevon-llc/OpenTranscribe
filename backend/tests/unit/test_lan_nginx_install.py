@@ -421,9 +421,16 @@ def test_the_installer_tells_people_to_trust_the_ca_not_the_server_certificate()
 
 def test_the_plain_http_warning_says_what_is_exposed_in_plain_words():
     text = SETUP_SCRIPT.read_text(encoding="utf-8")
-    start = text.index("If you skip HTTPS:")
+    start = text.index("If you skip HTTPS, OpenTranscribe runs")
     block = text[start : text.index("# On re-run where user previously said No", start)]
-    for needed in ("anyone on it can read them", "password", "microphone"):
+    for needed in (
+        "Anyone on your network can read",
+        "password",
+        "recordings",
+        "microphone",
+        "localhost",
+        "setup-ssl",
+    ):
         assert needed in block, f"warning no longer mentions {needed!r}"
 
 

@@ -616,7 +616,7 @@ FORCE_CPU_MODE=false  # true = never use the GPU, even when one is present
 ## Cloud ASR Providers
 
 :::tip[Configure these in the UI]
-Each user sets their own ASR provider and API key in **Settings → Transcription → Provider & Model**,
+Each user sets their own ASR provider and API key in **Settings → Transcription → Cloud providers**,
 stored encrypted in the database. The variables below are only the
 **deployment-wide fallback** for users who have set nothing, and for a zero-touch
 provisioned install. They are not listed in `.env.example` for that reason.
@@ -1013,7 +1013,7 @@ Every default is the current behaviour. They exist to be measured (`scripts/benc
 ### Per-variable reference — cloud ASR
 
 Every variable below is the **deployment-wide fallback**. A user who configures a
-provider in **Settings → Transcription → Provider & Model** overrides all of it, and their API key is
+provider in **Settings → Transcription → Model** overrides all of it, and their API key is
 stored encrypted rather than in a file.
 
 | Variable | Valid values / limits | Default | Description |

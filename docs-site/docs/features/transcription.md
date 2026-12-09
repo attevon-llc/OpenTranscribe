@@ -34,7 +34,7 @@ Choose the right Whisper model for your use case (with the engine setting **Auto
 
 **Configuration**:
 
-Set the model in Settings → Transcription → Provider & Model (super admin), or via environment variable:
+Set the model in Settings → Transcription → Model library (super admin), or via environment variable:
 
 ```bash
 WHISPER_MODEL=large-v3-turbo  # Default (much faster)
@@ -108,7 +108,7 @@ reduction or volume normalization is applied; the audio is transcribed as record
 
 The full list of local models, with download state, licence and recommended picks, is in [Local transcription models](./local-transcription-models.md). Beyond `large-v3-turbo` (default) and `large-v3` (translation, maximum accuracy), the ones people choose between are `small` and `medium` for CPU or low-VRAM systems and **CrisperWhisper**.
 
-CrisperWhisper is tuned for verbatim transcription: it preserves disfluencies and word-level timing precision rather than smoothing them out, which is useful for captioning or other work that needs tight word timing. Its words are timed the way its authors time them, not with the settings the other Whisper models share. It is offered for English and German, the languages its model card lists, does not support translation, and is published for non-commercial use (the download asks you to acknowledge its licence, and it is listed on self-hosted deployments only). Select it under Settings → Transcription → Provider & Model (super admin).
+CrisperWhisper is tuned for verbatim transcription: it preserves disfluencies and word-level timing precision rather than smoothing them out, which is useful for captioning or other work that needs tight word timing. Its words are timed the way its authors time them, not with the settings the other Whisper models share. It is offered for English and German, the languages its model card lists, does not support translation, and is published for non-commercial use (the download asks you to acknowledge its licence, and it is listed on self-hosted deployments only). Select it under Settings → Transcription → Model library (super admin).
 
 :::info[Low-VRAM GPUs, CPU and macOS]
 There is no hybrid mode. A card too small for Whisper is refused for transcription with the reason (see [Hardware requirements](../installation/hardware-requirements.md)); with no GPU at all, the engine runs Whisper on the CPU. The smaller multilingual Whisper models (tiny, base and small) make CPU transcription quicker at some cost in accuracy (see [the Whisper models](./local-transcription-models.md#the-whisper-models)).
@@ -180,7 +180,7 @@ Every place that picks a transcription model labels it the same way, taken from 
 - **Speakers included** (the model labels who spoke, so no separate speaker detection is needed) or **Text only** (speakers come from this server or from another provider, chosen under Speaker Identification).
 - **Word timing**, **Segment timing** or **No timing**. A model with no timing cannot be combined with speaker detection; with segment timing, a speaker change inside one segment is missed when a different detector adds the speakers.
 
-You see these labels in Settings → Transcription → Provider & Model (this server's model, the transcription now in use with a one-line explanation, each saved provider, and the model and provider lists when you add one), in the upload wizard's Options and Review steps, in the reprocess dialog, and in the Speaker Detection card's list of saved providers. Where a plain dropdown cannot show badges, the labels are part of each option's text.
+You see these labels in Settings → Transcription → Model (this server's model and the transcription now in use, with a one-line explanation) and Cloud providers (each saved provider, and the model and provider lists when you add one), in the upload wizard's Options and Review steps, in the reprocess dialog, and in the Speaker Detection card's list of saved providers. Where a plain dropdown cannot show badges, the labels are part of each option's text.
 
 **A model with no timestamps cannot receive speakers from any detector.** `gpt-4o-transcribe` returns text with no times, so there is nothing to line speaker turns up against. With that model, any speaker-detection choice other than Off is refused before the file is queued; pick a model with word or segment timing, or turn speaker detection off. A model with segment timing only (for example `whisper-1`) gets speakers per segment, so a speaker change inside a segment is not detected.
 

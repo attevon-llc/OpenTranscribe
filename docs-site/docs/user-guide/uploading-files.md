@@ -53,7 +53,7 @@ computed on this server.
 
 Open **Settings** and look under **Transcription & Speakers**:
 
-- **Transcription → Provider & Model** chooses who transcribes: the built-in model on this
+- **Transcription → Model** ("Transcribe with") chooses who transcribes: the built-in model on this
   server, or a cloud provider you have configured. The other tabs (**Language**,
   **Vocabulary**, **Accuracy & Cleanup**) tune how it transcribes.
 - **Speaker Identification → Speaker Detection** chooses who detects speakers. The

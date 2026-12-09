@@ -26,6 +26,7 @@
 use std::fmt::Write as _;
 
 use crate::error::ConfigError;
+use crate::lease::WhisperLease;
 use crate::load::DEFAULTS;
 use crate::profile::GpuFacts;
 use crate::schema::KernelTier;
@@ -143,6 +144,21 @@ impl DerivedProfile {
     /// [`ConfigError::Profile`] when the built-in defaults or base profile do not parse, or the
     /// base leaves a pending key unset (a broken build, caught by the crate's tests).
     pub fn profile_text(&self) -> Result<String, ConfigError> {
+        self.profile_text_with(None)
+    }
+
+    /// [`Self::profile_text`] over the Whisper slot's real lease: `whisper(device_input)` sizes the
+    /// slot's model from its dimensions (`None`: it cannot), with its lane reading the device PCM
+    /// arena or host features. The arena, the pinned set and the live diarizer's copy are placed
+    /// against that lease, and the slot's `vram` rows carry it, instead of the base profile's rows
+    /// (measured for large-v3-turbo's default lane).
+    ///
+    /// # Errors
+    /// As [`Self::profile_text`].
+    pub fn profile_text_with(
+        &self,
+        whisper: Option<&dyn Fn(bool) -> Option<WhisperLease>>,
+    ) -> Result<String, ConfigError> {
         let broken = |what: &str| ConfigError::Profile(format!("deriving a profile: {what}"));
         let defaults: toml::Table = DEFAULTS
             .parse()
@@ -165,7 +181,7 @@ impl DerivedProfile {
             insert(&mut out, &path, value);
             sources.insert(key, "provisional".into());
         }
-        let place = Placement::of(&defaults, &base, &out, self);
+        let place = Placement::of(&defaults, &base, &out, self, whisper);
         let on = |path: [&str; 3],
                   value: toml::Value,
                   sources: &mut toml::Table,
@@ -187,6 +203,15 @@ impl DerivedProfile {
                     &mut sources,
                     &mut out,
                 );
+            }
+        }
+        if let Some(lease) = place.whisper {
+            for (key, value) in [
+                ("weights_mb", lease.weights_mb),
+                ("workspace_mb", lease.workspace_mb()),
+            ] {
+                let path = ["models", "whisper-large-v3-turbo", "vram", key].map(String::from);
+                insert(&mut out, &path, saturating_i64(value).into());
             }
         }
         if !place.live_copy {
@@ -226,6 +251,8 @@ struct Placement {
     arena_mb: u64,
     pinned: bool,
     live_copy: bool,
+    /// The Whisper slot's lease the placement was made against, when it could be sized.
+    whisper: Option<WhisperLease>,
 }
 
 impl Placement {
@@ -234,22 +261,33 @@ impl Placement {
         base: &toml::Table,
         derived: &toml::Table,
         card: &DerivedProfile,
+        sized: Option<&dyn Fn(bool) -> Option<WhisperLease>>,
     ) -> Self {
         let budget = card.vram_budget_mb();
         let weights = mb(derived, "models.speakrs-community1.vram.weights_mb");
         let whisper_w = mb(derived, "models.whisper-large-v3-turbo.vram.weights_mb");
         let whisper_ws = mb(derived, "models.whisper-large-v3-turbo.vram.workspace_mb");
-        let whisper_full = whisper_w + whisper_ws;
-        let whisper_smallest = whisper_w
-            + smallest_lane_workspace_mb(
-                whisper_ws,
-                "whisper-large-v3-turbo",
-                u32::try_from(mb(
-                    defaults,
-                    "models.whisper-large-v3-turbo.native.lane.groups",
-                ))
-                .unwrap_or(0),
-            );
+        // The slot's lease at its lane, and at one group, whether its lane reads the arena or not:
+        // from the model's dimensions when the caller sized them, else the base profile's rows.
+        let rows = (
+            whisper_w + whisper_ws,
+            whisper_w
+                + smallest_lane_workspace_mb(
+                    whisper_ws,
+                    "whisper-large-v3-turbo",
+                    u32::try_from(mb(
+                        defaults,
+                        "models.whisper-large-v3-turbo.native.lane.groups",
+                    ))
+                    .unwrap_or(0),
+                ),
+        );
+        let (on, off) = (
+            sized.and_then(|size| size(true)),
+            sized.and_then(|size| size(false)),
+        );
+        let lease = |arena: bool| if arena { on } else { off };
+        let figures = |arena: bool| lease(arena).map_or(rows, |l| (l.largest_mb, l.smallest_mb));
         let parakeet = mb(derived, "models.parakeet-tdt-0_6b-v3.vram.weights_mb")
             + mb(derived, "models.parakeet-tdt-0_6b-v3.vram.workspace_mb");
         let live = weights + mb(defaults, "live.diar.workspace_mb");
@@ -258,11 +296,12 @@ impl Placement {
             + weights
             + mb(derived, "models.speakrs-community1.vram.workspace_mb");
         let wanted_arena = mb(base, "gpu.pcm_arena_mb");
-        let arena_mb = if fixed + wanted_arena + whisper_smallest <= budget {
+        let arena_mb = if fixed + wanted_arena + figures(true).1 <= budget {
             wanted_arena
         } else {
             0
         };
+        let (whisper_full, whisper_smallest) = figures(arena_mb > 0);
         let pinned = card.total_mb >= PINNED_FROM_MB
             && fixed + arena_mb + live + parakeet + whisper_full <= budget;
         let live_copy = pinned || fixed + arena_mb + live + whisper_smallest <= budget;
@@ -270,6 +309,7 @@ impl Placement {
             arena_mb,
             pinned,
             live_copy,
+            whisper: lease(arena_mb > 0),
         }
     }
 }

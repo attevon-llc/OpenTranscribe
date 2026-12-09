@@ -63,7 +63,7 @@ use ot_whisper::reference::search::{Arithmetic, WindowSearch};
 use ot_whisper::search::DecodeOptions;
 use ot_whisper::weights::ModelWeights;
 
-pub use device::{Budget, LaneSizes, NativeDevice};
+pub use device::{Budget, LaneSizes, NativeDevice, SlotLease, slot_lease};
 pub use engine::{Covered, CoveredLeases, EngineObserver};
 pub use exec::{Featurize, JobPlan, Kind, OnFault, WindowAudio, Work, read_spans};
 pub use text::{Prompt, WhisperText};

@@ -32,7 +32,7 @@ weights_mb = 462
 # PROVISIONAL, derived: ot_whisper::residency::resident_bytes of this lane (8 groups of width 5 with this
 # model's alignment heads, the detection lane and a device log-mel batch, the PCM arena on) minus the weights, in MiB, rounded
 # up (the same test checks it).
-workspace_mb = 2449
+workspace_mb = 2475
 
 [models.whisper-large-v3-turbo.batching]
 # PROVISIONAL, derived: large-v3-turbo's measured knee (S14: 12 windows), a placeholder, since a

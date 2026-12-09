@@ -6,9 +6,11 @@ use std::process::ExitCode;
 
 use clap::{Args, Subcommand};
 use ot_engine_config::{
-    ConfigError, GpuFacts, LoadInputs, Loaded, ProcessEnv, ValueSource, canonical, check_file, load,
+    ConfigError, GpuFacts, LoadInputs, Loaded, ProcessEnv, ValueSource, WhisperLeaseSource,
+    canonical, check_file_with, load_with,
 };
 
+use ot_engine_server::asr::whisper_sizer;
 use ot_engine_server::card_rules::{CardRules, card_facts_system};
 use ot_engine_server::image_tiers;
 
@@ -87,7 +89,7 @@ pub(crate) fn run(command: &ConfigCommand, out: &mut dyn Write, err: &mut dyn Wr
 }
 
 fn check(args: &CheckArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode {
-    match check_file(&args.file) {
+    match check_file_with(&args.file, whisper_sizer()) {
         Ok(loaded) => {
             if let Err(e) = CardRules::from_config(&loaded.config.gpu) {
                 let _ = writeln!(err, "invalid configuration:\n{e}");
@@ -119,6 +121,24 @@ fn report(loaded: &Loaded, out: &mut dyn Write) -> std::io::Result<()> {
             }
         }
         _ => writeln!(out, "vram budget: not evaluated, a term is pending")?,
+    }
+    match &loaded.whisper_lease {
+        WhisperLeaseSource::Dimensions(lease) => writeln!(
+            out,
+            "whisper lease: {} MB at its lane ({} MB weights + {} MB workspace, {} MB at one group), \
+             from the export's dimensions",
+            lease.largest_mb,
+            lease.weights_mb,
+            lease.workspace_mb(),
+            lease.smallest_mb,
+        )?,
+        WhisperLeaseSource::Unsized(why) => {
+            writeln!(
+                out,
+                "whisper lease: the profile's rows, the export is not sized: {why}"
+            )?;
+        }
+        WhisperLeaseSource::Rows => {}
     }
     for p in &loaded.pending {
         writeln!(
@@ -176,7 +196,7 @@ fn print(args: &PrintArgs, out: &mut dyn Write, err: &mut dyn Write) -> ExitCode
         env: &ProcessEnv,
         gpu,
     };
-    match load(&inputs) {
+    match load_with(&inputs, whisper_sizer()) {
         Ok(loaded) => {
             if let Some(card) = opened
                 && let Err(e) = image_tiers::check_built(loaded.config.gpu.kernel_tier, &card)

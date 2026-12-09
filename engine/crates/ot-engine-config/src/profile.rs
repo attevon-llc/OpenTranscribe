@@ -4,6 +4,7 @@ use std::borrow::Cow;
 
 use crate::derived::DerivedProfile;
 use crate::error::ConfigError;
+use crate::lease::WhisperLease;
 
 /// What the engine knows about the card, passed in by `ot-engine-gpu` (this crate has no NVML).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,17 +86,22 @@ pub fn known_profiles() -> Vec<&'static str> {
 /// (`derived-sm89-24564mib-128sm`, see [`DerivedProfile`]) describes.
 #[must_use]
 pub fn profile_text(name: &str) -> Option<Cow<'static, str>> {
-    layer_text(name).ok()
+    layer_text(name, None).ok()
 }
 
-/// [`profile_text`], with the reason a name has no text.
-pub(crate) fn layer_text(name: &str) -> Result<Cow<'static, str>, ConfigError> {
+/// [`profile_text`], with the reason a name has no text. A derived profile is written over
+/// `whisper`, the Whisper slot's lease by whether its lane reads the device PCM arena, when the
+/// caller can size it ([`DerivedProfile::profile_text_with`]).
+pub(crate) fn layer_text(
+    name: &str,
+    whisper: Option<&dyn Fn(bool) -> Option<WhisperLease>>,
+) -> Result<Cow<'static, str>, ConfigError> {
     if let Some(row) = TABLE.iter().find(|r| r.name == name) {
         return Ok(Cow::Borrowed(row.text));
     }
     DerivedProfile::parse(name)
         .ok_or_else(|| unknown_profile(name))?
-        .profile_text()
+        .profile_text_with(whisper)
         .map(Cow::Owned)
 }
 

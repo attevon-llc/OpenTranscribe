@@ -30,6 +30,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi import status
 from fixtures.api_responses import ok_json
+from fixtures.engine_served import serve
 
 from app.models.media import MediaFile
 
@@ -110,6 +111,13 @@ class TestUrlIngest:
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture
+def engine_serves_base(engine_serves):
+    """The engine serves ``base``, so choosing it is valid and only the lock decides."""
+    serve(engine_serves, "base")
+
+
+@pytest.mark.usefixtures("engine_serves_base")
 class TestModelChoice:
     def test_prepare_ignores_requested_model_when_off(
         self, client, user_token_headers, db_session, caps_off

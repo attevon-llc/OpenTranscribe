@@ -5417,7 +5417,7 @@
   "retrievalQuality.chatMessage": "Retrieval is under active development — the excerpts an answer cites can be incomplete or ranked imperfectly. Answers are only as reliable as their sources, so it's worth opening them.",
   "retrievalQuality.searchMessage": "Smart ranking is under active development, so result order can be imperfect. Exact mode matches your keywords literally and is unaffected.",
   "retrievalQuality.speakersMessage": "Speaker clustering and attribute detection (like gender) are under active development, so groupings and predictions can be imperfect. AI suggestions are never applied automatically — you always confirm them.",
-  "retrievalQuality.learnMore": "See what we've measured (#461)",
+  "retrievalQuality.learnMore": "See what we've measured",
   "retrievalQuality.dismiss": "Dismiss this notice",
   "gallery.bulk.chatTruncated": "Using the first {{used}} of {{total}} recordings — that is the maximum per chat.",
   "metadata.recordedDate": "Recorded",

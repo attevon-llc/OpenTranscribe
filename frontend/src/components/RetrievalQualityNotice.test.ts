@@ -25,6 +25,11 @@ import RetrievalQualityNotice from './RetrievalQualityNotice.svelte';
 const ISSUE_URL = 'https://github.com/attevon-llc/OpenTranscribe/issues/461';
 const SPEAKERS_ISSUE_URL = 'https://github.com/attevon-llc/OpenTranscribe/issues/524';
 
+/** Every locale catalogue, keyed by file name: the link label is shared by every surface. */
+const LOCALES = import.meta.glob<{ default: Record<string, string> }>('$lib/i18n/locales/*.json', {
+  eager: true,
+});
+
 beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
 
@@ -69,6 +74,20 @@ describe('RetrievalQualityNotice', () => {
     // scale), never the RAG-retrieval #461 the other two surfaces point at.
     const link = getByTestId('retrieval-quality-link') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe(SPEAKERS_ISSUE_URL);
+  });
+
+  it('never names an issue number in the shared link label', () => {
+    // One label serves every surface, and the surfaces link different issues (chat and search
+    // #461, speakers #524). A number in the label is therefore wrong on at least one surface;
+    // it read "(#461)" above a link to #524 on the speakers page.
+    const labels = Object.entries(LOCALES).map(
+      ([file, mod]) => [file, mod.default['retrievalQuality.learnMore']] as const
+    );
+    expect(labels).toHaveLength(12);
+    for (const [file, label] of labels) {
+      expect(label, file).toBeTruthy();
+      expect(label, file).not.toMatch(/#\s*\d/);
+    }
   });
 
   it('dismisses the speakers surface independently of chat/search', async () => {

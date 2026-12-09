@@ -27,8 +27,10 @@ use crate::backend::{AsrBackend, PcmSource, Submission, WindowFailure, WindowPla
 use crate::calibration::finish_segments;
 use crate::descriptors::{LanguageSet, Licence, ModelDescriptor, Runtime, Tier, WordNormaliser};
 use crate::error::AsrError;
-use crate::options::AsrOptions;
-use crate::types::{AsrCapabilities, Family, Segment, Task, WindowResult, WindowSpec, Word};
+use crate::options::{AlignAttRequest, AsrOptions};
+use crate::types::{
+    AlignAttOutcome, AsrCapabilities, Family, Segment, Task, WindowResult, WindowSpec, Word,
+};
 
 /// Seconds of a sample index at 16 kHz.
 #[expect(
@@ -261,6 +263,7 @@ struct Batch {
     windows: Vec<WindowSpec>,
     sink: WindowSink,
     cancel: CancellationToken,
+    alignatt: Option<AlignAttRequest>,
 }
 
 /// A scripted backend: answers each window from a [`Script`] after a delay per batch, on its
@@ -305,7 +308,13 @@ impl FakeBackend {
                 for batch in rx {
                     std::thread::sleep(delay);
                     for w in batch.windows {
-                        let outcome = answer(script.as_ref(), &w, offset_ms, &batch.cancel);
+                        let outcome = answer(
+                            script.as_ref(),
+                            &w,
+                            offset_ms,
+                            &batch.cancel,
+                            batch.alignatt.as_ref(),
+                        );
                         inflight.fetch_sub(1, Ordering::AcqRel);
                         // A closed sink means the job ended; its results are not wanted.
                         let _ = batch.sink.blocking_send(outcome);
@@ -361,11 +370,42 @@ impl FakeBackend {
     }
 }
 
+/// What an AlignAtt update keeps of `segments`: the words after those the earlier updates forced
+/// (the script's words are the whole utterance's; one token id stands for each word), which are
+/// the words the update commits.
+fn alignatt_update(
+    segments: Vec<Segment>,
+    request: &AlignAttRequest,
+) -> (Vec<Segment>, AlignAttOutcome) {
+    let mut skip = request.forced.len();
+    let mut tokens = Vec::new();
+    let mut kept = Vec::new();
+    for mut segment in segments {
+        let held = skip.min(segment.words.len());
+        skip -= held;
+        segment.words.drain(..held);
+        if segment.words.is_empty() {
+            continue;
+        }
+        segment.text = segment.words.iter().map(|w| w.text.as_str()).collect();
+        segment.start_s = segment.words[0].start_s;
+        tokens.extend((0..segment.words.len()).map(|_| 1));
+        kept.push(segment);
+    }
+    let outcome = AlignAttOutcome {
+        tokens,
+        last_attend_frame: request.last_attend_frame,
+        context: request.context.clone(),
+    };
+    (kept, outcome)
+}
+
 fn answer(
     script: &Script,
     window: &WindowSpec,
     offset_ms: i32,
     cancel: &CancellationToken,
+    alignatt: Option<&AlignAttRequest>,
 ) -> Result<WindowResult, WindowFailure> {
     let fail = |error| WindowFailure {
         index: window.index,
@@ -375,15 +415,22 @@ fn answer(
         return Err(fail(AsrError::Cancelled));
     }
     let end_s = window.bounds().map_or(0.0, |b| seconds(b.end));
+    let (scripted, outcome) = match alignatt {
+        Some(request) => {
+            let (kept, outcome) = alignatt_update(script(window), request);
+            (kept, Some(outcome))
+        }
+        None => (script(window), None),
+    };
     let segments =
-        finish_segments(script(window), offset_ms, end_s).map_err(|e| fail(AsrError::Words(e)))?;
+        finish_segments(scripted, offset_ms, end_s).map_err(|e| fail(AsrError::Words(e)))?;
     Ok(WindowResult {
         index: window.index,
         segments,
         language: None,
         mean_token_confidence: 0.9,
         stats: crate::types::WindowStats::default(),
-        alignatt: None,
+        alignatt: outcome,
     })
 }
 
@@ -445,6 +492,7 @@ impl AsrBackend for FakeBackend {
             windows,
             sink,
             cancel: ctx.cancel.clone(),
+            alignatt: opts.alignatt.clone(),
         };
         let sent = match &self.work {
             Some(work) => work.try_send(batch),

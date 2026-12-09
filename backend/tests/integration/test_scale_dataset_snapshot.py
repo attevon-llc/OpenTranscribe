@@ -91,6 +91,7 @@ def test_snapshot_then_restore_round_trips_the_data(source: Engine) -> None:
     source.dispose()
     _wait_until_unconnected(_admin(), str(source.url.database))
 
+    snap.pg_restore_check(source, "a")
     snap.pg_restore(source, "a")
     assert _rows(source) == [1]
 
@@ -102,6 +103,8 @@ def test_a_connected_session_refuses_snapshot_and_restore_and_changes_nothing(
     with source.connect():  # stays on the source: a backend left running
         with pytest.raises(snap.SnapshotError, match="sessions are connected"):
             snap.pg_snapshot(source, "a")
+        with pytest.raises(snap.SnapshotError, match="sessions are connected"):
+            snap.pg_restore_check(source, "b")
         with pytest.raises(snap.SnapshotError, match="sessions are connected"):
             snap.pg_restore(source, "b")
         assert _rows(source) == [1]

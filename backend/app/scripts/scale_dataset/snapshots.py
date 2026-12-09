@@ -77,6 +77,24 @@ def pg_snapshot(engine: Engine, name: str) -> str:
     return target
 
 
+def pg_restore_check(engine: Engine, name: str) -> str:
+    """Refuse unless Postgres can restore ``name`` now; changes nothing. Returns the snapshot database.
+
+    The caller runs this before replacing the OpenSearch indices, so a refused restore (live
+    sessions, missing snapshot) leaves both stores as they were.
+    """
+    check_name(name)
+    db = str(engine.url.database)
+    source = f"{db}_snap_{name}"
+    admin = _maintenance_engine(engine)
+    try:
+        with admin.connect() as conn:
+            _check_restorable(conn, db, source)
+    finally:
+        admin.dispose()
+    return source
+
+
 def _check_restorable(conn: Connection, db: str, source: str) -> None:
     exists = conn.execute(text("SELECT 1 FROM pg_database WHERE datname = :d"), {"d": source})
     if exists.first() is None:
@@ -87,7 +105,8 @@ def _check_restorable(conn: Connection, db: str, source: str) -> None:
 def pg_restore(engine: Engine, name: str) -> str:
     """Replace the current database with the snapshot copy; returns the snapshot's database name.
 
-    Refuses, before anything changes, when the snapshot is missing or any session is connected.
+    Refuses, before anything changes, when the snapshot is missing or any session is connected;
+    run :func:`pg_restore_check` first when something else must change only if this will succeed.
     """
     check_name(name)
     db = str(engine.url.database)

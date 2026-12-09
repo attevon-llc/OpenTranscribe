@@ -148,7 +148,8 @@ def _cmd_snapshot(args: Any) -> int:
         _emit({"postgres": snap.pg_snapshot(engine, args.name),
                "opensearch": snap.os_snapshot(client, args.name, indices, location)["snapshot"]["snapshot"]})  # fmt: skip
     else:
-        # OpenSearch first: it needs no exclusive access, and Postgres's drop is the step that can refuse.
+        # Postgres is the step that can refuse (live sessions): check it before the indices change.
+        snap.pg_restore_check(engine, args.name)
         snap.os_restore(client, args.name, location)
         _emit({"postgres": snap.pg_restore(engine, args.name), "opensearch": args.name})
     return 0

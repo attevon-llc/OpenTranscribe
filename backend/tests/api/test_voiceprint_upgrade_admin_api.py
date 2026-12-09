@@ -11,6 +11,7 @@ import contextlib
 from typing import Any
 
 import pytest
+from sqlalchemy import text
 
 from app.auth.audit_events import AuditEventType
 from app.models.voiceprint_upgrade import SpeakerIdentityReview
@@ -38,6 +39,16 @@ def run(db_session):
     assert was_created
     db_session.commit()
     return created
+
+
+@pytest.fixture
+def no_run_on_record(db_session) -> None:
+    """An instance with no upgrade run, whatever runs a shared stack's other suites committed.
+
+    Inside the test's own transaction (the routes read through ``db_session``), so the rollback
+    restores them.
+    """
+    db_session.execute(text("DELETE FROM voiceprint_upgrade_run"))
 
 
 @pytest.fixture
@@ -89,7 +100,7 @@ def test_a_super_admin_reads_the_run_with_its_controls(client, run, super_admin_
     assert body["can_operate"] is True and body["available_actions"] == ["pause", "stop"]
 
 
-def test_no_run_reads_as_none(client, super_admin_token_headers):
+def test_no_run_reads_as_none(client, no_run_on_record, super_admin_token_headers):
     body = client.get(BASE, headers=super_admin_token_headers).json()
     assert body["state"] == "none" and body["percent"] == 0
 
@@ -203,7 +214,7 @@ def test_an_unknown_export_kind_is_422(client, run, super_admin_token_headers):
 # --- banner ----------------------------------------------------------------------------------
 
 
-def test_the_banner_is_hidden_with_no_run(client, user_token_headers):
+def test_the_banner_is_hidden_with_no_run(client, no_run_on_record, user_token_headers):
     body = client.get("/api/voiceprint-upgrade/banner", headers=user_token_headers).json()
     assert body == {"state": "none", "percent": 0, "my_open_reviews": 0, "show": False}
 

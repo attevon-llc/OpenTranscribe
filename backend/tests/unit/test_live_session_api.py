@@ -24,9 +24,9 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.models.live_session import LiveSession
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.system_settings import SystemSettings
 from app.services.live import engine_pick
 from app.services.live import tokens
+from tests.fixtures.privacy_switches import upsert_system_setting
 from tests.fixtures.service_tokens import bearer
 from tests.fixtures.service_tokens import make_service_account
 from tests.fixtures.service_tokens import make_token
@@ -83,8 +83,9 @@ def _start(client, auth_headers, **body):
 
 
 def _setting(db, key, value):
-    db.add(SystemSettings(key=key, value=value))
-    db.flush()
+    # An upsert: a shared stack's database may already hold the key committed (an admin or an
+    # e2e journey set it), and a blind INSERT collides with system_settings_key_key.
+    upsert_system_setting(db, key, value)
 
 
 def _claims(response):

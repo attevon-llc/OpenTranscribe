@@ -10,6 +10,8 @@ Routers, mounted in ``api/router.py``:
   own text for a notice. Under ``/admin``, so a support-access grant is refused by prefix.
 * ``admin_consent_router`` (``/admin/privacy/consent``) and ``org_admin_consent_router``
   (``/org-admin/privacy/consent``, capability ``org.defaults``): who has consented, cursor-paged.
+  The platform list is instance-wide only in a single-tenant deployment (a profile name is
+  tenant content).
 
 Every shipped text is a template, not legal advice; counsel to review. Contract and error codes:
 ``app.schemas.privacy_consent``.
@@ -53,7 +55,7 @@ from app.schemas.privacy_consent import ProfileConsentGrantIn
 from app.schemas.privacy_consent import ProfileConsentOut
 from app.schemas.privacy_consent import ProfileConsentPage
 from app.schemas.privacy_consent import ProfileConsentState
-from app.services.platform_bypass import audit_metadata_access
+from app.services.platform_access import TenancyMode
 from app.services.privacy import consent_admin
 from app.services.privacy import consent_service
 from app.services.privacy import notices
@@ -287,27 +289,33 @@ def get_my_consent_summary(
 @admin_consent_router.get("", response_model=ProfileConsentPage)
 def list_consent_admin(
     admin: SuperAdmin,
+    ctx: ProfileCtx,
     db: Session = Depends(get_db),
     state: ProfileConsentState | None = None,
     cursor: CursorQuery = None,
     limit: LimitQuery = None,
 ) -> ProfileConsentPage:
-    """Every profile with its consent, across tenants, newest first (super_admin).
+    """Profiles with their consent, newest first (super_admin).
 
-    Names and owners of other tenants' profiles are metadata: in a multi-tenant deployment the
-    response is recorded as one ``platform_admin.metadata_access`` event (ids and counts only).
+    A single-tenant deployment lists every profile: that is instance administration. In a
+    multi-tenant one a profile's name is its tenant's content, which platform staff reach only
+    through a grant (#1281), so the list is the active tenant's: every profile when the
+    request's bypass sees the whole scope, the caller's own otherwise. An organization's
+    consent list is its administrators' (``GET /org-admin/privacy/consent``).
     """
-    page, organization_ids = consent_admin.consent_page_with_tenants(
-        db, state=state, after_id=_cursor(cursor), limit=limit
-    )
-    audit_metadata_access(
+    if ctx.bypass.mode is TenancyMode.SINGLE:
+        return consent_admin.consent_page(
+            db, organization_id=None, state=state, after_id=_cursor(cursor), limit=limit
+        )
+    return consent_admin.consent_page(
         db,
-        admin,
-        route="GET /api/admin/privacy/consent",
-        count=len(page.items),
-        organization_ids=organization_ids,
+        organization_id=ctx.org_id,
+        tenant_scoped=True,
+        owner_user_id=None if ctx.bypass.sees_all_in_scope else int(admin.id),
+        state=state,
+        after_id=_cursor(cursor),
+        limit=limit,
     )
-    return page
 
 
 @org_admin_consent_router.get("", response_model=ProfileConsentPage)

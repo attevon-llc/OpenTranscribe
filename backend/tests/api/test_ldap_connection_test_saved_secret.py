@@ -53,7 +53,13 @@ def binds(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 
 @pytest.fixture
 def saved_ldap(db_session: Any, super_admin_user: Any) -> None:
-    """Save an LDAP configuration with an encrypted bind password, as the panel does."""
+    """Save an LDAP configuration with an encrypted bind password, as the panel does.
+
+    Every field of the bind target (``_BIND_TARGET_FIELDS``) is saved, the TLS ones empty as the
+    form below sends them: a stack whose LDAP overlay committed its own CA file would otherwise
+    keep it under this saved server, and the connection test then rightly refuses to send the
+    saved secret to a target that differs from the form's.
+    """
     AuthConfigService.bulk_update_category(
         db_session,
         "ldap",
@@ -62,6 +68,9 @@ def saved_ldap(db_session: Any, super_admin_user: Any) -> None:
             "ldap_port": 636,
             "ldap_use_ssl": True,
             "ldap_use_tls": False,
+            "ldap_ca_cert_file": "",
+            "ldap_tls_server_name": "",
+            "ldap_tls_skip_verify": False,
             "ldap_bind_dn": BIND_DN,
             "ldap_bind_password": SAVED_SECRET,
         },

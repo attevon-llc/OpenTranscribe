@@ -102,20 +102,23 @@ def test_profiles_have_sharing_fields(logged_in_page: Page):
     assert isinstance(result["is_shared"], bool)
 
 
-def test_own_profiles_not_shared(logged_in_page: Page):
-    """Admin's own profiles are is_shared=false."""
-    result = logged_in_page.evaluate("""async () => {
+def test_own_profiles_not_shared(logged_in_page: Page, owned_profile: str):
+    """The admin's own profile is listed with is_shared=false.
+
+    The profile is the test's own (``owned_profile``): a stack's library may hold no profile of
+    the admin's at all, which made this assertion a statement about the dev data.
+    """
+    result = logged_in_page.evaluate(
+        """async (uuid) => {
         const r = await fetch('/api/speaker-profiles/profiles', {credentials:'include'});
         const profiles = await r.json();
-        if (!Array.isArray(profiles) || profiles.length === 0) return {empty: true};
-        return {
-            total: profiles.length,
-            own: profiles.filter(p => p.is_shared === false).length
-        };
-    }""")
-    if result.get("empty"):
-        pytest.skip("No profiles exist")
-    assert result["own"] > 0, "Admin should have at least one own profile"
+        const own = Array.isArray(profiles) ? profiles.find(p => p.uuid === uuid) : undefined;
+        return {listed: own !== undefined, is_shared: own ? own.is_shared : null};
+    }""",
+        owned_profile,
+    )
+    assert result["listed"], "the admin's own profile is missing from the list"
+    assert result["is_shared"] is False, "the admin's own profile is marked shared"
     logged_in_page.screenshot(path=os.path.join(SCREENSHOT_DIR, "03-profiles.png"))
 
 
@@ -170,18 +173,21 @@ def test_no_raw_i18n_keys(logged_in_page: Page):
         assert key not in body, f"Raw i18n key leaked: {key}"
 
 
-def test_occurrences_endpoint(logged_in_page: Page):
-    """Occurrences endpoint responds for first profile."""
-    result = logged_in_page.evaluate("""async () => {
-        const r = await fetch('/api/speaker-profiles/profiles', {credentials:'include'});
-        const profiles = await r.json();
-        if (!Array.isArray(profiles) || profiles.length === 0) return {skip: true};
+def test_occurrences_endpoint(logged_in_page: Page, owned_profile: str):
+    """The occurrences of the admin's own profile are served (an empty list: nothing linked).
+
+    It used to ask for the FIRST listed profile, which on a stack where the admin owns none is
+    another user's, so the answer was that owner's 403, not this route's behaviour.
+    """
+    result = logged_in_page.evaluate(
+        """async (uuid) => {
         const occ = await fetch(
-            `/api/speaker-profiles/profiles/${profiles[0].uuid}/occurrences`,
+            `/api/speaker-profiles/profiles/${uuid}/occurrences`,
             {credentials:'include'}
         );
-        return {status: occ.status};
-    }""")
-    if result.get("skip"):
-        pytest.skip("No profiles exist")
-    assert result["status"] in (200, 404)
+        return {status: occ.status, body: occ.ok ? await occ.json() : null};
+    }""",
+        owned_profile,
+    )
+    assert result["status"] == 200, result
+    assert result["body"] == [], result

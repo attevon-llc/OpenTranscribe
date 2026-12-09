@@ -103,6 +103,7 @@ pytest_plugins = [
     "owned_corpus",
     "first_run_gate",
     "privacy_fixtures",
+    "owned_profiles",
 ]
 
 

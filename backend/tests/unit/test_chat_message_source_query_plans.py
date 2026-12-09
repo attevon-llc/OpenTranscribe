@@ -7,6 +7,7 @@ planner to prefer it on cost. Needs the migrated Postgres: wave suite.
 
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import text
 
 
@@ -35,7 +36,44 @@ def test_the_sweep_uses_the_orphan_index(db_session):
     assert "ix_chat_message_source_orphan" in plan, plan
 
 
-def test_the_read_path_uses_the_by_message_unique_index(db_session):
+@pytest.fixture
+def many_sources(db_session, normal_user):
+    """Two thousand answers citing one recording, ANALYZEd inside the test's transaction.
+
+    With the table at a row or two (a shared stack's), every index costs the same and the planner
+    may scan the file index and filter on the message; seeded this way the message is the
+    selective key, as it is on a real deployment.
+    """
+    file_id = db_session.execute(
+        text(
+            "INSERT INTO media_file (uuid, user_id, filename, storage_path, file_size, "
+            "content_type) VALUES (gen_random_uuid(), :u, 'plan.wav', 'plan/' || "
+            "gen_random_uuid(), 1, 'audio/wav') RETURNING id"
+        ),
+        {"u": normal_user.id},
+    ).scalar_one()
+    conversation_id = db_session.execute(
+        text(
+            "INSERT INTO chat_conversation (uuid, user_id, title) "
+            "VALUES (gen_random_uuid(), :u, 'plan') RETURNING id"
+        ),
+        {"u": normal_user.id},
+    ).scalar_one()
+    db_session.execute(
+        text(
+            "WITH m AS (INSERT INTO chat_message (uuid, conversation_id, role, content) "
+            "SELECT gen_random_uuid(), :c, 'assistant', 'a' FROM generate_series(1, 2000) "
+            "RETURNING id) "
+            "INSERT INTO chat_message_source (message_id, media_file_id, cited) "
+            "SELECT id, :f, true FROM m"
+        ),
+        {"c": conversation_id, "f": file_id},
+    )
+    db_session.execute(text("ANALYZE chat_message_source"))
+    db_session.execute(text("ANALYZE media_file"))
+
+
+def test_the_read_path_uses_the_by_message_unique_index(db_session, many_sources):
     plan = _plan(
         db_session,
         "SELECT DISTINCT s.message_id FROM chat_message_source s "

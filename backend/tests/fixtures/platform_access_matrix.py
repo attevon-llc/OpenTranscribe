@@ -257,7 +257,6 @@ AUDITED_ROUTES = (
     "GET /api/admin/holds",
     "GET /api/admin/holds/files/search",
     "GET /api/admin/holds/{hold_uuid}",
-    "GET /api/admin/privacy/consent",
     "GET /api/admin/settings/retention-config/preview",
     "GET /api/admin/takedown-notices",
     "GET /api/admin/takedown-notices/export",

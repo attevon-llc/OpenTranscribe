@@ -2,8 +2,9 @@
 
 * ``GET /privacy/consent/profiles/{uuid}``, ``POST .../grant`` and ``GET /privacy/consent/me`` are a
   person's own consent (a profile's state and history, recording a grant, the summary); the two
-  administrator lists page every profile (``/admin/privacy/consent``) or the organization's
-  (``/org-admin/privacy/consent``). A profile that is not the caller's to manage is a 404.
+  administrator lists page every profile (``/admin/privacy/consent``; the active workspace's only
+  in a multi-tenant deployment) or the organization's (``/org-admin/privacy/consent``). A profile
+  that is not the caller's to manage is a 404.
 * ``GET /privacy/notices`` returns every notice in force (:class:`NoticeOut`); ``PUT`` and
   ``DELETE /admin/privacy-notices/{key}`` (super_admin) set and clear an operator's text.
 * A consent names the notice the person saw as a :class:`NoticeRefIn` (key, version, sha256 of the

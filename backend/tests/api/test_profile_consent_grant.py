@@ -272,6 +272,24 @@ def test_my_summary_counts_my_profiles_and_files_by_state(as_owner, as_guest):
     assert summary["upload_notice_key"] == KEY
 
 
+def test_my_summary_counts_only_files_the_owner_can_see(as_owner):
+    """A trashed or quarantined recording is not on the owner's read surfaces (file_availability,
+    #1101), so it is not in their consent counts either: a quarantined file used to be counted."""
+    from tests.fixtures.speaker_cleanup_seams import make_file
+
+    live, trashed, quarantined = (make_file(as_owner.db, as_owner.user) for _ in range(3))
+    trashed.deleted_at = datetime.now(UTC)  # ck_media_file_trash_state: a whole trash state
+    trashed.purge_after = datetime.now(UTC)
+    trashed.trash_origin = "user"
+    quarantined.is_quarantined = True
+    as_owner.db.commit()
+
+    files = as_owner.get(f"{BASE}/me").json()["files"]
+
+    assert files["unspecified"] == 1, files
+    assert live.voiceprint_consent == "unspecified"
+
+
 def test_the_admin_list_pages_every_profile_and_filters_by_state(
     as_owner, as_guest, super_admin_token_headers, client
 ):

@@ -532,6 +532,22 @@ def test_an_org_grant_widens_lists_only_inside_its_tenant(
         assert want not in plain.text
 
 
+def test_the_platform_consent_list_is_the_callers_own_workspace_in_a_multi_tenant_deployment(
+    support_world, seeded
+):
+    """``GET /admin/privacy/consent`` names profiles, and a profile's name is tenant content: in
+    multi-tenant mode a super_admin with no grant gets the active workspace's own profiles."""
+    w = support_world
+    own = SpeakerProfile(user_id=w.super_admin.id, organization_id=None, name="sa-own-profile")
+    w.db.add(own)
+    w.db.commit()
+
+    response = w.client.get("/api/admin/privacy/consent", headers=w.super_headers)
+
+    assert response.status_code == 200, response.text
+    assert [r["profile_uuid"] for r in response.json()["items"]] == [str(own.uuid)]
+
+
 # ---------------------------------------------------------------------------
 # Platform listings that name other tenants' files are audited
 # ---------------------------------------------------------------------------

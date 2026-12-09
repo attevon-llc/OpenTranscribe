@@ -1220,14 +1220,6 @@
    "annotation": "<class 'int'>",
    "default": "100"
   },
-  "SEARCH_CHUNK_OVERLAP_WORDS": {
-   "annotation": "<class 'int'>",
-   "default": "40"
-  },
-  "SEARCH_CHUNK_TARGET_WORDS": {
-   "annotation": "<class 'int'>",
-   "default": "200"
-  },
   "SEARCH_COLLAPSE_MAX_CONCURRENT": {
    "annotation": "<class 'int'>",
    "default": "20"

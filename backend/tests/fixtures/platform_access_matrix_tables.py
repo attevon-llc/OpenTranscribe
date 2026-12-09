@@ -368,6 +368,11 @@ SCOPE_WIDENER_SITES: dict[str, str] = {
         "widens a list to every user's rows; the degraded-embeddings listing keeps the "
         "organization predicate and names other tenants' files never, only counts them"
     ),
+    "api/endpoints/privacy_consent.py::list_consent_admin": (
+        "widens a list to every user's rows; in a multi-tenant deployment the platform consent "
+        "list keeps the tenant gate (org_scope_pred) and is the caller's own unless the bypass "
+        "sees the whole active tenant; instance-wide only in single-tenant mode"
+    ),
     "api/endpoints/speaker_profiles.py::list_speaker_profiles": (
         "widens a list to every user's rows; every profile of the active tenant, filtered by the organization stamp"
     ),
@@ -455,6 +460,9 @@ TENANT_MARKERS: dict[str, tuple[str, ...]] = {
     # The tenant gate (org_scope_pred) is applied inside services/search_reindex_queries.py::
     # titles_for_uuids, the route's only listing query; the route must keep calling it.
     "api/endpoints/search_reindex.py::get_degraded_embeddings": ("titles_for_uuids",),
+    # The tenant gate (org_scope_pred) is applied inside services/privacy/
+    # consent_record_queries.py::profiles_by_state_page when the route asks for it.
+    "api/endpoints/privacy_consent.py::list_consent_admin": ("tenant_scoped",),
     "api/endpoints/speaker_profiles.py::list_speaker_profiles": ("org_scope_pred",),
     "api/endpoints/speaker_profiles.py::update_speaker_profile": ("require_profile_in_scope",),
     "api/endpoints/speakers_occurrences.py::_get_display_name_based_occurrences": (

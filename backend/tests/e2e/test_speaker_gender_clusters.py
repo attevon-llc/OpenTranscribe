@@ -25,6 +25,7 @@ import warnings
 import pytest
 import requests
 from conftest import delete_media_file
+from owned_profiles import delete_speaker_profile
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 from timeouts import DATA_AFTER_RELOAD_MS
@@ -40,62 +41,6 @@ from timeouts import DATA_AFTER_RELOAD_MS
 def api_token(api_session: requests.Session) -> str:
     """The bearer token behind ``api_session``, for helpers that take a raw token."""
     return str(api_session.headers["Authorization"]).removeprefix("Bearer ")
-
-
-@pytest.fixture
-def owned_profile(api_session: requests.Session, backend_url: str):
-    """A speaker profile this test OWNS, deleted however the test ends.
-
-    The gender-confirm tests used to re-confirm an ambient profile's existing gender,
-    reasoning that re-sending the same value is a no-op. It is not:
-    ``confirm_profile_gender`` also runs an **unconditional bulk UPDATE** of every
-    linked ``Speaker`` row's ``predicted_gender`` and ``gender_confirmed_by_user``,
-    so any member that disagreed with the profile was silently coerced — across every
-    file that speaker appears in. Owning the profile makes the write unambiguous.
-
-    Yields:
-        The created profile's UUID.
-    """
-    # `name`/`description` are bare function params on the handler, so FastAPI treats
-    # them as QUERY parameters — a JSON body is silently ignored here.
-    resp = api_session.post(
-        f"{backend_url}/api/speaker-profiles/profiles",
-        params={"name": f"e2e-gender-{uuid.uuid4().hex[:8]}"},
-        timeout=15,
-    )
-    assert resp.status_code in (200, 201), f"Create profile failed: {resp.status_code} {resp.text}"
-    profile = resp.json()
-    profile_uuid = str(profile["uuid"])
-    try:
-        yield profile_uuid
-    finally:
-        # In a `finally`: a cleanup on the happy path is the one that does not run
-        # when the assertion above it fails.
-        _delete_profile(api_session, backend_url, profile_uuid)
-
-
-def _delete_profile(api_session: requests.Session, backend_url: str, profile_uuid: str) -> None:
-    """Delete one speaker profile through the app's own delete path.
-
-    ``DELETE /speaker-profiles/profiles/{uuid}`` also removes the ``profile_<uuid>``
-    OpenSearch document and detaches linked speakers, which a direct row delete would
-    not. A 404 means it is already gone (another teardown got there first). Never
-    raises — it runs in teardown and must not mask the test's own failure — but a
-    failure is surfaced as a warning naming the profile rather than swallowed.
-    """
-    try:
-        resp = api_session.delete(
-            f"{backend_url}/api/speaker-profiles/profiles/{profile_uuid}", timeout=15
-        )
-        if resp.status_code in (200, 204, 404):
-            return
-        outcome = f"DELETE -> {resp.status_code} {resp.text[:200]}"
-    except requests.RequestException as exc:
-        outcome = f"DELETE raised {exc!r}"
-    warnings.warn(
-        f"speaker profile {profile_uuid} is LEFT on the stack: {outcome}",
-        stacklevel=2,
-    )
 
 
 def _delete_profiles_named(api_session: requests.Session, backend_url: str, name: str) -> None:
@@ -122,7 +67,7 @@ def _delete_profiles_named(api_session: requests.Session, backend_url: str, name
     wanted = name.strip().casefold()
     for profile in resp.json():
         if str(profile.get("name", "")).strip().casefold() == wanted:
-            _delete_profile(api_session, backend_url, str(profile["uuid"]))
+            delete_speaker_profile(api_session, backend_url, str(profile["uuid"]))
 
 
 @pytest.fixture

@@ -30,11 +30,12 @@ def test_profile_create_update_delete_commit_counts(
         client, db_session, "PUT", url, params={"name": "Casey 2"}, headers=headers
     )
     assert commits == 1
-    commits = endpoint_commits(client, db_session, "DELETE", url, expect=204, headers=headers)
-    # The delete's own commit, plus the one speaker cleanup now issues to end the read
-    # transaction before it erases the profile's voiceprint document (no transaction across
-    # OpenSearch I/O).
-    assert commits == 2
+    commits = endpoint_commits(client, db_session, "DELETE", url, expect=202, headers=headers)
+    # The delete's own commit, the one speaker cleanup issues to end the read transaction
+    # before it erases the profile's voiceprint document (no transaction across OpenSearch I/O),
+    # and the purge's task row (#1132), committed before the purge is queued so the worker and
+    # ``GET /privacy/purge/{task_id}`` can find it.
+    assert commits == 3
 
 
 def test_collection_create_commits_once(client, user_token_headers, db_session):

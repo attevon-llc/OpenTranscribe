@@ -12,6 +12,7 @@ import uuid as uuid_pkg
 import pytest
 from sqlalchemy import text
 
+from app.models.user import User
 from app.services.live import assembly_queries as aq
 from app.services.live import checkpoint_queries as cq
 from app.services.live import session_queries as q
@@ -44,6 +45,29 @@ def stack_live_session(db_session, normal_user):
     )
 
 
+def _session_owners(db_session, normal_user) -> list[int]:
+    """``normal_user`` and nine more accounts: the sessions are spread over ten owners.
+
+    With every session one user's, ``user_id`` filters nothing, ``ix_live_session_user_state``
+    and ``ix_live_session_state_heartbeat`` cost the same for the per-user cap, and which one the
+    planner takes depends on the statistics a shared stack happens to hold.
+    """
+    others = [
+        User(
+            email=f"plan-owner-{uuid_pkg.uuid4().hex[:10]}@example.com",
+            full_name="Plan owner",
+            hashed_password=normal_user.hashed_password,
+            is_active=True,
+            is_superuser=False,
+            role="user",
+        )
+        for _ in range(9)
+    ]
+    db_session.add_all(others)
+    db_session.flush()
+    return [int(normal_user.id), *(int(u.id) for u in others)]
+
+
 @pytest.fixture
 def seeded(db_session, normal_user):
     db_session.execute(
@@ -58,12 +82,16 @@ def seeded(db_session, normal_user):
         text(
             "INSERT INTO live_session (uuid, media_file_id, user_id, engine_id, state, language, "
             "engine_requested, engine_resolved, last_heartbeat_at) "
-            "SELECT gen_random_uuid(), m.id, :uid, 'e', "
-            "(ARRAY['ended','ended','ended','open','minted'])[1 + m.id % 5], 'en', 'auto', "
-            "'parakeet', now() - (m.id % 500) * interval '1 second' "
-            "FROM media_file m WHERE m.live AND m.storage_path LIKE 'plan/%'"
+            "SELECT gen_random_uuid(), m.id, (CAST(:owners AS integer[]))[1 + m.n % 10], 'e', "
+            "(ARRAY['ended','ended','ended','open','minted'])[1 + m.n % 5], 'en', 'auto', "
+            "'parakeet', now() - (m.n % 500) * interval '1 second' "
+            # Spread by the row's rank, never its id: every tenth file is live, so live ids step
+            # by ten and ``id % 5`` was ONE state for all of them, whichever the id sequence
+            # happened to reach (all 'ended' on one stack, no unfinished session to count).
+            "FROM (SELECT id, row_number() OVER (ORDER BY id) AS n FROM media_file "
+            "WHERE live AND storage_path LIKE 'plan/%') m"
         ),
-        {"uid": normal_user.id},
+        {"owners": _session_owners(db_session, normal_user)},
     )
     db_session.execute(text("ANALYZE live_session"))
     db_session.execute(text("ANALYZE media_file"))

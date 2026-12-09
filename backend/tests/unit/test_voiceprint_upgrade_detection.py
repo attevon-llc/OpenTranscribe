@@ -22,7 +22,8 @@ from app.services.voiceprint_upgrade.detect import Detection
 from app.services.voiceprint_upgrade.vocab import RunState
 from tests.unit._session_lifetime_trackers import ScopeTracker
 
-pytestmark = pytest.mark.unit
+# The run table is instance-wide state: keep these tests off the other suites that write runs.
+pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("voiceprint_upgrade_run")]
 
 
 @pytest.fixture
@@ -33,6 +34,10 @@ def world(monkeypatch, db_session):
     an older voiceprint identity: the copy appears and v5 records it as ``migrated_from``.
     """
     state = SimpleNamespace(migrated_from=None, legacy=[], sent=[], stale_v5=False)
+    # Detection reads the whole run table, and a shared stack's holds runs other suites
+    # committed (a completed run reads as "the upgrade already happened"). Each test starts from
+    # an empty table inside its own transaction, which the rollback restores.
+    db_session.execute(text("DELETE FROM voiceprint_upgrade_run"))
 
     def retire_stale_v5():
         if not state.stale_v5:

@@ -416,7 +416,9 @@ def test_the_backfill_queues_only_files_without_a_render_for_the_current_setting
     )
     _file(db_session, normal_user, profile=None)
 
-    result = tasks.backfill_pre_render_playback.run(batch_size=100)
+    # From just before this test's first file: the backfill pages the whole instance by id, and a
+    # shared stack's database holds files of its own that would be counted too.
+    result = tasks.backfill_pre_render_playback.run(batch_size=100, after_id=needs.id - 1)
 
     # The browser-playable and the fresh file are visited and skipped; the one without a profile
     # is not visited; the one rendered at another height is rendered again.

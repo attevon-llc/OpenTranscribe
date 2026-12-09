@@ -564,7 +564,72 @@ _PRE_EXISTING_SET_NULL: dict[str, Disposition] = {
     ),
 }
 
-REGISTRY: dict[str, Disposition] = {**_OWNER_SCOPED, **_ACTOR, **_PRE_EXISTING_SET_NULL}
+#: The privacy records of issue #1132 (v498 consent records, v499 data subject requests and
+#: exports). Each is accountability evidence about a person or a recording and must outlive the
+#: account or file it names, so every key into ``user`` / ``media_file`` is ``SET NULL`` and the
+#: table's own trigger pseudonymises the row as the key goes (``ck_*`` keep the row valid).
+_PRIVACY_RECORDS: dict[str, Disposition] = {
+    "voiceprint_consent_record.media_file_id": Disposition(
+        SET_NULL,
+        "VoiceprintConsentRecord",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v498. The consent given for a recording is evidence of lawful processing and outlives "
+        "the recording: trg_voiceprint_consent_record_guard allows exactly this UPDATE (the key "
+        "to NULL), stamps subject_erased_at, blanks evidence_reference and locale, and starts "
+        "privacy.consent_record_retention_days; subject_uuid keeps naming the file.",
+    ),
+    "voiceprint_consent_record.recorded_by_user_id": Disposition(
+        SET_NULL,
+        "VoiceprintConsentRecord",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v498. Who recorded a consent is attribution, like erasure_ledger.actor_user_id: "
+        "erasing that account must neither be blocked by nor destroy evidence about another "
+        "person's consent. The guard allows the key to go to NULL and nothing else.",
+    ),
+    "data_subject_request.subject_user_id": Disposition(
+        SET_NULL,
+        "DataSubjectRequest",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v499. The request log is the controller's accountability record (Art. 5(2)) and is kept "
+        "after the account it names is erased: trg_data_subject_request_pseudonymise blanks "
+        "message and subject_reference as the key goes; subject_user_uuid stays, the "
+        "erasure-ledger model.",
+    ),
+    "data_subject_request.requested_by_user_id": Disposition(
+        SET_NULL,
+        "DataSubjectRequest",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v499. Who logged a request on the subject's behalf is attribution; the request and "
+        "its deadline stand after that account goes.",
+    ),
+    "data_subject_request.handled_by_user_id": Disposition(
+        SET_NULL,
+        "DataSubjectRequest",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v499. The administrator who answered a request is attribution; the answer and its "
+        "outcome stand after that administrator's account is erased.",
+    ),
+    "privacy_export.requested_by_user_id": Disposition(
+        SET_NULL,
+        "PrivacyExport",
+        DB_SET_NULL,
+        DB_SET_NULL,
+        "v499. The administrator who asked for another person's export is attribution; the "
+        "export belongs to its subject (user_id, ON DELETE CASCADE) and goes with them.",
+    ),
+}
+
+REGISTRY: dict[str, Disposition] = {
+    **_OWNER_SCOPED,
+    **_ACTOR,
+    **_PRE_EXISTING_SET_NULL,
+    **_PRIVACY_RECORDS,
+}
 
 #: Divergences between the two hand-maintained owner-scoped lists, each with the
 #: mechanism that makes it correct. Every model deleted by one and not the other must

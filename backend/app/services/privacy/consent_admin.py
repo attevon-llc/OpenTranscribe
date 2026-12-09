@@ -106,8 +106,13 @@ def consent_page(
     after_id: int | None,
     limit: int | None,
     owner_user_id: int | None = None,
+    tenant_scoped: bool = False,
 ) -> ProfileConsentPage:
-    """A page of profiles with their consent in one organization (newest first)."""
+    """A page of profiles with their consent, newest first.
+
+    ``organization_id`` None is every tenant unless ``tenant_scoped``, which makes it the
+    personal workspace (``queries.profiles_by_state_page``).
+    """
     size = clamp_limit(limit)
     rows = queries.profiles_by_state_page(
         db,
@@ -116,19 +121,9 @@ def consent_page(
         state=state,
         after_id=after_id,
         limit=size,
+        tenant_scoped=tenant_scoped,
     )
     return _page_of(rows, _versions_in_force(db), size)
-
-
-def consent_page_with_tenants(
-    db: Session, *, state: str | None, after_id: int | None, limit: int | None
-) -> tuple[ProfileConsentPage, list[int | None]]:
-    """The platform administrator's page across every tenant, and the tenants it touched."""
-    size = clamp_limit(limit)
-    rows = queries.profiles_by_state_page(
-        db, organization_id=None, state=state, after_id=after_id, limit=size
-    )
-    return _page_of(rows, _versions_in_force(db), size), [r.organization_id for r in rows]
 
 
 def my_summary(

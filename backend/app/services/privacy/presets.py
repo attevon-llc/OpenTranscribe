@@ -181,11 +181,8 @@ def preview(db: Session, name: str, request: RequestScope | None = None) -> Pres
     for key, wanted in preset.items():
         link = linked.LINKED_BY_KEY.get(key)
         reason = linked.unavailable_reason(link, request) if link else None
-        if reason is None and link is None:
-            try:
-                registry.check_bounds({key: wanted}, bounds)
-            except registry.PrivacySettingError as exc:
-                reason = exc.code
+        if reason is None and link is None and registry.bound_forbids(key, wanted, bounds):
+            reason = registry.BOUND_BY_PLATFORM
         if reason is not None:
             skipped.append({"key": key, "reason": reason})
         elif current.get(key) != wanted:

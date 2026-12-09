@@ -21,9 +21,13 @@ pytestmark = pl.LIVE_STORE_MARKS
 
 @pytest.fixture
 def life():
-    seeded = pl.seed("psurv")
-    yield seeded
-    pl.cleanup_all(seeded)
+    seeded = None
+    try:
+        seeded = pl.seed("psurv")
+        yield seeded
+    finally:
+        if seeded is not None:
+            pl.cleanup_all(seeded)
 
 
 def test_the_profile_row_and_its_embedding_document_outlive_a_file_delete(life):

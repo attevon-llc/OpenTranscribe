@@ -27,6 +27,8 @@ from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
+from app.services.file_availability import available_pred
+from app.services.permission_service import org_scope_pred
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -92,14 +94,18 @@ def profiles_by_state_page(
     after_id: int | None,
     limit: int,
     owner_user_id: int | None = None,
+    tenant_scoped: bool = False,
 ) -> list[Row[Any]]:
     """A page of profiles with their consent state and current record, newest first.
 
-    ``organization_id`` None means every tenant (the platform administrator's list); an id limits
-    the page to that organization. ``owner_user_id`` limits it to one person's profiles (their own
-    summary; ``uq_speaker_profile_user_tenant_name`` leads with ``user_id``). Rows: ``id, uuid, name, organization_id, owner_uuid, consent_state,
-    restricted_at, purpose, notice_key, notice_version, recorded_at``. Index: the primary key
-    (or ``ix_speaker_profile_consent_state_id`` with a state, ``ix_speaker_profile_organization_id``
+    ``organization_id`` None means every tenant (the single-tenant administrator's list); an id
+    limits the page to that organization. ``tenant_scoped`` makes it the tenant gate instead
+    (``org_scope_pred``): None is then the personal workspace, never every tenant.
+    ``owner_user_id`` limits it to one person's profiles (their own summary;
+    ``uq_speaker_profile_user_tenant_name`` leads with ``user_id``). Rows: ``id, uuid, name,
+    organization_id, owner_uuid, consent_state, restricted_at, purpose, notice_key,
+    notice_version, recorded_at``. Index: the primary key (or
+    ``ix_speaker_profile_consent_state_id`` with a state, ``ix_speaker_profile_organization_id``
     with an organization); the record and the owner are primary-key joins.
     """
     stmt = (
@@ -119,7 +125,9 @@ def profiles_by_state_page(
         .join(User, User.id == _P.user_id)
         .outerjoin(_R, _R.id == _P.consent_record_id)
     )
-    if organization_id is not None:
+    if tenant_scoped:
+        stmt = stmt.where(org_scope_pred(_P.organization_id, organization_id))
+    elif organization_id is not None:
         stmt = stmt.where(_P.organization_id == organization_id)
     if owner_user_id is not None:
         stmt = stmt.where(_P.user_id == owner_user_id)
@@ -136,7 +144,9 @@ def consent_counts_for_owner(
     """Counts by consent state of the owner's profiles and files in one tenant (one query).
 
     Profiles use ``uq_speaker_profile_user_tenant_name`` (``user_id, COALESCE(organization_id,
-    0)``); files the owner's ``media_file`` index. Returns ``{"profiles": {...}, "files": {...}}``.
+    0)``); files the owner's ``media_file`` index, counting only the files the owner can see
+    (``file_availability.available_pred``: not trashed, not quarantined). Returns
+    ``{"profiles": {...}, "files": {...}}``.
     """
     tenant = func.coalesce(literal(organization_id), 0)
     profiles = (
@@ -153,7 +163,7 @@ def consent_counts_for_owner(
         .where(
             MediaFile.user_id == user_id,
             func.coalesce(MediaFile.organization_id, 0) == tenant,
-            MediaFile.deleted_at.is_(None),
+            available_pred(),
         )
         .group_by(MediaFile.voiceprint_consent)
     )

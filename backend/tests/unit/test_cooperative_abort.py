@@ -172,6 +172,14 @@ _ABORT_HANDLING_EXEMPT: dict[str, str] = {
         "one except re-raises (leaving the lease to lapse for the watchdog), so nothing is acked "
         "as an ERROR."
     ),
+    "app.tasks.privacy_export_task::privacy.export_build": (
+        "Builds one data-subject export archive (services/privacy/export/runner.run_export): "
+        "Postgres pages, local zip CPU and one object-store upload; no engine_client import and "
+        "no Engine stage anywhere in services/privacy/export, so no raise_if_shutting_down "
+        "checkpoint and no TranscriptionAbortedError is reachable. Its broad except marks the "
+        "EXPORT row failed, never a media file's status, and the build is idempotent (a rerun "
+        "overwrites the same object key), so reject_on_worker_lost redelivers a killed run."
+    ),
     "app.tasks.live_assembly::live.assemble_archive": (
         "Reads a finished session's parts from the object store and has the engine encode them "
         "through the unary MediaService Render call (engine_client/media.py), never "

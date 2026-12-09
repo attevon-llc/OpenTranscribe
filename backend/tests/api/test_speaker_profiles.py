@@ -34,6 +34,8 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
+from tests.fixtures.privacy_purge import assert_profile_delete_accepted
+from tests.fixtures.privacy_purge import capture_purges
 
 # These routes now run the shared speaker cleanup (#1214), which reports a store it cannot reach
 # as a failure. CI has no OpenSearch, so stand the stores in with the recorders; the live
@@ -218,10 +220,12 @@ def test_update_profile_malformed_uuid_400(client, user_token_headers):
     assert resp.json()["detail"] == "Invalid UUID format: not-a-uuid"
 
 
-def test_delete_profile_owner_204(client, user_token_headers, normal_user, db_session):
+def test_delete_profile_owner_202(client, user_token_headers, normal_user, db_session, monkeypatch):
+    """The owner's delete removes the row and queues the purge that proves it (#1132)."""
+    queued = capture_purges(monkeypatch)
     prof = _make_profile(db_session, normal_user)
     resp = client.delete(f"{PREFIX}/profiles/{prof.uuid}", headers=user_token_headers)
-    assert resp.status_code == status.HTTP_204_NO_CONTENT
+    assert_profile_delete_accepted(resp, queued, str(prof.uuid), [])
     assert db_session.query(SpeakerProfile).filter(SpeakerProfile.id == prof.id).first() is None
 
 
@@ -231,8 +235,12 @@ def test_delete_profile_nonexistent_404(client, user_token_headers):
     assert resp.json()["detail"] == "Speaker profile not found"
 
 
-def test_delete_profile_unassigns_speakers(client, user_token_headers, normal_user, db_session):
-    """Deleting a profile unassigns its speakers (profile_id -> None) not delete."""
+def test_delete_profile_unassigns_speakers(
+    client, user_token_headers, normal_user, db_session, monkeypatch
+):
+    """Deleting a profile unassigns its speakers (profile_id -> None) not delete; the purge it
+    queues names them, so their voiceprint documents go with the profile (#1132)."""
+    queued = capture_purges(monkeypatch)
     prof = _make_profile(db_session, normal_user)
     mf, spk = _make_file_and_speaker(db_session, normal_user)
     spk.profile_id = prof.id
@@ -240,7 +248,7 @@ def test_delete_profile_unassigns_speakers(client, user_token_headers, normal_us
     spk_id = spk.id
 
     resp = client.delete(f"{PREFIX}/profiles/{prof.uuid}", headers=user_token_headers)
-    assert resp.status_code == status.HTTP_204_NO_CONTENT
+    assert_profile_delete_accepted(resp, queued, str(prof.uuid), [spk_id])
     db_session.expire_all()
     surviving = db_session.query(Speaker).filter(Speaker.id == spk_id).first()
     assert surviving is not None

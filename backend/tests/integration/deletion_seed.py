@@ -91,6 +91,13 @@ class SeededFile:
     # The owner's conversation whose answer drew on the file (``chat_message_source``, v474).
     # The source row goes NULL with the file; the conversation is the owner's and outlives it.
     chat_conversation_id: int | None = None
+    # The uploader's consent record for the file (v498). It outlives the file by design (its key
+    # goes NULL and the row is pseudonymised); teardown removes it.
+    consent_record_uuid: str | None = None
+    # The 'complete' voiceprint-upgrade run the per-speaker item hangs off. Not personal data and
+    # not the file's, so the delete leaves it; teardown removes it, or every seeded file would
+    # leave one more completed run on the shared stack (which reads as "the upgrade already ran").
+    upgrade_run_id: int | None = None
     objects: list[tuple[str, str]] = field(default_factory=list)  # (bucket, key)
     redis_keys: list[tuple[int, str]] = field(default_factory=list)  # (db, key)
 
@@ -170,7 +177,7 @@ def _put(bucket: str, key: str, payload: bytes, content_type: str) -> None:
     minio_client.put_object(bucket, key, io.BytesIO(payload), len(payload), content_type)
 
 
-def _speaker_dimension() -> int:
+def speaker_dimension() -> int:
     """The active speaker index's vector width, read from its mapping (v3 512 / v4 256)."""
     from app.services.opensearch_service import get_opensearch_client
     from app.services.opensearch_service.aliases import get_active_speaker_index
@@ -183,7 +190,7 @@ def _speaker_dimension() -> int:
     return int(props["embedding"]["dimension"])
 
 
-def _unit_vector(dim: int, seed: int) -> list[float]:
+def unit_vector(dim: int, seed: int) -> list[float]:
     raw = [((i * 7919 + seed * 104729) % 997) / 997.0 + 0.01 for i in range(dim)]
     norm = sum(v * v for v in raw) ** 0.5
     return [v / norm for v in raw]
@@ -474,16 +481,37 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
         )
     # The voiceprint upgrade's per-speaker item and a review of the first speaker (v479): both
     # leave with the speaker and the file by ON DELETE CASCADE. The run is 'complete', so it never
-    # collides with the one-open-run index, and it is not personal data (it stays).
-    db.execute(
-        text(
-            "WITH r AS (INSERT INTO voiceprint_upgrade_run (uuid, state, phase, legacy_kind, "
-            "source_index) VALUES (gen_random_uuid(), 'complete', 'finish', 'v4', 'speakers_v4') "
-            "RETURNING id) "
-            "INSERT INTO voiceprint_upgrade_item (run_id, speaker_id, media_file_id, phase, "
-            "file_order, status) SELECT r.id, :s1, :fid, 1, -CAST(:fid AS bigint), 'done' FROM r"
-        ),
-        params,
+    # collides with the one-open-run index, and it is not personal data (the delete leaves it;
+    # teardown removes it).
+    seeded.upgrade_run_id = int(
+        db.execute(
+            text(
+                "WITH r AS (INSERT INTO voiceprint_upgrade_run (uuid, state, phase, legacy_kind, "
+                "source_index) VALUES (gen_random_uuid(), 'complete', 'finish', 'v4', "
+                "'speakers_v4') RETURNING id), "
+                "i AS (INSERT INTO voiceprint_upgrade_item (run_id, speaker_id, media_file_id, "
+                "phase, file_order, status) SELECT r.id, :s1, :fid, 1, -CAST(:fid AS bigint), "
+                "'done' FROM r) "
+                "SELECT id FROM r"
+            ),
+            params,
+        ).scalar_one()
+    )
+    # The uploader's voiceprint consent for the recording (v498). The record is evidence and
+    # outlives the file: media_file_id is ON DELETE SET NULL and the table's guard pseudonymises
+    # the row as it goes, so the residue scan proves no key still points at the deleted file.
+    seeded.consent_record_uuid = str(
+        db.execute(
+            text(
+                "INSERT INTO voiceprint_consent_record (uuid, subject_kind, media_file_id, "
+                "subject_uuid, action, purpose, lawful_basis, method, notice_key, "
+                "notice_version, notice_sha256, recorded_by_user_id) "
+                "SELECT gen_random_uuid(), 'file', m.id, m.uuid, 'grant', 'voiceprint_create', "
+                "'consent', 'uploader_statement', 'voiceprint-upload-statement', '1', "
+                "repeat('a', 64), :uid FROM media_file m WHERE m.id = :fid RETURNING uuid"
+            ),
+            params,
+        ).scalar_one()
     )
     db.execute(
         text(
@@ -550,18 +578,18 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
     if result.get("status") != "success":
         raise RuntimeError(f"seed indexing did not succeed: {result!r}")
 
-    dim = _speaker_dimension()
+    dim = speaker_dimension()
     for n, (sid, suuid) in enumerate(zip(seeded.speaker_ids, seeded.speaker_uuids, strict=True)):
         add_speaker_embedding(
             speaker_id=sid,
             speaker_uuid=suuid,
             user_id=owner_id,
             name=f"SPEAKER_0{n}",
-            embedding=_unit_vector(dim, n + 1 + voiceprint_offset),
+            embedding=unit_vector(dim, n + 1 + voiceprint_offset),
             media_file_id=fid,
         )
     if not store_cluster_embedding(
-        seeded.cluster_uuid, owner_id, _unit_vector(dim, 9), label=f"{DELRES_PREFIX}{tag}"
+        seeded.cluster_uuid, owner_id, unit_vector(dim, 9), label=f"{DELRES_PREFIX}{tag}"
     ):
         raise RuntimeError("seed: cluster centroid was not stored")
     if seeded.profile_id is not None and seeded.profile_uuid is not None:
@@ -569,7 +597,7 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
             seeded.profile_id,
             seeded.profile_uuid,
             f"{DELRES_PREFIX}{tag}",
-            _unit_vector(dim, 11),
+            unit_vector(dim, 11),
             1,
             owner_id,
         )

@@ -137,7 +137,8 @@ history with `GET` on the same path. Anyone else gets a 404. Withdrawing is the 
 `POST /api/privacy/profiles/{profile_uuid}/withdraw-consent`: it records the withdrawal, then deletes
 the profile's voiceprints and those of every speaker linked to it. Withdrawal is as easy as
 granting: one request, no reason needed. Administrators list who has consented with
-`GET /api/admin/privacy/consent` (every tenant, super admin) and
+`GET /api/admin/privacy/consent` (super admin: every profile in a single-tenant deployment; in a
+multi-tenant one only the active workspace's, because a profile's name is its tenant's content) and
 `GET /api/org-admin/privacy/consent` (the organization's own profiles).
 
 ## What "off" does

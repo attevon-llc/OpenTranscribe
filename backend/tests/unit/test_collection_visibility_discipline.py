@@ -157,6 +157,10 @@ ALLOWLIST: dict[str, str] = {
         "its one caller (api/endpoints/admin_holds.py::place_admin_hold) is behind "
         "get_current_admin_user, and a platform hold reaches every tenant by design"
     ),
+    "services/privacy/export_collect_queries.py::collections_by_file": (
+        "O: the data-subject export (#1132) lists, per file, only the collections the subject "
+        "created (Collection.user_id == the subject), so it can only name collections they own"
+    ),
     "services/summary_prompt_queries.py::collection_default_prompt_uuid": (
         "A: applies the default summary prompt of a collection the file is already in, for the "
         "file's own summary; no collection is named to any caller"

@@ -66,9 +66,21 @@ def _ensure_chunks_index() -> None:
         )
 
 
-def build_world(label: str = "user", *, org_id: int | None = None, files: int = 2) -> World:
+def build_world(
+    label: str = "user",
+    *,
+    org_id: int | None = None,
+    files: int = 2,
+    voiceprints: tuple[str, list[list[float]]] | None = None,
+) -> World:
     """A user with ``files`` indexed recordings, a speaker per file, a profile with an avatar,
-    a comment on ANOTHER user's file, a chat conversation, and a lockout record."""
+    a comment on ANOTHER user's file, a chat conversation, and a lockout record.
+
+    Each speaker's document goes to :data:`SPEAKER_INDEX` with no vector, which is all an
+    erasure needs to find. ``voiceprints`` is ``(index, [vector per file])`` for a caller whose
+    code under test READS the voiceprint (a profile recompute): the documents go to that index
+    with those vectors instead.
+    """
     from app.core.config import settings
     from app.core.security import get_password_hash
     from app.models.chat import ChatConversation
@@ -167,11 +179,12 @@ def build_world(label: str = "user", *, org_id: int | None = None, files: int = 
                 index=settings.OPENSEARCH_CHUNKS_INDEX,
                 body={"file_uuid": fuuid, "doc_type": "chunk"},
             )
-            opensearch_client.index(
-                index=SPEAKER_INDEX,
-                id=str(spk.uuid),
-                body={"user_id": int(subject.id)},
-            )
+            speaker_doc: dict[str, object] = {"user_id": int(subject.id)}
+            speaker_index = SPEAKER_INDEX
+            if voiceprints is not None:
+                speaker_index = voiceprints[0]
+                speaker_doc["embedding"] = voiceprints[1][len(world.speaker_uuids) - 1]
+            opensearch_client.index(index=speaker_index, id=str(spk.uuid), body=speaker_doc)
         opensearch_client.indices.refresh(index="_all")
 
         from app.auth import lockout

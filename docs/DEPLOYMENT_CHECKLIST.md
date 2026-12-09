@@ -1,6 +1,6 @@
 # PyAnnote Optimization — Deployment Checklist
 
-> **Historical (v0.6.x).** This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.7.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
+> **Historical (v0.4.0 to v0.6.x).** For the December release (tag v0.7.0) use `./scripts/release.sh` and `docs-site/docs/developer-guide/releasing.md`; none of the unchecked boxes below apply. This document describes the Python WhisperX/pyannote pipeline and its scripts, all removed in v0.7.0. File names below are kept as a record only and no longer exist in the repository; the Rust engine (`engine/crates/`, configured by `engine/config/`, started through `./opentr.sh`) replaced them.
 <!-- Updated for v0.4.0 -->
 
 ## v0.4.0 Production Deployment Checklist

@@ -92,12 +92,13 @@ Presentational children extracted from the file-detail route `src/routes/files/[
   `documentBusy` passed to the actions bar while one runs, and the stream closed in `onDestroy`.
   Every export or copy failure toasts a translated reason (`$lib/export/exportErrors`).
 - The transcript itself is rendered by `TranscriptDisplay` + `components/transcript/*`.
-- **Issue #748 layout**: the left (`.video-column`) column order is player, waveform,
+- **Issue #748 layout**: the full-width page header is gone (UX item 39); `FileHeader` (title, errors,
+  progress) and `LiveRecordingRecovery` now open the left (`.video-column`) column. Its order is title, player, waveform,
   `TranscriptActionsBar` (Export · Edit speakers · Download — moved OUT of `TranscriptDisplay`,
   renders directly on the page now), then either `SpeakerEditorPanel` (while editing speakers)
   or `TagsSection`/`CollectionsSection` (otherwise), then `AnalyticsSection` (always visible,
   including while editing speakers — it's the speaker context being labelled against), then
-  `MetadataDisplay` (also moved — was in `.file-header` above the grid, hidden while editing
+  `MetadataDisplay` (also moved — was in the page header above the grid, hidden while editing
   speakers), then `ProcessingSection` (#1229, the last item in this column, hidden with it). `CommentSection` moved to the bottom of the
   RIGHT (`.transcript-column`) column, below `RedactionControls`. The page owns
   `isEditingSpeakers` directly (`TranscriptActionsBar`'s `toggleSpeakerEditor` event flips it

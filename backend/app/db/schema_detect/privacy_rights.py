@@ -1,0 +1,56 @@
+"""Schema detection, v498 onward: privacy rights (issue #1132).
+
+v498 adds the voiceprint consent record and the speaker profile's consent state; v499 the data
+subject request log and the privacy export job table. This era builds on the top rung of
+``data_safety.py`` (``matches_v497``), which outgrew its size cap. ``probe()`` issues this era's
+queries after every older era's; ``ARMS`` is this era's slice of the newest-first ladder
+(``ladder.py``), and its first arm is the top of it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from app.db.schema_detect.data_safety import matches_v497
+
+if TYPE_CHECKING:
+    from app.db.schema_detect.catalog import Catalog
+    from app.db.schema_detect.ladder import Arm
+    from app.db.schema_detect.ladder import SchemaFacts
+
+
+@dataclass(frozen=True)
+class PrivacyRightsFacts:
+    """Probe answers for v498 onward."""
+
+    has_consent_record: bool
+    has_dsr_and_export: bool
+
+
+def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
+    """Ask this era's questions of *cat*, in ladder order."""
+    return PrivacyRightsFacts(
+        # v498: the consent record and the profile's consent state. Keyed on the profile CHECK,
+        # the last object the revision creates (after the table, its guard and the FK).
+        has_consent_record=cat.has_constraint("ck_speaker_profile_consent_state"),
+        # v499: the request log and the export jobs. Keyed on the request log's extension
+        # CHECK, the last object the revision creates.
+        has_dsr_and_export=cat.has_constraint("ck_dsr_extension"),
+    )
+
+
+def matches_v498(f: SchemaFacts) -> bool:
+    """v497 plus the consent record and the profile's consent state."""
+    return matches_v497(f) and f.privacy.has_consent_record
+
+
+def matches_v499(f: SchemaFacts) -> bool:
+    """v498 plus the data subject request log and the export jobs."""
+    return matches_v498(f) and f.privacy.has_dsr_and_export
+
+
+ARMS: tuple[Arm, ...] = (
+    (matches_v499, "v499_add_data_subject_request_and_export"),
+    (matches_v498, "v498_add_voiceprint_consent_record"),
+)

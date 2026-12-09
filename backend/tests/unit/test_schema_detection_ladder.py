@@ -582,6 +582,14 @@ _MODERN_CHAIN: list[Step] = [
         "v497_seed_search_chunk_settings",
         markers={("setting", "search.chunk_target_words")},
     ),
+    step(
+        "v498_add_voiceprint_consent_record",
+        markers={("constraint", "ck_speaker_profile_consent_state")},
+    ),
+    step(
+        "v499_add_data_subject_request_and_export",
+        markers={("constraint", "ck_dsr_extension")},
+    ),
 ]
 
 
@@ -682,8 +690,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 93
-    assert len(pinned) == 137
+    assert len(_MODERN_CHAIN) == 95
+    assert len(pinned) == 139
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -806,7 +814,9 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_media_file_source_kind", None, False),  # v494
         ("has_column", "user_llm_settings", "is_enabled"),  # v495
         ("has_setting", "asr.unserved_model_replacement"),  # v496
-        ("has_setting", "search.chunk_target_words"),  # v497, the last probe
+        ("has_setting", "search.chunk_target_words"),  # v497
+        ("has_constraint", "ck_speaker_profile_consent_state", None, False),  # v498
+        ("has_constraint", "ck_dsr_extension", None, False),  # v499, the last probe
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

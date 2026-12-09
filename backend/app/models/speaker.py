@@ -86,6 +86,27 @@ class SpeakerProfile(OwnerSinceMixin, Base):
         String, nullable=False, default="ok", server_default="ok"
     )
 
+    # v498 (#1132): the profile's voiceprint consent, read by the privacy gate's profile layer.
+    # ``consent_record_id`` is the current ``voiceprint_consent_record`` (the evidence; every
+    # state change writes one in the same transaction). ``restricted_at`` set = Art. 18
+    # restriction: kept, not matched, not updated. SQL: services/privacy/consent_record_queries.
+    consent_state: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="unspecified", server_default="unspecified"
+    )
+    consent_record_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey(
+            "voiceprint_consent_record.id",
+            ondelete="SET NULL",
+            name="fk_speaker_profile_consent_record",
+            # The record also points at the profile: a cycle, created by ALTER (SQLAlchemy
+            # docs, "Creating/Dropping Foreign Key Constraints via ALTER").
+            use_alter=True,
+        ),
+        nullable=True,
+    )
+    restricted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     created_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -104,6 +125,16 @@ class SpeakerProfile(OwnerSinceMixin, Base):
         CheckConstraint(
             "voice_state IN ('ok', 'needs_sample')", name="ck_speaker_profile_voice_state"
         ),
+        CheckConstraint(
+            "consent_state IN ('unspecified', 'granted', 'withdrawn')",
+            name="ck_speaker_profile_consent_state",
+        ),
+        Index(
+            "ix_speaker_profile_consent_record_id",
+            "consent_record_id",
+            postgresql_where=text("consent_record_id IS NOT NULL"),
+        ),
+        Index("ix_speaker_profile_consent_state_id", "consent_state", text("id DESC")),
         Index(
             "uq_speaker_profile_user_tenant_name",
             "user_id",

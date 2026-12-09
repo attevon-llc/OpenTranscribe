@@ -23,6 +23,7 @@ use super::recognise::{Served, WhisperModel};
 use super::select::{model_name, select_id};
 use super::{PROVIDER, SLOT};
 use crate::gpu_glue::CardLedger;
+use crate::models::precision::StartedAt;
 use crate::routes::RouteCtx;
 
 /// What [`load`] started, and why each model it did not is not served.
@@ -35,7 +36,7 @@ pub(super) struct Loaded {
 }
 
 /// Starts every on-demand model of the configuration but the slot's own, on `card`.
-pub(super) fn load(ctx: &RouteCtx<'_>, card: Option<&CardLedger>) -> Loaded {
+pub(super) fn load(ctx: &RouteCtx<'_>, card: Option<&CardLedger>, served: &StartedAt) -> Loaded {
     let cfg = &ctx.settings.config;
     let slot = &cfg.models.whisper_large_v3_turbo;
     let wanted: Vec<(&String, &String)> = slot
@@ -54,7 +55,7 @@ pub(super) fn load(ctx: &RouteCtx<'_>, card: Option<&CardLedger>) -> Loaded {
         );
         return loaded;
     };
-    let deps = StartDeps::of(ctx);
+    let deps = StartDeps::of(ctx, served);
     for (id, dir) in wanted {
         match start(&deps, card, id, Path::new(dir)) {
             Ok(model) => loaded.models.push(model),
@@ -71,14 +72,17 @@ pub(super) struct StartDeps {
     pub(super) config: Arc<ot_engine_config::EngineConfig>,
     pub(super) metrics: Arc<ot_engine_core::metrics::EngineMetrics>,
     pub(super) readiness: ot_engine_core::Readiness,
+    /// Where each model's started storage is noted for the installer.
+    pub(super) served: StartedAt,
 }
 
 impl StartDeps {
-    pub(super) fn of(ctx: &RouteCtx<'_>) -> Self {
+    pub(super) fn of(ctx: &RouteCtx<'_>, served: &StartedAt) -> Self {
         Self {
             config: Arc::new(ctx.settings.config.clone()),
             metrics: Arc::clone(ctx.metrics),
             readiness: ctx.readiness.clone(),
+            served: served.clone(),
         }
     }
 }
@@ -94,7 +98,7 @@ pub(super) fn start(
     let slot = &cfg.models.whisper_large_v3_turbo;
     let selected = select_id(id)?;
     // FP16 unless an administrator chose INT8 (`AdminService.SetModelPrecision`).
-    let dir = chosen_export(
+    let (dir, weights) = chosen_export(
         Path::new(&cfg.text.models_dir),
         id,
         dir,
@@ -145,6 +149,7 @@ pub(super) fn start(
         &selected.descriptor,
         &whisper.text().manifest().source.revision,
     );
+    deps.served.note(id, weights);
     tracing::info!(%model, slot = SLOT, "an on-demand Whisper model is ready");
     let whisper = Arc::new(whisper);
     Ok(WhisperModel::new(

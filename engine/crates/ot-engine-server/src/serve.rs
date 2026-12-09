@@ -186,6 +186,7 @@ pub async fn bind(
         speaker_model: _,
         live_diar: _,
         activators,
+        served_precision,
     } = components;
     let sampler = nvml_sampler(card.as_ref(), &settings, &metrics);
     let roles = RoleHealth::new(roles, card.map(|c| c.registry));
@@ -212,7 +213,7 @@ pub async fn bind(
         roles,
         catalog: crate::catalog::CatalogPolicy::new(settings.config.catalog.profile)?,
         live_slots: live.as_ref().map(|m| m.svc.slots.clone()),
-        installer: model_installer(&settings, activators),
+        installer: model_installer(&settings, activators, served_precision),
     });
     let http_router = secured_http_routes(
         &shared,
@@ -252,6 +253,7 @@ fn with_live(router: axum::Router, live: Option<&crate::live::LiveMount>) -> axu
 fn model_installer(
     settings: &Settings,
     activators: Vec<Arc<dyn crate::models::install::Activate>>,
+    served: crate::models::precision::StartedAt,
 ) -> Option<Arc<crate::models::install::Installer>> {
     let native = &settings.config.models.whisper_large_v3_turbo.native;
     // INT8 Whisper needs the build's INT8 encoder on the CUDA lane (the config's own rule).
@@ -270,7 +272,8 @@ fn model_installer(
     .map(|i| {
         Arc::new(
             i.with_activators(activators)
-                .with_precision(&native.model, lane),
+                .with_precision(&native.model, lane)
+                .with_served(served),
         )
     })
 }

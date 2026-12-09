@@ -49,7 +49,7 @@ pub(super) fn register(recogniser: &Recogniser, ctx: &RouteCtx<'_>, components: 
         == ot_engine_config::NativeDevice::Cuda
     {
         components.activators.push(Arc::new(whisper::Hook {
-            deps: super::load_on_demand::StartDeps::of(ctx),
+            deps: super::load_on_demand::StartDeps::of(ctx, &components.served_precision),
             card,
             models: recogniser.on_demand_models(),
         }));

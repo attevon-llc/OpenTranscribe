@@ -26,6 +26,7 @@ mod none {
     pub fn load_from_config(
         _ctx: &RouteCtx<'_>,
         _card: Option<CardLedger>,
+        _served: &crate::models::precision::StartedAt,
     ) -> Result<(Recogniser, String, Option<CardLedger>), String> {
         Err(
             "this build has no native Whisper backend: build ot-engine-server with the \
@@ -63,6 +64,7 @@ mod real {
     use super::super::{Recogniser, SileroFile, VadPool};
     use crate::gpu_glue::CardLedger;
     use crate::models::export::served_dir;
+    use crate::models::precision::StartedAt;
     use crate::routes::RouteCtx;
 
     /// VAD models kept loaded between jobs.
@@ -87,29 +89,31 @@ mod real {
         }
     }
 
-    /// The export served for `model` from the FP16 export `dir`: the precision an administrator
-    /// chose (`models::precision`), else `default`. A chosen precision this engine cannot serve
-    /// (`int8` false) or whose export is gone falls back to `default` with a warning, so a record
-    /// never stops a model from serving.
+    /// The export served for `model` from the FP16 export `dir`, and its storage: the precision
+    /// an administrator chose (`models::precision`), else `default`. A chosen precision this
+    /// engine cannot serve (`int8` false) or whose export is gone falls back to `default` with a
+    /// warning, so a record never stops a model from serving; the storage returned is the one
+    /// served, which the installer reports ([`StartedAt`]).
     pub(crate) fn chosen_export(
         root: &Path,
         model: &str,
         dir: &Path,
         default: NativeWeights,
         int8: bool,
-    ) -> Result<PathBuf, String> {
+    ) -> Result<(PathBuf, NativeWeights), String> {
         let chosen = crate::models::precision::chosen(root, model).unwrap_or(default);
+        let at = |weights| served_dir(dir, weights).map(|path| (path, weights));
         if chosen == default {
-            return served_dir(dir, default);
+            return at(default);
         }
         let served = if chosen == NativeWeights::I8 && !int8 {
             Err("this engine has no INT8 Whisper encoder on its lane".to_owned())
         } else {
-            served_dir(dir, chosen)
+            at(chosen)
         };
         served.or_else(|reason| {
             tracing::warn!(%model, ?chosen, %reason, "the chosen precision cannot be served; serving the default");
-            served_dir(dir, default)
+            at(default)
         })
     }
 
@@ -191,6 +195,7 @@ mod real {
     pub fn load_from_config(
         ctx: &RouteCtx<'_>,
         card: Option<CardLedger>,
+        served: &StartedAt,
     ) -> Result<(Recogniser, String, Option<CardLedger>), String> {
         let cfg = &ctx.settings.config;
         let m = &cfg.models.whisper_large_v3_turbo;
@@ -208,7 +213,7 @@ mod real {
         // The export the administrator's choice or `native.weights` picks: `dir`, or the INT8
         // export beside it.
         let int8 = cfg!(feature = "int8-whisper") && m.native.device == CfgDevice::Cuda;
-        let dir = chosen_export(
+        let (dir, weights) = chosen_export(
             Path::new(&cfg.text.models_dir),
             &m.native.model,
             Path::new(&m.native.dir),
@@ -259,6 +264,7 @@ mod real {
         .map_err(|e| format!("native.dir {}: {e}", dir.display()))?;
         let model = model_name(&descriptor, &whisper.text().manifest().source.revision);
         let whisper = Arc::new(whisper);
+        served.note(&m.native.model, weights);
         tracing::info!(%model, ?device, "the native Whisper backend is ready");
         Ok((
             Recogniser::new(whisper.clone(), whisper, Arc::new(vad)),

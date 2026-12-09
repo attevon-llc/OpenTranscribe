@@ -17,7 +17,7 @@ use ot_engine_config::NativeWeights;
 use tokio::task::JoinHandle;
 
 use super::{Installer, JobView, NATIVE_SUFFIX, Phase, Refused, lock};
-use crate::models::precision::{Lane, Precision};
+use crate::models::precision::{Lane, Precision, StartedAt};
 use crate::models::provision::State;
 use crate::models::{ModelsError, precision};
 
@@ -33,6 +33,14 @@ impl Installer {
         self
     }
 
+    /// The installer that reports the storage the loaders actually started each model at
+    /// (`served`), where it differs from the record (a fallback).
+    #[must_use]
+    pub fn with_served(mut self, served: StartedAt) -> Self {
+        self.served = served;
+        self
+    }
+
     /// The precisions this engine can serve `set` at, the default first: none for a set that is
     /// not a native Whisper set, else the lane's ([`Lane::precisions`]).
     #[must_use]
@@ -44,16 +52,20 @@ impl Installer {
         }
     }
 
-    /// The precision `set` is served at: on the CUDA lane the recorded choice, else the default
-    /// (the slot's model: `native.weights`; any other: FP16); FP32 on the CPU lane. `None` for a
-    /// set that is not a native Whisper set.
+    /// The precision `set` is served at: on the CUDA lane the storage its loader started it at
+    /// ([`StartedAt`]: after a fallback, not the recorded choice), else, for a model not started,
+    /// the recorded choice or the default (the slot's model: `native.weights`; any other: FP16);
+    /// FP32 on the CPU lane. `None` for a set that is not a native Whisper set.
     #[must_use]
     pub fn precision(&self, set: &str) -> Option<Precision> {
         let model = set.strip_suffix(NATIVE_SUFFIX)?;
         if self.lane == Lane::Cpu {
             return Some(Precision::Fp32);
         }
-        Some(Precision::of(self.weights_of(model)))
+        let served = self.served.get(model);
+        Some(Precision::of(
+            served.unwrap_or_else(|| self.weights_of(model)),
+        ))
     }
 
     /// The CUDA storage chosen for `model`, else its default.
@@ -66,7 +78,8 @@ impl Installer {
         precision::chosen(&self.root, model).unwrap_or(default)
     }
 
-    /// Whether the chosen precision of `set` is not yet the one the running engine serves.
+    /// Whether the chosen precision of `set` is not the one the running engine serves: it waits
+    /// for a restart or a reload, or its loader fell back to the default.
     #[must_use]
     pub fn precision_pending(&self, set: &str) -> bool {
         let Some(model) = set.strip_suffix(NATIVE_SUFFIX) else {
@@ -75,10 +88,12 @@ impl Installer {
         if self.lane == Lane::Cpu {
             return false;
         }
+        let chosen = self.weights_of(model);
+        let served = self.served.get(model);
         if model == self.slot_model {
-            return self.weights_of(model) != self.slot_started;
+            return chosen != served.unwrap_or(self.slot_started);
         }
-        lock(&self.pending).contains(model)
+        lock(&self.pending).contains(model) || served.is_some_and(|w| w != chosen)
     }
 
     /// Starts serving the installed set `set` at `wanted`, as a background job.
@@ -240,7 +255,7 @@ mod tests {
     use ot_engine_config::NativeWeights;
 
     use super::super::{Installer, Refused};
-    use crate::models::precision::{self, Lane, Precision};
+    use crate::models::precision::{self, Lane, Precision, StartedAt};
 
     const TURBO: &str = "whisper-large-v3-turbo";
     const SMALL: &str = "whisper-small-native";
@@ -331,6 +346,35 @@ mod tests {
         assert_eq!(view.phase, Phase::Verifying);
         handle.await.unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(inst.job(SMALL).map(|j| j.phase), Some(Phase::Installed));
+    }
+
+    #[test]
+    fn a_precision_the_loader_fell_back_from_is_not_reported_as_served() {
+        let root = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let turbo = format!("{TURBO}-native");
+        precision::record(root.path(), TURBO, NativeWeights::I8).unwrap_or_else(|e| panic!("{e}"));
+        let served = StartedAt::default();
+        // No INT8 export on disk: the loader served the default.
+        served.note(TURBO, NativeWeights::F16);
+        let inst = Arc::new(
+            Installer::from_env(root.path().to_path_buf(), NativeWeights::F16)
+                .map(|i| {
+                    i.with_precision(TURBO, Lane::Cuda { int8: true })
+                        .with_served(served.clone())
+                })
+                .unwrap_or_else(|e| panic!("the embedded manifest: {e}")),
+        );
+        assert_eq!(inst.precision(&turbo), Some(Precision::Fp16));
+        assert!(inst.precision_pending(&turbo), "INT8 is chosen, not served");
+        // An on-demand model whose INT8 export went missing falls back the same way.
+        precision::record(root.path(), "whisper-small", NativeWeights::I8)
+            .unwrap_or_else(|e| panic!("{e}"));
+        served.note("whisper-small", NativeWeights::F16);
+        assert_eq!(inst.precision(SMALL), Some(Precision::Fp16));
+        assert!(inst.precision_pending(SMALL));
+        served.note("whisper-small", NativeWeights::I8);
+        assert_eq!(inst.precision(SMALL), Some(Precision::Int8));
+        assert!(!inst.precision_pending(SMALL));
     }
 
     #[test]

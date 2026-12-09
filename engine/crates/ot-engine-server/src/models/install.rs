@@ -230,6 +230,7 @@ pub struct Installer {
     removing: AtomicBool,
     slot_model: String,
     slot_started: NativeWeights,
+    served: super::precision::StartedAt,
     lane: super::precision::Lane,
     pending: Mutex<BTreeSet<String>>,
 }
@@ -256,6 +257,7 @@ impl Installer {
             removing: AtomicBool::new(false),
             slot_model: String::new(),
             slot_started: weights,
+            served: super::precision::StartedAt::default(),
             lane: super::precision::Lane::Cuda { int8: false },
             pending: Mutex::new(BTreeSet::new()),
         }

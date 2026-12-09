@@ -163,6 +163,19 @@ def mark_failed(db: Session, export_id: int, error_code: str) -> bool:
     )
 
 
+def mark_failed_batch(db: Session, export_ids: list[int], error_code: str) -> int:
+    """:func:`mark_failed` for many jobs in one statement (the retention sweep); returns the count."""
+    if not export_ids:
+        return 0
+    result = db.execute(
+        update(_E)
+        .where(_E.id.in_(export_ids), _E.status.in_(ACTIVE_EXPORT_STATUSES))
+        .values(status="failed", error_code=error_code[:64], finished_at=func.now())
+        .execution_options(synchronize_session=False)
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
 def mark_expired(db: Session, export_id: int) -> bool:
     """``ready`` -> ``expired`` once the archive object is gone."""
     return _move(db, export_id, ("ready",), status="expired")

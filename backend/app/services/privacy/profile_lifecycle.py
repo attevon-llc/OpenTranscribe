@@ -318,6 +318,28 @@ def delete_profile(
     )
 
 
+def expire_profile_voiceprints(db: Session, profile: SpeakerProfile) -> str:
+    """The retention sweep's ``erase_voiceprints`` action: record, purge, keep the profile.
+
+    Returns the purge task id.
+
+    Raises:
+        PurgeNotQueuedError: The record is saved. The profile still counts its embeddings
+            until a purge resets them, so the next sweep selects it again.
+    """
+    _record_withdrawal(db, profile, method="retention", actor_user_id=None)
+    db.commit()
+    _publish_scope_change(db, int(profile.user_id), profile.organization_id)
+    return start_purge(
+        db,
+        profile_purge_scope(db, profile),
+        [purge.VOICEPRINTS],
+        actor_user_id=None,
+        actor_username=None,
+        purge_reason=purge.RETENTION,
+    )
+
+
 def _log_system_delete(
     scope: purge.PurgeScope, reason: str, organization_id: int | None, owner_id: int
 ) -> None:
@@ -337,6 +359,7 @@ __all__ = [
     "ProfileOnHeldFileError",
     "WithdrawOutcome",
     "delete_profile",
+    "expire_profile_voiceprints",
     "profile_purge_scope",
     "set_restricted",
     "withdraw",

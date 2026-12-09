@@ -78,6 +78,20 @@ def test_plan_for_a_tier_names_the_active_bots(capsys: pytest.CaptureFixture[str
 
 
 def test_clean_requires_yes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for var, value in {
+        "OTLOAD_TARGET_FRESH": "f",
+        "OTLOAD_TARGET_PROJECT": "otfresh-f",
+        "OTLOAD_TARGET_PG": "localhost:15432",
+        "OTLOAD_TARGET_OS": "localhost:19200",
+        "OTLOAD_TARGET_MINIO": "localhost:19000",
+        "POSTGRES_HOST": "localhost",
+        "POSTGRES_PORT": "15432",
+        "OPENSEARCH_HOST": "localhost",
+        "OPENSEARCH_PORT": "19200",
+        "MINIO_HOST": "localhost",
+        "MINIO_PORT": "19000",
+    }.items():
+        monkeypatch.setenv(var, value)
     monkeypatch.setattr(cli, "_stack", lambda: (object(), object()))
     with pytest.raises(SystemExit, match="--yes"):
         cli.main(["--results-dir", str(tmp_path), "clean", "--fresh", "f", "--dataset", "d"])

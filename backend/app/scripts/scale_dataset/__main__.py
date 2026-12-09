@@ -1,7 +1,7 @@
 """Entry point: ``python -m app.scripts.scale_dataset <subcommand>`` (see ``cli_args.py`` for them).
 
-Every subcommand except ``plan`` refuses a target that is not declared isolated (``--fresh NAME`` or
-``--throwaway-db``) or that resolves to the shared dev stack; there is no override flag.
+Every subcommand except ``plan`` refuses a target whose host and ports are not the ones
+``scripts/scale-data.sh`` (or the throwaway-db provisioner) proved isolated; there is no override flag.
 """
 
 import sys

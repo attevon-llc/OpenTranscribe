@@ -59,10 +59,12 @@ Items marked **Action** can stop an existing install until you change something.
 - `ot-engine`, a Rust service in every stack (dev, prod, nginx, PKI, offline, lite), is the only processing path for media and ML. There is no Python fallback: a missing or not-ready engine fails a job visibly.
 - New images `opentranscribe-engine` (RTX 30 and 40), `-rtx40`, `-rtx50`, `-sm90` (H100), `-sm75` (RTX 20) and `-lite` (CPU, amd64 and arm64). An image without kernels for the card refuses to start and names the right one (`OT_ENGINE_IMAGE`).
 - GPU kernels written in Rust with NVIDIA's cuda-oxide and committed as prebuilt PTX and cubins per architecture tier: Whisper log-mel, encoder and decoder steps, fused FP16 attention, beam, greedy and sampled search, top-k, MPNet, DeBERTa and GLiNER attention terms, convolution, group norm, LSTM and pooling. Each build is recorded against its sources and toolchain and checked, so they can be rebuilt byte for byte.
-- Native Whisper on CUDA and on the CPU (`native.device = "cpu"`) with batched decoding, a cuBLASLt plan per row count so a transcript does not change with what runs beside it, GEMM tuning saved per device, and an optional INT8 encoder (default FP16).
+- Native Whisper on CUDA and on the CPU (`native.device = "cpu"`) with batched decoding, a cuBLASLt plan per row count so a transcript does not change with what runs beside it, GEMM tuning saved per device, and an optional INT8 encoder, one switch (`models.whisper-large-v3-turbo.native.weights = "i8"`; default FP16). INT8 was measured 12 % faster and about 450 MiB lighter, at +0.18 points of word error rate on AMI dev, so it stays an opt-in for cards short of memory.
 - Speaker detection by the engine's implementation of the `pyannote/speaker-diarization-community-1` pipeline for any number of speakers, with boundary smoothing, resegmentation and clustering by threshold-graph components.
 - Optional CTC forced alignment of word times (wav2vec2, per language, `engine.forced_alignment_languages`, off by default) and re-alignment of an edited segment.
 - Text models in the engine: BERT and MPNet embeddings, the cross-encoder reranker, GLiNER personal-data detection with Presidio-compatible recognizers on a Rust spaCy port, the toxicity classifier, speaker gender, sentence splitting, and Snowball stems and stopwords.
+- Voice activity is scanned while the recording decodes, so decode and VAD overlap.
+- `./opentr.sh engine-tune` measures the speaker models on your card and writes a per-host tune file (`models.speakrs-community1.tune_file`); `/healthz` reports its state. [Engine](https://docs.opentranscribe.app/docs/operations/engine-preview).
 - Silero voice-activity detection, vectorised on the CPU, and CPU decoder weights packed for speed.
 - A VRAM governor: every model leases memory from one budget, idle models are evicted (background first, live last), a job that cannot fit is refused before decoding with the figures, and other processes on the card are followed through NVML.
 - GPU profiles for common cards and a CPU profile, picked by the card's name and memory; any card the images support starts with derived values. `server` and `desktop` CPU budgets share one compute pool across every CPU model.
@@ -93,6 +95,7 @@ Items marked **Action** can stop an existing install until you change something.
 - **ASR engine** setting (Settings, Transcription, Provider & Model): **Auto (speed)**, **Parakeet** or **Whisper**. Auto checks the spoken language with Whisper first (four samples) and uses Parakeet only for a language it covers; the Processing section says which family ran and why.
 - Per-file model choice on upload and reprocess, grouped by family; a Parakeet model named for one file fails clearly on a language it lacks instead of falling back silently.
 - Model library: each row shows licence, commercial use, languages, word-time step, memory estimate, translation support and status; **Recommended** chips; a **Non-commercial** mark with an acknowledgement before download (audited); a `hosted` catalog profile (`asr.model_catalog_profile`) that offers only commercially usable models with word timestamps. [Model licences](https://docs.opentranscribe.app/docs/features/local-transcription-models).
+- Install and remove a local model from the model library without restarting anything: a newly installed model is served at once, fresh stacks see it, and **Remove** (`POST /admin/local-models/uninstall`, super admin) refuses the active or default model and works on a read-only store. Each model's licence is shown before install.
 - Parakeet filler words are dropped by default; verbatim output is an admin setting.
 - Each word's recognition score is available with `segments?include=words`, and **Show uncertain words** underlines low-confidence words.
 
@@ -101,7 +104,17 @@ Items marked **Action** can stop an existing install until you change something.
 - **Behaviour change:** under the default **Auto** engine setting, a file in a language Parakeet covers is transcribed by Parakeet after the Whisper language check.
 - Only models the engine runs are listed, downloadable or selectable; a request naming another is refused with `400 local_model_not_served`, and one outside the catalog profile with `403 model_not_offered_in_profile`. A model must be downloaded before use (`409 local_model_not_downloaded`).
 - A file's chosen Whisper model is the model that runs: the engine keeps Large V3 Turbo (or a class's model) in its main slot and loads any other installed Whisper model on demand within its memory budget, evicting it once idle; a model that does not fit is refused with a memory reason instead of running on another model.
+- Large Whisper models fit a 12 GB card: when the full batch does not fit next to what is loaded, the engine evicts idle models toward the model's largest size and then leases the largest batch that does fit, and refuses only when the smallest batch could never fit, naming that size.
+- An idle model that is waited for is evicted at the end of the engine's load wait (`admission.load_wait_s`) instead of the load being refused, so batch work beside a live session no longer stalls behind an idle model.
+- A model the engine stops using returns its memory to the card (the stream-ordered pool is trimmed on every unload and by the idle reaper), and every load and eviction is logged and counted: `ot_engine_model_load_seconds`, `ot_engine_model_evictions_total{reason}`, and `resident_models` in `/healthz` beside `loaded_models`.
+- The engine starts faster: a Whisper export's tensors are hashed on up to eight threads when models are verified at start.
+- A job whose decode or speaker step runs out of device memory is answered as retry later and retried, not failed.
 - Pick the audio track of a multi-track video, see a language-mismatch notice, and force the transcription language when reprocessing (`v470`).
+
+#### Fixed
+
+- distil-large-v3.5 no longer loses words: a window whose alignment heads hold no value keeps its words, and word times are averaged over the heads that hold a value.
+- The model a file reports as run is the model the engine ran, compared with the one requested.
 
 ### Live transcription
 
@@ -113,6 +126,8 @@ Items marked **Action** can stop an existing install until you change something.
 - When you stop, the session is saved as a normal file and handed to the batch pipeline, whose transcript replaces the live draft (`v480`).
 - Server-side recording written as bounded segments and assembled into lossless FLAC; the live page shows when saving is delayed or part of the recording was lost, and a recording still being assembled is marked on the file page.
 - Recovery: a lost connection is recovered from the browser's own recording (`POST /api/live/sessions/{uuid}/recover`, automatic after about a minute), which can also replace an incomplete server recording. Abandoned and never-opened sessions are swept and stranded recordings are re-queued.
+- NVIDIA streaming sessions run on the greatest GPU stream priority with an event-driven tick (no fixed polling), the streaming model starts loading when a session claims it, the live speaker models run at the same priority, and batch diarization and Parakeet slices yield to live ticks.
+- Live latency is measured on the engine: tick, window, word, end-of-utterance, speaker, identity and voice-activity latency rows on `/metrics`, a scorer, a pacer and a capacity judge that decides on word latency per lookahead and counts degraded sessions. [Live capacity](https://docs.opentranscribe.app/docs/operations/live-capacity).
 - Live Whisper can commit words by AlignAtt (`live.redecode.whisper.commit_policy = align_att`); LocalAgreement-2 stays the default.
 - Live sessions take priority over batch work on the same card: urgent Parakeet windows, a separate copy of the speaker models for live diarization, and batch work that yields under load.
 - Large voiceprint indexes (over 1,000 profiles) can be scored on the GPU behind a setting.

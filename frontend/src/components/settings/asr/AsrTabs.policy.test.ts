@@ -86,16 +86,6 @@ describe('cloud provider policy placement', () => {
     expect(policyApi.getProviderPolicy).toHaveBeenCalledTimes(1);
   });
 
-  it('an administrator gets no panel (its tab is locked) and nothing is requested', async () => {
-    load([provider('local'), provider('assemblyai')]);
-    const { container } = render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: false } });
-    await waitFor(() =>
-      expect(container.querySelector('[data-testid="in-use-flags"]')).not.toBeNull()
-    );
-    expect(container.querySelector('[data-testid="asr-policy"]')).toBeNull();
-    expect(policyApi.getProviderPolicy).not.toHaveBeenCalled();
-  });
-
   it('a plain user never sees the panel and nothing is requested', async () => {
     load([provider('local'), provider('assemblyai')]);
     const { container } = render(ASRSettings, { props: { isAdmin: false } });

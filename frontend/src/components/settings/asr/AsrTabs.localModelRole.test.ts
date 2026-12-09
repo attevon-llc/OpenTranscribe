@@ -52,13 +52,6 @@ import { getLocalModelCatalog } from '$lib/api/localModels';
 describe('ASRSettings - local model library by role', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('gives a plain admin no library (its tab is locked) and requests nothing from it', async () => {
-    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: false } });
-    expect(await screen.findByText('settings.asrProvider.capEnglishOptimized')).toBeInTheDocument();
-    expect(screen.queryByTestId('local-model-library')).toBeNull();
-    expect(getLocalModelCatalog).not.toHaveBeenCalled();
-  });
-
   it('loads the catalog for a super admin', async () => {
     render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: true } });
     expect(await screen.findByTestId('local-model-tiny')).toBeInTheDocument();

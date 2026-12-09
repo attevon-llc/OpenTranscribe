@@ -175,6 +175,25 @@ describe('TranscriptionSection', () => {
     expect((container.querySelector('#source-language') as HTMLSelectElement).value).toBe('en');
   });
 
+  it('mounts no locked panel and requests nothing for a plain admin, even on a deep link', async () => {
+    const policy = await import('$lib/api/asrProviderPolicy');
+    const policySpy = vi.spyOn(policy, 'getProviderPolicy');
+    for (const initialTab of ['tx-library', 'tx-policy'] as const) {
+      const { container, unmount } = render(TranscriptionSection, {
+        props: { isAdmin: true, isSuperAdmin: false, initialTab },
+      });
+      await waitFor(() => expect(ASRSettingsApi.getProviders).toHaveBeenCalled());
+      await waitFor(() => expect(tab(container, 'tx-library')).not.toBeNull());
+      expect((tab(container, 'tx-library') as HTMLButtonElement).disabled).toBe(true);
+      expect(container.querySelector('[data-testid="local-model-library"]')).toBeNull();
+      expect(container.querySelector('[data-testid="asr-policy"]')).toBeNull();
+      expect(tab(container, 'tx-language')?.getAttribute('aria-selected')).toBe('true');
+      unmount();
+    }
+    expect(catalog.getLocalModelCatalog).not.toHaveBeenCalled();
+    expect(policySpy).not.toHaveBeenCalled();
+  });
+
   it('never shows a super admin the model library on a lite deployment, even via deep link', async () => {
     vi.mocked(ASRSettingsApi.getStatus).mockResolvedValue({ deployment_mode: 'lite' } as never);
     const { container } = render(TranscriptionSection, {

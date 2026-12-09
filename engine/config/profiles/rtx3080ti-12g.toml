@@ -85,7 +85,13 @@ weights_mb = 33
 # its role probe (transcribe_diarize, then gender) in a full gate run, logged 3,536,135,420 B
 # taken (3372.3 MiB) against the 3049 MiB lease (3,197,108,224 B), 10.6 % over, with the
 # other models' leases already subtracted. 3373 MiB (33 + 3340) is that figure rounded up.
-workspace_mb = 3340
+# Raised to 4125, 2026-12-08, from the lease watch again (M-4, live-capacity cells on this card
+# with the batch background running Parakeet and diarization beside live sessions): 21 warnings,
+# 3,911,705,760 to 4,359,447,712 B taken against the 3373 MiB lease (3,536,846,848 B). The peak,
+# 4158 MiB rounded up, less the weights. The watch charges what nobody leases to speakrs (the
+# gender classifier, the CUDA context, and any model's allocations beyond its own lease), so the
+# figure covers the diarization path as the engine runs it, not speakrs' arenas alone.
+workspace_mb = 4125
 
 [models.speakrs-community1.diar]
 # S1, 2026-12-05, measured by `spike-speakrs-diarize ... --math tf32 --batch-files 1` (two runs:
@@ -124,7 +130,8 @@ weights_mb = 1545
 # weights. The native lease is `ot_whisper::residency::resident_bytes` of the lane shape, so 4
 # groups take at most 2567 MiB in all and 2 groups at most 2167 MiB: a smaller lane takes its own
 # pair. Lazy, so not in the pinned sum; `config check` adds it and refuses a budget that cannot
-# hold it.
+# hold even the smallest lane (the registry loads the largest lane that fits, down to one group;
+# the check takes the two-group bound above, 622 MiB of workspace, for that smallest lease).
 workspace_mb = 1622
 
 [models.whisper-large-v3-turbo.batching]

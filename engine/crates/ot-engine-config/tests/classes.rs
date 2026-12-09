@@ -150,11 +150,21 @@ fn an_unknown_class_is_refused_and_the_known_ones_are_listed() {
 }
 
 /// The 4 GB budget class: a 4096 MiB card is a 3716 MiB budget. Over the 12 GB profile it holds a
-/// light Whisper but not large-v3-turbo, which `config check` refuses with the message about the
-/// lazy Whisper that can never load.
+/// light Whisper, and large-v3-turbo only as a lane smaller than the default 8 groups (the
+/// registry loads the largest lane that fits: 928 headroom + 2167 smallest lease of 3716), which
+/// `config check` admits; a model whose smallest lease does not fit is refused with the message
+/// about the lazy Whisper that can never load.
 #[test]
-fn a_four_gb_budget_admits_a_light_whisper_and_refuses_large_v3_turbo() {
-    let err = loaded("rtx3080ti-12g", &["vram-4g"], None).unwrap_err();
+fn a_four_gb_budget_admits_a_light_whisper_and_a_small_turbo_lane() {
+    let turbo = loaded("rtx3080ti-12g", &["vram-4g"], None).unwrap();
+    assert_eq!(turbo.budget.budget_mb, Some(3_716));
+    assert_eq!(turbo.budget.lazy_asr_mb, Some(3_167), "the full lane");
+    let err = loaded(
+        "rtx3080ti-12g",
+        &["vram-4g"],
+        Some("[models.whisper-large-v3-turbo.native.lane]\ngroups = 1\nwidth = 5\n"),
+    )
+    .unwrap_err();
     assert!(err.contains("speech recognition could never load"), "{err}");
     assert!(err.contains("models.whisper-large-v3-turbo.vram"), "{err}");
     assert!(err.contains("gpu.vram_budget_mb is 3716"), "{err}");
@@ -202,7 +212,7 @@ fn a_process_that_serves_no_diarization_does_not_commit_the_diarization_lease() 
     let speakrs = both.budget.committed_mb.unwrap() - asr_only.budget.committed_mb.unwrap();
     assert_eq!(
         speakrs,
-        33 + 3340 + 33 + 870,
+        33 + 4125 + 33 + 870,
         "speakrs's weights and workspace of the 12 GB profile, and its live copy's lease"
     );
 }

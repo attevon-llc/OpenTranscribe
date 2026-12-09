@@ -7,8 +7,10 @@
 //!   units, so the next unit reuses it).
 //! - **Sticky weights, elastic workspaces.** To make room the registry gives back idle cached
 //!   workspaces first (least recently used), then the weights of a `Lazy` model with no queued
-//!   or running work that has been idle for `registry.min_residency_s`. Never a model with work
-//!   in flight, never a `Pinned` model.
+//!   or running work that gives way to the waiter: idle for twice its own measured load time (at
+//!   most `registry.min_residency_s`), of a lower class than the waiter, or any once the waiter
+//!   has waited twice its own load time (policy module docs). Never a model with work in flight,
+//!   never a `Pinned` model. An adapter frees its memory outside the registry's lock.
 //! - **Eviction order by class**: each model has the admission
 //!   class it serves ([`ModelRegistry::register_as`]); weights of a lower class go first
 //!   (backfill, then bulk, interactive, live), the least recently used first within a class.
@@ -27,14 +29,21 @@
 //!   with the figures), and it is refused only when its smallest batch can never fit.
 //! - **Health** ([`ModelRegistry::health`]): each model's state and the last load that did not
 //!   succeed, cleared by the next one that does.
-//! - **A load waits instead of thrashing.** A model to evict that is still inside its minimum
-//!   residency is evicted only once the waiting request has waited more than twice the
-//!   measured load time of the model it needs, or `admission.load_wait_s` (a model that has
-//!   never loaded has no measured time): a load is never refused for memory an idle model
-//!   holds. Past the wait, with nothing idle to evict, the answer is `RESOURCE_EXHAUSTED` with
-//!   a retry hint.
+//! - **A load waits instead of thrashing, but not for long.** An idle model inside its hold is
+//!   evicted for a waiter of the same or a lower class only once the waiter has waited twice its
+//!   own load time (measured, or estimated from its bytes at the card's last load rate), or
+//!   `admission.load_wait_s`: a load is never refused for memory an idle model holds. A model
+//!   that could only be leased a smaller batch while an idle model is inside its hold waits for
+//!   that hold instead (its lease is fixed for its residency). Past the wait, with nothing idle to
+//!   evict, the answer is `RESOURCE_EXHAUSTED` with a retry hint. A wait is logged once per load
+//!   and summarised when it ends.
+//! - **A model leased small grows back.** A lazy model leased below its largest size is, when a
+//!   request finds it idle and the room for a larger lease is free, unloaded and loaded again at
+//!   the larger size, at most once per `registry.min_residency_s` ([`regrow`]).
 //! - **OOM is handled once** ([`ModelRegistry::run_unit`]): the model's batch-class cap shrinks,
-//!   idle memory is evicted and the unit is retried once; a second OOM fails that unit alone.
+//!   idle memory is evicted (whatever its minimum residency: the unit is running now) and the
+//!   unit is retried once; a second OOM fails that unit alone, as a retryable busy answer. A
+//!   workspace that does not fit evicts idle memory the same way before it is refused.
 //! - **Load order** (`registry.load_order`): a model listed earlier never loads after one listed
 //!   later, which is how "Parakeet loads last" (S7's workaround for scriptrs' caches sizing
 //!   themselves from free memory) is enforced.
@@ -48,24 +57,29 @@
 //! (`docs/user_guide/model_management.md`); its explicit mode does not evict, so the eviction
 //! policy here is the engine's own.
 
+mod error;
 mod health;
 mod policy;
 mod reaper;
+mod regrow;
+mod wait_log;
 
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use ot_engine_config::{EngineConfig, Residency as CfgResidency};
-use ot_engine_core::{Class, EngineError, RejectReason};
+use ot_engine_core::Class;
 
 use crate::clock::Clock;
 use crate::governor::{
-    EvictReason, EvictingGovernor, Governor, Lease, MIB, ModelId, Pressure, Residency, Room,
+    EvictReason, EvictingGovernor, Governor, Lease, MIB, ModelId, Pressure, Residency,
 };
 
+pub use error::{RegistryError, RunError, UnitError};
 pub use health::{FailureReason, LoadFailure, ModelHealth};
 pub use reaper::IdleReaper;
 
@@ -170,7 +184,9 @@ impl fmt::Debug for ModelSpec {
 /// The registry's settings, from `[registry]` and `admission.load_wait_s`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistrySettings {
-    /// `registry.min_residency_s`: a lazy model stays at least this long after its last use.
+    /// `registry.min_residency_s`: the longest an idle lazy model holds its memory against a
+    /// waiting load (it holds twice its measured load time, at most this), and the least time
+    /// the idle reaper leaves it on the card after its last use.
     pub min_residency: Duration,
     /// `admission.load_wait_s`: how long a request may wait for its model.
     pub load_wait: Duration,
@@ -202,132 +218,6 @@ pub fn residency(r: CfgResidency) -> Residency {
     }
 }
 
-/// Why the registry could not serve a request.
-#[derive(Debug, Clone, thiserror::Error)]
-#[non_exhaustive]
-pub enum RegistryError {
-    /// No model with this id is registered.
-    #[error("model {0} is not registered")]
-    Unknown(ModelId),
-    /// A model with this id is already registered.
-    #[error("model {0} is registered twice")]
-    Duplicate(ModelId),
-    /// The model cannot load yet; ask again after the hint.
-    #[error("model {model} is waiting for device memory; retry after {retry_after:?}")]
-    Wait {
-        /// The model asked for.
-        model: ModelId,
-        /// When asking again may succeed.
-        retry_after: Duration,
-    },
-    /// The request waited `admission.load_wait_s` for its model.
-    #[error("model {model} could not be loaded within admission.load_wait_s: {room}")]
-    ResourceExhausted {
-        /// The model asked for.
-        model: ModelId,
-        /// When a retry may succeed.
-        retry_after: Duration,
-        /// The books when it gave up.
-        room: Room,
-    },
-    /// The model cannot be held under this budget, whatever else is evicted: waiting would not
-    /// help, only a bigger `gpu.vram_budget_mb` or fewer pinned models would.
-    #[error("model {model} can never be loaded under this VRAM budget: {room}")]
-    NoRoom {
-        /// The model asked for.
-        model: ModelId,
-        /// The books.
-        room: Room,
-    },
-    /// `registry.load_order` forbids loading this model while a later one is pinned on the card.
-    #[error("registry.load_order puts {model} before {loaded_after}, which is pinned and loaded")]
-    LoadOrder {
-        /// The model asked for.
-        model: ModelId,
-        /// The pinned model listed after it.
-        loaded_after: ModelId,
-    },
-    /// The model is loading, unloading, pinned, or has queued or running work, so it stays.
-    #[error("model {0} is loading, pinned or in use")]
-    InUse(ModelId),
-    /// The adapter's loader failed.
-    #[error("loading {model}: {error}")]
-    Load {
-        /// The model.
-        model: ModelId,
-        /// What failed.
-        error: LoadError,
-    },
-    /// No workspace for a unit of `class` items, even after eviction: the batcher forms
-    /// smaller batches from now on (the cap is already lowered).
-    #[error("no workspace for a {class}-item unit of {model}; batch class cap is now {class_cap}")]
-    Shrink {
-        /// The model.
-        model: ModelId,
-        /// The unit size that did not fit.
-        class: u32,
-        /// The cap after the shrink.
-        class_cap: u32,
-    },
-    /// The unit ran out of device memory twice; only this unit fails, and it may be retried.
-    #[error("a {class}-item unit of {model} ran out of device memory twice")]
-    UnitOutOfMemory {
-        /// The model.
-        model: ModelId,
-        /// The unit size.
-        class: u32,
-    },
-}
-
-impl From<RegistryError> for EngineError {
-    fn from(e: RegistryError) -> Self {
-        match e {
-            RegistryError::Wait { retry_after, .. }
-            | RegistryError::ResourceExhausted { retry_after, .. } => Self::ResourceExhausted {
-                reason: RejectReason::DeviceBytes,
-                retry_after,
-            },
-            RegistryError::NoRoom { .. } => Self::ResourceExhausted {
-                reason: RejectReason::DeviceBytes,
-                retry_after: policy::NO_ROOM_RETRY,
-            },
-            RegistryError::Shrink { .. } => Self::ResourceExhausted {
-                reason: RejectReason::DeviceBytes,
-                retry_after: policy::MIN_RETRY,
-            },
-            RegistryError::LoadOrder { .. } | RegistryError::InUse(_) => {
-                Self::FailedPrecondition(e.to_string())
-            }
-            RegistryError::Load { .. } | RegistryError::UnitOutOfMemory { .. } => {
-                Self::Unavailable(e.to_string())
-            }
-            RegistryError::Unknown(_) | RegistryError::Duplicate(_) => {
-                Self::Internal(e.to_string())
-            }
-        }
-    }
-}
-
-/// How a unit failed, as its executor reports it to [`ModelRegistry::run_unit`].
-#[derive(Debug)]
-pub enum UnitError<E> {
-    /// An allocation inside the unit failed (rule 5 applies).
-    OutOfMemory,
-    /// Anything else; returned to the caller unchanged.
-    Failed(E),
-}
-
-/// Why [`ModelRegistry::run_unit`] returned no result.
-#[derive(Debug, thiserror::Error)]
-pub enum RunError<E: fmt::Display> {
-    /// Memory or registry state.
-    #[error(transparent)]
-    Registry(#[from] RegistryError),
-    /// The executor's own error.
-    #[error("{0}")]
-    Failed(E),
-}
-
 struct Entry {
     loader: Arc<dyn ModelLoader>,
     residency: Residency,
@@ -341,6 +231,10 @@ struct Entry {
     last_used: Instant,
     load_time: Option<Duration>,
     failure: Option<LoadFailure>,
+    /// The wait for device memory in progress, logged once ([`wait_log`]).
+    waiting: Option<wait_log::Waiting>,
+    /// When the model was last reloaded to grow its lease ([`regrow`]).
+    regrown_at: Option<Instant>,
 }
 
 type Entries = BTreeMap<ModelId, Entry>;
@@ -352,6 +246,9 @@ struct Shared {
     entries: Mutex<Entries>,
     /// The idle reaper while anything holds it ([`ModelRegistry::idle_reaper`]).
     reaper: Mutex<Weak<IdleReaper>>,
+    /// Bytes a second of the card's last measured load, which estimates the load time of a
+    /// model that has not loaded yet.
+    load_rate: AtomicU64,
 }
 
 impl Shared {
@@ -359,6 +256,18 @@ impl Shared {
     /// (every field is set together under the lock), so a poisoned lock is used.
     fn lock(&self) -> MutexGuard<'_, Entries> {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn load_rate(&self) -> u64 {
+        self.load_rate.load(Ordering::Relaxed)
+    }
+
+    /// Records a load of `bytes` that took `took`; a load too short to time says nothing.
+    fn measured_load(&self, bytes: u64, took: Duration) {
+        let ms = u64::try_from(took.as_millis()).unwrap_or(u64::MAX);
+        if let Some(rate) = bytes.saturating_mul(1000).checked_div(ms) {
+            self.load_rate.store(rate, Ordering::Relaxed);
+        }
     }
 }
 
@@ -437,6 +346,7 @@ impl ModelRegistry {
             settings,
             entries: Mutex::default(),
             reaper: Mutex::new(Weak::new()),
+            load_rate: AtomicU64::new(policy::SEED_LOAD_RATE),
         }))
     }
 
@@ -487,6 +397,8 @@ impl ModelRegistry {
                 last_used: now,
                 load_time: None,
                 failure: None,
+                waiting: None,
+                regrown_at: None,
             },
         );
         Ok(())
@@ -507,14 +419,19 @@ impl ModelRegistry {
         let e = entries
             .get(id)
             .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
-        match e.state {
-            ModelState::Absent if e.work == 0 => {}
+        let unloading = match e.state {
+            ModelState::Absent if e.work == 0 => None,
             ModelState::Ready if e.work == 0 && e.residency == Residency::Lazy => {
-                policy::unload(shared, &mut entries, id, None);
+                policy::take_for_unload(&mut entries, id, None)
             }
             _ => return Err(RegistryError::InUse(id.clone())),
-        }
+        };
         entries.remove(id);
+        drop(entries);
+        drop(policy::finish_unloads(
+            shared,
+            unloading.into_iter().collect(),
+        ));
         tracing::info!(model = %id, "model unregistered");
         Ok(())
     }
@@ -577,19 +494,40 @@ impl ModelRegistry {
         id: &ModelId,
         waiting_since: Instant,
     ) -> Result<ModelHandle, RegistryError> {
+        let answer = self.acquire_once(id, waiting_since);
+        wait_log::note(&self.0, id, &answer);
+        answer
+    }
+
+    /// [`Self::acquire`] without the wait log. Each unload it runs takes a model off the card,
+    /// so the loop ends.
+    fn acquire_once(
+        &self,
+        id: &ModelId,
+        waiting_since: Instant,
+    ) -> Result<ModelHandle, RegistryError> {
         let mut evicted = false;
+        // The models this request has unloaded so far, named in its load's log line.
+        let mut gone: Vec<ModelId> = Vec::new();
         loop {
-            match self.attempt(id, waiting_since) {
+            match self.attempt(id, waiting_since, &gone) {
                 Ok(Attempt::Ready(handle)) => return Ok(handle),
+                Ok(Attempt::Unload(unloading)) => {
+                    gone.extend(policy::finish_unloads(&self.0, unloading));
+                }
                 Ok(Attempt::OutOfMemory) => {
                     let shared = &self.0;
                     let now = shared.clock.now();
                     let mut entries = shared.lock();
-                    if !evicted
-                        && policy::evict_after_oom(shared, &mut entries, id, waiting_since, now)
-                    {
+                    if !evicted {
                         evicted = true;
-                        continue;
+                        let unloading =
+                            policy::evict_after_oom(shared, &mut entries, id, waiting_since, now);
+                        if !unloading.is_empty() {
+                            drop(entries);
+                            gone.extend(policy::finish_unloads(shared, unloading));
+                            continue;
+                        }
                     }
                     let err = policy::wait(shared, &entries, id, waiting_since, now);
                     policy::record_failure(
@@ -622,7 +560,12 @@ impl ModelRegistry {
     /// One try at [`Self::acquire`]: the model if it is ready or loads now, or
     /// [`Attempt::OutOfMemory`] when the adapter's allocator refused the load (nothing of it
     /// stays allocated, the weights lease is given back).
-    fn attempt(&self, id: &ModelId, waiting_since: Instant) -> Result<Attempt, RegistryError> {
+    fn attempt(
+        &self,
+        id: &ModelId,
+        waiting_since: Instant,
+        evicted: &[ModelId],
+    ) -> Result<Attempt, RegistryError> {
         let shared = &self.0;
         let now = shared.clock.now();
         let mut entries = shared.lock();
@@ -631,22 +574,29 @@ impl ModelRegistry {
             .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
         match (e.state, e.model.clone()) {
             (ModelState::Ready, Some(model)) => {
+                if let Some(itself) = regrow::due(shared, &mut entries, id, now) {
+                    return Ok(Attempt::Unload(vec![itself]));
+                }
+                let Some(e) = entries.get_mut(id) else {
+                    return Err(RegistryError::Unknown(id.clone()));
+                };
                 e.work += 1;
                 return Ok(Attempt::Ready(self.handle(id, model)));
             }
             (ModelState::Absent, _) => {}
             _ => return Err(policy::wait(shared, &entries, id, waiting_since, now)),
         }
-        let resident_before = resident(&entries);
-        policy::check_order(shared, &mut entries, id, waiting_since, now)?;
-        let Some(lease) = policy::weights_with_room(shared, &mut entries, id, waiting_since, now)
-        else {
-            return Err(policy::wait(shared, &entries, id, waiting_since, now));
+        let later = policy::check_order(shared, &mut entries, id, waiting_since, now)?;
+        if !later.is_empty() {
+            return Ok(Attempt::Unload(later));
+        }
+        let lease = match policy::weights_with_room(shared, &mut entries, id, waiting_since, now) {
+            policy::Room::Lease(lease) => lease,
+            policy::Room::Unload(unloading) => return Ok(Attempt::Unload(unloading)),
+            policy::Room::Wait => {
+                return Err(policy::wait(shared, &entries, id, waiting_since, now));
+            }
         };
-        let evicted: Vec<ModelId> = resident_before
-            .into_iter()
-            .filter(|k| entries.get(k).is_none_or(|e| e.state == ModelState::Absent))
-            .collect();
         let loader = match entries.get_mut(id) {
             Some(e) => {
                 e.state = ModelState::Loading;
@@ -678,6 +628,7 @@ impl ModelRegistry {
                     evicted = ?evicted.iter().map(ModelId::as_str).collect::<Vec<_>>(),
                     "model loaded"
                 );
+                shared.measured_load(lease.bytes(), took);
                 e.state = ModelState::Ready;
                 e.weights = Some(lease);
                 e.model = Some(Arc::clone(&model));
@@ -804,9 +755,12 @@ impl ModelRegistry {
                     .is_some_and(|e| now.saturating_duration_since(e.last_used) >= limit)
             })
             .collect::<Vec<_>>();
-        for id in &ids {
-            policy::unload(shared, &mut entries, id, Some(EvictReason::Idle));
-        }
+        let unloading = ids
+            .iter()
+            .filter_map(|id| policy::take_for_unload(&mut entries, id, Some(EvictReason::Idle)))
+            .collect();
+        drop(entries);
+        drop(policy::finish_unloads(shared, unloading));
         ids
     }
 
@@ -860,10 +814,11 @@ impl ModelRegistry {
         let id = handle.id();
         let mut retried = false;
         loop {
-            let workspace = policy::take_workspace(&self.0, id, class)?;
+            let workspace = self.workspace(id, class)?;
             match unit(handle.model(), &workspace) {
                 Ok(r) => {
                     self.cache_workspace(id, workspace);
+                    self.0.gov.class_cap(id).note_success(class);
                     return Ok(r);
                 }
                 Err(UnitError::Failed(e)) => {
@@ -882,16 +837,45 @@ impl ModelRegistry {
                         .into());
                     }
                     retried = true;
-                    policy::evict(
+                    let unloading = policy::evict(
                         &self.0,
                         &mut self.0.lock(),
                         (u64::MAX, EvictReason::Workspace),
                         Some(id),
-                        false,
+                        true,
                     );
+                    drop(policy::finish_unloads(&self.0, unloading));
                 }
             }
         }
+    }
+
+    /// A workspace for a `class`-item unit of `id`: the cached one, a new lease, or one leased
+    /// after idle models gave their room back whatever their hold (the unit is running now). A
+    /// refusal lowers the model's batch-class cap and is a retryable busy answer.
+    fn workspace(&self, id: &ModelId, class: u32) -> Result<Lease, RegistryError> {
+        let shared = &self.0;
+        // A statement of its own, so the lock is released before any unload.
+        let answer = policy::workspace_or_room(shared, &mut shared.lock(), id, class)?;
+        let need = match answer {
+            Ok(lease) => return Ok(lease),
+            Err((need, unloading)) => {
+                let any = !unloading.is_empty();
+                drop(policy::finish_unloads(shared, unloading));
+                any.then_some(need)
+            }
+        };
+        if let Some(need) = need
+            && let Ok(lease) = shared.gov.lease_workspace(id, need)
+        {
+            return Ok(lease);
+        }
+        let class_cap = shared.gov.class_cap(id).shrink_below(class);
+        Err(RegistryError::Shrink {
+            model: id.clone(),
+            class,
+            class_cap,
+        })
     }
 
     fn cache_workspace(&self, id: &ModelId, workspace: Lease) {
@@ -921,15 +905,8 @@ enum Attempt {
     Ready(ModelHandle),
     /// The adapter's allocator refused the load.
     OutOfMemory,
-}
-
-/// The models on the card or on their way to it.
-fn resident(entries: &Entries) -> Vec<ModelId> {
-    entries
-        .iter()
-        .filter(|(_, e)| e.state != ModelState::Absent)
-        .map(|(k, _)| k.clone())
-        .collect()
+    /// Models to unload, outside the lock, before the next try.
+    Unload(Vec<policy::Unloading>),
 }
 
 /// Whether evicting can make room for `bytes` at all, from the governor's books; when it

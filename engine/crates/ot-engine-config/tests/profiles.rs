@@ -100,6 +100,62 @@ fn an_rtx_4090_starts_on_a_derived_provisional_profile() {
     assert!(committed <= budget, "{committed} of {budget} MB");
 }
 
+/// The derived rule's optional leases (review plan R6): the 512 MiB PCM arena where the budget
+/// holds it beside the pinned speakrs lease and the smallest lazy Whisper lane, and Parakeet v3 and
+/// the Whisper slot pinned on a 24 GB class card whose budget holds every pinned lease, headroom,
+/// the arena and the live copy. All typed provisional.
+#[test]
+fn a_derived_24_gb_card_takes_the_arena_and_pins_parakeet_and_whisper() {
+    use ot_engine_config::Residency;
+    let loaded = load_on(gpu("NVIDIA GeForce RTX 4090", 24_564, (8, 9), 128), "[]").unwrap();
+    let c = &loaded.config;
+    assert_eq!(c.gpu.pcm_arena_mb, 512);
+    assert_eq!(c.models.parakeet_tdt_0_6b_v3.residency, Residency::Pinned);
+    assert_eq!(c.models.whisper_large_v3_turbo.residency, Residency::Pinned);
+    assert_eq!(c.models.parakeet_tdt_0_6b_v2.residency, Residency::Lazy);
+    assert_eq!(c.live.diar.workspace_mb, 870, "the live copy fits");
+    for key in [
+        "gpu.pcm_arena_mb",
+        "models.parakeet-tdt-0_6b-v3.residency",
+        "models.whisper-large-v3-turbo.residency",
+    ] {
+        assert_eq!(
+            c.gpu.class_sources.get(key),
+            Some(&ValueSource::Provisional),
+            "{key}"
+        );
+    }
+    // 928 headroom + 512 arena + (33 + 4125) speakrs + 903 live copy + 3780 Parakeet + 3167 Whisper.
+    assert_eq!(
+        loaded.budget.committed_mb,
+        Some(928 + 512 + 4158 + 903 + 3780 + 3167)
+    );
+}
+
+/// A 16 GB card takes the arena but stays lazy; an 8 GB card keeps arena 0, lazy models and no live
+/// copy, with the smallest Whisper lane the only thing its budget must hold.
+#[test]
+fn a_derived_16_gb_card_takes_the_arena_only_and_an_8_gb_card_neither() {
+    use ot_engine_config::Residency;
+    let sixteen = load_on(gpu("Quadro RTX 5000", 16_384, (7, 5), 48), "[]").unwrap();
+    assert_eq!(sixteen.config.gpu.pcm_arena_mb, 512);
+    assert_eq!(
+        sixteen.config.models.parakeet_tdt_0_6b_v3.residency,
+        Residency::Lazy
+    );
+    let eight = load_on(gpu("NVIDIA GeForce RTX 4060", 7_940, (8, 9), 24), "[]").unwrap();
+    let c = &eight.config;
+    assert_eq!(c.gpu.pcm_arena_mb, 0);
+    assert_eq!(c.models.parakeet_tdt_0_6b_v3.residency, Residency::Lazy);
+    assert_eq!(c.models.whisper_large_v3_turbo.residency, Residency::Lazy);
+    assert!(!c.gpu.class_sources.contains_key("gpu.pcm_arena_mb"));
+    assert!(
+        !c.gpu
+            .class_sources
+            .contains_key("models.whisper-large-v3-turbo.residency")
+    );
+}
+
 #[test]
 fn an_h100_and_an_rtx_5090_derive_on_their_own_tiers() {
     let h100 = load_on(gpu("NVIDIA H100 80GB HBM3", 81_559, (9, 0), 132), "[]").unwrap();

@@ -33,7 +33,8 @@ pub enum AsrError {
     /// The model's files are not provisioned or do not verify.
     #[error("model missing: {0}")]
     ModelMissing(String),
-    /// The device refused an allocation; the window may succeed with a smaller batch.
+    /// The device refused an allocation; the window may succeed later or with a smaller batch
+    /// (`RESOURCE_EXHAUSTED`, device bytes).
     #[error("out of device memory: {0}")]
     Oom(String),
     /// The runtime failed on this window.

@@ -76,10 +76,12 @@ fn pinned_model_is_never_evicted() {
     assert!(!w.log().contains(&"unload p".to_owned()));
 }
 
+/// An idle model holds twice its measured load time, at most `registry.min_residency_s` (120 s):
+/// "a" loads in 100 s, so it holds the whole 120 s.
 #[test]
-fn lazy_model_respects_min_residency() {
+fn a_lazy_model_holds_twice_its_load_time_at_most_the_minimum_residency() {
     let w = World::new(&[]).unwrap();
-    w.model("a", Residency::Lazy, 6_000, 1);
+    w.model("a", Residency::Lazy, 6_000, 100);
     w.model("c", Residency::Lazy, 6_000, 1);
     w.load("a").unwrap();
     w.clock.advance(60 * SECOND);
@@ -99,7 +101,8 @@ fn lazy_model_respects_min_residency() {
 #[test]
 fn switch_waits_for_idle_or_twice_load_time() {
     let w = World::new(&[]).unwrap();
-    w.model("a", Residency::Lazy, 6_000, 1);
+    // "a" loads in 60 s, so its own hold (120 s) outlasts c's waiver.
+    w.model("a", Residency::Lazy, 6_000, 60);
     w.model("c", Residency::Lazy, 6_000, 10);
     // Measure c's load time (10 s), then let a replace it.
     w.load("c").unwrap();
@@ -166,7 +169,15 @@ fn second_oom_fails_only_that_unit() {
     assert_eq!(calls, 2, "retried exactly once");
     match out {
         Err(RunError::Registry(e @ RegistryError::UnitOutOfMemory { class: 8, .. })) => {
-            assert!(matches!(EngineError::from(e), EngineError::Unavailable(_)));
+            // A retryable busy answer (the backend backs off), never UNAVAILABLE (REALAPP bug 1:
+            // the backend failed the file after two infrastructure requeues).
+            assert!(matches!(
+                EngineError::from(e),
+                EngineError::ResourceExhausted {
+                    reason: RejectReason::DeviceBytes,
+                    ..
+                }
+            ));
         }
         other => panic!("expected UnitOutOfMemory, got {other:?}"),
     }
@@ -443,4 +454,35 @@ fn unregister_keeps_a_model_with_work_or_pinned() {
     drop(queued);
     w.reg.unregister(&ModelId::new("a")).unwrap();
     assert_eq!(w.state("p"), Some(ModelState::Ready));
+}
+
+/// A batch class halved by an OOM doubles back after a run of successful units at the cap
+/// (review plan GS-R R3): one tight moment does not cut the batch for the rest of the process.
+#[test]
+fn a_shrunk_batch_class_grows_back_after_a_run_of_successful_units() {
+    let w = World::new(&[]).unwrap();
+    w.model("m", Residency::Pinned, 4_000, 1);
+    w.reg.load_pinned().unwrap();
+    let handle = w.reg.acquire(&ModelId::new("m"), w.clock.now()).unwrap();
+    let mut calls = 0;
+    let first: Result<(), RunError<String>> = w.reg.run_unit(&handle, 16, |_, _| {
+        calls += 1;
+        if calls == 1 {
+            Err(UnitError::OutOfMemory)
+        } else {
+            Ok(())
+        }
+    });
+    first.unwrap();
+    let cap = || w.gov.class_cap(&ModelId::new("m")).get();
+    assert_eq!(cap(), 8);
+    // REGROW_AFTER (32) successful units at the cap.
+    for _ in 1..32 {
+        let ok: Result<(), RunError<String>> = w.reg.run_unit(&handle, 8, |_, _| Ok(()));
+        ok.unwrap();
+    }
+    assert_eq!(cap(), 8, "not before the run is complete");
+    let ok: Result<(), RunError<String>> = w.reg.run_unit(&handle, 8, |_, _| Ok(()));
+    ok.unwrap();
+    assert_eq!(cap(), 16);
 }

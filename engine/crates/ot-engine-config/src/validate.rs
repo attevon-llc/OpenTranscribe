@@ -785,10 +785,37 @@ fn live_diar_copy(c: &EngineConfig, diarization: bool) -> Option<u64> {
     m.vram.weights_mb.value().map(|w| w + workspace)
 }
 
+/// The turbo slot's decode lane at its default 8 groups leases `workspace_mb`; a lane of two groups
+/// leases at most 622 MiB of workspace, and fewer groups never lease more (GPUM, 2026-12-06,
+/// `[gpu] vram_budget_mb` steps: a lane at 4 groups takes at most 2567 MiB in all, at 2 groups at
+/// most 2167 MiB, 1545 of it the weights; row comments in `rtx3080ti-12g.toml`). The config crate
+/// cannot compute `ot_whisper::residency::resident_bytes` (it depends on no engine crate), so the
+/// smallest lane, which `ot_whisper::residency::fit_lane` falls back to, is bounded by that
+/// two-group figure.
+const TURBO_SMALL_LANE_WORKSPACE_MB: u64 = 622;
+/// The workspace row the two-group bound was measured against: the default 8 groups.
+const TURBO_DEFAULT_LANE_WORKSPACE_MB: u64 = 1622;
+const TURBO_DEFAULT_GROUPS: u32 = 8;
+
+/// The least the lazy Whisper can lease and still load: the registry leases the largest lane that
+/// fits, down to one group. Only the turbo slot at its default lane has a documented bound; any
+/// other slot or lane shape is taken at its full rows, which is never an under-estimate.
+pub(crate) fn smallest_lane_workspace_mb(workspace_mb: u64, model: &str, groups: u32) -> u64 {
+    if model == "whisper-large-v3-turbo" && groups == TURBO_DEFAULT_GROUPS {
+        (workspace_mb * TURBO_SMALL_LANE_WORKSPACE_MB)
+            .div_ceil(TURBO_DEFAULT_LANE_WORKSPACE_MB)
+            .min(workspace_mb)
+    } else {
+        workspace_mb
+    }
+}
+
 /// The lazy native Whisper's lease on the card: it is not in the sum of what starts pinned, but
 /// the first recognition job loads it, and a budget that cannot hold it beside the pinned models
 /// refuses every such job (GPUM, 2026-12-06). The rows are the profile's, measured at the default
-/// lane shape (`models.whisper-large-v3-turbo.native.lane`); a smaller lane takes its own rows.
+/// lane shape (`models.whisper-large-v3-turbo.native.lane`); the registry loads a smaller lane
+/// when that one does not fit, so the budget is refused only when the smallest lane's lease does
+/// not fit ([`smallest_lane_workspace_mb`]). The summary reports the full lane's lease.
 fn lazy_asr(
     k: &mut Checker<'_>,
     c: &EngineConfig,
@@ -809,18 +836,24 @@ fn lazy_asr(
         .value()
         .zip(m.vram.workspace_mb.value())
         .map(|(w, ws)| w + ws)?;
+    let smallest = m.vram.weights_mb.value().copied().unwrap_or(0)
+        + smallest_lane_workspace_mb(
+            m.vram.workspace_mb.value().copied().unwrap_or(0),
+            &m.native.model,
+            m.native.lane.groups,
+        );
     if let (Some(budget), Some(committed)) = (budget_mb, committed_mb)
-        && committed + lease > budget
+        && committed + smallest > budget
     {
         k.fail(
             "models.whisper-large-v3-turbo.vram",
             lease,
             format!(
-                "speech recognition could never load: the lazy Whisper needs {lease} MB beside \
-                 the {committed} MB committed, {} MB, and gpu.vram_budget_mb is {budget}; raise \
-                 the budget, shrink models.whisper-large-v3-turbo.native.lane, or serve only \
-                 the diarization role",
-                committed + lease,
+                "speech recognition could never load: the lazy Whisper needs at least {smallest} \
+                 MB ({lease} MB at its full lane) beside the {committed} MB committed, {} MB, \
+                 and gpu.vram_budget_mb is {budget}; raise the budget, shrink \
+                 models.whisper-large-v3-turbo.native.lane, or serve only the diarization role",
+                committed + smallest,
             ),
         );
     }

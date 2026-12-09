@@ -25,7 +25,9 @@ fn parakeet_beside_live() -> (World, ot_engine_gpu::WorkGuard) {
     let w = World::new(&[]).unwrap_or_else(|e| unreachable!("{e}"));
     w.model_as("speakrs", Class::Bulk, Residency::Pinned, (3_900, 1));
     w.model_as("nemotron", Class::Live, Residency::Lazy, (2_400, 1));
-    w.model_as("whisper", Class::Interactive, Residency::Lazy, (3_000, 5));
+    // Whisper loads in 60 s here, so its own hold (twice that, at most 120 s) and Parakeet's
+    // estimated load (1 200 MiB at the card's last rate, 3 000 MiB / 60 s) both outlast the wait.
+    w.model_as("whisper", Class::Interactive, Residency::Lazy, (3_000, 60));
     w.model_as("parakeet", Class::Bulk, Residency::Lazy, (1_200, 3));
     w.reg.load_pinned().unwrap_or_else(|e| unreachable!("{e}"));
     w.load("nemotron").unwrap_or_else(|e| unreachable!("{e}"));

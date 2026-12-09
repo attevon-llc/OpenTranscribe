@@ -24,6 +24,10 @@ vram_budget_mb = 14885
 headroom_mb = 928
 # PROVISIONAL, derived: copied from the 3080 Ti (0; the NVML sampler takes what other processes hold).
 reserved_external_mb = 0
+# PROVISIONAL, derived: the 3080 Ti's 512 MiB PCM arena (N3 criterion 1), taken because this card's
+# budget holds it beside the pinned speakrs lease, headroom and the lazy Whisper's smallest lane.
+# Awaits a measurement of the arena's hit rate on this card.
+pcm_arena_mb = 512
 
 [decode]
 # PROVISIONAL, derived: the 3080 Ti's 3 decoders scaled by SMs, ceil(3 x 40 / 80).
@@ -37,8 +41,8 @@ embedding_math = "fp32"
 [models.speakrs-community1.vram]
 # PROVISIONAL, derived: copied from the 3080 Ti (the pinned networks' size, card-independent).
 weights_mb = 33
-# PROVISIONAL, derived: copied from the 3080 Ti (3340 MiB, its lease watch figure).
-workspace_mb = 3340
+# PROVISIONAL, derived: copied from the 3080 Ti (4125 MiB, its lease watch figure).
+workspace_mb = 4125
 
 [models.speakrs-community1.diar]
 # PROVISIONAL, derived: copied from the 3080 Ti (one file per unit; batching files bought nothing).
@@ -107,6 +111,7 @@ capacity_source = "provisional"
 # Typed provenance of the derived values above (see the header).
 "decode.concurrency" = "provisional"
 "gpu.headroom_mb" = "provisional"
+"gpu.pcm_arena_mb" = "provisional"
 "gpu.reserved_external_mb" = "provisional"
 "gpu.vram_budget_mb" = "provisional"
 "models.parakeet-tdt-0_6b-v2.batching.max_batch" = "provisional"

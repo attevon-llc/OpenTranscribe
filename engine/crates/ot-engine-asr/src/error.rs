@@ -47,6 +47,9 @@ pub enum AsrError {
     Pcm(#[from] PcmError),
 }
 
+/// The retry hint of a unit that ran out of device memory at run time.
+const OOM_RETRY_MS: u64 = 5_000;
+
 impl From<AsrError> for EngineError {
     fn from(err: AsrError) -> Self {
         match err {
@@ -61,7 +64,13 @@ impl From<AsrError> for EngineError {
             AsrError::Cancelled => Self::Cancelled,
             AsrError::Unsupported(what) => Self::InvalidArgument(UserMessage(what)),
             AsrError::ModelMissing(what) => Self::FailedPrecondition(what),
-            AsrError::Oom(what) => Self::Unavailable(format!("out of device memory: {what}")),
+            // A shortage the card may recover from once another model unloads or a batch ends:
+            // the client's retry-later answer, not the infrastructure requeue `Unavailable` is
+            // (that one burned its budget in 0.5 s and failed two files in the real-app run).
+            AsrError::Oom(_) => Self::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after: Duration::from_millis(OOM_RETRY_MS),
+            },
             other @ (AsrError::Backend(_) | AsrError::Words(_) | AsrError::Pcm(_)) => {
                 Self::Internal(other.to_string())
             }
@@ -151,4 +160,21 @@ pub enum WordError {
         /// The value.
         probability: f32,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn running_out_of_device_memory_is_a_retry_later_answer() {
+        let e = EngineError::from(AsrError::Oom("no workspace for a 1-item unit".into()));
+        assert_eq!(
+            e,
+            EngineError::ResourceExhausted {
+                reason: RejectReason::DeviceBytes,
+                retry_after: Duration::from_millis(OOM_RETRY_MS),
+            }
+        );
+    }
 }

@@ -6959,5 +6959,7 @@
   "settings.localModels.error.local_model_active": "Dieses Modell ist das aktive Modell. Wählen Sie zuerst ein anderes Modell.",
   "settings.localModels.error.local_model_required": "Dieses Modell gehört zu jeder Installation und kann nicht entfernt werden.",
   "settings.localModels.error.local_model_in_use": "Die Engine verwendet dieses Modell gerade. Versuchen Sie es erneut, wenn ihre Arbeit erledigt ist.",
+  "settings.localModels.error.local_model_store_read_only": "Die Dateien dieses Modells liegen auf schreibgeschütztem Speicher und können nicht entfernt werden. Es bleibt installiert und in Verwendung.",
+  "settings.localModels.error.local_model_remove_failed": "Die Dateien des Modells konnten nicht entfernt werden. Es bleibt installiert und in Verwendung. Den Grund nennt das Protokoll der Engine.",
   "settings.localModels.error.licence_not_recorded": "Die Annahme der Lizenz konnte nicht gespeichert werden. Versuchen Sie es in Kürze erneut."
 }

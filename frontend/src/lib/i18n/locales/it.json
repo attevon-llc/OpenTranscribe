@@ -7048,5 +7048,7 @@
   "settings.localModels.error.local_model_active": "Questo modello è il modello attivo. Scegli prima un altro modello.",
   "settings.localModels.error.local_model_required": "Questo modello fa parte di ogni installazione e non può essere rimosso.",
   "settings.localModels.error.local_model_in_use": "Il motore sta usando questo modello. Riprova quando il suo lavoro è terminato.",
+  "settings.localModels.error.local_model_store_read_only": "I file di questo modello sono su un archivio in sola lettura, quindi non può essere rimosso. Resta installato e in uso.",
+  "settings.localModels.error.local_model_remove_failed": "Non è stato possibile rimuovere i file del modello. Resta installato e in uso. Il log del motore ne indica il motivo.",
   "settings.localModels.error.licence_not_recorded": "Non è stato possibile registrare l'accettazione della licenza. Riprova tra poco."
 }

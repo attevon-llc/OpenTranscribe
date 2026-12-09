@@ -15,6 +15,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from app.core import local_asr_catalog
 from app.schemas.processing_provenance import STEP_ORDER
 from app.schemas.processing_provenance import ProcessingProvenance
 from app.schemas.processing_provenance import ProcessingStepOut
@@ -190,3 +191,26 @@ def build_processing_steps(media_file: Any) -> list[ProcessingStepOut]:
         else:
             rows.append(_legacy(step, media_file))
     return rows
+
+
+def local_model_that_ran(media_file: Any) -> str | None:
+    """The catalog id of the local model that transcribed the file, or ``None`` when unknown.
+
+    ``asr_model`` (the engine's own answer, ``<engine id>@<revision>``) is the record to trust.
+    Rows saved before it was used for this hold the deployment default in ``whisper_model``
+    whatever ran, so that column is read only when ``asr_model`` was never recorded: a file
+    a cloud provider transcribed has an ``asr_model`` that is no catalog model, and ran none.
+    """
+    if media_file.asr_model:
+        return local_asr_catalog.ran_model_id(media_file.asr_model)
+    return media_file.whisper_model or None
+
+
+def model_fallback_occurred(media_file: Any) -> bool:
+    """Whether the model that ran is not the one the user asked for."""
+    requested = media_file.requested_whisper_model
+    ran = local_model_that_ran(media_file)
+    if not requested or not ran:
+        return False
+    requested_id = local_asr_catalog.find(requested)
+    return (requested_id.id if requested_id is not None else requested) != ran

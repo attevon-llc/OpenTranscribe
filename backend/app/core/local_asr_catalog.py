@@ -708,6 +708,24 @@ def find(name: str) -> LocalAsrModel | None:
     return next((m for m in LOCAL_ASR_MODELS if m.engine_id == name), None)
 
 
+def ran_model_id(asr_model: str | None) -> str | None:
+    """The catalog id of the model the engine reports it ran, else ``None``.
+
+    The engine answers ``Provenance.asr_model`` as ``<engine id>@<revision of the weights>``.
+    A cloud provider's model name (``nova-3``) is not in the catalog and gives ``None``.
+
+    Args:
+        asr_model: The recorded ``asr_model``.
+
+    Returns:
+        The catalog id, or ``None`` when nothing was recorded or it names no catalog model.
+    """
+    if not asr_model:
+        return None
+    entry = find(asr_model.partition("@")[0])
+    return entry.id if entry is not None else None
+
+
 def served_model_id(name: str) -> str:
     """The catalog id a stored model name runs as: itself when the engine serves it, else the default.
 

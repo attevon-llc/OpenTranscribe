@@ -149,8 +149,10 @@ service AdminService {
   // Removes an optional model set's files from the models directory (the set, and the Whisper
   // export a `<model>-native` set made) and its provisioning record. FAILED_PRECONDITION with
   // reason MODEL_REQUIRED for a set a default install provisions, MODEL_IN_USE for a set whose
-  // model the engine serves now, INSTALL_IN_PROGRESS while the set installs; INVALID_ARGUMENT for
-  // a set the manifest does not name. Feature `admin.models`.
+  // model the engine serves now, INSTALL_IN_PROGRESS while the set installs,
+  // MODEL_STORE_NOT_WRITABLE when the set's files cannot be removed (a read-only or linked store;
+  // checked before the model stops being served, and the model keeps serving); INVALID_ARGUMENT
+  // for a set the manifest does not name. Feature `admin.models`.
   rpc UninstallModelSet(UninstallModelSetRequest) returns (UninstallModelSetResponse);
 }
 
@@ -579,6 +581,9 @@ enum ErrorReason {
   ERROR_REASON_MODEL_IN_USE = 16;
   // The model set is part of a default install; only an optional set can be removed.
   ERROR_REASON_MODEL_REQUIRED = 17;
+  // The model set's files cannot be removed: the models directory is read-only, or the set sits
+  // behind a link that leaves it. Nothing was removed and the model is served as before.
+  ERROR_REASON_MODEL_STORE_NOT_WRITABLE = 18;
 }
 
 // Why a job failed after it was accepted.

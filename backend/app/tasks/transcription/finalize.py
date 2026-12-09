@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core import local_asr_catalog
 from app.core import stage_timing
-from app.core.config import settings
 from app.core.enums import TranscriptionStage
 from app.core.env import env_bool
 from app.db.session_utils import session_scope
@@ -228,7 +228,9 @@ def _process_and_save_critical(
         "Saving transcript to database",
         stage=TranscriptionStage.FINALIZE,
     )
-    whisper_model = settings.WHISPER_MODEL
+    # The model the engine says it ran, never the deployment default: the default is not what a
+    # per-file pick or a Parakeet file ran, and it made every such file read as a fallback.
+    whisper_model = local_asr_catalog.ran_model_id(result.get("asr_model"))
     diarization_disabled = result.get("diarization_disabled", False)
     # The engine that ACTUALLY served diarization (issue #706): the engine path copies them from
     # the engine result's provenance (engine_client/mapping.py), never from configuration. The

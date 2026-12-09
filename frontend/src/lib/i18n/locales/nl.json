@@ -6959,5 +6959,7 @@
   "settings.localModels.error.local_model_active": "Dit model is het actieve model. Kies eerst een ander model.",
   "settings.localModels.error.local_model_required": "Dit model hoort bij elke installatie en kan niet worden verwijderd.",
   "settings.localModels.error.local_model_in_use": "De engine gebruikt dit model. Probeer het opnieuw als het werk klaar is.",
+  "settings.localModels.error.local_model_store_read_only": "De bestanden van dit model staan op alleen-lezenopslag en kunnen niet worden verwijderd. Het blijft geïnstalleerd en in gebruik.",
+  "settings.localModels.error.local_model_remove_failed": "De bestanden van het model konden niet worden verwijderd. Het blijft geïnstalleerd en in gebruik. Het logboek van de engine noemt de reden.",
   "settings.localModels.error.licence_not_recorded": "De acceptatie van de licentie kon niet worden vastgelegd. Probeer het straks opnieuw."
 }

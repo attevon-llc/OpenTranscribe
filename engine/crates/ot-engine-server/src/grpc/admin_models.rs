@@ -175,8 +175,9 @@ pub fn cancel(shared: &Shared, set: &str) -> Result<pb::CancelModelInstallRespon
 /// # Errors
 ///
 /// `INVALID_ARGUMENT` for an unknown set; `FAILED_PRECONDITION` with `MODEL_REQUIRED`,
-/// `MODEL_IN_USE` or `INSTALL_IN_PROGRESS`, or without an installer; `INTERNAL` when a file could
-/// not be removed.
+/// `MODEL_IN_USE`, `INSTALL_IN_PROGRESS` or `MODEL_STORE_NOT_WRITABLE` (the files cannot be
+/// removed from this store; found before the model stops being served), or without an installer;
+/// `INTERNAL` when a file could not be removed after all (the model is served again).
 pub async fn uninstall(
     shared: &Shared,
     set: &str,
@@ -191,6 +192,10 @@ pub async fn uninstall(
         Err(e @ Kept::Required(_)) => Err(reason(&e, pb::ErrorReason::ModelRequired)),
         Err(e @ Kept::InUse(_)) => Err(reason(&e, pb::ErrorReason::ModelInUse)),
         Err(e @ Kept::Busy(_)) => Err(reason(&e, pb::ErrorReason::InstallInProgress)),
+        Err(e @ Kept::NotWritable { .. }) => {
+            tracing::warn!(%set, error = %e, "a model set cannot be removed from this store");
+            Err(reason(&e, pb::ErrorReason::ModelStoreNotWritable))
+        }
         Err(e @ Kept::Io { .. }) => {
             tracing::warn!(%set, error = %e, "a model set could not be removed");
             Err(Status::internal(e.to_string()))

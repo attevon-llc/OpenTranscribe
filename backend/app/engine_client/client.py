@@ -599,8 +599,8 @@ class EngineClient:
         disk.
 
         Raises:
-            EnginePreconditionError: Refused (``reason`` ``MODEL_IN_USE``, ``MODEL_REQUIRED`` or
-                ``INSTALL_IN_PROGRESS``).
+            EnginePreconditionError: Refused (``reason`` ``MODEL_IN_USE``, ``MODEL_REQUIRED``,
+                ``INSTALL_IN_PROGRESS`` or ``MODEL_STORE_NOT_WRITABLE``).
             EngineError: Any other failure of the call.
         """
         stub = self._model_admin()

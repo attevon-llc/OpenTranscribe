@@ -32,7 +32,16 @@ pub enum Kept {
     /// The running engine serves the set's model and cannot stop now.
     #[error("{0}")]
     InUse(String),
-    /// Removing a file failed.
+    /// The set's files cannot be removed from this store (read-only, or behind a link that leaves
+    /// the models root). Found before anything changed: the model is still served.
+    #[error("model set `{set}` cannot be removed from this store: {error}")]
+    NotWritable {
+        /// The set.
+        set: String,
+        /// What the check found.
+        error: String,
+    },
+    /// Removing a file failed. The model is served again as before.
     #[error("removing model set `{set}`: {error}")]
     Io {
         /// The set.
@@ -94,11 +103,25 @@ impl Installer {
     }
 
     fn remove_now(&self, set: &str, model: &str, serves: bool) -> Result<bool, Kept> {
-        match self.withdraw(set)? {
+        // Looked at before the model stops being served: a store that cannot lose the files
+        // (a `--fresh` stack links the shared cache read-only) must leave the model serving.
+        let pinned = self
+            .manifest
+            .set(set)
+            .map_err(|_| Kept::UnknownSet(set.to_owned()))?;
+        let dirs = self.dirs_of(set, model, &pinned.path_under(&self.root), &pinned.revision);
+        for dir in &dirs {
+            check_removable(&self.root, dir).map_err(|e| Kept::NotWritable {
+                set: set.to_owned(),
+                error: e.to_string(),
+            })?;
+        }
+        let withdrawn = match self.withdraw(set)? {
             Some(id) => {
                 tracing::info!(%set, model = %id, "a removed model set is no longer served");
                 lock(&self.activated).remove(&id);
-                lock(&self.withdrawn).insert(id);
+                lock(&self.withdrawn).insert(id.clone());
+                Some(id)
             }
             None if serves && !lock(&self.withdrawn).contains(model) => {
                 return Err(Kept::InUse(format!(
@@ -107,27 +130,51 @@ impl Installer {
                      engine starts)"
                 )));
             }
-            None => {}
+            None => None,
+        };
+        match self.remove_files(set, &dirs) {
+            Ok(removed) => {
+                self.jobs().remove(set);
+                tracing::info!(%set, removed, "a model set was removed");
+                Ok(removed)
+            }
+            Err(kept) => {
+                // The files stay, so the model must keep serving: no half state.
+                if let Some(id) = withdrawn {
+                    self.serve_again(set, &id);
+                }
+                Err(kept)
+            }
         }
-        let io = |error: std::io::Error| Kept::Io {
+    }
+
+    fn remove_files(&self, set: &str, dirs: &[PathBuf]) -> Result<bool, Kept> {
+        let io = |error: &dyn std::fmt::Display| Kept::Io {
             set: set.to_owned(),
             error: error.to_string(),
         };
-        let pinned = self
-            .manifest
-            .set(set)
-            .map_err(|_| Kept::UnknownSet(set.to_owned()))?;
         let mut removed = false;
-        for dir in self.dirs_of(set, model, &pinned.path_under(&self.root), &pinned.revision) {
-            removed |= remove_under(&self.root, &dir).map_err(io)?;
+        for dir in dirs {
+            removed |= remove_under(&self.root, dir).map_err(|e| io(&e))?;
         }
-        provision::forget(&self.root, set).map_err(|e| Kept::Io {
-            set: set.to_owned(),
-            error: e.to_string(),
-        })?;
-        self.jobs().remove(set);
-        tracing::info!(%set, removed, "a model set was removed");
+        provision::forget(&self.root, set).map_err(|e| io(&e))?;
         Ok(removed)
+    }
+
+    /// Registers the model of `set` with the running engine again after a removal that failed.
+    fn serve_again(&self, set: &str, id: &str) {
+        let served = self.activators.iter().find_map(|hook| match hook.activate(set) {
+            Ok(served) => served,
+            Err(reason) => {
+                tracing::warn!(%set, %reason, "a model set that was not removed is served again from the next start");
+                None
+            }
+        });
+        if let Some(model) = served {
+            lock(&self.withdrawn).remove(&model);
+            lock(&self.activated).insert(model);
+            tracing::info!(%set, model = %id, "a model set that could not be removed is served again");
+        }
     }
 
     /// The first hook that withdraws the set's model, or the reason one refused.
@@ -173,16 +220,16 @@ fn model_of(set: &str) -> &str {
     set.strip_suffix(NATIVE_SUFFIX).unwrap_or(set)
 }
 
-/// Removes `dir` (a symlink is removed, never followed) when it lies inside `root`, then its
-/// parent if that is left empty. False when there was nothing to remove.
+/// What removing `dir` would touch: its metadata and its canonical parent, or `None` when there
+/// is nothing at `dir`.
 ///
 /// # Errors
 ///
 /// `dir` resolves outside `root`, or an I/O error.
-fn remove_under(root: &Path, dir: &Path) -> std::io::Result<bool> {
+fn locate(root: &Path, dir: &Path) -> std::io::Result<Option<(std::fs::Metadata, PathBuf)>> {
     let meta = match std::fs::symlink_metadata(dir) {
         Ok(meta) => meta,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e),
     };
     let root = root.canonicalize()?;
@@ -197,6 +244,38 @@ fn remove_under(root: &Path, dir: &Path) -> std::io::Result<bool> {
             root.display()
         )));
     }
+    Ok(Some((meta, parent)))
+}
+
+/// Whether [`remove_under`] can remove `dir`: it lies inside `root` and its parent accepts a
+/// write (a file made and removed there; a read-only mount refuses it, which a permission bit
+/// would not show). Changes nothing that lasts.
+///
+/// # Errors
+///
+/// Why `dir` cannot be removed.
+fn check_removable(root: &Path, dir: &Path) -> std::io::Result<()> {
+    let Some((_, parent)) = locate(root, dir)? else {
+        return Ok(());
+    };
+    let probe = parent.join(format!(".uninstall-probe-{}", std::process::id()));
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)?;
+    std::fs::remove_file(&probe)
+}
+
+/// Removes `dir` (a symlink is removed, never followed) when it lies inside `root`, then its
+/// parent if that is left empty. False when there was nothing to remove.
+///
+/// # Errors
+///
+/// `dir` resolves outside `root`, or an I/O error.
+fn remove_under(root: &Path, dir: &Path) -> std::io::Result<bool> {
+    let Some((meta, parent)) = locate(root, dir)? else {
+        return Ok(false);
+    };
     if meta.is_dir() {
         std::fs::remove_dir_all(dir)?;
     } else {
@@ -210,7 +289,7 @@ fn remove_under(root: &Path, dir: &Path) -> std::io::Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::remove_under;
+    use super::{check_removable, remove_under};
 
     #[test]
     fn a_directory_outside_the_models_root_is_never_removed() -> std::io::Result<()> {
@@ -248,6 +327,38 @@ mod tests {
 
         assert!(remove_under(&root, &root.join("set/rev"))?);
         assert!(target.join("weights.bin").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_directory_behind_a_link_out_of_the_root_is_not_removable() -> std::io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let (root, shared) = (tmp.path().join("models"), tmp.path().join("shared-cache"));
+        std::fs::create_dir_all(&root)?;
+        std::fs::create_dir_all(shared.join("rev"))?;
+        // The `--fresh` stack: the set's directory is a link to the shared cache.
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&shared, root.join("set"))?;
+
+        assert!(check_removable(&root, &root.join("set/rev")).is_err());
+        assert!(shared.join("rev").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_removable_directory_passes_the_check_and_is_left_alone() -> std::io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path().join("models");
+        std::fs::create_dir_all(root.join("set/rev"))?;
+
+        check_removable(&root, &root.join("set/rev"))?;
+        check_removable(&root, &root.join("set/absent"))?;
+        assert!(root.join("set/rev").exists());
+        assert_eq!(
+            std::fs::read_dir(root.join("set"))?.count(),
+            1,
+            "no probe left"
+        );
         Ok(())
     }
 }

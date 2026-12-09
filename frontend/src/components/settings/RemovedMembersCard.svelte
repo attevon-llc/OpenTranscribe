@@ -84,7 +84,7 @@
 </script>
 
 <div class="removed-members" data-testid="removed-members-card">
-  <h3 class="title">{$t('settings.removedMembers.title')}</h3>
+  <h4 class="title">{$t('settings.removedMembers.title')}</h4>
   <p class="intro">{$t('settings.removedMembers.description')}</p>
   {#if loading}
     <SettingsSkeleton variant="rows" count={1} label={$t('common.loading')} />
@@ -140,7 +140,9 @@
 
   .title {
     margin: 0;
-    font-size: var(--font-size-base);
+    font-size: var(--settings-card-title-size);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-tight);
     color: var(--text-color);
   }
 

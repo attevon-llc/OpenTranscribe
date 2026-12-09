@@ -69,6 +69,7 @@
       border-color var(--duration-fast),
       box-shadow var(--duration-fast);
     cursor: pointer;
+    font-size: var(--field-font-size);
     /* A native option cannot wrap, so the select takes the whole field: a 300px cap cut
        "Português (Portuguese) · tradução automática". */
     inline-size: 100%;
@@ -79,7 +80,7 @@
 
   .mt-note {
     margin: var(--space-1-5) 0 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -97,12 +98,12 @@
   }
 
   .preview-label {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
   }
 
   .preview-value {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }

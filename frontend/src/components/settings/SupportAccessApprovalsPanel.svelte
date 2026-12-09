@@ -56,8 +56,8 @@
   }
   .description {
     margin: 0;
-    font-size: var(--font-size-md);
-    line-height: 1.5;
+    font-size: var(--settings-help-size);
+    line-height: var(--line-height-snug);
     color: var(--text-secondary);
   }
 </style>

@@ -21,6 +21,7 @@
   import { locale, t } from '$stores/locale';
   import { lastErasureOutcome, openErasureRequest } from '$stores/selfErasure';
   import { toastStore } from '$stores/toast';
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
 
   let status: SelfErasureStatus | null = null;
   let loading = true;
@@ -128,13 +129,14 @@
   </div>
 {:else if loadFailed}
   <div class="erasure-card" data-testid="account-erasure-card">
-    <h4 class="title">{$t('settings.accountErasure.title')}</h4>
-    <p class="error" role="alert">{$t('settings.accountErasure.loadError')}</p>
+    <SettingsCard title={$t('settings.accountErasure.title')}>
+      <p class="error" role="alert">{$t('settings.accountErasure.loadError')}</p>
+    </SettingsCard>
   </div>
 {:else if status?.enabled}
   <div class="erasure-card" data-testid="account-erasure-card">
-    <h4 class="title">{$t('settings.accountErasure.title')}</h4>
-
+    <SettingsCard title={$t('settings.accountErasure.title')}>
+    <div class="erasure-body">
     {#if request}
       <p class="scheduled" data-testid="erasure-scheduled">
         {$t('settings.accountErasure.scheduledFor', { date: formatWhen(request.scheduled_for) })}
@@ -234,33 +236,32 @@
     {#if errorKey}
       <p class="error" role="alert" data-testid="erasure-error">{$t(errorKey)}</p>
     {/if}
+    </div>
+    </SettingsCard>
   </div>
 {/if}
 
 <style>
   .erasure-card {
-    margin-top: var(--space-4);
-    padding: var(--space-4);
-    border-radius: var(--radius-xl);
-    background: var(--surface-color);
-    border: 1px solid var(--border-color);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2-5);
+    margin-top: var(--settings-card-gap);
   }
 
-  .title {
-    margin: 0;
-    font-size: var(--font-size-body);
-    font-weight: var(--font-weight-semibold);
-    color: var(--text-color);
+  .erasure-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--settings-stack-gap);
   }
 
   .intro,
-  .hint,
   .scheduled {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
+    color: var(--text-color);
+  }
+
+  .hint {
+    margin: 0;
+    font-size: var(--settings-help-size);
     color: var(--text-color);
   }
 
@@ -277,7 +278,7 @@
     margin: 0;
     display: grid;
     gap: var(--space-1);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .receipt dt {
@@ -293,7 +294,7 @@
   .mono {
     display: block;
     font-family: var(--font-mono);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     overflow-wrap: anywhere;
     text-align: start;
     color: var(--text-color);
@@ -309,14 +310,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1-5);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
 
   .form-control {
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
+    font-size: var(--field-font-size);
   }
 
   .actions {
@@ -328,7 +328,7 @@
   .notice {
     margin: 0;
     padding: var(--space-2) var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     border-radius: var(--radius-md);
     background: var(--warning-bg);
     color: var(--text-color);
@@ -337,7 +337,7 @@
 
   .error {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     color: var(--error-text);
   }
 </style>

@@ -339,7 +339,8 @@ fn lanes<D: LaneDevice, L: LaneDevice>(
             rules: setup.rules.clone(),
         },
     )
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| e.to_string())?
+    .with_observer(Arc::clone(&setup.budget.observer));
     let lid = WhisperLane::new(
         detect,
         LaneConfig {

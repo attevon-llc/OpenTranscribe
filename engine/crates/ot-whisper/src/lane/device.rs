@@ -172,6 +172,16 @@ pub trait LaneDevice {
     /// [`LaneError::Model`] or [`LaneError::Device`]; the lane's state is then unknown.
     fn launch(&mut self, span: usize, steps: usize) -> Result<(), LaneError>;
 
+    /// Waits for every launch queued so far. [`Self::read_state`] waits too; a device that
+    /// runs its launches as they are made has nothing to wait for.
+    ///
+    /// # Errors
+    ///
+    /// [`LaneError::Device`] when the device failed.
+    fn wait(&mut self) -> Result<(), LaneError> {
+        Ok(())
+    }
+
     /// Reads every row's flags and position and every group's counters; waits for the device.
     ///
     /// # Errors

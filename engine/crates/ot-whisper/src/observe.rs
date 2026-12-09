@@ -9,6 +9,8 @@
 //! |---|---|
 //! | [`ModelObserver::transfer`] | `ot_engine_h2d_bytes_total{kind}`, `ot_engine_d2h_bytes_total{kind}` (`TransferMeter`), kind by [`TransferKind::engine_label`] |
 //! | [`ModelObserver::exec`] | `ot_engine_model_compute_seconds{model,op,phase="infer"}`, `ot_engine_model_batch_size{model,op}`, `ot_engine_model_exec_count_total{model,op}`, `ot_engine_model_inference_count_total{model,op}` |
+//! | [`ModelObserver::check_phase`] | `ot_engine_whisper_check_seconds{model,phase}`, phase by [`CheckPhase::as_str`] |
+//! | [`ModelObserver::group_steps`] | `ot_engine_whisper_lane_group_steps_total{model,kind}`, kind by [`StepKind::as_str`] |
 //!
 //! The bench reads a [`TransferCounts`].
 
@@ -80,6 +82,76 @@ pub enum ModelOp {
     Align,
 }
 
+/// What a lane group spent a step on (the `kind` label of the group-step counter).
+///
+/// A group feeds its prompt one token per step, then decides one token per step, then, for a
+/// window that asks for alignment, replays its best hypothesis one token per step. The share
+/// of replay steps is what a one-pass alignment would remove (plan GS-W1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StepKind {
+    /// Feeding the prompt but its last token.
+    Prompt,
+    /// Choosing tokens: the step that feeds the last prompt token and every later one.
+    Search,
+    /// The alignment replay, teacher-forced.
+    Replay,
+}
+
+impl StepKind {
+    /// Every kind.
+    pub const ALL: [Self; 3] = [Self::Prompt, Self::Search, Self::Replay];
+
+    /// The label value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Prompt => "prompt",
+            Self::Search => "search",
+            Self::Replay => "replay",
+        }
+    }
+}
+
+/// A part of the device thread's work around one check of the decode lane (the `phase` label
+/// of the check histogram). Together they cover the thread's time between checks, so the share
+/// that is not spent waiting for the device shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CheckPhase {
+    /// Queueing the step graphs and waiting for the device to run them.
+    WaitGraph,
+    /// Reading the lane state, finished groups and alignments back, and retiring groups.
+    ReadState,
+    /// Turning finished windows into results and handing them to their jobs.
+    Deliver,
+    /// Taking windows in: placing their audio, encoding them and writing their groups.
+    Admit,
+    /// Log-mel features computed on the host.
+    Featurise,
+}
+
+impl CheckPhase {
+    /// Every phase.
+    pub const ALL: [Self; 5] = [
+        Self::WaitGraph,
+        Self::ReadState,
+        Self::Deliver,
+        Self::Admit,
+        Self::Featurise,
+    ];
+
+    /// The label value.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::WaitGraph => "wait_graph",
+            Self::ReadState => "read_state",
+            Self::Deliver => "deliver",
+            Self::Admit => "admit",
+            Self::Featurise => "featurise",
+        }
+    }
+}
+
 /// Receives what a model reports.
 pub trait ModelObserver: Send + Sync + std::fmt::Debug {
     /// One copy of `bytes`.
@@ -89,6 +161,18 @@ pub trait ModelObserver: Send + Sync + std::fmt::Debug {
     /// device work included where the lane waits for it (a check, a read back).
     fn exec(&self, op: ModelOp, items: usize, seconds: f64) {
         let _ = (op, items, seconds);
+    }
+
+    /// `steps` group-steps the lane's groups spent on `kind` since the last check, added at
+    /// every check: a step a group took counts once whatever its width, and a step in which the
+    /// group had already finished does not count.
+    fn group_steps(&self, kind: StepKind, steps: u64) {
+        let _ = (kind, steps);
+    }
+
+    /// `seconds` of host wall time the device thread spent in `phase`.
+    fn check_phase(&self, phase: CheckPhase, seconds: f64) {
+        let _ = (phase, seconds);
     }
 }
 

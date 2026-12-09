@@ -23,6 +23,7 @@ use ot_whisper::input::WindowSource;
 use ot_whisper::lane::{AlignRequest, LaneDevice, LaneError, LaneWindow, OpenGate, WhisperLane};
 use ot_whisper::lid::{language_code, probability};
 use ot_whisper::mel::{FRAMES, PadMode};
+use ot_whisper::observe::CheckPhase;
 use ot_whisper::pipeline::{Delivered, Reorder};
 use ot_whisper::reference::model::ModelError;
 use ot_whisper::reference::search::{WindowResult as LaneResult, WindowSearch};
@@ -292,6 +293,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
     }
 
     fn admit_windows(&mut self, items: Vec<(Work, Duration)>) {
+        let started = Instant::now();
         let mut take = Vec::new();
         for (work, queued) in items {
             let Work::Window { job, index, audio } = work else {
@@ -323,18 +325,28 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         }
         let (live, batch): (Vec<_>, Vec<_>) =
             take.into_iter().partition(|t| t.0.alignatt.is_some());
-        self.featurise(batch, PadMode::FeaturesZero);
-        self.featurise(live, PadMode::AudioZero);
+        let featurised =
+            self.featurise(batch, PadMode::FeaturesZero) + self.featurise(live, PadMode::AudioZero);
+        let observer = self.lane.observer();
+        if featurised > 0.0 {
+            observer.check_phase(CheckPhase::Featurise, featurised);
+        }
+        let admit = started.elapsed().as_secs_f64() - featurised;
+        observer.check_phase(CheckPhase::Admit, admit.max(0.0));
         self.deliver();
     }
 
-    /// Featurises the windows of `take` on the host, padded as `mode` says, and admits them.
-    fn featurise(&mut self, mut take: Vec<HostWindow>, mode: PadMode) {
+    /// Featurises the windows of `take` on the host, padded as `mode` says, and admits them;
+    /// returns the seconds the features took.
+    fn featurise(&mut self, mut take: Vec<HostWindow>, mode: PadMode) -> f64 {
         if take.is_empty() {
-            return;
+            return 0.0;
         }
         let pcm: Vec<Vec<i16>> = take.iter_mut().map(|t| std::mem::take(&mut t.2)).collect();
-        match self.features.features(&pcm, mode) {
+        let started = Instant::now();
+        let features = self.features.features(&pcm, mode);
+        let seconds = started.elapsed().as_secs_f64();
+        match features {
             Ok(features) => {
                 for ((job, index, _, queued), (feats, audio)) in
                     take.into_iter().zip(features.into_iter().zip(&pcm))
@@ -350,6 +362,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
                 }
             }
         }
+        seconds
     }
 
     #[expect(
@@ -393,13 +406,21 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
 
     /// Hands every result now in order to its job.
     fn deliver(&mut self) {
+        let started = Instant::now();
+        let mut delivered = false;
         for d in self.reorder.drain() {
+            delivered = true;
             let job = Arc::clone(&d.tag.job);
             let outcome = self.outcome(&job, d);
             if !job.cancel.is_cancelled() {
                 // The receiver is gone when the job ended; the result has no reader then.
                 let _ = job.sink.blocking_send(outcome);
             }
+        }
+        if delivered {
+            self.lane
+                .observer()
+                .check_phase(CheckPhase::Deliver, started.elapsed().as_secs_f64());
         }
     }
 

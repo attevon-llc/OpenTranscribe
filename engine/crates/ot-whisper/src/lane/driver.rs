@@ -29,7 +29,7 @@ use super::state::{LaneShape, flag, gstate};
 use crate::align::{AlignMatrix, HeadAttention};
 use crate::encoder::BATCH_CLASSES;
 use crate::input::WindowSource;
-use crate::observe::{ModelObserver, ModelOp, NoObserver};
+use crate::observe::{CheckPhase, ModelObserver, ModelOp, NoObserver, StepKind};
 use crate::reference::align::AlignItem;
 use crate::reference::search::{WindowResult, plan_window};
 
@@ -106,6 +106,8 @@ struct Running<T> {
     capture: bool,
     steps_run: usize,
     bound: usize,
+    /// Steps fed by the last check, as counted ([`WhisperLane::fed_steps`]).
+    fed: usize,
 }
 
 /// A decoded window replaying its best hypothesis on its group's first row.
@@ -115,6 +117,8 @@ struct Replaying<T> {
     result: WindowResult,
     item: AlignItem,
     steps_run: usize,
+    /// Steps fed by the last check, as counted.
+    fed: usize,
 }
 
 enum Group<T> {
@@ -178,6 +182,11 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
     pub fn with_observer(mut self, observer: Arc<dyn ModelObserver>) -> Self {
         self.observer = observer;
         self
+    }
+
+    /// Where the lane reports.
+    pub fn observer(&self) -> &Arc<dyn ModelObserver> {
+        &self.observer
     }
 
     /// The device.
@@ -259,7 +268,13 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
     /// window that fails alone is reported in [`Advance::finished`] instead.
     pub fn advance(&mut self, gate: &mut impl Gate) -> Result<Advance<T>, LaneError> {
         let mut out = Advance::default();
-        if !self.start_waiting(gate, &mut out)? {
+        let admitting = Instant::now();
+        let started = self.start_waiting(gate, &mut out)?;
+        if out.encodes > 0 {
+            self.observer
+                .check_phase(CheckPhase::Admit, admitting.elapsed().as_secs_f64());
+        }
+        if !started {
             out.gated = true;
             return Ok(out);
         }
@@ -290,6 +305,10 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             out.launches += 1;
         }
         if out.launches > 0 {
+            self.device.wait()?;
+            let reading = Instant::now();
+            self.observer
+                .check_phase(CheckPhase::WaitGraph, (reading - started).as_secs_f64());
             self.device.read_state(&mut self.mirror)?;
             let active = self
                 .groups
@@ -299,6 +318,8 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             let seconds = started.elapsed().as_secs_f64();
             self.observer.exec(ModelOp::Decode, active, seconds);
             self.retire(out.launches * steps, &mut out)?;
+            self.observer
+                .check_phase(CheckPhase::ReadState, reading.elapsed().as_secs_f64());
         }
         Ok(out)
     }
@@ -371,6 +392,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                     capture: w.window.capture,
                     steps_run: 0,
                     bound: step_bound(prompt_len, w.step_limit),
+                    fed: 0,
                 });
             }
         }
@@ -395,12 +417,18 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             steps,
             writes: Vec::new(),
             out,
+            group_steps: [0; StepKind::ALL.len()],
         };
         for g in 0..self.groups.len() {
             match std::mem::replace(&mut self.groups[g], Group::Free) {
                 Group::Running(run) => self.retire_running(g, run, &mut check)?,
                 Group::Replaying(replay) => self.retire_replay(g, replay, &mut check)?,
                 other => self.groups[g] = other,
+            }
+        }
+        for (kind, steps) in StepKind::ALL.into_iter().zip(check.group_steps) {
+            if steps > 0 {
+                self.observer.group_steps(kind, steps);
             }
         }
         if !check.writes.is_empty() {
@@ -417,6 +445,15 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         check: &mut Check<'_, T>,
     ) -> Result<(), LaneError> {
         run.steps_run += check.steps;
+        let fed = self.fed_steps(g).max(run.fed);
+        // The prompt's last token is fed by the step that makes the first choice.
+        let prompt = run.prompt_len.saturating_sub(1);
+        check.add(StepKind::Prompt, fed.min(prompt) - run.fed.min(prompt));
+        check.add(
+            StepKind::Search,
+            fed.saturating_sub(prompt) - run.fed.saturating_sub(prompt),
+        );
+        run.fed = fed;
         let done = self.mirror.gstate[g][gstate::STATUS] == gstate::DONE;
         if !done && run.steps_run < run.bound {
             self.groups[g] = Group::Running(run);
@@ -453,6 +490,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                     result,
                     item,
                     steps_run: 0,
+                    fed: 0,
                 });
             }
             (result, replay) => {
@@ -484,6 +522,9 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         check: &mut Check<'_, T>,
     ) -> Result<(), LaneError> {
         replay.steps_run += check.steps;
+        let fed = self.fed_steps(g).max(replay.fed);
+        check.add(StepKind::Replay, fed - replay.fed);
+        replay.fed = fed;
         let row0 = g * self.shape.width;
         let done = self.mirror.flags[row0] & flag::DONE != 0;
         // The replay feeds one token per step and ends at the step that feeds its last.
@@ -510,6 +551,21 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         };
         self.finish(replay.slot, replay.tag, ended, check.out);
         Ok(())
+    }
+
+    /// Steps group `g` has fed by the last check: every position through the last one any of
+    /// its rows fed. A row that finished stays on the position it decided at, so it has fed one
+    /// more than its `pos`; a cleared row fed nothing.
+    fn fed_steps(&self, g: usize) -> usize {
+        let w = self.shape.width;
+        (g * w..(g + 1) * w)
+            .filter(|r| self.mirror.flags[*r] & flag::ACTIVE != 0)
+            .map(|r| {
+                let pos = usize::try_from(self.mirror.pos[r]).unwrap_or(0);
+                pos + usize::from(self.mirror.flags[r] & flag::DONE != 0)
+            })
+            .max()
+            .unwrap_or(0)
     }
 
     /// What the first row of finished group `g` captured: every position it fed, which is
@@ -560,4 +616,12 @@ struct Check<'a, T> {
     steps: usize,
     writes: Vec<GroupWrite>,
     out: &'a mut Advance<T>,
+    /// Group-steps fed since the last check, by [`StepKind`] in [`StepKind::ALL`]'s order.
+    group_steps: [u64; StepKind::ALL.len()],
+}
+
+impl<T> Check<'_, T> {
+    fn add(&mut self, kind: StepKind, steps: usize) {
+        self.group_steps[kind as usize] += u64::try_from(steps).unwrap_or(u64::MAX);
+    }
 }

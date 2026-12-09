@@ -142,6 +142,12 @@ pub struct EngineMetrics {
     /// `ot_engine_registry_wait_seconds{model}`: how long a request waited for room before its
     /// model's load started (or before it was refused).
     pub registry_wait_seconds: HistFamily<ModelLabels>,
+    /// `ot_engine_whisper_lane_group_steps_total{model,kind}`: group-steps a Whisper decode
+    /// lane's groups spent prompting, searching and replaying for alignment.
+    pub whisper_lane_group_steps: Family<WhisperStepLabels, Counter>,
+    /// `ot_engine_whisper_check_seconds{model,phase}`: a Whisper model's device-thread time
+    /// around its lane checks, by phase.
+    pub whisper_check_seconds: HistFamily<WhisperCheckLabels>,
     /// The models on the card now, by registry id (`/healthz` `resident_models`).
     resident: Mutex<BTreeSet<String>>,
     /// `ot_engine_role_state{role,state}`: 1 for the state each configured role is in, 0 for
@@ -223,6 +229,8 @@ impl EngineMetrics {
             model_load_seconds: Family::new_with_constructor(Buckets(seconds_buckets)),
             model_evictions: Family::default(),
             registry_wait_seconds: Family::new_with_constructor(Buckets(seconds_buckets)),
+            whisper_lane_group_steps: Family::default(),
+            whisper_check_seconds: Family::new_with_constructor(Buckets(fast_seconds_buckets)),
             resident: Mutex::default(),
             role_state: Family::default(),
             vram_bytes: Family::default(),
@@ -422,6 +430,16 @@ impl EngineMetrics {
             "registry_wait_seconds",
             "Seconds a request waited for room before its model's load started or it was refused",
             self.registry_wait_seconds.clone(),
+        );
+        r.register(
+            "whisper_lane_group_steps",
+            "Group-steps a Whisper decode lane spent, by kind (prompt, search, alignment replay)",
+            self.whisper_lane_group_steps.clone(),
+        );
+        r.register(
+            "whisper_check_seconds",
+            "Seconds of a Whisper model's device thread around its lane checks, by phase",
+            self.whisper_check_seconds.clone(),
         );
         r.register(
             "role_state",

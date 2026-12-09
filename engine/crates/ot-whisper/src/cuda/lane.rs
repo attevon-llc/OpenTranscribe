@@ -321,6 +321,15 @@ impl LaneDevice for CudaLane<'_, '_> {
         Ok(())
     }
 
+    fn wait(&mut self) -> Result<(), LaneError> {
+        self.model
+            .runtime()
+            .stream()
+            .synchronize()
+            .map_err(DeviceError::from)?;
+        Ok(())
+    }
+
     fn read_state(&mut self, mirror: &mut LaneMirror) -> Result<(), LaneError> {
         let stream = self.model.runtime().stream();
         self.buffers.read_state(stream, mirror)?;

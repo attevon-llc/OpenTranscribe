@@ -61,4 +61,6 @@ pub enum LaneError {
     Device(String),
 }
 #[cfg(test)]
+mod observe_tests;
+#[cfg(test)]
 mod tests;

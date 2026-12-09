@@ -3,7 +3,9 @@
 //! - [`EngineObserver`]: each encode, decode round and alignment as
 //!   `ot_engine_model_*{model="whisper-large-v3-turbo",op}`, each copy as
 //!   `ot_engine_{h2d,d2h}_bytes_total{kind}` (the adapter `ot-whisper/tests/model_metrics.rs`
-//!   checks against the engine's metrics).
+//!   checks against the engine's metrics), the lane's group-steps as
+//!   `ot_engine_whisper_lane_group_steps_total{model,kind}` and the device thread's time around
+//!   its checks as `ot_engine_whisper_check_seconds{model,phase}`.
 //! - [`CoveredLeases`]: a lane's parts out of the model's resident lease from the card's
 //!   registry, so Whisper and the diarization models are counted in one budget.
 
@@ -12,9 +14,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ot_engine_core::StageName;
 use ot_engine_core::metrics::{
     EngineMetrics, ModelLabel, ModelOp as EngineOp, ModelOpLabels, ModelOpPhaseLabels, ModelPhase,
+    WhisperCheckLabels, WhisperCheckPhase, WhisperStepKind, WhisperStepLabels,
 };
 use ot_engine_core::transfer::{HostMemory, TransferKind as EngineKind, TransferMeter};
-use ot_whisper::observe::{Direction, ModelObserver, ModelOp, TransferKind};
+use ot_whisper::observe::{CheckPhase, Direction, ModelObserver, ModelOp, StepKind, TransferKind};
 use ot_whisper::residency::{LeasePart, Leases, Refused};
 
 /// `ot-whisper`'s reports as the engine's metrics of one model.
@@ -81,6 +84,38 @@ impl ModelObserver for EngineObserver {
         m.model_inference_count
             .get_or_create(&labels)
             .inc_by(u64::try_from(items).unwrap_or(u64::MAX));
+    }
+
+    fn group_steps(&self, kind: StepKind, steps: u64) {
+        let kind = match kind {
+            StepKind::Prompt => WhisperStepKind::Prompt,
+            StepKind::Search => WhisperStepKind::Search,
+            StepKind::Replay => WhisperStepKind::Replay,
+        };
+        self.metrics
+            .whisper_lane_group_steps
+            .get_or_create(&WhisperStepLabels {
+                model: self.model,
+                kind,
+            })
+            .inc_by(steps);
+    }
+
+    fn check_phase(&self, phase: CheckPhase, seconds: f64) {
+        let phase = match phase {
+            CheckPhase::WaitGraph => WhisperCheckPhase::WaitGraph,
+            CheckPhase::ReadState => WhisperCheckPhase::ReadState,
+            CheckPhase::Deliver => WhisperCheckPhase::Deliver,
+            CheckPhase::Admit => WhisperCheckPhase::Admit,
+            CheckPhase::Featurise => WhisperCheckPhase::Featurise,
+        };
+        self.metrics
+            .whisper_check_seconds
+            .get_or_create(&WhisperCheckLabels {
+                model: self.model,
+                phase,
+            })
+            .observe(seconds);
     }
 }
 
@@ -157,5 +192,46 @@ impl Leases for Unbudgeted {
 
     fn lease(&self, _part: LeasePart, _bytes: u64) -> Result<(), Refused> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ot_engine_core::metrics::{
+        WhisperCheckLabels, WhisperCheckPhase, WhisperStepKind, WhisperStepLabels,
+    };
+    use ot_whisper::observe::{CheckPhase, StepKind};
+
+    #[test]
+    fn group_steps_and_check_phases_reach_the_model_s_series() {
+        let metrics = Arc::new(EngineMetrics::default());
+        let model = ModelLabel::WhisperLargeV3Turbo;
+        let observer = EngineObserver::new(model, Arc::clone(&metrics));
+        observer.group_steps(StepKind::Replay, 5);
+        observer.group_steps(StepKind::Replay, 2);
+        observer.group_steps(StepKind::Prompt, 1);
+        observer.check_phase(CheckPhase::Deliver, 0.25);
+        let steps = |kind| {
+            metrics
+                .whisper_lane_group_steps
+                .get_or_create(&WhisperStepLabels { model, kind })
+                .get()
+        };
+        assert_eq!(steps(WhisperStepKind::Replay), 7);
+        assert_eq!(steps(WhisperStepKind::Prompt), 1);
+        assert_eq!(steps(WhisperStepKind::Search), 0);
+        let rendered = metrics.render().unwrap_or_default();
+        let deliver = WhisperCheckLabels {
+            model,
+            phase: WhisperCheckPhase::Deliver,
+        };
+        drop(metrics.whisper_check_seconds.get_or_create(&deliver));
+        assert!(
+            rendered.contains(
+                "ot_engine_whisper_check_seconds_sum{model=\"whisper-large-v3-turbo\",phase=\"deliver\"} 0.25"
+            ),
+            "{rendered}"
+        );
     }
 }

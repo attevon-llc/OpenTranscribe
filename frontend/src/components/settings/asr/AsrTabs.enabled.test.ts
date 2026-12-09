@@ -22,38 +22,14 @@ const toast = vi.hoisted(() => ({
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
+import { ASR_PROVIDERS, asrConfig, cardOf } from '$testMocks/asrTabsFixtures';
 import AsrTabsHost from './AsrTabsTestHost.svelte';
-
-const PROVIDERS = [
-  {
-    id: 'deepgram',
-    provider: 'deepgram',
-    display_name: 'Deepgram',
-    supports_diarization: true,
-    timestamp_granularity: 'word',
-    status: 'tested',
-    models: [{ id: 'nova-3', display_name: 'nova-3' }],
-  },
-];
-const config = (uuid: string, isActive = true) => ({
-  id: 1,
-  uuid,
-  user_id: 1,
-  name: `cfg-${uuid}`,
-  provider: 'deepgram',
-  model_name: 'nova-3',
-  is_active: isActive,
-  has_api_key: true,
-  is_shared: false,
-  created_at: '',
-  updated_at: '',
-});
 
 beforeEach(() => {
   vi.clearAllMocks();
-  asrApi.getProviders.mockResolvedValue({ providers: PROVIDERS });
+  asrApi.getProviders.mockResolvedValue({ providers: ASR_PROVIDERS });
   asrApi.getSettings.mockResolvedValue({
-    configurations: [config('a'), config('b', false)],
+    configurations: [asrConfig('a'), asrConfig('b', false)],
     shared_configurations: [],
     active_configuration_uuid: 'a',
     active_configuration_id: 'a',
@@ -72,10 +48,6 @@ async function renderLoaded() {
   await waitFor(() => expect(result.container.querySelectorAll('.config-card').length).toBe(2));
   return result;
 }
-const cardOf = (c: HTMLElement, uuid: string) =>
-  Array.from(c.querySelectorAll<HTMLElement>('.config-card')).find(
-    (el) => el.querySelector('.config-name')?.textContent?.trim() === `cfg-${uuid}`
-  )!;
 const toggleOf = (c: HTMLElement, uuid: string) =>
   cardOf(c, uuid).querySelector<HTMLInputElement>('[data-testid="asr-enabled-toggle"]')!;
 
@@ -88,7 +60,7 @@ describe('the per-configuration on/off switch', () => {
   });
 
   it('turns a configuration off through the API and drops the active badge', async () => {
-    asrApi.setEnabled.mockResolvedValue(config('a', false));
+    asrApi.setEnabled.mockResolvedValue(asrConfig('a', false));
     const { container } = await renderLoaded();
 
     await fireEvent.click(toggleOf(container, 'a'));
@@ -101,7 +73,7 @@ describe('the per-configuration on/off switch', () => {
   });
 
   it('turns an off configuration on', async () => {
-    asrApi.setEnabled.mockResolvedValue(config('b', true));
+    asrApi.setEnabled.mockResolvedValue(asrConfig('b', true));
     const { container } = await renderLoaded();
 
     await fireEvent.click(toggleOf(container, 'b'));
@@ -130,7 +102,7 @@ describe('the per-configuration on/off switch', () => {
 
 describe('the switch text is part of the control', () => {
   it('clicking the "enabled" text flips the switch', async () => {
-    asrApi.setEnabled.mockResolvedValue(config('a', false));
+    asrApi.setEnabled.mockResolvedValue(asrConfig('a', false));
     const { container } = await renderLoaded();
 
     const card = cardOf(container, 'a');

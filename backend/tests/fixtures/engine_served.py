@@ -103,3 +103,25 @@ def model_engine(monkeypatch: pytest.MonkeyPatch) -> FakeModelEngine:
     fake = FakeModelEngine()
     monkeypatch.setattr(engine_install.engine_client, "models_client", lambda: fake)
     return fake
+
+
+@pytest.fixture
+def local_models_audit(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    """The audit events the local-models admin routes log, captured instead of written."""
+    from app.api.endpoints import local_models
+
+    captured: list[dict] = []
+    monkeypatch.setattr(local_models.audit_logger, "log", lambda **kw: captured.append(kw))
+    return captured
+
+
+@pytest.fixture
+def local_models_quiet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin the local-models routes' surroundings: active model ``base``, no streaming engine."""
+    from app.api.endpoints import local_models
+    from app.services.live import engine_pick
+    from app.services.live.engine_pick import LiveCapacity
+
+    monkeypatch.setattr(local_models, "_active_model", lambda: "base")
+    no_streaming = LiveCapacity("e", 2, ("parakeet", "whisper"))
+    monkeypatch.setattr(engine_pick, "read_live_capacities", lambda: (no_streaming,))

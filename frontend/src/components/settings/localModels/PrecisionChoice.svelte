@@ -24,6 +24,7 @@
   let select: HTMLSelectElement;
 
   $: options = entry.precisions ?? [];
+  $: only = options.length === 1 ? options[0] : undefined;
   $: current = entry.precision ?? options[0]?.precision ?? null;
   $: selectId = `precision-${entry.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
 
@@ -47,9 +48,9 @@
 
 {#if entry.installed && options.length > 0}
   <div class="precision" data-testid="precision-{entry.id}">
-    {#if options.length === 1}
+    {#if only}
       <span class="single">
-        {$t('settings.localModels.precision.label')}: {$t(PRECISION_KEYS[options[0].precision])}
+        {$t('settings.localModels.precision.label')}: {$t(PRECISION_KEYS[only.precision])}
       </span>
     {:else}
       <label for={selectId}>{$t('settings.localModels.precision.label')}</label>

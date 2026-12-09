@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.endpoints import local_models
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import EnginePreconditionError
 from app.engine_client.errors import EngineUnavailableError
@@ -21,26 +20,9 @@ PRECISION = f"{URL}/precision"
 TURBO = "whisper-large-v3-turbo-native"
 SMALL = "whisper-small-native"
 
-pytestmark = pytest.mark.usefixtures("pipeline_env")
+pytestmark = pytest.mark.usefixtures("pipeline_env", "local_models_quiet")
 
 CUDA_INT8 = [pb.MODEL_PRECISION_FP16, pb.MODEL_PRECISION_INT8]
-
-
-@pytest.fixture
-def audit_events(monkeypatch):
-    captured: list[dict] = []
-    monkeypatch.setattr(local_models.audit_logger, "log", lambda **kw: captured.append(kw))
-    return captured
-
-
-@pytest.fixture(autouse=True)
-def _active_model_and_no_live_engine(monkeypatch):
-    monkeypatch.setattr(local_models, "_active_model", lambda: "base")
-    from app.services.live import engine_pick
-    from app.services.live.engine_pick import LiveCapacity
-
-    no_streaming = LiveCapacity("e", 2, ("parakeet", "whisper"))
-    monkeypatch.setattr(engine_pick, "read_live_capacities", lambda: (no_streaming,))
 
 
 def _installed(name: str, precisions=CUDA_INT8, precision=pb.MODEL_PRECISION_FP16, **extra):
@@ -125,7 +107,7 @@ class TestCatalogDisclosure:
 
 class TestChoose:
     def test_asks_the_engine_for_the_models_set_at_the_precision_and_audits_it(
-        self, client, super_admin_token_headers, model_engine, audit_events
+        self, client, super_admin_token_headers, model_engine, local_models_audit
     ):
         model_engine.sets = [_installed(TURBO)]
 
@@ -134,7 +116,7 @@ class TestChoose:
         assert r.status_code == 202, r.text
         assert r.json()["model_id"] == "large-v3-turbo" and r.json()["status"] == "exporting"
         assert model_engine.precisions == [(TURBO, pb.MODEL_PRECISION_INT8)]
-        details = audit_events[-1]["details"]
+        details = local_models_audit[-1]["details"]
         assert (details["action"], details["precision"]) == ("precision_set", "int8")
 
     def test_only_a_super_admin_may_choose(

@@ -12,7 +12,6 @@ import json
 
 import pytest
 
-from app.api.endpoints import local_models
 from app.core import local_asr_catalog as catalog
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.errors import EnginePreconditionError
@@ -24,30 +23,13 @@ CANCEL = f"{URL}/install/cancel"
 UNINSTALL = f"{URL}/uninstall"
 CRISPER = "nyrahealth/faster_CrisperWhisper"
 
-pytestmark = pytest.mark.usefixtures("pipeline_env")
+pytestmark = pytest.mark.usefixtures("pipeline_env", "local_models_quiet")
 
 
 def _entry(model_id: str) -> catalog.LocalAsrModel:
     entry = catalog.get(model_id)
     assert entry is not None
     return entry
-
-
-@pytest.fixture
-def audit_events(monkeypatch):
-    captured: list[dict] = []
-    monkeypatch.setattr(local_models.audit_logger, "log", lambda **kw: captured.append(kw))
-    return captured
-
-
-@pytest.fixture(autouse=True)
-def _active_model_and_no_live_engine(monkeypatch):
-    monkeypatch.setattr(local_models, "_active_model", lambda: "base")
-    from app.services.live import engine_pick
-    from app.services.live.engine_pick import LiveCapacity
-
-    no_streaming = LiveCapacity("e", 2, ("parakeet", "whisper"))
-    monkeypatch.setattr(engine_pick, "read_live_capacities", lambda: (no_streaming,))
 
 
 def _post(client, headers, model_id="tiny.en", **extra):
@@ -122,14 +104,14 @@ class TestCatalog:
 
 class TestInstall:
     def test_asks_the_engine_for_the_models_set_and_audits_it(
-        self, client, super_admin_token_headers, model_engine, audit_events
+        self, client, super_admin_token_headers, model_engine, local_models_audit
     ):
         r = _post(client, super_admin_token_headers)
 
         assert r.status_code == 202, r.text
         assert r.json()["model_id"] == "tiny.en" and r.json()["status"] == "pulling"
         assert model_engine.installs == ["whisper-tiny.en-native"]
-        assert audit_events[-1]["details"]["action"] == "install_started"
+        assert local_models_audit[-1]["details"]["action"] == "install_started"
 
     def test_a_streaming_model_is_installed_as_its_set_once_its_licence_is_accepted(
         self, client, super_admin_token_headers, model_engine, monkeypatch
@@ -198,14 +180,14 @@ class TestCancel:
         assert r.json()["detail"]["code"] == "no_model_install"
 
     def test_a_running_install_is_asked_to_stop(
-        self, client, super_admin_token_headers, model_engine, audit_events
+        self, client, super_admin_token_headers, model_engine, local_models_audit
     ):
         model_engine.installing.add("whisper-tiny.en-native")
         r = client.post(CANCEL, json={"model_id": "tiny.en"}, headers=super_admin_token_headers)
         assert r.status_code == 200
         assert r.json() == {"model_id": "tiny.en", "cancelled": True}
         assert model_engine.cancels == ["whisper-tiny.en-native"]
-        assert audit_events[-1]["details"]["action"] == "install_cancelled"
+        assert local_models_audit[-1]["details"]["action"] == "install_cancelled"
 
 
 class TestUninstall:
@@ -213,13 +195,13 @@ class TestUninstall:
         return client.post(UNINSTALL, json={"model_id": model_id}, headers=headers)
 
     def test_asks_the_engine_to_remove_the_models_set_and_audits_it(
-        self, client, super_admin_token_headers, model_engine, audit_events
+        self, client, super_admin_token_headers, model_engine, local_models_audit
     ):
         r = self._uninstall(client, super_admin_token_headers)
         assert r.status_code == 200
         assert r.json() == {"model_id": "tiny.en", "removed": True}
         assert model_engine.uninstalls == ["whisper-tiny.en-native"]
-        assert audit_events[-1]["details"]["action"] == "uninstalled"
+        assert local_models_audit[-1]["details"]["action"] == "uninstalled"
 
     @pytest.mark.parametrize(
         ("model_id", "code"),
@@ -308,7 +290,7 @@ class TestLicenceAcceptance:
         assert model_engine.installs == []
 
     def test_accepting_the_shown_version_lets_the_install_start(
-        self, client, super_admin_token_headers, model_engine, gated, audit_events
+        self, client, super_admin_token_headers, model_engine, gated, local_models_audit
     ):
         r = client.post(
             self.ACCEPT,
@@ -443,11 +425,11 @@ class TestRestrictedInstall:
 
     @pytest.mark.usefixtures("accepted")
     def test_the_matching_licence_id_installs_its_native_set_and_is_audited(
-        self, client, super_admin_token_headers, model_engine, audit_events
+        self, client, super_admin_token_headers, model_engine, local_models_audit
     ):
         r = _post(
             client, super_admin_token_headers, CRISPER, acknowledged_licence_id="CC-BY-NC-4.0"
         )
         assert r.status_code == 202
         assert model_engine.installs == ["whisper-crisperwhisper-native"]
-        assert audit_events[-1]["details"]["licence_acknowledged"] == "CC-BY-NC-4.0"
+        assert local_models_audit[-1]["details"]["licence_acknowledged"] == "CC-BY-NC-4.0"

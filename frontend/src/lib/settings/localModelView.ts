@@ -114,6 +114,13 @@ export const RECOMMENDED_KEYS: Record<RecommendedTask, string> = {
   cpu: 'settings.localModels.recommended.cpu',
 };
 
+/** A measurement date (`YYYY-MM-DD`, a calendar day with no zone) in the user's locale. */
+export function formatMeasuredOn(isoDate: string, locale: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+}
+
 /** The contract types `recommended_for` as free strings; a task this build has no label for is skipped. */
 export function recommendedKey(task: string): string | null {
   return Object.hasOwn(RECOMMENDED_KEYS, task) ? RECOMMENDED_KEYS[task as RecommendedTask] : null;

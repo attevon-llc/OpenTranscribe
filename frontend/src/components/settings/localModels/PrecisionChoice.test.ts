@@ -76,7 +76,8 @@ describe('PrecisionChoice', () => {
     expect(disclosure.textContent).toContain('+0.64');
     expect(disclosure.textContent).toContain('+12');
     expect(disclosure.textContent).toContain('-450');
-    expect(disclosure.textContent).toContain('2026-12-08');
+    expect(disclosure.textContent).toContain('Dec 8, 2026');
+    expect(disclosure.textContent).not.toContain('2026-12-08');
     expect(choose).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByTestId('precision-confirm'));
     expect(choose).toHaveBeenCalledWith('int8');
@@ -110,5 +111,12 @@ describe('PrecisionChoice', () => {
       props: { entry: entry({ precision: 'int8', precision_pending: true }) },
     });
     expect(screen.getByTestId('precision-pending-large-v3-turbo')).toBeTruthy();
+  });
+
+  it('uses the settings tokens and the shared select, with no hand-sized control', async () => {
+    const source = (await import('./PrecisionChoice.svelte?raw')).default as string;
+    const css = source.slice(source.indexOf('<style>'));
+    expect(css).not.toMatch(/--font-size-/);
+    expect(css).not.toMatch(/(^|\n)\s*select\s*\{/);
   });
 });

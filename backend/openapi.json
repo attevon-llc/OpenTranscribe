@@ -16768,7 +16768,8 @@
                   "organization",
                   "user",
                   "consent",
-                  "file"
+                  "file",
+                  "profile"
                 ],
                 "type": "string"
               },

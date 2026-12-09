@@ -33,17 +33,22 @@ def seeded(db_session, normal_user):
 
 
 def test_the_scope_read_uses_the_primary_key(db_session, seeded):
-    plan = plan_of(db_session, lambda: queries.profiles_with_voiceprint(db_session, seeded[:500]))
+    plan = plan_of(
+        db_session,
+        lambda: queries.profiles_with_voiceprint(db_session, seeded[:500], consent_required=False),
+    )
 
     assert "speaker_profile_pkey" in plan, plan
     assert "Seq Scan on speaker_profile" not in plan, plan
 
 
 def test_the_read_returns_the_rows_in_id_order_and_one_statement(db_session, seeded):
-    rows = queries.profiles_with_voiceprint(db_session, set(seeded[100:900]))
+    rows = queries.profiles_with_voiceprint(
+        db_session, set(seeded[100:900]), consent_required=False
+    )
 
     assert [r.id for r in rows] == sorted(seeded[100:900])
 
 
 def test_an_empty_set_asks_the_database_nothing(db_session):
-    assert queries.profiles_with_voiceprint(db_session, set()) == []
+    assert queries.profiles_with_voiceprint(db_session, set(), consent_required=False) == []

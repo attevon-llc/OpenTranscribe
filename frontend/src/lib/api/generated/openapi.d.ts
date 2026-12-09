@@ -21166,7 +21166,7 @@ export interface components {
              * Locked By
              * @description None exactly when enabled is true.
              */
-            locked_by?: ("platform" | "instance" | "organization" | "user" | "consent" | "file") | null;
+            locked_by?: ("platform" | "instance" | "organization" | "user" | "consent" | "file" | "profile") | null;
         };
         /**
          * PrivacyPolicyAdmin

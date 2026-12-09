@@ -80,6 +80,7 @@ def opensearch(monkeypatch, redis, journal):
     monkeypatch.setattr(os_client, "opensearch_client", fake)
     monkeypatch.setattr(profiles, "ensure_indices_exist", lambda: None)
     monkeypatch.setattr(profiles, "assert_voiceprint_write_allowed", lambda *a, **k: True)
+    monkeypatch.setattr(profiles, "assert_profile_embedding_allowed", lambda *a, **k: True)
     monkeypatch.setattr(profiles.speaker_space, "refuses", lambda *a, **k: False)
     monkeypatch.setattr(profiles, "_safe_index_exists", lambda name: False)
     return fake

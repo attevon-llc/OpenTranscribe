@@ -436,15 +436,29 @@ class PermissionService:
         collection never widens what the owner's own policy forbids). The caller's own
         profiles always stay; their own policy is enforced at the entry gates.
 
+        The profile layer (#1132) applies to every profile, the caller's own included: a profile
+        under restriction, or one without a granted consent while
+        ``privacy.profile_consent_required`` is on, is not matched. It is the one place the batch
+        matcher, retroactive matching, suggestions and the live session scope take their
+        candidates from, so the layer cannot differ between them.
+
         Every voiceprint-matching call site uses this and not the access set; handing the
         access set to the kNN is how a shared profile of an opted-out owner would match.
         """
+        from app.services.privacy.policy import filter_consented_profiles
         from app.services.privacy.policy import filter_shareable_profiles
 
         accessible = PermissionService.get_accessible_profile_ids(
             db, user_id, organization_id=organization_id
         )
-        return set(filter_shareable_profiles(db, user_id, accessible))
+        shareable = filter_shareable_profiles(db, user_id, accessible)
+        return set(
+            filter_consented_profiles(
+                db,
+                shareable,
+                organization_id=organization_id if isinstance(organization_id, int) else None,
+            )
+        )
 
     @staticmethod
     def get_accessible_profile_ids_for_file(db: Session, user_id: int, file_id: int) -> set[int]:

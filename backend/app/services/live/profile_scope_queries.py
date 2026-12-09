@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from app.models.speaker import SpeakerProfile
+from app.services.privacy.profile_consent_gate import profile_consent_clause
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -34,8 +35,14 @@ class ProfileRef:
     embedded_at: datetime
 
 
-def profiles_with_voiceprint(db: Session, profile_ids: Collection[int]) -> list[ProfileRef]:
+def profiles_with_voiceprint(
+    db: Session, profile_ids: Collection[int], *, consent_required: bool
+) -> list[ProfileRef]:
     """The given profiles that hold a voiceprint, ordered by id (the primary key).
+
+    A profile the privacy gate's profile layer withholds is out too: under restriction, or without
+    a granted consent while ``consent_required``. It is the same clause the batch matcher applies
+    (``profile_consent_gate.profile_consent_clause``), so live is never wider than batch.
 
     A profile is out when its ``voice_state`` is not ``ok`` (``needs_sample``: the upgrade left
     it no vector), when it never had an embedding, or when every member speaker was dropped
@@ -55,6 +62,7 @@ def profiles_with_voiceprint(db: Session, profile_ids: Collection[int]) -> list[
             SpeakerProfile.voice_state == "ok",
             SpeakerProfile.embedding_count > 0,
             SpeakerProfile.last_embedding_update.is_not(None),
+            profile_consent_clause(consent_required),
         )
         .order_by(SpeakerProfile.id)
     ).all()

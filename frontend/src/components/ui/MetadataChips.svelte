@@ -115,7 +115,7 @@
      "Interviewon 1 of 3" — the markup has to stay whitespace-free to avoid a
      stray gap before the chip's own padding, so the gap is a margin. */
   .chip-count {
-    margin-left: var(--space-1-5);
+    margin-inline-start: var(--space-1-5);
     font-size: var(--font-size-2xs);
     font-variant-numeric: tabular-nums;
     color: var(--text-secondary);

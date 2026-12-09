@@ -199,18 +199,19 @@
   .conversation-item.active::before {
     content: '';
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 20%;
     bottom: 20%;
     width: 3px;
-    border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+    border-start-end-radius: var(--radius-xs);
+    border-end-end-radius: var(--radius-xs);
     background-color: var(--primary-color);
   }
 
   .item-button {
     flex: 1;
     min-width: 0;
-    text-align: left;
+    text-align: start;
     background: none;
     border: none;
     /* form-elements.css's bare `button` rule also sets border-radius and a

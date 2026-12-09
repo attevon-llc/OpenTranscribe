@@ -199,7 +199,7 @@
     background: none;
     border: none;
     padding: var(--space-1) var(--space-1-5);
-    margin-left: calc(-1 * var(--space-1-5));
+    margin-inline-start: calc(-1 * var(--space-1-5));
     border-radius: var(--radius-md);
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
@@ -263,7 +263,7 @@
   .estimated {
     color: var(--text-secondary);
     font-size: var(--font-size-xs);
-    margin-left: var(--space-1);
+    margin-inline-start: var(--space-1);
   }
 
   .disambiguation-hint {

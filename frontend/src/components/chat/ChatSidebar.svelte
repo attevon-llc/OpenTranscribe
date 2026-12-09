@@ -277,7 +277,7 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    border-right: 1px solid var(--border-color);
+    border-inline-end: 1px solid var(--border-color);
     background-color: var(--surface-color);
   }
 
@@ -317,7 +317,7 @@
   .archive-toggle {
     align-self: flex-start;
     padding: var(--space-0-5) var(--space-1-5);
-    margin-left: calc(-1 * var(--space-1-5));
+    margin-inline-start: calc(-1 * var(--space-1-5));
     border: none;
     border-radius: var(--radius-md);
     /* form-elements.css's bare `button` rule sets a drop-shadow that isn't
@@ -399,9 +399,9 @@
   }
 
   .project-conversations {
-    margin-left: var(--space-3);
-    border-left: 1px solid var(--border-color);
-    padding-left: var(--space-1);
+    margin-inline-start: var(--space-3);
+    border-inline-start: 1px solid var(--border-color);
+    padding-inline-start: var(--space-1);
   }
 
   .project-row {
@@ -428,7 +428,7 @@
     box-shadow: none;
     color: var(--text-color);
     font-size: var(--font-size-md);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
   }
 

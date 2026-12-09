@@ -794,7 +794,7 @@
   }
 
   .error-action {
-    margin-left: auto;
+    margin-inline-start: auto;
     padding: var(--space-1) var(--space-2-5);
     border: 1px solid currentcolor;
     border-radius: var(--radius-md);
@@ -826,7 +826,7 @@
   .trace-live-dot {
     position: absolute;
     top: 0.28rem;
-    right: 0.28rem;
+    inset-inline-end: 0.28rem;
     width: 6px;
     height: 6px;
     border-radius: var(--radius-round);
@@ -850,7 +850,7 @@
       position: fixed;
       top: var(--content-top);
       bottom: 0;
-      left: 0;
+      inset-inline-start: 0;
       width: min(17rem, 82vw);
       z-index: calc(var(--z-sticky) + 20);
       transform: translateX(-100%);

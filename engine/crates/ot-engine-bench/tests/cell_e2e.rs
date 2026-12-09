@@ -192,6 +192,10 @@ async fn a_cell_run_writes_the_measurement_the_tuner_reads_and_stops_the_engine_
     assert_eq!(chunk.n, 100);
     assert!((chunk.p95_ms - 195.0).abs() < 0.5, "{}", chunk.p95_ms);
     assert_eq!(m.live["live.diar.label_ms"].n, 0);
+    // Both scrapes are kept beside the measurement, so the cell can be read back.
+    let kept = |name: &str| std::fs::read_to_string(s.dir.path().join(name)).unwrap();
+    assert!(kept("cell.before.prom").contains("le=\"0.2\"} 10\n"));
+    assert!(kept("cell.after.prom").contains("le=\"0.2\"} 110\n"));
     // The engine ended through its SIGTERM handler, not by being killed.
     assert!(engine_log(&s).contains("drained"), "{}", engine_log(&s));
 }
@@ -264,6 +268,9 @@ async fn capacity_refusals_the_engine_gives_are_reported() {
         Measurement::from_json(&std::fs::read_to_string(s.dir.path().join("cell.json")).unwrap())
             .unwrap();
     assert!(m.resource_exhausted >= 3, "{m:?}");
+    // They were batch jobs' refusals: reported as such, so a capacity search does not read them
+    // as live sessions the engine could not hold.
+    assert!(m.batch_refusals >= 3, "{m:?}");
 }
 
 #[tokio::test]

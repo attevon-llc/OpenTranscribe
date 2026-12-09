@@ -211,6 +211,7 @@ mod tests {
             vram_peak_mb: peak,
             oom_events: 0,
             resource_exhausted: 0,
+            batch_refusals: 0,
         }
     }
 

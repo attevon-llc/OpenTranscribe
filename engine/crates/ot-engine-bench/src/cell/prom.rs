@@ -25,6 +25,7 @@ pub struct Sample {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Scrape {
     samples: Vec<Sample>,
+    text: String,
 }
 
 /// Cumulative buckets `(le, count)`, ascending by `le`.
@@ -37,7 +38,14 @@ impl Scrape {
     pub fn parse(text: &str) -> Self {
         Self {
             samples: text.lines().filter_map(sample).collect(),
+            text: text.to_owned(),
         }
+    }
+
+    /// The exposition as scraped, kept with a run so a cell can be diagnosed afterwards.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
     }
 
     /// Sum of the samples called `name` whose labels include every `(key, value)` of `filter`.

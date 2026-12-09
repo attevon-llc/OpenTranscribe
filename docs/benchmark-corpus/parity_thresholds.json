@@ -782,32 +782,47 @@
     "live.streaming.chunk_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 60,
-      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10); a lookahead-1 (160 ms chunk) figure: another lookahead has its own live.la<L>.streaming rows"
     },
     "live.streaming.chunk_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 150,
-      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10); a lookahead-1 (160 ms chunk) figure: another lookahead has its own live.la<L>.streaming rows"
     },
     "live.streaming.first_word_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 400,
-      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10); a lookahead-1 (160 ms chunk) figure: another lookahead has its own live.la<L>.streaming rows"
     },
     "live.streaming.first_word_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 700,
-      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10); a lookahead-1 (160 ms chunk) figure: another lookahead has its own live.la<L>.streaming rows"
     },
     "live.streaming.eou_final_ms.p50": {
       "family": "live", "direction": "lower_is_better",
       "bound": 600,
-      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10); a lookahead-1 (160 ms chunk) figure: another lookahead has its own live.la<L>.streaming rows"
     },
     "live.streaming.eou_final_ms.p95": {
       "family": "live", "direction": "lower_is_better",
       "bound": 1200,
-      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10)"
+      "why": "The v0.8.0 live transcription design notes and MP 6.1 (provisional until G0 S6/S6b/S10); a lookahead-1 (160 ms chunk) figure: another lookahead has its own live.la<L>.streaming rows"
+    },
+    "live.la6.streaming.chunk_ms.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 60,
+      "why": "Live latency review plan 6.8, proposed for lookahead 6 (560 ms chunks; owner to confirm): a chunk waits up to 560 ms to fill, so the lookahead-1 bounds cannot hold"
+    },
+    "live.la6.streaming.first_word_ms.p50": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 600,
+      "why": "Live latency review plan 6.8, proposed for lookahead 6 (560 ms chunks; owner to confirm): a chunk waits up to 560 ms to fill, so the lookahead-1 bounds cannot hold"
+    },
+    "live.la6.streaming.first_word_ms.p95": {
+      "family": "live", "direction": "lower_is_better",
+      "bound": 900,
+      "why": "Live latency review plan 6.8, proposed for lookahead 6 (560 ms chunks; owner to confirm): a chunk waits up to 560 ms to fill, so the lookahead-1 bounds cannot hold"
     },
     "live.diar.label_ms.p50": {
       "family": "live", "direction": "lower_is_better",

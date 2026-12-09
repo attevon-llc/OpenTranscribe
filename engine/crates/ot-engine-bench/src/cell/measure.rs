@@ -95,9 +95,10 @@ pub fn live_rows(before: &Scrape, after: &Scrape) -> Result<BTreeMap<String, Liv
         .collect()
 }
 
-/// The lag of each type of event at the client, as rows beside the engine's own: the re-decode
-/// engines export no latency histogram, so what a session saw is what `live-capacity` judges them
-/// by (`live.client.<type>_lag_ms`, see `load::lag`).
+/// The lag of each type of event at the client, as rows beside the engine's own
+/// (`live.client.partial_transit_ms`, `live.client.<type>_lag_ms`, see `load::lag`): the re-decode
+/// engines have no word bound in the thresholds file yet, so `live-capacity` holds their partial
+/// transit to their cadence, and every engine's `degraded` events break a count.
 fn client_lag_rows(report: &LoadReport) -> impl Iterator<Item = (String, LiveP95)> + '_ {
     report
         .live
@@ -145,15 +146,19 @@ pub fn measurement(seen: &Observed<'_>) -> Result<Measurement, String> {
             b.failures.join("; ")
         ));
     }
-    let rejections = |name: &str| (seen.after.sum(name, &[]) - seen.before.sum(name, &[])).max(0.0);
-    let by_engine = rejections("ot_engine_admission_rejections_total")
-        + rejections("ot_engine_live_busy_total");
-    let by_client = batch.map_or(0, |b| b.exhausted)
-        + seen
-            .report
-            .live
-            .as_ref()
-            .map_or(0, |l| l.failed_sessions.len() as u64);
+    let rejections =
+        |name: &str| (seen.after.sum(name, &[]) - seen.before.sum(name, &[])).max(0.0) as u64;
+    // Admission refuses jobs; a live session is refused as busy. Each side is counted by the
+    // engine and by the client, and the larger count of each is kept.
+    let batch_by_engine = rejections("ot_engine_admission_rejections_total");
+    let batch_by_client = batch.map_or(0, |b| b.exhausted);
+    let live_by_engine = rejections("ot_engine_live_busy_total");
+    let live_by_client = seen
+        .report
+        .live
+        .as_ref()
+        .map_or(0, |l| l.failed_sessions.len() as u64);
+    let batch_refusals = batch_by_engine.max(batch_by_client);
     Ok(Measurement {
         schema: CELL_SCHEMA.to_owned(),
         audio_s_per_s: batch.map_or(0.0, |b| b.audio_s_per_s),
@@ -164,7 +169,8 @@ pub fn measurement(seen: &Observed<'_>) -> Result<Measurement, String> {
         live,
         vram_peak_mb: seen.vram_peak_bytes.div_ceil(MIB),
         oom_events: seen.oom_lines,
-        resource_exhausted: (by_engine as u64).max(by_client),
+        resource_exhausted: batch_refusals + live_by_engine.max(live_by_client),
+        batch_refusals,
     })
 }
 
@@ -264,9 +270,16 @@ ot_engine_admission_rejections_total{reason=\"queue_full\"} 2\n";
         })
         .unwrap();
         assert!((m.audio_s_per_s - 100.0).abs() < 1e-9);
+        // Two batch jobs refused by admission and one live session that failed: three refusals,
+        // two of them batch, which a capacity search reports and does not count against live.
         assert_eq!(
-            (m.live_sessions, m.vram_peak_mb, m.resource_exhausted),
-            (3, 9001, 2)
+            (
+                m.live_sessions,
+                m.vram_peak_mb,
+                m.resource_exhausted,
+                m.batch_refusals
+            ),
+            (3, 9001, 3, 2)
         );
         // The document the tuner parses.
         assert!(Measurement::from_json(&serde_json::to_string(&m).unwrap()).is_ok());
@@ -294,7 +307,7 @@ ot_engine_admission_rejections_total{reason=\"queue_full\"} 2\n";
             oom_lines: 0,
         })
         .unwrap();
-        let partial = m.live["live.client.partial_lag_ms"];
+        let partial = m.live["live.client.partial_transit_ms"];
         assert_eq!(partial.n, 3);
         assert!(partial.p95_ms >= 390.0, "{}", partial.p95_ms);
         assert!(m.live.contains_key("live.streaming.chunk_ms"));

@@ -22,7 +22,7 @@ for m in $(sed -n 's/.*"manifest": *"\([^"]*\)".*/\1/p' "$mix"); do
   [ -f "$m" ] || { echo "manifest not found: $m" >&2; exit 8; }
 done
 n=$(sed -n 's/^max_streams = //p' "$cfg")
-printf '{"schema":"ot-tune-cell/v1","audio_s_per_s":100.0,"live_sessions":%s,"live":{"live.streaming.chunk_ms":{"p95_ms":20.0,"n":99},"live.client.partial_lag_ms":{"p95_ms":10.0,"n":99}},"vram_peak_mb":5000,"oom_events":0,"resource_exhausted":0}' "$n" > "$out"
+printf '{"schema":"ot-tune-cell/v1","audio_s_per_s":100.0,"live_sessions":%s,"live":{"live.streaming.chunk_ms":{"p95_ms":20.0,"n":99},"live.streaming.first_word_ms":{"p95_ms":300.0,"n":99}},"vram_peak_mb":5000,"oom_events":0,"resource_exhausted":0}' "$n" > "$out"
 "#;
 
 #[test]

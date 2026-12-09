@@ -19,6 +19,7 @@ webvtt-py = "webvtt"
 smbprotocol = ["smbclient", "smbprotocol"]
 python3-saml = "onelogin"
 fpdf2 = "fpdf"
+pyyaml = "yaml"  # app/scripts/scale_dataset/population.py loads population.yaml
 speechmatics-batch = "speechmatics"
 python-dotenv = "dotenv"
 deepgram-sdk = "deepgram"
@@ -97,5 +98,4 @@ DEP002 = [
   "tzlocal",  # via rb=[celery
   # transitive pins added so the venv and the image resolve the same release (2026-11-27)
   "packaging",  # via many; pinned to the release the dev pin and the mypy hook mirror
-  "pyyaml",  # via rb=[huggingface_hub
 ]

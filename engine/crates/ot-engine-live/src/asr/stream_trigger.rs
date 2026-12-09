@@ -3,7 +3,7 @@
 //!
 //! A timer of one chunk length makes every complete chunk wait for the next turn of the timer
 //! (half a chunk on average: 280 ms at the shipped 560 ms chunks) on top of the time the chunk
-//! took to fill. Here each stream counts the audio pushed into it ([`ChunkClock`]) and is
+//! took to fill. Here each stream counts the audio pushed into it (`ChunkClock`) and is
 //! *ready* once its next chunk is complete. The thread runs `process` when the oldest ready
 //! chunk has waited `batch_window` (so streams that complete a few milliseconds apart share one
 //! call), or at once when every open stream is ready (there is nothing to wait for). This is

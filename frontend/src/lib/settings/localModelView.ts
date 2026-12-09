@@ -106,7 +106,7 @@ export const FAMILY_KEYS: Record<ModelFamily, string> = {
 };
 
 /** Literal keys (no key is built from a variable: `keyMaps.test.ts`). */
-export const RECOMMENDED_KEYS: Record<RecommendedTask, string> = {
+const RECOMMENDED_KEYS: Record<RecommendedTask, string> = {
   speed: 'settings.localModels.recommended.speed',
   multilingual: 'settings.localModels.recommended.multilingual',
   translation: 'settings.localModels.recommended.translation',

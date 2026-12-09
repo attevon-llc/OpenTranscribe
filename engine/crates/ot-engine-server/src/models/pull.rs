@@ -67,6 +67,14 @@ pub struct Watch<'a> {
     pub cancel: &'a AtomicBool,
 }
 
+impl std::fmt::Debug for Watch<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Watch")
+            .field("cancelled", &self.cancelled())
+            .finish_non_exhaustive()
+    }
+}
+
 impl Watch<'_> {
     fn cancelled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)

@@ -351,14 +351,14 @@ fn shapes_of(dims: &Dims, aligning: usize, s: LaneSizes) -> (LaneShape, LaneShap
 pub struct SlotLease {
     /// The FP16 weights (`ot_whisper::residency::weights_bytes`).
     pub weights: u64,
-    /// The whole resident model at the slot's decode lane: [`LaneSizing::largest`].
+    /// The whole resident model at the slot's decode lane: `LaneSizing::largest`.
     pub largest: u64,
-    /// The whole resident model at a lane of one group: [`LaneSizing::smallest`].
+    /// The whole resident model at a lane of one group: `LaneSizing::smallest`.
     pub smallest: u64,
 }
 
 /// The lease of the export in `dir` with a decode lane of `sizes`, by the sizing the card's
-/// registry leases at load ([`LaneSizing`]), read from the export's `manifest.json` alone.
+/// registry leases at load (`LaneSizing`), read from the export's `manifest.json` alone.
 /// `device_input` is whether the lane reads its windows from the device PCM arena.
 ///
 /// # Errors

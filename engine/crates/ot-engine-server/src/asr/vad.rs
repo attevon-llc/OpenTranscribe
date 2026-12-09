@@ -188,7 +188,7 @@ impl VadPool {
     /// # Errors
     ///
     /// `CANCELLED` when `cancel` fires; `DEADLINE_EXCEEDED` when no block arrives for
-    /// [`GROW_STALL`]; an internal error when the writer is dropped before it finishes (the
+    /// `GROW_STALL`; an internal error when the writer is dropped before it finishes (the
     /// decode failed, and that is the job's error); the model's or the read's failure otherwise.
     pub fn scan_growing(
         &self,

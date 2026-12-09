@@ -119,7 +119,7 @@ impl From<RegistryError> for EngineError {
     }
 }
 
-/// How a unit failed, as its executor reports it to [`ModelRegistry::run_unit`].
+/// How a unit failed, as its executor reports it to [`ModelRegistry::run_unit`](super::ModelRegistry::run_unit).
 #[derive(Debug)]
 pub enum UnitError<E> {
     /// An allocation inside the unit failed (rule 5 applies).
@@ -128,7 +128,7 @@ pub enum UnitError<E> {
     Failed(E),
 }
 
-/// Why [`ModelRegistry::run_unit`] returned no result.
+/// Why [`ModelRegistry::run_unit`](super::ModelRegistry::run_unit) returned no result.
 #[derive(Debug, thiserror::Error)]
 pub enum RunError<E: fmt::Display> {
     /// Memory or registry state.

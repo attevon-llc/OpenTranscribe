@@ -184,6 +184,14 @@ pub struct Boot {
     publish: Option<(Arc<dyn ObjectStore>, String, PathBuf)>,
 }
 
+impl std::fmt::Debug for Boot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Boot")
+            .field("publish_kernel_cache", &self.publish.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
 impl Boot {
     /// Uploads this engine's kernel cache in the background, bounded by ten minutes, when the
     /// start found none in the mirror and `mirror.publish_kernel_cache` asks for it. Call once

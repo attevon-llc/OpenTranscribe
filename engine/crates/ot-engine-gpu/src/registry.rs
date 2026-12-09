@@ -39,7 +39,7 @@
 //!   and summarised when it ends.
 //! - **A model leased small grows back.** A lazy model leased below its largest size is, when a
 //!   request finds it idle and the room for a larger lease is free, unloaded and loaded again at
-//!   the larger size, at most once per `registry.min_residency_s` ([`regrow`]).
+//!   the larger size, at most once per `registry.min_residency_s` (`regrow`).
 //! - **OOM is handled once** ([`ModelRegistry::run_unit`]): the model's batch-class cap shrinks,
 //!   idle memory is evicted (whatever its minimum residency: the unit is running now) and the
 //!   unit is retried once; a second OOM fails that unit alone, as a retryable busy answer. A

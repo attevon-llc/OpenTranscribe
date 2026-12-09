@@ -42,6 +42,16 @@ pub struct IngestAsk {
     pub tap: Option<PcmTap>,
 }
 
+impl std::fmt::Debug for IngestAsk {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IngestAsk")
+            .field("audio_stream_index", &self.audio_stream_index)
+            .field("want_waveform", &self.want_waveform)
+            .field("tap", &self.tap.is_some())
+            .finish()
+    }
+}
+
 /// A decoded recording.
 pub struct Ingested {
     /// 16 kHz mono samples (a mapped `PcmSpool` in production).

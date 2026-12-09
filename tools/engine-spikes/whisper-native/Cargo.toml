@@ -34,7 +34,7 @@ clap = { version = "=4.6.10", features = ["derive"] }
 cudakit = { version = "=0.3.0", optional = true }
 half = "=2.7.1"
 safetensors = "=0.8.0"
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 sha2 = "=0.11.3"
 thiserror = "=2.0.21"

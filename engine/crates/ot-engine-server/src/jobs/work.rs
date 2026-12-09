@@ -32,6 +32,15 @@ pub struct Diarized {
     pub report_centroids: bool,
 }
 
+impl std::fmt::Debug for Diarized {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Diarized")
+            .field("detect_overlap", &self.detect_overlap)
+            .field("report_centroids", &self.report_centroids)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The recording's work, done.
 pub struct Worked {
     /// Its duration.

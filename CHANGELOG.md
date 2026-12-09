@@ -16,7 +16,7 @@ bring-your-own AI and transcription connections, transcript import, and a broad 
 interface, the backend, privacy controls and security. Upgrading from 0.6.x: read
 [Upgrading to 0.7.0](https://docs.opentranscribe.app/docs/operations/upgrading-to-0-7-0) and the
 Upgrade Notes below first. The voiceprint upgrade is one-way, so back up the database and snapshot
-OpenSearch before you upgrade. Database revisions `v458` to `v496`.
+OpenSearch before you upgrade. Database revisions `v458` to `v497`.
 
 ### Highlights
 
@@ -59,11 +59,16 @@ Items marked **Action** can stop an existing install until you change something.
 - `ot-engine`, a Rust service in every stack (dev, prod, nginx, PKI, offline, lite), is the only processing path for media and ML. There is no Python fallback: a missing or not-ready engine fails a job visibly.
 - New images `opentranscribe-engine` (RTX 30 and 40), `-rtx40`, `-rtx50`, `-sm90` (H100), `-sm75` (RTX 20) and `-lite` (CPU, amd64 and arm64). An image without kernels for the card refuses to start and names the right one (`OT_ENGINE_IMAGE`).
 - GPU kernels written in Rust with NVIDIA's cuda-oxide and committed as prebuilt PTX and cubins per architecture tier: Whisper log-mel, encoder and decoder steps, fused FP16 attention, beam, greedy and sampled search, top-k, MPNet, DeBERTa and GLiNER attention terms, convolution, group norm, LSTM and pooling. Each build is recorded against its sources and toolchain and checked, so they can be rebuilt byte for byte.
-- Native Whisper on CUDA and on the CPU (`native.device = "cpu"`) with batched decoding, a cuBLASLt plan per row count so a transcript does not change with what runs beside it, GEMM tuning saved per device, and an optional INT8 encoder, one switch (`models.whisper-large-v3-turbo.native.weights = "i8"`; default FP16). INT8 was measured 12 % faster and about 450 MiB lighter, at +0.18 points of word error rate on AMI dev, so it stays an opt-in for cards short of memory.
+- Native Whisper on CUDA and on the CPU (`native.device = "cpu"`) with batched decoding, a cuBLASLt plan per row count so a transcript does not change with what runs beside it, GEMM tuning saved per device, and an optional INT8 encoder per model (default FP16). INT8 was measured on Large V3 Turbo as 12 % faster and about 450 MiB lighter, at +0.18 points of word error rate on AMI dev, so it stays an opt-in for cards short of memory. See "Model precision" under Transcription models.
 - Speaker detection by the engine's implementation of the `pyannote/speaker-diarization-community-1` pipeline for any number of speakers, with boundary smoothing, resegmentation and clustering by threshold-graph components.
 - Optional CTC forced alignment of word times (wav2vec2, per language, `engine.forced_alignment_languages`, off by default) and re-alignment of an edited segment.
 - Text models in the engine: BERT and MPNet embeddings, the cross-encoder reranker, GLiNER personal-data detection with Presidio-compatible recognizers on a Rust spaCy port, the toxicity classifier, speaker gender, sentence splitting, and Snowball stems and stopwords.
 - Voice activity is scanned while the recording decodes, so decode and VAD overlap.
+- Whisper runs on RTX 20 and T4 cards (`sm_75`): below the `sm_80` tier the encoder uses an unfused attention route (cuBLASLt products and a row softmax kernel) instead of being refused.
+- The acoustic backchannel re-check (Settings, Transcription) now runs in the engine's speaker assembly: short disputed or overlapping words are compared with the speaker centroids and moved when the margin test says so. The setting was stored before but had no effect.
+- The engine probe fills a video's aspect ratio and, from the container's location tag, its GPS position, which the removal of exiftool had left empty.
+- The kernel toolchain moved to cuda-oxide v0.5.0 on stable Rust 1.99.1, with `cudakit` shared with OpenProcessor; the kernels were rebuilt and compared with the earlier build.
+- A job's run warnings (a forced language, a vocabulary that was not applied, a translation that ran as a transcription) are recorded with the transcription step and shown on the file's Processing section.
 - `./opentr.sh engine-tune` measures the speaker models on your card and writes a per-host tune file (`models.speakrs-community1.tune_file`); `/healthz` reports its state. [Engine](https://docs.opentranscribe.app/docs/operations/engine-preview).
 - Silero voice-activity detection, vectorised on the CPU, and CPU decoder weights packed for speed.
 - A VRAM governor: every model leases memory from one budget, idle models are evicted (background first, live last), a job that cannot fit is refused before decoding with the figures, and other processes on the card are followed through NVML.
@@ -97,6 +102,8 @@ Items marked **Action** can stop an existing install until you change something.
 - Model library: each row shows licence, commercial use, languages, word-time step, memory estimate, translation support and status; **Recommended** chips; a **Non-commercial** mark with an acknowledgement before download (audited); a `hosted` catalog profile (`asr.model_catalog_profile`) that offers only commercially usable models with word timestamps. [Model licences](https://docs.opentranscribe.app/docs/features/local-transcription-models).
 - Install and remove a local model from the model library without restarting anything: a newly installed model is served at once, fresh stacks see it, and **Remove** (`POST /admin/local-models/uninstall`, super admin) refuses the active or default model and works on a read-only store. Each model's licence is shown before install.
 - Parakeet filler words are dropped by default; verbatim output is an admin setting.
+- **Model precision:** choose FP16 (default) or INT8 per installed Whisper model on its Model library row, after seeing the measured trade ("not measured" where none exists); `./opentranscribe.sh download-models --int8 <models>` (or `OT_ENGINE_INT8_MODELS`, off by default) writes the INT8 copy and the installer offers Turbo's. The API is `GET /admin/local-models` and `POST /admin/local-models/precision` (super admin, audited); a change to the main slot's model applies at the next start. A CPU-only engine runs FP32 only. Downloads and conversions report downloading, converting and verifying phases with progress. [Model precision](https://docs.opentranscribe.app/docs/features/model-precision).
+- `scripts/models-backup.py` backs up the engine's models together with their model cards.
 - Each word's recognition score is available with `segments?include=words`, and **Show uncertain words** underlines low-confidence words.
 
 #### Changed
@@ -110,6 +117,9 @@ Items marked **Action** can stop an existing install until you change something.
 - The engine starts faster: a Whisper export's tensors are hashed on up to eight threads when models are verified at start.
 - A job whose decode or speaker step runs out of device memory is answered as retry later and retried, not failed.
 - Pick the audio track of a multi-track video, see a language-mismatch notice, and force the transcription language when reprocessing (`v470`).
+- **Behaviour change:** under the **Auto** engine setting, a job with a custom vocabulary goes to Whisper, because Parakeet cannot boost words (the reason is recorded as `auto_vocabulary`). A job that pins Parakeet still runs there and shows a "vocabulary not applied" notice.
+- An English-only model (`.en`, distil) always decodes in English and records `language_forced` when another language was asked; a model that cannot translate falls back to transcribing and the file says so.
+- The hallucination filter toggle now works on the native Whisper backend (it was stored but ignored), and CrisperWhisper's word normaliser also applies to live results.
 
 #### Fixed
 
@@ -173,6 +183,9 @@ Items marked **Action** can stop an existing install until you change something.
 - Narrow screens order the file page as player, transcript, panels and show the speaker rail as chips.
 - Transcript import from the gallery, and imported files shown without a player.
 - Notices when an edited segment's word timings could not be recomputed and when Whisper ran where Parakeet could have.
+- Live progress of a processing file survives a page reload: the detail and gallery reads serve the latest progress frame.
+- Settings, Transcription is split into focused tabs (Model, Model library, Cloud providers and policy), with one "Transcribe with" choice over this server's model and saved providers.
+- Every settings page follows one type and density standard (settings cards, shared tokens, one checkbox-row style), including the right-to-left button height and the touch-screen field size.
 - Shared components (banner, badge, empty state, button variants, form field, toggle, progress bar, live progress card) replace local copies, so notices, badges and buttons look and behave the same everywhere.
 - Usage-report prompt for the super admin on first login (only where allowed), and a Third-party licenses page.
 - The language picker marks non-English interface languages as machine-translated.
@@ -296,7 +309,7 @@ Items marked **Action** can stop an existing install until you change something.
 - Audit events are committed to a database outbox and delivered in bulk, so a slow or down OpenSearch costs a request nothing (`v472`; `AUDIT_LOG_ASYNC_INDEXING=false` restores the old path).
 - Stored secrets use HKDF-SHA256 key derivation (`v4:`); a chat turn no longer spends about 350 ms re-deriving the LLM key.
 - Request middleware is pure ASGI; task list, speaker clusters, inbox, admin stats and erasure work happen in the database; search and storage clients use sized pools; chat replies stream without holding a thread or connection.
-- Settings moved to the admin UI (existing `YOUTUBE_*` values copied once); boolean variables accept one set of spellings; tuning variables read through one environment reader that logs and uses the default on a malformed value.
+- Settings moved to the admin UI (existing `YOUTUBE_*` values copied once); `SEARCH_CHUNK_TARGET_WORDS` and `SEARCH_CHUNK_OVERLAP_WORDS` are now Search settings (chunk size 50 to 1000 words, default 200; overlap 0 to 200, default 40) with **Save and reindex all**, and migration `v497` copies a set environment value once; boolean variables accept one set of spellings; tuning variables read through one environment reader that logs and uses the default on a malformed value.
 - About 600 broad exception handlers narrowed and every `type: ignore` removed from app code.
 
 ### Deployment and operations
@@ -325,6 +338,10 @@ Items marked **Action** can stop an existing install until you change something.
 - New gates: type-aware ESLint, `noUncheckedIndexedAccess`, Stylelint, unused-CSS, unused i18n keys, Python dependency hygiene (deptry), knip and madge, WCAG contrast tests derived from the stylesheets, and a guard against planning ids in code comments. `scripts/lane-check.sh` runs every fast guard in parallel.
 - Mutation testing in parallel on one isolated stack, with survivors triaged and many killed by new tests across the auth, session and lifecycle modules.
 - Backend coverage floor 86; frontend coverage floors enforced at commit; CI runs the backend suite in shards and caches apt and mypy.
+- Scale dataset tooling (`./opentr.sh scale-data`: plan, seed, build, verify, snapshot, restore, clean) that builds a large isolated library on a `--fresh` stack, with load-test sign-in as its bots, a fidelity A/B gate and a refusal to write anywhere that is not declared throwaway.
+- A per-stage timing report over a set of files, and Grafana dashboards for pipeline stage timing and the load test.
+- Release pipeline builds once and tests the shipped images: reproducible image IDs, a `build` stage that skips at the same commit, `start --no-build` and `--local-images`, `fresh-destroy --keep-images`, `scripts/stack-images.py` to record and assert the image IDs a stack runs, and `rehearse` from the local commit without a push. CI runs the frontend suite, eslint and the docs build once.
+- Committed drivers for the engine ASR runs and the app-level GPU runs (`engine-asr-runs.py`, `stack-app-runs.py`), live-session tests under both commit policies, and a check that every dashboard metric exists.
 - `scripts/run-backend-tests.sh --affected` for the dev loop, per-run output directories, and `--print-overlay-flags` and `--overlay-only` for the dev test gate.
 - Visual baselines photographed against public-domain demo content; e2e coverage for the mobile drawer, file menus, chat rendering and search surfaces.
 
@@ -334,6 +351,7 @@ Items marked **Action** can stop an existing install until you change something.
 - Speaker-count inputs (`min_speakers`, `max_speakers`, `num_speakers`, the matching variables and the speaker prompt setting); diarization detects any number of speakers (`v483`).
 - The stored `.playback.m4a` renditions, `media_file.translated_text` (`v484`), the manual v3 to v4 speaker-embedding migration, and `database/init_db.sql`.
 - The per-file Fast model choice.
+- The `age_detection_enabled` speaker-attribute setting, which nothing read.
 - Environment variables nothing reads: `TORCH_DEVICE`, `COMPUTE_TYPE`, `WHISPER_COMPUTE_TYPE`, `BATCH_SIZE`, `GPU_DEFAULT_BATCH_SIZE`, `DIARIZATION_MODEL`, `WHISPER_HYBRID_MODE`, `WHISPER_HYBRID_CPU_MODEL`, the `GPU_VRAM_*` admission settings, `DIAR_NATIVE_*`, `NLTK_OFFLINE`, `PYANNOTE_METRICS_ENABLED`, `VAD_*`, `WHISPER_HALLUCINATION_*`, `SOURCE_LANGUAGE`, `MODELS_DIRECTORY`, and the `--with-engine` and `--no-engine` flags.
 - The openssl-format release signing key and its second signature asset (one cosign key pair signs images and updates).
 - About 60 unused backend functions and classes, unused global CSS, 677 unused translation keys, and the never-imported `detoxify` and `presidio-anonymizer`.
@@ -384,8 +402,15 @@ Items marked **Action** can stop an existing install until you change something.
 - High-contrast styles apply (`prefers-contrast: more`); Directory sync shows a partial run as **Partial**; the login page counts down `Retry-After` during a directory outage.
 - Failed background loads no longer raise unhandled promise rejections; two reachable crashes from unchecked index access are closed.
 
+#### Speakers (late fixes)
+
+- A re-cluster erases the old centroids only after it commits, unassigns only the cluster's own members, leaves a held file's speakers alone, refuses a merge of a speaker into itself in any UUID spelling, and bounds its threshold.
+- Batch accept no longer applies a voiceprint suggestion that the privacy policy withholds, and batch accept reads privacy scopes once.
+
 #### Operations and reliability
 
+- The installer says that plain HTTP is a risk only if the LAN can reach the web UI, and gives the HTTPS command; the production docs say the bundled MinIO static key is the evaluation default and show encryption at rest.
+- Engine: a staging buffer is freed only after its queued copy finishes, a cancelled Whisper job releases its reorder entry, and the Whisper delivery backlog is bounded; the `serde` pin moved off the yanked 1.0.229.
 - A long URL download is no longer downloaded twice, and a playlist import or speaker edit is no longer lost when a worker dies.
 - Scheduled jobs (media mirror, directory sync, backup) that never ran now fire after their cron minute; with the shipped defaults the mirror and sync never ran on their own.
 - Backups list and prune only this install's own files in a shared bucket.

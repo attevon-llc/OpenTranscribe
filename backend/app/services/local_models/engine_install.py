@@ -45,6 +45,14 @@ ERROR_MESSAGES: dict[str, str] = {
     "local_model_active": "This model is the active model. Choose another model first.",
     "local_model_required": "This model is part of every installation and cannot be removed.",
     "local_model_in_use": "The engine is using this model. Try again once its work is done.",
+    "local_model_store_read_only": (
+        "This model's files are on read-only storage, so it cannot be removed. "
+        "It stays installed and in use."
+    ),
+    "local_model_remove_failed": (
+        "The model's files could not be removed. It stays installed and in use. "
+        "The engine's log has the reason."
+    ),
 }
 
 _STATUS: dict[int, InstallStatus] = {
@@ -83,7 +91,9 @@ _REMOVAL_REFUSALS: dict[str, tuple[int, str]] = {
     "MODEL_IN_USE": (409, "local_model_in_use"),
     "MODEL_REQUIRED": (409, "local_model_required"),
     "INSTALL_IN_PROGRESS": (409, "model_install_in_progress"),
+    "MODEL_STORE_NOT_WRITABLE": (409, "local_model_store_read_only"),
 }
+_REMOVAL_FAILED = (500, "local_model_remove_failed")
 
 
 class InstallRefusedError(Exception):
@@ -213,13 +223,18 @@ def uninstall(model: Installable) -> bool:
     The engine stops serving the model first, so the cached served models are dropped too.
 
     Raises:
-        InstallRefusedError: The engine refused (the model is in use, part of every install, or an
-            install is running), or could not be asked (503 ``engine_unavailable``).
+        InstallRefusedError: The engine refused (the model is in use, part of every install, an
+            install is running, or its store is read-only), could not remove the files (500
+            ``local_model_remove_failed``; it serves the model again), or could not be asked (503
+            ``engine_unavailable``).
     """
     try:
         removed = engine_client.models_client().uninstall_model_set(set_name(model))
     except EngineError as exc:
         refusal = _REMOVAL_REFUSALS.get(exc.reason)
+        if refusal is None and exc.status == "INTERNAL":
+            # The files could not be removed after all; the engine serves the model again.
+            refusal = _REMOVAL_FAILED
         if refusal is None:
             logger.warning("The engine did not remove a model: %s", type(exc).__name__)
             raise InstallRefusedError(503, "engine_unavailable") from None

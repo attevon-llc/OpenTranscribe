@@ -7315,5 +7315,7 @@
   "settings.localModels.error.local_model_active": "هذا النموذج هو النموذج النشط. اختر نموذجًا آخر أولًا.",
   "settings.localModels.error.local_model_required": "هذا النموذج جزء من كل تثبيت ولا يمكن إزالته.",
   "settings.localModels.error.local_model_in_use": "المحرك يستخدم هذا النموذج. أعد المحاولة بعد انتهاء عمله.",
+  "settings.localModels.error.local_model_store_read_only": "ملفات هذا النموذج موجودة على وحدة تخزين للقراءة فقط، لذلك لا يمكن إزالته. يبقى مثبتًا وقيد الاستخدام.",
+  "settings.localModels.error.local_model_remove_failed": "تعذّرت إزالة ملفات النموذج. يبقى مثبتًا وقيد الاستخدام. سبب ذلك في سجل المحرك.",
   "settings.localModels.error.licence_not_recorded": "تعذّر تسجيل قبول الترخيص. حاول مرة أخرى بعد قليل."
 }

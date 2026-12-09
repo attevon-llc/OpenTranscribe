@@ -432,3 +432,54 @@ async fn a_default_or_unknown_set_is_never_removed() {
     );
     assert_eq!(inst.state("base").state, State::Verified);
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_store_that_cannot_lose_the_files_is_found_before_the_model_stops_serving() {
+    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let hook = Arc::new(Recorder::default());
+    let inst = activating(root.path(), &endpoint, &hook);
+    assert_eq!(install(&inst, "plain").await.phase, Phase::Installed);
+    // The `--fresh` stack: the set's directory is a link to a shared cache outside the root.
+    let cache = tempfile::tempdir().unwrap();
+    std::fs::rename(root.path().join("plain"), cache.path().join("plain")).unwrap();
+    std::os::unix::fs::symlink(cache.path().join("plain"), root.path().join("plain")).unwrap();
+
+    let refused = inst.uninstall("plain", &inst.activated()).await;
+
+    assert!(
+        matches!(refused, Err(Kept::NotWritable { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(
+        inst.activated(),
+        vec!["plain-model".to_owned()],
+        "the model never stopped serving"
+    );
+    assert!(inst.withdrawn().is_empty());
+    assert!(cache.path().join("plain").exists());
+}
+
+#[tokio::test]
+async fn a_removal_that_fails_after_the_model_stopped_serving_serves_it_again() {
+    let (endpoint, _hub) = serve(&[("a.bin", A), ("b.bin", B)], None).await;
+    let root = tempfile::tempdir().unwrap();
+    let hook = Arc::new(Recorder::default());
+    let inst = activating(root.path(), &endpoint, &hook);
+    assert_eq!(install(&inst, "plain").await.phase, Phase::Installed);
+    let activations = hook.0.lock().unwrap().len();
+    // The provisioning record cannot be rewritten, so the removal fails after the files went.
+    std::fs::create_dir(root.path().join(format!("{MARKER}.tmp"))).unwrap();
+
+    let failed = inst.uninstall("plain", &inst.activated()).await;
+
+    assert!(matches!(failed, Err(Kept::Io { .. })), "{failed:?}");
+    assert_eq!(
+        inst.activated(),
+        vec!["plain-model".to_owned()],
+        "the model is served again, not left registered off"
+    );
+    assert!(inst.withdrawn().is_empty());
+    assert_eq!(hook.0.lock().unwrap().len(), activations + 1);
+}

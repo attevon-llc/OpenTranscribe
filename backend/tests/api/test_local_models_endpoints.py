@@ -248,6 +248,7 @@ class TestUninstall:
             ("MODEL_IN_USE", "local_model_in_use"),
             ("MODEL_REQUIRED", "local_model_required"),
             ("INSTALL_IN_PROGRESS", "model_install_in_progress"),
+            ("MODEL_STORE_NOT_WRITABLE", "local_model_store_read_only"),
         ],
     )
     def test_an_engine_refusal_reaches_the_admin_as_a_code(

@@ -848,8 +848,10 @@ class AdminServiceServicer:
         """Removes an optional model set's files from the models directory (the set, and the Whisper
         export a `<model>-native` set made) and its provisioning record. FAILED_PRECONDITION with
         reason MODEL_REQUIRED for a set a default install provisions, MODEL_IN_USE for a set whose
-        model the engine serves now, INSTALL_IN_PROGRESS while the set installs; INVALID_ARGUMENT for
-        a set the manifest does not name. Feature `admin.models`.
+        model the engine serves now, INSTALL_IN_PROGRESS while the set installs,
+        MODEL_STORE_NOT_WRITABLE when the set's files cannot be removed (a read-only or linked store;
+        checked before the model stops being served, and the model keeps serving); INVALID_ARGUMENT
+        for a set the manifest does not name. Feature `admin.models`.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

@@ -6870,5 +6870,7 @@
   "settings.localModels.error.local_model_active": "このモデルは現在有効なモデルです。先に別のモデルを選択してください。",
   "settings.localModels.error.local_model_required": "このモデルはすべてのインストールに含まれるため、削除できません。",
   "settings.localModels.error.local_model_in_use": "エンジンがこのモデルを使用中です。処理が終わってから再度お試しください。",
+  "settings.localModels.error.local_model_store_read_only": "このモデルのファイルは読み取り専用のストレージにあるため、削除できません。モデルはインストールされたまま使用されます。",
+  "settings.localModels.error.local_model_remove_failed": "モデルのファイルを削除できませんでした。モデルはインストールされたまま使用されます。理由はエンジンのログに記録されています。",
   "settings.localModels.error.licence_not_recorded": "ライセンスへの同意を記録できませんでした。しばらくしてからもう一度お試しください。"
 }

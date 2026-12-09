@@ -6959,5 +6959,7 @@
   "settings.localModels.error.local_model_active": "This model is the active model. Choose another model first.",
   "settings.localModels.error.local_model_required": "This model is part of every installation and cannot be removed.",
   "settings.localModels.error.local_model_in_use": "The engine is using this model. Try again once its work is done.",
+  "settings.localModels.error.local_model_store_read_only": "This model's files are on read-only storage, so it cannot be removed. It stays installed and in use.",
+  "settings.localModels.error.local_model_remove_failed": "The model's files could not be removed. It stays installed and in use. The engine's log has the reason.",
   "settings.localModels.error.licence_not_recorded": "The licence acceptance could not be recorded. Try again shortly."
 }

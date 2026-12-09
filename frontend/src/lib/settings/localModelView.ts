@@ -41,6 +41,8 @@ export const LOCAL_MODEL_ERROR_CODES = [
   'local_model_active',
   'local_model_required',
   'local_model_in_use',
+  'local_model_store_read_only',
+  'local_model_remove_failed',
 ] as const;
 
 const FALLBACK_CODE = 'install_failed';

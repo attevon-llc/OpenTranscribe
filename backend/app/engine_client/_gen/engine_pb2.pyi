@@ -85,6 +85,7 @@ class ErrorReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ERROR_REASON_INSTALL_IN_PROGRESS: _ClassVar[ErrorReason]
     ERROR_REASON_MODEL_IN_USE: _ClassVar[ErrorReason]
     ERROR_REASON_MODEL_REQUIRED: _ClassVar[ErrorReason]
+    ERROR_REASON_MODEL_STORE_NOT_WRITABLE: _ClassVar[ErrorReason]
 
 class SkipReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -215,6 +216,7 @@ ERROR_REASON_LICENCE_NOT_ACCEPTED: ErrorReason
 ERROR_REASON_INSTALL_IN_PROGRESS: ErrorReason
 ERROR_REASON_MODEL_IN_USE: ErrorReason
 ERROR_REASON_MODEL_REQUIRED: ErrorReason
+ERROR_REASON_MODEL_STORE_NOT_WRITABLE: ErrorReason
 SKIP_REASON_UNSPECIFIED: SkipReason
 SKIP_REASON_NO_WINDOWS: SkipReason
 SKIP_REASON_TOO_SHORT: SkipReason

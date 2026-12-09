@@ -6870,5 +6870,7 @@
   "settings.localModels.error.local_model_active": "此模型是当前使用的模型。请先选择其他模型。",
   "settings.localModels.error.local_model_required": "此模型属于每个安装的一部分，无法移除。",
   "settings.localModels.error.local_model_in_use": "引擎正在使用此模型。请在其工作完成后重试。",
+  "settings.localModels.error.local_model_store_read_only": "此模型的文件位于只读存储上，无法移除。它仍保持已安装并继续使用。",
+  "settings.localModels.error.local_model_remove_failed": "无法移除该模型的文件。它仍保持已安装并继续使用。原因见引擎日志。",
   "settings.localModels.error.licence_not_recorded": "无法记录许可证接受。请稍后重试。"
 }

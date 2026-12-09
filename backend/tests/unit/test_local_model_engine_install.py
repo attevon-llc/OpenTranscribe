@@ -17,6 +17,7 @@ from app.api.endpoints import local_models
 from app.core import live_streaming_catalog
 from app.core import local_asr_catalog as catalog
 from app.engine_client._gen import engine_pb2 as pb
+from app.engine_client.errors import EngineInternalError
 from app.engine_client.errors import EnginePreconditionError
 from app.engine_client.errors import EngineUnavailableError
 from app.services.local_models import engine_install
@@ -155,6 +156,7 @@ def test_uninstall_names_the_set_and_drops_the_cached_served_models(model_engine
         ("MODEL_IN_USE", 409, "local_model_in_use"),
         ("MODEL_REQUIRED", 409, "local_model_required"),
         ("INSTALL_IN_PROGRESS", 409, "model_install_in_progress"),
+        ("MODEL_STORE_NOT_WRITABLE", 409, "local_model_store_read_only"),
         ("UNKNOWN_FEATURE", 503, "engine_unavailable"),
     ],
 )
@@ -280,3 +282,14 @@ def test_a_cached_served_model_is_not_asked_about_again(monkeypatch):
     assert client.invalidated == 0
     assert not engine_install.is_served(small)
     assert client.invalidated == 1
+
+
+def test_a_removal_the_engine_rolled_back_is_its_own_code_not_engine_unavailable(model_engine):
+    """The engine answers INTERNAL and serves the model again; the admin is not told it is down."""
+    model_engine.uninstall_refusal = EngineInternalError("removing x", status="INTERNAL")
+    entry = catalog.get("tiny.en")
+    assert entry is not None
+    with pytest.raises(engine_install.InstallRefusedError) as refused:
+        engine_install.uninstall(entry)
+    assert (refused.value.status_code, refused.value.code) == (500, "local_model_remove_failed")
+    assert refused.value.code in engine_install.ERROR_MESSAGES

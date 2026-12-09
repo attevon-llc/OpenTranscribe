@@ -4704,6 +4704,7 @@
   "fileProcessing.status.notRun": "Non eseguito",
   "fileProcessing.status.notRecorded": "Non registrato (elaborato prima che venisse tracciato)",
   "fileProcessing.timing.word": "Tempi per parola",
+  "fileProcessing.wordTiming.aligned": "Parole riallineate nei tempi",
   "fileProcessing.timing.segment": "Tempi per segmento",
   "fileProcessing.timing.none": "Nessun riferimento temporale",
   "fileStatus.diarizationLabel": "Diarizzazione:",

@@ -4586,6 +4586,7 @@
   "fileProcessing.status.notRun": "未実行",
   "fileProcessing.status.notRecorded": "記録なし（記録が始まる前に処理されました）",
   "fileProcessing.timing.word": "単語単位のタイムスタンプ",
+  "fileProcessing.wordTiming.aligned": "アライメントで単語の時刻を補正",
   "fileProcessing.timing.segment": "セグメント単位のタイムスタンプ",
   "fileProcessing.timing.none": "タイムスタンプなし",
   "fileStatus.diarizationLabel": "話者分離:",

@@ -4704,6 +4704,7 @@
   "fileProcessing.status.notRun": "Non exécuté",
   "fileProcessing.status.notRecorded": "Non enregistré (traité avant la mise en place de ce suivi)",
   "fileProcessing.timing.word": "Horodatage par mot",
+  "fileProcessing.wordTiming.aligned": "Mots recalés par alignement",
   "fileProcessing.timing.segment": "Horodatage par segment",
   "fileProcessing.timing.none": "Aucun horodatage",
   "fileStatus.diarizationLabel": "Diarisation :",

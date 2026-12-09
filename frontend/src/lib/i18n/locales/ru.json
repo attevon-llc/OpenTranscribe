@@ -4756,6 +4756,7 @@
   "fileProcessing.status.notRun": "Не запускалось",
   "fileProcessing.status.notRecorded": "Не записано (обработано до начала учёта)",
   "fileProcessing.timing.word": "Тайминг слов",
+  "fileProcessing.wordTiming.aligned": "Тайминг слов уточнён выравниванием",
   "fileProcessing.timing.segment": "Тайминг сегментов",
   "fileProcessing.timing.none": "Без тайминга",
   "fileStatus.diarizationLabel": "Диаризация:",

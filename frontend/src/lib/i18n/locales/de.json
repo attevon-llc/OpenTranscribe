@@ -4645,6 +4645,7 @@
   "fileProcessing.status.notRun": "Nicht ausgeführt",
   "fileProcessing.status.notRecorded": "Nicht erfasst (verarbeitet, bevor dies aufgezeichnet wurde)",
   "fileProcessing.timing.word": "Zeitstempel pro Wort",
+  "fileProcessing.wordTiming.aligned": "Wortzeiten per Alignment korrigiert",
   "fileProcessing.timing.segment": "Zeitstempel pro Segment",
   "fileProcessing.timing.none": "Keine Zeitstempel",
   "fileStatus.diarizationLabel": "Diarisierung:",

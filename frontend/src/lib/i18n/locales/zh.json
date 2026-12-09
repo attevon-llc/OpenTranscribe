@@ -4586,6 +4586,7 @@
   "fileProcessing.status.notRun": "未运行",
   "fileProcessing.status.notRecorded": "未记录（在开始记录之前处理）",
   "fileProcessing.timing.word": "逐词时间戳",
+  "fileProcessing.wordTiming.aligned": "已通过对齐校正逐词时间",
   "fileProcessing.timing.segment": "逐段时间戳",
   "fileProcessing.timing.none": "无时间戳",
   "fileStatus.diarizationLabel": "说话人分离：",

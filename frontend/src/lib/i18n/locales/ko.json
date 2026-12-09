@@ -4586,6 +4586,7 @@
   "fileProcessing.status.notRun": "실행되지 않음",
   "fileProcessing.status.notRecorded": "기록되지 않음(기록 기능 도입 전에 처리됨)",
   "fileProcessing.timing.word": "단어별 타임스탬프",
+  "fileProcessing.wordTiming.aligned": "정렬로 단어 시간 보정됨",
   "fileProcessing.timing.segment": "세그먼트별 타임스탬프",
   "fileProcessing.timing.none": "타임스탬프 없음",
   "fileStatus.diarizationLabel": "화자 분리:",

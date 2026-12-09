@@ -4645,6 +4645,7 @@
   "fileProcessing.status.notRun": "Niet uitgevoerd",
   "fileProcessing.status.notRecorded": "Niet vastgelegd (verwerkt voordat dit werd bijgehouden)",
   "fileProcessing.timing.word": "Tijdstempels per woord",
+  "fileProcessing.wordTiming.aligned": "Woorden opnieuw getimed door uitlijning",
   "fileProcessing.timing.segment": "Tijdstempels per segment",
   "fileProcessing.timing.none": "Geen tijdstempels",
   "fileStatus.diarizationLabel": "Diarisatie:",

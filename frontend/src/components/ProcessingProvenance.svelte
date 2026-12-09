@@ -69,6 +69,9 @@
             {#if row.timing}
               <Badge>{$t(TIMING_KEYS[row.timing])}</Badge>
             {/if}
+            {#if row.step === 'transcription' && row.word_timing}
+              <Badge title={row.word_timing}>{$t('fileProcessing.wordTiming.aligned')}</Badge>
+            {/if}
           {:else}
             <span class="muted">{$t(STATUS_KEYS[row.status])}</span>
           {/if}

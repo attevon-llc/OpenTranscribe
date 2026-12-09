@@ -4645,6 +4645,7 @@
   "fileProcessing.status.notRun": "Not run",
   "fileProcessing.status.notRecorded": "Not recorded (processed before this was tracked)",
   "fileProcessing.timing.word": "Word timing",
+  "fileProcessing.wordTiming.aligned": "Words re-timed by alignment",
   "fileProcessing.timing.segment": "Segment timing",
   "fileProcessing.timing.none": "No timing",
   "fileStatus.diarizationLabel": "Diarization:",

@@ -4881,6 +4881,7 @@
   "fileProcessing.status.notRun": "لم يُنفَّذ",
   "fileProcessing.status.notRecorded": "غير مسجّل (عولج قبل بدء تسجيل هذه المعلومات)",
   "fileProcessing.timing.word": "توقيت لكل كلمة",
+  "fileProcessing.wordTiming.aligned": "أُعيد ضبط توقيت الكلمات بالمحاذاة",
   "fileProcessing.timing.segment": "توقيت لكل مقطع",
   "fileProcessing.timing.none": "بلا توقيت",
   "fileStatus.diarizationLabel": "فصل المتحدثين:",

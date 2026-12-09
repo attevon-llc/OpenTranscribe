@@ -144,6 +144,26 @@ describe('ProcessingProvenance', () => {
     }
   });
 
+  it('says when forced alignment re-timed the words, and only then', () => {
+    const base = {
+      step: 'transcription' as const,
+      provider: 'ot-engine/native',
+      provider_display: 'Whisper',
+      where: 'server' as const,
+      timing: 'word' as const,
+    };
+    const aligned = render(ProcessingProvenance, {
+      steps: [step({ ...base, word_timing: 'ctc-align:org/m@r' })],
+    });
+    const badge = rowOf(aligned.container, 'transcription').querySelector(
+      '[title="ctc-align:org/m@r"]'
+    );
+    expect(badge?.textContent).toContain('Words re-timed by alignment');
+    aligned.unmount();
+    const plain = render(ProcessingProvenance, { steps: [step(base)] });
+    expect(plain.container.textContent).not.toContain('re-timed');
+  });
+
   it('adds no notice when the family was chosen or Parakeet ran for speed', () => {
     for (const routing of ['user_choice', 'auto_speed', 'parakeet_not_served', null] as const) {
       const { container, unmount } = render(ProcessingProvenance, {

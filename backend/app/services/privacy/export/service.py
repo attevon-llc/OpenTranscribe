@@ -14,6 +14,7 @@ from datetime import datetime
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from app.core.privacy_defaults import PRIVACY_EXPORT_OBJECT_PREFIX
 from app.core.privacy_defaults import PRIVACY_EXPORT_RETENTION_HOURS_KEY
 from app.core.privacy_defaults import PRIVACY_EXPORT_SELF_SERVICE_ENABLED_KEY
 from app.core.privacy_defaults import PRIVACY_EXPORT_URL_SECONDS
@@ -28,7 +29,6 @@ if TYPE_CHECKING:
 
     from app.models.user import User
 
-EXPORT_KEY_PREFIX = "exports"
 ARCHIVE_CONTENT_TYPE = "application/zip"
 
 
@@ -62,7 +62,7 @@ def retention_hours(db: Session) -> int:
 
 def object_key(user_uuid: uuid_pkg.UUID | str, export_uuid: uuid_pkg.UUID | str) -> str:
     """Where an archive lives; ``s3.media.exports`` erasure deletes the whole ``<user>/`` prefix."""
-    return f"{EXPORT_KEY_PREFIX}/{user_uuid}/{export_uuid}.zip"
+    return f"{PRIVACY_EXPORT_OBJECT_PREFIX}{user_uuid}/{export_uuid}.zip"
 
 
 def request_export(

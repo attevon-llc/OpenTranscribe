@@ -82,6 +82,9 @@ PRIVACY_EXPORT_MAX_BYTES = 10 * 1024**3
 PRIVACY_EXPORT_PAGE_SIZE = 200
 #: Files per page (each carries a whole transcript, so the page is smaller).
 PRIVACY_EXPORT_FILE_PAGE_SIZE = 25
+#: Where export archives live in the media bucket: ``exports/<user uuid>/<export uuid>.zip``.
+#: The erasure store ``s3.media.exports`` and the retention sweep depend on this layout.
+PRIVACY_EXPORT_OBJECT_PREFIX = "exports/"
 #: Lifetime of the presigned download link, in seconds (the archive itself lives until it expires).
 PRIVACY_EXPORT_URL_SECONDS = 600
 #: The most days a request deadline may be pushed out, once (GDPR Art. 12(3): two further months).

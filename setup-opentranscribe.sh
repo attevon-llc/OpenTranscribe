@@ -1881,8 +1881,8 @@ print_https_intro() {
     echo "  • Secure access from your local network"
     echo "  • Production/homelab deployments"
     echo ""
-    echo "If you skip HTTPS, OpenTranscribe runs over plain HTTP:"
-    echo "  • Anyone on your network can read sign-in passwords, session cookies and recordings as they travel"
+    echo "If you skip HTTPS, OpenTranscribe runs over plain HTTP (the next question asks whether other devices may reach it):"
+    echo "  • Anyone on your network can read sign-in passwords, session cookies and recordings as they travel, if you let other devices reach it"
     echo "  • Browsers allow the microphone (live transcription) only on this computer (localhost) or over HTTPS, so phones and other computers cannot use it"
     echo "  • Sign-in can also fail on other devices (browsers refuse the session cookie over plain HTTP)"
     echo "  • To turn HTTPS on later: ./opentranscribe.sh setup-ssl"
@@ -1988,6 +1988,7 @@ configure_https_settings() {
         echo "  1. Run: cd $PROJECT_DIR && ./opentranscribe.sh setup-ssl"
         echo "  2. Or follow: https://docs.opentranscribe.app/docs/installation/small-business-lan"
         echo ""
+        echo "Answer no to keep the web UI reachable only from this computer (the safe default)."
         read -p "Expose directly on your LAN without HTTPS? (y/N) " -n 1 -r </dev/tty
         echo
         if [[ $REPLY =~ ^[Yy]$ ]]; then _set_frontend_bind_host 0.0.0.0; else _set_frontend_bind_host 127.0.0.1; fi

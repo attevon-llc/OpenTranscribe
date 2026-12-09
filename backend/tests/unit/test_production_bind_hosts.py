@@ -302,4 +302,5 @@ def test_the_https_prompt_says_credentials_cross_the_network_in_clear():
             "configure_https_settings",
         ]
     )
-    assert "Sign-in passwords and transcripts travel across your network as plain text" in body
+    assert "Anyone on your network can read sign-in passwords" in body
+    assert "Answer no to keep the web UI reachable only from this computer" in body

@@ -106,7 +106,9 @@ def load_run(path: Path) -> Run:
                     )
                 run.plan, seen_header = row.get('plan') or {}, True
             elif kind == 'f':
-                frames[int(row['s'])].append((int(row['fs']), int(row['us'])))
+                # `due` (when the frame's audio was complete) over `us` (when it left): a late
+                # send would otherwise hide its lateness from every latency (coordinated omission).
+                frames[int(row['s'])].append((int(row['fs']), int(row.get('due', row['us']))))
             elif kind == 'e':
                 run.events.setdefault(int(row['s']), []).append((int(row['us']), row['ev']))
             elif kind == 'mark':
@@ -124,7 +126,7 @@ def load_run(path: Path) -> Run:
 
 
 def send_us(run: Run, session: int, sample: int) -> int | None:
-    """Send time of the frame that holds ``sample`` (the last frame starting at or before it)."""
+    """Due time (send time in an older log) of the frame that holds ``sample``."""
     frames = run.frames.get(session)
     if not frames or not frames[0]:
         return None

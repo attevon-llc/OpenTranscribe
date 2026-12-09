@@ -465,3 +465,10 @@ def test_the_kept_t15_logs_give_the_reviewed_first_display(tmp_path, name, prefi
     assert agg[f"{prefix}.first_word_ms.p50"]["n"] == n
     assert round(agg[f"{prefix}.first_word_ms.p50"]["value"]) == p50
     assert round(agg[f"{prefix}.first_word_ms.p95"]["value"]) == p95
+
+
+def test_a_frame_sent_late_is_measured_from_when_it_was_due(tmp_path):
+    # Every frame left 30 ms after it was due: a late send must not hide those 30 ms.
+    frames = [{**f, "due": f["us"], "us": f["us"] + 30_000} for f in _frames(0, 12)]
+    doc = _score(tmp_path, [*frames, *_partials(250)])
+    assert _value(doc, "live.streaming.first_word_ms.p50") == pytest.approx(250)

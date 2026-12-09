@@ -152,6 +152,17 @@ class AuditEventType(StrEnum):
     # ``admin.settings.change`` event). The consent, restriction, notice, export, request and
     # profile-delete events are added with the code that writes them (lanes L2-L4), here.
     PRIVACY_PRESET_APPLY = "privacy.preset.apply"
+    # Export of a person's data (issues #1132, #796). ``requested`` / ``completed`` / ``downloaded``;
+    # ``details`` holds the export scope, its uuid and (completed) the counts and size, never a
+    # name or file title. ``user_id`` is who acted, ``target_user_id`` whose data it is.
+    PRIVACY_EXPORT_REQUESTED = "privacy.export.requested"
+    PRIVACY_EXPORT_COMPLETED = "privacy.export.completed"
+    PRIVACY_EXPORT_DOWNLOADED = "privacy.export.downloaded"
+    # A data subject request was received, then moved (issue #1132). ``details`` holds the request
+    # uuid, its kind and status (and, on a move, the from/to status and the outcome code), never
+    # the message or a response note.
+    PRIVACY_DSR_RECEIVED = "privacy.dsr.received"
+    PRIVACY_DSR_STATUS_CHANGE = "privacy.dsr.status_change"
 
     # An audit-log export, by a platform admin or an organization admin (issue #1277):
     # ``details`` holds the format, the row count and whether it was truncated, never the rows.

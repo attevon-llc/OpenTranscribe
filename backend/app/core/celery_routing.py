@@ -250,6 +250,8 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # Benchmark-timing bookkeeping (one Redis hash -> one DB row), dispatched with a
     # countdown after postprocess. Utility, so telemetry never takes a cpu slot.
     "pipeline_timing.flush_tail": {"queue": CeleryQueues.UTILITY},
+    # JSON export of a person's data (issues #1132, #796): paged reads, local CPU, one upload.
+    "privacy.export_build": {"queue": CeleryQueues.UTILITY},
     # Admin-triggered storage recovery (Feature B, issue #969): ffprobe re-probes,
     # sidecar reads, and a paced yt-dlp metadata-only harvest. CPU — never gpu.
     "recovery.youtube_metadata_fetch": {"queue": CeleryQueues.CPU},

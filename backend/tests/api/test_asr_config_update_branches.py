@@ -170,9 +170,11 @@ def test_base_url_and_model_name_are_updated(as_owner):
     assert (row.base_url, row.model_name) == ("https://asr.example.com", "parakeet-tdt-0.6b-v3")
 
 
-def test_a_local_config_cannot_be_moved_to_a_model_the_engine_does_not_serve(as_owner):
+def test_a_local_config_cannot_be_moved_to_a_model_the_engine_does_not_serve(
+    as_owner, unserved_model
+):
     cfg = _create(as_owner, "Unserved")
-    resp = _put(as_owner, cfg["uuid"], {"model_name": "large-v3"})
+    resp = _put(as_owner, cfg["uuid"], {"model_name": unserved_model})
     assert resp.status_code == 400
     assert resp.json()["detail"]["code"] == "local_model_not_served"
     assert _row(as_owner.db, cfg["uuid"]).model_name == "large-v3-turbo"

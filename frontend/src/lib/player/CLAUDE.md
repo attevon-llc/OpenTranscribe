@@ -18,7 +18,8 @@ library-neutral `PlayerHandle` here, so a library swap changes the adapter, not 
   subtitles, DRM and interstitials, none of which the engine's one-rendition fMP4 playlists use; its types are `hlsLight.d.ts`). `Hls.isSupported()` plays with hls.js, else a browser that plays the
   playlist itself gets `media.src` (iPhone Safari without MSE), else `unsupported`. One `recoverMediaError()` per
   attachment; any other fatal goes to `onFatal` as a `HlsFatalKind` (`hlsErrors.ts`: 503 = `busy`, other network =
-  `network`, media = `media`). API: github.com/video-dev/hls.js/blob/v1.7.4/docs/API.md.
+  `network`, media = `media`). A **non-fatal** 404 (`sessionGone`) ends the attachment at once as `network`: with one
+  variant hls.js retries even a 4xx fragment for ~31 s (`fragLoadPolicy`, its `noAlternate` path) before going fatal. API: github.com/video-dev/hls.js/blob/v1.7.4/docs/API.md.
 - `hlsPlayback.ts` — one player's HLS lifecycle (`createHlsPlayback`): attach at a position, re-attach on a new URL or
   element, a fatal failure becomes a transport state or a `reopen(reason)` request, at most once until `progressed()`.
 - `hlsRelease.ts` — `releaseHlsSession(playlistUrl)`: `POST <session>/release` as a `sendBeacon` (keepalive `fetch` when the

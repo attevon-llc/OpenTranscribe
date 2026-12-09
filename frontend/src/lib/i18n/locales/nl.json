@@ -6140,6 +6140,7 @@
   "asrRouting.notice.lid_recheck": "Een latere controle van de audio vond een andere taal, dus het bestand is naar Whisper verplaatst.",
   "asrRouting.notice.auto_language_not_supported": "De taal die u hebt ingesteld wordt niet ondersteund door Parakeet, dus Whisper heeft dit bestand getranscribeerd.",
   "asrRouting.notice.auto_task_translate": "Vertalen naar het Engels vereist Whisper, dus Whisper heeft dit bestand getranscribeerd.",
+  "asrRouting.notice.translate_unsupported": "Dit model kan niet vertalen, dus het bestand is in de oorspronkelijke taal getranscribeerd.",
   "firstRunWizard.stepTerms": "Voorwaarden en verantwoordelijkheden",
   "firstRunWizard.termsIntro": "U staat op het punt als beheerder de verantwoordelijkheid voor deze installatie op u te nemen. Lees de onderstaande bevestiging en accepteer deze om door te gaan.",
   "firstRunWizard.termsNoSkip": "Deze stap kan niet worden overgeslagen. U kunt dit venster sluiten en later terugkomen; de installatie wordt pas als voltooid vastgelegd wanneer u klaar bent. Overslaan is beschikbaar in de latere stappen.",

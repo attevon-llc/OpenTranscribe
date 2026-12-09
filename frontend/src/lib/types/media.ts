@@ -199,7 +199,8 @@ export type AsrRoutingReason =
   | 'lid_unsupported_language'
   | 'lid_low_confidence'
   | 'lid_recheck'
-  | 'parakeet_not_served';
+  | 'parakeet_not_served'
+  | 'translate_unsupported';
 
 /**
  * What `GET /files/{uuid}` actually returns — `MediaFile` plus everything the

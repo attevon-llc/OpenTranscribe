@@ -123,6 +123,7 @@ describe('ProcessingProvenance', () => {
       ['lid_recheck', 'moved to Whisper'],
       ['auto_language_not_supported', 'You set a language that Parakeet does not support'],
       ['auto_task_translate', 'Translating to English needs Whisper'],
+      ['translate_unsupported', 'This model cannot translate'],
     ] as const) {
       const { container, unmount } = render(ProcessingProvenance, {
         steps: [

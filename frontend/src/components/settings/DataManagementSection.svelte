@@ -143,7 +143,7 @@
   {#if open('data-search')}
     <div id="tabpanel-data-search" role="tabpanel" aria-labelledby="tab-data-search" hidden={activeId !== 'data-search'}>
       {#if visited['data-search']}
-        <h3 class="tab-heading">{$t('settings.searchIndexing.title')}</h3>
+        <h4 class="tab-heading">{$t('settings.searchIndexing.title')}</h4>
         <p class="tab-description">{$t('settings.searchIndexing.description')}</p>
         <LazySection load={sectionLoaders.searchIndexing} variant="dashboard" let:Component><Component /></LazySection>
       {/if}
@@ -164,7 +164,7 @@
 <style>
   .tab-heading {
     margin: 0;
-    font-size: var(--font-size-base);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
@@ -174,6 +174,6 @@
     max-width: 800px;
     margin-bottom: var(--space-4);
     color: var(--text-secondary);
-    font-size: var(--font-size-body);
+    font-size: var(--settings-help-size);
   }
 </style>

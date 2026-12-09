@@ -126,8 +126,8 @@
 </script>
 
 <div class="notices-panel">
-  <h3 class="section-title">{$t('takedown.admin.title')}</h3>
-  <p class="section-description">{$t('takedown.admin.description')}</p>
+  <h3 class="settings-panel-title">{$t('takedown.admin.title')}</h3>
+  <p class="settings-panel-intro">{$t('takedown.admin.description')}</p>
 
   <div class="toolbar">
     <label class="filter">
@@ -242,7 +242,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     white-space: nowrap;
   }
 
@@ -269,7 +269,7 @@
   .notices {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .notices th,
@@ -291,7 +291,7 @@
     padding: 0;
     color: var(--primary-on-surface);
     cursor: pointer;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
 </style>

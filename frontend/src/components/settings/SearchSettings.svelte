@@ -500,7 +500,7 @@
   }
 
   .subsection-title {
-    font-size: var(--font-size-body);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     margin: 0;
     color: var(--text-color);
@@ -525,7 +525,7 @@
   }
 
   .progress-text {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     white-space: nowrap;
   }
@@ -538,7 +538,7 @@
   /* Neural search bootstrap warning banner (#625). Colours come from theme vars so
      light/dark parity is automatic, matching the banners above. */
   .banner-detail {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     margin-top: var(--space-0-5);
   }
@@ -559,7 +559,7 @@
     background: var(--surface-color);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .stats-header {
@@ -571,14 +571,14 @@
 
   .stats-label {
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-color);
   }
 
   .btn-dismiss {
     background: none;
     border: none;
-    font-size: var(--font-size-base);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
     cursor: pointer;
     padding: 0 var(--space-1);
@@ -601,7 +601,7 @@
     padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-xl);
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     text-transform: uppercase;
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { formatFileSize } from '$lib/utils/formatting';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
@@ -95,10 +96,7 @@
 </script>
 
 <div class="cache-settings ops-panel">
-  <div class="title-row">
-    <h3 class="section-title">{$t('settings.cache.title')}</h3>
-  </div>
-  <p class="section-desc">{$t('settings.cache.description')}</p>
+  <SettingsCard title={$t('settings.cache.title')} description={$t('settings.cache.description')}>
 
   {#if loading}
     <SettingsSkeleton variant="form" count={2} label={$t('common.loading')} />
@@ -163,13 +161,10 @@
       </button>
     </div>
   {/if}
+  </SettingsCard>
 </div>
 
 <style>
-  .section-desc {
-    line-height: 1.4;
-  }
-
   .status-block {
     margin: 0 0 var(--space-4) 0;
   }
@@ -188,7 +183,7 @@
   }
 
   .hint {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     margin: var(--space-1) 0 0 0;
     line-height: 1.4;

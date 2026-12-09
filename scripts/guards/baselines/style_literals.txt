@@ -29,7 +29,6 @@ font-size::frontend/src/components/navbar/UserDropdown.svelte	2	styling layer: p
 font-size::frontend/src/components/settings/EmailConfigModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/PromptSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/SettingsModalFrame.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/SystemStatisticsPanel.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/WatchSourceModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/watchSources/WatchSourceEmailLinksModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/watchSources/WatchSourceFilesModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes

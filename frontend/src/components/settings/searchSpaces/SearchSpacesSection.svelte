@@ -73,6 +73,6 @@
   .load-error {
     margin: 0 0 var(--space-2);
     color: var(--error-text);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 </style>

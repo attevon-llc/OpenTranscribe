@@ -130,7 +130,7 @@
   }
 
   .toggle-text {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
@@ -141,13 +141,13 @@
   }
 
   .input-label {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   .form-input {
     padding: var(--space-1-5) var(--space-2);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .form-input:disabled {

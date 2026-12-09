@@ -23,7 +23,6 @@
 
 .ops-panel .ops-form-input {
   padding: var(--space-1-5) var(--space-2);
-  font-size: var(--font-size-md);
 }
 
 .ops-panel .status-label {
@@ -36,7 +35,7 @@
 }
 
 .ops-panel .status-error {
-  font-size: var(--font-size-xs);
+  font-size: var(--settings-badge-size);
   color: var(--error-text);
   overflow-wrap: anywhere;
 }
@@ -61,11 +60,11 @@
 }
 
 .ops-panel .ops-input-suffix {
-  font-size: var(--font-size-xs);
+  font-size: var(--settings-badge-size);
   color: var(--text-secondary);
 }
 
-.ops-panel .settings-section {
+.ops-panel .settings-section:not(.settings-card) {
   background: var(--surface-color);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
@@ -117,14 +116,14 @@
 }
 
 .ops-panel .section-title {
-  font-size: var(--font-size-base);
+  font-size: var(--settings-card-title-size);
   font-weight: var(--font-weight-semibold);
   margin: 0;
   color: var(--text-color);
 }
 
 .ops-panel .section-desc {
-  font-size: var(--font-size-sm);
+  font-size: var(--settings-help-size);
   color: var(--text-secondary);
   margin: var(--space-1) 0 var(--space-4) 0;
 }
@@ -136,13 +135,13 @@
 }
 
 .ops-panel .field-label {
-  font-size: var(--font-size-sm);
+  font-size: var(--settings-help-size);
   color: var(--text-secondary);
   font-weight: var(--font-weight-medium);
 }
 
 .ops-panel .field-hint {
-  font-size: var(--font-size-xs);
+  font-size: var(--settings-badge-size);
   color: var(--text-secondary);
 }
 
@@ -169,7 +168,7 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   background-color: var(--background-secondary);
-  font-size: var(--font-size-sm);
+  font-size: var(--settings-help-size);
 }
 
 .ops-panel .status-item {
@@ -180,6 +179,21 @@
 }
 
 .ops-panel .run-confirm-text {
-  font-size: var(--font-size-sm);
+  font-size: var(--settings-help-size);
+  color: var(--text-secondary);
+}
+
+/* The heading and intro of a panel that is a whole settings section (the modal's own section-title scale). */
+.settings-panel-title {
+  margin: 0 0 var(--space-1) 0;
+  font-size: var(--settings-section-title-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--text-color);
+}
+
+.settings-panel-intro {
+  margin: 0 0 var(--space-4) 0;
+  font-size: var(--settings-help-size);
   color: var(--text-secondary);
 }

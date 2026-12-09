@@ -6,6 +6,7 @@
   every entry point (app.legal.processing_gate); this card only edits the two settings.
 -->
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { onMount } from 'svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import {
@@ -80,9 +81,9 @@
   });
 </script>
 
-<section class="gate" data-testid="legal-processing-gate">
-  <h4 class="gate-title">{$t('legal.processingGate.title')}</h4>
-  <p class="gate-note">{$t('legal.processingGate.description')}</p>
+<div class="gate-wrap" data-testid="legal-processing-gate">
+<SettingsCard title={$t('legal.processingGate.title')} description={$t('legal.processingGate.description')}>
+<div class="gate">
 
   {#if loading}
     <SettingsSkeleton variant="rows" count={2} label={$t('common.loading')} />
@@ -133,28 +134,25 @@
       </button>
     </div>
   {/if}
-</section>
+</div>
+</SettingsCard>
+</div>
 
 <style>
+  .gate-wrap {
+    margin-block-end: var(--space-5);
+  }
+
   .gate {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    margin-block: var(--space-2) var(--space-5);
-    padding: var(--space-3) var(--space-3-5);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    background-color: var(--bg-secondary);
-  }
-
-  .gate-title {
-    margin: 0;
   }
 
   .gate-note {
     margin: 0;
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     max-width: var(--measure-prose);
   }
 
@@ -166,7 +164,7 @@
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-color);
   }
 

@@ -4,6 +4,7 @@
   the requirement to accept documents before processing (LegalProcessingGateCard).
 -->
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { formatDateTime } from '$lib/utils/formatting';
   import { onMount } from 'svelte';
   import { t, locale } from '$stores/locale';
@@ -97,7 +98,7 @@
 {/if}
 
 {#if isAdmin}
-  <h4 class="legal-subtitle">{$t('legal.settings.ackTitle')}</h4>
+  <SettingsCard title={$t('legal.settings.ackTitle')}>
   {#if acks.length}
     <div class="legal-table-wrap">
       <table class="legal-table" data-testid="legal-ack-table">
@@ -134,6 +135,7 @@
   {:else}
     <p class="legal-note">{$t('legal.settings.noAcks')}</p>
   {/if}
+  </SettingsCard>
 {/if}
 
 <LegalDocumentViewer isOpen={viewerOpen} docKey={viewerKey} onClose={() => (viewerOpen = false)} />
@@ -142,7 +144,7 @@
   .legal-note {
     margin: 0 0 var(--space-3);
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .legal-list {
@@ -174,14 +176,14 @@
 
   .legal-row-meta {
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .legal-badge {
     padding: var(--space-0-5) var(--space-2);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-pill);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-medium);
   }
 
@@ -204,10 +206,6 @@
     font-style: italic;
   }
 
-  .legal-subtitle {
-    margin: 0 0 var(--space-2);
-  }
-
   .legal-table-wrap {
     overflow-x: auto;
   }
@@ -215,7 +213,7 @@
   .legal-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .legal-table th,

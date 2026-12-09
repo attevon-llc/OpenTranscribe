@@ -76,7 +76,7 @@
   .data-table {
     inline-size: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .data-table th,
@@ -101,7 +101,7 @@
   .role-detail {
     display: block;
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .role-detail {

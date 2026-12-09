@@ -380,13 +380,13 @@
     width: 100%;
     border-collapse: collapse;
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .data-table th {
     padding: var(--space-2) var(--space-3);
     text-align: start;
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--text-secondary);
@@ -400,7 +400,7 @@
     text-align: center;
     padding: var(--space-8);
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   @media (max-width: 768px) {
@@ -419,7 +419,7 @@
     .data-table th,
     .data-table td {
       padding: var(--space-1-5) var(--space-2);
-      font-size: var(--font-size-xs);
+      font-size: var(--settings-badge-size);
     }
   }
 

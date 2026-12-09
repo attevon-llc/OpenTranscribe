@@ -113,12 +113,12 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
   .field {
     gap: var(--space-1);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
     max-width: 22rem;
     display: flex;

@@ -454,20 +454,20 @@
   }
 
   .subsection-title {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     margin: 0 0 var(--space-1) 0;
     color: var(--text-color);
   }
 
   .subsection-desc {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-2) 0;
   }
 
   .never-delete-note {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-3) 0;
     font-style: italic;
@@ -490,7 +490,7 @@
   }
 
   .toggle-text {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 

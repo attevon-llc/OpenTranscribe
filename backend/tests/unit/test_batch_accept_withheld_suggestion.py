@@ -38,7 +38,9 @@ def _run(source: str, voiceprints_on: bool, monkeypatch) -> tuple[verification._
     monkeypatch.setattr(
         verification, "_apply_name", lambda _s, _b, _sp, _u, name, _i: applied.append(name)
     )
-    monkeypatch.setattr(verification, "canonical_speaker_label_for_row", lambda _sp: "SPEAKER_00")
+    monkeypatch.setattr(
+        verification, "canonical_speaker_label_for_row", lambda _sp, _view: "SPEAKER_00"
+    )
     batch = verification._Batch(
         user_id=1,
         action="accept",

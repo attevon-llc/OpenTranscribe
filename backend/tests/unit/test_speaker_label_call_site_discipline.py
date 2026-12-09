@@ -60,7 +60,6 @@ _ALLOWED: dict[str, str] = {
     "scripts/batch_speaker_matching.py::batch_process_speaker_matches": "tracker capture",
     "services/speaker_identity_moves.py::join_cluster_identity": "tracker before/after capture",
     "services/speaker_identity_moves.py::unlink_from_profile": "tracker before/after capture",
-    "services/clustering/verification.py::_verify_speaker": "tracker capture",
     "services/clustering/cluster_identity.py::promote_cluster_to_profile": "tracker capture",
     "services/speaker_matching/match_handling.py::handle_no_speaker_match": "tracker capture",
     "services/speaker_matching/match_handling.py::handle_speaker_match": "tracker capture",

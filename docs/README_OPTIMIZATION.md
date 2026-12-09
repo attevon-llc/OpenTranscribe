@@ -25,7 +25,7 @@ Start here based on your role:
 
 | Role | Read This | Duration |
 |------|-----------|----------|
-| **Deployer** | [`DEPLOYMENT_CHECKLIST.md`](DEPLOYMENT_CHECKLIST.md) | 5 min |
+| **Deployer** | [Releasing](../docs-site/docs/developer-guide/releasing.md) and `./scripts/release.sh` | 5 min |
 | **Operations** | [`GPU_OPTIMIZATION_RESULTS.md`](GPU_OPTIMIZATION_RESULTS.md) | 10 min |
 | **Developer** | [`PYANNOTE_OPTIMIZATION_SUMMARY.md`](PYANNOTE_OPTIMIZATION_SUMMARY.md) | 15 min |
 | **Setup** | [`ONNX_PRECONVERSION.md`](ONNX_PRECONVERSION.md) | 5 min |
@@ -258,7 +258,6 @@ Results merge when both complete
 - `docs/GPU_OPTIMIZATION_RESULTS.md` — technical details, benchmarks, bottleneck analysis
 - `docs/PYANNOTE_OPTIMIZATION_SUMMARY.md` — project completion summary
 - `docs/ONNX_PRECONVERSION.md` — pre-conversion deployment guide
-- `docs/DEPLOYMENT_CHECKLIST.md` — pre/post-deployment checklist
 - `docs/README_OPTIMIZATION.md` — this file
 
 ### Results
@@ -328,7 +327,7 @@ Results merge when both complete
 ## 📞 Support
 
 - **Technical Details**: `GPU_OPTIMIZATION_RESULTS.md`
-- **Deployment Help**: `DEPLOYMENT_CHECKLIST.md`
+- **Deployment Help**: `docs-site/docs/operations/production-deployment.md`
 - **ONNX Setup**: `ONNX_PRECONVERSION.md`
 - **Project Summary**: `PYANNOTE_OPTIMIZATION_SUMMARY.md`
 

@@ -146,7 +146,6 @@ docs/CONTRIBUTING.md::MD040	2	Markdown written before it was linted: unlabelled 
 docs/CPU_MODE_TESTING.md::MD040	3	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/CROSS_PLATFORM_README.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/CUSTOM_DOMAIN_SETUP.md::MD040	9	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/DEPLOYMENT_CHECKLIST.md::MD040	3	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/DEV_BACKEND_REDEPLOY.md::MD040	3	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/FIPS_140_3_COMPLIANCE.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/FIPS_COMPLIANCE.md::MD040	2	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited

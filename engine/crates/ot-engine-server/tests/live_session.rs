@@ -27,6 +27,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use futures_util::{SinkExt, StreamExt};
 use ot_engine_asr::testing::{FakeBackend, word_per_second};
 use ot_engine_asr::{AsrError, LanguageIdentifier, LanguageScore, PcmSource, WindowSpec};
+use ot_engine_config::LiveCommitPolicy;
 use ot_engine_core::JobCtx;
 use ot_engine_live::auth::LiveClaims;
 use ot_engine_live::protocol::{AudioHeader, Captions, IdentityDisplay, LiveEngineKind};
@@ -88,14 +89,27 @@ struct Live {
 }
 
 /// An engine serving `whisper_slots` live Whisper sessions over a VAD pool that can load
-/// `vad_models` models (the pool loads the first at start).
+/// `vad_models` models (the pool loads the first at start), committing words by the shipped
+/// policy.
 async fn serve_live(whisper_slots: u32, vad_models: usize) -> Live {
+    serve_live_with(None, whisper_slots, vad_models).await
+}
+
+/// As [`serve_live`], committing by `policy` instead of the shipped one when it is given.
+async fn serve_live_with(
+    policy: Option<LiveCommitPolicy>,
+    whisper_slots: u32,
+    vad_models: usize,
+) -> Live {
     let keys = tempfile::tempdir().unwrap();
     let key = TestKey::new("k1", 7);
     key.write_public(keys.path()).unwrap();
     let mut s = common::settings();
     let live = &mut s.config.live;
     live.max_redecode_sessions.whisper = whisper_slots;
+    if let Some(policy) = policy {
+        live.redecode.whisper.commit_policy = policy;
+    }
     live.keys_dir = keys.path().to_string_lossy().into_owned();
     live.allowed_origins = vec![ORIGIN.to_owned()];
     // Nothing listens on port 1: heartbeats, the session report and the revocation listener fail
@@ -227,9 +241,9 @@ fn kinds(events: &[Value]) -> Vec<&str> {
     events.iter().filter_map(|e| e["type"].as_str()).collect()
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_session_streams_partial_and_final_words_and_ends_on_stop() {
-    let live = serve_live(1, 4).await;
+/// Streams a session of audio through an engine committing by `policy`, and returns what it saw.
+async fn stream_session(policy: Option<LiveCommitPolicy>) -> (Option<u16>, Vec<Value>) {
+    let live = serve_live_with(policy, 1, 4).await;
     let mut ws = open(&live).await;
     let ready = next(&mut ws).await.unwrap();
     assert_eq!(
@@ -238,17 +252,37 @@ async fn a_session_streams_partial_and_final_words_and_ends_on_stop() {
         "{ready}"
     );
     speak(&mut ws, 100).await;
-    let (code, events) = stop(&mut ws).await;
-    let seen = kinds(&events);
-    assert!(seen.contains(&"partial"), "{seen:?}");
-    assert!(seen.contains(&"final"), "{seen:?}");
-    assert!(!seen.contains(&"degraded"), "{events:?}");
+    stop(&mut ws).await
+}
+
+fn assert_ended_on_stop(code: Option<u16>, events: &[Value]) {
+    assert!(!kinds(events).contains(&"degraded"), "{events:?}");
     assert_eq!(code, Some(1000));
     assert_eq!(
         events.last().unwrap()["reason"],
         "client_stop",
         "{events:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_local_agreement_session_streams_partial_and_final_words_and_ends_on_stop() {
+    let (code, events) = stream_session(Some(LiveCommitPolicy::LocalAgreement)).await;
+    let seen = kinds(&events);
+    assert!(seen.contains(&"partial"), "{seen:?}");
+    assert!(seen.contains(&"final"), "{seen:?}");
+    assert_ended_on_stop(code, &events);
+}
+
+/// AlignAtt, the shipped policy, commits each answer's words at once: no tail is left to show as
+/// a partial.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_align_att_session_streams_final_words_at_once_and_ends_on_stop() {
+    let (code, events) = stream_session(None).await;
+    let seen = kinds(&events);
+    assert!(seen.contains(&"final"), "{seen:?}");
+    assert!(!seen.contains(&"partial"), "{seen:?}");
+    assert_ended_on_stop(code, &events);
 }
 
 #[tokio::test(flavor = "multi_thread")]

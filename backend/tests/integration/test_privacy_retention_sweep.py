@@ -9,7 +9,6 @@ open data subject requests. Needs the live stack.
 from __future__ import annotations
 
 import io
-import os
 import uuid
 from datetime import UTC
 from datetime import datetime
@@ -31,14 +30,7 @@ from app.services.privacy import profile_privacy_queries
 from app.services.privacy import retention_steps
 from tests.integration import privacy_lifecycle_world as pl
 
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.xdist_group("erasure_receipt_e2e"),
-    pytest.mark.skipif(
-        os.environ.get("SKIP_S3") == "True" or os.environ.get("SKIP_OPENSEARCH") == "True",
-        reason="needs the live MinIO and OpenSearch",
-    ),
-]
+pytestmark = pl.LIVE_STORE_MARKS
 
 NOW = datetime.now(UTC)
 _KEYS = ("privacy.profile_inactivity_expiry_days", "privacy.profile_expiry_action")

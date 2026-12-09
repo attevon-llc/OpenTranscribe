@@ -9,16 +9,31 @@ probes share no code with what they check: a direct ``_count`` and a direct ``st
 from __future__ import annotations
 
 import contextlib
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+import pytest
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
+from app.models.speaker import SpeakerProfile
+from app.models.user import User
 from tests.integration.erasure_receipt_world import SPEAKER_INDEX
 from tests.integration.erasure_receipt_world import World
 from tests.integration.erasure_receipt_world import build_world
 from tests.integration.erasure_receipt_world import cleanup
+
+# Every lifecycle test needs the live stores and shares the erasure world's xdist group.
+LIVE_STORE_MARKS = [
+    pytest.mark.integration,
+    pytest.mark.xdist_group("erasure_receipt_e2e"),
+    pytest.mark.skipif(
+        os.environ.get("SKIP_S3") == "True" or os.environ.get("SKIP_OPENSEARCH") == "True",
+        reason="needs the live MinIO and OpenSearch",
+    ),
+]
 
 
 @dataclass
@@ -144,3 +159,11 @@ def cleanup_all(life: Lifecycle, extra: Callable[[], None] | None = None) -> Non
     finally:
         db.close()
     cleanup(life.world)
+
+
+def profile_and_actor(db: Session, life: Lifecycle) -> tuple[SpeakerProfile, User]:
+    """The seeded profile and its owner, loaded in ``db``."""
+    profile = db.query(SpeakerProfile).filter(SpeakerProfile.id == life.profile_id).one()
+    actor = db.get(User, life.world.user_id)
+    assert actor is not None
+    return profile, actor

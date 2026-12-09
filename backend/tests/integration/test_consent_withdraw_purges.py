@@ -7,26 +7,16 @@ human-made links stay; one append-only ``withdraw`` record is the evidence. Need
 
 from __future__ import annotations
 
-import os
-
 import pytest
 from sqlalchemy import text
 
 from app.db.base import SessionLocal
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.models.user import User
 from app.services.privacy import profile_lifecycle
 from tests.integration import privacy_lifecycle_world as pl
 
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.xdist_group("erasure_receipt_e2e"),
-    pytest.mark.skipif(
-        os.environ.get("SKIP_S3") == "True" or os.environ.get("SKIP_OPENSEARCH") == "True",
-        reason="needs the live MinIO and OpenSearch",
-    ),
-]
+pytestmark = pl.LIVE_STORE_MARKS
 
 
 @pytest.fixture
@@ -43,9 +33,7 @@ def test_withdrawal_deletes_every_voiceprint_and_keeps_the_name_and_links(life, 
 
     db = SessionLocal()
     try:
-        profile = db.query(SpeakerProfile).filter(SpeakerProfile.id == life.profile_id).one()
-        actor = db.get(User, life.world.user_id)
-        assert actor is not None
+        profile, actor = pl.profile_and_actor(db, life)
         outcome = profile_lifecycle.withdraw(db, profile, actor=actor)
     finally:
         db.close()
@@ -77,9 +65,7 @@ def test_a_second_withdrawal_adds_no_record_and_purges_again(life, monkeypatch):
     queued = pl.capture_purges(monkeypatch)
     db = SessionLocal()
     try:
-        profile = db.query(SpeakerProfile).filter(SpeakerProfile.id == life.profile_id).one()
-        actor = db.get(User, life.world.user_id)
-        assert actor is not None
+        profile, actor = pl.profile_and_actor(db, life)
         first = profile_lifecycle.withdraw(db, profile, actor=actor)
         second = profile_lifecycle.withdraw(db, profile, actor=actor)
     finally:

@@ -8,25 +8,15 @@ failed) the avatar. The assertions here probe each store directly. Needs the liv
 
 from __future__ import annotations
 
-import os
-
 import pytest
 
 from app.db.base import SessionLocal
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.models.user import User
 from app.services.privacy import profile_lifecycle
 from tests.integration import privacy_lifecycle_world as pl
 
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.xdist_group("erasure_receipt_e2e"),
-    pytest.mark.skipif(
-        os.environ.get("SKIP_S3") == "True" or os.environ.get("SKIP_OPENSEARCH") == "True",
-        reason="needs the live MinIO and OpenSearch",
-    ),
-]
+pytestmark = pl.LIVE_STORE_MARKS
 
 
 @pytest.fixture
@@ -46,8 +36,7 @@ def test_deleting_a_profile_leaves_no_copy_in_the_database_index_or_object_store
 
     db = SessionLocal()
     try:
-        profile = db.query(SpeakerProfile).filter(SpeakerProfile.id == life.profile_id).one()
-        actor = db.get(User, life.world.user_id)
+        profile, actor = pl.profile_and_actor(db, life)
         task_id = profile_lifecycle.delete_profile(db, profile, actor=actor)
     finally:
         db.close()

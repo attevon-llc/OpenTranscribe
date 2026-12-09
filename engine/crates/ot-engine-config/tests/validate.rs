@@ -248,17 +248,33 @@ fn lazy_whisper(budget_mb: u64, extra: &str) -> String {
     )
 }
 
+/// The registry loads the lazy Whisper with the largest lane that fits and a lane of one group is
+/// its smallest, so a budget refuses speech recognition only when that smallest lease cannot fit.
+/// The rows are for the default 8 groups; the turbo slot's one-group lease is taken as its
+/// two-group bound, 622 of the 1622 MB workspace row (GPUM, 2026-12-06): 1000 + 767 = 1767 MB here,
+/// beside the 370 MB committed.
 #[test]
 fn a_budget_that_can_never_load_the_lazy_whisper_is_reported() {
-    let err = check_file(operator(&lazy_whisper(3_369, "")).path())
+    let err = check_file(operator(&lazy_whisper(2_136, "")).path())
         .unwrap_err()
         .to_string();
     assert!(err.contains("models.whisper-large-v3-turbo.vram"), "{err}");
     assert!(err.contains("never"), "{err}");
-    assert!(err.contains("3370"), "{err}");
-    let loaded = check_file(operator(&lazy_whisper(3_370, "")).path()).unwrap();
+    assert!(err.contains("2137"), "{err}");
+    let loaded = check_file(operator(&lazy_whisper(2_137, "")).path()).unwrap();
     assert_eq!(loaded.budget.committed_mb, Some(370));
-    assert_eq!(loaded.budget.lazy_asr_mb, Some(3_000));
+    assert_eq!(loaded.budget.lazy_asr_mb, Some(3_000), "the full lane");
+}
+
+/// A lane of one group has no smaller lane to fall back to, so its rows are its smallest lease.
+#[test]
+fn a_lane_of_one_group_needs_its_whole_lease() {
+    let one = "[models.whisper-large-v3-turbo.native.lane]\ngroups = 1\nwidth = 5\n";
+    let err = check_file(operator(&lazy_whisper(3_369, one)).path())
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("3370"), "{err}");
+    check_file(operator(&lazy_whisper(3_370, one)).path()).unwrap();
 }
 
 #[test]
@@ -537,7 +553,8 @@ fn the_gate_card_profile_reserves_no_external_memory() {
 /// at peak), which leases nothing of its own (GPUM, 2026-12-06), and the allocations no lease
 /// names. The engine's own lease watch measured 3,536,135,420 B taken (3373 MiB) against the
 /// 3049 MiB lease when the full engine ran its role probe on the gate card (gate run,
-/// 2026-12-08); the lease is that figure, rounded up to the MiB.
+/// 2026-12-08), then up to 4,359,447,712 B (4158 MiB) against that 3373 MiB lease in M-4's
+/// live-capacity cells with a batch background; the lease is the peak, rounded up to the MiB.
 #[test]
 fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
     let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -548,9 +565,9 @@ fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
         *vram.weights_mb.value().unwrap(),
         *vram.workspace_mb.value().unwrap(),
     );
-    assert_eq!((weights, workspace), (33, 3340));
+    assert_eq!((weights, workspace), (33, 4125));
     assert!(
-        (weights + workspace) * 1024 * 1024 >= 3_536_135_420,
+        (weights + workspace) * 1024 * 1024 >= 4_359_447_712,
         "what the lease watch measured taken"
     );
     assert!(
@@ -590,7 +607,7 @@ fn the_gate_card_budget_counts_the_live_diarizer_copy_and_still_fits() {
         without + copy,
         "the copy is in the committed sum"
     );
-    assert_eq!((budget, committed, lazy), (11_908, 5_716, 3_167));
+    assert_eq!((budget, committed, lazy), (11_908, 6_501, 3_167));
     assert!(
         committed + lazy <= budget,
         "{committed} + {lazy} > {budget}"

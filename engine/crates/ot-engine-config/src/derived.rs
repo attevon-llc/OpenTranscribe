@@ -23,6 +23,7 @@ use crate::error::ConfigError;
 use crate::load::DEFAULTS;
 use crate::profile::GpuFacts;
 use crate::schema::KernelTier;
+use crate::validate::smallest_lane_workspace_mb;
 
 /// The measured profile every derivation starts from.
 pub(crate) const BASE: &str = "rtx3080ti-12g";
@@ -185,7 +186,7 @@ impl DerivedProfile {
 }
 
 /// Whether `budget` holds what the budget check sums for the derived values: headroom, the
-/// external reservation, the PCM arena, speakrs's pinned lease, the lazy Whisper's lease and the
+/// external reservation, the PCM arena, speakrs's pinned lease, the lazy Whisper's smallest lease and the
 /// live diarizer's copy (speakrs's weights plus `live.diar.workspace_mb`).
 fn live_diar_copy_fits(defaults: &toml::Table, derived: &toml::Table, budget: u64) -> bool {
     let mb = |table: &toml::Table, key: &str| -> u64 {
@@ -202,7 +203,13 @@ fn live_diar_copy_fits(defaults: &toml::Table, derived: &toml::Table, budget: u6
         + speakrs_weights
         + mb(derived, "models.speakrs-community1.vram.workspace_mb")
         + mb(derived, "models.whisper-large-v3-turbo.vram.weights_mb")
-        + mb(derived, "models.whisper-large-v3-turbo.vram.workspace_mb")
+        + smallest_lane_workspace_mb(
+            mb(derived, "models.whisper-large-v3-turbo.vram.workspace_mb"),
+            "whisper-large-v3-turbo",
+            mb(defaults, "models.whisper-large-v3-turbo.native.lane.groups")
+                .try_into()
+                .unwrap_or(0),
+        )
         + speakrs_weights
         + mb(defaults, "live.diar.workspace_mb");
     needed <= budget

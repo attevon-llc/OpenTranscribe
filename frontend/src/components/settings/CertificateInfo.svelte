@@ -106,8 +106,8 @@
     background: var(--background-color);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    margin-top: var(--space-4);
+    padding: var(--settings-card-padding);
+    margin-top: var(--settings-card-gap);
   }
 
   .cert-header {
@@ -123,7 +123,7 @@
     padding: var(--space-2) var(--space-4);
     border-radius: var(--radius-md);
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .warning-banner {
@@ -133,7 +133,7 @@
     border-radius: var(--radius-md);
     margin-bottom: var(--space-4);
     font-weight: var(--font-weight-medium);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     border: 1px solid rgba(var(--warning-color-rgb), 0.3);
   }
 
@@ -160,14 +160,14 @@
   }
 
   .cert-item .cert-label {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     font-weight: var(--font-weight-medium);
   }
 
   .cert-item span,
   .cert-item pre {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
@@ -178,7 +178,7 @@
     background: var(--surface-color);
     padding: var(--space-2);
     border-radius: var(--radius-sm);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     border: 1px solid var(--border-color);
     font-family: 'Courier New', Courier, monospace;
   }
@@ -188,7 +188,7 @@
   }
 
   .fingerprint {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     word-break: break-all;
   }
 

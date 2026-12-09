@@ -14,6 +14,7 @@
   import { PrivacyApi, type PrivacyLayer } from '$lib/api/privacy';
   import { LOCKED_BY_KEYS, isLockedAboveUser } from '$lib/settings/privacyPolicy';
   import Banner from '$components/ui/Banner.svelte';
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
 
   let settings: SpeakerAttributeSettings = {
     detection_enabled: true,
@@ -130,9 +131,7 @@
   }
 </script>
 
-<div class="settings-section">
-  <h3 class="section-title">{$t('settings.speakerAttributes.title')}</h3>
-  <p class="section-description">{$t('settings.speakerAttributes.description')}</p>
+<SettingsCard title={$t('settings.speakerAttributes.title')} description={$t('settings.speakerAttributes.description')}>
 
   {#if loading}
     <SettingsSkeleton variant="rows" count={3} label={$t('common.loading')} />
@@ -248,32 +247,14 @@
       </button>
     </div>
   {/if}
-</div>
+</SettingsCard>
 
 <style>
-  .settings-section {
-    padding: 0;
-  }
-
-  .settings-section h3 {
-    font-size: 1.1rem;
-    font-weight: var(--font-weight-semibold);
-    margin-bottom: var(--space-1);
-    color: var(--text-color);
-  }
-
-  .section-description {
-    font-size: var(--font-size-md);
-    color: var(--text-secondary);
-    margin-bottom: var(--space-6);
-    line-height: 1.4;
-  }
-
   .settings-group {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--settings-card-gap);
   }
 
   .setting-row {
@@ -281,7 +262,7 @@
     justify-content: space-between;
     align-items: flex-start;
     gap: var(--space-4);
-    padding: var(--space-3);
+    padding: var(--settings-row-padding-block) var(--settings-row-padding-inline);
     border-radius: var(--radius-lg);
     background: var(--background-color);
     border: 1px solid var(--border-color);
@@ -297,7 +278,7 @@
   }
 
   .setting-label {
-    font-size: var(--font-size-body);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
     display: block;
@@ -305,14 +286,14 @@
   }
 
   .setting-description {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0;
     line-height: 1.3;
   }
 
   .setting-note {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: var(--space-1-5) 0 0;
     line-height: 1.3;
@@ -336,7 +317,7 @@
 
   .success-message {
     color: var(--success-text);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     margin-bottom: var(--space-3);
     padding: var(--space-2) var(--space-3);
     background: rgba(var(--success-color-rgb), 0.1);

@@ -15,6 +15,7 @@
     FALLBACK_PASSWORD_POLICY,
     type PasswordPolicy,
   } from '$lib/passwordPolicy';
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import LanguageSettings from '$components/settings/LanguageSettings.svelte';
   import SecuritySettings from '$components/settings/SecuritySettings.svelte';
   import ActiveSessionsPanel from '$components/settings/ActiveSessionsPanel.svelte';
@@ -170,8 +171,7 @@
 
   <div class="profile-grid">
     <!-- Left Column: Profile Info + Language -->
-    <div class="profile-card">
-      <h4 class="card-title">{$t('settings.profile.accountInfo')}</h4>
+    <SettingsCard title={$t('settings.profile.accountInfo')}>
       <form on:submit|preventDefault={updateProfile} class="settings-form">
         <FormField id="email" label={$t('auth.email')} hint={$t('settings.profile.emailCannotChange')} let:describedby>
           <input dir="ltr"
@@ -206,12 +206,11 @@
 
       <div class="card-divider"></div>
       <LanguageSettings />
-    </div>
+    </SettingsCard>
 
     <!-- Right Column: hosted account portal link (cloud) OR local password change -->
     {#if isCloudEdition}
-    <div class="profile-card">
-      <h4 class="card-title">{$t('settings.profile.accountSecurity')}</h4>
+    <SettingsCard title={$t('settings.profile.accountSecurity')}>
       <p class="form-text">
         {$t('settings.profile.externalManaged')}
       </p>
@@ -220,10 +219,9 @@
           {$t('settings.profile.manageAccount')}
         </button>
       </div>
-    </div>
+    </SettingsCard>
     {:else if isLocalUser}
-    <div class="profile-card">
-      <h4 class="card-title">{$t('settings.profile.changePassword')}</h4>
+    <SettingsCard title={$t('settings.profile.changePassword')}>
       <form on:submit|preventDefault={updatePassword} class="settings-form">
         <FormField id="currentPassword" label={$t('settings.profile.currentPassword')}>
           <svelte:fragment slot="label-after">
@@ -299,7 +297,7 @@
           </button>
         </div>
       </form>
-    </div>
+    </SettingsCard>
     {/if}
   </div>
 
@@ -314,7 +312,7 @@
   <!-- Active sessions — same edition gate as the MFA card: in the managed
        edition the hosted IdP owns the session, and signing out everywhere is
        done from its account portal (linked above). -->
-  <div class="mfa-card">
+  <div class="stacked">
     <ActiveSessionsPanel />
   </div>
 
@@ -330,14 +328,15 @@
   }
 
   .section-title {
-    font-size: 1.125rem;
+    font-size: var(--settings-section-title-size);
     font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-tight);
     margin: 0 0 var(--space-1) 0;
     color: var(--text-color);
   }
 
   .section-description {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-5) 0;
   }
@@ -354,29 +353,19 @@
     }
   }
 
-  .profile-card {
-    padding: var(--space-4);
-    border-radius: var(--radius-xl);
-    background: var(--surface-color);
-    border: 1px solid var(--border-color);
-  }
-
-  .card-title {
-    font-size: var(--font-size-body);
-    font-weight: var(--font-weight-semibold);
-    margin: 0 0 var(--space-3) 0;
-    color: var(--text-color);
-  }
-
   .card-divider {
     border-top: 1px solid var(--border-color);
     margin: var(--space-4) 0;
   }
 
+  .stacked {
+    margin-top: var(--settings-card-gap);
+  }
+
   .mfa-card {
-    margin-top: var(--space-4);
-    padding: var(--space-4);
-    border-radius: var(--radius-xl);
+    margin-top: var(--settings-card-gap);
+    padding: var(--settings-card-padding);
+    border-radius: var(--radius-lg);
     background: var(--surface-color);
     border: 1px solid var(--border-color);
   }
@@ -387,10 +376,6 @@
     gap: var(--space-4);
   }
 
-  .form-control {
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
-  }
 
   .form-control:disabled {
     opacity: 0.6;
@@ -398,7 +383,7 @@
   }
 
   .form-text {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin-top: var(--space-0-5);
   }

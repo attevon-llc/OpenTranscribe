@@ -24,16 +24,12 @@ font-size::frontend/src/components/chat/ChatMarkdown.svelte	2	styling layer: pre
 font-size::frontend/src/components/fileDetail/DocumentExportOptionsModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/fileDetail/ExportOptionsModal.svelte	2	styling layer: pre-migration literal, moved with the shared export modal shell, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/fileDetail/SpeakerProfileConfirmModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/groups/GroupDetailPanel.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/legal/LegalProse.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/navbar/UserDropdown.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/EmailConfigModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/GroupsSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/PromptSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/SettingsModalFrame.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/SpeakerAttributeSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/SystemStatisticsPanel.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/UserProfileSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/WatchSourceModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/watchSources/WatchSourceEmailLinksModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/watchSources/WatchSourceFilesModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes

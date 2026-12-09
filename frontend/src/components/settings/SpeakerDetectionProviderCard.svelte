@@ -282,7 +282,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
   }
 
   .saved-name {
@@ -295,12 +295,14 @@
   }
 
   .saved-meta {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   .link-button {
-    display: inline;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-min);
     margin-inline-start: var(--space-1);
     padding: 0;
     border: none;

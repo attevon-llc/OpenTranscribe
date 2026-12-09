@@ -273,9 +273,9 @@
 
   .section-description {
     margin: 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
-    line-height: 1.5;
+    line-height: var(--line-height-snug);
   }
 
   .grid {
@@ -296,7 +296,7 @@
   }
 
   label {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
@@ -314,8 +314,8 @@
      edge. Size it explicitly and stop it flexing. */
   .checkbox-row input[type='checkbox'] {
     flex: none;
-    width: 1rem;
-    height: 1rem;
+    width: var(--target-min);
+    height: var(--target-min);
     margin: 0;
     padding: 0;
     accent-color: var(--primary-color);
@@ -337,7 +337,7 @@
   }
 
   .hint {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.45;
   }
@@ -358,7 +358,7 @@
 
   .experimental-title {
     margin: 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }

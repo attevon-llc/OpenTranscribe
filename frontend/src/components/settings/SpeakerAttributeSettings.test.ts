@@ -76,10 +76,10 @@ describe('SpeakerAttributeSettings', () => {
     expect(axiosInstance.get).not.toHaveBeenCalled();
   });
 
-  it('renders a .section-title heading and says name suggestions are independent', async () => {
+  it('renders a card title heading and says name suggestions are independent', async () => {
     const { container } = render(SpeakerAttributeSettings);
     await screen.findByLabelText('settings.speakerAttributes.enableDetection');
-    expect(container.querySelector('h3.section-title')?.textContent).toBe(
+    expect(container.querySelector('h4.settings-card-title')?.textContent).toBe(
       'settings.speakerAttributes.title'
     );
     expect(screen.getByText('settings.speakerAttributes.llmIndependentNote')).toBeInTheDocument();

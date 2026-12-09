@@ -17,16 +17,17 @@
   }
 
   .section-title {
-    font-size: 1.125rem;
+    font-size: var(--settings-section-title-size);
     font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-tight);
     color: var(--text-color);
     margin: 0;
   }
 
   .section-description {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0;
-    line-height: 1.5;
+    line-height: var(--line-height-snug);
   }
 </style>

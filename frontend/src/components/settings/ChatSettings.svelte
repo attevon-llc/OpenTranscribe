@@ -181,9 +181,9 @@
 
   .section-description {
     margin: 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
-    line-height: 1.5;
+    line-height: var(--line-height-snug);
   }
 
   .setting-row {
@@ -200,14 +200,14 @@
   }
 
   .toggle-label {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
     cursor: pointer;
   }
 
   .field-label {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
@@ -226,14 +226,14 @@
   }
 
   .hint {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.45;
   }
 
   .char-count {
     flex-shrink: 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
   }

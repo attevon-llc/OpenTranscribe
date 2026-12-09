@@ -78,7 +78,7 @@
 
   .field-label-row label,
   .field-label-row .field-name {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
     flex: 1;
@@ -90,7 +90,7 @@
     align-items: center;
     padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-sm);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.4px;
@@ -110,7 +110,7 @@
 
   .field-hint {
     margin: 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.4;
   }

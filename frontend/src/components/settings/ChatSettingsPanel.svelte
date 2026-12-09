@@ -88,8 +88,8 @@
     border-inline-start: 3px solid var(--primary-color);
     border-radius: 0 var(--radius-md) var(--radius-md) 0;
     background-color: rgba(var(--primary-color-rgb), 0.08);
-    font-size: var(--font-size-md);
-    line-height: 1.5;
+    font-size: var(--settings-help-size);
+    line-height: var(--line-height-snug);
     color: var(--text-secondary);
   }
 </style>

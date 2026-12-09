@@ -206,7 +206,7 @@
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-pill);
     border: 1px dashed var(--border-color);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -321,21 +321,21 @@
     border-radius: var(--radius-round);
     background: rgba(var(--primary-color-rgb), 0.12);
     color: var(--primary-on-surface);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
   }
 
   .step-title {
     flex: 1;
     margin: 0;
-    font-size: var(--font-size-base);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
 
   .step-purpose {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -345,7 +345,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
@@ -354,7 +354,7 @@
   }
 
   .engine-model {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     background: var(--surface-secondary);
     border-radius: var(--radius-sm);
@@ -376,7 +376,9 @@
   }
 
   .link-button {
-    display: inline;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-min);
     padding: 0;
     border: none;
     border-radius: 0;
@@ -384,7 +386,7 @@
     background: none;
     color: var(--primary-on-surface);
     font: inherit;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     text-decoration: underline;
     cursor: pointer;
   }

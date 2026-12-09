@@ -356,7 +356,7 @@
 
   .group-name {
     margin: 0;
-    font-size: var(--font-size-xl);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
@@ -389,7 +389,7 @@
 
   .group-description {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.5;
   }
@@ -407,11 +407,9 @@
 
   .form-control {
     padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
   }
 
   .edit-name-input {
-    font-size: 1.125rem;
     font-weight: var(--font-weight-semibold);
   }
 
@@ -433,7 +431,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-1-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     flex-wrap: wrap;
   }
@@ -454,7 +452,7 @@
   }
 
   .members-title {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     margin: 0;

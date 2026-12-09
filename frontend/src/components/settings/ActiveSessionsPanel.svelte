@@ -9,6 +9,7 @@
   import ConfirmationModal from '$components/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { describeUserAgent } from '$lib/settings/userAgent';
 
   /**
@@ -132,21 +133,8 @@
   }
 </script>
 
+<SettingsCard title={$t('settings.sessions.title')} description={$t('settings.sessions.description')}>
 <div class="sessions-panel">
-  <div class="panel-header">
-    <div>
-      <h4 class="card-title">{$t('settings.sessions.title')}</h4>
-      <p class="settings-panel-text">{$t('settings.sessions.description')}</p>
-    </div>
-    <button
-      type="button"
-      class="btn btn-secondary"
-      on:click={loadSessions}
-      disabled={loading || signingOut}
-    >
-      {$t('settings.sessions.refresh')}
-    </button>
-  </div>
 
   {#if loading}
     <p class="settings-panel-text">{$t('settings.sessions.loading')}</p>
@@ -196,6 +184,14 @@
   <div class="panel-actions">
     <button
       type="button"
+      class="btn btn-secondary"
+      on:click={loadSessions}
+      disabled={loading || signingOut}
+    >
+      {$t('settings.sessions.refresh')}
+    </button>
+    <button
+      type="button"
       class="btn btn-danger"
       on:click={askSignOutEverywhere}
       disabled={signingOut || loading || sessions.length === 0}
@@ -204,6 +200,7 @@
     </button>
   </div>
 </div>
+</SettingsCard>
 
 <ConfirmationModal
   bind:isOpen={$confirmOpen}
@@ -223,18 +220,8 @@
     gap: var(--space-3);
   }
 
-  .panel-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
-  }
-
-  .card-title {
-    font-size: var(--font-size-body);
-    font-weight: var(--font-weight-semibold);
-    margin: 0 0 var(--space-1) 0;
-    color: var(--text-color);
+  .sessions-panel :global(.settings-panel-text) {
+    font-size: var(--settings-help-size);
   }
 
   .panel-note {
@@ -249,7 +236,7 @@
   .sessions-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
   }
 
   .sessions-table th,
@@ -263,7 +250,7 @@
 
   .sessions-table th {
     font-weight: var(--font-weight-semibold);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     text-transform: uppercase;
     letter-spacing: 0.025em;
     color: var(--text-secondary);
@@ -286,7 +273,7 @@
     margin-inline-start: var(--space-1-5);
     padding: 1px var(--space-1-5);
     border-radius: var(--radius-pill);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.025em;
@@ -297,15 +284,15 @@
   .panel-actions {
     display: flex;
     justify-content: flex-end;
+    gap: var(--space-2);
   }
 
   @media (max-width: 768px) {
-    .panel-header {
+    .panel-actions {
       flex-direction: column;
     }
 
-    .panel-actions .btn,
-    .panel-header .btn {
+    .panel-actions .btn {
       width: 100%;
       min-height: 44px;
     }

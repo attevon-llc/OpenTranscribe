@@ -168,7 +168,7 @@
   }
 
   .search-title {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     margin: 0;
@@ -200,7 +200,6 @@
     width: 100%;
     min-width: 120px;
     padding: var(--space-2) var(--space-2-5) var(--space-2) var(--space-8);
-    font-size: var(--font-size-sm);
   }
 
   .search-input::placeholder {
@@ -210,7 +209,6 @@
 
   .role-picker {
     padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
     flex-shrink: 0;
     max-width: 120px;
   }
@@ -262,7 +260,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     flex-shrink: 0;
   }
@@ -275,7 +273,7 @@
   }
 
   .result-name {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     font-weight: var(--font-weight-medium);
     white-space: nowrap;
     overflow: hidden;
@@ -283,7 +281,7 @@
   }
 
   .result-email {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     white-space: nowrap;
     overflow: hidden;
@@ -292,14 +290,14 @@
 
   .no-results {
     padding: var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     text-align: center;
   }
 
   .search-hint {
     padding: var(--space-1-5) var(--space-2);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     text-align: center;
   }

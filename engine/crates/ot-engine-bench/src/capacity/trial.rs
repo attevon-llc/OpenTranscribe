@@ -13,7 +13,7 @@ use ot_engine_config::EngineConfig;
 use super::engine::Engine;
 use super::knee::Verdict;
 use crate::load::mix::{LiveSpec, LoadMix};
-use crate::tune::constraints::Constraints;
+use crate::tune::constraints::{Constraints, Violation};
 use crate::tune::measure::{CellEvaluator, EvalError, Measurement, RunSpec};
 use crate::tune::process::ProcessEvaluator;
 
@@ -41,20 +41,31 @@ pub enum MixError {
     NoLive,
 }
 
+/// What runs beside the live sessions of a cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum BatchSide {
+    /// The template's batch side: capacity under load.
+    Mix,
+    /// None: the live engine alone, for the per-stage budget (no capacity is written from it).
+    None,
+}
+
 /// The template with its live side replaced by `sessions` sessions of `engine`: the recordings and
 /// stagger of the template's entry for that engine (or of its first entry), and the batch side as
-/// it is. Manifest paths are made absolute against `base`, so the mix can be written elsewhere.
+/// it is (dropped for [`BatchSide::None`]). Manifest paths are made absolute against `base`, so
+/// the mix can be written elsewhere.
 ///
 /// # Errors
 ///
-/// [`MixError`] when the template lacks a batch side or a live side.
+/// [`MixError`] when the template lacks a live side, or a batch side `batch` asks for.
 pub fn mix_for(
     template: &LoadMix,
     base: &Path,
     engine: Engine,
     sessions: u32,
+    batch: BatchSide,
 ) -> Result<LoadMix, MixError> {
-    if template.batch.is_none() {
+    if batch == BatchSide::Mix && template.batch.is_none() {
         return Err(MixError::NoBatch);
     }
     let from = template
@@ -64,6 +75,9 @@ pub fn mix_for(
         .or_else(|| template.live.first())
         .ok_or(MixError::NoLive)?;
     let mut mix = template.clone();
+    if batch == BatchSide::None {
+        mix.batch = None;
+    }
     mix.live = vec![LiveSpec {
         engine: engine.name().to_owned(),
         sessions,
@@ -94,15 +108,38 @@ pub struct Bounds {
     pub vram_budget_mb: u64,
 }
 
-/// The key under which the client-side lag of events of `kind` is reported.
+/// The key under which the client-side lag of events of `kind` is reported (`load::lag`). A
+/// `partial`'s `t` is the audio the server had received, so its lag is transit after the audio
+/// arrived, not a word latency: its row is `partial_transit`. Every other type keeps `_lag`.
 #[must_use]
 pub fn lag_key(kind: &str) -> String {
-    format!("live.client.{kind}_lag_ms")
+    match kind {
+        "partial" => "live.client.partial_transit_ms".to_owned(),
+        _ => format!("live.client.{kind}_lag_ms"),
+    }
+}
+
+/// A cell that was meant to run batch work beside the live sessions and finished none measured
+/// nothing about sharing the card: it is invalid, not a count that kept or broke.
+///
+/// # Errors
+///
+/// A message saying so.
+pub fn check_batch_ran(m: &Measurement, batch: BatchSide) -> Result<(), String> {
+    if batch == BatchSide::Mix && m.audio_s_per_s <= 0.0 {
+        return Err(
+            "the batch side transcribed nothing during the run: the cell measured live alone, \
+             not beside batch work (see the cell's scrapes and engine log)"
+                .to_owned(),
+        );
+    }
+    Ok(())
 }
 
 /// How a measurement of `sessions` live sessions is judged: every bound, that every session was
 /// held (a session the engine refused or that failed to connect is a count that broke), and that
-/// no session degraded. A session the card cannot keep up with stops sending partials and sends
+/// no session degraded. Refusals of batch jobs are in the measurement but break nothing: the
+/// count is about live sessions. A session the card cannot keep up with stops sending partials and sends
 /// `degraded` instead, so the partials that still arrive stay in bound however far behind the
 /// count is: the lag bounds alone would keep a count whose finals trail by tens of seconds.
 #[must_use]
@@ -111,8 +148,15 @@ pub fn judge(bounds: &Bounds, m: &Measurement, sessions: u32) -> Verdict {
         .constraints
         .check(m, bounds.vram_budget_mb)
         .iter()
+        .filter(|v| !matches!(v, Violation::ResourceExhausted { .. }))
         .map(ToString::to_string)
         .collect();
+    let live_refusals = m.resource_exhausted.saturating_sub(m.batch_refusals);
+    if live_refusals > 0 {
+        reasons.push(format!(
+            "{live_refusals} live session(s) refused (RESOURCE_EXHAUSTED or busy)"
+        ));
+    }
     if m.live_sessions < sessions {
         reasons.push(format!(
             "only {} of {sessions} sessions were held",
@@ -165,6 +209,9 @@ pub enum CellError {
     /// The cell runner did not produce a measurement.
     #[error(transparent)]
     Eval(#[from] EvalError),
+    /// The run produced a measurement that measured nothing ([`check_batch_ran`]).
+    #[error("invalid cell: {0}")]
+    Invalid(String),
 }
 
 /// Plays a count by one cell-runner process per run (`tune::process`).
@@ -182,6 +229,8 @@ pub struct ProcessCells {
     pub start: EngineConfig,
     /// Where the derived mixes and every run's files go.
     pub work: PathBuf,
+    /// What runs beside the live sessions.
+    pub batch: BatchSide,
 }
 
 impl LiveCell for ProcessCells {
@@ -191,7 +240,13 @@ impl LiveCell for ProcessCells {
         sessions: u32,
         run: RunSpec,
     ) -> Result<Measurement, CellError> {
-        let mix = mix_for(&self.template, &self.template_dir, engine, sessions)?;
+        let mix = mix_for(
+            &self.template,
+            &self.template_dir,
+            engine,
+            sessions,
+            self.batch,
+        )?;
         let dir = self.work.join("mixes");
         let path = dir.join(format!("{}-{sessions}.json", engine.name()));
         let text = serde_json::to_string_pretty(&mix).map_err(std::io::Error::from);
@@ -207,7 +262,9 @@ impl LiveCell for ProcessCells {
             path,
             self.work.join("runs").join(engine.name()),
         );
-        Ok(cell.measure(&candidate(&self.start, engine, sessions), run)?)
+        let m = cell.measure(&candidate(&self.start, engine, sessions), run)?;
+        check_batch_ran(&m, self.batch).map_err(CellError::Invalid)?;
+        Ok(m)
     }
 }
 
@@ -268,7 +325,14 @@ mod tests {
     #[test]
     fn the_mix_keeps_the_batch_side_and_swaps_the_live_side_for_one_engine() {
         let template = LoadMix::from_json(TEMPLATE).unwrap();
-        let mix = mix_for(&template, Path::new("/mixes"), Engine::Parakeet, 12).unwrap();
+        let mix = mix_for(
+            &template,
+            Path::new("/mixes"),
+            Engine::Parakeet,
+            12,
+            BatchSide::Mix,
+        )
+        .unwrap();
         assert_eq!(
             mix.batch,
             template.batch.map(|mut b| {
@@ -289,13 +353,25 @@ mod tests {
         let mut template = LoadMix::from_json(TEMPLATE).unwrap();
         template.live.clear();
         assert!(matches!(
-            mix_for(&template, Path::new("."), Engine::Whisper, 1),
+            mix_for(
+                &template,
+                Path::new("."),
+                Engine::Whisper,
+                1,
+                BatchSide::Mix
+            ),
             Err(MixError::NoLive)
         ));
         let mut template = LoadMix::from_json(TEMPLATE).unwrap();
         template.batch = None;
         assert!(matches!(
-            mix_for(&template, Path::new("."), Engine::Whisper, 1),
+            mix_for(
+                &template,
+                Path::new("."),
+                Engine::Whisper,
+                1,
+                BatchSide::Mix
+            ),
             Err(MixError::NoBatch)
         ));
     }
@@ -325,6 +401,7 @@ mod tests {
             vram_peak_mb: 8_000,
             oom_events: 0,
             resource_exhausted: 0,
+            batch_refusals: 0,
         }
     }
 
@@ -376,6 +453,7 @@ mod tests {
             vram_peak_mb: 10_326,
             oom_events: 0,
             resource_exhausted: 0,
+            batch_refusals: 0,
         };
         let Verdict::Broke { reasons } = judge(&bounds, &m, 64) else {
             panic!("a count whose sessions fell behind must break");
@@ -399,12 +477,67 @@ mod tests {
     }
 
     #[test]
+    fn an_alone_cell_drops_the_batch_side_and_needs_none() {
+        let template = LoadMix::from_json(TEMPLATE).unwrap();
+        let mix = mix_for(
+            &template,
+            Path::new("/m"),
+            Engine::Parakeet,
+            2,
+            BatchSide::None,
+        )
+        .unwrap();
+        assert!(mix.batch.is_none());
+        assert_eq!(mix.live[0].sessions, 2);
+        let mut template = LoadMix::from_json(TEMPLATE).unwrap();
+        template.batch = None;
+        assert!(
+            mix_for(
+                &template,
+                Path::new("."),
+                Engine::Whisper,
+                1,
+                BatchSide::None
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn batch_refusals_are_reported_but_only_live_refusals_break_a_count() {
+        let mut m = measurement(8, 100.0);
+        m.resource_exhausted = 5;
+        m.batch_refusals = 5;
+        assert_eq!(judge(&bounds(), &m, 8), Verdict::Kept);
+        m.resource_exhausted = 7;
+        let Verdict::Broke { reasons } = judge(&bounds(), &m, 8) else {
+            panic!("a refused live session must break");
+        };
+        assert_eq!(
+            reasons,
+            ["2 live session(s) refused (RESOURCE_EXHAUSTED or busy)"]
+        );
+    }
+
+    #[test]
+    fn a_cell_whose_batch_side_did_nothing_is_invalid_not_a_count() {
+        let mut m = measurement(8, 100.0);
+        assert!(check_batch_ran(&m, BatchSide::Mix).is_ok());
+        m.audio_s_per_s = 0.0;
+        assert!(check_batch_ran(&m, BatchSide::Mix).is_err());
+        assert!(
+            check_batch_ran(&m, BatchSide::None).is_ok(),
+            "an alone cell has no batch"
+        );
+    }
+
+    #[test]
     fn lag_bounds_are_event_type_equals_milliseconds() {
         assert_eq!(
             lag_bounds(&["partial=700", "final=1200"]).unwrap(),
             BTreeMap::from([
                 ("live.client.final_lag_ms".to_owned(), 1200.0),
-                ("live.client.partial_lag_ms".to_owned(), 700.0),
+                ("live.client.partial_transit_ms".to_owned(), 700.0),
             ])
         );
         assert!(lag_bounds(&["partial"]).is_err());

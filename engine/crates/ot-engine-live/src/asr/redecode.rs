@@ -42,6 +42,18 @@ pub trait SpeechSource: Send {
 /// cannot be had, and the session then runs without captions.
 pub type SpeechFactory = Arc<dyn Fn() -> Result<Box<dyn SpeechSource>, LiveError> + Send + Sync>;
 
+/// Where one decoded window's time went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowTimes {
+    /// From queued to its batch's dispatch to the decoder.
+    pub queue: Duration,
+    /// From that dispatch to the batch's answers.
+    pub compute: Duration,
+}
+
+/// Told every decoded window's [`WindowTimes`].
+pub type WindowTimesObserver = Arc<dyn Fn(WindowTimes) + Send + Sync>;
+
 struct Job {
     session: Arc<Shared>,
     window: Window,
@@ -59,6 +71,8 @@ struct Engine {
     dropped: AtomicU64,
     /// Told each decoded window's wait for its answer ([`RedecodeEngine::with_window_latency`]).
     window_latency: OnceLock<TickObserver>,
+    /// Told each decoded window's queue and compute split ([`RedecodeEngine::with_window_times`]).
+    window_times: OnceLock<WindowTimesObserver>,
 }
 
 struct Queue {
@@ -204,12 +218,22 @@ impl Engine {
                 alignatt: j.window.alignatt.as_ref(),
             })
             .collect();
+        let dispatched = Instant::now();
         let answers = self.decoder.decode(&requests);
+        let compute = dispatched.elapsed();
         self.decoded
             .fetch_add(items.len() as u64, Ordering::Relaxed);
         if let Some(observe) = self.window_latency.get() {
             for (_, job) in items {
                 observe(job.queued.elapsed());
+            }
+        }
+        if let Some(observe) = self.window_times.get() {
+            for (_, job) in items {
+                observe(WindowTimes {
+                    queue: dispatched.saturating_duration_since(job.queued),
+                    compute,
+                });
             }
         }
         for ((_, job), answer) in items.iter().zip(answers) {
@@ -271,6 +295,7 @@ impl RedecodeEngine {
             decoded: AtomicU64::new(0),
             dropped: AtomicU64::new(0),
             window_latency: OnceLock::new(),
+            window_times: OnceLock::new(),
         });
         let thread_engine = Arc::clone(&engine);
         let worker = std::thread::Builder::new()
@@ -292,6 +317,15 @@ impl RedecodeEngine {
     #[must_use]
     pub fn with_window_latency(self, observe: TickObserver) -> Self {
         let _ = self.engine.window_latency.set(observe);
+        self
+    }
+
+    /// Reports, for every decoded window, its wait from queued to its batch's dispatch and its
+    /// batch's decode (`ot_engine_live_window_queue_seconds`, `_window_compute_seconds`): the
+    /// split of [`Self::with_window_latency`]'s span into waiting and work.
+    #[must_use]
+    pub fn with_window_times(self, observe: WindowTimesObserver) -> Self {
+        let _ = self.engine.window_times.set(observe);
         self
     }
 

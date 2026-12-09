@@ -1,11 +1,13 @@
 //! Event lag of the simulated live streams, from the run log's own lines.
 //!
-//! Every server event carries `t`, the seconds of audio the server had received when it sent the
-//! event. The lag of an event is its receive time minus the send time of the frame that held the
-//! audio at `t`: how far behind the stream the event arrived, network included. It is a lower
-//! bound on the product's word latencies (those also wait for the words to be decided), which
-//! `scripts/score_live_latency.py` scores from the same log; the engine's own server-side
-//! histograms are what the tuner judges.
+//! The lag of an event is its receive time minus the send time of the frame that held the audio at
+//! its `t`. What `t` is depends on the event: a `partial`'s `t` is the seconds of audio the server
+//! had received when it computed the partial, so its lag is transit after the audio arrived
+//! (`live.client.partial_transit_ms`, network included), not how late its words are; a `final`'s
+//! `t` is the end of its last word, so its lag is that word's final latency
+//! (`live.client.final_lag_ms`). Word latencies are scored per word by
+//! `scripts/score_live_latency.py` from the same log and measured server-side by the engine's
+//! `ot_engine_live_word_latency_seconds`, which the capacity search judges.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -124,6 +126,7 @@ mod tests {
             s,
             n,
             fs: n * 640,
+            due: us,
             us,
         }
     }

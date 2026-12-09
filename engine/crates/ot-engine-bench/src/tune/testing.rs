@@ -62,6 +62,7 @@ impl CellEvaluator for SyntheticEngine {
             vram_peak_mb: 5_000 + (150.0 * max) as u64 + self.extra_vram_mb,
             oom_events: 0,
             resource_exhausted: 0,
+            batch_refusals: 0,
         })
     }
 }
@@ -107,6 +108,7 @@ impl CellEvaluator for FnEngine {
             vram_peak_mb: 6_000,
             oom_events: 0,
             resource_exhausted: 0,
+            batch_refusals: 0,
         })
     }
 }

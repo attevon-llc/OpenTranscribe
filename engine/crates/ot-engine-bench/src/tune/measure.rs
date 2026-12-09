@@ -40,8 +40,12 @@ pub struct Measurement {
     pub vram_peak_mb: u64,
     /// Out-of-memory events the engine logged during the run.
     pub oom_events: u64,
-    /// `RESOURCE_EXHAUSTED` answers the engine gave at the advertised capacity.
+    /// `RESOURCE_EXHAUSTED` answers the engine gave at the advertised capacity, live and batch.
     pub resource_exhausted: u64,
+    /// Of those, the ones batch jobs got (admission refusals, jobs the load generator saw
+    /// refused). A capacity search reports them; only live refusals break a live count.
+    #[serde(default)]
+    pub batch_refusals: u64,
 }
 
 /// Why a measurement cannot be used.

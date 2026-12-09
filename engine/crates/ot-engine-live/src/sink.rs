@@ -19,6 +19,7 @@ use std::time::Instant;
 use tokio::sync::Notify;
 
 use crate::clock::SessionTime;
+use crate::latency::LatencyProbe;
 use crate::protocol::{ServerEvent, ServerFrame};
 use crate::segments::{FinalSegment, SegmentLog};
 
@@ -36,6 +37,7 @@ struct Queue {
     final_words: u64,
     closed: bool,
     log: SegmentLog,
+    probe: Option<LatencyProbe>,
 }
 
 /// The sending side, shared by every part of a session.
@@ -89,6 +91,9 @@ impl EventSink {
         }
         q.log.label(&mut event);
         q.log.record(&event);
+        if let Some(probe) = q.probe.as_mut() {
+            probe.observe(&event, now);
+        }
         let seq = q.next_seq;
         q.next_seq += 1;
         q.frames.push_back(ServerFrame {
@@ -102,6 +107,12 @@ impl EventSink {
         drop(q);
         self.wake.notify_one();
         Emitted::Queued
+    }
+
+    /// Measures every event queued from now on against the arrival of its audio
+    /// ([`LatencyProbe`]); a partial dropped for lack of room is not measured.
+    pub fn measure(&self, probe: LatencyProbe) {
+        self.lock().probe = Some(probe);
     }
 
     /// Takes every queued frame (the socket writer).

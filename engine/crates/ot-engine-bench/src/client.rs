@@ -64,7 +64,13 @@ impl RunClock {
     /// Microseconds since the zero.
     #[must_use]
     pub fn us(&self) -> u64 {
-        u64::try_from(self.start.elapsed().as_micros()).unwrap_or(u64::MAX)
+        self.us_at(Instant::now())
+    }
+
+    /// Microseconds from the zero to `at` (0 for an instant before it).
+    #[must_use]
+    pub fn us_at(&self, at: Instant) -> u64 {
+        u64::try_from(at.saturating_duration_since(self.start).as_micros()).unwrap_or(u64::MAX)
     }
 }
 
@@ -237,7 +243,7 @@ pub async fn run_session(
     let mut next_clock = Instant::now() + CLOCK_EVERY;
     let mut frames = 0_u64;
     for (n, chunk) in audio.samples.chunks(frame_samples).enumerate() {
-        pacer.tick().await;
+        let slot = pacer.tick().await;
         let first = (n * frame_samples) as u64;
         let frame = audio_frame(first, unix_us(), chunk);
         let us = clock.us();
@@ -248,6 +254,7 @@ pub async fn run_session(
                 s: session,
                 n: n as u64,
                 fs: first,
+                due: clock.us_at(slot.due),
                 us,
             })
             .await

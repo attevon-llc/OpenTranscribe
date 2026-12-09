@@ -1,6 +1,7 @@
 //! The real-time frame clock of one simulated stream.
 //!
-//! Frame `n` is due at `start + n * frame`, an absolute deadline. A loop that sleeps one frame
+//! Frame `n` is due at `start + (n + 1) * frame`, an absolute deadline: the moment its last
+//! sample would exist at a live source (a microphone cannot send audio before it is spoken). A loop that sleeps one frame
 //! after each send would add the cost of every send to every later frame and drift without bound
 //! (a 2 ms send over 10 minutes is half a minute); here a slow send only makes the next frames
 //! late by that much and the clock never moves. After a stall the missed frames are sent
@@ -33,7 +34,7 @@ pub struct Slot {
 }
 
 impl Pacer {
-    /// A pacer whose frame 0 is due at `start`.
+    /// A pacer whose audio starts at `start`: frame 0 is due one frame later.
     #[must_use]
     pub const fn new(start: Instant, frame: Duration) -> Self {
         Self {
@@ -50,7 +51,7 @@ impl Pacer {
         self.start
             + self
                 .frame
-                .saturating_mul(u32::try_from(index).unwrap_or(u32::MAX))
+                .saturating_mul(u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX))
     }
 
     /// Waits for the next frame's deadline and returns its slot; returns at once when it is
@@ -73,6 +74,20 @@ mod tests {
     /// What sending one frame costs: shorter than a frame, so a correct clock keeps up.
     const SEND_COST: Duration = Duration::from_millis(2);
 
+    /// A frame holds `frame` of audio that a live source captures before it can be sent: frame
+    /// `n` (samples `n * frame .. (n + 1) * frame`) is due when its last sample exists. Sending it
+    /// at `n * frame` would hand the engine audio a frame before it was spoken.
+    #[tokio::test(start_paused = true)]
+    async fn frame_n_is_due_once_its_audio_has_been_captured() {
+        let start = Instant::now();
+        let mut pacer = Pacer::new(start, FRAME);
+        assert_eq!(pacer.deadline(0), start + FRAME);
+        assert_eq!(pacer.deadline(9), start + FRAME * 10);
+        let first = pacer.tick().await;
+        assert_eq!((first.index, first.due), (0, start + FRAME));
+        assert_eq!(Instant::now(), start + FRAME);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn ten_minutes_of_frames_drift_less_than_5_ms_when_each_send_takes_time() {
         let start = Instant::now();
@@ -85,8 +100,7 @@ mod tests {
             last = pacer.tick().await;
             tokio::time::sleep(SEND_COST).await;
         }
-        let drift =
-            (Instant::now() - start).abs_diff(FRAME * MINUTES_10 as u32 - FRAME + SEND_COST);
+        let drift = (Instant::now() - start).abs_diff(FRAME * MINUTES_10 as u32 + SEND_COST);
         assert_eq!(last.index, MINUTES_10 - 1);
         assert!(drift < Duration::from_millis(5), "drift {drift:?}");
     }
@@ -120,7 +134,7 @@ mod tests {
         for (slot, at) in &sent[10..=16] {
             assert_eq!(
                 *at,
-                start + Duration::from_millis(40 * 9 + 300),
+                start + Duration::from_millis(40 * 10 + 300),
                 "frame {}",
                 slot.index
             );

@@ -60,14 +60,17 @@ def _partials(delay_ms: float, seconds: int = 10) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = [
         _event(0, 0, {"type": "ready", "engine": "nvidia_streaming", "seq": 1})
     ]
+    # A partial holds the whole uncommitted tail, so partial s shows w1..ws and only ws is new.
     for s in range(1, seconds + 1):
-        word = {"w": f"w{s}", "start": s - 0.5, "end": float(s), "conf": 0.9}
+        words = [
+            {"w": f"w{i}", "start": i - 0.5, "end": float(i), "conf": 0.9} for i in range(1, s + 1)
+        ]
         ev = {
             "type": "partial",
             "utt": 1,
             "rev": s,
-            "text": word["w"],
-            "words": [word],
+            "text": " ".join(f"w{i}" for i in range(1, s + 1)),
+            "words": words,
             "seq": s + 1,
         }
         rows.append(_event(0, _arrival(float(s), delay_ms), ev))
@@ -317,6 +320,11 @@ def test_every_committed_live_rule_is_produced_by_the_scorer_or_named_as_externa
             for q in ("p50", "p95")
         }
         | {
+            f"live.la6.streaming.{name}.{q}"
+            for name in ("chunk_ms", "first_word_ms", "eou_final_ms")
+            for q in ("p50", "p95")
+        }
+        | {
             "live.committed_word_changes",
             "live.diar.relabels_per_speaker_10min",
             "live.vp.high_precision",
@@ -325,3 +333,163 @@ def test_every_committed_live_rule_is_produced_by_the_scorer_or_named_as_externa
     )
     assert sorted(live - produced - _EXTERNAL) == []
     assert live >= _EXTERNAL
+
+
+# ---- word identity, first correct, final, UPWR and reference anchoring (plan 6.1 M5) ----------
+
+
+def _show(utt: int, words: list[tuple[str, float]], **extra: Any) -> dict[str, Any]:
+    return {
+        "utt": utt,
+        "words": [{"w": w, "start": end - 0.1, "end": end} for w, end in words],
+        **extra,
+    }
+
+
+def _redecode_rows(events: list[tuple[float, dict[str, Any]]]) -> list[dict[str, Any]]:
+    """A parakeet session whose events arrive at the given seconds."""
+    rows = [*_frames(0, 12), _event(0, 0, {"type": "ready", "engine": "parakeet", "seq": 0})]
+    rows += [_event(0, round(at * 1_000_000), ev) for at, ev in events]
+    return rows
+
+
+def test_a_word_whose_end_moves_is_still_one_word(tmp_path):
+    # "Hello" 1.0 becomes "Hello," 1.6 when the comma arrives: one word at index 0, not two.
+    rows = _redecode_rows(
+        [
+            (1.2, {"type": "partial", **_show(1, [("Hello", 1.0)])}),
+            (2.0, {"type": "final", "idx": 0, **_show(1, [("Hello,", 1.6)])}),
+        ]
+    )
+    doc = _score(tmp_path, rows)
+    prefix = "live.redecode.parakeet.s1"
+    assert doc["aggregate"][f"{prefix}.first_word_ms.p50"]["n"] == 1
+    # first display: received 1.2 s, the frame holding 1.0 s left at 0.96 s
+    assert _value(doc, f"{prefix}.first_word_ms.p50") == pytest.approx(240)
+    # first correct = the final itself (the partial's text differed): 2.0 - 1.56
+    assert _value(doc, f"{prefix}.first_correct_ms.p50") == pytest.approx(440)
+    assert _value(doc, f"{prefix}.final_word_ms.p50") == pytest.approx(440)
+    # one shown word changed, over one final word
+    assert _value(doc, f"{prefix}.upwr") == pytest.approx(1.0)
+
+
+def test_a_partials_words_start_at_the_count_already_final(tmp_path):
+    rows = _redecode_rows(
+        [
+            (1.2, {"type": "final", "idx": 0, **_show(1, [("a", 1.0)])}),
+            # positions 1 and 2, not 0 and 1
+            (2.2, {"type": "partial", **_show(1, [("b", 2.0), ("c", 2.0)])}),
+            (3.2, {"type": "partial", **_show(1, [("b", 2.0), ("c", 2.0)])}),
+            (4.2, {"type": "final", "idx": 1, **_show(1, [("b", 2.0), ("c", 2.0)])}),
+        ]
+    )
+    doc = _score(tmp_path, rows)
+    prefix = "live.redecode.parakeet.s1"
+    assert doc["aggregate"][f"{prefix}.first_word_ms.p50"]["n"] == 3
+    # b and c were right from their first display: first correct == first display
+    assert _value(doc, f"{prefix}.first_correct_ms.p95") == pytest.approx(240)
+    assert _value(doc, f"{prefix}.upwr") == 0
+
+
+def test_a_withdrawn_word_counts_as_a_change_and_first_correct_follows_the_last_change(tmp_path):
+    rows = _redecode_rows(
+        [
+            (1.2, {"type": "partial", **_show(1, [("a", 1.0), ("x", 1.0)])}),
+            (2.2, {"type": "partial", **_show(1, [("a", 1.0)])}),  # "x" withdrawn
+            (3.2, {"type": "partial", **_show(1, [("a", 1.0), ("b", 3.0)])}),
+            (4.2, {"type": "final", "idx": 0, **_show(1, [("a", 1.0), ("b", 3.0)])}),
+        ]
+    )
+    doc = _score(tmp_path, rows)
+    prefix = "live.redecode.parakeet.s1"
+    assert _value(doc, f"{prefix}.upwr") == pytest.approx(0.5)  # 1 change, 2 final words
+    # word 1 first shown as "x" at 1.2 s; correct ("b") from 3.2 s; its end is 3.0 s (frame 2.96)
+    assert _value(doc, f"{prefix}.first_correct_ms.p95") == pytest.approx(240)
+
+
+def test_percentiles_carry_p99_and_n(tmp_path):
+    doc = _score(tmp_path, [*_frames(0, 12), *_partials(250)])
+    assert doc["aggregate"]["live.streaming.first_word_ms.p99"] == {"value": 250, "n": 10}
+
+
+def _ref(tmp_path: Path, words: list[tuple[str, float]]) -> Path:
+    refs = tmp_path / "refs"
+    refs.mkdir()
+    doc = {
+        "schema": "ot-parity-ref/v1",
+        "recording_id": "R1",
+        "words": [{"w": w, "start": e - 0.2, "end": e} for w, e in words],
+    }
+    (refs / "R1.json").write_text(json.dumps(doc))
+    return refs
+
+
+def test_reference_anchoring_measures_from_the_reference_word_end(tmp_path):
+    plan = {"sessions": [{"index": 0, "recording_id": "R1", "audio_offset_s": 100.0}]}
+    rows = _redecode_rows(
+        [
+            (2.2, {"type": "partial", **_show(1, [("Hello", 2.0)])}),
+            (3.2, {"type": "final", "idx": 0, "eou": True, **_show(1, [("Hello,", 2.6)])}),
+            (5.2, {"type": "final", "idx": 1, **_show(1, [("zzz", 5.0)])}),
+        ]
+    )
+    refs = _ref(tmp_path, [("hello", 101.0), ("other", 104.0)])
+    run = scorer.load_run(_write_run(tmp_path / "run.jsonl", rows, plan))
+    doc = scorer.score(run, ref_dir=refs)
+    prefix = "live.redecode.parakeet.s1"
+    # reference end 1.0 s in session time: the frame holding it left at 0.96 s
+    assert _value(doc, f"{prefix}.first_word_ref_ms.p50") == pytest.approx(1240)
+    assert _value(doc, f"{prefix}.final_word_ref_ms.p50") == pytest.approx(2240)
+    assert _value(doc, f"{prefix}.ref_match_rate") == pytest.approx(0.5)
+    assert doc["aggregate"][f"{prefix}.first_word_ref_ms.p50"]["n"] == 1
+
+
+# ---- regression on the kept T15 logs (plan 6.1 M5; fixtures trimmed from the M-3/M-4 runs) -----
+
+_KEPT = Path(__file__).resolve().parents[1] / "fixtures" / "live_latency"
+
+
+def _kept(tmp_path: Path, name: str) -> dict[str, Any]:
+    import gzip
+
+    path = tmp_path / name.removesuffix(".gz")
+    path.write_bytes(gzip.decompress((_KEPT / name).read_bytes()))
+    result: dict[str, Any] = scorer.score(scorer.load_run(path))
+    return result
+
+
+@pytest.mark.parametrize(
+    ("name", "prefix", "p50", "p95", "n"),
+    [
+        ("t15_parakeet_alone.jsonl.gz", "live.redecode.parakeet.s1", 640, 2097, 2378),
+        ("t15_nemotron_beside_batch.jsonl.gz", "live.streaming", 841, 1313, 2294),
+    ],
+)
+def test_the_kept_t15_logs_give_the_reviewed_first_display(tmp_path, name, prefix, p50, p95, n):
+    agg = _kept(tmp_path, name)["aggregate"]
+    assert agg[f"{prefix}.first_word_ms.p50"]["n"] == n
+    assert round(agg[f"{prefix}.first_word_ms.p50"]["value"]) == p50
+    assert round(agg[f"{prefix}.first_word_ms.p95"]["value"]) == p95
+
+
+def test_a_frame_sent_late_is_measured_from_when_it_was_due(tmp_path):
+    # Every frame left 30 ms after it was due: a late send must not hide those 30 ms.
+    frames = [{**f, "due": f["us"], "us": f["us"] + 30_000} for f in _frames(0, 12)]
+    doc = _score(tmp_path, [*frames, *_partials(250)])
+    assert _value(doc, "live.streaming.first_word_ms.p50") == pytest.approx(250)
+
+
+def test_a_streaming_run_at_lookahead_6_also_reports_its_rows_under_its_lookahead(tmp_path):
+    # `ready` says the tick: 560 ms is lookahead 6 (80 ms encoder frames, 1 + 6 per chunk).
+    rows = [*_frames(0, 12), *_partials(250)]
+    rows[len(_frames(0, 12))] = _event(
+        0, 0, {"type": "ready", "engine": "nvidia_streaming", "tick_ms": 560, "seq": 1}
+    )
+    doc = _score(tmp_path, rows)
+    assert _value(doc, "live.la6.streaming.first_word_ms.p50") == pytest.approx(250)
+    assert _value(doc, "live.streaming.first_word_ms.p50") == pytest.approx(250)
+    one = [*_frames(0, 12), *_partials(250)]
+    one[len(_frames(0, 12))] = _event(
+        0, 0, {"type": "ready", "engine": "nvidia_streaming", "tick_ms": 160, "seq": 1}
+    )
+    assert not any(".la" in k for k in _score(tmp_path, one)["aggregate"])

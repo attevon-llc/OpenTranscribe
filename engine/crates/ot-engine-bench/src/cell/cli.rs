@@ -199,6 +199,7 @@ async fn cell(args: &CellArgs) -> Result<(), Failure> {
     };
     let stopped = engine.stop(drain).await.map_err(Failure::Harness);
     let (report, scrapes, vram, oom) = played?;
+    keep_scrapes(&args.out, &scrapes).map_err(Failure::Harness)?;
     let status = stopped?;
     if !status.success() {
         return Err(Failure::Harness(format!(
@@ -283,6 +284,19 @@ async fn play(
     let oom =
         count_oom_lines(engine.log(), oom_from).map_err(|e| Failure::Harness(e.to_string()))?;
     Ok((report?, (before, after?), peak.bytes, oom))
+}
+
+/// Writes the start and end scrape beside the measurement (`<out>.before.prom`,
+/// `<out>.after.prom`): a cell whose numbers look wrong can then be read back.
+fn keep_scrapes(
+    out: &Path,
+    (before, after): &(super::prom::Scrape, super::prom::Scrape),
+) -> Result<(), String> {
+    for (name, scrape) in [("before.prom", before), ("after.prom", after)] {
+        let path = out.with_extension(name);
+        std::fs::write(&path, scrape.text()).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(())
 }
 
 fn write(path: &Path, m: &crate::tune::measure::Measurement) -> Result<(), String> {

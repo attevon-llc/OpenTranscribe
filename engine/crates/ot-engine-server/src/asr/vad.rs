@@ -3,8 +3,9 @@
 //! (`ot_engine_vad::silero`, "Threads"), from a small pool of loaded models (a model is built once
 //! and reused across jobs, its state reset between recordings).
 //!
-//! Each run of the model is timed into `ot_engine_stage_seconds{stage="vad"}`: a batch job's
-//! whole scan, and each block a live session's endpointer pushes.
+//! A batch job's whole scan is timed into `ot_engine_stage_seconds{stage="vad"}`, each block a
+//! live session's endpointer pushes into `ot_engine_live_vad_seconds`: one series holding both
+//! mixed 20 s scans with 30 ms pushes and said nothing about either.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
@@ -65,7 +66,8 @@ impl VadPool {
         })
     }
 
-    /// Times every scan and every live push into `metrics`' `vad` stage series.
+    /// Times every scan into `metrics`' `vad` stage series and every live push into its live VAD
+    /// series.
     #[must_use]
     pub fn timed(mut self, metrics: Arc<EngineMetrics>) -> Self {
         self.metrics = Some(metrics);
@@ -79,6 +81,12 @@ impl VadPool {
                     stage: StageName::Vad,
                 })
                 .observe(started.elapsed().as_secs_f64());
+        }
+    }
+
+    fn observe_live(&self, started: Instant) {
+        if let Some(m) = &self.metrics {
+            m.live.vad_seconds.observe(started.elapsed().as_secs_f64());
         }
     }
 
@@ -166,7 +174,7 @@ impl VadModel for LeasedVad {
         };
         let started = Instant::now();
         let out = m.push(pcm);
-        self.pool.observe(started);
+        self.pool.observe_live(started);
         out
     }
 
@@ -238,14 +246,29 @@ mod tests {
         Ok(())
     }
 
+    fn live_vad_count(metrics: &EngineMetrics) -> Result<u64, Box<dyn std::error::Error>> {
+        let text = metrics.render()?;
+        let line = text
+            .lines()
+            .find(|l| l.starts_with("ot_engine_live_vad_seconds_count"))
+            .ok_or("no live vad series")?;
+        Ok(line.rsplit(' ').next().ok_or("no value")?.parse()?)
+    }
+
     #[test]
-    fn each_live_push_counts_in_the_vad_series() -> Result<(), Box<dyn std::error::Error>> {
+    fn each_live_push_counts_in_the_live_vad_series_and_not_in_the_batch_stage()
+    -> Result<(), Box<dyn std::error::Error>> {
         let metrics = Arc::new(EngineMetrics::default());
         let pool = Arc::new(VadPool::new(Box::new(Scripted), 1)?.timed(Arc::clone(&metrics)));
         let mut leased = pool.lease()?;
         leased.push(&[0.0; 512])?;
         leased.push(&[0.0; 1024])?;
-        assert_eq!(vad_count(&metrics)?, 2);
+        assert_eq!(live_vad_count(&metrics)?, 2);
+        assert_eq!(
+            vad_count(&metrics)?,
+            0,
+            "the batch stage holds whole-file scans only"
+        );
         Ok(())
     }
 }

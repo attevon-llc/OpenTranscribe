@@ -60,6 +60,8 @@ tonic = { workspace = true, features = ["codegen", "channel", "server", "router"
 uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
+# Only to render the engine's registered metrics, which the cell's gate rows must read.
+ot-engine-core.workspace = true
 tempfile.workspace = true
 # Virtual time for the pacer tests (`start_paused`, `advance`).
 tokio = { workspace = true, features = ["test-util"] }

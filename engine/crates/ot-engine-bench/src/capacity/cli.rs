@@ -25,15 +25,12 @@ use ot_engine_config::{EngineConfig, LiveConfig, LoadInputs, MapEnv, load};
 use super::engine::Engine;
 use super::knee::{self, Verdict};
 use super::report::{EngineResult, REPORT_SCHEMA, Report, tune_file};
-use super::trial::{Bounds, CellError, LiveCell, ProcessCells, judge, lag_bounds, lag_key};
+use super::trial::{
+    BatchSide, Bounds, CellError, LiveCell, ProcessCells, judge, lag_bounds, lag_key,
+};
 use crate::load::mix::LoadMix;
 use crate::tune::constraints::Constraints;
 use crate::tune::measure::RunSpec;
-
-/// The row whose bound the client-side lag of the streaming engine's `partial` events is held to:
-/// the time to the first word of an utterance. The re-decode engines are held to their own cadence
-/// ([`Engine::partial_lag_bound_ms`]).
-const PARTIAL_LAG_BOUND_ROW: &str = "live.streaming.first_word_ms";
 
 /// Arguments of `live-capacity`.
 #[derive(Debug, Clone, Args)]
@@ -72,11 +69,16 @@ pub struct CapacityArgs {
     #[arg(long = "live-key")]
     live_keys: Vec<String>,
     /// A p95 bound, ms, on the lag of events of one type at the client (`partial=700`); repeatable,
-    /// and applied to every engine measured. The default holds `partial` to the first-word bound
-    /// of the thresholds file for the streaming engine and to `live.redecode.hop_ms` +
-    /// `live.redecode.partial_lag_slack_ms` (1500 ms) for the re-decode engines.
+    /// and applied to every engine measured. A `partial`'s lag is its transit after the audio
+    /// arrived (`live.client.partial_transit_ms`). The default holds it to `live.redecode.hop_ms`
+    /// plus `live.redecode.partial_lag_slack_ms` (1500 ms) for the re-decode engines and does not
+    /// bound it for the streaming engine, whose words are judged on the engine's own rows.
     #[arg(long = "lag-bound")]
     lag_bounds: Vec<String>,
+    /// What runs beside the live sessions: the mix's batch side, or none for alone cells (the
+    /// per-stage budget of an engine on an idle card; their counts are not a capacity).
+    #[arg(long, value_enum, default_value_t = BatchSide::Mix)]
+    batch: BatchSide,
     /// The cell runner; default: this binary's `cell` command.
     #[arg(long)]
     cell_runner: Option<PathBuf>,
@@ -204,12 +206,25 @@ pub fn sweep(
     Ok(result)
 }
 
-/// The bounds `engine` is judged by: its server-side rows, the extra rows asked for, the headroom,
-/// and the lag of its events at the client.
+/// The thresholds row that bounds the streaming row `key` at `lookahead` encoder frames: the
+/// file's plain `live.streaming.*` rows are lookahead-1 (160 ms chunk) figures; another lookahead
+/// has its own `live.la<L>.streaming.*` rows. A row of another engine is the same at every
+/// lookahead.
+#[must_use]
+pub fn bound_row(key: &str, lookahead: u32) -> String {
+    match key.strip_prefix("live.streaming.") {
+        Some(rest) if lookahead != 1 => format!("live.la{lookahead}.streaming.{rest}"),
+        _ => key.to_owned(),
+    }
+}
+
+/// The bounds `engine` is judged by: its server-side rows (bounded for the streaming lookahead
+/// the cells run at), the extra rows asked for, the headroom, and the lag of its events at the
+/// client.
 fn bounds_for(
     engine: Engine,
     thresholds: &str,
-    extra: &[String],
+    (extra, lookahead): (&[String], u32),
     lag: &std::collections::BTreeMap<String, f64>,
     vram_budget_mb: u64,
 ) -> Result<Bounds, Failure> {
@@ -219,8 +234,17 @@ fn bounds_for(
         .copied()
         .chain(extra.iter().map(String::as_str))
         .collect();
-    let mut constraints =
-        Constraints::from_thresholds(thresholds, &keys).map_err(|e| input("thresholds", e))?;
+    let rows: Vec<String> = keys.iter().map(|k| bound_row(k, lookahead)).collect();
+    let read =
+        Constraints::from_thresholds(thresholds, &rows).map_err(|e| input("thresholds", e))?;
+    let mut constraints = Constraints {
+        live_p95_ms: keys
+            .iter()
+            .zip(&rows)
+            .map(|(key, row)| ((*key).to_owned(), read.live_p95_ms[row]))
+            .collect(),
+        ..read
+    };
     constraints.live_p95_ms.extend(lag.clone());
     Ok(Bounds {
         constraints,
@@ -233,16 +257,13 @@ fn bounds_for(
 fn lag_for(
     engine: Engine,
     args: &CapacityArgs,
-    thresholds: &str,
     live: &LiveConfig,
 ) -> Result<std::collections::BTreeMap<String, f64>, Failure> {
-    let first_word = Constraints::from_thresholds(thresholds, &[PARTIAL_LAG_BOUND_ROW])
-        .map_err(|e| input("thresholds", e))?
-        .live_p95_ms[PARTIAL_LAG_BOUND_ROW];
-    let mut lag = std::collections::BTreeMap::from([(
-        lag_key("partial"),
-        engine.partial_lag_bound_ms(first_word, live),
-    )]);
+    let mut lag: std::collections::BTreeMap<String, f64> = engine
+        .partial_transit_bound_ms(live)
+        .map(|ms| (lag_key("partial"), ms))
+        .into_iter()
+        .collect();
     lag.extend(lag_bounds(&args.lag_bounds).map_err(|e| input("--lag-bound", e))?);
     Ok(lag)
 }
@@ -303,6 +324,7 @@ fn capacity(args: &CapacityArgs, out: &mut dyn Write) -> Result<(), Failure> {
             .map_or_else(PathBuf::new, Path::to_path_buf),
         start: start.clone(),
         work: args.out.clone(),
+        batch: args.batch,
     };
     let plan = Plan {
         ceiling: args.max_sessions,
@@ -312,8 +334,15 @@ fn capacity(args: &CapacityArgs, out: &mut dyn Write) -> Result<(), Failure> {
     let mut engines = Vec::new();
     let mut failed = None;
     for &engine in &args.engines {
-        let lag = lag_for(engine, args, &thresholds, &start.live)?;
-        let bounds = bounds_for(engine, &thresholds, &args.live_keys, &lag, budget)?;
+        let lag = lag_for(engine, args, &start.live)?;
+        let lookahead = start.live.streaming.lookahead;
+        let bounds = bounds_for(
+            engine,
+            &thresholds,
+            (&args.live_keys, lookahead),
+            &lag,
+            budget,
+        )?;
         match sweep(&mut cells, engine, &bounds, plan) {
             Ok(result) => {
                 let _ = writeln!(out, "{}", result.summary());
@@ -395,6 +424,7 @@ mod tests {
                 vram_peak_mb: 5_000,
                 oom_events: 0,
                 resource_exhausted: u64::from(sessions > self.knee) * 3,
+                batch_refusals: 0,
             })
         }
     }
@@ -464,7 +494,7 @@ mod tests {
             "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=\"$2\";; --config) cfg=\"$2\";; esac; shift; done\n\
              n=$(sed -n 's/^max_streams = //p' \"$cfg\")\n\
              p=$(({p95_expr}))\n\
-             printf '{{\"schema\":\"ot-tune-cell/v1\",\"audio_s_per_s\":100.0,\"live_sessions\":%s,\"live\":{{\"live.streaming.chunk_ms\":{{\"p95_ms\":%s.0,\"n\":99}},\"live.client.partial_lag_ms\":{{\"p95_ms\":10.0,\"n\":99}}}},\"vram_peak_mb\":5000,\"oom_events\":0,\"resource_exhausted\":0}}' \"$n\" \"$p\" > \"$out\"\n"
+             printf '{{\"schema\":\"ot-tune-cell/v1\",\"audio_s_per_s\":100.0,\"live_sessions\":%s,\"live\":{{\"live.streaming.chunk_ms\":{{\"p95_ms\":%s.0,\"n\":99}},\"live.streaming.first_word_ms\":{{\"p95_ms\":300.0,\"n\":99}}}},\"vram_peak_mb\":5000,\"oom_events\":0,\"resource_exhausted\":0}}' \"$n\" \"$p\" > \"$out\"\n"
         );
         std::fs::write(&path, script).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -487,6 +517,7 @@ mod tests {
                 .join("../../../docs/benchmark-corpus/parity_thresholds.json"),
             live_keys: Vec::new(),
             lag_bounds: Vec::new(),
+            batch: BatchSide::Mix,
             cell_runner: Some(runner),
             cell_args: Vec::new(),
             vram: None,
@@ -500,28 +531,89 @@ mod tests {
         let a = args(dir.path(), runner(dir.path(), "20 + 5 * n"));
         let mut stdout = Vec::new();
         capacity(&a, &mut stdout).unwrap();
-        // 20 + 5 n <= 150 (the chunk bound of the thresholds file) up to 26 sessions.
+        // The shipped lookahead is 6: 20 + 5 n <= 60 (the thresholds file's lookahead-6 chunk
+        // bound, not the lookahead-1 150 ms) up to 8 sessions.
         let tuned = ot_engine_config::check_file(&dir.path().join("live-capacity.toml")).unwrap();
-        assert_eq!(tuned.config.live.max_streams, 26);
+        assert_eq!(tuned.config.live.max_streams, 8);
         let report: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(dir.path().join("out/live-capacity.json")).unwrap(),
         )
         .unwrap();
         assert_eq!(report["schema"], "ot-live-capacity/v1");
-        assert_eq!(report["engines"][0]["kept"], 26);
+        assert_eq!(report["engines"][0]["kept"], 8);
+        assert_eq!(
+            report["engines"][0]["bounds_ms"]["live.streaming.first_word_ms"],
+            900.0
+        );
         assert!(
             String::from_utf8(stdout)
                 .unwrap()
-                .contains("26 sessions kept")
+                .contains("8 sessions kept")
         );
         // The mix each count was played with: one engine, that many sessions, batch kept.
         let mix =
-            LoadMix::from_file(&dir.path().join("out/mixes/nvidia_streaming-26.json")).unwrap();
+            LoadMix::from_file(&dir.path().join("out/mixes/nvidia_streaming-8.json")).unwrap();
         assert_eq!(
             (mix.live[0].engine.as_str(), mix.live[0].sessions),
-            ("nvidia_streaming", 26)
+            ("nvidia_streaming", 8)
         );
         assert!(mix.batch.is_some());
+    }
+
+    #[test]
+    fn an_alone_run_plays_the_engine_with_no_batch_side() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = args(dir.path(), runner(dir.path(), "20 + 5 * n"));
+        a.batch = BatchSide::None;
+        a.write_tune = None;
+        capacity(&a, &mut Vec::new()).unwrap();
+        let mix =
+            LoadMix::from_file(&dir.path().join("out/mixes/nvidia_streaming-1.json")).unwrap();
+        assert!(mix.batch.is_none());
+    }
+
+    #[test]
+    fn a_streaming_row_is_bounded_by_its_lookahead_s_row() {
+        assert_eq!(
+            bound_row("live.streaming.chunk_ms", 1),
+            "live.streaming.chunk_ms"
+        );
+        assert_eq!(
+            bound_row("live.streaming.first_word_ms", 6),
+            "live.la6.streaming.first_word_ms"
+        );
+        assert_eq!(bound_row("live.diar.label_ms", 6), "live.diar.label_ms");
+        let thresholds = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../docs/benchmark-corpus/parity_thresholds.json"),
+        )
+        .unwrap();
+        let rows = |la| {
+            bounds_for(
+                Engine::NvidiaStreaming,
+                &thresholds,
+                (&[], la),
+                &BTreeMap::new(),
+                1,
+            )
+            .unwrap()
+            .constraints
+            .live_p95_ms
+        };
+        assert_eq!(rows(1)["live.streaming.chunk_ms"], 150.0);
+        assert_eq!(rows(6)["live.streaming.chunk_ms"], 60.0);
+        assert_eq!(rows(6)["live.streaming.first_word_ms"], 900.0);
+        assert!(
+            bounds_for(
+                Engine::NvidiaStreaming,
+                &thresholds,
+                (&[], 13),
+                &BTreeMap::new(),
+                1
+            )
+            .is_err(),
+            "a lookahead with no bounds is refused, not judged by another's"
+        );
     }
 
     /// A card that cannot keep one session is a measured capacity of 0, not a missing one: the
@@ -538,7 +630,7 @@ mod tests {
         assert_eq!(tuned.max_streams, 0);
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
-            text.contains("live.streaming.chunk_ms p95 500.0 ms > 150.0 ms"),
+            text.contains("live.streaming.chunk_ms p95 500.0 ms > 60.0 ms"),
             "the binding bound is named: {text}"
         );
         assert!(
@@ -567,7 +659,7 @@ mod tests {
         assert_eq!(err.code(), 1, "{err}");
         let path = dir.path().join("live-capacity.toml");
         let tuned = ot_engine_config::check_file(&path).unwrap().config.live;
-        assert_eq!(tuned.max_streams, 26);
+        assert_eq!(tuned.max_streams, 8);
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(
             text.contains("live.max_redecode_sessions.whisper: not measured here"),
@@ -580,24 +672,25 @@ mod tests {
         assert_eq!(report["engines"].as_array().unwrap().len(), 1);
     }
 
-    /// The partial-lag bound is per engine family: a re-decode engine answers once per hop, so it
-    /// is held to `hop_ms` + `partial_lag_slack_ms` (1500 ms at the shipped hop of 1000), while the
-    /// streaming engine keeps the thresholds file's first-word bound (700 ms). A `--lag-bound`
-    /// names the bound for every engine.
+    /// A partial's client-side lag is transit after its audio arrived, so it is no word bound: a
+    /// re-decode engine holds it to `hop_ms` + `partial_lag_slack_ms` (1500 ms at the shipped hop
+    /// of 1000), the streaming engine does not bound it (its words are judged on the engine's own
+    /// row). A `--lag-bound` names the bound for every engine.
     #[test]
-    fn the_partial_lag_bound_is_the_re_decode_cadence_and_700_for_streaming() {
+    fn the_partial_transit_bound_is_the_re_decode_cadence_and_none_for_streaming() {
         let dir = tempfile::tempdir().unwrap();
         let mut a = args(dir.path(), runner(dir.path(), "1"));
-        let thresholds = std::fs::read_to_string(&a.thresholds).unwrap();
         let live = start_config(&a).unwrap().live;
         assert_eq!(live.redecode.hop_ms, 1000);
-        let partial = |a: &CapacityArgs, engine| lag_for(engine, a, &thresholds, &live).unwrap()["live.client.partial_lag_ms"];
-        assert!((partial(&a, Engine::Parakeet) - 1500.0).abs() < f64::EPSILON);
-        assert!((partial(&a, Engine::Whisper) - 1500.0).abs() < f64::EPSILON);
-        assert!((partial(&a, Engine::NvidiaStreaming) - 700.0).abs() < f64::EPSILON);
+        let key = "live.client.partial_transit_ms";
+        let partial =
+            |a: &CapacityArgs, engine| lag_for(engine, a, &live).unwrap().get(key).copied();
+        assert_eq!(partial(&a, Engine::Parakeet), Some(1500.0));
+        assert_eq!(partial(&a, Engine::Whisper), Some(1500.0));
+        assert_eq!(partial(&a, Engine::NvidiaStreaming), None);
         a.lag_bounds = vec!["partial=900".to_owned()];
-        assert!((partial(&a, Engine::Parakeet) - 900.0).abs() < f64::EPSILON);
-        assert!((partial(&a, Engine::NvidiaStreaming) - 900.0).abs() < f64::EPSILON);
+        assert_eq!(partial(&a, Engine::Parakeet), Some(900.0));
+        assert_eq!(partial(&a, Engine::NvidiaStreaming), Some(900.0));
     }
 
     #[test]

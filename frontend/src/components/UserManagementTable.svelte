@@ -399,7 +399,7 @@
 
   {#if showInviteForm}
     <div class="add-user-form">
-      <h3>{$t('userManagement.inviteUser')}</h3>
+      <h4>{$t('userManagement.inviteUser')}</h4>
       <p class="form-hint">{$t('userManagement.inviteDescription')}</p>
       <!-- The readiness read is super_admin-only like the designation it comes from, so a
            plain admin's request would only be refused; they get the 503 message instead. -->
@@ -488,7 +488,7 @@
 
   {#if showAddUserForm}
     <div class="add-user-form">
-      <h3>{$t('userManagement.addNewUser')}</h3>
+      <h4>{$t('userManagement.addNewUser')}</h4>
       <div class="form-group">
         <label for="username">{$t('userManagement.fullName')}</label>
         <input
@@ -832,7 +832,7 @@
 
   <!-- Pending invitations. `status` is computed server-side; this renders it. -->
   <section class="invitations-section">
-    <h3>{$t('userManagement.pendingInvitations')}</h3>
+    <h4>{$t('userManagement.pendingInvitations')}</h4>
     {#if $invitationsLoading}
       <div class="loading-state"><p>{$t('userManagement.loadingInvitations')}</p></div>
     {:else if $invitations.length === 0}
@@ -943,7 +943,6 @@
   .search-container input {
     width: 100%;
     padding: var(--space-2);
-    font-size: var(--font-size-sm);
   }
 
   .table-actions {
@@ -962,8 +961,8 @@
     color: var(--text-color);
   }
 
-  .add-user-form h3 {
-    font-size: 1.125rem;
+  .add-user-form h4 {
+    font-size: var(--settings-card-title-size);
     margin-bottom: var(--space-4);
   }
 
@@ -974,13 +973,12 @@
   .form-group label {
     display: block;
     margin-bottom: var(--space-1);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .form-group input, .form-group select {
     width: 100%;
     padding: var(--space-2);
-    font-size: var(--font-size-sm);
   }
 
   .role-warning {
@@ -991,7 +989,7 @@
     border-radius: var(--radius-md);
     background-color: rgba(var(--warning-color-rgb), 0.12);
     color: var(--text-color);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     line-height: 1.4;
   }
 
@@ -1002,7 +1000,7 @@
     padding: var(--space-2-5) var(--space-5);
     border-radius: var(--radius-xl);
     cursor: pointer;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-medium);
     margin-top: var(--space-2);
     transition: all var(--duration-base) ease;
@@ -1042,7 +1040,7 @@
     border-bottom: 1px solid var(--border-color);
     text-align: start;
     color: var(--text-color);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .users-table th {
@@ -1164,7 +1162,6 @@
   .expiration-editor input[type='date'] {
     height: 32px;
     padding: 0 var(--space-1-5);
-    font-size: var(--font-size-md);
   }
 
   .expiration-save-button {
@@ -1287,7 +1284,7 @@
     display: block;
     margin-top: var(--space-1);
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     line-height: 1.4;
   }
 
@@ -1303,8 +1300,8 @@
     margin-top: var(--space-8);
   }
 
-  .invitations-section h3 {
-    font-size: var(--font-size-base);
+  .invitations-section h4 {
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     margin-bottom: var(--space-3);
@@ -1313,7 +1310,7 @@
   .invite-name {
     display: block;
     color: var(--text-secondary);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .current-role {
@@ -1324,7 +1321,7 @@
   .self-user {
     font-style: italic;
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .loading-state {
@@ -1334,7 +1331,7 @@
     border-radius: var(--radius-sm);
     margin-top: var(--space-4);
     color: var(--text-color);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .table-scroll-wrapper {
@@ -1383,7 +1380,7 @@
     .users-table td {
       white-space: nowrap;
       padding: var(--space-2);
-      font-size: var(--font-size-xs);
+      font-size: var(--settings-badge-size);
     }
 
     .icon-button {

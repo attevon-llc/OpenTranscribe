@@ -17,7 +17,6 @@ font-size::frontend/src/components/CollectionsPanel.svelte	3	styling layer: pre-
 font-size::frontend/src/components/FileHeader.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/Navbar.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/SummaryModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/UserManagementTable.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/chat/ChatComposer.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/chat/ChatControlsPanel.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/chat/ChatMarkdown.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes

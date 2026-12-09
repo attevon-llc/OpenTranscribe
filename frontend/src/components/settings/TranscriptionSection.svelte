@@ -12,6 +12,7 @@
   discard them. This shell owns the section's dirty flag; the forms only dispatch `change`.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { t } from '$stores/locale';
   import { settingsModalStore } from '$stores/settingsModalStore';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
@@ -40,6 +41,15 @@
 
   const asr = createAsrSettingsState({ userProviders: asrCap, modelSelection: modelSelectionCap });
 
+  // Whether this deployment is lite is only known once the ASR status is read, and the library
+  // tab must never show on lite, so an admin's section loads it itself and holds the tab back
+  // until it is known.
+  $: needsLiteFlag = isAdmin && modelSelectionCap;
+  onMount(() => {
+    if (needsLiteFlag) asr.ensureLoaded().catch(() => undefined);
+  });
+  $: liteUnknown = needsLiteFlag && !$asr.loaded;
+
   $: specs = transcriptionTabs({
     isAdmin,
     isSuperAdmin,
@@ -47,7 +57,7 @@
     asrCap,
     modelSelectionCap,
     vocabCap,
-    lite: $asr.isLite,
+    lite: $asr.isLite || liteUnknown,
   });
 
   // string, not the id union: <Tabs bind:activeId> is string-typed.
@@ -60,7 +70,9 @@
   }
   $: followInitialTab(initialTab);
   // A tab the deployment lacks (or that vanished on a capability change) is never left active.
-  $: {
+  // While the lite flag is pending a deep link to the library keeps its request, so it opens
+  // once the tab is known (unless the load fails).
+  $: if (!liteUnknown || $asr.loadFailed) {
     const next = resolveTranscriptionTab(activeId as TranscriptionTabId, specs);
     if (next && next !== activeId) activeId = next;
   }

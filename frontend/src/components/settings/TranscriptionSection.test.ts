@@ -21,6 +21,7 @@ vi.mock('$lib/api/asrSettings', () => ({
       available_models: [],
       model_info: null,
     }),
+    getStatus: vi.fn().mockResolvedValue(null),
     getProviderDisplayName: (p: string) => p,
   },
   CustomVocabularyApi: { getVocabulary: vi.fn().mockResolvedValue([]) },
@@ -36,6 +37,13 @@ vi.mock('$lib/api/transcriptionSettings', async (importOriginal) => {
   return { ...actual, ...api };
 });
 
+const catalog = vi.hoisted(() => ({ getLocalModelCatalog: vi.fn() }));
+vi.mock('$lib/api/localModels', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('$lib/api/localModels')>()),
+  ...catalog,
+}));
+
+import { ASRSettingsApi } from '$lib/api/asrSettings';
 import TranscriptionSection from './TranscriptionSection.svelte';
 import { settingsModalStore } from '$stores/settingsModalStore';
 import { resetCapabilities } from '$stores/capabilities';
@@ -89,8 +97,9 @@ describe('TranscriptionSection', () => {
     );
   });
 
-  it('shows an admin the library and policy tabs locked, naming the tier', () => {
+  it('shows an admin the library and policy tabs locked, naming the tier', async () => {
     const { container } = render(TranscriptionSection, { props: { isAdmin: true } });
+    await waitFor(() => expect(tab(container, 'tx-library')).not.toBeNull());
     for (const id of ['tx-library', 'tx-policy']) {
       const locked = tab(container, id) as HTMLButtonElement;
       expect(locked.disabled).toBe(true);
@@ -164,5 +173,26 @@ describe('TranscriptionSection', () => {
     await fireEvent.click(tab(container, 'tx-language') as HTMLElement);
 
     expect((container.querySelector('#source-language') as HTMLSelectElement).value).toBe('en');
+  });
+
+  it('never shows a super admin the model library on a lite deployment, even via deep link', async () => {
+    vi.mocked(ASRSettingsApi.getStatus).mockResolvedValue({ deployment_mode: 'lite' } as never);
+    const { container } = render(TranscriptionSection, {
+      props: { isAdmin: true, isSuperAdmin: true, initialTab: 'tx-library' },
+    });
+    await waitFor(() => expect(ASRSettingsApi.getStatus).toHaveBeenCalled());
+    await waitFor(() => expect(tab(container, 'tx-model')).not.toBeNull());
+    expect(tab(container, 'tx-library')).toBeNull();
+    expect(panel(container, 'tx-library')).toBeNull();
+    expect(catalog.getLocalModelCatalog).not.toHaveBeenCalled();
+  });
+
+  it('shows the model library once a full deployment is known', async () => {
+    vi.mocked(ASRSettingsApi.getStatus).mockResolvedValue({ deployment_mode: 'full' } as never);
+    const { container } = render(TranscriptionSection, {
+      props: { isAdmin: true, isSuperAdmin: true },
+    });
+    await waitFor(() => expect(tab(container, 'tx-library')).not.toBeNull());
+    expect((tab(container, 'tx-library') as HTMLButtonElement).disabled).toBe(false);
   });
 });

@@ -102,3 +102,31 @@ fn crisperwhisper_fillers_are_lower_cased_and_other_text_is_not() {
 fn a_model_without_the_normaliser_keeps_its_words_as_written() {
     assert_eq!(normalise_text(WordNormaliser::None, " [UM]"), " [UM]");
 }
+
+#[test]
+fn a_live_update_s_segments_are_normalised_like_a_batch_window_s() {
+    let live = |text: &str| crate::types::Segment {
+        text: text.to_owned(),
+        start_s: 0.0,
+        end_s: 1.0,
+        words: text
+            .split_inclusive(' ')
+            .map(|w| crate::types::Word {
+                text: w.to_owned(),
+                start_s: 0.0,
+                end_s: 1.0,
+                probability: 1.0,
+            })
+            .collect(),
+        avg_logprob: None,
+        no_speech_prob: None,
+    };
+    let mut segments = vec![live("so [UM] yes")];
+    normalise_segments(WordNormaliser::Crisperwhisper, &mut segments);
+    assert_eq!(segments[0].text, "so [um] yes");
+    let words: Vec<&str> = segments[0].words.iter().map(|w| w.text.as_str()).collect();
+    assert_eq!(words, ["so ", "[um] ", "yes"]);
+    let mut kept = vec![live("so [UM] yes")];
+    normalise_segments(WordNormaliser::None, &mut kept);
+    assert_eq!(kept[0].text, "so [UM] yes");
+}

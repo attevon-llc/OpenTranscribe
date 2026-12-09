@@ -13,6 +13,7 @@ use crate::error::AsrError;
 use crate::types::{WindowResult, WindowStats};
 use crate::whisper::native::alignatt::{self, AlignAttJob};
 use crate::whisper::native::exec::{JobPlan, Tag};
+use crate::whisper::native::filters::normalise_segments;
 use crate::whisper::native::segments::{DecodedWindow, FileTimeline};
 use crate::whisper::native::text::WhisperText;
 
@@ -151,7 +152,8 @@ impl Results {
             language: &job.language.code,
             samples,
         };
-        let (segments, outcome) = alignatt::result(&self.text, &update, &decoded, &capture)?;
+        let (mut segments, outcome) = alignatt::result(&self.text, &update, &decoded, &capture)?;
+        normalise_segments(job.normaliser, &mut segments);
         let mean_token_confidence = segments
             .first()
             .and_then(|s| s.words.first())

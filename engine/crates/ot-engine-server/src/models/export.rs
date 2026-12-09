@@ -13,6 +13,7 @@
 //!    tensor) and only then moved into place, so a half-written export is never served.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use ot_engine_config::NativeWeights;
 use ot_whisper::export::{ExportOptions, export_whisper_with_progress as convert};
@@ -160,8 +161,10 @@ pub fn export_whisper(
 }
 
 /// Writes every export provisioning makes of `model` for an engine whose `native.weights` is
-/// `weights` ([`provisioned_dtypes`]), reporting each export's steps to `progress`: what `models export-whisper` without `--dtype` and an install
-/// from the admin surface both run. Returns each storage type with the directory written.
+/// `weights` ([`provisioned_dtypes`]), reporting their steps to `progress` as one count (each
+/// export's after the ones before it, so the count only rises): what `models export-whisper`
+/// without `--dtype` and an install from the admin surface both run. Returns each storage type
+/// with the directory written.
 ///
 /// # Errors
 ///
@@ -173,10 +176,51 @@ pub fn export_provisioned(
     weights: NativeWeights,
     progress: Progress<'_>,
 ) -> Result<Vec<(WeightDtype, PathBuf)>, ModelsError> {
+    let steps = Sequence::new(progress);
     provisioned_dtypes(weights)
         .into_iter()
-        .map(|dtype| export_whisper(root, manifest, model, dtype, progress).map(|dir| (dtype, dir)))
+        .map(|dtype| {
+            let written = export_whisper(root, manifest, model, dtype, &|done, total| {
+                steps.report(done, total);
+            });
+            steps.next();
+            written.map(|dir| (dtype, dir))
+        })
         .collect()
+}
+
+/// The steps of work run one after another, reported as one count: each part's steps follow
+/// the earlier parts' (their totals added to its done and its total), so the done count never
+/// goes back within the phase.
+struct Sequence<'a> {
+    progress: Progress<'a>,
+    /// Steps of the parts finished.
+    before: AtomicU64,
+    /// The running part's total.
+    total: AtomicU64,
+}
+
+impl<'a> Sequence<'a> {
+    fn new(progress: Progress<'a>) -> Self {
+        Self {
+            progress,
+            before: AtomicU64::new(0),
+            total: AtomicU64::new(0),
+        }
+    }
+
+    /// The running part has done `done` of its `total` steps.
+    fn report(&self, done: u64, total: u64) {
+        self.total.store(total, Ordering::Relaxed);
+        let before = self.before.load(Ordering::Relaxed);
+        (self.progress)(before.saturating_add(done), before.saturating_add(total));
+    }
+
+    /// The running part ended; the next one's steps follow it.
+    fn next(&self) {
+        let total = self.total.swap(0, Ordering::Relaxed);
+        self.before.fetch_add(total, Ordering::Relaxed);
+    }
 }
 
 /// Whether the FP16 export of `model` at `revision` is in place under `root` (its manifest is
@@ -186,4 +230,30 @@ pub fn is_exported(root: &Path, model: &str, revision: &str) -> bool {
     native_dir(root, model, revision, WeightDtype::F16)
         .join("manifest.json")
         .is_file()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Mutex, PoisonError};
+
+    use super::Sequence;
+
+    #[test]
+    fn the_second_export_s_steps_follow_the_first_s() {
+        let seen = Mutex::new(Vec::new());
+        let record = |done: u64, total: u64| {
+            seen.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push((done, total));
+        };
+        let steps = Sequence::new(&record);
+        steps.report(1, 3);
+        steps.report(3, 3);
+        steps.next();
+        steps.report(0, 2);
+        steps.report(2, 2);
+        steps.next();
+        let seen = seen.into_inner().unwrap_or_else(PoisonError::into_inner);
+        assert_eq!(seen, [(1, 3), (3, 3), (3, 5), (5, 5)]);
+    }
 }

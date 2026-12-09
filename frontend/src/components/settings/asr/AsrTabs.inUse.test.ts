@@ -100,7 +100,7 @@ describe('"Transcribe with" select (Model tab)', () => {
     const { select } = await renderLoaded();
     await fireEvent.change(select, { target: { value: 'a' } });
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toast.error.mock.calls[0][0]).not.toContain('raw server sentence');
+    expect(toast.error.mock.calls[0]?.[0]).not.toContain('raw server sentence');
     expect(select.value).toBe('');
   });
 

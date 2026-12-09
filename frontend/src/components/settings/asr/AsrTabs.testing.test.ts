@@ -69,6 +69,12 @@ async function startTest(c: HTMLElement, uuid: string) {
   );
 }
 
+function finishTest(done: Array<() => void>, index: number): void {
+  const finish = done[index];
+  if (!finish) throw new Error(`test ${index} was never started`);
+  finish();
+}
+
 describe('testing two saved configs at once', () => {
   it('keeps the second spinner when the first test finishes', async () => {
     const done: Array<() => void> = [];
@@ -83,12 +89,12 @@ describe('testing two saved configs at once', () => {
     expect(spinning(container, 'a')).toBe(true);
     expect(spinning(container, 'b')).toBe(true);
 
-    done[0]();
+    finishTest(done, 0);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('cfg-a: ok', 5000));
     expect(spinning(container, 'a')).toBe(false);
     expect(spinning(container, 'b')).toBe(true);
 
-    done[1]();
+    finishTest(done, 1);
     await waitFor(() => expect(spinning(container, 'b')).toBe(false));
   });
 });

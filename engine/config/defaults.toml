@@ -266,7 +266,7 @@ max_chunk_seconds = 10.0
 dir = "/models/engine/align-en/22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
 
 [models.whisper-large-v3-turbo]
-# "lazy" until S7 shows both families fit pinned beside the Python worker's reservation. On CUDA
+# "lazy" until S7 shows both families fit pinned on the card. On CUDA
 # the native backend is a model of the card's registry like every other: "pinned" loads at start
 # and a model that cannot load leaves the engine not ready; "lazy" verifies its files at start,
 # loads on its first window and may be evicted once idle, when another model needs the room or
@@ -368,9 +368,13 @@ whisper-tiny = "/models/engine/whisper-native/whisper-tiny/169d4a4341b33bc18d888
 whisper-crisperwhisper = "/models/engine/whisper-native/whisper-crisperwhisper/5a513ffabb3429bb61da3521c4e24fbd33ec3e7c"
 
 [models.whisper-large-v3-turbo.vram]
-# Weights held in VRAM, MB.
+# The model's FP16 weights in VRAM, MB. On the card the loader replaces the profile's row with the
+# figure `ot_whisper::residency::weights_bytes` gives for the export's dimensions (`config check`
+# prints it); the row is the figure for a build or host that cannot read the export.
 weights_mb = { pending = "S7" }
-# CTranslate2's pool at the largest batch class, MB (its allocator is bounded from outside).
+# The rest of the resident model at the decode lane (`native.lane`), MB: the lane's KV and
+# activation buffers, the detection lane and the log-mel batch, `ot_whisper::residency::
+# resident_bytes` less the weights. Replaced the same way as `weights_mb`.
 workspace_mb = { pending = "S3" }
 
 [models.whisper-large-v3-turbo.batching]

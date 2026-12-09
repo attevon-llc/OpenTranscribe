@@ -319,6 +319,31 @@ fn a_parakeet_slice_never_evicts_the_model_loaded_beside_it_for_a_workspace() {
     assert!(for_workspace.is_empty(), "{for_workspace:?}");
 }
 
+/// A live session holds Parakeet from open to close ([`AsrBackend::hold`]): between two of its
+/// windows a load of a higher class waits instead of evicting it, and once the hold is dropped the
+/// same load evicts it.
+#[test]
+fn a_held_parakeet_stays_on_the_card_until_its_hold_is_dropped() {
+    let card = card();
+    transcribe(&card, 1);
+    let hold = card.backend.hold().unwrap();
+    let other = ModelId::new(OTHER);
+    assert!(
+        card.registry.acquire(&other, card.registry.now()).is_err(),
+        "the other model loaded by evicting a held Parakeet"
+    );
+    assert_eq!(
+        card.registry.state(&ModelId::new(PARAKEET)),
+        Some(ModelState::Ready)
+    );
+    drop(hold);
+    drop(card.registry.acquire(&other, card.registry.now()).unwrap());
+    assert_eq!(
+        card.registry.state(&ModelId::new(PARAKEET)),
+        Some(ModelState::Absent)
+    );
+}
+
 /// The coordinator's sequence on the 12 GB profile (2026-12-09 ~16:50Z, no live session): ordinary
 /// batch jobs routed to Parakeet v3, then a Whisper batch job, then Parakeet again, with speakrs
 /// and the text encoders' arena on the card and `embed-minilm-l6` resident. Before the fix every

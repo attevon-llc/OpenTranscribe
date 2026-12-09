@@ -1,6 +1,7 @@
 //! The re-decode engine end to end on a scripted decoder: a real ring, sink, worker thread and
 //! `OldestFormer`, no model.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -293,6 +294,17 @@ fn a_session_that_shows_no_captions_decodes_nothing() {
 #[derive(Clone, Default)]
 struct Watching {
     ended: Arc<Mutex<Vec<String>>>,
+    /// Holds on the decoder's model alive now.
+    held: Arc<AtomicUsize>,
+}
+
+/// One hold on [`Watching`]'s model, counted while it lives.
+struct Held(Arc<AtomicUsize>);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl FamilyDecoder for Watching {
@@ -313,6 +325,10 @@ impl FamilyDecoder for Watching {
     }
     fn end_session(&self, session_uuid: &str) {
         self.ended.lock().unwrap().push(session_uuid.to_owned());
+    }
+    fn hold(&self) -> Result<Option<ot_engine_asr::ModelHold>, LiveError> {
+        self.held.fetch_add(1, Ordering::SeqCst);
+        Ok(Some(Box::new(Held(Arc::clone(&self.held)))))
     }
 }
 
@@ -342,8 +358,51 @@ fn a_session_that_is_released_tells_the_decoder_once() {
     assert_eq!(*watching.ended.lock().unwrap(), ["s1"]);
 }
 
+/// A live session keeps its model on the card from open to release, not only while a window is
+/// in flight: between two windows a batch job's load must not evict it.
+#[test]
+fn a_session_holds_its_model_until_it_is_released() {
+    let watching = Watching::default();
+    let speech: SpeechFactory = Arc::new(|| Ok(Box::new(Voice::default())));
+    let engine = RedecodeEngine::start(
+        Arc::new(watching.clone()),
+        RedecodeConfig::default(),
+        LanguageCover::every(),
+        speech,
+    )
+    .unwrap();
+    let ring = Arc::new(PcmRing::new(16_000 * 60));
+    let sink = EventSink::new();
+    let slots = SlotTable::new([(LiveEngineKind::Whisper, 1)], Duration::from_secs(30));
+    let lease = slots
+        .reserve(LiveEngineKind::Whisper, "s1", Instant::now())
+        .unwrap();
+    let mut session = engine
+        .open(&cfg(Captions::Live, &ring, &sink), &lease)
+        .unwrap();
+    assert_eq!(watching.held.load(Ordering::SeqCst), 1, "held from open");
+    session.on_stop();
+    assert_eq!(
+        watching.held.load(Ordering::SeqCst),
+        1,
+        "held until released"
+    );
+    drop(session);
+    assert_eq!(
+        watching.held.load(Ordering::SeqCst),
+        0,
+        "given back on release"
+    );
+    // A session that shows no captions decodes nothing and holds nothing.
+    let silent = engine
+        .open(&cfg(Captions::AfterSession, &ring, &sink), &lease)
+        .unwrap();
+    assert_eq!(watching.held.load(Ordering::SeqCst), 0);
+    drop(silent);
+}
+
 /// Fails the first `fail` windows it is given, then answers one word per half second.
-struct Flaky(std::sync::atomic::AtomicUsize, Vec<bool>);
+struct Flaky(AtomicUsize, Vec<bool>);
 
 impl FamilyDecoder for Flaky {
     fn kind(&self) -> LiveEngineKind {
@@ -359,7 +418,7 @@ impl FamilyDecoder for Flaky {
         1
     }
     fn decode(&self, batch: &[DecodeRequest<'_>]) -> Vec<Result<Decoded, LiveError>> {
-        let call = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let call = self.0.fetch_add(1, Ordering::SeqCst);
         let ok = self.1.get(call).copied().unwrap_or(true);
         batch
             .iter()

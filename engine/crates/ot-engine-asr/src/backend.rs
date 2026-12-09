@@ -27,6 +27,10 @@ pub enum PcmSource<'a> {
     Host(&'a dyn PcmRead),
 }
 
+/// A hold on a model's place on the card ([`AsrBackend::hold`]); dropping it lets the model be
+/// evicted again once no window of it is queued or in flight either.
+pub type ModelHold = Box<dyn Send + Sync>;
+
 /// A window that failed, with the window it belongs to.
 #[derive(Debug, thiserror::Error)]
 #[error("window {index}: {error}")]
@@ -166,6 +170,18 @@ pub trait AsrBackend: Send + Sync {
     /// [`AsrError::NoRoom`] when the model can never be placed under the VRAM budget.
     fn admit(&self) -> Result<(), AsrError> {
         Ok(())
+    }
+
+    /// Keeps the model on the card for as long as the returned guard lives, whether or not a
+    /// window is in flight: a live session holds it from open to close, so a batch job's load
+    /// never evicts the model between two of the session's windows. Loads nothing and never
+    /// blocks. `None` for a backend outside a card's model registry, which nothing evicts.
+    ///
+    /// # Errors
+    ///
+    /// [`AsrError::Backend`] when the model is no longer registered.
+    fn hold(&self) -> Result<Option<ModelHold>, AsrError> {
+        Ok(None)
     }
 
     /// A planner that turns newly final speech into windows for this backend. Pure and

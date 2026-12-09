@@ -80,7 +80,9 @@ use launch::{Launched, launch};
 use resident::{Device, DeviceLink, DeviceThread};
 
 use crate::PcmRead;
-use crate::backend::{AsrBackend, LanguageIdentifier, PcmSource, Submission, WindowPlanner};
+use crate::backend::{
+    AsrBackend, LanguageIdentifier, ModelHold, PcmSource, Submission, WindowPlanner,
+};
 use crate::descriptors::ModelDescriptor;
 use crate::error::AsrError;
 use crate::options::AsrOptions;
@@ -438,6 +440,12 @@ impl AsrBackend for NativeWhisper {
             Some((registry, id)) => registry.admit(id).map_err(AsrError::from),
             None => Ok(()),
         }
+    }
+
+    /// One unit of work counted against the model while the hold lives (a live session's
+    /// hold between its windows); `None` for a model loaded once outside the registry.
+    fn hold(&self) -> Result<Option<ModelHold>, AsrError> {
+        Ok(self.work()?.map(|work| Box::new(work) as ModelHold))
     }
 
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {

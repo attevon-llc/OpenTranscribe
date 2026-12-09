@@ -33,7 +33,7 @@ use ot_engine_gpu::{
 };
 
 use crate::PcmRead;
-use crate::backend::{AsrBackend, PcmSource, Submission, WindowPlanner};
+use crate::backend::{AsrBackend, ModelHold, PcmSource, Submission, WindowPlanner};
 use crate::descriptors::{LanguageSet, ModelDescriptor};
 use crate::error::AsrError;
 use crate::options::AsrOptions;
@@ -112,6 +112,8 @@ pub struct ParakeetBackend {
     capabilities: AsrCapabilities,
     config: ParakeetConfig,
     feed: Arc<Feed>,
+    /// The card's registry and the model's id in it, for [`AsrBackend::hold`].
+    place: (ModelRegistry, ModelId),
     seams: Arc<AtomicU64>,
     runner: Mutex<Option<ModelRunner<crate::parakeet::rotation::Slice, ()>>>,
     waiters: Mutex<Vec<JoinHandle<()>>>,
@@ -175,6 +177,7 @@ impl ParakeetBackend {
             config.slices_in_flight_per_job,
         ));
         let live_gate = registry.live_gate();
+        let place = (registry.clone(), model.clone());
         let slots = Slots::new(
             config.max_slices_in_flight,
             config.live_open_slices_in_flight,
@@ -219,6 +222,7 @@ impl ParakeetBackend {
             capabilities,
             config,
             feed,
+            place,
             seams: Arc::default(),
             runner: Mutex::new(Some(runner)),
             waiters: Mutex::new(waiters),
@@ -337,6 +341,16 @@ impl AsrBackend for ParakeetBackend {
 
     fn capabilities(&self) -> &AsrCapabilities {
         &self.capabilities
+    }
+
+    /// One unit of work counted against the model while the hold lives, so the registry keeps
+    /// it on the card (a live session's hold between its windows).
+    fn hold(&self) -> Result<Option<ModelHold>, AsrError> {
+        let (registry, model) = &self.place;
+        let work = registry
+            .work(model)
+            .map_err(|e| AsrError::Backend(e.to_string()))?;
+        Ok(Some(Box::new(work)))
     }
 
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {

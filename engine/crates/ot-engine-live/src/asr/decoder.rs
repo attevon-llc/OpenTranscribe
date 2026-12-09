@@ -6,7 +6,7 @@
 //! session loop ([`super::redecode`]) serve every family; a family is only a [`FamilyDecoder`].
 //! `parakeet.rs` and `whisper.rs` implement it.
 
-use ot_engine_asr::{AlignAttOutcome, AlignAttRequest};
+use ot_engine_asr::{AlignAttOutcome, AlignAttRequest, ModelHold};
 
 use crate::error::LiveError;
 use crate::protocol::LiveEngineKind;
@@ -80,4 +80,15 @@ pub trait FamilyDecoder: Send + Sync {
     /// The session will send no more windows: a decoder that keeps per-session state (a locked
     /// language) drops it. Called once per session, from whichever thread releases it last.
     fn end_session(&self, _session_uuid: &str) {}
+    /// Keeps the decoder's model on the card while the returned guard lives
+    /// ([`ot_engine_asr::AsrBackend::hold`]); a session takes it when it opens and drops it when
+    /// it is released, so a batch load never evicts the model between two of its windows.
+    /// `None` when nothing could evict the model.
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError::Failed`] when the model cannot be held (it is no longer registered).
+    fn hold(&self) -> Result<Option<ModelHold>, LiveError> {
+        Ok(None)
+    }
 }

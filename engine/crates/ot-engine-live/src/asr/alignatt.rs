@@ -7,7 +7,7 @@
 //! Every update decodes the whole buffer since the utterance began (or since the last trim),
 //! with the tokens earlier updates emitted forced after the start sequence; the decoder's
 //! cross-attention says where it stopped hearing audio, and the tokens before that point are
-//! committed at once ([`ot_whisper::alignatt`] decides, on the engine's device thread). Nothing is
+//! committed at once (`ot_whisper::alignatt` decides, on the engine's device thread). Nothing is
 //! tentative: where LocalAgreement-2 ([`super::agreement`]) waits for a second answer to agree,
 //! AlignAtt commits on the first.
 //!

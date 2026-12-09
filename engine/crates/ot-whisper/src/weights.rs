@@ -47,7 +47,7 @@ pub struct ModelWeights {
 impl ModelWeights {
     /// Opens `dir/manifest.json` and `dir/weights.safetensors` and verifies every tensor.
     ///
-    /// Hashing reads the whole file once, every tensor's bytes on up to [`HASH_THREADS`]
+    /// Hashing reads the whole file once, every tensor's bytes on up to `HASH_THREADS`
     /// threads; it is part of loading because a truncated or swapped file must fail here, not as
     /// wrong tokens later.
     ///

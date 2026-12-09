@@ -9,7 +9,7 @@
 //!   than 448 tokens or the input more than 428 (`trim_context`, `trim_words`).
 //! - **Decode.** Greedy, the lane's suppression, the alignment heads captured at every fed
 //!   position ([`ot_whisper::lane::LaneWindow::capture`]); the audio is zero-padded to 30 s before
-//!   the log-mel, as `openai/whisper` pads it ([`PadMode::AudioZero`]).
+//!   the log-mel, as `openai/whisper` pads it (`PadMode::AudioZero`).
 //! - **Words.** The kept tokens split as the tokenizer splits them; a word starts at the attended
 //!   frame of its first token's step and ends at its last token's (`timestamped_text`).
 //!

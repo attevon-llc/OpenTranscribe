@@ -5,7 +5,7 @@
 //! because a lane shares its suppression rules.
 //!
 //! Results leave the lane in any order; [`Reorder`] puts each job's back in window order, and
-//! the job's [`FileTimeline`] turns them into segments in that order (the word timing carries
+//! the job's `FileTimeline` turns them into segments in that order (the word timing carries
 //! state from window to window), which then go to the job's sink.
 
 use std::collections::{BTreeMap, VecDeque};

@@ -378,7 +378,7 @@ impl Drop for Runner {
     /// A runner that is dropped stops taking work and waits for its thread, so the models (and
     /// the CUDA state under them) are freed on the dropping thread before the drop returns. A
     /// detached thread still freeing them while the process exits raced the CUDA libraries' own
-    /// exit handlers. The wait is bounded by [`DROP_DRAIN`]; [`Runner::shutdown`] does the same
+    /// exit handlers. The wait is bounded by `DROP_DRAIN`; [`Runner::shutdown`] does the same
     /// without blocking a runtime thread.
     fn drop(&mut self) {
         self.handle.inner.stop.cancel();

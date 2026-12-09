@@ -59,6 +59,9 @@ pub fn clean_segments(segments: Vec<Segment>, splitter: Option<&PunktTokenizer>)
 /// assign speakers (everything is `SPEAKER_00` without turns), smooth speaker boundaries, split
 /// at speaker changes and merge.
 ///
+/// This is [`assign_transcript`] then [`finish_transcript`]; a caller that changes word speakers
+/// in between (the acoustic re-check, [`crate::Recheck`]) calls them itself.
+///
 /// # Errors
 ///
 /// A time in the input is not finite.
@@ -68,6 +71,22 @@ pub fn assemble(
     config: &AssembleConfig,
     splitter: Option<&PunktTokenizer>,
 ) -> Result<Assigned, AssembleError> {
+    let segments = assign_transcript(raw, turns, config, splitter)?;
+    Ok(finish_transcript(segments, config))
+}
+
+/// The first half of [`assemble`]: cleaned segments with a speaker on each segment and word,
+/// before boundary smoothing.
+///
+/// # Errors
+///
+/// A time in the input is not finite.
+pub fn assign_transcript(
+    raw: &[Segment],
+    turns: &[Turn],
+    config: &AssembleConfig,
+    splitter: Option<&PunktTokenizer>,
+) -> Result<Vec<Segment>, AssembleError> {
     check_finite(raw, turns)?;
     let mut segments = raw.to_vec();
     if turns.is_empty() {
@@ -84,9 +103,16 @@ pub fn assemble(
         }
         assign_speakers(&mut segments, turns, config.granularity);
     }
-    Ok(Assigned {
+    Ok(segments)
+}
+
+/// The second half of [`assemble`]: boundary smoothing, resegmentation at speaker changes and
+/// merging.
+#[must_use]
+pub fn finish_transcript(segments: Vec<Segment>, config: &AssembleConfig) -> Assigned {
+    Assigned {
         segments: finalize_segments(segments, config.smoothing.as_ref()),
-    })
+    }
 }
 
 fn check_finite(raw: &[Segment], turns: &[Turn]) -> Result<(), AssembleError> {

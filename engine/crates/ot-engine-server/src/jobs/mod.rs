@@ -14,6 +14,7 @@
 
 pub mod assemble;
 pub mod assigned;
+mod recheck;
 pub mod request;
 pub mod work;
 
@@ -22,11 +23,12 @@ use std::sync::Arc;
 use ot_engine_assemble::PunktTokenizer;
 use ot_engine_core::dag::Pipeline;
 use ot_engine_core::metrics::EngineMetrics;
+use ot_engine_diar::embed::WindowRule;
 use ot_engine_diar::{RunnerHandle, SpeakerGender};
 use ot_engine_proto::v1 as pb;
 
 use crate::asr::Recogniser;
-use crate::diar::PipelineSizes;
+use crate::diar::{EmbedLimits, PipelineSizes};
 use crate::ingest::Ingest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
@@ -44,6 +46,10 @@ pub struct DiarPart {
     /// The gender model, when one is loaded: a job with `request_gender` gets
     /// `speaker_gender` (feature `jobs.gender`).
     pub gender: Option<SpeakerGender>,
+    /// How a span is cut to the speaker model's window, for the acoustic re-check's embeddings.
+    pub window_rule: WindowRule,
+    /// Bounds of one embedding request.
+    pub embed: EmbedLimits,
 }
 
 impl std::fmt::Debug for DiarPart {

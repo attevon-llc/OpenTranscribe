@@ -22,8 +22,10 @@ pub const DEFAULT_OVERLAP_MIN_S: f64 = 0.25;
 
 /// What diarization was asked for.
 pub struct DiarAsk {
-    /// Centroids and gender.
+    /// Centroids and gender; centroids are also computed when the acoustic re-check needs them.
     pub opts: DiarOptions,
+    /// The request asked for the centroids, so they go into the result.
+    pub report_centroids: bool,
     /// Return the overlapping-speech regions.
     pub detect_overlap: bool,
     /// Shortest overlap region kept, seconds.
@@ -130,7 +132,11 @@ impl RequestStage {
         }
     }
 
-    fn diar(&self, req: &pb::SubmitRequest) -> Result<Option<DiarAsk>, EngineError> {
+    fn diar(
+        &self,
+        req: &pb::SubmitRequest,
+        needs_centroids: bool,
+    ) -> Result<Option<DiarAsk>, EngineError> {
         let Some(d) = req.diarization.as_ref().filter(|d| d.enabled) else {
             return Ok(None);
         };
@@ -139,9 +145,10 @@ impl RequestStage {
         }
         Ok(Some(DiarAsk {
             opts: DiarOptions {
-                return_centroids: d.return_centroids,
+                return_centroids: d.return_centroids || needs_centroids,
                 request_gender: d.request_gender,
             },
+            report_centroids: d.return_centroids,
             detect_overlap: d.detect_overlap,
             overlap_min_duration_s: d.overlap_min_duration_s.unwrap_or(DEFAULT_OVERLAP_MIN_S),
         }))
@@ -162,7 +169,7 @@ impl Stage for RequestStage {
         if assembly.assigned && self.recogniser.is_none() {
             return Err(unsupported("assigned assembly", "jobs.assembly.assigned"));
         }
-        let diar = self.diar(&req)?;
+        let diar = self.diar(&req, assembly.assigned && assembly.recheck.is_some())?;
         let source = req
             .source
             .as_ref()

@@ -9,8 +9,10 @@
 //! changes, merging). Each step is the Python function of the same name, and its output equals
 //! the Python output on the committed goldens (`backend/tests/fixtures/engine_assembly/`).
 //!
-//! Not ported: the acoustic re-check of word speakers (it needs speaker embeddings) and the
-//! per-user cleanup of garbage words, which stays where transcripts are saved.
+//! The acoustic re-check of short words' speakers ([`Recheck`]) is the pure decision only: it needs
+//! speaker embeddings of the candidate words, which the caller makes between
+//! [`assign_transcript`] and [`finish_transcript`]. Not ported: the per-user cleanup of garbage
+//! words, which stays where transcripts are saved.
 
 #![forbid(unsafe_code)]
 
@@ -21,19 +23,27 @@ mod dedup;
 mod error;
 mod fillers;
 mod punkt;
+mod recheck;
 mod resegment;
 mod sentences;
 mod smooth;
 mod text;
 mod types;
 
-pub use assemble::{AssembleConfig, Assigned, SOLO_SPEAKER, assemble, clean_segments};
+pub use assemble::{
+    AssembleConfig, Assigned, SOLO_SPEAKER, assemble, assign_transcript, clean_segments,
+    finish_transcript,
+};
 pub use assign::assign_speakers;
 pub use clamp::clamp_overlapping_timestamps;
 pub use dedup::deduplicate_segments;
 pub use error::AssembleError;
 pub use fillers::drop_fillers;
 pub use punkt::{PunktError, PunktParams, PunktTokenizer};
+pub use recheck::{
+    Candidate, Centroid, DEFAULT_COSINE_MARGIN, DEFAULT_MAX_WORD_DUR_S, DISPUTED_MARGIN_S, Recheck,
+    RecheckConfig, Span, WINDOW_PAD_S,
+};
 pub use resegment::{
     MAX_MERGED_DURATION_S, finalize_segments, merge_consecutive_segments, resegment_by_speaker,
 };

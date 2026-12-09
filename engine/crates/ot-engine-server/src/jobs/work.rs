@@ -22,6 +22,16 @@ use crate::asr::{Decoding, Recogniser, Transcript};
 use crate::diar::diarization_stage;
 use crate::ingest::JobPcm;
 
+/// Diarization of a job, with what the request asked to see of it.
+pub struct Diarized {
+    /// The diarizer's result.
+    pub done: DiarDone<()>,
+    /// Return the overlapping-speech regions.
+    pub detect_overlap: bool,
+    /// Return the centroids.
+    pub report_centroids: bool,
+}
+
 /// The recording's work, done.
 pub struct Worked {
     /// Its duration.
@@ -30,8 +40,8 @@ pub struct Worked {
     pub transcript: Option<Transcript>,
     /// `Provenance.word_timing`: empty unless forced alignment re-timed the words.
     pub word_timing: String,
-    /// Diarization, when it was asked for, with whether overlap regions are returned.
-    pub diarization: Option<(DiarDone<()>, bool)>,
+    /// Diarization, when it was asked for.
+    pub diarization: Option<Diarized>,
     /// How the result is put together.
     pub assembly: AssemblyPlan,
     /// Waveform peaks from ingest.
@@ -207,7 +217,11 @@ impl Stage for WorkStage {
                 .await?;
             ctx.meter
                 .add_stage(StageName::Diarization, started.elapsed().as_secs_f64());
-            Ok::<_, EngineError>(Some((done, ask.detect_overlap)))
+            Ok::<_, EngineError>(Some(Diarized {
+                done,
+                detect_overlap: ask.detect_overlap,
+                report_centroids: ask.report_centroids,
+            }))
         };
         let (recognised, diarization) = tokio::try_join!(recognise, diarize)?;
         let (transcript, word_timing) = match recognised {

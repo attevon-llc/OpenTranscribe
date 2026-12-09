@@ -66,7 +66,7 @@ class SeededUser(FastHttpUser):
         self.client.cookiejar.clear()
         self._call(
             'login',
-            data={'username': self.email, 'password': scenario.PASSWORD},
+            data={'username': self.email, 'password': scenario.password_for(self.email)},
             relogin_on_401=False,
         )
         self._call('me')

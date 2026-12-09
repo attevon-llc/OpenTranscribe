@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from pathlib import Path
 from typing import Any
 
 import profiles
@@ -91,6 +92,13 @@ def _add_arguments(parser: Any) -> None:
         '--seeded-users', type=int, default=1000, help='users the seed created (its --users)'
     )
     parser.add_argument(
+        '--roster',
+        type=Path,
+        default=None,
+        help='roster.jsonl of a `scale-data build` dataset: its bots fill the identity pools '
+        '(password from OTLOAD_BOT_PASSWORD)',
+    )
+    parser.add_argument(
         '--request-timeout', type=float, default=60.0, help='seconds before a call counts as failed'
     )
     parser.add_argument(
@@ -109,6 +117,8 @@ def _guard(environment: Any, **_kwargs: Any) -> None:
     try:
         target = scenario.resolve_target(options.fresh, options.host or None)
         profile = profiles.get(options.load_profile)
+        if options.roster is not None:
+            scenario.use_roster(options.roster)
         scenario.pool_bounds('viewer', options.seeded_users)
     except (scenario.NotIsolatedError, KeyError, ValueError) as exc:
         logger.error('%s', exc)

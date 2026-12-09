@@ -311,14 +311,20 @@ impl Recogniser {
         })
     }
 
-    /// Whether each loaded Parakeet model biases decoding with hotwords, in the order of
-    /// [`Self::parakeet_descriptors`].
-    fn parakeet_boosts(&self) -> Vec<bool> {
+    /// The loaded Parakeet models' descriptors (as [`Self::parakeet_descriptors`]) and whether
+    /// each biases decoding with hotwords, from one snapshot of the list, so a model loaded or
+    /// removed meanwhile cannot shift one against the other.
+    fn parakeet_routing(&self) -> (Vec<ModelDescriptor>, Vec<bool>) {
         self.parakeet
             .snapshot()
             .iter()
-            .map(|m| m.backend.capabilities().vocabulary_boost)
-            .collect()
+            .map(|m| {
+                (
+                    m.backend.descriptor().clone(),
+                    m.backend.capabilities().vocabulary_boost,
+                )
+            })
+            .unzip()
     }
 
     /// Reads a request and settles what the request alone settles.
@@ -348,9 +354,8 @@ impl Recogniser {
             }
             None => {
                 self.backend.admit()?;
-                let parakeet = self.parakeet_descriptors();
+                let (parakeet, parakeet_boost) = self.parakeet_routing();
                 let parakeet: Vec<&ModelDescriptor> = parakeet.iter().collect();
-                let parakeet_boost = self.parakeet_boosts();
                 let boost = family::Boost {
                     whisper: self.backend.capabilities().vocabulary_boost,
                     parakeet: &parakeet_boost,

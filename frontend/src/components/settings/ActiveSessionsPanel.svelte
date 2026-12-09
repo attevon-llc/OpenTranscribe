@@ -220,10 +220,6 @@
     gap: var(--space-3);
   }
 
-  .sessions-panel :global(.settings-panel-text) {
-    font-size: var(--settings-help-size);
-  }
-
   .panel-note {
     background-color: var(--background-color);
   }

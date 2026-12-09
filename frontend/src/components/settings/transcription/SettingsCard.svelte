@@ -39,6 +39,10 @@
     gap: var(--space-2);
   }
 
+  .title-row:not(:has(+ .section-desc)) {
+    margin-block-end: var(--space-2);
+  }
+
   .settings-card-title {
     margin: 0;
     font-size: var(--settings-card-title-size);

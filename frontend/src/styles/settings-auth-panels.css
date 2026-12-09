@@ -120,8 +120,3 @@
   font-size: var(--settings-text-size);
   color: var(--text-secondary);
 }
-
-/* SettingsCard has no title-to-content gap of its own when it carries no description. */
-.auth-panel .section .title-row {
-  margin-block-end: var(--settings-stack-gap);
-}

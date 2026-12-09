@@ -427,6 +427,7 @@ button.primary:hover:not(:disabled) {
   cursor: pointer;
   transition: all var(--duration-base) ease;
   font-family: inherit;
+  line-height: var(--line-height-tight);
   white-space: nowrap;
 }
 .btn:disabled {

@@ -446,7 +446,6 @@ in (the personal workspace when there is none).
   "detection_enabled": true,
   "gender_detection_enabled": false,
   "gender_locked_by": "organization",
-  "age_detection_enabled": true,
   "show_attributes_on_cards": true,
   "auto_llm_speaker_identification": true
 }

@@ -205,7 +205,7 @@ def test_speaker_attributes_delete_does_not_reset_other_users_settings(
 ):
     theirs = client.put(
         f"{_BASE}/speaker-attributes",
-        json={"age_detection_enabled": False},
+        json={"show_attributes_on_cards": False},
         headers=other_user_auth_headers,
     )
     assert theirs.status_code == status.HTTP_200_OK
@@ -215,7 +215,7 @@ def test_speaker_attributes_delete_does_not_reset_other_users_settings(
 
     after = client.get(f"{_BASE}/speaker-attributes", headers=other_user_auth_headers)
     assert after.status_code == status.HTTP_200_OK
-    assert after.json()["age_detection_enabled"] is False
+    assert after.json()["show_attributes_on_cards"] is False
 
 
 def test_all_dump_is_scoped_to_the_caller(client, user_token_headers, other_user_auth_headers):

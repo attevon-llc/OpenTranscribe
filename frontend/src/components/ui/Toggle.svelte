@@ -85,6 +85,7 @@
     width: 100%;
     height: 100%;
     margin: 0;
+    font-size: var(--settings-text-size);
     opacity: 0;
     cursor: pointer;
     z-index: var(--z-base);

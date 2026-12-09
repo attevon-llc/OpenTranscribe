@@ -1,7 +1,7 @@
 <!--
   LocalModelLibrary.svelte - install, activate and remove local Whisper and Parakeet models (#1246),
   and the live engine's NVIDIA streaming models, through the engine. Mounted on
-  Transcription > Provider by ASRSettings, for administrators only.
+  the Transcription > Model library tab (TranscriptionSection), for administrators only.
 
   Every route here is super_admin: `locked` (an admin) renders the explanation and makes NO
   request. The engine runs the install and reports its progress in the catalog, so while one runs

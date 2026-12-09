@@ -23348,11 +23348,6 @@ export interface components {
          */
         SpeakerAttributeSettings: {
             /**
-             * Age Detection Enabled
-             * @default true
-             */
-            age_detection_enabled: boolean;
-            /**
              * Auto Llm Speaker Identification
              * @default true
              */
@@ -23383,8 +23378,6 @@ export interface components {
          * @description Partial update for speaker attribute settings.
          */
         SpeakerAttributeSettingsUpdate: {
-            /** Age Detection Enabled */
-            age_detection_enabled?: boolean | null;
             /** Auto Llm Speaker Identification */
             auto_llm_speaker_identification?: boolean | null;
             /** Detection Enabled */
@@ -23399,8 +23392,6 @@ export interface components {
          * @description System-level defaults for speaker attribute settings.
          */
         SpeakerAttributeSystemDefaults: {
-            /** Age Detection Enabled */
-            age_detection_enabled: boolean;
             /** Auto Llm Speaker Identification */
             auto_llm_speaker_identification: boolean;
             /** Detection Enabled */

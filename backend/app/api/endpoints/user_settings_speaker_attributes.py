@@ -21,7 +21,6 @@ from app.services.auto_llm_settings import resolve_auto_llm_flags
 from app.services.request_context import RequestContext
 from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
 from app.services.user_setting_queries import delete_user_settings
-from app.services.user_setting_queries import list_user_settings
 from app.services.user_setting_queries import upsert_user_setting
 
 router = APIRouter()
@@ -31,7 +30,6 @@ router = APIRouter()
 _SPEAKER_ATTR_DB_KEYS = [
     "speaker_attribute_detection_enabled",
     "speaker_attribute_gender_detection_enabled",
-    "speaker_attribute_age_detection_enabled",
     "speaker_attribute_show_on_cards",
     SPEAKER_ID_USER_KEY,
 ]
@@ -51,9 +49,6 @@ def get_speaker_attribute_settings(
     layer. The user's own stored choice is untouched, so it applies again once the
     restriction is lifted.
     """
-    user_settings = list_user_settings(db, current_user.id, _SPEAKER_ATTR_DB_KEYS)
-
-    settings_map: dict[str, str] = {str(s.setting_key): str(s.setting_value) for s in user_settings}
     # The same resolver the pipeline uses (user > system default > default), so the form
     # shows what will actually happen.
     flags = resolve_speaker_attribute_flags(db, current_user.id, organization_id=ctx.org_id)
@@ -62,10 +57,6 @@ def get_speaker_attribute_settings(
         detection_enabled=flags.detection_enabled,
         gender_detection_enabled=flags.gender_detection_enabled,
         gender_locked_by=flags.gender_locked_by,
-        age_detection_enabled=settings_map.get(
-            "speaker_attribute_age_detection_enabled", "true"
-        ).lower()
-        == "true",
         show_attributes_on_cards=flags.show_on_cards,
         auto_llm_speaker_identification=resolve_auto_llm_flags(
             db, current_user.id
@@ -90,7 +81,6 @@ def update_speaker_attribute_settings(
     setting_mappings = {
         "detection_enabled": "speaker_attribute_detection_enabled",
         "gender_detection_enabled": "speaker_attribute_gender_detection_enabled",
-        "age_detection_enabled": "speaker_attribute_age_detection_enabled",
         "show_attributes_on_cards": "speaker_attribute_show_on_cards",
         "auto_llm_speaker_identification": SPEAKER_ID_USER_KEY,
     }
@@ -139,7 +129,6 @@ def get_speaker_attribute_system_defaults(
         [
             "speaker_attribute.detection_enabled",
             "speaker_attribute.gender_detection_enabled",
-            "speaker_attribute.age_detection_enabled",
             "speaker_attribute.show_on_cards",
             SPEAKER_ID_SYSTEM_KEY,
         ],
@@ -152,7 +141,6 @@ def get_speaker_attribute_system_defaults(
     return SpeakerAttributeSystemDefaults(
         detection_enabled=_b("speaker_attribute.detection_enabled", env_enabled),
         gender_detection_enabled=_b("speaker_attribute.gender_detection_enabled", True),
-        age_detection_enabled=_b("speaker_attribute.age_detection_enabled", True),
         show_attributes_on_cards=_b("speaker_attribute.show_on_cards", True),
         auto_llm_speaker_identification=_b(SPEAKER_ID_SYSTEM_KEY, True),
     )

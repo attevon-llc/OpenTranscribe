@@ -107,6 +107,7 @@ describe('"Transcribe with" select (Model tab)', () => {
     await fireEvent.change(select, { target: { value: 'a' } });
     await waitFor(() => expect(asrApi.setActive).toHaveBeenCalledWith('a'));
     await waitFor(() => expect(activeBadgeOn(container, 'a')).not.toBeNull());
+    expect(toast.success).toHaveBeenCalledWith('settings.asrProvider.setActive — cfg-a');
   });
 
   it('goes back to this server model with clear-active', async () => {

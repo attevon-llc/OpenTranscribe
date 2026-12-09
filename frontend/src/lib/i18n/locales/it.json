@@ -5482,7 +5482,7 @@
   "retrievalQuality.chatMessage": "Il recupero è in fase di sviluppo attivo — gli estratti citati da una risposta possono essere incompleti o classificati in modo imperfetto. Le risposte sono affidabili solo quanto le loro fonti, quindi vale la pena aprirle.",
   "retrievalQuality.searchMessage": "La classificazione intelligente è in fase di sviluppo attivo, quindi l'ordine dei risultati può essere imperfetto. La modalità esatta corrisponde letteralmente alle tue parole chiave e non è interessata.",
   "retrievalQuality.speakersMessage": "Il raggruppamento in cluster dei parlanti e il rilevamento degli attributi (come il genere) sono in fase di sviluppo attivo, quindi i raggruppamenti e le previsioni possono essere imperfetti. I suggerimenti dell'IA non vengono mai applicati automaticamente: li confermi sempre tu.",
-  "retrievalQuality.learnMore": "Guarda cosa abbiamo misurato (#461)",
+  "retrievalQuality.learnMore": "Guarda cosa abbiamo misurato",
   "retrievalQuality.dismiss": "Ignora questo avviso",
   "gallery.bulk.chatTruncated": "Uso delle prime {{used}} registrazioni su {{total}} — questo è il massimo per chat.",
   "metadata.recordedDate": "Registrato",

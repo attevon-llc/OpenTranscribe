@@ -63,6 +63,14 @@ leg). `rust-embed` (`producers/rust_embed.py`) embeds each speaker through the e
 app's windows; it runs in the backend container beside a live engine, with each recording stored as an
 object (`--embed-bucket`, `--embed-key-template`). Results: `docs/benchmark-results/v080/sx3/`.
 
+`space.py cluster --set meetings --path KEY[:pooling] --rule complete|nearest-centroid --thresholds ...`
+(row G-8) clusters EVERY speaker of a path by the app's rule (`recluster.cluster`) and scores the
+participant-mapped ones with `parity/cluster_metrics.py` (B-cubed plain and speech-weighted, plus
+`over_merged_clusters` / `over_split_participants`), one `t<cut>.` prefix per threshold. Unmapped
+system speakers are clustered but not scored (`speakers_unmapped`). A chunk key's `stored` pooling
+is the diarizer centroid the app stores as a voiceprint. Set `meetings` = AMI + ICSI without the
+acceptance-only Karpathy file. Results: `docs/benchmark-results/v080/bank/README.md`.
+
 ## Vendor speaker turns (SX-4)
 
 `scripts/vendor_sim/` simulates a meeting vendor's speaker timeline from reference turns (labels only)

@@ -14,6 +14,7 @@ from app.services.clustering.recluster_groups import Groups
 from app.services.clustering.recluster_groups import create_similarity_clusters
 from app.services.clustering.recluster_groups import evict_cannot_linked
 from app.services.clustering.recluster_groups import evict_gender_outliers
+from app.services.clustering.recluster_groups import grouped_speaker_ids
 from app.services.clustering.recluster_groups import load_cannot_link_pairs
 from app.services.clustering.recluster_groups import validate_groups
 from app.services.clustering.recluster_profiles import group_by_profile
@@ -51,7 +52,12 @@ def _progress_reporter(progress_callback: Any | None) -> Report:
 def _clear_old_clusters(
     self: "SpeakerClusteringService", user_id: int, off_scopes: set[int | None]
 ) -> None:
-    """Clear ALL old clusters (including promoted); Phase 1 recreates promoted ones."""
+    """Clear ALL old clusters (including promoted); Phase 1 recreates promoted ones.
+
+    The rows are only flushed here, so their centroids are NOT erased here: the UUIDs go into
+    the pending impact and ``speaker_cleanup`` erases (and verifies) them after the pass
+    commits. A failed pass discards the impact and the rollback restores rows and centroids.
+    """
     old_clusters_query = self.db.query(SpeakerCluster).filter(SpeakerCluster.user_id == user_id)
     if off_scopes:
         old_clusters_query = old_clusters_query.filter(
@@ -59,13 +65,7 @@ def _clear_old_clusters(
         )
     old_clusters = old_clusters_query.all()
     for oc in old_clusters:
-        # Remove centroid from OpenSearch
-        try:
-            from app.services.opensearch_service import delete_cluster_embedding
-
-            delete_cluster_embedding(str(oc.uuid))
-        except OpenSearchException:
-            logger.warning("Failed to remove centroid for cluster %s", oc.uuid, exc_info=True)
+        self._assigned.erase_cluster_uuids.add(str(oc.uuid))
         self.db.query(Speaker).filter(Speaker.cluster_id == oc.id).update({"cluster_id": None})
         self.db.delete(oc)
     self.db.flush()
@@ -78,19 +78,15 @@ def _clear_old_clusters(
 
 def _speakers_of_multi_member_groups(
     self: "SpeakerClusteringService", groups: Groups
-) -> tuple[list[int], dict[int, Speaker]]:
+) -> dict[int, Speaker]:
     """Batch-fetch all speakers that belong to multi-member groups."""
-    multi_member_ids: list[int] = []
-    for member_ids in groups.values():
-        if len(member_ids) >= 2:
-            multi_member_ids.extend(member_ids)
-
+    multi_member_ids = grouped_speaker_ids(groups)
     speakers_by_id: dict[int, Speaker] = {}
     if multi_member_ids:
         batch_speakers = self.db.query(Speaker).filter(Speaker.id.in_(multi_member_ids)).all()
         speakers_by_id = {int(s.id): s for s in batch_speakers}
         self._privacy.preload_files(int(s.media_file_id) for s in batch_speakers)
-    return multi_member_ids, speakers_by_id
+    return speakers_by_id
 
 
 def _refresh_speaker_index() -> None:
@@ -221,7 +217,7 @@ def batch_recluster(
 
         report(5, 5, "Creating cluster records...", 0.9)
         evict_cannot_linked(groups, load_cannot_link_pairs(self, unlabeled.ordered_ids), emb_cache)
-        multi_member_ids, speakers_by_id = _speakers_of_multi_member_groups(self, groups)
+        speakers_by_id = _speakers_of_multi_member_groups(self, groups)
         evict_gender_outliers(self, groups, speakers_by_id, emb_cache)
         sim_clusters, sim_assigned, centroid_failures = create_similarity_clusters(
             self, user_id, groups, group_org, emb_cache, speakers_by_id
@@ -233,7 +229,8 @@ def batch_recluster(
         _refresh_speaker_index()
 
         # Phase 2.5: match singletons against profile centroids
-        grouped_ids = set(multi_member_ids) if multi_member_ids else set()
+        # Read after BOTH evictions: a speaker a gender eviction removed is a singleton here.
+        grouped_ids = grouped_speaker_ids(groups)
         singleton_ids = [sid for sid in unlabeled.ordered_ids if sid not in grouped_ids]
         if singleton_ids and profile.clusters_created > 0:
             speakers_assigned += match_singletons_to_profile_clusters(

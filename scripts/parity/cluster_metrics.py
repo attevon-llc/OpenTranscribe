@@ -25,11 +25,15 @@ Definitions and sources:
   chance-corrected pair agreement, 1.0 for identical partitions and about 0 for random ones.
   Unweighted: scikit-learn takes no sample weights.
 * **Counts**: clusters against participants, and the share of clusters holding a single item.
+  ``over_merged_clusters`` is the number of clusters holding more than one participant (a
+  wrong merge a user must split); ``over_split_participants`` the number of participants whose
+  items sit in more than one cluster (a missed merge). Both are plain counts over all items.
 
 Metric names (``scripts/parity/report.py`` units: fractions in [0, 1], ``n`` the denominator):
 ``bcubed_{precision,recall,f1}`` (items), ``bcubed_{precision,recall,f1}_speech`` (speech
 seconds), ``purity``, ``coverage``, ``ari``, ``n_clusters``, ``n_participants``,
-``cluster_count_ratio`` (clusters per participant) and ``singleton_rate``.
+``cluster_count_ratio`` (clusters per participant), ``singleton_rate``, ``over_merged_clusters``
+and ``over_split_participants``.
 """
 
 from __future__ import annotations
@@ -175,4 +179,9 @@ def summarize(
     out['n_participants'] = report.metric(float(participants), count)
     out['cluster_count_ratio'] = report.metric(clusters / participants, participants)
     out['singleton_rate'] = report.metric(float((sizes == 1).sum()) / clusters, clusters)
+    present = table > 0
+    out['over_merged_clusters'] = report.metric(float((present.sum(axis=1) > 1).sum()), clusters)
+    out['over_split_participants'] = report.metric(
+        float((present.sum(axis=0) > 1).sum()), participants
+    )
     return out

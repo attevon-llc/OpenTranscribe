@@ -19,6 +19,7 @@ from app.models.speaker import SpeakerProfile
 from app.services.file_availability import exclude_unavailable
 from app.services.hold_guard import hold_states
 from app.services.permission_service import org_scope_pred
+from app.services.privacy.redact_view import hides_voiceprint_suggestion
 from app.services.privacy.redact_view import redact_speaker_rows
 from app.services.speaker_cleanup import SpeakerImpact
 from app.services.speaker_cleanup import clusters_holding_speakers
@@ -279,6 +280,15 @@ def _verify_speaker(
     # tracker groups by new name rather than assuming one per batch.
     indexed_as = canonical_speaker_label_for_row(speaker)
 
+    # The Inbox withholds a voiceprint suggestion while voiceprints are off for the file
+    # (``redact_speaker_rows``); accepting it here would apply what the policy hides.
+    if (
+        b.action == "accept"
+        and hides_voiceprint_suggestion(speaker)
+        and not self._privacy.voiceprints(int(speaker.media_file_id)).enabled
+    ):
+        b.fail(f"Speaker {suuid} has no suggestion to accept (voiceprints are off for its file)")
+        return
     if b.action in ("accept", "name") and (
         name := speaker.suggested_name if b.action == "accept" else b.display_name
     ):

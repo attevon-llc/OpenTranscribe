@@ -403,6 +403,74 @@ def test_main_refuses_when_a_pinned_file_changed_and_scores_when_it_did_not(bank
     assert space.main(argv, catalog=catalog) == 1
 
 
+# -- clustering a path by the app's rule (G-8, corpus-scale cluster quality) -------------------
+
+
+def test_cluster_quality_joins_one_person_across_meetings_and_scores_mapped_speakers(bank):
+    """Three people in two meetings, plus a system speaker with no participant in R2.
+
+    In R2 each person's vector is R1's plus noise, about 0.86 cosine (independent 256-d
+    vectors are near-orthogonal, so different people stay near 0): complete linkage at 0.75
+    joins each pair across meetings and every mapped speaker scores 1. The unmapped speaker is
+    clustered (it can take part in a merge) but not scored, and is counted. At 0.95 nothing
+    joins: recall falls to 1/2 and every participant is split, which a scorer that ignored the
+    threshold would miss.
+    """
+    rng = np.random.default_rng(9)
+    people = _people(rng)
+    second = {p: v + 0.6 * _unit(rng)[0] for p, v in people.items()}
+    second = {p: v / np.linalg.norm(v) for p, v in second.items()}
+    assert all(0.8 < float(people[p] @ second[p]) < 0.95 for p in people)
+    ident = _identity("rust-speakrs", "speaker", seg="rust-speakrs")
+    rows = {
+        rid: [(f"S{i}", p, 90.0, 0.95, v) for i, (p, v) in enumerate(voices.items())]
+        for rid, voices in (("R1", people), ("R2", second))
+    }
+    rows["R2"].append(("S9", None, 5.0, 0.0, _unit(rng)[0]))
+    key = bank.speaker_key(ident, rows)
+    path = load_path(bank.layout, key, [_recording("R1"), _recording("R2")])
+
+    got = space.cluster_quality(path, "complete", [0.75, 0.95])
+    assert got["speakers_scored"]["value"] == 6
+    assert got["speakers_unmapped"]["value"] == 1
+    assert got["t0.75.bcubed_f1_speech"]["value"] == pytest.approx(1.0)
+    assert got["t0.75.over_merged_clusters"]["value"] == 0.0
+    assert got["t0.75.over_split_participants"]["value"] == 0.0
+    assert got["t0.75.n_participants"]["value"] == 3.0
+    assert got["t0.95.bcubed_precision"]["value"] == pytest.approx(1.0)
+    assert got["t0.95.bcubed_recall"]["value"] == pytest.approx(0.5)
+    assert got["t0.95.over_split_participants"]["value"] == 3.0
+
+
+def test_main_cluster_writes_a_sweep_score_document(bank, tmp_path):
+    rng = np.random.default_rng(10)
+    key, _ = _two_meetings(bank, rng)
+    manifest = tmp_path / "bank.sha256"
+    keys_json = tmp_path / "keys.json"
+    store.append_manifest(bank.layout, manifest, keys_json)
+    sets = tmp_path / "sets.json"
+    sets.write_text(
+        json.dumps(
+            {
+                "schema": "ot-speaker-bank-sets/v1",
+                "sets": {"two": [{"dataset": "ami", "ids": ["R1", "R2"]}]},
+            }
+        )
+    )
+    out = tmp_path / "out"
+    argv = [
+        "--root", str(bank.layout.root), "--manifest", str(manifest), "--keys", str(keys_json),
+        "--sets", str(sets),
+        "cluster", "--set", "two", "--path", key, "--thresholds", "0.7,0.75", "--out", str(out),
+    ]  # fmt: skip
+    catalog = {f"ami:{r}": _recording(r) for r in ("R1", "R2")}
+    assert space.main(argv, catalog=catalog) == 0
+    doc = json.loads(next(out.glob("*.score.json")).read_text())
+    assert doc["kind"] == "cluster"
+    assert doc["aggregate"]["t0.70.bcubed_f1"]["value"] == pytest.approx(1.0)
+    assert doc["aggregate"]["t0.75.bcubed_f1"]["value"] == pytest.approx(1.0)
+
+
 # -- the gate rows ----------------------------------------------------------------------------
 
 _THRESHOLDS = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"

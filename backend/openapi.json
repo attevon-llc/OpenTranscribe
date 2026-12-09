@@ -18006,15 +18006,15 @@
           "threshold": {
             "anyOf": [
               {
-                "maximum": 1.0,
-                "minimum": 0.0,
+                "maximum": 0.95,
+                "minimum": 0.5,
                 "type": "number"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Clustering threshold (default 0.75)",
+            "description": "Raw-cosine clustering threshold, 0.5 to 0.95 (default 0.75)",
             "title": "Threshold"
           }
         },

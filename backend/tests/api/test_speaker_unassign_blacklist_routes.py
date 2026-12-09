@@ -221,3 +221,33 @@ def test_batch_assign_route_refuses_the_corrected_speaker(
     db_session.expire_all()
     assert db_session.get(Speaker, c.id).profile_id is None
     assert _blacklisted(db_session, c.id, profile.id)
+
+
+def test_unassign_refuses_a_speaker_that_is_not_in_the_cluster(
+    client, user_token_headers, db_session, normal_user, speaker_os_seams
+):
+    """A speaker linked to the cluster's profile but in no cluster is not this cluster's to
+    unassign: it keeps its profile and name, gets no blacklist and no cannot-links, and the
+    route answers 404 ("No valid speakers found"): none of the listed speakers is a member
+    (pending wave run)."""
+    profile, cluster, _members = _promoted_pair_plus_victim(
+        db_session, normal_user, speaker_os_seams
+    )
+    outsider = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
+    outsider.profile_id, outsider.display_name, outsider.verified = profile.id, NAME, True
+    db_session.commit()
+
+    resp = _unassign(client, _headers(user_token_headers), cluster, outsider)
+
+    assert resp.status_code == 404, resp.text
+    db_session.expire_all()
+    outsider = db_session.get(Speaker, outsider.id)
+    assert (outsider.profile_id, outsider.display_name) == (profile.id, NAME)
+    assert not _blacklisted(db_session, outsider.id, profile.id)
+    assert (
+        db_session.query(SpeakerCannotLink)
+        .filter(SpeakerCannotLink.speaker_id == outsider.id)
+        .count()
+        == 0
+    )
+    assert db_session.get(SpeakerCluster, cluster.id).member_count == 3

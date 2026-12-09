@@ -5417,7 +5417,7 @@
   "retrievalQuality.chatMessage": "Het ophalen wordt actief doorontwikkeld — de fragmenten waarnaar een antwoord verwijst, kunnen onvolledig of niet optimaal gerangschikt zijn. Antwoorden zijn slechts zo betrouwbaar als hun bronnen, dus het loont om ze te openen.",
   "retrievalQuality.searchMessage": "Slimme rangschikking wordt actief doorontwikkeld, dus de volgorde van resultaten kan onvolmaakt zijn. Exacte modus matcht uw zoekwoorden letterlijk en wordt hierdoor niet beïnvloed.",
   "retrievalQuality.speakersMessage": "Sprekerclustering en attribuutdetectie (zoals geslacht) zijn in actieve ontwikkeling, dus groeperingen en voorspellingen kunnen onvolmaakt zijn. AI-voorstellen worden nooit automatisch toegepast — u bevestigt ze altijd zelf.",
-  "retrievalQuality.learnMore": "Bekijk wat we hebben gemeten (#461)",
+  "retrievalQuality.learnMore": "Bekijk wat we hebben gemeten",
   "retrievalQuality.dismiss": "Deze melding sluiten",
   "gallery.bulk.chatTruncated": "De eerste {{used}} van {{total}} opnamen worden gebruikt — dat is het maximum per chat.",
   "metadata.recordedDate": "Opgenomen",

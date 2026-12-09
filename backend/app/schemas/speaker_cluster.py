@@ -57,7 +57,10 @@ class ReclusterRequest(BaseModel):
         default=False, description="Reserved for future use. Currently has no effect."
     )
     threshold: float | None = Field(
-        None, ge=0.0, le=1.0, description="Clustering threshold (default 0.75)"
+        None,
+        ge=0.5,
+        le=0.95,
+        description="Raw-cosine clustering threshold, 0.5 to 0.95 (default 0.75)",
     )
 
 

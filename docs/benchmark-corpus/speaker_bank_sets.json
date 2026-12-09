@@ -16,6 +16,7 @@
     ],
     "ami": [{"dataset": "ami"}],
     "icsi": [{"dataset": "icsi"}],
+    "meetings": [{"set": "ami"}, {"set": "icsi"}],
     "all": [{"set": "ami"}, {"set": "icsi"}, {"dataset": "karpathy", "ids": ["karpathy_full"]}]
   }
 }

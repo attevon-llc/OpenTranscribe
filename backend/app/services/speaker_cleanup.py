@@ -111,6 +111,8 @@ class SpeakerImpact:
         erase_speaker_uuids: Speakers whose OWN voiceprint documents must be gone.
         erase_profile_uuids: Profiles whose embedding documents must be gone (the
             profile row was deleted).
+        erase_cluster_uuids: Clusters whose rows were deleted (a re-cluster's clear step),
+            so their centroid documents must be gone.
         cluster_uuids: Clusters that held, or now hold, a speaker that moved.
         profile_ids: Profiles whose membership (or a member's weight) changed.
         reindex_file_ids: Files whose transcript index planes name a speaker that left.
@@ -121,6 +123,7 @@ class SpeakerImpact:
     owner_ids: set[int] = field(default_factory=set)
     erase_speaker_uuids: set[str] = field(default_factory=set)
     erase_profile_uuids: set[str] = field(default_factory=set)
+    erase_cluster_uuids: set[str] = field(default_factory=set)
     cluster_uuids: set[str] = field(default_factory=set)
     profile_ids: set[int] = field(default_factory=set)
     reindex_file_ids: set[int] = field(default_factory=set)
@@ -131,6 +134,7 @@ class SpeakerImpact:
             owner_ids=self.owner_ids | other.owner_ids,
             erase_speaker_uuids=self.erase_speaker_uuids | other.erase_speaker_uuids,
             erase_profile_uuids=self.erase_profile_uuids | other.erase_profile_uuids,
+            erase_cluster_uuids=self.erase_cluster_uuids | other.erase_cluster_uuids,
             cluster_uuids=self.cluster_uuids | other.cluster_uuids,
             profile_ids=self.profile_ids | other.profile_ids,
             reindex_file_ids=self.reindex_file_ids | other.reindex_file_ids,
@@ -142,6 +146,7 @@ class SpeakerImpact:
         return not (
             self.erase_speaker_uuids
             or self.erase_profile_uuids
+            or self.erase_cluster_uuids
             or self.cluster_uuids
             or self.profile_ids
             or self.reindex_file_ids
@@ -271,7 +276,7 @@ def reconcile_speaker_impact(db: Session, impact: SpeakerImpact) -> list[dict[st
     from app.services import opensearch_erasure as ose
 
     residual: list[dict[str, Any]] = []
-    if impact.erase_speaker_uuids or impact.erase_profile_uuids:
+    if impact.erase_speaker_uuids or impact.erase_profile_uuids or impact.erase_cluster_uuids:
         # The caller's change is committed (above); end the read transaction that capturing
         # the impact left open so the first OpenSearch call runs with none.
         db.commit()
@@ -281,6 +286,7 @@ def reconcile_speaker_impact(db: Session, impact: SpeakerImpact) -> list[dict[st
 
     ose._erase_speaker_docs(sorted(impact.erase_speaker_uuids), _fail)
     ose._erase_profile_docs(sorted(impact.erase_profile_uuids), _fail)
+    ose._erase_cluster_docs(sorted(impact.erase_cluster_uuids), _fail)
     _refresh_clusters(db, impact, _fail)
     _refresh_profiles(db, impact, _fail)
     _reindex_files(db, impact, _fail)

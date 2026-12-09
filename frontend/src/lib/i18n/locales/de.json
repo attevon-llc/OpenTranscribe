@@ -5417,7 +5417,7 @@
   "retrievalQuality.chatMessage": "Das Retrieval wird aktiv weiterentwickelt – die von einer Antwort zitierten Ausschnitte können unvollständig oder ungünstig sortiert sein. Eine Antwort ist nur so verlässlich wie ihre Quellen; ein Blick hinein lohnt sich.",
   "retrievalQuality.searchMessage": "Das Ranking im Modus „Intelligent“ wird aktiv weiterentwickelt, die Reihenfolge der Treffer kann daher unpassend sein. Der Modus „Exakt“ sucht wörtlich nach Ihren Stichwörtern und ist davon nicht betroffen.",
   "retrievalQuality.speakersMessage": "Die Sprecher-Clusterbildung und die Attributerkennung (z. B. Geschlecht) befinden sich in aktiver Entwicklung, daher können Gruppierungen und Vorhersagen ungenau sein. KI-Vorschläge werden nie automatisch übernommen — Sie bestätigen sie immer selbst.",
-  "retrievalQuality.learnMore": "Unsere Messwerte ansehen (#461)",
+  "retrievalQuality.learnMore": "Unsere Messwerte ansehen",
   "retrievalQuality.dismiss": "Hinweis ausblenden",
   "gallery.bulk.chatTruncated": "Die ersten {{used}} von {{total}} Aufnahmen werden verwendet – mehr sind pro Chat nicht möglich.",
   "metadata.recordedDate": "Aufgenommen",

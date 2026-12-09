@@ -5482,7 +5482,7 @@
   "retrievalQuality.chatMessage": "A recuperação de trechos está em desenvolvimento ativo: os excertos citados por uma resposta podem estar incompletos ou mal ordenados. Uma resposta vale o que valem as suas fontes, por isso vale a pena abri-las.",
   "retrievalQuality.searchMessage": "A ordenação do modo Inteligente está em desenvolvimento ativo, por isso a ordem dos resultados pode não ser a ideal. O modo Exato procura as suas palavras literalmente e não é afetado.",
   "retrievalQuality.speakersMessage": "O agrupamento de falantes e a detecção de atributos (como gênero) estão em desenvolvimento ativo, portanto agrupamentos e previsões podem ser imperfeitos. As sugestões de IA nunca são aplicadas automaticamente — você sempre as confirma.",
-  "retrievalQuality.learnMore": "Ver o que medimos (#461)",
+  "retrievalQuality.learnMore": "Ver o que medimos",
   "retrievalQuality.dismiss": "Dispensar este aviso",
   "gallery.bulk.chatTruncated": "A usar as primeiras {{used}} de {{total}} gravações — é o máximo por conversa.",
   "metadata.recordedDate": "Gravado",

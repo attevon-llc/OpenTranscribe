@@ -574,11 +574,11 @@ def merge_clusters(
     Answers **409** ``voiceprints_disabled`` while the caller's scope has voiceprint
     matching switched off (issue #1280): the merged centroid is a recomputed voiceprint.
     """
-    if source_uuid == target_uuid:
-        raise HTTPException(status_code=400, detail="Cannot merge cluster with itself")
-
     _require_uuid(source_uuid, not_found_detail="Cluster not found")
     _require_uuid(target_uuid, not_found_detail="Cluster not found")
+    # Compare parsed values: upper case, bare hex and braces name the same row.
+    if parse_uuid_or_none(source_uuid) == parse_uuid_or_none(target_uuid):
+        raise HTTPException(status_code=400, detail="Cannot merge cluster with itself")
     require_voiceprints(db, user_id=current_user.id, organization_id=ctx.org_id)
     service = SpeakerClusteringService(db)
     result = service.merge_clusters(

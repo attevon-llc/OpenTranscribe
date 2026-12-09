@@ -179,6 +179,18 @@ def promote_cluster_to_profile(
     return profile
 
 
+def cluster_members_only(
+    cluster_id: int, speakers: list[Speaker], member_row_ids: set[int]
+) -> list[Speaker]:
+    """The speakers in cluster ``cluster_id``: by a membership row or by their ``cluster_id``."""
+    return [
+        s
+        for s in speakers
+        if int(s.id) in member_row_ids
+        or (s.cluster_id is not None and int(s.cluster_id) == cluster_id)
+    ]
+
+
 def unassign_speakers(
     self: "SpeakerClusteringService",
     cluster_uuid: str,
@@ -218,6 +230,18 @@ def unassign_speakers(
         )
         .all()
     )
+    # Only this cluster's members: a speaker merely linked to its profile, or in another
+    # cluster, is not unlinked, renamed or blacklisted from here.
+    member_row_ids = {
+        int(r[0])
+        for r in self.db.query(SpeakerClusterMember.speaker_id)
+        .filter(
+            SpeakerClusterMember.cluster_id == cluster.id,
+            SpeakerClusterMember.speaker_id.in_([int(s.id) for s in speakers_to_remove]),
+        )
+        .all()
+    }
+    speakers_to_remove = cluster_members_only(int(cluster.id), speakers_to_remove, member_row_ids)
     # A speaker on a held file keeps its cluster, profile and name (legal-hold freeze).
     held_files = hold_states(self.db, {int(s.media_file_id) for s in speakers_to_remove})
     held_skipped = sum(1 for s in speakers_to_remove if int(s.media_file_id) in held_files)

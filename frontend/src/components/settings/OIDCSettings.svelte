@@ -514,8 +514,10 @@
 
   {#if testResult?.success}
     <div class="section discovered-claims">
-      <h3>{$t('settings.oidc.discoveredClaims')}</h3>
-      <p class="section-intro">{$t('settings.oidc.discoveredClaimsHelp')}</p>
+    <SettingsCard
+      title={$t('settings.oidc.discoveredClaims')}
+      description={$t('settings.oidc.discoveredClaimsHelp')}
+    >
 
       {#if discoveredClaims}
         <div class="claim-tags">
@@ -538,6 +540,7 @@
           {/if}
         </p>
       {/if}
+    </SettingsCard>
     </div>
   {/if}
 

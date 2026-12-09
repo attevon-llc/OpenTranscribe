@@ -38,7 +38,9 @@ describe('OIDC panel — discovered claims (P1.2)', () => {
       },
     });
 
-    expect(screen.getByText('settings.oidc.discoveredClaims')).toBeInTheDocument();
+    const heading = screen.getByText('settings.oidc.discoveredClaims');
+    expect(heading.tagName).toBe('H4');
+    expect(heading.closest('.settings-card')).not.toBeNull();
     expect(screen.getByText('sub')).toBeInTheDocument();
     expect(screen.getByText('email')).toBeInTheDocument();
     expect(screen.getByText('groups')).toBeInTheDocument();

@@ -144,6 +144,19 @@ pub(super) fn vocabulary_dropped(hotwords: bool, model_boosts: bool) -> bool {
     hotwords && !model_boosts
 }
 
+/// The language an English-only model decodes in, and the warning when another was named.
+///
+/// An English-only model has no language token: whatever the request says, it decodes English
+/// (v0.7.0 forced `en` for it), so the result is labelled `en`, not the language asked for.
+/// `Provenance.asr_warnings` carries `language_forced:<asked>` for the file's reader.
+#[must_use]
+pub(super) fn english_only_language(named: Option<&str>) -> (String, Option<String>) {
+    let warning = named
+        .filter(|code| *code != "en")
+        .map(|code| format!("language_forced:{code}"));
+    ("en".to_owned(), warning)
+}
+
 fn choice(target: Target, reason: &str) -> Choice {
     Choice {
         target,

@@ -565,10 +565,16 @@ impl Recogniser {
         verdict: Verdict,
     ) -> Result<Transcript, EngineError> {
         let Verdict { reason, lid, .. } = verdict;
+        let mut warnings = Vec::new();
         let language = match (&run.opts.language, lid) {
+            // The descriptor's rule: an English-only model decodes English, unidentified, and
+            // whatever else was asked for is reported.
+            _ if self.descriptor().english_only => {
+                let (code, warning) = family::english_only_language(run.opts.language.as_deref());
+                warnings.extend(warning);
+                code
+            }
             (Some(code), _) => code.clone(),
-            // The descriptor's rule: an English-only model decodes English, unidentified.
-            (None, _) if self.descriptor().english_only => "en".to_owned(),
             (None, Some(found)) => found.code,
             (None, None) => {
                 self.identify(&run.ctx, &run.pcm, windows.clone())
@@ -594,7 +600,7 @@ impl Recogniser {
             reason,
             task,
             served: None,
-            warnings: Vec::new(),
+            warnings,
         })
     }
 

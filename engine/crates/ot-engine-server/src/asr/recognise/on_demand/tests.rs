@@ -112,6 +112,31 @@ async fn an_english_only_model_decodes_english_without_identifying() -> Res {
 }
 
 #[tokio::test]
+async fn an_english_only_model_asked_for_another_language_decodes_english_and_says_so() -> Res {
+    let rig = rig()?;
+    let t = run(
+        &rig,
+        &named("whisper-medium.en", "de", pb::AsrTask::Transcribe),
+    )
+    .await?;
+    assert_eq!(
+        t.language, "en",
+        "not labelled with a language it was not decoded in"
+    );
+    assert_eq!(t.warnings, ["language_forced:de"]);
+    let english = run(
+        &rig,
+        &named("whisper-medium.en", "en", pb::AsrTask::Transcribe),
+    )
+    .await?;
+    assert!(english.warnings.is_empty(), "{:?}", english.warnings);
+    // A multilingual model keeps the language it was told.
+    let small = run(&rig, &named("whisper-small", "de", pb::AsrTask::Transcribe)).await?;
+    assert_eq!((small.language.as_str(), small.warnings.len()), ("de", 0));
+    Ok(())
+}
+
+#[tokio::test]
 async fn what_the_named_model_cannot_do_is_refused_and_an_unknown_model_is_not_served() -> Res {
     let rig = rig()?;
     let translate = run(

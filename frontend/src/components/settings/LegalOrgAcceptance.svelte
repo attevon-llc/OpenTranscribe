@@ -5,6 +5,7 @@
   only renders the state it returns.
 -->
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
   import {
@@ -40,9 +41,8 @@
   }
 </script>
 
-<section class="org-accept" data-testid="legal-org-acceptance">
-  <h4 class="org-accept-title">{$t('legal.orgAcceptance.title')}</h4>
-  <p class="org-accept-note">{$t('legal.orgAcceptance.description')}</p>
+<div class="org-accept" data-testid="legal-org-acceptance">
+<SettingsCard title={$t('legal.orgAcceptance.title')} description={$t('legal.orgAcceptance.description')}>
   <ul class="org-accept-list">
     {#each orgDocs as doc (doc.key)}
       <li class="org-accept-row">
@@ -71,21 +71,12 @@
   {:else if error === 'failed'}
     <p class="org-accept-error" role="alert">{$t('legal.orgAcceptance.failed')}</p>
   {/if}
-</section>
+</SettingsCard>
+</div>
 
 <style>
   .org-accept {
     margin-block-end: var(--space-4);
-  }
-
-  .org-accept-title {
-    margin: 0 0 var(--space-1);
-  }
-
-  .org-accept-note {
-    margin: 0 0 var(--space-2);
-    color: var(--text-secondary);
-    font-size: var(--font-size-sm);
   }
 
   .org-accept-list {
@@ -110,12 +101,12 @@
 
   .org-accept-state {
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .org-accept-error {
     margin: var(--space-2) 0 0;
     color: var(--error-text);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 </style>

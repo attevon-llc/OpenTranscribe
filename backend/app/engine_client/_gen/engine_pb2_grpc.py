@@ -802,6 +802,11 @@ class AdminServiceStub:
                 request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetRequest.SerializeToString,
                 response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetResponse.FromString,
                 _registered_method=True)
+        self.SetModelPrecision = channel.unary_unary(
+                '/ot_engine.v1.AdminService/SetModelPrecision',
+                request_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SetModelPrecisionRequest.SerializeToString,
+                response_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SetModelPrecisionResponse.FromString,
+                _registered_method=True)
 
 
 class AdminServiceServicer:
@@ -857,6 +862,22 @@ class AdminServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def SetModelPrecision(self, request, context):
+        """Chooses the weight precision an installed `<model>-native` Whisper set is served at, and
+        answers at once: FP16 (the default) or INT8 (the encoder's W8A8 export, written beside the
+        FP16 one in the background as an EXPORTING job when it is not on disk yet). The choice is
+        recorded under the models root and outlives a restart; the model is served at it from its next
+        load (an idle on-demand model is reloaded once the job ends; the Whisper slot's model from the
+        engine's next start: `ModelSetStatus.precision_pending`). FAILED_PRECONDITION with reason
+        MODEL_NOT_INSTALLED for a set that is not installed, PRECISION_UNSUPPORTED for a set or a build
+        that does not serve the precision, MODEL_NOT_OFFERED and INSTALL_IN_PROGRESS as InstallModelSet;
+        INVALID_ARGUMENT for a set the manifest does not name or an unspecified precision. Feature
+        `admin.models`.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_AdminServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -884,6 +905,11 @@ def add_AdminServiceServicer_to_server(servicer, server):
                     servicer.UninstallModelSet,
                     request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetRequest.FromString,
                     response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetResponse.SerializeToString,
+            ),
+            'SetModelPrecision': grpc.unary_unary_rpc_method_handler(
+                    servicer.SetModelPrecision,
+                    request_deserializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SetModelPrecisionRequest.FromString,
+                    response_serializer=app_dot_engine__client_dot___gen_dot_engine__pb2.SetModelPrecisionResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -1022,6 +1048,33 @@ class AdminService:
             '/ot_engine.v1.AdminService/UninstallModelSet',
             app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetRequest.SerializeToString,
             app_dot_engine__client_dot___gen_dot_engine__pb2.UninstallModelSetResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SetModelPrecision(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ot_engine.v1.AdminService/SetModelPrecision',
+            app_dot_engine__client_dot___gen_dot_engine__pb2.SetModelPrecisionRequest.SerializeToString,
+            app_dot_engine__client_dot___gen_dot_engine__pb2.SetModelPrecisionResponse.FromString,
             options,
             channel_credentials,
             insecure,

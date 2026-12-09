@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::{Installer, NATIVE_SUFFIX, lock};
-use crate::models::provision;
+use crate::models::{precision, provision};
 
 /// Why a set was not removed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -158,6 +158,10 @@ impl Installer {
             removed |= remove_under(&self.root, dir).map_err(|e| io(&e))?;
         }
         provision::forget(&self.root, set).map_err(|e| io(&e))?;
+        // A later install starts at the default precision.
+        let model = model_of(set);
+        precision::forget(&self.root, model).map_err(|e| io(&e))?;
+        lock(&self.pending).remove(model);
         Ok(removed)
     }
 

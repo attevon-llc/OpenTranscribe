@@ -154,6 +154,17 @@ service AdminService {
   // checked before the model stops being served, and the model keeps serving); INVALID_ARGUMENT
   // for a set the manifest does not name. Feature `admin.models`.
   rpc UninstallModelSet(UninstallModelSetRequest) returns (UninstallModelSetResponse);
+  // Chooses the weight precision an installed `<model>-native` Whisper set is served at, and
+  // answers at once: FP16 (the default) or INT8 (the encoder's W8A8 export, written beside the
+  // FP16 one in the background as an EXPORTING job when it is not on disk yet). The choice is
+  // recorded under the models root and outlives a restart; the model is served at it from its next
+  // load (an idle on-demand model is reloaded once the job ends; the Whisper slot's model from the
+  // engine's next start: `ModelSetStatus.precision_pending`). FAILED_PRECONDITION with reason
+  // MODEL_NOT_INSTALLED for a set that is not installed, PRECISION_UNSUPPORTED for a set or a build
+  // that does not serve the precision, MODEL_NOT_OFFERED and INSTALL_IN_PROGRESS as InstallModelSet;
+  // INVALID_ARGUMENT for a set the manifest does not name or an unspecified precision. Feature
+  // `admin.models`.
+  rpc SetModelPrecision(SetModelPrecisionRequest) returns (SetModelPrecisionResponse);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -584,6 +595,11 @@ enum ErrorReason {
   // The model set's files cannot be removed: the models directory is read-only, or the set sits
   // behind a link that leaves it. Nothing was removed and the model is served as before.
   ERROR_REASON_MODEL_STORE_NOT_WRITABLE = 18;
+  // The model set is not installed (verified) here, so its precision cannot be chosen.
+  ERROR_REASON_MODEL_NOT_INSTALLED = 19;
+  // The model set, or this engine's build or device, does not serve the requested precision
+  // (INT8 needs a `<model>-native` Whisper set and the CUDA lane of a build with the INT8 encoder).
+  ERROR_REASON_PRECISION_UNSUPPORTED = 20;
 }
 
 // Why a job failed after it was accepted.
@@ -1423,6 +1439,32 @@ message ModelSetStatus {
   // engine serves a Whisper or Parakeet set it installs once the set verifies; a live streaming
   // set is served from the engine's next start.
   bool served = 10;
+  // The precisions this engine can serve the set at, listed from its build and lane: FP16 for
+  // every `<model>-native` set on the CUDA lane, INT8 too where the build has the INT8 encoder;
+  // FP32 alone on the CPU lane. Empty for a set that is not a native Whisper set.
+  repeated ModelPrecision precisions = 11;
+  // The precision the set is served at: the one SetModelPrecision chose, else the default (FP16
+  // on the CUDA lane, FP32 on the CPU lane); UNSPECIFIED for a set that is not a native Whisper
+  // set.
+  ModelPrecision precision = 12;
+  // The chosen precision is not the one the running engine serves yet: it applies from the
+  // model's next load (the Whisper slot's model: the engine's next start).
+  bool precision_pending = 13;
+}
+
+// The storage of a native Whisper model's weights.
+enum ModelPrecision {
+  // Not set.
+  MODEL_PRECISION_UNSPECIFIED = 0;
+  // Every tensor FP16: the default.
+  MODEL_PRECISION_FP16 = 1;
+  // The encoder's linear layers INT8 W8A8, everything else FP16: smaller and faster, with a
+  // measured accuracy cost. The CUDA lane of a build with the INT8 encoder.
+  MODEL_PRECISION_INT8 = 2;
+  // FP32 arithmetic: the native CPU lane, which computes in FP32 from the FP16 export. The only
+  // precision of a CPU engine, so never chosen; the CUDA kernels have no FP32 path (an FP32
+  // export is rounded to FP16 on upload).
+  MODEL_PRECISION_FP32 = 3;
 }
 
 // Where an install stands.
@@ -1477,6 +1519,11 @@ message ModelInstallJob {
   ModelInstallFailure failure = 4;
   // The error for logs. Never shown to users as is.
   string message = 5;
+  // Steps of the current phase done, for a phase that counts them: the tensors an EXPORTING
+  // phase has stored (the bytes above count PULLING). 0 of 0 when the phase counts none.
+  uint64 step_done = 6;
+  // Steps of the current phase in all; 0 when it counts none.
+  uint64 step_total = 7;
 }
 
 // Install one model set.
@@ -1513,6 +1560,20 @@ message UninstallModelSetRequest {
 message UninstallModelSetResponse {
   // False when nothing of the set was on disk.
   bool removed = 1;
+}
+
+// Choose the precision one installed set is served at.
+message SetModelPrecisionRequest {
+  // The set's name in the manifest (`whisper-large-v3-turbo-native`).
+  string set = 1;
+  // One of `ModelSetStatus.precisions` (with more than one listed).
+  ModelPrecision precision = 2;
+}
+
+// The precision change, as it starts.
+message SetModelPrecisionResponse {
+  // Its state: EXPORTING while the INT8 export is written, INSTALLED once the choice is recorded.
+  ModelInstallJob job = 1;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -253,13 +253,26 @@ fn model_installer(
     settings: &Settings,
     activators: Vec<Arc<dyn crate::models::install::Activate>>,
 ) -> Option<Arc<crate::models::install::Installer>> {
+    let native = &settings.config.models.whisper_large_v3_turbo.native;
+    // INT8 Whisper needs the build's INT8 encoder on the CUDA lane (the config's own rule).
+    let lane = match native.device {
+        ot_engine_config::NativeDevice::Cpu => crate::models::precision::Lane::Cpu,
+        ot_engine_config::NativeDevice::Cuda => crate::models::precision::Lane::Cuda {
+            int8: cfg!(feature = "int8-whisper"),
+        },
+    };
     crate::models::install::Installer::from_env(
         std::path::PathBuf::from(&settings.config.text.models_dir),
-        settings.config.models.whisper_large_v3_turbo.native.weights,
+        native.weights,
     )
     .inspect_err(|e| tracing::warn!(error = %e, "no model set can be installed"))
     .ok()
-    .map(|i| Arc::new(i.with_activators(activators)))
+    .map(|i| {
+        Arc::new(
+            i.with_activators(activators)
+                .with_precision(&native.model, lane),
+        )
+    })
 }
 
 /// The fleet registry's store: Redis at `live.redis_url` when `fleet.advertise_url` is set.

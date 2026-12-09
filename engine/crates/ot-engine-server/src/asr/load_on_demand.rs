@@ -18,12 +18,11 @@ use ot_engine_core::Class;
 use ot_engine_gpu::batcher::BatcherConfig;
 use ot_engine_gpu::registry::residency;
 
-use super::load::{check_export, lane_sizes};
+use super::load::{check_export, chosen_export, lane_sizes};
 use super::recognise::{Served, WhisperModel};
 use super::select::{model_name, select_id};
 use super::{PROVIDER, SLOT};
 use crate::gpu_glue::CardLedger;
-use crate::models::export::served_dir;
 use crate::routes::RouteCtx;
 
 /// What [`load`] started, and why each model it did not is not served.
@@ -94,7 +93,14 @@ pub(super) fn start(
     let cfg = &*deps.config;
     let slot = &cfg.models.whisper_large_v3_turbo;
     let selected = select_id(id)?;
-    let dir = served_dir(dir, NativeWeights::F16)?;
+    // FP16 unless an administrator chose INT8 (`AdminService.SetModelPrecision`).
+    let dir = chosen_export(
+        Path::new(&cfg.text.models_dir),
+        id,
+        dir,
+        NativeWeights::F16,
+        cfg!(feature = "int8-whisper"),
+    )?;
     check_export(&selected, &dir)?;
     let batcher = BatcherConfig::from_config(
         &selected.descriptor.engine_id,

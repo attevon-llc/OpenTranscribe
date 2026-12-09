@@ -34,6 +34,7 @@ use super::provision::{self, State, Status};
 use super::pull::{self, PullOptions, Watch};
 use super::{ModelsError, acceptance, convert};
 
+mod precision;
 mod uninstall;
 
 pub use uninstall::Kept;
@@ -143,6 +144,11 @@ pub struct JobView {
     pub bytes_done: u64,
     /// Sum of the pinned sizes of the set's files.
     pub bytes_total: u64,
+    /// Steps of the current phase done, for a phase that counts them (the tensors an export
+    /// stores); 0 of 0 otherwise.
+    pub step_done: u64,
+    /// Steps of the current phase in all; 0 when the phase counts none.
+    pub step_total: u64,
     /// Why it failed, with the error for logs.
     pub failure: Option<(Failure, String)>,
 }
@@ -162,12 +168,20 @@ pub enum Refused {
     /// A set is being removed.
     #[error("a model set is being removed; install it once that is done")]
     Removing,
+    /// The set is not installed (verified), so its precision cannot be chosen.
+    #[error("model set `{0}` is not installed; install it first")]
+    NotInstalled(String),
+    /// The set, or this engine, does not serve the precision asked for.
+    #[error("{0}")]
+    Unsupported(String),
 }
 
 struct Job {
     progress: Mutex<(Phase, Option<(Failure, String)>)>,
     bytes_done: AtomicU64,
     bytes_total: u64,
+    step_done: AtomicU64,
+    step_total: AtomicU64,
     cancel: AtomicBool,
 }
 
@@ -181,12 +195,16 @@ impl Job {
         JobView {
             phase,
             bytes_done: self.bytes_done.load(Ordering::Relaxed),
+            step_done: self.step_done.load(Ordering::Relaxed),
+            step_total: self.step_total.load(Ordering::Relaxed),
             bytes_total: self.bytes_total,
             failure,
         }
     }
 
     fn set(&self, phase: Phase, failure: Option<(Failure, String)>) {
+        self.step_done.store(0, Ordering::Relaxed);
+        self.step_total.store(0, Ordering::Relaxed);
         *self.progress.lock().unwrap_or_else(PoisonError::into_inner) = (phase, failure);
     }
 
@@ -209,6 +227,10 @@ pub struct Installer {
     activated: Mutex<BTreeSet<String>>,
     withdrawn: Mutex<BTreeSet<String>>,
     removing: AtomicBool,
+    slot_model: String,
+    slot_started: NativeWeights,
+    lane: super::precision::Lane,
+    pending: Mutex<BTreeSet<String>>,
 }
 
 impl Installer {
@@ -231,6 +253,10 @@ impl Installer {
             activated: Mutex::new(BTreeSet::new()),
             withdrawn: Mutex::new(BTreeSet::new()),
             removing: AtomicBool::new(false),
+            slot_model: String::new(),
+            slot_started: weights,
+            lane: super::precision::Lane::Cuda { int8: false },
+            pending: Mutex::new(BTreeSet::new()),
         }
     }
 
@@ -332,38 +358,48 @@ impl Installer {
         {
             return Err(Refused::Licence(e.to_string()));
         }
-        let job = {
-            let mut jobs = self.jobs();
-            if let Some((name, _)) = jobs.iter().find(|(_, j)| !j.phase().ended()) {
-                return Err(Refused::Busy(name.clone()));
-            }
-            if self.removing.load(Ordering::Acquire) {
-                return Err(Refused::Removing);
-            }
-            let job = Arc::new(Job {
-                progress: Mutex::new((Phase::Pulling, None)),
-                bytes_done: AtomicU64::new(0),
-                bytes_total: pinned.files.iter().map(|f| f.size).sum(),
-                cancel: AtomicBool::new(false),
-            });
-            jobs.insert(set.to_owned(), Arc::clone(&job));
-            job
-        };
+        let job = self.begin(set, pinned.files.iter().map(|f| f.size).sum())?;
         let view = job.view();
         let this = Arc::clone(self);
         let name = set.to_owned();
         let handle = tokio::spawn(async move {
             let outcome = this.steps(&name, &job).await;
-            match outcome {
-                Ok(()) => job.set(Phase::Installed, None),
-                Err(ModelsError::Cancelled) => job.set(Phase::Cancelled, None),
-                Err(e) => {
-                    tracing::warn!(set = %name, error = %e, "a model set install failed");
-                    job.set(Phase::Failed, Some((Failure::of(&e), e.to_string())));
-                }
-            }
+            Self::finish(&name, &job, outcome);
         });
         Ok((view, handle))
+    }
+
+    /// Registers a new job of `set`, unless another install or a removal runs.
+    fn begin(&self, set: &str, bytes_total: u64) -> Result<Arc<Job>, Refused> {
+        let mut jobs = self.jobs();
+        if let Some((name, _)) = jobs.iter().find(|(_, j)| !j.phase().ended()) {
+            return Err(Refused::Busy(name.clone()));
+        }
+        if self.removing.load(Ordering::Acquire) {
+            return Err(Refused::Removing);
+        }
+        let job = Arc::new(Job {
+            progress: Mutex::new((Phase::Pulling, None)),
+            bytes_done: AtomicU64::new(0),
+            bytes_total,
+            step_done: AtomicU64::new(0),
+            step_total: AtomicU64::new(0),
+            cancel: AtomicBool::new(false),
+        });
+        jobs.insert(set.to_owned(), Arc::clone(&job));
+        Ok(job)
+    }
+
+    /// Ends `job` as its steps ended.
+    fn finish(name: &str, job: &Job, outcome: Result<(), ModelsError>) {
+        match outcome {
+            Ok(()) => job.set(Phase::Installed, None),
+            Err(ModelsError::Cancelled) => job.set(Phase::Cancelled, None),
+            Err(e) => {
+                tracing::warn!(set = %name, error = %e, "a model set job failed");
+                job.set(Phase::Failed, Some((Failure::of(&e), e.to_string())));
+            }
+        }
     }
 
     /// Asks the install of `set` to stop at its next chunk or step; false when it is not running.
@@ -387,14 +423,14 @@ impl Installer {
             cancel: &job.cancel,
         };
         pull::pull_watched(&self.root, &self.manifest, name, &self.options, &watch).await?;
-        self.step(job, Phase::Converting, name, |root, m, set, _| {
+        self.step(job, Phase::Converting, name, |root, m, set, _, _| {
             convert::convert_set(root, m, set).map(|_| ())
         })
         .await?;
         if name.ends_with(NATIVE_SUFFIX) {
             self.step(job, Phase::Exporting, name, export).await?;
         }
-        self.step(job, Phase::Verifying, name, |root, m, set, _| {
+        self.step(job, Phase::Verifying, name, |root, m, set, _, _| {
             provision::verify(root, m, set).map(|_| ())
         })
         .await?;
@@ -432,10 +468,10 @@ impl Installer {
     /// Runs one blocking step off the runtime's workers, after a last look at the cancel flag.
     async fn step(
         &self,
-        job: &Job,
+        job: &Arc<Job>,
         phase: Phase,
         name: &str,
-        work: fn(&Path, &Manifest, &str, NativeWeights) -> Result<(), ModelsError>,
+        work: Work,
     ) -> Result<(), ModelsError> {
         if job.cancel.load(Ordering::Relaxed) {
             return Err(ModelsError::Cancelled);
@@ -447,11 +483,24 @@ impl Installer {
             name.to_owned(),
             self.weights,
         );
-        tokio::task::spawn_blocking(move || work(&root, &manifest, &set, weights))
-            .await
-            .map_err(|e| ModelsError::io("an install step", std::io::Error::other(e)))?
+        let counter = Arc::clone(job);
+        tokio::task::spawn_blocking(move || {
+            let progress = move |done: u64, total: u64| {
+                counter.step_total.store(total, Ordering::Relaxed);
+                counter.step_done.store(done, Ordering::Relaxed);
+            };
+            work(&root, &manifest, &set, weights, &progress)
+        })
+        .await
+        .map_err(|e| ModelsError::io("an install step", std::io::Error::other(e)))?
     }
 }
+
+/// A step's progress callback: `(steps done, steps in all)`.
+type StepProgress<'a> = &'a (dyn Fn(u64, u64) + Sync);
+
+/// One blocking step of a job.
+type Work = fn(&Path, &Manifest, &str, NativeWeights, StepProgress<'_>) -> Result<(), ModelsError>;
 
 #[cfg(feature = "whisper-cpu")]
 fn export(
@@ -459,13 +508,20 @@ fn export(
     manifest: &Manifest,
     set: &str,
     weights: NativeWeights,
+    progress: StepProgress<'_>,
 ) -> Result<(), ModelsError> {
     let model = set.strip_suffix(NATIVE_SUFFIX).unwrap_or(set);
-    super::export::export_provisioned(root, manifest, model, weights).map(|_| ())
+    super::export::export_provisioned(root, manifest, model, weights, progress).map(|_| ())
 }
 
 #[cfg(not(feature = "whisper-cpu"))]
-fn export(_: &Path, _: &Manifest, set: &str, _: NativeWeights) -> Result<(), ModelsError> {
+fn export(
+    _: &Path,
+    _: &Manifest,
+    set: &str,
+    _: NativeWeights,
+    _: StepProgress<'_>,
+) -> Result<(), ModelsError> {
     Err(ModelsError::Export(format!(
         "this build has no native Whisper exporter, so set `{set}` cannot be served"
     )))

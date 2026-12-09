@@ -109,6 +109,21 @@ pub fn export_whisper(
     out_dir: &Path,
     options: &ExportOptions,
 ) -> Result<Manifest, ExportError> {
+    export_whisper_with_progress(model_dir, out_dir, options, &mut |_, _| {})
+}
+
+/// [`export_whisper`], reporting `(steps done, steps in all)` to `progress` as it goes: one step
+/// per tensor stored, and a last one when the files are written (`done == total` only then).
+///
+/// # Errors
+///
+/// As [`export_whisper`].
+pub fn export_whisper_with_progress(
+    model_dir: &Path,
+    out_dir: &Path,
+    options: &ExportOptions,
+    progress: &mut dyn FnMut(usize, usize),
+) -> Result<Manifest, ExportError> {
     let config: hf::HfConfig = snapshot::read_json(&model_dir.join("config.json"))?;
     let generation: hf::HfGeneration =
         snapshot::read_json(&model_dir.join("generation_config.json"))?;
@@ -136,7 +151,10 @@ pub fn export_whisper(
         );
         stored.push((name, tensor));
     };
-    for (name, shape, values) in tensors {
+    let steps = tensors.len() + 1;
+    progress(0, steps);
+    for (i, (name, shape, values)) in tensors.into_iter().enumerate() {
+        progress(i, steps);
         if int8.contains(&name) {
             let (q, scales) = quant::quantize_rows(&values, shape[1]);
             keep(layout::qscale(&name), Stored::f32(vec![shape[0]], &scales));
@@ -194,6 +212,7 @@ pub fn export_whisper(
         path: tokenizer_path,
         source,
     })?;
+    progress(steps, steps);
     Ok(manifest)
 }
 

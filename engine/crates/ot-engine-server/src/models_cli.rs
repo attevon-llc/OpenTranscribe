@@ -341,12 +341,13 @@ fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError>
         None => ot_engine_server::models::manifest::EMBEDDED.to_owned(),
     };
     let manifest = Manifest::parse(&text)?;
+    let progress = export_progress(&args.model);
     let written = match args.dtype {
         Some(d) => {
             let dtype = d.into();
             vec![(
                 dtype,
-                export_whisper(&args.models_dir, &manifest, &args.model, dtype)?,
+                export_whisper(&args.models_dir, &manifest, &args.model, dtype, &progress)?,
             )]
         }
         None => {
@@ -357,6 +358,7 @@ fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError>
                 &manifest,
                 &args.model,
                 defaults.models.whisper_large_v3_turbo.native.weights,
+                &progress,
             )?
         }
     };
@@ -369,6 +371,23 @@ fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError>
         );
     }
     Ok(())
+}
+
+/// Progress lines of an export on stderr (`exporting <model>: 40% (160/400 steps)`), one per
+/// tenth, so a first start shows the conversion moving; stdout keeps the result lines.
+#[cfg(feature = "whisper-cpu")]
+fn export_progress(model: &str) -> impl Fn(u64, u64) + Sync + use<'_> {
+    let shown = std::sync::atomic::AtomicU64::new(u64::MAX);
+    move |done: u64, total: u64| {
+        let tenth = (done * 10).checked_div(total).unwrap_or(0);
+        if shown.swap(tenth, std::sync::atomic::Ordering::Relaxed) != tenth {
+            let _ = writeln!(
+                std::io::stderr(),
+                "exporting {model}: {}% ({done}/{total} steps)",
+                tenth * 10
+            );
+        }
+    }
 }
 
 fn list(args: &ListArgs, out: &mut dyn Write) -> Result<(), ModelsError> {

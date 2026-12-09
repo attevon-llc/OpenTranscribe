@@ -86,6 +86,8 @@ class ErrorReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ERROR_REASON_MODEL_IN_USE: _ClassVar[ErrorReason]
     ERROR_REASON_MODEL_REQUIRED: _ClassVar[ErrorReason]
     ERROR_REASON_MODEL_STORE_NOT_WRITABLE: _ClassVar[ErrorReason]
+    ERROR_REASON_MODEL_NOT_INSTALLED: _ClassVar[ErrorReason]
+    ERROR_REASON_PRECISION_UNSUPPORTED: _ClassVar[ErrorReason]
 
 class SkipReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -136,6 +138,13 @@ class ModelSetState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     MODEL_SET_STATE_INSTALLED: _ClassVar[ModelSetState]
     MODEL_SET_STATE_STALE: _ClassVar[ModelSetState]
     MODEL_SET_STATE_FAILED: _ClassVar[ModelSetState]
+
+class ModelPrecision(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    MODEL_PRECISION_UNSPECIFIED: _ClassVar[ModelPrecision]
+    MODEL_PRECISION_FP16: _ClassVar[ModelPrecision]
+    MODEL_PRECISION_INT8: _ClassVar[ModelPrecision]
+    MODEL_PRECISION_FP32: _ClassVar[ModelPrecision]
 
 class ModelInstallPhase(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -217,6 +226,8 @@ ERROR_REASON_INSTALL_IN_PROGRESS: ErrorReason
 ERROR_REASON_MODEL_IN_USE: ErrorReason
 ERROR_REASON_MODEL_REQUIRED: ErrorReason
 ERROR_REASON_MODEL_STORE_NOT_WRITABLE: ErrorReason
+ERROR_REASON_MODEL_NOT_INSTALLED: ErrorReason
+ERROR_REASON_PRECISION_UNSUPPORTED: ErrorReason
 SKIP_REASON_UNSPECIFIED: SkipReason
 SKIP_REASON_NO_WINDOWS: SkipReason
 SKIP_REASON_TOO_SHORT: SkipReason
@@ -246,6 +257,10 @@ MODEL_SET_STATE_NOT_INSTALLED: ModelSetState
 MODEL_SET_STATE_INSTALLED: ModelSetState
 MODEL_SET_STATE_STALE: ModelSetState
 MODEL_SET_STATE_FAILED: ModelSetState
+MODEL_PRECISION_UNSPECIFIED: ModelPrecision
+MODEL_PRECISION_FP16: ModelPrecision
+MODEL_PRECISION_INT8: ModelPrecision
+MODEL_PRECISION_FP32: ModelPrecision
 MODEL_INSTALL_PHASE_UNSPECIFIED: ModelInstallPhase
 MODEL_INSTALL_PHASE_PULLING: ModelInstallPhase
 MODEL_INSTALL_PHASE_CONVERTING: ModelInstallPhase
@@ -1233,7 +1248,7 @@ class ListModelSetsResponse(_message.Message):
     def __init__(self, sets: _Optional[_Iterable[_Union[ModelSetStatus, _Mapping]]] = ...) -> None: ...
 
 class ModelSetStatus(_message.Message):
-    __slots__ = ("name", "optional", "licence_required", "licence_accepted", "offered", "bytes_total", "state", "reason", "job", "served")
+    __slots__ = ("name", "optional", "licence_required", "licence_accepted", "offered", "bytes_total", "state", "reason", "job", "served", "precisions", "precision", "precision_pending")
     NAME_FIELD_NUMBER: _ClassVar[int]
     OPTIONAL_FIELD_NUMBER: _ClassVar[int]
     LICENCE_REQUIRED_FIELD_NUMBER: _ClassVar[int]
@@ -1244,6 +1259,9 @@ class ModelSetStatus(_message.Message):
     REASON_FIELD_NUMBER: _ClassVar[int]
     JOB_FIELD_NUMBER: _ClassVar[int]
     SERVED_FIELD_NUMBER: _ClassVar[int]
+    PRECISIONS_FIELD_NUMBER: _ClassVar[int]
+    PRECISION_FIELD_NUMBER: _ClassVar[int]
+    PRECISION_PENDING_FIELD_NUMBER: _ClassVar[int]
     name: str
     optional: bool
     licence_required: bool
@@ -1254,21 +1272,28 @@ class ModelSetStatus(_message.Message):
     reason: str
     job: ModelInstallJob
     served: bool
-    def __init__(self, name: _Optional[str] = ..., optional: _Optional[bool] = ..., licence_required: _Optional[bool] = ..., licence_accepted: _Optional[bool] = ..., offered: _Optional[bool] = ..., bytes_total: _Optional[int] = ..., state: _Optional[_Union[ModelSetState, str]] = ..., reason: _Optional[str] = ..., job: _Optional[_Union[ModelInstallJob, _Mapping]] = ..., served: _Optional[bool] = ...) -> None: ...
+    precisions: _containers.RepeatedScalarFieldContainer[ModelPrecision]
+    precision: ModelPrecision
+    precision_pending: bool
+    def __init__(self, name: _Optional[str] = ..., optional: _Optional[bool] = ..., licence_required: _Optional[bool] = ..., licence_accepted: _Optional[bool] = ..., offered: _Optional[bool] = ..., bytes_total: _Optional[int] = ..., state: _Optional[_Union[ModelSetState, str]] = ..., reason: _Optional[str] = ..., job: _Optional[_Union[ModelInstallJob, _Mapping]] = ..., served: _Optional[bool] = ..., precisions: _Optional[_Iterable[_Union[ModelPrecision, str]]] = ..., precision: _Optional[_Union[ModelPrecision, str]] = ..., precision_pending: _Optional[bool] = ...) -> None: ...
 
 class ModelInstallJob(_message.Message):
-    __slots__ = ("phase", "bytes_done", "bytes_total", "failure", "message")
+    __slots__ = ("phase", "bytes_done", "bytes_total", "failure", "message", "step_done", "step_total")
     PHASE_FIELD_NUMBER: _ClassVar[int]
     BYTES_DONE_FIELD_NUMBER: _ClassVar[int]
     BYTES_TOTAL_FIELD_NUMBER: _ClassVar[int]
     FAILURE_FIELD_NUMBER: _ClassVar[int]
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    STEP_DONE_FIELD_NUMBER: _ClassVar[int]
+    STEP_TOTAL_FIELD_NUMBER: _ClassVar[int]
     phase: ModelInstallPhase
     bytes_done: int
     bytes_total: int
     failure: ModelInstallFailure
     message: str
-    def __init__(self, phase: _Optional[_Union[ModelInstallPhase, str]] = ..., bytes_done: _Optional[int] = ..., bytes_total: _Optional[int] = ..., failure: _Optional[_Union[ModelInstallFailure, str]] = ..., message: _Optional[str] = ...) -> None: ...
+    step_done: int
+    step_total: int
+    def __init__(self, phase: _Optional[_Union[ModelInstallPhase, str]] = ..., bytes_done: _Optional[int] = ..., bytes_total: _Optional[int] = ..., failure: _Optional[_Union[ModelInstallFailure, str]] = ..., message: _Optional[str] = ..., step_done: _Optional[int] = ..., step_total: _Optional[int] = ...) -> None: ...
 
 class InstallModelSetRequest(_message.Message):
     __slots__ = ("set",)
@@ -1305,6 +1330,20 @@ class UninstallModelSetResponse(_message.Message):
     REMOVED_FIELD_NUMBER: _ClassVar[int]
     removed: bool
     def __init__(self, removed: _Optional[bool] = ...) -> None: ...
+
+class SetModelPrecisionRequest(_message.Message):
+    __slots__ = ("set", "precision")
+    SET_FIELD_NUMBER: _ClassVar[int]
+    PRECISION_FIELD_NUMBER: _ClassVar[int]
+    set: str
+    precision: ModelPrecision
+    def __init__(self, set: _Optional[str] = ..., precision: _Optional[_Union[ModelPrecision, str]] = ...) -> None: ...
+
+class SetModelPrecisionResponse(_message.Message):
+    __slots__ = ("job",)
+    JOB_FIELD_NUMBER: _ClassVar[int]
+    job: ModelInstallJob
+    def __init__(self, job: _Optional[_Union[ModelInstallJob, _Mapping]] = ...) -> None: ...
 
 class ClassifyRequest(_message.Message):
     __slots__ = ("model_id", "texts", "priority", "fairness_key", "required_features")

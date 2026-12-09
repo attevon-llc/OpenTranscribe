@@ -264,4 +264,11 @@ impl pb::admin_service_server::AdminService for Fake {
     ) -> Result<Response<pb::UninstallModelSetResponse>, Status> {
         Err(Status::unimplemented("the fake installs no model sets"))
     }
+
+    async fn set_model_precision(
+        &self,
+        _request: Request<pb::SetModelPrecisionRequest>,
+    ) -> Result<Response<pb::SetModelPrecisionResponse>, Status> {
+        Err(Status::unimplemented("the fake installs no model sets"))
+    }
 }

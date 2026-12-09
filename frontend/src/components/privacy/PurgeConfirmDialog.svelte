@@ -18,23 +18,16 @@
   import { onDestroy } from 'svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
+  import PurgeReport from '$components/privacy/PurgeReport.svelte';
   import {
     PrivacyApi,
     PURGE_CONFIRM_WORD,
-    PURGE_REASON_FILES_PROTECTED,
-    PURGE_REASON_INTERRUPTED,
     isTerminalPurgeState,
     type PurgeAccepted,
     type PurgeStatus,
     type PurgeTarget,
   } from '$lib/api/privacy';
-  import {
-    privacyErrorKey,
-    purgeCountTotal,
-    purgeProtectedTotal,
-    purgeStoreTotal,
-    purgeVerification,
-  } from '$lib/settings/privacyPolicy';
+  import { privacyErrorKey } from '$lib/settings/privacyPolicy';
   import { t } from '$stores/locale';
 
   export let isOpen = false;
@@ -61,9 +54,6 @@
 
   $: confirmed = understood && typed === PURGE_CONFIRM_WORD;
   $: canDelete = confirmed && !busy && !following && status === null;
-  $: finished = status !== null && isTerminalPurgeState(status.status);
-  $: verification = status !== null ? purgeVerification(status) : null;
-  $: protectedTotal = status !== null ? purgeProtectedTotal(status.counts) : 0;
 
   // Every opening starts from a clean slate: a stale ticked box must never pre-arm a delete.
   function syncOpen(open: boolean) {
@@ -196,70 +186,7 @@
         <p class="error" role="alert">{$t(errorKey)}</p>
       {/if}
     {:else}
-      <div class="progress" aria-live="polite">
-        {#if status.status === 'completed'}
-          <p>{$t('privacy.purge.completed', { total: purgeCountTotal(status.counts) })}</p>
-        {:else if status.status === 'failed' && status.reason === PURGE_REASON_FILES_PROTECTED}
-          <p role="status" data-testid="purge-all-protected">{$t('privacy.purge.allProtected')}</p>
-        {:else if status.status === 'failed' && status.reason === PURGE_REASON_INTERRUPTED}
-          <p class="error" role="alert" data-testid="purge-interrupted">
-            {$t('privacy.purge.interrupted')}
-          </p>
-        {:else if status.status === 'failed'}
-          <p class="error" role="alert">{$t('privacy.purge.failed')}</p>
-        {:else if status.status === 'skipped'}
-          <p>{$t('privacy.purge.skipped')}</p>
-        {:else}
-          <p>{$t('privacy.purge.running')}</p>
-        {/if}
-        {#if finished && status.counts}
-          <ul class="results" data-testid="purge-results" aria-label={$t('privacy.purge.resultsLabel')}>
-            <li>{$t('privacy.purge.storePostgres', { count: purgeStoreTotal(status.counts, 'postgres') })}</li>
-            <li>
-              {$t('privacy.purge.storeOpensearch', {
-                count: purgeStoreTotal(status.counts, 'opensearch'),
-              })}
-            </li>
-            {#if protectedTotal > 0}
-              <li data-testid="purge-protected">
-                {$t('privacy.purge.protectedSkipped', { count: protectedTotal })}
-              </li>
-            {/if}
-          </ul>
-        {/if}
-        {#if finished && verification}
-          {#if verification.state === 'verified'}
-            <p class="verified" data-testid="purge-verification">
-              {$t('privacy.purge.residualOk')}
-            </p>
-          {:else if verification.state === 'verified_except_protected'}
-            <p class="verified" data-testid="purge-verification">
-              {$t('privacy.purge.residualOkExceptProtected')}
-            </p>
-          {:else if verification.state === 'remaining'}
-            <p class="error" role="alert" data-testid="purge-verification">
-              {$t('privacy.purge.residualFound', { count: verification.remaining })}
-            </p>
-          {:else if verification.state === 'unverified'}
-            <p class="error" role="alert" data-testid="purge-verification">
-              {$t('privacy.purge.residualUnverified', { count: verification.unverified })}
-            </p>
-          {/if}
-        {/if}
-        {#if finished && (status.audit ?? []).length > 0}
-          <div class="kept" data-testid="purge-audit">
-            <p>{$t('privacy.purge.auditRef', { task: status.task_id })}</p>
-            <ul class="events">
-              {#each status.audit as ref (ref.event_type)}
-                <li><code dir="ltr">{ref.event_type}</code></li>
-              {/each}
-            </ul>
-          </div>
-        {/if}
-        {#if !finished && !following}
-          <p class="kept">{$t('privacy.purge.stillRunning')}</p>
-        {/if}
-      </div>
+      <PurgeReport {status} {following} />
     {/if}
   </div>
 
@@ -352,27 +279,6 @@
     color: var(--error-text);
   }
 
-  .verified {
-    color: var(--color-success-text);
-  }
 
-  .results {
-    margin: 0;
-    padding-inline-start: var(--space-5);
-    line-height: 1.5;
-  }
 
-  .events {
-    margin: var(--space-1) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  code {
-    font-size: var(--font-size-sm);
-    background: var(--surface-secondary);
-    border-radius: var(--radius-sm);
-    padding: 0 var(--space-1);
-    white-space: nowrap;
-  }
 </style>

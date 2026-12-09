@@ -6,6 +6,7 @@
   import { recordingStore, recordingManager, hasActiveRecording } from '$stores/recording';
   import { uploadsStore } from '$stores/uploads';
   import type { UploadTranscriptionParams } from '$lib/services/uploadService';
+  import type { ConsentNoticeRef } from '$lib/services/upload/types';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
   import { loadEffectivePrivacy } from '$stores/privacyPolicy';
@@ -82,6 +83,7 @@
   // The uploader's statement that the speakers agreed to voice identification (issue #1356).
   // Unchecked records nothing. Only offered while voiceprints are on for the caller.
   let voiceprintConsent = false;
+  let voiceprintConsentNotice: ConsentNoticeRef | null = null;
   let voiceprintsOn = true;
   let skipSummary = false;
   let selectedWhisperModel: string | null = null;
@@ -205,7 +207,7 @@
   function getTranscriptionParams(): UploadTranscriptionParams {
     return buildTranscriptionParams({
       speakersApply, selectedWhisperModel, skipSummary,
-      voiceprintConsent, voiceprintsOn
+      voiceprintConsent, voiceprintConsentNotice, voiceprintsOn
     });
   }
 
@@ -514,6 +516,7 @@
     currentStepIndex = 0;
     maxStepReached = 0;
     voiceprintConsent = false;
+    voiceprintConsentNotice = null;
     extractionChoice = 'extract';
     // Remove extraction step if it was dynamically added
     if (needsExtraction) {
@@ -693,6 +696,7 @@
         {:else if currentStep?.id === 'speakers'}
           <UploadStepSpeakers
             bind:voiceprintConsent
+            bind:voiceprintConsentNotice
           />
 
         {:else if currentStep?.id === 'model'}

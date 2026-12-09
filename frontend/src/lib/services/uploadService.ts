@@ -9,7 +9,7 @@ import { normalizeMediaType } from '$lib/utils/mediaType';
 import type { MultipartPlan } from '$lib/services/multipartUploader';
 import { reconnectDelayMs } from '$lib/utils/backoff';
 import { putThenCompleteOrFallback } from './upload/completion';
-import { getErrorMessage, getSourceName } from './upload/format';
+import { getErrorMessage, getSourceName, isConsentNoticeProblem } from './upload/format';
 import {
   abortMultipart,
   fingerprintOrWarn,
@@ -56,8 +56,16 @@ function extractedPrepareBody(
     collection_ids: upload.collectionIds || undefined,
     tag_names: upload.tagNames || undefined,
     whisper_model: upload.whisperModel || undefined,
-    voiceprint_consent: upload.voiceprintConsent || undefined,
+    ...consentFields(upload),
     use_presigned: true,
+  };
+}
+
+/** The voice identification statement of an upload and the notice the uploader saw with it. */
+function consentFields(upload: UploadItem) {
+  return {
+    voiceprint_consent: upload.voiceprintConsent || undefined,
+    voiceprint_consent_notice: upload.voiceprintConsentNotice || undefined,
   };
 }
 
@@ -124,6 +132,7 @@ class UploadService {
       whisperModel: transcriptionParams?.whisperModel,
       skipSummary: transcriptionParams?.skipSummary,
       voiceprintConsent: transcriptionParams?.voiceprintConsent,
+      voiceprintConsentNotice: transcriptionParams?.voiceprintConsentNotice,
       collectionIds,
       tagNames,
       uploadBatchId,
@@ -194,6 +203,7 @@ class UploadService {
       whisperModel: transcriptionParams?.whisperModel,
       skipSummary: transcriptionParams?.skipSummary,
       voiceprintConsent: transcriptionParams?.voiceprintConsent,
+      voiceprintConsentNotice: transcriptionParams?.voiceprintConsentNotice,
       collectionIds,
       tagNames,
     };
@@ -297,7 +307,12 @@ class UploadService {
     } catch (error: unknown) {
       // Log error through proper error handling below
 
-      const errorMessage = getErrorMessage(error);
+      // A refused consent notice cannot be fixed by retrying the same request: the text the
+      // person read is no longer the text in force, so they must start again and read the new one.
+      const noticeChanged = isConsentNoticeProblem(error);
+      const errorMessage = noticeChanged
+        ? get(t)('upload.consentNoticeChanged')
+        : getErrorMessage(error);
       // The phase text belongs to the attempt that just died ("Calculating file hash…"
       // stayed on failed rows); the error is what the row says now.
       this.updateUpload(uploadId, {
@@ -311,7 +326,7 @@ class UploadService {
 
       // Handle retry logic. Shared backoff policy (H4a): capped at 30 s, jittered
       // so a backend restart doesn't bring every client's retries back in lockstep.
-      if (upload.retryCount < MAX_RETRIES && !axios.isCancel(error)) {
+      if (!noticeChanged && upload.retryCount < MAX_RETRIES && !axios.isCancel(error)) {
         setTimeout(
           () => {
             this.retryUpload(uploadId);
@@ -389,7 +404,7 @@ class UploadService {
       tag_names: upload.tagNames || undefined,
       upload_batch_id: upload.uploadBatchId || undefined,
       whisper_model: upload.whisperModel || undefined,
-      voiceprint_consent: upload.voiceprintConsent || undefined,
+      ...consentFields(upload),
       use_presigned: true,
     });
 

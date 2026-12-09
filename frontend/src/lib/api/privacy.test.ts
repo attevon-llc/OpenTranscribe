@@ -11,12 +11,18 @@ vi.mock('$lib/axios', () => ({
 
 import axiosInstance from '$lib/axios';
 import { OrgAdminApi } from './orgAdmin';
-import { PrivacyApi, PURGE_CONFIRM_WORD, isTerminalPurgeState } from './privacy';
+import {
+  PrivacyApi,
+  PURGE_CONFIRM_WORD,
+  WITHDRAW_CONFIRM_WORD,
+  isTerminalPurgeState,
+} from './privacy';
 
 const get = vi.mocked(axiosInstance.get);
 const put = vi.mocked(axiosInstance.put);
 const post = vi.mocked(axiosInstance.post);
 const patch = vi.mocked(axiosInstance.patch);
+const del = vi.mocked(axiosInstance.delete);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -94,5 +100,76 @@ describe('OrgAdminApi privacy policy', () => {
       targets: ['inferred_gender'],
       confirm: 'PURGE',
     });
+  });
+});
+
+describe('PrivacyApi policy, presets and notices (#1132)', () => {
+  it('writes privacy settings under a settings key, never at the top level', async () => {
+    await PrivacyApi.getPolicy();
+    expect(get).toHaveBeenLastCalledWith('/admin/privacy-policy');
+    await PrivacyApi.updatePolicy({ dsr_response_days: 45 });
+    expect(put).toHaveBeenLastCalledWith('/admin/privacy-policy', {
+      settings: { dsr_response_days: 45 },
+    });
+  });
+
+  it('previews presets and applies one with the digest of the diff the person saw', async () => {
+    await PrivacyApi.listPresets();
+    expect(get).toHaveBeenLastCalledWith('/admin/privacy-policy/presets');
+    await PrivacyApi.applyPreset('eu_strict', 'a'.repeat(64));
+    expect(post).toHaveBeenLastCalledWith('/admin/privacy-policy/presets/eu_strict/apply', {
+      confirm: true,
+      expected_diff_sha256: 'a'.repeat(64),
+    });
+  });
+
+  it('sets, clears and lists consent notices by key', async () => {
+    await PrivacyApi.listNotices();
+    expect(get).toHaveBeenLastCalledWith('/privacy/notices');
+    await PrivacyApi.setNotice('eu-art9-explicit-consent', '2', 'text');
+    expect(put).toHaveBeenLastCalledWith('/admin/privacy-notices/eu-art9-explicit-consent', {
+      version: '2',
+      markdown: 'text',
+    });
+    await PrivacyApi.clearNotice('eu-art9-explicit-consent');
+    expect(del).toHaveBeenLastCalledWith('/admin/privacy-notices/eu-art9-explicit-consent');
+  });
+});
+
+describe('PrivacyApi profile consent (#1132)', () => {
+  it('grants against the notice the person saw', async () => {
+    const body = {
+      purpose: 'cross_recording_identification' as const,
+      method: 'subject_self' as const,
+      notice: { key: 'us-biometric-release' as const, version: '1', sha256: 'b'.repeat(64) },
+    };
+    await PrivacyApi.grantProfileConsent('p-1', body);
+    expect(post).toHaveBeenLastCalledWith('/privacy/consent/profiles/p-1/grant', body);
+  });
+
+  it('withdraws with the literal confirmation word', async () => {
+    await PrivacyApi.withdrawProfileConsent('p-1');
+    expect(post).toHaveBeenLastCalledWith('/privacy/profiles/p-1/withdraw-consent', {
+      confirm: 'WITHDRAW',
+    });
+    expect(WITHDRAW_CONFIRM_WORD).toBe('WITHDRAW');
+  });
+
+  it('restricts and lifts a restriction with PUT', async () => {
+    await PrivacyApi.setProfileRestriction('p-1', true);
+    expect(put).toHaveBeenLastCalledWith('/privacy/profiles/p-1/restriction', { restricted: true });
+  });
+
+  it('reads one profile, the caller summary and the two administrator lists', async () => {
+    await PrivacyApi.getProfileConsent('p-1');
+    expect(get).toHaveBeenLastCalledWith('/privacy/consent/profiles/p-1');
+    await PrivacyApi.getMyConsent();
+    expect(get).toHaveBeenLastCalledWith('/privacy/consent/me');
+    await PrivacyApi.listConsentAdmin({ state: 'granted', cursor: 'c' });
+    expect(get).toHaveBeenLastCalledWith('/admin/privacy/consent', {
+      params: { state: 'granted', cursor: 'c' },
+    });
+    await PrivacyApi.listConsentOrg({});
+    expect(get).toHaveBeenLastCalledWith('/org-admin/privacy/consent', { params: {} });
   });
 });

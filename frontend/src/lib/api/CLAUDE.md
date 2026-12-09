@@ -42,6 +42,7 @@ call these functions, not `axios` directly.
   voiceprint switch, instance switches, the three purges and the purge status); the organization routes
   (`/org-admin/policy`) are `OrgAdminApi.getPolicy/updatePolicy/purgePolicyData`. Every purge sends the
   literal `confirm: 'PURGE'` (`PURGE_CONFIRM_WORD`); the UI makes the person type it.
+  `privacy.ts` also covers the #1132 policy/preset/notice/consent routes and `privacyRights.ts` the exports and data subject requests (`/privacy/me/*`, `/admin/privacy/*`, `/org-admin/privacy/*`, literal paths per scope); wire types are aliases of the generated contract.
   `searchSpaces.ts` covers the embedding-space screens (#978): `SearchSpacesApi` (`/search/spaces`,
   `/search/allowed-models`, `/search/space-runs`, `/search/personal-model`) and `OrgSearchModelApi`
   (`/org-admin/search-model`, `/language-mix`); `refusalReason` reads the typed 409.

@@ -92,6 +92,15 @@
                     <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
                   </svg>
                 </button>
+                <button
+                  class="icon-btn"
+                  data-testid="profile-consent-open"
+                  on:click={() => dispatch('openConsent', profile)}
+                  title={$t('privacyData.profile.openTooltip')}
+                  aria-label={$t('privacyData.profile.openTooltip')}
+                >
+                  <MenuIcon name="shield" size={14} />
+                </button>
                 <button class="icon-btn danger" on:click={() => dispatch('confirmDelete', profile.uuid)} title={$t('speakers.profiles.deleteBtn')}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polyline points="3 6 5 6 21 6" />

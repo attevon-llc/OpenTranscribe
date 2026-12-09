@@ -46,6 +46,8 @@ const SECTION_NAMESPACES: Partial<Record<SettingsSection, string[]>> = {
   'system-statistics': ['settings.statistics'],
   'file-status': ['settings.fileStatus'],
   legal: ['settings.legal'],
+  'privacy-data': ['privacyData'],
+  'org-privacy-rights': ['privacyData.consent', 'privacyData.requests'],
   billing: ['billing'],
   usage: ['usage'],
   team: ['team'],

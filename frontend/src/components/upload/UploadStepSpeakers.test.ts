@@ -4,8 +4,14 @@
  *
  * `$t` is left unmocked: i18next is uninitialised here, so `$t('key')` returns the raw key.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
+
+// The step asks the server which consent notice applies; none here (consent not required).
+vi.mock('$lib/api/privacy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('$lib/api/privacy')>()),
+  PrivacyApi: { getMyConsent: vi.fn().mockResolvedValue({ upload_consent_required: false }) },
+}));
 
 import UploadStepSpeakers from './UploadStepSpeakers.svelte';
 

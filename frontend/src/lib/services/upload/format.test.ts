@@ -5,7 +5,12 @@ vi.mock('axios', () => ({
 }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
-import { formatTimeRemaining, getErrorMessage, getSourceName } from './format';
+import {
+  formatTimeRemaining,
+  getErrorMessage,
+  getSourceName,
+  isConsentNoticeProblem,
+} from './format';
 
 describe('formatTimeRemaining', () => {
   it.each([
@@ -40,5 +45,21 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage({ response: { data: { detail: 'boom' } }, message: 'm' })).toBe('boom');
     expect(getErrorMessage({ message: 'm' })).toBe('m');
     expect(getErrorMessage({})).toBe('common.unknownError');
+  });
+});
+
+describe('isConsentNoticeProblem', () => {
+  const refused = (code: string) => ({ response: { status: 409, data: { detail: { code } } } });
+
+  it('is true for a refused or missing consent notice, which a retry cannot fix', () => {
+    expect(isConsentNoticeProblem(refused('consent_notice_outdated'))).toBe(true);
+    expect(isConsentNoticeProblem(refused('consent_notice_required'))).toBe(true);
+  });
+
+  it('is false for any other failure', () => {
+    expect(isConsentNoticeProblem(refused('something_else'))).toBe(false);
+    expect(isConsentNoticeProblem({ response: { data: { detail: 'plain text' } } })).toBe(false);
+    expect(isConsentNoticeProblem(new Error('network'))).toBe(false);
+    expect(isConsentNoticeProblem(undefined)).toBe(false);
   });
 });

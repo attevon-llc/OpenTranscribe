@@ -16,6 +16,9 @@ use them live in `components/settings/` (`OrgPrivacyPolicyPanel`, `InstancePriva
 - `SpeakerPrivacyNotice.svelte` - the explanation on speaker surfaces (see `speakers/CLAUDE.md`).
 - `FileVoiceprintConsent.svelte` (#1356) - the owner's per-recording voice identification control in the speaker panel: confirm, PATCH `declined`, follow the opt-out purge. The upload checkbox lives in `upload/UploadStepSpeakers.svelte`; its wording records a STATEMENT by the uploader and must never claim consent was verified (pinned in `UploadStepSpeakers.voiceprintConsent.test.ts`).
 
+- `PurgeReport.svelte` / `PurgeProgress.svelte` / `PurgeReportDialog.svelte` (#1132) - the one rendering of a purge task's report (counts per store, the post-purge check, audit refs), the follower that polls it (`$lib/privacy/purgeFollow`), and the dialog a profile delete opens with the 202's `purge_task_id`. `PurgeConfirmDialog` renders through `PurgeReport` too.
+- `ProfileConsentPanel.svelte` + `ProfileWithdrawDialog.svelte` (#1132) - a speaker profile's "Voice identification consent": record a consent against the notice in force (409 `consent_notice_outdated` refetches the notice and asks again), withdraw (box + typed `WITHDRAW`, then the purge report; 503 = saved, repeat), restrict, export. Opened from the profile card in `speakers/ProfilesSection`.
+
 ## Gotchas
 
 - Switching a feature off HIDES data; only the purge deletes it, and the API refuses a purge while the

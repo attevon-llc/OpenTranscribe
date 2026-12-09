@@ -397,4 +397,4 @@ The three Transcription forms and their shared `transcription/` pieces: `transcr
   `sectionLoaders`), shown only on `orgAdminCapOn(capState, 'org.audit_logs')`; its event list
   offers the `content.*` types only while `audit.content_access` is available, and a 404 from the
   export hides the export buttons. Event labels are `ORG_AUDIT_EVENT_KEYS` in `lib/i18n/auditEventKeys.ts`
-  (a literal-key map, with the raw identifier as fallback): add a key there, not a template string.
+  (a literal-key map, with the raw identifier as fallback): add a key there, not a template string. The Privacy & data rights section (#1132) is documented in `notes/privacy-data.md`.

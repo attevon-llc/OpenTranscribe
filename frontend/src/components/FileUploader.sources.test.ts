@@ -162,6 +162,7 @@ describe('an in-wizard recording carries the per-file choices (#1201)', () => {
       whisperModel: null,
       skipSummary: true,
       voiceprintConsent: null,
+      voiceprintConsentNotice: null,
     });
   });
 });
@@ -201,6 +202,7 @@ describe('the Speakers step is offered only when it can apply (#1201)', () => {
       whisperModel: 'base',
       skipSummary: false,
       voiceprintConsent: null,
+      voiceprintConsentNotice: null,
     });
   });
 });

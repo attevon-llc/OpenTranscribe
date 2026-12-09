@@ -18,6 +18,8 @@ const video = (mb: number) => {
   return f;
 };
 
+const NOTICE = { key: 'us-biometric-release' as const, version: '1', sha256: 'a'.repeat(64) };
+
 describe('wizard steps', () => {
   it('inserts and removes the extraction step right after media', () => {
     const withIt = withExtractionStep(defaultSteps());
@@ -79,14 +81,26 @@ describe('wizard steps', () => {
       selectedWhisperModel: 'tiny',
       skipSummary: true,
       voiceprintConsent: true,
+      voiceprintConsentNotice: NOTICE,
       voiceprintsOn: true,
     };
     const off = buildTranscriptionParams(base);
-    expect(Object.keys(off).sort()).toEqual(['skipSummary', 'voiceprintConsent', 'whisperModel']);
-    expect(off).toEqual({ whisperModel: 'tiny', skipSummary: true, voiceprintConsent: null });
-    expect(buildTranscriptionParams({ ...base, speakersApply: true }).voiceprintConsent).toBe(
-      'granted'
-    );
+    expect(Object.keys(off).sort()).toEqual([
+      'skipSummary',
+      'voiceprintConsent',
+      'voiceprintConsentNotice',
+      'whisperModel',
+    ]);
+    expect(off).toEqual({
+      whisperModel: 'tiny',
+      skipSummary: true,
+      voiceprintConsent: null,
+      voiceprintConsentNotice: null,
+    });
+    const granted = buildTranscriptionParams({ ...base, speakersApply: true });
+    expect(granted.voiceprintConsent).toBe('granted');
+    // The notice the uploader saw travels with the statement, and only with it.
+    expect(granted.voiceprintConsentNotice).toEqual(NOTICE);
     expect(
       buildTranscriptionParams({ ...base, speakersApply: true, voiceprintsOn: false })
         .voiceprintConsent

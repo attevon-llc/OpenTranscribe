@@ -23,7 +23,6 @@ function noopComponent() {
 vi.mock('$components/settings/LanguageSettings.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/settings/SecuritySettings.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/settings/ActiveSessionsPanel.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/settings/AccountErasureCard.svelte', () => ({ default: noopComponent() }));
 
 import UserProfileSettings from './UserProfileSettings.svelte';
 import { authStore } from '$stores/auth';

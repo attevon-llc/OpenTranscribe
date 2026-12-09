@@ -11,6 +11,7 @@
 import type { SettingsSection } from '$stores/settingsModalStore';
 import type { DataTabId } from './dataManagementTabs';
 import type { StatusTabId } from './fileStatusTabs';
+import type { PrivacyDataTabId } from './privacyDataTabs';
 import type { SpeakerIdTabId } from './speakerIdentificationTabs';
 import type { TranscriptionTabId } from './transcriptionTabs';
 import type { WatchSourcesTabId } from './watchSourcesTabs';
@@ -20,7 +21,8 @@ export type AliasTarget =
   | { row: 'speaker-identification'; tab: SpeakerIdTabId }
   | { row: 'data-management'; tab: DataTabId }
   | { row: 'file-status'; tab: StatusTabId }
-  | { row: 'watch-sources'; tab: WatchSourcesTabId };
+  | { row: 'watch-sources'; tab: WatchSourcesTabId }
+  | { row: 'privacy-data'; tab: PrivacyDataTabId };
 
 export const SECTION_ALIASES: Record<
   | 'asr-provider'
@@ -37,7 +39,9 @@ export const SECTION_ALIASES: Record<
   | 'embedding-migration'
   | 'admin-task-health'
   | 'watch-sources-email'
-  | 'watch-sources-global',
+  | 'watch-sources-global'
+  | 'privacy-policy'
+  | 'privacy-requests',
   AliasTarget
 > = {
   'asr-provider': { row: 'transcription', tab: 'tx-model' },
@@ -55,6 +59,8 @@ export const SECTION_ALIASES: Record<
   'admin-task-health': { row: 'file-status', tab: 'status-recovery' },
   'watch-sources-email': { row: 'watch-sources', tab: 'email' },
   'watch-sources-global': { row: 'watch-sources', tab: 'global' },
+  'privacy-policy': { row: 'privacy-data', tab: 'pd-policy' },
+  'privacy-requests': { row: 'privacy-data', tab: 'pd-requests' },
 };
 
 /** The ids that open a tab of a row, so the row can show their unsaved-changes dot. */
@@ -109,4 +115,10 @@ export function statusTabFor(section: SettingsSection): StatusTabId | null {
 export function watchSourcesTabFor(section: SettingsSection): WatchSourcesTabId | null {
   const target = tabAlias(section);
   return target?.row === 'watch-sources' ? target.tab : null;
+}
+
+/** The Privacy & data rights tab an alias id opens, or null when the row's default applies. */
+export function privacyDataTabFor(section: SettingsSection): PrivacyDataTabId | null {
+  const target = tabAlias(section);
+  return target?.row === 'privacy-data' ? target.tab : null;
 }

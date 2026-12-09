@@ -427,6 +427,31 @@ Otherwise build G1. Either way keep the numbers for the upstream PR text.
 | S4 | `ot-engine-live/src/asr/streaming.rs` | a deadline on a tick: past it the sessions get `degraded` | fake backend that blocks |
 | S5 | `ot-engine-live/src/asr/speech.rs` call site | VAD off the tokio worker if M4 shows p95 over 10 ms alone (Rust rule: blocking work on a blocking pool) | measure first |
 
+Lane S status (2026-12-08, branch `fu/lives`): S1-S4 coded with red-first tests; G2's live
+diarizer part (speakrs U22, engine feature `ot-engine-diar/stream-priority` in the CUDA images)
+and G3 (a job's diarization starts once its recognition answers its first window) were done in
+the same lane. Not changed, to be measured in the GPU session:
+
+- **S5, VAD placement.** With M4's class label on `stage="vad"`, step 1 (Nemotron alone, 1, 4
+  and 16 sessions) records the `live` VAD p50 / p95 / p99 per 40 ms socket frame, and the tokio
+  worker's busy time (tokio's `RuntimeMetrics::worker_total_busy_duration` [unverified: check
+  it is stable in the pinned tokio], or `ot_engine_live_ingress_seconds` p95 as the symptom: a VAD call holding a worker delays the
+  next frame's ring write). Move the VAD to `spawn_blocking` only if the live VAD p95 is over
+  10 ms alone at 16 sessions or ingress p95 grows with the session count; otherwise record the
+  numbers here and close S5.
+- **S1.** `live_tick_chunks` (lane M) must show no zero-chunk `process` calls beyond the
+  chunk-length safety net; if calls with ready streams run 0 chunks, the readiness lead
+  (`live_stream::READY_LEAD_SAMPLES`, derived from scriptrs 0.5.1's frontend) is too large.
+  Step 3 sets `batch_window_ms` from the first-display p50 / p95 against calls per second at
+  16 sessions (0, 20, 40, 80).
+- **S2.** First word cold (first session after an idle eviction) against warm, reported apart.
+- **S4.** No `degraded` (`partials_skipped`) in steps 1-3; one per stalled round only.
+- **G2 / U22.** The live diarizer tick p95 beside the g5 mix (step 2) against 424-587 ms before,
+  and `cuStreamGetPriority` of the live copy (speakrs' ignored GPU test).
+- **G3.** In T15 (step 7) no `speakrs-community1` `diarize` unit for a job whose ASR model was
+  refused, and batch throughput at or above M-4's (diarization now starts after the job's VAD,
+  language identification and first decoded window instead of at once).
+
 ### 6.4 Only if H1 is falsified: scriptrs `process` profile
 
 Add timing spans (feature-gated) around `stage`, encoder graph, each decode graph and each host

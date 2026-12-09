@@ -200,7 +200,7 @@ pub struct Tag {
 }
 
 /// Told once when the device fails (the engine trips its fault latch there); shared by the
-/// device thread, its link and the executor.
+/// device thread, its link, the executor and its delivery thread.
 pub type OnFault = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The decode lane (windows tagged with their job) and the detection lane.
@@ -238,7 +238,7 @@ const MAX_DETECT_ADVANCES: usize = 64;
 
 impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
     /// An executor over a decode lane and a detection lane. `on_fault` is told once when the
-    /// device fails; every later window then fails at once. `feed` is pumped after every batch
+    /// device fails or the delivery thread is found gone; every later window then fails at once. `feed` is pumped after every batch
     /// taken from the batcher. Finished windows become results on a delivery thread of their
     /// own (`deliver`).
     ///
@@ -252,7 +252,8 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         text: Arc<WhisperText>,
         (on_fault, feed): (OnFault, Arc<Feed>),
     ) -> std::io::Result<Self> {
-        let deliverer = Deliverer::spawn(Arc::clone(&text), features.n_mels())?;
+        let deliverer =
+            Deliverer::spawn(Arc::clone(&text), features.n_mels(), Arc::clone(&on_fault))?;
         Ok(Self {
             lane,
             lid,
@@ -421,10 +422,14 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             return;
         }
         let started = Instant::now();
-        self.deliverer.send(batch);
+        let sent = self.deliverer.send(batch);
         self.lane
             .observer()
             .check_phase(CheckPhase::Deliver, started.elapsed().as_secs_f64());
+        if let Err(stopped) = sent {
+            // The deliverer told `on_fault` already.
+            self.strand(stopped.0);
+        }
     }
 
     fn detect(&mut self, pcm: &[Vec<i16>]) -> Result<LanguageScore, AsrError> {
@@ -483,6 +488,12 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
     fn device_failed(&mut self, error: &LaneError) {
         let reason = format!("the native Whisper device failed: {error}");
         (self.on_fault)(&reason);
+        self.strand(reason);
+    }
+
+    /// Marks the executor broken for `reason` and fails every window in flight; every later
+    /// window then fails at once.
+    fn strand(&mut self, reason: String) {
         self.broken = Some(reason.clone());
         let stranded: Vec<((u64, u32), Arc<JobPlan>)> =
             std::mem::take(&mut self.in_flight).into_iter().collect();

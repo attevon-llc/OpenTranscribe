@@ -132,7 +132,7 @@ fn pump_class(handle: &RunnerHandle<Work, Kind>, jobs: &mut VecDeque<Arc<JobPlan
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
@@ -147,7 +147,7 @@ mod tests {
     use tokio_util::sync::CancellationToken;
 
     use super::*;
-    use crate::backend::window_channel;
+    use crate::backend::{WindowStream, window_channel};
     use crate::types::LanguageScore;
     use crate::whisper::native::exec::WindowAudio;
     use crate::whisper::native::text::Prompt;
@@ -178,6 +178,18 @@ mod tests {
     }
 
     fn job(id: u64, class: Class, windows: usize) -> (Arc<JobPlan>, Vec<Work>) {
+        let (job, work, _) = job_with_stream(id, class, windows);
+        (job, work)
+    }
+
+    /// A job of `windows` one-second windows of no audio, its work, and the stream its results
+    /// arrive on.
+    pub(in crate::whisper::native) fn job_with_stream(
+        id: u64,
+        class: Class,
+        windows: usize,
+    ) -> (Arc<JobPlan>, Vec<Work>, WindowStream) {
+        let (sink, stream) = window_channel(windows);
         let special = SpecialTokens::new(2, 3, 4, 5, 8).unwrap_or_else(|e| panic!("{e}"));
         let rules = LaneRules::of(&LogitRules {
             special,
@@ -206,7 +218,7 @@ mod tests {
             offset_ms: 0,
             hallucination_silence_s: None,
             normaliser: crate::descriptors::WordNormaliser::None,
-            sink: window_channel(windows).0,
+            sink,
             cancel: CancellationToken::new(),
             class,
             fairness: FairnessKey::default(),
@@ -221,7 +233,7 @@ mod tests {
                 audio: WindowAudio::Read(Vec::new()),
             })
             .collect();
-        (job, work)
+        (job, work, stream)
     }
 
     /// The jobs and indices of the windows queued in the batcher, taken out of it.

@@ -31,8 +31,7 @@ def speaker_assignment_seams(
     """Extend ``speaker_os_seams`` with the reads the assignment paths make.
 
     Adds ``rec["segment_counts"]`` (voiceprint document segment counts),
-    ``rec["doc_orgs"]`` (the tenant each voiceprint write stamped),
-    ``rec["deleted_centroids"]`` (re-cluster's wholesale centroid deletes) and the engine
+    ``rec["doc_orgs"]`` (the tenant each voiceprint write stamped) and the engine
     re-embed stand-ins: ``rec["engine_vectors"]`` (what ``Embed`` answers per speaker uuid;
     a speaker absent there gets no vector) and ``rec["embed_requests"]`` (each request sent).
     """
@@ -40,7 +39,6 @@ def speaker_assignment_seams(
 
     rec = speaker_os_seams
     rec["segment_counts"] = {}
-    rec["deleted_centroids"] = []
 
     def find_matching_clusters(
         embedding, user_id, k=5, threshold=0.75, organization_id=None, strict=False
@@ -61,19 +59,11 @@ def speaker_assignment_seams(
         if batch:
             yield batch
 
-    def delete_cluster_embedding(cluster_uuid):
-        rec["deleted_centroids"].append(str(cluster_uuid))
-        rec["clusters"].pop(str(cluster_uuid), None)
-        return True
-
     monkeypatch.setattr(
         "app.services.opensearch_service.find_matching_clusters", find_matching_clusters
     )
     monkeypatch.setattr(
         "app.services.opensearch_service.iter_speaker_embeddings", iter_speaker_embeddings
-    )
-    monkeypatch.setattr(
-        "app.services.opensearch_service.delete_cluster_embedding", delete_cluster_embedding
     )
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", None)
 

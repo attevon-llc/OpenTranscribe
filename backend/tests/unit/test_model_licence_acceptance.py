@@ -53,8 +53,21 @@ def record_dir(tmp_path, monkeypatch) -> Path:
     return Path(tmp_path)
 
 
-def _count(db) -> int:
-    return int(db.execute(text("SELECT count(*) FROM model_licence_acceptance")).scalar_one())
+def _count(db, entry: catalog.LocalAsrModel) -> int:
+    """Rows recording ``entry``'s licence version.
+
+    Scoped to the entry because the table is not empty by default: an app startup (any
+    ``TestClient``) commits the deployment's own record file from ``/model-licences``.
+    """
+    return int(
+        db.execute(
+            text(
+                "SELECT count(*) FROM model_licence_acceptance"
+                " WHERE model_id = :model_id AND licence_sha256 = :version"
+            ),
+            {"model_id": entry.engine_id, "version": entry.licence_sha256},
+        ).scalar_one()
+    )
 
 
 def test_no_record_means_the_model_is_not_accepted(db_session, record_dir):
@@ -76,7 +89,7 @@ def test_an_engine_line_is_imported_once_and_accepts_that_version_only(db_sessio
     (record_dir / svc.LOG_FILE).write_text(_engine_line(entry.engine_id, V1) + "\n")
     assert svc.import_file(db_session).inserted == 1
     assert svc.import_file(db_session).inserted == 0  # idempotent on the line's sha256
-    assert _count(db_session) == 1
+    assert _count(db_session, entry) == 1
     assert svc.is_accepted(db_session, entry) is True
     # The licence changed and the manifest was re-pinned: the old acceptance does not count.
     assert svc.is_accepted(db_session, _gated(V2)) is False

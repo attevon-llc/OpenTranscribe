@@ -101,6 +101,9 @@ def test_a_recorded_run_is_served_display_ready(
         "where": "cloud",
         "timing": "segment",
         "routing": None,
+        "word_timing": None,
+        "asr_warnings": None,
+        "embed_window_rule": None,
     }
     assert steps["diarization"]["provider_display"] == "pyannote.ai"
     assert steps["diarization"]["where"] == "cloud"

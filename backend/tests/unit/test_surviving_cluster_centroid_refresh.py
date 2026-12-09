@@ -91,7 +91,8 @@ def os_seams(monkeypatch):
 
     def fake_erase(cluster_uuids, fail):
         rec["erased"].extend(cluster_uuids)
-        if rec.get("erase_error"):
+        # Like the real eraser, an empty batch sends no request and so cannot fail.
+        if cluster_uuids and rec.get("erase_error"):
             fail("clusters", rec["erase_error"])
 
     monkeypatch.setattr(ose, "_erase_cluster_docs", fake_erase)

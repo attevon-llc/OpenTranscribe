@@ -47,22 +47,35 @@ class FakeJobs(pb_grpc.JobsServiceServicer):
         self.forget_dropped = forget_dropped  # plants the bug: a dropped stream loses the job
         self.result = result
         self.jobs: dict[str, threading.Event] = {}
+        self.ended: dict[str, threading.Event] = {}  # set once a stream's handler has finished
 
     def Submit(self, request, context) -> Iterator[pb.SubmitResponse]:  # noqa: N802 - the generated servicer's name
+        earlier = self.ended.get(request.job_id)
+        if self.forget_dropped and earlier is not None:
+            # The server notices a dropped stream on its own schedule, which on a loaded host can
+            # come after the probe's hold; wait for it so the planted bug always shows.
+            earlier.wait(10)
         known = request.job_id in self.jobs
         cancelled = self.jobs.setdefault(request.job_id, threading.Event())
-        yield _wrap(pb.JobEvent(accepted=pb.Accepted(reattached=known)))
-        yield _wrap(pb.JobEvent(progress=pb.Progress(stage=pb.PROGRESS_STAGE_DECODE, fraction=0.1)))
-        if self.result is not None:
-            yield _wrap(pb.JobEvent(result=self.result))
-            return
-        while context.is_active() and not cancelled.is_set():
-            cancelled.wait(0.01)
-        if not context.is_active() and self.forget_dropped:
-            del self.jobs[request.job_id]
-        if cancelled.is_set():
-            threading.Event().wait(self.cancel_delay_s)
-            yield _wrap(pb.JobEvent(cancelled=pb.Cancelled()))
+        ended = self.ended[request.job_id] = threading.Event()
+        try:
+            yield _wrap(pb.JobEvent(accepted=pb.Accepted(reattached=known)))
+            yield _wrap(
+                pb.JobEvent(progress=pb.Progress(stage=pb.PROGRESS_STAGE_DECODE, fraction=0.1))
+            )
+            if self.result is not None:
+                yield _wrap(pb.JobEvent(result=self.result))
+                return
+            while context.is_active() and not cancelled.is_set():
+                cancelled.wait(0.01)
+            if cancelled.is_set():
+                threading.Event().wait(self.cancel_delay_s)
+                yield _wrap(pb.JobEvent(cancelled=pb.Cancelled()))
+        finally:
+            # Also reached when the server abandons the stream between two events.
+            if self.forget_dropped and not context.is_active() and not cancelled.is_set():
+                self.jobs.pop(request.job_id, None)
+            ended.set()
 
     def Cancel(self, request, context) -> pb.CancelResponse:  # noqa: N802 - the generated servicer's name
         event = self.jobs.get(request.job_id)

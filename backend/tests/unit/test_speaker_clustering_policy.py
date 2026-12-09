@@ -100,7 +100,7 @@ def test_reclustering_leaves_a_scope_with_voiceprints_off_exactly_as_it_is(
     result = SpeakerClusteringService(db_session).batch_recluster(normal_user.id)
 
     # The scope that is on was cleared and rebuilt either way (control).
-    assert personal_cluster_uuid in speaker_os_seams["deleted_centroids"]
+    assert personal_cluster_uuid in speaker_os_seams["erased_clusters"]
     assert result["skipped_by_policy_scopes"] == (0 if org_allowed else 1)
     # The scope that is off was neither cleared nor touched.
     db_session.expire_all()
@@ -109,7 +109,7 @@ def test_reclustering_leaves_a_scope_with_voiceprints_off_exactly_as_it_is(
         == 1
     )
     assert org_cluster_survives is (not org_allowed)
-    assert (org_cluster_uuid in speaker_os_seams["deleted_centroids"]) is org_allowed
+    assert (org_cluster_uuid in speaker_os_seams["erased_clusters"]) is org_allowed
     assert (org_cluster_uuid in speaker_os_seams["clusters"]) is (not org_allowed)
 
 

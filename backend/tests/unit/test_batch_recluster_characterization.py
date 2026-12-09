@@ -348,7 +348,7 @@ def test_an_out_of_range_threshold_is_refused_before_anything_is_cleared(
     with pytest.raises(ValueError, match="Threshold must be in"):
         SpeakerClusteringService(db_session).batch_recluster(normal_user.id, threshold=bad)
 
-    assert speaker_os_seams["deleted_centroids"] == []
+    assert speaker_os_seams["erased_clusters"] == []
     assert old_uuid in speaker_os_seams["clusters"]
 
 

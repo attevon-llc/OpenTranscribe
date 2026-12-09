@@ -244,6 +244,78 @@ def _ddl_attributes(tree: ast.Module) -> frozenset[str]:
     return _any_revision_ddl_constants()
 
 
+_CREATE_DATABASE = re.compile(r"^\s*CREATE\s+DATABASE\b", re.IGNORECASE)
+
+
+def _calls_on_a_private_database(fn: ast.AST) -> set[int]:
+    """``id()`` of the ``.execute`` calls ``fn`` runs on a Postgres database it created itself.
+
+    A database the function makes (``CREATE DATABASE "{name}"``) is invisible to every other
+    worker until the function hands it out, so DDL on it takes no lock anybody else waits on,
+    for the same reason a ``CREATE TEMP TABLE`` does not. Only the narrow, provable shape
+    counts: an engine built with ``database=<that name>``, and an ``.execute`` on the
+    connection a ``with <engine>.begin()/.connect() as conn:`` binds, inside that ``with``.
+    Anything else on another connection (even one reusing the name ``conn``) is still DDL.
+    """
+    created: set[str] = set()
+    for node in ast.walk(fn):
+        if isinstance(node, ast.JoinedStr):
+            head = node.values[0] if node.values else None
+            if (
+                isinstance(head, ast.Constant)
+                and isinstance(head.value, str)
+                and _CREATE_DATABASE.match(head.value)
+            ):
+                created |= {
+                    v.value.id
+                    for v in node.values
+                    if isinstance(v, ast.FormattedValue) and isinstance(v.value, ast.Name)
+                }
+    if not created:
+        return set()
+    engines: set[str] = set()
+    for node in ast.walk(fn):
+        if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)):
+            continue
+        if getattr(node.value.func, "id", getattr(node.value.func, "attr", "")) != "create_engine":
+            continue
+        if any(
+            isinstance(kw, ast.keyword)
+            and kw.arg == "database"
+            and isinstance(kw.value, ast.Name)
+            and kw.value.id in created
+            for kw in ast.walk(node.value)
+        ):
+            engines |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+    private: set[int] = set()
+    for node in ast.walk(fn):
+        if not isinstance(node, ast.With | ast.AsyncWith):
+            continue
+        for item in node.items:
+            opened = item.context_expr
+            if not (
+                isinstance(opened, ast.Call)
+                and isinstance(opened.func, ast.Attribute)
+                and opened.func.attr in {"begin", "connect"}
+                and isinstance(opened.func.value, ast.Name)
+                and opened.func.value.id in engines
+                and isinstance(item.optional_vars, ast.Name)
+            ):
+                continue
+            conn = item.optional_vars.id
+            private |= {
+                id(call)
+                for stmt in node.body
+                for call in ast.walk(stmt)
+                if isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and call.func.attr == "execute"
+                and isinstance(call.func.value, ast.Name)
+                and call.func.value.id == conn
+            }
+    return private
+
+
 def _executes_ddl(fn: ast.AST, ddl_consts: set[str], ddl_attrs: frozenset[str]) -> bool:
     """True when a DDL string is *passed to* ``.execute(...)``, or a revision is replayed.
 
@@ -255,6 +327,7 @@ def _executes_ddl(fn: ast.AST, ddl_consts: set[str], ddl_attrs: frozenset[str]) 
     ``module.RETIRED_AUTH_CONFIG_KEYS_SQL`` (v377) are UPDATE/DELETE, so resolving an
     attribute has to read the constant's *value* rather than assume ``_SQL`` means DDL.
     """
+    private = _calls_on_a_private_database(fn)
     for node in ast.walk(fn):
         if not isinstance(node, ast.Call):
             continue
@@ -262,6 +335,8 @@ def _executes_ddl(fn: ast.AST, ddl_consts: set[str], ddl_attrs: frozenset[str]) 
         if isinstance(func, ast.Attribute) and func.attr in _MIGRATION_ENTRYPOINTS:
             return True
         if not (isinstance(func, ast.Attribute) and func.attr == "execute"):
+            continue
+        if id(node) in private:
             continue
         for arg in node.args:
             for inner in ast.walk(arg):

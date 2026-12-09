@@ -41,7 +41,7 @@ pub struct SchedulerSettings {
     /// `scriptrs.max_requests`: unfinished slices the scheduler holds at once.
     pub max_requests: u32,
     /// `scriptrs.cache_budget_mb`: device memory each of scriptrs' two shape caches may hold,
-    /// MB (the U1 `CacheBudget::Bytes`); the workspace lease is sized from it.
+    /// MB (the U1 `CacheBudget::Bytes`); the model's lease is its weights plus this.
     pub cache_budget_mb: u32,
 }
 

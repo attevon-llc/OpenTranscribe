@@ -13,8 +13,8 @@
 //! - While a session is open each submission caps scriptrs' batch launches at
 //!   `live_open_launch_windows` windows ([`LaunchCap`]), so a live window waits for a short launch.
 //! - [`Executor`] takes the model from the [`ModelRegistry`] (loading it under the VRAM
-//!   governor on first use, so every job shares one copy), leases the workspace, reads the slice
-//!   and submits it to scriptrs.
+//!   governor on first use, so every job shares one copy, its lease covering the weights and
+//!   scriptrs' shape caches), reads the slice and submits it to scriptrs.
 //! - Waiter threads collect tokens, build words, calibrate and send the window result.
 
 use std::sync::atomic::AtomicU64;
@@ -52,22 +52,27 @@ const MIB: u64 = 1 << 20;
 /// grace period, 30 s); past it the threads are left to end on their own.
 const DROP_DRAIN: Duration = Duration::from_secs(30);
 
-/// What the registry calls to place the model: the weights lease from the profile, the
-/// workspace lease sized by the cache budget, and the factory that builds the scheduler.
+/// What the registry calls to place the model: one lease for everything the model holds while it
+/// is on the card, and the factory that builds the scheduler.
 struct ParakeetLoader {
     factory: Arc<dyn SchedulerFactory>,
-    weights_bytes: u64,
-    workspace_bytes: u64,
+    /// The profile's weights plus `scriptrs.cache_budget_mb`.
+    resident_bytes: u64,
 }
 
 impl ModelLoader for ParakeetLoader {
+    /// The weights and scriptrs' shape caches. The caches fill up to the budget whatever the batch
+    /// and are freed only with the model ([`ModelLoader::unload`]), so they are part of its
+    /// residency: as a per-unit workspace the registry gave them back on its books to make room
+    /// for another model while the device still held them, and the next slice evicted that model
+    /// to lease them again (the R6a run: Whisper loaded and unloaded "for workspace" 64 times).
     fn weights_bytes(&self) -> u64 {
-        self.weights_bytes
+        self.resident_bytes
     }
 
+    /// The caches are leased with the weights; a slice needs nothing more.
     fn workspace_bytes(&self, _class: u32) -> u64 {
-        // scriptrs allocates its shape caches up to the budget whatever the batch: one size.
-        self.workspace_bytes
+        0
     }
 
     fn load(&self, weights: &Lease) -> Result<Arc<dyn LoadedModel>, LoadError> {
@@ -155,8 +160,7 @@ impl ParakeetBackend {
         let model = ModelId::new(&descriptor.engine_id);
         let loader = ParakeetLoader {
             factory,
-            weights_bytes: config.weights_mb * MIB,
-            workspace_bytes: u64::from(config.scheduler.cache_budget_mb) * MIB,
+            resident_bytes: (config.weights_mb + u64::from(config.scheduler.cache_budget_mb)) * MIB,
         };
         registry
             .register(ModelSpec {

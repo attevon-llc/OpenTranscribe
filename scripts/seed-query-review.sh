@@ -5,7 +5,7 @@
 #   ./scripts/seed-query-review.sh --fresh perf1337 --files 1000 --users 50
 #
 # Resolves the --fresh stack's offset Postgres port the way inject-eval-corpus.sh does, then runs
-# `python -m app.scripts.scale_dataset`, which refuses the dev stack's ports (5176) and any target
+# `python -m app.scripts.scale_dataset seed-rows`, which refuses the dev stack's ports (5176) and any target
 # that is not declared --fresh/--throwaway-db. The query review design notes.
 set -euo pipefail
 
@@ -74,5 +74,5 @@ fi
 }
 
 cd "${REPO_ROOT}/backend"
-PYTHONPATH="${REPO_ROOT}/backend" exec "$VENV_PY" -m app.scripts.scale_dataset \
+PYTHONPATH="${REPO_ROOT}/backend" exec "$VENV_PY" -m app.scripts.scale_dataset seed-rows \
     --fresh "$FRESH_NAME" "${PASSTHROUGH[@]}"

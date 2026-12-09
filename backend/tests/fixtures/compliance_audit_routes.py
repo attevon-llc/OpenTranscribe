@@ -200,6 +200,9 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
     ("DELETE", "/api/users/me/erasure-request/{ledger_uuid}"): A(
         ("ADMIN_USER_DELETE",), pinned_by="api/test_self_erasure_api.py"
     ),
+    ("POST", "/api/privacy/me/requests"): A(
+        ("ADMIN_USER_DELETE",), pinned_by="api/test_privacy_requests_api.py"
+    ),
     ("GET", "/api/admin/gdpr/erasures/{ledger_uuid}/receipts"): A(
         ("GDPR_RECEIPT_VIEW",), pinned_by="api/test_erasure_receipts_api.py"
     ),

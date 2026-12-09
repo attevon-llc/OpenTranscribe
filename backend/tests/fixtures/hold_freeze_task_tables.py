@@ -214,6 +214,7 @@ TASK_EXEMPT: dict[str, str] = {
         for k in (
             "tasks/media_download.py::prepare_media_download_task",
             "tasks/media_download.py::prepare_bulk_subtitles_task",
+            "tasks/privacy_export_task.py::privacy_export_build_task",
             "tasks/redaction_media_task.py::render_masked_media_task",
             "tasks/transcript_document.py::prepare_transcript_document_task",
             "tasks/baseline_export.py::export_baseline_task",

@@ -209,6 +209,126 @@
         "title": "ActivePromptSelection",
         "type": "object"
       },
+      "AdminDsrCreate": {
+        "additionalProperties": false,
+        "description": "A request recorded by an administrator (it arrived by mail, phone or in person).",
+        "properties": {
+          "kind": {
+            "enum": [
+              "access",
+              "export",
+              "erasure",
+              "rectification",
+              "restriction",
+              "objection"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "subject_reference": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Reference"
+          },
+          "subject_user_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject User Uuid"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "AdminDsrCreate",
+        "type": "object"
+      },
+      "AdminExportCreate": {
+        "additionalProperties": false,
+        "description": "A super administrator exports a person's data (for example to answer a request).",
+        "properties": {
+          "dsr_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dsr Uuid"
+          },
+          "profile_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Uuid"
+          },
+          "scope": {
+            "enum": [
+              "account",
+              "profile"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "user_uuid": {
+            "format": "uuid",
+            "title": "User Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "user_uuid"
+        ],
+        "title": "AdminExportCreate",
+        "type": "object"
+      },
       "AdminFileHit": {
         "description": "One file an administrator's hold or takedown picker may offer.",
         "properties": {
@@ -6278,6 +6398,462 @@
         "title": "DownloadSystemDefaults",
         "type": "object"
       },
+      "DsrCreate": {
+        "additionalProperties": false,
+        "description": "The caller's own request. ``password`` / ``mfa_code`` only matter for ``erasure``.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "access",
+              "export",
+              "erasure",
+              "rectification",
+              "restriction",
+              "objection"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "mfa_code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mfa Code"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "profile_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Uuid"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "DsrCreate",
+        "type": "object"
+      },
+      "DsrOut": {
+        "description": "A request as its subject and an administrator see it.",
+        "properties": {
+          "channel": {
+            "enum": [
+              "self_service",
+              "admin_recorded"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "consent_record_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Record Uuid"
+          },
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "effective_due_at": {
+            "format": "date-time",
+            "title": "Effective Due At",
+            "type": "string"
+          },
+          "erasure_ledger_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erasure Ledger Uuid"
+          },
+          "export": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extended_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extended Due At"
+          },
+          "extension_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extension Reason"
+          },
+          "handled_by_user_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled By User Uuid"
+          },
+          "kind": {
+            "enum": [
+              "access",
+              "export",
+              "erasure",
+              "rectification",
+              "restriction",
+              "objection"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fulfilled",
+                  "partially_fulfilled",
+                  "refused_identity",
+                  "refused_exemption",
+                  "withdrawn_by_subject",
+                  "no_data"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "profile_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Uuid"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "requested_by_user_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By User Uuid"
+          },
+          "response_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Note"
+          },
+          "status": {
+            "enum": [
+              "received",
+              "in_progress",
+              "completed",
+              "rejected",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Reference"
+          },
+          "subject_user_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject User Uuid"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "kind",
+          "status",
+          "channel",
+          "received_at",
+          "due_at",
+          "effective_due_at",
+          "overdue"
+        ],
+        "title": "DsrOut",
+        "type": "object"
+      },
+      "DsrPage": {
+        "description": "A page of requests; the administrator's list puts overdue ones first via ``overdue=true``.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DsrOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DsrPage",
+        "type": "object"
+      },
+      "DsrPatch": {
+        "additionalProperties": false,
+        "description": "Move, extend or link a request. Applied in that order, in one transaction.",
+        "properties": {
+          "consent_record_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Record Uuid"
+          },
+          "erasure_ledger_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erasure Ledger Uuid"
+          },
+          "export_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Uuid"
+          },
+          "extended_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extended Due At"
+          },
+          "extension_reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extension Reason"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fulfilled",
+                  "partially_fulfilled",
+                  "refused_identity",
+                  "refused_exemption",
+                  "withdrawn_by_subject",
+                  "no_data"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "response_note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Note"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_progress",
+                  "completed",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "DsrPatch",
+        "type": "object"
+      },
       "EffectivePrivacy": {
         "description": "``GET /privacy/effective``: the policy as it applies to one file or to the caller.",
         "properties": {
@@ -7427,6 +8003,204 @@
           "digest"
         ],
         "title": "ErasureReceiptResponse",
+        "type": "object"
+      },
+      "ExportCreate": {
+        "additionalProperties": false,
+        "description": "Ask for an export of the caller's own data.",
+        "properties": {
+          "profile_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Uuid"
+          },
+          "scope": {
+            "enum": [
+              "account",
+              "profile"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "title": "ExportCreate",
+        "type": "object"
+      },
+      "ExportDownload": {
+        "description": "A short-lived presigned link; ``expires_at`` is when the ARCHIVE goes away.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "ExportDownload",
+        "type": "object"
+      },
+      "ExportOut": {
+        "description": "An export job and, once ready, what the archive holds. Never the object key.",
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "profile_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Uuid"
+          },
+          "scope": {
+            "enum": [
+              "account",
+              "profile",
+              "org_member"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "ready",
+              "failed",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "scope",
+          "status",
+          "created_at"
+        ],
+        "title": "ExportOut",
+        "type": "object"
+      },
+      "ExportPage": {
+        "description": "A page of the caller's exports, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExportOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ExportPage",
         "type": "object"
       },
       "ExtractTopicsRequest": {
@@ -14654,6 +15428,34 @@
           }
         },
         "title": "OrgErasureConfirm",
+        "type": "object"
+      },
+      "OrgExportCreate": {
+        "additionalProperties": false,
+        "description": "An organization administrator exports a member's rows stamped with the organization.",
+        "properties": {
+          "dsr_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dsr Uuid"
+          },
+          "user_uuid": {
+            "format": "uuid",
+            "title": "User Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_uuid"
+        ],
+        "title": "OrgExportCreate",
         "type": "object"
       },
       "OrgMediaRevocation": {
@@ -35983,6 +36785,315 @@
         ]
       }
     },
+    "/api/admin/privacy/exports": {
+      "post": {
+        "description": "Export a person's data (super_admin), optionally linking it to one of their requests.",
+        "operationId": "admin_export_api_admin_privacy_exports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminExportCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Admin Export",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/privacy/requests": {
+      "get": {
+        "description": "Every request, newest first; ``overdue=true`` is the overdue view.",
+        "operationId": "admin_list_requests_api_admin_privacy_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "description": "Open requests past their deadline only",
+            "in": "query",
+            "name": "overdue",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Open requests past their deadline only",
+              "title": "Overdue",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Admin List Requests",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "Record a request that arrived outside the app; its deadline runs from ``received_at``.",
+        "operationId": "admin_record_request_api_admin_privacy_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminDsrCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Admin Record Request",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/privacy/requests/{request_uuid}": {
+      "get": {
+        "description": "One request with its links.",
+        "operationId": "admin_get_request_api_admin_privacy_requests__request_uuid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Admin Get Request",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "Extend, link, start, complete or reject a request.",
+        "operationId": "admin_patch_request_api_admin_privacy_requests__request_uuid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DsrPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Admin Patch Request",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/profile-embeddings/repair": {
       "post": {
         "description": "Recalculate all profile embeddings by averaging assigned speakers.\n\nFixes profiles where the embedding was stored from a single speaker\ninstead of the true centroid of all assigned speakers.",
@@ -53144,6 +54255,313 @@
         ]
       }
     },
+    "/api/org-admin/privacy/exports": {
+      "post": {
+        "description": "Export a member's rows stamped with the caller's organization (nothing else of theirs).",
+        "operationId": "org_export_api_org_admin_privacy_exports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgExportCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Org Export",
+        "tags": [
+          "org-admin"
+        ]
+      }
+    },
+    "/api/org-admin/privacy/requests": {
+      "get": {
+        "description": "The organization's requests, newest first; ``overdue=true`` is the overdue view.",
+        "operationId": "org_list_requests_api_org_admin_privacy_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "overdue",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Overdue",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Org List Requests",
+        "tags": [
+          "org-admin"
+        ]
+      },
+      "post": {
+        "description": "Record a request for a member of the organization (or a named non-member subject).",
+        "operationId": "org_record_request_api_org_admin_privacy_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminDsrCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Org Record Request",
+        "tags": [
+          "org-admin"
+        ]
+      }
+    },
+    "/api/org-admin/privacy/requests/{request_uuid}": {
+      "get": {
+        "description": "One of the organization's requests. Another organization's is a 404.",
+        "operationId": "org_get_request_api_org_admin_privacy_requests__request_uuid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Org Get Request",
+        "tags": [
+          "org-admin"
+        ]
+      },
+      "patch": {
+        "description": "Extend, link, start, complete or reject one of the organization's requests.",
+        "operationId": "org_patch_request_api_org_admin_privacy_requests__request_uuid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DsrPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Org Patch Request",
+        "tags": [
+          "org-admin"
+        ]
+      }
+    },
     "/api/org-admin/search-model": {
       "get": {
         "description": "The organization's current space, the models it may pick, and its recent moves.",
@@ -53743,6 +55161,216 @@
         ]
       }
     },
+    "/api/privacy/me/exports": {
+      "get": {
+        "description": "The caller's exports, newest first (including ones an administrator requested for them).",
+        "operationId": "list_my_exports_api_privacy_me_exports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List My Exports",
+        "tags": [
+          "privacy"
+        ]
+      },
+      "post": {
+        "description": "Queue an archive of the caller's own data (account, or one of their speaker profiles).\n\nAn export of the same scope that is already queued or running is returned instead of a new one.",
+        "operationId": "request_my_export_api_privacy_me_exports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Request My Export",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/privacy/me/exports/{export_uuid}": {
+      "get": {
+        "description": "One of the caller's exports. Anyone else's is a 404.",
+        "operationId": "get_my_export_api_privacy_me_exports__export_uuid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get My Export",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/privacy/me/exports/{export_uuid}/download": {
+      "post": {
+        "description": "A ten-minute presigned link to a ready archive. 409 ``export_not_ready`` until then.",
+        "operationId": "download_my_export_api_privacy_me_exports__export_uuid__download_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDownload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Download My Export",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
     "/api/privacy/me/purge": {
       "post": {
         "description": "Irreversibly delete the caller's own voiceprints and/or inferred gender in the active scope.",
@@ -53788,6 +55416,167 @@
           }
         ],
         "summary": "Purge My Data",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/privacy/me/requests": {
+      "get": {
+        "description": "The caller's own requests, newest first.",
+        "operationId": "list_my_requests_api_privacy_me_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List My Requests",
+        "tags": [
+          "privacy"
+        ]
+      },
+      "post": {
+        "description": "Record a request about the caller's own data and start its deadline.\n\n``access`` and ``export`` also queue the archive while self-service export is on; ``erasure``\nschedules the existing self-service erasure when it is on and the caller re-authenticates in\nthe body (``password`` or ``mfa_code``); every other kind waits for an administrator.",
+        "operationId": "create_my_request_api_privacy_me_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DsrCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create My Request",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/privacy/me/requests/{request_uuid}/cancel": {
+      "post": {
+        "description": "Withdraw one of the caller's open requests. Anyone else's is a 404.",
+        "operationId": "cancel_my_request_api_privacy_me_requests__request_uuid__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DsrOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel My Request",
         "tags": [
           "privacy"
         ]

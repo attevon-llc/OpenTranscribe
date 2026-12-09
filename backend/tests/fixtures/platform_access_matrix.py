@@ -183,6 +183,13 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "and counts only, never which files or whose",
     ),
     (
+        r"^\w+ /api/admin/privacy/(exports|requests)",
+        "settings",
+        "the data subject request log (ids, states, deadlines and the person's own request "
+        "text) and queueing an export that is built for, and downloadable only by, the person "
+        "(issues #1132, #796); no tenant content, and the administrator is handed no archive",
+    ),
+    (
         r"^\w+ /api/admin/privacy-policy",
         "settings",
         "the deployment's voiceprint and gender switches and their purge (issue #1280); returns "

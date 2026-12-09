@@ -71,4 +71,28 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
 ## Planned by the #1132 plan (Wave B/C)
 
 - *(planned, L3)* `notices.py`, `consent_service.py`, `profile_consent_gate.py`.
-- *(planned, L4)* `dsr_service.py`, `export/` (archive schema, collect, writer, service).
+
+## Exports and data subject requests (#1132, #796, L4)
+
+- `export/archive_schema.py` — the documents of an archive (a ZIP of JSON members; `manifest.json`
+  is written last). Transcripts are the existing `opentranscribe.transcript` v2 document, so every one
+  re-imports through `transcript_import`. Raw voiceprint vectors are never exported (D7).
+- `export/collect.py` — one page of rows -> documents. The transcript gates live here and are pinned
+  by `tests/unit/test_export_collect_gates.py`: the person's policy resolved at run time (never in the
+  Celery message), `export_locked` wins, reveal is never requested, a pending scan or an unreadable
+  policy withholds the transcript (listed in `manifest.exclusions`), trashed/quarantined files are
+  `unavailable`, only the person's own comments, held files are exported.
+- `export/builder.py` — pages by id, each page in its own short session; no session is open during
+  the upload. `export/writer.py` — streamed ZIP64, SHA-256 and size cap while writing
+  (`PRIVACY_EXPORT_MAX_BYTES`), never a truncated archive. `export/runner.py` — claim, build, upload
+  (`exports/<user uuid>/<export uuid>.zip`), record; idempotent. `export/service.py` — request (dedupe on
+  `uq_privacy_export_active`), presign (10 minutes), dispatch AFTER the commit.
+- `export_collect_queries.py` and `dsr_link_queries.py` — the repository reads of the above (plan test:
+  `tests/unit/test_privacy_export_query_plans.py`). `settings_values.py` — typed `int_setting`.
+- `dsr_service.py` — the request workflow: `received -> in_progress -> completed | rejected`, `cancelled`
+  by the subject, one extension (at most `DSR_MAX_EXTENSION_DAYS`), links checked against the request's
+  subject (`link_mismatch`, one answer for unknown and foreign). Every refusal is decided from the loaded
+  row before the first write, so a refused PATCH writes nothing. `rights_audit.py` — the five events.
+- Routes: `api/endpoints/privacy_rights.py` (`/privacy/me/*`, `/admin/privacy/*`, `/org-admin/privacy/*`),
+  wire shapes `schemas/privacy_rights.py`; the worker is `tasks/privacy_export_task.py`
+  (`privacy.export_build`, utility queue, `acks_late`).

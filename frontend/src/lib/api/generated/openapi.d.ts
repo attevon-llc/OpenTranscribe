@@ -1817,6 +1817,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/privacy/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Export
+         * @description Export a person's data (super_admin), optionally linking it to one of their requests.
+         */
+        post: operations["admin_export_api_admin_privacy_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin List Requests
+         * @description Every request, newest first; ``overdue=true`` is the overdue view.
+         */
+        get: operations["admin_list_requests_api_admin_privacy_requests_get"];
+        put?: never;
+        /**
+         * Admin Record Request
+         * @description Record a request that arrived outside the app; its deadline runs from ``received_at``.
+         */
+        post: operations["admin_record_request_api_admin_privacy_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy/requests/{request_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Get Request
+         * @description One request with its links.
+         */
+        get: operations["admin_get_request_api_admin_privacy_requests__request_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Admin Patch Request
+         * @description Extend, link, start, complete or reject a request.
+         */
+        patch: operations["admin_patch_request_api_admin_privacy_requests__request_uuid__patch"];
+        trace?: never;
+    };
     "/api/admin/profile-embeddings/repair": {
         parameters: {
             query?: never;
@@ -8959,6 +9027,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/org-admin/privacy/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Org Export
+         * @description Export a member's rows stamped with the caller's organization (nothing else of theirs).
+         */
+        post: operations["org_export_api_org_admin_privacy_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-admin/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Org List Requests
+         * @description The organization's requests, newest first; ``overdue=true`` is the overdue view.
+         */
+        get: operations["org_list_requests_api_org_admin_privacy_requests_get"];
+        put?: never;
+        /**
+         * Org Record Request
+         * @description Record a request for a member of the organization (or a named non-member subject).
+         */
+        post: operations["org_record_request_api_org_admin_privacy_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-admin/privacy/requests/{request_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Org Get Request
+         * @description One of the organization's requests. Another organization's is a 404.
+         */
+        get: operations["org_get_request_api_org_admin_privacy_requests__request_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Org Patch Request
+         * @description Extend, link, start, complete or reject one of the organization's requests.
+         */
+        patch: operations["org_patch_request_api_org_admin_privacy_requests__request_uuid__patch"];
+        trace?: never;
+    };
     "/api/org-admin/search-model": {
         parameters: {
             query?: never;
@@ -9155,6 +9291,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/privacy/me/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Exports
+         * @description The caller's exports, newest first (including ones an administrator requested for them).
+         */
+        get: operations["list_my_exports_api_privacy_me_exports_get"];
+        put?: never;
+        /**
+         * Request My Export
+         * @description Queue an archive of the caller's own data (account, or one of their speaker profiles).
+         *
+         *     An export of the same scope that is already queued or running is returned instead of a new one.
+         */
+        post: operations["request_my_export_api_privacy_me_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/exports/{export_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Export
+         * @description One of the caller's exports. Anyone else's is a 404.
+         */
+        get: operations["get_my_export_api_privacy_me_exports__export_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/exports/{export_uuid}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download My Export
+         * @description A ten-minute presigned link to a ready archive. 409 ``export_not_ready`` until then.
+         */
+        post: operations["download_my_export_api_privacy_me_exports__export_uuid__download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/privacy/me/purge": {
         parameters: {
             query?: never;
@@ -9169,6 +9371,54 @@ export interface paths {
          * @description Irreversibly delete the caller's own voiceprints and/or inferred gender in the active scope.
          */
         post: operations["purge_my_data_api_privacy_me_purge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Requests
+         * @description The caller's own requests, newest first.
+         */
+        get: operations["list_my_requests_api_privacy_me_requests_get"];
+        put?: never;
+        /**
+         * Create My Request
+         * @description Record a request about the caller's own data and start its deadline.
+         *
+         *     ``access`` and ``export`` also queue the archive while self-service export is on; ``erasure``
+         *     schedules the existing self-service erasure when it is on and the caller re-authenticates in
+         *     the body (``password`` or ``mfa_code``); every other kind waits for an administrator.
+         */
+        post: operations["create_my_request_api_privacy_me_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/requests/{request_uuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel My Request
+         * @description Withdraw one of the caller's open requests. Anyone else's is a 404.
+         */
+        post: operations["cancel_my_request_api_privacy_me_requests__request_uuid__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14177,6 +14427,45 @@ export interface components {
             prompt_id: string;
         };
         /**
+         * AdminDsrCreate
+         * @description A request recorded by an administrator (it arrived by mail, phone or in person).
+         */
+        AdminDsrCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "access" | "export" | "erasure" | "rectification" | "restriction" | "objection";
+            /** Message */
+            message?: string | null;
+            /** Received At */
+            received_at?: string | null;
+            /** Subject Reference */
+            subject_reference?: string | null;
+            /** Subject User Uuid */
+            subject_user_uuid?: string | null;
+        };
+        /**
+         * AdminExportCreate
+         * @description A super administrator exports a person's data (for example to answer a request).
+         */
+        AdminExportCreate: {
+            /** Dsr Uuid */
+            dsr_uuid?: string | null;
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "profile";
+            /**
+             * User Uuid
+             * Format: uuid
+             */
+            user_uuid: string;
+        };
+        /**
          * AdminFileHit
          * @description One file an administrator's hold or takedown picker may offer.
          */
@@ -16832,6 +17121,127 @@ export interface components {
             video_quality: string;
         };
         /**
+         * DsrCreate
+         * @description The caller's own request. ``password`` / ``mfa_code`` only matter for ``erasure``.
+         */
+        DsrCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "access" | "export" | "erasure" | "rectification" | "restriction" | "objection";
+            /** Message */
+            message?: string | null;
+            /** Mfa Code */
+            mfa_code?: string | null;
+            /** Password */
+            password?: string | null;
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+        };
+        /**
+         * DsrOut
+         * @description A request as its subject and an administrator see it.
+         */
+        DsrOut: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "self_service" | "admin_recorded";
+            /** Completed At */
+            completed_at?: string | null;
+            /** Consent Record Uuid */
+            consent_record_uuid?: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /**
+             * Effective Due At
+             * Format: date-time
+             */
+            effective_due_at: string;
+            /** Erasure Ledger Uuid */
+            erasure_ledger_uuid?: string | null;
+            export?: components["schemas"]["ExportOut"] | null;
+            /** Extended Due At */
+            extended_due_at?: string | null;
+            /** Extension Reason */
+            extension_reason?: string | null;
+            /** Handled By User Uuid */
+            handled_by_user_uuid?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "access" | "export" | "erasure" | "rectification" | "restriction" | "objection";
+            /** Message */
+            message?: string | null;
+            /** Outcome */
+            outcome?: ("fulfilled" | "partially_fulfilled" | "refused_identity" | "refused_exemption" | "withdrawn_by_subject" | "no_data") | null;
+            /** Overdue */
+            overdue: boolean;
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Requested By User Uuid */
+            requested_by_user_uuid?: string | null;
+            /** Response Note */
+            response_note?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "in_progress" | "completed" | "rejected" | "cancelled";
+            /** Subject Reference */
+            subject_reference?: string | null;
+            /** Subject User Uuid */
+            subject_user_uuid?: string | null;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * DsrPage
+         * @description A page of requests; the administrator's list puts overdue ones first via ``overdue=true``.
+         */
+        DsrPage: {
+            /** Items */
+            items: components["schemas"]["DsrOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * DsrPatch
+         * @description Move, extend or link a request. Applied in that order, in one transaction.
+         */
+        DsrPatch: {
+            /** Consent Record Uuid */
+            consent_record_uuid?: string | null;
+            /** Erasure Ledger Uuid */
+            erasure_ledger_uuid?: string | null;
+            /** Export Uuid */
+            export_uuid?: string | null;
+            /** Extended Due At */
+            extended_due_at?: string | null;
+            /** Extension Reason */
+            extension_reason?: string | null;
+            /** Outcome */
+            outcome?: ("fulfilled" | "partially_fulfilled" | "refused_identity" | "refused_exemption" | "withdrawn_by_subject" | "no_data") | null;
+            /** Response Note */
+            response_note?: string | null;
+            /** Status */
+            status?: ("in_progress" | "completed" | "rejected") | null;
+        };
+        /**
          * EffectivePrivacy
          * @description ``GET /privacy/effective``: the policy as it applies to one file or to the caller.
          */
@@ -17304,6 +17714,84 @@ export interface components {
              * Format: uuid
              */
             uuid: string;
+        };
+        /**
+         * ExportCreate
+         * @description Ask for an export of the caller's own data.
+         */
+        ExportCreate: {
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "profile";
+        };
+        /**
+         * ExportDownload
+         * @description A short-lived presigned link; ``expires_at`` is when the ARCHIVE goes away.
+         */
+        ExportDownload: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ExportOut
+         * @description An export job and, once ready, what the archive holds. Never the object key.
+         */
+        ExportOut: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Profile Uuid */
+            profile_uuid?: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "profile" | "org_member";
+            /** Sha256 */
+            sha256?: string | null;
+            /** Size Bytes */
+            size_bytes?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "ready" | "failed" | "expired";
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
+         * ExportPage
+         * @description A page of the caller's exports, newest first.
+         */
+        ExportPage: {
+            /** Items */
+            items: components["schemas"]["ExportOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * ExtractTopicsRequest
@@ -20168,6 +20656,19 @@ export interface components {
             mfa_code?: string | null;
             /** Password */
             password?: string | null;
+        };
+        /**
+         * OrgExportCreate
+         * @description An organization administrator exports a member's rows stamped with the organization.
+         */
+        OrgExportCreate: {
+            /** Dsr Uuid */
+            dsr_uuid?: string | null;
+            /**
+             * User Uuid
+             * Format: uuid
+             */
+            user_uuid: string;
         };
         /**
          * OrgMediaRevocation
@@ -30287,6 +30788,174 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    admin_export_api_admin_privacy_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminExportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_requests_api_admin_privacy_requests_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                kind?: string | null;
+                /** @description Open requests past their deadline only */
+                overdue?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_record_request_api_admin_privacy_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminDsrCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_get_request_api_admin_privacy_requests__request_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_patch_request_api_admin_privacy_requests__request_uuid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DsrPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -40428,6 +41097,173 @@ export interface operations {
             };
         };
     };
+    org_export_api_org_admin_privacy_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgExportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_list_requests_api_org_admin_privacy_requests_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                kind?: string | null;
+                overdue?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_record_request_api_org_admin_privacy_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminDsrCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_get_request_api_org_admin_privacy_requests__request_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_patch_request_api_org_admin_privacy_requests__request_uuid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DsrPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_search_model_api_org_admin_search_model_get: {
         parameters: {
             query?: never;
@@ -40797,6 +41633,133 @@ export interface operations {
             };
         };
     };
+    list_my_exports_api_privacy_me_exports_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_my_export_api_privacy_me_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_export_api_privacy_me_exports__export_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_my_export_api_privacy_me_exports__export_uuid__download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportDownload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     purge_my_data_api_privacy_me_purge_post: {
         parameters: {
             query?: never;
@@ -40825,6 +41788,102 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_requests_api_privacy_me_requests_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_my_request_api_privacy_me_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DsrCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_my_request_api_privacy_me_requests__request_uuid__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -74,6 +74,21 @@ DEFAULT_PRIVACY_EXPORT_SELF_SERVICE_ENABLED = True
 PRIVACY_EXPORT_RETENTION_HOURS_KEY = "privacy.export_retention_hours"
 DEFAULT_PRIVACY_EXPORT_RETENTION_HOURS = 168
 EXPORT_RETENTION_HOURS_RANGE = (1, 720)
+#: The most bytes one export archive may hold; past it the job fails ``too_large`` rather than
+#: ship a truncated archive (issue #796: nothing is silently cut).
+PRIVACY_EXPORT_MAX_BYTES = 10 * 1024**3
+#: Rows one export page reads and writes at a time, so memory stays bounded however large the
+#: account is.
+PRIVACY_EXPORT_PAGE_SIZE = 200
+#: Files per page (each carries a whole transcript, so the page is smaller).
+PRIVACY_EXPORT_FILE_PAGE_SIZE = 25
+#: Where export archives live in the media bucket: ``exports/<user uuid>/<export uuid>.zip``.
+#: The erasure store ``s3.media.exports`` and the retention sweep depend on this layout.
+PRIVACY_EXPORT_OBJECT_PREFIX = "exports/"
+#: Lifetime of the presigned download link, in seconds (the archive itself lives until it expires).
+PRIVACY_EXPORT_URL_SECONDS = 600
+#: The most days a request deadline may be pushed out, once (GDPR Art. 12(3): two further months).
+DSR_MAX_EXTENSION_DAYS = 60
 
 #: Object-store key prefix of export archives: ``exports/<user uuid>/<export uuid>.zip`` in the
 #: media bucket. The erasure receipt counts and deletes it (``s3.media.exports``); the export

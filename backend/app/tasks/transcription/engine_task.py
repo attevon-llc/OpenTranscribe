@@ -16,7 +16,9 @@ Failure policy (``engine_client.errors.Outcome``, plan section 4.3):
 * ``INTERNAL``: through the one retry policy (``transcription_retry``);
 * ``DEADLINE_EXCEEDED``: one more attempt, then the one retry policy;
 * ``FAILED_PRECONDITION`` / a refused secret: an operator alert; the file is not marked and the
-  task tries again later.
+  task tries again later;
+* ``FAILED_PRECONDITION`` with reason ``EXCEEDS_VRAM_BUDGET`` (a model the engine's GPU can never
+  hold): the file fails at once with a fixed sentence, never retried (``EngineCapacityError``).
 """
 
 from __future__ import annotations

@@ -20,6 +20,7 @@ from grpc_status import rpc_status
 from app.engine_client._gen import engine_pb2 as pb
 from app.services.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
 from app.services.error_categorization_service import EXTRACT_AUDIO_FAILED_MESSAGE
+from app.services.error_categorization_service import MODEL_EXCEEDS_GPU_MESSAGE
 from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
 
 logger = logging.getLogger(__name__)
@@ -106,6 +107,22 @@ class EnginePreconditionError(EngineError):
     outcome = Outcome.ALERT_OPERATOR
 
 
+class EngineCapacityError(EnginePreconditionError):
+    """FAILED_PRECONDITION, ``EXCEEDS_VRAM_BUDGET``: the model can never be held on the engine's card.
+
+    No retry helps (the engine sends no retry delay and marks the job error not retryable): only a
+    bigger VRAM budget, fewer pinned models or a smaller model does. The file fails with a fixed
+    sentence the retry policy reads as a configuration problem; the engine's figures stay in the
+    log.
+
+    Attributes:
+        user_message: The fixed sentence stored on the file.
+    """
+
+    outcome = Outcome.FAIL_FILE
+    user_message: str = MODEL_EXCEEDS_GPU_MESSAGE
+
+
 class EngineFeatureMissingError(EnginePreconditionError):
     """The request needs a feature the engine did not advertise, so it was never sent."""
 
@@ -128,6 +145,9 @@ _BY_STATUS: Final[dict[str, type[EngineError]]] = {
     "PERMISSION_DENIED": EnginePreconditionError,
 }
 
+#: ``ErrorReason`` of a model no VRAM budget of the engine can hold (``EngineCapacityError``).
+_EXCEEDS_VRAM_BUDGET: Final = "EXCEEDS_VRAM_BUDGET"
+
 #: ``ErrorReason`` (without its prefix) -> the sentence a media failure shows. Anything else
 #: gets the generic extraction failure. Engine text is never used: it can quote a path.
 _MEDIA_SENTENCES: Final[dict[str, str]] = {
@@ -148,6 +168,8 @@ def engine_error_for(
         retry_after_ms: The engine's retry delay; 0 when it named none.
     """
     cls = _BY_STATUS.get(status, EngineInternalError)
+    if status == "FAILED_PRECONDITION" and reason == _EXCEEDS_VRAM_BUDGET:
+        cls = EngineCapacityError
     retry_after_s = retry_after_ms / 1000 if retry_after_ms else None
     if cls is EngineBusyError and retry_after_s is None:
         retry_after_s = DEFAULT_RETRY_AFTER_S

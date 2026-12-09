@@ -331,8 +331,29 @@ def test_the_cli_refuses_an_undeclared_target(monkeypatch):
         cli.require_isolated_target(fresh="a", throwaway=True)
 
 
+def _the_wrappers_proof(monkeypatch) -> None:
+    """What ``scripts/scale-data.sh`` and ``scripts/lib/throwaway-pg.sh`` export once they have
+    verified the stack: the proof tokens beside the ports and loopback hosts they describe. A
+    declared target is accepted only against these, so the test supplies them itself rather than
+    depending on whichever environment it happens to run in."""
+    for var, value in {
+        "POSTGRES_HOST": "localhost",
+        "OPENSEARCH_HOST": "localhost",
+        "MINIO_HOST": "localhost",
+        "POSTGRES_DB": "transcribe_test",
+        "OTLOAD_TARGET_FRESH": "perf1337",
+        "OTLOAD_TARGET_PROJECT": "otfresh-perf1337",
+        "OTLOAD_TARGET_PG": "localhost:5276",
+        "OTLOAD_TARGET_OS": "localhost:5280",
+        "OTLOAD_TARGET_MINIO": "localhost:5278",
+        "OT_THROWAWAY_PG": "localhost:5276/transcribe_test",
+    }.items():
+        monkeypatch.setenv(var, value)
+
+
 def test_the_cli_accepts_a_declared_isolated_target(monkeypatch):
     _an_offset_stack(monkeypatch)
+    _the_wrappers_proof(monkeypatch)
 
     assert cli.require_isolated_target(fresh="perf1337", throwaway=False) == "fresh:perf1337"
     assert cli.require_isolated_target(fresh=None, throwaway=True) == "throwaway-db"

@@ -1149,6 +1149,10 @@ message MediaStream {
   // The stream is a still picture attached to the file (an MP3's or M4A's cover art,
   // `disposition.attached_pic`), not a video track.
   bool is_attached_picture = 18;
+  // The display aspect ratio of a video stream, reduced (`16:9`, `4:3`), as ffprobe's
+  // `display_aspect_ratio` or, when the container gives none, the frame size scaled by the
+  // sample aspect ratio. Absent for other streams and when the picture has no size.
+  optional string display_aspect_ratio = 19;
 }
 
 // The container header of a recording.

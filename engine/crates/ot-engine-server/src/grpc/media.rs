@@ -263,6 +263,7 @@ fn probe_stream(s: StreamInfo) -> pb::MediaStream {
         profile: s.profile,
         level: s.level,
         is_attached_picture: s.is_attached_picture,
+        display_aspect_ratio: s.display_aspect_ratio,
     }
 }
 

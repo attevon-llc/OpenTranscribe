@@ -59,6 +59,9 @@ pub struct StreamInfo {
     /// `disposition.attached_pic`: a still picture attached to the file (an MP3's cover art), not
     /// a video track.
     pub is_attached_picture: bool,
+    /// The display aspect ratio of a video stream, reduced (`16:9`): ffprobe's
+    /// `display_aspect_ratio`, else the frame size scaled by the `sample_aspect_ratio`.
+    pub display_aspect_ratio: Option<String>,
     /// The stream's tags (`language`, `title`).
     pub tags: BTreeMap<String, String>,
 }
@@ -167,6 +170,37 @@ fn rate(value: Option<&Value>) -> Option<f64> {
     (den != 0.0 && fps.is_finite() && fps > 0.0).then_some(fps)
 }
 
+/// A ratio ffprobe prints as `W:H`; `0:1`, `N/A` and anything that is not two positive whole
+/// numbers are absent (ffprobe's way of saying it does not know).
+fn ratio(value: Option<&Value>) -> Option<(u64, u64)> {
+    let (num, den) = value?.as_str()?.split_once(':')?;
+    let (num, den) = (
+        num.trim().parse::<u64>().ok()?,
+        den.trim().parse::<u64>().ok()?,
+    );
+    (num > 0 && den > 0).then_some((num, den))
+}
+
+fn gcd(a: u64, b: u64) -> u64 {
+    if b == 0 { a } else { gcd(b, a % b) }
+}
+
+/// The display aspect ratio of a video stream as `W:H`, reduced: the container's own
+/// `display_aspect_ratio`, else the pixel size times the `sample_aspect_ratio` (square pixels
+/// when the stream gives none).
+fn display_aspect_ratio(value: &Value) -> Option<String> {
+    let (num, den) = ratio(value.get("display_aspect_ratio")).or_else(|| {
+        let (width, height) = (
+            whole(value.get("width")).filter(|w| *w > 0)?,
+            whole(value.get("height")).filter(|h| *h > 0)?,
+        );
+        let (sar_num, sar_den) = ratio(value.get("sample_aspect_ratio")).unwrap_or((1, 1));
+        Some((width.checked_mul(sar_num)?, height.checked_mul(sar_den)?))
+    })?;
+    let divisor = gcd(num, den);
+    Some(format!("{}:{}", num / divisor, den / divisor))
+}
+
 fn tags(value: Option<&Value>) -> BTreeMap<String, String> {
     let Some(Value::Object(map)) = value else {
         return BTreeMap::new();
@@ -232,6 +266,7 @@ fn stream(value: &Value) -> StreamInfo {
         bit_rate: whole(value.get("bit_rate")),
         is_default: disposition(value, "default"),
         is_attached_picture: disposition(value, "attached_pic"),
+        display_aspect_ratio: display_aspect_ratio(value).filter(|_| is_video),
         tags: tags(value.get("tags")),
     }
 }
@@ -356,6 +391,86 @@ mod tests {
         assert!(cover.is_attached_picture);
         assert_eq!(cover.level, None, "ffprobe's -99 is FF_LEVEL_UNKNOWN");
         assert!(!probe.streams[0].is_attached_picture);
+    }
+
+    fn aspect_of(stream: &str) -> Option<String> {
+        let json = format!(
+            r#"{{"streams":[{stream}],"format":{{"format_name":"mov,mp4,m4a,3gp,3g2,mj2"}}}}"#
+        );
+        parse(json.as_bytes())
+            .unwrap()
+            .streams
+            .remove(0)
+            .display_aspect_ratio
+    }
+
+    #[test]
+    fn the_display_aspect_ratio_is_the_containers_or_the_frame_scaled_by_the_pixel_shape() {
+        // The container states it.
+        assert_eq!(
+            aspect_of(
+                r#"{"codec_type":"video","width":1920,"height":1080,"display_aspect_ratio":"16:9"}"#
+            )
+            .as_deref(),
+            Some("16:9")
+        );
+        // It states it unreduced.
+        assert_eq!(
+            aspect_of(
+                r#"{"codec_type":"video","width":1,"height":1,"display_aspect_ratio":"1280:720"}"#
+            )
+            .as_deref(),
+            Some("16:9")
+        );
+        // It states nothing (`0:1`, `N/A`, absent): square pixels.
+        for unknown in [r#""0:1""#, r#""N/A""#] {
+            let stream = format!(
+                r#"{{"codec_type":"video","width":1920,"height":1080,"display_aspect_ratio":{unknown},"sample_aspect_ratio":{unknown}}}"#
+            );
+            assert_eq!(aspect_of(&stream).as_deref(), Some("16:9"), "{unknown}");
+        }
+        // Anamorphic PAL: 720x576 with 16:15 pixels is 4:3 on screen.
+        assert_eq!(
+            aspect_of(
+                r#"{"codec_type":"video","width":720,"height":576,"display_aspect_ratio":"0:1","sample_aspect_ratio":"16:15"}"#
+            )
+            .as_deref(),
+            Some("4:3")
+        );
+    }
+
+    #[test]
+    fn only_a_video_stream_with_a_size_has_a_display_aspect_ratio() {
+        assert_eq!(
+            aspect_of(r#"{"codec_type":"audio","display_aspect_ratio":"16:9"}"#),
+            None
+        );
+        assert_eq!(aspect_of(r#"{"codec_type":"video"}"#), None);
+        assert_eq!(
+            aspect_of(r#"{"codec_type":"video","width":0,"height":0}"#),
+            None
+        );
+    }
+
+    #[test]
+    fn a_quicktime_location_tag_comes_through_with_the_container_tags() {
+        let probe = parse(
+            br#"{"streams":[],"format":{"format_name":"mov,mp4,m4a,3gp,3g2,mj2","tags":{
+                "com.apple.quicktime.location.ISO6709":"+37.3861-122.0839+012.345/",
+                "location":"+37.3861-122.0839/"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            probe
+                .tags
+                .get("com.apple.quicktime.location.ISO6709")
+                .map(String::as_str),
+            Some("+37.3861-122.0839+012.345/")
+        );
+        assert_eq!(
+            probe.tags.get("location").map(String::as_str),
+            Some("+37.3861-122.0839/")
+        );
     }
 
     #[test]

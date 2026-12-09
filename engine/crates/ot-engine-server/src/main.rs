@@ -8,6 +8,7 @@ mod config_cli;
 mod engine_cli;
 mod licence_cli;
 mod models_cli;
+mod models_tune;
 
 use std::process::ExitCode;
 

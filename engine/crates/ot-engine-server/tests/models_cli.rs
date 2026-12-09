@@ -840,3 +840,16 @@ fn the_gender_set_is_the_revision_the_parity_sets_file_pins() {
         ]
     );
 }
+
+#[test]
+fn models_tune_in_a_build_without_cuda_exits_4_with_the_typed_error() {
+    let out = engine(&["models", "tune", "--set", "diar", "--dry-run"], &[]);
+    assert_eq!(out.status.code(), Some(4), "{}", text(&out.stderr));
+    assert!(text(&out.stderr).contains("not built for CUDA"));
+}
+
+#[test]
+fn models_tune_refuses_a_set_that_is_not_diar() {
+    let out = engine(&["models", "tune", "--set", "parakeet"], &[]);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out.stderr));
+}

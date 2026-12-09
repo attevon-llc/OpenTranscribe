@@ -197,6 +197,12 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "data, it reads none back)",
     ),
     (
+        r"^\w+ /api/admin/privacy-notices",
+        "settings",
+        "the operator's own text of a consent notice (issue #1132); returns the text and its "
+        "fingerprint, never tenant content",
+    ),
+    (
         r"^\w+ /api/admin/legal-processing-gate",
         "settings",
         "which legal documents a file owner must accept before processing; document keys and a "
@@ -245,6 +251,7 @@ AUDITED_ROUTES = (
     "GET /api/admin/holds",
     "GET /api/admin/holds/files/search",
     "GET /api/admin/holds/{hold_uuid}",
+    "GET /api/admin/privacy/consent",
     "GET /api/admin/settings/retention-config/preview",
     "GET /api/admin/takedown-notices",
     "GET /api/admin/takedown-notices/export",
@@ -704,6 +711,7 @@ ALLOWS_KINDS: dict[str, str] = {
     "services/uuid_helpers.py::get_collection_by_uuid_with_sharing": "collection",
     "services/uuid_helpers.py::require_speaker_access": "speaker",
     "services/uuid_helpers.py::require_profile_in_scope": "speaker_profile",
+    "services/privacy/profile_authority.py::require_manageable_profile": "speaker_profile",
     "services/delete_permissions.py::get_deletable_file": "media_file",
     "services/delete_permissions.py::can_delete_file": "media_file",
     "services/trash_access.py::_platform_reaches": "media_file",

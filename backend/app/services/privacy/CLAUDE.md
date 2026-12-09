@@ -68,10 +68,6 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
 - `profile_access_log.py` — `content.speaker_profile.view` through `content_audit` (opt-in, dedup,
   one event per list).
 
-## Planned by the #1132 plan (Wave B/C)
-
-- *(planned, L3)* `notices.py`, `consent_service.py`, `profile_consent_gate.py`.
-
 ## Exports and data subject requests (#1132, #796, L4)
 
 - `export/archive_schema.py` — the documents of an archive (a ZIP of JSON members; `manifest.json`
@@ -96,3 +92,21 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
 - Routes: `api/endpoints/privacy_rights.py` (`/privacy/me/*`, `/admin/privacy/*`, `/org-admin/privacy/*`),
   wire shapes `schemas/privacy_rights.py`; the worker is `tasks/privacy_export_task.py`
   (`privacy.export_build`, utility queue, `acks_late`).
+
+## Consent (#1132, L3)
+
+- `profile_consent_gate.py` — the **profile layer** of the gate: `profile_consent_clause(required)`
+  (the one SQL clause, batch and live), `allows` (its Python twin), `consented_ids`,
+  `profile_allowed`, `sharing_granted_ids`, `profile_consent_required` (fresh, an unreadable setting
+  reads as required). `policy.py` wraps it: `filter_consented_profiles`, `profile_decision`
+  (`locked_by="profile"`), `assert_profile_embedding_allowed` (the write backstop in
+  `opensearch_service/profiles.py`), and `filter_shareable_profiles` asks for a `profile_sharing`
+  grant while that switch is on. A no-op under the default settings.
+- `notices.py` — the three shipped templates (`app/privacy_templates/`, "Template, not legal
+  advice; counsel to review"), an operator's override, `require_current` (409
+  `consent_notice_outdated`). sha256 over the exact text served; a version number is never reused.
+- `consent_service.py` — the writer of consent evidence: `record_file_consent` (called by
+  `file_consent` on every state change), `grant_profile_consent`, `notice_for_file_grant`,
+  `publish_scope_changed`. Withdrawal is `profile_lifecycle.withdraw`. `consent_admin.py` builds
+  the read responses; `profile_authority.py` (L2) says who may manage a profile.
+- Routes: `api/endpoints/privacy_consent.py`; the 409/422 codes are `api/consent_errors.py`.

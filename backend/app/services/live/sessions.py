@@ -148,6 +148,7 @@ def create_session(
         db, user_id=int(user.id), organization_id=organization_id, title=title
     )
     stamp_new_file(
+        db,
         media_file,
         None if request.voiceprint_consent == "unset" else request.voiceprint_consent,
         int(user.id),

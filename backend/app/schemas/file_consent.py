@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
+
+from app.schemas.privacy_consent import NoticeRefIn
 
 ConsentState = Literal["unspecified", "granted", "declined"]
 
@@ -23,6 +26,14 @@ class FileVoiceprintConsentUpdate(BaseModel):
             "by itself (reprocess speakers to create voiceprints)."
         )
     )
+    notice: NoticeRefIn | None = Field(
+        default=None,
+        description=(
+            "The consent notice the owner saw (from GET /privacy/notices). Required with "
+            "'granted' while upload consent is required; not the one in force is a 409 "
+            "consent_notice_outdated, none is a 409 consent_notice_required."
+        ),
+    )
 
 
 class FileVoiceprintConsent(BaseModel):
@@ -37,4 +48,7 @@ class FileVoiceprintConsent(BaseModel):
     )
     reprocess_to_create_voiceprints: bool = Field(
         default=False, description="True after a move to 'granted' from 'declined'."
+    )
+    consent_record_uuid: UUID | None = Field(
+        default=None, description="The consent record this change wrote; none when nothing changed."
     )

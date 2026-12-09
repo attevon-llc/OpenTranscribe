@@ -33,6 +33,8 @@ from app.services.opensearch_service.profiles import SPEAKER_PROFILE_MATCH_THRES
 from app.services.permission_service import file_ids_in_scope
 from app.services.privacy.policy import Decision
 from app.services.privacy.policy import declined_file_ids
+from app.services.privacy.policy import filter_consented_profiles
+from app.services.privacy.policy import profile_decision
 from app.services.privacy.redact_view import PrivacyView
 from app.services.search.availability_field import exclude_unavailable_clause
 from app.services.voiceprint_upgrade.vocab import VoiceState
@@ -131,6 +133,18 @@ def _calculate_average_embedding(embeddings: list[list[float]]) -> list[float]:
         avg_array = avg_array / norm
     result: list[float] = avg_array.tolist()
     return result
+
+
+def _profile_embedding_decision(db: Session, profile: SpeakerProfile, profile_id: int) -> Decision:
+    """May this profile's average be computed: its owner scope first, then the profile layer.
+
+    The profile layer (#1132) is the profile's own consent and restriction; ``locked_by`` says
+    which layer refused, ``"profile"`` for this one.
+    """
+    scope = PrivacyView(db).voiceprints_for_scope(int(profile.user_id), profile.organization_id)
+    if not scope.enabled:
+        return scope
+    return profile_decision(db, profile_id)
 
 
 @dataclass
@@ -472,11 +486,7 @@ class ProfileEmbeddingService:
             # average is not. Under `strict` (a speaker left the profile) the raise makes
             # the caller ERASE the stored embedding, which is right: it still holds the
             # removed voice and cannot be rebuilt while the scope is off.
-            decision = (
-                PrivacyView(db).voiceprints_for_scope(int(profile.user_id), profile.organization_id)
-                if speakers
-                else None
-            )
+            decision = _profile_embedding_decision(db, profile, profile_id) if speakers else None
 
             # Three phases: the reads above, then OpenSearch with NO Postgres transaction
             # open, then one short write. Everything the middle phase needs is copied to
@@ -599,14 +609,21 @@ class ProfileEmbeddingService:
             return {}
         view = PrivacyView(db)
         off: dict[int, Decision] = {}
-        for pid, owner, org in (
+        rows = (
             db.query(SpeakerProfile.id, SpeakerProfile.user_id, SpeakerProfile.organization_id)
             .filter(SpeakerProfile.id.in_(profile_ids))
             .all()
-        ):
+        )
+        for pid, owner, org in rows:
             decision = view.voiceprints_for_scope(int(owner), org)
             if not decision.enabled:
                 off[int(pid)] = decision
+        # The profile layer (#1132): one batched read for the profiles the scopes let through.
+        in_scope = [int(r[0]) for r in rows if int(r[0]) not in off]
+        consented = set(filter_consented_profiles(db, in_scope))
+        for pid in in_scope:
+            if pid not in consented:
+                off[pid] = Decision(False, "profile")
         return off
 
     @staticmethod

@@ -8,7 +8,8 @@ user's token can only ever receive that user's scope. The request's profile uuid
 The scope is the batch matcher's: ``PermissionService.get_matchable_profile_ids`` in the
 session's tenant (own profiles, profiles shared through a collection, minus the ones an owner's
 privacy policy withholds from sharing), minus a profile without a usable voiceprint (see
-``profile_scope_queries.profiles_with_voiceprint``). Live is never wider than batch (D17).
+``profile_scope_queries.profiles_with_voiceprint``, which applies the profile consent clause again:
+the matcher's answer and the scope query cannot disagree). Live is never wider than batch (D17).
 
 Vectors are read from the speaker index by id (``mget``) in slices of
 :data:`~app.services.opensearch_service.profile_reads.MGET_BATCH` and sent as little-endian
@@ -42,6 +43,7 @@ from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.profile_reads import MGET_BATCH
 from app.services.opensearch_service.profile_reads import get_profile_embeddings_batch
 from app.services.permission_service import PermissionService
+from app.services.privacy.profile_consent_gate import profile_consent_required
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -156,7 +158,11 @@ def scope_for(db: Session, claims: LiveTokenClaims) -> ProfileScope | None:
     ids = PermissionService.get_matchable_profile_ids(
         db, int(row.user_id), organization_id=row.organization_id
     )
-    profiles = tuple(queries.profiles_with_voiceprint(db, ids))
+    profiles = tuple(
+        queries.profiles_with_voiceprint(
+            db, ids, consent_required=profile_consent_required(db, row.organization_id)
+        )
+    )
     org = org_key(claims.org) if claims.org else None
     return ProfileScope(f"{owner_key(claims)}:{org or '-'}", profiles)
 

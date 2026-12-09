@@ -54,6 +54,16 @@ def _scope(world, user, scope: str) -> int | None:
     return None
 
 
+def _profile(world, user) -> int:
+    """A real profile row: the profile layer (#1132) refuses a write for one that does not exist."""
+    from app.models.speaker import SpeakerProfile
+
+    profile = SpeakerProfile(user_id=user.id, name=f"Ada-{uuid_pkg.uuid4().hex[:6]}")
+    world.db.add(profile)
+    world.db.flush()
+    return int(profile.id)
+
+
 def _written(cluster) -> int:
     return int(cluster.index.call_count + cluster.bulk.call_count)
 
@@ -95,7 +105,7 @@ def test_store_profile_embedding_v4_writes_only_when_allowed(
     org_id = _scope(privacy_world, normal_user, scope)
 
     stored = profiles.store_profile_embedding_v4(
-        profile_id=1,
+        profile_id=_profile(privacy_world, normal_user),
         profile_uuid=str(uuid_pkg.uuid4()),
         profile_name="Ada",
         embedding=V4,
@@ -115,7 +125,7 @@ def test_store_profile_embedding_writes_only_when_allowed(
     org_id = _scope(privacy_world, normal_user, scope)
 
     stored = profiles.store_profile_embedding(
-        profile_id=1,
+        profile_id=_profile(privacy_world, normal_user),
         profile_uuid=str(uuid_pkg.uuid4()),
         profile_name="Ada",
         embedding=V4,

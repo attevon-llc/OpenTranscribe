@@ -124,11 +124,8 @@ WHITELIST = (
     # [extension-seam] Restore-default and register halves of the privacy settings bounds seam (#1132, CLOUD_SEAM_VERSION 15); both are listed in tests/fixtures/extension_surface.txt, so an out-of-tree extension calls them and they are not test-only.
     _.set_privacy_settings_bounds_resolver,
     _.reset_privacy_settings_bounds_resolver,
-    # [extension-seam] Privacy-rights repository layer of #1132 Wave A (lane L1): built, unit-tested and query-plan-tested (tests/unit/test_privacy_rights_query_plans.py) here, but the callers are lanes of the same plan that have not merged yet (docs/design/1132_privacy_controls_plan.md section 11): L3 consent calls records_for_profile_page, records_for_file_page, profiles_by_state_page, consent_counts_for_owner, subject_uuid_of_profile. The L2 (profile lifecycle, retention sweep) and L4 (requests, exports) callers landed and their entries are gone. Delete each entry as its caller lands.
-    _.records_for_profile_page,
+    # [extension-seam] Privacy-rights repository layer of #1132 Wave A (lane L1): records_for_file_page and subject_uuid_of_profile are built and query-plan-tested (tests/unit/test_privacy_rights_query_plans.py) but no lane L2-L4 calls them; lane L5 either wires the per-file consent history into a screen or deletes both. Every other L1 repository function now has its caller and its entry is gone.
     _.records_for_file_page,
-    _.profiles_by_state_page,
-    _.consent_counts_for_owner,
     _.subject_uuid_of_profile,
     # [operator-entrypoint] Run by a person or a script, never imported by app code: generate_encryption_key is the command the security docs and the entropy error message tell an operator to run; export_word_reference is the in-container reference exporter (issue #193); survey_speaker_id_coverage is the measurement instrument services/search/CLAUDE.md names.
     _.generate_encryption_key,

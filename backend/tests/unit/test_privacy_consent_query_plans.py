@@ -1,0 +1,94 @@
+"""The consent gate's and the notices' statements use an index (issue #1132, L3). Needs Postgres.
+
+Each call is captured as it runs, then EXPLAINed with ``enable_seqscan = off``
+(``tests/query_plan.py``): a plan that still reads one of the large tables sequentially has no
+usable index for that query. Run with ``scripts/run-backend-tests.sh --throwaway-db``.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+
+from app.models.speaker import SpeakerProfile
+from app.services.live import profile_scope_queries as live_queries
+from app.services.privacy import consent_record_queries as consent
+from app.services.privacy import profile_consent_gate as gate
+from tests.fixtures.tag_world import make_user
+from tests.query_plan import plan_of
+
+pytestmark = pytest.mark.unit
+
+
+@pytest.fixture()
+def world(db_session):
+    user = make_user(db_session, "consentplan")
+    profile = SpeakerProfile(user_id=user.id, name=f"plan-{uuid.uuid4().hex[:6]}")
+    db_session.add(profile)
+    db_session.flush()
+    consent.insert_record(
+        db_session,
+        subject_kind="profile",
+        speaker_profile_id=profile.id,
+        subject_uuid=profile.uuid,
+        action="grant",
+        purpose="profile_sharing",
+        lawful_basis="consent",
+        method="subject_self",
+        notice_key="voiceprint-upload-statement",
+        notice_version="1",
+        notice_sha256="a" * 64,
+    )
+    db_session.flush()
+    return profile
+
+
+def test_the_candidate_filter_reads_speaker_profile_by_primary_key(db_session, world):
+    plan = plan_of(
+        db_session, lambda: gate.consented_ids(db_session, [world.id], organization_id=None)
+    )
+
+    assert "speaker_profile_pkey" in plan, plan
+    assert "Seq Scan on speaker_profile" not in plan, plan
+
+
+def test_the_single_profile_read_uses_the_primary_key(db_session, world):
+    plan = plan_of(db_session, lambda: gate.profile_state(db_session, world.id))
+
+    assert "speaker_profile_pkey" in plan, plan
+
+
+def test_the_live_scope_read_with_the_clause_uses_an_index(db_session, world):
+    plan = plan_of(
+        db_session,
+        lambda: live_queries.profiles_with_voiceprint(
+            db_session, [world.id], consent_required=True
+        ),
+    )
+
+    assert "Index" in plan, plan
+    assert "Seq Scan on speaker_profile" not in plan, plan
+
+
+def test_the_sharing_grant_read_uses_the_profile_record_index(db_session, world):
+    plan = plan_of(db_session, lambda: gate.sharing_granted_ids(db_session, [world.id]))
+
+    assert "ix_vcr_profile_recorded" in plan, plan
+    assert "Seq Scan on voiceprint_consent_record" not in plan, plan
+
+
+def test_the_consent_page_filtered_by_owner_uses_an_index(db_session, world):
+    plan = plan_of(
+        db_session,
+        lambda: consent.profiles_by_state_page(
+            db_session,
+            organization_id=None,
+            owner_user_id=world.user_id,
+            state=None,
+            after_id=None,
+            limit=50,
+        ),
+    )
+
+    assert "Seq Scan on speaker_profile" not in plan, plan

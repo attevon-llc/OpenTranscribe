@@ -194,8 +194,10 @@ scripts/perf/query-review/drive.py summarise --calls <run dir>/calls.csv --acces
 PG=<fresh postgres container> scripts/perf/query-review/explain.sh <run-id> [id ...]
 ```
 
-- `seed-query-review.sh` wraps `python -m app.scripts.scale_dataset` (`backend/app/scripts/scale_dataset/`);
-  identities `perf-1@loadtest.invalid` (admin), `perf-2@...` (heavy), `perf-3@...`, password `loadtest-password`.
+- `seed-query-review.sh` wraps `python -m app.scripts.scale_dataset seed-rows` (`backend/app/scripts/scale_dataset/`);
+  `./opentr.sh scale-data <subcommand> --fresh NAME` (`scripts/scale-data.sh`) runs the rest of that package:
+  `plan`, `seed-synthetic`, `seed-export`, `build`, `verify`, `snapshot`, `restore`, `reset-run`, `clean`
+  (the fast-built multi-user dataset; `scripts/perf/load/README.md`, "The fast-built dataset"); identities `perf-1@loadtest.invalid` (admin), `perf-2@...` (heavy), `perf-3@...`, password `loadtest-password`.
 - `scripts/perf/query-review/queries/<id>.sql` are the replayable statements (`<id>.after.sql` is the
   rewrite, `C1`-`C3` are controls that must not move more than 15% between runs, `queries/setup/<id>.sql`
   runs first inside the same rolled-back transaction). `backend/tests/unit/test_query_review_sql_files.py`

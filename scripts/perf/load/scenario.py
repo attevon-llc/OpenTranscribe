@@ -13,6 +13,7 @@ stack's ports are refused. There is no override and no remote mode.
 
 from __future__ import annotations
 
+import json
 import os
 import struct
 from collections.abc import Iterable
@@ -103,9 +104,39 @@ def resolve_target(
     return Target(fresh=fresh, offset=int(raw), base_url=base_url)
 
 
+BOT_AUTH_ENV = 'OTLOAD_BOT_PASSWORD'
+_roster: list[str] = []
+
+
+def use_roster(path: Path) -> list[str]:
+    """Take the pool identities from a built dataset's ``roster.jsonl`` (``scale-data build``).
+
+    The admin, heavy-owner and organization-admin identities (perf-1 to perf-3) stay the seed's;
+    every identity from ``FIRST_POOL_INDEX`` up is a roster bot, wrapping when the pool is larger
+    than the roster. The bots' password is read from ``OTLOAD_BOT_PASSWORD`` at login.
+    """
+    emails = [json.loads(line)['email'] for line in path.read_text().splitlines() if line.strip()]
+    if not emails:
+        raise ValueError(f'{path} lists no bots')
+    _roster[:] = emails
+    return emails
+
+
 def identity(index: int) -> str:
-    """The seeded login for user ``index`` (``perf-<index>@loadtest.invalid``)."""
+    """The login for user ``index``: a roster bot from the pool up, else ``perf-<index>``."""
+    if _roster and index >= FIRST_POOL_INDEX:
+        return _roster[(index - FIRST_POOL_INDEX) % len(_roster)]
     return f'perf-{index}@{EMAIL_DOMAIN}'
+
+
+def password_for(email: str) -> str:
+    """The password of ``email``: the bot password for a roster bot, the seed's for the rest."""
+    if email in _roster:
+        value = os.environ.get(BOT_AUTH_ENV, '')
+        if not value:
+            raise NotIsolatedError(f'{BOT_AUTH_ENV} must be set to sign in as a roster bot')
+        return value
+    return PASSWORD
 
 
 def pool_bounds(persona: str, seeded_users: int) -> tuple[int, int]:

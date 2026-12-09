@@ -196,6 +196,7 @@ show_help() {
   echo "  stop --fresh [name]                    - Stop a fresh deployment (volumes kept)"
   echo "  status --fresh [name]                  - Status of a fresh deployment"
   echo "  fresh-list [--names]                   - List all fresh deployments + their volumes (--names: bare names, one per line)"
+  echo "  scale-data <subcommand> --fresh <name> - Build/verify/snapshot the multi-user scale dataset (plan, build, verify, ...; see scripts/scale-data.sh)"
   echo "  fresh-destroy <name> [--yes]           - Remove a fresh deployment (containers+volumes, confirmed;"
   echo "                                           --yes skips the prompt, needed without a tty)"
   echo ""
@@ -3451,6 +3452,11 @@ case "$1" in
   test-cleanup)
     shift
     exec ./scripts/cleanup-test-leftovers.sh "$@"
+    ;;
+
+  scale-data)
+    shift
+    exec ./scripts/scale-data.sh "$@"
     ;;
 
   fresh-destroy)

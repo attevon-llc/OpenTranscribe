@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.engine import Connection
 
 from app.scripts.corpus_injection.env import LiveStackRefusedError
-from app.scripts.scale_dataset import __main__ as cli
+from app.scripts.scale_dataset import isolation as cli
 from app.scripts.scale_dataset import pg_synthetic as pg
 from app.scripts.scale_dataset.pg_governance import seed_all
 

@@ -170,6 +170,29 @@ export DEV_RATE_LIMIT_AUTH_PER_MINUTE=100000 DEV_RATE_LIMIT_DIRECTORY_PER_MINUTE
 scripts/perf/load/run.sh --fresh perf1337 --profile ramp      # or smoke, steady, spike, soak, pipeline, ...
 ```
 
+### Tiers T1 to T3: the fast-built dataset
+
+The query-review seed above is one shape. For the plan's data-scale tiers (S, T1, T2, T3: 10 to
+10,000 users, with comments, tags, collections and search documents with vectors) build the library
+from a seed bundle instead, with `./opentr.sh scale-data`:
+
+```bash
+./opentr.sh scale-data plan --dataset t1 --tier T1                       # exact counts first
+OTLOAD_BOT_PASSWORD=... ./opentr.sh scale-data build --fresh perf --dataset t1 --tier T1 --bundle synth
+OTLOAD_BOT_PASSWORD=... ./opentr.sh scale-data verify --fresh perf --dataset t1
+locust ... --roster loadtest-results/datasets/t1/roster.jsonl
+```
+
+`seed-synthetic` makes the public bundle (it injects the synthetic corpus through the production
+indexer, then exports it); `seed-export --from-stack` makes one from a private corpus, which stays
+local. `build` clones the bundle into N users with deterministic remapping, vector jitter, one canary
+per file and tenant stamps, writing Postgres with `COPY` and OpenSearch with bulk requests;
+`verify` checks counts, stamps, objects, index health, the cross-tenant canary and response shapes;
+`snapshot`, `restore`, `reset-run` and `clean` give every run identical starting data. A fast-built
+dataset counts only after `scripts/perf/load/tools/fidelity_ab.py` shows it loads the stack like a
+realistic one. The flags, the layout of a bundle and what a clone changes are in the
+[load runbook](https://github.com/attevon-llc/OpenTranscribe/blob/master/scripts/perf/load/README.md#the-fast-built-dataset-opentrsh-scale-data).
+
 Each run directory holds per-endpoint percentiles, a 5-second resource sampler CSV and
 `summary.md`, a report with a pass/fail verdict against `scripts/perf/load/thresholds.toml`.
 Compare runs only on the same snapshot, settings and host load. A p95 that climbs while Postgres is

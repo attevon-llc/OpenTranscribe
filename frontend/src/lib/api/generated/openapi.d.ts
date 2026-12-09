@@ -19170,6 +19170,10 @@ export interface components {
             media_format?: string | null;
             /** Preview Url */
             preview_url?: string | null;
+            /** Progress */
+            progress?: number | null;
+            /** Progress Step */
+            progress_step?: string | null;
             /** Recorded Date */
             recorded_date?: string | null;
             recorded_date_provenance?: components["schemas"]["DerivedFieldProvenance"] | null;
@@ -19353,6 +19357,10 @@ export interface components {
              * @description One display-ready row per processing step, in processing order
              */
             processing_steps?: components["schemas"]["ProcessingStepOut"][];
+            /** Progress */
+            progress?: number | null;
+            /** Progress Step */
+            progress_step?: string | null;
             /** Quarantine Reason */
             quarantine_reason?: string | null;
             /** Quarantined At */

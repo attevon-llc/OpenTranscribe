@@ -37,6 +37,7 @@ from app.services.file_list_filters import get_accessible_owners
 from app.services.file_list_filters import get_metadata_filters
 from app.services.file_list_filters import hidden_speaker_name_clause
 from app.services.file_list_filters import resolve_owner_user_ids
+from app.services.file_progress import attach_live_progress
 from app.services.file_route_queries import gallery_base_query
 from app.services.formatting_service import FormattingService
 from app.services.hidden_media_service import HIDDEN_MODE_PATTERN
@@ -142,6 +143,7 @@ def _format_list_page(db: Session, result: list[MediaFile], ctx: RequestContext)
         formatted_file.is_hidden = file.id in hidden_ids
         formatted_file.hold = holds[file.id]
         formatted_files.append(formatted_file)
+    attach_live_progress(zip(result, formatted_files, strict=True))
     return formatted_files
 
 

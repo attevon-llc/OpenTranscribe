@@ -98,17 +98,30 @@ pub(super) struct Layout {
 }
 
 /// The main checkout `repo` belongs to: itself, or for a linked worktree (which may sit inside
-/// the main checkout) the directory holding the shared git directory. `repo` when git cannot say.
+/// the main checkout) the directory holding the shared git directory. `repo` when it is not the
+/// root of a git work tree (a directory merely nested in some other repository is not a
+/// checkout of it) or when git cannot say.
 fn main_checkout(repo: &Path) -> PathBuf {
-    std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .output()
-        .ok()
-        .filter(|out| out.status.success())
-        .and_then(|out| String::from_utf8(out.stdout).ok())
-        .and_then(|dir| PathBuf::from(dir.trim()).parent().map(Path::to_path_buf))
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(["rev-parse", "--path-format=absolute"])
+            .args(args)
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .and_then(|out| String::from_utf8(out.stdout).ok())
+            .map(|text| PathBuf::from(text.trim()))
+    };
+    let is_root = git(&["--show-toplevel"])
+        .zip(repo.canonicalize().ok())
+        .is_some_and(|(top, repo)| top.canonicalize().is_ok_and(|top| top == repo));
+    if !is_root {
+        return repo.to_path_buf();
+    }
+    git(&["--git-common-dir"])
+        .and_then(|dir| dir.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| repo.to_path_buf())
 }
 

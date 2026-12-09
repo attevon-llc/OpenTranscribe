@@ -339,3 +339,29 @@ def test_the_saved_result_carries_the_warnings_as_a_list(save_seams, monkeypatch
     payload["engine_provenance"]["asr_warnings"] = "vocabulary_not_applied,language_forced:fr"
     engine_save._save_engine_transcript(ctx, payload)
     assert seen["asr_warnings"] == ["vocabulary_not_applied", "language_forced:fr"]
+
+
+#: ``Provenance`` fields the stored provenance does not carry, each with the reason. A new proto
+#: field must be mapped in ``engine_task._provenance`` or listed here, never dropped silently.
+_PROVENANCE_NOT_STORED = {
+    "diarization_provider": "recorded from the job plan, which names the speaker engine",
+    "diarization_model": "recorded from the job plan, which names the speaker model",
+}
+
+
+def test_every_provenance_field_the_engine_returns_is_stored_or_declared_unstored():
+    fields = pb.Provenance.DESCRIPTOR.fields
+    provenance = pb.Provenance()
+    for f in fields:
+        if f.name in _PROVENANCE_NOT_STORED:
+            continue
+        if f.name == "asr_warnings":
+            provenance.asr_warnings.append("vocabulary_not_applied")
+        else:
+            setattr(provenance, f.name, pb.ASR_TASK_TRANSCRIBE if f.name == "asr_task" else "x")
+    stored = engine_task._provenance(pb.JobResult(provenance=provenance))
+    dropped = [
+        f.name for f in fields if f.name not in _PROVENANCE_NOT_STORED and not stored.get(f.name)
+    ]
+    assert dropped == []
+    assert set(_PROVENANCE_NOT_STORED) <= {f.name for f in fields}

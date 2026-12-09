@@ -17,6 +17,7 @@ use super::align::capture_pitch;
 use super::encoder::scratch_lens;
 use super::input::DeviceInput;
 use super::state::pack_words;
+use super::unfused::UnfusedAttention;
 use crate::encoder::BATCH_CLASSES;
 use crate::kernels::dec::CrossScratch;
 use crate::kernels::search::MAX_CANDIDATES;
@@ -106,10 +107,13 @@ fn xkv(dims: &Dims, groups: usize) -> Result<u64, DeviceError> {
     Ok(count("xkv", &[layout.slots, layout.slot_elements()])? * 2)
 }
 
-/// `DeviceEncoder::new` for `batch` windows: `mel`, `wide`, `mid`, `x` and `dx`, FP16.
+/// `DeviceEncoder::new` for `batch` windows: `mel`, `wide`, `mid`, `x` and `dx`, FP16, and the
+/// unfused attention's one-head scratch, which only an sm_75 card allocates but every card
+/// counts, so a lease does not depend on the tier (13.5 MB at 1,500 frames).
 fn encoder(dims: &Dims, batch: usize) -> Result<u64, DeviceError> {
     let [mel, wide, mid, x] = scratch_lens(dims, batch)?;
-    Ok(((mel + wide + mid + 2 * x) * 2 + batch * 4) as u64)
+    Ok(((mel + wide + mid + 2 * x) * 2 + batch * 4) as u64
+        + UnfusedAttention::bytes(dims.max_source_positions))
 }
 
 /// `DeviceAligner::new`.

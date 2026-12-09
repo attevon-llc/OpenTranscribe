@@ -21,6 +21,7 @@ pub const ENC_ENTRIES: &[&str] = &[
     XKV_PACK,
     super::q8::ROWS,
     super::q8::DEQUANT,
+    SOFTMAX_ROWS,
 ];
 
 const IM2COL1: &str = "wenc_im2col1";
@@ -30,6 +31,7 @@ const LAYERNORM: &str = "wenc_layernorm";
 const ADD_LAYERNORM: &str = "wenc_add_layernorm";
 const FILL_BIAS: &str = "wenc_fill_bias";
 const XKV_PACK: &str = "wenc_xkv_pack";
+const SOFTMAX_ROWS: &str = "wenc_softmax_rows";
 
 /// Threads per block of the layer-norm kernels (mimizuku's 128): one block per row.
 pub const ROW_THREADS: u32 = 128;
@@ -95,6 +97,7 @@ pub struct EncoderGlue {
     add_layernorm: CudaFunction,
     fill_bias: CudaFunction,
     xkv_pack: CudaFunction,
+    softmax_rows: CudaFunction,
 }
 
 /// The FP16 buffer length of a view, in `u32` words for the kernels that walk pairs.
@@ -118,7 +121,40 @@ impl EncoderGlue {
             add_layernorm: kernels.function(ADD_LAYERNORM)?,
             fill_bias: kernels.function(FILL_BIAS)?,
             xkv_pack: kernels.function(XKV_PACK)?,
+            softmax_rows: kernels.function(SOFTMAX_ROWS)?,
         })
+    }
+
+    /// The row softmax of the unfused encoder attention: `probs` (FP16) of `scores` (FP32),
+    /// both `[rows, cols]`, one block of [`ROW_THREADS`] per row.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BufferLength`] for mismatched buffers; a launch error.
+    pub fn softmax_rows(
+        &self,
+        stream: &CudaStream,
+        scores: &CudaView<'_, f32>,
+        probs: &mut CudaViewMut<'_, u16>,
+        cols: usize,
+    ) -> Result<(), Error> {
+        let rows = rows_of("softmax scores", scores.len(), cols)?;
+        check_len("softmax probabilities", scores.len(), probs.len())?;
+        let (scores_len, probs_len) = (scores.len() as u64, probs.len() as u64);
+        let cols32 = u32_of("cols", cols)?;
+        let grid = row_grid(rows)?;
+        let mut launch = stream.launch_builder(&self.softmax_rows);
+        launch
+            .arg(scores)
+            .arg(&scores_len)
+            .arg(probs)
+            .arg(&probs_len)
+            .arg(&cols32);
+        // SAFETY: `wenc_softmax_rows(scores: &[f32], probs: DisjointSlice<u16>, cols: u32)`,
+        // each slice as pointer and u64 length; both hold `rows · cols` values, one block of
+        // ROW_THREADS (a multiple of 32) per row.
+        unsafe { launch.launch(grid) }?;
+        Ok(())
     }
 
     /// conv1's GEMM operand: `mel` `[batch, n_mels, frames]` to `x`

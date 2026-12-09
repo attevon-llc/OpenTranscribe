@@ -25,11 +25,20 @@ pub enum Site {
     Decoder,
     /// The decoder's logits, FP32 output.
     Logits,
+    /// The unfused encoder attention's score and value products (a card without the fused
+    /// kernel): one window and one head per product, so its rows are always the window's frames.
+    Attention,
 }
 
 impl Site {
     /// Every site.
-    pub const ALL: [Self; 4] = [Self::Mel, Self::Encoder, Self::Decoder, Self::Logits];
+    pub const ALL: [Self; 5] = [
+        Self::Mel,
+        Self::Encoder,
+        Self::Decoder,
+        Self::Logits,
+        Self::Attention,
+    ];
 
     /// The name in tune files and reports.
     #[must_use]
@@ -39,6 +48,7 @@ impl Site {
             Self::Encoder => "encoder",
             Self::Decoder => "decoder",
             Self::Logits => "logits",
+            Self::Attention => "attention",
         }
     }
 }
@@ -63,8 +73,8 @@ const TIMED_WINDOWS: usize = 8;
 /// The row counts of every site.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RowSets {
-    check: [Vec<usize>; 4],
-    timing: [Vec<usize>; 4],
+    check: [Vec<usize>; 5],
+    timing: [Vec<usize>; 5],
 }
 
 fn index(site: Site) -> usize {
@@ -73,6 +83,7 @@ fn index(site: Site) -> usize {
         Site::Encoder => 1,
         Site::Decoder => 2,
         Site::Logits => 3,
+        Site::Attention => 4,
     }
 }
 
@@ -104,6 +115,8 @@ impl RowSets {
         sets.timing[index(Site::Encoder)] = vec![TIMED_WINDOWS * dims.max_source_positions];
         sets.timing[index(Site::Decoder)] = vec![DEFAULT_LANE_ROWS];
         sets.timing[index(Site::Logits)] = vec![DEFAULT_LANE_ROWS];
+        sets.check[index(Site::Attention)] = vec![dims.max_source_positions];
+        sets.timing[index(Site::Attention)] = vec![dims.max_source_positions];
         sets
     }
 
@@ -190,6 +203,8 @@ mod tests {
         assert_eq!(sets.timing(Site::Encoder), [8 * 1500]);
         assert_eq!(sets.timing(Site::Mel), [8 * 3001]);
         assert_eq!(sets.timing(Site::Decoder), [40]);
+        assert_eq!(sets.check(Site::Attention), [1500]);
+        assert_eq!(sets.timing(Site::Attention), [1500]);
     }
 
     #[test]
@@ -199,7 +214,7 @@ mod tests {
             sets.check(Site::Mel),
             RowSets::bounded(&turbo()).check(Site::Mel)
         );
-        for site in [Site::Encoder, Site::Decoder, Site::Logits] {
+        for site in [Site::Encoder, Site::Decoder, Site::Logits, Site::Attention] {
             assert!(sets.check(site).is_empty() && sets.timing(site).is_empty());
         }
     }

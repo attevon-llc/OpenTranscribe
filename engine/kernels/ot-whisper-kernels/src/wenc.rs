@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Encoder glue around the cuBLASLt GEMMs (kernel inventory rows 1, 2, 4-7 and 9).
+//! Encoder glue around the cuBLASLt GEMMs (kernel inventory rows 1, 2, 4-7 and 9), and the row
+//! softmax of the unfused encoder attention a Turing card runs (`wenc_softmax_rows`).
 //!
 //! Ported from mimizuku `kernels/whisper.cu` at `0a0aced` (lines cited per kernel), with two
 //! layout changes the runtime fixes (`ot_whisper::layout`): the convolutions' im2col is
@@ -17,7 +18,7 @@ use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
 /// The INT8 activation quantize and dequantize around the W8A8 encoder products (QZ-W).
 pub mod q8;
 
-use crate::common::{MAX_WARPS, block_sum, pair_of, word_of};
+use crate::common::{MAX_WARPS, block_max, block_sum, f16_of, pair_of, word_of};
 
 unsafe extern "C" {
     /// libdevice's reciprocal square root, CUDA's `rsqrtf` (`rsqrt.approx.f32`), which mimizuku's
@@ -296,5 +297,51 @@ pub fn wenc_xkv_pack(
             // slot, and the launcher checks no two windows of one call share a slot.
             unsafe { *xkv.as_mut_ptr().add(at) = src[i] };
         }
+    }
+}
+
+/// The row softmax of the unfused encoder attention: `probs[r][c] = exp(s - max) / Σ exp(s -
+/// max)` over row `r` of the FP32 `scores` (the scaled `q kᵀ` product), rounded once to FP16 for
+/// the `P · V` product, as the fused kernel rounds its probabilities.
+///
+/// `scores` and `probs` are `rows × cols` (`cols` = encoder frames); one block per row, a
+/// multiple of 32 threads (the launcher uses 256). FP32 statistics over the block: the row's
+/// maximum, then the sum of exponentials, so every element sees the same two values (a plain
+/// softmax, `ot_whisper::reference::attn::plain`, up to the summation order). Sm_75 and newer:
+/// shuffles and `exp` only, no tensor-core instruction.
+#[kernel]
+pub fn wenc_softmax_rows(scores: &[f32], mut probs: DisjointSlice<u16>, cols: u32) {
+    static mut SCRATCH: SharedArray<f32, MAX_WARPS> = SharedArray::UNINIT;
+    // SAFETY: a raw pointer to the block's shared array; only the block reductions touch it.
+    let scratch = unsafe { SharedArray::as_raw_mut_ptr(&raw mut SCRATCH) };
+    let cols = cols as usize;
+    let row = thread::blockIdx_x() as usize * cols;
+    let (tid, threads) = (
+        thread::threadIdx_x() as usize,
+        thread::blockDim_x() as usize,
+    );
+    let mut m = f32::NEG_INFINITY;
+    let mut i = tid;
+    while i < cols {
+        m = m.max(scores[row + i]);
+        i += threads;
+    }
+    // SAFETY: every thread of the block reaches this call; `scratch` is the block's.
+    let m = unsafe { block_max(m, scratch) };
+    let mut sum = 0.0f32;
+    let mut i = tid;
+    while i < cols {
+        sum += (scores[row + i] - m).exp();
+        i += threads;
+    }
+    // SAFETY: as above.
+    let sum = unsafe { block_sum(sum, scratch) };
+    let mut i = tid;
+    while i < cols {
+        let p = (scores[row + i] - m).exp() / sum;
+        // SAFETY: the launcher checks `probs` holds `rows · cols` values; rows are disjoint
+        // across blocks and each thread writes the elements it read.
+        unsafe { *probs.as_mut_ptr().add(row + i) = f16_of(p) };
+        i += threads;
     }
 }

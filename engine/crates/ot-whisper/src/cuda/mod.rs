@@ -13,6 +13,7 @@
 //! - [`input`]: the device front end: device PCM gathered per window and its log-mel.
 //! - [`footprint`]: the device bytes of a lane by part, what it leases before it allocates.
 //! - [`encoder`]: the encoder pass over a batch of windows and the cross K/V slots it fills.
+//! - [`unfused`]: the encoder attention as cuBLASLt products where the fused kernel does not run.
 //! - [`state`]: the lane's device state and the copies of a check.
 //! - [`record`]: the packed records a check and an admission copy in one piece.
 //! - [`staging`]: the page-locked host buffers every hot-path copy goes through.
@@ -50,6 +51,7 @@ pub mod rows;
 pub mod staging;
 pub mod state;
 pub mod tune;
+pub mod unfused;
 pub mod weights;
 
 pub use lane::{CudaLane, StepLaunch};

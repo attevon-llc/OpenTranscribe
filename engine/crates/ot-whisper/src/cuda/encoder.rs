@@ -3,7 +3,8 @@
 //! One pass over `B` windows, in the order of the host reference
 //! ([`crate::reference::model::HostModel::encode`]), with the kernels' FP16 rounding points:
 //! `wenc_im2col1`, conv1, GELU, `wenc_im2col2`, conv2, GELU, `wenc_add_pos`; per layer
-//! the fused QKV, `wattn_enc_flash_f16`, the output projection, `wenc_add_layernorm` into the MLP
+//! the fused QKV, `wattn_enc_flash_f16` (on the sm_75 tier, which lacks it, the unfused
+//! attention of [`super::unfused`]), the output projection, `wenc_add_layernorm` into the MLP
 //! norm, fc1, GELU, fc2, and `wenc_add_layernorm` into the next layer's norm (the last one is the
 //! encoder's final norm). Each decoder layer's fused cross K/V product of the output is then
 //! packed into the windows' slots by `wenc_xkv_pack`. On an INT8 export the layer products (QKV,
@@ -17,7 +18,7 @@
 //! takes about 70 ms), and layer segments are a later step.
 
 use cudakit::cudarc::driver::{CudaSlice, CudaView, CudaViewMut};
-use cudakit::element_count;
+use cudakit::{PtxTier, element_count};
 
 use super::DeviceError;
 use super::gemm::Layer;
@@ -25,6 +26,7 @@ use super::input::DeviceInput;
 use super::model::{DeviceModel, norm};
 use super::rows::Site;
 use super::staging::{Staging, Way};
+use super::unfused::{Planner, UnfusedAttention};
 use crate::input::{InputRun, PcmWindow, WindowSource, runs};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::attn::EncoderAttention;
@@ -124,10 +126,35 @@ impl CrossSlots {
     }
 }
 
+/// The encoder attention a device runs.
+#[derive(Debug)]
+enum Attention {
+    /// `wattn_enc_flash_f16`: sm_80 and newer.
+    Fused(EncoderAttention),
+    /// cuBLASLt products around a row softmax: the sm_75 tier.
+    Unfused(UnfusedAttention),
+}
+
+impl Attention {
+    /// The fused kernel where the runtime's tier has it, else the unfused route.
+    fn load(model: &DeviceModel<'_>) -> Result<Self, DeviceError> {
+        let runtime = model.runtime();
+        if runtime.ptx_tier() >= PtxTier::Sm80 {
+            Ok(Self::Fused(EncoderAttention::load(runtime, ATTN_WARPS)?))
+        } else {
+            let frames = model.dims().max_source_positions;
+            Ok(Self::Unfused(UnfusedAttention::new(
+                runtime.stream(),
+                frames,
+            )?))
+        }
+    }
+}
+
 /// The device encoder of one model for batches of up to `max_batch` windows.
 #[derive(Debug)]
 pub struct DeviceEncoder {
-    attn: EncoderAttention,
+    attn: Attention,
     max_batch: usize,
     mel: CudaSlice<u16>,
     wide: CudaSlice<u16>,
@@ -239,7 +266,7 @@ impl DeviceEncoder {
         #[cfg(not(feature = "int8"))]
         let int8 = ();
         Ok(Self {
-            attn: EncoderAttention::load(runtime, ATTN_WARPS)?,
+            attn: Attention::load(model)?,
             max_batch,
             mel: stream.alloc_zeros(mel)?,
             wide: stream.alloc_zeros(wide)?,
@@ -457,7 +484,14 @@ impl DeviceEncoder {
             frames: positions,
             d,
         };
-        self.attn.launch(stream, &qkv.as_view(), &mut att, shape)?;
+        match &mut self.attn {
+            Attention::Fused(fused) => fused.launch(stream, &qkv.as_view(), &mut att, shape)?,
+            Attention::Unfused(unfused) => {
+                let plan = |spec| model.product_plan(Site::Attention, spec);
+                let route = (model.runtime().gpu(), model.glue(), &plan as Planner<'_>);
+                unfused.run(route, &qkv.as_view(), &mut att, shape)?;
+            }
+        }
         product(
             model,
             &mut self.int8,

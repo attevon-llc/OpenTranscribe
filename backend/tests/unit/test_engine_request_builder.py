@@ -136,11 +136,33 @@ def test_the_diarization_request_has_no_speaker_count_field():
     assert names.isdisjoint({"min_speakers", "max_speakers", "num_speakers"})
 
 
+TRANSLATE = {**SNAPSHOT, "source_language": "auto", "translate_to_english": True}
+
+
 def test_auto_language_is_empty_and_translation_is_the_translate_task():
-    req = _build(
-        _inputs(snapshot={**SNAPSHOT, "source_language": "auto", "translate_to_english": True})
-    )
+    req = _build(_inputs(snapshot=TRANSLATE, model="whisper-large-v3"))
     assert req.asr.language == "" and req.asr.task == pb.ASR_TASK_TRANSLATE
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "whisper-large-v3-turbo",  # the default model
+        "whisper-medium.en",
+        "whisper-distil-large-v3",
+        "",  # the family default: the engine runs the catalog default, large-v3-turbo
+    ],
+)
+def test_translation_on_a_model_that_cannot_translate_falls_back_to_transcribe(model):
+    inputs = _inputs(snapshot=TRANSLATE, model=model)
+    assert not rb.translation_available(inputs)
+    assert _build(inputs).asr.task == pb.ASR_TASK_TRANSCRIBE
+
+
+def test_an_unknown_model_is_left_for_the_engine_to_judge():
+    inputs = _inputs(snapshot=TRANSLATE, model="whisper-from-the-future")
+    assert rb.translation_available(inputs)
+    assert _build(inputs).asr.task == pb.ASR_TASK_TRANSLATE
 
 
 def test_a_named_model_fails_instead_of_rerouting():

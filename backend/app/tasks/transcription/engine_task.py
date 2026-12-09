@@ -54,6 +54,7 @@ from app.engine_client.mapping import job_result_to_engine_result
 from app.engine_client.progress import ProgressThrottle
 from app.engine_client.request_builder import EngineJobInputs
 from app.engine_client.request_builder import build_job_request
+from app.engine_client.request_builder import translation_available
 from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
@@ -179,6 +180,24 @@ def _provenance(result: pb.JobResult) -> dict[str, str]:
     return {k: v for k, v in facts.items() if v}
 
 
+def _note_translate_fallback(facts: dict[str, str], inputs: EngineJobInputs) -> dict[str, str]:
+    """Say in the routing reason that a requested translation ran as a transcription.
+
+    The request builder fell back to ``transcribe`` because the model cannot translate; the
+    engine then reports ``user_choice`` or ``auto_speed``, which would hide that the file is not
+    in English. A reason that already explains a reroute (language ID, Whisper for translation)
+    stays.
+    """
+    if (
+        inputs.snapshot.get("translate_to_english")
+        and facts.get("asr_task") == "transcribe"
+        and facts.get("asr_routing_reason", "user_choice") in ("user_choice", "auto_speed")
+        and not translation_available(inputs)
+    ):
+        return {**facts, "asr_routing_reason": "translate_unsupported"}
+    return facts
+
+
 def _waveform(result: pb.JobResult) -> dict[str, dict[str, Any]]:
     """The returned peaks, plain data, keyed ``small`` / ``medium`` / ``large``."""
     return {
@@ -220,6 +239,7 @@ def run_engine_job(
     )
     # The engine has read the staged WAV; a retry before this point still finds it.
     cleanup_shared_volume_wav(inputs.scratch_path or None)
+    provenance = _note_translate_fallback(_provenance(result), inputs)
     from app.services.pipeline_stage_record_service import record_engine_timings
 
     record_engine_timings(
@@ -228,12 +248,12 @@ def run_engine_job(
         result.audio_duration_s,
         started_at=started,
         engine_version=result.provenance.engine_version or None,
-        provenance=_provenance(result),
+        provenance=provenance,
     )
     return {
         **preprocess_context,
         "engine_result": job_result_to_engine_result(result, task_id=ctx.task_id).serialize(),
-        "engine_provenance": _provenance(result),
+        "engine_provenance": provenance,
         # ``None``: the file already has its waveform and none was asked for.
         "engine_waveform": _waveform(result) if inputs.return_waveform else None,
     }

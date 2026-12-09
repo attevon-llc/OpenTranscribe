@@ -232,7 +232,9 @@ def test_the_routing_reasons_are_the_ones_the_engine_emits():
         "lid_recheck",
         "parakeet_not_served",
     }
-    assert set(ROUTING_REASONS) == engine
+    #: Set by the backend, never by the engine: it asked for a task the model cannot do.
+    backend = {"translate_unsupported"}
+    assert set(ROUTING_REASONS) == engine | backend
 
 
 def test_a_free_text_routing_reason_is_dropped_not_stored():

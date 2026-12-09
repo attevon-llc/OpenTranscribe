@@ -35,6 +35,8 @@ RoutingReason = Literal[
     "lid_low_confidence",
     "lid_recheck",
     "parakeet_not_served",
+    # Set by the backend, not the engine: translation was asked and the model cannot do it.
+    "translate_unsupported",
 ]
 ROUTING_REASONS: tuple[str, ...] = get_args(RoutingReason)
 

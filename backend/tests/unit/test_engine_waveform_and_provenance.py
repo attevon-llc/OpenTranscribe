@@ -233,3 +233,48 @@ def test_the_saved_result_carries_the_task_the_engine_ran(save_seams, monkeypatc
     payload["engine_provenance"]["asr_task"] = "translate"
     engine_save._save_engine_transcript(ctx, payload)
     assert seen["asr_task"] == "translate"
+
+
+def _translate_inputs(model, translate=True):
+    from app.engine_client.request_builder import EngineJobInputs
+
+    return EngineJobInputs(
+        job_id="j",
+        file_ref="f",
+        owner_uuid="o",
+        bucket="b",
+        key="k",
+        snapshot={"translate_to_english": translate},
+        family="whisper",
+        model=model,
+    )
+
+
+def test_a_translation_that_fell_back_is_recorded_as_the_routing_reason():
+    facts = {
+        "asr_provider": "ot-engine/native",
+        "asr_task": "transcribe",
+        "asr_routing_reason": "user_choice",
+    }
+    out = engine_task._note_translate_fallback(facts, _translate_inputs("whisper-large-v3-turbo"))
+    assert out["asr_routing_reason"] == "translate_unsupported"
+    assert facts["asr_routing_reason"] == "user_choice"
+
+
+def test_a_translation_that_ran_adds_no_note():
+    facts = {"asr_task": "translate", "asr_routing_reason": "user_choice"}
+    assert (
+        engine_task._note_translate_fallback(facts, _translate_inputs("whisper-large-v3")) == facts
+    )
+
+
+def test_a_transcription_nobody_asked_to_translate_adds_no_note():
+    facts = {"asr_task": "transcribe", "asr_routing_reason": "user_choice"}
+    inputs = _translate_inputs("whisper-large-v3-turbo", translate=False)
+    assert engine_task._note_translate_fallback(facts, inputs) == facts
+
+
+def test_a_reroute_reason_is_not_overwritten_by_the_note():
+    facts = {"asr_task": "transcribe", "asr_routing_reason": "lid_unsupported_language"}
+    out = engine_task._note_translate_fallback(facts, _translate_inputs("whisper-large-v3-turbo"))
+    assert out == facts

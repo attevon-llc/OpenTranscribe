@@ -235,12 +235,21 @@ while still being wrong, because they could not be exercised on real hardware.
 - Eviction and concurrency defaults cite a **measurement**, not a chosen number. *Partly met:* the
   profile for the tested card is measured; the profiles for the other card classes list values that
   still wait for a measurement row, and the engine's config check reports them.
-- Image size and cold-start time are measured before and after, and published. *Not yet published.*
+- Image size and cold-start time are measured before and after, and published. *Image size
+  published, cold start not measured yet.* The release-candidate images, built on 2026-12-07 for
+  `linux/amd64` and read with `docker image ls` (uncompressed size on disk), were: backend 1.03 GB,
+  backend-lite 734 MB, engine 1.01 GB, docs 111 MB. The frontend production image is not in this
+  table because its production build failed the bundle-size budget in that run. A re-read of all five
+  images at the tagged release, with the frontend, is still to come. The "before" sizes of the
+  PyTorch-based images are not recorded.
 - **Live transcription holds up under a real meeting, not a file replay**, and live speaker
   identification resolves against existing profiles rather than inventing new ones. *Built, not yet
-  proven:* live sessions run in the engine with windowed re-decode for Parakeet and Whisper, online
-  diarization and matching against a synced voiceprint index. The per-card session capacity is
-  derived, not measured, and the dedicated streaming backend for NVIDIA streaming models is not built.
+  proven:* live sessions run in the engine with windowed re-decode for Parakeet and Whisper, a
+  dedicated streaming backend for NVIDIA streaming models, online diarization and matching against a
+  synced voiceprint index. Session capacity is measured for the re-decode slots of the RTX A6000 only;
+  the streaming slots and every other card profile still carry derived, provisional values (see
+  [Live capacity](../operations/live-capacity.md)). Live latency beside a running batch job is not yet
+  re-measured after the scheduling fixes.
 - Every row of the architecture-blocked verification matrix is either verified on real hardware or
   restated with the specific hardware still missing. *Met:* rows were run on the available card and the
   rest are restated with the missing hardware named (other card classes, Blackwell, arm64, multi-card).

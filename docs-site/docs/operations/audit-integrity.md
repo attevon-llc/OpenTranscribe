@@ -153,11 +153,20 @@ tables (`auth_config_audit` and `support_access_use`):
 - A daily sweep deletes rows older than the value through a database function that refuses
   every other table and enforces the 365-day floor itself, so a wrong value can never delete a
   younger row.
+- The same sweep deletes the **OpenSearch audit indices** (`audit-logs-YYYY.MM`, one per month)
+  whose month ended more than the value ago, so the searchable audit trail follows the same
+  retention. A month's index is judged by the END of the month, so it is never deleted while any of
+  its events is younger than the retention. Each index is deleted by its exact name (the name must
+  match `audit-logs-YYYY.MM`; nothing else is ever touched, and no wildcard is used in a delete). The
+  365-day floor is enforced again in this code. An index that cannot be deleted, or a cluster that
+  cannot be reached, is reported in the task result and the log and retried the next day; it never
+  stops the Postgres pruning. With `AUDIT_LOG_TO_OPENSEARCH` off there is nothing to prune. The
+  events written to the local fallback file are not pruned by the application: rotate that file with
+  your log tooling.
 
 The erasure ledger, takedown records and support-access grants are evidence and are never
 pruned. Legal acceptance records have their own retention (see
-[Legal documents](../legal/legal-documents.md)). OpenSearch index retention is separate and is
-not managed here.
+[Legal documents](../legal/legal-documents.md)).
 
 ## Governance audit outbox
 

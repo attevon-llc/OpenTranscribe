@@ -75,6 +75,11 @@ PRIVACY_EXPORT_RETENTION_HOURS_KEY = "privacy.export_retention_hours"
 DEFAULT_PRIVACY_EXPORT_RETENTION_HOURS = 168
 EXPORT_RETENTION_HOURS_RANGE = (1, 720)
 
+#: Object-store key prefix of export archives: ``exports/<user uuid>/<export uuid>.zip`` in the
+#: media bucket. The erasure receipt counts and deletes it (``s3.media.exports``); the export
+#: writer (lane L4) builds its keys from it.
+PRIVACY_EXPORT_OBJECT_PREFIX = "exports/"
+
 # --- presets ---------------------------------------------------------------------------------
 #: JSON ``{"name", "applied_at", "values_sha256"}`` of the last preset applied.
 PRIVACY_PRESET_APPLIED_KEY = "privacy.preset_applied"

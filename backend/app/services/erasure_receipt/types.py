@@ -58,6 +58,10 @@ class Captured:
     #: The same for ``avatars/<uid>/``: each surviving profile's ``avatars/<uid>/<uuid>/``, or its
     #: avatar key when that is of another shape.
     avatar_prefix_keep: list[str] | None = None
+    #: Where the subject's privacy export archives are: an entry ending in ``/`` is a prefix
+    #: (``exports/<user uuid>/``, an account erasure), any other entry one object key (an
+    #: organization-member erasure takes only the archives stamped with that organization).
+    export_targets: list[str] = field(default_factory=list)
     email: str | None = field(default=None, repr=False)
 
 

@@ -17504,6 +17504,61 @@
         "title": "ProcessingStepOut",
         "type": "object"
       },
+      "ProfileDeleteAccepted": {
+        "description": "202 of ``DELETE /api/speaker-profiles/profiles/{uuid}``: the row is gone, the purge runs.\n\n``GET /api/privacy/purge/{purge_task_id}`` is the deletion report: counts removed per store,\nthe residual measured afterwards, and whether it verified clean.",
+        "properties": {
+          "purge_task_id": {
+            "title": "Purge Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purge_task_id"
+        ],
+        "title": "ProfileDeleteAccepted",
+        "type": "object"
+      },
+      "ProfileRestriction": {
+        "description": "The profile's restriction state; ``restricted_at`` is null while it is not restricted.",
+        "properties": {
+          "restricted": {
+            "title": "Restricted",
+            "type": "boolean"
+          },
+          "restricted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restricted At"
+          }
+        },
+        "required": [
+          "restricted",
+          "restricted_at"
+        ],
+        "title": "ProfileRestriction",
+        "type": "object"
+      },
+      "ProfileRestrictionUpdate": {
+        "description": "Restrict (``true``) or release (``false``) a profile's biometric processing (Art. 18).",
+        "properties": {
+          "restricted": {
+            "title": "Restricted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "restricted"
+        ],
+        "title": "ProfileRestrictionUpdate",
+        "type": "object"
+      },
       "ProjectCreate": {
         "description": "A new project. Everything except the name is optional.",
         "properties": {
@@ -31572,6 +31627,43 @@
           }
         },
         "title": "WatchSourcesList",
+        "type": "object"
+      },
+      "WithdrawConsentAccepted": {
+        "description": "202: consent is withdrawn and the purge is queued. Follow it at ``GET /api/privacy/purge/{id}``.",
+        "properties": {
+          "consent_record_uuid": {
+            "description": "The append-only withdrawal record.",
+            "format": "uuid",
+            "title": "Consent Record Uuid",
+            "type": "string"
+          },
+          "purge_task_id": {
+            "description": "The purge whose status is the deletion report.",
+            "title": "Purge Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "consent_record_uuid",
+          "purge_task_id"
+        ],
+        "title": "WithdrawConsentAccepted",
+        "type": "object"
+      },
+      "WithdrawConsentRequest": {
+        "description": "Withdraw consent for a profile. Its voiceprints are then deleted: irreversible.\n\n``confirm`` must be the literal ``WITHDRAW``; the UI makes the person type it (the same\nshape as the purge confirmation), so a stray request cannot delete data.",
+        "properties": {
+          "confirm": {
+            "const": "WITHDRAW",
+            "title": "Confirm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "WithdrawConsentRequest",
         "type": "object"
       },
       "YoutubeSettings": {
@@ -53701,6 +53793,127 @@
         ]
       }
     },
+    "/api/privacy/profiles/{profile_uuid}/restriction": {
+      "put": {
+        "description": "Restrict (Art. 18) or release a profile: it is kept, but no longer matched or updated.",
+        "operationId": "put_profile_restriction_api_privacy_profiles__profile_uuid__restriction_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileRestrictionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileRestriction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Profile Restriction",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/privacy/profiles/{profile_uuid}/withdraw-consent": {
+      "post": {
+        "description": "Withdraw consent for a profile and delete its voiceprints (the person's own decision).",
+        "operationId": "withdraw_profile_consent_api_privacy_profiles__profile_uuid__withdraw_consent_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawConsentAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The purge could not be queued. Consent IS withdrawn and recorded; repeat the call to queue the purge again."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Withdraw Profile Consent",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
     "/api/privacy/purge/{task_id}": {
       "get": {
         "description": "Status of a purge the caller started. Anyone else's, or an unknown id, is a 404.",
@@ -57720,7 +57933,7 @@
     },
     "/api/speaker-profiles/profiles/{profile_uuid}": {
       "delete": {
-        "description": "Delete a speaker profile, taking its name and voice back from everything it reached.\n\nA linked speaker carries the profile's name as its display name (the invariant\n``services/speaker_profile_rename`` documents), so unlinking alone left every member\nstill labelled as the deleted identity. ``speaker_identity_moves.unlink_from_profile`` — the\nsame rule a cluster unassign applies (#1233) — clears a display name or suggestion\nthat IS the profile's name (the label falls back to the diarizer label, and the chunk\nplane is told), and a cluster named after the profile loses that label.\nThe profile's embedding is erased and verified, and every cluster that held a member\nor was promoted to the profile is rebuilt by ``speaker_cleanup`` — an emptied\npromoted cluster is deleted with its centroid instead of being left listed with\nnobody in it (issue #1214). A display name the user set to something else survives.",
+        "description": "Delete a speaker profile everywhere and queue the purge that proves it (202).\n\nThe row, its links, its averaged embedding, the avatar objects and the voiceprint documents\nof every speaker that was linked to it all go; the profile's name and voice are taken back\nfrom everything it reached (``services/privacy/profile_lifecycle.delete_profile``). The\nbody names the purge task: ``GET /api/privacy/purge/{purge_task_id}`` is the deletion\nreport (counts per store, the residual measured afterwards). A profile that still has a\nspeaker on a legal-hold file is refused (409) like any other write to that file's speakers.",
         "operationId": "delete_speaker_profile_api_speaker_profiles_profiles__profile_uuid__delete",
         "parameters": [
           {
@@ -57734,7 +57947,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDeleteAccepted"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {
@@ -57746,6 +57966,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "An avatar object could not be deleted (nothing was changed: repeat the request), or the profile is deleted but its purge could not be queued."
           }
         },
         "security": [

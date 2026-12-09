@@ -272,13 +272,16 @@ def start_purge(
     scope: PurgeScope,
     targets: list[str],
     *,
-    actor_user_id: int,
+    actor_user_id: int | None,
     actor_username: str | None,
     source_ip: str | None = None,
     user_agent: str | None = None,
     purge_reason: str | None = None,
 ) -> str:
     """Check, record and queue a purge. Returns the task id.
+
+    ``actor_user_id`` is ``None`` for a purge no person asked for (the retention sweep): there is
+    then no task row (it needs an owner) and the status record is the audit trail's task id.
 
     ``purge_reason`` is ``purge.OPT_OUT`` for an owner's per-file opt-out (a ``files`` scope);
     it is exempt from the "switch must be off" check and recorded in the audit event.
@@ -301,8 +304,9 @@ def start_purge(
         raise PurgeStillEnabledError(blocked)
 
     task_id = str(uuid.uuid4())
-    create_task_record(db, task_id, actor_user_id, None, TASK_TYPE)
-    write_record(task_id, actor_user_id, {})
+    if actor_user_id is not None:
+        create_task_record(db, task_id, actor_user_id, None, TASK_TYPE)
+        write_record(task_id, actor_user_id, {})
 
     def audit(phase: str, outcome: AuditOutcome = AuditOutcome.SUCCESS) -> None:
         audit_purge(
@@ -330,7 +334,8 @@ def start_purge(
         )
     except Exception as exc:
         logger.exception("privacy purge %s could not be queued", task_id)
-        update_task_status(db, task_id, TASK_STATUS_FAILED, completed=True)
+        if actor_user_id is not None:
+            update_task_status(db, task_id, TASK_STATUS_FAILED, completed=True)
         audit("not_queued", AuditOutcome.FAILURE)
         raise PurgeNotQueuedError from exc
     audit("requested")

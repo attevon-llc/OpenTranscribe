@@ -152,6 +152,14 @@ class AuditEventType(StrEnum):
     # ``admin.settings.change`` event). The consent, restriction, notice, export, request and
     # profile-delete events are added with the code that writes them (lanes L2-L4), here.
     PRIVACY_PRESET_APPLY = "privacy.preset.apply"
+    # Lane L2: a profile's consent was withdrawn (its voiceprints are purged through the purge
+    # events), and a profile was restricted or released (Art. 18). ``details``: ids, state, task id.
+    PRIVACY_CONSENT_WITHDRAW = "privacy.consent.withdraw"
+    PRIVACY_PROFILE_RESTRICT = "privacy.profile.restrict"
+    # A speaker profile was deleted, whoever asked (the person, an administrator, or the
+    # retention sweep with ``details.reason == "retention"``); ``details.purge_task_id`` names
+    # the purge that is the deletion report. Always recorded. Never the profile's name.
+    SPEAKER_PROFILE_DELETE = "speaker_profile.delete"
 
     # An audit-log export, by a platform admin or an organization admin (issue #1277):
     # ``details`` holds the format, the row count and whether it was truncated, never the rows.
@@ -227,6 +235,10 @@ class AuditEventType(StrEnum):
     #: ``details.format``, ``details.surface`` (``transcript`` | ``subtitles`` | ``summary`` |
     #: ``bulk`` | ``chat``) and ``details.file_count``
     CONTENT_EXPORT = "content.export"
+    #: A speaker profile (a person's voice identity) was read: ``details.surface`` is ``list`` or
+    #: ``occurrences``; a list event carries a ``count`` and at most 100 profile uuids. Opt-in
+    #: like the other three (the access log of issue #1132, R10).
+    CONTENT_SPEAKER_PROFILE_VIEW = "content.speaker_profile.view"
 
     # A transcript was revealed past the owner's redaction policy (issue #85), on any read or
     # export surface (services/redaction/reveal_audit.py); ``details`` names the categories.

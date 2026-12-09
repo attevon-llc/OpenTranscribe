@@ -196,6 +196,14 @@ def not_in_scope(scope: PurgeScope, speaker_id_column: Any) -> Any:
     from app.models.speaker import Speaker
 
     inner = aliased(Speaker)
+    if scope.kind == "profile":
+        from app.services.privacy.purge_profile_scope import speaker_clauses
+
+        return ~exists(
+            select(1)
+            .select_from(inner)
+            .where(inner.id == speaker_id_column, *speaker_clauses(scope, inner))
+        )
     return ~exists(
         select(1)
         .select_from(inner)
@@ -577,8 +585,12 @@ def purge_voiceprints_postgres(
         select(SpeakerProfile.id, SpeakerProfile.uuid).where(*scope.sql_filters(SpeakerProfile))
     ).all()
     targets.profile_uuids = [str(r[1]) for r in profile_rows]
+    if scope.kind == "profile":
+        # A deleted profile has no row left to name its document; the scope carries the uuid.
+        targets.profile_uuids = sorted({*targets.profile_uuids, *scope.profile_uuids})
     scope_profile_ids = [int(r[0]) for r in profile_rows]
     files_scope = scope.kind == "files"
+    speaker_scoped = scope.kind in ("files", "profile")
     if protection.profiles_retained:
         # Not in ``scope_profile_ids`` (sql_filters), so neither reset nor deleted: the profile
         # keeps a protected file's voice, and its embedding is recomputed from what it has.
@@ -621,7 +633,7 @@ def purge_voiceprints_postgres(
     # link stays; the profile's embedding is recomputed without it).
     leaving = (
         sorted(int(r[0]) for r in db.execute(_scope_speaker_ids(scope)))
-        if files_scope
+        if speaker_scoped
         else machine_ids
     )
     removed, touched = _remove_from_promoted_clusters(db, leaving)

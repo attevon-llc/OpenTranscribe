@@ -145,6 +145,7 @@ celery_app = DemoAwareCelery(
         "app.tasks.audit_retention",
         "app.tasks.audit_outbox_relay",
         "app.tasks.voiceprint_retention",
+        "app.tasks.privacy_retention",
         "app.tasks.trash",
         "app.tasks.search_availability_task",
         "app.tasks.erasure_reconciliation",

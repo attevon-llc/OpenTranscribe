@@ -9175,6 +9175,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/privacy/profiles/{profile_uuid}/restriction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Profile Restriction
+         * @description Restrict (Art. 18) or release a profile: it is kept, but no longer matched or updated.
+         */
+        put: operations["put_profile_restriction_api_privacy_profiles__profile_uuid__restriction_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/profiles/{profile_uuid}/withdraw-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Profile Consent
+         * @description Withdraw consent for a profile and delete its voiceprints (the person's own decision).
+         */
+        post: operations["withdraw_profile_consent_api_privacy_profiles__profile_uuid__withdraw_consent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/privacy/purge/{task_id}": {
         parameters: {
             query?: never;
@@ -10743,18 +10783,14 @@ export interface paths {
         post?: never;
         /**
          * Delete Speaker Profile
-         * @description Delete a speaker profile, taking its name and voice back from everything it reached.
+         * @description Delete a speaker profile everywhere and queue the purge that proves it (202).
          *
-         *     A linked speaker carries the profile's name as its display name (the invariant
-         *     ``services/speaker_profile_rename`` documents), so unlinking alone left every member
-         *     still labelled as the deleted identity. ``speaker_identity_moves.unlink_from_profile`` — the
-         *     same rule a cluster unassign applies (#1233) — clears a display name or suggestion
-         *     that IS the profile's name (the label falls back to the diarizer label, and the chunk
-         *     plane is told), and a cluster named after the profile loses that label.
-         *     The profile's embedding is erased and verified, and every cluster that held a member
-         *     or was promoted to the profile is rebuilt by ``speaker_cleanup`` — an emptied
-         *     promoted cluster is deleted with its centroid instead of being left listed with
-         *     nobody in it (issue #1214). A display name the user set to something else survives.
+         *     The row, its links, its averaged embedding, the avatar objects and the voiceprint documents
+         *     of every speaker that was linked to it all go; the profile's name and voice are taken back
+         *     from everything it reached (``services/privacy/profile_lifecycle.delete_profile``). The
+         *     body names the purge task: ``GET /api/privacy/purge/{purge_task_id}`` is the deletion
+         *     report (counts per store, the residual measured afterwards). A profile that still has a
+         *     speaker on a legal-hold file is refused (409) like any other write to that file's speakers.
          */
         delete: operations["delete_speaker_profile_api_speaker_profiles_profiles__profile_uuid__delete"];
         options?: never;
@@ -21429,6 +21465,35 @@ export interface components {
             word_timing?: string | null;
         };
         /**
+         * ProfileDeleteAccepted
+         * @description 202 of ``DELETE /api/speaker-profiles/profiles/{uuid}``: the row is gone, the purge runs.
+         *
+         *     ``GET /api/privacy/purge/{purge_task_id}`` is the deletion report: counts removed per store,
+         *     the residual measured afterwards, and whether it verified clean.
+         */
+        ProfileDeleteAccepted: {
+            /** Purge Task Id */
+            purge_task_id: string;
+        };
+        /**
+         * ProfileRestriction
+         * @description The profile's restriction state; ``restricted_at`` is null while it is not restricted.
+         */
+        ProfileRestriction: {
+            /** Restricted */
+            restricted: boolean;
+            /** Restricted At */
+            restricted_at: string | null;
+        };
+        /**
+         * ProfileRestrictionUpdate
+         * @description Restrict (``true``) or release (``false``) a profile's biometric processing (Art. 18).
+         */
+        ProfileRestrictionUpdate: {
+            /** Restricted */
+            restricted: boolean;
+        };
+        /**
          * ProjectCreate
          * @description A new project. Everything except the name is optional.
          */
@@ -27529,6 +27594,37 @@ export interface components {
              * @default []
              */
             sources: components["schemas"]["WatchSourceResponse"][];
+        };
+        /**
+         * WithdrawConsentAccepted
+         * @description 202: consent is withdrawn and the purge is queued. Follow it at ``GET /api/privacy/purge/{id}``.
+         */
+        WithdrawConsentAccepted: {
+            /**
+             * Consent Record Uuid
+             * Format: uuid
+             * @description The append-only withdrawal record.
+             */
+            consent_record_uuid: string;
+            /**
+             * Purge Task Id
+             * @description The purge whose status is the deletion report.
+             */
+            purge_task_id: string;
+        };
+        /**
+         * WithdrawConsentRequest
+         * @description Withdraw consent for a profile. Its voiceprints are then deleted: irreversible.
+         *
+         *     ``confirm`` must be the literal ``WITHDRAW``; the UI makes the person type it (the same
+         *     shape as the purge confirmation), so a stray request cannot delete data.
+         */
+        WithdrawConsentRequest: {
+            /**
+             * Confirm
+             * @constant
+             */
+            confirm: "WITHDRAW";
         };
         /**
          * YoutubeSettings
@@ -40741,6 +40837,83 @@ export interface operations {
             };
         };
     };
+    put_profile_restriction_api_privacy_profiles__profile_uuid__restriction_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRestrictionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRestriction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_profile_consent_api_privacy_profiles__profile_uuid__withdraw_consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawConsentAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The purge could not be queued. Consent IS withdrawn and recorded; repeat the call to queue the purge again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_purge_status_api_privacy_purge__task_id__get: {
         parameters: {
             query?: never;
@@ -42940,11 +43113,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProfileDeleteAccepted"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -42954,6 +43129,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description An avatar object could not be deleted (nothing was changed: repeat the request), or the profile is deleted but its purge could not be queued. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

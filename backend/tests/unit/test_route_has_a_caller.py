@@ -178,7 +178,7 @@ _SEARCH_REBUILD_REASON = (
 )
 
 _PRIVACY_RIGHTS_REASON = (
-    "Issue #1132 lane L1: the privacy preset API ships before its screen, which is lane L5's "
+    "Issue #1132 lanes L1 and L2: the privacy preset and profile consent APIs ship before their screens, which are lane L5's "
     "(the 'Privacy & data rights' section, docs/design/1132_privacy_controls_plan.md section 8). "
     "Strict xfail so the entry is deleted the moment the SPA calls the route."
 )
@@ -215,6 +215,9 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # --- privacy presets (#1132): backend lands first (L1), the SPA follows (L5) ---
     "/api/admin/privacy-policy/presets": _PRIVACY_RIGHTS_REASON,
     "/api/admin/privacy-policy/presets/{name}/apply": _PRIVACY_RIGHTS_REASON,
+    # --- profile consent withdrawal and restriction (#1132 lane L2): the SPA follows (L5) ---
+    "/api/privacy/profiles/{profile_uuid}/withdraw-consent": _PRIVACY_RIGHTS_REASON,
+    "/api/privacy/profiles/{profile_uuid}/restriction": _PRIVACY_RIGHTS_REASON,
     # --- support-access grants (#1122): backend lands first, the SPA follows ---
     "/api/support-access/grants/{grant_uuid}/uses": _SUPPORT_ACCESS_REASON,
     "/api/org-admin/support-access": _SUPPORT_ACCESS_REASON,

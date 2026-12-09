@@ -53,9 +53,22 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
   `next_cursor`); lists page newest first, never `OFFSET`.
 - Every function above has a plan test in `tests/unit/test_privacy_rights_query_plans.py`.
 
+## Profile lifecycle, retention and the access log (#1132, L2)
+
+- `purge_profile_scope.py` — the `profile` purge scope's SQL (`PurgeScope(kind="profile")`: the
+  profile, plus the speakers linked to it as snapshotted at request time; held and quarantined files
+  excluded). Reasons: `withdrawal`, `profile_delete`, `retention`; a switch never authorises it.
+- `profile_lifecycle.py` — `withdraw` (state + append-only record in one transaction, then the purge;
+  idempotent), `set_restricted`, `delete_profile` (avatar first and verified, the old row-level work,
+  then the purge: its status is the deletion report), `expire_profile_voiceprints`,
+  `dispatch_profile_purge` (no person: the sweep).
+- `profile_authority.py` — `require_manageable_profile`: owner, org admin or platform role, else 404.
+- `retention_steps.py` — the four steps of `tasks/privacy_retention.py` (profile expiry, consent
+  records, export archives, request log), each bounded to 200 rows.
+- `profile_access_log.py` — `content.speaker_profile.view` through `content_audit` (opt-in, dedup,
+  one event per list).
+
 ## Planned by the #1132 plan (Wave B/C)
 
-- *(planned, L2)* `profile_lifecycle.py` (withdraw, restrict, delete with report), `retention_steps.py`
-  (profile expiry, consent records, exports, request log), the `profile` purge scope.
 - *(planned, L3)* `notices.py`, `consent_service.py`, `profile_consent_gate.py`.
 - *(planned, L4)* `dsr_service.py`, `export/` (archive schema, collect, writer, service).

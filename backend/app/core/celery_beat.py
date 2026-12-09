@@ -236,6 +236,13 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
         "schedule": crontab(minute=25, hour=5),
         "options": {"queue": "utility", "priority": 7},  # UtilityPriority.BACKGROUND
     },
+    "privacy-retention-sweep": {
+        "task": "privacy.retention_sweep",
+        # Daily at 05:35. Profile expiry, consent-record and request-log retention, export
+        # archives (#1132): every step is a no-op while its setting is off, bounded to 200 rows.
+        "schedule": crontab(minute=35, hour=5),
+        "options": {"queue": "utility", "priority": 7},  # UtilityPriority.BACKGROUND
+    },
     "privacy-purge-reverify": {
         "task": "privacy.purge_reverify",
         # Quarter-hourly at odd minutes. Finishes (or fails as interrupted) a voiceprint purge a
@@ -334,6 +341,7 @@ BEAT_ENTRY_EFFECT: dict[str, BeatEffect] = {
     "audit-retention-sweep": BeatEffect.MUTATING,  # deletes audit rows
     "voiceprint-upgrade-watchdog": BeatEffect.MUTATING,  # re-dispatches the upgrade's step
     "voiceprint-retention-sweep": BeatEffect.MUTATING,  # deletes voiceprints
+    "privacy-retention-sweep": BeatEffect.MUTATING,  # expires profiles, deletes rows and archives
     "privacy-purge-reverify": BeatEffect.MUTATING,  # deletes centroid docs, fails lost purges
     "session-cap-sweep": BeatEffect.MUTATING,  # revokes sessions
     "expired-refresh-token-cleanup": BeatEffect.MUTATING,  # deletes expired session rows

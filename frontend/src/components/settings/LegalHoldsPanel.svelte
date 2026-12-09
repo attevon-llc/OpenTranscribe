@@ -244,7 +244,7 @@
 <style>
   .holds {
     padding: var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .intro {
@@ -294,7 +294,7 @@
   .holds-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .holds-table th,
@@ -307,7 +307,7 @@
 
   .holds-table th {
     background: var(--color-bg-secondary);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     text-transform: uppercase;
     letter-spacing: 0.025em;
     color: var(--text-secondary);
@@ -333,7 +333,7 @@
     padding: 0;
     color: var(--primary-on-surface);
     cursor: pointer;
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     text-decoration: underline;
   }
 
@@ -348,7 +348,7 @@
   .sub {
     margin-block-start: var(--space-0-5);
     color: var(--text-secondary);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
   }
 
   .field {

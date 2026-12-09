@@ -117,10 +117,10 @@
 </script>
 
 <div class="quarantine-panel">
-  <h3 class="section-title">
+  <h3 class="settings-panel-title">
     {$t(isOrg ? 'settings.quarantine.orgTitle' : 'settings.quarantine.title')}
   </h3>
-  <p class="section-description">
+  <p class="settings-panel-intro">
     {$t(isOrg ? 'settings.quarantine.orgDescription' : 'settings.quarantine.description')}
   </p>
   <!-- §B.5 P1: scope copy names what quarantine hides — never "everywhere". -->
@@ -301,7 +301,8 @@
     color: var(--primary-on-surface);
     cursor: pointer;
     padding: 0;
-    font-size: var(--font-size-sm);
+    min-height: var(--target-min);
+    font-size: var(--settings-help-size);
   }
 
   .hold-help .action-link {
@@ -310,7 +311,7 @@
   }
 
   .scope-note {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     margin: 0;
   }
@@ -336,7 +337,7 @@
     background: var(--bg-color);
     color: var(--text-color);
     cursor: pointer;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .toggle-btn.active {
@@ -355,7 +356,7 @@
     border-collapse: collapse;
     overflow-wrap: normal;
     word-break: normal;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .quarantine-table th,
@@ -416,7 +417,7 @@
     gap: var(--space-1-5);
     margin-top: var(--space-1);
     white-space: normal;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .badge {
@@ -424,7 +425,7 @@
     display: inline-block;
     padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-pill);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
   }
 
@@ -444,7 +445,7 @@
   }
 
   .action-disabled {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
   }
 

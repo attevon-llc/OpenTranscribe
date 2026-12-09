@@ -68,6 +68,8 @@ pub struct JobPlan {
     pub language: LanguageScore,
     /// The model's timing offset, ms.
     pub offset_ms: i32,
+    /// The request's `hallucination_silence_threshold`, seconds, when it set one.
+    pub hallucination_silence_s: Option<f64>,
     /// Where results go.
     pub sink: WindowSink,
     /// The job's cancellation.
@@ -452,10 +454,10 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
                 "the window's alignment matrix has values that are not finite; they count as 0"
             );
         }
-        let timeline = self
-            .timelines
-            .entry(job.id)
-            .or_insert_with(|| FileTimeline::new(&job.chunks, job.audio_len_s));
+        let timeline = self.timelines.entry(job.id).or_insert_with(|| {
+            FileTimeline::new(&job.chunks, job.audio_len_s)
+                .with_hallucination_silence(job.hallucination_silence_s)
+        });
         let segments = timeline.window(
             &self.text,
             &job.language.code,

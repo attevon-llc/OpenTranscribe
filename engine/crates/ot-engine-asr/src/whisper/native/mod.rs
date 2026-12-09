@@ -24,9 +24,9 @@
 //! - `resident`: the device thread and the link to it.
 //! - `proxy`: the runner thread's side of that link.
 //!
-//! What v0.7.0's pipeline ignores this backend ignores too: `hallucination_silence_threshold`
-//! (the batched pipeline overwrites it with `None`). Temperature fallback is not run,
-//! as v0.7.0 never ran it.
+//! Temperature fallback is not run, as v0.7.0 never ran it. `hallucination_silence_threshold` is
+//! served (v0.7.0's batched pipeline overwrote it with `None`, so the setting never did anything
+//! there): see [`filters`].
 
 pub mod alignatt;
 pub mod device;
@@ -34,6 +34,7 @@ pub mod devpcm;
 pub mod engine;
 pub mod exec;
 mod feed;
+pub mod filters;
 mod launch;
 mod loader;
 #[cfg(feature = "test-fakes")]
@@ -566,6 +567,7 @@ impl NativeWhisper {
                 probability: 1.0,
             },
             offset_ms: self.descriptor.timing_offset_ms,
+            hallucination_silence_s: opts.hallucination_silence_threshold.map(f64::from),
             sink,
             cancel: ctx.cancel.clone(),
             class: ctx.class,

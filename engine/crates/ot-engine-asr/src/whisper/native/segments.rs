@@ -17,6 +17,7 @@
 
 use ot_whisper::align::AlignMatrix;
 
+use super::filters::{WindowFacts, drops_hallucination};
 use super::text::WhisperText;
 use crate::error::AsrError;
 use crate::types::{Segment, Word};
@@ -33,6 +34,7 @@ pub struct FileTimeline {
     map: SpeechTimestampsMap,
     last_speech: f64,
     audio_len_s: f64,
+    hallucination_silence_s: Option<f64>,
 }
 
 /// What one decoded window brings.
@@ -66,7 +68,16 @@ impl FileTimeline {
             map: SpeechTimestampsMap::new(chunks),
             last_speech: 0.0,
             audio_len_s,
+            hallucination_silence_s: None,
         }
+    }
+
+    /// Drops a window's segment that `hallucination_silence_threshold` (seconds) says Whisper
+    /// invented over silence ([`super::filters`]); `None`, the default, keeps every segment.
+    #[must_use]
+    pub fn with_hallucination_silence(mut self, threshold_s: Option<f64>) -> Self {
+        self.hallucination_silence_s = threshold_s;
+        self
     }
 
     /// The segments of the next window in decode order, before calibration.
@@ -105,6 +116,7 @@ impl FileTimeline {
         if text.spacing() == WordSpacing::Separate {
             timings = join_pauses(timings, |w| &mut w.word);
         }
+        let previous_speech = self.last_speech;
         let mut segments = [WindowSegments {
             seek: (w.offset_s * FRAMES_PER_SECOND) as i64,
             subsegments: vec![Subsegment {
@@ -134,6 +146,21 @@ impl FileTimeline {
                 });
             }
             repair_word_times(&mut sub, w.offset_s, w.offset_s + w.duration_s);
+            if let Some(threshold) = self.hallucination_silence_s
+                && drops_hallucination(
+                    &sub,
+                    &WindowFacts {
+                        offset_s: w.offset_s,
+                        duration_s: w.duration_s,
+                        last_speech_s: previous_speech,
+                        content_s: self.audio_len_s,
+                    },
+                    threshold,
+                )
+            {
+                self.last_speech = previous_speech;
+                continue;
+            }
             if untimed {
                 self.last_speech = sub.end;
             }

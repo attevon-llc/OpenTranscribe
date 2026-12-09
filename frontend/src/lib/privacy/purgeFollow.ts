@@ -1,9 +1,9 @@
 import { PrivacyApi, isTerminalPurgeState, type PurgeStatus } from '$lib/api/privacy';
 
 /** Milliseconds between reads of a purge task. */
-export const PURGE_POLL_MS = 2000;
+const PURGE_POLL_MS = 2000;
 /** The purge keeps running server-side after this; only the following stops. */
-export const PURGE_FOLLOW_MAX_MS = 5 * 60 * 1000;
+const PURGE_FOLLOW_MAX_MS = 5 * 60 * 1000;
 
 /**
  * Follow a purge task until it ends, reporting each read. Returns a stop function (call it when

@@ -66,7 +66,9 @@ operator abort.
 - **Stop everything first.** No other gate, rehearsal, `run-dev-tests.sh` or `otfresh-*` stack; the dev
   stack down before `rehearse`. Nobody else writes to the checkout while a stage runs, and neither do
   you: edit in a worktree (`git worktree add .claude/worktrees/<name> -b <branch> origin/<prep>`).
-- **`test` builds and destroys its own isolated stack** (`rel-<version>`, port offset 400, tmpfs
+- **`test` runs on the legs `build` made** (`--local-images <version>`; no `legs.tsv` = exit 3) and
+  compares the running backend/engine image IDs with them. It creates and destroys (`--keep-images`)
+  its own isolated stack (`rel-<version>`, port offset 400, tmpfs
   OpenSearch/Postgres data, NAS overlay never loaded, library seeded, first-run wizard completed,
   frontend warmed). Env: `RELEASE_TEST_FRESH_NAME`, `RELEASE_TEST_PORT_OFFSET`,
   `RELEASE_TEST_FAST_VOLUMES`, `RELEASE_TEST_MAX_LOAD`, `RELEASE_TEST_OS_MAX_SECONDS`,
@@ -75,9 +77,10 @@ operator abort.
   stack is healthy: no other gate process or `otfresh-*` stack; a scratch OpenSearch index creates and
   deletes within 5 s; no `blocks.*` cluster setting and no `read_only_allow_delete` index; the data volumes
   really are tmpfs; load below the ceiling. Each exists because its absence cost a multi-hour run.
-- **`test` may run in parallel with `build` then `scan`** (own stack, offset ports, no built image). A second
+- **`build` first, then `test` in parallel with `scan`** (both only read the built legs). A second
   `test`, `rehearse`, `run-dev-tests.sh`, `run-integration-tests.sh` or other fresh stack still blocks it.
-  Then `rehearse` after `scan`; it needs the host quiet. `release.sh run` now does this overlap itself
+  Then `rehearse` after `scan`; it needs the host quiet. Unpushed branch:
+  `RELEASE_REHEARSE_SOURCE=local` serves HEAD from a loopback server (releasing.md). `release.sh run` now does this overlap itself
   (`--serial` / `RELEASE_SERIAL=1` to opt out; `test` output in `.release/<v>/logs/test.log`) and starts
   Scenario D beside `scan`. For a release candidate the final wave's backend phase IS `release.sh test`
   on the release SHA (one gate, not two), then `run <v> --from build`.

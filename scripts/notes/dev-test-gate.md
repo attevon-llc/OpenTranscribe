@@ -36,7 +36,13 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   profile, and a real call to every served role through the app's own client code), before
   the backend and e2e phases, which are not started when it fails; `run-integration-tests.sh`
   runs the same smoke before its suites when called alone, and is told by `OT_ENGINE_SMOKE_AT_ENTRY=parent`
-  that the wrapper already did. An engine that is absent is a gate FAILURE, not a skip. `OVERLAY_TEARDOWN_EXEMPT` now holds only `watch` (no container to stop). `compose_project_name()` (now in `scripts/lib/compose-project.sh`, sourced by that file) resolves the live
+  that the wrapper already did; a caller that already ran it against the same stack exports
+  the same variable (the release `test` stage does, before its second call), and then the
+  wrapper skips it too. **One stack start per run**: the phase overlays, `--with-gpu-scale`'s
+  `--gpu-scale` and the pipeline smoke's `--with-llm-test` go into ONE `setup_overlays` call
+  (its extra arguments), a single `up --wait` that also waits for vLLM's healthcheck (no
+  `/v1/models` poll). `OT_GATE_START_FLAGS` (e.g. `--local-images vX.Y.Z`) is appended to that
+  start by `start_stack_or_die`, so a stack started on built images is never rebuilt by it. An engine that is absent is a gate FAILURE, not a skip. `OVERLAY_TEARDOWN_EXEMPT` now holds only `watch` (no container to stop). `compose_project_name()` (now in `scripts/lib/compose-project.sh`, sourced by that file) resolves the live
   stack's actual compose project from a running `postgres` container's label, not
   `basename $REPO_ROOT` — the latter breaks when this script runs from a git worktree
   (`.claude/worktrees/<name>`), since `$REPO_ROOT` then resolves to the worktree's own

@@ -110,6 +110,10 @@ exemptions (below).
 ./opentr.sh fresh-list                       # list fresh deployments + volumes
 ./opentr.sh fresh-list --names               # bare names, one per line (scripts/release-tidy.sh)
 ./opentr.sh fresh-destroy test1              # containers+volumes (y/N; the ONLY destructive fresh op)
+./opentr.sh fresh-destroy test1 --yes --keep-images   # same, but its otfresh-test1 image tags stay
+./opentr.sh start dev --fresh test1 --no-build        # the images already built, never a build/pull
+./opentr.sh start dev --fresh test1 --local-images v0.8.0   # backend+engine = the release legs
+python3 scripts/stack-images.py record|assert --fresh test1 ...   # pin and check the image IDs
 ./opentr.sh data-paths                       # resolved LIVE data paths — CHECK before deleting anything
 ./opentr.sh start dev --dry-run              # print compose files + command, start nothing
 ```

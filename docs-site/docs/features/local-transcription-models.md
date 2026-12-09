@@ -81,6 +81,10 @@ Only one install runs at a time across the whole deployment. All listed models a
 
 Errors are shown as fixed messages: the engine could not download the model, a file did not match its pinned checksum, the conversion failed, the disk is full, the engine's models folder is not writable, the engine could not be reached, or downloads are disabled (offline deployment). An offline deployment installs models with `scripts/download-models.sh` on a connected host instead.
 
+## Choose a model's precision
+
+An installed Whisper model can be served at FP16 (the default) or, on a GPU engine, at INT8: smaller and faster at a small measured accuracy cost. The row's **Precision** list shows what this engine can serve, and choosing INT8 first shows the measured trade (or "not measured"). See [Model precision: FP16 and INT8](./model-precision.md).
+
 ## Switch the active model
 
 A model must be served by the engine before it can be made active. Only Whisper models can be the active model; Parakeet models have no **Set active** button and are chosen with the ASR engine setting.

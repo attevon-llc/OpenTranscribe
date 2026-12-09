@@ -149,6 +149,10 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("PRIVACY_VOICEPRINT_PURGE",),
         pinned_by=("api/privacy_purge/test_privacy_purge_scopes.py", "fixtures/privacy_purge.py"),
     ),
+    # A profile owner's consent withdrawal (#1132) queues the purge of the profile's voiceprints.
+    ("POST", "/api/privacy/profiles/{profile_uuid}/withdraw-consent"): A(
+        ("PRIVACY_VOICEPRINT_PURGE",), pinned_by="api/test_profile_withdraw_restrict.py"
+    ),
     ("PATCH", "/api/org-admin/policy"): A(
         ("ORG_POLICY_CHANGE",), pinned_by="api/test_org_admin_policy.py"
     ),

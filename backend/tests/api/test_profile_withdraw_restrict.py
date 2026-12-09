@@ -189,6 +189,30 @@ def test_the_withdrawal_is_audited_without_a_name(gov, client, profile, queued, 
     assert "Alice" not in repr(event)
 
 
+def test_the_withdrawal_records_the_voiceprint_purge_it_requested(
+    gov, client, profile, queued, monkeypatch
+):
+    """The purge a withdrawal queues is on the audit trail from the request on: one
+    AuditEventType.PRIVACY_VOICEPRINT_PURGE, phase ``requested``, org-stamped, by the owner."""
+    from app.auth.audit_events import AuditEventType
+    from app.services.privacy import purge
+
+    logged: list[dict[str, Any]] = []
+    monkeypatch.setattr(purge.audit_logger, "log", lambda **kw: logged.append(kw))
+    with gov.acting_as(gov.alice):
+        response = client.post(
+            f"/api/privacy/profiles/{profile.uuid}/withdraw-consent", json=WITHDRAW
+        )
+
+    assert response.status_code == status.HTTP_202_ACCEPTED, response.text
+    (event,) = [e for e in logged if e["event_type"] == AuditEventType.PRIVACY_VOICEPRINT_PURGE]
+    assert event["details"]["phase"] == "requested"
+    assert event["details"]["purge_reason"] == "withdrawal"
+    assert event["details"]["purge_scope"]["profile_uuids"] == [str(profile.uuid)]
+    assert event["organization_id"] == gov.org.id
+    assert event["user_id"] == gov.alice.id
+
+
 def test_restriction_sets_keeps_and_lifts_the_time(gov, client, profile, queued):
     url = _url(profile, "restriction")
     with gov.acting_as(gov.alice):

@@ -1,29 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-const asrApi = vi.hoisted(() => ({
-  getProviders: vi.fn(),
-  getSettings: vi.fn(),
-  getActiveLocalModel: vi.fn(),
-  getStatus: vi.fn(),
-  setActive: vi.fn(),
-  clearActive: vi.fn(),
-  getProviderDisplayName: (p: string) => p,
-}));
-vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
-const speakerApi = vi.hoisted(() => ({ getTranscriptionSettings: vi.fn() }));
-vi.mock('$lib/api/transcriptionSettings', () => speakerApi);
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
+vi.mock('$lib/api/asrSettings', async () =>
+  (await import('$testMocks/asrTabsFixtures')).asrSettingsModule()
+);
+vi.mock('$lib/api/transcriptionSettings', async () =>
+  (await import('$testMocks/asrTabsFixtures')).transcriptionSettingsModule()
+);
 
-import { ASR_PROVIDERS, asrConfig } from '$testMocks/asrTabsFixtures';
+import { asrApi, speakerApi, ASR_PROVIDERS, asrConfig } from '$testMocks/asrTabsFixtures';
+import { toastStore } from '$stores/toast';
 import AsrTabsHost from './AsrTabsTestHost.svelte';
+
+const toast = vi.mocked(toastStore);
 
 beforeEach(() => {
   vi.clearAllMocks();

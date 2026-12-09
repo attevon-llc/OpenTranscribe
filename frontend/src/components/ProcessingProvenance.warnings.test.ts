@@ -9,20 +9,8 @@ import type { ProcessingStep } from '$lib/types/media';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
+import { step } from '$testMocks/processingSteps';
 import ProcessingProvenance from './ProcessingProvenance.svelte';
-
-function step(overrides: Partial<ProcessingStep> & Pick<ProcessingStep, 'step'>): ProcessingStep {
-  return {
-    status: 'done',
-    recorded: 'full',
-    provider: null,
-    provider_display: null,
-    model: null,
-    where: null,
-    timing: null,
-    ...overrides,
-  };
-}
 
 describe('ProcessingProvenance run notices', () => {
   const engineRow = (overrides: Partial<ProcessingStep>) =>

@@ -51,7 +51,7 @@ compose` command above runs against the right stack. A deployment that still sho
 `quay.io/minio/minio` has not picked up the current compose file: run `./opentranscribe.sh
 update-full`.
 
-## Encryption at rest {#encryption-at-rest}
+## Encryption at rest
 
 The bundled store encrypts every object (recordings, derived assets, live-session archives) with
 the key in `MINIO_KMS_SECRET_KEY`. That is a MinIO **static key**: one key, held in `.env`.

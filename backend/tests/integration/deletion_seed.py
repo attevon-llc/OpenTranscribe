@@ -177,7 +177,7 @@ def _put(bucket: str, key: str, payload: bytes, content_type: str) -> None:
     minio_client.put_object(bucket, key, io.BytesIO(payload), len(payload), content_type)
 
 
-def _speaker_dimension() -> int:
+def speaker_dimension() -> int:
     """The active speaker index's vector width, read from its mapping (v3 512 / v4 256)."""
     from app.services.opensearch_service import get_opensearch_client
     from app.services.opensearch_service.aliases import get_active_speaker_index
@@ -190,7 +190,7 @@ def _speaker_dimension() -> int:
     return int(props["embedding"]["dimension"])
 
 
-def _unit_vector(dim: int, seed: int) -> list[float]:
+def unit_vector(dim: int, seed: int) -> list[float]:
     raw = [((i * 7919 + seed * 104729) % 997) / 997.0 + 0.01 for i in range(dim)]
     norm = sum(v * v for v in raw) ** 0.5
     return [v / norm for v in raw]
@@ -578,18 +578,18 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
     if result.get("status") != "success":
         raise RuntimeError(f"seed indexing did not succeed: {result!r}")
 
-    dim = _speaker_dimension()
+    dim = speaker_dimension()
     for n, (sid, suuid) in enumerate(zip(seeded.speaker_ids, seeded.speaker_uuids, strict=True)):
         add_speaker_embedding(
             speaker_id=sid,
             speaker_uuid=suuid,
             user_id=owner_id,
             name=f"SPEAKER_0{n}",
-            embedding=_unit_vector(dim, n + 1 + voiceprint_offset),
+            embedding=unit_vector(dim, n + 1 + voiceprint_offset),
             media_file_id=fid,
         )
     if not store_cluster_embedding(
-        seeded.cluster_uuid, owner_id, _unit_vector(dim, 9), label=f"{DELRES_PREFIX}{tag}"
+        seeded.cluster_uuid, owner_id, unit_vector(dim, 9), label=f"{DELRES_PREFIX}{tag}"
     ):
         raise RuntimeError("seed: cluster centroid was not stored")
     if seeded.profile_id is not None and seeded.profile_uuid is not None:
@@ -597,7 +597,7 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
             seeded.profile_id,
             seeded.profile_uuid,
             f"{DELRES_PREFIX}{tag}",
-            _unit_vector(dim, 11),
+            unit_vector(dim, 11),
             1,
             owner_id,
         )

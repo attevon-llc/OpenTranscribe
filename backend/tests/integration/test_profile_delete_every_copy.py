@@ -14,6 +14,7 @@ from app.db.base import SessionLocal
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import profile_lifecycle
+from tests.fixtures.privacy_purge import capture_purges
 from tests.integration import privacy_lifecycle_world as pl
 
 pytestmark = pl.LIVE_STORE_MARKS
@@ -21,13 +22,17 @@ pytestmark = pl.LIVE_STORE_MARKS
 
 @pytest.fixture
 def life():
-    seeded = pl.seed("pdel")
-    yield seeded
-    pl.cleanup_all(seeded)
+    seeded = None
+    try:
+        seeded = pl.seed("pdel")
+        yield seeded
+    finally:
+        if seeded is not None:
+            pl.cleanup_all(seeded)
 
 
 def test_deleting_a_profile_leaves_no_copy_in_the_database_index_or_object_store(life, monkeypatch):
-    queued = pl.capture_purges(monkeypatch)
+    queued = capture_purges(monkeypatch)
     ids = pl.doc_ids(life)
     assert pl.count_docs(ids) == 3, (
         "the seed must have put the profile and both speakers in the index"

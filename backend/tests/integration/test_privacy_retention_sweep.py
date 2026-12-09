@@ -28,6 +28,7 @@ from app.services.privacy import dsr_queries
 from app.services.privacy import export_queries
 from app.services.privacy import profile_privacy_queries
 from app.services.privacy import retention_steps
+from tests.fixtures.privacy_purge import capture_purges
 from tests.integration import privacy_lifecycle_world as pl
 
 pytestmark = pl.LIVE_STORE_MARKS
@@ -47,13 +48,14 @@ def _set(db, key: str, value: str) -> None:
 
 @pytest.fixture
 def life(monkeypatch):
-    seeded = pl.seed("pret")
     db = SessionLocal()
-    before = {
-        r.key: r.value for r in db.query(SystemSettings).filter(SystemSettings.key.in_(_KEYS)).all()
-    }
-    db.close()
-    yield seeded
+    try:
+        before = {
+            r.key: r.value
+            for r in db.query(SystemSettings).filter(SystemSettings.key.in_(_KEYS)).all()
+        }
+    finally:
+        db.close()
 
     def restore() -> None:
         session = SessionLocal()
@@ -66,7 +68,15 @@ def life(monkeypatch):
         finally:
             session.close()
 
-    pl.cleanup_all(seeded, restore)
+    seeded = None
+    try:
+        seeded = pl.seed("pret")
+        yield seeded
+    finally:
+        if seeded is not None:
+            pl.cleanup_all(seeded, restore)
+        else:
+            restore()
 
 
 @pytest.fixture
@@ -122,7 +132,7 @@ def _make_stale(profile_id: int, days: int = 400) -> None:
 
 
 def test_expiry_is_off_until_the_setting_says_otherwise(life, mine, monkeypatch):
-    queued = pl.capture_purges(monkeypatch)
+    queued = capture_purges(monkeypatch)
     _make_stale(life.profile_id)
 
     result = retention_steps.expire_profiles(SessionLocal, NOW)
@@ -132,7 +142,7 @@ def test_expiry_is_off_until_the_setting_says_otherwise(life, mine, monkeypatch)
 
 
 def test_expiry_erases_the_voiceprints_and_keeps_the_profile(life, mine, monkeypatch):
-    queued = pl.capture_purges(monkeypatch)
+    queued = capture_purges(monkeypatch)
     db = SessionLocal()
     _set(db, "privacy.profile_inactivity_expiry_days", "365")
     _set(db, "privacy.profile_expiry_action", "erase_voiceprints")
@@ -161,7 +171,7 @@ def test_expiry_erases_the_voiceprints_and_keeps_the_profile(life, mine, monkeyp
 
 
 def test_expiry_can_delete_the_profile_instead(life, mine, monkeypatch):
-    queued = pl.capture_purges(monkeypatch)
+    queued = capture_purges(monkeypatch)
     db = SessionLocal()
     _set(db, "privacy.profile_inactivity_expiry_days", "365")
     _set(db, "privacy.profile_expiry_action", "delete_profile")
@@ -181,7 +191,7 @@ def test_expiry_can_delete_the_profile_instead(life, mine, monkeypatch):
 
 
 def test_a_profile_named_on_a_held_file_is_left_alone(life, monkeypatch):
-    queued = pl.capture_purges(monkeypatch)
+    queued = capture_purges(monkeypatch)
     db = SessionLocal()
     _set(db, "privacy.profile_inactivity_expiry_days", "365")
     db.query(MediaFile).filter(MediaFile.id == life.world.file_ids[0]).update({"legal_hold": True})

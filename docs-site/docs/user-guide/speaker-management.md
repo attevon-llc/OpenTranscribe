@@ -102,7 +102,9 @@ The dedicated **Speakers** page (the **Speakers** link in the top navigation bar
 - **Play/pause audio** directly from cluster cards to verify speaker identity
 - **Unassign and blacklist** -- remove a mis-clustered segment and prevent it from being re-assigned
 - **Outlier analysis** -- identify segments that don't match the cluster well
-- Trigger manual re-clustering with **Re-cluster All** when needed
+- Trigger manual re-clustering with **Re-cluster All** when needed. Its similarity threshold
+  is a raw cosine between 0.5 and 0.95 (default 0.75); a value outside that range is refused.
+  A speaker on a file under legal hold keeps its name and profile link during a re-cluster.
 
 ### Review Tab
 Speakers waiting for a decision, each with a suggestion from a profile match, a voice match or an AI suggestion, and a voice sample you can play. Use **Accept** (A), **Skip** (S) or **Assign to profile…**; a suggestion changes the speaker only when you accept it.
@@ -148,6 +150,9 @@ them: the group that moves out forms a new cluster. When you merge two speakers,
 corrections recorded on the one being merged away carry over to the speaker that remains.
 Rejecting a suggested identity for a speaker counts as a correction as well.
 
+Unassigning only acts on the cluster's own members: a speaker that is linked to the cluster's
+profile but is not in the cluster is left as it is.
+
 Automatic matching also never renames a speaker that already has a name: a speaker you named,
 or whose suggestion you accepted, keeps that name even if its voice sounds like someone else's
 cluster. Giving a cluster member a different name (or assigning it to a different profile)
@@ -160,10 +165,21 @@ marks against that profile's speakers, for that one speaker. Bulk actions never 
 
 ![Speaker management clusters view with identified speakers across all files](/img/screenshots/speakers/speaker-management-clusters.png)
 
+### How accurate is clustering?
+
+Measured over every speaker of the AMI and ICSI meeting corpora (1,166 speakers, 248 people),
+with clean per-speaker voiceprints: at the default threshold a cluster almost never holds two
+different people (B-cubed precision 0.997), and the usual mistake is one person split across
+several clusters, which a **Merge** fixes. The measurement with the voiceprints the app itself
+stores is still to run, so treat clusters as suggestions to review. Numbers and method:
+`docs/benchmark-results/v080/bank/README.md` in the repository.
+
 ### Gender Classification
 
 OpenTranscribe predicts a speaker's gender from voice characteristics (pitch and timbre). It is an
-**estimate**, not a fact about the person, and it is never used to name anyone:
+**estimate**, not a fact about the person, and it is never used to name anyone. On 116 meeting
+speakers it was right for every man and for 39 of 44 women, so a "male" estimate for a woman is
+the error to expect:
 
 - **Gender badges** appear on speaker cards, always labeled as AI estimates; a **Confirm male** / **Confirm female** control on a profile records a human confirmation
 - Used for **gender-informed cluster validation**: a cluster whose members have mixed predicted genders is flagged (**Mixed genders - review cluster**)

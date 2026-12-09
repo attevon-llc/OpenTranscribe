@@ -32,7 +32,7 @@ pub use load::load_from_config;
 pub use recognise::{
     Accepted, LidSettings, ParakeetModel, Recogniser, Served, Transcript, WhisperModel,
 };
-pub use vad::{SileroFile, VadPool, VadSource};
+pub use vad::{EarlyScan, ScanTask, Scanned, SileroFile, VadPool, VadSource};
 
 use crate::align::{ALIGN_FEATURE, Alignment};
 use crate::diar::PipelineSizes;

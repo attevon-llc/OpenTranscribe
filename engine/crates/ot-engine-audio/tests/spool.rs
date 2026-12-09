@@ -208,3 +208,43 @@ async fn pcm_read_follows_the_writer_watermark_and_refuses_past_it() {
         Err(PcmError::NotReady { .. })
     ));
 }
+
+/// A blocking-pool thread waits on the writer's signal: it wakes for a block, for the end, and
+/// for the writer being dropped, and gives up at its timeout.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_blocking_reader_waits_for_the_writer_for_a_bounded_time() {
+    use ot_engine_audio::spool::{PcmRead, Wait};
+
+    let (_tmp, spool_dir) = dir(1 << 24);
+    let mut writer = spool_dir.writer(PcmFormat::S16).unwrap();
+    let reader = std::sync::Arc::new(writer.reader());
+    let wait = |seen: u64, ms: u64| {
+        let reader = std::sync::Arc::clone(&reader);
+        tokio::task::spawn_blocking(move || reader.wait_for_more(seen, Duration::from_millis(ms)))
+    };
+
+    assert_eq!(wait(0, 30).await.unwrap(), Wait::TimedOut);
+
+    let waiting = wait(0, 5_000);
+    writer.append(&[1, 2, 3]).await.unwrap();
+    assert_eq!(waiting.await.unwrap(), Wait::Ready);
+    assert_eq!(wait(2, 30).await.unwrap(), Wait::Ready, "already past 2");
+    assert_eq!(wait(3, 30).await.unwrap(), Wait::TimedOut);
+
+    let waiting = wait(3, 5_000);
+    let _spool = writer.finish();
+    assert_eq!(
+        waiting.await.unwrap(),
+        Wait::Ready,
+        "complete ends the wait"
+    );
+
+    let writer = spool_dir.writer(PcmFormat::S16).unwrap();
+    let reader = std::sync::Arc::new(writer.reader());
+    let waiting = {
+        let reader = std::sync::Arc::clone(&reader);
+        tokio::task::spawn_blocking(move || reader.wait_for_more(0, Duration::from_secs(5)))
+    };
+    drop(writer);
+    assert_eq!(waiting.await.unwrap(), Wait::Ended);
+}

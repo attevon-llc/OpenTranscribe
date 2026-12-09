@@ -492,3 +492,104 @@ async fn a_window_answered_twice_or_out_of_range_fails_the_job() -> Res {
     );
     Ok(())
 }
+
+fn vad_seconds(ctx: &JobCtx) -> f64 {
+    ctx.meter
+        .snapshot()
+        .seconds
+        .iter()
+        .find(|(stage, _)| *stage == StageName::Vad)
+        .map_or(0.0, |(_, s)| *s)
+}
+
+struct RecurrentSource;
+
+impl VadSource for RecurrentSource {
+    fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
+        Ok(Box::new(ot_engine_vad::testing::RecurrentVad::default()))
+    }
+}
+
+/// Four 30 s windows, the first and third loud and the others silent, as s16.
+fn bursts() -> Vec<i16> {
+    (0..4 * 30 * 16_000)
+        .map(|i: i32| {
+            let loud = (i / (30 * 16_000)) % 2 == 0;
+            if loud {
+                i16::try_from((i % 2_003) * 9 - 9_000).unwrap_or(0)
+            } else {
+                0
+            }
+        })
+        .collect()
+}
+
+/// The overlap of decode and VAD changes when the scan runs, never what it finds: the transcript
+/// of a job whose scan followed the spool equals the one of a job scanned after its decode, and
+/// the scan is done as soon as the last block is written.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_scan_started_with_the_decode_gives_the_serial_pipelines_transcript()
+-> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use ot_engine_audio::spool::{PcmFormat, SpoolDir};
+
+    let whisper = backend("whisper-large-v3-turbo").map_err(|e| e.to_string())?;
+    let vad = Arc::new(VadPool::new(Box::new(RecurrentSource), 2)?);
+    let recogniser = Recogniser::new(whisper.clone(), ScriptedLid::new(&[("en", 0.9)]), vad);
+    let req = request(pb::AsrFamily::Whisper, "en", pb::OnUnsupported::Fail);
+    let samples = bursts();
+    let pcm: Arc<dyn JobPcm> = Arc::new(FakePcm::complete(
+        samples.iter().map(|&s| f32::from(s) / 32768.0).collect(),
+    ));
+
+    // The decoder: a spool written in 3 s blocks, the scan started the moment it exists.
+    let dir = tempfile::tempdir()?;
+    let spool = SpoolDir::new(dir.path().to_path_buf(), 1 << 26, Duration::from_secs(5));
+    let mut writer = spool.writer(PcmFormat::F32)?;
+    let (tap, early) = recogniser.early_scan(CancellationToken::new());
+    tap(Arc::new(writer.reader()));
+    let task = early.started().ok_or("the tap started no scan")?;
+    let blocks: Vec<&[i16]> = samples.chunks(48_000).collect();
+    for block in &blocks[..blocks.len() / 2] {
+        writer.append(block).await?;
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(!task.is_finished(), "the scan waits for the decoder");
+    for block in &blocks[blocks.len() / 2..] {
+        writer.append(block).await?;
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let _spool = writer.finish();
+    let finished = Instant::now();
+
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let overlapped = recogniser
+        .run(
+            &ctx,
+            Arc::clone(&pcm),
+            recogniser.accept(&req)?.with_scan(Some(task)),
+        )
+        .await?;
+    assert!(
+        finished.elapsed() < Duration::from_secs(5),
+        "the scan was done within a block of the decode: {:?}",
+        finished.elapsed()
+    );
+    let overlapped_vad = vad_seconds(&ctx);
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let serial = recogniser.run(&ctx, pcm, recogniser.accept(&req)?).await?;
+    // The overlapped scan's wall runs from the first block to the last (at least the 40 pauses
+    // of the writer); the serial scan is only the compute.
+    assert!(overlapped_vad >= 0.15, "{overlapped_vad}");
+    assert!(vad_seconds(&ctx) < overlapped_vad, "{}", vad_seconds(&ctx));
+
+    assert_eq!(overlapped, serial);
+    let ran = whisper.submitted();
+    let (first, second) = ran.split_at(ran.len() / 2);
+    assert_eq!(first, second, "both pipelines decoded the same windows");
+    assert!(
+        first.len() >= 2,
+        "the loud stretches were windowed: {ran:?}"
+    );
+    assert!(overlapped.segments.len() >= 2);
+    Ok(())
+}

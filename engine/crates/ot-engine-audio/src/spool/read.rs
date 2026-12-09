@@ -6,8 +6,21 @@
 
 use std::io;
 use std::ops::Range;
+use std::time::Duration;
 
 use super::{Mark, PcmSpool, SpoolReader};
+
+/// How a wait for the writer ended ([`PcmRead::wait_for_more`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wait {
+    /// The watermark passed the sample asked about, or the recording is complete: read again.
+    Ready,
+    /// The wait's time ran out with the writer still going.
+    TimedOut,
+    /// Nothing more will come: the writer was dropped before it finished, or the source does not
+    /// grow.
+    Ended,
+}
 
 /// Why a range of PCM could not be read.
 #[derive(Debug, thiserror::Error)]
@@ -46,6 +59,19 @@ pub trait PcmRead: Send + Sync {
     /// Whether the writer has finished, so [`watermark`](Self::watermark) is the recording's
     /// length.
     fn is_complete(&self) -> bool;
+
+    /// Blocks the calling thread until the watermark passes `seen` or the recording completes,
+    /// for at most `timeout`. A reader of a source that does not grow answers at once; one that
+    /// follows a writer ([`SpoolReader`]) parks on the writer's signal, so it must be called from
+    /// a blocking-pool thread of the tokio runtime that drives the writer, never from an async
+    /// task.
+    fn wait_for_more(&self, seen: u64, _timeout: Duration) -> Wait {
+        if self.watermark() > seen || self.is_complete() {
+            Wait::Ready
+        } else {
+            Wait::Ended
+        }
+    }
 
     /// Reads `range` into `out` as f32 in [-1, 1).
     ///
@@ -114,6 +140,33 @@ impl PcmRead for SpoolReader {
 
     fn is_complete(&self) -> bool {
         matches!(*self.rx.borrow(), Mark::Done(_))
+    }
+
+    /// Waits on the writer's `watch` channel (`Receiver::wait_for`), driven by
+    /// `Handle::block_on`, which tokio documents for calling async code from a thread that
+    /// `spawn_blocking` runs.
+    fn wait_for_more(&self, seen: u64, timeout: Duration) -> Wait {
+        let ready = |mark: &Mark| match *mark {
+            Mark::Open(n) => n > seen,
+            Mark::Done(_) | Mark::Aborted => true,
+        };
+        let settled = |mark: Mark| match mark {
+            Mark::Aborted => Wait::Ended,
+            Mark::Open(_) | Mark::Done(_) => Wait::Ready,
+        };
+        let now = *self.rx.borrow();
+        if ready(&now) {
+            return settled(now);
+        }
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return Wait::Ended;
+        };
+        let mut rx = self.rx.clone();
+        match runtime.block_on(tokio::time::timeout(timeout, rx.wait_for(ready))) {
+            Err(_elapsed) => Wait::TimedOut,
+            Ok(Err(_closed)) => Wait::Ended,
+            Ok(Ok(mark)) => settled(*mark),
+        }
     }
 
     fn read_f32(&self, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {

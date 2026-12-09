@@ -21,12 +21,13 @@ use ot_engine_asr::{
 use ot_engine_core::{EngineError, JobCtx, StageName};
 use ot_engine_proto::v1 as pb;
 use ot_engine_vad::VadFrames;
+use tokio_util::sync::CancellationToken;
 
 use super::family::{self, Choice, First, Target, Want};
 use super::hot_list::HotList;
 use super::route::{self, Ask};
-use super::vad::VadPool;
-use crate::ingest::JobPcm;
+use super::vad::{EarlyScan, ScanTask, Scanned, VadPool};
+use crate::ingest::{JobPcm, PcmTap};
 
 mod on_demand;
 
@@ -112,6 +113,8 @@ pub struct Accepted {
     first: First,
     /// `AsrOptions.align_languages`: the languages whose words are re-timed when served.
     align_languages: Vec<String>,
+    /// The VAD scan the ingest started while the recording was decoding, when it did.
+    pub(crate) scan: Option<ScanTask>,
 }
 
 impl Accepted {
@@ -119,6 +122,13 @@ impl Accepted {
     #[must_use]
     pub fn align_languages(&self) -> &[String] {
         &self.align_languages
+    }
+
+    /// Carries the scan the ingest started, which `run` awaits instead of scanning.
+    #[must_use]
+    pub fn with_scan(mut self, scan: Option<ScanTask>) -> Self {
+        self.scan = scan;
+        self
     }
 }
 
@@ -285,7 +295,15 @@ impl Recogniser {
             want,
             first,
             align_languages: req.align_languages.clone(),
+            scan: None,
         })
+    }
+
+    /// The hook that starts the VAD scan of a job's spool as the decoder creates it, and what
+    /// hands the running scan on (`Accepted::with_scan`).
+    #[must_use]
+    pub fn early_scan(&self, cancel: CancellationToken) -> (PcmTap, EarlyScan) {
+        self.vad.early(cancel)
     }
 
     /// Recognises a finished recording. Records the `vad` and `asr` stage times on the job.
@@ -302,12 +320,14 @@ impl Recogniser {
         job: Accepted,
     ) -> Result<Transcript, EngineError> {
         let Accepted {
-            opts, want, first, ..
+            opts,
+            want,
+            first,
+            scan,
+            ..
         } = job;
-        let started = Instant::now();
-        let (frames, windows) = self.plan(ctx, &pcm, &opts).await?;
-        ctx.meter
-            .add_stage(StageName::Vad, started.elapsed().as_secs_f64());
+        let (frames, windows, vad_s) = self.plan(ctx, &pcm, &opts, scan).await?;
+        ctx.meter.add_stage(StageName::Vad, vad_s);
         let started = Instant::now();
         let (choice, lid) = self.settle(ctx, &pcm, &windows, first).await?;
         let verdict = Verdict {
@@ -337,24 +357,45 @@ impl Recogniser {
         Ok(transcript)
     }
 
-    /// Scans the recording once and cuts the Whisper windows from it; the frames stay for the
-    /// Parakeet planner.
+    /// Scans the recording once (or takes the scan the ingest ran beside the decode) and cuts the
+    /// Whisper windows from it; the frames stay for the Parakeet planner. The last value is the
+    /// seconds the `vad` stage took: the scan's own wall and the planning.
     async fn plan(
         &self,
         ctx: &JobCtx,
         pcm: &Arc<dyn JobPcm>,
         opts: &AsrOptions,
-    ) -> Result<(Arc<VadFrames>, Vec<WindowSpec>), EngineError> {
-        let (vad, pcm, cancel) = (Arc::clone(&self.vad), Arc::clone(pcm), ctx.cancel.clone());
-        let mut planner = self.backend.planner(opts);
-        blocking(move || {
-            let frames = vad.scan(&*pcm, &cancel)?;
+        scan: Option<ScanTask>,
+    ) -> Result<(Arc<VadFrames>, Vec<WindowSpec>, f64), EngineError> {
+        let scanned = match scan {
+            Some(task) => task
+                .await
+                .map_err(|e| EngineError::Internal(format!("the VAD scan task failed: {e}")))??,
+            None => {
+                let (vad, pcm, cancel) =
+                    (Arc::clone(&self.vad), Arc::clone(pcm), ctx.cancel.clone());
+                blocking(move || {
+                    let started = Instant::now();
+                    let frames = vad.scan(&*pcm, &cancel)?;
+                    Ok(Scanned {
+                        frames,
+                        wall: started.elapsed(),
+                    })
+                })
+                .await?
+            }
+        };
+        let planning = Instant::now();
+        let (pcm, mut planner) = (Arc::clone(pcm), self.backend.planner(opts));
+        let (frames, windows) = blocking(move || {
             let len = pcm.watermark();
-            let mut windows = planner.push(&frames, len);
+            let mut windows = planner.push(&scanned.frames, len);
             windows.extend(planner.finish(len));
-            Ok((Arc::new(frames), windows))
+            Ok((Arc::new(scanned.frames), windows))
         })
-        .await
+        .await?;
+        let vad_s = scanned.wall.as_secs_f64() + planning.elapsed().as_secs_f64();
+        Ok((frames, windows, vad_s))
     }
 
     /// The route, with the language identified when the request left that open.

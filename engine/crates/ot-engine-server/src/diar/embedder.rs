@@ -19,7 +19,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::{Core, EmbedLimits, PipelineSizes, health};
-use crate::ingest::{self, Ingest};
+use crate::ingest::{self, Ingest, IngestAsk};
 
 /// Longest an `Embed` request may take, from admission to its reply.
 pub(super) const EMBED_DEADLINE: Duration = Duration::from_secs(300);
@@ -74,10 +74,11 @@ impl Stage for EmbedIngest {
                 audio_stream_index,
             } => {
                 let ingest = self.ingest.as_ref().ok_or_else(ingest::unavailable)?;
-                ingest
-                    .ingest(ctx, &source, audio_stream_index, false)
-                    .await?
-                    .pcm
+                let ask = IngestAsk {
+                    audio_stream_index,
+                    ..IngestAsk::default()
+                };
+                ingest.ingest(ctx, &source, ask).await?.pcm
             }
         };
         Ok(EmbedJob {

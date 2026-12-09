@@ -25,7 +25,7 @@ use ot_engine_server::align::Alignment;
 use ot_engine_server::asr::{self, AsrWiring, Recogniser};
 use ot_engine_server::diar::{EmbedLimits, ModelInfo, PipelineSizes, Wiring, install};
 use ot_engine_server::ingest::audio::AudioIngest;
-use ot_engine_server::ingest::{BoxFuture, Ingest, Ingested};
+use ot_engine_server::ingest::{BoxFuture, Ingest, IngestAsk, Ingested};
 use ot_engine_server::routes::{Components, RouteCtx, RouteError};
 use ot_engine_server::secret::Secret;
 use ot_engine_server::serve;
@@ -42,8 +42,7 @@ impl Ingest for FakeIngest {
         &'a self,
         ctx: &'a JobCtx,
         source: &'a pb::Source,
-        _audio_stream_index: Option<u32>,
-        _want_waveform: bool,
+        _ask: IngestAsk,
     ) -> BoxFuture<'a, Result<Ingested, EngineError>> {
         Box::pin(async move {
             let Some(pb::source::Location::ScratchPath(path)) = &source.location else {

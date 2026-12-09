@@ -14,8 +14,8 @@ use ot_engine_proto::v1 as pb;
 
 use super::JobParts;
 use super::assigned::AssemblyPlan;
-use crate::asr::{Accepted, Recogniser};
-use crate::ingest::{self, Ingest, JobPcm};
+use crate::asr::{Accepted, EarlyScan, Recogniser};
+use crate::ingest::{self, Ingest, IngestAsk, JobPcm};
 
 /// The shortest overlap region returned when the request names none (the Python default).
 pub const DEFAULT_OVERLAP_MIN_S: f64 = 0.25;
@@ -171,9 +171,22 @@ impl Stage for RequestStage {
         if req.return_waveform && !ingest.serves_waveform() {
             return Err(unsupported("a waveform", "result.waveform"));
         }
-        let got = ingest
-            .ingest(ctx, source, req.audio_stream_index, req.return_waveform)
-            .await?;
+        // Recognition scans the speech while the decoder still writes; a job without it starts
+        // no scan.
+        let (tap, early) = match (&asr, &self.recogniser) {
+            (Some(_), Some(recogniser)) => {
+                let (tap, early) = recogniser.early_scan(ctx.cancel.clone());
+                (Some(tap), Some(early))
+            }
+            _ => (None, None),
+        };
+        let ask = IngestAsk {
+            audio_stream_index: req.audio_stream_index,
+            want_waveform: req.return_waveform,
+            tap,
+        };
+        let got = ingest.ingest(ctx, source, ask).await?;
+        let asr = asr.map(|a| a.with_scan(early.and_then(EarlyScan::started)));
         Ok(Planned {
             pcm: got.pcm,
             asr,
@@ -182,5 +195,164 @@ impl Stage for RequestStage {
             waveform: got.waveform,
             file_id: ctx.id.to_string(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use ot_engine_asr::testing::{FakeBackend, FakePcm, job_ctx, word_per_second};
+    use ot_engine_asr::{
+        AsrError, Descriptors, LanguageIdentifier, LanguageScore, PcmSource, WindowSpec,
+    };
+    use ot_engine_vad::VadError;
+    use ot_engine_vad::testing::ScriptedVad;
+    use tokio_util::sync::CancellationToken;
+
+    use super::*;
+    use crate::asr::{VadPool, VadSource};
+    use crate::ingest::{BoxFuture, IngestAsk, Ingested};
+    use crate::jobs::AsrPart;
+
+    type Res = Result<(), Box<dyn std::error::Error>>;
+
+    struct Speech;
+
+    impl VadSource for Speech {
+        fn load(&self) -> Result<Box<dyn ot_engine_vad::VadModel>, VadError> {
+            Ok(Box::new(ScriptedVad::new(vec![0.9; 64])))
+        }
+    }
+
+    struct English;
+
+    impl LanguageIdentifier for English {
+        fn detect(
+            &self,
+            _ctx: &JobCtx,
+            _pcm: PcmSource<'_>,
+            _probes: &[WindowSpec],
+        ) -> Result<Vec<Vec<LanguageScore>>, AsrError> {
+            Ok(vec![vec![]])
+        }
+    }
+
+    /// An ingest that decodes nothing and records whether it was offered the spool hook, which
+    /// it calls with a finished recording the way the real one calls it with a growing spool.
+    #[derive(Default)]
+    struct Recording {
+        offered: Mutex<Option<bool>>,
+    }
+
+    impl Ingest for Recording {
+        fn ingest<'a>(
+            &'a self,
+            _ctx: &'a JobCtx,
+            _source: &'a pb::Source,
+            ask: IngestAsk,
+        ) -> BoxFuture<'a, Result<Ingested, EngineError>> {
+            Box::pin(async move {
+                let tap = ask.tap;
+                *self
+                    .offered
+                    .lock()
+                    .map_err(|e| EngineError::Internal(e.to_string()))? = Some(tap.is_some());
+                let pcm = Arc::new(FakePcm::complete(vec![0.0; 16_000]));
+                if let Some(tap) = tap {
+                    tap(Arc::clone(&pcm) as Arc<dyn ot_engine_audio::spool::PcmRead>);
+                }
+                Ok(Ingested {
+                    pcm,
+                    waveform: BTreeMap::default(),
+                })
+            })
+        }
+    }
+
+    fn stage(ingest: Arc<Recording>) -> Result<RequestStage, Box<dyn std::error::Error>> {
+        let descriptor = Descriptors::embedded()?
+            .by_engine_id("whisper-large-v3-turbo")?
+            .clone();
+        let whisper = Arc::new(FakeBackend::named(
+            descriptor,
+            Arc::new(word_per_second),
+            8,
+            std::time::Duration::ZERO,
+        ));
+        let vad = Arc::new(VadPool::new(Box::new(Speech), 1)?);
+        let recogniser = Arc::new(Recogniser::new(whisper, Arc::new(English), vad));
+        Ok(RequestStage::new(&JobParts {
+            asr: Some(AsrPart {
+                recogniser,
+                provider: "test".into(),
+                model: "test".into(),
+                align: Arc::default(),
+            }),
+            ingest: Some(ingest),
+            ..JobParts::default()
+        }))
+    }
+
+    fn whisper_request() -> pb::SubmitRequest {
+        pb::SubmitRequest {
+            source: Some(pb::Source {
+                location: Some(pb::source::Location::ScratchPath("/a.wav".into())),
+            }),
+            asr: Some(pb::AsrOptions {
+                family: pb::AsrFamily::Whisper.into(),
+                model: "whisper-large-v3-turbo".into(),
+                on_unsupported: pb::OnUnsupported::Fail.into(),
+                language: "en".into(),
+                word_timestamps: true,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_recognition_job_starts_its_scan_with_the_decode() -> Res {
+        let ingest = Arc::new(Recording::default());
+        let stage = stage(Arc::clone(&ingest))?;
+        let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+        let planned = stage.run(&ctx, whisper_request()).await?;
+        assert_eq!(
+            *ingest.offered.lock().map_err(|e| e.to_string())?,
+            Some(true)
+        );
+        let scan = planned
+            .asr
+            .and_then(|a| a.scan)
+            .ok_or("no scan was carried")?;
+        let scanned = scan.await??;
+        assert!(scanned.frames.is_complete());
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_ingest_that_never_offers_its_spool_leaves_the_scan_to_recognition() -> Res {
+        struct Silent(Recording);
+        impl Ingest for Silent {
+            fn ingest<'a>(
+                &'a self,
+                ctx: &'a JobCtx,
+                source: &'a pb::Source,
+                ask: IngestAsk,
+            ) -> BoxFuture<'a, Result<Ingested, EngineError>> {
+                // Takes the hook and drops it uncalled, as a source that was already decoded.
+                drop(ask.tap);
+                self.0.ingest(ctx, source, IngestAsk::default())
+            }
+        }
+        let stage = {
+            let mut s = stage(Arc::new(Recording::default()))?;
+            s.ingest = Some(Arc::new(Silent(Recording::default())));
+            s
+        };
+        let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+        let planned = stage.run(&ctx, whisper_request()).await?;
+        assert!(planned.asr.ok_or("no asr")?.scan.is_none());
+        Ok(())
     }
 }

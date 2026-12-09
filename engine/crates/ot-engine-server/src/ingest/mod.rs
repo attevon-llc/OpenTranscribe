@@ -26,6 +26,22 @@ pub trait JobPcm: HostPcm + PcmRead {}
 
 impl<T: HostPcm + PcmRead> JobPcm for T {}
 
+/// What an ingest calls with the job's spool the moment the decoder starts filling it, so a
+/// consumer that follows the writer (the VAD scan) can start before the decode ends. It reads
+/// below the watermark and ends when the writer finishes or is dropped.
+pub type PcmTap = Box<dyn FnOnce(Arc<dyn PcmRead>) + Send + Sync>;
+
+/// What a job asks of its decode beyond the source.
+#[derive(Default)]
+pub struct IngestAsk {
+    /// The audio stream to decode; `None` is the first.
+    pub audio_stream_index: Option<u32>,
+    /// Whether the waveform peaks are wanted (honoured when [`Ingest::serves_waveform`]).
+    pub want_waveform: bool,
+    /// Called once with the spool as soon as it exists, never when the source is already decoded.
+    pub tap: Option<PcmTap>,
+}
+
 /// A decoded recording.
 pub struct Ingested {
     /// 16 kHz mono samples (a mapped `PcmSpool` in production).
@@ -47,8 +63,7 @@ pub trait Ingest: Send + Sync + 'static {
         &'a self,
         ctx: &'a JobCtx,
         source: &'a pb::Source,
-        audio_stream_index: Option<u32>,
-        want_waveform: bool,
+        ask: IngestAsk,
     ) -> BoxFuture<'a, Result<Ingested, EngineError>>;
 }
 

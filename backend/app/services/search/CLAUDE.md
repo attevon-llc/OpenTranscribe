@@ -59,7 +59,7 @@ The chunk plane in this package carries no voiceprint and is not gated.
 
 - `chunking_service.py` — `chunk_transcript_by_speaker_turns`: groups consecutive same-speaker
   segments into turns, splits over-long turns with sliding-window overlap
-  (`SEARCH_CHUNK_TARGET_WORDS` 200 / `SEARCH_CHUNK_OVERLAP_WORDS` 40); `chunking_provenance.py` records them per build (#1384).
+  (admin settings `search.chunk_target_words` 200 / `search.chunk_overlap_words` 40, resolved by `chunking_settings.py`; batch callers resolve once and pass `ChunkParams` down); `chunking_provenance.py` records them per build (#1384).
   **Two invariants here are load-bearing and both were broken (#448, #449):**
   - **Size is measured with `count_words`, never `str.split()`.** CJK and Thai are written
     without spaces, so `split()` reports a 10,000-character Chinese transcript as **one
@@ -276,10 +276,11 @@ it cannot be sent, and it cannot reach the kNN reads. The Postgres post-filter
 
 ## Search settings that stay environment-only (#566)
 
-Fusion knobs (`SEARCH_FUSION_STRATEGY`, the RRF constants) and index topology
-(`OPENSEARCH_CHUNKS_INDEX_SHARDS`/`REPLICAS`, index timeouts) are deliberately env-only: they
-shape the index or are operator capacity choices. Do not give them admin-UI fields. The full
-list of env-only decisions is in `backend/app/core/CLAUDE.md`.
+Fusion knobs, the ranking-shape thresholds (`SEARCH_HYBRID_MIN_SCORE`, `SEARCH_SEMANTIC_*`:
+thresholds on a rank-fusion score bounded by 2/(k+1)), `SEARCH_NEURAL_BATCH_SIZE` (written into the
+ingest pipeline body), batch/concurrency knobs and index topology stay env-only. No admin-UI fields. Chunk size and
+overlap WERE moved (#566, `chunking_settings.py`); the 20-word merge literal in
+`chunking_service.py` stays (needs its own measurement). See `backend/app/core/CLAUDE.md`.
 
 ## Fusion is selectable per request (#363, #403 Stage 5 plumbing)
 

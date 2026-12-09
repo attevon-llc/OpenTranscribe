@@ -921,12 +921,13 @@ What each line implies:
 ## Search and Indexing Tuning
 
 Optional knobs for the OpenSearch transcript index. Defaults are correct for a
-laptop or single home server; none of these need setting for a normal install.
+laptop or single home server; none of these need setting for a normal install. The transcript chunk size and overlap are
+not environment variables: set them in Settings, Search, Transcript chunking. An existing
+`SEARCH_CHUNK_TARGET_WORDS` or `SEARCH_CHUNK_OVERLAP_WORDS` line is copied into those settings
+once, by the v497 migration, and ignored afterwards.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `SEARCH_CHUNK_TARGET_WORDS` | 200 | target words per transcript chunk |
-| `SEARCH_CHUNK_OVERLAP_WORDS` | 40 | sliding-window overlap between chunks |
 | `SEARCH_BULK_BATCH_SIZE` | 100 | chunks per OpenSearch bulk request |
 | `SEARCH_NEURAL_BATCH_SIZE` | 5 | documents per embedding call |
 | `SEARCH_LARGE_TRANSCRIPT_CHUNKS` | 500 | bulk loads this large disable refresh for the load |

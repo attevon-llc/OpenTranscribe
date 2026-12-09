@@ -110,13 +110,13 @@
   }
 
   .input-label {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
   .form-input {
     padding: var(--space-1-5) var(--space-2);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .number-input {
@@ -132,7 +132,7 @@
 
   .help-text {
     margin: var(--space-2) 0 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 

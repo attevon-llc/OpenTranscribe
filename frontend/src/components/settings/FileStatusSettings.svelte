@@ -220,13 +220,13 @@
   }
 
   .count-number {
-    font-size: var(--font-size-2xl);
+    font-size: var(--settings-section-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
 
   .count-label {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
   }
 
@@ -236,7 +236,7 @@
 
   .list-title {
     margin: 0 0 var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-secondary);
   }
@@ -278,7 +278,7 @@
   }
 
   .file-age {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     white-space: nowrap;
   }
@@ -296,7 +296,7 @@
   .all-normal,
   .empty {
     margin: 0 0 var(--space-6);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
   }
 

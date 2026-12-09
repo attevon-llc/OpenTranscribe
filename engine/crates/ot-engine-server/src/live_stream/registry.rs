@@ -4,11 +4,15 @@
 //!
 //! - A session **claims** the model when it opens ([`Claim`]): the registry's room check (a card
 //!   that can never hold the weights answers `busy`, `vram`) and a [`WorkGuard`], so the model is
-//!   never evicted while a session lives, between its utterances too. Nothing loads here: the
-//!   session task must not block.
-//! - Its first stream **loads** the model on the engine's tick thread
-//!   ([`ModelRegistry::acquire`]), which makes room by evicting idle models first; each stream
-//!   holds a [`ModelHandle`] while it is open.
+//!   never evicted while a session lives, between its utterances too. A model that is not loaded
+//!   starts loading then, on the tokio blocking pool ([`ModelRegistry::acquire`], which makes room
+//!   by evicting idle models first): the session task does not block, and the engine's thread,
+//!   which every session of the lookahead shares, does not wait for the load either. One load
+//!   runs at a time per model.
+//! - Its first stream opens on the engine's thread and holds a [`ModelHandle`] while it is open.
+//!   While the model is still loading the open answers `busy`, `model_loading`, and the session's
+//!   audio waits for it; without a tokio runtime (no preload) the first stream loads the model
+//!   there.
 //! - Once no session holds it, the model is evicted like any lazy model: by the card's idle
 //!   reaper ([`ModelRegistry::idle_reaper`]) or when another model needs the room, past
 //!   `registry.min_residency_s`.
@@ -16,19 +20,20 @@
 use std::any::Any;
 use std::marker::PhantomData;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use ot_engine_asr::parakeet::words::Token;
 use ot_engine_core::Class;
 use ot_engine_gpu::{
     IdleReaper, Lease, LoadError, LoadedModel, ModelHandle, ModelId, ModelLoader, ModelRegistry,
-    ModelSpec, RegistryError, Residency, WorkGuard,
+    ModelSpec, ModelState, RegistryError, Residency, WorkGuard,
 };
 use ot_engine_live::asr::streaming::StreamingBackend;
 use ot_engine_live::error::LiveError;
 use ot_engine_live::protocol::BusyReason;
 
-use super::{StreamingSettings, chunk_samples};
+use super::{READY_LEAD_SAMPLES, StreamingSettings, chunk_samples};
 
 /// The registry id of the streaming model of `set` at `lookahead` encoder frames: each lookahead a
 /// session runs at is its own model on the card.
@@ -85,6 +90,8 @@ pub struct RegistryStreaming<M> {
     name: String,
     /// The card's idle reaper, held while the engine runs; `None` when idle eviction is off.
     _reaper: Option<Arc<IdleReaper>>,
+    /// A claim's load is running on the blocking pool.
+    loading: Arc<AtomicBool>,
     _model: PhantomData<fn() -> M>,
 }
 
@@ -129,6 +136,7 @@ pub fn register<M: Send + Sync + 'static>(
         chunk: chunk_samples(settings.lookahead),
         name: settings.set.name().to_owned(),
         _reaper: reaper,
+        loading: Arc::default(),
         _model: PhantomData,
     })
 }
@@ -164,6 +172,35 @@ impl<S, M> std::fmt::Debug for Held<S, M> {
 
 fn failed(e: &RegistryError) -> LiveError {
     LiveError::Failed(e.to_string())
+}
+
+impl<M> RegistryStreaming<M> {
+    /// Starts loading the model on the tokio blocking pool when it is absent and no load of it is
+    /// running; the claim's [`WorkGuard`] keeps it loaded afterwards. Outside a tokio runtime
+    /// nothing starts, and the first stream loads it. A failed load is logged; the first stream
+    /// tries again and reports it.
+    fn preload(&self, since: Instant) {
+        if self.registry.state(&self.id) != Some(ModelState::Absent) {
+            return;
+        }
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        if self.loading.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let (registry, id, loading) = (
+            self.registry.clone(),
+            self.id.clone(),
+            Arc::clone(&self.loading),
+        );
+        drop(runtime.spawn_blocking(move || {
+            if let Err(e) = registry.acquire(&id, since) {
+                tracing::warn!(model = %id, error = %e, "the streaming model did not load at the claim");
+            }
+            loading.store(false, Ordering::Release);
+        }));
+    }
 }
 
 impl<M> RegistryStreaming<M>
@@ -210,17 +247,20 @@ where
             e => failed(&e),
         })?;
         let work = self.registry.work(&self.id).map_err(|e| failed(&e))?;
-        Ok(Claim {
-            since: self.registry.now(),
-            _work: work,
-        })
+        let since = self.registry.now();
+        self.preload(since);
+        Ok(Claim { since, _work: work })
     }
 
     fn open_stream(&self, claim: &Claim, prompt: Option<&str>) -> Result<Self::Stream, LiveError> {
         let handle = self
             .registry
             .acquire(&self.id, claim.since)
-            .map_err(|e| failed(&e))?;
+            .map_err(|e| match e {
+                // Loading on the blocking pool, or waiting for room: the audio waits.
+                RegistryError::Wait { .. } => LiveError::Busy(BusyReason::ModelLoading),
+                e => failed(&e),
+            })?;
         let model = self.loaded(&handle)?;
         let stream = model.open_stream(&(), prompt)?;
         Ok(Held {
@@ -253,6 +293,10 @@ where
 
     fn failed(&self, held: &Self::Stream) -> bool {
         held.model.failed(&held.stream)
+    }
+
+    fn ready_lead_samples(&self) -> usize {
+        READY_LEAD_SAMPLES
     }
 }
 
@@ -392,6 +436,28 @@ mod tests {
         );
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 2_358 * MIB);
         assert_eq!(s.process(&mut [&mut a, &mut b]).unwrap(), 2);
+    }
+
+    /// In the server a session's claim starts the load on the blocking pool, so the model is
+    /// loading while the session's first audio is still arriving, and the tick thread (which
+    /// every session of the lookahead shares) never waits for the load.
+    #[tokio::test]
+    async fn a_claim_starts_the_load_off_the_session_task_before_any_stream_opens() {
+        let card = card(4_000);
+        let s = streaming(&card, 6, 2_358);
+        let id = model_id("nemotron-speech-streaming-en-0_6b", 6);
+        let claim = s.hold().unwrap();
+        let give_up = Instant::now() + Duration::from_secs(5);
+        while card.registry.state(&id) != Some(ModelState::Ready) {
+            assert!(Instant::now() < give_up, "the claim did not load the model");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(card.loads.load(Ordering::SeqCst), 1);
+        // A second claim on the loaded model loads nothing, and the stream uses the one copy.
+        let other = s.hold().unwrap();
+        drop(s.open_stream(&claim, None).unwrap());
+        drop(s.open_stream(&other, None).unwrap());
+        assert_eq!(card.loads.load(Ordering::SeqCst), 1);
     }
 
     #[test]

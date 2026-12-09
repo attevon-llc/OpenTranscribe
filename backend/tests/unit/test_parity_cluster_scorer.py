@@ -127,6 +127,26 @@ def test_all_singletons_keep_precision_and_lose_recall() -> None:
     assert got["singleton_rate"]["value"] == pytest.approx(1.0)
 
 
+def test_over_merge_and_over_split_are_counted_separately() -> None:
+    """Amigo Fig. 10: c1 and c2 each hold red and black (2 merged clusters), c3 only blue.
+
+    Red sits in c1 and c2, black in c1 and c2 (2 split participants); blue is whole in c3.
+    A partition that only splits (all singletons) has 0 merged clusters and every participant
+    with more than one item split, so a swap of the two counts fails one of the two cases.
+    """
+    gold, pred = _figure_10()
+    got = cluster_metrics.summarize(gold, pred, [1.0] * len(gold))
+    assert got["over_merged_clusters"]["value"] == 2.0
+    assert got["over_split_participants"]["value"] == 2.0
+    assert got["over_merged_clusters"]["n"] == 3
+    assert got["over_split_participants"]["n"] == 3
+
+    es_gold = [p for p, _ in ES2004A]
+    singles = cluster_metrics.summarize(es_gold, [f"s{i}" for i in range(6)], [1.0] * 6)
+    assert singles["over_merged_clusters"]["value"] == 0.0
+    assert singles["over_split_participants"]["value"] == 2.0  # MEO015 and FEE013; FEE016 has 1
+
+
 def test_adjusted_rand_index_on_a_hand_derived_case() -> None:
     """gold {0,0,1,1}, pred {0,0,1,2}: index 1, expected 2*1/6, max 1.5, so ARI = 4/7."""
     assert cluster_metrics.adjusted_rand([0, 0, 1, 1], [0, 0, 1, 2]) == pytest.approx(4 / 7)

@@ -3,7 +3,8 @@ r"""The voiceprint-space study (SX-3): are all stored voiceprints comparable?
 
 Per-speaker cosine between two paths (``compare``: rows S-2, S-3, S-4), separation of
 participants across paths (``separation``: S-5) and enrol-and-query decision parity under the
-app's two bands (``decisions``: S-6). A path is ``KEY`` or ``KEY:pooling`` (``paths.py``). Every
+app's two bands (``decisions``: S-6), and the app's cross-file clustering over a path at a sweep
+of thresholds, scored against the participants (``cluster``: G-8). A path is ``KEY`` or ``KEY:pooling`` (``paths.py``). Every
 command runs ``bank.py verify`` on the keys it reads first, computes nothing new and writes
 ``ot-parity-score/v1`` (aggregate metrics) plus a ``.speakers.json`` of per-speaker rows, which
 belongs in the git-ignored ``benchmark/results``.
@@ -12,6 +13,8 @@ belongs in the git-ignored ``benchmark/results``.
         --a a0851d95e15795e9:pa --b a0851d95e15795e9:pb --row S-2 --out benchmark/results/v080/sx3/DATE/
     backend/venv/bin/python scripts/speaker_bank/space.py separation --set b3 --paths K1 K2 K3 --out DIR
     backend/venv/bin/python scripts/speaker_bank/space.py decisions --set xs8 --paths K1 K2 --out DIR
+    backend/venv/bin/python scripts/speaker_bank/space.py cluster --set all --path KEY[:pooling] \\
+        --rule complete --thresholds 0.6,0.65,0.7,0.75,0.8,0.85 --out DIR
 
 Global options (--root, --manifest, --keys, --sets) come before the command. Exit codes: 0 done,
 1 a refusal (verify failed, not the voiceprint space), 3 a key has no file yet (a pending leg).
@@ -32,10 +35,11 @@ import numpy as np
 if __package__ in (None, ''):  # run as a script: put ``scripts/`` on the path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from parity import cluster_metrics
 from parity.report import metric, percentile, score_document
 
 from speaker_bank import catalog as catalog_mod
-from speaker_bank import store
+from speaker_bank import recluster, store
 from speaker_bank.catalog import Recording
 from speaker_bank.cli import add_bank_options
 from speaker_bank.errors import BankError
@@ -197,6 +201,34 @@ def decisions(
     }
 
 
+def cluster_quality(path: VoicePath, rule: str, thresholds: list[float]) -> dict[str, Any]:
+    """G-8: cluster EVERY speaker of ``path`` by the app's ``rule`` and score the mapped ones.
+
+    A system speaker with no participant (a false alarm) still takes part in the clustering, as
+    it would in the app, but has no gold label to score against; it is counted in
+    ``speakers_unmapped``. Metrics are ``scripts/parity/cluster_metrics.py``'s, prefixed
+    ``t<threshold>.`` (raw cosine, two decimals).
+    """
+    total = len(path.speakers)
+    if total == 0:
+        raise BankError(f'{path.name}: no speakers to cluster')
+    vectors = np.stack([s.vector for s in path.speakers]).astype(np.float32)
+    mapped = np.array([s.participant is not None for s in path.speakers])
+    if not mapped.any():
+        raise BankError(f'{path.name}: no speaker maps to a participant')
+    gold = [s.participant for s in path.speakers if s.participant is not None]
+    speech = [s.speech_s for s in path.speakers if s.participant is not None]
+    out: dict[str, Any] = {
+        'speakers_scored': metric(int(mapped.sum()), total),
+        'speakers_unmapped': metric(int(total - mapped.sum()), total),
+    }
+    for threshold in thresholds:
+        labels = recluster.cluster(vectors, rule, 'fp32', threshold)
+        scores = cluster_metrics.summarize(gold, labels[mapped].tolist(), speech)
+        out.update({f't{threshold:.2f}.{name}': m for name, m in scores.items()})
+    return out
+
+
 # -- command line -----------------------------------------------------------------------------
 
 
@@ -302,6 +334,19 @@ def _cmd_decisions(args: argparse.Namespace, layout: store.Layout, recs: list[Re
     return 0
 
 
+def _cmd_cluster(args: argparse.Namespace, layout: store.Layout, recs: list[Recording]) -> int:
+    path = load_path(layout, args.path, recs)
+    thresholds = [float(t) for t in args.thresholds.split(',')]
+    agg = cluster_quality(path, args.rule, thresholds)
+    name = f'{args.row}-cluster-{path.name}-{args.rule}'.strip('-')
+    detail = {
+        'path': path.name, 'producer': path.producer, 'pooling': path.pooling, 'rule': args.rule,
+        'set': args.set, 'recordings': len(path.recordings), 'thresholds': thresholds,
+    }  # fmt: skip
+    _write(args.out, name, score_document('cluster', name, agg, {}, {}), detail)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser with one subcommand per study."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
@@ -331,6 +376,17 @@ def build_parser() -> argparse.ArgumentParser:
     common(dec, 0.7)
     dec.add_argument('--paths', nargs='+', required=True)
     dec.set_defaults(func=_cmd_decisions, specs=lambda a: a.paths)
+
+    clu = sub.add_parser('cluster', help="G-8 the app's cross-file clustering over one path")
+    clu.add_argument('--set', default='b3')
+    clu.add_argument('--row', default='', help='row label of the plan (G-8)')
+    clu.add_argument('--path', required=True, help='KEY or KEY:pooling')
+    clu.add_argument('--rule', choices=('complete', 'nearest-centroid'), default='complete')
+    clu.add_argument(
+        '--thresholds', default=f'{recluster.THRESHOLD}', help='raw cosines, comma-separated'
+    )
+    clu.add_argument('--out', type=Path, required=True)
+    clu.set_defaults(func=_cmd_cluster, specs=lambda a: [a.path])
     return ap
 
 

@@ -198,8 +198,8 @@ frontend/src/components/groups/GroupMemberSearch.test.ts	3	pre-existing duplicat
 frontend/src/components/groups/GroupsOverview.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/legal-hold/PlaceHoldDialog.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/privacy/FileVoiceprintConsent.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/settings/ASRSettings.enabled.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/settings/ASRSettings.outcome.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/settings/asr/AsrTabs.enabled.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+frontend/src/components/settings/asr/AsrTabs.outcome.test.ts	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/settings/AuthMailDesignation.test.ts	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/settings/BackupSettings.svelte	4	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/settings/ChatSettings.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

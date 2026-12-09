@@ -1,7 +1,8 @@
 /**
  * Settings section ids that no longer have a sidebar row of their own.
  *
- * `asr-provider`, `custom-vocabulary`, `engine-settings` and `speaker-attributes`
+ * `asr-provider` (now the Model tab; `asr-cloud-providers`, `local-models` and `asr-provider-policy`
+ * open the tabs it was split into), `custom-vocabulary`, `engine-settings` and `speaker-attributes`
  * became tabs of the Transcription and Speaker Identification sections; `retention`, `backup`,
  * `data-integrity`, `search-indexing` and `embedding-migration` became tabs of Data & Storage; `admin-task-health` became the Recovery tab of File status. Their ids
  * stay valid so settings search, deep links and fixtures keep working: opening one
@@ -23,6 +24,9 @@ export type AliasTarget =
 
 export const SECTION_ALIASES: Record<
   | 'asr-provider'
+  | 'asr-cloud-providers'
+  | 'asr-provider-policy'
+  | 'local-models'
   | 'custom-vocabulary'
   | 'engine-settings'
   | 'speaker-attributes'
@@ -36,7 +40,10 @@ export const SECTION_ALIASES: Record<
   | 'watch-sources-global',
   AliasTarget
 > = {
-  'asr-provider': { row: 'transcription', tab: 'tx-provider' },
+  'asr-provider': { row: 'transcription', tab: 'tx-model' },
+  'asr-cloud-providers': { row: 'transcription', tab: 'tx-cloud' },
+  'asr-provider-policy': { row: 'transcription', tab: 'tx-policy' },
+  'local-models': { row: 'transcription', tab: 'tx-library' },
   'custom-vocabulary': { row: 'transcription', tab: 'tx-vocabulary' },
   'engine-settings': { row: 'speaker-identification', tab: 'spk-engine' },
   'speaker-attributes': { row: 'speaker-identification', tab: 'spk-attributes' },

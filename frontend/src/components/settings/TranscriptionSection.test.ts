@@ -73,12 +73,13 @@ const tab = (c: HTMLElement, id: string) => c.querySelector(`#tab-${id}`) as HTM
 const panel = (c: HTMLElement, id: string) => c.querySelector(`#tabpanel-${id}`) as HTMLElement;
 
 describe('TranscriptionSection', () => {
-  it('renders the four tabs in order, language first and selected', () => {
+  it('renders the plain-user tabs in order, language first and selected', () => {
     const { container } = render(TranscriptionSection);
     const ids = Array.from(container.querySelectorAll('[role="tab"]')).map((el) => el.id);
     expect(ids).toEqual([
       'tab-tx-language',
-      'tab-tx-provider',
+      'tab-tx-model',
+      'tab-tx-cloud',
       'tab-tx-vocabulary',
       'tab-tx-accuracy',
     ]);
@@ -86,6 +87,16 @@ describe('TranscriptionSection', () => {
     expect(container.querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe(
       'settings.transcription.tabs.ariaLabel'
     );
+  });
+
+  it('shows an admin the library and policy tabs locked, naming the tier', () => {
+    const { container } = render(TranscriptionSection, { props: { isAdmin: true } });
+    for (const id of ['tx-library', 'tx-policy']) {
+      const locked = tab(container, id) as HTMLButtonElement;
+      expect(locked.disabled).toBe(true);
+      expect(locked.getAttribute('title')).toBe('settings.nav.requiresSuperAdmin');
+      expect(panel(container, id)).toBeNull();
+    }
   });
 
   it('mounts a panel on first visit and keeps it mounted, hidden, after switching away', async () => {
@@ -119,11 +130,11 @@ describe('TranscriptionSection', () => {
     expect(tab(container, 'tx-vocabulary')?.getAttribute('aria-selected')).toBe('true');
   });
 
-  it('drops the provider tab when both ASR capabilities are off and falls back from it', () => {
+  it('drops the model tab when both ASR capabilities are off and falls back from it', () => {
     const { container } = render(TranscriptionSection, {
-      props: { asrCap: false, modelSelectionCap: false, initialTab: 'tx-provider' },
+      props: { asrCap: false, modelSelectionCap: false, initialTab: 'tx-model' },
     });
-    expect(tab(container, 'tx-provider')).toBeNull();
+    expect(tab(container, 'tx-model')).toBeNull();
     expect(tab(container, 'tx-language')?.getAttribute('aria-selected')).toBe('true');
   });
 

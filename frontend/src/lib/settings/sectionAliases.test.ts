@@ -12,7 +12,10 @@ import {
 
 describe('SECTION_ALIASES', () => {
   it.each([
-    ['asr-provider', 'transcription', 'tx-provider'],
+    ['asr-provider', 'transcription', 'tx-model'],
+    ['asr-cloud-providers', 'transcription', 'tx-cloud'],
+    ['asr-provider-policy', 'transcription', 'tx-policy'],
+    ['local-models', 'transcription', 'tx-library'],
     ['custom-vocabulary', 'transcription', 'tx-vocabulary'],
     ['engine-settings', 'speaker-identification', 'spk-engine'],
     ['speaker-attributes', 'speaker-identification', 'spk-attributes'],

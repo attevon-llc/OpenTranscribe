@@ -403,7 +403,10 @@ describe('Transcription and Speaker Identification sections', () => {
   it.each([
     ['super_admin', 'engine-settings', 'spk-engine'],
     ['user', 'speaker-attributes', 'spk-attributes'],
-    ['user', 'asr-provider', 'tx-provider'],
+    ['user', 'asr-provider', 'tx-model'],
+    ['user', 'asr-cloud-providers', 'tx-cloud'],
+    ['super_admin', 'local-models', 'tx-library'],
+    ['super_admin', 'asr-provider-policy', 'tx-policy'],
     ['user', 'custom-vocabulary', 'tx-vocabulary'],
     ['user', 'transcription', 'tx-language'],
     ['user', 'speaker-identification', 'spk-detection'],
@@ -418,7 +421,7 @@ describe('Transcription and Speaker Identification sections', () => {
     expect(select.value).toBe('transcription');
   });
 
-  it('drops the provider tab, not the whole row, when both ASR capabilities are off', async () => {
+  it('drops the model tab, not the whole row, when both ASR capabilities are off', async () => {
     capabilities.set({
       edition: 'community',
       loaded: true,
@@ -428,11 +431,12 @@ describe('Transcription and Speaker Identification sections', () => {
     });
     const { container } = await openAs('user', 'transcription');
     expect(navItem(container, 'settings.transcription.title')).not.toBeNull();
-    expect(tab(container, 'tx-provider')).toBeNull();
+    expect(tab(container, 'tx-model')).toBeNull();
+    expect(tab(container, 'tx-cloud')).toBeNull();
     expect(tab(container, 'tx-language')).not.toBeNull();
   });
 
-  it('keeps the provider tab for local-model pinning when only bring-your-own providers are off (#1207)', async () => {
+  it('keeps the model and library tabs when only bring-your-own providers are off (#1207)', async () => {
     capabilities.set({
       edition: 'community',
       loaded: true,
@@ -441,7 +445,9 @@ describe('Transcription and Speaker Identification sections', () => {
       maxUploadBytes: undefined,
     });
     const { container } = await openAs('super_admin', 'transcription');
-    expect(tab(container, 'tx-provider')).toHaveAttribute('aria-controls', 'tabpanel-tx-provider');
+    expect(tab(container, 'tx-model')).toHaveAttribute('aria-controls', 'tabpanel-tx-model');
+    expect(tab(container, 'tx-library')).toHaveAttribute('aria-controls', 'tabpanel-tx-library');
+    expect(tab(container, 'tx-cloud')).toBeNull();
   });
 
   it('follows the Maintenance link card to the Speaker Embedding tab of Data & Storage', async () => {
@@ -464,7 +470,7 @@ describe('Transcription and Speaker Identification sections', () => {
     );
   });
 
-  it('jumps from the Automatic detection line to Transcription > Provider & Model', async () => {
+  it('jumps from the Automatic detection line to Transcription > Cloud providers', async () => {
     const { container } = await openAs('admin', 'speaker-identification');
     const link = await waitFor(() => {
       const el = container.querySelector('[data-testid="detection-credential-line"] button');
@@ -479,7 +485,7 @@ describe('Transcription and Speaker Identification sections', () => {
       )
     );
     await waitFor(
-      () => expect(tab(container, 'tx-provider')?.getAttribute('aria-selected')).toBe('true'),
+      () => expect(tab(container, 'tx-cloud')?.getAttribute('aria-selected')).toBe('true'),
       { timeout: 10_000 }
     );
   });

@@ -37,7 +37,7 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
 );
 
-import ASRSettings from './ASRSettings.svelte';
+import ASRSettings from './AsrTabsTestHost.svelte';
 
 beforeEach(() => {
   vi.clearAllMocks();

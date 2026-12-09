@@ -74,6 +74,19 @@ describe('buildVisibleSections', () => {
     expect(plain).not.toContain('backup');
   });
 
+  it('makes the split Transcription tabs searchable only where they open', () => {
+    expect(idsOf([{ items: [row('profile')] }], access(true, true))).toEqual(
+      expect.arrayContaining(['asr-cloud-providers', 'local-models', 'asr-provider-policy'])
+    );
+    const admin = idsOf([{ items: [row('profile')] }], access(true, false));
+    expect(admin).toContain('asr-cloud-providers');
+    expect(admin).not.toContain('local-models');
+    expect(admin).not.toContain('asr-provider-policy');
+    const plain = idsOf([{ items: [row('profile')] }], access(false, false));
+    expect(plain).toContain('asr-provider');
+    expect(plain).not.toContain('local-models');
+  });
+
   it('only exposes the admin-only tabs of a row where that row is open to the user', () => {
     const sidebar = [{ items: [row('watch-sources'), row('chat')] }];
     expect(idsOf(sidebar, access(true, true))).toEqual(

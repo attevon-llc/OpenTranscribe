@@ -25,6 +25,8 @@ export function buildSectionAccess(
 ): SectionAccess {
   return {
     transcription: {
+      isAdmin,
+      isSuperAdmin,
       prefsCap: capOn(capState, 'transcription.prefs'),
       asrCap: capOn(capState, 'asr.user_providers'),
       modelSelectionCap: capOn(capState, 'asr.model_selection'),

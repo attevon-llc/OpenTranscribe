@@ -21,7 +21,7 @@ vi.mock('$lib/api/asrProviderPolicy', async (importOriginal) => ({
 vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
-import ASRSettings from './ASRSettings.svelte';
+import ASRSettings from './AsrTabsTestHost.svelte';
 
 const provider = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -81,15 +81,18 @@ beforeEach(() => {
 describe('cloud provider policy placement', () => {
   it('a super administrator gets the editable panel', async () => {
     load([provider('local'), provider('assemblyai')]);
-    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: true } });
+    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: true, modelSelectionCap: false } });
     await screen.findByText('AssemblyAI');
     expect(policyApi.getProviderPolicy).toHaveBeenCalledTimes(1);
   });
 
-  it('an administrator gets the panel locked and nothing is requested', async () => {
+  it('an administrator gets no panel (its tab is locked) and nothing is requested', async () => {
     load([provider('local'), provider('assemblyai')]);
-    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: false } });
-    await screen.findByTestId('asr-policy-locked');
+    const { container } = render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: false } });
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="in-use-flags"]')).not.toBeNull()
+    );
+    expect(container.querySelector('[data-testid="asr-policy"]')).toBeNull();
     expect(policyApi.getProviderPolicy).not.toHaveBeenCalled();
   });
 
@@ -97,7 +100,9 @@ describe('cloud provider policy placement', () => {
     load([provider('local'), provider('assemblyai')]);
     const { container } = render(ASRSettings, { props: { isAdmin: false } });
     await waitFor(() => expect(asrApi.getProviders).toHaveBeenCalled());
-    await waitFor(() => expect(container.querySelector('.status-bar')).not.toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="in-use-flags"]')).not.toBeNull()
+    );
     expect(container.querySelector('[data-testid="asr-policy"]')).toBeNull();
     expect(policyApi.getProviderPolicy).not.toHaveBeenCalled();
   });
@@ -106,7 +111,7 @@ describe('cloud provider policy placement', () => {
 describe('add shared credentials', () => {
   it('opens the config editor on that provider with sharing on', async () => {
     load([provider('local'), provider('assemblyai')]);
-    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: true } });
+    render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: true, modelSelectionCap: false } });
     await fireEvent.click(
       await screen.findByRole('button', {
         name: 'settings.asrPolicy.addSharedFor{"name":"AssemblyAI"}',
@@ -123,7 +128,9 @@ describe('add shared credentials', () => {
 
   it('the ordinary Add button still opens an empty private editor afterwards', async () => {
     load([provider('local'), provider('assemblyai')], [config('a', 'assemblyai')]);
-    const { container } = render(ASRSettings, { props: { isAdmin: true, isSuperAdmin: true } });
+    const { container } = render(ASRSettings, {
+      props: { isAdmin: true, isSuperAdmin: true, modelSelectionCap: false },
+    });
     await fireEvent.click(
       await screen.findByRole('button', {
         name: 'settings.asrPolicy.addSharedFor{"name":"AssemblyAI"}',
@@ -152,7 +159,9 @@ describe('what a plain user sees', () => {
   it('does not say so while a cloud provider is enabled (control)', async () => {
     load([provider('local'), provider('assemblyai')]);
     const { container } = render(ASRSettings, { props: { isAdmin: false } });
-    await waitFor(() => expect(container.querySelector('.status-bar')).not.toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="in-use-flags"]')).not.toBeNull()
+    );
     expect(screen.queryByTestId('asr-policy-none-enabled')).toBeNull();
   });
 

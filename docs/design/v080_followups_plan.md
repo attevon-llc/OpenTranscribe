@@ -1,6 +1,15 @@
 # v0.8.0 follow-ups: design and scope for the combined December release
 
-**Status:** PLAN (2026-12-08). Nothing here is implemented by this document.
+**Status (2026-12-09):** mostly merged into the December release (staging branch `integration/dec-next`); the plan
+body below is unchanged and still describes the intent. Merged: FU-01 (reservations gone), FU-02 and FU-03 (light tier,
+Parakeet 110M; `e29ea8e2c`), FU-04 (catalog profile refusal; `5b3bfca3e`), FU-05 (compat routes removed; `7d88663a9`),
+FU-06 (shared CPU pool; `1d03afaed`), FU-07 (close code 4003; `d7b610298`), FU-09 to FU-13 (live backend and capacity;
+A6000 measured, 3080 Ti streaming slots provisional), FU-15 (Holdings RPC), FU-16 (`2d01daeb7` and others), FU-17
+(fleet registry; `40e7ab1ae`), FU-18 and FU-19, FU-22 (live AlignAtt built and now the live default; `61fe1850a`), FU-24
+(docs; `407fcdf25`), FU-25 (speakrs patch; `c987224bb`), FU-27. Still open or unverified: FU-08 (provider label),
+FU-14 (engine image legs declared, built only for sm_86), FU-20 (INT8 opt-in and one-pass alignment decided by the GPU
+session), FU-21 (pytest collection, #778), FU-23 (import UX), FU-26 (upstream requests, held on purpose), and the
+multi-GPU tests, which wait for the final wave.
 **Base:** `integration/v0100` @ `b481a8c3f` (v0.7.0 + v0.8.0 + v0.10.0).
 **Scope rule:** no known follow-up is deferred to a later release. Each item below is built in this
 release. An item that exists to *decide* something (a conditional feature) is built now and ships

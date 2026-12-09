@@ -1,6 +1,9 @@
 # v0.8.0 GPU serving: throughput, shared model serving and packages: review and plan
 
-Status: plan only (2026-12-08, host local time). Nothing here is implemented. Written from the `int-next` tree at
+Status (2026-12-09): partly merged into the December release (`integration/dec-next`); the plan body is unchanged.
+Merged: R1 to R4 and R6 (RES-A), M3, M4 and R5 (`1856531d8`), the per-host tune file (`268527494`), VAD and decode overlap
+(`a7405ad49`). Not merged: W1 to W7, M1 and M2 (lane GS-W), and the GPU session steps 1 to 7 have not been run.
+Written (2026-12-08, host local time) from the `int-next` tree at
 `e9468e60e`, the vendored `scriptrs-0.5.1` / `speakrs-0.8.1` / `cudakit-0.3.0` /
 `cudakit-cudarc-0.19.10` sources, the local clones under `/mnt/nvm/repos/{scriptrs,speakrs,cudakit}`,
 and the measured results in the main checkout's `.claude/work/` (`m2a`, `m2b`, `m3`, `m4`, `gpu0`,

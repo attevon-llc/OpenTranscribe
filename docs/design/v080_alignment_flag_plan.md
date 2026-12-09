@@ -1,6 +1,8 @@
 # v0.8.0: optional wav2vec2 CTC forced alignment for word timestamps
 
-Status: **plan** (2026-12-06, branch `v080/rf-al-alignment-flag`, cut from `release/v0.8.0` at
+Status (2026-12-09): built and merged: wav2vec2 CTC word alignment in the engine behind a flag (`b8a185230`, rf-al),
+the alignment measurement helpers and baseline-3 results (`681eb7726`), and forced alignment of one edited segment
+(`402a06854`). The section 11 wave runs are still pending. Original status: **plan** (2026-12-06, branch `v080/rf-al-alignment-flag`, cut from `release/v0.8.0` at
 `748d2d78e`). Owner request: Whisper's own word timestamps (cross-attention DTW, `ot-whisper`'s
 `align` module, LN-C4) stay the default. An optional second pass, CTC forced alignment with a
 wav2vec2 model (the WhisperX approach), can be switched on **per language** for tighter word

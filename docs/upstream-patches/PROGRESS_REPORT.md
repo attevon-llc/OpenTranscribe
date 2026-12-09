@@ -319,7 +319,6 @@ From lessons-learned across all phases:
 | File | Purpose |
 |---|---|
 | `PROGRESS_REPORT.md` | This file |
-| `phase-1-session-status.md` | Phase 1 baseline + VRAM decomposition |
 | `vectorization-audit.md` | Phase 1.6 audit findings |
 | `vram-budget-table.md` | Phase 1.7 per-stage VRAM decomposition |
 | `phase-1-5-mps-fallback-hunt.md` | MPS profiler OOM + alternative analysis |

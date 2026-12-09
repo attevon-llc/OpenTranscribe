@@ -1,6 +1,9 @@
 # v0.8.0 live transcription: latency review and plan
 
-Status: plan only (2026-12-08). Nothing here is implemented. Written from the `int-next` tree at
+Status (2026-12-09): merged into the December release (`integration/dec-next`): the live latency rows and server-side
+measurement (`246bedd4f`, `8f16c1d71`), the event-driven streaming tick, preload at claim and live diarizer priority
+(`510bcf7f3`), and the streaming fixes. The plan body is unchanged. Still pending: the live G4 recheck (live against
+batch quality) in the GPU session. Written (2026-12-08) from the `int-next` tree at
 `e41f15025`, the scriptrs clone at `/mnt/nvm/repos/scriptrs` (`ot/v080-parakeet-110m`, `5a817b6`),
 the vendored `cudakit-0.3.0` / `speakrs-0.8.1`, and the raw runs under `.claude/tmp/{m3,m4}` of the
 main checkout. No GPU, container or stack was used for this review.

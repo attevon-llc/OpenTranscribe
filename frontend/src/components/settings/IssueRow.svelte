@@ -66,8 +66,8 @@
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-md);
     border-inline-start: 3px solid;
-    font-size: var(--font-size-sm);
-    line-height: 1.45;
+    font-size: var(--settings-text-size);
+    line-height: var(--line-height-snug);
     color: var(--text-color);
     list-style: none;
   }
@@ -115,7 +115,9 @@
   }
 
   .link-button {
-    display: inline;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-min);
     padding: 0;
     border: none;
     border-radius: 0;

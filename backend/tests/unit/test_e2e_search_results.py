@@ -19,6 +19,10 @@ OWNED = "owned-uuid"
 
 @pytest.fixture(scope="module")
 def search_results():
+    # search_results.py imports playwright at module level; the gate's test image installs none.
+    pytest.importorskip(
+        "playwright.sync_api", reason="e2e helper imports playwright; not in the test image"
+    )
     spec = importlib.util.spec_from_file_location(
         "e2e_search_results", E2E_DIR / "search_results.py"
     )

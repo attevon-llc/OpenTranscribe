@@ -12,7 +12,13 @@ import sys
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+# The e2e page objects import playwright at module level; the gate's test image deliberately
+# installs none (requirements-test.txt), so the module is skipped there and runs wherever the
+# e2e tooling (requirements-dev.txt) is present.
+PlaywrightTimeoutError = pytest.importorskip(
+    "playwright.sync_api", reason="e2e page objects import playwright; not in the test image"
+).TimeoutError
 
 E2E_DIR = Path(__file__).resolve().parents[1] / "e2e"
 

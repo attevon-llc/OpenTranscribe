@@ -103,36 +103,6 @@ def store_cluster_embedding(
         return False
 
 
-def delete_cluster_embedding(cluster_uuid: str) -> bool:
-    """Delete a cluster centroid from OpenSearch.
-
-    Args:
-        cluster_uuid: UUID of the speaker cluster.
-
-    Returns:
-        True if successful, False otherwise.
-    """
-    if not _client.opensearch_client:
-        logger.warning("OpenSearch client not initialized")
-        return False
-
-    try:
-        active_index = get_active_speaker_index()
-        _client.opensearch_client.delete(
-            index=active_index,
-            id=f"cluster_{cluster_uuid}",
-        )
-        logger.info(f"Removed cluster {cluster_uuid} embedding from OpenSearch")
-        return True
-
-    except NotFoundError:
-        logger.warning(f"Cluster {cluster_uuid} embedding not present in OpenSearch")
-        return False
-    except OpenSearchException as e:
-        logger.exception(f"Error removing cluster embedding: {e}")
-        return False
-
-
 def find_matching_clusters(
     embedding: list[float],
     user_id: int,

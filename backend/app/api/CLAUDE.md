@@ -161,7 +161,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
 - **A route that deletes a speaker or moves one out of a cluster/profile must use
   `services/speaker_cleanup`** (issue #1214): `capture_speaker_impact` before the write,
   `raise_if_incomplete(reconcile_speaker_impact(...))` after the commit. Hand-rolling
-  `remove_speaker_embedding` / `delete_cluster_embedding` / a profile recompute is how every
+  `remove_speaker_embedding` / a cluster-centroid delete / a profile recompute is how every
   per-speaker path came to leave the removed voice inside a centroid or profile embedding. The routes covered:
   `DELETE /speakers/{uuid}`, `POST /speakers/{uuid}/merge/{target}`,
   `POST /speakers/{uuid}/verify`, `PUT /transcripts/segments/{uuid}/speaker` (orphan cleanup),

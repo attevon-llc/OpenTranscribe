@@ -84,7 +84,6 @@ SOFT_WRITERS: list[tuple[str, Any, Callable[[], Any], Any]] = [
         lambda: clusters.store_cluster_embedding("c", 1, _EMB),
         False,
     ),
-    ("delete_cluster_embedding", clusters, lambda: clusters.delete_cluster_embedding("c"), False),
     (
         "update_cluster_embedding",
         clusters,

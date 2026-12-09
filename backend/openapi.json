@@ -8813,46 +8813,6 @@
         "title": "InstancePrivacyPolicy",
         "type": "object"
       },
-      "InstancePrivacyPolicyUpdate": {
-        "description": "``PUT /admin/privacy-policy``: partial. At least one field must be given.",
-        "properties": {
-          "gender_inference_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gender Inference Enabled"
-          },
-          "voiceprint_matching_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Voiceprint Matching Enabled"
-          },
-          "voiceprint_upload_consent_required": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Voiceprint Upload Consent Required"
-          }
-        },
-        "title": "InstancePrivacyPolicyUpdate",
-        "type": "object"
-      },
       "InterruptionStats": {
         "properties": {
           "by_speaker": {
@@ -9901,6 +9861,33 @@
         "title": "LinkExternalIdentityResponse",
         "type": "object"
       },
+      "LinkedBoolOut": {
+        "description": "A switch another screen edits.",
+        "properties": {
+          "section_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The settings section that edits it.",
+            "title": "Section Id"
+          },
+          "value": {
+            "title": "Value",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "value",
+          "section_id"
+        ],
+        "title": "LinkedBoolOut",
+        "type": "object"
+      },
       "LinkedCollection": {
         "description": "Minimal collection info for display in prompt listings",
         "properties": {
@@ -9919,6 +9906,90 @@
           "name"
         ],
         "title": "LinkedCollection",
+        "type": "object"
+      },
+      "LinkedIntOut": {
+        "description": "A number another screen edits (``section_id`` None: environment only, or no editor).",
+        "properties": {
+          "section_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The settings section that edits it.",
+            "title": "Section Id"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "section_id"
+        ],
+        "title": "LinkedIntOut",
+        "type": "object"
+      },
+      "LinkedPrivacySettingsOut": {
+        "description": "Privacy-relevant settings with their own editor elsewhere, shown read-only here.",
+        "properties": {
+          "access_log_enabled": {
+            "$ref": "#/components/schemas/LinkedBoolOut"
+          },
+          "audit_log_retention_days": {
+            "$ref": "#/components/schemas/LinkedIntOut"
+          },
+          "chat_retention_days": {
+            "$ref": "#/components/schemas/LinkedIntOut"
+          },
+          "files_retention_days": {
+            "$ref": "#/components/schemas/LinkedIntOut"
+          },
+          "files_retention_enabled": {
+            "$ref": "#/components/schemas/LinkedBoolOut"
+          },
+          "legal_acceptance_retention_days": {
+            "$ref": "#/components/schemas/LinkedIntOut"
+          },
+          "org_erasure_delay_hours": {
+            "$ref": "#/components/schemas/LinkedIntOut"
+          },
+          "org_member_erasure_delay_hours": {
+            "$ref": "#/components/schemas/LinkedIntOut"
+          },
+          "removed_member_grace_days": {
+            "$ref": "#/components/schemas/LinkedIntOut"
+          },
+          "self_erasure_enabled": {
+            "$ref": "#/components/schemas/LinkedBoolOut"
+          },
+          "self_erasure_grace_days": {
+            "$ref": "#/components/schemas/LinkedIntOut"
+          },
+          "trash_retention_days": {
+            "$ref": "#/components/schemas/LinkedIntOut"
+          }
+        },
+        "required": [
+          "access_log_enabled",
+          "self_erasure_enabled",
+          "self_erasure_grace_days",
+          "org_erasure_delay_hours",
+          "org_member_erasure_delay_hours",
+          "removed_member_grace_days",
+          "files_retention_enabled",
+          "files_retention_days",
+          "trash_retention_days",
+          "chat_retention_days",
+          "legal_acceptance_retention_days",
+          "audit_log_retention_days"
+        ],
+        "title": "LinkedPrivacySettingsOut",
         "type": "object"
       },
       "LiveEngineInfo": {
@@ -16381,6 +16452,306 @@
         "title": "PrepareUploadRequest",
         "type": "object"
       },
+      "PresetApplyRequest": {
+        "additionalProperties": false,
+        "description": "``POST /admin/privacy-policy/presets/{name}/apply``.",
+        "properties": {
+          "confirm": {
+            "const": true,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "expected_diff_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Diff Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm",
+          "expected_diff_sha256"
+        ],
+        "title": "PresetApplyRequest",
+        "type": "object"
+      },
+      "PresetApplyResult": {
+        "description": "What the preset wrote, what it skipped, and the policy afterwards.",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PresetChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "name": {
+            "enum": [
+              "self_hosted_default",
+              "us_biometric",
+              "eu_strict"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PrivacyPolicyAdmin"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/PresetSkipRow"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "changes",
+          "skipped",
+          "policy"
+        ],
+        "title": "PresetApplyResult",
+        "type": "object"
+      },
+      "PresetChangeOut": {
+        "description": "One key a preset wrote.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "previous",
+          "value"
+        ],
+        "title": "PresetChangeOut",
+        "type": "object"
+      },
+      "PresetDiffRow": {
+        "description": "One key the preset would change.",
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Preset"
+          }
+        },
+        "required": [
+          "key",
+          "current",
+          "preset"
+        ],
+        "title": "PresetDiffRow",
+        "type": "object"
+      },
+      "PresetOut": {
+        "description": "``GET /admin/privacy-policy/presets``: one preset and what applying it would change.",
+        "properties": {
+          "diff": {
+            "items": {
+              "$ref": "#/components/schemas/PresetDiffRow"
+            },
+            "title": "Diff",
+            "type": "array"
+          },
+          "diff_sha256": {
+            "description": "Send back as expected_diff_sha256 to apply this diff.",
+            "title": "Diff Sha256",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "self_hosted_default",
+              "us_biometric",
+              "eu_strict"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "recommendations": {
+            "items": {
+              "$ref": "#/components/schemas/PresetRecommendation"
+            },
+            "title": "Recommendations",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/PresetSkipRow"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "values",
+          "diff",
+          "skipped",
+          "recommendations",
+          "diff_sha256"
+        ],
+        "title": "PresetOut",
+        "type": "object"
+      },
+      "PresetRecommendation": {
+        "description": "A value the preset recommends but never writes (deletion of primary content).",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "section_id": {
+            "title": "Section Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "section_id"
+        ],
+        "title": "PresetRecommendation",
+        "type": "object"
+      },
+      "PresetSkipRow": {
+        "description": "One key the preset cannot write on this deployment, and why (a code).",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "reason"
+        ],
+        "title": "PresetSkipRow",
+        "type": "object"
+      },
+      "PresetStateOut": {
+        "description": "The last preset applied.",
+        "properties": {
+          "applied_at": {
+            "title": "Applied At",
+            "type": "string"
+          },
+          "changed_since_applied": {
+            "description": "True when any key the preset wrote has been changed since.",
+            "title": "Changed Since Applied",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "applied_at",
+          "changed_since_applied"
+        ],
+        "title": "PresetStateOut",
+        "type": "object"
+      },
       "PrivacyDecision": {
         "description": "Whether one feature is allowed for a scope, and the highest layer that forbade it.",
         "properties": {
@@ -16413,6 +16784,431 @@
           "enabled"
         ],
         "title": "PrivacyDecision",
+        "type": "object"
+      },
+      "PrivacyPolicyAdmin": {
+        "description": "``GET|PUT /admin/privacy-policy``: the instance switches plus every privacy setting.",
+        "properties": {
+          "bounds": {
+            "items": {
+              "$ref": "#/components/schemas/SettingBoundOut"
+            },
+            "title": "Bounds",
+            "type": "array"
+          },
+          "gender_inference_enabled": {
+            "title": "Gender Inference Enabled",
+            "type": "boolean"
+          },
+          "linked": {
+            "$ref": "#/components/schemas/LinkedPrivacySettingsOut"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresetStateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PrivacySettingsOut"
+          },
+          "voiceprint_matching_enabled": {
+            "title": "Voiceprint Matching Enabled",
+            "type": "boolean"
+          },
+          "voiceprint_upload_consent_required": {
+            "default": false,
+            "description": "When on, a file is treated as opted out of voice identification unless its uploader recorded 'granted'. Existing files are 'unspecified', so turning this on hides their voiceprints; nothing is deleted.",
+            "title": "Voiceprint Upload Consent Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "voiceprint_matching_enabled",
+          "gender_inference_enabled",
+          "settings",
+          "linked"
+        ],
+        "title": "PrivacyPolicyAdmin",
+        "type": "object"
+      },
+      "PrivacyPolicyAdminUpdate": {
+        "description": "``PUT /admin/privacy-policy``: the three switches as before and/or ``settings``.\n\nA key given both at the top level and in ``settings`` with different values is a 422.",
+        "properties": {
+          "gender_inference_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender Inference Enabled"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrivacySettingsUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voiceprint_matching_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voiceprint Matching Enabled"
+          },
+          "voiceprint_upload_consent_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voiceprint Upload Consent Required"
+          }
+        },
+        "title": "PrivacyPolicyAdminUpdate",
+        "type": "object"
+      },
+      "PrivacySettingsOut": {
+        "description": "Every privacy setting's effective value (after the platform bounds), by wire field.\n\nOne field per ``settings_registry.PRIVACY_SETTINGS`` entry, the key minus ``privacy.``;\n``tests/unit/test_privacy_settings_registry.py`` pins the two equal (names, types, choices).",
+        "properties": {
+          "consent_record_retention_days": {
+            "description": "0 = keep; else 365-3650.",
+            "title": "Consent Record Retention Days",
+            "type": "integer"
+          },
+          "dsr_log_retention_days": {
+            "description": "0 = keep; else 365-3650.",
+            "title": "Dsr Log Retention Days",
+            "type": "integer"
+          },
+          "dsr_response_days": {
+            "description": "7-90.",
+            "title": "Dsr Response Days",
+            "type": "integer"
+          },
+          "export_retention_hours": {
+            "description": "1-720.",
+            "title": "Export Retention Hours",
+            "type": "integer"
+          },
+          "export_self_service_enabled": {
+            "title": "Export Self Service Enabled",
+            "type": "boolean"
+          },
+          "gender_inference_enabled": {
+            "title": "Gender Inference Enabled",
+            "type": "boolean"
+          },
+          "profile_consent_required": {
+            "title": "Profile Consent Required",
+            "type": "boolean"
+          },
+          "profile_expiry_action": {
+            "enum": [
+              "erase_voiceprints",
+              "delete_profile"
+            ],
+            "title": "Profile Expiry Action",
+            "type": "string"
+          },
+          "profile_inactivity_expiry_days": {
+            "description": "0 = never; else 30-3650.",
+            "title": "Profile Inactivity Expiry Days",
+            "type": "integer"
+          },
+          "profile_notice_key": {
+            "enum": [
+              "voiceprint-upload-statement",
+              "us-biometric-release",
+              "eu-art9-explicit-consent"
+            ],
+            "title": "Profile Notice Key",
+            "type": "string"
+          },
+          "profile_sharing_consent_required": {
+            "title": "Profile Sharing Consent Required",
+            "type": "boolean"
+          },
+          "upload_notice_key": {
+            "enum": [
+              "voiceprint-upload-statement",
+              "us-biometric-release",
+              "eu-art9-explicit-consent"
+            ],
+            "title": "Upload Notice Key",
+            "type": "string"
+          },
+          "voiceprint_lawful_basis": {
+            "enum": [
+              "consent",
+              "explicit_consent",
+              "contract",
+              "legal_obligation",
+              "legitimate_interests",
+              "employment",
+              "other"
+            ],
+            "title": "Voiceprint Lawful Basis",
+            "type": "string"
+          },
+          "voiceprint_matching_enabled": {
+            "title": "Voiceprint Matching Enabled",
+            "type": "boolean"
+          },
+          "voiceprint_retention_months": {
+            "description": "0 = keep; else 1-120.",
+            "title": "Voiceprint Retention Months",
+            "type": "integer"
+          },
+          "voiceprint_upload_consent_required": {
+            "title": "Voiceprint Upload Consent Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "voiceprint_matching_enabled",
+          "gender_inference_enabled",
+          "voiceprint_upload_consent_required",
+          "profile_consent_required",
+          "profile_sharing_consent_required",
+          "voiceprint_lawful_basis",
+          "upload_notice_key",
+          "profile_notice_key",
+          "voiceprint_retention_months",
+          "profile_inactivity_expiry_days",
+          "profile_expiry_action",
+          "consent_record_retention_days",
+          "dsr_response_days",
+          "dsr_log_retention_days",
+          "export_self_service_enabled",
+          "export_retention_hours"
+        ],
+        "title": "PrivacySettingsOut",
+        "type": "object"
+      },
+      "PrivacySettingsUpdate": {
+        "additionalProperties": false,
+        "description": "A partial update of the privacy settings: only the fields sent are written.\n\nTypes are strict (``\"no\"`` or ``0`` is not a switch value); ranges are checked by the\nregistry (422 ``out_of_range``) because a 0 is allowed beside a range for some keys.",
+        "properties": {
+          "consent_record_retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Record Retention Days"
+          },
+          "dsr_log_retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dsr Log Retention Days"
+          },
+          "dsr_response_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dsr Response Days"
+          },
+          "export_retention_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Retention Hours"
+          },
+          "export_self_service_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Self Service Enabled"
+          },
+          "gender_inference_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender Inference Enabled"
+          },
+          "profile_consent_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Consent Required"
+          },
+          "profile_expiry_action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "erase_voiceprints",
+                  "delete_profile"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Expiry Action"
+          },
+          "profile_inactivity_expiry_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Inactivity Expiry Days"
+          },
+          "profile_notice_key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "voiceprint-upload-statement",
+                  "us-biometric-release",
+                  "eu-art9-explicit-consent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Notice Key"
+          },
+          "profile_sharing_consent_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Sharing Consent Required"
+          },
+          "upload_notice_key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "voiceprint-upload-statement",
+                  "us-biometric-release",
+                  "eu-art9-explicit-consent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Notice Key"
+          },
+          "voiceprint_lawful_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "consent",
+                  "explicit_consent",
+                  "contract",
+                  "legal_obligation",
+                  "legitimate_interests",
+                  "employment",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voiceprint Lawful Basis"
+          },
+          "voiceprint_matching_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voiceprint Matching Enabled"
+          },
+          "voiceprint_retention_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voiceprint Retention Months"
+          },
+          "voiceprint_upload_consent_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voiceprint Upload Consent Required"
+          }
+        },
+        "title": "PrivacySettingsUpdate",
         "type": "object"
       },
       "PrivateHosts": {
@@ -21324,6 +22120,64 @@
           "configuration_id"
         ],
         "title": "SetActiveConfigRequest",
+        "type": "object"
+      },
+      "SettingBoundOut": {
+        "description": "A limit the platform puts on one setting (never present in a self-hosted install).",
+        "properties": {
+          "forced": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forced"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "SettingBoundOut",
         "type": "object"
       },
       "Share": {
@@ -34766,14 +35620,14 @@
     },
     "/api/admin/privacy-policy": {
       "get": {
-        "description": "The instance layer of the privacy policy (super_admin).",
+        "description": "The instance privacy policy: switches, every privacy setting, linked settings, preset.",
         "operationId": "get_instance_privacy_policy_api_admin_privacy_policy_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InstancePrivacyPolicy"
+                  "$ref": "#/components/schemas/PrivacyPolicyAdmin"
                 }
               }
             },
@@ -34791,13 +35645,13 @@
         ]
       },
       "put": {
-        "description": "Partial update of the instance layer (super_admin). Audited as admin.settings.change.",
+        "description": "Partial update (super_admin). Each changed key is audited as admin.settings.change.",
         "operationId": "put_instance_privacy_policy_api_admin_privacy_policy_put",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/InstancePrivacyPolicyUpdate"
+                "$ref": "#/components/schemas/PrivacyPolicyAdminUpdate"
               }
             }
           },
@@ -34808,11 +35662,102 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InstancePrivacyPolicy"
+                  "$ref": "#/components/schemas/PrivacyPolicyAdmin"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "bound_by_platform: the platform does not allow this value."
+          },
+          "422": {
+            "description": "invalid_type, invalid_choice, out_of_range, conflicting_values."
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Instance Privacy Policy",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/privacy-policy/presets": {
+      "get": {
+        "description": "Every preset and the diff applying it would make now (super_admin). Writes nothing.",
+        "operationId": "list_privacy_presets_api_admin_privacy_policy_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PresetOut"
+                  },
+                  "title": "Response List Privacy Presets Api Admin Privacy Policy Presets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Privacy Presets",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/privacy-policy/presets/{name}/apply": {
+      "post": {
+        "description": "Apply a preset exactly as previewed (super_admin). Audited per key and as a whole.",
+        "operationId": "apply_privacy_preset_api_admin_privacy_policy_presets__name__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetApplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetApplyResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "preset_not_found"
+          },
+          "409": {
+            "description": "preset_diff_changed: preview again; bound_by_platform."
           },
           "422": {
             "content": {
@@ -34830,7 +35775,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Put Instance Privacy Policy",
+        "summary": "Apply Privacy Preset",
         "tags": [
           "admin"
         ]

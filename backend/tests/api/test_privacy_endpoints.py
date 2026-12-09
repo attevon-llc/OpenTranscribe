@@ -241,7 +241,14 @@ def test_a_non_boolean_is_rejected(client, gov):
 def test_the_instance_layer_defaults_on_and_updates_partially(
     client, gov, super_admin_token_headers, events
 ):
-    assert client.get(INSTANCE, headers=super_admin_token_headers).json() == {
+    # #1132 added settings/linked/preset/bounds beside the three switches; these keep their shape.
+    switches = (
+        "voiceprint_matching_enabled",
+        "gender_inference_enabled",
+        "voiceprint_upload_consent_required",
+    )
+    body = client.get(INSTANCE, headers=super_admin_token_headers).json()
+    assert {k: body[k] for k in switches} == {
         "voiceprint_matching_enabled": True,
         "gender_inference_enabled": True,
         "voiceprint_upload_consent_required": False,  # #1356: opt-in, off by default
@@ -250,7 +257,7 @@ def test_the_instance_layer_defaults_on_and_updates_partially(
         INSTANCE, headers=super_admin_token_headers, json={"gender_inference_enabled": False}
     )
     assert response.status_code == status.HTTP_200_OK
-    assert response.json() == {
+    assert {k: response.json()[k] for k in switches} == {
         "voiceprint_matching_enabled": True,
         "gender_inference_enabled": False,
         "voiceprint_upload_consent_required": False,

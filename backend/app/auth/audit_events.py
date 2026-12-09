@@ -146,6 +146,12 @@ class AuditEventType(StrEnum):
     # ``dry_run`` or ``applied``; ``details`` hold the scope, the counts, the v449 record and the
     # uuids of the speakers cleared: never a name.
     PRIVACY_IDENTITY_REVERIFY = "privacy.identity_source.reverify"
+    # Privacy rights (issue #1132). Ids and codes only, never a name, a message or notice text;
+    # org-stamped when the record has an organization. A super_admin applied a privacy preset:
+    # ``details`` holds the preset name and the KEYS it changed (each value change is also an
+    # ``admin.settings.change`` event). The consent, restriction, notice, export, request and
+    # profile-delete events are added with the code that writes them (lanes L2-L4), here.
+    PRIVACY_PRESET_APPLY = "privacy.preset.apply"
 
     # An audit-log export, by a platform admin or an organization admin (issue #1277):
     # ``details`` holds the format, the row count and whether it was truncated, never the rows.

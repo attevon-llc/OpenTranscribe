@@ -1717,15 +1717,55 @@ export interface paths {
         };
         /**
          * Get Instance Privacy Policy
-         * @description The instance layer of the privacy policy (super_admin).
+         * @description The instance privacy policy: switches, every privacy setting, linked settings, preset.
          */
         get: operations["get_instance_privacy_policy_api_admin_privacy_policy_get"];
         /**
          * Put Instance Privacy Policy
-         * @description Partial update of the instance layer (super_admin). Audited as admin.settings.change.
+         * @description Partial update (super_admin). Each changed key is audited as admin.settings.change.
          */
         put: operations["put_instance_privacy_policy_api_admin_privacy_policy_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy-policy/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Privacy Presets
+         * @description Every preset and the diff applying it would make now (super_admin). Writes nothing.
+         */
+        get: operations["list_privacy_presets_api_admin_privacy_policy_presets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/privacy-policy/presets/{name}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Privacy Preset
+         * @description Apply a preset exactly as previewed (super_admin). Audited per key and as a whole.
+         */
+        post: operations["apply_privacy_preset_api_admin_privacy_policy_presets__name__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17871,18 +17911,6 @@ export interface components {
              */
             voiceprint_upload_consent_required: boolean;
         };
-        /**
-         * InstancePrivacyPolicyUpdate
-         * @description ``PUT /admin/privacy-policy``: partial. At least one field must be given.
-         */
-        InstancePrivacyPolicyUpdate: {
-            /** Gender Inference Enabled */
-            gender_inference_enabled?: boolean | null;
-            /** Voiceprint Matching Enabled */
-            voiceprint_matching_enabled?: boolean | null;
-            /** Voiceprint Upload Consent Required */
-            voiceprint_upload_consent_required?: boolean | null;
-        };
         /** InterruptionStats */
         InterruptionStats: {
             /**
@@ -18413,6 +18441,19 @@ export interface components {
             success: boolean;
         };
         /**
+         * LinkedBoolOut
+         * @description A switch another screen edits.
+         */
+        LinkedBoolOut: {
+            /**
+             * Section Id
+             * @description The settings section that edits it.
+             */
+            section_id: string | null;
+            /** Value */
+            value: boolean;
+        };
+        /**
          * LinkedCollection
          * @description Minimal collection info for display in prompt listings
          */
@@ -18424,6 +18465,37 @@ export interface components {
              * Format: uuid
              */
             uuid: string;
+        };
+        /**
+         * LinkedIntOut
+         * @description A number another screen edits (``section_id`` None: environment only, or no editor).
+         */
+        LinkedIntOut: {
+            /**
+             * Section Id
+             * @description The settings section that edits it.
+             */
+            section_id: string | null;
+            /** Value */
+            value: number;
+        };
+        /**
+         * LinkedPrivacySettingsOut
+         * @description Privacy-relevant settings with their own editor elsewhere, shown read-only here.
+         */
+        LinkedPrivacySettingsOut: {
+            access_log_enabled: components["schemas"]["LinkedBoolOut"];
+            audit_log_retention_days: components["schemas"]["LinkedIntOut"];
+            chat_retention_days: components["schemas"]["LinkedIntOut"];
+            files_retention_days: components["schemas"]["LinkedIntOut"];
+            files_retention_enabled: components["schemas"]["LinkedBoolOut"];
+            legal_acceptance_retention_days: components["schemas"]["LinkedIntOut"];
+            org_erasure_delay_hours: components["schemas"]["LinkedIntOut"];
+            org_member_erasure_delay_hours: components["schemas"]["LinkedIntOut"];
+            removed_member_grace_days: components["schemas"]["LinkedIntOut"];
+            self_erasure_enabled: components["schemas"]["LinkedBoolOut"];
+            self_erasure_grace_days: components["schemas"]["LinkedIntOut"];
+            trash_retention_days: components["schemas"]["LinkedIntOut"];
         };
         /**
          * LiveEngineInfo
@@ -20968,6 +21040,122 @@ export interface components {
             whisper_model?: string | null;
         };
         /**
+         * PresetApplyRequest
+         * @description ``POST /admin/privacy-policy/presets/{name}/apply``.
+         */
+        PresetApplyRequest: {
+            /**
+             * Confirm
+             * @constant
+             */
+            confirm: true;
+            /** Expected Diff Sha256 */
+            expected_diff_sha256: string;
+        };
+        /**
+         * PresetApplyResult
+         * @description What the preset wrote, what it skipped, and the policy afterwards.
+         */
+        PresetApplyResult: {
+            /** Changes */
+            changes: components["schemas"]["PresetChangeOut"][];
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "self_hosted_default" | "us_biometric" | "eu_strict";
+            policy: components["schemas"]["PrivacyPolicyAdmin"];
+            /** Skipped */
+            skipped: components["schemas"]["PresetSkipRow"][];
+        };
+        /**
+         * PresetChangeOut
+         * @description One key a preset wrote.
+         */
+        PresetChangeOut: {
+            /** Key */
+            key: string;
+            /** Previous */
+            previous: boolean | number | string | null;
+            /** Value */
+            value: boolean | number | string;
+        };
+        /**
+         * PresetDiffRow
+         * @description One key the preset would change.
+         */
+        PresetDiffRow: {
+            /** Current */
+            current: boolean | number | string | null;
+            /** Key */
+            key: string;
+            /** Preset */
+            preset: boolean | number | string;
+        };
+        /**
+         * PresetOut
+         * @description ``GET /admin/privacy-policy/presets``: one preset and what applying it would change.
+         */
+        PresetOut: {
+            /** Diff */
+            diff: components["schemas"]["PresetDiffRow"][];
+            /**
+             * Diff Sha256
+             * @description Send back as expected_diff_sha256 to apply this diff.
+             */
+            diff_sha256: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "self_hosted_default" | "us_biometric" | "eu_strict";
+            /** Recommendations */
+            recommendations: components["schemas"]["PresetRecommendation"][];
+            /** Skipped */
+            skipped: components["schemas"]["PresetSkipRow"][];
+            /** Values */
+            values: {
+                [key: string]: boolean | number | string;
+            };
+        };
+        /**
+         * PresetRecommendation
+         * @description A value the preset recommends but never writes (deletion of primary content).
+         */
+        PresetRecommendation: {
+            /** Key */
+            key: string;
+            /** Section Id */
+            section_id: string;
+            /** Value */
+            value: boolean | number | string;
+        };
+        /**
+         * PresetSkipRow
+         * @description One key the preset cannot write on this deployment, and why (a code).
+         */
+        PresetSkipRow: {
+            /** Key */
+            key: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * PresetStateOut
+         * @description The last preset applied.
+         */
+        PresetStateOut: {
+            /** Applied At */
+            applied_at: string;
+            /**
+             * Changed Since Applied
+             * @description True when any key the preset wrote has been changed since.
+             */
+            changed_since_applied: boolean;
+            /** Name */
+            name: string;
+        };
+        /**
          * PrivacyDecision
          * @description Whether one feature is allowed for a scope, and the highest layer that forbade it.
          */
@@ -20979,6 +21167,154 @@ export interface components {
              * @description None exactly when enabled is true.
              */
             locked_by?: ("platform" | "instance" | "organization" | "user" | "consent" | "file") | null;
+        };
+        /**
+         * PrivacyPolicyAdmin
+         * @description ``GET|PUT /admin/privacy-policy``: the instance switches plus every privacy setting.
+         */
+        PrivacyPolicyAdmin: {
+            /** Bounds */
+            bounds?: components["schemas"]["SettingBoundOut"][];
+            /** Gender Inference Enabled */
+            gender_inference_enabled: boolean;
+            linked: components["schemas"]["LinkedPrivacySettingsOut"];
+            preset?: components["schemas"]["PresetStateOut"] | null;
+            settings: components["schemas"]["PrivacySettingsOut"];
+            /** Voiceprint Matching Enabled */
+            voiceprint_matching_enabled: boolean;
+            /**
+             * Voiceprint Upload Consent Required
+             * @description When on, a file is treated as opted out of voice identification unless its uploader recorded 'granted'. Existing files are 'unspecified', so turning this on hides their voiceprints; nothing is deleted.
+             * @default false
+             */
+            voiceprint_upload_consent_required: boolean;
+        };
+        /**
+         * PrivacyPolicyAdminUpdate
+         * @description ``PUT /admin/privacy-policy``: the three switches as before and/or ``settings``.
+         *
+         *     A key given both at the top level and in ``settings`` with different values is a 422.
+         */
+        PrivacyPolicyAdminUpdate: {
+            /** Gender Inference Enabled */
+            gender_inference_enabled?: boolean | null;
+            settings?: components["schemas"]["PrivacySettingsUpdate"] | null;
+            /** Voiceprint Matching Enabled */
+            voiceprint_matching_enabled?: boolean | null;
+            /** Voiceprint Upload Consent Required */
+            voiceprint_upload_consent_required?: boolean | null;
+        };
+        /**
+         * PrivacySettingsOut
+         * @description Every privacy setting's effective value (after the platform bounds), by wire field.
+         *
+         *     One field per ``settings_registry.PRIVACY_SETTINGS`` entry, the key minus ``privacy.``;
+         *     ``tests/unit/test_privacy_settings_registry.py`` pins the two equal (names, types, choices).
+         */
+        PrivacySettingsOut: {
+            /**
+             * Consent Record Retention Days
+             * @description 0 = keep; else 365-3650.
+             */
+            consent_record_retention_days: number;
+            /**
+             * Dsr Log Retention Days
+             * @description 0 = keep; else 365-3650.
+             */
+            dsr_log_retention_days: number;
+            /**
+             * Dsr Response Days
+             * @description 7-90.
+             */
+            dsr_response_days: number;
+            /**
+             * Export Retention Hours
+             * @description 1-720.
+             */
+            export_retention_hours: number;
+            /** Export Self Service Enabled */
+            export_self_service_enabled: boolean;
+            /** Gender Inference Enabled */
+            gender_inference_enabled: boolean;
+            /** Profile Consent Required */
+            profile_consent_required: boolean;
+            /**
+             * Profile Expiry Action
+             * @enum {string}
+             */
+            profile_expiry_action: "erase_voiceprints" | "delete_profile";
+            /**
+             * Profile Inactivity Expiry Days
+             * @description 0 = never; else 30-3650.
+             */
+            profile_inactivity_expiry_days: number;
+            /**
+             * Profile Notice Key
+             * @enum {string}
+             */
+            profile_notice_key: "voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent";
+            /** Profile Sharing Consent Required */
+            profile_sharing_consent_required: boolean;
+            /**
+             * Upload Notice Key
+             * @enum {string}
+             */
+            upload_notice_key: "voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent";
+            /**
+             * Voiceprint Lawful Basis
+             * @enum {string}
+             */
+            voiceprint_lawful_basis: "consent" | "explicit_consent" | "contract" | "legal_obligation" | "legitimate_interests" | "employment" | "other";
+            /** Voiceprint Matching Enabled */
+            voiceprint_matching_enabled: boolean;
+            /**
+             * Voiceprint Retention Months
+             * @description 0 = keep; else 1-120.
+             */
+            voiceprint_retention_months: number;
+            /** Voiceprint Upload Consent Required */
+            voiceprint_upload_consent_required: boolean;
+        };
+        /**
+         * PrivacySettingsUpdate
+         * @description A partial update of the privacy settings: only the fields sent are written.
+         *
+         *     Types are strict (``"no"`` or ``0`` is not a switch value); ranges are checked by the
+         *     registry (422 ``out_of_range``) because a 0 is allowed beside a range for some keys.
+         */
+        PrivacySettingsUpdate: {
+            /** Consent Record Retention Days */
+            consent_record_retention_days?: number | null;
+            /** Dsr Log Retention Days */
+            dsr_log_retention_days?: number | null;
+            /** Dsr Response Days */
+            dsr_response_days?: number | null;
+            /** Export Retention Hours */
+            export_retention_hours?: number | null;
+            /** Export Self Service Enabled */
+            export_self_service_enabled?: boolean | null;
+            /** Gender Inference Enabled */
+            gender_inference_enabled?: boolean | null;
+            /** Profile Consent Required */
+            profile_consent_required?: boolean | null;
+            /** Profile Expiry Action */
+            profile_expiry_action?: ("erase_voiceprints" | "delete_profile") | null;
+            /** Profile Inactivity Expiry Days */
+            profile_inactivity_expiry_days?: number | null;
+            /** Profile Notice Key */
+            profile_notice_key?: ("voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent") | null;
+            /** Profile Sharing Consent Required */
+            profile_sharing_consent_required?: boolean | null;
+            /** Upload Notice Key */
+            upload_notice_key?: ("voiceprint-upload-statement" | "us-biometric-release" | "eu-art9-explicit-consent") | null;
+            /** Voiceprint Lawful Basis */
+            voiceprint_lawful_basis?: ("consent" | "explicit_consent" | "contract" | "legal_obligation" | "legitimate_interests" | "employment" | "other") | null;
+            /** Voiceprint Matching Enabled */
+            voiceprint_matching_enabled?: boolean | null;
+            /** Voiceprint Retention Months */
+            voiceprint_retention_months?: number | null;
+            /** Voiceprint Upload Consent Required */
+            voiceprint_upload_consent_required?: boolean | null;
         };
         /**
          * PrivateHosts
@@ -23076,6 +23412,25 @@ export interface components {
              * Format: uuid
              */
             configuration_id: string;
+        };
+        /**
+         * SettingBoundOut
+         * @description A limit the platform puts on one setting (never present in a self-hosted install).
+         */
+        SettingBoundOut: {
+            /** Forced */
+            forced?: boolean | number | string | null;
+            /** Key */
+            key: string;
+            /** Maximum */
+            maximum?: number | null;
+            /** Minimum */
+            minimum?: number | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /**
          * Share
@@ -29640,7 +29995,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InstancePrivacyPolicy"];
+                    "application/json": components["schemas"]["PrivacyPolicyAdmin"];
                 };
             };
         };
@@ -29654,7 +30009,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InstancePrivacyPolicyUpdate"];
+                "application/json": components["schemas"]["PrivacyPolicyAdminUpdate"];
             };
         };
         responses: {
@@ -29664,8 +30019,82 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InstancePrivacyPolicy"];
+                    "application/json": components["schemas"]["PrivacyPolicyAdmin"];
                 };
+            };
+            /** @description bound_by_platform: the platform does not allow this value. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_type, invalid_choice, out_of_range, conflicting_values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_privacy_presets_api_admin_privacy_policy_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetOut"][];
+                };
+            };
+        };
+    };
+    apply_privacy_preset_api_admin_privacy_policy_presets__name__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresetApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetApplyResult"];
+                };
+            };
+            /** @description preset_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description preset_diff_changed: preview again; bound_by_platform. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

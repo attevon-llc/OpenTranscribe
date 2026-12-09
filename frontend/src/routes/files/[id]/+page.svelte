@@ -625,20 +625,18 @@
       {/if}
     </div>
   {:else if file}
-    <div class="file-header">
-      <FileHeader
-        {file}
-        {currentProcessingStep}
-        sharedPermission={myPermission ?? null}
-        on:titleUpdated={(e) => { if (file) file.title = e.detail.title; }}
-      />
-      <LiveRecordingRecovery recording={file.live_recording} on:recovered={() => fetchFileDetails()} />
-    </div>
-
     <div class="main-content-grid" class:focus-mode={$focusMode}>
-      <!-- Left column: video player, actions, speaker editing, tags/collections/analytics,
+      <!-- Left column: title (FileHeader), video player, actions, speaker editing, tags/collections/analytics,
            file details (issue #748 — reordered around speaker editing). -->
       <section class="video-column">
+        <FileHeader
+          {file}
+          {currentProcessingStep}
+          sharedPermission={myPermission ?? null}
+          on:titleUpdated={(e) => { if (file) file.title = e.detail.title; }}
+        />
+        <LiveRecordingRecovery recording={file.live_recording} on:recovered={() => fetchFileDetails()} />
+
         <div class="video-header">
           <div class="video-title">
             <h4>
@@ -980,11 +978,6 @@
 
   .back-to-gallery-link:hover {
     text-decoration: underline;
-  }
-
-
-  .file-header {
-    margin-bottom: var(--space-6);
   }
 
 

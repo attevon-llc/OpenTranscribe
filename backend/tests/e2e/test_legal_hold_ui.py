@@ -216,7 +216,7 @@ def test_admin_screens_hold_and_quarantine_files_found_by_name(
     try:
         # File page: the title area shows the file only; the ID is in File details.
         page.goto(f"{base_url}/files/{file_uuid}")
-        header = page.locator(".file-header")
+        header = page.locator(".file-header-main")
         expect(header.locator("h1")).to_be_visible(timeout=15000)
         expect(header.get_by_role("button", name="Copy file ID")).to_have_count(0)
         expect(header.get_by_role("button", name=re.compile("legal hold", re.I))).to_have_count(0)

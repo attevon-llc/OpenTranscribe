@@ -94,3 +94,26 @@ def test_login_failure_surfaces(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(verify_api.requests, "Session", Session)
     with pytest.raises(RuntimeError, match="401"):
         verify_api.login("http://x", "e", "p")
+
+
+def test_the_cross_tenant_file_probe_asks_for_a_file_the_bot_was_not_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    class Resp:
+        status_code = 404
+
+    class Session:
+        def get(self, url: str, **_kw: Any) -> Resp:
+            asked.append(url)
+            return Resp()
+
+    monkeypatch.setattr(verify_api, "login", lambda *_a: Session())
+    roster = [
+        {"email": "a", "owned_files": ["a1"], "foreign_files": ["not-shared"]},
+        {"email": "b", "owned_files": ["shared-to-a"], "foreign_files": []},
+    ]
+    result = verify_api.foreign_file_refused("http://x.invalid", "pw", roster)
+    assert result.status == "pass"
+    assert asked == ["http://x.invalid/api/files/not-shared"]

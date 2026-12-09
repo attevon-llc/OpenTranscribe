@@ -181,6 +181,14 @@ def stream(
         yield _user_batch(ctx, cursor, n, user_ids, org_ids, org_tags, roster)
 
 
+def _audience(ctx: Context, n: int, up: UserPlan, pick: int | None) -> tuple[int, ...]:
+    """The users (by number) the collection holding a file is shared with; none for a loose file."""
+    if pick is None or pick >= up.shared_collections:
+        return ()
+    target = ctx.share_target(n, pick)
+    return () if target is None else (target,)
+
+
 def _user_batch(
     ctx: Context, cursor: IdCursor, n: int, user_ids: dict[int, int], org_ids: list[int],
     org_tags: list[dict[int, int]], roster: RosterCollector | None,
@@ -229,5 +237,6 @@ def _user_batch(
                          tag_names=names, collection_pick=ctx.collection_pick(n, k, up.collections))  # fmt: skip
         b.merge(out)
         if roster is not None:
-            roster.note_file(n, out.record["file_uuid"], out.record["canary"])
+            roster.note_file(n, out.record["file_uuid"], out.record["canary"],
+                             _audience(ctx, n, up, ctx.collection_pick(n, k, up.collections)))  # fmt: skip
     return b

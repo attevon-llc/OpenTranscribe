@@ -24,7 +24,7 @@ backend starts), with these things to know before you start:
    [Changes that come with the engine](#changes-that-come-with-the-engine).
 5. **The NVIDIA driver must be 570 or newer** for a GPU install (the engine uses the driver's CUDA
    and the hardware video encoder).
-6. **The database migrates from revision v457 to v496** in one `migrate` step. See
+6. **The database migrates from revision v457 to v497** in one `migrate` step. See
    [Migrations in this release](#migrations-in-this-release).
 
 The rest of this page lists the changes that can stop an existing install from working until you
@@ -620,9 +620,14 @@ default. A later release stops reading these variables, so delete these lines fr
 | `YOUTUBE_AUTO_RETRY_ENABLED` | same | on |
 | `YOUTUBE_RECOVERY_BATCH_SIZE` | same | 3 |
 
-Transcript chunk sizing (`SEARCH_CHUNK_TARGET_WORDS`, `SEARCH_CHUNK_OVERLAP_WORDS`) is an
-expert setting that changes search results for the whole library; it stays an advanced
-environment setting.
+Transcript chunk sizing moved too. `SEARCH_CHUNK_TARGET_WORDS` and `SEARCH_CHUNK_OVERLAP_WORDS`
+are no longer environment variables. They are admin settings under Search settings: chunk size
+from 50 to 1000 words (default 200) and overlap from 0 to 200 words (default 40, always below
+the size). Migration `v497` copies a value you had set in `.env` into the database once, so
+search behaves as before, and after that the variables are ignored. Changing either setting
+offers **Save and reindex all**, because it changes the chunks of every transcript. Other search
+tuning variables stay in the environment: they are measurement settings or are read only when
+the index is created.
 
 #### Variables removed because they never had any effect
 
@@ -984,6 +989,30 @@ The limit is set in **Settings -> File status -> Recovery -> Fair sharing betwee
 upgrade keep their place. See
 [Performance Tuning](./performance-tuning.md#fair-sharing-between-users).
 
+### Custom vocabulary sends a file to Whisper
+
+**Check this if...** you use a custom vocabulary with the default **Auto** engine setting.
+
+Parakeet cannot boost words, so under **Auto** a job that has a custom vocabulary now runs on
+Whisper, and the file's Processing section says why. A file you pin to Parakeet still runs there
+and shows a notice that the vocabulary was not applied.
+
+### Whisper precision is a choice you make per model
+
+**Check this if...** you run a card short of memory.
+
+FP16 stays the default for every Whisper model. On **Settings > Transcription > Model library**
+you can choose INT8 for an installed model after seeing its measured trade (Large V3 Turbo: about
+12 % faster and 450 MiB lighter, +0.18 points of word error rate on AMI dev; other models show
+"not measured"). `./opentranscribe.sh download-models --int8 <models>` or
+`OT_ENGINE_INT8_MODELS` writes the INT8 copy ahead of time; it is off by default. A change to the
+model in the main slot applies at the next start. See [Model precision](../features/model-precision.md).
+
+### The Transcription settings are split into tabs
+
+Settings > Transcription now has Model, Model library and Provider policy (both super admin), and Cloud providers tabs.
+Section links to the old Provider & Model tab open the Model tab.
+
 ### Multi-track files: choose the audio track
 
 **Check this if...** you transcribe videos that carry more than one audio track (dubs,
@@ -1090,7 +1119,7 @@ recording's summary.
 
 ## Migrations in this release
 
-All of these run by themselves in the `migrate` step, from `v457` (0.6.1) to `v496`, and none
+All of these run by themselves in the `migrate` step, from `v457` (0.6.1) to `v497`, and none
 rewrites a large table. The last column names the section that asks something of you. There is
 no `v466`, `v485` or `v487` to `v489`: those numbers were never used.
 
@@ -1120,6 +1149,7 @@ no `v466`, `v485` or `v487` to `v489`: those numbers were never used.
 | `v490` to `v492`, `v495` | Per-task LLM assignment, connection health and provider options, per-connection usage, and the connection on/off switch | None |
 | `v493`, `v494` | Which note template and text made a summary; where a file came from (`source_kind`, for imported transcripts) | None |
 | `v496` | Replaces saved local-model choices the engine does not run (the default model, local ASR configurations, unfinished files' requests) with Large V3 Turbo, and records what it changed | [Local models](#local-models-the-engine-does-not-run) |
+| `v497` | Copies a set `SEARCH_CHUNK_TARGET_WORDS` or `SEARCH_CHUNK_OVERLAP_WORDS` into the admin settings once | [Settings that moved](#settings-that-moved-into-the-admin-ui) |
 
 Downgrading past `v479` is not supported once the voiceprint upgrade has finished; restore your
 backups instead. The revisions themselves are in

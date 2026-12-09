@@ -146,3 +146,25 @@ def test_the_engines_longer_hint_still_wins_over_the_backoff(ctx, seams):
     with pytest.raises(_RetryError):
         engine_task._on_engine_error(task, ctx, exc)
     assert task.retried[0] >= 60.0
+
+
+def test_the_engines_out_of_device_memory_answer_is_retried_later_not_requeued(ctx, seams):
+    """The engine answers a unit that ran out of device memory as RESOURCE_EXHAUSTED (it used to
+    be UNAVAILABLE, whose small infrastructure budget failed two Parakeet files in 0.5 s)."""
+    from app.engine_client._gen import engine_pb2 as pb
+
+    event = pb.JobError(
+        code=pb.ERROR_CODE_RESOURCE_EXHAUSTED,
+        reason=pb.ERROR_REASON_DEVICE_BYTES,
+        message="resource exhausted (device bytes); retry after 5s",
+        retry_after_ms=5000,
+    )
+    exc = errors.error_from_job_error(event)
+    assert isinstance(exc, errors.EngineBusyError)
+    assert exc.outcome is errors.Outcome.RETRY_LATER
+
+    task = _Task(retries=0)
+    with pytest.raises(_RetryError):
+        engine_task._on_engine_error(task, ctx, exc)
+    assert task.retried[0] >= 5.0
+    assert seams["failures"] == []

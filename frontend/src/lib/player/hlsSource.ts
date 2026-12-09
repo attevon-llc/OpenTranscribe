@@ -12,7 +12,7 @@
  * 17.1+) uses hls.js; a browser without MSE that plays the playlist itself (iPhone Safari before
  * 17.1) gets `media.src = url`; anything else reports `unsupported`.
  */
-import { classifyFatal, type HlsFatalKind } from '$lib/player/hlsErrors';
+import { classifyFatal, sessionGone, type HlsFatalKind } from '$lib/player/hlsErrors';
 
 export interface HlsAttachOptions {
   /** Seconds into the media to start at (a re-attach resumes here). */
@@ -43,8 +43,12 @@ function attachWithHlsJs(
   let finished = false;
 
   hls.on(Hls.Events.ERROR, (_event, data) => {
-    if (!data.fatal || finished) return;
-    if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) {
+    if (finished) return;
+    if (!data.fatal) {
+      if (!sessionGone(data)) return;
+      // Stop hls.js retrying a URL that will never answer again.
+      hls.stopLoad();
+    } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) {
       recovered = true;
       hls.recoverMediaError();
       return;

@@ -15,6 +15,7 @@ const fake = vi.hoisted(() => {
       loadSource: ReturnType<typeof vi.fn>;
       attachMedia: ReturnType<typeof vi.fn>;
       recoverMediaError: ReturnType<typeof vi.fn>;
+      stopLoad: ReturnType<typeof vi.fn>;
       destroy: ReturnType<typeof vi.fn>;
       emitError: (data: Record<string, unknown>) => void;
     }>,
@@ -29,6 +30,7 @@ const fake = vi.hoisted(() => {
     loadSource = vi.fn();
     attachMedia = vi.fn();
     recoverMediaError = vi.fn();
+    stopLoad = vi.fn();
     destroy = vi.fn();
     constructor(public config: Record<string, unknown>) {
       state.instances.push(this as unknown as (typeof state.instances)[number]);
@@ -112,6 +114,47 @@ describe('attachHls with hls.js', () => {
     latest().emitError({ fatal: false, type: 'networkError', details: 'fragLoadError' });
     expect(onFatal).not.toHaveBeenCalled();
     expect(latest().recoverMediaError).not.toHaveBeenCalled();
+  });
+
+  it('gives a session up on its first 404, before hls.js has retried it', async () => {
+    // With one variant hls.js retries even a 4xx fragment (no alternate to switch to) and only
+    // turns fatal after fragLoadPolicy's six back-off retries, about 31 s. A 404 from a session
+    // URL is an expired or revoked token, which no retry brings back.
+    const onFatal = vi.fn();
+    attachHls(mediaElement(), 'u', { onFatal });
+    await vi.waitFor(() => expect(fake.state.instances).toHaveLength(1));
+
+    latest().emitError({
+      fatal: false,
+      type: 'networkError',
+      details: 'fragLoadError',
+      response: { code: 404 },
+    });
+    expect(onFatal).toHaveBeenCalledTimes(1);
+    expect(onFatal).toHaveBeenCalledWith('network');
+    expect(latest().stopLoad).toHaveBeenCalledTimes(1);
+
+    latest().emitError({
+      fatal: true,
+      type: 'networkError',
+      details: 'fragLoadError',
+      response: { code: 404 },
+    });
+    expect(onFatal).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a non-fatal 503 to hls.js, which retries it', async () => {
+    const onFatal = vi.fn();
+    attachHls(mediaElement(), 'u', { onFatal });
+    await vi.waitFor(() => expect(fake.state.instances).toHaveLength(1));
+    latest().emitError({
+      fatal: false,
+      type: 'networkError',
+      details: 'fragLoadError',
+      response: { code: 503 },
+    });
+    expect(onFatal).not.toHaveBeenCalled();
+    expect(latest().stopLoad).not.toHaveBeenCalled();
   });
 
   it('reports a fatal network error and a 503 answer as busy, once', async () => {

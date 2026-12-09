@@ -87,6 +87,11 @@ of that page. They render the file grid/list, header, filters, sort, and bulk-ac
   and refetches. Don't add client-side array filtering/sorting — emit a change event and let the
   page re-query.
 - Virtual renderers manage their own scroll windowing — keep `scrollContainer` wiring intact.
+- **A live add/remove reports its new count with `galleryStore.setTotals`, never `appendFiles([], ...)`.** On page 1
+  `appendFiles` replaces the store's list, so the empty call left the grid showing cards while the store (which
+  the toolbar's Select all and range select read) held none: Select all was a no-op, "Organize (0)", every export
+  item disabled. Seen in the full e2e run, where other tests add and delete files for the same user.
+  `routes/galleryTotals.source.test.ts` pins it.
 - **A gallery list item has no tags.** `GET /files` never sends them; `tags` exists only on
   `MediaFileDetail` (`GET /files/{uuid}`), so reading `file.tags` from a list row is always
   empty. That is why the page passes no `presentTagNames`: `BulkTagModal` fetches the

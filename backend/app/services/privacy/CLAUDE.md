@@ -38,9 +38,9 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
 ## Repository layer (#1132, L1) — SQL only here, helpers never commit
 
 - `consent_record_queries.py` — `insert_record`, `set_profile_consent`, `set_profile_restricted`,
-  `latest_for_profile`, `records_for_profile_page`, `records_for_file_page`,
+  `latest_for_profile`, `records_for_profile_page`,
   `profiles_by_state_page`, `consent_counts_for_owner`, `expired_records_batch`,
-  `delete_expired_records` (sets the guard's sweep switch LOCAL), `subject_uuid_of_profile`.
+  `delete_expired_records` (sets the guard's sweep switch LOCAL).
 - `dsr_queries.py` — `insert_request`, `get_request` (scoped), `requests_page`,
   `requests_for_subject_page`, `overdue_page`, `transition` (conditional UPDATE, None on a lost
   race), `expired_closed_batch`, `delete_batch`.

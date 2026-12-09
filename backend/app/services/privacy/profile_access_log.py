@@ -34,6 +34,7 @@ MAX_LISTED_UUIDS = 100
 
 SURFACE_LIST = "list"
 SURFACE_OCCURRENCES = "occurrences"
+SURFACE_CONSENT = "consent"
 
 
 def record_profile_view(

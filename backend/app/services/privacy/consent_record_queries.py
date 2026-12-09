@@ -9,7 +9,6 @@ list is keyset-paged newest first on an index named in its docstring; the plans 
 
 from __future__ import annotations
 
-import uuid as uuid_pkg
 from datetime import datetime
 from typing import TYPE_CHECKING
 from typing import Any
@@ -80,16 +79,6 @@ def records_for_profile_page(
 ) -> list[VoiceprintConsentRecord]:
     """A page of a profile's records, newest first (``ix_vcr_profile_recorded``)."""
     stmt = select(_R).where(_R.speaker_profile_id == profile_id)
-    if after_id is not None:
-        stmt = stmt.where(_R.id < after_id)
-    return list(db.execute(stmt.order_by(_R.id.desc()).limit(limit)).scalars())
-
-
-def records_for_file_page(
-    db: Session, media_file_id: int, after_id: int | None, limit: int
-) -> list[VoiceprintConsentRecord]:
-    """A page of a file's records, newest first (``ix_vcr_file_recorded``)."""
-    stmt = select(_R).where(_R.media_file_id == media_file_id)
     if after_id is not None:
         stmt = stmt.where(_R.id < after_id)
     return list(db.execute(stmt.order_by(_R.id.desc()).limit(limit)).scalars())
@@ -201,8 +190,3 @@ def delete_expired_records(db: Session, ids: list[int]) -> int:
         .execution_options(synchronize_session=False)
     )
     return int(getattr(result, "rowcount", 0) or 0)
-
-
-def subject_uuid_of_profile(db: Session, profile_id: int) -> uuid_pkg.UUID | None:
-    """The profile's public uuid, the record's ``subject_uuid`` (primary key)."""
-    return db.execute(select(_P.uuid).where(_P.id == profile_id)).scalar_one_or_none()

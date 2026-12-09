@@ -304,3 +304,22 @@ def test_the_admin_list_is_for_super_admins_and_the_org_list_is_off_without_orga
     assert (
         client.get("/api/org-admin/privacy/consent", headers=user_token_headers).status_code == 404
     )
+
+
+def test_reading_a_profiles_consent_is_recorded_in_the_profile_access_log(as_owner, monkeypatch):
+    profile = _profile(as_owner)
+    views: list[dict[str, Any]] = []
+
+    def record(db, request, **kw: Any) -> bool:
+        views.append(kw)
+        return True
+
+    monkeypatch.setattr(privacy_consent.profile_access_log, "record_profile_view", record)
+
+    response = as_owner.get(f"{BASE}/profiles/{profile.uuid}")
+
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert len(views) == 1
+    assert views[0]["profile"].id == profile.id
+    assert views[0]["actor"].id == as_owner.user.id
+    assert views[0]["surface"] == "consent"

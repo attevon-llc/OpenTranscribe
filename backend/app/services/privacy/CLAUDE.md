@@ -53,9 +53,26 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
   `next_cursor`); lists page newest first, never `OFFSET`.
 - Every function above has a plan test in `tests/unit/test_privacy_rights_query_plans.py`.
 
+## Consent (#1132, L3)
+
+- `profile_consent_gate.py` — the **profile layer** of the gate: `profile_consent_clause(required)`
+  (the one SQL clause, batch and live), `allows` (its Python twin), `consented_ids`,
+  `profile_allowed`, `sharing_granted_ids`, `profile_consent_required` (fresh, an unreadable setting
+  reads as required). `policy.py` wraps it: `filter_consented_profiles`, `profile_decision`
+  (`locked_by="profile"`), `assert_profile_embedding_allowed` (the write backstop in
+  `opensearch_service/profiles.py`), and `filter_shareable_profiles` asks for a `profile_sharing`
+  grant while that switch is on. A no-op under the default settings.
+- `notices.py` — the three shipped templates (`app/privacy_templates/`, "Template, not legal
+  advice; counsel to review"), an operator's override, `require_current` (409
+  `consent_notice_outdated`). sha256 over the exact text served; a version number is never reused.
+- `consent_service.py` — the writer of consent evidence: `record_file_consent` (called by
+  `file_consent` on every state change), `grant_profile_consent`, `notice_for_file_grant`,
+  `publish_scope_changed`. Withdrawal is `profile_lifecycle.withdraw`. `consent_admin.py` builds
+  the read responses; `profile_authority.py` (L2) says who may manage a profile.
+- Routes: `api/endpoints/privacy_consent.py`; the 409/422 codes are `api/consent_errors.py`.
+
 ## Planned by the #1132 plan (Wave B/C)
 
 - *(planned, L2)* `profile_lifecycle.py` (withdraw, restrict, delete with report), `retention_steps.py`
   (profile expiry, consent records, exports, request log), the `profile` purge scope.
-- *(planned, L3)* `notices.py`, `consent_service.py`, `profile_consent_gate.py`.
 - *(planned, L4)* `dsr_service.py`, `export/` (archive schema, collect, writer, service).

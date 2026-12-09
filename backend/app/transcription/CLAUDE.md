@@ -53,8 +53,12 @@ Two post-processing stages fix speaker mislabeling at turn boundaries. **Setting
   `boundary_resolver.py` (`smooth_word_speakers`, `BoundarySmoothingConfig.from_db_env`). Key:
   `boundary_smoothing_enabled`.
 - **Acoustic backchannel re-check** (default OFF, experimental): re-embeds short disputed/overlap words and
-  reassigns by voiceprint cosine. The engine runs it; its keys ride on the job
-  (`boundary_acoustic_recheck_enabled`, `boundary_acoustic_cosine_margin`, `boundary_acoustic_max_word_dur`).
+  reassigns by voiceprint cosine. The engine runs it in `ASSIGNED` mode (the decision is
+  `engine/crates/ot-engine-assemble/src/recheck.rs`, the embedding pass `ot-engine-server/src/jobs/recheck.rs`);
+  its keys ride on the job in `AssemblyOptions.boundary` (`boundary_acoustic_recheck_enabled`,
+  `boundary_acoustic_cosine_margin`, `boundary_acoustic_max_word_dur`; a 0 margin or duration means the
+  engine default). It needs the diarizer's speaker model and at least two speakers; without them it is
+  skipped and the max-overlap labels stay.
 - Settings API: `app/api/endpoints/engine_settings.py`. Metrics (WSER, islands, cpWER):
   `tests/diarization_scoring.py`; DER lives in `backend/scripts/der_metric.py`. Benchmark:
   `backend/scripts/benchmark_boundary.py`. GPU-free regression:

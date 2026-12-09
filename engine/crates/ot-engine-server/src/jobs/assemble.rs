@@ -10,8 +10,9 @@ use ot_engine_diar::Diarization;
 use ot_engine_proto::v1 as pb;
 
 use super::JobParts;
-use super::assigned::{AssemblyPlan, assign, without_fillers};
-use super::work::Worked;
+use super::assigned::{AssemblyPlan, finish, prepare, without_fillers};
+use super::recheck::{self, Embedder, MAX_CANDIDATES};
+use super::work::{Diarized, Worked};
 use crate::asr::Transcript;
 use crate::grpc::convert::{stage_timings, wire_gender};
 
@@ -22,6 +23,7 @@ pub struct AssembleStage {
     diar: Option<pb::Provenance>,
     asr: Option<(String, String)>,
     punkt: Option<Arc<PunktTokenizer>>,
+    embedder: Option<Embedder>,
 }
 
 impl AssembleStage {
@@ -31,6 +33,7 @@ impl AssembleStage {
     pub fn new(parts: &JobParts, punkt: Option<Arc<PunktTokenizer>>) -> Self {
         Self {
             punkt,
+            embedder: Embedder::new(parts.diar.as_ref()),
             base: parts.base.clone(),
             diar: parts.diar.as_ref().map(|d| d.provenance.clone()),
             asr: parts
@@ -107,17 +110,55 @@ fn speaker_gender(d: &Diarization) -> std::collections::HashMap<String, pb::Gend
 
 impl AssembleStage {
     /// The speaker-assigned transcript, computed off the async workers: a long recording holds
-    /// tens of thousands of words.
+    /// tens of thousands of words. With the acoustic re-check on, the short words it asks about
+    /// are embedded between the two blocking halves.
     async fn assigned(
         &self,
+        ctx: &JobCtx,
         plan: AssemblyPlan,
         segments: Vec<pb::Segment>,
-        records: Vec<pb::DiarizeRecord>,
+        diarized: Option<&Diarized>,
     ) -> Result<Vec<pb::AssignedSegment>, EngineError> {
+        let records = diarized
+            .map(|d| records(&d.done.diarization))
+            .unwrap_or_default();
+        let recheck = diarized.and_then(|d| recheck::decision(plan.recheck, &d.done));
         let punkt = self.punkt.clone();
-        tokio::task::spawn_blocking(move || assign(&plan, &segments, &records, punkt.as_deref()))
-            .await
-            .map_err(|e| EngineError::Internal(format!("assembly failed: {e}")))?
+        let first = recheck.clone();
+        let prepared = tokio::task::spawn_blocking(move || {
+            prepare(&plan, &segments, &records, punkt.as_deref(), first.as_ref())
+        })
+        .await
+        .map_err(|e| EngineError::Internal(format!("assembly failed: {e}")))??;
+        let vectors = match (&recheck, diarized, &self.embedder) {
+            (Some(_), Some(d), Some(embedder)) if !prepared.candidates.is_empty() => {
+                if prepared.candidates.len() > MAX_CANDIDATES {
+                    tracing::warn!(
+                        job_id = %ctx.id,
+                        candidates = prepared.candidates.len(),
+                        "acoustic re-check skipped: too many words to embed"
+                    );
+                    None
+                } else {
+                    Some(
+                        embedder
+                            .embed(ctx, &d.done.pcm, &prepared.candidates)
+                            .await?,
+                    )
+                }
+            }
+            _ => None,
+        };
+        let (assigned, moved) = tokio::task::spawn_blocking(move || {
+            let pass = recheck.as_ref().zip(vectors.as_deref());
+            finish(prepared, pass)
+        })
+        .await
+        .map_err(|e| EngineError::Internal(format!("assembly failed: {e}")))?;
+        if moved > 0 {
+            tracing::info!(job_id = %ctx.id, moved, "acoustic re-check moved short words to another speaker");
+        }
+        Ok(assigned)
     }
 }
 
@@ -139,7 +180,7 @@ impl Stage for AssembleStage {
         let records = worked
             .diarization
             .as_ref()
-            .map(|(done, _)| records(&done.diarization))
+            .map(|d| records(&d.done.diarization))
             .unwrap_or_default();
         if let Some(transcript) = worked.transcript {
             // Only Parakeet says hesitation sounds; another model's transcript is never filtered.
@@ -148,7 +189,7 @@ impl Stage for AssembleStage {
             result.language = transcript.language;
             if plan.assigned {
                 result.assigned_segments = self
-                    .assigned(plan, transcript.segments, records.clone())
+                    .assigned(ctx, plan, transcript.segments, worked.diarization.as_ref())
                     .await?;
             } else if plan.drop_fillers {
                 result.segments = without_fillers(&transcript.segments);
@@ -156,7 +197,12 @@ impl Stage for AssembleStage {
                 result.segments = transcript.segments;
             }
         }
-        if let Some((done, detect_overlap)) = worked.diarization {
+        if let Some(Diarized {
+            done,
+            detect_overlap,
+            report_centroids,
+        }) = worked.diarization
+        {
             result.overlap = detect_overlap.then(|| pb::Overlap {
                 count: u32::try_from(done.overlap.regions.len()).unwrap_or(u32::MAX),
                 duration_s: done.overlap.duration(),
@@ -171,7 +217,9 @@ impl Stage for AssembleStage {
                     .collect(),
             });
             result.diarize_records = records;
-            result.centroids = centroids(&done.diarization);
+            if report_centroids {
+                result.centroids = centroids(&done.diarization);
+            }
             result.speaker_gender = speaker_gender(&done.diarization);
             result.centroids_normalised = true;
         }

@@ -169,6 +169,8 @@ pub fn install(
         metrics: Arc::clone(ctx.metrics),
         provenance: core.provenance.clone(),
         gender: gender.clone(),
+        window_rule,
+        embed,
     });
     components.jobs.base = pb::Provenance {
         engine_version: core.provenance.engine_version.clone(),

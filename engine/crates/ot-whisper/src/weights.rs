@@ -9,9 +9,11 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use safetensors::Dtype;
+use safetensors::tensor::TensorView;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
@@ -45,8 +47,9 @@ pub struct ModelWeights {
 impl ModelWeights {
     /// Opens `dir/manifest.json` and `dir/weights.safetensors` and verifies every tensor.
     ///
-    /// Hashing reads the whole file once (about 1 s per GB); it is part of loading because a
-    /// truncated or swapped file must fail here, not as wrong tokens later.
+    /// Hashing reads the whole file once, every tensor's bytes on up to [`HASH_THREADS`]
+    /// threads; it is part of loading because a truncated or swapped file must fail here, not as
+    /// wrong tokens later.
     ///
     /// # Errors
     ///
@@ -139,12 +142,18 @@ fn verify(manifest: &Manifest, file: &MappedSafetensors) -> Result<String, Weigh
             "`{name}` is in only one of the file and the manifest"
         ));
     }
+    let mut views = Vec::with_capacity(expected.len());
+    for (name, _, _) in &expected {
+        views.push(
+            parsed
+                .tensor(name)
+                .map_err(|e| WeightsError::Mismatch(format!("`{name}`: {e}")))?,
+        );
+    }
+    let digests = tensor_digests(&views);
     let mut table = Sha256::new();
-    for (name, shape, dtype) in &expected {
+    for (((name, shape, dtype), view), sha) in expected.iter().zip(&views).zip(digests) {
         let entry = &manifest.tensors[name];
-        let view = parsed
-            .tensor(name)
-            .map_err(|e| WeightsError::Mismatch(format!("`{name}`: {e}")))?;
         if view.shape() != shape.as_slice() || entry.shape != *shape {
             return mismatch(format!(
                 "`{name}` has shape {:?} in the file and {:?} in the manifest; the dimensions give {shape:?}",
@@ -158,7 +167,6 @@ fn verify(manifest: &Manifest, file: &MappedSafetensors) -> Result<String, Weigh
                 view.dtype()
             ));
         }
-        let sha = hex(&Sha256::digest(view.data()));
         if sha != entry.sha256 {
             return mismatch(format!(
                 "`{name}` has sha256 {sha}, the manifest says {}",
@@ -171,6 +179,56 @@ fn verify(manifest: &Manifest, file: &MappedSafetensors) -> Result<String, Weigh
         table.update(entry.sha256.as_bytes());
     }
     Ok(hex(&table.finalize()))
+}
+
+/// At most this many threads hash one model's tensors. SHA-256 in software runs at a few hundred
+/// MB/s per core, so one thread made a large model's check take about 13 s and the engine's start
+/// check its sixteen on-demand models one after another (about 3 min on an RTX 3080 Ti host,
+/// 2026-12-08); eight threads reach what a local NVMe disk reads, and leave the rest of the CPU
+/// to whatever runs beside a model installed while the engine serves.
+const HASH_THREADS: usize = 8;
+
+/// The sha256 of each view's bytes (lower-case hex), in the views' order, hashed on up to
+/// [`HASH_THREADS`] scoped threads that take the next tensor as they finish one. Every byte is
+/// still hashed; only the order the work is done in changes, so the check is the one it was.
+fn tensor_digests(views: &[TensorView<'_>]) -> Vec<String> {
+    let threads = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(HASH_THREADS)
+        .min(views.len());
+    if threads <= 1 {
+        return views
+            .iter()
+            .map(|v| hex(&Sha256::digest(v.data())))
+            .collect();
+    }
+    let next = AtomicUsize::new(0);
+    let mut digests = vec![String::new(); views.len()];
+    let done: Vec<Vec<(usize, String)>> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut out = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(view) = views.get(i) else { break out };
+                        out.push((i, hex(&Sha256::digest(view.data()))));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .map(|w| {
+                w.join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    });
+    for (i, sha) in done.into_iter().flatten() {
+        digests[i] = sha;
+    }
+    digests
 }
 
 /// One device copy per model per registry: the first caller uploads, later callers share it,

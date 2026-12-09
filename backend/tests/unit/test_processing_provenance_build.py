@@ -9,6 +9,7 @@ for everything else, and the ambiguous ``pyannote`` id never gets a location.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -246,3 +247,61 @@ def test_a_free_text_routing_reason_is_dropped_not_stored():
 
 def test_a_cloud_provider_never_carries_a_routing_reason():
     assert "routing" not in transcription_facts("openai", "whisper-1", "user_choice")
+
+
+ALIGNED = "ctc-align:org/wav2vec2-base-960h@abc123"
+
+
+def test_forced_alignment_is_recorded_with_the_transcription_and_shown():
+    facts = transcription_facts("ot-engine/native", "whisper-large-v3@r", word_timing=ALIGNED)
+    assert facts["word_timing"] == ALIGNED
+    ProvenanceEntry(**facts)
+    row = _row(processing_provenance=_doc(transcription=facts))
+    assert _by_step(row)["transcription"].word_timing == ALIGNED
+
+
+def test_the_recognisers_own_word_times_record_nothing():
+    assert "word_timing" not in transcription_facts("ot-engine/native", "m@r", word_timing="")
+
+
+def test_the_embedding_window_rule_is_shown_on_the_speaker_step_only():
+    row = _row(
+        processing_provenance=_doc(
+            transcription={"provider": "ot-engine/native", "model": "m@r", "where": "server"},
+            diarization={
+                "provider": "ot-engine",
+                "where": "server",
+                "embed_window_rule": "tile_to_10s",
+            },
+        )
+    )
+    steps = _by_step(row)
+    assert steps["diarization"].embed_window_rule == "tile_to_10s"
+    assert steps["transcription"].embed_window_rule is None
+
+
+def test_a_url_shaped_word_timing_is_refused():
+    with pytest.raises(ValueError):
+        ProvenanceEntry(word_timing="ctc-align:https://x/y@z")
+
+
+def test_a_saved_run_hands_alignment_to_transcription_and_window_rule_to_speakers(monkeypatch):
+    from app.services import file_provenance as fp
+
+    calls: list = []
+    monkeypatch.setattr(fp, "record_stage", lambda db, fid, stage, **f: calls.append((stage, f)))
+    fp.record_transcription_run(
+        MagicMock(),
+        1,
+        asr_provider="ot-engine/native",
+        asr_model="m@r",
+        diarization_provider="ot-engine/native",
+        diarization_model="d",
+        diarization_disabled=False,
+        word_timing=ALIGNED,
+        embed_window_rule="tile_to_10s",
+    )
+    by_stage = dict(calls)
+    assert by_stage["transcription"]["word_timing"] == ALIGNED
+    assert "embed_window_rule" not in by_stage["transcription"]
+    assert by_stage["diarization"]["embed_window_rule"] == "tile_to_10s"

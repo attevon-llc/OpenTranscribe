@@ -278,3 +278,37 @@ def test_a_reroute_reason_is_not_overwritten_by_the_note():
     facts = {"asr_task": "transcribe", "asr_routing_reason": "lid_unsupported_language"}
     out = engine_task._note_translate_fallback(facts, _translate_inputs("whisper-large-v3-turbo"))
     assert out == facts
+
+
+def test_alignment_and_window_rule_the_engine_reports_reach_the_provenance():
+    result = pb.JobResult(
+        provenance=pb.Provenance(
+            asr_provider="ot-engine/native",
+            word_timing="ctc-align:org/m@r",
+            embed_window_rule="tile_to_10s",
+        )
+    )
+    facts = engine_task._provenance(result)
+    assert (facts["word_timing"], facts["embed_window_rule"]) == (
+        "ctc-align:org/m@r",
+        "tile_to_10s",
+    )
+    assert "word_timing" not in engine_task._provenance(pb.JobResult(provenance=pb.Provenance()))
+
+
+def test_the_saved_result_carries_alignment_and_window_rule(save_seams, monkeypatch):
+    seen: dict = {}
+    monkeypatch.setattr(
+        core,
+        "_validate_and_save_stage_result",
+        lambda ctx, result, payload, off: seen.update(result) or {"status": "error"},
+    )
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    payload = _payload(None)
+    payload["engine_provenance"]["word_timing"] = "ctc-align:org/m@r"
+    payload["engine_provenance"]["embed_window_rule"] = "native_length"
+    engine_save._save_engine_transcript(ctx, payload)
+    assert (seen["word_timing"], seen["embed_window_rule"]) == (
+        "ctc-align:org/m@r",
+        "native_length",
+    )

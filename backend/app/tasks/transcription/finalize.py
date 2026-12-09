@@ -276,6 +276,8 @@ def _process_and_save_critical(
             diarization_execution=diar_plan.execution,
             diarization_merge=diar_plan.merge,
             asr_routing=result.get("asr_routing"),
+            word_timing=result.get("word_timing"),
+            embed_window_rule=result.get("embed_window_rule"),
         )
         update_task_status(db, ctx.task_id, "in_progress", progress=0.78)
 

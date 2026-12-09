@@ -176,6 +176,8 @@ def _provenance(result: pb.JobResult) -> dict[str, str]:
         "kernel_tier": p.kernel_tier,
         "segmentation_math": p.segmentation_math,
         "embedding_math": p.embedding_math,
+        "embed_window_rule": p.embed_window_rule,
+        "word_timing": p.word_timing,
     }
     return {k: v for k, v in facts.items() if v}
 

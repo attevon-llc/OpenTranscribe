@@ -28,6 +28,7 @@ pub mod clock;
 pub mod control;
 pub mod diar;
 pub mod error;
+pub mod latency;
 pub mod parts;
 pub mod persist;
 pub mod protocol;

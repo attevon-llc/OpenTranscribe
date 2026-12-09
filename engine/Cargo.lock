@@ -3075,6 +3075,7 @@ dependencies = [
  "hound",
  "nvml-wrapper",
  "ot-engine-config",
+ "ot-engine-core",
  "ot-engine-proto",
  "prost",
  "reqwest",

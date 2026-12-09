@@ -187,6 +187,22 @@ ot_engine_live_chunk_latency_seconds_bucket{engine=\"nvidia_streaming\",le=\"0.2
 ot_engine_live_chunk_latency_seconds_bucket{engine=\"nvidia_streaming\",le=\"+Inf\"} 200\n\
 ot_engine_admission_rejections_total{reason=\"queue_full\"} 2\n";
 
+    /// A gate row whose series the engine never exports has n = 0 in every cell and judges
+    /// nothing: each row must name a series (with its labels) the engine registers.
+    #[test]
+    fn every_row_reads_a_series_the_engine_registers() {
+        let text = ot_engine_core::metrics::EngineMetrics::default()
+            .render()
+            .unwrap();
+        let scrape = Scrape::parse(&text);
+        let unfed: Vec<&str> = ROWS
+            .iter()
+            .filter(|row| scrape.buckets(row.metric, row.filter).is_empty())
+            .map(|row| row.metric)
+            .collect();
+        assert!(unfed.is_empty(), "not registered by the engine: {unfed:?}");
+    }
+
     fn report(completed: u64, failed: u64) -> LoadReport {
         let mix = LoadMix::from_json(
             r#"{"schema":"ot-load-mix/v1","seed":1,"live":[{"engine":"auto","sessions":4,"stagger_s":1,

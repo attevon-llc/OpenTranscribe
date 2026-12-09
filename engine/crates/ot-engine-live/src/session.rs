@@ -34,6 +34,7 @@ use crate::clock::{ClockEstimator, SessionTime};
 use crate::control::{
     CHECKPOINT_RETRY, Checkpoint, ControlError, RetryPolicy, SessionEnd, with_retry,
 };
+use crate::latency::LatencyProbe;
 use crate::parts::{
     ArchiveCfg, ArchiveOutcome, ArchiveSession, CentroidFeed, CentroidTick, DiarSession,
     DiarSessionCfg, IdSession, IdSessionCfg,
@@ -370,6 +371,17 @@ fn refuse_lookahead(sink: &EventSink) -> Ending {
 }
 
 /// Resolves the engine, reserves its slot, opens the parts and sends `ready`.
+/// The session's ring, with the sink measuring its events against the ring's arrival stamps.
+fn measured_ring(svc: &LiveService, sink: &EventSink, kind: LiveEngineKind) -> Arc<PcmRing> {
+    let ring = Arc::new(PcmRing::new(svc.settings.ring_samples));
+    sink.measure(LatencyProbe::new(
+        Arc::clone(&ring),
+        &svc.metrics.live,
+        Some(crate::service::engine_label(kind)),
+    ));
+    ring
+}
+
 fn open_session(
     svc: &LiveService,
     claims: &LiveClaims,
@@ -406,7 +418,7 @@ fn open_session(
         .map(|a| a.admit())
         .transpose()
         .map_err(&busy)?;
-    let ring = Arc::new(PcmRing::new(svc.settings.ring_samples));
+    let ring = measured_ring(svc, sink, kind);
     let cfg = AsrSessionCfg {
         session_uuid: claims.sid.clone(),
         language: start.language.clone(),

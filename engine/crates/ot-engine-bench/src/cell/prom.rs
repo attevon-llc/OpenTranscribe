@@ -156,6 +156,12 @@ impl Buckets {
         Some(Self(delta))
     }
 
+    /// The scrape held no bucket of the series: the engine does not export it.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Observations (the `+Inf` bucket, or the largest count).
     #[must_use]
     pub fn count(&self) -> u64 {

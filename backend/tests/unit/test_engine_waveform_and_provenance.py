@@ -312,3 +312,56 @@ def test_the_saved_result_carries_alignment_and_window_rule(save_seams, monkeypa
         "ctc-align:org/m@r",
         "native_length",
     )
+
+
+def test_the_engines_run_warnings_reach_the_provenance():
+    result = pb.JobResult(
+        provenance=pb.Provenance(
+            asr_provider="ot-engine/native",
+            asr_warnings=["vocabulary_not_applied", "language_forced:fr"],
+        )
+    )
+    assert engine_task._provenance(result)["asr_warnings"] == (
+        "vocabulary_not_applied,language_forced:fr"
+    )
+    assert "asr_warnings" not in engine_task._provenance(pb.JobResult(provenance=pb.Provenance()))
+
+
+def test_the_saved_result_carries_the_warnings_as_a_list(save_seams, monkeypatch):
+    seen: dict = {}
+    monkeypatch.setattr(
+        core,
+        "_validate_and_save_stage_result",
+        lambda ctx, result, payload, off: seen.update(result) or {"status": "error"},
+    )
+    ctx = type("C", (), {"file_id": 1, "file_uuid": "f", "task_id": "t1"})()
+    payload = _payload(None)
+    payload["engine_provenance"]["asr_warnings"] = "vocabulary_not_applied,language_forced:fr"
+    engine_save._save_engine_transcript(ctx, payload)
+    assert seen["asr_warnings"] == ["vocabulary_not_applied", "language_forced:fr"]
+
+
+#: ``Provenance`` fields the stored provenance does not carry, each with the reason. A new proto
+#: field must be mapped in ``engine_task._provenance`` or listed here, never dropped silently.
+_PROVENANCE_NOT_STORED = {
+    "diarization_provider": "recorded from the job plan, which names the speaker engine",
+    "diarization_model": "recorded from the job plan, which names the speaker model",
+}
+
+
+def test_every_provenance_field_the_engine_returns_is_stored_or_declared_unstored():
+    fields = pb.Provenance.DESCRIPTOR.fields
+    provenance = pb.Provenance()
+    for f in fields:
+        if f.name in _PROVENANCE_NOT_STORED:
+            continue
+        if f.name == "asr_warnings":
+            provenance.asr_warnings.append("vocabulary_not_applied")
+        else:
+            setattr(provenance, f.name, pb.ASR_TASK_TRANSCRIBE if f.name == "asr_task" else "x")
+    stored = engine_task._provenance(pb.JobResult(provenance=provenance))
+    dropped = [
+        f.name for f in fields if f.name not in _PROVENANCE_NOT_STORED and not stored.get(f.name)
+    ]
+    assert dropped == []
+    assert set(_PROVENANCE_NOT_STORED) <= {f.name for f in fields}

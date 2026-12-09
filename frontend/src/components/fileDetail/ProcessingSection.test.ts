@@ -6,9 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import type { ProcessingStep } from '$lib/types/media';
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).englishLookupLocale()
-);
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const { fetchStageTimings } = vi.hoisted(() => ({ fetchStageTimings: vi.fn() }));
 vi.mock('$lib/api/stageTimings', () => ({ fetchStageTimings }));

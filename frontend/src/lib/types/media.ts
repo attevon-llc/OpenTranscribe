@@ -190,6 +190,8 @@ export interface ProcessingStep {
   routing?: AsrRoutingReason | null;
   /** Transcription on the engine path: `ctc-align:<repo>@<rev>` when forced alignment re-timed the words. */
   word_timing?: string | null;
+  /** Transcription on the engine path: `vocabulary_not_applied`, `language_forced:<asked code>`. */
+  asr_warnings?: string[] | null;
   /** Speaker detection on the engine path: how voiceprint windows were cut. */
   embed_window_rule?: string | null;
 }

@@ -98,6 +98,7 @@ def _save_engine_transcript(ctx: TranscriptionContext, engine_payload: dict) -> 
     result["asr_task"] = provenance.get("asr_task")
     result["asr_routing"] = provenance.get("asr_routing_reason")
     result["word_timing"] = provenance.get("word_timing")
+    result["asr_warnings"] = [w for w in provenance.get("asr_warnings", "").split(",") if w]
     result["embed_window_rule"] = provenance.get("embed_window_rule")
     diarization_off = plan_of(engine_payload).diarization.engine == "off"
     saved = _validate_and_save_stage_result(ctx, result, engine_payload, diarization_off)

@@ -4,7 +4,8 @@
    * display-ready `processing_steps`. Nothing is derived here: provider names come
    * pre-formatted, and a step the backend could not record says so instead of guessing.
    */
-  import { t } from '$stores/locale';
+  import { locale, t } from '$stores/locale';
+  import { languageName } from '$lib/fileDetail/audioTracks';
   import type { AsrRoutingReason, ProcessingStep } from '$lib/types/media';
   import Badge from '$components/ui/Badge.svelte';
 
@@ -37,12 +38,35 @@
     lid_recheck: 'asrRouting.notice.lid_recheck',
     auto_language_not_supported: 'asrRouting.notice.auto_language_not_supported',
     auto_task_translate: 'asrRouting.notice.auto_task_translate',
+    auto_vocabulary: 'asrRouting.notice.auto_vocabulary',
     translate_unsupported: 'asrRouting.notice.translate_unsupported'
   };
 
   function routingNotice(row: ProcessingStep): string | null {
     if (row.step !== 'transcription' || row.status !== 'done' || !row.routing) return null;
     return ROUTING_NOTICE_KEYS[row.routing] ?? null;
+  }
+
+  const FORCED_PREFIX = 'language_forced:';
+
+  // Run warnings the engine reported: what ran differently from what was asked.
+  function warningNotices(
+    row: ProcessingStep,
+    translate: (key: string, vars?: Record<string, unknown>) => string,
+    uiLocale: string
+  ): { code: string; text: string }[] {
+    if (row.step !== 'transcription' || row.status !== 'done') return [];
+    return (row.asr_warnings ?? []).flatMap((code) => {
+      if (code === 'vocabulary_not_applied') {
+        return [{ code, text: translate('asrWarning.vocabulary_not_applied') }];
+      }
+      if (code.startsWith(FORCED_PREFIX)) {
+        const asked = code.slice(FORCED_PREFIX.length);
+        const language = languageName(asked, uiLocale) ?? asked;
+        return [{ code, text: translate('asrWarning.language_forced', { language }) }];
+      }
+      return [];
+    });
   }
 </script>
 
@@ -81,6 +105,11 @@
             {$t(routingNotice(row) ?? '')}
           </span>
         {/if}
+        {#each warningNotices(row, $t, $locale) as warning (warning.code)}
+          <span class="routing-notice" role="note" data-warning={warning.code}>
+            {warning.text}
+          </span>
+        {/each}
       </li>
     {/each}
   </ul>

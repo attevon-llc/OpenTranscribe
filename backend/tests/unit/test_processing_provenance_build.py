@@ -306,3 +306,47 @@ def test_a_saved_run_hands_alignment_to_transcription_and_window_rule_to_speaker
     assert by_stage["transcription"]["word_timing"] == ALIGNED
     assert "embed_window_rule" not in by_stage["transcription"]
     assert by_stage["diarization"]["embed_window_rule"] == "tile_to_10s"
+
+
+def test_run_warnings_are_recorded_with_the_transcription_and_shown():
+    facts = transcription_facts(
+        "ot-engine/native",
+        "m@r",
+        asr_warnings=["vocabulary_not_applied", "language_forced:fr"],
+    )
+    assert facts["asr_warnings"] == ["vocabulary_not_applied", "language_forced:fr"]
+    ProvenanceEntry(**facts)
+    row = _row(processing_provenance=_doc(transcription=facts))
+    assert _by_step(row)["transcription"].asr_warnings == [
+        "vocabulary_not_applied",
+        "language_forced:fr",
+    ]
+    assert _by_step(row)["diarization"].asr_warnings is None
+
+
+def test_free_text_warnings_are_dropped_not_stored():
+    facts = transcription_facts(
+        "ot-engine/native", "m@r", asr_warnings=["see https://x/y", "language_forced:fr"]
+    )
+    assert facts["asr_warnings"] == ["language_forced:fr"]
+    assert "asr_warnings" not in transcription_facts("ot-engine/native", "m@r", asr_warnings=[])
+    with pytest.raises(ValueError):
+        ProvenanceEntry(asr_warnings=["a sentence with spaces"])
+
+
+def test_a_saved_run_hands_the_warnings_to_transcription(monkeypatch):
+    from app.services import file_provenance as fp
+
+    calls: list = []
+    monkeypatch.setattr(fp, "record_stage", lambda db, fid, stage, **f: calls.append((stage, f)))
+    fp.record_transcription_run(
+        MagicMock(),
+        1,
+        asr_provider="ot-engine/native",
+        asr_model="m@r",
+        diarization_provider="ot-engine/native",
+        diarization_model="d",
+        diarization_disabled=False,
+        asr_warnings=["vocabulary_not_applied"],
+    )
+    assert dict(calls)["transcription"]["asr_warnings"] == ["vocabulary_not_applied"]

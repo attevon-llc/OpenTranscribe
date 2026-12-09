@@ -10,6 +10,7 @@ configuration id (``extra="forbid"`` plus the ``://`` refusal below), because th
 responses reach every viewer the file is shared with.
 """
 
+import re
 from datetime import datetime
 from typing import Literal
 from typing import get_args
@@ -40,6 +41,9 @@ RoutingReason = Literal[
     "translate_unsupported",
 ]
 ROUTING_REASONS: tuple[str, ...] = get_args(RoutingReason)
+#: ``Provenance.asr_warnings``: a code, optionally followed by ``:<language code>``
+#: (``vocabulary_not_applied``, ``language_forced:fr``). Free text never reaches the document.
+ASR_WARNING_RE = re.compile(r"[a-z_]{1,40}(:[A-Za-z-]{1,16})?")
 
 #: Processing order, which is also the order the UI lists the steps in.
 STEP_ORDER: tuple[StepName, ...] = (
@@ -72,11 +76,20 @@ class ProvenanceEntry(BaseModel):
     word_timing: str | None = Field(default=None, max_length=200)
     #: Speaker detection: how voiceprint windows were cut (``tile_to_10s`` or ``native_length``).
     embed_window_rule: str | None = Field(default=None, max_length=32)
+    #: Transcription: what the engine did differently from what was asked.
+    asr_warnings: list[str] | None = Field(default=None, max_length=8)
     dims: int | None = Field(default=None, ge=1, le=8192)
     #: Summary step: the note template (``summary_prompt.uuid``) that made it. Read back when a
     #: summary is dispatched again after its own record was cleared (reprocess).
     template_uuid: str | None = Field(default=None, min_length=36, max_length=36)
     completed_at: datetime | None = None
+
+    @field_validator("asr_warnings")
+    @classmethod
+    def _warning_codes(cls, value: list[str] | None) -> list[str] | None:
+        if value is not None and not all(ASR_WARNING_RE.fullmatch(w) for w in value):
+            raise ValueError("asr_warnings holds codes, not text")
+        return value
 
     @field_validator("provider", "model", "engine", "execution", "word_timing")
     @classmethod
@@ -123,6 +136,13 @@ class ProcessingStepOut(BaseModel):
         description=(
             "Transcription only, on the engine path: set when forced alignment re-timed the "
             "words (ctc-align:<repository>@<revision>); null when the recogniser's own times stand"
+        ),
+    )
+    asr_warnings: list[str] | None = Field(
+        default=None,
+        description=(
+            "Transcription only, on the engine path: what ran differently from what was asked "
+            "(vocabulary_not_applied, language_forced:<asked language code>)"
         ),
     )
     embed_window_rule: str | None = Field(

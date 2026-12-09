@@ -160,6 +160,11 @@ impl World {
 
     /// The ledger with `local_clone = "{clone}"`, a path under the clones directory.
     fn write_ledger_with_clone(&self, clone: &str) {
+        self.write_ledger_with(clone, "ot/x");
+    }
+
+    /// The ledger with `local_clone = "{clone}"` and `local_branch = "{branch}"`.
+    fn write_ledger_with(&self, clone: &str, branch: &str) {
         let patch = self.patch();
         let name = patch.file_name().and_then(|n| n.to_str()).expect("name");
         let commit = git(&self.root.join("upstream"), &["rev-parse", "v1^{commit}"]);
@@ -168,7 +173,7 @@ impl World {
             &format!(
                 "[[crate]]\nname = \"demo\"\nupstream_repo = \"file://{up}\"\nupstream_tag = \"v1\"\n\
                  upstream_commit = \"{commit}\"\npackage_dir = \"{dir}\"\noutside_package = [{outside}]\nlocal_clone = \"{clone}\"\n\
-                 local_branch = \"ot/x\"\n\n\
+                 local_branch = \"{branch}\"\n\n\
                  [[crate.patch]]\nfile = \"patches/demo/{name}\"\nsha256 = \"{sha}\"\nproposal = \"U1\"\nfork_by = \"v1.1\"\n",
                 up = self.root.join("upstream").display(),
                 dir = self.package_dir,
@@ -366,6 +371,61 @@ fn a_commit_that_differs_from_its_patch_fails() {
     write(&clone.join("lib.txt"), "one\ntwo\nfour\n");
     git(&clone, &["commit", "--quiet", "-a", "--amend", "--no-edit"]);
     world.fails_with(&["--local"], "does not match");
+}
+
+/// A shared branch in the clone: `shared/x` from the tag, with the topic branch `ot/x` merged in
+/// (`--no-ff`, as two projects' merges of their topic branches look), checked out and named by the
+/// ledger. `edit` runs before the merge commit is made, so it can make the merge carry a change.
+fn shared_branch(world: &World, edit: impl FnOnce(&Path)) {
+    let clone = world.root.join("clone");
+    git(&clone, &["switch", "--quiet", "-c", "shared/x", "v1"]);
+    git(
+        &clone,
+        &["merge", "--quiet", "--no-ff", "--no-commit", "ot/x"],
+    );
+    edit(&clone);
+    git(&clone, &["commit", "--quiet", "-am", "merge ot/x"]);
+    world.write_ledger_with("clone", "shared/x");
+}
+
+#[test]
+fn a_shared_branch_that_merges_the_topic_branches_passes() {
+    let world = World::new("shared");
+    shared_branch(&world, |_| {});
+    world.passes(&["--offline", "--local"]);
+}
+
+#[test]
+fn a_merge_that_carries_a_change_of_its_own_fails() {
+    let world = World::new("evilmerge");
+    shared_branch(&world, |clone| {
+        write(&clone.join("lib.txt"), "one\ntwo\nthree\nfour\n");
+    });
+    world.fails_with(&["--local"], "differs from the tag plus patches");
+}
+
+#[test]
+fn a_merge_that_brings_in_an_unlisted_upstream_commit_fails() {
+    let world = World::new("mergeupstream");
+    let up = world.root.join("upstream");
+    write(&up.join("other.txt"), "later\n");
+    git(&up, &["add", "."]);
+    git(&up, &["commit", "--quiet", "-m", "later upstream work"]);
+    let clone = world.root.join("clone");
+    git(&clone, &["fetch", "--quiet", "origin"]);
+    shared_branch(&world, |_| {});
+    git(
+        &clone,
+        &[
+            "merge",
+            "--quiet",
+            "--no-ff",
+            "-m",
+            "merge main",
+            "origin/main",
+        ],
+    );
+    world.fails_with(&["--local"], "lists 1 patch");
 }
 
 #[test]

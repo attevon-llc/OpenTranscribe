@@ -6,7 +6,7 @@ publish = false
 description = "cuda-oxide device kernels of OpenTranscribe's shared encoder runtime (ot-nn), compiled offline to PTX and cubins"
 license = "Apache-2.0"
 
-# Standalone, like ot-whisper-kernels: cuda-oxide needs the pinned nightly (../rust-toolchain.toml)
+# Standalone, like ot-whisper-kernels: cuda-oxide needs its pinned toolchain (../rust-toolchain.toml)
 # and CUDA 13, so this crate is outside the engine workspace and is only built by
 # `cargo xtask kernels build --project nn` in the pinned builder image
 # (engine/docker/Dockerfile.kernel-builder). cudakit-build requires its own `[workspace]` table,
@@ -55,4 +55,4 @@ tier-sm80 = []
 seq-macro = "=0.3.6"
 # Keep the rev equal to the `cuda_oxide_rev` pin in engine/xtask/src/kernels/projects.rs and the
 # CUDA_OXIDE_REV build argument of engine/docker/Dockerfile.kernel-builder.
-cuda-device = { git = "https://github.com/NVlabs/cuda-oxide.git", rev = "918bbde123671153b29a89542f1781f1c7494c14" }
+cuda-device = { git = "https://github.com/NVIDIA/cuda-rust.git", rev = "32b93c104dc6e6445a9884f8e16f4862f2da951f" }

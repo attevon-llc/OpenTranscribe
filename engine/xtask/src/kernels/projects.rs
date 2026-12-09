@@ -49,12 +49,13 @@ pub(crate) struct ImageFeatures {
     pub package: &'static str,
 }
 
-/// The toolchain pins: cuda-oxide `918bbde` and the nightly it pins, PTX ISA 9.0 (the newest
-/// a CUDA 13.0 / R580 driver JITs), and the CUDA 13.0.88 ptxas. They equal speakrs' and
-/// scriptrs' pins, so one builder image serves every project.
+/// The toolchain pins: cuda-oxide `32b93c1` (v0.5.0, in NVIDIA/cuda-rust) and the stable Rust
+/// 1.99.1 it pins (cudakit-build's field is still named `cuda_oxide_nightly`), PTX ISA 9.0 (the
+/// newest a CUDA 13.0 / R580 driver JITs), and the CUDA 13.0.88 ptxas. Every project here uses
+/// them, so one builder image serves them all; OpenProcessor builds with the same pins.
 pub(crate) const PINS: Pins = Pins {
-    cuda_oxide_rev: "918bbde123671153b29a89542f1781f1c7494c14",
-    cuda_oxide_nightly: "nightly-2026-08-28",
+    cuda_oxide_rev: "32b93c104dc6e6445a9884f8e16f4862f2da951f",
+    cuda_oxide_nightly: "1.99.1",
     max_ptx_isa: (9, 0),
     ptxas: "Cuda compilation tools, release 13.0, V13.0.88",
 };

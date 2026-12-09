@@ -15,7 +15,7 @@
 #   --step-timeout-min N   budget of each step in minutes (default 30)
 #   -h, --help
 #
-# Environment: WN_KERNEL_BUILDER_IMAGE (default ot-kernel-builder:918bbde, built from
+# Environment: WN_KERNEL_BUILDER_IMAGE (default ot-kernel-builder:32b93c1, built from
 # engine/docker/Dockerfile.kernel-builder), CARGO_TARGET_DIR, OT_FORBIDDEN_GPUS (default 0).
 # Steps (WN plan 3.4): 1. kernels build + check in the builder image through
 # scripts/kernel-builder.sh (no GPU, no network after its fetch);
@@ -79,7 +79,7 @@ else
     oracle="${oracle:-<oracle-dir>}"
 fi
 
-builder="${WN_KERNEL_BUILDER_IMAGE:-ot-kernel-builder:918bbde}"
+builder="${WN_KERNEL_BUILDER_IMAGE:-ot-kernel-builder:32b93c1}"
 target="${CARGO_TARGET_DIR:-$LEG_REPO/.claude/tmp/cargo-target/wn-legs}"
 # `kernels` embeds the PTX/cubins the device cases load (ot-whisper's `kernels` feature).
 bench=(cargo run --release --locked --manifest-path "$LEG_REPO/engine/Cargo.toml" -p ot-whisper-bench --features kernels --)

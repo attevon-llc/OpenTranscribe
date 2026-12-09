@@ -42,7 +42,7 @@ members = [
   "crates/ot-engine-bench",
   "xtask",
 ]
-# `kernels/` is its own workspace on a pinned nightly; `fuzz/` builds with cargo-fuzz.
+# `kernels/` is its own workspace on the pinned cuda-oxide toolchain; `fuzz/` builds with cargo-fuzz.
 exclude = ["kernels", "fuzz"]
 
 [workspace.package]

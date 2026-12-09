@@ -23,7 +23,7 @@ the app's engine client). No stack is started: point it at an engine that is alr
 
 ``--list`` holds one ``<recording id><TAB><duration seconds>`` line per meeting; the audio of a
 meeting is ``<audio-root>/<id><audio-suffix>`` (default ``.Mix-Headset.wav``). The model name
-``slot`` (``--models slot``) asks for whatever the engine serves by default. Settings that name
+``slot`` (``--models slot``) asks for the family's own default model (``--family parakeet`` takes no other). Settings that name
 this host come from the environment when the option is not given: ``OT_ENGINE_GRPC``,
 ``OT_ENGINE_SECRET_FILE``, ``OT_ASR_AUDIO_ROOT``, ``OT_ASR_LIST``, ``OT_ASR_REFS``.
 
@@ -80,11 +80,9 @@ class Submitted:
     error: BaseException | None
 
 
-def make_ask(model: str) -> SimpleNamespace:
-    """The per-job ask: whisper, this model (``slot`` means the engine's own), never rerouted."""
-    return SimpleNamespace(
-        family='whisper', model='' if model == SLOT else model, allow_reroute=False
-    )
+def make_ask(model: str, family: str = 'whisper') -> SimpleNamespace:
+    """The per-job ask: this family and model (``slot`` means the engine's own), never rerouted."""
+    return SimpleNamespace(family=family, model='' if model == SLOT else model, allow_reroute=False)
 
 
 def run_name(model: str) -> str:
@@ -271,7 +269,7 @@ def cmd_run(a: argparse.Namespace) -> int:
     policy = RetryPolicy(a.busy_attempts, a.busy_default_s, a.busy_cap_s)
     failed = False
     for model in a.models:
-        ask = make_ask(model)
+        ask = make_ask(model, a.family)
         out = a.out / run_name(model)
         vram = eb.VramPeak(a.gpu, a.engine_pid) if a.engine_pid else None
         if vram:
@@ -346,6 +344,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument('--out', type=Path, required=True)
     run.add_argument('--only', type=_models, default=[], help='comma list of recording ids')
     run.add_argument('--language', default='en')
+    run.add_argument(
+        '--family',
+        choices=('whisper', 'parakeet', 'auto'),
+        default='whisper',
+        help='ASR family each job asks for (parakeet: use --models slot)',
+    )
     run.add_argument('--engine-pid', type=int, help='engine process id: enables the VRAM peak')
     run.add_argument('--gpu', type=int, default=1, help='nvidia-smi index of the engine card')
     run.add_argument('--busy-attempts', type=int, default=RetryPolicy.attempts)

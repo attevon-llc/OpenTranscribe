@@ -53,6 +53,35 @@ def test_ask_carries_the_per_job_model_and_forbids_rerouting() -> None:
     assert (ask.family, ask.model, ask.allow_reroute) == ("whisper", "whisper-large-v3", False)
 
 
+def test_the_family_is_the_callers_and_never_reroutes() -> None:
+    ask = runs.make_ask(runs.SLOT, "parakeet")
+    assert (ask.family, ask.model, ask.allow_reroute) == ("parakeet", "", False)
+    assert (
+        runs.build_parser()
+        .parse_args(
+            [
+                "run",
+                "--grpc",
+                "h:1",
+                "--secret-file",
+                "s",
+                "--audio-root",
+                "a",
+                "--list",
+                "l",
+                "--models",
+                "slot",
+                "--out",
+                "o",
+                "--family",
+                "parakeet",
+            ]
+        )
+        .family
+        == "parakeet"
+    )
+
+
 def test_the_slot_token_means_the_engines_own_model() -> None:
     assert runs.make_ask(runs.SLOT).model == ""
     assert runs.run_name("") == runs.SLOT == runs.run_name(runs.SLOT)

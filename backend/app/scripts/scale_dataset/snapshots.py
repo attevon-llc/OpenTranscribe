@@ -12,8 +12,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from sqlalchemy import create_engine
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
 from sqlalchemy.engine import Engine
+from sqlalchemy.pool import NullPool
 
 from app.services.opensearch_snapshot import REPO_LOCATION
 
@@ -32,22 +35,31 @@ def check_name(name: str) -> str:
     return name
 
 
-def _others_connected(engine: Engine, database: str) -> int:
-    with engine.connect() as conn:
-        return int(
-            conn.execute(
-                text(
-                    "SELECT count(*) FROM pg_stat_activity WHERE datname = :d AND pid <> pg_backend_pid()"
-                ),
-                {"d": database},
-            ).scalar_one()
-        )
-
-
 def _maintenance_engine(engine: Engine) -> Engine:
-    from sqlalchemy import create_engine
+    """A dedicated, non-pooled admin engine on the ``postgres`` maintenance database.
 
-    return create_engine(engine.url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    ``CREATE DATABASE ... TEMPLATE`` needs the source database to have no other session (PostgreSQL
+    docs, "Template Databases"), so nothing here may open one on it: not even a pooled connection
+    that is merely idle. Every check and statement goes through this engine instead.
+    """
+    return create_engine(
+        engine.url.set(database="postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool
+    )
+
+
+def _sessions(conn: Connection, database: str) -> int:
+    return int(
+        conn.execute(
+            text("SELECT count(*) FROM pg_stat_activity WHERE datname = :d"), {"d": database}
+        ).scalar_one()
+    )
+
+
+def _require_quiet(conn: Connection, database: str) -> None:
+    if n := _sessions(conn, database):
+        raise SnapshotError(
+            f"{n} sessions are connected to {database}; stop the backend and workers first"
+        )
 
 
 def pg_snapshot(engine: Engine, name: str) -> str:
@@ -55,41 +67,39 @@ def pg_snapshot(engine: Engine, name: str) -> str:
     check_name(name)
     db = str(engine.url.database)
     target = f"{db}_snap_{name}"
-    if (n := _others_connected(engine, db)) > 0:
-        raise SnapshotError(
-            f"{n} other sessions are connected to {db}; stop the backend and workers first"
-        )
     admin = _maintenance_engine(engine)
-    with admin.connect() as conn:
-        conn.execute(text(f'CREATE DATABASE "{target}" TEMPLATE "{db}"'))
-    admin.dispose()
+    try:
+        with admin.connect() as conn:
+            _require_quiet(conn, db)
+            conn.execute(text(f'CREATE DATABASE "{target}" TEMPLATE "{db}"'))
+    finally:
+        admin.dispose()
     return target
 
 
+def _check_restorable(conn: Connection, db: str, source: str) -> None:
+    exists = conn.execute(text("SELECT 1 FROM pg_database WHERE datname = :d"), {"d": source})
+    if exists.first() is None:
+        raise SnapshotError(f"no snapshot database {source}")
+    _require_quiet(conn, db)
+
+
 def pg_restore(engine: Engine, name: str) -> str:
-    """Replace the current database with the snapshot copy; returns the snapshot's database name."""
+    """Replace the current database with the snapshot copy; returns the snapshot's database name.
+
+    Refuses, before anything changes, when the snapshot is missing or any session is connected.
+    """
     check_name(name)
     db = str(engine.url.database)
     source = f"{db}_snap_{name}"
     admin = _maintenance_engine(engine)
-    with admin.connect() as conn:
-        if (
-            conn.execute(
-                text("SELECT 1 FROM pg_database WHERE datname = :d"), {"d": source}
-            ).first()
-            is None
-        ):
-            raise SnapshotError(f"no snapshot database {source}")
-        busy = conn.execute(
-            text("SELECT count(*) FROM pg_stat_activity WHERE datname = :d"), {"d": db}
-        ).scalar_one()
-        if busy:
-            raise SnapshotError(
-                f"{busy} sessions are connected to {db}; stop the backend and workers first"
-            )
-        conn.execute(text(f'DROP DATABASE "{db}"'))
-        conn.execute(text(f'CREATE DATABASE "{db}" TEMPLATE "{source}"'))
-    admin.dispose()
+    try:
+        with admin.connect() as conn:
+            _check_restorable(conn, db, source)
+            conn.execute(text(f'DROP DATABASE "{db}"'))
+            conn.execute(text(f'CREATE DATABASE "{db}" TEMPLATE "{source}"'))
+    finally:
+        admin.dispose()
     return source
 
 

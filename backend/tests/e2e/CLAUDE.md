@@ -200,4 +200,4 @@ real pipeline and, per browser, asserts picture and sound (`media_matrix.py`: de
 Chromium `webkitAudioDecodedByteCount`, Firefox `mozHasAudio`), that the route matches (a `main.m3u8`
 request means a session), a seek lands within one 6 s segment and an expired session is replaced.
 Both engines: `pytest test_media_playback.py -k TestFormatMatrix --browser chromium --browser firefox`.
-Needs the pinned 8.1.4 ffmpeg extracted (`PLAYBACK_FFMPEG_DIR`).
+Needs a pinned ffmpeg with the wide encoder set to author the files: the host's `/opt/ffmpeg-9.1` (found by default) or `PLAYBACK_FFMPEG_DIR=<dir>` holding `bin/ffmpeg` and `bin/ffprobe`. Not the backend image's minimal `/opt/ffmpeg`, which cannot encode most rows.

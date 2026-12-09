@@ -99,6 +99,12 @@ OPS = (
         "app.services.search.ml_model_service.get_ml_model_service",
     ),
     Op(
+        "PUT",
+        "/api/search/chunking",
+        "app.api.endpoints.search_chunking.validate_chunk_params",
+        kwargs={"json": {"target_words": 200, "overlap_words": 40}},
+    ),
+    Op(
         "POST",
         f"/api/search/models/neural/{MODEL}/deploy",
         "app.services.search.ml_model_service.get_ml_model_service",

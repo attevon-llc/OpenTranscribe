@@ -137,7 +137,7 @@ git tag -a $FT -m "paper system C freeze" <green merge commit>
   `--spike-bin-dir DIR` when the binaries are not under `<worktree>/engine/target/release` and
   `<worktree>/tools/engine-spikes/target/release`.
 - The playback leg builds its video with the pinned ffmpeg (`backend/tests/fixtures/playback_matrix.py`
-  resolves it; `PLAYBACK_FFMPEG_DIR` or the extracted build under `.claude/tmp/`).
+  resolves it; `PLAYBACK_FFMPEG_DIR` or the host's `/opt/ffmpeg-9.1`).
 - The driver runs from **the checkout whose `docs/benchmark-results/v080/paper/` should receive the
   committed results** (for example a `paper-results` worktree of this branch); `REPO` in
   `scripts/paper_bench/systems.py` is the tree the script lives in.

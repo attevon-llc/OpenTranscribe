@@ -82,27 +82,27 @@
   <div class="chunking-settings" data-testid="chunking-settings">
     <h5 class="chunking-title">{$t('settings.search.chunkingTitle')}</h5>
     <div class="chunking-fields">
-      <label class="inline-input" for="chunk-target-words">
-        <span class="input-label">{$t('settings.search.chunkTargetLabel')}</span>
+      <label class="settings-number-field" for="chunk-target-words">
+        <span class="settings-number-label">{$t('settings.search.chunkTargetLabel')}</span>
         <input
           id="chunk-target-words"
           type="number"
           bind:value={target}
           min={limits.target_words_min}
           max={limits.target_words_max}
-          class="form-input number-input"
+          class="settings-number-input"
           aria-describedby="chunking-help"
         />
       </label>
-      <label class="inline-input" for="chunk-overlap-words">
-        <span class="input-label">{$t('settings.search.chunkOverlapLabel')}</span>
+      <label class="settings-number-field" for="chunk-overlap-words">
+        <span class="settings-number-label">{$t('settings.search.chunkOverlapLabel')}</span>
         <input
           id="chunk-overlap-words"
           type="number"
           bind:value={overlap}
           min={limits.overlap_words_min}
           max={limits.overlap_words_max}
-          class="form-input number-input"
+          class="settings-number-input"
           aria-describedby="chunking-help"
         />
       </label>
@@ -160,26 +160,9 @@
     flex-wrap: wrap;
   }
 
-  .inline-input {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
 
-  .input-label {
-    font-size: var(--settings-text-size);
-    color: var(--text-color);
-  }
 
-  .form-input {
-    padding: var(--space-1-5) var(--space-2);
-    font-size: var(--settings-text-size);
-  }
 
-  .number-input {
-    width: 80px;
-    text-align: center;
-  }
 
   .button-row {
     display: flex;
@@ -202,8 +185,7 @@
       flex-direction: column;
     }
 
-    .button-row .btn,
-    .number-input {
+    .button-row .btn {
       min-height: 44px;
     }
   }

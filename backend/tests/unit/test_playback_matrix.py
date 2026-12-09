@@ -23,7 +23,7 @@ except matrix.PinnedFfmpegMissingError:
     PINNED = None
 
 needs_pinned = pytest.mark.skipif(
-    PINNED is None, reason="the pinned ffmpeg is not extracted (set PLAYBACK_FFMPEG_DIR)"
+    PINNED is None, reason="the pinned ffmpeg is not installed (set PLAYBACK_FFMPEG_DIR)"
 )
 
 
@@ -98,6 +98,7 @@ class TestFfmpegResolution:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         (tmp_path / "bin").mkdir()
+        (tmp_path / "lib").mkdir()
         (tmp_path / "bin" / "ffmpeg").write_text("")
         monkeypatch.setenv("PLAYBACK_FFMPEG_DIR", str(tmp_path))
         monkeypatch.setenv("LD_LIBRARY_PATH", "/already")
@@ -105,12 +106,30 @@ class TestFfmpegResolution:
         assert tool.ffmpeg == tmp_path / "bin" / "ffmpeg"
         assert tool.env["LD_LIBRARY_PATH"] == f"{tmp_path}/lib:/already"
 
+    def test_a_static_build_without_a_lib_directory_adds_no_library_path(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / "bin").mkdir()
+        (tmp_path / "bin" / "ffmpeg").write_text("")
+        monkeypatch.setenv("PLAYBACK_FFMPEG_DIR", str(tmp_path))
+        monkeypatch.setenv("LD_LIBRARY_PATH", "/already")
+        assert matrix.pinned_ffmpeg().env["LD_LIBRARY_PATH"] == "/already"
+
+    def test_the_host_pin_is_found_without_the_environment_variable(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / "bin").mkdir()
+        (tmp_path / "bin" / "ffmpeg").write_text("")
+        monkeypatch.delenv("PLAYBACK_FFMPEG_DIR", raising=False)
+        monkeypatch.setattr(matrix, "_PINNED_DIRS", (str(tmp_path),))
+        assert matrix.pinned_ffmpeg().ffmpeg == tmp_path / "bin" / "ffmpeg"
+
     def test_a_missing_pin_is_an_error_not_a_fallback_to_the_host(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("PLAYBACK_FFMPEG_DIR", str(tmp_path / "nowhere"))
         monkeypatch.setattr(matrix, "_PINNED_DIRS", ())
-        with pytest.raises(matrix.PinnedFfmpegMissingError, match="not extracted"):
+        with pytest.raises(matrix.PinnedFfmpegMissingError, match="not installed"):
             matrix.pinned_ffmpeg()
 
 

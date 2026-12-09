@@ -147,3 +147,29 @@
   block-size: var(--icon-size-md);
   accent-color: var(--primary-color);
 }
+
+/* A labelled number field (fair share, transcript chunk size): the label beside a compact input. */
+.settings-number-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-number-label {
+  font-size: var(--settings-text-size);
+  color: var(--text-color);
+}
+
+.settings-number-input {
+  width: 80px;
+  padding: var(--space-1-5) var(--space-2);
+  font-size: var(--settings-text-size);
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .settings-number-input {
+    min-height: 44px;
+    font-size: var(--font-size-base);
+  }
+}

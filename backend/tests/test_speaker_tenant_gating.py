@@ -501,9 +501,6 @@ class TestClusteringOrgGate:
             "app.services.opensearch_service.store_cluster_embedding",
             fake_store_cluster_embedding,
         )
-        monkeypatch.setattr(
-            "app.services.opensearch_service.delete_cluster_embedding", lambda u: True
-        )
         monkeypatch.setattr("app.services.opensearch_service.opensearch_client", None)
         return stored_orgs
 

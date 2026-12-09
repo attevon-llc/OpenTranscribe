@@ -85,9 +85,6 @@ def os_seams(monkeypatch):
         return rec["store_ok"]
 
     monkeypatch.setattr("app.services.opensearch_service.store_cluster_embedding", fake_store)
-    monkeypatch.setattr(
-        "app.services.opensearch_service.delete_cluster_embedding", lambda cluster_uuid: True
-    )
 
     def fake_erase(cluster_uuids, fail):
         rec["erased"].extend(cluster_uuids)

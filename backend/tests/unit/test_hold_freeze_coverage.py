@@ -401,6 +401,8 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "local_models.py::start_local_model_install",
             "local_models.py::cancel_local_model_install",
             "local_models.py::accept_model_licence",
+            "local_models.py::uninstall_local_model",
+            "local_model_precision.py::set_local_model_precision",
             "media_mirror_settings.py::update_mirror_settings",
             "media_mirror_settings.py::test_mirror_s3_connection",
             "media_mirror_settings.py::run_mirror_now",

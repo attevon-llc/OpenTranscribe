@@ -91,7 +91,6 @@ spacing::frontend/src/components/gallery/GalleryViewToggle.svelte	2	styling laye
 spacing::frontend/src/components/groups/GroupsOverview.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/components/search/SearchResultCard.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/components/search/SearchResultInfoCard.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/settings/MediaSourcesSettings.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/components/settings/PipelineOverview.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/components/ui/DateRangePicker.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/routes/+layout.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes

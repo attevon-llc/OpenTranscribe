@@ -65,18 +65,20 @@
 
 <style>
   .field {
-    gap: var(--space-1);
-    font-size: var(--font-size-md);
+    gap: var(--space-1-5);
+    font-size: var(--settings-label-size);
+    font-weight: var(--font-weight-medium);
     color: var(--text-color);
     display: flex;
     flex-flow: column;
   }
   .field small {
+    font-size: var(--settings-help-size);
+    font-weight: var(--font-weight-regular);
     color: var(--text-secondary);
   }
   .form-input {
-    padding: var(--space-1-5) var(--space-2);
-    font-family: monospace;
+    font-family: var(--font-mono);
   }
   .actions {
     display: flex;

@@ -1464,7 +1464,7 @@
   }
 
   .form-text {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin-top: var(--space-0-5);
   }
@@ -1479,8 +1479,6 @@
   }
 
   .checkbox-label input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
     cursor: pointer;
   }
 

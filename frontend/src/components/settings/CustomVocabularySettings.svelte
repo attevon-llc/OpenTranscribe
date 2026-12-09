@@ -293,7 +293,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    max-width: 800px;
   }
 
   .info-note {
@@ -351,15 +350,11 @@
   .term-input {
     flex: 2;
     min-width: 140px;
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
   }
 
   .domain-select, .category-input {
     flex: 1;
     min-width: 110px;
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
   }
 
   .list-loading, .empty-terms {
@@ -404,7 +399,7 @@
   }
 
   .term-text {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }

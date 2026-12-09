@@ -13,6 +13,11 @@ the separate, explicit, audited deletion, and it is irreversible by design. Thre
   document: each profile one of those speakers was linked to has its embedding RECOMPUTED from
   its remaining speakers after the speaker documents are gone (or erased when none remains).
   It is id-scoped only, like ``user``.
+* ``profile``: one speaker profile's voiceprints (issue #1132: a consent withdrawal, a profile
+  delete, a profile expiry). It deletes the profile's embedding document and the voiceprint
+  documents of the speakers linked to it, never the profile row (the lifecycle service deletes
+  that); see :mod:`app.services.privacy.purge_profile_scope`. Like ``files`` it is never
+  authorised by a privacy switch, only by an explicit ``purge_reason``.
 
 Interface of the ``files`` scope (stable; the voiceprint retention sweep codes against it)::
 
@@ -102,8 +107,8 @@ VOICEPRINTS = "voiceprints"
 INFERRED_GENDER = "inferred_gender"
 PURGE_TARGETS = (VOICEPRINTS, INFERRED_GENDER)
 
-ScopeKind = Literal["organization", "user", "instance_personal", "instance_all", "files"]
-_SCOPE_KINDS = ("organization", "user", "instance_personal", "instance_all", "files")
+ScopeKind = Literal["organization", "user", "instance_personal", "instance_all", "files", "profile"]
+_SCOPE_KINDS = ("organization", "user", "instance_personal", "instance_all", "files", "profile")
 
 #: ``purge_reason`` of a destruction a retention schedule decided: it runs whether or not the
 #: privacy switch is on (see :func:`targets_still_enabled`).
@@ -111,7 +116,11 @@ RETENTION = "retention"
 #: ``purge_reason`` of an owner's per-file opt-out (issue #1356): the file's consent column, set
 #: before the purge is queued, is what stops new voiceprints, so no switch needs to be off.
 OPT_OUT = "opt_out"
-PURGE_REASONS = (RETENTION, OPT_OUT)
+#: ``purge_reason`` of a profile's consent withdrawal and of a profile delete (issue #1132): the
+#: person's own explicit act, exempt from the "switch must be off" check like ``OPT_OUT``.
+WITHDRAWAL = "withdrawal"
+PROFILE_DELETE = "profile_delete"
+PURGE_REASONS = (RETENTION, OPT_OUT, WITHDRAWAL, PROFILE_DELETE)
 
 #: The second pass runs this long after the first. It must exceed the write backstop's cache TTL
 #: (``constants.PRIVACY_WRITE_BACKSTOP_TTL_SECONDS``, 10 s) plus an in-flight write, so a write
@@ -134,11 +143,33 @@ class PurgeScope:
     user_id: int | None = None
     #: The files of a ``files`` scope (and only of one).
     file_ids: tuple[int, ...] = ()
+    #: A ``profile`` scope's subject: the profile (row ids still present, uuids for the
+    #: documents) and the speakers linked to it when the purge was requested. For that scope
+    #: ``organization_id`` / ``user_id`` only stamp the audit event; they select nothing.
+    profile_ids: tuple[int, ...] = ()
+    profile_uuids: tuple[str, ...] = ()
+    speaker_ids: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if self.kind not in _SCOPE_KINDS:
             raise ValueError(f"unknown purge scope {self.kind!r}")
-        if self.kind == "files":
+        if self.kind != "profile" and (self.profile_ids or self.profile_uuids or self.speaker_ids):
+            raise ValueError("only a profile scope names profiles or speakers")
+        if self.kind == "profile":
+            if not (self.profile_ids or self.profile_uuids):
+                raise ValueError("a profile scope needs at least one profile")
+            if self.file_ids:
+                raise ValueError("only a files scope names file ids")
+            object.__setattr__(
+                self, "profile_ids", tuple(sorted({int(i) for i in self.profile_ids}))
+            )
+            object.__setattr__(
+                self, "profile_uuids", tuple(sorted({str(u) for u in self.profile_uuids}))
+            )
+            object.__setattr__(
+                self, "speaker_ids", tuple(sorted({int(i) for i in self.speaker_ids}))
+            )
+        elif self.kind == "files":
             if not self.file_ids:
                 raise ValueError("a files scope needs at least one file id")
             if self.organization_id is not None or self.user_id is not None:
@@ -164,6 +195,10 @@ class PurgeScope:
         }
         if self.kind == "files":
             payload["file_ids"] = list(self.file_ids)
+        if self.kind == "profile":
+            payload["profile_ids"] = list(self.profile_ids)
+            payload["profile_uuids"] = list(self.profile_uuids)
+            payload["speaker_ids"] = list(self.speaker_ids)
         return payload
 
     @classmethod
@@ -173,6 +208,9 @@ class PurgeScope:
             organization_id=payload.get("organization_id"),
             user_id=payload.get("user_id"),
             file_ids=tuple(payload.get("file_ids") or ()),
+            profile_ids=tuple(payload.get("profile_ids") or ()),
+            profile_uuids=tuple(payload.get("profile_uuids") or ()),
+            speaker_ids=tuple(payload.get("speaker_ids") or ()),
         )
 
     def audit_details(self) -> dict[str, Any]:
@@ -184,6 +222,9 @@ class PurgeScope:
         }
         if self.kind == "files":
             details["file_count"] = len(self.file_ids)
+        if self.kind == "profile":
+            details["profile_uuids"] = list(self.profile_uuids)
+            details["speaker_count"] = len(self.speaker_ids)
         return details
 
     def tenant_filters(self, model: Any) -> list[Any]:
@@ -192,6 +233,10 @@ class PurgeScope:
         What :meth:`sql_filters` would select if no file were held or quarantined. Used to count
         and name what a purge LEAVES; everything that deletes goes through :meth:`sql_filters`.
         """
+        if self.kind == "profile":
+            from app.services.privacy import purge_profile_scope
+
+            return purge_profile_scope.tenant_filters(self, model)
         if self.kind == "files":
             from app.models.media import MediaFile
 
@@ -232,6 +277,10 @@ class PurgeScope:
         tenant scope either: it keeps that voiceprint, so it is neither reset nor reported as
         purged (its embedding is recomputed from what it has left).
         """
+        if self.kind == "profile":
+            from app.services.privacy import purge_profile_scope
+
+            return purge_profile_scope.sql_filters(self, model)
         filters = self.tenant_filters(model)
         from app.models.media import MediaFile
         from app.services.privacy.purge_file_guard import unprotected_file_pred
@@ -258,6 +307,10 @@ class PurgeScope:
         from app.models.media import MediaFile
         from app.models.speaker import Speaker
 
+        if self.kind == "profile":
+            from app.services.privacy import purge_profile_scope
+
+            return purge_profile_scope.speaker_clauses(self, Speaker)
         file_ids = select(MediaFile.id).where(*self.sql_filters(MediaFile))
         return [Speaker.media_file_id.in_(file_ids)]
 
@@ -295,10 +348,13 @@ def targets_still_enabled(
 
     if purge_reason is not None and purge_reason not in PURGE_REASONS:
         raise ValueError(f"unknown purge reason {purge_reason!r}")
-    if purge_reason in (RETENTION, OPT_OUT):
+    if purge_reason in (WITHDRAWAL, PROFILE_DELETE) and scope.kind != "profile":
+        raise ValueError(f"purge reason {purge_reason!r} belongs to a profile scope")
+    if purge_reason in (RETENTION, OPT_OUT, WITHDRAWAL, PROFILE_DELETE):
         return []
-    if scope.kind == "files":
-        # A files scope exists for retention and opt-out; a privacy switch never authorises it.
+    if scope.kind in ("files", "profile"):
+        # These scopes exist for retention, opt-out, withdrawal and deletion; a privacy switch
+        # never authorises them.
         return list(dict.fromkeys(targets))
     user_id = scope.user_id if scope.kind == "user" else None
     organization_id = scope.organization_id if scope.kind in ("organization", "user") else None

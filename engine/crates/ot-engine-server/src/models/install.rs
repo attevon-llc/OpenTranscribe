@@ -235,6 +235,14 @@ pub struct Installer {
     pending: Mutex<BTreeSet<String>>,
 }
 
+impl std::fmt::Debug for Installer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Installer")
+            .field("root", &self.root)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Installer {
     /// The installer of `root` for `manifest`, downloading with `options` and exporting a Whisper
     /// checkpoint for an engine whose `native.weights` is `weights`.

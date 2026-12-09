@@ -207,6 +207,15 @@ pub struct Advertiser {
     draining: AtomicBool,
 }
 
+impl std::fmt::Debug for Advertiser {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Advertiser")
+            .field("key", &self.key)
+            .field("draining", &self.draining)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Advertiser {
     /// An advertiser of the engine whose state is `shared`.
     #[must_use]

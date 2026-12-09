@@ -179,7 +179,7 @@ deployment_ref() {
 raw_url_for() {
     local out ref=""
     out=$(deployment_ref) && ref=${out%%$'\t'*}
-    printf 'https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/%s/%s\n' \
+    printf '%s/%s/%s\n' "${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}" \
         "${ref:-<your-release-tag>}" "$1"
 }
 
@@ -1544,7 +1544,7 @@ update_fetch_manifest() {
         # A signed release carries its own manifest in the signed list, so a missing one is a failure,
         # never a reason to take an unsigned list from another branch.
         if [ "${RELEASE_SIGNING_MODE:-}" = unsigned ] && [ -n "$fallback_branch" ] && [ "$fallback_branch" != "$branch" ] &&
-            curl -fsSL "https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${fallback_branch}/release-manifest.txt" \
+            curl -fsSL "${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}/${fallback_branch}/release-manifest.txt" \
                 -o release-manifest.txt.new; then
             MANIFEST_BORROWED=1
             echo -e "  ${YELLOW}⚠️${NC}  $branch predates release-manifest.txt — using the file list from '${fallback_branch}'."
@@ -1753,7 +1753,9 @@ cmd_update_full() {
 
     # URL-encode the branch name (replace / with %2F for feature branches)
     encoded_branch="${branch//\//%2F}"
-    github_raw="https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${encoded_branch}"
+    # OPENTRANSCRIBE_RAW_BASE: unset for real installs; the release rehearsal points it at a
+    # loopback server holding the commit under test (scripts/release/rehearse-local-source.sh).
+    github_raw="${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}/${encoded_branch}"
 
     # Fail closed: nothing below is downloaded until the signed file list for this ref verifies.
     update_require_signature "$branch" || exit 1

@@ -504,7 +504,7 @@ check_network_connectivity() {
     echo -e "${BLUE}🌐 Checking network connectivity...${NC}"
 
     # Test GitHub connectivity
-    if ! curl -s --connect-timeout 5 --max-time 10 https://raw.githubusercontent.com > /dev/null 2>&1; then
+    if ! curl -s --connect-timeout 5 --max-time 10 "${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}" > /dev/null 2>&1; then
         echo -e "${YELLOW}⚠️  GitHub may not be accessible for downloading files${NC}"
         echo "This could affect the setup process. Please check your internet connection."
         echo ""
@@ -1024,7 +1024,7 @@ fetch_release_manifest() {
         # never a reason to take an unsigned list from another branch.
         if [ "${RELEASE_SIGNING_MODE:-}" = unsigned ] && [ -n "$default_branch" ] && [ "$default_branch" != "$branch" ] &&
             curl -fsSL --connect-timeout 10 --max-time 30 \
-                "https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${default_branch}/release-manifest.txt" \
+                "${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}/${default_branch}/release-manifest.txt" \
                 -o release-manifest.txt.new; then
             MANIFEST_BORROWED=1
             echo -e "  ${YELLOW}⚠️${NC}  ${branch} predates release-manifest.txt — using the file list from '${default_branch}'."
@@ -1109,7 +1109,10 @@ download_release_manifest_artifacts() {
     # URL-encode the branch name (replace / with %2F)
     local encoded_branch
     encoded_branch="${branch//\//%2F}"
-    local github_raw="https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${encoded_branch}"
+    # OPENTRANSCRIBE_RAW_BASE: where the deployment files are fetched from. Unset for every real
+    # install; the release rehearsal sets it to a loopback server holding exactly the commit under
+    # test (scripts/release/rehearse-local-source.sh), so an unpushed release can be rehearsed.
+    local github_raw="${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}/${encoded_branch}"
 
     # Fail closed: nothing is downloaded until the signed file list for this ref verifies.
     release_signing_begin "$branch" || exit 1

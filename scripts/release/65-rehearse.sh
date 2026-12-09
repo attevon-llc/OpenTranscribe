@@ -65,6 +65,8 @@ export STAGE_ID=rehearse
 source "$SCRIPT_DIR/criteria-lib.sh"
 # shellcheck source=scripts/release/live-stack-lib.sh
 source "$SCRIPT_DIR/live-stack-lib.sh"
+# shellcheck source=scripts/release/rehearse-local-source.sh
+source "$SCRIPT_DIR/rehearse-local-source.sh"
 
 # Filter by compose project label, not a name prefix -- see 10-preflight.sh's
 # live-stack check for why a naive prefix match false-positives on unrelated
@@ -140,6 +142,7 @@ purge_cold_cache() {
 }
 
 restore_live_stack() {
+    rls_stop # the local file server, when RELEASE_REHEARSE_SOURCE=local started one
     purge_cold_cache
     # Runs before the dev-stack restart on purpose: the scenario stack binds the SAME stock
     # ports the dev stack wants, so starting dev first would race it.
@@ -438,7 +441,22 @@ else
     # installer fails loudly by itself if the ref does not resolve. Refusing there would make
     # the stage unrunnable outside a clone while protecting against nothing. A real release
     # checkout always has origin, so the refusal below still fires where the hazard exists.
-    if ! git -C "$REPO_ROOT" remote get-url origin >/dev/null 2>&1; then
+    #
+    # RELEASE_REHEARSE_SOURCE=local (owner rule: no pushes until the release works): the
+    # deployment files come from a loopback server holding `git archive HEAD`, checked file by
+    # file against HEAD before any scenario (rehearse-local-source.sh). The default `origin` is
+    # the real-release mode and keeps every check below.
+    REHEARSE_SOURCE="${RELEASE_REHEARSE_SOURCE:-origin}"
+    if [[ "$REHEARSE_SOURCE" == "local" ]]; then
+        if ! rls_start "$VERSION" "$TO_BRANCH"; then
+            echo -e "${RED}✗ could not serve HEAD's deployment files locally (see above).${NC}" >&2
+            exit 3
+        fi
+        echo -e "${BLUE}Rehearsing from the LOCAL commit $(git -C "$REPO_ROOT" rev-parse --short HEAD) via ${OPENTRANSCRIBE_RAW_BASE} (nothing pushed)${NC}" >&2
+    elif [[ "$REHEARSE_SOURCE" != "origin" ]]; then
+        echo -e "${RED}✗ RELEASE_REHEARSE_SOURCE must be origin or local, not '${REHEARSE_SOURCE}'.${NC}" >&2
+        exit 2
+    elif ! git -C "$REPO_ROOT" remote get-url origin >/dev/null 2>&1; then
         echo -e "${YELLOW}⚠ no 'origin' remote: cannot verify that '${TO_BRANCH}' is${NC}" >&2
         echo -e "${YELLOW}  pushed. The installer will fail loudly if it does not resolve.${NC}" >&2
     elif ! git -C "$REPO_ROOT" ls-remote --exit-code --heads origin "$TO_BRANCH" >/dev/null 2>&1; then

@@ -544,6 +544,8 @@ class _Teardown:
             "notice": sf.takedown_notice_id,
             "hold": sf.content_hold_id,
             "chat": sf.chat_conversation_id,
+            "vcr": sf.consent_record_uuid,
+            "run": sf.upgrade_run_id,
         }
         self.sql(
             [
@@ -566,6 +568,11 @@ class _Teardown:
                 # The owner's conversation outlives the file; its messages and source rows
                 # go with it (ON DELETE CASCADE).
                 ("DELETE FROM chat_conversation WHERE id = :chat", ids),
+                # The consent record is evidence that outlives the file (v498); only this
+                # maintenance switch lets a test remove it.
+                ("DELETE FROM voiceprint_consent_record WHERE uuid = CAST(:vcr AS uuid)", ids),
+                # The completed upgrade run the seeded item hung off (its items cascade).
+                ("DELETE FROM voiceprint_upgrade_run WHERE id = :run", ids),
             ]
         )
 

@@ -114,6 +114,14 @@ def _sweep(db) -> tuple[list, dict[str, int]]:
     return incomplete, stats
 
 
+def _recover_ours(db, media_file) -> dict[str, int]:
+    """One recovery tick over this test's file only, as detection reported it."""
+    incomplete = TaskDetectionService().identify_incomplete_post_transcription_files(db)
+    return TaskRecoveryService().recover_incomplete_post_transcription_files(
+        db, [_ours(incomplete, media_file)]
+    )
+
+
 def _ours(incomplete, media_file):
     matches = [r for r in incomplete if r.media_file_id == media_file.id]
     assert len(matches) == 1, "the file must be reported: analytics and indexing are missing"
@@ -180,14 +188,14 @@ def test_a_recent_topic_extraction_attempt_is_not_re_dispatched(
     from app.utils.task_utils import update_task_status
 
     system_llm(LLM_PROVIDER="anthropic", ANTHROPIC_API_KEY="sk-test-not-real")
-    # The sweep is database-wide, so a stack that already holds a completed file without
-    # topics (a dev or review deployment) adds its own dispatches. Measure that first and
-    # assert on the difference this test's file makes, not on an absolute count.
-    _, baseline = _sweep(db_session)
     media_file = _completed_file(db_session, normal_user)
 
-    _, first = _sweep(db_session)
-    assert first["topics_dispatched"] == baseline["topics_dispatched"] + 1, (first, baseline)
+    # Detection is database-wide and returns at most ``batch_size`` (10) files, oldest first, so
+    # on a stack holding ten files without topics a baseline-and-difference count cannot see
+    # this file (it displaces one of them: 10 dispatched either way). This file is the oldest,
+    # so detection reports it; recovery is then asked about it alone.
+    first = _recover_ours(db_session, media_file)
+    assert first["topics_dispatched"] == 1, first
 
     # The dispatched run records itself and fails, as it would against a
     # provider that is configured but erroring.
@@ -195,9 +203,10 @@ def test_a_recent_topic_extraction_attempt_is_not_re_dispatched(
     create_task_record(db_session, task_id, normal_user.id, media_file.id, "topic_extraction")
     update_task_status(db_session, task_id, "failed", error_message="provider 502", completed=True)
 
-    incomplete, second = _sweep(db_session)
+    incomplete = TaskDetectionService().identify_incomplete_post_transcription_files(db_session)
     assert _ours(incomplete, media_file).missing_topics is False
-    assert second["topics_dispatched"] == baseline["topics_dispatched"], (second, baseline)
+    second = _recover_ours(db_session, media_file)
+    assert second["topics_dispatched"] == 0, second
 
 
 # --------------------------------------------------------------------------- #

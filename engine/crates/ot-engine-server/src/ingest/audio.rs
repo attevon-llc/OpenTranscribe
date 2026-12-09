@@ -31,7 +31,7 @@ use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{AudioSeconds, EngineError, JobCtx, Stage, UserMessage};
 use ot_engine_proto::v1 as pb;
 
-use super::{BoxFuture, Ingest, Ingested};
+use super::{BoxFuture, Ingest, IngestAsk, Ingested};
 use crate::grpc::convert::DEFAULT_DEADLINE;
 
 /// HTTP bounds of a presigned-URL fetch (not configurable yet; the job's deadline still ends it).
@@ -327,26 +327,30 @@ impl Ingest for AudioIngest {
         &'a self,
         ctx: &'a JobCtx,
         source: &'a pb::Source,
-        audio_stream_index: Option<u32>,
-        want_waveform: bool,
+        ask: IngestAsk,
     ) -> BoxFuture<'a, Result<Ingested, EngineError>> {
         Box::pin(async move {
             let input = FetchInput {
                 spec: spec_of(source)?,
                 params: DecodeParams {
-                    audio_stream_index: audio_stream_index.unwrap_or(0),
+                    audio_stream_index: ask.audio_stream_index.unwrap_or(0),
                     declared_duration: None,
                     spool_format: PcmFormat::F32,
                 },
             };
             self.ensure_verified().await?;
-            let fetched = self.fetch.run(ctx, input).await?;
+            let mut fetched = self.fetch.run(ctx, input).await?;
+            if let Some(tap) = ask.tap {
+                fetched.fetched = fetched
+                    .fetched
+                    .with_tap(Box::new(move |reader| tap(Arc::new(reader))));
+            }
             let decoded = self.decode.run(ctx, fetched).await?;
             let map = decoded
                 .spool
                 .map_f32()
                 .map_err(|e| EngineError::Internal(format!("cannot map the spool: {e}")))?;
-            let waveform = if want_waveform {
+            let waveform = if ask.want_waveform {
                 waveforms(&decoded)
             } else {
                 Default::default()

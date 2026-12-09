@@ -58,6 +58,34 @@ impl VadModel for ScriptedVad {
     }
 }
 
+/// A recurrent model: every probability depends on all the frames before it (an exponential
+/// average of the frame's loudness, clamped to [0, 1]), so a scan that skipped, repeated or
+/// reordered a frame, or fed the frames in blocks that change the order, changes the bits.
+#[derive(Debug, Default)]
+pub struct RecurrentVad {
+    state: f32,
+    out: Vec<f32>,
+}
+
+impl VadModel for RecurrentVad {
+    fn push(&mut self, pcm: &[f32]) -> Result<&[f32], VadError> {
+        if !pcm.len().is_multiple_of(FRAME) {
+            return Err(VadError::PartialFrame(pcm.len()));
+        }
+        self.out.clear();
+        for frame in pcm.chunks_exact(FRAME) {
+            let mean = frame.iter().map(|x| x.abs()).sum::<f32>() / FRAME as f32;
+            self.state = 0.5 * self.state + 0.5 * (mean * 8.0).min(1.0);
+            self.out.push(self.state);
+        }
+        Ok(&self.out)
+    }
+
+    fn reset(&mut self) {
+        self.state = 0.0;
+    }
+}
+
 /// A crude energy detector: the frame's RMS over `full_scale_rms`, clamped to [0, 1]. Only for
 /// fakes and the offline example; never a production VAD.
 #[derive(Debug, Clone)]

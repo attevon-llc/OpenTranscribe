@@ -22,7 +22,7 @@ use crate::source::{
     ByteCounter, FetchError, HttpTimeouts, MediaSource, ObjectRangeSource, PresignedUrlSource,
     ScratchFileSource,
 };
-use crate::spool::{PcmFormat, PcmSpool, SAMPLE_RATE, SpoolDir};
+use crate::spool::{PcmFormat, PcmSpool, SAMPLE_RATE, SpoolDir, SpoolReader};
 use crate::ssrf::SsrfPolicy;
 use crate::wav::WavHandoff;
 use crate::waveform::{EnergyEnvelope, Waveform};
@@ -93,6 +93,11 @@ pub enum IngestError {
     Deadline,
 }
 
+/// What a decode calls, once, with a reader of the spool the moment it creates it: a consumer
+/// that follows the writer starts before the decode ends. Called from the decode's async task, so
+/// it must not block.
+pub type SpoolTap = Box<dyn FnOnce(SpoolReader) + Send + Sync>;
+
 /// An opened source.
 pub struct Fetched {
     source: Arc<dyn MediaSource>,
@@ -100,6 +105,7 @@ pub struct Fetched {
     bytes: Arc<ByteCounter>,
     size: u64,
     started: Instant,
+    tap: Option<SpoolTap>,
 }
 
 impl Fetched {
@@ -111,6 +117,13 @@ impl Fetched {
     /// The opened source, for a reader other than the decode stage (the `MediaService` RPCs).
     pub fn source(&self) -> Arc<dyn MediaSource> {
         Arc::clone(&self.source)
+    }
+
+    /// The decode of this source hands `tap` a reader of its spool as soon as the spool exists.
+    #[must_use]
+    pub fn with_tap(mut self, tap: SpoolTap) -> Self {
+        self.tap = Some(tap);
+        self
     }
 
     /// Seconds spent opening the source.
@@ -215,6 +228,7 @@ impl Ingest {
             bytes,
             size,
             started,
+            tap: None,
         })
     }
 
@@ -255,7 +269,7 @@ impl Ingest {
     /// [`IngestError`]. Dropping the future (or cancelling the job) ends the child.
     pub async fn decode(
         &self,
-        fetched: Fetched,
+        mut fetched: Fetched,
         params: DecodeParams,
         job: &JobHandle,
     ) -> Result<Decoded, IngestError> {
@@ -271,6 +285,9 @@ impl Ingest {
             .spool
             .writer(params.spool_format)
             .map_err(DecodeError::from)?;
+        if let Some(tap) = fetched.tap.take() {
+            tap(writer.reader());
+        }
         let mut envelope = EnergyEnvelope::new();
         let mut first_audio_s = None;
         // A pipe often hides the container's duration; the caller's declaration stands in.

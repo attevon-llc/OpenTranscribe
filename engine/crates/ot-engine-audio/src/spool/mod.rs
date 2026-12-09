@@ -24,7 +24,7 @@ use ot_engine_core::AudioSeconds;
 use tokio::sync::{OwnedSemaphorePermit, watch};
 
 pub use map::F32Map;
-pub use read::{PcmError, PcmRead, check_range};
+pub use read::{PcmError, PcmRead, Wait, check_range};
 pub use writer::{SpoolDir, SpoolError, SpoolReader, SpoolWriter};
 
 /// The decoder's output rate.

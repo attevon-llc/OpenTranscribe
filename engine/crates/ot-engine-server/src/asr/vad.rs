@@ -3,18 +3,64 @@
 //! (`ot_engine_vad::silero`, "Threads"), from a small pool of loaded models (a model is built once
 //! and reused across jobs, its state reset between recordings).
 //!
-//! A batch job's whole scan is timed into `ot_engine_stage_seconds{stage="vad"}`, each block a
-//! live session's endpointer pushes into `ot_engine_live_vad_seconds`: one series holding both
-//! mixed 20 s scans with 30 ms pushes and said nothing about either.
+//! A batch job's scan can start with the decode: [`VadPool::scan_growing`] follows the spool as
+//! the decoder fills it, and [`VadPool::early`] hands the ingest the hook that starts it on the
+//! blocking pool the moment the spool exists. The frames equal a scan of the finished spool bit
+//! for bit (`ot-engine-vad`'s `tests/scan.rs`), so the windows planned from them do too.
+//!
+//! A batch job's whole scan (for a growing one, from the first block to the last) is timed into
+//! `ot_engine_stage_seconds{stage="vad"}`, each block a live session's endpointer pushes into
+//! `ot_engine_live_vad_seconds`: one series holding both mixed 20 s scans with 30 ms pushes and
+//! said nothing about either.
 
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use ot_engine_audio::spool::PcmRead;
+use ot_engine_audio::spool::{PcmRead, Wait};
 use ot_engine_core::metrics::{EngineMetrics, StageLabels};
 use ot_engine_core::{EngineError, StageName};
-use ot_engine_vad::{DEFAULT_BLOCK_FRAMES, VadError, VadFrames, VadModel, VadScan};
+use ot_engine_vad::{DEFAULT_BLOCK_FRAMES, FRAME_SAMPLES, VadError, VadFrames, VadModel, VadScan};
+use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+
+use crate::ingest::PcmTap;
+
+/// How long a growing scan waits for the writer before it looks at cancellation again.
+const GROW_WAIT: Duration = Duration::from_millis(250);
+
+/// The longest a growing scan goes without a new block. The decode has its own deadlines (first
+/// audio, wall clock) and drops the writer when one fires, which ends the scan at once; this is
+/// the backstop for a decoder that stays alive and silent.
+const GROW_STALL: Duration = Duration::from_secs(300);
+
+/// A finished scan and the wall time it took.
+#[derive(Debug)]
+pub struct Scanned {
+    /// The speech probabilities of the whole recording.
+    pub frames: VadFrames,
+    /// Seconds from the first block to the last.
+    pub wall: Duration,
+}
+
+/// A scan running on the blocking pool.
+pub type ScanTask = JoinHandle<Result<Scanned, EngineError>>;
+
+/// The scan a job's ingest starts when the decode starts; [`EarlyScan::started`] says whether it
+/// did.
+#[derive(Debug)]
+pub struct EarlyScan {
+    rx: oneshot::Receiver<ScanTask>,
+}
+
+impl EarlyScan {
+    /// The running scan, or `None` when the ingest never offered its spool (a fake, a source
+    /// that was already decoded).
+    #[must_use]
+    pub fn started(mut self) -> Option<ScanTask> {
+        self.rx.try_recv().ok()
+    }
+}
 
 /// Where VAD models come from.
 pub trait VadSource: Send + Sync + 'static {
@@ -132,23 +178,91 @@ impl VadPool {
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
     ) -> Result<VadFrames, EngineError> {
+        self.run(pcm, cancel, false)
+    }
+
+    /// Scans a recording while the decoder is still writing it, waiting (bounded, in slices) for
+    /// each block. Blocking: run it on the blocking pool of a tokio runtime, which is where the
+    /// wait for the writer is driven (`PcmRead::wait_for_more`).
+    ///
+    /// # Errors
+    ///
+    /// `CANCELLED` when `cancel` fires; `DEADLINE_EXCEEDED` when no block arrives for
+    /// [`GROW_STALL`]; an internal error when the writer is dropped before it finishes (the
+    /// decode failed, and that is the job's error); the model's or the read's failure otherwise.
+    pub fn scan_growing(
+        &self,
+        pcm: &dyn PcmRead,
+        cancel: &CancellationToken,
+    ) -> Result<VadFrames, EngineError> {
+        self.run(pcm, cancel, true)
+    }
+
+    fn run(
+        &self,
+        pcm: &dyn PcmRead,
+        cancel: &CancellationToken,
+        growing: bool,
+    ) -> Result<VadFrames, EngineError> {
         let started = Instant::now();
         let model = self.take().map_err(vad_error)?;
         let mut scan = VadScan::new(model, DEFAULT_BLOCK_FRAMES);
+        let mut last_block = Instant::now();
         while !scan.is_finished() {
             if cancel.is_cancelled() {
                 return Err(EngineError::Cancelled);
             }
-            if scan.advance(pcm).map_err(vad_error)? == 0 && !scan.is_finished() {
+            if scan.advance(pcm).map_err(vad_error)? > 0 {
+                last_block = Instant::now();
+                continue;
+            }
+            if scan.is_finished() {
+                break;
+            }
+            if !growing {
                 return Err(EngineError::Internal(
                     "the VAD scan found the recording still being written".into(),
                 ));
+            }
+            // Until the watermark holds one more whole frame.
+            let seen = scan.frames().audio_samples() + FRAME_SAMPLES - 1;
+            match pcm.wait_for_more(seen, GROW_WAIT) {
+                Wait::Ready => {}
+                Wait::TimedOut if last_block.elapsed() < GROW_STALL => {}
+                Wait::TimedOut => return Err(EngineError::DeadlineExceeded),
+                Wait::Ended => {
+                    return Err(EngineError::Internal(
+                        "the recording ended before the VAD scan finished it".into(),
+                    ));
+                }
             }
         }
         let (frames, model) = scan.into_parts();
         self.give_back(model);
         self.observe(started);
         Ok(frames)
+    }
+
+    /// The hook that starts a growing scan of a job's spool when the ingest creates it, and the
+    /// handle to collect the running scan from afterwards.
+    #[must_use]
+    pub fn early(self: &Arc<Self>, cancel: CancellationToken) -> (PcmTap, EarlyScan) {
+        let (tx, rx) = oneshot::channel();
+        let pool = Arc::clone(self);
+        let tap: PcmTap = Box::new(move |pcm| {
+            let task = tokio::task::spawn_blocking(move || {
+                let started = Instant::now();
+                let frames = pool.scan_growing(&*pcm, &cancel)?;
+                Ok(Scanned {
+                    frames,
+                    wall: started.elapsed(),
+                })
+            });
+            // A job that already failed has dropped the receiver; the scan ends on its own when
+            // the writer is dropped.
+            let _ = tx.send(task);
+        });
+        (tap, EarlyScan { rx })
     }
 }
 
@@ -214,7 +328,8 @@ impl VadSource for SileroFile {
 #[cfg(test)]
 mod tests {
     use ot_engine_asr::testing::FakePcm;
-    use ot_engine_vad::testing::ScriptedVad;
+    use ot_engine_audio::spool::{PcmFormat, SpoolDir};
+    use ot_engine_vad::testing::{RecurrentVad, ScriptedVad};
 
     use super::*;
 
@@ -268,6 +383,117 @@ mod tests {
             vad_count(&metrics)?,
             0,
             "the batch stage holds whole-file scans only"
+        );
+        Ok(())
+    }
+
+    struct Recurrent;
+
+    impl VadSource for Recurrent {
+        fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
+            Ok(Box::new(RecurrentVad::default()))
+        }
+    }
+
+    /// Uneven blocks of loud and quiet audio, as s16.
+    fn blocks() -> Vec<Vec<i16>> {
+        let sizes = [700, 4_096, 513, 20_000, 1, 9_999, 33_333, 16_000];
+        sizes
+            .iter()
+            .enumerate()
+            .map(|(i, &n)| {
+                let amplitude: i32 = if i % 2 == 0 { 9_000 } else { 300 };
+                (0..n)
+                    .map(|j| {
+                        let wave = i32::try_from((j * 7 + i * 13) % 200).unwrap_or(0) - 100;
+                        i16::try_from(wave * amplitude / 100).unwrap_or(0)
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn bits(frames: &VadFrames) -> Vec<u32> {
+        frames.probs().iter().map(|p| p.to_bits()).collect()
+    }
+
+    fn spool_dir(dir: &tempfile::TempDir) -> SpoolDir {
+        SpoolDir::new(dir.path().to_path_buf(), 1 << 26, Duration::from_secs(5))
+    }
+
+    /// The decoder: appends `blocks` to `writer` with pauses between, then finishes the spool.
+    async fn write_slowly(
+        mut writer: ot_engine_audio::spool::SpoolWriter,
+        blocks: Vec<Vec<i16>>,
+    ) -> Result<ot_engine_audio::spool::PcmSpool, Box<dyn std::error::Error + Send + Sync>> {
+        for block in &blocks {
+            writer.append(block).await?;
+            tokio::time::sleep(Duration::from_millis(15)).await;
+        }
+        Ok(writer.finish())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_scan_that_follows_the_writer_gives_the_frames_of_the_finished_scan()
+    -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let dir = tempfile::tempdir()?;
+        let pool = Arc::new(VadPool::new(Box::new(Recurrent), 2)?);
+        let mut writer = spool_dir(&dir).writer(PcmFormat::F32)?;
+        let reader = Arc::new(writer.reader());
+        let cancel = CancellationToken::new();
+
+        // Today's scan on a spool that is still being written refuses.
+        let blocks = blocks();
+        writer.append(&blocks[0]).await?;
+        let (p, r, c) = (Arc::clone(&pool), Arc::clone(&reader), cancel.clone());
+        let refused = tokio::task::spawn_blocking(move || p.scan(&*r, &c)).await?;
+        assert!(
+            matches!(&refused, Err(EngineError::Internal(m)) if m.contains("still being written")),
+            "{refused:?}"
+        );
+
+        // The growing scan starts before the rest is written and waits for it.
+        let (p, r, c) = (Arc::clone(&pool), Arc::clone(&reader), cancel.clone());
+        let growing = tokio::task::spawn_blocking(move || p.scan_growing(&*r, &c));
+        let rest: Vec<Vec<i16>> = blocks[1..].to_vec();
+        let spool = write_slowly(writer, rest).await?;
+        let grown = growing.await??;
+
+        let whole = pool.scan(&spool, &cancel)?;
+        assert!(whole.probs().len() > 100);
+        assert_eq!(bits(&grown), bits(&whole));
+        assert_eq!(grown.audio_samples(), whole.audio_samples());
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_growing_scan_stops_when_the_job_is_cancelled_or_the_writer_is_dropped()
+    -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let dir = tempfile::tempdir()?;
+        let pool = Arc::new(VadPool::new(Box::new(Recurrent), 2)?);
+
+        let mut idle = spool_dir(&dir).writer(PcmFormat::F32)?;
+        idle.append(&blocks()[0]).await?;
+        let reader = Arc::new(idle.reader());
+        let cancel = CancellationToken::new();
+        let (p, c) = (Arc::clone(&pool), cancel.clone());
+        let scan = tokio::task::spawn_blocking(move || p.scan_growing(&*reader, &c));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        cancel.cancel();
+        let cancelled = tokio::time::timeout(Duration::from_secs(5), scan).await??;
+        assert!(
+            matches!(cancelled, Err(EngineError::Cancelled)),
+            "{cancelled:?}"
+        );
+
+        let reader = Arc::new(idle.reader());
+        let (p, c) = (Arc::clone(&pool), CancellationToken::new());
+        let scan = tokio::task::spawn_blocking(move || p.scan_growing(&*reader, &c));
+        drop(idle);
+        let dropped = tokio::time::timeout(Duration::from_secs(5), scan).await??;
+        assert!(
+            matches!(dropped, Err(EngineError::Internal(_))),
+            "{dropped:?}"
         );
         Ok(())
     }

@@ -5,8 +5,9 @@
 //! - **Submit** with a new id admits the job, queues it in the [`ClassQueue`] and spawns its
 //!   driver. With an id that is queued or running it **attaches**: the caller gets `Accepted`
 //!   (marked reattached) and the latest `Progress`, then live events. With an id that finished
-//!   within `result_ttl` it gets the stored terminal event. Every attached client sees the one
-//!   terminal event.
+//!   within `result_ttl` it gets the stored terminal event, unless that event is an error a
+//!   retry may not get ([`EngineError::retryable`]): the client was told to try again, so the
+//!   job runs again. Every attached client sees the one terminal event.
 //! - The job's phase lives in a `tokio::sync::watch` channel, and `Done` is the last value ever
 //!   sent: a subscriber cannot miss the terminal event, and an attach that races the finish
 //!   either reads the live entry (and then `Done` through the channel) or the cached result.
@@ -97,6 +98,12 @@ impl<R> Terminal<R> {
             Self::Error(e) => e.outcome(),
             Self::Cancelled => JobOutcome::Cancelled,
         }
+    }
+
+    /// Whether the job ended with an error a later attempt may not get
+    /// ([`EngineError::retryable`]): a resubmit of its id runs it again instead of replaying it.
+    const fn asks_for_a_retry(&self) -> bool {
+        matches!(self, Self::Error(e) if e.retryable())
     }
 }
 
@@ -546,7 +553,13 @@ impl<In: Send + 'static, R: Send + Sync + 'static> JobRegistry<In, R> {
             return Ok(Subscription::live(live, position, true));
         }
         if let Some(f) = jobs.finished.get(&spec.id) {
-            return Ok(Subscription::finished(f.terminal.clone()));
+            if !f.terminal.asks_for_a_retry() {
+                return Ok(Subscription::finished(f.terminal.clone()));
+            }
+            // The stored answer is "try again": replaying it would answer every retry of the
+            // same id with it until `result_ttl` (the R6a run's endless refusals). Run it again.
+            jobs.finished.remove(&spec.id);
+            jobs.order.retain(|id| *id != spec.id);
         }
         let permit = inner.admission.try_admit(&spec)?;
         let cost = inner.admission.cost_of(&spec);

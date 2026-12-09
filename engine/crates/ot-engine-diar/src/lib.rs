@@ -29,6 +29,7 @@ pub mod runner;
 #[cfg(feature = "backend")]
 pub mod speakrs_backend;
 pub mod stage;
+pub mod tune;
 pub mod types;
 
 pub use backend::{DiarBackend, DiarCapabilities, Finisher, HostPcm};
@@ -40,4 +41,4 @@ pub use stage::{
     DiarDone, DiarJob, DiarizationStage, EmbedDone, EmbedItemResult, EmbedItemSpec, EmbedJob,
     EmbedStage, Skip,
 };
-pub use types::{DiarOptions, Diarization, SpeakerLabel};
+pub use types::{DiarOptions, Diarization, Math, SpeakerLabel};

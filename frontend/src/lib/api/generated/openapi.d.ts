@@ -21634,7 +21634,7 @@ export interface components {
             force: boolean;
             /**
              * Threshold
-             * @description Clustering threshold (default 0.75)
+             * @description Raw-cosine clustering threshold, 0.5 to 0.95 (default 0.75)
              */
             threshold?: number | null;
         };

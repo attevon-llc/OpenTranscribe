@@ -161,6 +161,9 @@ def merge_clusters(
                 "Cluster not found for merge: source=%s, target=%s", source_uuid, target_uuid
             )
             return None
+        if source.id == target.id:
+            logger.warning("Refusing to merge cluster %s into itself", source_uuid)
+            return None
         if source.organization_id != target.organization_id:
             logger.warning(
                 "Refusing to merge clusters of different tenants: %s -> %s",

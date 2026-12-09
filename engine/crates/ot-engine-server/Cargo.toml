@@ -91,7 +91,7 @@ cpu = ["diar-backend", "ot-engine-diar/cpu", "gender", "whisper-cpu"]
 # Internal: a diarization backend is compiled in (every `cpu` and `cuda*` feature turns it on).
 diar-backend = []
 # What every CUDA image carries beside its family's speakrs tiers.
-cuda-image = ["diar-backend", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels", "voiceprint-device"]
+cuda-image = ["diar-backend", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels", "ot-engine-diar/stream-priority", "voiceprint-device"]
 # One feature per card family (the image legs in scripts/lib/component-platforms.sh); `cuda` is every tier.
 cuda-rtx20 = ["ot-engine-diar/cuda-rtx20", "cuda-image"]
 cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "cuda-image"]

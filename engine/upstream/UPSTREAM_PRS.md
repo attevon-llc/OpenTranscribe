@@ -42,6 +42,20 @@ them as they are.
 | U20 | scriptrs | `v0.5.1` (`859cea0ec49e8de73c8acf69007b2c39645c477a`), after U1, U15, U17, U18 and U19 | `patches/scriptrs/0007-backlog-batch-limit.patch` (commit `5a817b6902cdb92e3fba257275a6a201b4ce17d7`, branch `ot/v080-parakeet-110m`, on top of U19's) | `247c25e77c239e6f7e92f912613d61523c124effe960c2c85dd0eb24afdd0b04` | host: `scheduler::tests::a_backlog_cap_bounds_the_windows_one_backlog_batch_starts`, `scheduler::tests::urgent_windows_are_not_capped_and_still_go_first`, `scheduler::tests::with_no_cap_every_choice_is_the_one_made_before_the_cap_existed`; engine: `ot-engine-asr` `batch_launches_are_capped_while_a_session_is_open_and_never_otherwise` | — | patch ready; **held** until our end-to-end build passes | release of v0.8.0 |
 | U21 | cudakit | `v0.3.0` (`ba44686394c7a030f617b11e79a186a6844ff865`), after U14 | `patches/cudakit/0002-stream-priority.patch` (commit `2607c4d`, branch `ot/v080-stream-priority`, on top of U14's) | `672f39f26ad40dfb60d90dd49e0a7dc13d553d0ecd6deb13e363b3b9a887c5d9` | host: `gpu::tests::the_greatest_priority_is_the_numerically_smallest_end_of_the_range`; GPU (`CUDAKIT_REQUIRE_GPU=1`): `a_greatest_priority_runtime_runs_on_the_greatest_priority_stream` | — | patch ready; **held** until our end-to-end build passes | release of v0.8.0 |
 | U21 | scriptrs | `v0.5.1` (`859cea0ec49e8de73c8acf69007b2c39645c477a`), after U1, U15, U17, U18, U19 and U20; needs cudakit's U21 | `patches/scriptrs/0008-streaming-priority.patch` (commit `e7e731e`, branch `ot/v080-streaming-priority`, on top of U20's) | `ea95445f89162ed2b489a7ccf0e95b5546f0f1c8255a6fcf328ab4ac305ee017` | GPU: `cuda::streaming::tests::gpu_streaming_runs_on_the_greatest_priority_stream`; measured: `ot-engine-bench live-capacity --engines nvidia-streaming` on the RTX 3080 Ti, `live.streaming.chunk_ms` p95 400 ms at one session before (M-4) | — | patch ready; **held** until our end-to-end build passes | release of v0.8.0 |
+| U22 | speakrs | `v0.8.1` (`f359ab16a9c5f6fe4af423801c9f9a5bfd09c691`), after U16; needs cudakit's U21 | `patches/speakrs/0002-stream-priority.patch` (commit `8452883`, branch `ot/v080-stream-priority`, on top of U16's) | `e82ced7e1efcc3f327eb49f42e87e27381091090a165cd52ccbd00b61105b344` | host: `inference::cuda::runtime::priority_tests` (3, among them `priority_maps_to_the_same_cudakit_priority`); GPU: `gpu_greatest_priority_runtime_uses_the_greatest_priority_stream`; engine: `ot-engine-server` `only_the_live_copy_asks_for_the_greatest_stream_priority` | — | patch ready; **held** until our end-to-end build passes | release of v0.8.0 |
+
+U22 gives speakrs' segmentation and embedding runtimes the same stream priority U21 gave scriptrs'
+streaming model: `CudaStreamPriority` and `RuntimeConfig::cuda_stream_priority`, so the engine's
+second (live) copy of the models runs at the device's greatest priority, and `clone_shared` keeps it.
+Checked on the patched tree against cudakit's U21 branch (a command-line `[patch]`), no GPU:
+`cargo fmt --check`; `cargo clippy -p speakrs --all-targets --no-default-features -- -D warnings`
+with features `cpu`, `online cuda` and `online cuda-rtx30 cpu`; `cargo test -p speakrs --features
+cpu --lib` (197 passed, 2 ignored); `cargo test -p speakrs --no-default-features --features
+cuda-rtx30 --lib priority_tests` (3 passed, 1 ignored); `cargo doc` for `cuda-rtx30` with
+`-D warnings`; and `cargo clippy` of the library alone for `cuda-rtx30` (no dead code: a
+`Default` runtime opens through `CudaRuntime::new` as before). Red first: with `Greatest` mapped to cudakit's `Default`,
+`priority_maps_to_the_same_cudakit_priority` fails; correct mapping, it passes. What only a GPU
+proves is the stream's priority (the ignored test) and the latency itself.
 
 U16 changes the voiceprint space of every short row, so the engine reports a new speaker-model
 identity with it (`ot-engine-diar` `VOICEPRINT_RECIPE`) and existing voiceprints are re-embedded

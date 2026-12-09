@@ -47,7 +47,7 @@ mod real {
     use ot_engine_core::metrics::{ModelLabel, ModelLabels};
     use ot_engine_diar::embed::WindowRule;
     use ot_engine_diar::lease_watch::{LeasePeak, LeasePeakSink, LeaseWatch};
-    use ot_engine_diar::load::{self, LoadSpec, Math, Mode};
+    use ot_engine_diar::load::{self, LoadSpec, Math, Mode, StreamPriority};
     use ot_engine_diar::{Runner, RunnerConfig};
     use ot_engine_gpu::{Governor, ModelId, Residency, VramProbe};
 
@@ -104,6 +104,7 @@ mod real {
                 CfgResidency::Pinned => Residency::Pinned,
                 CfgResidency::Lazy => Residency::Lazy,
             },
+            stream_priority: StreamPriority::Default,
         })
     }
 
@@ -174,13 +175,16 @@ mod real {
     /// The live diarizer's own copy of the models: on a CUDA card with `live.diar.workspace_mb`
     /// above zero, the same files and math again, leased as `speakrs-community1-live`. speakrs
     /// loads a copy on a CUDA stream of its own, so a live tick runs beside the batch unit on
-    /// the card instead of waiting for it (a unit cannot be interrupted).
+    /// the card instead of waiting for it (a unit cannot be interrupted), and that stream has the
+    /// card's greatest priority, so the block scheduler starts the tick's blocks ahead of the
+    /// batch unit's pending ones (U22; the streaming model does the same, U21).
     fn live_spec(spec: &LoadSpec, cfg: &EngineConfig) -> Option<LoadSpec> {
         let workspace_mb = u64::from(cfg.live.diar.workspace_mb);
         (workspace_mb > 0 && !matches!(spec.mode, Mode::Cpu)).then(|| LoadSpec {
             model: ModelId::new(LIVE_MODEL_ID),
             workspace_bytes: workspace_mb * MIB,
             residency: Residency::Pinned,
+            stream_priority: StreamPriority::Greatest,
             ..spec.clone()
         })
     }
@@ -317,6 +321,44 @@ mod real {
                      allocations included): raise [models.speakrs-community1.vram]"
                 );
             }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use ot_engine_config::{LoadInputs, MapEnv};
+
+        use super::*;
+
+        /// The live diarizer's copy runs on the greatest-priority stream; batch diarization and
+        /// the voiceprints keep the default one.
+        #[test]
+        fn only_the_live_copy_asks_for_the_greatest_stream_priority() {
+            let cfg = ot_engine_config::load(&LoadInputs {
+                operator_file: None,
+                env: &MapEnv::default(),
+                gpu: None,
+            })
+            .unwrap()
+            .config;
+            let batch = LoadSpec {
+                model: ModelId::new(MODEL_ID),
+                dir: PathBuf::from("/models"),
+                mode: Mode::Cuda,
+                segmentation_math: Math::Fp32,
+                embedding_math: Math::Tf32,
+                graphs: true,
+                tune_file: None,
+                weights_bytes: MIB,
+                workspace_bytes: MIB,
+                residency: Residency::Pinned,
+                stream_priority: StreamPriority::Default,
+            };
+            assert_eq!(batch.stream_priority, StreamPriority::Default);
+            assert!(cfg.live.diar.workspace_mb > 0);
+            let live = live_spec(&batch, &cfg).unwrap();
+            assert_eq!(live.stream_priority, StreamPriority::Greatest);
+            assert_eq!(live.model, ModelId::new(LIVE_MODEL_ID));
         }
     }
 }

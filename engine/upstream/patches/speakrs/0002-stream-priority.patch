@@ -1,0 +1,427 @@
+From 8452883d220a9c60a2d177cc4c1b60aa1c2d69e8 Mon Sep 17 00:00:00 2001
+From: davidamacey <davidamacey@gmail.com>
+Date: Tue, 8 Dec 2026 18:46:46 -0500
+Subject: [PATCH] Run the CUDA modes on a stream of a chosen priority
+
+A live diarizer ticks small dependent kernels the caller waits on. Beside batch
+work in the same process, a stream of the default priority waits behind every
+grid that work has queued: the live diarizer's tick took 30.6 ms at p95 alone
+(RTX A6000) and 424-587 ms at p95 with batch diarization running beside it. Add
+CudaStreamPriority { Default, Greatest } and RuntimeConfig::cuda_stream_priority
+(with_cuda_stream_priority). The segmentation and embedding backends open their
+runtime at that priority through CudaRuntime::with_priority (cudakit's
+open_with_priority; Default opens through CudaRuntime::new as before), and a
+reloaded handle keeps the priority of the original, so the block scheduler
+starts a Greatest model's blocks ahead of the pending blocks of default streams;
+captured graphs run at the priority of the stream they are launched into. The
+default is unchanged. Needs cudakit with StreamPriority.
+---
+ src/inference.rs                   |  4 +--
+ src/inference/cuda.rs              |  2 +-
+ src/inference/cuda/options.rs      | 58 ++++++++++++++++++++++++++++++
+ src/inference/cuda/runtime.rs      | 52 ++++++++++++++++++++++++---
+ src/inference/embedding/cuda.rs    | 24 ++++++++++---
+ src/inference/segmentation/cuda.rs | 15 ++++++--
+ src/pipeline/config.rs             | 15 +++++++-
+ 7 files changed, 154 insertions(+), 16 deletions(-)
+
+diff --git a/src/inference.rs b/src/inference.rs
+index a34351d..c4fbc32 100644
+--- a/src/inference.rs
++++ b/src/inference.rs
+@@ -37,8 +37,8 @@ pub use coreml::CoreMlError;
+ #[cfg(feature = "_cuda")]
+ #[cfg_attr(docsrs, doc(cfg(feature = "_cuda")))]
+ pub use cuda::{
+-    ComputeCapability, CudaError, CudaGraphs, CudaLibrary, CudaMath, GeometryError, PtxTier,
+-    WeightFault,
++    ComputeCapability, CudaError, CudaGraphs, CudaLibrary, CudaMath, CudaStreamPriority,
++    GeometryError, PtxTier, WeightFault,
+ };
+ 
+ #[cfg(feature = "_cuda-libraries")]
+diff --git a/src/inference/cuda.rs b/src/inference/cuda.rs
+index e57e9d2..a4254d0 100644
+--- a/src/inference/cuda.rs
++++ b/src/inference/cuda.rs
+@@ -75,9 +75,9 @@ pub(crate) use fbank::{
+ use geometry::Conv2d;
+ pub(crate) use kernels::{KernelModule, LoadedKernels};
+ pub use math::CudaMath;
+-pub use options::CudaGraphs;
+ #[cfg(feature = "_cuda-libraries")]
+ pub use options::CudaLstmAlgorithm;
++pub use options::{CudaGraphs, CudaStreamPriority};
+ pub(crate) use runtime::CudaRuntime;
+ pub(crate) use segmentation::{CudaSegmentation, SegmentationOptions};
+ pub(crate) use session::CudaSession;
+diff --git a/src/inference/cuda/options.rs b/src/inference/cuda/options.rs
+index 8d1c4a5..aeb9f7d 100644
+--- a/src/inference/cuda/options.rs
++++ b/src/inference/cuda/options.rs
+@@ -55,3 +55,61 @@ impl CudaGraphs {
+         matches!(self, Self::Enabled)
+     }
+ }
++
++/// The priority of the CUDA stream the CUDA modes run on
++///
++/// A pipeline that waits on each result, such as a live diarizer ticking beside batch
++/// work in the same process, queues behind every large grid the other runtimes have
++/// launched when its stream has the default priority. At [`Self::Greatest`] the block
++/// scheduler starts its blocks ahead of the pending blocks of default-priority streams.
++/// Captured graphs run at the priority of the stream they are launched into
++#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
++pub enum CudaStreamPriority {
++    /// The priority a newly created stream gets
++    #[default]
++    Default,
++    /// The greatest priority the device offers
++    Greatest,
++}
++
++impl CudaStreamPriority {
++    pub(crate) const fn to_cudakit(self) -> cudakit::StreamPriority {
++        match self {
++            Self::Default => cudakit::StreamPriority::Default,
++            Self::Greatest => cudakit::StreamPriority::Greatest,
++        }
++    }
++}
++
++#[cfg(test)]
++mod priority_tests {
++    use super::CudaStreamPriority;
++    use crate::pipeline::RuntimeConfig;
++
++    #[test]
++    fn runtime_config_defaults_to_the_default_priority() {
++        assert_eq!(
++            RuntimeConfig::default().cuda_stream_priority,
++            CudaStreamPriority::Default
++        );
++    }
++
++    #[test]
++    fn builder_sets_the_stream_priority() {
++        let config =
++            RuntimeConfig::default().with_cuda_stream_priority(CudaStreamPriority::Greatest);
++        assert_eq!(config.cuda_stream_priority, CudaStreamPriority::Greatest);
++    }
++
++    #[test]
++    fn priority_maps_to_the_same_cudakit_priority() {
++        assert_eq!(
++            CudaStreamPriority::Greatest.to_cudakit(),
++            cudakit::StreamPriority::Greatest
++        );
++        assert_eq!(
++            CudaStreamPriority::Default.to_cudakit(),
++            cudakit::StreamPriority::Default
++        );
++    }
++}
+diff --git a/src/inference/cuda/runtime.rs b/src/inference/cuda/runtime.rs
+index 230dac5..3237976 100644
+--- a/src/inference/cuda/runtime.rs
++++ b/src/inference/cuda/runtime.rs
+@@ -7,7 +7,7 @@ use super::implementation::BoundaryId;
+ use super::kernels::ModuleRequest;
+ use super::tier::TierPolicy;
+ use super::tuning::{ApprovedChoice, BenchKind, BoundaryGraph, TuneControl};
+-use super::{CudaError, KernelModule, LoadedKernels, PtxTier};
++use super::{CudaError, CudaStreamPriority, KernelModule, LoadedKernels, PtxTier};
+ 
+ mod tune_hint;
+ 
+@@ -45,20 +45,33 @@ impl CudaRuntime {
+     /// [`CudaError::UnsupportedDevice`] below the `sm_75` baseline, and when
+     /// `requested` is not compiled in or is above what the device supports
+     pub fn with_ptx_tier(ordinal: usize, requested: Option<PtxTier>) -> Result<Self, CudaError> {
+-        Self::open(ordinal, requested, true)
++        Self::open(ordinal, requested, true, CudaStreamPriority::Default)
++    }
++
++    /// Like [`Self::new`], with the stream at `priority`; [`CudaStreamPriority::Default`]
++    /// opens exactly as [`Self::new`] does
++    pub fn with_priority(ordinal: usize, priority: CudaStreamPriority) -> Result<Self, CudaError> {
++        match priority {
++            CudaStreamPriority::Default => Self::new(ordinal),
++            CudaStreamPriority::Greatest => {
++                Self::open(ordinal, PtxTier::from_env()?, true, priority)
++            }
++        }
+     }
+ 
+     fn open(
+         ordinal: usize,
+         requested: Option<PtxTier>,
+         read_tune_file: bool,
++        priority: CudaStreamPriority,
+     ) -> Result<Self, CudaError> {
+-        let kit = cudakit::Runtime::open(
++        let kit = cudakit::Runtime::open_with_priority(
+             ordinal,
+             cudakit::Options {
+                 tier: requested,
+                 force_ptx_jit: force_ptx_jit_from_env(),
+             },
++            priority.to_cudakit(),
+         )?;
+         let mut runtime = Self {
+             kit,
+@@ -88,7 +101,12 @@ impl CudaRuntime {
+                 "unset SPEAKRS_CUDA_FORCE_PTX_JIT before tuning",
+             ));
+         }
+-        let mut runtime = Self::open(ordinal, PtxTier::from_env()?, false)?;
++        let mut runtime = Self::open(
++            ordinal,
++            PtxTier::from_env()?,
++            false,
++            CudaStreamPriority::Default,
++        )?;
+         runtime.force_library = false;
+         runtime.tuning = Some(TuneControl::benchmark(
+             kind,
+@@ -333,3 +351,29 @@ mod module_policy_tests {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod priority_tests {
++    use super::{CudaRuntime, CudaStreamPriority};
++
++    /// A runtime opened at the greatest priority runs on the greatest-priority stream the
++    /// device offers, so its work is not queued behind default-priority runtimes' grids
++    #[test]
++    #[ignore = "needs a CUDA GPU; run under the GPU lock"]
++    fn gpu_greatest_priority_runtime_uses_the_greatest_priority_stream() {
++        let runtime =
++            CudaRuntime::with_priority(0, CudaStreamPriority::Greatest).expect("CUDA runtime");
++        let (_, greatest) = runtime.stream_priority_range().expect("priority range");
++        let mut priority = 0;
++        // SAFETY: the stream lives as long as `runtime`, and the pointer is to a local
++        unsafe {
++            cudakit::cudarc::driver::sys::cuStreamGetPriority(
++                runtime.stream().cu_stream(),
++                &mut priority,
++            )
++        }
++        .result()
++        .expect("cuStreamGetPriority");
++        assert_eq!(priority, greatest);
++    }
++}
+diff --git a/src/inference/embedding/cuda.rs b/src/inference/embedding/cuda.rs
+index 0467011..f7db503 100644
+--- a/src/inference/embedding/cuda.rs
++++ b/src/inference/embedding/cuda.rs
+@@ -14,8 +14,8 @@ use tracing::{debug, trace};
+ 
+ use crate::inference::cuda::implementation::policy::RecipeMode;
+ use crate::inference::cuda::{
+-    CudaError, CudaFbank, CudaGraphs, CudaMath, CudaRuntime, CudaSession, DeviceTensor,
+-    EMBEDDING_DIM, EmbeddingBatch, EmbeddingBatchClass, FBANK_FRAMES, FBANK_MEL_BINS,
++    CudaError, CudaFbank, CudaGraphs, CudaMath, CudaRuntime, CudaSession, CudaStreamPriority,
++    DeviceTensor, EMBEDDING_DIM, EmbeddingBatch, EmbeddingBatchClass, FBANK_FRAMES, FBANK_MEL_BINS,
+     FBANK_WINDOW_SAMPLES, FbankBuffers, ResNetEmbedding, SPEAKERS_PER_CHUNK, SafetensorsFile,
+     SharedEmbeddingActivations,
+ };
+@@ -51,6 +51,8 @@ pub(super) struct CudaEmbedding {
+     graphs: CudaGraphs,
+     #[cfg_attr(feature = "coreml", allow(dead_code))]
+     recipe_mode: RecipeMode,
++    #[cfg_attr(feature = "coreml", allow(dead_code))]
++    priority: CudaStreamPriority,
+     /// `[chunks * 3, 589]` speaker masks for the next batch
+     masks: Vec<f32>,
+     /// `[chunks, 998, 80]` host filterbanks for the next batch
+@@ -122,13 +124,15 @@ impl CudaEmbedding {
+         let math = config.cuda_embedding_math;
+         let graphs = config.cuda_graphs;
+         let recipe_mode = RecipeMode::new(config.cuda_segmentation_math, math);
+-        let session = open_session(&weights, math, graphs, recipe_mode)?;
++        let priority = config.cuda_stream_priority;
++        let session = open_session(&weights, math, graphs, recipe_mode, priority)?;
+         Ok(Self::with_session(
+             session,
+             weights,
+             math,
+             graphs,
+             recipe_mode,
++            priority,
+         ))
+     }
+ 
+@@ -138,6 +142,7 @@ impl CudaEmbedding {
+         math: CudaMath,
+         graphs: CudaGraphs,
+         recipe_mode: RecipeMode,
++        priority: CudaStreamPriority,
+     ) -> Self {
+         Self {
+             session,
+@@ -145,6 +150,7 @@ impl CudaEmbedding {
+             math,
+             graphs,
+             recipe_mode,
++            priority,
+             masks: Vec::new(),
+             fbanks: Vec::new(),
+             running: None,
+@@ -155,13 +161,20 @@ impl CudaEmbedding {
+     /// A handle with its own runtime, stream and device copy of the same weights
+     #[cfg(not(feature = "coreml"))]
+     pub(super) fn reload(&self) -> Result<Self, InferenceError> {
+-        let session = open_session(&self.weights, self.math, self.graphs, self.recipe_mode)?;
++        let session = open_session(
++            &self.weights,
++            self.math,
++            self.graphs,
++            self.recipe_mode,
++            self.priority,
++        )?;
+         Ok(Self::with_session(
+             session,
+             self.weights.clone(),
+             self.math,
+             self.graphs,
+             self.recipe_mode,
++            self.priority,
+         ))
+     }
+ 
+@@ -643,10 +656,11 @@ fn open_session(
+     math: CudaMath,
+     graphs: CudaGraphs,
+     recipe_mode: RecipeMode,
++    priority: CudaStreamPriority,
+ ) -> Result<CudaSession<EmbeddingState>, CudaError> {
+     let file = SafetensorsFile::open(weights)?;
+     CudaSession::new(
+-        CudaRuntime::new(0)?.with_recipe_mode(recipe_mode),
++        CudaRuntime::with_priority(0, priority)?.with_recipe_mode(recipe_mode),
+         |runtime| {
+             // the filterbank stays FP32 whatever the embedding precision: TF32 moves
+             // low-energy log-mel bins by up to 2.7 for a 0.16 ms gain
+diff --git a/src/inference/segmentation/cuda.rs b/src/inference/segmentation/cuda.rs
+index f14a7ab..e671f18 100644
+--- a/src/inference/segmentation/cuda.rs
++++ b/src/inference/segmentation/cuda.rs
+@@ -4,7 +4,8 @@ use ndarray::Array2;
+ use tracing::debug;
+ 
+ use crate::inference::cuda::{
+-    CudaError, CudaRuntime, CudaSegmentation, CudaSession, SafetensorsFile, SegmentationOptions,
++    CudaError, CudaRuntime, CudaSegmentation, CudaSession, CudaStreamPriority, SafetensorsFile,
++    SegmentationOptions,
+ };
+ use crate::inference::{ExecutionMode, InferenceError, ModelLoadError};
+ use crate::pipeline::RuntimeConfig;
+@@ -22,6 +23,8 @@ pub(super) struct CudaSegmentationBackend {
+     options: SegmentationOptions,
+     #[cfg_attr(feature = "coreml", allow(dead_code))]
+     recipe_mode: RecipeMode,
++    #[cfg_attr(feature = "coreml", allow(dead_code))]
++    priority: CudaStreamPriority,
+     window_samples: usize,
+     /// `[batch, window_samples]` zero-padded windows for the next upload
+     staging: Vec<f32>,
+@@ -65,13 +68,16 @@ impl CudaSegmentationBackend {
+         };
+         let recipe_mode =
+             RecipeMode::new(config.cuda_segmentation_math, config.cuda_embedding_math);
+-        let (session, options) = open_session(&weights, options, window_samples, recipe_mode)?;
++        let priority = config.cuda_stream_priority;
++        let (session, options) =
++            open_session(&weights, options, window_samples, recipe_mode, priority)?;
+ 
+         Ok(Self {
+             session,
+             weights,
+             options,
+             recipe_mode,
++            priority,
+             window_samples,
+             staging: Vec::new(),
+         })
+@@ -85,12 +91,14 @@ impl CudaSegmentationBackend {
+             self.options,
+             self.window_samples,
+             self.recipe_mode,
++            self.priority,
+         )?;
+         Ok(Self {
+             session,
+             weights: self.weights.clone(),
+             options,
+             recipe_mode: self.recipe_mode,
++            priority: self.priority,
+             window_samples: self.window_samples,
+             staging: Vec::new(),
+         })
+@@ -165,10 +173,11 @@ fn open_session(
+     options: SegmentationOptions,
+     window_samples: usize,
+     recipe_mode: RecipeMode,
++    priority: CudaStreamPriority,
+ ) -> Result<(CudaSession<SegmentationState>, SegmentationOptions), CudaError> {
+     let file = SafetensorsFile::open(weights)?;
+     let session = CudaSession::new(
+-        CudaRuntime::new(0)?.with_recipe_mode(recipe_mode),
++        CudaRuntime::with_priority(0, priority)?.with_recipe_mode(recipe_mode),
+         |runtime| {
+             let mut model = CudaSegmentation::new(runtime, &file, options)?;
+             // construct production classes before load returns, outside graph capture
+diff --git a/src/pipeline/config.rs b/src/pipeline/config.rs
+index 997f4b0..dc219ff 100644
+--- a/src/pipeline/config.rs
++++ b/src/pipeline/config.rs
+@@ -6,7 +6,7 @@ use crate::inference::CoreMlSegmentationBatch;
+ use crate::inference::CudaLstmAlgorithm;
+ use crate::inference::ExecutionMode;
+ #[cfg(feature = "_cuda")]
+-use crate::inference::{CudaGraphs, CudaMath};
++use crate::inference::{CudaGraphs, CudaMath, CudaStreamPriority};
+ #[cfg(feature = "_metrics")]
+ use crate::pipeline::SphereVbxPfConfig;
+ use crate::pipeline::{ActivityCleanup, AhcConfig, VbxConfig};
+@@ -793,6 +793,10 @@ pub struct RuntimeConfig {
+     #[cfg(feature = "_cuda")]
+     #[cfg_attr(docsrs, doc(cfg(feature = "_cuda")))]
+     pub cuda_graphs: CudaGraphs,
++    /// Priority of the CUDA stream the CUDA modes run on (CUDA modes only)
++    #[cfg(feature = "_cuda")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "_cuda")))]
++    pub cuda_stream_priority: CudaStreamPriority,
+     /// Optional typed inference layout for metrics experiments
+     #[cfg(feature = "_metrics")]
+     #[cfg_attr(docsrs, doc(cfg(feature = "_metrics")))]
+@@ -816,6 +820,7 @@ impl Default for RuntimeConfig {
+             #[cfg(feature = "_cuda-libraries")]
+             cuda_lstm_algorithm: CudaLstmAlgorithm::PersistStaticSmallH,
+             cuda_graphs: CudaGraphs::Enabled,
++            cuda_stream_priority: CudaStreamPriority::Default,
+             #[cfg(feature = "_metrics")]
+             experiment: None,
+         }
+@@ -875,6 +880,14 @@ impl RuntimeConfig {
+         self
+     }
+ 
++    /// Select the priority of the CUDA stream the CUDA modes run on
++    #[cfg(feature = "_cuda")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "_cuda")))]
++    pub const fn with_cuda_stream_priority(mut self, priority: CudaStreamPriority) -> Self {
++        self.cuda_stream_priority = priority;
++        self
++    }
++
+     /// Set a typed inference layout for metrics experiments
+     #[cfg(feature = "_metrics")]
+     #[cfg_attr(docsrs, doc(cfg(feature = "_metrics")))]
+-- 
+2.43.0
+

@@ -80,6 +80,19 @@ impl Math {
     }
 }
 
+/// The scheduling priority of the CUDA stream the models run on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum StreamPriority {
+    /// The priority every stream gets: batch diarization and the voiceprints.
+    #[default]
+    Default,
+    /// The greatest priority the card offers: the live diarizer's own copy, so its small
+    /// per-tick launches are not queued behind batch grids on the same card (CUDA Runtime API,
+    /// `cudaStreamCreateWithPriority`: the block scheduler starts pending blocks of the higher
+    /// priority stream first). Needs speakrs' U22 patch (feature `stream-priority`).
+    Greatest,
+}
+
 /// Everything `load` needs, resolved from the engine configuration.
 #[derive(Debug, Clone)]
 pub struct LoadSpec {
@@ -103,6 +116,8 @@ pub struct LoadSpec {
     pub workspace_bytes: u64,
     /// Pinned or lazy.
     pub residency: Residency,
+    /// The priority of the CUDA stream the models run on (CUDA modes).
+    pub stream_priority: StreamPriority,
 }
 
 /// What loading measured.
@@ -151,7 +166,7 @@ fn runtime(spec: &LoadSpec) -> RuntimeConfig {
         Math::Fp32 => CudaMath::Fp32,
         Math::Tf32 => CudaMath::Tf32,
     };
-    RuntimeConfig {
+    let config = RuntimeConfig {
         cuda_segmentation_math: math(spec.segmentation_math),
         cuda_embedding_math: math(spec.embedding_math),
         cuda_graphs: if spec.graphs {
@@ -160,7 +175,31 @@ fn runtime(spec: &LoadSpec) -> RuntimeConfig {
             CudaGraphs::Disabled
         },
         ..RuntimeConfig::default()
+    };
+    with_priority(config, spec.stream_priority)
+}
+
+/// `config` on a stream of `priority`: speakrs' `RuntimeConfig::cuda_stream_priority`, which
+/// its U22 patch adds (`engine/upstream/patches/speakrs/0002-stream-priority.patch`).
+#[cfg(feature = "stream-priority")]
+fn with_priority(config: RuntimeConfig, priority: StreamPriority) -> RuntimeConfig {
+    use speakrs::inference::CudaStreamPriority;
+    config.with_cuda_stream_priority(match priority {
+        StreamPriority::Default => CudaStreamPriority::Default,
+        StreamPriority::Greatest => CudaStreamPriority::Greatest,
+    })
+}
+
+/// A build against a speakrs without the U22 patch runs every copy at the default priority.
+#[cfg(all(feature = "cuda-device", not(feature = "stream-priority")))]
+fn with_priority(config: RuntimeConfig, priority: StreamPriority) -> RuntimeConfig {
+    if priority == StreamPriority::Greatest {
+        tracing::warn!(
+            "this build cannot raise a stream's priority (feature `stream-priority`): the live \
+             diarizer's models run at the default priority"
+        );
     }
+    config
 }
 
 #[cfg(not(feature = "cuda-device"))]

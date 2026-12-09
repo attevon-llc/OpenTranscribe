@@ -110,7 +110,7 @@ upstream_repo = "https://github.com/avencera/speakrs"
 upstream_tag = "v0.8.1"
 upstream_commit = "f359ab16a9c5f6fe4af423801c9f9a5bfd09c691"
 local_clone = "speakrs"
-local_branch = "ot/v080-real-frame-cmn"
+local_branch = "ot/v080-stream-priority"
 fork_repo = ""
 fork_rev = ""
 
@@ -118,5 +118,14 @@ fork_rev = ""
 file = "patches/speakrs/0001-real-frame-cmn.patch"
 sha256 = "15258068199465d089a7c66982f8963083490ac7e470b045869d37bb07006d26"
 proposal = "U16"
+upstream_pr = ""
+fork_by = "release of v0.8.0"
+
+# U22 opens the segmentation and embedding runtimes with cudakit's StreamPriority, which the cudakit
+# patch of U21 adds: it builds only with that patch applied.
+[[crate.patch]]
+file = "patches/speakrs/0002-stream-priority.patch"
+sha256 = "e82ced7e1efcc3f327eb49f42e87e27381091090a165cd52ccbd00b61105b344"
+proposal = "U22"
 upstream_pr = ""
 fork_by = "release of v0.8.0"

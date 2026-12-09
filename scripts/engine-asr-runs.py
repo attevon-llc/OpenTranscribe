@@ -211,7 +211,7 @@ def score_command(
         '--out',
         str(out),
     ]
-    return cmd + ['--recordings', *recordings] if recordings else cmd
+    return cmd + ['--recordings', ','.join(recordings)] if recordings else cmd
 
 
 def summarise(

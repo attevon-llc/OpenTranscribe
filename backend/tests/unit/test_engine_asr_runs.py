@@ -270,7 +270,7 @@ def test_score_command_asks_for_the_whisper_normaliser_and_the_subset(tmp_path: 
     assert flags["--hyp"] == str(tmp_path / "run" / "hyp")
     assert flags["--ref"] == "/refs"
     assert flags["--out"].endswith("asr-sub.json")
-    assert cmd[cmd.index("--recordings") + 1 :] == ["ES2011a", "IS1008b"]
+    assert cmd[cmd.index("--recordings") + 1 :] == ["ES2011a,IS1008b"]  # one comma-separated value
     full = runs.score_command(tmp_path / "run", Path("/refs"), [], "py")
     assert "--recordings" not in full
     assert dict(zip(full[2::2], full[3::2], strict=False))["--out"].endswith("/asr.json")

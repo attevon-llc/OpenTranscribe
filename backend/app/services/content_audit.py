@@ -107,6 +107,11 @@ class AuditedResource:
         return cls.of("media_file", row)
 
     @classmethod
+    def speaker_profile(cls, row: Any) -> AuditedResource:
+        """A speaker profile: its organization and owner stamp the event, never its name."""
+        return cls.of("speaker_profile", row)
+
+    @classmethod
     def collection(cls, row: Any) -> AuditedResource:
         return cls.of("collection", row)
 

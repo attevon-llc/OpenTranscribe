@@ -269,6 +269,10 @@ ROUTE_DESTROY_GUARDED: dict[str, tuple[str, str]] = {
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
         _DESTROY + " (a privacy purge leaves held files' data in place)",
     ),
+    _r("speaker_profile_privacy.py::withdraw_profile_consent"): (
+        "services/privacy/purge_file_guard.py::unprotected_file_pred",
+        _DESTROY + " (a profile purge leaves held files' voiceprints in place)",
+    ),
     _r("admin_settings.py::trigger_retention_run"): (
         "tasks/cleanup.py::retention_guard_pred",
         _DESTROY + " (retention never selects a held file)",
@@ -408,6 +412,7 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "media_mirror_settings.py::run_mirror_now",
             "media_private_hosts.py::put_private_hosts",
             "org_admin_policy.py::patch_org_policy",
+            "speaker_profile_privacy.py::put_profile_restriction",
             "privacy.py::put_my_privacy",
             "privacy.py::put_instance_privacy_policy",
             "privacy.py::apply_privacy_preset",

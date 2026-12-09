@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
+from fastapi import Request
 from fastapi import status
 from kombu.exceptions import KombuError
 from sqlalchemy import ColumnExpressionArgument
@@ -17,6 +18,7 @@ from app.api.endpoints import speaker_profiles_attributes
 from app.api.endpoints import speaker_profiles_collections
 from app.api.endpoints import speaker_profiles_matching
 from app.api.endpoints.auth import get_current_active_user
+from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.api.error_handlers import ErrorHandler
 from app.api.hold_refusal import refuse_if_frozen
 from app.core.exceptions import DomainError
@@ -25,16 +27,18 @@ from app.db.base import get_db
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
+from app.schemas.profile_privacy import ProfileDeleteAccepted
 from app.services import speaker_lookups
 from app.services.file_availability import unavailable_list_exempt
 from app.services.permission_service import PermissionService
 from app.services.permission_service import org_scope_pred
 from app.services.platform_bypass import PlatformBypass
+from app.services.privacy import profile_lifecycle
+from app.services.privacy.policy_admin import PurgeNotQueuedError
 from app.services.privacy.redact_view import derived_profile_genders
 from app.services.request_context import RequestContext
 from app.services.speaker_matching_service import SpeakerMatchingService
 from app.services.speaker_profile_activity import touch_profile_interaction
-from app.services.speaker_profile_queries import clusters_promoted_to
 from app.services.speaker_profile_queries import list_profiles
 from app.services.speaker_profile_queries import profile_ids_owned_by
 from app.services.speaker_profile_queries import profile_media_instance_counts
@@ -436,89 +440,69 @@ def get_speaker_profile_occurrences(
         raise ErrorHandler.internal_error() from e
 
 
-@router.delete("/profiles/{profile_uuid}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/profiles/{profile_uuid}",
+    response_model=ProfileDeleteAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={
+        503: {
+            "description": (
+                "An avatar object could not be deleted (nothing was changed: repeat the "
+                "request), or the profile is deleted but its purge could not be queued."
+            )
+        }
+    },
+)
 def delete_speaker_profile(
     profile_uuid: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-) -> None:
-    """Delete a speaker profile, taking its name and voice back from everything it reached.
+) -> ProfileDeleteAccepted:
+    """Delete a speaker profile everywhere and queue the purge that proves it (202).
 
-    A linked speaker carries the profile's name as its display name (the invariant
-    ``services/speaker_profile_rename`` documents), so unlinking alone left every member
-    still labelled as the deleted identity. ``speaker_identity_moves.unlink_from_profile`` — the
-    same rule a cluster unassign applies (#1233) — clears a display name or suggestion
-    that IS the profile's name (the label falls back to the diarizer label, and the chunk
-    plane is told), and a cluster named after the profile loses that label.
-    The profile's embedding is erased and verified, and every cluster that held a member
-    or was promoted to the profile is rebuilt by ``speaker_cleanup`` — an emptied
-    promoted cluster is deleted with its centroid instead of being left listed with
-    nobody in it (issue #1214). A display name the user set to something else survives.
+    The row, its links, its averaged embedding, the avatar objects and the voiceprint documents
+    of every speaker that was linked to it all go; the profile's name and voice are taken back
+    from everything it reached (``services/privacy/profile_lifecycle.delete_profile``). The
+    body names the purge task: ``GET /api/privacy/purge/{purge_task_id}`` is the deletion
+    report (counts per store, the residual measured afterwards). A profile that still has a
+    speaker on a legal-hold file is refused (409) like any other write to that file's speakers.
     """
-    from app.services.speaker_cleanup import SpeakerCleanupIncompleteError
-    from app.services.speaker_cleanup import capture_speaker_impact
-    from app.services.speaker_cleanup import raise_if_incomplete
-    from app.services.speaker_cleanup import reconcile_speaker_impact
-    from app.services.speaker_identity_moves import unlink_from_profile
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
-
-    tracker = SpeakerRenameTracker()
     try:
         profile = require_profile_in_scope(
             db, profile_uuid, current_user, organization_id=ctx.org_id
         )
-        profile_id = profile.id
-        profile_name = str(profile.name)
-
-        speakers = speakers_linked_to(db, profile_id)
         # Deleting the profile unlinks (and may rename) a held file's speaker: refused while
         # any member's file is held (legal-hold freeze).
         refuse_if_frozen(
             db,
-            {s.media_file_id for s in speakers},
+            {s.media_file_id for s in speakers_linked_to(db, profile.id)},
             actor=current_user,
             action="profile_delete",
         )
-        impact = capture_speaker_impact(
-            db, [int(s.id) for s in speakers], removed=False, reindex=False
+        source_ip, user_agent = _get_client_info(request)
+        task_id = profile_lifecycle.delete_profile(
+            db,
+            profile,
+            actor=current_user,
+            request=request,
+            source_ip=source_ip,
+            user_agent=user_agent,
         )
-        impact.owner_ids.add(int(profile.user_id))
-        promoted = clusters_promoted_to(db, profile_id)
-        for cluster in promoted:
-            impact.cluster_uuids.add(str(cluster.uuid))
-            impact.owner_ids.add(int(cluster.user_id))
-            if cluster.label == profile_name:
-                cluster.label = None
-
-        # The one unlink rule, shared with a cluster unassign (#1233).
-        impact.relabel_speaker_ids |= unlink_from_profile(
-            db, speakers, int(profile_id), tracker, user_id=current_user.id
-        )
-
-        # Delete avatar from MinIO if exists
-        if profile.avatar_path:
-            try:
-                from app.services.minio_service import delete_file
-
-                delete_file(profile.avatar_path)
-            except StorageError:
-                logger.exception(f"Failed to delete avatar for profile {profile.uuid}")
-
-        impact.erase_profile_uuids.add(str(profile.uuid))
-        db.delete(profile)
-        db.commit()
-        tracker.flush(db)
-
-        raise_if_incomplete(reconcile_speaker_impact(db, impact))
-        return None
-
-    except (HTTPException, SpeakerCleanupIncompleteError, DomainError):
+        return ProfileDeleteAccepted(purge_task_id=task_id)
+    except PurgeNotQueuedError as exc:
+        # The profile is already deleted; only the proof could not be queued.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The profile is deleted, but its deletion report could not be queued.",
+        ) from exc
+    except (HTTPException, DomainError, StorageError):
+        # A StorageError is the 503 the avatar's verified delete raises: nothing was changed.
         raise
     except Exception as e:
         logger.exception(f"Error deleting speaker profile: {e}")
         db.rollback()
-        tracker.discard()
         raise ErrorHandler.internal_error() from e
 
 

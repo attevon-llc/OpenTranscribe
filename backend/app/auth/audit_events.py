@@ -152,6 +152,14 @@ class AuditEventType(StrEnum):
     # ``admin.settings.change`` event). The consent, restriction, notice, export, request and
     # profile-delete events are added with the code that writes them (lanes L2-L4), here.
     PRIVACY_PRESET_APPLY = "privacy.preset.apply"
+    # Lane L2: a profile's consent was withdrawn (its voiceprints are purged through the purge
+    # events), and a profile was restricted or released (Art. 18). ``details``: ids, state, task id.
+    PRIVACY_CONSENT_WITHDRAW = "privacy.consent.withdraw"
+    PRIVACY_PROFILE_RESTRICT = "privacy.profile.restrict"
+    # A speaker profile was deleted, whoever asked (the person, an administrator, or the
+    # retention sweep with ``details.reason == "retention"``); ``details.purge_task_id`` names
+    # the purge that is the deletion report. Always recorded. Never the profile's name.
+    SPEAKER_PROFILE_DELETE = "speaker_profile.delete"
 
     # An audit-log export, by a platform admin or an organization admin (issue #1277):
     # ``details`` holds the format, the row count and whether it was truncated, never the rows.

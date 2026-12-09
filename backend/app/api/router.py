@@ -80,6 +80,7 @@ from .endpoints import search_synonyms
 from .endpoints import self_erasure
 from .endpoints import speaker_attribute_migration
 from .endpoints import speaker_clusters
+from .endpoints import speaker_profile_privacy
 from .endpoints import speaker_profiles
 from .endpoints import speaker_reviews
 from .endpoints import speakers
@@ -223,6 +224,13 @@ include_router_with_consistency(
 )
 include_router_with_consistency(
     self_erasure.admin_router, prefix="/admin/self-erasure", tags=["admin"]
+)
+# A speaker profile's consent withdrawal and restriction (issue #1132).
+include_router_with_consistency(
+    speaker_profile_privacy.router,
+    prefix="/privacy/profiles",
+    tags=["privacy"],
+    refuse_under_grant=True,
 )
 # Accounts an administrator removed, waiting out their grace period (issue #1104).
 include_router_with_consistency(

@@ -268,6 +268,8 @@ def test_my_summary_counts_my_profiles_and_files_by_state(as_owner, as_guest):
     assert {r["state"] for r in summary["profile_rows"]["items"]} == {"granted", "unspecified"}
     assert len(summary["profile_rows"]["items"]) == 2  # never the other user's
     assert summary["consent_required"] is False
+    # The notice an upload form shows: a non-admin cannot read the setting that names it.
+    assert summary["upload_notice_key"] == KEY
 
 
 def test_the_admin_list_pages_every_profile_and_filters_by_state(

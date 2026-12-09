@@ -149,6 +149,7 @@ def my_summary(
         upload_consent_required=bool(
             settings.get(constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY)
         ),
+        upload_notice_key=str(settings.get(d.PRIVACY_UPLOAD_NOTICE_KEY_KEY)),
         profile_rows=consent_page(
             db,
             organization_id=organization_id,

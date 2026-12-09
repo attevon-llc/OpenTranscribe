@@ -135,7 +135,7 @@ def _stray_org(conn: Any, dataset: str) -> int:
                 "INSERT INTO organization (uuid, name, slug, is_active) "
                 "VALUES (gen_random_uuid(), 'stray', :s, true) RETURNING id"
             ),
-            {"s": f"{dataset}-org-stray"},
+            {"s": f"{dataset}-org-99"},
         ).scalar_one()
     )
 

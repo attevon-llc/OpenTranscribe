@@ -9,6 +9,7 @@
   import { toastStore } from '$stores/toast';
   import ConfirmationModal from '$components/ConfirmationModal.svelte';
   import SearchChunkingProvenance, { type ChunkingReport } from './SearchChunkingProvenance.svelte';
+  import SearchChunkingSettings from './SearchChunkingSettings.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import StatusChip from './StatusChip.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
@@ -339,6 +340,11 @@
         />
       {/if}
     </div>
+    <SearchChunkingSettings
+      reindexing={isReindexing}
+      on:saved={loadStatus}
+      on:reindex={handleReindexAll}
+    />
     <SearchChunkingProvenance chunking={indexStatus.chunking} />
   {/if}
 

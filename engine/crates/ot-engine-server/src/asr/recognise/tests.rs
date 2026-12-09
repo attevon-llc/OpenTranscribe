@@ -144,7 +144,42 @@ async fn run(rig: &Rig, req: &pb::AsrOptions) -> Result<Transcript, EngineError>
         job_ctx(CancellationToken::new()).map_err(|e| EngineError::Internal(e.to_string()))?;
     let pcm: Arc<dyn JobPcm> = Arc::new(FakePcm::complete(vec![0.1; SECONDS * 16_000]));
     let accepted = rig.recogniser.accept(req)?;
-    rig.recogniser.run(&ctx, pcm, accepted).await
+    rig.recogniser
+        .run(&ctx, pcm, accepted, Decoding::default())
+        .await
+}
+
+/// The signal diarization waits for fires once a window is answered, and never for a job that
+/// ends before it decodes (here a cancelled one): such a job runs no diarization.
+#[tokio::test]
+async fn decoding_fires_at_the_first_answered_window_and_not_for_a_job_that_never_decodes() -> Res {
+    let rig = rig(&[("de", 0.9)])?;
+    let pcm = || -> Arc<dyn JobPcm> { Arc::new(FakePcm::complete(vec![0.1; SECONDS * 16_000])) };
+    let req = reroute(pb::AsrFamily::Auto, "");
+
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let (decoding, decoded) = Decoding::channel();
+    let accepted = rig.recogniser.accept(&req)?;
+    let fired = tokio::spawn(decoded);
+    rig.recogniser.run(&ctx, pcm(), accepted, decoding).await?;
+    assert!(fired.await?.is_ok(), "an answered window fires it");
+
+    let cancel = CancellationToken::new();
+    let (ctx, _permit) = job_ctx(cancel.clone())?;
+    cancel.cancel();
+    let (decoding, mut decoded) = Decoding::channel();
+    let accepted = rig.recogniser.accept(&req)?;
+    assert!(
+        rig.recogniser
+            .run(&ctx, pcm(), accepted, decoding)
+            .await
+            .is_err()
+    );
+    assert!(
+        decoded.try_recv().is_err(),
+        "a job that never decoded does not fire it"
+    );
+    Ok(())
 }
 
 fn reroute(family: pb::AsrFamily, language: &str) -> pb::AsrOptions {
@@ -474,7 +509,7 @@ async fn a_window_answered_twice_or_out_of_range_fails_the_job() -> Res {
             sink.send(empty_window(index)).await?;
         }
         drop(sink);
-        let got = in_window_order(&mut stream, 3, &ctx).await;
+        let got = in_window_order(&mut stream, 3, &ctx, &Decoding::default()).await;
         assert!(
             matches!(&got, Err(EngineError::Internal(m)) if m.contains("arrived twice or outside")),
             "{indexes:?}: {got:?}"
@@ -485,7 +520,7 @@ async fn a_window_answered_twice_or_out_of_range_fails_the_job() -> Res {
         sink.send(empty_window(index)).await?;
     }
     drop(sink);
-    let got = in_window_order(&mut stream, 3, &ctx).await;
+    let got = in_window_order(&mut stream, 3, &ctx, &Decoding::default()).await;
     assert!(
         matches!(&got, Err(EngineError::Unavailable(m)) if m.contains("after 1 of 3")),
         "a gap is reported, not papered over: {got:?}"

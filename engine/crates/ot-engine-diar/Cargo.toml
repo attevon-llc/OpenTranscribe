@@ -70,6 +70,11 @@ cuda-rtx40 = ["cuda-device", "speakrs/cuda-rtx40"]
 cuda-sm90 = ["cuda-device", "speakrs/cuda-sm90"]
 cuda-rtx50 = ["cuda-device", "speakrs/cuda-rtx50"]
 cuda = ["cuda-device", "speakrs/cuda"]
+# The live diarizer's copy on the card's greatest-priority CUDA stream (`load::StreamPriority`):
+# speakrs' `RuntimeConfig::cuda_stream_priority`, which only its U22 patch has, so this builds
+# only against the patched crates (`cargo xtask upstream vendor`): the CUDA images carry it
+# (ot-engine-server's `cuda-image`), the gate's legs, which build against crates.io, do not.
+stream-priority = ["cuda-device"]
 # Internal: the real model code (`load`, `speakrs_backend`); every backend feature enables it.
 backend = ["dep:speakrs"]
 # The production gender classifier over `ot-encoder`'s wav2vec2 (src/gender_model.rs). The trait

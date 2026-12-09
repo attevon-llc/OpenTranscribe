@@ -702,6 +702,8 @@ fn the_live_streaming_table_is_checked() {
         (s.lookahead, s.precision, s.max_batch, s.weights_mb),
         (6, LiveStreamingPrecision::Fp16, 32, 2358)
     );
+    assert_eq!((s.batch_window_ms, s.tick_deadline_ms), (40, 2000));
+    check_file(operator("[live.streaming]\nbatch_window_ms = 0\n").path()).unwrap();
     // Each set takes the lookaheads its model was trained with (scriptrs `StreamingConfig`).
     for (set, lookaheads, refused) in [
         ("nemotron-speech-streaming-en-0_6b", [0, 1, 6, 13], 3),
@@ -737,6 +739,14 @@ fn the_live_streaming_table_is_checked() {
         (
             "[live]\nmax_streams = 1\n[live.streaming]\ndir = \"\"\n",
             "live.streaming.dir",
+        ),
+        (
+            "[live.streaming]\nbatch_window_ms = 501\n",
+            "live.streaming.batch_window_ms",
+        ),
+        (
+            "[live.streaming]\ntick_deadline_ms = 99\n",
+            "live.streaming.tick_deadline_ms",
         ),
     ] {
         let err = check_file(operator(text).path()).unwrap_err();

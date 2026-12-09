@@ -874,6 +874,16 @@ max_batch = 32
 # converted FP32 weights file (2472549324 bytes for the English set, 2552200368 bytes for
 # the multilingual one), until S7 measures the model on a card.
 weights_mb = 2358
+# When the streaming thread runs the model: as soon as a stream's chunk is complete, after this
+# batching window (ms) so chunks of other sessions completing a few ms later join the same call
+# (Triton's max_queue_delay), or at once when every open stream has a complete chunk. 0 runs every
+# chunk at once (more, smaller calls); the engine cuts it to the chunk length. 40 is not measured
+# yet: the live latency plan (docs/design/v080_live_latency_review_plan.md, 6.8 step 3) sets it.
+batch_window_ms = 40
+# How long one round of the streaming thread (feed, the model call, answer) may run before the
+# sessions it holds up are sent `degraded` (partials_skipped), ms: a stalled device or a model
+# load on the thread. Slowness beside batch work shows in the latency metrics, not here.
+tick_deadline_ms = 2000
 
 [live.aimd]
 # The control loop of control = "aimd" (TCP congestion avoidance, RFC 5681 section 3.1): a

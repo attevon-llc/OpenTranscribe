@@ -76,6 +76,16 @@ pub const fn chunk_samples(lookahead: usize) -> usize {
     1_280 * (1 + lookahead)
 }
 
+/// How many samples before `k` whole chunks scriptrs 0.5.1 can already encode its `k`-th chunk,
+/// less one mel hop of margin. Mel frame `i` is final once its centred 400-sample window has
+/// arrived, at `160 * i + 200` samples (`src/frontend/stream.rs`), and a stream's first chunk is
+/// 7 mel frames shorter than the rest (`first_mel = 8 * frames - 7`, `src/streaming.rs`
+/// `next_chunk`), so the `k`-th chunk's last frame, `k * 8 * frames - 8`, is final at
+/// `k * chunk - 1280 + 200 = k * chunk - 1080` samples (`chunk = 1280 * frames`). The margin of
+/// one 160-sample hop keeps a rounding or a frontend change from running a chunk before it is
+/// complete; it costs 10 ms.
+pub const READY_LEAD_SAMPLES: usize = 1_080 - 160;
+
 /// Whether `set` at `dir` may be served: accepted, pulled, converted and verified.
 ///
 /// # Errors
@@ -341,6 +351,8 @@ mod tests {
             precision: LiveStreamingPrecision::Fp32,
             max_batch: 2,
             weights_mb: 1_000,
+            batch_window_ms: 0,
+            tick_deadline_ms: 500,
         };
         let s = settings(&cfg);
         assert_eq!(s.set, LiveStreamingSet::Nemotron35);

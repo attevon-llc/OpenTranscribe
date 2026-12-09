@@ -30,7 +30,7 @@ use ot_engine_core::metrics::{EngineMetrics, RoleLabel};
 
 pub use load::load_from_config;
 pub use recognise::{
-    Accepted, LidSettings, ParakeetModel, Recogniser, Served, Transcript, WhisperModel,
+    Accepted, Decoding, LidSettings, ParakeetModel, Recogniser, Served, Transcript, WhisperModel,
 };
 pub use vad::{SileroFile, VadPool, VadSource};
 

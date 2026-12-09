@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use ot_engine_diar::backend::{DiarBackend, smoke};
-use ot_engine_diar::load::{LoadSpec, Math, Mode, load};
+use ot_engine_diar::load::{LoadSpec, Math, Mode, StreamPriority, load};
 use ot_engine_diar::types::{DiarInput, DiarOptions};
 use ot_engine_gpu::{ModelId, Residency};
 
@@ -34,6 +34,7 @@ pub(crate) fn spec(dir: &Path, mode: Mode) -> LoadSpec {
         weights_bytes: 0,
         workspace_bytes: 0,
         residency: Residency::Pinned,
+        stream_priority: StreamPriority::Default,
     }
 }
 

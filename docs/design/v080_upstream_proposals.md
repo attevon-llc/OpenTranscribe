@@ -30,6 +30,7 @@
 | U15 | scriptrs | Parakeet TDT-CTC 110M deployment, and encoders with `use_bias` | patch ready, **held** | the model's own config | yes: the 110M is optional |
 | U17 | scriptrs | NeMo references and a GPU parity test for the 110M encoder | patch ready, **held** | the GPU parity run | yes: the 110M is optional |
 | U21 | cudakit, scriptrs | the streaming engine on a greatest-priority stream | patch ready, **held** | M-4 live capacity (RTX 3080 Ti) | no: one streaming session misses its chunk bound beside batch work |
+| U22 | speakrs | the live diarizer's models on a greatest-priority stream | patch ready, **held** | M-2B, M-3 live runs | no: the live diarizer's tick p95 is 424-587 ms beside batch work |
 
 ---
 
@@ -666,6 +667,40 @@ of U2b, cut down to what the streaming model needs; U2b's runtime injection stay
   can opt out, or `Options::stream_priority` in a release that may break struct literals.
 - **v0.8.0 without it.** One live streaming session misses its chunk bound (p95 400 ms against
   150 ms) whenever batch work runs on the card, so the streaming capacity of a shared card is 0.
+
+## U22: speakrs, the live diarizer's models on a greatest-priority stream
+
+Held until our end-to-end build passes, like every PR text here. The same change U21 made for
+scriptrs' streaming model, for speakrs; it needs cudakit's U21 patch.
+
+- **Problem.** speakrs opens its runtime with `cudakit::Runtime::open` (`src/inference/cuda/runtime.rs`,
+  `CudaRuntime::open`), called as `CudaRuntime::new(0)` from `open_session` of both
+  `src/inference/segmentation/cuda.rs` and `src/inference/embedding/cuda.rs`, so every model has a
+  stream of the default priority. OpenTranscribe loads a second copy of the models for live
+  diarization (`live_spec`); its ticks are small dependent kernels the caller waits on, queued
+  behind the grids of batch diarization on the same card. Measured in M-2B and M-3 (plan
+  `docs/design/v080_live_latency_review_plan.md` section 1.5): the live diarizer tick took 30.6 ms
+  at p95 alone (RTX A6000) and 424-587 ms at p95 beside batch work.
+- **Change.** `CudaStreamPriority { Default, Greatest }` (`src/inference/cuda/options.rs`, exported
+  beside `CudaGraphs`), `RuntimeConfig::cuda_stream_priority` and `with_cuda_stream_priority`,
+  `CudaRuntime::with_priority`. The segmentation and embedding backends open their runtime at the
+  configured priority and keep it, so `clone_shared` (`reload`) opens its copy at the same one.
+  `new`, `with_ptx_tier` and the default are unchanged.
+- **Why a stream priority.** As U21: the block scheduler starts the pending blocks of a
+  higher-priority stream first (CUDA Runtime API, `cudaStreamCreateWithPriority`), and captured
+  graphs run at the priority of the stream they are launched into. A second stream would need a
+  second copy of the weights; the live copy already exists and has its own runtime.
+- **Evidence.** Host: `priority_maps_to_the_same_cudakit_priority`,
+  `runtime_config_defaults_to_the_default_priority`, `builder_sets_the_stream_priority`. GPU
+  (ignored): `gpu_greatest_priority_runtime_uses_the_greatest_priority_stream` reads the driver's
+  priority back (`cuStreamGetPriority`). The latency is only measured on the card (live diarizer
+  tick p95 of the capacity run above). Checked on the patched tree, no GPU: `cargo fmt --check`,
+  `cargo clippy --all-targets -D warnings` (features `cpu`, `online cuda`, `online cuda-rtx30 cpu`),
+  `cargo test --features cpu --lib` (197 passed), `cargo doc`.
+- **Upstream may prefer** one priority per model rather than per `RuntimeConfig`, or a field on
+  `cudakit::Options` in a release that may break struct literals.
+- **v0.8.0 without it.** The live diarizer's tick misses its bound whenever batch diarization runs
+  on the card (p95 424-587 ms), so live speaker labels lag by a second or more.
 
 ---
 

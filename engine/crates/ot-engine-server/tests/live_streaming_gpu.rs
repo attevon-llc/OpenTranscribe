@@ -34,7 +34,7 @@ use std::time::{Duration, Instant};
 
 use ot_engine_config::{LiveStreamingPrecision, LiveStreamingSet};
 use ot_engine_live::asr::redecode::{SpeechFactory, SpeechSource};
-use ot_engine_live::asr::streaming::{BackendFactory, Lookaheads, StreamingEngine};
+use ot_engine_live::asr::streaming::{BackendFactory, Lookaheads, StreamingEngine, TickSettings};
 use ot_engine_live::asr::window::SpeechPoll;
 use ot_engine_live::asr::{AsrSessionCfg, LiveAsr};
 use ot_engine_live::clock::SessionTime;
@@ -179,7 +179,7 @@ fn parity(set: LiveStreamingSet, dir_env: &str, ref_env: &str, lookahead: u32, l
         },
         languages(set),
         speech,
-        None,
+        TickSettings::default(),
     )
     .unwrap();
     let mut compared = 0;

@@ -70,7 +70,9 @@ async fn run(rig: &Rig, req: &pb::AsrOptions) -> Result<Transcript, EngineError>
         job_ctx(CancellationToken::new()).map_err(|e| EngineError::Internal(e.to_string()))?;
     let pcm: Arc<dyn JobPcm> = Arc::new(FakePcm::complete(vec![0.1; SECONDS * 16_000]));
     let accepted = rig.recogniser.accept(req)?;
-    rig.recogniser.run(&ctx, pcm, accepted).await
+    rig.recogniser
+        .run(&ctx, pcm, accepted, crate::asr::Decoding::default())
+        .await
 }
 
 #[tokio::test]

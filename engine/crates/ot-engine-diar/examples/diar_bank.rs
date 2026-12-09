@@ -29,7 +29,7 @@ use ot_engine_diar::bank::{
     BankError, BankFile, ROWS_SCHEMA, Tensor, TensorData, chunk_policy_v1, key_document,
     rows_jsonl, sha256_hex, validate_rows, write_new,
 };
-use ot_engine_diar::load::{LoadSpec, Math, Mode, load, required_files};
+use ot_engine_diar::load::{LoadSpec, Math, Mode, StreamPriority, load, required_files};
 use ot_engine_diar::speakrs_backend::SpeakrsBackend;
 use ot_engine_gpu::{ModelId, Residency};
 use serde_json::{Value, json};
@@ -366,6 +366,7 @@ fn export(args: &Command) -> Result<(), BoxError> {
         weights_bytes: 0,
         workspace_bytes: 0,
         residency: Residency::Pinned,
+        stream_priority: StreamPriority::Default,
     };
     let recordings = read_recordings(recordings)?;
     let (mut backend, _) = load(&spec, None, None)?;

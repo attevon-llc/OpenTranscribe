@@ -302,6 +302,19 @@ fn live_streaming(k: &mut Checker<'_>, s: &LiveStreamingConfig, serving: bool) {
     }
     k.range("live.streaming.max_batch", s.max_batch.into(), 1, 1024);
     k.range("live.streaming.weights_mb", s.weights_mb, 1, 65_536);
+    // The engine cuts a window to the chunk length of its lookahead (80 to 1120 ms).
+    k.range(
+        "live.streaming.batch_window_ms",
+        s.batch_window_ms.into(),
+        0,
+        500,
+    );
+    k.range(
+        "live.streaming.tick_deadline_ms",
+        s.tick_deadline_ms.into(),
+        100,
+        60_000,
+    );
     if serving && s.dir.is_empty() {
         k.fail(
             "live.streaming.dir",

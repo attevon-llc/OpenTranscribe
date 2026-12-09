@@ -267,7 +267,20 @@ fn pull_set(pull_args: &PullArgs, out: &mut dyn Write) -> Result<(), ModelsError
         if set.gated { ", gated" } else { ", ungated" }
     );
     let (rt, options) = accepted_runtime(pull_args, &manifest, out)?;
-    let pulled = rt.block_on(pull::pull(&args.models_dir, &manifest, &args.set, &options))?;
+    let total: u64 = set.files.iter().map(|f| f.size).sum();
+    let report = download_progress(&args.set, total);
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let watch = pull::Watch {
+        on_bytes: &report,
+        cancel: &cancel,
+    };
+    let pulled = rt.block_on(pull::pull_watched(
+        &args.models_dir,
+        &manifest,
+        &args.set,
+        &options,
+        &watch,
+    ))?;
     let _ = writeln!(
         out,
         "downloaded {}, already present {}",
@@ -371,6 +384,28 @@ fn export_set(args: &ExportArgs, out: &mut dyn Write) -> Result<(), ModelsError>
         );
     }
     Ok(())
+}
+
+/// Progress lines of a download on stderr (`downloading <set>: 40% (640/1600 MB)`), one per tenth
+/// of the set's pinned bytes (files already on disk with their pin count in full), so a first start
+/// shows the download moving; stdout keeps the result lines.
+fn download_progress(set: &str, total: u64) -> impl Fn(u64) + Send + Sync + use<'_> {
+    let done = std::sync::atomic::AtomicU64::new(0);
+    let shown = std::sync::atomic::AtomicU64::new(u64::MAX);
+    move |n: u64| {
+        let now = done.fetch_add(n, std::sync::atomic::Ordering::Relaxed) + n;
+        let tenth = (now.min(total) * 10).checked_div(total).unwrap_or(10);
+        if shown.swap(tenth, std::sync::atomic::Ordering::Relaxed) != tenth {
+            let mb = |b: u64| b / 1_000_000;
+            let _ = writeln!(
+                std::io::stderr(),
+                "downloading {set}: {}% ({}/{} MB)",
+                tenth * 10,
+                mb(now.min(total)),
+                mb(total)
+            );
+        }
+    }
 }
 
 /// Progress lines of an export on stderr (`exporting <model>: 40% (160/400 steps)`), one per

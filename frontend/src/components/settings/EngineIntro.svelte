@@ -23,7 +23,7 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     background: var(--background-color);
-    font-size: var(--font-size-md);
+    font-size: var(--settings-help-size);
     line-height: 1.5;
     color: var(--text-secondary);
   }

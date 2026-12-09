@@ -236,21 +236,21 @@
   }
 
   .bulk-title {
-    font-size: var(--font-size-base);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     margin: 0 0 var(--space-1) 0;
   }
 
   .bulk-description {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-4) 0;
     line-height: 1.4;
   }
 
   .pending-info {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
     margin-bottom: var(--space-3);
     padding: var(--space-2-5) var(--space-3-5);
@@ -260,7 +260,7 @@
   }
 
   .all-processed {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--success-text);
     padding: var(--space-2-5) var(--space-3-5);
     background: rgba(var(--success-color-rgb), 0.08);
@@ -273,7 +273,7 @@
   }
 
   .failed-info {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--error-text);
     margin-top: var(--space-2);
   }
@@ -286,7 +286,7 @@
   }
 
   .reextract-confirm p {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
     margin: 0 0 var(--space-3) 0;
     line-height: 1.4;

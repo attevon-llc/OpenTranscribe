@@ -77,7 +77,7 @@ describe('EngineSettings - dirty state, translated options, headings', () => {
   it('renders the two group headings', async () => {
     const { container } = render(EngineSettings);
     await screen.findByLabelText('settings.engineSettings.familyWhisper');
-    const headings = Array.from(container.querySelectorAll('.section-title')).map(
+    const headings = Array.from(container.querySelectorAll('.group-title')).map(
       (h) => h.textContent?.trim()
     );
     expect(headings).toEqual([

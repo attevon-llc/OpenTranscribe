@@ -251,7 +251,7 @@
 
   .credential-title {
     margin: 0;
-    font-size: var(--font-size-base);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
@@ -260,7 +260,7 @@
     padding: var(--space-0-5) var(--space-2-5);
     border-radius: var(--radius-pill);
     border: 1px solid var(--border-color);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
   }
@@ -279,13 +279,13 @@
   .credential-desc,
   .credential-note {
     margin: var(--space-1-5) 0 var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   .credential-note {
     margin: var(--space-2) 0 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
   }
 
   .credential-warning {
@@ -293,14 +293,14 @@
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-md);
     border: 1px solid var(--warning-color);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 
   .credential-label {
     display: block;
     margin-bottom: var(--space-1-5);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
@@ -325,7 +325,7 @@
 
   .credential-result {
     margin: var(--space-2) 0 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-text-size);
     color: var(--error-text);
   }
 

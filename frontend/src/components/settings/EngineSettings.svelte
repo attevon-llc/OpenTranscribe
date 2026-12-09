@@ -195,7 +195,7 @@
     <div class="settings-form">
       <EngineIntro />
 
-      <h3 class="section-title">{$t('settings.engineSettings.familiesHeading')}</h3>
+      <h4 class="group-title">{$t('settings.engineSettings.familiesHeading')}</h4>
 
       {#if isLite}
         <!-- Lite is cloud-only: the server refuses to turn a family on (local_asr_unavailable). -->
@@ -230,7 +230,7 @@
         </EngineSettingRow>
       {/if}
 
-      <h3 class="section-title boundary-heading">{$t('settings.engineSettings.boundaryHeading')}</h3>
+      <h4 class="group-title boundary-heading">{$t('settings.engineSettings.boundaryHeading')}</h4>
 
       <EngineSettingRow
         label={$t('settings.engineSettings.boundarySmoothing')}
@@ -309,7 +309,7 @@
       </EngineSettingRow>
 
       {#if settings.forced_alignment_languages && !isLite}
-        <h3 class="section-title boundary-heading">{$t('settings.engineSettings.wordTimingHeading')}</h3>
+        <h4 class="group-title boundary-heading">{$t('settings.engineSettings.wordTimingHeading')}</h4>
 
         <EngineSettingRow
           label={$t('settings.engineSettings.forcedAlignment')}
@@ -363,8 +363,8 @@
     max-width: 800px;
   }
 
-  .section-title {
-    font-size: var(--font-size-base);
+  .group-title {
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     margin: 0;
@@ -389,7 +389,7 @@
   .form-input {
     width: 100%;
     padding: var(--space-2) var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--field-font-size);
     box-sizing: border-box;
   }
 
@@ -411,7 +411,7 @@
   }
 
   .help-text {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.4;
     font-weight: var(--font-weight-regular);
@@ -440,7 +440,7 @@
 
   .scope-note {
     margin: 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     line-height: 1.4;
   }

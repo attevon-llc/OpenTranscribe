@@ -20,6 +20,13 @@ them as they are.
   `CARGO_INCREMENTAL=0`. Our engine and
   the spikes consume the branch through a Cargo `[patch]` (below). The patch file here is the
   durable copy: the branch can always be rebuilt from it.
+- **cudakit is shared with OpenProcessor** (owner decision of 2026-12-09). Its `local_branch` is
+  `shared/v080`, in the worktree `cudakit/.claude/worktrees/op-shared-v080` of the clone: cudakit
+  master (`v0.3.0`) with `ot/v080-int8-operands` (U14) and `ot/v080-stream-priority` (U21) merged
+  in, which both projects build against. `cargo xtask upstream check --local` accepts such a
+  branch when its non-merge commits are exactly the listed patches, in order, and its tree equals
+  the tag plus the patches (a merge that carries a change of its own fails). `cudakit-build` is
+  unchanged on that branch, so it stays the crates.io `0.3.0` package without a patch.
 - **Fork rule:** a patch not merged upstream by its "fork by" date is carried in a
   pinned fork under the ledger check. Its row then gets the fork repository and revision.
 

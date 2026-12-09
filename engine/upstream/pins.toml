@@ -2,8 +2,9 @@
 # in the order they apply. Checked by `cargo xtask upstream check` (see UPSTREAM_PRS.md).
 #
 # The patched source is a local clone at `local_clone`, branch `local_branch` = `upstream_tag`
-# plus exactly the listed patches (no published fork and no upstream PR until the engine's
-# end-to-end build passes). `local_clone` is relative to the clones directory:
+# plus exactly the listed patches, as a linear run or merged in from topic branches (no published
+# fork and no upstream PR until the engine's end-to-end build passes). `local_clone` is relative
+# to the clones directory:
 # $OT_UPSTREAM_CLONES, or by default the directory that holds this repository (clones checked
 # out beside it). `fork_repo` and `fork_rev` are reserved for a possible later fork and must
 # stay empty: the checker rejects them.
@@ -78,14 +79,19 @@ fork_by = "release of v0.8.0"
 
 # cudakit lives at crates/cudakit of its workspace repository; the patch also updates upstream's
 # CHANGELOG.md and docs/guide.md, which `vendor` leaves out (package_dir).
+# The local branch is the cudakit both OpenTranscribe and OpenProcessor build against (owner
+# decision of 2026-12-09): `shared/v080` in a worktree of the cudakit clone, which is cudakit
+# master (= v0.3.0) with our topic branches ot/v080-int8-operands and ot/v080-stream-priority
+# merged in. Its tree equals the tag plus the two patches below, which the --local check proves;
+# cudakit-build is unchanged on it, so it stays the crates.io 0.3.0 package with no patch.
 [[crate]]
 name = "cudakit"
 upstream_repo = "https://github.com/avencera/cudakit"
 upstream_tag = "v0.3.0"
 upstream_commit = "ba44686394c7a030f617b11e79a186a6844ff865"
 package_dir = "crates/cudakit"
-local_clone = "cudakit"
-local_branch = "ot/v080-stream-priority"
+local_clone = "cudakit/.claude/worktrees/op-shared-v080"
+local_branch = "shared/v080"
 fork_repo = ""
 fork_rev = ""
 

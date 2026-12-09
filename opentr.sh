@@ -2504,7 +2504,7 @@ start_app() {
     echo "   GPU device reservations (as compose will interpolate them):"
     echo "     $(gpu_device_reservations) LLM_TEST_GPU_DEVICE_ID=${LLM_TEST_GPU_DEVICE_ID:-2}"
     echo "   Command that WOULD run:"
-    echo "     docker compose $COMPOSE_FILES up -d $BUILD_CMD $RECREATE_CMD"
+    echo "     docker compose $COMPOSE_FILES up -d ${BUILD_CMD:-} $RECREATE_CMD"
     [ -n "$FRESH_FLAG" ] && echo "   (fresh mode: NAS overlay omitted by design; real data untouched)"
     [ -n "$SEED_BENCHMARK_FLAG" ] && echo "   (would seed benchmark media via scripts/seed-fresh-deployment.sh after healthy)"
     return 0
@@ -2557,7 +2557,7 @@ start_app() {
   # before any health check runs, which is what preflight_ports_or_die above is
   # for. --wait-timeout 700 covers the backend's 600s start_period.
   # shellcheck disable=SC2086
-  if ! docker compose $COMPOSE_FILES up -d --wait --wait-timeout 700 $BUILD_CMD $RECREATE_CMD; then
+  if ! docker compose $COMPOSE_FILES up -d --wait --wait-timeout 700 ${BUILD_CMD:-} $RECREATE_CMD; then
     echo ""
     echo "❌ Startup failed — one or more services did not become healthy."
     echo "📊 Service status:"
@@ -2856,7 +2856,7 @@ reset_and_init() {
   # backend's 600s start_period.
   echo "🚀 Starting all services..."
   # shellcheck disable=SC2086
-  if ! docker compose $COMPOSE_FILES up -d --wait --wait-timeout 700 $BUILD_CMD; then
+  if ! docker compose $COMPOSE_FILES up -d --wait --wait-timeout 700 ${BUILD_CMD:-}; then
     echo ""
     echo "❌ Startup failed — one or more services did not become healthy."
     echo "📊 Service status:"

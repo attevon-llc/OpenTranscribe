@@ -24,7 +24,6 @@ class TestSpeakerAttributeSettings:
         assert settings.model_dump() == {
             "detection_enabled": True,
             "gender_detection_enabled": True,
-            "age_detection_enabled": True,
             "show_attributes_on_cards": True,
             "auto_llm_speaker_identification": True,
             # Read-only: no layer above the user locks gender unless the resolver says so.
@@ -35,12 +34,10 @@ class TestSpeakerAttributeSettings:
         settings = SpeakerAttributeSettings(
             detection_enabled=False,
             gender_detection_enabled=False,
-            age_detection_enabled=True,
             show_attributes_on_cards=False,
         )
         assert settings.detection_enabled is False
         assert settings.gender_detection_enabled is False
-        assert settings.age_detection_enabled is True
         assert settings.show_attributes_on_cards is False
 
     def test_non_boolean_value_is_rejected(self):
@@ -54,7 +51,6 @@ class TestSpeakerAttributeSettingsUpdate:
         assert update.model_dump() == {
             "detection_enabled": None,
             "gender_detection_enabled": None,
-            "age_detection_enabled": None,
             "show_attributes_on_cards": None,
             "auto_llm_speaker_identification": None,
         }
@@ -63,7 +59,6 @@ class TestSpeakerAttributeSettingsUpdate:
         update = SpeakerAttributeSettingsUpdate(gender_detection_enabled=False)
         assert update.gender_detection_enabled is False
         assert update.detection_enabled is None
-        assert update.age_detection_enabled is None
         assert update.show_attributes_on_cards is None
 
     def test_exclude_unset_only_carries_fields_actually_provided(self):
@@ -74,7 +69,7 @@ class TestSpeakerAttributeSettingsUpdate:
 
     def test_non_boolean_value_is_rejected(self):
         with pytest.raises(ValidationError):
-            SpeakerAttributeSettingsUpdate.model_validate({"age_detection_enabled": "maybe"})
+            SpeakerAttributeSettingsUpdate.model_validate({"detection_enabled": "maybe"})
 
 
 class TestSpeakerAttributeSystemDefaults:
@@ -85,7 +80,6 @@ class TestSpeakerAttributeSystemDefaults:
         assert missing == {
             "detection_enabled",
             "gender_detection_enabled",
-            "age_detection_enabled",
             "show_attributes_on_cards",
             "auto_llm_speaker_identification",
         }
@@ -94,14 +88,12 @@ class TestSpeakerAttributeSystemDefaults:
         defaults = SpeakerAttributeSystemDefaults(
             detection_enabled=True,
             gender_detection_enabled=False,
-            age_detection_enabled=True,
             show_attributes_on_cards=False,
             auto_llm_speaker_identification=True,
         )
         assert defaults.model_dump() == {
             "detection_enabled": True,
             "gender_detection_enabled": False,
-            "age_detection_enabled": True,
             "show_attributes_on_cards": False,
             "auto_llm_speaker_identification": True,
         }
@@ -112,7 +104,6 @@ class TestSpeakerAttributeSystemDefaults:
                 {
                     "detection_enabled": True,
                     "gender_detection_enabled": True,
-                    "age_detection_enabled": True,
                     "auto_llm_speaker_identification": True,
                     # show_attributes_on_cards omitted
                 }

@@ -453,7 +453,6 @@ def test_speaker_attributes_defaults(client, user_token_headers):
     for key in (
         "detection_enabled",
         "gender_detection_enabled",
-        "age_detection_enabled",
         "show_attributes_on_cards",
     ):
         assert key in data

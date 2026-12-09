@@ -21995,11 +21995,6 @@
       "SpeakerAttributeSettings": {
         "description": "User-level speaker attribute settings.",
         "properties": {
-          "age_detection_enabled": {
-            "default": true,
-            "title": "Age Detection Enabled",
-            "type": "boolean"
-          },
           "auto_llm_speaker_identification": {
             "default": true,
             "title": "Auto Llm Speaker Identification",
@@ -22039,17 +22034,6 @@
       "SpeakerAttributeSettingsUpdate": {
         "description": "Partial update for speaker attribute settings.",
         "properties": {
-          "age_detection_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Age Detection Enabled"
-          },
           "auto_llm_speaker_identification": {
             "anyOf": [
               {
@@ -22101,10 +22085,6 @@
       "SpeakerAttributeSystemDefaults": {
         "description": "System-level defaults for speaker attribute settings.",
         "properties": {
-          "age_detection_enabled": {
-            "title": "Age Detection Enabled",
-            "type": "boolean"
-          },
           "auto_llm_speaker_identification": {
             "title": "Auto Llm Speaker Identification",
             "type": "boolean"
@@ -22125,7 +22105,6 @@
         "required": [
           "detection_enabled",
           "gender_detection_enabled",
-          "age_detection_enabled",
           "show_attributes_on_cards",
           "auto_llm_speaker_identification"
         ],

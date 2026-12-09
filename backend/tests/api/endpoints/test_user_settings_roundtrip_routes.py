@@ -109,14 +109,13 @@ def test_transcription_round_trip_and_reset_to_system_default(client, user_token
 def test_speaker_attributes_round_trip_and_reset(client, user_token_headers):
     put = client.put(
         f"{_BASE}/speaker-attributes",
-        json={"age_detection_enabled": False, "show_attributes_on_cards": False},
+        json={"show_attributes_on_cards": False},
         headers=user_token_headers,
     )
     assert put.status_code == status.HTTP_200_OK
 
     reread = client.get(f"{_BASE}/speaker-attributes", headers=user_token_headers)
     assert reread.status_code == status.HTTP_200_OK
-    assert reread.json()["age_detection_enabled"] is False
     assert reread.json()["show_attributes_on_cards"] is False
 
     reset = client.delete(f"{_BASE}/speaker-attributes", headers=user_token_headers)
@@ -124,7 +123,6 @@ def test_speaker_attributes_round_trip_and_reset(client, user_token_headers):
 
     after = client.get(f"{_BASE}/speaker-attributes", headers=user_token_headers)
     assert after.status_code == status.HTTP_200_OK
-    assert after.json()["age_detection_enabled"] is True
     assert after.json()["show_attributes_on_cards"] is True
 
 

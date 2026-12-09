@@ -155,11 +155,11 @@
             <button
               type="button"
               class="link-button"
-              on:click={() => dispatch('navigate', 'asr-provider')}
+              on:click={() => dispatch('navigate', 'asr-cloud-providers')}
             >
               {$t('settings.speakerIdentification.credential.providerLink', {
                 section: $t('settings.transcription.title'),
-                tab: $t('settings.transcription.tabs.provider')
+                tab: $t('settings.transcription.tabs.cloud')
               })}
             </button>
           {:else if diarizationSource === 'local'}

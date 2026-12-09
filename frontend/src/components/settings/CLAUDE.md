@@ -56,8 +56,8 @@ AdminTaskHealthPanel).
   modals (ConfirmationModal, ProcessingDetailsModal).
 - `UserProfileSettings.svelte` — account/profile section.
 - `PlaybackSettings.svelte` — admin card for `playback.video_transcode` / `playback.max_height` (`GET`/`PUT /admin/settings/playback`), rendered under Data & Storage > Media cache.
-- `AsrEngineSettings.svelte` (#366) — the ASR engine picker (Auto (speed) / Parakeet / Whisper) at the
-  top of the Transcription → Provider & Model tab. Saves on change through `asr_family`; disabled with
+- `AsrEngineSettings.svelte` (#366) — the ASR engine picker (Auto (speed) / Parakeet / Whisper) on the
+  Transcription → Model tab (`asr/AsrModelPanel`). Saves on change through `asr_family`; disabled with
   an explanation while `engine_backend_active` is false (Python path). Options and the disabled rule
   live in `$lib/settings/asrFamily`; the per-file model groups in `$lib/settings/perFileModel`.
 - `FileStatusSettings.svelte` — the condensed File Status (System group, every user): status counts,
@@ -121,6 +121,11 @@ AdminTaskHealthPanel).
   value string (`languageDefaultsValue` takes `{{source}}`/`{{translate}}`) (#1220).
 - Keep panels under ~300 lines; split large ones into nested modals.
 
+## Settings type and density (the settings standard)
+
+One size per role from the `--settings-*` tokens (`theme.css`); cards are `transcription/SettingsCard`.
+Table, selection-control rules and sources: `notes/settings-standard.md`. Every panel follows it.
+
 ## How it connects
 
 - Parent: `SettingsModal.svelte`, opened via `$stores/settingsModalStore`. Backend admin/user
@@ -170,14 +175,15 @@ picker and the content router all read it, so a nav entry cannot disagree with t
   Every tab strip needs a matching `role="tabpanel"` with `id="tabpanel-<tabId>"` and
   `aria-labelledby="tab-<tabId>"` (the shared `ui/Tabs` points `aria-controls`/`id` at those names), and
   tab ids are namespaced per section (`chat-general`, `tx-language`) so panels in one modal never collide.
-  The Transcription provider tab exists when `asr.user_providers` OR `asr.model_selection` is on; `ASRSettings`
-  takes `userProvidersCap`/`modelSelectionCap` and, with the former off, hides the provider list, status and
-  policy and never calls those (404ing) endpoints, leaving the local model and its library (#1207).
+  The Transcription Model tab exists when `asr.user_providers` OR `asr.model_selection` is on; with the former
+  off there is no Cloud providers / Provider policy tab, no "Transcribe with" select and no call to those
+  (404ing) endpoints, leaving the local model and its library (#1207).
   Deep links go through `SECTION_ALIASES` (`watch-sources-email`/`-global` -> `watchSourcesTabFor`; Chat's
   `chat-admin` opens `chat-advanced`).
 - **Transcription and Speaker Identification are two tabbed rows** under the group _Transcription &
-  Speakers_ (words vs who spoke; different models, stages and roles). `TranscriptionSection` has
-  `tx-language` / `tx-provider` / `tx-vocabulary` / `tx-accuracy`; `SpeakerIdentificationSection` has
+  Speakers_ (words vs who spoke; different models, stages and roles). `TranscriptionSection` has `tx-language` /
+  `tx-model` / `tx-library` / `tx-cloud` / `tx-policy` / `tx-vocabulary` / `tx-accuracy` (the old Provider & Model tab,
+  split; `asr/CLAUDE.md` has the layout and the one shared ASR store); `SpeakerIdentificationSection` has
   `spk-detection` / `spk-attributes` / `spk-engine` / `spk-maintenance`. Which tabs exist comes from
   `$lib/settings/transcriptionTabs` and `speakerIdentificationTabs` (capabilities and role), never inline.
   Tab ids are global DOM ids (`tab-<id>`), hence the `tx-` / `spk-` namespaces.
@@ -267,17 +273,16 @@ picker and the content router all read it, so a nav entry cannot disagree with t
   when `asr.user_providers` is on. The key is write-only: never pre-fill the input, never log it.
   Its states come from `$lib/settings/pyannoteCredential`.
 - **Cloud provider policy** (#1246) is `asr/CloudProviderPolicy.svelte` (plus `CloudProviderPolicyRow`), mounted by
-  `ASRSettings` under the saved-provider list on Transcription > Provider: an allow toggle per cloud provider, the
+  `asr/AsrPolicyPanel` on Transcription > Provider policy: an allow toggle per cloud provider, the
   "users may add their own keys" switch and one Save (`PUT /admin/asr-providers`; all allowed is `null`). A super
-  administrator edits it; an admin gets it `locked` and **no request is made**; a plain user never gets it, but sees saved
+  administrator edits it; an admin gets the tab locked and **no request is made**; a plain user never gets it, but sees saved
   configs whose provider is no longer enabled marked "not enabled by your administrator" (activate disabled), and a note
   when no cloud provider is enabled. Credentials are write-only: the panel shows only "key set" chips, and "Add shared
   credentials" opens `ASRConfigModal` with `presetProvider` and `presetShared` (create mode only) instead of a second key
   form. A 409 `own_asr_keys_disabled` or `asr_provider_not_allowed` renders through `pipelineFailureKey`
   (`POLICY_REFUSAL_KEYS` in `pipelineKeys.ts`), never the server sentence.
-- **Local models** (#1246) is `localModels/LocalModelLibrary.svelte` (+ `LocalModelRow`), mounted by
-  `ASRSettings` under the model card for admins; it replaced the old select / Save / Restart controls. Every route is super_admin: `locked` (an admin) renders the explanation and makes
-  NO request. Row rules and every error sentence live in `$lib/settings/localModelView` (errors are fixed i18n sentences
+- **Local models** (#1246) is `localModels/LocalModelLibrary.svelte` (+ `LocalModelRow`), the Model library tab; every route
+  is super_admin, so the tab is locked for an admin. Row rules and every error sentence live in `$lib/settings/localModelView` (errors are fixed i18n sentences
   chosen by `detail.code`, never server text; keys are literal maps, not built from variables). Install goes
   through the engine (`POST /admin/local-models/install`; the engine pulls with the pinned sha256, converts, exports
   and verifies), and its progress is part of the catalog: while one runs (`catalog.installing`) the catalog is re-read
@@ -286,7 +291,7 @@ picker and the content router all read it, so a nav entry cannot disagree with t
   Streaming rows (`StreamingModelList`) install the same way once their licence is accepted. **Remove**
   (`POST /admin/local-models/uninstall`, after a `ConfirmationModal`) shows on an installed row neither active nor
   default, and on a streaming row not yet serving. Activation (`POST /asr-settings/local-model/set`) needs no restart.
-  `ASRSettings` refreshes only its model card on `activated` (a page-level `loadData` would unmount the library mid-message).
+  `activated` re-reads only the model card (`asr.refreshLocalModel()`), never the whole store.
   The model card shows `localModels/LocalModelReplacedNotice` (admins) when `/local-model/active` returns
   `model_replacement`: the server read a stored or configured model the engine does not serve as the default.
   `upgrade` (the v496 record) is dismissable by a super admin; `configuration` (an env value) is not.
@@ -294,12 +299,7 @@ picker and the content router all read it, so a nav entry cannot disagree with t
 
 ## Transcription forms
 
-`TranscriptionLanguageSettings`, `TranscriptionAccuracySettings` and `SpeakerDetectionSettings` are three
-self-contained forms; each saves only its own fields and resets only its own group
-(`resetTranscriptionSettings(group)`), and reports dirty state by dispatching `change` `{ hasChanges }`
-(never `setDirty`); the two section shells mount them and own the dirty flag. Shared cards, tooltips, buttons and styles live
-in `transcription/` (styles are global CSS scoped under `.tx-form`). Deployment locks: `transcription.advanced`
-hides and omits the VAD/accuracy fields; `transcription.diarization_source` makes the source read-only and omits it from the save.
+The three Transcription forms and their shared `transcription/` pieces: `transcription/CLAUDE.md`.
 
 ## Gotchas
 

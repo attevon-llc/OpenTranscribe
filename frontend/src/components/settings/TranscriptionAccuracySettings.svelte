@@ -184,7 +184,7 @@
     </div>
   {:else}
     <div class="settings-form">
-      <p class="section-desc">{$t('settings.transcription.accuracyTabDesc')}</p>
+      <p class="settings-tab-intro">{$t('settings.transcription.accuracyTabDesc')}</p>
 
       <SettingsCard
         title={$t('settings.transcription.garbageCleanup')}

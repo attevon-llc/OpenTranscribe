@@ -16,7 +16,7 @@
   import { llmProviderDisplayName, type UserLLMSettings } from '$lib/api/llmSettings';
   import { TASK_KEYS } from '$lib/i18n/llmConnectionKeys';
   import { formatEstimatedCost, formatTokens } from '$lib/settings/llmUsageView';
-  import LLMCardMenu, { type CardMenuItem } from './LLMCardMenu.svelte';
+  import CardMenu, { type CardMenuItem } from '$components/ui/CardMenu.svelte';
   import LLMConnectionHealth from './LLMConnectionHealth.svelte';
   import LLMEgressBadge from './LLMEgressBadge.svelte';
 
@@ -203,7 +203,7 @@
       {$t('llm.connections.card.testNow')}
     </button>
     {#if items.length > 0}
-      <LLMCardMenu
+      <CardMenu
         {items}
         label={$t('llm.connections.card.actionsFor', { name: config.name })}
         disabled={busy}

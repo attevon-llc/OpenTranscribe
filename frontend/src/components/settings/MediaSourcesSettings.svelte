@@ -3,7 +3,7 @@
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { toastStore } from '$stores/toast';
-  import Spinner from '$components/ui/Spinner.svelte';
+  import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import {
     getMediaSources,
     addMediaSource,
@@ -197,10 +197,7 @@
 {/snippet}
 
 {#if loading}
-  <div class="loading-state">
-    <Spinner size="small" />
-    {$t('settings.mediaSources.loading')}
-  </div>
+  <SettingsSkeleton variant="rows" label={$t('settings.mediaSources.loading')} />
 {:else}
   <div class="media-sources">
     <!-- Own Sources -->
@@ -418,28 +415,20 @@
 {/if}
 
 {#if isSuperAdmin}
-  <MediaPrivateHostsCard />
+  <div class="private-hosts"><MediaPrivateHostsCard /></div>
 {/if}
 
 <style>
-  .loading-state {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-4) 0;
-    color: var(--text-secondary);
-  }
-
   .media-sources {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--settings-stack-gap);
   }
 
   .source-card {
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    padding: var(--space-3) var(--space-4);
+    padding: var(--settings-row-padding-block) var(--settings-row-padding-inline);
     background: var(--card-background);
     transition: border-color var(--duration-fast);
   }
@@ -452,7 +441,7 @@
   .source-card.add-card {
     border-color: var(--primary-color);
     border-width: 2px;
-    padding: calc(0.75rem - 1px) calc(1rem - 1px);
+    padding: calc(var(--settings-row-padding-block) - 1px) calc(var(--settings-row-padding-inline) - 1px);
   }
 
   .source-card.shared {
@@ -489,7 +478,7 @@
   }
 
   .source-hostname {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     display: flex;
@@ -499,26 +488,22 @@
   }
 
   .hostname-badge {
-    font-size: var(--font-size-2xs);
-    text-transform: uppercase;
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--settings-badge-size);
+    font-weight: var(--font-weight-medium);
     background: var(--primary-color);
     color: var(--text-on-solid);
     padding: var(--space-0-5) var(--space-1-5);
     border-radius: var(--radius-sm);
-    letter-spacing: 0.02em;
     flex-shrink: 0;
   }
 
   .shared-badge {
-    font-size: var(--font-size-2xs);
-    text-transform: uppercase;
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--settings-badge-size);
+    font-weight: var(--font-weight-medium);
     background: rgba(var(--success-color-rgb), 0.15);
     color: var(--success-text);
     padding: var(--space-0-5) var(--space-1-5);
     border-radius: var(--radius-sm);
-    letter-spacing: 0.02em;
   }
 
   :global([data-theme='dark']) .shared-badge {
@@ -526,23 +511,21 @@
   }
 
   .admin-badge {
-    font-size: var(--font-size-2xs);
-    text-transform: uppercase;
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--settings-badge-size);
+    font-weight: var(--font-weight-medium);
     background: rgba(var(--primary-color-rgb), 0.12);
     color: var(--primary-on-surface);
     padding: var(--space-0-5) var(--space-1-5);
     border-radius: var(--radius-sm);
-    letter-spacing: 0.02em;
   }
 
   .source-label {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
   .shared-by {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     font-style: italic;
   }
@@ -554,7 +537,7 @@
   }
 
   .meta-badge {
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     padding: var(--space-0-5) var(--space-1-5);
     border-radius: var(--radius-sm);
     font-weight: var(--font-weight-medium);
@@ -582,21 +565,21 @@
   }
 
   .field-hint {
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: var(--space-1) 0 0;
-    line-height: 1.4;
+    line-height: var(--line-height-snug);
   }
 
   .http-warning {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--color-warning-text);
     background: var(--color-warning-bg);
     border: 1px solid var(--color-warning-border);
     border-radius: var(--radius-md);
     padding: var(--space-1-5) var(--space-2-5);
     margin: var(--space-1-5) 0 0;
-    line-height: 1.4;
+    line-height: var(--line-height-snug);
   }
 
   .source-actions {
@@ -614,14 +597,14 @@
   }
 
   .share-label {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
   }
 
   .delete-confirm {
     display: flex;
     align-items: center;
     gap: var(--space-1-5);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
 
@@ -634,7 +617,7 @@
   .form-row {
     display: flex;
     gap: var(--space-3);
-    align-items: flex-end;
+    align-items: flex-start;
   }
 
   .form-field {
@@ -645,30 +628,24 @@
   }
 
   .form-field label {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-label-size);
     font-weight: var(--font-weight-medium);
-    color: var(--text-secondary);
-  }
-
-  .form-input,
-  .form-select {
-    padding: var(--space-1-5) var(--space-2);
-    font-size: var(--font-size-sm);
+    color: var(--text-color);
   }
 
   .toggle-row-inline {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-sm);
+    min-block-size: var(--target-min);
     color: var(--text-color);
     cursor: pointer;
   }
 
-  .toggle-row-inline input[type="checkbox"] {
-    width: 1rem;
-    height: 1rem;
-    accent-color: var(--primary-color);
+  /* In a top-aligned form row, the checkbox sits on the control line, not the label line. */
+  .form-row > .toggle-row-inline {
+    align-self: flex-end;
+    min-block-size: var(--space-10);
   }
 
   .form-actions-inline {
@@ -685,10 +662,14 @@
   /* Destructive solid — red confirm */
 
   .section-hint {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
-    margin: var(--space-1) 0 0;
-    line-height: 1.4;
+    margin: 0;
+    line-height: var(--line-height-snug);
+  }
+
+  .private-hosts {
+    margin-top: var(--settings-card-gap);
   }
 
   @media (max-width: 768px) {

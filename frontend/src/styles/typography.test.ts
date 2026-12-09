@@ -121,3 +121,20 @@ describe('RTL-safe chat prose, search snippets, legal prose and the stepper', ()
     expect(styleOf(rel).match(PHYSICAL) ?? []).toEqual([]);
   });
 });
+
+describe('field text size (form-elements.css owns it)', () => {
+  // An unscoped `input, select, textarea { font-size: max(16px, 1rem) }` in app.html out-ranked the
+  // zero-specificity field rule and drew every desktop field at 16px. The iOS no-zoom size is for
+  // touch screens only.
+  it('keeps the iOS no-zoom 16px inside a coarse-pointer media query', () => {
+    const html = read('src/app.html');
+    const rule = html.indexOf('font-size: max(16px, 1rem)');
+    expect(rule).toBeGreaterThan(-1);
+    const before = html.slice(0, rule);
+    const opened = before.lastIndexOf('@media (pointer: coarse)');
+    expect(opened).toBeGreaterThan(-1);
+    const between = before.slice(opened);
+    const depth = (between.match(/\{/g) ?? []).length - (between.match(/\}/g) ?? []).length;
+    expect(depth).toBe(2);
+  });
+});

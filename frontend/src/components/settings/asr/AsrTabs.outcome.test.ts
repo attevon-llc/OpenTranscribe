@@ -24,7 +24,7 @@ const toast = vi.hoisted(() => ({
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
-import ASRSettings from './ASRSettings.svelte';
+import ASRSettings from './AsrTabsTestHost.svelte';
 import { issue } from '$lib/settings/pipelineViewFixtures';
 
 const PROVIDERS = [
@@ -84,6 +84,17 @@ const adapter = (c: HTMLElement, uuid: string) =>
 const conflict = (code: string) => ({
   response: { status: 409, data: { detail: { code, message: 'raw server sentence' } } },
 });
+/** Delete is in the row's overflow menu (ui/CardMenu, portalled to <body>). */
+async function deleteRow(c: HTMLElement, uuid: string) {
+  await fireEvent.click(cardOf(c, uuid).querySelector('.menu-trigger') as HTMLElement);
+  await fireEvent.click(
+    await waitFor(() => {
+      const item = document.querySelector('[data-testid="asr-row-delete"]');
+      expect(item).not.toBeNull();
+      return item as HTMLElement;
+    })
+  );
+}
 async function confirmDelete() {
   await fireEvent.click(
     await waitFor(() => {
@@ -106,7 +117,7 @@ describe('deleting a config that was the speaker detector', () => {
     const { container } = await renderLoaded();
     expect(adapter(container, 'b')).not.toBeNull();
 
-    await fireEvent.click(cardOf(container, 'b').querySelector('.btn-delete') as HTMLElement);
+    await deleteRow(container, 'b');
     await confirmDelete();
 
     await waitFor(() =>
@@ -124,7 +135,7 @@ describe('deleting a config that was the speaker detector', () => {
       config_uuid: null,
     });
     const { container } = await renderLoaded();
-    await fireEvent.click(cardOf(container, 'b').querySelector('.btn-delete') as HTMLElement);
+    await deleteRow(container, 'b');
     await confirmDelete();
 
     await waitFor(() =>
@@ -140,7 +151,7 @@ describe('deleting a config that was the speaker detector', () => {
   it('explains a lite refusal to delete the last provider by its code', async () => {
     asrApi.deleteConfig.mockRejectedValue(conflict('local_asr_unavailable'));
     const { container } = await renderLoaded();
-    await fireEvent.click(cardOf(container, 'b').querySelector('.btn-delete') as HTMLElement);
+    await deleteRow(container, 'b');
     await confirmDelete();
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(

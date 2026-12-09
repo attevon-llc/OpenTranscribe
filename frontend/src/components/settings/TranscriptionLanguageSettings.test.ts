@@ -121,7 +121,7 @@ describe('TranscriptionLanguageSettings', () => {
       '.settings-section'
     );
     expect(card?.querySelector('#source-language')).toBeNull();
-    expect(card?.querySelector('.section-title')?.textContent).toContain(
+    expect(card?.querySelector('.settings-card-title')?.textContent).toContain(
       'settings.transcription.aiLanguageHeading'
     );
   });

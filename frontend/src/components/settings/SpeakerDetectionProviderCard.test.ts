@@ -38,7 +38,7 @@ describe('SpeakerDetectionProviderCard', () => {
       props: { diarizationSource: 'provider' },
     });
     const card = container.querySelector('.settings-section') as HTMLElement;
-    expect(text(card.querySelector('.section-title'))).toBe(
+    expect(text(card.querySelector('.settings-card-title'))).toBe(
       'settings.speakerIdentification.detectionHeading'
     );
     expect(card.querySelector('#diarization-source')).not.toBeNull();

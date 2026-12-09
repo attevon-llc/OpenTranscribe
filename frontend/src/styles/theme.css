@@ -456,6 +456,24 @@
   --empty-state-gap: 0.5rem;
   --empty-state-action-gap: 1rem;
 
+  /* Settings scale (components/settings/CLAUDE.md, "Settings type and density"): one size per
+     role, so every settings panel reads the same. Desktop-settings density: Material 3 body
+     medium (14px) for text and controls, title small/medium for headings. */
+  --settings-section-title-size: var(--font-size-xl);
+  --settings-card-title-size: var(--font-size-body);
+  --settings-item-title-size: var(--font-size-md);
+  --settings-label-size: var(--font-size-md);
+  --settings-text-size: var(--font-size-md);
+  --settings-help-size: var(--font-size-sm);
+  --settings-badge-size: var(--font-size-xs);
+  --settings-card-padding: var(--space-4);
+  --settings-card-gap: var(--space-4);
+  --settings-stack-gap: var(--space-3);
+  --settings-row-padding-block: var(--space-2);
+  --settings-row-padding-inline: var(--space-3);
+  /* WCAG 2.2 SC 2.5.8 target size (minimum). */
+  --target-min: var(--space-6);
+
   /* Search-match highlight shared by every <mark> without its own rule: --highlight-search at
      .4 alpha (47% of its .85). */
   --highlight-bg: color-mix(in srgb, var(--highlight-search) 47%, transparent);

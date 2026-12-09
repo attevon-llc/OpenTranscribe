@@ -579,7 +579,10 @@ _SETTINGS = (
             "data-embeddings",
         )
     ),
-    *(_settings("transcription", f"tab:{t}") for t in ("tx-provider", "tx-vocabulary")),
+    *(
+        _settings("transcription", f"tab:{t}")
+        for t in ("tx-model", "tx-library", "tx-cloud", "tx-policy", "tx-vocabulary")
+    ),
     *(_settings("speaker-identification", f"tab:{t}") for t in ("spk-attributes", "spk-engine")),
 )
 

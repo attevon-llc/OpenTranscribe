@@ -27,7 +27,6 @@ font-size::frontend/src/components/fileDetail/SpeakerProfileConfirmModal.svelte	
 font-size::frontend/src/components/groups/GroupDetailPanel.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/legal/LegalProse.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/navbar/UserDropdown.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-font-size::frontend/src/components/settings/ASRSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/EmailConfigModal.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/GroupsSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 font-size::frontend/src/components/settings/PromptSettings.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
@@ -92,7 +91,6 @@ spacing::frontend/src/components/gallery/GalleryViewToggle.svelte	2	styling laye
 spacing::frontend/src/components/groups/GroupsOverview.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/components/search/SearchResultCard.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/components/search/SearchResultInfoCard.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
-spacing::frontend/src/components/settings/MediaSourcesSettings.svelte	2	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/components/settings/PipelineOverview.svelte	3	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/components/ui/DateRangePicker.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes
 spacing::frontend/src/routes/+layout.svelte	1	styling layer: pre-migration literal, burn-down planned in the styling layer design notes

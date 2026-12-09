@@ -50,7 +50,7 @@
     {/if}
     <button
       type="button"
-      class="btn btn-secondary add-shared"
+      class="btn btn-secondary btn-sm add-shared"
       {disabled}
       aria-label={$t('settings.asrPolicy.addSharedFor', { name: provider.display_name })}
       on:click={() => dispatch('addshared')}
@@ -64,8 +64,8 @@
   .policy-row {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2-5);
-    padding: var(--space-3-5) 0;
+    gap: var(--space-1-5);
+    padding: var(--settings-row-padding-block) 0;
     border-top: 1px solid var(--border-color);
   }
   .policy-row:first-child {
@@ -79,6 +79,7 @@
     flex-wrap: wrap;
   }
   .provider-name {
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
@@ -87,7 +88,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
   .credentials-label,
   .muted {
@@ -114,8 +115,8 @@
   .chip {
     padding: 1px var(--space-2);
     border-radius: var(--radius-xl);
-    font-size: var(--font-size-2xs);
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--settings-badge-size);
+    font-weight: var(--font-weight-medium);
     background: rgba(var(--success-color-rgb), 0.14);
     color: var(--success-text);
     border: 1px solid rgba(var(--success-color-rgb), 0.35);

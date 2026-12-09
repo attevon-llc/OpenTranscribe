@@ -151,6 +151,10 @@
     overflow-y: auto;
     padding: var(--space-6);
     overscroll-behavior: contain;
+    /* Settings text that sets no size of its own reads at the settings text size, not the 16px
+       page default (the measured cause of most "large text" in the panels). */
+    font-size: var(--settings-text-size);
+    line-height: var(--line-height-snug);
   }
 
   /* Raise above navbar (z-index 1200) on tablet so close button is reachable */

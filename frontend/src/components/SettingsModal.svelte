@@ -815,8 +815,6 @@
         <p class="section-description">{$t('settings.transcription.description')}</p>
         <LazySection load={sectionLoaders.transcription} let:Component>
           <Component
-            {isAdmin}
-            {isSuperAdmin}
             {...transcriptionAccess}
             initialTab={transcriptionTabFor(activeSection) ?? 'tx-language'}
           />
@@ -1423,8 +1421,9 @@
   }
 
   .section-title {
-    font-size: var(--font-size-xl);
+    font-size: var(--settings-section-title-size);
     font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-tight);
     margin: 0 0 var(--space-1) 0;
     color: var(--text-color);
   }
@@ -1441,7 +1440,7 @@
   }
 
   .section-description {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-5) 0;
   }
@@ -1465,7 +1464,7 @@
   }
 
   .form-text {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin-top: var(--space-0-5);
   }
@@ -1480,8 +1479,6 @@
   }
 
   .checkbox-label input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
     cursor: pointer;
   }
 

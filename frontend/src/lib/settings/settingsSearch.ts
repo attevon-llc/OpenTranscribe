@@ -57,8 +57,23 @@ function aliasSearchEntries(
       id: 'admin-task-health',
       label: t('settings.taskHealth.title'),
     } as VisibleSection);
-  if (txOpen('tx-provider'))
-    entries.push({ id: 'asr-provider', label: t('settings.asrProvider.title') } as VisibleSection);
+  if (txOpen('tx-model'))
+    entries.push({
+      id: 'asr-provider',
+      label: t('settings.transcription.tabs.model'),
+    } as VisibleSection);
+  if (txOpen('tx-cloud'))
+    entries.push({
+      id: 'asr-cloud-providers',
+      label: t('settings.transcription.tabs.cloud'),
+    } as VisibleSection);
+  if (txOpen('tx-library'))
+    entries.push({ id: 'local-models', label: t('settings.localModels.title') } as VisibleSection);
+  if (txOpen('tx-policy'))
+    entries.push({
+      id: 'asr-provider-policy',
+      label: t('settings.asrPolicy.title'),
+    } as VisibleSection);
   if (txOpen('tx-vocabulary'))
     entries.push({
       id: 'custom-vocabulary',

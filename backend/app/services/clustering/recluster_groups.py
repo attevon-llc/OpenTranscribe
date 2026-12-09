@@ -29,6 +29,11 @@ logger = logging.getLogger(__name__)
 Groups = dict[tuple[int, int], list[int]]
 
 
+def grouped_speaker_ids(groups: Groups) -> set[int]:
+    """Speakers in a group that still has two or more members (read after every eviction)."""
+    return {sid for member_ids in groups.values() if len(member_ids) >= 2 for sid in member_ids}
+
+
 # ----------------------------------------------------------------------
 # Cannot-link enforcement
 # ----------------------------------------------------------------------
@@ -89,6 +94,9 @@ def evict_cannot_linked(
         evicted: set[int] = set()
         for i, sid_a in enumerate(member_ids_g):
             for sid_b in member_ids_g[i + 1 :]:
+                # A speaker already evicted constrains nobody left in the group.
+                if sid_a in evicted or sid_b in evicted:
+                    continue
                 if (sid_a, sid_b) in cannot_link_set or (
                     sid_b,
                     sid_a,

@@ -103,6 +103,8 @@ export interface GalleryActions {
    */
   setHeldFilter: (held: boolean, notify?: boolean) => void;
   appendFiles: (newFiles: MediaFile[], metadata: PaginationMetadata) => void;
+  /** Record new counts after a single file arrived or left; the loaded list is untouched. */
+  setTotals: (metadata: PaginationMetadata) => void;
   resetPagination: () => void;
   setLoadingMore: (loading: boolean) => void;
 }
@@ -174,6 +176,19 @@ function createPaginationActions(update: UpdateGallery) {
           hasMoreFiles: metadata.hasMore,
         };
       });
+    },
+
+    // `appendFiles(files, { page: 1 })` REPLACES the list, so reporting a changed count through
+    // it with an empty `files` wiped the loaded list: Select all then saw nothing to select.
+    setTotals: (metadata: PaginationMetadata) => {
+      update((state) => ({
+        ...state,
+        currentPage: metadata.page,
+        pageSize: metadata.pageSize,
+        totalFiles: metadata.total,
+        totalPages: metadata.totalPages,
+        hasMoreFiles: metadata.hasMore,
+      }));
     },
 
     resetPagination: () => {

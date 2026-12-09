@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import { galleryStore } from './gallery';
+import { totalsAfterAdd, totalsAfterRemove } from '$lib/gallery/fileMapUpdates';
 import type { MediaFile } from '$lib/types/media';
 
 function file(uuid: string): MediaFile {
@@ -194,6 +195,41 @@ describe('appendFiles', () => {
       })
     ).not.toThrow();
     expect(get(galleryStore).files).toEqual([]);
+  });
+});
+
+describe('setTotals', () => {
+  const page1 = { page: 1, pageSize: 100, total: 2, totalPages: 1, hasMore: false };
+
+  it('records the new counts and leaves the loaded list and the selection alone', () => {
+    galleryStore.setFiles([file('a'), file('b')]);
+    galleryStore.appendFiles([file('a'), file('b')], page1);
+    galleryStore.selectAllFiles();
+
+    // A live frame announced one more file (the page prepends it, then reports the count).
+    galleryStore.setFiles([file('c'), file('a'), file('b')]);
+    galleryStore.setTotals(totalsAfterAdd(get(galleryStore)));
+
+    const state = get(galleryStore);
+    expect(state.totalFiles).toBe(3);
+    expect(state.files.map((f) => f.uuid)).toEqual(['c', 'a', 'b']);
+    expect([...state.selectedFiles].sort()).toEqual(['a', 'b']);
+  });
+
+  it('keeps Select all working after a file arrived or was removed', () => {
+    galleryStore.setFiles([file('a'), file('b')]);
+    galleryStore.appendFiles([file('a'), file('b')], page1);
+    galleryStore.setSelecting(true);
+
+    galleryStore.setFiles([file('c'), file('a'), file('b')]);
+    galleryStore.setTotals(totalsAfterAdd(get(galleryStore)));
+    galleryStore.selectAllFiles();
+    expect(get(galleryStore).selectedFiles.size).toBe(3);
+
+    galleryStore.setFiles([file('a'), file('b')]);
+    galleryStore.setTotals(totalsAfterRemove(get(galleryStore), 1));
+    expect(get(galleryStore).files).toHaveLength(2);
+    expect([...get(galleryStore).selectedFiles].sort()).toEqual(['a', 'b']);
   });
 });
 

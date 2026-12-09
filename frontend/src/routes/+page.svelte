@@ -249,7 +249,7 @@
       fileMap.set(newFile.uuid, newFile);
       galleryStore.setFiles(files);
 
-      galleryStore.appendFiles([], totalsAfterAdd($galleryState));
+      galleryStore.setTotals(totalsAfterAdd($galleryState));
 
       // Clear new file marker after animation
       setTimeout(() => {
@@ -258,7 +258,7 @@
       }, 600);
     } else {
       toastStore.info($t('gallery.newFileAvailable'));
-      galleryStore.appendFiles([], totalsAfterAdd($galleryState));
+      galleryStore.setTotals(totalsAfterAdd($galleryState));
     }
   }
 
@@ -282,7 +282,7 @@
       galleryStore.setFiles(files);
 
       if (actualDeletions.length > 0) {
-        galleryStore.appendFiles([], totalsAfterRemove($galleryState, actualDeletions.length));
+        galleryStore.setTotals(totalsAfterRemove($galleryState, actualDeletions.length));
       }
     }, 250); // Match fade out animation duration
   }

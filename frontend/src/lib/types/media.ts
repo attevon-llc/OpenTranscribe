@@ -274,7 +274,9 @@ export interface MediaFileDetail extends MediaFile {
   download_url?: string;
 
   // In-flight processing state
-  progress?: number;
+  progress?: number | null;
+  /** Step text of the latest progress frame the server holds; seeds the step line on load. */
+  progress_step?: string | null;
 }
 
 /**

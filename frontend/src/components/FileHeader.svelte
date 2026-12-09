@@ -237,7 +237,7 @@
         </div>
         <div class="processing-status">
           <span class="processing-label">{$t('fileDetail.processingInProgress')}</span>
-          <span class="processing-step-text">{#if currentProcessingStep}{currentProcessingStep}{:else}{$t('fileDetail.processingFile')}{/if}</span>
+          <span class="processing-step-text">{#if currentProcessingStep || file.progress_step}{currentProcessingStep || file.progress_step}{:else}{$t('fileDetail.processingFile')}{/if}</span>
         </div>
         <span class="progress-percentage" dir="ltr">{file.progress || 0}%</span>
       </div>

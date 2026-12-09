@@ -96,3 +96,20 @@ describe('FileHeader — error panel', () => {
     expect(container.querySelector('.status-message.error')).toBeNull();
   });
 });
+
+describe('FileHeader — initial progress', () => {
+  it('shows the progress the response carried before any websocket frame', () => {
+    const file = baseFile({ status: 'processing', progress: 37 });
+    const { container } = render(FileHeader, { props: { file } });
+    expect(container.querySelector('.progress-percentage')?.textContent).toBe('37%');
+  });
+
+  it('shows the served step until a websocket frame supplies a newer one', async () => {
+    const file = baseFile({ status: 'processing', progress: 37, progress_step: 'Diarizing' });
+    const { container, rerender } = render(FileHeader, { props: { file } });
+    const step = () => container.querySelector('.processing-step-text')?.textContent;
+    expect(step()).toBe('Diarizing');
+    await rerender({ file, currentProcessingStep: 'Assembling' });
+    expect(step()).toBe('Assembling');
+  });
+});

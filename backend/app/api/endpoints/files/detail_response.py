@@ -33,6 +33,7 @@ from app.schemas.media import MediaFileDetail
 from app.schemas.speaker import Speaker as SpeakerResponseSchema
 from app.schemas.tag import Tag as TagSchema
 from app.services.content_hold_queries import file_hold_summary
+from app.services.file_progress import attach_live_progress
 from app.services.file_provenance_view import build_processing_steps
 from app.services.file_route_queries import count_speaker_turns
 from app.services.file_route_queries import get_file_analytics
@@ -349,6 +350,8 @@ def _build_media_file_response(
     response.display_status = FormattingService.format_status(FileStatus(db_file.status))
     response.status_badge_class = FormattingService.get_status_badge_class(db_file.status.value)
     response.speaker_summary = FormattingService.create_speaker_summary(speakers)
+
+    attach_live_progress([(db_file, response)])
 
     # Add error info if applicable
     _add_error_info_to_response(response, db_file)

@@ -7,6 +7,7 @@ from app.core.enums import TranscriptionStage
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.file_progress import store_frame
 from app.utils.websocket_notify import send_ws_event_for_file
 
 logger = logging.getLogger(__name__)
@@ -226,6 +227,7 @@ def send_progress_notification(
             case the client keeps its current stage.
     """
     progress_percent = int(progress * 100)
+    store_frame(file_id, progress_percent, message, stage.value if stage else None)
     send_notification_with_retry(
         user_id, file_id, FileStatus.PROCESSING, message, progress=progress_percent, stage=stage
     )

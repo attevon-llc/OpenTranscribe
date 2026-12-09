@@ -114,6 +114,12 @@ class MediaFile(MediaFileBase, UUIDBaseSchema):
     duration: float | None = None
     language: str | None = None
     status: FileStatus
+    #: Live progress (whole percent) of a file that is processing, from the latest frame the
+    #: worker published; ``None`` when it is not processing or no frame is held, in which case
+    #: the client keeps the percentage it already has. Newer websocket frames override it.
+    progress: int | None = None
+    #: The step text of that same frame (English, as the websocket frame carries it).
+    progress_step: str | None = None
     summary_data: dict[str, Any] | None = None
     #: The ASR task that ran: ``transcribe`` or ``translate`` (``None``: a transcript saved before it was recorded).
     asr_task: str | None = None

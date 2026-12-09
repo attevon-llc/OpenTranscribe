@@ -97,22 +97,7 @@
   }
   /* .form-input inherits the global input styling (form-elements.css). */
   .checkbox-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
     min-block-size: var(--target-min);
     font-size: var(--settings-text-size);
-    cursor: pointer;
-  }
-  /* Override the global `input { width:100% }` base so checkboxes stay square. */
-  .checkbox-row input[type='checkbox'] {
-    width: 16px;
-    height: 16px;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    flex: none;
-    cursor: pointer;
-    accent-color: var(--primary-color);
   }
 </style>

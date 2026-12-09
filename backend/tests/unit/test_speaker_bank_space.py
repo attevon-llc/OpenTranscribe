@@ -371,8 +371,8 @@ def test_p_a_recomputed_from_the_tensors_equals_the_stored_centroid_and_p_b_diff
 # -- the command: verify first ----------------------------------------------------------------
 
 
-def test_main_refuses_when_a_pinned_file_changed_and_scores_when_it_did_not(bank, tmp_path):
-    rng = np.random.default_rng(8)
+def _command_inputs(bank, tmp_path, rng):
+    """Pin the two-meeting bank and write the sets file; return the shared argv prefix."""
     key, _ = _two_meetings(bank, rng)
     manifest = tmp_path / "bank.sha256"
     keys_json = tmp_path / "keys.json"
@@ -386,10 +386,17 @@ def test_main_refuses_when_a_pinned_file_changed_and_scores_when_it_did_not(bank
             }
         )
     )
-    out = tmp_path / "out"
-    argv = [
+    prefix = [
         "--root", str(bank.layout.root), "--manifest", str(manifest), "--keys", str(keys_json),
         "--sets", str(sets),
+    ]  # fmt: skip
+    return key, prefix, tmp_path / "out"
+
+
+def test_main_refuses_when_a_pinned_file_changed_and_scores_when_it_did_not(bank, tmp_path):
+    key, prefix, out = _command_inputs(bank, tmp_path, np.random.default_rng(8))
+    argv = [
+        *prefix,
         "compare", "--set", "two", "--a", key, "--b", key, "--row", "S-3", "--out", str(out),
     ]  # fmt: skip
     catalog = {f"ami:{r}": _recording(r) for r in ("R1", "R2")}
@@ -443,24 +450,9 @@ def test_cluster_quality_joins_one_person_across_meetings_and_scores_mapped_spea
 
 
 def test_main_cluster_writes_a_sweep_score_document(bank, tmp_path):
-    rng = np.random.default_rng(10)
-    key, _ = _two_meetings(bank, rng)
-    manifest = tmp_path / "bank.sha256"
-    keys_json = tmp_path / "keys.json"
-    store.append_manifest(bank.layout, manifest, keys_json)
-    sets = tmp_path / "sets.json"
-    sets.write_text(
-        json.dumps(
-            {
-                "schema": "ot-speaker-bank-sets/v1",
-                "sets": {"two": [{"dataset": "ami", "ids": ["R1", "R2"]}]},
-            }
-        )
-    )
-    out = tmp_path / "out"
+    key, prefix, out = _command_inputs(bank, tmp_path, np.random.default_rng(10))
     argv = [
-        "--root", str(bank.layout.root), "--manifest", str(manifest), "--keys", str(keys_json),
-        "--sets", str(sets),
+        *prefix,
         "cluster", "--set", "two", "--path", key, "--thresholds", "0.7,0.75", "--out", str(out),
     ]  # fmt: skip
     catalog = {f"ami:{r}": _recording(r) for r in ("R1", "R2")}

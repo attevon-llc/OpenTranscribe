@@ -113,7 +113,7 @@ speakrs picks each diarization layer's kernel from a tune file when one matches 
 ./opentr.sh engine-tune --fresh <name>    # the same for a fresh stack
 ```
 
-Re-run it after a NVIDIA driver upgrade or an engine upgrade: speakrs rejects a file whose key no longer matches, as a whole, and falls back to its defaults. `/healthz` reports `diar.tune` as `active` (the file is present and read), `absent` (no file) or `rejected` (the file is present but speakrs is not reading it). The tuner never changes precision: it only chooses among kernels speakrs has reviewed for the configured math (speakrs `docs/cuda.md`, Accuracy rules).
+Re-run it after a NVIDIA driver upgrade or an engine upgrade: speakrs rejects a file whose key no longer matches, as a whole, and falls back to its defaults. `/healthz` reports `diar.tune` as `active` (the file is present and read), `absent` (no file) or `rejected` (the file is present but speakrs is not reading it). The tuner never changes precision: it only chooses among kernels speakrs has reviewed for the configured math (the Accuracy rules in the speakrs CUDA guide).
 
 ## Configuration and the pending values
 

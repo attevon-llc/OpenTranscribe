@@ -1,62 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-const asrApi = vi.hoisted(() => ({
-  getProviders: vi.fn(),
-  getSettings: vi.fn(),
-  getActiveLocalModel: vi.fn(),
-  getStatus: vi.fn(),
-  setActive: vi.fn(),
-  clearActive: vi.fn(),
-  deleteConfig: vi.fn(),
-  deleteAll: vi.fn(),
-  getProviderDisplayName: (p: string) => p,
-}));
-vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
-const speakerApi = vi.hoisted(() => ({ getTranscriptionSettings: vi.fn() }));
-vi.mock('$lib/api/transcriptionSettings', () => speakerApi);
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$lib/api/asrSettings', async () =>
+  (await import('$testMocks/asrTabsFixtures')).asrSettingsModule()
+);
+vi.mock('$lib/api/transcriptionSettings', async () =>
+  (await import('$testMocks/asrTabsFixtures')).transcriptionSettingsModule()
+);
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
+import { asrApi, speakerApi, ASR_PROVIDERS, asrConfig, cardOf } from '$testMocks/asrTabsFixtures';
+import { toastStore } from '$stores/toast';
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 import { issue } from '$lib/settings/pipelineViewFixtures';
 
-const PROVIDERS = [
-  {
-    id: 'deepgram',
-    provider: 'deepgram',
-    display_name: 'Deepgram',
-    supports_diarization: true,
-    timestamp_granularity: 'word',
-    status: 'tested',
-    models: [{ id: 'nova-3', display_name: 'nova-3' }],
-  },
-];
-const config = (uuid: string) => ({
-  id: 1,
-  uuid,
-  user_id: 1,
-  name: `cfg-${uuid}`,
-  provider: 'deepgram',
-  model_name: 'nova-3',
-  is_active: true,
-  has_api_key: true,
-  is_shared: false,
-  created_at: '',
-  updated_at: '',
-});
+const toast = vi.mocked(toastStore);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  asrApi.getProviders.mockResolvedValue({ providers: PROVIDERS });
+  asrApi.getProviders.mockResolvedValue({ providers: ASR_PROVIDERS });
   asrApi.getSettings.mockResolvedValue({
-    configurations: [config('a'), config('b')],
+    configurations: [asrConfig('a'), asrConfig('b')],
     shared_configurations: [],
     active_configuration_uuid: 'a',
     active_configuration_id: 'a',
@@ -75,10 +40,6 @@ async function renderLoaded() {
   await waitFor(() => expect(result.container.querySelectorAll('.config-card').length).toBe(2));
   return result;
 }
-const cardOf = (c: HTMLElement, uuid: string) =>
-  Array.from(c.querySelectorAll<HTMLElement>('.config-card')).find(
-    (el) => el.querySelector('.config-name')?.textContent?.trim() === `cfg-${uuid}`
-  )!;
 const adapter = (c: HTMLElement, uuid: string) =>
   cardOf(c, uuid).querySelector('[data-testid="badge-adapter"]');
 const conflict = (code: string) => ({

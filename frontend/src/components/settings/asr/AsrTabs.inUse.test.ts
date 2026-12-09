@@ -1,59 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-const asrApi = vi.hoisted(() => ({
-  getProviders: vi.fn(),
-  getSettings: vi.fn(),
-  getActiveLocalModel: vi.fn(),
-  getStatus: vi.fn(),
-  setActive: vi.fn(),
-  clearActive: vi.fn(),
-  getProviderDisplayName: (p: string) => p,
-}));
-vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
-const speakerApi = vi.hoisted(() => ({ getTranscriptionSettings: vi.fn() }));
-vi.mock('$lib/api/transcriptionSettings', () => speakerApi);
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
+vi.mock('$lib/api/asrSettings', async () =>
+  (await import('$testMocks/asrTabsFixtures')).asrSettingsModule()
+);
+vi.mock('$lib/api/transcriptionSettings', async () =>
+  (await import('$testMocks/asrTabsFixtures')).transcriptionSettingsModule()
+);
 
+import { asrApi, speakerApi, ASR_PROVIDERS, asrConfig } from '$testMocks/asrTabsFixtures';
+import { toastStore } from '$stores/toast';
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 
-const PROVIDERS = [
-  {
-    id: 'deepgram',
-    provider: 'deepgram',
-    display_name: 'Deepgram',
-    supports_diarization: true,
-    timestamp_granularity: 'word',
-    status: 'tested',
-    models: [{ id: 'nova-3', display_name: 'nova-3' }],
-  },
-];
-const config = (uuid: string, isActive = true) => ({
-  id: 1,
-  uuid,
-  user_id: 1,
-  name: `cfg-${uuid}`,
-  provider: 'deepgram',
-  model_name: 'nova-3',
-  is_active: isActive,
-  has_api_key: true,
-  is_shared: false,
-  created_at: '',
-  updated_at: '',
-});
+const toast = vi.mocked(toastStore);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  asrApi.getProviders.mockResolvedValue({ providers: PROVIDERS });
+  asrApi.getProviders.mockResolvedValue({ providers: ASR_PROVIDERS });
   asrApi.getSettings.mockResolvedValue({
-    configurations: [config('a'), config('off', false)],
+    configurations: [asrConfig('a'), asrConfig('off', false)],
     shared_configurations: [],
     active_configuration_id: null,
     total: 2,
@@ -112,7 +79,7 @@ describe('"Transcribe with" select (Model tab)', () => {
 
   it('goes back to this server model with clear-active', async () => {
     asrApi.getSettings.mockResolvedValue({
-      configurations: [config('a')],
+      configurations: [asrConfig('a')],
       shared_configurations: [],
       active_configuration_id: 'a',
       total: 1,

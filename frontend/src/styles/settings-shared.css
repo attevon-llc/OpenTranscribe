@@ -115,7 +115,7 @@
 /* Small secondary line in a settings panel: its description, a status line or a note. */
 .settings-panel-text {
   margin: 0;
-  font-size: var(--font-size-xs);
+  font-size: var(--settings-help-size);
   color: var(--text-secondary);
 }
 

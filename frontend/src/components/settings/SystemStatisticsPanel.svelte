@@ -446,7 +446,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: var(--font-size-base);
+    font-size: var(--settings-card-title-size);
     margin-bottom: var(--space-1);
   }
 
@@ -456,7 +456,7 @@
   }
 
   .cpu-mode-banner-reason {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
     margin-bottom: var(--space-2-5);
   }
@@ -464,7 +464,7 @@
   .cpu-mode-banner-list {
     margin: 0 0 var(--space-2-5) 0;
     padding-inline-start: var(--space-6);
-    font-size: var(--font-size-body);
+    font-size: var(--settings-text-size);
     line-height: 1.55;
   }
 
@@ -473,11 +473,11 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     padding: 1px var(--space-1-5);
-    font-size: 0.85em;
+    font-size: var(--settings-badge-size);
   }
 
   .cpu-mode-banner-footer {
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-secondary);
     border-top: 1px solid var(--border-color);
     padding-top: var(--space-2);
@@ -485,14 +485,14 @@
   }
 
   .section-title {
-    font-size: 1.125rem;
+    font-size: var(--settings-section-title-size);
     font-weight: var(--font-weight-semibold);
     margin: 0 0 var(--space-1) 0;
     color: var(--text-color);
   }
 
   .section-description {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-5) 0;
   }
@@ -542,7 +542,7 @@
 
   .loading-state p {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .stats-grid {
@@ -590,28 +590,28 @@
   }
 
   .stat-section h4 {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
     margin: 0 0 var(--space-2) 0;
   }
 
   .stat-value {
-    font-size: var(--font-size-2xl);
+    font-size: var(--settings-section-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     margin-bottom: var(--space-1-5);
   }
 
   .stat-section .stat-value {
-    font-size: var(--font-size-2xl);
+    font-size: var(--settings-section-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     margin-bottom: var(--space-1-5);
   }
 
   .stat-detail-compact {
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     margin-bottom: var(--space-1-5);
   }
@@ -624,7 +624,7 @@
   }
 
   .stat-card h4 {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
     margin: 0 0 var(--space-2) 0;
@@ -641,7 +641,7 @@
   }
 
   .stat-detail {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     margin-bottom: var(--space-0-5);
   }
@@ -652,7 +652,9 @@
   }
 
   .stat-card-open {
-    display: block;
+    display: flex;
+    align-items: center;
+    min-height: var(--target-min);
     padding: 0;
     border: 0;
     background: none;
@@ -684,12 +686,12 @@
 
   .stat-detail-hint {
     margin-top: var(--space-2);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-style: italic;
   }
 
   .stat-unit {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-regular);
     color: var(--text-secondary);
   }
@@ -726,7 +728,7 @@
   }
 
   .search-health-label {
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
   }
 
@@ -751,7 +753,7 @@
     border-radius: var(--radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     line-height: 1;
     padding: 0 var(--space-1);
     transition: background-color var(--duration-fast), color var(--duration-fast);
@@ -764,7 +766,7 @@
   }
 
   .gpu-step-label {
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-secondary);
     letter-spacing: 0.03em;
@@ -791,7 +793,7 @@
   }
 
   .recent-tasks h4 {
-    font-size: var(--font-size-body);
+    font-size: var(--settings-item-title-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     margin: 0 0 var(--space-3) 0;
@@ -806,7 +808,7 @@
   .data-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .data-table thead {
@@ -816,7 +818,7 @@
   .data-table th {
     padding: var(--space-2) var(--space-3);
     text-align: start;
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -856,13 +858,13 @@
   }
 
   .model-label {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
   }
 
   .model-value {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
     font-family: 'Courier New', Courier, monospace;
@@ -874,7 +876,7 @@
     gap: var(--space-1);
     align-self: flex-start;
     margin-top: var(--space-0-5);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     color: var(--warning-text);
     background: rgba(var(--warning-color-rgb), 0.12);
@@ -908,7 +910,7 @@
     }
 
     .stat-value {
-      font-size: var(--font-size-xl);
+      font-size: var(--settings-section-title-size);
     }
 
     .model-value {
@@ -918,7 +920,7 @@
     .data-table th,
     .data-table td {
       padding: var(--space-1-5) var(--space-2);
-      font-size: var(--font-size-xs);
+      font-size: var(--settings-badge-size);
     }
   }
 </style>

@@ -29,6 +29,7 @@ fn want(asked: Asked) -> Want {
         reroute: true,
         language: None,
         task: Task::Transcribe,
+        hotwords: false,
     }
 }
 
@@ -41,12 +42,18 @@ fn score(code: &str, probability: f32) -> LanguageScore {
 
 const MIN: f32 = 0.5;
 
+/// The Whisper slot biases decoding with hotwords and neither Parakeet model does.
+const BOOST: Boost<'static> = Boost {
+    whisper: true,
+    parakeet: &[false, false],
+};
+
 /// The route of `w` over a Whisper turbo plus both Parakeet models, the audio identified as
 /// `lid` when the request alone did not settle it.
 fn route(w: &Want, lid: &LanguageScore) -> Result<Choice, EngineError> {
     let s = set().map_err(|e| EngineError::Internal(e.to_string()))?;
     let loaded = [&s.v3, &s.v2];
-    match first(w, &s.turbo, &loaded)? {
+    match first(w, &s.turbo, &loaded, BOOST)? {
         First::Done(c) => Ok(c),
         First::Probe(p) => after_probe(&p, lid, loaded[p.parakeet()], MIN),
     }
@@ -240,12 +247,12 @@ fn a_named_model_picks_that_parakeet_and_its_own_language_set() {
 #[test]
 fn no_parakeet_loaded_is_whisper_for_auto_and_refused_for_parakeet() -> Res {
     let s = set()?;
-    let auto = first(&want(Asked::Auto), &s.turbo, &[])?;
+    let auto = first(&want(Asked::Auto), &s.turbo, &[], BOOST)?;
     assert_eq!(
         auto,
         First::Done(choice(Target::Whisper, PARAKEET_NOT_SERVED))
     );
-    let ask = first(&want(Asked::Parakeet), &s.turbo, &[])?;
+    let ask = first(&want(Asked::Parakeet), &s.turbo, &[], BOOST)?;
     assert!(
         matches!(&ask, First::Done(c) if c.reason.ends_with("ran whisper-large-v3-turbo")),
         "{ask:?}"
@@ -255,7 +262,7 @@ fn no_parakeet_loaded_is_whisper_for_auto_and_refused_for_parakeet() -> Res {
         ..want(Asked::Parakeet)
     };
     assert!(matches!(
-        first(&fail, &s.turbo, &[]),
+        first(&fail, &s.turbo, &[], BOOST),
         Err(EngineError::FailedPrecondition(_))
     ));
     Ok(())
@@ -270,7 +277,7 @@ fn another_whisper_model_or_a_family_mismatch_is_not_served_or_invalid() -> Res 
         ..want(Asked::Whisper)
     };
     assert!(matches!(
-        first(&other, &s.turbo, &loaded)?,
+        first(&other, &s.turbo, &loaded, BOOST)?,
         First::Done(c) if c.target == Target::Whisper && c.reason.contains("ran whisper-large-v3-turbo")
     ));
     let fail = Want {
@@ -278,7 +285,7 @@ fn another_whisper_model_or_a_family_mismatch_is_not_served_or_invalid() -> Res 
         ..other
     };
     assert!(matches!(
-        first(&fail, &s.turbo, &loaded),
+        first(&fail, &s.turbo, &loaded, BOOST),
         Err(EngineError::FailedPrecondition(_))
     ));
     let mismatch = Want {
@@ -286,7 +293,7 @@ fn another_whisper_model_or_a_family_mismatch_is_not_served_or_invalid() -> Res 
         ..want(Asked::Whisper)
     };
     assert!(matches!(
-        first(&mismatch, &s.turbo, &loaded),
+        first(&mismatch, &s.turbo, &loaded, BOOST),
         Err(EngineError::InvalidArgument(_))
     ));
     Ok(())
@@ -308,4 +315,92 @@ fn row_10_most_verify_probes_against_parakeet_reroute() -> Res {
     );
     assert!(!contradicts(&s.v3, &[], MIN));
     Ok(())
+}
+
+#[test]
+fn row_2b_auto_with_a_vocabulary_goes_to_whisper_when_parakeet_cannot_boost() {
+    let w = Want {
+        hotwords: true,
+        ..want(Asked::Auto)
+    };
+    // Whatever the audio is, Parakeet would drop the vocabulary: no probe, and not Parakeet.
+    expect(
+        route(&w, &score("en", 0.99)),
+        Target::Whisper,
+        AUTO_VOCABULARY,
+    );
+    let german = Want {
+        language: Some("de".into()),
+        ..w
+    };
+    expect(
+        route(&german, &score("de", 0.99)),
+        Target::Whisper,
+        AUTO_VOCABULARY,
+    );
+}
+
+#[test]
+fn a_vocabulary_does_not_move_a_job_that_names_parakeet() {
+    let by_family = Want {
+        hotwords: true,
+        ..want(Asked::Parakeet)
+    };
+    expect(
+        route(&by_family, &score("en", 0.9)),
+        Target::Parakeet(0),
+        USER_CHOICE,
+    );
+    let by_model = Want {
+        model: "parakeet-tdt-0_6b-v2".into(),
+        hotwords: true,
+        ..want(Asked::Auto)
+    };
+    expect(
+        route(&by_model, &score("en", 0.9)),
+        Target::Parakeet(1),
+        AUTO_SPEED,
+    );
+}
+
+#[test]
+fn a_vocabulary_without_a_boosting_whisper_or_a_non_boosting_parakeet_keeps_the_table() -> Res {
+    let s = set()?;
+    let loaded = [&s.v3];
+    let w = Want {
+        hotwords: true,
+        ..want(Asked::Auto)
+    };
+    // Nothing better to move to: Whisper drops it too.
+    let no_whisper_boost = Boost {
+        whisper: false,
+        parakeet: &[false],
+    };
+    assert!(matches!(
+        first(&w, &s.turbo, &loaded, no_whisper_boost)?,
+        First::Probe(_)
+    ));
+    // A Parakeet that does boost has no reason to move.
+    let parakeet_boosts = Boost {
+        whisper: true,
+        parakeet: &[true],
+    };
+    assert!(matches!(
+        first(&w, &s.turbo, &loaded, parakeet_boosts)?,
+        First::Probe(_)
+    ));
+    // No vocabulary, no change.
+    assert!(matches!(
+        first(&want(Asked::Auto), &s.turbo, &loaded, BOOST)?,
+        First::Probe(_)
+    ));
+    Ok(())
+}
+
+#[test]
+fn the_vocabulary_is_unapplied_only_where_the_model_cannot_boost() {
+    assert!(!vocabulary_dropped(false, false));
+    assert!(!vocabulary_dropped(true, true));
+    assert!(!vocabulary_dropped(false, true));
+    assert!(vocabulary_dropped(true, false));
 }

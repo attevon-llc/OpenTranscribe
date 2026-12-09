@@ -139,6 +139,7 @@ impl Recogniser {
             reason: verdict.reason,
             task,
             served: Some(model.served.clone()),
+            warnings: Vec::new(),
         })
     }
 }

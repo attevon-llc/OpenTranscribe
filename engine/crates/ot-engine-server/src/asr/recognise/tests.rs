@@ -182,6 +182,39 @@ async fn decoding_fires_at_the_first_answered_window_and_not_for_a_job_that_neve
     Ok(())
 }
 
+fn with_vocabulary(req: pb::AsrOptions) -> pb::AsrOptions {
+    pb::AsrOptions {
+        hotwords: vec!["Karpathy".into(), "nanoGPT".into()],
+        ..req
+    }
+}
+
+#[tokio::test]
+async fn a_vocabulary_sends_auto_to_whisper_which_can_use_it() -> Res {
+    let rig = rig(&[("en", 0.9)])?;
+    let t = run(&rig, &with_vocabulary(reroute(pb::AsrFamily::Auto, ""))).await?;
+    assert_eq!(t.reason, "auto_vocabulary");
+    assert!(t.served.is_none(), "the slot's Whisper ran");
+    assert!(rig.v3.submitted().is_empty(), "Parakeet ran no window");
+    assert!(!rig.whisper.submitted().is_empty());
+    assert_eq!(rig.lid.calls(), 1, "Whisper still identifies the language");
+    assert!(t.warnings.is_empty(), "{:?}", t.warnings);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_vocabulary_on_a_job_that_pins_parakeet_still_runs_and_says_it_was_not_applied() -> Res {
+    let rig = rig(&[("en", 0.9)])?;
+    let t = run(&rig, &with_vocabulary(reroute(pb::AsrFamily::Parakeet, ""))).await?;
+    assert_eq!(t.reason, "user_choice");
+    assert!(!rig.v3.submitted().is_empty(), "the pinned family ran");
+    assert_eq!(t.warnings, ["vocabulary_not_applied"]);
+    // The same job without a vocabulary has nothing to report.
+    let plain = run(&rig, &reroute(pb::AsrFamily::Parakeet, "")).await?;
+    assert!(plain.warnings.is_empty(), "{:?}", plain.warnings);
+    Ok(())
+}
+
 fn reroute(family: pb::AsrFamily, language: &str) -> pb::AsrOptions {
     request(family, language, pb::OnUnsupported::Reroute)
 }

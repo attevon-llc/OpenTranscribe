@@ -731,6 +731,11 @@ message Provenance {
   // The task the recogniser ran: the request's, unless the family cannot do it (a family
   // without translation transcribes, and `asr_routing_reason` says why).
   AsrTask asr_task = 12;
+  // What the recogniser did not do as asked, as stable codes: `vocabulary_not_applied` (the job
+  // had a custom vocabulary and the model that ran cannot use one) and
+  // `language_forced:<requested>` (an English-only model decoded English although another
+  // language was named). Empty when the job ran as asked.
+  repeated string asr_warnings = 13;
 }
 
 // Per-job measurements (the per-job home of the efficiency budgets).

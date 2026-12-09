@@ -631,7 +631,7 @@ class Gender(_message.Message):
     def __init__(self, label: _Optional[str] = ..., confidence: _Optional[float] = ..., windows: _Optional[int] = ...) -> None: ...
 
 class Provenance(_message.Message):
-    __slots__ = ("diarization_provider", "diarization_model", "asr_provider", "asr_model", "asr_routing_reason", "engine_version", "kernel_tier", "segmentation_math", "embedding_math", "embed_window_rule", "word_timing", "asr_task")
+    __slots__ = ("diarization_provider", "diarization_model", "asr_provider", "asr_model", "asr_routing_reason", "engine_version", "kernel_tier", "segmentation_math", "embedding_math", "embed_window_rule", "word_timing", "asr_task", "asr_warnings")
     DIARIZATION_PROVIDER_FIELD_NUMBER: _ClassVar[int]
     DIARIZATION_MODEL_FIELD_NUMBER: _ClassVar[int]
     ASR_PROVIDER_FIELD_NUMBER: _ClassVar[int]
@@ -644,6 +644,7 @@ class Provenance(_message.Message):
     EMBED_WINDOW_RULE_FIELD_NUMBER: _ClassVar[int]
     WORD_TIMING_FIELD_NUMBER: _ClassVar[int]
     ASR_TASK_FIELD_NUMBER: _ClassVar[int]
+    ASR_WARNINGS_FIELD_NUMBER: _ClassVar[int]
     diarization_provider: str
     diarization_model: str
     asr_provider: str
@@ -656,7 +657,8 @@ class Provenance(_message.Message):
     embed_window_rule: str
     word_timing: str
     asr_task: AsrTask
-    def __init__(self, diarization_provider: _Optional[str] = ..., diarization_model: _Optional[str] = ..., asr_provider: _Optional[str] = ..., asr_model: _Optional[str] = ..., asr_routing_reason: _Optional[str] = ..., engine_version: _Optional[str] = ..., kernel_tier: _Optional[str] = ..., segmentation_math: _Optional[str] = ..., embedding_math: _Optional[str] = ..., embed_window_rule: _Optional[str] = ..., word_timing: _Optional[str] = ..., asr_task: _Optional[_Union[AsrTask, str]] = ...) -> None: ...
+    asr_warnings: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, diarization_provider: _Optional[str] = ..., diarization_model: _Optional[str] = ..., asr_provider: _Optional[str] = ..., asr_model: _Optional[str] = ..., asr_routing_reason: _Optional[str] = ..., engine_version: _Optional[str] = ..., kernel_tier: _Optional[str] = ..., segmentation_math: _Optional[str] = ..., embedding_math: _Optional[str] = ..., embed_window_rule: _Optional[str] = ..., word_timing: _Optional[str] = ..., asr_task: _Optional[_Union[AsrTask, str]] = ..., asr_warnings: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class StageTimings(_message.Message):
     __slots__ = ("seconds", "transfer", "decode")

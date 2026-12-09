@@ -318,7 +318,7 @@ impl FakeBackend {
                 family: descriptor.family,
                 languages: descriptor.languages.clone(),
                 translate: false,
-                vocabulary_boost: false,
+                vocabulary_boost: descriptor.family == Family::Whisper,
                 timestamp_grid_ms: descriptor.timestamp_grid_ms,
                 max_window_s: 30.0,
                 cpu: true,

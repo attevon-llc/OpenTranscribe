@@ -57,6 +57,7 @@ impl AssembleStage {
             p.asr_routing_reason.clone_from(&transcript.reason);
             p.word_timing.clone_from(&worked.word_timing);
             p.asr_task = transcript.task.into();
+            p.asr_warnings.clone_from(&transcript.warnings);
         }
         p
     }

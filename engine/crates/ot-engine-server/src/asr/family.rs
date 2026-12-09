@@ -13,6 +13,7 @@
 //! |---|---|---|---|---|---|---|
 //! | 1 | whisper | any | any | not run | Whisper | `user_choice` |
 //! | 2 | auto | translate | any | not run | Whisper | `auto_task_translate` |
+//! | 2b | auto | transcribe | any | not run | Whisper, when the job has hotwords and Parakeet cannot boost them | `auto_vocabulary` |
 //! | 3 | auto | transcribe | a code not in P | not run | Whisper | `auto_language_not_supported` |
 //! | 4 | auto | transcribe | auto or a code in P | in P, confident | Parakeet | `auto_speed` |
 //! | 5 | parakeet | transcribe | auto or a code in P | in P, confident | Parakeet | `user_choice` |
@@ -37,6 +38,8 @@ pub(super) const AUTO_TASK_TRANSLATE: &str = "auto_task_translate";
 pub(super) const AUTO_LANGUAGE_NOT_SUPPORTED: &str = "auto_language_not_supported";
 /// Auto, the language is Parakeet's: it ran for speed.
 pub(super) const AUTO_SPEED: &str = "auto_speed";
+/// Auto, the job carries a custom vocabulary, and Parakeet would drop it.
+pub(super) const AUTO_VOCABULARY: &str = "auto_vocabulary";
 /// The language is not Parakeet's (identified, or the one the request named).
 pub(super) const LID_UNSUPPORTED_LANGUAGE: &str = "lid_unsupported_language";
 /// The language could not be identified with confidence.
@@ -70,6 +73,18 @@ pub(super) struct Want {
     pub(super) language: Option<String>,
     /// Transcribe or translate.
     pub(super) task: Task,
+    /// The job carries a custom vocabulary (hotwords).
+    pub(super) hotwords: bool,
+}
+
+/// Which loaded models bias decoding towards hotwords (`AsrCapabilities::vocabulary_boost`),
+/// which the descriptors do not carry.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Boost<'a> {
+    /// The Whisper model of the slot.
+    pub(super) whisper: bool,
+    /// The loaded Parakeet models, in the order `first` is given them.
+    pub(super) parakeet: &'a [bool],
 }
 
 /// The model that runs.
@@ -117,6 +132,16 @@ impl Probe {
     pub(super) fn parakeet(&self) -> usize {
         self.parakeet
     }
+}
+
+/// `Provenance.asr_warnings`: the job had a custom vocabulary and the model that ran cannot use
+/// one (Parakeet).
+pub(super) const WARN_VOCABULARY_NOT_APPLIED: &str = "vocabulary_not_applied";
+
+/// Whether a job's custom vocabulary is lost: it has one and the model that runs cannot use it.
+#[must_use]
+pub(super) fn vocabulary_dropped(hotwords: bool, model_boosts: bool) -> bool {
+    hotwords && !model_boosts
 }
 
 fn choice(target: Target, reason: &str) -> Choice {
@@ -179,6 +204,7 @@ pub(super) fn first(
     want: &Want,
     whisper: &ModelDescriptor,
     parakeet: &[&ModelDescriptor],
+    boost: Boost<'_>,
 ) -> Result<First, EngineError> {
     let named_parakeet = parakeet.iter().position(|d| d.engine_id == want.model);
     let named_whisper = want.model == whisper.engine_id;
@@ -215,6 +241,16 @@ pub(super) fn first(
             Asked::Auto => whisper_run(want, whisper, AUTO_TASK_TRANSLATE),
             _ => unsupported_language(want, "Parakeet does not translate"),
         };
+    }
+    // A vocabulary Parakeet would drop is worth more than its speed: Whisper biases decoding
+    // with it. A job that names Parakeet (by family or by model) keeps it.
+    if asked == Asked::Auto
+        && want.hotwords
+        && named_parakeet.is_none()
+        && boost.whisper
+        && !boost.parakeet.get(index).copied().unwrap_or(false)
+    {
+        return whisper_run(want, whisper, AUTO_VOCABULARY);
     }
     if let Some(code) = want.language.as_deref()
         && !parakeet[index].speaks(code)

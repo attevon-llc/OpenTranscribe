@@ -2,11 +2,18 @@
 //!
 //! ```text
 //! {"schema":"ot-live-run/v1","k":"run","started_unix_us":…,"plan":{…}}
-//! {"k":"f","s":3,"n":120,"fs":1920000,"us":4800123}     one audio frame sent: session, frame, first sample, µs
+//! {"k":"f","s":3,"n":120,"fs":1920000,"due":4800000,"us":4800123}
+//!                                                       one audio frame: session, frame, first sample,
+//!                                                       when it was due (its audio complete), sent µs
 //! {"k":"e","s":3,"us":4800400,"ev":{…}}                 one server event as sent, with its receive µs
 //! {"k":"metrics","phase":"start","text":"…"}            the engine's /metrics at start and end
-//! {"k":"end","us":…}
+//! {"k":"end","us":…,"lateness":{"frames":…,"p50_ms":…,"p99_ms":…,"max_ms":…}}
 //! ```
+//!
+//! `us - due` of a frame is how late the harness sent it. A late frame hides delay from every
+//! latency measured from its send (coordinated omission, Gil Tene's "How NOT to measure latency"),
+//! so the scorer measures from `due` and the end line says how late the sends were: a run whose
+//! lateness p99 is more than a few milliseconds measured the harness, not the engine.
 //!
 //! Every time is microseconds since the run's start (`started_unix_us`), taken from one monotonic
 //! clock, so the scorer's differences never include a wall-clock step.
@@ -42,6 +49,8 @@ pub enum Line {
         n: u64,
         /// First sample index in the frame.
         fs: u64,
+        /// When it was due: its last sample captured, µs since the run's start.
+        due: u64,
         /// Send time, µs since the run's start.
         us: u64,
     },
@@ -68,7 +77,23 @@ pub enum Line {
     End {
         /// µs since the run's start.
         us: u64,
+        /// How late the frames were sent; absent when none was.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        lateness: Option<Lateness>,
     },
+}
+
+/// How late the frames of a run left, `us - due`, in milliseconds.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Lateness {
+    /// Frames sent.
+    pub frames: u64,
+    /// Median.
+    pub p50_ms: f64,
+    /// 99th percentile.
+    pub p99_ms: f64,
+    /// Largest.
+    pub max_ms: f64,
 }
 
 /// Writes lines to any sink, one JSON object per line, flushed on drop.
@@ -124,6 +149,7 @@ mod tests {
             s: 3,
             n: 120,
             fs: 1_920_000,
+            due: 4_800_000,
             us: 4_800_123,
         })
         .unwrap_or_default();
@@ -136,7 +162,7 @@ mod tests {
         let out = String::from_utf8(rec.finish().unwrap_or_default()).unwrap_or_default();
         assert_eq!(
             out,
-            "{\"k\":\"f\",\"s\":3,\"n\":120,\"fs\":1920000,\"us\":4800123}\n\
+            "{\"k\":\"f\",\"s\":3,\"n\":120,\"fs\":1920000,\"due\":4800000,\"us\":4800123}\n\
              {\"k\":\"e\",\"s\":3,\"us\":5,\"ev\":{\"type\":\"ready\"}}\n"
         );
     }

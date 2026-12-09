@@ -9,8 +9,9 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 
 use crate::client::{Audio, Config, RunClock, run_session};
+use crate::load::hist::LatencyHist;
 use crate::mint;
-use crate::report::{Line, Recorder, SCHEMA};
+use crate::report::{Lateness, Line, Recorder, SCHEMA};
 use crate::schedule::{Plan, SessionPlan};
 
 /// The log queue: a slow sink slows the writer task, not the pacers (they `send` and a full
@@ -128,6 +129,8 @@ pub trait LineSink: Send {
 #[derive(Debug)]
 pub struct RunLog<W: std::io::Write + Send> {
     recorder: Recorder<W>,
+    /// `us - due` of every frame, for the end line.
+    lateness: LatencyHist,
 }
 
 impl RunLog<std::io::BufWriter<std::fs::File>> {
@@ -146,17 +149,46 @@ impl RunLog<std::io::BufWriter<std::fs::File>> {
                 plan: serde_json::to_value(plan).map_err(|e| e.to_string())?,
             })
             .map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(Self { recorder })
+        Ok(Self::over(recorder))
+    }
+}
+
+impl<W: std::io::Write + Send> RunLog<W> {
+    /// A log over `recorder`, its header already written.
+    pub fn over(recorder: Recorder<W>) -> Self {
+        Self {
+            recorder,
+            lateness: LatencyHist::new(),
+        }
+    }
+
+    /// How late the frames so far were sent; `None` before the first.
+    #[must_use]
+    pub fn lateness(&self) -> Option<Lateness> {
+        self.lateness.summary().map(|h| Lateness {
+            frames: h.count,
+            p50_ms: h.p50_ms,
+            p99_ms: h.p99_ms,
+            max_ms: h.max_ms,
+        })
     }
 }
 
 impl<W: std::io::Write + Send> LineSink for RunLog<W> {
     fn accept(&mut self, line: &Line) -> std::io::Result<()> {
+        if let Line::Frame { due, us, .. } = line {
+            self.lateness
+                .record(Duration::from_micros(us.saturating_sub(*due)));
+        }
         self.recorder.write(line)
     }
 
     fn finish(&mut self, end_us: u64) -> std::io::Result<()> {
-        self.recorder.write(&Line::End { us: end_us })?;
+        let lateness = self.lateness();
+        self.recorder.write(&Line::End {
+            us: end_us,
+            lateness,
+        })?;
         self.recorder.flush()
     }
 }
@@ -294,5 +326,35 @@ pub async fn play_plan(
         Ok(())
     } else {
         Err(error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_end_line_says_how_late_the_frames_left() {
+        let mut log = RunLog::over(Recorder::new(Vec::new()));
+        for (n, late_us) in [0_u64, 1_000, 2_000, 30_000].into_iter().enumerate() {
+            let due = 40_000 * (n as u64 + 1);
+            log.accept(&Line::Frame {
+                s: 0,
+                n: n as u64,
+                fs: 640 * n as u64,
+                due,
+                us: due + late_us,
+            })
+            .unwrap();
+        }
+        log.finish(200_000).unwrap();
+        let out = String::from_utf8(log.recorder.finish().unwrap()).unwrap();
+        let end: serde_json::Value = serde_json::from_str(out.lines().last().unwrap()).unwrap();
+        assert_eq!(end["k"], "end");
+        assert_eq!(end["lateness"]["frames"], 4);
+        let max = end["lateness"]["max_ms"].as_f64().unwrap();
+        assert!((max - 30.0).abs() < 0.1, "{end}");
+        let p50 = end["lateness"]["p50_ms"].as_f64().unwrap();
+        assert!((0.9..=2.1).contains(&p50), "{end}");
     }
 }

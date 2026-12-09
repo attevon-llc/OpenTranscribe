@@ -124,6 +124,7 @@ mod tests {
             s,
             n,
             fs: n * 640,
+            due: us,
             us,
         }
     }

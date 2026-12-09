@@ -343,7 +343,7 @@
 
 <div class="auth-settings">
   <div class="settings-header">
-    <h2>{$t('settings.authentication.heading')}</h2>
+    <h4>{$t('settings.authentication.heading')}</h4>
     <!-- HANDOFF #28: the guided first-run flow must be re-runnable from here
          for a super_admin who skipped it. -->
     <button class="btn btn-secondary rerun-wizard-button" on:click={() => firstRunWizardStore.requestReopen()}>
@@ -526,9 +526,9 @@
     margin-bottom: var(--space-4);
   }
 
-  .settings-header h2 {
+  .settings-header h4 {
     margin: 0;
-    font-size: var(--font-size-xl);
+    font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);
   }
 
@@ -558,7 +558,7 @@
 
   .coming-soon h3 {
     margin: 0 0 var(--space-2) 0;
-    font-size: var(--font-size-xl);
+    font-size: var(--settings-card-title-size);
     color: var(--text-color);
   }
 
@@ -584,7 +584,7 @@
 
   .config-method h4 {
     margin: 0 0 var(--space-2) 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
@@ -594,13 +594,13 @@
     background: var(--surface-color);
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     margin-bottom: var(--space-2);
     color: var(--primary-on-surface);
   }
 
   .config-method p {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     margin: 0;
   }
 
@@ -620,7 +620,7 @@
     padding: var(--space-4);
     margin-top: var(--space-4);
     text-align: start;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
   }
 
   .note strong {

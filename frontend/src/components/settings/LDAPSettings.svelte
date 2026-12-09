@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
@@ -97,247 +98,251 @@
   </div>
 
   <div class="section" class:disabled={!formData.ldap_enabled}>
-    <h3>{$t('settings.ldap.serverConnection')}</h3>
+    <SettingsCard title={$t('settings.ldap.serverConnection')}>
 
-    <div class="form-row">
-      <FormField size="lg" id="ldap_server" label={$t('settings.ldap.server')} hint={$t('settings.ldap.serverHelp')} let:describedby>
+      <div class="form-row">
+        <FormField size="lg" id="ldap_server" label={$t('settings.ldap.server')} hint={$t('settings.ldap.serverHelp')} let:describedby>
+          <input dir="ltr"
+            id="ldap_server" aria-describedby={describedby}
+            type="text"
+            bind:value={formData.ldap_server}
+            on:input={handleChange}
+            placeholder="ldap.example.com"
+            disabled={!formData.ldap_enabled}
+          />
+        </FormField>
+
+        <FormField size="lg" class="field-small" id="ldap_port" label={$t('settings.ldap.port')} let:describedby>
+          <input
+            id="ldap_port"
+            aria-describedby={describedby}
+            type="number"
+            bind:value={formData.ldap_port}
+            on:input={handleChange}
+            disabled={!formData.ldap_enabled}
+          />
+        </FormField>
+      </div>
+
+      <div class="form-row checkboxes">
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            bind:checked={formData.ldap_use_ssl}
+            on:change={handlePortChange}
+            disabled={!formData.ldap_enabled}
+          />
+          <span>{$t('settings.ldap.useSsl')}</span>
+        </label>
+
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            bind:checked={formData.ldap_use_tls}
+            on:change={handleChange}
+            disabled={!formData.ldap_enabled || formData.ldap_use_ssl}
+          />
+          <span>{$t('settings.ldap.useStartTls')}</span>
+        </label>
+      </div>
+
+      <p class="help-text">{$t('settings.ldap.tlsEnvFallbackHelp')}</p>
+
+      <FormField size="lg" id="ldap_ca_cert_file" label={$t('settings.ldap.caCertFile')} hint={$t('settings.ldap.caCertFileHelp')} let:describedby>
         <input dir="ltr"
-          id="ldap_server" aria-describedby={describedby}
+          id="ldap_ca_cert_file" aria-describedby={describedby}
           type="text"
-          bind:value={formData.ldap_server}
+          bind:value={formData.ldap_ca_cert_file}
+          on:input={handleChange}
+          placeholder="/etc/ssl/certs/directory-ca.pem"
+          disabled={!formData.ldap_enabled || formData.ldap_tls_skip_verify === true}
+        />
+      </FormField>
+
+      <FormField size="lg" id="ldap_tls_server_name" label={$t('settings.ldap.tlsServerName')} hint={$t('settings.ldap.tlsServerNameHelp')} let:describedby>
+        <input dir="ltr"
+          id="ldap_tls_server_name" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.ldap_tls_server_name}
           on:input={handleChange}
           placeholder="ldap.example.com"
-          disabled={!formData.ldap_enabled}
+          disabled={!formData.ldap_enabled || formData.ldap_tls_skip_verify === true}
         />
       </FormField>
 
-      <FormField size="lg" class="field-small" id="ldap_port" label={$t('settings.ldap.port')} let:describedby>
+      <label class="checkbox-label">
         <input
-          id="ldap_port"
-          aria-describedby={describedby}
+          type="checkbox"
+          checked={formData.ldap_tls_skip_verify === true}
+          on:change={handleSkipVerifyChange}
+          disabled={!formData.ldap_enabled}
+        />
+        <span>{$t('settings.ldap.tlsSkipVerify')}</span>
+      </label>
+      {#if formData.ldap_tls_skip_verify}
+        <p class="insecure-warning" role="alert">{$t('settings.ldap.tlsSkipVerifyWarning')}</p>
+      {/if}
+
+      <FormField size="lg" id="ldap_timeout" label={$t('settings.ldap.connectionTimeout')}>
+        <input
+          id="ldap_timeout"
           type="number"
-          bind:value={formData.ldap_port}
+          bind:value={formData.ldap_timeout}
           on:input={handleChange}
+          min="1"
+          max="60"
           disabled={!formData.ldap_enabled}
         />
       </FormField>
-    </div>
+    </SettingsCard>
+  </div>
 
-    <div class="form-row checkboxes">
-      <label class="checkbox-label">
-        <input
-          type="checkbox"
-          bind:checked={formData.ldap_use_ssl}
-          on:change={handlePortChange}
+  <div class="section" class:disabled={!formData.ldap_enabled}>
+    <SettingsCard title={$t('settings.ldap.bindCredentials')}>
+
+      <FormField size="lg" id="ldap_bind_dn" label={$t('settings.ldap.bindDn')} hint={$t('settings.ldap.bindDnHelp')} let:describedby>
+        <input dir="ltr"
+          id="ldap_bind_dn" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.ldap_bind_dn}
+          on:input={handleChange}
+          placeholder="cn=admin,dc=example,dc=com"
           disabled={!formData.ldap_enabled}
         />
-        <span>{$t('settings.ldap.useSsl')}</span>
-      </label>
+      </FormField>
+
+      <FormField size="lg" id="ldap_bind_password" label={$t('settings.ldap.bindPassword')} hint={$t('settings.ldap.bindPasswordHelp')} let:describedby>
+        <input dir="ltr"
+          id="ldap_bind_password" aria-describedby={describedby}
+          type="password"
+          bind:value={formData.ldap_bind_password}
+          on:input={handleChange}
+          placeholder={$t('settings.ldap.enterPassword')}
+          disabled={!formData.ldap_enabled}
+        />
+      </FormField>
+
+      <FormField size="lg" id="ldap_search_base" label={$t('settings.ldap.searchBase')} hint={$t('settings.ldap.searchBaseHelp')} let:describedby>
+        <input
+          id="ldap_search_base" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.ldap_search_base}
+          on:input={handleChange}
+          placeholder="dc=example,dc=com"
+          disabled={!formData.ldap_enabled}
+        />
+      </FormField>
+    </SettingsCard>
+  </div>
+
+  <div class="section" class:disabled={!formData.ldap_enabled}>
+    <SettingsCard title={$t('settings.ldap.userAttributes')}>
+
+      <div class="form-row thirds">
+        <FormField size="lg" id="ldap_username_attr" label={$t('settings.ldap.usernameAttr')}>
+          <input dir="ltr"
+            id="ldap_username_attr"
+            type="text"
+            bind:value={formData.ldap_username_attr}
+            on:input={handleChange}
+            placeholder="sAMAccountName"
+            disabled={!formData.ldap_enabled}
+          />
+        </FormField>
+
+        <FormField size="lg" id="ldap_email_attr" label={$t('settings.ldap.emailAttr')}>
+          <input dir="ltr"
+            id="ldap_email_attr"
+            type="text"
+            bind:value={formData.ldap_email_attr}
+            on:input={handleChange}
+            placeholder="mail"
+            disabled={!formData.ldap_enabled}
+          />
+        </FormField>
+
+        <FormField size="lg" id="ldap_name_attr" label={$t('settings.ldap.displayNameAttr')}>
+          <input dir="ltr"
+            id="ldap_name_attr"
+            type="text"
+            bind:value={formData.ldap_name_attr}
+            on:input={handleChange}
+            placeholder="displayName"
+            disabled={!formData.ldap_enabled}
+          />
+        </FormField>
+      </div>
+
+      <FormField size="lg" id="ldap_user_search_filter" label={$t('settings.ldap.userSearchFilter')} hint={$t('settings.ldap.userSearchFilterHelp')} let:describedby>
+        <input dir="ltr"
+          id="ldap_user_search_filter" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.ldap_user_search_filter}
+          on:input={handleChange}
+          placeholder="(uid={'{username}'})"
+          disabled={!formData.ldap_enabled}
+        />
+      </FormField>
+    </SettingsCard>
+  </div>
+
+  <div class="section" class:disabled={!formData.ldap_enabled}>
+    <SettingsCard title={$t('settings.ldap.groupSettings')}>
+
+      <FormField size="lg" id="ldap_group_attr" label={$t('settings.ldap.groupMembershipAttr')}>
+        <input dir="ltr"
+          id="ldap_group_attr"
+          type="text"
+          bind:value={formData.ldap_group_attr}
+          on:input={handleChange}
+          placeholder="memberOf"
+          disabled={!formData.ldap_enabled}
+        />
+      </FormField>
 
       <label class="checkbox-label">
         <input
           type="checkbox"
-          bind:checked={formData.ldap_use_tls}
+          bind:checked={formData.ldap_recursive_groups}
           on:change={handleChange}
-          disabled={!formData.ldap_enabled || formData.ldap_use_ssl}
+          disabled={!formData.ldap_enabled}
         />
-        <span>{$t('settings.ldap.useStartTls')}</span>
+        <span>{$t('settings.ldap.recursiveGroups')}</span>
       </label>
-    </div>
 
-    <p class="help-text">{$t('settings.ldap.tlsEnvFallbackHelp')}</p>
-
-    <FormField size="lg" id="ldap_ca_cert_file" label={$t('settings.ldap.caCertFile')} hint={$t('settings.ldap.caCertFileHelp')} let:describedby>
-      <input dir="ltr"
-        id="ldap_ca_cert_file" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.ldap_ca_cert_file}
-        on:input={handleChange}
-        placeholder="/etc/ssl/certs/directory-ca.pem"
-        disabled={!formData.ldap_enabled || formData.ldap_tls_skip_verify === true}
-      />
-    </FormField>
-
-    <FormField size="lg" id="ldap_tls_server_name" label={$t('settings.ldap.tlsServerName')} hint={$t('settings.ldap.tlsServerNameHelp')} let:describedby>
-      <input dir="ltr"
-        id="ldap_tls_server_name" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.ldap_tls_server_name}
-        on:input={handleChange}
-        placeholder="ldap.example.com"
-        disabled={!formData.ldap_enabled || formData.ldap_tls_skip_verify === true}
-      />
-    </FormField>
-
-    <label class="checkbox-label">
-      <input
-        type="checkbox"
-        checked={formData.ldap_tls_skip_verify === true}
-        on:change={handleSkipVerifyChange}
-        disabled={!formData.ldap_enabled}
-      />
-      <span>{$t('settings.ldap.tlsSkipVerify')}</span>
-    </label>
-    {#if formData.ldap_tls_skip_verify}
-      <p class="insecure-warning" role="alert">{$t('settings.ldap.tlsSkipVerifyWarning')}</p>
-    {/if}
-
-    <FormField size="lg" id="ldap_timeout" label={$t('settings.ldap.connectionTimeout')}>
-      <input
-        id="ldap_timeout"
-        type="number"
-        bind:value={formData.ldap_timeout}
-        on:input={handleChange}
-        min="1"
-        max="60"
-        disabled={!formData.ldap_enabled}
-      />
-    </FormField>
-  </div>
-
-  <div class="section" class:disabled={!formData.ldap_enabled}>
-    <h3>{$t('settings.ldap.bindCredentials')}</h3>
-
-    <FormField size="lg" id="ldap_bind_dn" label={$t('settings.ldap.bindDn')} hint={$t('settings.ldap.bindDnHelp')} let:describedby>
-      <input dir="ltr"
-        id="ldap_bind_dn" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.ldap_bind_dn}
-        on:input={handleChange}
-        placeholder="cn=admin,dc=example,dc=com"
-        disabled={!formData.ldap_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="ldap_bind_password" label={$t('settings.ldap.bindPassword')} hint={$t('settings.ldap.bindPasswordHelp')} let:describedby>
-      <input dir="ltr"
-        id="ldap_bind_password" aria-describedby={describedby}
-        type="password"
-        bind:value={formData.ldap_bind_password}
-        on:input={handleChange}
-        placeholder={$t('settings.ldap.enterPassword')}
-        disabled={!formData.ldap_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="ldap_search_base" label={$t('settings.ldap.searchBase')} hint={$t('settings.ldap.searchBaseHelp')} let:describedby>
-      <input
-        id="ldap_search_base" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.ldap_search_base}
-        on:input={handleChange}
-        placeholder="dc=example,dc=com"
-        disabled={!formData.ldap_enabled}
-      />
-    </FormField>
-  </div>
-
-  <div class="section" class:disabled={!formData.ldap_enabled}>
-    <h3>{$t('settings.ldap.userAttributes')}</h3>
-
-    <div class="form-row thirds">
-      <FormField size="lg" id="ldap_username_attr" label={$t('settings.ldap.usernameAttr')}>
+      <FormField size="lg" id="ldap_admin_groups" label={$t('settings.ldap.adminGroups')} hint={$t('settings.ldap.adminGroupsHelp')} let:describedby>
         <input dir="ltr"
-          id="ldap_username_attr"
+          id="ldap_admin_groups" aria-describedby={describedby}
           type="text"
-          bind:value={formData.ldap_username_attr}
+          bind:value={formData.ldap_admin_groups}
           on:input={handleChange}
-          placeholder="sAMAccountName"
+          placeholder="CN=Admins,OU=Groups,DC=example,DC=com"
           disabled={!formData.ldap_enabled}
         />
       </FormField>
 
-      <FormField size="lg" id="ldap_email_attr" label={$t('settings.ldap.emailAttr')}>
+      <FormField size="lg" id="ldap_admin_users" label={$t('settings.ldap.adminUsers')} hint={$t('settings.ldap.adminUsersHelp')} let:describedby>
         <input dir="ltr"
-          id="ldap_email_attr"
+          id="ldap_admin_users" aria-describedby={describedby}
           type="text"
-          bind:value={formData.ldap_email_attr}
+          bind:value={formData.ldap_admin_users}
           on:input={handleChange}
-          placeholder="mail"
+          placeholder="admin,superuser"
           disabled={!formData.ldap_enabled}
         />
       </FormField>
 
-      <FormField size="lg" id="ldap_name_attr" label={$t('settings.ldap.displayNameAttr')}>
+      <FormField size="lg" id="ldap_user_groups" label={$t('settings.ldap.allowedUserGroups')} hint={$t('settings.ldap.allowedUserGroupsHelp')} let:describedby>
         <input dir="ltr"
-          id="ldap_name_attr"
+          id="ldap_user_groups" aria-describedby={describedby}
           type="text"
-          bind:value={formData.ldap_name_attr}
+          bind:value={formData.ldap_user_groups}
           on:input={handleChange}
-          placeholder="displayName"
+          placeholder="CN=Users,OU=Groups,DC=example,DC=com"
           disabled={!formData.ldap_enabled}
         />
       </FormField>
-    </div>
-
-    <FormField size="lg" id="ldap_user_search_filter" label={$t('settings.ldap.userSearchFilter')} hint={$t('settings.ldap.userSearchFilterHelp')} let:describedby>
-      <input dir="ltr"
-        id="ldap_user_search_filter" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.ldap_user_search_filter}
-        on:input={handleChange}
-        placeholder="(uid={'{username}'})"
-        disabled={!formData.ldap_enabled}
-      />
-    </FormField>
-  </div>
-
-  <div class="section" class:disabled={!formData.ldap_enabled}>
-    <h3>{$t('settings.ldap.groupSettings')}</h3>
-
-    <FormField size="lg" id="ldap_group_attr" label={$t('settings.ldap.groupMembershipAttr')}>
-      <input dir="ltr"
-        id="ldap_group_attr"
-        type="text"
-        bind:value={formData.ldap_group_attr}
-        on:input={handleChange}
-        placeholder="memberOf"
-        disabled={!formData.ldap_enabled}
-      />
-    </FormField>
-
-    <label class="checkbox-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.ldap_recursive_groups}
-        on:change={handleChange}
-        disabled={!formData.ldap_enabled}
-      />
-      <span>{$t('settings.ldap.recursiveGroups')}</span>
-    </label>
-
-    <FormField size="lg" id="ldap_admin_groups" label={$t('settings.ldap.adminGroups')} hint={$t('settings.ldap.adminGroupsHelp')} let:describedby>
-      <input dir="ltr"
-        id="ldap_admin_groups" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.ldap_admin_groups}
-        on:input={handleChange}
-        placeholder="CN=Admins,OU=Groups,DC=example,DC=com"
-        disabled={!formData.ldap_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="ldap_admin_users" label={$t('settings.ldap.adminUsers')} hint={$t('settings.ldap.adminUsersHelp')} let:describedby>
-      <input dir="ltr"
-        id="ldap_admin_users" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.ldap_admin_users}
-        on:input={handleChange}
-        placeholder="admin,superuser"
-        disabled={!formData.ldap_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="ldap_user_groups" label={$t('settings.ldap.allowedUserGroups')} hint={$t('settings.ldap.allowedUserGroupsHelp')} let:describedby>
-      <input dir="ltr"
-        id="ldap_user_groups" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.ldap_user_groups}
-        on:input={handleChange}
-        placeholder="CN=Users,OU=Groups,DC=example,DC=com"
-        disabled={!formData.ldap_enabled}
-      />
-    </FormField>
+    </SettingsCard>
   </div>
 
   <div class="actions">
@@ -386,7 +391,7 @@
   .insecure-warning {
     margin: 0 0 var(--space-3);
     padding: var(--space-2) var(--space-3);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     border: 1px solid var(--color-warning-border);
     border-radius: var(--radius-md);
     background: var(--color-warning-bg);
@@ -398,7 +403,7 @@
     align-items: center;
     gap: var(--space-2);
     cursor: pointer;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     margin-bottom: var(--space-3);
   }
 

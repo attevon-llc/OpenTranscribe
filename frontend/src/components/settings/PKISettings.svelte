@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
@@ -84,175 +85,181 @@
   </div>
 
   <div class="section" class:disabled={!formData.pki_enabled}>
-    <h3>{$t('settings.pki.authenticationMode')}</h3>
+    <SettingsCard title={$t('settings.pki.authenticationMode')}>
 
-    <div class="radio-group">
-      {#each pkiModes as mode (mode.value)}
-        <label class="radio-label">
-          <input
-            type="radio"
-            name="pki_mode"
-            value={mode.value}
-            bind:group={formData.pki_mode}
-            on:change={handleChange}
-            disabled={!formData.pki_enabled}
-          />
-          <div class="radio-content">
-            <span class="radio-title">{$t(mode.labelKey)}</span>
-            <span class="radio-description">{$t(mode.descKey)}</span>
-          </div>
-        </label>
-      {/each}
-    </div>
+      <div class="radio-group">
+        {#each pkiModes as mode (mode.value)}
+          <label class="radio-label">
+            <input
+              type="radio"
+              name="pki_mode"
+              value={mode.value}
+              bind:group={formData.pki_mode}
+              on:change={handleChange}
+              disabled={!formData.pki_enabled}
+            />
+            <div class="radio-content">
+              <span class="radio-title">{$t(mode.labelKey)}</span>
+              <span class="radio-description">{$t(mode.descKey)}</span>
+            </div>
+          </label>
+        {/each}
+      </div>
+    </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.pki_enabled}>
-    <h3>{$t('settings.pki.certificateAuthority')}</h3>
+    <SettingsCard title={$t('settings.pki.certificateAuthority')}>
 
-    <FormField size="lg" id="pki_ca_cert_path" label={$t('settings.pki.caCertPath')} hint={$t('settings.pki.caCertPathHelp')} let:describedby>
-      <input dir="ltr"
-        id="pki_ca_cert_path" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.pki_ca_cert_path}
-        on:input={handleChange}
-        placeholder="/etc/ssl/certs/ca-certificates.crt"
-        disabled={!formData.pki_enabled}
-      />
-    </FormField>
+      <FormField size="lg" id="pki_ca_cert_path" label={$t('settings.pki.caCertPath')} hint={$t('settings.pki.caCertPathHelp')} let:describedby>
+        <input dir="ltr"
+          id="pki_ca_cert_path" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.pki_ca_cert_path}
+          on:input={handleChange}
+          placeholder="/etc/ssl/certs/ca-certificates.crt"
+          disabled={!formData.pki_enabled}
+        />
+      </FormField>
+    </SettingsCard>
   </div>
 
   {#if formData.pki_mode === 'header'}
     <div class="section" class:disabled={!formData.pki_enabled}>
-      <h3>{$t('settings.pki.headerConfiguration')}</h3>
+      <SettingsCard title={$t('settings.pki.headerConfiguration')}>
 
-      <div class="form-row">
-        <FormField size="lg" id="pki_cert_header" label={$t('settings.pki.certHeader')} hint={$t('settings.pki.certHeaderHelp')} let:describedby>
-          <input dir="ltr"
-            id="pki_cert_header" aria-describedby={describedby}
-            type="text"
-            bind:value={formData.pki_cert_header}
-            on:input={handleChange}
-            placeholder="X-SSL-Client-Cert"
-            disabled={!formData.pki_enabled}
-          />
-        </FormField>
-
-        <FormField size="lg" id="pki_cert_dn_header" label={$t('settings.pki.dnHeader')} hint={$t('settings.pki.dnHeaderHelp')} let:describedby>
-          <input dir="ltr"
-            id="pki_cert_dn_header" aria-describedby={describedby}
-            type="text"
-            bind:value={formData.pki_cert_dn_header}
-            on:input={handleChange}
-            placeholder="X-SSL-Client-DN"
-            disabled={!formData.pki_enabled}
-          />
-        </FormField>
-      </div>
-
-      <FormField size="lg" id="pki_trusted_proxies" label={$t('settings.pki.trustedProxies')} hint={$t('settings.pki.trustedProxiesHelp')} let:describedby>
-        <input dir="ltr"
-          id="pki_trusted_proxies" aria-describedby={describedby}
-          type="text"
-          bind:value={formData.pki_trusted_proxies}
-          on:input={handleChange}
-          placeholder={$t('settings.proxy.trustedProxiesPlaceholder')}
-          disabled={!formData.pki_enabled}
-        />
-      </FormField>
-    </div>
-  {/if}
-
-  <div class="section" class:disabled={!formData.pki_enabled}>
-    <h3>{$t('settings.pki.revocationChecking')}</h3>
-
-    <label class="checkbox-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.pki_verify_revocation}
-        on:change={handleChange}
-        disabled={!formData.pki_enabled}
-      />
-      <span>{$t('settings.pki.enableRevocationChecking')}</span>
-    </label>
-
-    {#if formData.pki_verify_revocation}
-      <div class="revocation-options">
         <div class="form-row">
-          <FormField size="lg" id="pki_ocsp_timeout_seconds" label={$t('settings.pki.ocspTimeout')}>
-            <input
-              id="pki_ocsp_timeout_seconds"
-              type="number"
-              bind:value={formData.pki_ocsp_timeout_seconds}
+          <FormField size="lg" id="pki_cert_header" label={$t('settings.pki.certHeader')} hint={$t('settings.pki.certHeaderHelp')} let:describedby>
+            <input dir="ltr"
+              id="pki_cert_header" aria-describedby={describedby}
+              type="text"
+              bind:value={formData.pki_cert_header}
               on:input={handleChange}
-              min="1"
-              max="60"
+              placeholder="X-SSL-Client-Cert"
               disabled={!formData.pki_enabled}
             />
           </FormField>
 
-          <FormField size="lg" id="pki_crl_cache_seconds" label={$t('settings.pki.crlCacheDuration')}>
-            <input
-              id="pki_crl_cache_seconds"
-              type="number"
-              bind:value={formData.pki_crl_cache_seconds}
+          <FormField size="lg" id="pki_cert_dn_header" label={$t('settings.pki.dnHeader')} hint={$t('settings.pki.dnHeaderHelp')} let:describedby>
+            <input dir="ltr"
+              id="pki_cert_dn_header" aria-describedby={describedby}
+              type="text"
+              bind:value={formData.pki_cert_dn_header}
               on:input={handleChange}
-              min="60"
-              max="86400"
+              placeholder="X-SSL-Client-DN"
               disabled={!formData.pki_enabled}
             />
           </FormField>
         </div>
 
-        <label class="checkbox-label">
-          <input
-            type="checkbox"
-            bind:checked={formData.pki_revocation_soft_fail}
-            on:change={handleChange}
+        <FormField size="lg" id="pki_trusted_proxies" label={$t('settings.pki.trustedProxies')} hint={$t('settings.pki.trustedProxiesHelp')} let:describedby>
+          <input dir="ltr"
+            id="pki_trusted_proxies" aria-describedby={describedby}
+            type="text"
+            bind:value={formData.pki_trusted_proxies}
+            on:input={handleChange}
+            placeholder={$t('settings.proxy.trustedProxiesPlaceholder')}
             disabled={!formData.pki_enabled}
           />
-          <span>{$t('settings.pki.softFail')}</span>
-        </label>
-        <span class="help-text indented">{$t('settings.pki.softFailHelp')}</span>
-      </div>
-    {/if}
+        </FormField>
+      </SettingsCard>
+    </div>
+  {/if}
+
+  <div class="section" class:disabled={!formData.pki_enabled}>
+    <SettingsCard title={$t('settings.pki.revocationChecking')}>
+
+      <label class="checkbox-label">
+        <input
+          type="checkbox"
+          bind:checked={formData.pki_verify_revocation}
+          on:change={handleChange}
+          disabled={!formData.pki_enabled}
+        />
+        <span>{$t('settings.pki.enableRevocationChecking')}</span>
+      </label>
+
+      {#if formData.pki_verify_revocation}
+        <div class="revocation-options">
+          <div class="form-row">
+            <FormField size="lg" id="pki_ocsp_timeout_seconds" label={$t('settings.pki.ocspTimeout')}>
+              <input
+                id="pki_ocsp_timeout_seconds"
+                type="number"
+                bind:value={formData.pki_ocsp_timeout_seconds}
+                on:input={handleChange}
+                min="1"
+                max="60"
+                disabled={!formData.pki_enabled}
+              />
+            </FormField>
+
+            <FormField size="lg" id="pki_crl_cache_seconds" label={$t('settings.pki.crlCacheDuration')}>
+              <input
+                id="pki_crl_cache_seconds"
+                type="number"
+                bind:value={formData.pki_crl_cache_seconds}
+                on:input={handleChange}
+                min="60"
+                max="86400"
+                disabled={!formData.pki_enabled}
+              />
+            </FormField>
+          </div>
+
+          <label class="checkbox-label">
+            <input
+              type="checkbox"
+              bind:checked={formData.pki_revocation_soft_fail}
+              on:change={handleChange}
+              disabled={!formData.pki_enabled}
+            />
+            <span>{$t('settings.pki.softFail')}</span>
+          </label>
+          <span class="help-text indented">{$t('settings.pki.softFailHelp')}</span>
+        </div>
+      {/if}
+    </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.pki_enabled}>
-    <h3>{$t('settings.pki.authorization')}</h3>
+    <SettingsCard title={$t('settings.pki.authorization')}>
 
-    <FormField size="lg" id="pki_admin_dns" label={$t('settings.pki.adminDns')} hint={$t('settings.pki.adminDnsHelp')} let:describedby>
-      <textarea dir="ltr"
-        id="pki_admin_dns" aria-describedby={describedby}
-        bind:value={formData.pki_admin_dns}
-        on:input={handleChange}
-        placeholder="CN=Admin User,OU=Admins,O=Example Corp,C=US"
-        rows="3"
-        disabled={!formData.pki_enabled}
-      ></textarea>
-    </FormField>
+      <FormField size="lg" id="pki_admin_dns" label={$t('settings.pki.adminDns')} hint={$t('settings.pki.adminDnsHelp')} let:describedby>
+        <textarea dir="ltr"
+          id="pki_admin_dns" aria-describedby={describedby}
+          bind:value={formData.pki_admin_dns}
+          on:input={handleChange}
+          placeholder="CN=Admin User,OU=Admins,O=Example Corp,C=US"
+          rows="3"
+          disabled={!formData.pki_enabled}
+        ></textarea>
+      </FormField>
+    </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.pki_enabled}>
-    <h3>{$t('settings.pki.fallbackOptions')}</h3>
+    <SettingsCard title={$t('settings.pki.fallbackOptions')}>
 
-    <label class="checkbox-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.pki_allow_password_fallback}
-        on:change={handleChange}
-        disabled={!formData.pki_enabled}
-      />
-      <span>{$t('settings.pki.allowPasswordFallback')}</span>
-    </label>
-    <span class="help-text indented">{$t('settings.pki.allowPasswordFallbackHelp')}</span>
+      <label class="checkbox-label">
+        <input
+          type="checkbox"
+          bind:checked={formData.pki_allow_password_fallback}
+          on:change={handleChange}
+          disabled={!formData.pki_enabled}
+        />
+        <span>{$t('settings.pki.allowPasswordFallback')}</span>
+      </label>
+      <span class="help-text indented">{$t('settings.pki.allowPasswordFallbackHelp')}</span>
 
-    {#if !formData.pki_allow_password_fallback}
-      <!-- Clearing a ceiling is subtractive and silent: it revokes fallback from
-           accounts a super_admin granted it to, one by one, with no other signal. -->
-      <p class="ceiling-warning" role="status">
-        {$t('settings.pki.allowPasswordFallbackWarning')}
-      </p>
-    {/if}
+      {#if !formData.pki_allow_password_fallback}
+        <!-- Clearing a ceiling is subtractive and silent: it revokes fallback from
+             accounts a super_admin granted it to, one by one, with no other signal. -->
+        <p class="ceiling-warning" role="status">
+          {$t('settings.pki.allowPasswordFallbackWarning')}
+        </p>
+      {/if}
+    </SettingsCard>
   </div>
 
   <div class="actions">
@@ -307,7 +314,7 @@
   }
 
   .radio-description {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--color-text-tertiary);
   }
 
@@ -344,7 +351,7 @@
     border-radius: var(--radius-md);
     background: var(--color-warning-bg);
     color: var(--color-warning-text);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .checkbox-label {
@@ -352,7 +359,7 @@
     align-items: center;
     gap: var(--space-2);
     cursor: pointer;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     margin-bottom: var(--space-2);
   }
 

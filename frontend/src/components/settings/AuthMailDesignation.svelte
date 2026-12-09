@@ -104,7 +104,7 @@
 </script>
 
 <div class="auth-mail">
-  <h5>{$t('settings.authentication.authMail.heading')}</h5>
+  <h4>{$t('settings.authentication.authMail.heading')}</h4>
   <p class="auth-mail-help">{$t('settings.authentication.authMail.description')}</p>
 
   {#if !loading}
@@ -173,13 +173,14 @@
     gap: var(--space-2);
     margin-bottom: var(--space-4);
   }
-  .auth-mail h5 {
+  .auth-mail h4 {
     margin: 0;
-    font-size: var(--font-size-base);
+    font-size: var(--settings-card-title-size);
+    font-weight: var(--font-weight-semibold);
   }
   .auth-mail-help {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.5;
     color: var(--text-secondary);
   }
@@ -197,17 +198,17 @@
     border-radius: var(--radius-md);
     background: var(--warning-bg);
     color: var(--text-color);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.45;
   }
   .auth-mail-test-help {
     margin-inline-start: var(--space-2);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
   }
   .auth-mail-active {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--success-text);
   }
 </style>

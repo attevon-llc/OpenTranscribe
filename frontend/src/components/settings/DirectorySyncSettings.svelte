@@ -144,7 +144,7 @@
 
 <div class="directory-sync-settings ops-panel">
   <div class="title-row">
-    <h3 class="section-title">{$t('settings.directorySync.title')}</h3>
+    <h4 class="sync-title">{$t('settings.directorySync.title')}</h4>
   </div>
   <p class="section-desc">{$t('settings.directorySync.description')}</p>
 
@@ -285,6 +285,13 @@
 </div>
 
 <style>
+  .sync-title {
+    margin: 0;
+    font-size: var(--settings-card-title-size);
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-color);
+  }
+
   .dry-run-row {
     margin-top: var(--space-2);
   }
@@ -312,7 +319,7 @@
 
   .toggle-text {
     cursor: pointer;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     color: var(--text-color);
   }
 

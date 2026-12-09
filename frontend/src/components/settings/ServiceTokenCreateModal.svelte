@@ -144,7 +144,7 @@
   }
 
   .scopes legend {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-semibold);
     padding: 0 var(--space-1);
   }
@@ -153,7 +153,7 @@
     display: flex;
     gap: var(--space-2);
     align-items: flex-start;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .scope-row small {

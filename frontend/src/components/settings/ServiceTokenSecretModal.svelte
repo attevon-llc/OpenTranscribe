@@ -43,7 +43,7 @@
 <style>
 
   .curl-label {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--text-secondary);
     margin: 0 0 var(--space-2);
   }

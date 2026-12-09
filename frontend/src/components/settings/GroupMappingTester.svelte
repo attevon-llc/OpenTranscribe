@@ -202,14 +202,14 @@
 
   .tester-head h4 {
     margin: 0;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     font-weight: var(--font-weight-semibold);
     color: var(--text-secondary);
   }
 
   .tester-note {
     margin: 0 0 var(--space-3) 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--color-text-tertiary);
     line-height: 1.5;
   }
@@ -225,7 +225,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-1-5);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     cursor: pointer;
     /* Without this the flex row shrinks each label to its longest word and
        stacks "Paste / claim / values" vertically. */
@@ -253,7 +253,7 @@
 
   .help-text {
     display: block;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--color-text-tertiary);
     line-height: 1.45;
   }
@@ -283,7 +283,7 @@
 
   .result-label {
     min-width: 9rem;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
   }
@@ -295,13 +295,13 @@
   }
 
   .muted {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     color: var(--color-text-tertiary);
   }
 
   .result-note {
     margin: 0;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     line-height: 1.5;
   }

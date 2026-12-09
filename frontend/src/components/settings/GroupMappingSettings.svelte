@@ -261,7 +261,7 @@
     border-radius: 0;
     box-shadow: none;
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     font-weight: var(--font-weight-medium);
     cursor: pointer;
   }
@@ -284,13 +284,13 @@
   .mapping-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .mapping-table th {
     text-align: start;
     padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-2xs);
+    font-size: var(--settings-badge-size);
     font-weight: var(--font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -319,7 +319,7 @@
   .description {
     display: block;
     margin-top: var(--space-1);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--color-text-tertiary);
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
@@ -96,255 +97,261 @@
   </div>
 
   <div class="section" class:disabled={!formData.saml_enabled}>
-    <h3>{$t('settings.saml.spIdentity')}</h3>
+    <SettingsCard title={$t('settings.saml.spIdentity')}>
 
-    <FormField size="lg" id="saml_sp_entity_id" label={$t('settings.saml.spEntityId')} hint={$t('settings.saml.spEntityIdHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_sp_entity_id" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_sp_entity_id}
-        on:input={handleChange}
-        placeholder="https://app.example.com/saml/metadata"
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="saml_sp_acs_url" label={$t('settings.saml.spAcsUrl')} hint={$t('settings.saml.spAcsUrlHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_sp_acs_url" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_sp_acs_url}
-        on:input={handleChange}
-        placeholder="https://app.example.com/api/auth/saml/acs"
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="saml_sp_sls_url" label={$t('settings.saml.spSlsUrl')} hint={$t('settings.saml.spSlsUrlHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_sp_sls_url" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_sp_sls_url}
-        on:input={handleChange}
-        placeholder="https://app.example.com/api/auth/saml/sls"
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="saml_metadata_url" label={$t('settings.saml.metadataUrl')} hint={$t('settings.saml.metadataUrlHelp')} let:describedby>
-      <div class="input-with-button">
-        <input dir="ltr" id="saml_metadata_url" aria-describedby={describedby} type="text" value={metadataUrl} readonly />
-        <button type="button" class="btn btn-secondary btn-sm" on:click={copyMetadataUrl}>
-          {$t('settings.saml.copy')}
-        </button>
-      </div>
-    </FormField>
-  </div>
-
-  <div class="section" class:disabled={!formData.saml_enabled}>
-    <h3>{$t('settings.saml.spCertificate')}</h3>
-
-    <FormField size="lg" id="saml_sp_x509_cert" label={$t('settings.saml.spX509Cert')} hint={$t('settings.saml.spX509CertHelp')} let:describedby>
-      <textarea dir="ltr"
-        id="saml_sp_x509_cert" aria-describedby={describedby}
-        bind:value={formData.saml_sp_x509_cert}
-        on:input={handleChange}
-        placeholder="-----BEGIN CERTIFICATE-----"
-        rows="4"
-        disabled={!formData.saml_enabled}
-      ></textarea>
-    </FormField>
-
-    <FormField size="lg" id="saml_sp_private_key" label={$t('settings.saml.spPrivateKey')} hint={privateKeySet ? $t('settings.saml.spPrivateKeySetHelp') : $t('settings.saml.spPrivateKeyHelp')} let:describedby>
-      <div class="input-with-toggle">
+      <FormField size="lg" id="saml_sp_entity_id" label={$t('settings.saml.spEntityId')} hint={$t('settings.saml.spEntityIdHelp')} let:describedby>
         <input dir="ltr"
-          id="saml_sp_private_key"
-        aria-describedby={describedby}
-          type={showPrivateKey ? 'text' : 'password'}
-          bind:value={privateKeyInput}
+          id="saml_sp_entity_id" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_sp_entity_id}
           on:input={handleChange}
-          autocomplete="new-password"
-          placeholder={privateKeySet
-            ? $t('settings.saml.spPrivateKeyKeepPlaceholder')
-            : $t('settings.saml.enterSpPrivateKey')}
+          placeholder="https://app.example.com/saml/metadata"
           disabled={!formData.saml_enabled}
         />
-        <button
-          type="button"
-          class="toggle-visibility"
-          on:click={() => (showPrivateKey = !showPrivateKey)}
+      </FormField>
+
+      <FormField size="lg" id="saml_sp_acs_url" label={$t('settings.saml.spAcsUrl')} hint={$t('settings.saml.spAcsUrlHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_sp_acs_url" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_sp_acs_url}
+          on:input={handleChange}
+          placeholder="https://app.example.com/api/auth/saml/acs"
           disabled={!formData.saml_enabled}
-        >
-          {showPrivateKey ? $t('common.hide') : $t('common.show')}
-        </button>
-      </div>
-    </FormField>
+        />
+      </FormField>
+
+      <FormField size="lg" id="saml_sp_sls_url" label={$t('settings.saml.spSlsUrl')} hint={$t('settings.saml.spSlsUrlHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_sp_sls_url" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_sp_sls_url}
+          on:input={handleChange}
+          placeholder="https://app.example.com/api/auth/saml/sls"
+          disabled={!formData.saml_enabled}
+        />
+      </FormField>
+
+      <FormField size="lg" id="saml_metadata_url" label={$t('settings.saml.metadataUrl')} hint={$t('settings.saml.metadataUrlHelp')} let:describedby>
+        <div class="input-with-button">
+          <input dir="ltr" id="saml_metadata_url" aria-describedby={describedby} type="text" value={metadataUrl} readonly />
+          <button type="button" class="btn btn-secondary btn-sm" on:click={copyMetadataUrl}>
+            {$t('settings.saml.copy')}
+          </button>
+        </div>
+      </FormField>
+    </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.saml_enabled}>
-    <h3>{$t('settings.saml.idpIdentity')}</h3>
+    <SettingsCard title={$t('settings.saml.spCertificate')}>
 
-    <FormField size="lg" id="saml_idp_entity_id" label={$t('settings.saml.idpEntityId')} hint={$t('settings.saml.idpEntityIdHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_idp_entity_id" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_idp_entity_id}
-        on:input={handleChange}
-        placeholder="https://idp.example.com/metadata"
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
+      <FormField size="lg" id="saml_sp_x509_cert" label={$t('settings.saml.spX509Cert')} hint={$t('settings.saml.spX509CertHelp')} let:describedby>
+        <textarea dir="ltr"
+          id="saml_sp_x509_cert" aria-describedby={describedby}
+          bind:value={formData.saml_sp_x509_cert}
+          on:input={handleChange}
+          placeholder="-----BEGIN CERTIFICATE-----"
+          rows="4"
+          disabled={!formData.saml_enabled}
+        ></textarea>
+      </FormField>
 
-    <FormField size="lg" id="saml_idp_sso_url" label={$t('settings.saml.idpSsoUrl')} hint={$t('settings.saml.idpSsoUrlHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_idp_sso_url" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_idp_sso_url}
-        on:input={handleChange}
-        placeholder="https://idp.example.com/sso"
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="saml_idp_slo_url" label={$t('settings.saml.idpSloUrl')} hint={$t('settings.saml.idpSloUrlHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_idp_slo_url" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_idp_slo_url}
-        on:input={handleChange}
-        placeholder="https://idp.example.com/slo"
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
-
-    <FormField size="lg" id="saml_idp_x509_cert" label={$t('settings.saml.idpX509Cert')} hint={$t('settings.saml.idpX509CertHelp')} let:describedby>
-      <textarea dir="ltr"
-        id="saml_idp_x509_cert" aria-describedby={describedby}
-        bind:value={formData.saml_idp_x509_cert}
-        on:input={handleChange}
-        placeholder="-----BEGIN CERTIFICATE-----"
-        rows="4"
-        disabled={!formData.saml_enabled}
-      ></textarea>
-    </FormField>
+      <FormField size="lg" id="saml_sp_private_key" label={$t('settings.saml.spPrivateKey')} hint={privateKeySet ? $t('settings.saml.spPrivateKeySetHelp') : $t('settings.saml.spPrivateKeyHelp')} let:describedby>
+        <div class="input-with-toggle">
+          <input dir="ltr"
+            id="saml_sp_private_key"
+          aria-describedby={describedby}
+            type={showPrivateKey ? 'text' : 'password'}
+            bind:value={privateKeyInput}
+            on:input={handleChange}
+            autocomplete="new-password"
+            placeholder={privateKeySet
+              ? $t('settings.saml.spPrivateKeyKeepPlaceholder')
+              : $t('settings.saml.enterSpPrivateKey')}
+            disabled={!formData.saml_enabled}
+          />
+          <button
+            type="button"
+            class="toggle-visibility"
+            on:click={() => (showPrivateKey = !showPrivateKey)}
+            disabled={!formData.saml_enabled}
+          >
+            {showPrivateKey ? $t('common.hide') : $t('common.show')}
+          </button>
+        </div>
+      </FormField>
+    </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.saml_enabled}>
-    <h3>{$t('settings.saml.securityPosture')}</h3>
+    <SettingsCard title={$t('settings.saml.idpIdentity')}>
 
-    <label class="checkbox-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.saml_want_assertions_signed}
-        on:change={handleChange}
-        disabled={!formData.saml_enabled}
-      />
-      <span>{$t('settings.saml.wantAssertionsSigned')}</span>
-    </label>
-    <span class="help-text indented">{$t('settings.saml.wantAssertionsSignedHelp')}</span>
+      <FormField size="lg" id="saml_idp_entity_id" label={$t('settings.saml.idpEntityId')} hint={$t('settings.saml.idpEntityIdHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_idp_entity_id" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_idp_entity_id}
+          on:input={handleChange}
+          placeholder="https://idp.example.com/metadata"
+          disabled={!formData.saml_enabled}
+        />
+      </FormField>
 
-    <label class="checkbox-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.saml_want_messages_signed}
-        on:change={handleChange}
-        disabled={!formData.saml_enabled}
-      />
-      <span>{$t('settings.saml.wantMessagesSigned')}</span>
-    </label>
-    <span class="help-text indented">{$t('settings.saml.wantMessagesSignedHelp')}</span>
+      <FormField size="lg" id="saml_idp_sso_url" label={$t('settings.saml.idpSsoUrl')} hint={$t('settings.saml.idpSsoUrlHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_idp_sso_url" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_idp_sso_url}
+          on:input={handleChange}
+          placeholder="https://idp.example.com/sso"
+          disabled={!formData.saml_enabled}
+        />
+      </FormField>
 
-    <label class="checkbox-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.saml_sign_authn_requests}
-        on:change={handleChange}
-        disabled={!formData.saml_enabled}
-      />
-      <span>{$t('settings.saml.signAuthnRequests')}</span>
-    </label>
-    <span class="help-text indented">{$t('settings.saml.signAuthnRequestsHelp')}</span>
+      <FormField size="lg" id="saml_idp_slo_url" label={$t('settings.saml.idpSloUrl')} hint={$t('settings.saml.idpSloUrlHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_idp_slo_url" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_idp_slo_url}
+          on:input={handleChange}
+          placeholder="https://idp.example.com/slo"
+          disabled={!formData.saml_enabled}
+        />
+      </FormField>
+
+      <FormField size="lg" id="saml_idp_x509_cert" label={$t('settings.saml.idpX509Cert')} hint={$t('settings.saml.idpX509CertHelp')} let:describedby>
+        <textarea dir="ltr"
+          id="saml_idp_x509_cert" aria-describedby={describedby}
+          bind:value={formData.saml_idp_x509_cert}
+          on:input={handleChange}
+          placeholder="-----BEGIN CERTIFICATE-----"
+          rows="4"
+          disabled={!formData.saml_enabled}
+        ></textarea>
+      </FormField>
+    </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.saml_enabled}>
-    <h3>{$t('settings.saml.attributeMapping')}</h3>
+    <SettingsCard title={$t('settings.saml.securityPosture')}>
 
-    <FormField size="lg" id="saml_email_attribute" label={$t('settings.saml.emailAttribute')} hint={$t('settings.saml.emailAttributeHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_email_attribute" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_email_attribute}
-        on:input={handleChange}
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
+      <label class="checkbox-label">
+        <input
+          type="checkbox"
+          bind:checked={formData.saml_want_assertions_signed}
+          on:change={handleChange}
+          disabled={!formData.saml_enabled}
+        />
+        <span>{$t('settings.saml.wantAssertionsSigned')}</span>
+      </label>
+      <span class="help-text indented">{$t('settings.saml.wantAssertionsSignedHelp')}</span>
 
-    <FormField size="lg" id="saml_name_attribute" label={$t('settings.saml.nameAttribute')} hint={$t('settings.saml.nameAttributeHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_name_attribute" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_name_attribute}
-        on:input={handleChange}
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
+      <label class="checkbox-label">
+        <input
+          type="checkbox"
+          bind:checked={formData.saml_want_messages_signed}
+          on:change={handleChange}
+          disabled={!formData.saml_enabled}
+        />
+        <span>{$t('settings.saml.wantMessagesSigned')}</span>
+      </label>
+      <span class="help-text indented">{$t('settings.saml.wantMessagesSignedHelp')}</span>
 
-    <FormField size="lg" id="saml_groups_attribute" label={$t('settings.saml.groupsAttribute')} hint={$t('settings.saml.groupsAttributeHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_groups_attribute" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_groups_attribute}
-        on:input={handleChange}
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
+      <label class="checkbox-label">
+        <input
+          type="checkbox"
+          bind:checked={formData.saml_sign_authn_requests}
+          on:change={handleChange}
+          disabled={!formData.saml_enabled}
+        />
+        <span>{$t('settings.saml.signAuthnRequests')}</span>
+      </label>
+      <span class="help-text indented">{$t('settings.saml.signAuthnRequestsHelp')}</span>
+    </SettingsCard>
   </div>
 
   <div class="section" class:disabled={!formData.saml_enabled}>
-    <h3>{$t('settings.saml.admissionControl')}</h3>
+    <SettingsCard title={$t('settings.saml.attributeMapping')}>
 
-    <FormField size="lg" id="saml_admin_group" label={$t('settings.saml.adminGroup')} hint={$t('settings.saml.adminGroupHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_admin_group" aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_admin_group}
-        on:input={handleChange}
-        disabled={!formData.saml_enabled}
-      />
-    </FormField>
+      <FormField size="lg" id="saml_email_attribute" label={$t('settings.saml.emailAttribute')} hint={$t('settings.saml.emailAttributeHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_email_attribute" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_email_attribute}
+          on:input={handleChange}
+          disabled={!formData.saml_enabled}
+        />
+      </FormField>
 
-    <FormField size="lg" id="saml_allowed_groups" label={$t('settings.saml.allowedGroups')} hint={$t('settings.saml.allowedGroupsHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_allowed_groups"
-        aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_allowed_groups}
-        on:input={handleChange}
-        placeholder="opentranscribe-users;CN=Staff,OU=Groups,DC=example,DC=com"
-        disabled={!formData.saml_enabled}
-      />
-      <svelte:fragment slot="after-hint">
-        <p class="form-field-hint">{$t('settings.saml.groupsSemicolonHelp')}</p>
-        {#if allowListOpen}
-          <p class="admission-warning" role="status">{$t('settings.saml.allowedGroupsEmptyWarning')}</p>
-        {/if}
-      </svelte:fragment>
-    </FormField>
+      <FormField size="lg" id="saml_name_attribute" label={$t('settings.saml.nameAttribute')} hint={$t('settings.saml.nameAttributeHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_name_attribute" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_name_attribute}
+          on:input={handleChange}
+          disabled={!formData.saml_enabled}
+        />
+      </FormField>
 
-    <FormField size="lg" id="saml_blocked_groups" label={$t('settings.saml.blockedGroups')} hint={$t('settings.saml.blockedGroupsHelp')} let:describedby>
-      <input dir="ltr"
-        id="saml_blocked_groups"
-        aria-describedby={describedby}
-        type="text"
-        bind:value={formData.saml_blocked_groups}
-        on:input={handleChange}
-        placeholder="contractors;CN=Vendors,OU=Groups,DC=example,DC=com"
-        disabled={!formData.saml_enabled}
-      />
-      <svelte:fragment slot="after-hint">
-        <p class="form-field-hint">{$t('settings.saml.groupsSemicolonHelp')}</p>
-      </svelte:fragment>
-    </FormField>
+      <FormField size="lg" id="saml_groups_attribute" label={$t('settings.saml.groupsAttribute')} hint={$t('settings.saml.groupsAttributeHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_groups_attribute" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_groups_attribute}
+          on:input={handleChange}
+          disabled={!formData.saml_enabled}
+        />
+      </FormField>
+    </SettingsCard>
+  </div>
+
+  <div class="section" class:disabled={!formData.saml_enabled}>
+    <SettingsCard title={$t('settings.saml.admissionControl')}>
+
+      <FormField size="lg" id="saml_admin_group" label={$t('settings.saml.adminGroup')} hint={$t('settings.saml.adminGroupHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_admin_group" aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_admin_group}
+          on:input={handleChange}
+          disabled={!formData.saml_enabled}
+        />
+      </FormField>
+
+      <FormField size="lg" id="saml_allowed_groups" label={$t('settings.saml.allowedGroups')} hint={$t('settings.saml.allowedGroupsHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_allowed_groups"
+          aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_allowed_groups}
+          on:input={handleChange}
+          placeholder="opentranscribe-users;CN=Staff,OU=Groups,DC=example,DC=com"
+          disabled={!formData.saml_enabled}
+        />
+        <svelte:fragment slot="after-hint">
+          <p class="form-field-hint">{$t('settings.saml.groupsSemicolonHelp')}</p>
+          {#if allowListOpen}
+            <p class="admission-warning" role="status">{$t('settings.saml.allowedGroupsEmptyWarning')}</p>
+          {/if}
+        </svelte:fragment>
+      </FormField>
+
+      <FormField size="lg" id="saml_blocked_groups" label={$t('settings.saml.blockedGroups')} hint={$t('settings.saml.blockedGroupsHelp')} let:describedby>
+        <input dir="ltr"
+          id="saml_blocked_groups"
+          aria-describedby={describedby}
+          type="text"
+          bind:value={formData.saml_blocked_groups}
+          on:input={handleChange}
+          placeholder="contractors;CN=Vendors,OU=Groups,DC=example,DC=com"
+          disabled={!formData.saml_enabled}
+        />
+        <svelte:fragment slot="after-hint">
+          <p class="form-field-hint">{$t('settings.saml.groupsSemicolonHelp')}</p>
+        </svelte:fragment>
+      </FormField>
+    </SettingsCard>
   </div>
 
   <div class="actions">
@@ -371,7 +378,7 @@
     resize: vertical;
     min-height: 80px;
     font-family: monospace;
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
   }
 
   .section :global(.form-field input:disabled),
@@ -391,7 +398,7 @@
     border-radius: var(--radius-md);
     background: rgba(var(--warning-color-rgb), 0.12);
     color: var(--text-color);
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     line-height: 1.5;
   }
 
@@ -400,7 +407,7 @@
     align-items: center;
     gap: var(--space-2);
     cursor: pointer;
-    font-size: var(--font-size-md);
+    font-size: var(--settings-text-size);
     margin-bottom: var(--space-2);
   }
 </style>

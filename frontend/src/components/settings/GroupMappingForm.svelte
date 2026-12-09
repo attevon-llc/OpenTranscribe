@@ -177,7 +177,7 @@
 
   .form-control {
     padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
   }
 
   .form-textarea {
@@ -186,13 +186,13 @@
   }
 
   .form-hint {
-    font-size: var(--font-size-xs);
+    font-size: var(--settings-badge-size);
     color: var(--text-secondary);
     line-height: 1.45;
   }
 
   .warning-banner {
-    font-size: var(--font-size-sm);
+    font-size: var(--settings-help-size);
     line-height: 1.45;
   }
 

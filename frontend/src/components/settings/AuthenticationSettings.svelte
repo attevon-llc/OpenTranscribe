@@ -355,30 +355,30 @@
     <!-- Database-backed configuration UI - Coming Soon -->
     <div class="coming-soon">
       <div class="coming-soon-icon" aria-hidden="true"><MenuIcon name="lock" size="xl" /></div>
-      <h3>{$t('settings.authentication.dbBackedTitle')}</h3>
+      <h5>{$t('settings.authentication.dbBackedTitle')}</h5>
       <p>{$t('settings.authentication.comingSoonDesc')}</p>
 
       <div class="config-methods">
         <div class="config-method">
-          <h4>{$t('settings.authentication.method.ldap')}</h4>
+          <h6>{$t('settings.authentication.method.ldap')}</h6>
           <code>LDAP_ENABLED=true</code>
           <p>{$t('settings.authentication.seeDoc')} <a href="https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/LDAP_AUTH.md" target="_blank" rel="noopener noreferrer">LDAP_AUTH.md</a></p>
         </div>
 
         <div class="config-method">
-          <h4>{$t('settings.authentication.method.oidc')}</h4>
+          <h6>{$t('settings.authentication.method.oidc')}</h6>
           <code>OIDC_ENABLED=true</code>
           <p>{$t('settings.authentication.seeDoc')} <a href="https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/OIDC_SETUP.md" target="_blank" rel="noopener noreferrer">OIDC_SETUP.md</a></p>
         </div>
 
         <div class="config-method">
-          <h4>{$t('settings.authentication.method.pki')}</h4>
+          <h6>{$t('settings.authentication.method.pki')}</h6>
           <code>PKI_ENABLED=true</code>
           <p>{$t('settings.authentication.seeDoc')} <a href="https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/PKI_SETUP.md" target="_blank" rel="noopener noreferrer">PKI_SETUP.md</a></p>
         </div>
 
         <div class="config-method">
-          <h4>{$t('settings.authentication.method.mfa')}</h4>
+          <h6>{$t('settings.authentication.method.mfa')}</h6>
           <code>MFA_ENABLED=true</code>
           <p>{$t('settings.authentication.seeDoc')} <a href="https://github.com/attevon-llc/OpenTranscribe/blob/master/.env.example" target="_blank" rel="noopener noreferrer">.env.example</a></p>
         </div>
@@ -556,7 +556,7 @@
     margin-bottom: var(--space-4);
   }
 
-  .coming-soon h3 {
+  .coming-soon h5 {
     margin: 0 0 var(--space-2) 0;
     font-size: var(--settings-card-title-size);
     color: var(--text-color);
@@ -582,7 +582,7 @@
     border: 1px solid var(--border-color);
   }
 
-  .config-method h4 {
+  .config-method h6 {
     margin: 0 0 var(--space-2) 0;
     font-size: var(--settings-text-size);
     font-weight: var(--font-weight-semibold);

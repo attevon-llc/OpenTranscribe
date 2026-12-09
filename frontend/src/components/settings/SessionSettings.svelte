@@ -213,7 +213,7 @@
   </div>
 
   <div class="section info">
-    <h3>{$t('settings.session.securityRecommendations')}</h3>
+    <h4>{$t('settings.session.securityRecommendations')}</h4>
     <div class="recommendations">
       <div class="recommendation">
         <strong>{$t('settings.session.highSecurity')}</strong>
@@ -267,7 +267,7 @@
     border: 1px solid var(--color-info-border);
   }
 
-  .section h3 {
+  .section h4 {
     margin: 0 0 var(--settings-stack-gap) 0;
     font-size: var(--settings-card-title-size);
     font-weight: var(--font-weight-semibold);

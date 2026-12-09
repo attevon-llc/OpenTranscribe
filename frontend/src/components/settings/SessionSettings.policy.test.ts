@@ -106,3 +106,12 @@ describe('SessionSettings — restart-required token lifetimes', () => {
     expect(badged).toEqual(['jwt_access_token_expire_minutes', 'jwt_refresh_token_expire_days']);
   });
 });
+
+describe('SessionSettings — heading order', () => {
+  it('puts the recommendations heading at the cards level, not above it', () => {
+    renderPanel();
+
+    const heading = screen.getByText('settings.session.securityRecommendations');
+    expect(heading.tagName).toBe('H4');
+  });
+});

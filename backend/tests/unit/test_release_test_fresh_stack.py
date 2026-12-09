@@ -110,6 +110,8 @@ def test_up_destroys_stale_state_first_and_is_isolated(tmp_path: Path) -> None:
     _bash("fresh_stack_up rel-x 400", repo, env)
     calls = [c for c in log.read_text().splitlines() if not c.startswith("docker ")]
     assert calls[0].startswith("fresh-destroy rel-x --yes"), "stale deployment not cleared first"
+    # A new database every run, never new images: the next start reuses them (owner rule).
+    assert "--keep-images" in calls[0].split(), "teardown must keep the stack's images"
     assert calls[1].startswith("start dev --fresh rel-x --port-offset 400")
     assert "project=otfresh-rel-x" in calls[1] and "pg=5576" in calls[1]
     # Dev stack untouched, NAS never requested, nothing signalled.

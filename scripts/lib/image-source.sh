@@ -34,6 +34,12 @@ image_source_help() {
     echo "                         shipped backend and engine; only the dev-only frontend/docs build"
 }
 
+# parse_stack_options starts from these (it parses `start` and `reset`).
+image_source_reset_options() {
+    NO_BUILD_FLAG=""
+    LOCAL_IMAGES_TAG=""
+}
+
 # parse_stack_options calls this for `--no-build` and `--local-images <tag>`, then shifts
 # `image_source_option_arity <option>` arguments.
 image_source_parse_option() {

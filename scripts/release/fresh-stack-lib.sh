@@ -80,9 +80,12 @@ fresh_stack_fast_volumes() {
 }
 
 # fresh_stack_teardown <name>  -> same path as `opentr.sh fresh-destroy` (never signals a process)
+# --keep-images: the database must be new on every run (first-run wizard), the images must not.
+# A dev --fresh stack's otfresh-<name> tags survive for the next `start --no-build`; a
+# --local-images stack's release legs are not project-scoped tags and were never removed.
 fresh_stack_teardown() {
     local name="$1" repo="${REPO_ROOT:-.}" spec
-    "$repo/opentr.sh" fresh-destroy "$name" --yes >/dev/null 2>&1 || true
+    "$repo/opentr.sh" fresh-destroy "$name" --yes --keep-images >/dev/null 2>&1 || true
     # fresh-destroy only knows volumes compose created; ours carry no compose label.
     for spec in $(fresh_stack_fast_volumes); do
         docker volume rm "otfresh-${name}_${spec%%:*}" >/dev/null 2>&1 || true

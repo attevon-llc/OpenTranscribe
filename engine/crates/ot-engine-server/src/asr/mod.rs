@@ -13,6 +13,7 @@
 mod activate;
 mod family;
 mod hot_list;
+mod lease;
 mod load;
 #[cfg(feature = "whisper-cpu")]
 mod load_on_demand;
@@ -28,6 +29,7 @@ use std::sync::Arc;
 use ot_engine_config::{EngineConfig, Residency};
 use ot_engine_core::metrics::{EngineMetrics, RoleLabel};
 
+pub use lease::whisper_sizer;
 pub use load::load_from_config;
 pub use recognise::{
     Accepted, Decoding, LidSettings, ParakeetModel, Recogniser, Served, Transcript, WhisperModel,

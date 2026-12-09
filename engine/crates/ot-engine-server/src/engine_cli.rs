@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Args;
-use ot_engine_config::{ConfigError, LoadInputs, Loaded, ProcessEnv, load};
+use ot_engine_config::{ConfigError, LoadInputs, Loaded, ProcessEnv, load_with};
+use ot_engine_server::asr::whisper_sizer;
 use ot_engine_server::card_rules::card_facts_system;
 use ot_engine_server::cpu::CpuBudget;
 use ot_engine_server::image_tiers;
@@ -75,11 +76,14 @@ fn load_config(args: &ConfigArgs, card: Card) -> Result<Loaded, ConfigError> {
         Card::NotRead => None,
     };
     let card = gpu.as_ref().map(|g| g.name.clone());
-    let loaded = load(&LoadInputs {
-        operator_file: args.operator_file.as_deref(),
-        env: &ProcessEnv,
-        gpu,
-    })?;
+    let loaded = load_with(
+        &LoadInputs {
+            operator_file: args.operator_file.as_deref(),
+            env: &ProcessEnv,
+            gpu,
+        },
+        whisper_sizer(),
+    )?;
     if let Some(card) = card {
         image_tiers::check_built(loaded.config.gpu.kernel_tier, &card)
             .map_err(ConfigError::Profile)?;

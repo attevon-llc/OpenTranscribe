@@ -9,10 +9,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Args;
-use ot_engine_config::{LoadInputs, ProcessEnv, load};
+use ot_engine_config::{LoadInputs, ProcessEnv, load_with};
 use ot_engine_diar::Math;
 use ot_engine_diar::tune::{self, CardGate, TuneError, TuneRequest};
 use ot_engine_gpu::{CudaIdentity, DriverIdentity, NvmlLib, NvmlSource};
+use ot_engine_server::asr::whisper_sizer;
 use ot_engine_server::card_rules::card_facts_system;
 use ot_engine_server::settings::need;
 
@@ -70,11 +71,14 @@ impl CardGate for NvmlIdle {
 
 fn request(args: &TuneArgs) -> Result<TuneRequest, String> {
     let gpu = card_facts_system(0).map_err(|e| format!("cannot read the card: {e}"))?;
-    let loaded = load(&LoadInputs {
-        operator_file: args.operator_file.as_deref(),
-        env: &ProcessEnv,
-        gpu,
-    })
+    let loaded = load_with(
+        &LoadInputs {
+            operator_file: args.operator_file.as_deref(),
+            env: &ProcessEnv,
+            gpu,
+        },
+        whisper_sizer(),
+    )
     .map_err(|e| e.to_string())?;
     let m = &loaded.config.models.speakrs_community1;
     let math = |v| match v {

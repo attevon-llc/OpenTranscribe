@@ -5,7 +5,8 @@ The engine serves models only from its own models directory, where each model is
 feature ``admin.models``): it downloads the files at the pinned revision, checks every sha256,
 converts or exports what the set needs and verifies it, the steps ``scripts/download-models.sh``
 runs. This module asks it what is installed (``ListModelSets``), starts and stops an install, and
-maps the engine's answers to the codes the SPA translates. Nothing here downloads a file.
+maps the engine's answers to the codes the SPA translates. Nothing here downloads a file. The
+precision a native Whisper set is served at is ``model_precision``'s.
 
 The engine serves a Whisper or Parakeet set it installed as soon as the set verifies; a live
 streaming set from its next start. Removing an optional set (``UninstallModelSet``) withdraws its
@@ -53,6 +54,8 @@ ERROR_MESSAGES: dict[str, str] = {
         "The model's files could not be removed. It stays installed and in use. "
         "The engine's log has the reason."
     ),
+    "local_model_not_installed": "This model is not installed. Install it first.",
+    "precision_unsupported": "The engine cannot serve this model at that precision.",
 }
 
 _STATUS: dict[int, InstallStatus] = {
@@ -138,12 +141,17 @@ def install_state(model_id: str, job: pb.ModelInstallJob) -> LocalModelInstallSt
     """One engine job as the API reports it."""
     status = _STATUS.get(job.phase, "failed")
     total = job.bytes_total or None
+    if status == "exporting" and job.step_total:
+        # An export counts its steps (tensors stored), not bytes.
+        percent: float | None = round(100 * min(job.step_done, job.step_total) / job.step_total, 1)
+    else:
+        percent = round(100 * min(job.bytes_done, total) / total, 1) if total else None
     return LocalModelInstallState(
         model_id=model_id,
         status=status,
         bytes_done=job.bytes_done,
         bytes_total=total,
-        percent=round(100 * min(job.bytes_done, total) / total, 1) if total else None,
+        percent=percent,
         error_code=FAILURE_CODES.get(job.failure, "install_failed") if status == "failed" else None,
     )
 

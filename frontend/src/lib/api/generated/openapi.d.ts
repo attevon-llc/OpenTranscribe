@@ -1539,6 +1539,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/local-models/precision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Local Model Precision
+         * @description Ask the engine to serve one installed model at one of the precisions it lists for it.
+         */
+        post: operations["set_local_model_precision_api_admin_local_models_precision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/local-models/uninstall": {
         parameters: {
             query?: never;
@@ -18685,6 +18705,22 @@ export interface components {
              */
             licence_version?: string | null;
             /**
+             * Precision
+             * @description The precision the engine serves the model at (or will).
+             */
+            precision?: ("fp32" | "fp16" | "int8") | null;
+            /**
+             * Precision Pending
+             * @description The chosen precision applies from the model's next load (the default Whisper model: the engine's next start).
+             * @default false
+             */
+            precision_pending: boolean;
+            /**
+             * Precisions
+             * @description The precisions the engine can serve this model at, the default first; empty when the engine offers no choice of precision for it.
+             */
+            precisions?: components["schemas"]["PrecisionOption"][];
+            /**
              * Recommended For
              * @description The tasks this model is the recommended pick for.
              */
@@ -18750,6 +18786,19 @@ export interface components {
              * @enum {string}
              */
             status: "pulling" | "converting" | "exporting" | "verifying" | "installed" | "failed" | "cancelled";
+        };
+        /**
+         * LocalModelPrecisionRequest
+         * @description Serve one installed model at one of the precisions the engine lists for it.
+         */
+        LocalModelPrecisionRequest: {
+            /** Model Id */
+            model_id: string;
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision: "fp32" | "fp16" | "int8";
         };
         /**
          * LocalModelUninstallRequest
@@ -20744,6 +20793,59 @@ export interface components {
              * @constant
              */
             status: "queued";
+        };
+        /**
+         * PrecisionOption
+         * @description One precision the engine can serve a model at, with its disclosure.
+         */
+        PrecisionOption: {
+            /**
+             * Is Default
+             * @description The precision the engine serves the model at unless told.
+             */
+            is_default: boolean;
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision: "fp32" | "fp16" | "int8";
+            /** @description The measured trade against the default; null for the default itself and for a variant that was not measured (never a guessed number). */
+            trade?: components["schemas"]["PrecisionTradeOut"] | null;
+        };
+        /**
+         * PrecisionTradeOut
+         * @description What a precision costs and saves against the model's default, as measured.
+         */
+        PrecisionTradeOut: {
+            /** Dataset */
+            dataset: string;
+            /** Hardware */
+            hardware: string;
+            /**
+             * Measured On
+             * @description ISO date of the measurement.
+             */
+            measured_on: string;
+            /**
+             * Speed Change Pct
+             * @description Throughput change in percent (+ = faster).
+             */
+            speed_change_pct: number;
+            /**
+             * Vram Change Mib
+             * @description Peak GPU memory change in MiB (- = less).
+             */
+            vram_change_mib: number;
+            /**
+             * Wer Delta Pp
+             * @description Pooled WER change, percentage points (+ = worse).
+             */
+            wer_delta_pp: number;
+            /**
+             * Worst File Wer Delta Pp
+             * @description Largest one-file WER change (+ = worse).
+             */
+            worst_file_wer_delta_pp: number;
         };
         /**
          * PrepareUploadRequest
@@ -29189,6 +29291,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LicenceAcceptanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_local_model_precision_api_admin_local_models_precision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalModelPrecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalModelInstallState"];
                 };
             };
             /** @description Validation Error */

@@ -51,6 +51,7 @@ from .endpoints import legal_processing_gate
 from .endpoints import live
 from .endpoints import llm_settings
 from .endpoints import llm_status
+from .endpoints import local_model_precision
 from .endpoints import local_models
 from .endpoints import media_collections
 from .endpoints import media_mirror_settings
@@ -519,6 +520,12 @@ include_router_with_consistency(
 )
 include_router_with_consistency(
     local_models.router,
+    prefix="/admin/local-models",
+    tags=["admin"],
+    capability="engine.settings",
+)
+include_router_with_consistency(
+    local_model_precision.router,
     prefix="/admin/local-models",
     tags=["admin"],
     capability="engine.settings",

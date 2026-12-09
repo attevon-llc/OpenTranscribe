@@ -9,6 +9,8 @@
 - ``POST /admin/local-models/install/cancel``      - stop an install
 - ``POST /admin/local-models/uninstall``           - remove an installed optional model that is
   not the active one
+- ``POST /admin/local-models/precision``           - serve an installed native Whisper model at
+  another precision the engine lists (``local_model_precision.py``)
 
 Only catalog ids are accepted: the engine's model set is derived from the catalog, never from
 input. The engine downloads, checks and verifies the set itself (``services/local_models/
@@ -54,6 +56,7 @@ from app.services.local_models import catalog_profile
 from app.services.local_models import engine_install
 from app.services.local_models import licence_acceptance
 from app.services.local_models import licence_acknowledgement
+from app.services.local_models import model_precision
 from app.services.local_models import streaming_models
 from app.services.local_models.engine_install import ERROR_MESSAGES
 from app.utils.lite_mode import refuse_on_lite
@@ -149,6 +152,9 @@ def list_local_models(
                 served=m.id in served,
                 install=engine_install.job_of(m.id, status),
                 is_active=m.id == active,
+                precisions=model_precision.precision_options(m, status),
+                precision=model_precision.chosen_precision(status),
+                precision_pending=status is not None and status.precision_pending,
             )
         )
     return LocalModelCatalogResponse(

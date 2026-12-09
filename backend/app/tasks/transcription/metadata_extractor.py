@@ -135,6 +135,7 @@ _IMPORTANT_FIELDS: dict[str, tuple[str, ...]] = {
     "VideoWidth": ("VideoWidth", "ImageWidth"),
     "VideoHeight": ("VideoHeight", "ImageHeight"),
     "VideoCodec": ("VideoCodec",),
+    "AspectRatio": ("AspectRatio",),
     "AudioFormat": ("AudioFormat",),
     "AudioChannels": ("AudioChannels",),
     "AudioSampleRate": ("AudioSampleRate",),
@@ -151,6 +152,8 @@ _IMPORTANT_FIELDS: dict[str, tuple[str, ...]] = {
     "Comment": ("Comment",),
     "Description": ("Description",),
     "LongDescription": ("LongDescription",),
+    "GPSLatitude": ("GPSLatitude",),
+    "GPSLongitude": ("GPSLongitude",),
 }
 
 

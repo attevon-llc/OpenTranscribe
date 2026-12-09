@@ -95,6 +95,8 @@ class ProbedStream:
     level: int | None = None
     #: A still picture attached to the file (cover art), not a video track.
     is_attached_picture: bool = False
+    #: The display aspect ratio of a video stream as the engine reduced it (``16:9``).
+    display_aspect_ratio: str | None = None
 
 
 @dataclass(frozen=True)
@@ -245,6 +247,9 @@ def _probed_stream(s: pb.MediaStream) -> ProbedStream:
         profile=s.profile if s.HasField("profile") else None,
         level=s.level if s.HasField("level") else None,
         is_attached_picture=s.is_attached_picture,
+        display_aspect_ratio=(
+            s.display_aspect_ratio if s.HasField("display_aspect_ratio") else None
+        ),
     )
 
 

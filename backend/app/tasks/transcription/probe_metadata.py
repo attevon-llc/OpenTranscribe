@@ -14,6 +14,7 @@ from typing import Any
 from app.engine_client import media as engine_media
 from app.engine_client.errors import EngineError
 
+from .geo_location import parse_iso6709
 from .metadata_extractor import parse_media_date
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,10 @@ _TAG_FIELDS: dict[str, tuple[str, ...]] = {
     "Genre": ("genre",),
     "Copyright": ("copyright",),
 }
+
+#: The container tags (lower-cased) that hold an ISO 6709 place, most specific first:
+#: QuickTime's own key (iPhone), then the ``location`` MP4 and 3GP muxers write.
+_LOCATION_TAGS = ("com.apple.quicktime.location.iso6709", "location", "location-eng")
 
 #: ``FileType`` (what the UI lists as the format) of a container, by ffprobe's ``format_name``.
 _FILE_TYPES: dict[str, str] = {
@@ -114,6 +119,16 @@ def _tag_fields(probed: engine_media.ProbedMedia) -> dict[str, Any]:
     return out
 
 
+def _location_fields(probed: engine_media.ProbedMedia) -> dict[str, Any]:
+    """``GPSLatitude`` / ``GPSLongitude`` (the keys exiftool gave) from the container's place tag."""
+    lowered = {k.lower(): v for k, v in probed.tags.items()}
+    for name in _LOCATION_TAGS:
+        place = parse_iso6709(lowered.get(name, ""))
+        if place is not None:
+            return {"GPSLatitude": place[0], "GPSLongitude": place[1]}
+    return {}
+
+
 def _video_fields(stream: engine_media.ProbedStream) -> dict[str, Any]:
     fields: dict[str, Any] = {}
     if stream.width:
@@ -126,6 +141,8 @@ def _video_fields(stream: engine_media.ProbedStream) -> dict[str, Any]:
         fields["VideoCodec"] = stream.codec
     if stream.frame_count:
         fields["FrameCount"] = stream.frame_count
+    if stream.display_aspect_ratio:
+        fields["AspectRatio"] = stream.display_aspect_ratio
     return fields
 
 
@@ -170,6 +187,7 @@ def metadata_from_probe(probed: engine_media.ProbedMedia) -> dict[str, Any] | No
     if probed.format_long_name:
         out.setdefault("AudioFormat", probed.format_long_name)
     out.update(_tag_fields(probed))
+    out.update(_location_fields(probed))
     return out or None
 
 

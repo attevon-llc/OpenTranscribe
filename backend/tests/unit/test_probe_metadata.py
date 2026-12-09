@@ -192,3 +192,56 @@ def test_a_failing_engine_is_no_probe_and_never_an_exception(monkeypatch) -> Non
 
     assert probe_metadata.probe_source("https://objects.example/media/a.mp4?sig") is None
     assert probe_metadata.probe_source("") is None
+
+
+def test_a_video_streams_display_aspect_ratio_reaches_the_media_file_column() -> None:
+    from app.models.media import MediaFile
+    from app.tasks.transcription.metadata_extractor import update_media_file_metadata
+
+    wide = pb.MediaStream()
+    wide.CopyFrom(VIDEO)
+    wide.display_aspect_ratio = "16:9"
+    probed = _probed(**MOV, streams=[wide, AAC])
+
+    fields = probe_metadata.metadata_from_probe(probed)
+    media_file = MediaFile()
+    update_media_file_metadata(media_file, fields or {}, content_type="video/mp4")
+
+    assert fields is not None and fields["AspectRatio"] == "16:9"
+    assert media_file.aspect_ratio == "16:9"
+
+
+def test_a_stream_without_a_display_aspect_ratio_gives_no_aspect_field() -> None:
+    fields = probe_metadata.metadata_from_probe(_probed(**MOV, streams=[VIDEO, AAC]))
+
+    assert fields is not None and "AspectRatio" not in fields
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        # An iPhone's QuickTime tag, with altitude.
+        (
+            {"com.apple.quicktime.location.ISO6709": "+37.3861-122.0839+012.345/"},
+            (37.3861, -122.0839),
+        ),
+        # An MP4 or 3GP muxer's plain ``location``.
+        (
+            {"location": "+48.8584+002.2945/", "location-eng": "+48.8584+002.2945/"},
+            (48.8584, 2.2945),
+        ),
+    ],
+)
+def test_the_container_location_tag_becomes_gps_fields_kept_in_important_metadata(
+    tags, expected
+) -> None:
+    fields = probe_metadata.metadata_from_probe(_probed(**MOV, tags=tags))
+    important = get_important_metadata(fields or {})
+
+    assert (important["GPSLatitude"], important["GPSLongitude"]) == pytest.approx(expected)
+
+
+def test_a_location_tag_that_is_not_a_place_gives_no_gps_fields() -> None:
+    fields = probe_metadata.metadata_from_probe(_probed(**MOV, tags={"location": "Cupertino"}))
+
+    assert fields is not None and "GPSLatitude" not in fields

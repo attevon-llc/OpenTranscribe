@@ -32,6 +32,8 @@ from app.services.engine_roles.waiting import task_display_fields
 from app.services.error_categorization_service import ErrorCategorizationService
 from app.services.file_availability import unavailable_list_exempt
 from app.services.file_provenance_view import build_processing_steps
+from app.services.file_provenance_view import local_model_that_ran
+from app.services.file_provenance_view import model_fallback_occurred
 from app.services.formatting_service import FormattingService
 from app.services.request_context import RequestContext
 from app.services.task_recovery_service import task_recovery_service
@@ -300,13 +302,9 @@ def get_file_detailed_status(
                     float(media_file.duration) if media_file.duration is not None else None
                 ),
                 "formatted_file_age": FormattingService.format_file_age(media_file.upload_time),
-                "whisper_model": media_file.whisper_model,
+                "whisper_model": local_model_that_ran(media_file),
                 "requested_whisper_model": media_file.requested_whisper_model,
-                "model_fallback_occurred": (
-                    media_file.requested_whisper_model is not None
-                    and media_file.whisper_model is not None
-                    and media_file.requested_whisper_model != media_file.whisper_model
-                ),
+                "model_fallback_occurred": model_fallback_occurred(media_file),
                 "diarization_model": media_file.diarization_model,
                 "embedding_mode": media_file.embedding_mode,
                 # How each step was processed (issue #1229); same rows as the file detail.

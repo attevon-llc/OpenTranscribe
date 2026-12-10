@@ -1,28 +1,32 @@
-"""The digest size constant, checked against the model that will actually embed it.
+"""The digest size constant, checked against the embedder the app actually ships.
 
 ``app/services/ingest_artifacts/sizing.py`` derives the digest section budget from a
-measurement of the deployed ``all-MiniLM-L6-v2``: it truncates at **128 wordpieces**, not
-the ~256 the #383 review addendum (G8) assumed. That number is the difference between a
-digest whose vector represents the whole digest and one whose vector represents its
-opening — and the failure is completely silent, because a truncated embedding is a
-perfectly valid embedding of the wrong text.
+measurement of ``all-MiniLM-L6-v2`` as OpenSearch ML Commons deployed it: it truncates at
+**128 wordpieces**, not the ~256 the #383 review addendum (G8) assumed. That number is the
+difference between a digest whose vector represents the whole digest and one whose vector
+represents its opening — and the failure is completely silent, because a truncated embedding is
+a perfectly valid embedding of the wrong text.
 
-So the constant needs a test that talks to the model. Everything here runs against a real
-OpenSearch ML Commons deployment and **skips loudly** when none is reachable; a stand-in
-could only confirm that we believe the number.
+So the constant needs a test that talks to the embedder. Since v0.8.0 that is the engine's
+``/v1/embeddings`` (``SEARCH_EMBEDDING_PROVIDER=remote``): a fresh install deploys no ML Commons
+model at all, and the app cuts every text to the spec's window client-side before the engine sees
+it (``app/services/embeddings/truncation.py``), because the engine, like TEI, would otherwise
+embed the model's own 256. The window measured here is therefore that whole path, through
+``factory.get_embedding_provider()`` — the provider search indexing and queries use. On an install
+that still adopts an ML Commons model the same call returns the OpenSearch provider, and the
+deployed model is measured instead. Either way a provider that cannot embed FAILS with its reason:
+this module used to look only for an ML Commons model and skipped on every fresh stack, which put
+five skips into the integration phase's ceiling of 0.
 
 Point at an isolated stack, never the shared dev one::
 
     OPENSEARCH_PORT=5280 pytest backend/tests/integration/test_embedding_window_truncation.py \\
         -m integration
-
-Reproduce the measurement by hand with ``scripts/measure_embedding_window.py``.
 """
 
 from __future__ import annotations
 
 import math
-import os
 
 import pytest
 
@@ -30,18 +34,7 @@ from app.services.ingest_artifacts import sizing
 from app.services.ingest_artifacts.index_mapping import build_embedding_text
 from tests.helpers import estimate_wordpieces
 
-_OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
-
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.skipif(
-        _OPENSEARCH_ABSENT,
-        reason=(
-            "No OpenSearch reachable (SKIP_OPENSEARCH). The whole point of this suite is "
-            "the deployed model's real truncation; a stand-in cannot supply it."
-        ),
-    ),
-]
+pytestmark = pytest.mark.integration
 
 #: Rare enough that any model able to see it must move its vector.
 TAIL = "zebra kaleidoscope quantum marmalade"
@@ -83,51 +76,19 @@ FILLER = [
 
 @pytest.fixture(scope="module")
 def embedder():
-    """A callable ``(texts) -> vectors`` against the deployed model, or a skip."""
-    from app.services.opensearch_service import get_opensearch_client
+    """``(texts) -> vectors`` through the provider the app embeds search vectors with.
 
-    client = get_opensearch_client()
-    if client is None:
-        pytest.skip("OpenSearch client unavailable")
-    assert client is not None  # narrowing for mypy; pytest.skip already returned
+    No try/except: an ``EmbeddingProviderError`` (engine down, no deployed model on the legacy
+    provider) is a real failure of a correctly provisioned stack and must be seen as one.
+    """
+    from app.services.embeddings import factory
 
-    # No try/except around the request: the module gate already established that
-    # OpenSearch is reachable, so a transport error here is a real failure and must be
-    # seen as one. Only the *absence of a model* is a legitimate skip, and that is an
-    # empty hit list, not an exception.
-    # Only a DEPLOYED model can embed: a cluster may also hold an undeployed duplicate of the
-    # same name (a retried registration), which `match_all` could list first. Chunk documents
-    # of a model carry no model_state, so this also excludes them.
-    found = client.transport.perform_request(
-        "POST",
-        "/_plugins/_ml/models/_search",
-        body={
-            "query": {"term": {"model_state": "DEPLOYED"}},
-            "size": 1,
-            "_source": ["model_id"],
-        },
+    provider = factory.get_embedding_provider()
+    probe = provider.embed_documents(["probe"])
+    assert len(probe) == 1 and len(probe[0]) == provider.spec.dimension, (
+        f"{type(provider).__name__} returned {len(probe)} vectors for one probe text"
     )
-    hits = found["hits"]["hits"]
-    if not hits:
-        pytest.skip(
-            "OpenSearch is up but no ML Commons model is deployed; there is nothing to "
-            "measure the truncation of"
-        )
-    model_id = hits[0]["_id"]
-
-    def _embed(texts: list[str]) -> list[list[float]]:
-        response = client.transport.perform_request(
-            "POST",
-            f"/_plugins/_ml/_predict/text_embedding/{model_id}",
-            body={
-                "text_docs": texts,
-                "return_number": True,
-                "target_response": ["sentence_embedding"],
-            },
-        )
-        return [r["output"][0]["data"] for r in response["inference_results"]]
-
-    return _embed
+    return provider.embed_documents
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -150,8 +111,9 @@ def test_the_model_does_truncate_beyond_the_measured_window(embedder):
     a, b = embedder([over, f"{over} {TAIL}"])
     assert _cosine(a, b) >= 0.999999, (
         "appending distinctive words to an over-long text still moved the vector — the "
-        "deployed model's window is LARGER than sizing.py assumes, so the derived digest "
-        "budget is stale (re-run scripts/measure_embedding_window.py)"
+        "embedder's window is LARGER than sizing.py assumes, so the derived digest "
+        "budget is stale (the window is EmbeddingSpec.window_tokens, cut client-side by "
+        "app/services/embeddings/truncation.py)"
     )
 
 
@@ -162,7 +124,7 @@ def test_text_inside_the_window_is_not_truncated(embedder):
     assert _cosine(a, b) < 0.99, "the model appears to ignore appended text entirely"
 
 
-def test_the_declared_window_matches_the_deployed_model(embedder):
+def test_the_declared_window_matches_the_embedder(embedder):
     """Binary-search the real cutoff and compare it to the constant sizing.py derives from.
 
     A tolerance of ±4 words absorbs the filler vocabulary's wordpiece ratio without
@@ -179,7 +141,7 @@ def test_the_declared_window_matches_the_deployed_model(embedder):
             low = mid
 
     assert abs(high - sizing.EMBEDDING_CONTENT_WORDPIECES) <= 4, (
-        f"the deployed model truncates at ~{high} single-wordpiece words but sizing.py "
+        f"the embedder truncates at ~{high} single-wordpiece words but sizing.py "
         f"declares a {sizing.EMBEDDING_CONTENT_WORDPIECES}-wordpiece content budget"
     )
 

@@ -31,6 +31,8 @@ from app.services.privacy.consent import register_voiceprint_consent_hook
 from app.services.privacy.policy import PrivacyCeiling
 from tests.fixtures.privacy_switches import upsert_system_setting
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 INSTANCE_KEYS = {
     "voiceprints": constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
     "gender": constants.PRIVACY_GENDER_INFERENCE_KEY,

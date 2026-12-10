@@ -23,6 +23,8 @@ import pytest
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 #: How a scope is switched off; "allowed" is the control.
 SCOPES = ["allowed", "user", "organization", "instance"]
 

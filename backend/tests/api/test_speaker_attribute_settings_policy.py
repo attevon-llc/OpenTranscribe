@@ -18,6 +18,8 @@ from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import set_instance_switch
 from tests.fixtures.privacy_switches import set_user_switch
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 URL = "/api/user-settings/speaker-attributes"
 
 

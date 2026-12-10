@@ -32,7 +32,7 @@ from tests.fixtures.privacy_switches import set_instance_switch
 from tests.fixtures.privacy_switches import set_user_switch
 from tests.query_budget import count_statements
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("privacy_system_settings")]
 
 
 @pytest.fixture(autouse=True)

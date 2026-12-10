@@ -31,7 +31,10 @@ from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
-pytestmark = pytest.mark.usefixtures("speaker_os_seams")
+pytestmark = [
+    pytest.mark.usefixtures("speaker_os_seams"),
+    pytest.mark.xdist_group("privacy_system_settings"),
+]
 
 SPEAKERS = "/api/speakers"
 CLUSTERS = "/api/speaker-clusters"

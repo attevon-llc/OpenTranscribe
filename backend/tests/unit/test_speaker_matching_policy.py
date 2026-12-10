@@ -25,7 +25,10 @@ from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import set_instance_switch
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
-pytestmark = pytest.mark.usefixtures("speaker_os_seams")
+pytestmark = [
+    pytest.mark.usefixtures("speaker_os_seams"),
+    pytest.mark.xdist_group("privacy_system_settings"),
+]
 
 VOICE = np.array([1.0, 0.0, 0.0, 0.0])
 

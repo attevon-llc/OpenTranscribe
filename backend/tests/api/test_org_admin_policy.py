@@ -33,6 +33,8 @@ from app.models.prompt import UserSetting
 from tests.fixtures.privacy_switches import upsert_system_setting
 from tests.state_resets import reset_resolvers
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 POLICY = "/api/org-admin/policy"
 SECRET_WORD = "Project-Nightingale"
 

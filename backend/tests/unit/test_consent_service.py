@@ -25,7 +25,7 @@ from app.services.privacy.notices import NoticeRef
 from tests.fixtures.privacy_switches import upsert_system_setting
 from tests.fixtures.speaker_cleanup_seams import make_file
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("privacy_system_settings")]
 
 KEY = d.NOTICE_UPLOAD_STATEMENT
 

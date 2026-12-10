@@ -22,6 +22,8 @@ from app.transcription.config import TranscriptionConfig
 from app.transcription.engine.config import EngineConfig
 from tests.unit._plan_contexts import plan_context
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 # ------------------------------------------------------------------ the policy read
 
 

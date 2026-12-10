@@ -26,7 +26,7 @@ from tests.unit.test_live_profile_scope import _profile
 from tests.unit.test_live_profile_scope import _session
 from tests.unit.test_live_profile_scope import _uuids
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("privacy_system_settings")]
 
 STATES = ("unspecified", "granted", "withdrawn")
 

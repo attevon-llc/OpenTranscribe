@@ -38,7 +38,7 @@ from app.services.privacy.settings_bounds import reset_privacy_settings_bounds_r
 from app.services.privacy.settings_bounds import set_privacy_settings_bounds_resolver
 from tests.fixtures.privacy_switches import upsert_system_setting
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("privacy_system_settings")]
 
 STATES = ("unspecified", "granted", "withdrawn")
 REQUIRED_KEY = d.PRIVACY_PROFILE_CONSENT_REQUIRED_KEY

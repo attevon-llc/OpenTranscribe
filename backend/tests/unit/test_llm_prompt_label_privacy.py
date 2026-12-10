@@ -24,6 +24,8 @@ from tests.fixtures.provenance_world import BOB
 from tests.fixtures.provenance_world import CAROL
 from tests.fixtures.provenance_world import build_world
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 
 @pytest.fixture(autouse=True)
 def _reset_ceiling():

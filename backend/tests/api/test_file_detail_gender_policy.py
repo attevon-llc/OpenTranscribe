@@ -19,7 +19,10 @@ from tests.fixtures.privacy_switches import set_instance_switch
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
-pytestmark = pytest.mark.usefixtures("speaker_os_seams")
+pytestmark = [
+    pytest.mark.usefixtures("speaker_os_seams"),
+    pytest.mark.xdist_group("privacy_system_settings"),
+]
 
 STORED = {"gender": 0.93, "age_range": 0.6}
 

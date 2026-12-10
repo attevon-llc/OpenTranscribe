@@ -13,7 +13,10 @@ from fastapi import status
 
 from tests.fixtures.privacy_switches import set_instance_switch
 
-pytestmark = pytest.mark.usefixtures("migration_state_store")
+pytestmark = [
+    pytest.mark.usefixtures("migration_state_store"),
+    pytest.mark.xdist_group("privacy_system_settings"),
+]
 
 EMBEDDING = "/api/embeddings/migration"
 

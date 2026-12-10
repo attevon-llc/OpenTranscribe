@@ -22,6 +22,8 @@ from app.services.privacy import policy
 from app.services.privacy.policy import PrivacyCeiling
 from tests.fixtures.privacy_switches import set_instance_switch
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 
 @pytest.fixture
 def backstop(db_session):

@@ -47,6 +47,7 @@ pytestmark = [
         os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true",
         reason="No OpenSearch reachable (SKIP_OPENSEARCH): these cases need a real cluster.",
     ),
+    pytest.mark.xdist_group("privacy_system_settings"),
 ]
 
 VOICE_NAME = "Zylofenix Quorra"

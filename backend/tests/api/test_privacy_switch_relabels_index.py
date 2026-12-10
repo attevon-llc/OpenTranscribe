@@ -26,6 +26,9 @@ from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
+# Writes the instance privacy rows (`system_settings`) that the other privacy files write too.
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 
 @pytest.fixture
 def queued(monkeypatch, db_session) -> dict[str, list]:

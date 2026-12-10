@@ -22,6 +22,8 @@ from app.models.speaker import SpeakerProfile
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
 from app.services.privacy import notices
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 KEY = d.NOTICE_UPLOAD_STATEMENT  # the default profile notice too
 BASE = "/api/privacy/consent"
 

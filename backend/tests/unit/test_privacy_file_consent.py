@@ -18,6 +18,8 @@ from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import set_instance_switch
 from tests.fixtures.privacy_switches import upsert_system_setting
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 
 @pytest.fixture(autouse=True)
 def _clean():

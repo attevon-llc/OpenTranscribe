@@ -18,6 +18,8 @@ from app.services.profile_embedding_service import ProfileEmbeddingService
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import set_instance_switch
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 URL = "/api/admin/profile-embeddings/repair"
 
 

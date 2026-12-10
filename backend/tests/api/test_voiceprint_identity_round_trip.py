@@ -18,7 +18,10 @@ from tests.fixtures.privacy_switches import set_instance_switch
 from tests.fixtures.provenance_world import ALICE
 from tests.fixtures.provenance_world import build_world
 
-pytestmark = pytest.mark.usefixtures("speaker_os_seams")
+pytestmark = [
+    pytest.mark.usefixtures("speaker_os_seams"),
+    pytest.mark.xdist_group("privacy_system_settings"),
+]
 
 _IDENTITY_COLUMNS = (
     "display_name, verified, profile_id, identity_source, suggested_name, "

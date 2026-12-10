@@ -21,7 +21,10 @@ from tests.fixtures.provenance_world import BOB
 from tests.fixtures.provenance_world import CAROL
 from tests.fixtures.provenance_world import build_world
 
-pytestmark = pytest.mark.usefixtures("fake_text_engine")
+pytestmark = [
+    pytest.mark.usefixtures("fake_text_engine"),
+    pytest.mark.xdist_group("privacy_system_settings"),
+]
 
 
 @pytest.fixture(autouse=True)

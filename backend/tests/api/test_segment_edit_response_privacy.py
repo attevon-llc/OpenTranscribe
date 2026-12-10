@@ -21,7 +21,10 @@ from tests.fixtures.provenance_world import ALICE
 from tests.fixtures.provenance_world import build_world
 from tests.helpers import persist_speaker_status
 
-pytestmark = pytest.mark.usefixtures("speaker_os_seams")
+pytestmark = [
+    pytest.mark.usefixtures("speaker_os_seams"),
+    pytest.mark.xdist_group("privacy_system_settings"),
+]
 
 
 @pytest.fixture(autouse=True)

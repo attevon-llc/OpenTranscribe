@@ -79,7 +79,7 @@ root_for_image() {
             echo usr/share/nginx/html; return 0
             ;;
     esac
-    if [[ -n "$repo" ]] && engine_repos | grep -qxF -- "$repo"; then
+    if [[ -n "$repo" ]] && (($(engine_repos | grep -cxF -- "$repo") > 0)); then
         echo "opt usr/local/bin var/lib/ot-engine scratch"
         return 0
     fi

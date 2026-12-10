@@ -42,6 +42,8 @@ from app.tasks import speaker_identification_task as sid
 from app.tasks.transcription.speaker_processor import apply_sidecar_gender_for_user
 from tests.helpers import StoreBackedTaskLocks
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 SIDECAR = {"SPEAKER_00": {"label": "female", "confidence": 0.9}}
 USER_KEY = constants.PRIVACY_USER_GENDER_DETECTION_KEY
 

@@ -23,6 +23,8 @@ from app.services.privacy import notices
 from app.services.privacy.policy import clear_write_backstop_cache
 from tests.fixtures.privacy_switches import upsert_system_setting
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 KEY = d.NOTICE_UPLOAD_STATEMENT
 
 

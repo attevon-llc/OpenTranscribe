@@ -21,6 +21,8 @@ from app.services.opensearch_service import clusters
 from app.services.opensearch_service import profiles
 from app.services.opensearch_service import speaker_write
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 SCOPES = ["allowed", "user", "organization", "instance"]
 V4 = [0.01] * PYANNOTE_EMBEDDING_DIMENSION_V4
 V3 = [0.01] * PYANNOTE_EMBEDDING_DIMENSION_V3

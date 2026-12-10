@@ -47,6 +47,8 @@ from tests.fixtures.provenance_world import build_world
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 
 @pytest.fixture(autouse=True)
 def _reset_ceiling():

@@ -25,7 +25,10 @@ from tests.fixtures.provenance_world import CAROL
 from tests.fixtures.provenance_world import World
 from tests.fixtures.provenance_world import build_world
 
-pytestmark = pytest.mark.usefixtures("speaker_os_seams")
+pytestmark = [
+    pytest.mark.usefixtures("speaker_os_seams"),
+    pytest.mark.xdist_group("privacy_system_settings"),
+]
 
 
 @pytest.fixture(autouse=True)

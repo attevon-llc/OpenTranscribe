@@ -367,7 +367,9 @@ stock_containers() {
 teardown_scenario() {
     local label="$1" project="$2"; shift 2
     echo -e "${BLUE}Tearing down ${label}'s stack so the next scenario can bind its ports${NC}" >&2
-    "$@" --cleanup --yes || {
+    # Keep the scenario's REPORT.md, run.log and diagnostics/ (lib/stack-evidence.sh): the
+    # criteria below tell the operator to read them.
+    OT_RELEASE_TEST_KEEP_EVIDENCE=1 "$@" --cleanup --yes || {
         echo -e "${YELLOW}${label} cleanup reported a problem; continuing${NC}" >&2
     }
 

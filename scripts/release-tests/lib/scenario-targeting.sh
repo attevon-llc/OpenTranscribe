@@ -11,6 +11,8 @@ else
     GR_SCENARIO_PROJECT="${GR_SCENARIO_PROJECT:-opentranscribe}"
 fi
 export GR_SCENARIO_PROJECT
+# shellcheck source=scripts/release-tests/lib/stack-evidence.sh
+source "$(dirname "${BASH_SOURCE[0]}")/stack-evidence.sh"
 # Stamped on every image a scenario builds locally so gr_assert_image_is_the_code_under_test can attribute it.
 GR_REVISION_LABEL="org.opencontainers.image.revision=$(git -C "${REPO_ROOT:-.}" rev-parse HEAD 2>/dev/null || echo unknown)"
 export GR_REVISION_LABEL

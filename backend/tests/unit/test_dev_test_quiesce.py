@@ -70,7 +70,7 @@ def test_it_waits_for_all_three_planes_the_backend_phase_leaves_busy():
 def test_the_backend_leg_reuses_the_e2e_suites_own_helper():
     """One implementation of "N consecutive 200s", not two that can drift.
 
-    ``_await_stable_backend`` is what ``e2e_stack_preflight`` itself uses; the quiesce loads
+    ``_await_stable_backend`` is what the e2e stack preflight itself uses; the quiesce loads
     that function rather than carrying a bash lookalike.
     """
     body = _quiesce_body()

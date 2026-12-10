@@ -581,7 +581,7 @@ run_phase() {
 # Four legs, one shared budget, and NON-FATAL: a stack that will not settle is reported and
 # the suite runs anyway. Turning "still busy" into a gate failure would replace a diagnosable
 # pile of timeouts with an undiagnosable red phase, and the e2e suite's own session preflight
-# (backend/tests/e2e/conftest.py::e2e_stack_preflight) still refuses a genuinely broken stack.
+# (backend/tests/e2e/conftest.py::_stack_preflight_problem) still refuses a genuinely broken stack.
 #
 # The budget is SOFT: each leg finishes the probe it is in (a Celery `inspect` broadcast has
 # its own 3 s timeout), so a 60 s budget was measured taking 68 s. It bounds the wait, it is

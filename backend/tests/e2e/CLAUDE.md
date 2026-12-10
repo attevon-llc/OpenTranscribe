@@ -152,7 +152,8 @@ POSTGRES_PORT=5376 OPENSEARCH_PORT=5380 MINIO_PORT=5378 E2E_BACKEND_URL=http://l
 Three separate mystifying per-test failures all turned out to be the environment, not the
 tests. `scripts/e2e/run-e2e.sh` only checked that **ports 5173/5174 were open** — and a
 restarting container keeps its published port open, so that check passed throughout. A
-session-scoped autouse preflight in `e2e/conftest.py` now catches both causes in ~3.4 s:
+stack preflight in `e2e/conftest.py` (run once, by the controller, before any xdist worker
+starts: `session_guards.py`) now catches both causes in ~3.4 s:
 
 - **A flapping backend.** `+layout.svelte` renders the ENTIRE app behind `{#if $authReady}`,
   and `authReady` is set only after `initAuth()`'s `GET /auth/session` resolves — behind a

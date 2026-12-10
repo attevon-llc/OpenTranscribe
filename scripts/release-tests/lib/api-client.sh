@@ -226,6 +226,7 @@ for k in sorted(interesting):
 # for a genuinely old-schema stack), or "request" (the request/response
 # itself was unusable — never a verdict about diarization at all):
 #   native:db      diarization_provider == "native" for this file
+#   engine:db      diarization_provider == "ot-engine/<runtime>": the engine diarized it
 #   pyannote:db    diarization_provider == "pyannote" — PyAnnote served it,
 #                  directly or via a native fallback
 #   none:db        the column exists on the wire and is NULL — diarization
@@ -314,6 +315,10 @@ print(v if v else "")
 ' <<<"$body" 2>/dev/null || echo "")
         case "$provider" in
             native) echo "native:db" ;;
+            # The engine records its runtime, `ot-engine/<runtime>` (`ot-engine/speakrs`,
+            # engine/crates/ot-engine-server/src/diar/health.rs). Unrecognised, it read as
+            # unknown:db and failed a file the engine had diarized (rehearsal run 2).
+            ot-engine/*) echo "engine:db" ;;
             pyannote) echo "pyannote:db" ;;
             "") echo "none:db" ;;
             *) echo "unknown:db" ;;

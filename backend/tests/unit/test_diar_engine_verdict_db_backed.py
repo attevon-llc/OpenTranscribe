@@ -237,3 +237,22 @@ def test_genuinely_old_schema_with_valid_json_still_falls_back_to_log(tmp_path: 
         docker_logs_output="2026-09-04 worker: native diarization done in 4.2s: 3 segments, 2 speakers\n",
     )
     assert verdict == "native:log"
+
+
+def test_served_by_the_engine_reads_as_engine_db(tmp_path: Path) -> None:
+    """Rehearsal run 2: the engine records `ot-engine/speakrs`, which read as unknown:db and
+    failed a file the engine had diarized."""
+    verdict = _run_verdict(
+        tmp_path,
+        "file-uuid-e",
+        curl_body='{"uuid": "file-uuid-e", "diarization_provider": "ot-engine/speakrs"}',
+    )
+    assert verdict == "engine:db"
+
+
+@pytest.mark.parametrize("script", ["test-fresh-install.sh", "test-upgrade.sh"])
+def test_callers_pass_an_engine_db_verdict(script: str) -> None:
+    lines = (REPO_ROOT / "scripts" / "release-tests" / script).read_text().splitlines()
+    arms = [i for i, line in enumerate(lines) if line.strip().startswith("native:db|engine:db)")]
+    assert len(arms) == 1, f"{script} has no case arm for engine:db"
+    assert "as_record PASS" in lines[arms[0] + 1], lines[arms[0] + 1]

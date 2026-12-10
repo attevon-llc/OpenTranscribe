@@ -753,7 +753,7 @@ phase_06_api_smoke() {
             diar_verdict=$(ac_diar_engine_verdict "$fid" "opentranscribe-celery-worker" "30m")
             diar_verdict_source="${diar_verdict#*:}"
             case "$diar_verdict" in
-                native:db)
+                native:db|engine:db)
                     as_record PASS "native diarizer served the completed file ($fid, source=$diar_verdict_source)"
                     ;;
                 native:log)

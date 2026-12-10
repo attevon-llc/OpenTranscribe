@@ -1820,7 +1820,7 @@ phase_11_new_data_post_upgrade() {
     diar_verdict=$(ac_diar_engine_verdict "$fid" "opentranscribe-celery-worker" "30m")
     diar_verdict_source="${diar_verdict#*:}"
     case "$diar_verdict" in
-        native:db)
+        native:db|engine:db)
             as_record PASS "native diarizer served the post-upgrade file ($fid, source=$diar_verdict_source)"
             ;;
         native:log)

@@ -16,7 +16,6 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -68,6 +67,7 @@ def _scope():
 
 
 def test_the_tally_is_what_mutmut_itself_counts_for_the_other_files(tmp_path):
+    from mutmut.mutation.data import SourceFileMutationData
     from mutmut.stats import collect_stat
 
     codes = [None, 0, 1, 3, 5, 33, 34, 36, -11, 2, 37, 0]
@@ -77,7 +77,9 @@ def test_the_tally_is_what_mutmut_itself_counts_for_the_other_files(tmp_path):
 
     checked, survived = scope.other_files_tally(tmp_path, [_OWN, _OTHER, _UNRUN], _OWN)
 
-    mutmut_says = collect_stat(SimpleNamespace(exit_code_by_key=dict(enumerate(codes))))
+    data = SourceFileMutationData(path=_OTHER)
+    data.exit_code_by_key = {f"m{i}": code for i, code in enumerate(codes)}
+    mutmut_says = collect_stat(data)
     assert (checked, survived) == (11, 2)
     assert (checked, survived) == (
         mutmut_says.total - mutmut_says.not_checked,

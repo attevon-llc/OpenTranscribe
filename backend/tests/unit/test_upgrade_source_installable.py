@@ -105,9 +105,12 @@ def test_a_release_whose_every_image_is_served_is_installable(tmp_path: Path) ->
 def test_the_derivation_never_hands_a_hop_an_uninstallable_source(tmp_path: Path) -> None:
     proc = _run(tmp_path, "ver_upgrade_sources")
 
-    sources = [s for s in proc.stdout.splitlines() if s.strip()]
-    assert "v0.6.1" in sources, proc.stderr
+    sources = [s.split("\t")[0] for s in proc.stdout.splitlines() if s.strip()]
     assert "v0.5.1" not in sources, f"v0.5.1 pins a withdrawn MinIO image: {sources}"
+    # Owner decision 2026-12-10: the missing v0.5 hop is replaced by the next-older installable
+    # release with a different schema head (the REAL heads, read from the tags with git).
+    assert sources == ["v0.6.1", "v0.6.0"], proc.stdout + proc.stderr
+    assert "substituted" in proc.stdout.splitlines()[1], proc.stdout
 
 
 @pytest.mark.unit

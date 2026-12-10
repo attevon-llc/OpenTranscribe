@@ -227,8 +227,13 @@ def _run_ver_upgrade_sources(
     published: set[str],
     minors: int | None = None,
     from_versions: str | None = None,
+    heads: dict[str, str] | None = None,
+    call: str = "ver_upgrade_sources",
 ) -> tuple[list[str], str]:
     tags_body = " ".join(f'"{t}"' for t in tags_newest_first)
+    head_cases = "".join(
+        f'        {tag}) printf %s "{head}" ;;\n' for tag, head in (heads or {}).items()
+    )
     published_cases = "|".join(re.escape(t) for t in sorted(published)) or "__none__"
     script = f"""
 set -euo pipefail
@@ -250,8 +255,16 @@ ver_hub_has_release() {{
 # The derivation's predicate is ver_release_installable (published AND every pinned
 # third-party image still served; test_upgrade_source_installable.py runs the real one).
 ver_release_installable() {{ ver_hub_has_release "$1"; }}
+# Each tag's Alembic head; an unlisted tag's chain is unreadable (empty), as with no git.
+ver_tag_alembic_head() {{
+    case "$1" in
+{head_cases}        *) : ;;
+    esac
+}}
 
-ver_upgrade_sources
+rc=0
+{call} || rc=$?
+echo "RC=$rc"
 """
     proc = subprocess.run(
         ["bash", "-c", script],
@@ -259,8 +272,9 @@ ver_upgrade_sources
         text=True,
         timeout=30,
     )
-    lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
-    return lines, proc.stderr
+    lines = [ln for ln in proc.stdout.splitlines() if ln.strip() and not ln.startswith("RC=")]
+    rc = [ln for ln in proc.stdout.splitlines() if ln.startswith("RC=")]
+    return lines, proc.stderr + "".join(rc)
 
 
 @pytest.mark.unit
@@ -344,6 +358,74 @@ def test_minors_1_yields_exactly_one_source() -> None:
         minors=1,
     )
     assert sources == ["v0.4.1"], stderr
+
+
+@pytest.mark.unit
+def test_a_series_with_no_installable_release_is_filled_by_the_next_older_one() -> None:
+    """Rehearsal run 2 / owner decision 2026-12-10: v0.5.x is uninstallable (MinIO withdrew
+    its images), so for a v0.7.0 TO the second hop is v0.6.0 -- a different release whose
+    schema head differs from v0.6.1's -- recorded as a substitution, not dropped silently."""
+    sources, stderr = _run_ver_upgrade_sources(
+        to_version="v0.7.0",
+        tags_newest_first=["v0.6.1", "v0.6.0", "v0.5.1", "v0.5.0"],
+        published={"v0.6.1", "v0.6.0"},
+        heads={"v0.6.1": "v457_x", "v0.6.0": "v449_y"},
+    )
+    assert [s.split("\t")[0] for s in sources] == ["v0.6.1", "v0.6.0"], stderr
+    assert sources[0] == "v0.6.1", "a regular hop carries no note"
+    note = sources[1].split("\t")[1]
+    assert "v0.5" in note and "v449_y" in note, note
+
+
+@pytest.mark.unit
+def test_a_substitute_with_the_same_schema_head_is_not_a_second_hop() -> None:
+    sources, stderr = _run_ver_upgrade_sources(
+        to_version="v0.7.0",
+        tags_newest_first=["v0.6.1", "v0.6.0", "v0.5.1"],
+        published={"v0.6.1", "v0.6.0"},
+        heads={"v0.6.1": "v457_x", "v0.6.0": "v457_x"},
+    )
+    assert sources == ["v0.6.1"], stderr
+
+
+@pytest.mark.unit
+def test_the_plan_refuses_a_derivation_short_of_its_hops() -> None:
+    sources, stderr = _run_ver_upgrade_sources(
+        to_version="v0.7.0",
+        tags_newest_first=["v0.6.1", "v0.5.1"],
+        published={"v0.6.1"},
+        heads={"v0.6.1": "v457_x"},
+        call="ver_upgrade_source_plan",
+    )
+    assert sources == ["v0.6.1"]
+    assert "RC=3" in stderr and "only 1 of 2" in stderr, stderr
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("to", "minors", "from_versions"),
+    [("v0.6.2", None, None), ("v0.7.0", 1, None), ("v0.7.0", None, "v0.6.1")],
+)
+def test_the_plan_accepts_one_hop_where_one_is_meant(
+    to: str, minors: int | None, from_versions: str | None
+) -> None:
+    """Patch TO (collapses on purpose), explicit MINORS=1, and a FROM_VERSIONS pin."""
+    _, stderr = _run_ver_upgrade_sources(
+        to_version=to,
+        tags_newest_first=["v0.6.1", "v0.5.1"],
+        published={"v0.6.1"},
+        minors=minors,
+        from_versions=from_versions,
+        call="ver_upgrade_source_plan",
+    )
+    assert "RC=0" in stderr, stderr
+
+
+@pytest.mark.unit
+def test_the_rollup_records_each_hops_substitution_note() -> None:
+    body = _extract_function_body(_read(TEST_UPGRADE_SH), "_ot_dispatch_multi_hop_upgrade")
+    assert body.count("UPGRADE_SOURCE_NOTES[") == 2, "REPORT.md row and hops.tsv row"
+    assert "source\\trc\\tdir\\tnote" in body
 
 
 @pytest.mark.unit
@@ -602,3 +684,18 @@ def test_the_rollup_table_actually_calls_the_counts_helper() -> None:
         "the roll-up table header no longer declares the PASS/FAIL/SKIP columns "
         "the counts helper fills in"
     )
+
+
+@pytest.mark.unit
+def test_the_loaded_plan_keeps_each_note_beside_its_own_hop() -> None:
+    """The dispatcher indexes UPGRADE_SOURCE_NOTES by the hop's position."""
+    lines, stderr = _run_ver_upgrade_sources(
+        to_version="v0.7.0",
+        tags_newest_first=["v0.6.1", "v0.6.0", "v0.5.1"],
+        published={"v0.6.1", "v0.6.0"},
+        heads={"v0.6.1": "v457_x", "v0.6.0": "v449_y"},
+        call='ver_load_upgrade_plan && for i in "${!UPGRADE_SOURCES[@]}"; do '
+        'echo "${UPGRADE_SOURCES[$i]}|${UPGRADE_SOURCE_NOTES[$i]}"; done',
+    )
+    assert lines[0] == "v0.6.1|", stderr
+    assert lines[1].startswith("v0.6.0|substituted:"), lines

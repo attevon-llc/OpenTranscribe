@@ -309,8 +309,8 @@ TO_VERSION="$LOCAL_IMAGE_TAG"
 export TO_VERSION
 
 if (( LIST_SOURCES == 1 )); then
-    ver_upgrade_sources
-    exit 0
+    ver_upgrade_source_plan
+    exit $?
 fi
 
 # ─── Multi-hop dispatcher (issue #783) ─────────────────────────────────────
@@ -455,8 +455,8 @@ _ot_dispatch_multi_hop_upgrade() {
         echo
         echo "Target (TO): $TO_VERSION"
         echo
-        echo "| Source | Verdict | rc | PASS | FAIL | SKIP | Report |"
-        echo "|---|---|---|---|---|---|---|"
+        echo "| Source | Verdict | rc | PASS | FAIL | SKIP | Report | Note |"
+        echo "|---|---|---|---|---|---|---|---|"
         local i verdict counts
         for i in "${!sources[@]}"; do
             case "${hop_rc[$i]}" in
@@ -466,14 +466,14 @@ _ot_dispatch_multi_hop_upgrade() {
                 *) verdict=FAIL ;;
             esac
             counts="$(_ot_hop_assertion_counts "${hop_dir[$i]}/REPORT.md")"
-            echo "| ${sources[$i]} | $verdict | ${hop_rc[$i]} | ${counts} | ${hop_dir[$i]}/REPORT.md |"
+            echo "| ${sources[$i]} | $verdict | ${hop_rc[$i]} | ${counts} | ${hop_dir[$i]}/REPORT.md | ${UPGRADE_SOURCE_NOTES[$i]:-} |"
         done
     } > "$run_root/REPORT.md"
     {
-        printf 'source\trc\tdir\n'
+        printf 'source\trc\tdir\tnote\n'
         local j
         for j in "${!sources[@]}"; do
-            printf '%s\t%s\t%s\n' "${sources[$j]}" "${hop_rc[$j]}" "${hop_dir[$j]}"
+            printf '%s\t%s\t%s\t%s\n' "${sources[$j]}" "${hop_rc[$j]}" "${hop_dir[$j]}" "${UPGRADE_SOURCE_NOTES[$j]:-}"
         done
     } > "$run_root/hops.tsv"
 
@@ -488,10 +488,8 @@ if [[ -z "$FROM_VERSION" ]]; then
     else
         gr_log "deriving upgrade sources (OT_UPGRADE_SOURCE_MINORS=${OT_UPGRADE_SOURCE_MINORS})"
     fi
-    declare -a _ot_sources=()
-    while IFS= read -r _ot_src; do
-        [[ -n "$_ot_src" ]] && _ot_sources+=("$_ot_src")
-    done < <(ver_upgrade_sources)
+    ver_load_upgrade_plan  # exits 3 under set -e when fewer hops than required (lib/versions.sh)
+    declare -a _ot_sources=(${UPGRADE_SOURCES[@]+"${UPGRADE_SOURCES[@]}"})
 
     if (( ${#_ot_sources[@]} == 0 )); then
         # A derive-command subshell failure reads as EOF here, same hazard

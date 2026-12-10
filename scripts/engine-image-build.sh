@@ -114,6 +114,9 @@ if ((${#patched[@]})); then
     cmd+=(--build-arg "ENGINE_PATCHED_CRATES=${joined}")
 fi
 cmd+=(--build-arg "ENGINE_TARGET_CACHE_ID=${cache_id}")
+# The runtime stage's `apt-get upgrade` cache key; keyed to the date as for the backend images
+# (docker-build-push.sh build_backend_identity_args explains why).
+cmd+=(--build-arg "APT_SECURITY_REFRESH=${OT_APT_SECURITY_REFRESH:-$(date -u +%Y-%m-%d)}")
 [[ -z "$features" ]] || cmd+=(--build-arg "ENGINE_FEATURES=${features}")
 [[ -z "$target" ]] || cmd+=(--target "$target")
 [[ -z "${ENGINE_BUILD_JOBS:-}" ]] || cmd+=(--build-arg "ENGINE_BUILD_JOBS=${ENGINE_BUILD_JOBS}")

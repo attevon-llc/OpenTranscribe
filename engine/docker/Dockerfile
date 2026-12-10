@@ -185,7 +185,14 @@ LABEL org.opencontainers.image.title="OpenTranscribe Engine" \
 COPY backend/docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
 # ca-certificates: `ot-engine models pull` runs in this image, and reqwest's rustls verifier
 # (rustls-platform-verifier) reads the system roots; with none it refuses to build the client.
-RUN apt-get update \
+# `apt-get upgrade -y` takes Debian's security fixes that landed after the pinned base digest
+# (the first v0.7.0 scan found fixed libc6/libzstd1 HIGHs here). APT_SECURITY_REFRESH is the
+# cache key, as in backend/Dockerfile.prod: Docker caches a RUN by its text, so without a
+# changing ARG this layer would be built once and reused forever. engine-image-build.sh passes
+# the build date; the default keeps a bare `docker build` reproducible.
+ARG APT_SECURITY_REFRESH=unset
+RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
+    && apt-get update && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends ca-certificates \
     && ot-ffmpeg install-runtime-packages engine \
     && rm -rf /var/lib/apt/lists/* \

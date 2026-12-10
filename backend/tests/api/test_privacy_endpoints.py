@@ -25,6 +25,9 @@ from app.services.privacy.policy import assert_voiceprint_write_allowed
 from app.services.privacy.policy import clear_write_backstop_cache
 from tests.fixtures.privacy_switches import upsert_system_setting
 
+# Writes the instance privacy rows (`system_settings`) that the other privacy files write too.
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 EFFECTIVE = "/api/privacy/effective"
 ME = "/api/privacy/me"
 INSTANCE = "/api/admin/privacy-policy"

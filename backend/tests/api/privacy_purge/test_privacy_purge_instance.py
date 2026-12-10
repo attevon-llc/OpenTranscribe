@@ -23,6 +23,9 @@ from tests.fixtures.privacy_purge import purge_via_api
 from tests.fixtures.privacy_purge import seed
 from tests.fixtures.privacy_purge import turn_off
 
+# Writes the instance privacy rows (`system_settings`) that the other privacy files write too.
+pytestmark = pytest.mark.xdist_group("privacy_system_settings")
+
 # --------------------------------------------------------------------------- #
 # The person's own purge
 # --------------------------------------------------------------------------- #

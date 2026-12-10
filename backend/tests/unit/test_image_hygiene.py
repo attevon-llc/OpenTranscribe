@@ -334,3 +334,83 @@ def test_registry_ports_and_digests_resolve_the_repo(tmp_path: Path, ref: str):
 def test_unknown_repository_is_could_not_check(tmp_path: Path):
     env = _fake_docker(tmp_path, None)
     assert _run(env, "localhost:5000/someone/else:1").returncode == 2
+
+
+# ── engine images: several payload roots, repositories read from security-scan.sh ─────────
+
+ENGINE_COMPONENTS = [
+    "engine",
+    "engine-lite",
+    "engine-rtx40",
+    "engine-rtx50",
+    "engine-sm75",
+    "engine-sm90",
+]
+ENGINE_IMGS = [
+    f"davidamacey/opentranscribe-{c}:v9.9.9-{'cpu' if c == 'engine-lite' else 'cuda'}-amd64"
+    for c in ENGINE_COMPONENTS
+]
+CLEAN_ENGINE = [
+    "usr/local/bin/ot-engine",
+    "usr/local/bin/ot-ffmpeg",
+    "opt/ffmpeg/bin/ffmpeg",
+    "var/lib/ot-engine/spool/",
+    "scratch/playback/",
+    "etc/test.db",
+]
+
+
+def test_engine_repositories_come_from_the_scan_table():
+    """The script must not carry its own engine list: every `engine*` repo in the table is covered."""
+    table = subprocess.run(
+        ["bash", str(REPO_ROOT / "scripts" / "security-scan.sh"), "list-repos"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    engine = [ln.split("\t")[1] for ln in table.splitlines() if ln.startswith("engine")]
+    assert len(engine) >= len(ENGINE_COMPONENTS)
+    assert {e.rsplit("/", 1)[1] for e in engine} == {
+        i.split("/")[1].split(":")[0] for i in ENGINE_IMGS
+    }, "ENGINE_IMGS no longer matches the repositories the scan table lists"
+
+
+@pytest.mark.parametrize("img", ENGINE_IMGS)
+def test_clean_engine_image_passes(tmp_path: Path, img: str):
+    env = _fake_docker(tmp_path, _tar(tmp_path / "t.tar", CLEAN_ENGINE))
+    proc = _run(env, img)
+    assert proc.returncode == 0, proc.stderr
+    assert "ok   " + img in proc.stdout
+
+
+@pytest.mark.parametrize(
+    "dirty",
+    [
+        "opt/ffmpeg/.git/",
+        "opt/cublas/lib/x.log",
+        "usr/local/bin/.env",
+        "var/lib/ot-engine/spool/test.db",
+        "scratch/playback/.pytest_cache/x",
+    ],
+)
+def test_dirty_engine_image_fails_naming_the_path(tmp_path: Path, dirty: str):
+    env = _fake_docker(tmp_path, _tar(tmp_path / "t.tar", [*CLEAN_ENGINE, dirty]))
+    proc = _run(env, ENGINE_IMGS[0])
+    assert proc.returncode == 1, proc.stderr
+    assert "/" + dirty.rstrip("/") in proc.stderr
+
+
+def test_engine_image_with_only_some_roots_is_still_checked(tmp_path: Path):
+    """The CPU image has no /opt/cublas, and a variant may lack a spool: one root is enough."""
+    env = _fake_docker(tmp_path, _tar(tmp_path / "t.tar", ["usr/local/bin/ot-engine"]))
+    assert _run(env, ENGINE_IMGS[1]).returncode == 0
+
+
+def test_engine_image_without_any_root_is_could_not_check(tmp_path: Path):
+    env = _fake_docker(tmp_path, _tar(tmp_path / "t.tar", ["etc/", "etc/passwd"]))
+    assert _run(env, ENGINE_IMGS[0]).returncode == 2
+
+
+def test_unknown_engine_lookalike_is_could_not_check(tmp_path: Path):
+    env = _fake_docker(tmp_path, _tar(tmp_path / "t.tar", CLEAN_ENGINE))
+    assert _run(env, "davidamacey/opentranscribe-engine-bogus:v1").returncode == 2

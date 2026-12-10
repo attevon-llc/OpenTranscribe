@@ -4,4 +4,3 @@ scripts/e2e/update-visual-baselines.sh	1061	oversize: split by concern planned; 
 scripts/fetch-rag-eval-data.sh	1219	oversize: split by concern planned
 scripts/release-tests/lib/guardrails.sh	1267	oversize: split by concern planned
 scripts/release-tests/test-upgrade.sh	2888	oversize: split by concern planned
-scripts/run-mutation-tests.sh	1037	oversize: split by concern planned; +4 for the INT/TERM exit traps

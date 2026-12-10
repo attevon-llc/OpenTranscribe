@@ -548,21 +548,13 @@ gr_cleanup() {
         if (( ok == 0 )) && [[ -z "${OT_RELEASE_TEST_ALLOW_PATH:-}" ]]; then
             gr_die "cleanup refused: TEST_ROOT '$resolved' is outside the allowed test areas"
         fi
-        # test-upgrade.sh's phase 03 registers a `git worktree` under TEST_ROOT. Deleting the
-        # directory alone left a stale registration in the repo for every single-hop run (and
-        # the last hop of a multi-hop one): only the between-hops path removed it (issue
-        # #1195). Remove exactly the registrations under THIS root, before the directory goes.
-        local repo="${REPO_ROOT:-${GR_REPO_ROOT:-}}" wt
-        if [[ -n "$repo" ]]; then
-            while IFS= read -r wt; do
-                case "$wt" in
-                    "worktree $resolved"/*)
-                        git -C "$repo" worktree remove --force "${wt#worktree }" >/dev/null 2>&1 \
-                            || true
-                        ;;
-                esac
-            done < <(git -C "$repo" worktree list --porcelain 2>/dev/null || true)
-        fi
+        # test-upgrade.sh's phase 03 registers a `git worktree` under TEST_ROOT; deleting the
+        # directory alone leaves a stale registration in the repo (issue #1195). A hop root
+        # (`<run>/from-<v>`) also sweeps its run root: sibling hops' worktrees live there.
+        gr_remove_worktrees_under "$resolved"
+        case "$(basename "$resolved")" in
+            from-*) gr_remove_worktrees_under "$(dirname "$resolved")" ;;
+        esac
         gr_remove_test_root "$resolved"
     fi
 

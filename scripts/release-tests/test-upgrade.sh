@@ -407,12 +407,6 @@ _ot_dispatch_multi_hop_upgrade() {
             if (( teardown_rc == 0 )); then
                 gr_wait_for_stock_containers_gone 60 || teardown_rc=$?
             fi
-            # N8: nothing in this repo has ever run `git worktree prune`, and
-            # phase 03 adds one worktree per hop -- N hops leak N registrations
-            # without this.
-            git -C "$REPO_ROOT" worktree remove --force "$hop/worktree-${src}" >/dev/null 2>&1 || true
-            git -C "$REPO_ROOT" worktree prune
-
             if (( teardown_rc != 0 )); then
                 echo "hop ${src}'s teardown would not release the ports -- the remaining hops would fail for a reason that is not about the release; stopping" >&2
                 stop_remaining=1
@@ -696,12 +690,16 @@ phase_02_verify_from_version() {
     gr_ok "${FROM_VERSION} images present on their registries"
 }
 
+ut_ensure_from_worktree() { # scratch: dropped on every exit, so a resumed run re-creates it
+    local worktree="$TEST_ROOT/worktree-${FROM_VERSION}"
+    [[ -d "$worktree" ]] && return 0
+    gr_remove_worktrees_under "$worktree"; gr_log "creating git worktree at $worktree"
+    git -C "$REPO_ROOT" worktree add --detach "$worktree" "$FROM_VERSION"
+}
+_ut_drop_worktrees() { gr_remove_worktrees_under "$TEST_ROOT"; }
+
 phase_03_prepare_v033_compose() {
     local worktree="$TEST_ROOT/worktree-${FROM_VERSION}"
-    if [[ ! -d "$worktree" ]]; then
-        gr_log "creating git worktree at $worktree"
-        git -C "$REPO_ROOT" worktree add --detach "$worktree" "$FROM_VERSION"
-    fi
     local stage="$TEST_ROOT/before"
     mkdir -p "$stage"
 
@@ -2777,10 +2775,12 @@ echo "Started: $(date -Iseconds)"
 echo "Repo:    $REPO_ROOT (commit $(git -C "$REPO_ROOT" rev-parse --short HEAD))"
 echo
 
+gr_register_exit_check _ut_drop_worktrees  # pass, fail, SIGTERM/INT/HUP alike
 phase 00 phase_00_preflight
 phase 01 phase_01_build_local_images
 phase 01b phase_01b_build_docs_image; gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend frontend docs engine
 phase 02 phase_02_verify_from_version
+ut_ensure_from_worktree
 phase 03 phase_03_prepare_v033_compose
 phase 04 phase_04_start_from_stack
 phase 05 phase_05_seed_data

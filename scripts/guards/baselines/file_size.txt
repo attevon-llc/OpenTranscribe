@@ -2,5 +2,5 @@ opentr.sh	3844	v0.6.1 merge: release growth; +1 for #628 (--demo sets the lite f
 scripts/docker-build-push.sh	1266	oversize: split by concern planned; +3 for help answering before any Docker check
 scripts/e2e/update-visual-baselines.sh	1023	oversize: split by concern planned; provenance sidecar writer, GPU preflight and the seed corpus (visual-seed-corpus.sh) live in scripts/lib/
 scripts/fetch-rag-eval-data.sh	1219	oversize: split by concern planned
-scripts/release-tests/lib/guardrails.sh	1267	oversize: split by concern planned
+scripts/release-tests/lib/guardrails.sh	1259	oversize: split by concern planned
 scripts/release-tests/test-upgrade.sh	2820	oversize: split by concern planned

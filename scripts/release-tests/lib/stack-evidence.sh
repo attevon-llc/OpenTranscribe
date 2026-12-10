@@ -42,6 +42,25 @@ gr_capture_stack_diagnostics() {
     return 0
 }
 
+# gr_remove_worktrees_under ROOT
+#   Unregisters (and deletes) every git worktree of the repo whose path is ROOT or under it.
+#   Matching is by path prefix only, so a worktree this scenario did not create is never
+#   touched. A registration whose directory is already gone is dropped too (`worktree remove
+#   --force` handles that). Never fails: it runs from EXIT traps and cleanup.
+gr_remove_worktrees_under() {
+    local root="$1" repo="${REPO_ROOT:-${GR_REPO_ROOT:-}}" wt
+    [[ -n "$repo" && -n "$root" ]] || return 0
+    root="${root%/}"
+    while IFS= read -r wt; do
+        case "$wt" in
+            "worktree $root" | "worktree $root"/*)
+                git -C "$repo" worktree remove --force "${wt#worktree }" >/dev/null 2>&1 || true
+                ;;
+        esac
+    done < <(git -C "$repo" worktree list --porcelain 2>/dev/null || true)
+    return 0
+}
+
 # gr_remove_test_root DIR
 #   gr_cleanup's last removal. Normally the whole run root. With OT_RELEASE_TEST_KEEP_EVIDENCE=1
 #   (65-rehearse.sh's teardown between scenarios) only `install/` goes, the installed tree that

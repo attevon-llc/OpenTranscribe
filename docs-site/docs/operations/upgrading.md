@@ -156,6 +156,12 @@ downgrade unless you pass `--rollback` or `--force-downgrade`.
 you are rolling back to can even read the database as it currently stands: if
 it cannot, it refuses (exit 1) and tells you to restore a pre-upgrade backup
 first. Override with `--force-downgrade` if you are certain.
+
+Two refusals have no override: an image the target version does not publish (a service a
+newer release added), and a data service that would start on an older version than the one
+that opened its data (OpenSearch, or Postgres across a major version). Going back across
+either means a fresh install of the older release with both backups restored; see
+[Rolling back to 0.6.x](./upgrading-to-0-7-0.md#rolling-back-to-06x).
 :::
 
 ## Skipping Versions

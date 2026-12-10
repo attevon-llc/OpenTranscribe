@@ -940,6 +940,58 @@ compose_pull_for_upgrade() {
     return 0
 }
 
+# Refuse a version change that would start a data service on an OLDER version than the one that
+# opened its volume. OpenSearch nodes cannot be downgraded at all, and Postgres cannot open a data
+# directory of a newer major version: the stack would stop and then never come back. Compared before
+# anything is stopped: the image each service's existing container runs (what opened the data) against
+# the image the compose chain would start. A data-loss guard, not a version-order check, so
+# --force-downgrade does not bypass it. A version that cannot be read (a digest-only or `latest` tag)
+# is reported, not guessed. $1 is the compose file list.
+refuse_data_service_downgrade() {
+    local -a compose_chain
+    read -r -a compose_chain <<< "$1"
+    local svc cid running target have want refused=0
+    for svc in opensearch postgres; do
+        cid=$(docker compose "${compose_chain[@]}" ps -a -q "$svc" 2>/dev/null) || cid=""
+        cid="${cid%%$'\n'*}"
+        [ -n "$cid" ] || continue
+        running=$(docker inspect --format '{{.Config.Image}}' "$cid" 2>/dev/null) || running=""
+        target=$(docker compose "${compose_chain[@]}" config --images "$svc" 2>/dev/null) || target=""
+        target="${target%%$'\n'*}"
+        have=$(image_release_number "$running")
+        want=$(image_release_number "$target")
+        if [ -z "$have" ] || [ -z "$want" ]; then
+            echo -e "${YELLOW}⚠️  Cannot compare the ${svc} versions (${running:-none} → ${target:-none}); not checked.${NC}"
+            continue
+        fi
+        if [ "$svc" = postgres ]; then
+            have="${have%%.*}"
+            want="${want%%.*}"
+        fi
+        [ "$have" != "$want" ] || continue
+        [ "$(printf '%s\n%s\n' "$have" "$want" | sort -V | head -n 1)" = "$want" ] || continue
+        echo -e "${RED}❌ Refusing to move ${svc} from ${running} to ${target}.${NC}"
+        echo -e "${RED}   ${svc} ${want} cannot open data written by ${svc} ${have}.${NC}"
+        refused=1
+    done
+    if [ "$refused" -eq 1 ]; then
+        echo -e "${YELLOW}   Nothing was stopped. The way back to the older release is a fresh install of it${NC}"
+        echo -e "${YELLOW}   with BOTH backups restored (the database and the OpenSearch snapshot):${NC}"
+        echo -e "${YELLOW}   https://docs.opentranscribe.app/docs/operations/upgrading-to-0-7-0#rolling-back-to-06x${NC}"
+        echo -e "${YELLOW}   --force-downgrade does not bypass this: it would lose the data.${NC}"
+        return 1
+    fi
+}
+
+# The release number of an image reference (`opensearchproject/opensearch:3.10.1` -> 3.10.1,
+# `postgres:17.12-alpine@sha256:...` -> 17.12), or nothing when its tag carries none.
+image_release_number() {
+    local ref="${1%%@*}" tag
+    case "${ref##*/}" in *:*) tag="${ref##*:}" ;; *) return 0 ;; esac
+    [[ $tag =~ ^v?([0-9]+(\.[0-9]+)*) ]] && printf '%s\n' "${BASH_REMATCH[1]}"
+    return 0
+}
+
 # Bring the stack down for an upgrade, tolerating the stale-network race.
 #
 # `docker compose down` removes the containers and then the network. The daemon
@@ -1461,6 +1513,7 @@ run_upgrade_sequence() {
     local compose_files="$1"
 
     preflight_upgrade_env || exit 1
+    refuse_data_service_downgrade "$compose_files" || exit 1
     compose_pull_for_upgrade "$compose_files" || exit 1
     compose_down_for_upgrade "$compose_files" || exit 1
     [ -z "${UPDATE_TARGET_VERSION:-}" ] || update_pin_image_tag

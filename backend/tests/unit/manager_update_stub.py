@@ -37,6 +37,7 @@ fix_model_cache_permissions() {{ :; }}
 apply_deployment_pins() {{ :; }}
 get_compose_files() {{ echo "-f docker-compose.yml"; }}
 preflight_upgrade_env() {{ :; }}
+refuse_data_service_downgrade() {{ :; }}
 compose_pull_for_upgrade() {{ :; }}
 compose_down_for_upgrade() {{ :; }}
 perform_phased_restart() {{ :; }}

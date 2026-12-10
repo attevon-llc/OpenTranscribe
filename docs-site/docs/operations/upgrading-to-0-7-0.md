@@ -80,6 +80,8 @@ images and restarts.
   then run `./opentranscribe.sh update-full`. Do not run `update --version v0.7.0` first: it pulls
   the 0.7.0 images and restarts them under the 0.6.x compose files.
 
+### Rolling back to 0.6.x
+
 **There is no image rollback to 0.6.x.** `update --rollback` and `update --version v0.6.x` change
 only the image tag and keep the 0.7.0 compose files, and those files cannot run 0.6.x:
 
@@ -89,6 +91,9 @@ only the image tag and keep the 0.7.0 compose files, and those files cannot run 
   stack alone.
 - OpenSearch cannot go back either. 0.7.0 runs OpenSearch 3.10.1, and once 3.10.1 has opened the
   `opensearch_data` volume, 3.4.0 cannot open it (see [below](#opensearch-moves-from-340-to-3101)).
+  `update` and `update-full` refuse, before stopping anything, any change that would start
+  OpenSearch on an older version (or Postgres on an older major version) than the one that opened
+  its data. `--force-downgrade` does not skip this check: it guards against data loss.
 
 Going back to 0.6.x means a **fresh 0.6.x install restored from the backups** you took before the
 upgrade: the database backup and the OpenSearch snapshot (see
@@ -99,7 +104,8 @@ Postgres and asks the target image whether its migrations contain that revision.
 it refuses (exit 1) and tells you to restore the backup you took before upgrading
 (`./opentranscribe.sh restore <backup>` leaves the services stopped so you can choose the image)
 and run it again. It skips that check, with a warning, when Postgres is not running, and
-`--force-downgrade` skips it too. `--force-downgrade` never skips the missing-image refusal.
+`--force-downgrade` skips it too. `--force-downgrade` never skips the missing-image or
+data-service refusals.
 
 ### Provision the engine's models
 

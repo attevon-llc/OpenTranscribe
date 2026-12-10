@@ -668,10 +668,19 @@ ENGINE_READY_POLL_S="${ENGINE_READY_POLL_S:-5}"
 # ac_engine_container
 # The running ot-engine container of this rehearsal's compose project ("" if none), found by
 # compose labels like every other service container here (the engine has no fixed name).
+#
+# The project is GR_SCENARIO_PROJECT (lib/scenario-targeting.sh), the one statement of which
+# compose project each scenario's stack runs under. Never TEST_PROJECT_NAME: for the fresh-install
+# and upgrade scenarios that is only a cleanup LABEL namespace (`ot-reltest-fresh`), while their
+# stacks run under the installer's stock `opentranscribe` project. Falling back to it reported
+# "container: none" for a running `opentranscribe-ot-engine-1` (rehearsal run 2, A and B).
+ac_engine_project() {
+    printf '%s' "${GR_SCENARIO_PROJECT:-${COMPOSE_PROJECT_NAME:-opentranscribe}}"
+}
 ac_engine_container() {
-    local project="${COMPOSE_PROJECT_NAME:-${TEST_PROJECT_NAME:-opentranscribe}}" names=""
+    local names=""
     names=$(docker ps --format '{{.Names}}' \
-        --filter "label=com.docker.compose.project=${project}" \
+        --filter "label=com.docker.compose.project=$(ac_engine_project)" \
         --filter 'label=com.docker.compose.service=ot-engine' 2>/dev/null) || names=""
     printf '%s' "${names%%$'\n'*}"
 }
@@ -705,6 +714,13 @@ ac_wait_for_engine_ready() {
 
     if ((ready == 0)); then
         ac_warn "ot-engine not ready within ${timeout}s (container: ${container:-none}) — no model set can be served"
+        if [[ -z "$container" ]]; then
+            # Not running is not the same as absent: name a crashed or restarting engine.
+            ac_warn "ot-engine containers of project $(ac_engine_project), any state: $(docker ps -a \
+                --filter "label=com.docker.compose.project=$(ac_engine_project)" \
+                --filter 'label=com.docker.compose.service=ot-engine' \
+                --format '{{.Names}} {{.Status}}' 2>/dev/null | tr '\n' ';')"
+        fi
         printf '0'
         return 1
     fi

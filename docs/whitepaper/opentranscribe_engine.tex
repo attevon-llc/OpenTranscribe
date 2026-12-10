@@ -389,15 +389,18 @@ condition, and the clock includes the upload and the polling interval. Files are
 \begin{center}
 \begin{tabular}{@{}llrrr@{}}
 \toprule
-Model & File & End-to-end (x real time) & ASR only (x real time) & WER (\%) \\
+Model & Meeting & End to end ($\times$RT) & ASR only ($\times$RT) & WER (\%) \\
 \midrule
-Parakeet TDT 0.6B v3 (default) & ES2004a & 95.8 & 185 & 16.0 \\
-Parakeet TDT 0.6B v3 (default) & IS1009a & 91.6 & 164 & 22.0 \\
-Parakeet TDT 0.6B v3 (default) & TS3004c (49.5 min) & 189.5 & 422 & 28.9 \\
-Whisper tiny.en & ES2004a & 64.4 & not recorded & 27.1 \\
-Whisper tiny.en & IS1009a & 69.4 & 116.8 & 26.1 \\
+Parakeet v3\textsuperscript{a} & ES2004a & 95.8 & 185 & 16.0 \\
+Parakeet v3\textsuperscript{a} & IS1009a & 91.6 & 164 & 22.0 \\
+Parakeet v3\textsuperscript{a} & TS3004c & 189.5 & 422 & 28.9 \\
+tiny.en & ES2004a & 64.4 & n/r & 27.1 \\
+tiny.en & IS1009a & 69.4 & 116.8 & 26.1 \\
 \bottomrule
 \end{tabular}
+
+{\footnotesize \textsuperscript{a}Parakeet TDT 0.6B v3, the default model. $\times$RT: times real time.
+n/r: not recorded in the run log. TS3004c is 49.5 min long.\par}
 \end{center}
 
 A second run of the default condition gave a byte-identical transcript. With Whisper

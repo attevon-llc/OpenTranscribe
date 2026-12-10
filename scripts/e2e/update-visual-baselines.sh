@@ -76,12 +76,21 @@
 #   ./scripts/e2e/update-visual-baselines.sh --reason "..." --surface chat_trace
 #   ./scripts/e2e/update-visual-baselines.sh --reason "..." --yes      # no tty
 #   ./scripts/e2e/update-visual-baselines.sh --reason "..." --rebuild  # pristine stack
+#   ./scripts/e2e/update-visual-baselines.sh --check                   # measure only, write nothing
 #   ./scripts/e2e/update-visual-baselines.sh --help
 #
 # Exit codes (the repo-standard contract):
 #   0 accepted (or nothing to accept)   1 the capture itself failed
 #   2 misuse (bad flags)                3 precondition unmet
 #   4 operator abort / declined
+#   5 --check only: a surface differs from its committed baseline (or has none)
+#
+# --check is how the seeded-corpus surfaces (gallery, file_detail, speakers, search) are
+# MEASURED. run-e2e.sh's visual phase deselects them (marker `visual_corpus`) because they only
+# exist on the stack this script builds; --check runs the same capture there, prints the
+# CHANGED/identical table and exits 5 on any change. The committed baselines are restored
+# afterwards, no provenance sidecar is written, and no --reason is needed because nothing is
+# claimed to have changed.
 
 set -euo pipefail
 
@@ -95,6 +104,7 @@ EXIT_FAIL=1
 EXIT_MISUSE=2
 EXIT_PRECONDITION=3
 EXIT_ABORT=4
+EXIT_CHANGED=5
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -134,6 +144,7 @@ PORT_OFFSET="${OT_VISUAL_PORT_OFFSET:-100}"
 MAX_OFFSET_RETRIES=3
 GPU_DEVICE=""          # empty = inherit the project's card from .env (never GPU 0)
 REASON=""
+CHECK_ONLY=false
 ASSUME_YES=false
 DRY_RUN=false
 KEEP_STACK=false
@@ -158,9 +169,13 @@ Usage:
   ./scripts/e2e/update-visual-baselines.sh --reason "settings modal redesign"
   ./scripts/e2e/update-visual-baselines.sh --reason "..." --surface chat_trace
   ./scripts/e2e/update-visual-baselines.sh --reason "..." --yes    # no tty
+  ./scripts/e2e/update-visual-baselines.sh --check                 # compare only; exit 5 on a change
 
 Options:
-  --reason "<text>"     REQUIRED. Why the UI legitimately changed. Recorded.
+  --check               Compare only: capture, print the CHANGED/identical table,
+                        restore the committed baselines, write no sidecar. Exit 5
+                        if any surface differs. Takes no --reason.
+  --reason "<text>"     REQUIRED unless --check. Why the UI legitimately changed.
   --surface <name>      Capture only this surface (repeatable). Default: all.
   --name <name>         Fresh deployment name (default: visual).
   --port-offset N       Port offset for the isolated stack (default: 100).
@@ -361,6 +376,7 @@ assert_gpu_device_allowed() {
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --check)       CHECK_ONLY=true; shift ;;
             --reason)      REASON="${2:-}"; shift 2 ;;
             --surface)     SELECTED_SURFACES+=("${2:-}"); shift 2 ;;
             --name)        FRESH_NAME="${2:-}"; shift 2 ;;
@@ -383,7 +399,7 @@ validate_args() {
     # A baseline change is a CLAIM that the UI legitimately changed. Requiring
     # the claim in writing is the cheapest thing that keeps "refresh the
     # baselines until they pass" from becoming the reflex.
-    [[ -n "$REASON" ]] || die "--reason is required. A baseline changing is a claim that the \
+    [[ -n "$REASON" ]] || $CHECK_ONLY || die "--reason is required. A baseline changing is a claim that the \
 UI legitimately changed; say what changed." "$EXIT_MISUSE"
 
     [[ "$PORT_OFFSET" =~ ^[0-9]+$ ]] || die "--port-offset must be a non-negative integer \
@@ -879,83 +895,22 @@ report_changes() {
 (neither backend/venv nor python3 on PATH)" "$EXIT_PRECONDITION"
     OT_BEFORE_DIR="$BEFORE_DIR" OT_AFTER_DIR="$SCREENSHOT_DIR" OT_OUT_DIR="$WORKDIR" \
     OT_E2E_DIR="$REPO_ROOT/backend/tests/e2e" OT_SURFACES="${SELECTED_SURFACES[*]}" \
-    "$REPORT_PY" - <<'PYEOF'
-import os
-import sys
-from pathlib import Path
+    "$REPORT_PY" "$REPO_ROOT/scripts/lib/visual_baseline_report.py"
+}
 
-sys.path.insert(0, os.environ["OT_E2E_DIR"])
-
-import numpy as np
-from _visual_diff import CHANNEL_NOISE_THRESHOLD, DIFF_TOLERANCE, diff_fraction
-from PIL import Image
-
-before = Path(os.environ["OT_BEFORE_DIR"])
-after = Path(os.environ["OT_AFTER_DIR"])
-out = Path(os.environ["OT_OUT_DIR"])
-surfaces = os.environ["OT_SURFACES"].split()
-out.mkdir(parents=True, exist_ok=True)
-
-
-def load(path: Path) -> np.ndarray:
-    with Image.open(path) as img:
-        return np.asarray(img.convert("RGB"), dtype=np.uint8)
-
-
-def write_diff(a: np.ndarray, b: np.ndarray, path: Path) -> None:
-    """Red overlay on the NEW image wherever a pixel differs beyond the noise floor."""
-    h, w = min(a.shape[0], b.shape[0]), min(a.shape[1], b.shape[1])
-    canvas = a.copy()
-    delta = np.abs(a[:h, :w].astype(np.int16) - b[:h, :w].astype(np.int16))
-    mask = np.any(delta > CHANNEL_NOISE_THRESHOLD, axis=-1)
-    region = canvas[:h, :w]
-    region[mask] = (region[mask] * 0.35).astype(np.uint8)
-    region[mask, 0] = 255
-    Image.fromarray(canvas).save(path)
-
-
-rows = []
-for name in sorted(f"{s}-{t}" for s in surfaces for t in ("light", "dark")):
-    new_path = after / f"{name}.png"
-    old_path = before / f"{name}.png"
-    if not new_path.exists():
-        rows.append((name, "NOT CAPTURED", "", ""))
-        continue
-    if not old_path.exists():
-        rows.append((name, "NEW", "", str(new_path)))
-        continue
-    new_img, old_img = load(new_path), load(old_path)
-    fraction = diff_fraction(new_img, old_img)
-    if fraction == 0.0:
-        rows.append((name, "identical", "0.0000%", ""))
-        continue
-    diff_path = out / f"{name}.diff.png"
-    write_diff(new_img, old_img, diff_path)
-    (out / f"{name}.new.png").write_bytes(new_path.read_bytes())
-    (out / f"{name}.old.png").write_bytes(old_path.read_bytes())
-    status = "CHANGED" if fraction > DIFF_TOLERANCE else "changed (within tolerance)"
-    rows.append((name, status, f"{fraction:.4%}", str(diff_path)))
-
-width = max(len(r[0]) for r in rows) if rows else 20
-print()
-print(f"{'surface':<{width}}  {'status':<28}  {'differs':>10}")
-print("-" * (width + 44))
-for name, status, pct, _ in rows:
-    print(f"{name:<{width}}  {status:<28}  {pct:>10}")
-print()
-paths = [r[3] for r in rows if r[3]]
-if paths:
-    print("Images written for review (old / new / diff side by side):")
-    print(f"  {out}")
-    for p in paths:
-        print(f"    {p}")
-else:
-    print("No pixels changed on any selected surface.")
-print()
-(out / "report.tsv").write_text(
-    "\n".join("\t".join(r[:3]) for r in rows) + "\n", encoding="utf-8"
-)
-PYEOF
+# --check's verdict, read from the table report_changes just wrote. CHANGED, NEW and
+# NOT CAPTURED all fail: "within tolerance" is what the suite itself accepts, so it passes here.
+check_verdict() {
+    local report="$WORKDIR/report.tsv" bad
+    [[ -f "$report" ]] || die "no change report at ${report} — nothing was measured" "$EXIT_FAIL"
+    bad="$(awk -F'\t' '$2 == "CHANGED" || $2 == "NEW" || $2 == "NOT CAPTURED" { print $1 " (" $2 ")" }' "$report")"
+    if [[ -n "$bad" ]]; then
+        log "${RED}❌ --check: these surfaces differ from the committed baselines:${NC}"
+        log "$bad"
+        return "$EXIT_CHANGED"
+    fi
+    log "${GREEN}✔ --check: every selected surface matches its committed baseline.${NC}"
+    return 0
 }
 
 confirm() {
@@ -1038,6 +993,13 @@ now would record the stack's history, not the UI (see the message above)" "$EXIT
     CAPTURE_ATTEMPTED=true
     capture || die "the capture run failed; the previous baselines are being restored"
     report_changes
+
+    if $CHECK_ONLY; then
+        # ACCEPTED stays false, so the EXIT trap puts the committed baselines back.
+        local verdict=0
+        check_verdict || verdict=$?
+        exit "$verdict"
+    fi
 
     if confirm; then
         ACCEPTED=true

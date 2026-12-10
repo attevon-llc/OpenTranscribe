@@ -148,7 +148,7 @@ BACKEND_PORT="$(url_port "$E2E_BACKEND_URL" 80)"
 
 # Logged unconditionally (issue #965) — a result must always be attributable to the
 # stack that produced it. The mixed-stack guard itself lives in conftest.py's
-# `e2e_stack_preflight` fixture (stack_urls.mixed_stack_problem), which runs before any
+# `pytest_configure` (stack_urls.mixed_stack_problem), which runs before any
 # test and pytest.exit(3)s loudly on a mismatch rather than letting the run continue
 # against two different stacks.
 echo -e "${GREEN}E2E target stack:${NC} frontend=${E2E_FRONTEND_URL} backend=${E2E_BACKEND_URL}"

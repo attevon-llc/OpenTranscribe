@@ -69,6 +69,8 @@ if _backend_dir not in sys.path:
 # only** (setting `os.environ` before any `app.*` import happens), not registered as a plugin,
 # so its own fixtures / its own `pytest_plugins` entries don't leak into this rootdir.
 from frontend_warm import find_entry_modules
+from session_guards import ControllerPreflight
+from session_guards import WorkerExitReporter
 from stack_urls import mixed_stack_problem
 from store_importers import store_importer_candidates
 from timeouts import APP_SHELL_READY_MS
@@ -128,16 +130,20 @@ FRONTEND_URL, BACKEND_URL = resolved_urls()
 def pytest_configure(config: pytest.Config) -> None:
     """Refuse a mixed-stack run before xdist ever spawns a worker (issue #965).
 
-    Doing the check HERE, not only in the ``e2e_stack_preflight`` fixture below, matters
-    under ``-n auto``/``--dist loadfile``: ``pytest.exit()`` raised from an autouse SESSION
-    fixture inside an xdist WORKER process is not a shape xdist's controller expects — it
-    surfaces as an opaque ``INTERNALERROR> AssertionError`` in ``dsession.py`` with the
-    actual diagnostic message lost entirely (verified live against two real stacks,
-    2026-09-20). That is exactly the "confusing failure" issue #965 exists to prevent.
-    ``pytest_configure`` runs on the CONTROLLER before any worker exists — xdist re-invokes
-    it once per worker too, guarded off here via ``workerinput`` (present only on a worker's
-    own config) — so ``pytest.exit()`` here behaves like any ordinary early configuration
-    error: a clean message and exit code 3, with no test ever scheduled.
+    Doing the check HERE matters under ``-n auto``/``--dist loadfile``: ``pytest.exit()``
+    raised from an autouse SESSION fixture inside an xdist WORKER process is not a shape
+    xdist's controller expects — it surfaces as an opaque ``INTERNALERROR> AssertionError``
+    in ``dsession.py`` with the actual diagnostic message lost entirely (verified live
+    against two real stacks, 2026-09-20, and again 2026-12-09 when the stack preflight
+    below still ran as such a fixture). ``pytest_configure`` runs on the CONTROLLER before
+    any worker exists — xdist re-invokes it once per worker too, guarded off here via
+    ``workerinput`` (present only on a worker's own config) — so ``pytest.exit()`` here
+    behaves like any ordinary early configuration error: a clean message and exit code 3,
+    with no test ever scheduled.
+
+    The same split registers the two ``session_guards`` plugins: the stack preflight runs
+    once in the controller's ``pytest_sessionstart``, and a worker's own ``pytest.exit``
+    (the first-run gate's, say) is reported as the reason the run stopped.
 
     ``trylast=True`` so this runs AFTER pytest-base-url's own ``pytest_configure``, which is
     what merges ``--base-url``/the (now removed) ini default into ``config.option.base_url``
@@ -146,7 +152,9 @@ def pytest_configure(config: pytest.Config) -> None:
     """
     config.pluginmanager.register(TraceCapturePlugin(), "e2e-trace-capture")  # all processes
     if hasattr(config, "workerinput"):
+        config.pluginmanager.register(WorkerExitReporter(), "e2e-worker-exit-reporter")
         return
+    config.pluginmanager.register(ControllerPreflight(_stack_preflight_problem), "e2e-preflight")
 
     resolved_base = config.getoption("base_url", default=None) or FRONTEND_URL
     resolved_backend = config.getoption("backend_url", default=None) or BACKEND_URL
@@ -474,35 +482,34 @@ def _fetch_local_auth_config(backend_url: str) -> dict | None:
         return None
 
 
-@pytest.fixture(scope="session", autouse=True)
-def e2e_stack_preflight(base_url: str, backend_url: str) -> None:
-    """Refuse to run the suite against a stack that cannot support it.
+def _stack_preflight_problem(config: pytest.Config) -> str | None:
+    """Why the stack cannot support this run, or None (run once, by ``ControllerPreflight``).
 
-    Both checks exist because their absence has already cost debugging time on
-    failures that looked like test defects and were not. Failing here — once, with
-    the remedy — beats letting the condition surface as a different arbitrary
-    subset of timeouts on every run.
+    Every check exists because its absence has already cost debugging time on failures
+    that looked like test defects and were not. Failing once, before any test, with the
+    remedy beats letting the condition surface as an arbitrary subset of timeouts.
 
-    Logs the resolved URLs unconditionally (issue #965) — every run's result must be
-    attributable to the stack that produced it, and the mixed-stack guard immediately
-    below is worthless if the URLs it validated are never printed anywhere.
+    It runs in the controller's ``pytest_sessionstart``, not in an autouse session fixture:
+    a fixture runs in every xdist worker, and a worker's ``pytest.exit`` was reported only as
+    an ``INTERNALERROR`` naming whichever test it happened to be setting up
+    (``session_guards.py``). The mixed-stack check itself is ``pytest_configure``'s, above.
+
+    Logs the resolved URLs unconditionally (issue #965): every run's result must be
+    attributable to the stack that produced it.
     """
+    base_url = str(config.getoption("base_url", default=None) or FRONTEND_URL)
+    backend_url = str(config.getoption("backend_url", default=None) or BACKEND_URL)
     print(f"E2E preflight: base_url={base_url} backend_url={backend_url}")
 
-    stack_problem = mixed_stack_problem(base_url, backend_url)
-    if stack_problem:
-        pytest.exit(f"E2E preflight: {stack_problem}", returncode=3)
-
     if target_problem := e2e_stack_problem(base_url, backend_url):
-        pytest.exit(f"E2E preflight: {target_problem}", returncode=3)
+        return target_problem
 
     problem = _await_stable_backend(backend_url)
     if problem:
-        pytest.exit(
-            f"E2E preflight: backend at {backend_url} is not serving steadily ({problem}).\n"
+        return (
+            f"backend at {backend_url} is not serving steadily ({problem}).\n"
             "Ports being open is not enough — a restarting container keeps its port open.\n"
-            "Start or settle the stack first:  ./opentr.sh start dev",
-            returncode=3,
+            "Start or settle the stack first:  ./opentr.sh start dev"
         )
 
     _warm_frontend_module_graph(base_url)
@@ -516,19 +523,17 @@ def e2e_stack_preflight(base_url: str, backend_url: str) -> None:
             )
             for store, by_stamp in sorted(splits.items())
         )
-        pytest.exit(
-            "E2E preflight: the Vite dev server is serving DUPLICATE store modules, so "
+        return (
+            "the Vite dev server is serving DUPLICATE store modules, so "
             "components hold different copies of the same Svelte store and props derived "
             f"from it (roles, session) are silently wrong:\n{detail}\n"
-            "Remedy:  ./opentr.sh restart-frontend",
-            returncode=3,
+            "Remedy:  ./opentr.sh restart-frontend"
         )
 
     local_config = _fetch_local_auth_config(backend_url)
     if local_config is not None:
-        auth_problem = registration_precondition_problem(local_config)
-        if auth_problem:
-            pytest.exit(f"E2E preflight: {auth_problem}", returncode=3)
+        return registration_precondition_problem(local_config)
+    return None
 
 
 @pytest.fixture

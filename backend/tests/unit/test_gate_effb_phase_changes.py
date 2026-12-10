@@ -55,7 +55,10 @@ def test_t4_titles_appear_once_each_and_are_joined() -> None:
 
 
 def test_g1b_gpu_phase_excludes_integration_marked_tests() -> None:
-    assert 'GPU_SELECTION="${GPU_SELECTION:-gpu and not integration$MULTI_GPU_FILTER}"' in _GATE
+    line = next(ln for ln in _GATE.splitlines() if ln.startswith("GPU_SELECTION="))
+    # the default expression is "gpu and not integration" plus the runtime-dependent filters
+    assert line.startswith('GPU_SELECTION="${GPU_SELECTION:-gpu and not integration$')
+    assert "$HOST_VENV_ONLY_FILTER" in line and "$MULTI_GPU_FILTER" in line
 
 
 def _collect(expr: str) -> set[str]:

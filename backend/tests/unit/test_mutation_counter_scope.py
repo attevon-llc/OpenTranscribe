@@ -66,6 +66,7 @@ def _scope():
         sys.path.remove(str(_LIB))
 
 
+@pytest.mark.host_venv_only
 def test_the_tally_is_what_mutmut_itself_counts_for_the_other_files(tmp_path):
     from mutmut.mutation.data import SourceFileMutationData
     from mutmut.stats import collect_stat
@@ -87,6 +88,7 @@ def test_the_tally_is_what_mutmut_itself_counts_for_the_other_files(tmp_path):
     )
 
 
+@pytest.mark.host_venv_only
 def test_the_cli_reads_the_files_mutmut_loads_from_pyproject(tmp_path):
     _cache(tmp_path)
 
@@ -123,6 +125,7 @@ def _run_log(path: Path) -> None:
     )
 
 
+@pytest.mark.host_venv_only
 def test_a_module_measured_after_another_in_the_same_cache_is_admissible(tmp_path):
     _cache(tmp_path / "root")
     out = tmp_path / "out"

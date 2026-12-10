@@ -370,6 +370,21 @@ trap teardown_overlays EXIT
 # escalation the comment above warns about, caused by the fix for it.
 LDAP_FIXTURE_USERS_PY="${REPO_ROOT:-.}/backend/tests/e2e/ldap_fixture_users.py"
 
+# lldap documents `lldap healthcheck` ("Test whether the LDAP and GraphQL server are responsive",
+# the same command its Docker HEALTHCHECK runs). A freshly started container accepts `docker exec`
+# well before its HTTP API (17170) listens, and seeding in that window failed on a stack started
+# seconds earlier. Bounded: LDAP_SEED_READY_TIMEOUT seconds (default 60), polled once a second.
+wait_for_lldap_ready() {
+    local container="$1" deadline=$((SECONDS + ${LDAP_SEED_READY_TIMEOUT:-60}))
+    until docker exec "$container" /app/lldap healthcheck \
+            --config-file /data/lldap_config.toml >/dev/null 2>&1; do
+        if ((SECONDS >= deadline)); then
+            return 1
+        fi
+        sleep "${LDAP_SEED_READY_POLL:-1}"
+    done
+}
+
 seed_ldap_fixture_users() {
     local container
     container="$(overlay_container_name lldap)"
@@ -387,7 +402,12 @@ seed_ldap_fixture_users() {
         return 0
     fi
 
-    local admin_user="" admin_pass="" kind uid pass ok=true seeded=()
+    if ! wait_for_lldap_ready "$container"; then
+        echo -e "${YELLOW}==>${NC} lldap in $container not ready after" \
+             "${LDAP_SEED_READY_TIMEOUT:-60}s — seeding anyway so the real error is shown" >&2
+    fi
+
+    local admin_user="" admin_pass="" kind uid pass ok=true seeded=() err="" out=""
     while IFS=$'\t' read -r kind uid pass; do
         [[ "$kind" == "ADMIN" ]] && { admin_user="$uid"; admin_pass="$pass"; }
     done <<< "$records"
@@ -398,13 +418,16 @@ seed_ldap_fixture_users() {
 
     while IFS=$'\t' read -r kind uid pass; do
         [[ "$kind" == "USER" ]] || continue
-        if docker exec "$container" /app/lldap_set_password \
+        if out="$(docker exec "$container" /app/lldap_set_password \
                 --base-url "http://localhost:17170" \
                 --admin-username "$admin_user" --admin-password "$admin_pass" \
-                --username "$uid" --password "$pass" >/dev/null 2>&1; then
+                --username "$uid" --password "$pass" 2>&1)"; then
             seeded+=("$uid")
         else
             ok=false
+            out="${out//"$admin_pass"/<redacted>}"
+            [[ -n "$pass" ]] && out="${out//"$pass"/<redacted>}"
+            err+="${uid}: ${out:-<no output>}"$'\n'
         fi
     done <<< "$records"
 
@@ -414,6 +437,7 @@ seed_ldap_fixture_users() {
         echo -e "${YELLOW}==>${NC} could not seed LDAP fixture passwords in $container —" \
              "the LDAP e2e cases will fail on the bind; see" \
              "backend/tests/AUTH_TEST_SETUP.md" >&2
+        printf '%s' "$err" >&2
     fi
 }
 

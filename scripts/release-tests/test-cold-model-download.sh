@@ -231,7 +231,9 @@ REAL_DOCKER="$(command -v docker)"
     echo 'if [[ "${1:-}" == run ]]; then'
     echo '    shift'
     printf '    exec %q run --no-healthcheck --label %q' "$REAL_DOCKER" "$TEST_LABEL"
-    printf ' %q' ${shim_blank[@]+"${shim_blank[@]}"}
+    # printf with no arguments still applies its format once and writes `''`: an image with no
+    # compose labels would hand docker an empty argument as the image ("invalid reference format").
+    ((${#shim_blank[@]} == 0)) || printf ' %q' "${shim_blank[@]}"
     echo ' "$@"'
     echo 'fi'
     printf 'exec %q "$@"\n' "$REAL_DOCKER"

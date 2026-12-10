@@ -529,6 +529,9 @@ _FAKE_DOCKER = r"""#!/usr/bin/env python3
 import json, os, sys, time, tomllib
 from pathlib import Path
 a = sys.argv[1:]
+if a and a[0] == "run" and "" in a:
+    # Real docker reads an empty argument as the image reference and refuses the run.
+    print("docker: invalid reference format", file=sys.stderr); sys.exit(125)
 if not a or a[0] in ("stop", "ps", "pull"):
     sys.exit(0)
 if a[:2] == ["image", "inspect"]:

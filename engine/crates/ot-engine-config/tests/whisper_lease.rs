@@ -6,8 +6,8 @@
 use std::cell::RefCell;
 
 use ot_engine_config::{
-    GpuFacts, LoadInputs, MapEnv, Residency, WhisperLease, WhisperLeaseSource, WhisperModelConfig,
-    WhisperSizer, load, load_with,
+    GpuFacts, LoadInputs, MapEnv, NativeDevice, Residency, SpeakrsMode, TextDevice, WhisperLease,
+    WhisperLeaseSource, WhisperModelConfig, WhisperSizer, load, load_with,
 };
 
 /// Answers each ask with a lease by whether the lane reads the arena, and records the asks.
@@ -218,4 +218,75 @@ fn a_derived_profile_drops_the_arena_when_the_lease_with_it_does_not_fit() {
             smallest_mb: 3000,
         })
     );
+}
+
+/// What the sizer reports for large-v3-turbo's FP16 export at the default lane (the figures the
+/// lite engine printed when it refused to start with the full model set provisioned).
+const TURBO: WhisperLease = WhisperLease {
+    weights_mb: 1545,
+    largest_mb: 2956,
+    smallest_mb: 1949,
+};
+
+/// The lite deployment's environment, verbatim from `docker-compose.yml`'s `ot-engine` service
+/// (the lite overlay changes only the image): no card, the `cpu` profile.
+fn lite_env() -> MapEnv {
+    MapEnv::new([
+        ("OT_ENGINE__GPU__PROFILE", "cpu"),
+        ("OT_ENGINE__CPU__PROFILE", "server"),
+        ("OT_ENGINE__CATALOG__PROFILE", "self_hosted"),
+    ])
+}
+
+/// The `cpu` profile is the engine with no card: every model it serves runs on the CPU and none
+/// leases VRAM, so the budget of 0 MB it declares holds every model. A profile that left a model
+/// on the card would hand a CPU-only engine a device it does not have.
+#[test]
+fn the_cpu_profile_puts_every_model_on_the_cpu() {
+    let env = lite_env();
+    let loaded = load(&LoadInputs {
+        operator_file: None,
+        env: &env,
+        gpu: None,
+    })
+    .unwrap();
+    let models = &loaded.config.models;
+    assert_eq!(
+        models.whisper_large_v3_turbo.native.device,
+        NativeDevice::Cpu
+    );
+    assert_eq!(models.speakrs_community1.mode, SpeakrsMode::Cpu);
+    assert_eq!(loaded.config.text.device, TextDevice::Cpu);
+    assert_eq!(loaded.config.gpu.vram_budget_mb.value(), Some(&0));
+    for (id, _, vram) in models.placements() {
+        assert_eq!(
+            (vram.weights_mb.value(), vram.workspace_mb.value()),
+            (Some(&0), Some(&0)),
+            "{id} leases VRAM on the cpu profile"
+        );
+    }
+    assert_eq!(loaded.budget.lazy_asr_mb, None, "no Whisper on the card");
+}
+
+/// The lite engine crash-looped with the full model set provisioned: the CPU build's sizer sized
+/// the Whisper export for a CUDA lane, and the 0 MB budget then refused it ("speech recognition
+/// could never load"). On the `cpu` profile the slot is on the CPU, so it is not sized and the
+/// configuration validates.
+#[test]
+fn the_lite_environment_validates_with_the_whisper_export_present() {
+    let env = lite_env();
+    let sizer = Fake::same(TURBO);
+    let loaded = load_with(
+        &LoadInputs {
+            operator_file: None,
+            env: &env,
+            gpu: None,
+        },
+        Some(&sizer),
+    )
+    .unwrap_or_else(|e| panic!("the lite environment must validate: {e}"));
+    assert_eq!(loaded.profile, "cpu");
+    assert_eq!(loaded.whisper_lease, WhisperLeaseSource::Rows);
+    assert!(sizer.asked.borrow().is_empty(), "a CPU slot is never sized");
+    loaded.require_resolved().unwrap();
 }

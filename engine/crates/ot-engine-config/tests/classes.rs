@@ -9,7 +9,8 @@
 use std::io::Write;
 
 use ot_engine_config::{
-    GpuFacts, LoadInputs, Loaded, MapEnv, ValueSource, check_file, class_text, known_classes, load,
+    GpuFacts, LoadInputs, Loaded, MapEnv, NativeDevice, ValueSource, check_file, class_text,
+    known_classes, load,
 };
 use tempfile::NamedTempFile;
 
@@ -102,6 +103,32 @@ fn every_class_validates_over_every_gpu_profile() {
                 .unwrap_or_else(|e| panic!("{profile} {class}: {e}"));
             assert_eq!(l.config.gpu.classes, [class]);
         }
+    }
+}
+
+/// A light Whisper on a host with no card: the class sets the model, its export and its VRAM rows
+/// as measured on a card, and the `cpu` profile still runs it on the CPU, so the 0 MB budget never
+/// refuses it.
+#[test]
+fn every_light_class_validates_over_the_cpu_profile() {
+    for class in LIGHT {
+        let list = format!("[\"{class}\"]");
+        let env = MapEnv::new([
+            ("OT_ENGINE__GPU__PROFILE", "cpu"),
+            ("OT_ENGINE__GPU__CLASSES", list.as_str()),
+        ]);
+        let l = load(&LoadInputs {
+            operator_file: None,
+            env: &env,
+            gpu: None,
+        })
+        .unwrap_or_else(|e| panic!("cpu {class}: {e}"));
+        let native = &l.config.models.whisper_large_v3_turbo.native;
+        assert_eq!(native.device, NativeDevice::Cpu, "{class}");
+        assert_eq!(
+            l.budget.lazy_asr_mb, None,
+            "{class}: no Whisper on the card"
+        );
     }
 }
 

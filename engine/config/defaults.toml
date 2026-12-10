@@ -291,7 +291,7 @@ model = "whisper-large-v3-turbo"
 dir = "/models/engine/whisper-native/whisper-large-v3-turbo/41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
 # "cuda" (the engine's card) or "cpu" (the native CPU backend: the same model graph on the
 # engine's CPU threads, cpu.<profile>.cores_share of the cores; what a host without a card and the
-# CPU-only image run, set in the operator file).
+# CPU-only image run: the `cpu` profile sets it, so they need no override).
 device = "cuda"
 # "f16" (every tensor FP16) or "i8" (the encoder's linear layers INT8 W8A8, CUDA only: with
 # device = "cpu" set "f16"), checked against the export at load. The one switch for the shipped

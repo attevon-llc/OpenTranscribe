@@ -128,13 +128,19 @@ def _client():
 
 
 def _concrete_speaker_indices(client) -> list[str]:
-    from app.core.embedding_models import get_speaker_index_v3, get_speaker_index_v4
+    """Every existing speaker index the purge covers, minus the alias (the same documents again).
 
-    # v3 / v4 only: the alias is the same documents, and the backup is legacy-only.
+    The app's own list (``speaker_embedding_indices``), so it follows the index the release
+    writes: ``speakers_v5`` from v0.8.0, then any legacy v3/v4 an upgraded install still holds.
+    A hard-coded v3/v4 pair found nothing on an upgraded v0.7.0 stack and the purge checks had no
+    documents to test (rehearsal run 2, from v0.6.1).
+    """
+    from app.services.opensearch_service.speaker_maintenance import speaker_embedding_indices
+
     return [
         i
-        for i in (get_speaker_index_v3(), get_speaker_index_v4())
-        if client.indices.exists(index=i)
+        for i in speaker_embedding_indices()
+        if client.indices.exists(index=i) and not client.indices.exists_alias(name=i)
     ]
 
 
@@ -157,7 +163,7 @@ def _seed_docs(speaker_uuid: str) -> dict:
     decoy = f'rehearsal-decoy-{uuid.uuid4()}'
     indices = _concrete_speaker_indices(client)
     if indices:
-        client.index(index=indices[-1], id=decoy, body={'user_id': 0}, refresh=True)
+        client.index(index=indices[0], id=decoy, body={'user_id': 0}, refresh=True)
     return {'seeded': seeded, 'decoy': decoy if indices else ''}
 
 

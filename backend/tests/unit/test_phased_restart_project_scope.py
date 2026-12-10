@@ -20,7 +20,7 @@ pytestmark = requires_install_scripts
 CHAIN = "-f docker-compose.yml -f .fresh/pd7.yml"
 
 
-def _run(tmp_path: Path, *, healthy: bool, state: str) -> tuple[str, list[str]]:
+def _run(tmp_path: Path, *, healthy: bool, state: str, up_rc: int = 0) -> tuple[str, list[str]]:
     calls = tmp_path / "docker.calls"
     snippet = f"""
 RED=''; YELLOW=''; GREEN=''; BLUE=''; NC=''
@@ -32,6 +32,7 @@ docker() {{
   case "$*" in
     *" ps -a --format "*) echo "{state}" ;;
     *" logs --tail 40 backend") echo "FRESH_BACKEND_LOG" ;;
+    *" up -d") return {up_rc} ;;
   esac
   return 0
 }}
@@ -70,3 +71,14 @@ def test_a_healthy_backend_starts_the_rest(tmp_path: Path):
     assert "Backend healthy after 0s" in out, out
     assert not [c for c in calls if " logs " in c], calls
     assert f"compose {CHAIN} up -d" in calls
+
+
+def test_a_failed_start_of_the_remaining_services_is_a_failure(tmp_path: Path):
+    """Must fire: phase 2's `up -d` was unchecked, and the function runs as an `if` condition
+    where `set -e` does not apply. `update --rollback` to v0.6.1 printed "containers updated"
+    with the frontend never created (rehearsal run 2, 2026-12-10)."""
+    out, calls = _run(tmp_path, healthy=True, state="running:0", up_rc=1)
+
+    assert f"compose {CHAIN} up -d" in calls
+    assert "RC:1" in out, out
+    assert "Could not start the remaining services" in out, out

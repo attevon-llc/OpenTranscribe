@@ -424,7 +424,12 @@ USE_HUB_IMAGES=true LOCAL_IMAGE_TAG="$VERSION" \
 if ((install_rc == 0)); then
     record hub-fresh-install pass
     # The stack is up and not yet torn down: the one moment the engine can be asked for its roles.
-    assert_engine_roles "${TEST_PROJECT_NAME:-ot-reltest-fresh}" || true
+    # Under the installer's compose project, not TEST_PROJECT_NAME (a cleanup label namespace):
+    # GR_SCENARIO_PROJECT is scenario-targeting.sh's one statement of it.
+    smoke_project="$(env TEST_SCENARIO=fresh-install REPO_ROOT="$REPO_ROOT" bash -c \
+        'source "$1" && printf %s "$GR_SCENARIO_PROJECT"' _ \
+        "$REPO_ROOT/scripts/release-tests/lib/scenario-targeting.sh")" || smoke_project=""
+    assert_engine_roles "${smoke_project:-opentranscribe}" || true
 else
     record hub-fresh-install fail "test-fresh-install.sh exited $install_rc against :$VERSION" \
         "read the REPORT.md under its TEST_ROOT"

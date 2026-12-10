@@ -563,8 +563,7 @@ gr_cleanup() {
                 esac
             done < <(git -C "$repo" worktree list --porcelain 2>/dev/null || true)
         fi
-        gr_log "removing $resolved"
-        rm -rf -- "$resolved"
+        gr_remove_test_root "$resolved"
     fi
 
     # 5. VERIFY. A sweep that removed nothing it was asked to remove has not completed
@@ -1112,6 +1111,7 @@ gr_preflight() {
     gr_check_container_names
     gr_check_stale_stock_volumes
     gr_stamp_owned_resources
+    gr_register_exit_check gr_capture_stack_diagnostics
     gr_fingerprint_repo_env
     gr_check_ports_free
     gr_check_disk_space 80 10

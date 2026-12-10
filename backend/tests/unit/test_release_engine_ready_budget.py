@@ -159,3 +159,22 @@ def test_no_engine_container_fails_with_zero(tmp_path: Path) -> None:
 
     assert "RC=1" in out and "VERIFIED=0" in out, out
     assert "exec" not in log, f"nothing to exec into: {log!r}"
+
+
+@pytest.mark.unit
+def test_engine_is_looked_up_in_the_scenario_project_not_the_label_namespace(
+    tmp_path: Path,
+) -> None:
+    """Rehearsal run 2: A's stack ran as project `opentranscribe` (the installer's), but the
+    lookup filtered on TEST_PROJECT_NAME=`ot-reltest-fresh`, a cleanup label namespace, and
+    reported "container: none" for a running engine."""
+    _, out, log = _run_helper(
+        tmp_path,
+        TEST_PROJECT_NAME="ot-reltest-fresh",
+        GR_SCENARIO_PROJECT="opentranscribe",
+        COMPOSE_PROJECT_NAME="",
+    )
+
+    assert "label=com.docker.compose.project=opentranscribe " in log + " ", log
+    assert "ot-reltest-fresh" not in log, f"the label namespace is not a compose project: {log!r}"
+    assert "RC=0" in out, out

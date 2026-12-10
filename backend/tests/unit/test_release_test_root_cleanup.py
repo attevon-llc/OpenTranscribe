@@ -129,3 +129,30 @@ def test_each_scenario_tells_gr_cleanup_whether_its_root_was_defaulted(scenario:
     assert re.search(r'^\[\[ -n "\$\{TEST_ROOT:-\}" \]\] \|\| TEST_ROOT_DEFAULTED=1$', source, re.M)
     calls = re.findall(r"^\s+gr_cleanup\b.*$", source, re.M)
     assert calls and all('"$TEST_ROOT_DEFAULTED"' in c for c in calls), calls
+
+
+@pytest.mark.unit
+def test_the_rehearsal_teardown_keeps_the_evidence_and_drops_the_install(tmp_path: Path) -> None:
+    """Rehearsal run 2: 65-rehearse.sh's teardown deleted A's and C's whole TEST_ROOT, REPORT.md
+    included, while its criteria told the operator to read that REPORT.md."""
+    runs = tmp_path / "runs"
+    root = runs / "scenario-root"
+    (root / "install" / "models").mkdir(parents=True)
+    (root / "install" / "models" / "weights.bin").write_bytes(b"x" * 16)
+    (root / "diagnostics").mkdir()
+    (root / "REPORT.md").write_text("| PASS | x |\n", encoding="utf-8")
+    repo = tmp_path / "repo"
+    subprocess.run([_GIT, "init", "-q", str(repo)], check=True, timeout=60)
+
+    _guardrails(tmp_path, root, "OT_RELEASE_TEST_KEEP_EVIDENCE=1 gr_cleanup 0", repo)
+
+    assert (root / "REPORT.md").is_file() and (root / "diagnostics").is_dir()
+    assert not (root / "install").exists(), "the multi-GB installed tree must still go"
+
+
+@pytest.mark.unit
+def test_rehearse_tears_scenarios_down_keeping_their_evidence() -> None:
+    rehearse = (_GUARDRAILS.parents[2] / "release" / "65-rehearse.sh").read_text(encoding="utf-8")
+    body = re.search(r"\nteardown_scenario\(\) \{.*?\n\}\n", rehearse, re.S)
+    assert body, "teardown_scenario is gone"
+    assert 'OT_RELEASE_TEST_KEEP_EVIDENCE=1 "$@" --cleanup --yes' in body.group(0)

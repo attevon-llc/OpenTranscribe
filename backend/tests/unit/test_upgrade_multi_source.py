@@ -214,7 +214,7 @@ echo "using $FOO and $PHANTOM"
 
 # =================================================================================
 # 2. ver_upgrade_sources() -- EXECUTED against fixtures, never grepped.
-#    No git, no Docker, no network: ver_release_tags and ver_hub_has_release are
+#    No git, no Docker, no network: ver_release_tags and ver_release_installable are
 #    redefined AFTER sourcing versions.sh, and bash's "later definition wins" rule
 #    means the fixtures, not the real git/Hub-calling implementations, run.
 # =================================================================================
@@ -247,6 +247,9 @@ ver_hub_has_release() {{
         *) return 1 ;;
     esac
 }}
+# The derivation's predicate is ver_release_installable (published AND every pinned
+# third-party image still served; test_upgrade_source_installable.py runs the real one).
+ver_release_installable() {{ ver_hub_has_release "$1"; }}
 
 ver_upgrade_sources
 """

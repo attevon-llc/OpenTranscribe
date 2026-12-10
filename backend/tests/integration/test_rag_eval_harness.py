@@ -19,6 +19,12 @@ vanished.
 
 ``RAG_EVAL_MANIFEST_DIR`` points the module at a manifest an operator injected instead
 (a real QMSum corpus). That mode keeps the old skips and is not part of the gate.
+
+Only the scoring step needs the metric engine, an eval-only package (``requirements-eval.txt``,
+a licence boundary) the gate image never carries. So injection, the chunk join and retrieval run
+in the container gate, and the one scoring test is ``host_venv_only``. The engine is never
+imported at module level: a module-level skip fires during collection, before ``-m`` can
+deselect anything, and it took the three tests that need no engine down with it.
 """
 
 from __future__ import annotations
@@ -31,11 +37,6 @@ import pytest
 from fixtures.qmsum_corpus import write_qmsum_fixture
 
 pytestmark = pytest.mark.integration
-
-pytest.importorskip(
-    "pytrec_eval",
-    reason="pytrec_eval_terrier is eval-only (licence); pip install -r requirements-eval.txt",
-)
 
 _OPERATOR_MANIFEST = os.environ.get("RAG_EVAL_MANIFEST_DIR", "")
 CORPUS = "qmsum"
@@ -168,10 +169,10 @@ def test_gold_spans_map_onto_indexed_chunks(injected):
             assert index.isdigit()
 
 
-def test_the_chat_retriever_and_the_metric_engine_meet(injected):
-    """One end-to-end pass: retrieve -> normalise -> score, on real documents."""
+@pytest.fixture(scope="module")
+def retrieved(injected):
+    """One retrieval pass over the judgeable fixture queries: (queries, qrels, run)."""
     from tests.eval.harness import corpora
-    from tests.eval.harness import metrics as metrics_mod
     from tests.eval.harness import runner as runner_mod
     from tests.eval.harness.qrels import QrelsBuilder
 
@@ -198,7 +199,27 @@ def test_the_chat_retriever_and_the_metric_engine_meet(injected):
         config=runner_mod.RetrievalConfig(size=20, workers=2),
         progress_every=0,
     )
+    return queries, qrels, run
+
+
+def test_the_chat_retriever_answers_every_judged_query(retrieved):
+    """The production chat retriever runs over real documents and returns a ranked run."""
+    queries, _qrels, run = retrieved
+
     assert set(run) == {query.query_id for query in queries}
+    assert any(run.values()), "the retriever returned nothing for every judged query"
+
+
+@pytest.mark.host_venv_only
+def test_the_chat_retriever_and_the_metric_engine_meet(retrieved):
+    """One end-to-end pass: retrieve -> normalise -> score, on real documents."""
+    pytest.importorskip(
+        "pytrec_eval",
+        reason="pytrec_eval_terrier is eval-only (licence); pip install -r requirements-eval.txt",
+    )
+    from tests.eval.harness import metrics as metrics_mod
+
+    _queries, qrels, run = retrieved
 
     result = metrics_mod.evaluate(qrels, run)
     assert result.query_count == len(qrels)

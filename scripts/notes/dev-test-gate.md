@@ -208,8 +208,10 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   engine is the only model runtime, so torch and transformers stay out
   (`test_no_removed_ml_package.py`) and Playwright stays on the host. A test that needs one of
   those carries `host_venv_only`: the container runtime deselects it in the unit phase (printed at
-  the start of the phase) and the host venv and CI run it; a module that only needs a package for
-  a type hint imports it under `TYPE_CHECKING` (`tests/e2e/media_matrix.py`).
+  the start of the phase) and in the integration and GPU phases, and the host venv and CI run it.
+  The eval-only metric packages (`requirements-eval.txt`, a licence boundary) are in that set;
+  a module that only needs a package for a type hint imports it under `TYPE_CHECKING`
+  (`tests/e2e/media_matrix.py`).
 - **The mutation ratchet phase is a reader, not a measurement.** Phase 7 (`run-mutation-tests.sh
   --check-baseline`, in `scripts/lib/gate-tail-phases.sh`) compares the last 30-90 minute run per
   module, kept in the MAIN checkout's `.mutation/` (`<key>.log` plus a `<key>.meta` of the source

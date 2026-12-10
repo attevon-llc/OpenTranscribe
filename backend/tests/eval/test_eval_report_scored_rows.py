@@ -123,13 +123,15 @@ class TestRenderScoredTable:
         assert len(lines) == 2  # header + separator, no data rows
 
 
+@pytest.mark.host_venv_only
 class TestBuildResultsWave2Block:
     @pytest.fixture(autouse=True)
     def _metric_engine(self):
         # build_results records measure provenance (metrics.measure_provenance),
         # which imports the eval-only metric engine at call time. That engine is
-        # licence-gated into requirements-eval.txt and never installed in CI —
-        # see backend/tests/CLAUDE.md — so these tests skip without it.
+        # licence-gated into requirements-eval.txt and never installed in CI or the
+        # gate image — see backend/tests/CLAUDE.md — so the class is host_venv_only (the
+        # container gate deselects it) and these tests skip without it elsewhere.
         pytest.importorskip("ir_measures")
 
     def _minimal_kwargs(self) -> dict:

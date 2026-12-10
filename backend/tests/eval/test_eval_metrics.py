@@ -5,24 +5,32 @@ document-id tie-breaks that reward a naming convention, unanswered queries that
 vanish from the mean, and a subset mean taken over the wrong denominator.
 
 The metric engine is an eval-only dependency for licence reasons
-(``backend/requirements-eval.txt``), so this module skips explicitly when it is
-absent rather than passing on a stand-in.
+(``backend/requirements-eval.txt``) that the gate image never carries, so the module is
+``host_venv_only`` (the container gate deselects it) and each test skips explicitly where
+the engine is absent rather than passing on a stand-in. The skip is per test, not at import:
+a module-level skip fires during collection, before ``-m`` can deselect anything.
 """
 
 from __future__ import annotations
 
 import pytest
 
-pytest.importorskip(
-    "pytrec_eval",
-    reason="pytrec_eval_terrier is eval-only (licence); pip install -r requirements-eval.txt",
-)
-
 from tests.eval.harness.metrics import MEASURES
 from tests.eval.harness.metrics import RunDoc
 from tests.eval.harness.metrics import evaluate
 from tests.eval.harness.metrics import normalise_run
 from tests.eval.harness.metrics import subset
+
+pytestmark = pytest.mark.host_venv_only
+
+
+@pytest.fixture(autouse=True)
+def _metric_engine() -> None:
+    pytest.importorskip(
+        "pytrec_eval",
+        reason="pytrec_eval_terrier is eval-only (licence); pip install -r requirements-eval.txt",
+    )
+
 
 FILE = "3f2a9c10-0000-0000-0000-000000000000"
 

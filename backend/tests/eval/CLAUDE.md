@@ -28,7 +28,8 @@ Three things to know before touching it:
 - **The metric engine is an eval-only dependency** (`backend/requirements-eval.txt`) for a
   **licence** reason, not a size one: trec_eval's C sources carry a "research, non-commercial
   purposes" header and we publish images. Never move it into `requirements.txt`. Every module that
-  imports it does so lazily and every test `importorskip`s it with that reason.
+  imports it does so lazily, every test that needs it is `host_venv_only` (the container gate
+  deselects it) and `importorskip`s it with that reason inside the test, never at module level.
 - **`normalise_run` is load-bearing, not tidiness.** trec_eval breaks ties by docid *descending*,
   our ids are `{uuid}_{chunk_index}` and `{uuid}_digest_{n}`, and RRF produces ties structurally —
   so an untied-broken run lets a stage pass its own gate on document naming. `test_eval_metrics.py`

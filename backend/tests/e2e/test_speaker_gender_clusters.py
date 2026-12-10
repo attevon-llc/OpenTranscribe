@@ -604,10 +604,21 @@ class TestSpeakerRenamePropagationAcrossFiles:
             "button", name="Update Profile Globally"
         )
         expect(update_globally_btn).to_be_visible(timeout=10000)
-        update_globally_btn.click()
+        # The editor repaints the new name optimistically BEFORE the PUT is answered
+        # (`speakerBulkSave` renames locally, then awaits the requests), so the name
+        # showing on File A proves nothing about the write. Navigating on that cue let
+        # File B load while the PUT was still in flight under the gate's load. The PUT's
+        # own response is the signal that the profile-wide rewrite is committed.
+        with authenticated_page.expect_response(
+            lambda r: (
+                r.request.method == "PUT"
+                and r.url.split("?")[0].endswith(f"/speakers/{speaker_a['uuid']}")
+            ),
+            timeout=DATA_AFTER_RELOAD_MS,
+        ) as saved:
+            update_globally_btn.click()
+        assert saved.value.status == 200, f"speaker rename failed: {saved.value.text()[:300]}"
 
-        # Confirms the write reached Postgres for File A itself before checking
-        # propagation to File B.
         expect(
             authenticated_page.locator(".transcript-display").get_by_text(new_name).first
         ).to_be_visible(timeout=10000)

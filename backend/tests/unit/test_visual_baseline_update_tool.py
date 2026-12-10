@@ -421,6 +421,50 @@ def test_the_change_report_measures_a_known_difference(tmp_path: Path) -> None:
     assert (work / "gallery-light.new.png").is_file()
 
 
+def _check_run(tmp_path: Path, after_pixels: int) -> subprocess.CompletedProcess[str]:
+    """report_changes over one surface pair, then check_verdict, with `after_pixels` repainted."""
+    before, after, work = tmp_path / "before", tmp_path / "after", tmp_path / "work"
+    for d in (before, after, work):
+        d.mkdir()
+    np = pytest.importorskip("numpy")
+    image_mod = pytest.importorskip("PIL.Image")
+    grey = np.full((100, 80, 3), 200, dtype=np.uint8)
+    repainted = grey.copy()
+    repainted[:after_pixels, :] = 10
+    for theme in ("light", "dark"):
+        image_mod.fromarray(grey).save(before / f"gallery-{theme}.png")
+        image_mod.fromarray(repainted).save(after / f"gallery-{theme}.png")
+    return run_check(
+        f'DRY_RUN=false; BEFORE_DIR="{before}"; SCREENSHOT_DIR="{after}"; '
+        f'WORKDIR="{work}"; SELECTED_SURFACES=(gallery); report_changes >/dev/null; check_verdict'
+    )
+
+
+def test_check_mode_fails_when_a_surface_differs_from_its_baseline(tmp_path: Path) -> None:
+    """`--check` is the only place the seeded-corpus surfaces are measured: a change must be a red."""
+    proc = _check_run(tmp_path, after_pixels=20)
+    assert rc_of(proc) == 5, proc.stdout + proc.stderr
+    assert "gallery-light (CHANGED)" in proc.stderr
+
+
+def test_check_mode_passes_when_nothing_differs(tmp_path: Path) -> None:
+    """The must-stay-green half: a verdict that always failed would pass the test above."""
+    proc = _check_run(tmp_path, after_pixels=0)
+    assert rc_of(proc) == 0, proc.stdout + proc.stderr
+
+
+def test_check_mode_needs_no_reason_and_is_wired_into_main() -> None:
+    """`--check` is parsed, exempt from --reason, never accepts, and its verdict is called."""
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "--check)       CHECK_ONLY=true" in source
+    assert '|| $CHECK_ONLY || die "--reason is required' in source
+    main_body = source.split("\nmain() {", 1)[1]
+    gate = main_body.split("if $CHECK_ONLY; then", 1)[1].split("fi", 1)[0]
+    assert "check_verdict" in gate and "ACCEPTED=true" not in gate, (
+        "--check must run the verdict and must never reach the acceptance path"
+    )
+
+
 def test_the_provenance_sidecar_is_valid_json_carrying_the_commit(tmp_path: Path) -> None:
     """Runs the real writer, then PARSES what it produced.
 

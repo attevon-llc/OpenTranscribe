@@ -6,6 +6,7 @@ Fixtures (in-memory OpenSearch, recorded broker, in-process task runner) live in
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 from typing import cast
 
@@ -95,7 +96,26 @@ def test_an_administrator_of_another_organization_cannot_purge_this_one(
     assert not (b.doc_ids & opensearch.ids())
 
 
+def _foreign_purge_task(gov) -> None:
+    """A completed purge row another initiator left in the shared database (xdist workers commit)."""
+    gov.db.add(
+        Task(
+            id=str(uuid.uuid4()),
+            user_id=gov.outsider.id,
+            task_type="privacy_purge",
+            status="completed",
+        )
+    )
+    gov.db.flush()
+
+
+def _purge_tasks_started_by(gov, actor) -> list[Task]:
+    query = gov.db.query(Task).filter(Task.task_type == "privacy_purge", Task.user_id == actor.id)
+    return list(query)
+
+
 def test_a_purge_is_refused_while_the_switch_is_still_on(client, gov, opensearch, broker):
+    _foreign_purge_task(gov)
     a = seed(gov, opensearch, gov.alice, gov.org, "orgA")
     turn_off(gov.db, gov.org, gender=False)  # voiceprints off, gender still on
 
@@ -107,7 +127,7 @@ def test_a_purge_is_refused_while_the_switch_is_still_on(client, gov, opensearch
     }
     assert not broker
     assert_untouched(gov.db, a, opensearch)
-    assert not gov.db.query(Task).filter(Task.task_type == "privacy_purge").count()
+    assert not _purge_tasks_started_by(gov, gov.admin)
 
     ok = purge_via_api(
         client, gov, gov.admin, ORG_PURGE, {"targets": ["voiceprints"], "confirm": "PURGE"}
@@ -197,6 +217,7 @@ def test_the_task_aborts_if_the_switch_was_turned_back_on_before_it_ran(
 def test_an_unqueueable_purge_is_a_503_and_deletes_nothing(
     client, gov, opensearch, monkeypatch, events
 ):
+    _foreign_purge_task(gov)
     a = seed(gov, opensearch, gov.alice, gov.org, "orgA")
     turn_off(gov.db, gov.org)
 
@@ -208,7 +229,7 @@ def test_an_unqueueable_purge_is_a_503_and_deletes_nothing(
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
     assert "broker" not in response.text, "no driver text on the wire"
     assert_untouched(gov.db, a, opensearch)
-    rows = gov.db.query(Task).filter(Task.task_type == "privacy_purge").all()
+    rows = _purge_tasks_started_by(gov, gov.admin)
     assert [r.status for r in rows] == ["failed"]
     assert any(e["details"].get("phase") == "not_queued" for e in events)
 

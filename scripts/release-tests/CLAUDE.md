@@ -82,6 +82,12 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   learn anything, and made a harness bug look like a product bug. `ac_dump_failure_diagnostics`
   (`lib/api-client.sh`) prints every error-ish field of the file record — located **by name**,
   since that column has been renamed once already — and tails each pipeline worker.
+  Independently of any one file, `gr_preflight` registers `gr_capture_stack_diagnostics`
+  (`lib/stack-evidence.sh`) as an EXIT check: every scenario run, pass or fail, writes
+  `docker ps -a`, each container's state and its log to `$TEST_ROOT/diagnostics/` while the stack
+  is still up. `65-rehearse.sh` tears scenarios down with `OT_RELEASE_TEST_KEEP_EVIDENCE=1`, which
+  removes only `install/`; it used to delete A's and C's whole TEST_ROOT, REPORT.md included
+  (rehearsal run 2).
 
   ⚠️ **A bare non-fatal-by-design helper call under `set -euo pipefail` silently truncates every
   phase after it, with no error trace.** `dbs_diff_fingerprints()` (`lib/db-snapshot.sh`) is

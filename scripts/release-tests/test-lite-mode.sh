@@ -517,16 +517,23 @@ phase_06b_engine_check() {
     [[ -n "$cpu_worker_name" ]] || gr_die "celery-cpu-worker container not found — cannot check that lite is CPU-only"
 
     # What lite has to satisfy: it is CPU-only (that is what "lite" means — issue #680's
-    # capability invariant). Diarization and embeddings are the engine's, checked above.
-    local torch_cuda
-    torch_cuda=$(docker exec "$cpu_worker_name" python3 -c \
-        'import torch; print(torch.version.cuda or "")' 2>/dev/null) || torch_cuda="__unreadable__"
-    if [[ "$torch_cuda" == "__unreadable__" ]]; then
-        gr_die "could not read torch.version.cuda in celery-cpu-worker — this is COULD NOT CHECK, not 'CPU-only confirmed'"
+    # capability invariant). Since v0.8.0 the backend carries no ML framework at all, so the
+    # invariant is "torch is ABSENT", the same rule as 85-smoke.sh's assert_no_torch: the old
+    # `import torch; torch.version.cuda` probe fails on every correct image (rehearsal run 4).
+    # find_spec does not import the package, so a half-installed torch cannot crash the probe
+    # into a false "absent"; the TORCH: sentinel and the exit status keep "could not run" apart
+    # from "absent".
+    local probe_out probe_rc=0 torch_line
+    probe_out=$(docker exec "$cpu_worker_name" python3 -c \
+        'import importlib.util as u; print("TORCH:" + ("present" if u.find_spec("torch") else "absent"))' \
+        2>/dev/null) || probe_rc=$?
+    torch_line=$(printf '%s\n' "$probe_out" | grep '^TORCH:' | tail -n 1) || true
+    if ((probe_rc != 0)) || [[ -z "$torch_line" ]]; then
+        gr_die "could not probe celery-cpu-worker for torch (rc=${probe_rc}) — this is COULD NOT CHECK, not 'CPU-only confirmed'"
     fi
-    [[ -z "$torch_cuda" ]] \
-        || gr_die "lite image reports torch.version.cuda='$torch_cuda' — a CUDA build is published under the lite (cpu) repo (issue #680)"
-    echo "lite torch is CPU-only (torch.version.cuda empty): confirmed" | tee -a "$report"
+    [[ "${torch_line#TORCH:}" == "absent" ]] \
+        || gr_die "torch is importable in the lite celery-cpu-worker — a requirements file reintroduced an ML framework (issue #680)"
+    echo "lite backend carries no ML framework (torch is absent): confirmed" | tee -a "$report"
 }
 
 #: How long to wait for a recreated mock-asr to report healthy. Its healthcheck is

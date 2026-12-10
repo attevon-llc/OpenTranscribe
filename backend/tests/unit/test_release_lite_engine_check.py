@@ -92,3 +92,75 @@ phase_06b_engine_check
     assert "ot-reltest-lite-ot-engine-1 is not running" in proc.stdout, proc.stdout
     assert "state=restarting exit=2" in proc.stdout, proc.stdout
     assert "registration failed: boom" in proc.stderr, "its log must reach the report"
+
+
+def _run_06b_with_worker_probe(tmp_path: Path, probe: str) -> subprocess.CompletedProcess[str]:
+    """Run phase 06b against a healthy lite engine; ``probe`` is the CPU worker's python3 body."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "docker").write_text(
+        f"""#!/bin/bash
+case "$1 $2" in
+  "inspect ot-engine-x")
+    if [[ "$*" == *DeviceRequests* ]]; then echo null; else echo davidamacey/opentranscribe-engine-lite:v0.0.0; fi
+    exit 0 ;;
+  "exec ot-engine-x")
+    [[ "$3" == printenv ]] && {{ echo cpu; exit 0; }}
+    exit 0 ;;
+  "exec cpu-worker-x")
+    {probe}
+    ;;
+esac
+exit 9
+""",
+        encoding="utf-8",
+    )
+    (bindir / "docker").chmod(0o755)
+    script = f"""
+set -uo pipefail
+PATH="{bindir}:$PATH"
+TEST_ROOT="{tmp_path}"
+LOCAL_IMAGE_TAG=v0.0.0
+gr_die() {{ echo "DIE: $*"; exit 1; }}
+compose_project_name() {{ echo ot-reltest-lite; }}
+overlay_container_name() {{ case "$1" in ot-engine) echo ot-engine-x ;; *) echo cpu-worker-x ;; esac; }}
+{_extract("phase_06b_engine_check")}
+phase_06b_engine_check
+"""
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
+
+
+@pytest.mark.unit
+def test_a_backend_without_torch_is_confirmed_cpu_only(tmp_path: Path) -> None:
+    """The backend carries no torch since v0.8.0 (85-smoke.sh's rule): absent is the pass.
+
+    Rehearsal run 4 died here: the old probe ran `import torch`, which fails on every correct
+    image, and reported that as COULD NOT CHECK.
+    """
+    proc = _run_06b_with_worker_probe(tmp_path, 'echo "TORCH:absent"; exit 0')
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "torch is absent" in proc.stdout, proc.stdout
+
+
+@pytest.mark.unit
+def test_an_importable_torch_fails_the_lite_scenario(tmp_path: Path) -> None:
+    proc = _run_06b_with_worker_probe(tmp_path, 'echo "TORCH:present"; exit 0')
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "torch is importable" in proc.stdout, proc.stdout
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "probe",
+    ["exit 126", 'echo "no sentinel here"; exit 0'],
+    ids=["probe-cannot-run", "no-sentinel-line"],
+)
+def test_a_probe_that_cannot_answer_is_could_not_check_never_a_pass(
+    tmp_path: Path, probe: str
+) -> None:
+    proc = _run_06b_with_worker_probe(tmp_path, probe)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "COULD NOT CHECK" in proc.stdout, proc.stdout

@@ -275,6 +275,8 @@ source "$LIB_DIR/api-client.sh"
 source "$LIB_DIR/assertions.sh"
 # shellcheck source=lib/versions.sh
 source "$LIB_DIR/versions.sh"
+# shellcheck source=lib/test-secrets.sh
+source "$LIB_DIR/test-secrets.sh"
 # shellcheck source=lib/model-cache.sh
 source "$LIB_DIR/model-cache.sh"
 # shellcheck source=lib/db-snapshot.sh
@@ -571,14 +573,11 @@ phase()       { local n="$1"; shift
               }
 
 ensure_secrets_file() {
-    local f="$SCRIPT_DIR/.env.test-secrets"
-    if [[ ! -f "$f" ]]; then
-        gr_die "missing $f — run test-fresh-install.sh first to bootstrap, or copy from .env.test-secrets.example"
-    fi
-    # shellcheck disable=SC1090
-    source "$f"
-    [[ -n "${HUGGINGFACE_TOKEN:-}" ]] || gr_die "HUGGINGFACE_TOKEN missing in $f"
-    export HUGGINGFACE_TOKEN
+    # B's FROM releases (v0.6.x and older) load the gated PyAnnote pipeline with it: lib/test-secrets.sh.
+    local f
+    { f="$(ts_secrets_file)" && ts_secrets_has_hf_token "$f"; } ||
+        gr_die "no HUGGINGFACE_TOKEN in $(ts_secrets_candidates | paste -sd' ' -): the FROM release's PyAnnote diarization needs it"
+    ts_load_secrets && export HUGGINGFACE_TOKEN
 }
 
 # ─── Phase implementations ──────────────────────────────────────────────────

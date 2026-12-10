@@ -77,7 +77,7 @@ and `.claude/skills/release/SKILL.md`. Things that matter when running the scena
   by hand: `BUILD_MODE=local PUSH_LATEST=false ./scripts/docker-build-push.sh all`.
 - **Push the branch under test.** Scenarios A and C download the `release-manifest.txt` files from
   `TO_BRANCH` (default: the current branch); `rehearse` exits 3 if it is not on `origin`.
-- **Fill in `.env.test-secrets`** (below) — only required once per machine.
+- **Fill in `.env.test-secrets`** (below) for Scenario B — once per machine, in the main checkout.
 - **Review every `REPORT.md`.** All assertions must be PASS.
 - **Clean up** afterwards with each script's `--cleanup`.
 
@@ -123,10 +123,13 @@ check against an in-memory backend model, clean and then with one defect injecte
 
 ## Secrets file
 
-Both scripts read `scripts/release-tests/.env.test-secrets` (gitignored). On first run, `test-fresh-install.sh` writes a template — fill it in:
+The scenarios read `scripts/release-tests/.env.test-secrets` (gitignored, so per checkout): this
+checkout's file, else the main checkout's (`lib/test-secrets.sh`, through `git rev-parse
+--git-common-dir`), so a worktree uses the operator's file without a copy. Nothing creates it; copy
+`.env.test-secrets.example` and fill it in:
 
 ```bash
-HUGGINGFACE_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx   # required for PyAnnote
+HUGGINGFACE_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx   # Scenario B only (its FROM release's PyAnnote)
 LLM_PROVIDER=                                       # optional
 VLLM_BASE_URL=
 VLLM_API_KEY=
@@ -135,7 +138,10 @@ OPENAI_API_KEY=
 OPENAI_MODEL_NAME=
 ```
 
-No Hugging Face token is required: every engine model set is ungated. LLM keys are optional — AI-summary assertions are skipped when absent.
+The release under test needs no Hugging Face token: every engine model set is ungated, so Scenarios
+A, C and D run without the file. Scenario B upgrades FROM v0.6.x and older, which load the gated
+PyAnnote community-1 pipeline with the token; B and `preflight`'s `release-test-secrets` require it.
+LLM keys are optional — AI-summary assertions are skipped when absent.
 
 ## Running the scenarios
 

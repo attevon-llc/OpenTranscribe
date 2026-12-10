@@ -53,8 +53,9 @@
 # with the cpu profile (no docker-compose.engine-gpu.yml, so no GPU reservation); its weights
 # come from `${MODEL_CACHE_DIR}/engine`, pre-seeded here from the shared model cache so the run
 # is deterministic rather than depending on network access mid-rehearsal. The engine image is
-# built locally from the code under test (scripts/engine-image-build.sh) and tagged
-# davidamacey/opentranscribe-engine:$LOCAL_IMAGE_TAG, which docker-compose.prod.yml names.
+# the CPU one, built locally from the code under test (scripts/engine-image-build.sh --component
+# engine-lite) and tagged davidamacey/opentranscribe-engine-lite:$LOCAL_IMAGE_TAG, which
+# docker-compose.lite.yml's ot-engine names (${OT_IMAGE_TAG}).
 # This does NOT make lite shippable; it is still reachable only from here and from opentr.sh.
 #
 # Idempotent: phases are tracked under $TEST_ROOT/.phase/<phase>.done so
@@ -268,20 +269,23 @@ phase_01_build_lite_images() {
             -f "$REPO_ROOT/frontend/Dockerfile.prod" \
             "$REPO_ROOT/frontend"
     fi
-    if docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "engine image already present"
+    # Lite runs the CPU engine image, opentranscribe-engine-lite (docker-compose.lite.yml's
+    # ot-engine), not the CUDA one: checking or building opentranscribe-engine here rehearsed an
+    # image the lite stack never starts.
+    if docker image inspect "davidamacey/opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
+        gr_ok "engine-lite image already present"
     else
-        gr_log "building the engine image (the CPU profile runs from the same image as GPU)"
-        "$REPO_ROOT/scripts/engine-image-build.sh" \
-            --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
+        gr_log "building the CPU engine image (engine-lite)"
+        "$REPO_ROOT/scripts/engine-image-build.sh" --component engine-lite \
+            --tag "davidamacey/opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
     fi
     docker image inspect "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" \
         --format 'backend-lite digest: {{.Id}}' | tee "$TEST_ROOT/image-digests.txt"
     docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" \
         --format 'frontend digest: {{.Id}}' | tee -a "$TEST_ROOT/image-digests.txt"
-    docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" \
-        --format 'engine digest: {{.Id}}' | tee -a "$TEST_ROOT/image-digests.txt"
-    gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend-lite frontend engine
+    docker image inspect "davidamacey/opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" \
+        --format 'engine-lite digest: {{.Id}}' | tee -a "$TEST_ROOT/image-digests.txt"
+    gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend-lite frontend engine-lite
 }
 
 phase_02_run_one_liner() {
@@ -303,7 +307,7 @@ phase_02_run_one_liner() {
 
     popd >/dev/null
     # A versioned install pulls :<version>; a published tag of that name would replace the local build.
-    gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend-lite frontend engine
+    gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend-lite frontend engine-lite
 }
 
 phase_03_pin_and_layer_overlays() {
@@ -469,14 +473,25 @@ phase_06b_engine_check() {
     # never by asserting a package is absent.
     local report="$TEST_ROOT/topology.txt"
 
-    local engine_name
+    local engine_name stopped=""
     engine_name="$(overlay_container_name ot-engine)"
-    [[ -n "$engine_name" ]] || gr_die "no ot-engine container found in project $(compose_project_name) — the engine is part of every stack and did not start"
+    if [[ -z "$engine_name" ]]; then
+        # overlay_container_name lists RUNNING containers only. Rehearsal run 2 reported "no
+        # ot-engine container found" for an engine compose had created and started: it had
+        # stopped (or was restarting) by this phase. Say which, with its log, before dying.
+        stopped="$(docker ps -a --filter "label=com.docker.compose.project=$(compose_project_name)" \
+            --filter 'label=com.docker.compose.service=ot-engine' --format '{{.Names}}' 2>/dev/null)" || stopped=""
+        stopped="${stopped%%$'\n'*}"
+        [[ -n "$stopped" ]] || gr_die "no ot-engine container found in project $(compose_project_name) — the engine is part of every stack and did not start"
+        docker logs --tail 60 "$stopped" 2>&1 | sed 's/^/    /' >&2 || true
+        gr_die "ot-engine container $stopped is not running ($(docker inspect "$stopped" \
+            --format 'state={{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}} error={{.State.Error}}' 2>/dev/null)) — its last log lines are above"
+    fi
 
     local engine_image
     engine_image=$(docker inspect "$engine_name" --format '{{.Config.Image}}' 2>/dev/null || echo "")
-    [[ "$engine_image" == *"opentranscribe-engine:${LOCAL_IMAGE_TAG}" ]] \
-        || gr_die "engine image '$engine_image' is not the locally built opentranscribe-engine:${LOCAL_IMAGE_TAG}"
+    [[ "$engine_image" == *"opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" ]] \
+        || gr_die "engine image '$engine_image' is not the locally built opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}"
     echo "engine image: $engine_image" | tee -a "$report"
 
     local profile

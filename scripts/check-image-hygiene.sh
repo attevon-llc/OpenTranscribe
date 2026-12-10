@@ -52,14 +52,38 @@ repo_basename() {
     echo "${ref##*/}"
 }
 
-# Root (relative, as `docker export` writes it) that holds the shipped payload. Everything
-# else in an image is base-OS content.
+# Engine repository basenames, read from security-scan.sh's component->repo table (the one
+# home of the repository list, see its `list-repos`); every `engine*` component is an engine
+# image. An unreadable table yields none, so the engine images then fall to CANNOT CHECK.
+ENGINE_REPOS=""
+engine_repos() {
+    if [[ -z "$ENGINE_REPOS" ]]; then
+        ENGINE_REPOS=$(bash "$(dirname "${BASH_SOURCE[0]}")/security-scan.sh" list-repos 2>/dev/null |
+            awk -F'\t' '$1 ~ /^engine/ { n = split($2, a, "/"); print a[n] }') || ENGINE_REPOS=""
+    fi
+    printf '%s\n' "$ENGINE_REPOS"
+}
+
+# Roots (relative, as `docker export` writes them, space-separated) that hold the shipped
+# payload. Everything else in an image is base-OS content. The engine has no /app: its payload
+# is the binaries (usr/local/bin: ot-engine, ot-ffmpeg), FFmpeg and cuBLAS (opt; CUDA variants
+# only), the PCM spool (var/lib/ot-engine) and the playback cache (scratch).
 root_for_image() {
-    case "$(repo_basename "$1")" in
-        opentranscribe-backend | opentranscribe-backend-lite) echo app ;;
-        opentranscribe-frontend | opentranscribe-docs) echo usr/share/nginx/html ;;
-        *) return 1 ;;
+    local repo
+    repo="$(repo_basename "$1")"
+    case "$repo" in
+        opentranscribe-backend | opentranscribe-backend-lite)
+            echo app; return 0
+            ;;
+        opentranscribe-frontend | opentranscribe-docs)
+            echo usr/share/nginx/html; return 0
+            ;;
     esac
+    if [[ -n "$repo" ]] && engine_repos | grep -qxF -- "$repo"; then
+        echo "opt usr/local/bin var/lib/ot-engine scratch"
+        return 0
+    fi
+    return 1
 }
 
 # Basename globs -> one anchored ERE alternation (only `*` and `.` occur in PATTERNS).
@@ -96,7 +120,7 @@ trap cleanup EXIT
 
 rc=0
 for image in "$@"; do
-    if ! root=$(root_for_image "$image"); then
+    if ! roots=$(root_for_image "$image"); then
         echo "CANNOT CHECK $image: unrecognised image repository" >&2
         rc=2
         continue
@@ -121,12 +145,22 @@ for image in "$@"; do
         rc=2
         continue
     fi
-    if ! grep -q -m1 "^\(\./\)\?${root}/" "$WORK/list"; then
-        echo "CANNOT CHECK $image: no /$root in the image, so nothing was inspected" >&2
+    # Fail closed: a root that is absent is skipped, but an image with none of its roots was
+    # not inspected at all.
+    found="" present=0
+    for root in $roots; do
+        grep -q -m1 "^\(\./\)\?${root}/" "$WORK/list" || continue
+        present=1
+        found+="$(match_paths "$root" <"$WORK/list")"$'\n'
+    done
+    if [[ $present -eq 0 ]]; then
+        echo "CANNOT CHECK $image: none of the payload roots (${roots}) is in the image, so nothing was inspected" >&2
         rc=2
         continue
     fi
-    found=$(match_paths "$root" <"$WORK/list")
+    found="${found//$'\n'$'\n'/$'\n'}"
+    found="${found#$'\n'}"
+    found="${found%$'\n'}"
     if [[ -n "$found" ]]; then
         echo "FAIL $image contains developer artifacts:" >&2
         # awk, not `| head`: under pipefail a reader that stops early SIGPIPEs the writer (141).

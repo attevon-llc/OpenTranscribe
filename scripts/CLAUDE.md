@@ -157,7 +157,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
 - **Image hygiene** — `check-image-hygiene.sh <image>...` (exit 0 clean / 1 found / 2 could not
   check). Reads the image via `docker create --pull never` + `docker export | tar -t` (never runs
   it, removes only the container it created, never pulls or removes images) and matches the
-  `--list-patterns` denylist at any depth under `/app` or `/usr/share/nginx/html`. The release
+  `--list-patterns` denylist at any depth under the image's payload roots: `/app` (backend, lite), `/usr/share/nginx/html` (frontend, docs), and for every engine image (repositories read from `security-scan.sh list-repos`, components `engine*`) `/opt`, `/usr/local/bin`, `/var/lib/ot-engine`, `/scratch`. An image none of whose roots exist is exit 2, never clean. The release
   `scan` stage runs it per leg tag (`images-carry-no-dev-artifacts`). Its denylist is also what
   `backend/.dockerignore` must exclude with `**/` rules: `unit/test_image_hygiene.py` checks every
   depth and fails on a redundant rule, and `integration/test_image_hygiene_real_docker.py`

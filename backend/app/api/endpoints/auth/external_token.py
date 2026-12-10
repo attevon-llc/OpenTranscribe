@@ -69,7 +69,15 @@ def _enforce_proxy_identity_consistency(
     """
     from app.core.auth_types import AUTH_TYPE_PROXY
 
-    if request is None or str(getattr(user, "auth_type", "")) != AUTH_TYPE_PROXY:
+    if request is None:
+        return
+    # An account object without an auth_type is not a proxy account. Said with the
+    # exception rather than a getattr placeholder, whose value no test can observe.
+    try:
+        account_type = user.auth_type
+    except AttributeError:
+        return
+    if str(account_type) != AUTH_TYPE_PROXY:
         return
 
     from app.core.process_auth_settings import get_process_auth_settings

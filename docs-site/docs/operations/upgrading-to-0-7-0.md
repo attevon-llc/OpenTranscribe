@@ -206,6 +206,9 @@ reindex. The image tag is in the compose files, so `./opentranscribe.sh update-f
 - **The engine.** Whisper and Parakeet transcription, speaker detection for any number of speakers,
   voiceprints, search embeddings, reranking and personal-data detection run in one Rust service with
   one VRAM governor. See [Engine](./engine-preview.md) and [Transcription](../features/transcription.md).
+- **Much smaller images.** The GPU backend and engine together are 2.14 GB, against 9.55 GB for
+  the 0.6.1 backend; lite is 1.17 GB, against 2.78 GB. See
+  [Image sizes](../installation/deployment-variants.md#image-sizes-and-why-the-stack-got-smaller).
 - **Live transcription**, with live speaker labels and recovery from the browser's recording. See
   [Live transcription](../user-guide/live-transcription.md).
 - **On-demand playback**: video a browser cannot play is converted while you watch, on the GPU's

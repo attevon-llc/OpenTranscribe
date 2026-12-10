@@ -899,9 +899,13 @@ compose_pull_for_upgrade() {
     local -a compose_chain
     read -r -a compose_chain <<< "$compose_files"
 
-    if docker compose "${compose_chain[@]}" pull; then
-        return 0
-    fi
+    # A successful pull does not prove every image is here: compose reports "Skipped" and exits 0
+    # for a service with a `build:` section whose image the registry lacks. That is how
+    # `update --rollback` to v0.6.1 (which has no engine image) tore the stack down and then failed
+    # to bring it up (2026-12-10). So the local-presence check below runs either way, BEFORE the
+    # stack is stopped.
+    local pulled=true
+    docker compose "${compose_chain[@]}" pull || pulled=false
 
     local images missing=() img
     # Captured, never piped into a short-circuiting reader (SIGPIPE/pipefail rule).
@@ -917,11 +921,14 @@ compose_pull_for_upgrade() {
     done <<< "$images"
 
     if [ ${#missing[@]} -gt 0 ]; then
-        echo -e "${RED}❌ Image pull failed and these images are not available locally:${NC}"
+        echo -e "${RED}❌ These images could not be pulled and are not available locally:${NC}"
         printf '   %s\n' "${missing[@]}" >&2
         echo -e "${RED}   Refusing to continue — the upgrade would start with missing images.${NC}"
+        echo -e "${YELLOW}   Nothing was stopped. If the target release predates one of these services${NC}"
+        echo -e "${YELLOW}   (this compose file is newer than it), changing the image tag alone cannot reach it.${NC}"
         return 1
     fi
+    [ "$pulled" = true ] && return 0
 
     echo -e "${YELLOW}⚠️  Image pull failed, but every image this upgrade needs is already${NC}"
     echo -e "${YELLOW}   present locally. Continuing with the LOCAL images:${NC}"
@@ -1062,9 +1069,14 @@ perform_phased_restart() {
         return 1
     fi
 
-    # Phase 3: backend is healthy — safe to start everything else.
+    # Phase 3: backend is healthy — safe to start everything else. Checked: this function runs as
+    # an `if` condition, where `set -e` does not apply, so an unchecked failure here reported
+    # "containers updated" with the frontend never created (rollback to v0.6.1, 2026-12-10).
     echo -e "${BLUE}▶ Starting remaining services (phase 2/2)...${NC}"
-    docker compose "${compose_chain[@]}" up -d
+    if ! docker compose "${compose_chain[@]}" up -d; then
+        echo -e "${RED}❌ Could not start the remaining services; see the compose error above.${NC}"
+        return 1
+    fi
 
     # Report what actually came up, so an upgrade that silently ran the wrong
     # image is visible at the point of upgrade rather than weeks later.

@@ -95,12 +95,30 @@ def _run(tmp_path: Path, bindir: Path) -> subprocess.CompletedProcess[str]:
 
 
 def test_a_successful_pull_is_the_normal_path(tmp_path: Path):
-    """The control: nothing about this change may alter the ordinary online upgrade."""
-    result = _run(tmp_path, _fake_docker(tmp_path, pull_ok=True, present=[]))
+    """The control: nothing about this change may alter the ordinary online upgrade.
+
+    A real successful pull leaves every image on the host, so the fixture says so: the presence
+    check now runs after a successful pull too (see the next test)."""
+    result = _run(tmp_path, _fake_docker(tmp_path, pull_ok=True, present=IMAGES.splitlines()))
     assert "RESULT=CONTINUED" in result.stdout, f"{result.stdout}\n{result.stderr}"
     assert "already" not in result.stdout, (
         "the local-image warning fired on a SUCCESSFUL pull; it must only appear when the "
         f"pull actually failed:\n{result.stdout}"
+    )
+
+
+def test_a_pull_that_skipped_a_missing_image_is_refused_before_teardown(tmp_path: Path):
+    """compose exits 0 with "Skipped" for a service with a `build:` section whose image the
+    registry lacks. `update --rollback` from v0.7.0 to v0.6.1 (which has no engine image)
+    passed this check, stopped the stack and then failed to start the frontend, while
+    reporting success (rehearsal run 2, 2026-12-10)."""
+    result = _run(
+        tmp_path,
+        _fake_docker(tmp_path, pull_ok=True, present=[IMAGES.splitlines()[0]]),
+    )
+    assert "RESULT=REFUSED" in result.stdout, f"{result.stdout}\n{result.stderr}"
+    assert "opentranscribe-frontend" in result.stdout + result.stderr, (
+        "refused without naming which image was missing"
     )
 
 

@@ -169,11 +169,17 @@ The scenarios download every `release-manifest.txt` file from `<raw base>/<branc
 `raw.githubusercontent.com`, so the default (`origin`) mode needs the branch pushed and equal to HEAD.
 `RELEASE_REHEARSE_SOURCE=local ./scripts/release.sh rehearse X.Y.Z` serves the local commit instead:
 `scripts/release/rehearse-local-source.sh` refuses a tree with uncommitted tracked changes, extracts
-`git archive HEAD` of the manifest's files under `.release/<version>/rehearse-src/`, serves them with
-Python's `http.server` on a free `127.0.0.1` port, points the installer and `update-full` at it through
-`OPENTRANSCRIBE_RAW_BASE` (unset for every real install), and checks every served file against
-`git show HEAD:<path>` before any scenario runs. The server stops with the stage. Use `origin` (the
-default) for the real release run.
+`git archive HEAD` of the manifest's files under `.release/<version>/rehearse-src/`, and serves them as
+`<base>/vX.Y.Z/<path>` from Python's `http.server` wrapped in TLS on a free `127.0.0.1` port (a throwaway
+certificate, trusted through `CURL_CA_BUNDLE`; the installer fetches the signed file list over https only).
+It builds `release-artifacts.sums` for HEAD with the same builder `finish` signs, signs it with a throwaway
+P-256 key (never the release key, which only signs at `finish`), and gives the scenarios HEAD's installer
+with only its embedded keyring replaced by that key; it fails unless the copy differs from HEAD nowhere
+else. Scenarios A and C then install `OPENTRANSCRIBE_VERSION=vX.Y.Z`, the path a real `--version` user
+takes, with the signature and per-file hash checks on and no `--allow-unsigned`. Before any scenario
+runs, every served file is compared with `git show HEAD:<path>` and passed through the installer copy's
+own signature check. The server stops with the stage. Use `origin` (the default) for the real release run;
+the published key's half of the check is `finish`'s `signed-install-verified`.
 
 ## How `run` schedules the stages
 

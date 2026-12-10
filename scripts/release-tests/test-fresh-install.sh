@@ -150,6 +150,8 @@ source "$LIB_DIR/api-client.sh"
 source "$LIB_DIR/assertions.sh"
 # shellcheck source=lib/versions.sh
 source "$LIB_DIR/versions.sh"
+# shellcheck source=lib/install-source.sh
+source "$LIB_DIR/install-source.sh"
 # shellcheck source=lib/model-cache.sh
 source "$LIB_DIR/model-cache.sh"
 # shellcheck source=lib/compose-chain.sh
@@ -328,13 +330,16 @@ phase_02_run_one_liner() {
         gr_log "TEST_USE_GPU=false — installing with the documented --cpu opt-out"
     fi
 
-    gr_log "running setup-opentranscribe.sh from branch $TO_BRANCH in unattended mode"
-    OPENTRANSCRIBE_BRANCH="$TO_BRANCH" \
-    OPENTRANSCRIBE_UNATTENDED=1 \
-    HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN" \
-    WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}" \
-    GPU_DEVICE_ID="$TEST_GPU_DEVICE_ID" \
-    bash "$REPO_ROOT/setup-opentranscribe.sh" "${installer_args[@]+"${installer_args[@]}"}" \
+    local ref_env=() installer
+    is_one_liner_ref_env ref_env
+    installer="$(is_one_liner_script)" || gr_die "no installer to run"
+    gr_log "running setup-opentranscribe.sh for $(is_one_liner_describe) in unattended mode"
+    env "${ref_env[@]}" \
+        OPENTRANSCRIBE_UNATTENDED=1 \
+        HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN" \
+        WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}" \
+        GPU_DEVICE_ID="$TEST_GPU_DEVICE_ID" \
+        bash "$installer" "${installer_args[@]+"${installer_args[@]}"}" \
         || gr_die "one-liner failed"
 
     popd >/dev/null

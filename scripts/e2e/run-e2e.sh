@@ -219,9 +219,11 @@ SKIP_REASONS=(-rs)
 #:   apply" and "Settings modal could not be opened programmatically in this build". The 24
 #:   this file used to record were the whole family gated off by the mock-llm container the
 #:   unit suite was killing (fixed on this branch), so even 3 was already history.
-#: Phase 3 (visual) — 10 tests, 6 skipped: gallery / file_detail / speakers, light+dark, each
-#:   "needs an isolated, seeded stack — the shared dev stack's file/cluster counts change
-#:   between runs and cannot be fully masked".
+#: Phase 3 (visual) — the 4 seeded-corpus surfaces (gallery / file_detail / speakers / search,
+#:   light+dark = 8 tests) are DESELECTED by the `visual_corpus` marker, not skipped: they only
+#:   exist on the stack `scripts/e2e/update-visual-baselines.sh` builds, and
+#:   `update-visual-baselines.sh --check` measures them there (CHANGED/identical table, exit 5 on
+#:   a change). The other surfaces run on this stack and must not skip.
 #:
 #: TODO: the residue that is NOT deployment shape (PKI / watch / opt-in gates) is the
 #: dev-data-dependent tail — the 3 visual pairs, the search pager, the search corpus. Those
@@ -229,7 +231,7 @@ SKIP_REASONS=(-rs)
 #: lands it, or this file records a target nobody moved.
 E2E_SKIP_CEILING="${E2E_SKIP_CEILING:-23}"              # 23 measured with overlays up; 41 with none
 E2E_CHAT_SKIP_CEILING="${E2E_CHAT_SKIP_CEILING:-2}"     # 2 with the mock LLM up; 24 = the whole family gated off
-E2E_VISUAL_SKIP_CEILING="${E2E_VISUAL_SKIP_CEILING:-6}" # 6 measured; 8 = no completed file in the dataset
+E2E_VISUAL_SKIP_CEILING="${E2E_VISUAL_SKIP_CEILING:-0}" # corpus surfaces are deselected, so nothing here may skip
 
 port_open() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null && exec 3>&- && return 0 || return 1; }
 
@@ -487,10 +489,10 @@ echo -e "${GREEN}Running E2E (visual regression, serial):${NC}"
 visual_status=0
 "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
     --output "$E2E_ARTIFACT_DIR/playwright-visual" \
-    "${ARGS[@]}" -m visual \
+    "${ARGS[@]}" -m "visual and not visual_corpus" \
     "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-visual.xml" || visual_status=$?
-visual_status=$(resolve_phase "$visual_status" "Phase 3 (-m visual)")
-enforce_skip_ceiling "Phase 3 (-m visual)" "$visual_status" \
+visual_status=$(resolve_phase "$visual_status" "Phase 3 (-m visual, corpus surfaces deselected)")
+enforce_skip_ceiling "Phase 3 (-m visual, corpus surfaces deselected)" "$visual_status" \
     "$E2E_ARTIFACT_DIR/e2e-visual.xml" "$E2E_VISUAL_SKIP_CEILING"
 
 echo -e "${GREEN}junit reports and failure traces (playwright-<phase>/):${NC} $E2E_ARTIFACT_DIR"

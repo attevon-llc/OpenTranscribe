@@ -849,8 +849,19 @@ def _open_fixed_chat_answer(page: Page, base_url: str) -> None:
     _stabilize(page)
 
 
+# The seed-corpus surfaces carry `visual_corpus`, so a run on the shared e2e stack deselects them
+# (`-m "visual and not visual_corpus"`) instead of skipping them as NOT MEASURED. They are
+# measured by `./scripts/e2e/update-visual-baselines.sh --check`, which builds the stack they exist on.
+_SURFACE_PARAMS = [
+    pytest.param(surface, marks=pytest.mark.visual_corpus)
+    if surface in _NEEDS_ISOLATED_STACK
+    else surface
+    for surface in SURFACES
+]
+
+
 @pytest.mark.parametrize("theme", THEMES)
-@pytest.mark.parametrize("surface", SURFACES)
+@pytest.mark.parametrize("surface", _SURFACE_PARAMS)
 def test_visual_regression(
     browser: Any,
     theme: str,

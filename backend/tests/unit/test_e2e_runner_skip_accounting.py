@@ -462,3 +462,35 @@ def test_relative_e2e_paths_are_mapped_under_backend(given: list[str], expected:
         ["bash", "-c", harness, "bash", *given], capture_output=True, text=True, check=True
     ).stdout
     assert out.splitlines() == expected
+
+
+# --------------------------------------------------------------- corpus surfaces are deselected
+
+VISUAL_MODULE = REPO_ROOT / "backend" / "tests" / "e2e" / "test_visual_regression.py"
+E2E_PYTEST_INI = REPO_ROOT / "backend" / "tests" / "e2e" / "pytest.ini"
+
+
+def test_the_visual_phase_deselects_the_corpus_surfaces_instead_of_skipping_them():
+    """A test that cannot run on this stack is deselected by marker, never left to skip.
+
+    The 4 seeded-corpus surfaces skipped 8 tests against a ceiling of 6 and read as NOT MEASURED.
+    """
+    source = E2E_RUNNER.read_text(encoding="utf-8")
+    assert '-m "visual and not visual_corpus"' in source, "the visual phase no longer deselects"
+    assert re.search(
+        r'^E2E_VISUAL_SKIP_CEILING="\$\{E2E_VISUAL_SKIP_CEILING:-0\}"', source, re.M
+    ), "the visual ceiling was raised instead of the corpus surfaces being deselected"
+    assert re.search(r"^\s+visual_corpus:", E2E_PYTEST_INI.read_text(encoding="utf-8"), re.M), (
+        "visual_corpus is not registered; --strict-markers would refuse the whole module"
+    )
+
+
+def test_exactly_the_isolated_stack_surfaces_carry_the_corpus_marker():
+    """The marker follows `_NEEDS_ISOLATED_STACK`, the set the in-test skip is keyed on."""
+    source = VISUAL_MODULE.read_text(encoding="utf-8")
+    params = source.split("_SURFACE_PARAMS = [", 1)[1].split("\n]", 1)[0]
+    assert "pytest.mark.visual_corpus" in params
+    assert "if surface in _NEEDS_ISOLATED_STACK" in params
+    assert '@pytest.mark.parametrize("surface", _SURFACE_PARAMS)' in source, (
+        "the marked params are built but the test still parametrizes over the bare SURFACES"
+    )

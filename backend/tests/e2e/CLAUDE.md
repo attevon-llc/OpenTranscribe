@@ -190,6 +190,10 @@ Fixtures, markers, and the `RUN_*` gates: `backend/tests/CLAUDE.md`. Test creds 
 
 Auth-vs-testing rules: the **dev stack relaxes auth security limits** (`docker-compose.override.yml`: rate limit 120/min, lockout threshold 100 — `DEV_*` tunable in `.env`; prod keeps the strict `.env` values since the override is never loaded there). Negative login tests must use a **nonexistent account**, never wrong passwords for `admin@example.com` (progressive per-account lockout poisons the whole suite). Frontend auth is **httpOnly-cookie based** — no JS-readable token; in-page API calls use `fetch(..., {credentials: 'same-origin'})`. `GET /api/auth/session` is the SPA's session probe (200 for anonymous, never 401).
 
+## Visual phase: corpus surfaces are measured elsewhere
+
+`gallery`, `file_detail`, `speakers` and `search` (light and dark) photograph the seeded visual corpus and exist only on the stack `scripts/e2e/update-visual-baselines.sh` builds. They carry the `visual_corpus` marker, and `run-e2e.sh`'s visual phase runs `-m "visual and not visual_corpus"`: deselected, not skipped, and the phase's skip ceiling is 0. They are **measured** by `./scripts/e2e/update-visual-baselines.sh --check` (same capture on the isolated stack, prints the CHANGED/identical table, exits 5 on any change, restores the committed baselines, writes no sidecar, needs no `--reason`). Run it before a release or after a UI change; the shared-stack gate does not cover those surfaces.
+
 ## Failure evidence
 
 `pytest.ini` adds `--tracing retain-on-failure --screenshot only-on-failure` (pytest-playwright options): a failing test leaves a trace zip (per-request network timings, console, DOM) and a final screenshot in `test-results/` (gitignored); open a trace with `playwright show-trace`. For a page that never boots, the trace shows which module request stalled; start the stack with `OT_VITE_DEBUG='vite:*'` to add Vite's transform and dependency re-optimisation log (`./opentr.sh logs frontend`). `test_dev_server_ssr_smoke.py` (first in `run-e2e-smoke.sh`) separates a dev server that does not render `/` or `/login` from a broken test.

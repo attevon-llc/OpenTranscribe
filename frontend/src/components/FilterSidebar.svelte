@@ -57,7 +57,7 @@
   export let selectedCollectionId: string | null = null;
   // Transcript language (#453). Options come from /files/metadata-filters, which
   // now returns the distinct languages of the user's own library — a static list
-  // of 100+ WhisperX languages would offer filters that match nothing.
+  // of every language the engine supports would offer filters that match nothing.
   export let selectedLanguage: string | null = null;
 
   // Duration range for filtering

@@ -187,8 +187,9 @@ decision (an accepted CVE with no reachable path), never to make a red run green
 (`scripts/release-tests/test-cold-model-download.sh`, criteria `cold-cache-*`). v0.6.0
 shipped a `download-models.py` whose pyannote group failed for every user, CPU and GPU,
 while A-C passed: they install unattended (which skips the download) and seed a warm cache.
-D runs each `--only` group CPU-only in the built image and needs `HUGGINGFACE_TOKEN` and the
-`build` stage's image; without either it is not-measured (exit 3), not a pass. A red
+D runs `download-models.sh` once, CPU-only, against the built images; it needs no token (every
+engine set is ungated) but does need the `build` stage's images, without which it is not-measured
+(exit 3), not a pass. A red
 `cold-cache-model-download` names the failing group; read `groups/<group>.log` under its
 TEST_ROOT. Never `--force-rehearse` past it: it is the bug a fresh install hits first.
 
@@ -209,8 +210,9 @@ TEST_ROOT. Never `--force-rehearse` past it: it is the bug a fresh install hits 
 - **Clean worktree.** A release must be reproducible from its tag.
 - **The remote ARM64 builder.** It is a Mac Studio on the LAN and its DHCP lease
   moves. `preflight` prints the stale endpoint and the fix.
-- **`HUGGINGFACE_TOKEN`** in `scripts/release-tests/.env.test-secrets`, or both
-  rehearsal scenarios fail at their first transcription — hours in.
+- **`HUGGINGFACE_TOKEN`** in `scripts/release-tests/.env.test-secrets` (this checkout's, or the
+  main checkout's when you run from a worktree), or Scenario B fails at its FROM release's first
+  transcription: v0.6.x and older load the gated PyAnnote pipeline. A, C and D need no token.
 - **The live stack must be STOPPED for `rehearse` and `smoke`.** The scenarios
   deliberately use the one-liner's stock container names and ports 5173-5180 so they
   exercise what a real user gets. Without approval both refuse (exit 3). Both

@@ -142,7 +142,7 @@ stages:
         severity: warn
 
       - id: release-test-secrets
-        description: HUGGINGFACE_TOKEN present, or rehearsal Scenario D is not-measured and A/B die at their first transcription
+        description: HUGGINGFACE_TOKEN present (this or the main checkout's secrets file), or rehearsal Scenario B dies at its FROM release's first transcription; A, C and D need none
         severity: warn
 
       - id: release-test-media

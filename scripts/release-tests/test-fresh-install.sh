@@ -150,6 +150,10 @@ source "$LIB_DIR/api-client.sh"
 source "$LIB_DIR/assertions.sh"
 # shellcheck source=lib/versions.sh
 source "$LIB_DIR/versions.sh"
+# shellcheck source=lib/install-source.sh
+source "$LIB_DIR/install-source.sh"
+# shellcheck source=lib/test-secrets.sh
+source "$LIB_DIR/test-secrets.sh"
 # shellcheck source=lib/model-cache.sh
 source "$LIB_DIR/model-cache.sh"
 # shellcheck source=lib/compose-chain.sh
@@ -196,18 +200,11 @@ phase()       { local n="$1"; shift
 
 # ─── Helpers ────────────────────────────────────────────────────────────────
 ensure_secrets_file() {
-    local f="$SCRIPT_DIR/.env.test-secrets"
-    if [[ ! -f "$f" ]]; then
-        cp "$SCRIPT_DIR/.env.test-secrets.example" "$f"
-        chmod 600 "$f"
-        gr_die "created template at $f — fill in HUGGINGFACE_TOKEN and re-run"
+    # The release under test needs no Hugging Face token (every engine model set is ungated); the
+    # file only carries the optional LLM keys. Read from this checkout or the main one, never created.
+    if ! ts_load_secrets; then
+        gr_warn "no scripts/release-tests/.env.test-secrets in this or the main checkout: LLM checks will skip"
     fi
-    # shellcheck disable=SC1090
-    source "$f"
-    if [[ -z "${HUGGINGFACE_TOKEN:-}" ]]; then
-        gr_die "HUGGINGFACE_TOKEN missing in $f — required for PyAnnote model download"
-    fi
-    export HUGGINGFACE_TOKEN
 }
 
 # Names are DERIVED from docker-compose.yml's container_name: set (gr_colliding_container_names), not a
@@ -328,13 +325,15 @@ phase_02_run_one_liner() {
         gr_log "TEST_USE_GPU=false — installing with the documented --cpu opt-out"
     fi
 
-    gr_log "running setup-opentranscribe.sh from branch $TO_BRANCH in unattended mode"
-    OPENTRANSCRIBE_BRANCH="$TO_BRANCH" \
-    OPENTRANSCRIBE_UNATTENDED=1 \
-    HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN" \
-    WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}" \
-    GPU_DEVICE_ID="$TEST_GPU_DEVICE_ID" \
-    bash "$REPO_ROOT/setup-opentranscribe.sh" "${installer_args[@]+"${installer_args[@]}"}" \
+    local ref_env=() installer
+    is_one_liner_ref_env ref_env
+    installer="$(is_one_liner_script)" || gr_die "no installer to run"
+    gr_log "running setup-opentranscribe.sh for $(is_one_liner_describe) in unattended mode"
+    env "${ref_env[@]}" \
+        OPENTRANSCRIBE_UNATTENDED=1 \
+        WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}" \
+        GPU_DEVICE_ID="$TEST_GPU_DEVICE_ID" \
+        bash "$installer" "${installer_args[@]+"${installer_args[@]}"}" \
         || gr_die "one-liner failed"
 
     popd >/dev/null
@@ -864,8 +863,8 @@ echo "Started: $(date -Iseconds)"
 echo "Repo:    $REPO_ROOT (commit $(git -C "$REPO_ROOT" rev-parse --short HEAD))"
 echo
 
-# Always source secrets before any phase runs (phases 02+ need
-# HUGGINGFACE_TOKEN and friends; phase 00 may have been skipped on resume).
+# Always source secrets before any phase runs (the optional LLM keys; phase 00 may have been
+# skipped on resume).
 ensure_secrets_file
 
 phase 00 phase_00_preflight

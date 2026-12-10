@@ -442,13 +442,15 @@ else
     # the stage unrunnable outside a clone while protecting against nothing. A real release
     # checkout always has origin, so the refusal below still fires where the hazard exists.
     #
-    # RELEASE_REHEARSE_SOURCE=local (owner rule: no pushes until the release works): the
-    # deployment files come from a loopback server holding `git archive HEAD`, checked file by
-    # file against HEAD before any scenario (rehearse-local-source.sh). The default `origin` is
-    # the real-release mode and keeps every check below.
+    # RELEASE_REHEARSE_SOURCE=local (owner rule: no pushes until the release works): A and C
+    # install the VERSION itself (OPENTRANSCRIBE_VERSION, a real `--version` user's path) from a
+    # loopback https server holding `git archive HEAD`, with a release-artifacts.sums signed for
+    # it, and the installer's signature check ON (no override). rehearse-local-source.sh proves
+    # every served file equals HEAD and passes that check before any scenario runs. The default
+    # `origin` is the real-release mode and keeps every check below.
     REHEARSE_SOURCE="${RELEASE_REHEARSE_SOURCE:-origin}"
     if [[ "$REHEARSE_SOURCE" == "local" ]]; then
-        if ! rls_start "$VERSION" "$TO_BRANCH"; then
+        if ! rls_start "$VERSION"; then
             echo -e "${RED}✗ could not serve HEAD's deployment files locally (see above).${NC}" >&2
             exit 3
         fi
@@ -469,13 +471,18 @@ else
         exit 3
     fi
     export TO_BRANCH
-    # The branch under test has no signed release metadata (signing happens at `finish`), so the
-    # installer's fail-closed signature check cannot pass for it. The override names exactly this ref
-    # (a leftover value cannot cover another release), is used only by these scenarios, and is not a
-    # documented end-user setting. The signed path is covered by test_release_signing_verify.py and, after
-    # publishing, by finish's signed-install-verified criterion.
-    export OPENTRANSCRIBE_ALLOW_UNSIGNED="$TO_BRANCH"
-    echo -e "${BLUE}Rehearsing the deployment files from branch: ${TO_BRANCH}${NC}" >&2
+    if [[ "$REHEARSE_SOURCE" == "local" ]]; then
+        echo -e "${BLUE}Rehearsing the install of ${OT_REHEARSE_INSTALL_VERSION} with its signed file list verified${NC}" >&2
+    else
+        # The branch under test has no signed release metadata (signing happens at `finish`), so the
+        # installer's fail-closed signature check cannot pass for it. The override names exactly this
+        # ref (a leftover value cannot cover another release), is used only by these scenarios, and is
+        # not a documented end-user setting. The signed path is covered by
+        # test_release_signing_verify.py, by the local source mode, and, after publishing, by finish's
+        # signed-install-verified criterion.
+        export OPENTRANSCRIBE_ALLOW_UNSIGNED="$TO_BRANCH"
+        echo -e "${BLUE}Rehearsing the deployment files from branch: ${TO_BRANCH}${NC}" >&2
+    fi
 
 
     echo -e "${BLUE}Scenario A — fresh install${NC}" >&2

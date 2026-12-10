@@ -283,15 +283,17 @@ else
 fi
 
 # ── Release-test secrets ───────────────────────────────────────────────────
-# Without a HuggingFace token the PyAnnote model cannot download and BOTH
-# scenarios fail at their first transcription — hours in.
-SECRETS="scripts/release-tests/.env.test-secrets"
-if [[ -f "$SECRETS" ]] && grep -qE '^HUGGINGFACE_TOKEN=hf_' "$SECRETS"; then
+# Scenario B's FROM releases load the gated PyAnnote pipeline with a HuggingFace token, so without
+# one B fails at its first transcription. The release under test needs none (A, C, D). The file is
+# this checkout's or the main checkout's (a worktree has none of its own): lib/test-secrets.sh.
+# shellcheck source=scripts/release-tests/lib/test-secrets.sh
+source "$REPO_ROOT/scripts/release-tests/lib/test-secrets.sh"
+if SECRETS="$(ts_secrets_file)" && ts_secrets_has_hf_token "$SECRETS"; then
     record release-test-secrets pass
 else
     record release-test-secrets fail \
-        "no HUGGINGFACE_TOKEN in $SECRETS (rehearse stage will fail at transcription)" \
-        "cp $SECRETS.example $SECRETS && edit"
+        "no HUGGINGFACE_TOKEN in $(ts_secrets_candidates | paste -sd' ' -) (rehearsal Scenario B will fail at its FROM release's transcription)" \
+        "fill HUGGINGFACE_TOKEN in the main checkout's scripts/release-tests/.env.test-secrets (template: .env.test-secrets.example)"
 fi
 
 # ── Release-test media ─────────────────────────────────────────────────────

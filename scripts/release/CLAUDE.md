@@ -97,8 +97,11 @@ Tool choice, rotation and the rollout order: `docs/design/update_signing_plan.md
   as the images; cosign v3 needs `--bundle` for `sign-blob` and the DER signature is read from the bundle.
   `sign-artifacts.sh` exits 3 for "no usable key" and `finish` turns that into
   `release-signing-key-configured` fail, never a skip. The updater still verifies with openssl.
-- Rehearsals install an unreleased branch, so `65-rehearse.sh` exports `OPENTRANSCRIBE_ALLOW_UNSIGNED=<its branch>`
-  (honoured for exactly that ref; a scenario script run directly needs it set too). `finish` ends with
+- Origin-mode rehearsals install an unreleased branch, so `65-rehearse.sh` exports `OPENTRANSCRIBE_ALLOW_UNSIGNED=<its branch>`
+  (honoured for exactly that ref; a scenario script run directly needs it set too). Local-mode rehearsals
+  (`RELEASE_REHEARSE_SOURCE=local`) install the VERSION with NO override: `rehearse-local-source.sh` signs a
+  `release-artifacts.sums` for HEAD with a throwaway key and runs HEAD's installer with only its keyring
+  swapped (proved), over loopback TLS because the installer fetches the signed list over https only. `finish` ends with
   `verify-install-paths.sh --ref <tag>` (`signed-install-verified`); that gate's default (latest) mode runs with
   no override, so the merge to the default branch stays red until the signed release is published.
 
@@ -228,9 +231,11 @@ preflight → bump → verify → build → test → scan → rehearse
   stack stopped**: without approval it refuses (exit 3) and prints the command; with `--yes` or
   `RELEASE_AUTO_STOP_STACK=true` it runs `./opentr.sh stop`, rehearses, and restarts dev from a
   trap. By default it installs from origin and needs the branch pushed there and equal to HEAD;
-  `RELEASE_REHEARSE_SOURCE=local` serves `git archive HEAD` of the manifest files from a loopback
-  `http.server` instead (`rehearse-local-source.sh`, `OPENTRANSCRIBE_RAW_BASE`; every served file
-  is checked against HEAD; a dirty tree is refused). `smoke` needs the stack stopped too. `test`
+  `RELEASE_REHEARSE_SOURCE=local` serves `git archive HEAD` of the manifest files as the version
+  under test from a loopback TLS `http.server` instead, with a throwaway-key-signed file list
+  (`rehearse-local-source.sh`, `OPENTRANSCRIBE_RAW_BASE`/`_RELEASE_ASSET_BASE`, `CURL_CA_BUNDLE`; every
+  served file is checked against HEAD and through the installer's own signature check; a dirty tree
+  is refused). `smoke` needs the stack stopped too. `test`
   runs AFTER `build`, on its own `--fresh` stack started `--local-images <version>`: the dev chain
   on the built backend and engine legs; `tested-legs-lib.sh` compares their image IDs with
   `legs.tsv` there and again at `tag` (`shipped-images-equal-tested`; image_parity.py is gone).

@@ -28,6 +28,7 @@ OpenSearch before you upgrade. Database revisions `v458` to `v497`.
 - **Bring your own model.** AI connections with per-task models, health and usage; Groq, Google Gemini, Google Vertex AI and Tinfoil join the LLM providers; any OpenAI-compatible transcription server can be a cloud ASR provider. [Bring your own model](https://docs.opentranscribe.app/docs/features/bring-your-own-model).
 - **Interface overhaul.** Word highlight and click-to-seek, follow-playback, speaker timeline, focus mode, keyboard shortcuts, a new player, a richer search, and WCAG 2.2 AA contrast across the app.
 - **Privacy and data safety.** Personal information is masked before any remote LLM by default, deleted files go to a Trash, legal holds freeze content, redacted audio can be muted, and images and updates are signed.
+- **Much smaller images.** The GPU backend and engine together are 2.14 GB, against 9.55 GB for the 0.6.1 backend alone (about 4.5 times smaller); the CPU-only lite pair is 1.17 GB against 2.78 GB (about 2.4 times smaller). Sizes are local uncompressed sizes of amd64 images on one build host. [Image sizes](https://docs.opentranscribe.app/docs/installation/deployment-variants#image-sizes-and-why-the-stack-got-smaller).
 - **Measured speed (preliminary).** On an RTX 3080 Ti, 94x real time per file with Whisper and 124x with Parakeet one file at a time, 140x and 193x with four at once, and about 0.7 s to the first live words; the previous Python pipeline measured 39x per file on an RTX A6000. One pass per condition on a small file set; a full benchmark follows.
 
 ### Upgrade Notes
@@ -81,6 +82,25 @@ Items marked **Action** can stop an existing install until you change something.
 - Media work in a sandboxed FFmpeg child process: probe, WAV, waveform peaks, multipart stitching, WebP thumbnails, audio-only export, subtitle muxing and audio redaction. The backend no longer starts ffmpeg.
 - `./opentr.sh engine` (`healthcheck`, `selftest`, `config print --effective`, `models pull|verify|convert|status`); services `ot-engine`, `internal-rpc` and `minio-init`; overlays `docker-compose.engine-gpu.yml` and `docker-compose.engine-sweep.yml`.
 - Engine provenance (model, recipe and engine version) recorded on each file, per-role engine health and tasks waiting on the engine shown in the UI, and which ASR task ran recorded on the file (`v484`).
+
+#### Image size
+
+Sizes from `docker image ls` on the build host (amd64, local uncompressed size). 0.6.1 is the published release; 0.7.0 is the release build at `bac6b5d04`. The arm64 legs of 0.7.0 were not rebuilt for this comparison, so no arm64 size is quoted.
+
+| Image | 0.6.1 | 0.7.0 |
+|---|---|---|
+| `opentranscribe-backend` (CUDA) | 9.55 GB | 1.05 GB |
+| `opentranscribe-engine` (CUDA) | none | 1.09 GB |
+| `opentranscribe-backend-lite` (CPU) | 2.78 GB | 754 MB |
+| `opentranscribe-engine-lite` (CPU) | none | 419 MB |
+| `opentranscribe-docs` | 201 MB | 115 MB |
+| `opentranscribe-frontend` | not measured | 101 MB |
+
+- GPU install, backend plus engine: 9.55 GB to 2.14 GB. Lite install: 2.78 GB to 1.17 GB.
+- The backend no longer carries PyTorch or CUDA wheels, so there are far fewer packages to pull and scan. Model weights are downloaded separately in both versions (`download-models`, Rust-only, no Hugging Face token).
+- Lite needs no CUDA libraries, so it fits small VMs, NAS boxes and arm64 hosts (arm64 hosts default to lite).
+- Release scan (2026-12-10, amd64 legs): Trivy and Grype passed on all 10 images, and the developer-artifact check was clean on all 10, including the 6 engine images.
+- Accuracy: the engine matches the Python pipeline within the gated parity thresholds (Rust Whisper against faster-whisper, voiceprint cosine 0.9945 against a 0.95 bar). A head-to-head on the licensed AMI and ICSI meetings is scheduled and no accuracy gain is claimed.
 
 #### Changed
 

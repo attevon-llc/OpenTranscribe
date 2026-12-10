@@ -118,7 +118,7 @@ models. The contribution is engineering and measurement, not a new model.
 % backend/app/utils/hardware_detection.py picks int8_float16 on Turing and later cards;
 % backend/app/transcription/transcriber.py: BatchedInferencePipeline, word_timestamps=True;
 % audio.py: faster_whisper.decode_audio; `git grep "import whisperx"` over backend/app: no hit.
-A user uploads a file; the API stores it and a Celery chain runs on a GPU worker. Audio is decoded
+A user uploads a file; the API stores it and a Celery chain runs on a GPU worker.\footnote{Naming: this paper calls the Python pipeline ``v0.7.0'' (the baseline) and the Rust engine ``v0.8.0'', the internal names of the two code lines. The public releases are tagged differently: the Rust engine shipped as v0.7.0, and the previous published release, the nearest public counterpart of the baseline, is v0.6.1. Public image sizes below are labelled with the public tags.} Audio is decoded
 by faster-whisper's \texttt{decode\_audio} (PyAV) and transcribed by faster-whisper
 \citep{systran2023fasterwhisper} large-v3-turbo's
 batched pipeline on CTranslate2 (compute type \texttt{int8\_float16} picked automatically on Turing
@@ -253,6 +253,48 @@ Embeddings, reranking, toxicity and PII detection run on native device encoders 
 DistilBERT, MPNet, DeBERTa-v2 families) and a spaCy port, behind bounded per-role class queues.
 They are not measured in this paper beyond their presence on the card.
 
+\subsection{Deployment footprint}
+\label{sec:footprint}
+% Source: docker image ls on the build host, 2026-12-10, release build bac6b5d04 (public tag v0.7.0),
+% against the published v0.6.1 images. amd64, local uncompressed sizes. The arm64 legs of the
+% release build were not rebuilt for this comparison, so no arm64 size is given.
+The engine moves speech and media work out of the Python backend, so the backend image no longer
+carries PyTorch or CUDA wheels. Table~\ref{tab:footprint} compares the images of the published
+v0.6.1 release (the nearest public counterpart of the baseline) with the release build of the
+engine (public tag v0.7.0). The sizes are local uncompressed sizes from \texttt{docker image ls} on
+one build host, for amd64. Model weights are downloaded separately in both versions and are not
+included.
+
+\begin{table}[ht]
+\centering
+\caption{Image sizes, amd64, uncompressed, one build host, 2026-12-10. Public tags: v0.6.1 against
+v0.7.0.}
+\label{tab:footprint}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Image & v0.6.1 & v0.7.0 \\
+\midrule
+Backend (CUDA) & 9.55 GB & 1.05 GB \\
+Engine (CUDA) & none & 1.09 GB \\
+Backend, lite (CPU) & 2.78 GB & 754 MB \\
+Engine, lite (CPU) & none & 419 MB \\
+Docs & 201 MB & 115 MB \\
+Frontend & not measured & 101 MB \\
+\midrule
+GPU deployment (backend + engine) & 9.55 GB & 2.14 GB \\
+Lite deployment (backend + engine) & 2.78 GB & 1.17 GB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A GPU deployment is about 4.5 times smaller and a lite deployment about 2.4 times smaller. The
+smaller images pull and start faster and leave far fewer packages to scan: all ten amd64 images of
+the release build passed Trivy and Grype on 2026-12-10, and a developer-artifact check was clean on
+all ten, including the six engine images. The lite engine carries no CUDA libraries, so a CPU-only
+host or an arm64 machine can run the stack with cloud transcription. One engine process holds each
+model once on the card instead of one copy per worker. These are size measurements of build
+outputs; they say nothing about accuracy or speed.
+
 \section{Methodology}
 \label{sec:method}
 % Pre-registration: docs/whitepaper/preregistration.md; plan sections 2-7 and 11.0.
@@ -334,13 +376,49 @@ speakrs community-1 VRAM vs its lease & 4.47 GB taken vs 2.72 GB leased in the
   \texttt{rtx3080ti-12g} profile (a profile defect, routed) \\
 Playback on the GPU & invariant test passes for NVENC, NVDEC+NVENC, NVDEC+x264 pipelines (correctness
   only) \\
-Image sizes (amd64) & v0.8.0: backend 1.03 GB, engine 1.01 GB, backend-lite 734 MB; v0.7.0 CUDA backend
-  9.21 GB plus the 3.09 GB \texttt{diar-native} sidecar \\
 \bottomrule
 \end{tabular}
 \end{center}
 
+\paragraph{B1: the full application end to end.} Source: the B1 run of 2026-12-09 on GPU 1 (RTX 3080 Ti,
+12 GB), through the application (upload, transcript, diarization, alignment and indexing) on a
+shared host. It is \textbf{not timing-grade}: other work ran on the host, there is one warm pass per
+condition, and the clock includes the upload and the polling interval. Files are AMI meetings
+(CC BY 4.0). WER is Whisper-normalised against the AMI parity references.
+
+\begin{center}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Model & Meeting & End to end ($\times$RT) & ASR only ($\times$RT) & WER (\%) \\
+\midrule
+Parakeet v3\textsuperscript{a} & ES2004a & 95.8 & 185 & 16.0 \\
+Parakeet v3\textsuperscript{a} & IS1009a & 91.6 & 164 & 22.0 \\
+Parakeet v3\textsuperscript{a} & TS3004c & 189.5 & 422 & 28.9 \\
+tiny.en & ES2004a & 64.4 & n/r & 27.1 \\
+tiny.en & IS1009a & 69.4 & 116.8 & 26.1 \\
+\bottomrule
+\end{tabular}
+
+{\footnotesize \textsuperscript{a}Parakeet TDT 0.6B v3, the default model. $\times$RT: times real time.
+n/r: not recorded in the run log. TS3004c is 49.5 min long.\par}
+\end{center}
+
+A second run of the default condition gave a byte-identical transcript. With Whisper
+large-v3-turbo, Parakeet v3, speakrs and the search embedder resident, the card's peak memory was
+10240\,MiB and the idle level 9372\,MiB. These figures are not used for any hypothesis.
+
 \section{Results: accuracy}
+\paragraph{What is established so far.} Only parity results exist; no head-to-head accuracy
+result does. The engine's native Whisper is gated against faster-whisper on word error rate and word
+timing, the thresholds being fixed in \path{docs/benchmark-corpus/parity_thresholds.json}. Voiceprints
+computed by the native path and by PyAnnote agree at a mapped-speaker cosine of 0.9945 against a bar
+of 0.95. Complete-linkage speaker clustering at the shipped cosine threshold of 0.75 reaches a
+speech-weighted B-cubed F1 of 0.959 over the speakers of all AMI and ICSI recordings (reference
+turns, oracle segmentation, not a system comparison). CTC alignment changes word start times but
+never the text: WER was identical with alignment on and off. The head-to-head comparison of the two
+systems on the same AMI and ICSI meetings and the same card is scheduled; until it is run this paper
+makes no claim that the engine is more accurate than the baseline, only that it matches it within the
+gated parity thresholds.
 \todo{Table: WER, cpWER, WSER, DER (collar 0 and 0.25; word-derived and segment references), JER per
 system and set with CIs, from numbers.tex}
 \todo{Table: H2 equivalence tests C minus B with margins and verdicts}

@@ -427,16 +427,18 @@ phase_03_pin_local_image() {
                    "this would skip model downloads. Delete it or use a fresh TEST_ROOT."
         fi
         gr_log "hub mode: model cache is empty — models will download from HuggingFace on first start (fresh-user path)"
-    elif [[ -n "${OT_COLD_CACHE_SEED:-}" && -d "${OT_COLD_CACHE_SEED}/huggingface" ]]; then
-        # Set by 65-rehearse.sh when Scenario D's cold run of scripts/download-models.py
-        # succeeded for every group. Seeding from it means this install transcribes on weights
-        # the SHIPPED downloader fetched from an empty cache — the cache a real user who runs
-        # the downloader gets — rather than on whatever the dev stack accumulated over months.
+    elif [[ -n "${OT_COLD_CACHE_SEED:-}" ]] && mc_cold_seed_usable "$OT_COLD_CACHE_SEED"; then
+        # Set by 65-rehearse.sh when Scenario D's cold run of scripts/download-models.sh passed
+        # every criterion. Seeding from it means this install transcribes on weights the
+        # SHIPPED downloader fetched from an empty cache — the cache a real user who runs the
+        # downloader gets — rather than on whatever the dev stack accumulated over months.
         # The shared cache is deliberately NOT topped up into it: a gap here is a finding about
-        # the downloader, and filling it from the live cache would hide it.
+        # the downloader, and filling it from the live cache would hide it. Exactly the trees D
+        # provisions (engine + punkt_tab): see mc_cold_seed_usable for why this is not keyed on
+        # `huggingface/`.
         gr_log "seeding model cache from Scenario D's cold download ($OT_COLD_CACHE_SEED) …"
         mc_seed_cache "$OT_COLD_CACHE_SEED" "$model_cache_dir" \
-            huggingface nltk_data engine
+            nltk_data engine
         echo "cold-download:$OT_COLD_CACHE_SEED" > "$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from the cold-cache downloader run"
     elif [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
@@ -453,8 +455,14 @@ phase_03_pin_local_image() {
         echo "shared-warm:$shared_cache" > "$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from $shared_cache"
     else
+        if [[ -n "${OT_COLD_CACHE_SEED:-}" ]]; then
+            gr_warn "OT_COLD_CACHE_SEED=$OT_COLD_CACHE_SEED holds no verified engine provisioning run"
+        fi
         gr_warn "shared model cache not found at $shared_cache — first start will download models"
     fi
+    # Fail fast, before `opentranscribe.sh start`: an unprovisioned engine serves no
+    # transcription, and phase 05 would only say so after its whole upload wait.
+    mc_require_engine_models "$model_cache_dir"
 
     # Recorded so phase 04 can check what the SHIPPED permission fix did to it.
     echo "$model_cache_dir" > "$TEST_ROOT/model-cache-dir.txt"

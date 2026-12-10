@@ -776,45 +776,13 @@ phase_03_prepare_v033_compose() {
     fi
     gr_ok "staged $FROM_VERSION's own opentranscribe.sh at $stage"
 
-    # Model cache strategy: use a PERSISTENT shared cache across test runs so
-    # we don't re-download the engine's models every time. HuggingFace 503s and rate limits have repeatedly
-    # flaked tests; a persistent cache eliminates that entire failure surface.
-    #
-    # The shared cache lives outside any test-root so it survives --cleanup
-    # tear-downs. If a pre-warmed live cache exists at the production path,
-    # we rsync it in on first use (read-only source, no writes to live path).
+    # Model cache strategy: a PERSISTENT shared cache across test runs (it lives outside any
+    # test root, so it survives --cleanup), seeded once from this host's live cache, topped up
+    # on every later run, and required to hold verified engine models before anything starts.
+    # See mc_prepare_shared_cache in lib/model-cache.sh.
     local shared_cache="$OT_SHARED_MODEL_CACHE"
     local model_cache="$shared_cache"
-    mkdir -p "$model_cache/huggingface" "$model_cache/nltk_data" "$model_cache/engine"
-
-    local live_cache="/mnt/nvm/repos/transcribe-app/models"
-
-    # One-time seed from live production cache if we haven't already. Check
-    # for the sentinel file ".seeded-from-live" to avoid re-copying on every
-    # run. mc_seed_cache hardlinks the big trees (cheap, no data duplication)
-    # but makes a REAL copy of engine, which the engine rewrites in
-    # place (see lib/model-cache.sh's MC_NO_HARDLINK_SUBDIRS header).
-    if [[ ! -f "$model_cache/.seeded-from-live" ]]; then
-        if [[ -d "$live_cache/huggingface" ]]; then
-            gr_log "seeding shared model cache from live cache (one-time)"
-            mc_seed_cache "$live_cache" "$model_cache" \
-                huggingface nltk_data engine
-            touch "$model_cache/.seeded-from-live"
-            gr_ok "shared model cache seeded from live cache"
-        else
-            gr_warn "no live model cache to seed from; models will download from HF on first boot"
-            touch "$model_cache/.seeded-from-live"  # mark as attempted
-        fi
-    else
-        gr_ok "reusing persistent shared model cache at $shared_cache"
-        # The sentinel means "seeded", not "seeded COMPLETELY": a cache written by an older
-        # revision of this harness is missing every subdir added since. Top up incrementally
-        # rather than requiring an operator to blow away a multi-GB cache to pick up one new
-        # subdirectory. Generalised over the whole list.
-        # See mc_topup_from_live in lib/model-cache.sh.
-        mc_topup_from_live "$live_cache" "$model_cache" \
-            huggingface nltk_data engine
-    fi
+    mc_prepare_shared_cache "$model_cache"
 
     docker run --rm -v "$model_cache:/models" busybox:latest \
         sh -c "chown -R 1000:999 /models && chmod -R 755 /models" >/dev/null 2>&1 \

@@ -381,6 +381,8 @@ phase_03_pin_and_layer_overlays() {
     else
         gr_warn "shared model cache not found at $shared_cache — the engine will not be ready until its models are provisioned"
     fi
+    # Fail fast, before `up`: phase 07's engine wait would otherwise spend its whole budget.
+    mc_require_engine_models "$model_cache_dir"
 
     docker run --rm -v "$model_cache_dir:/m" busybox sh -c \
         "chown -R 1000:999 /m && chmod -R u+w /m" >/dev/null 2>&1 || \

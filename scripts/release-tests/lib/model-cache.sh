@@ -98,11 +98,71 @@ mc_seed_cache() {
     return 0
 }
 
-# The live host cache the shared rehearsal cache is seeded FROM. Derived, not hardcoded per
-# scenario: it was spelled out as an absolute literal in exactly one of the three scenarios,
-# which is why only that one could ever repair the shared cache.
+# The live host cache the shared rehearsal cache is seeded FROM: the MAIN checkout's
+# `models/`, in every scenario. Derived, not hardcoded per scenario: it was spelled out as an
+# absolute literal in exactly one of the three scenarios, which is why only that one could ever
+# repair the shared cache.
+#
+# ⚠️ The main checkout, not REPO_ROOT. A rehearsal normally runs from a git worktree
+# (`.claude/worktrees/<name>`), and a worktree has no `models/` of its own: the deployment's
+# cache lives beside the main checkout. `${REPO_ROOT}/models` made Scenarios A and C warn "no
+# live cache at <worktree>/models" while Scenario B, whose copy was the absolute literal, topped
+# up from the main checkout (rehearsal run 2, 2026-12-10). The main checkout is the parent of
+# the repository's common git dir (`git rev-parse --git-common-dir`, which a worktree shares
+# with it); outside git, or in a bare layout, REPO_ROOT stands.
 mc_live_cache_dir() {
-    printf '%s\n' "${MC_LIVE_CACHE_DIR:-${REPO_ROOT:-.}/models}"
+    if [[ -n "${MC_LIVE_CACHE_DIR:-}" ]]; then
+        printf '%s\n' "$MC_LIVE_CACHE_DIR"
+        return 0
+    fi
+    local root="${REPO_ROOT:-.}" common=""
+    common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
+    if [[ "$common" == */.git ]]; then
+        root="${common%/.git}"
+    fi
+    printf '%s\n' "$root/models"
+}
+
+# mc_cold_seed_usable DIR
+#
+# True when DIR (Scenario D's `cache`, OT_COLD_CACHE_SEED) holds a VERIFIED engine provisioning
+# run: `engine/engine-provision.json`, the marker `ot-engine models verify` writes, non-empty.
+#
+# Keyed on what D produces. Provisioning is engine-only (`download-models.sh` pulls the engine's
+# sets and the punkt_tab data into `engine/` and `nltk_data/`), so D's cache has no
+# `huggingface/`. Scenario A keyed this on `huggingface/` and therefore never took D's cache:
+# it fell through to the shared cache, which had no engine models either, and the engine
+# registered no recogniser or diarizer (rehearsal run 2, 2026-12-10).
+mc_cold_seed_usable() {
+    [[ -n "${1:-}" && -s "$1/engine/engine-provision.json" ]]
+}
+
+# mc_require_engine_models CACHE_DIR
+#
+# Fail FAST when CACHE_DIR's engine model sets are not the verified, pinned sets of the engine
+# manifest under test. Run after seeding and before any stack starts.
+#
+# Without models the engine advertises no `jobs.asr` / `jobs.diarize`, the backend refuses every
+# file with FAILED_PRECONDITION, and the scenario only learns that after its 30-minute
+# transcription wait (rehearsal run 2). The check is the Scenario D oracle's own engine unit
+# (`lib/cold-model-download.py verify --units engine`): pinned sizes, converted outputs, the
+# native Whisper export and a marker entry per set at the pinned revision. Not a second
+# definition of "provisioned".
+mc_require_engine_models() {
+    local cache="${1:?mc_require_engine_models CACHE_DIR}"
+    local oracle manifest out rc=0
+    oracle="$(dirname "${BASH_SOURCE[0]}")/cold-model-download.py"
+    manifest="${MC_ENGINE_MANIFEST:-${REPO_ROOT:?REPO_ROOT unset}/engine/models/manifest.toml}"
+    out="$(python3 "$oracle" verify --cache "$cache" --manifest "$manifest" --units engine \
+        --optional-sets "${OT_ENGINE_OPTIONAL_SETS:-}" 2>&1)" || rc=$?
+    if ((rc == 0)); then
+        gr_ok "engine models verified in $cache (pinned sets of $manifest)"
+        return 0
+    fi
+    gr_die "the engine models in $cache are not provisioned (oracle rc=$rc): ${out//$'\n'/; }
+Starting the stack would leave the engine with no recogniser or diarizer, and the scenario would
+only fail after its transcription wait. Provision the cache first: let Scenario D's cold download
+seed it (release.sh rehearse), or run ./scripts/download-models.sh against $(mc_live_cache_dir)."
 }
 
 # mc_topup_from_live LIVE_ROOT SHARED_ROOT SUBDIR...
@@ -157,4 +217,35 @@ mc_topup_from_live() {
         gr_ok "topped up the shared model cache: ${topped[*]}"
     fi
     return 0
+}
+
+# mc_prepare_shared_cache SHARED_ROOT
+#
+# test-upgrade.sh's persistent shared cache, which it mounts DIRECTLY as MODEL_CACHE_DIR for the
+# stacks under test: HuggingFace 503s and rate limits repeatedly flaked runs that downloaded,
+# and a cache outside any test root survives --cleanup.
+#
+# First use (no `.seeded-from-live` sentinel): seed it from the live cache — hardlinks for the
+# big trees, a REAL copy of engine, which the engine rewrites in place (MC_NO_HARDLINK_SUBDIRS).
+# Every later use: top it up (the sentinel means "seeded", not "seeded completely"; see
+# mc_topup_from_live). Then require verified engine models: the TO stack serves nothing
+# without them, and the upgrade would only find out after its transcription wait.
+mc_prepare_shared_cache() {
+    local shared="${1:?mc_prepare_shared_cache SHARED_ROOT}" live
+    live="$(mc_live_cache_dir)"
+    mkdir -p "$shared/huggingface" "$shared/nltk_data" "$shared/engine"
+    if [[ ! -f "$shared/.seeded-from-live" ]]; then
+        if [[ -d "$live/huggingface" ]]; then
+            gr_log "seeding shared model cache from live cache $live (one-time)"
+            mc_seed_cache "$live" "$shared" huggingface nltk_data engine
+            gr_ok "shared model cache seeded from live cache"
+        else
+            gr_warn "no live model cache at $live to seed the shared cache from"
+        fi
+        touch "$shared/.seeded-from-live" # seeded, or attempted: the top-up repairs it later
+    else
+        gr_ok "reusing persistent shared model cache at $shared"
+        mc_topup_from_live "$live" "$shared" huggingface nltk_data engine
+    fi
+    mc_require_engine_models "$shared"
 }

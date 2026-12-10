@@ -685,18 +685,15 @@ phase_01b_build_docs_image() {
 }
 
 phase_02_verify_from_version() {
-    gr_log "verifying davidamacey/opentranscribe-*:${FROM_VERSION} exists on Docker Hub"
-    # Through ver_hub_has_release, not two more bare `docker manifest inspect` calls: those
-    # asked Docker Hub the same question `ver_hub_has` had already asked and memoized while
-    # detecting FROM_VERSION, against a 100-pulls-per-6h anonymous budget. Same two images
-    # (backend + frontend), same failure, one fewer copy of the question.
-    if ! ver_hub_has backend "$FROM_VERSION"; then
-        gr_die "Docker Hub does not have davidamacey/opentranscribe-backend:${FROM_VERSION}; cannot run upgrade test from a non-existent release"
-    fi
-    if ! ver_hub_has frontend "$FROM_VERSION"; then
-        gr_die "Docker Hub does not have davidamacey/opentranscribe-frontend:${FROM_VERSION}"
-    fi
-    gr_ok "${FROM_VERSION} images present on Docker Hub"
+    gr_log "verifying every image ${FROM_VERSION} installs is still published"
+    # Through ver_release_installable, not bare `docker manifest inspect` calls: those asked the
+    # registry questions the memo (ver_image_published) already answered while deriving the
+    # sources, against a 100-pulls-per-6h anonymous budget. It checks our backend + frontend AND
+    # the third-party images FROM's compose pins: v0.5.1's MinIO image is gone from quay.io, and
+    # checking only our two images let that hop die in `opentranscribe.sh start` (run 2).
+    ver_release_installable "$FROM_VERSION" \
+        || gr_die "${FROM_VERSION} cannot be installed from published images (see the line above)"
+    gr_ok "${FROM_VERSION} images present on their registries"
 }
 
 phase_03_prepare_v033_compose() {

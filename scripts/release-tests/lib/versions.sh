@@ -105,8 +105,13 @@ OT_HUB_CACHE_TTL_S="${OT_HUB_CACHE_TTL_S:-21600}"
 # re-probed. Appends rather than rewrites (concurrent rehearsals), so the newest matching line
 # wins — which is also how a re-probe supersedes an expired one.
 ver_hub_has() {
-    local suffix="$1" tag="$2"
-    local image="${DOCKERHUB_USERNAME}/opentranscribe-${suffix}:${tag}"
+    ver_image_published "${DOCKERHUB_USERNAME}/opentranscribe-${1}:${2}"
+}
+
+# ver_image_published <image-ref> — the memoized registry probe behind ver_hub_has, for any
+# image reference (a third-party one, a digest-pinned one), same memo file and TTL.
+ver_image_published() {
+    local image="$1"
     local cache key now
     cache="$(_ver_hub_cache)"
     key="${image}"
@@ -140,6 +145,52 @@ ver_hub_has_release() {
     ver_hub_has backend "$tag" && ver_hub_has frontend "$tag"
 }
 
+# ver_release_dependency_images <tag> — the third-party images <tag>'s own docker-compose.yml
+# pins (postgres, redis, the object store, opensearch), one per line, read from the tag with
+# `git show`. A `${VAR:-default}` resolves to its default; an image still holding a `$` after
+# that cannot be named and is left out. Returns 1 when the tag's compose file cannot be read.
+ver_release_dependency_images() {
+    local compose line image seen=" "
+    compose="$(git -C "$REPO_ROOT" show "${1}:docker-compose.yml" 2>/dev/null)" || return 1
+    while IFS= read -r line; do
+        [[ "$line" =~ ^[[:space:]]*image:[[:space:]]*[\"\']?([^\"\'[:space:]]+) ]] || continue
+        image="${BASH_REMATCH[1]}"
+        while [[ "$image" =~ \$\{[A-Za-z_][A-Za-z0-9_]*:-([^{}]*)\} ]]; do
+            image="${image/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}"}"
+        done
+        [[ "$image" == *'$'* || "$image" == *opentranscribe-* || "$seen" == *" $image "* ]] && continue
+        seen+="$image "
+        printf '%s\n' "$image"
+    done <<<"$compose"
+}
+
+# ver_release_installable <tag> — can a rehearsal install <tag> from published images today?
+# Our backend and frontend (ver_hub_has_release) AND every third-party image its compose pins.
+#
+# Rehearsal run 2 (2026-12-10): the v0.5.1 hop was derived because its backend and frontend are
+# on Docker Hub, then died in `opentranscribe.sh start` on
+# `quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z` — "unauthorized", and `docker manifest
+# inspect` says "no such manifest". MinIO withdrew its community images (quay.io and Docker Hub
+# alike), so every release before v0.6.0, which moved to pgsty/silo, is permanently uninstallable
+# from published images. Not transient: retrying the pull cannot fix it. Such a source is skipped
+# by name, so the derivation's shortfall is visible in the log, not a failed hop.
+ver_release_installable() {
+    local tag="$1" images image
+    ver_hub_has_release "$tag" || { gr_warn "skipping $tag: tagged in git but not published to Docker Hub"; return 1; }
+    if ! images="$(ver_release_dependency_images "$tag")"; then
+        gr_warn "skipping $tag: cannot read its docker-compose.yml to check the images it pins"
+        return 1
+    fi
+    while IFS= read -r image; do
+        [[ -n "$image" ]] || continue
+        if ! ver_image_published "$image"; then
+            gr_warn "skipping $tag: it pins $image, which its registry no longer serves (not installable)"
+            return 1
+        fi
+    done <<<"$images"
+    return 0
+}
+
 # ---------------------------------------------------------------- the previous
 
 # Candidate release tags, newest first, excluding pre-releases.
@@ -163,8 +214,8 @@ ver_previous_version() {
     if [[ -n "${FROM_VERSION:-}" ]]; then
         local pinned
         pinned="$(ver_normalize "$FROM_VERSION")"
-        if ! ver_hub_has_release "$pinned"; then
-            gr_die "FROM_VERSION=$pinned has no published backend+frontend images on Docker Hub"
+        if ! ver_release_installable "$pinned"; then
+            gr_die "FROM_VERSION=$pinned is not installable from published images (see the line above)"
         fi
         echo "$pinned"
         return 0
@@ -176,11 +227,10 @@ ver_previous_version() {
         ver_is_valid "$tag" || continue
         # Strictly older than the target, semver-wise.
         ver_lt "$tag" "$to" || continue
-        if ver_hub_has_release "$tag"; then
+        if ver_release_installable "$tag"; then
             echo "$tag"
             return 0
         fi
-        gr_warn "skipping $tag: tagged in git but not published to Docker Hub"
     done < <(ver_release_tags)
 
     return 1
@@ -293,12 +343,10 @@ ver_upgrade_sources() {
         # published), an older tag in the SAME series costs nothing. An UNPUBLISHED
         # newest-in-series does NOT mark the series done, so the next-older tag in it
         # gets probed too -- that is the fallback-within-the-series case.
-        if ver_hub_has_release "$tag"; then
+        if ver_release_installable "$tag"; then
             result+=("$tag")
             seen_series+=("$series")
             (( ${#result[@]} >= minors )) && break
-        else
-            gr_warn "skipping $tag: tagged in git but not published to Docker Hub"
         fi
     done < <(ver_release_tags)
 

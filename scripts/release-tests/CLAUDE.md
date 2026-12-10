@@ -46,6 +46,12 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   OT_UPGRADE_SOURCE_MINORS=1 ./scripts/release-tests/test-upgrade.sh --list-sources   # v0.4.1
   ```
 
+  ⚠️ A source must be INSTALLABLE, not just published (`ver_release_installable`): our backend +
+  frontend AND every third-party image its own compose pins. MinIO withdrew its community images,
+  so every release before v0.6.0 (`quay.io/minio/minio` / `minio/minio`) is skipped by name, and a
+  v0.7.0 TO derives `{v0.6.1}` alone (rehearsal run 2's v0.5.1 hop died on that pull). Restoring a
+  second hop needs an owner decision (e.g. a mirrored MinIO image), not a retry.
+
   ⚠️ Never cut a release on a single-hop rehearsal: the hop you dropped is the one covering the
   schema shape least like today's. Roughly 38% of the remaining time is **real transcription**,
   which is the thing being rehearsed and is not overhead to remove.

@@ -69,7 +69,7 @@ what it appears to. A green one from the wrong schema is worse.
 - **A test that cannot run here is DESELECTED by marker, never left to skip.** A skip inflates
   the phase's skip total toward `run-integration-tests.sh`'s ceiling, and once the phase trips
   that ceiling it reports NOT MEASURED — so a permanently-skipping test does not merely prove
-  nothing itself, it buries the skips that mean something. Two markers exist for this:
+  nothing itself, it buries the skips that mean something. Three markers exist for this:
   - **`multi_gpu`** — needs a multi-*worker* GPU topology (`--gpu-scale`, i.e. a
     running `celery-worker-gpu-scaled`), **not merely a second
     card**. The gate DETECTS that topology and selects these back in when it is up, so this
@@ -80,6 +80,13 @@ what it appears to. A green one from the wrong schema is worse.
   - **`opt_in_gate`** — expensive or deployment-scoped, behind its own `RUN_*` variable
     (`RUN_INDEX_AUDIT`). The env gate inside the test is still the authority on whether the
     work happens; the marker only stops an opt-in-by-design test from being counted.
+  - **`host_venv_only`** — needs a package the gate image deliberately lacks (transformers,
+    pyannote.audio, and `requirements-eval.txt`'s metric packages, a licence boundary). The
+    container gate deselects it in the unit, integration and GPU phases. Skip on the missing
+    package INSIDE the test (an autouse fixture is fine), never with a module-level
+    `pytest.importorskip`: that fires at collection, before `-m` deselects anything, and is how
+    `test_rag_eval_harness`, `test_eval_metrics` and `test_eval_answer_text` put three skips into
+    the integration phase's ceiling of 0 (`unit/test_gate_host_venv_only_selection.py`).
 
     **Integration phase lanes (I1).** `run-integration-tests.sh` runs `INTEGRATION_SELF_CONTAINED`
     (throwaway-container modules, `-n 4 --dist loadfile`) concurrently with the serial live-stack lane,
@@ -126,7 +133,7 @@ what it appears to. A green one from the wrong schema is worse.
     in this phase therefore means a precondition broke (missing overlay), and the phase reports NOT
     MEASURED; never raise the ceiling to make room.
 - Registered (pyproject): `slow`, `unit`, `pki`, `e2e`, `integration`, `gpu`, `models`,
-  `ddl_exclusive`, `multi_gpu`, `opt_in_gate`. `addopts` =
+  `ddl_exclusive`, `multi_gpu`, `overlay_gated`, `host_venv_only`, `opt_in_gate`. `addopts` =
   `-n auto --dist loadgroup --tb=short -q --strict-markers --durations=25 --timeout=300 -m 'not integration and not gpu'`;
   `norecursedirs=["tests/e2e"]`. **`--strict-markers` makes an unregistered marker a collection
   error** — register any new marker in `[tool.pytest.ini_options] markers` or collection fails.

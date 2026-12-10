@@ -405,7 +405,15 @@ fi
 #: `opt_in_gate` tests are always deselected here (not counted as skips): RUN_INDEX_AUDIT's
 #: audit is driven by hand (`-m "integration and opt_in_gate"`).
 OPT_IN_FILTER=" and not opt_in_gate"
-INTEGRATION_SELECTION="${INTEGRATION_SELECTION:-integration$MULTI_GPU_FILTER$OPT_IN_FILTER}"
+#: `host_venv_only` tests need a package the gate image deliberately lacks (the eval-only metric
+#: engine, a licence boundary: backend/requirements-eval.txt), so the container runtime deselects
+#: them here as the unit phase does. Left selected, test_rag_eval_harness's scoring test skipped
+#: in every container gate and the phase, ceiling 0, reported NOT MEASURED.
+HOST_VENV_ONLY_FILTER=""
+if [ "$PYTEST_RUNTIME" = container ]; then
+    HOST_VENV_ONLY_FILTER=" and not host_venv_only"
+fi
+INTEGRATION_SELECTION="${INTEGRATION_SELECTION:-integration$MULTI_GPU_FILTER$OPT_IN_FILTER$HOST_VENV_ONLY_FILTER}"
 #: --overlay-only selects by the `overlay_gated` marker (backend/pyproject.toml), never by a file
 #: list, so a new overlay-gated test is picked up the moment it carries the marker and
 #: tests/unit/test_overlay_gated_selection.py fails when it forgets to. Every other phase of this
@@ -415,7 +423,7 @@ if $OVERLAY_ONLY; then
     # These tests run only to execute against their overlays: a skip is a vacuous pass.
     INTEGRATION_SKIP_CEILING=0
 fi
-GPU_SELECTION="${GPU_SELECTION:-gpu and not integration$MULTI_GPU_FILTER}"
+GPU_SELECTION="${GPU_SELECTION:-gpu and not integration$MULTI_GPU_FILTER$HOST_VENV_ONLY_FILTER}"
 
 # Like run_phase, but a phase that SKIPPED more than the ceiling is NOT MEASURED.
 #

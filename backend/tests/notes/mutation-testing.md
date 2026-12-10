@@ -41,6 +41,14 @@ is hours and is not the point.
 python3 scripts/triage-mutants.py <log> <module>   # observable vs unobservable
 ```
 
+**mutmut's progress counter counts every module in `backend/mutants/`**, not just the run's glob,
+so a module measured after another in the same cache used to fail the "mutmut's own tally disagrees
+with the summary" check (2026-12-08: `external_token` 562 = 373 + 189, `lifecycle_gates` 1018).
+`finalize_run_evidence` now subtracts the other modules' share, read through mutmut's own loader
+(`scripts/lib/mutation_counter_scope.py`), and records it on the END marker as
+`other_files_mutants=`/`other_files_survived=`; if that read fails the raw counter stays and the run
+is refused. Logs written before this carry no such field: re-measure them.
+
 **"Kill every mutant" is not the goal, and treating it as one is why this stalled for a day.**
 A clean run of `lockout` reports 149 survivors of which **77 edit a log message and 12 flip a
 condition guarding only a log call** — unobservable by the repo's own rule, and asserting on log

@@ -1,15 +1,15 @@
 """Tests for the deterministic answer-quality floor (#463) — no LLM, no provider.
 
 ``rouge-score``/``bert-score`` are eval-only optional deps (``backend/requirements-eval.txt``),
-not in CI — every test here ``importorskip``s them, matching the repo's existing
-``pytrec_eval`` convention.
+not in CI and never in the gate image — so the module is ``host_venv_only`` (the container gate
+deselects it) and every test ``importorskip``s them, matching the repo's existing ``pytrec_eval``
+convention. The skip is per test, not at import: a module-level skip fires during collection,
+before ``-m`` can deselect anything.
 """
 
 from __future__ import annotations
 
 import pytest
-
-pytest.importorskip("rouge_score", reason="rouge-score is eval-only; see requirements-eval.txt")
 
 from tests.eval.harness.answer_text import MEASURES
 from tests.eval.harness.answer_text import compute_bertscore
@@ -18,6 +18,13 @@ from tests.eval.harness.answer_text import rouge_f_scores
 from tests.eval.harness.answer_text import score_one
 from tests.eval.harness.answer_text import subset_answer_text
 from tests.eval.harness.answer_text import token_f1
+
+pytestmark = pytest.mark.host_venv_only
+
+
+@pytest.fixture(autouse=True)
+def _rouge() -> None:
+    pytest.importorskip("rouge_score", reason="rouge-score is eval-only; see requirements-eval.txt")
 
 
 class TestTokenF1:

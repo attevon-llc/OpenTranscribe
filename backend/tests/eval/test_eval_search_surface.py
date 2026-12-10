@@ -38,7 +38,11 @@ def _files(n: int) -> list[str]:
 
 
 def _needs_pytrec_eval() -> None:
-    """``evaluate`` scores through pytrec_eval, which is eval-only, as in ``test_eval_metrics``."""
+    """``evaluate`` scores through pytrec_eval, which is eval-only, as in ``test_eval_metrics``.
+
+    Its callers are ``host_venv_only``: the gate image never carries the package, so the container
+    gate deselects them, and this skip only fires in a host venv or CI without requirements-eval.txt.
+    """
     pytest.importorskip(
         "pytrec_eval",
         reason="pytrec_eval_terrier is eval-only (licence); pip install -r requirements-eval.txt",
@@ -57,6 +61,7 @@ class TestFileQrels:
         run = file_run(["x", "y", "x", "z"])
         assert [doc.doc_id for doc in sorted(run, key=lambda d: -d.score)] == ["x", "y", "z"]
 
+    @pytest.mark.host_venv_only
     def test_scores_use_the_file_measure_set_with_known_values(self) -> None:
         _needs_pytrec_eval()
         ranked = _files(60)
@@ -74,6 +79,7 @@ class TestFileQrels:
         assert result.per_query["q2"]["nDCG@10"] == 0.0
         assert set(result.aggregate) == set(FILE_MEASURES)
 
+    @pytest.mark.host_venv_only
     def test_an_unanswered_query_scores_zero_not_missing(self) -> None:
         _needs_pytrec_eval()
         result = evaluate({"q": {"a": 1}}, {}, measures=FILE_MEASURES)

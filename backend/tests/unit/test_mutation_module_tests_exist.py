@@ -15,7 +15,9 @@ _SCRIPT = _ROOT / "scripts" / "run-mutation-tests.sh"
 
 def _module_tests(text: str) -> dict[str, list[str]]:
     block = text[text.index("declare -A MODULE_TESTS") :]
-    block = block[: block.index("\n)\n")]
+    # The table closes on a line that STARTS with ")": the script continues it on the same line
+    # (`); MODULE_TESTS[lifecycle_gates]=...`), so "\n)\n" only ever matched a later array.
+    block = block[: block.index("\n)")]
     return {k: v.split() for k, v in re.findall(r'^\s*\[(\w+)\]="([^"]*)"', block, re.M)}
 
 

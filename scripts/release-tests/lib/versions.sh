@@ -325,6 +325,7 @@ ver_upgrade_sources() {
     local minors="${OT_UPGRADE_SOURCE_MINORS:-2}"
     local -a seen_series=()
     local -a result=()
+    local -a unavailable=()
     local tag series already s
 
     while read -r tag; do
@@ -347,13 +348,101 @@ ver_upgrade_sources() {
             result+=("$tag")
             seen_series+=("$series")
             (( ${#result[@]} >= minors )) && break
+        else
+            [[ " ${unavailable[*]:-} " == *" $series "* ]] || unavailable+=("$series")
         fi
     done < <(ver_release_tags)
+
+    # A minor series with NO installable release (v0.5.x and older: MinIO withdrew the images they
+    # pin) used to leave the derivation one hop short, silently. Fill the gap with the next-older
+    # installable release that is not already a hop and whose Alembic head differs from every hop
+    # taken so far: a second hop over an IDENTICAL chain is two hops' price for one hop's coverage
+    # (the {v0.4.1, v0.4.0} alternative rejected above). Its line carries a tab-separated note,
+    # which test-upgrade.sh records in the roll-up REPORT.md and hops.tsv.
+    local missing=()
+    for s in ${unavailable[@]+"${unavailable[@]}"}; do
+        [[ " ${seen_series[*]:-} " == *" $s "* ]] || missing+=("$s")
+    done
+    if (( ${#result[@]} > 0 && ${#result[@]} < minors )); then
+        local -a heads=() notes=()
+        local chosen head h dup
+        for chosen in "${result[@]}"; do
+            heads+=("$(ver_tag_alembic_head "$chosen")")
+            notes+=("")
+        done
+        while read -r tag && (( ${#result[@]} < minors )); do
+            ver_is_valid "$tag" && ver_lt "$tag" "$to" || continue
+            [[ " ${result[*]} " == *" $tag "* ]] && continue
+            ver_release_installable "$tag" || continue
+            head="$(ver_tag_alembic_head "$tag")"
+            [[ -n "$head" ]] || continue  # an unreadable chain proves no difference
+            dup=0
+            for h in "${heads[@]}"; do [[ "$h" == "$head" ]] && dup=1; done
+            ((dup == 0)) || continue
+            result+=("$tag")
+            heads+=("$head")
+            notes+=("substituted: no installable release in ${missing[*]:-a series below} (schema head ${head} differs from every other hop)")
+            gr_warn "upgrade source $tag ${notes[-1]}"
+        done < <(ver_release_tags)
+        local i
+        for i in "${!result[@]}"; do
+            printf '%s%s\n' "${result[$i]}" "${notes[$i]:+$'\t'${notes[$i]}}"
+        done
+        return 0
+    fi
 
     if (( ${#result[@]} > 0 )); then
         printf '%s\n' "${result[@]}"
     fi
     return 0
+}
+
+# ver_load_upgrade_plan — ver_upgrade_source_plan into the caller's parallel globals
+# UPGRADE_SOURCES (the hops, in order) and UPGRADE_SOURCE_NOTES (each hop's substitution note, ""
+# for a regular hop). Returns the plan's status.
+ver_load_upgrade_plan() {
+    local plan src note
+    plan="$(ver_upgrade_source_plan)" || return $?
+    UPGRADE_SOURCES=()
+    UPGRADE_SOURCE_NOTES=()
+    while IFS=$'\t' read -r src note; do
+        [[ -n "$src" ]] || continue
+        UPGRADE_SOURCES+=("$src")
+        UPGRADE_SOURCE_NOTES+=("${note:-}")
+    done <<<"$plan"
+}
+
+# ver_tag_alembic_head <tag> — the Alembic head <tag> shipped, read from the tag's own
+# backend/alembic with `git archive` (no checkout). Empty when the tag's chain cannot be read.
+ver_tag_alembic_head() {
+    local dir head=""
+    dir="$(mktemp -d "${TMPDIR:-/tmp}/ot-reltest-alembic.XXXXXX")" || return 0
+    if git -C "$REPO_ROOT" archive "$1" backend/alembic 2>/dev/null | tar -x -C "$dir" 2>/dev/null; then
+        head="$(ver_alembic_head "$dir/backend" 2>/dev/null)" || head=""
+    fi
+    rm -rf -- "$dir"
+    printf '%s' "$head"
+}
+
+# ver_upgrade_source_plan — ver_upgrade_sources, failing (exit 3, "not measured") when the
+# derivation came back SHORT of OT_UPGRADE_SOURCE_MINORS hops even after substitution. A
+# rehearsal that silently runs one hop is the gap the second hop exists to close; one hop is
+# legitimate only for a patch TO (it collapses on purpose), a FROM_VERSIONS override, an explicit
+# OT_UPGRADE_SOURCE_MINORS=1, or a first release (nothing published below TO at all).
+ver_upgrade_source_plan() {
+    local plan count minors="${OT_UPGRADE_SOURCE_MINORS:-2}" to highest
+    plan="$(ver_upgrade_sources)"
+    printf '%s\n' "$plan"
+    [[ -z "${FROM_VERSIONS:-}" && -n "$plan" ]] || return 0
+    to="$(ver_to_version)"
+    if highest="$(_ver_highest_tag_below "$to")" && [[ "$(_ver_series "$to")" == "$(_ver_series "$highest")" ]]; then
+        return 0
+    fi
+    count="$(grep -c . <<<"$plan")"
+    ((count >= minors)) && return 0
+    gr_warn "only ${count} of ${minors} upgrade source(s) are installable with distinct schema heads below ${to}: ${plan//$'\n'/, }"
+    gr_warn "refusing to rehearse fewer hops than OT_UPGRADE_SOURCE_MINORS (pin FROM_VERSIONS, or OT_UPGRADE_SOURCE_MINORS=1 for iteration only)"
+    return 3
 }
 
 # Advisory cross-check: a tag that exists locally but was never pushed as a

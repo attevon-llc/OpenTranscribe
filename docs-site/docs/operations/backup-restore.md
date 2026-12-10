@@ -575,7 +575,9 @@ This command automatically:
    restarting would immediately run every migration between the two heads and silently
    carry the backup forward, defeating the point of restoring it (issue #610). The command
    prints the two next moves: roll the app back to the version that matches the backup
-   (`./opentranscribe.sh update --rollback`), or explicitly accept the forward migration
+   (`./opentranscribe.sh update --rollback`; it refuses across a release that added a service
+   or moved a data service forward, such as 0.7.0 to 0.6.x, see
+   [Rolling back to 0.6.x](./upgrading-to-0-7-0.md#rolling-back-to-06x)), or explicitly accept the forward migration
    with `--migrate-forward` if that's genuinely what you want (a "recover data, stay on
    the current version" restore, not a version rollback).
 

@@ -48,11 +48,18 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
 
   ⚠️ A source must be INSTALLABLE, not just published (`ver_release_installable`): our backend +
   frontend AND every third-party image its own compose pins. MinIO withdrew its community images,
-  so every release before v0.6.0 (`quay.io/minio/minio` / `minio/minio`) is skipped by name, and a
-  v0.7.0 TO derives `{v0.6.1}` alone (rehearsal run 2's v0.5.1 hop died on that pull). Restoring a
-  second hop needs an owner decision (e.g. a mirrored MinIO image), not a retry.
+  so every release before v0.6.0 (`quay.io/minio/minio` / `minio/minio`) is skipped by name
+  (rehearsal run 2's v0.5.1 hop died on that pull). A series with no installable release is then
+  SUBSTITUTED (owner decision 2026-12-10): the next-older installable release that is not already
+  a hop and whose Alembic head (`ver_tag_alembic_head`, read from the tag with `git archive`)
+  differs from every hop's. A v0.7.0 TO derives `{v0.6.1, v0.6.0}` (heads v457, v449); the
+  roll-up REPORT.md and hops.tsv carry the substitution note.
 
-  ⚠️ Never cut a release on a single-hop rehearsal: the hop you dropped is the one covering the
+  ⚠️ Never cut a release on a single-hop rehearsal, and the harness now enforces it:
+  `ver_upgrade_source_plan` exits 3 (not measured) when fewer than `OT_UPGRADE_SOURCE_MINORS`
+  installable sources with distinct heads exist. One hop is accepted only for a patch TO, an
+  explicit `OT_UPGRADE_SOURCE_MINORS=1`, a `FROM_VERSIONS` pin, or a first release. The hop you
+  would drop is the one covering the
   schema shape least like today's. Roughly 38% of the remaining time is **real transcription**,
   which is the thing being rehearsed and is not overhead to remove.
 
@@ -105,6 +112,14 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   is meant to be recorded-not-fatal in `if ... ; then ... fi` — the pattern
   `selftest-rollback-fault-injection.sh` already uses correctly — rather than trusting a bare
   non-zero exit to fail loudly; under this harness's default `set -e` it fails silently instead.
+
+- **Rollback branch per hop** (`lib/update-commands.sh`, owner decision 2026-12-10). `update
+  --version`/`--rollback` are images-only, so across a release that adds an app image (v0.7.0's
+  `opentranscribe-engine`; `rb_repos_the_to_adds` compares the FROM tag's compose files with the
+  TO's) the product refuses before stopping anything. For such a hop phase 14b asserts B-1..B-8 as
+  that refusal against the RUNNING TO stack (plain and `--force-downgrade`; containers, API, rows
+  and frontend unchanged) and phase 16's FROM-image checks are N/A. A same-topology hop keeps the
+  full phase 15-16 rollback. REPORT.md names the branch each hop took.
 
 - **Harness self-test** — `release-tests/selftest-cleanup.sh` (25 cases). Run it
   after ANY change to `lib/guardrails.sh`: it exercises the code that deletes

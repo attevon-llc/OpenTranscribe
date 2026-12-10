@@ -32,7 +32,15 @@ _FUNCS = [
 ]
 
 
-def _run(tmp_path: Path, *, args: str, preflight_rc: int, pull_rc: int, docker_run_rc: int):
+def _run(
+    tmp_path: Path,
+    *,
+    args: str,
+    preflight_rc: int,
+    pull_rc: int,
+    docker_run_rc: int,
+    datastore_rc: int = 0,
+):
     (tmp_path / ".env").write_text(ENV_BEFORE)
     script = f"""
 GREEN=; YELLOW=; RED=; NC=
@@ -44,6 +52,7 @@ apply_deployment_pins() {{ :; }}
 get_compose_files() {{ echo "-f docker-compose.yml"; }}
 show_access_info() {{ :; }}
 preflight_upgrade_env() {{ return {preflight_rc}; }}
+refuse_data_service_downgrade() {{ return {datastore_rc}; }}
 compose_pull_for_upgrade() {{ echo "PULL tag=$OT_IMAGE_TAG"; return {pull_rc}; }}
 compose_down_for_upgrade() {{ echo REACHED_TEARDOWN; echo down >> {tmp_path}/down.log; }}
 perform_phased_restart() {{ echo REACHED_RESTART; }}
@@ -100,3 +109,18 @@ def test_committed_update_pulls_target_tag_then_writes_tag_and_marker(tmp_path):
     assert "# OT_PREVIOUS_IMAGE_TAG=v0.7.0\n" in env
     assert "REACHED_TEARDOWN" in result.stdout
     assert "REACHED_RESTART" in result.stdout
+
+
+def test_a_data_service_downgrade_refusal_holds_under_force_downgrade(tmp_path):
+    """--force-downgrade skips the version-order and schema checks, never the data-loss guard."""
+    result = _run(
+        tmp_path,
+        args="--rollback --force-downgrade",
+        preflight_rc=0,
+        pull_rc=0,
+        docker_run_rc=0,
+        datastore_rc=1,
+    )
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert not (tmp_path / "down.log").exists(), "the stack must not be stopped"
+    assert (tmp_path / ".env").read_text() == ENV_BEFORE

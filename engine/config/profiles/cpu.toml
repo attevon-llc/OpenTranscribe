@@ -50,6 +50,11 @@ weights_mb = 0
 workspace_mb = 0
 
 [models.whisper-large-v3-turbo.native]
+# No card: Whisper runs on the native CPU backend, as the Text encoders and speakrs do. Left at the
+# built-in "cuda", a CPU build's sizer leased the export for a CUDA lane and the 0 MB budget then
+# refused it ("speech recognition could never load"): the lite engine crash-looped at start
+# whenever the Whisper export was provisioned (release rehearsal, 2026-12-10).
+device = "cpu"
 # The CPU backend computes in FP32 from the FP16 export; the INT8 encoder is CUDA only, so a
 # change of the built-in default to "i8" does not apply here.
 weights = "f16"
@@ -89,6 +94,10 @@ preferred_batch_sizes = [32]
 max_batch = 32
 # PROVISIONAL, derived: copied from the 3080 Ti (a delay formed no batch).
 max_queue_delay_us = 0
+
+[models.parakeet-tdt-ctc-110m.vram]
+weights_mb = 0
+workspace_mb = 0
 
 [live]
 # No live sessions without a card: a re-decode session decodes a window of up to ~15 s every

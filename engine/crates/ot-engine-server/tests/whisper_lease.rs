@@ -264,3 +264,46 @@ fn a_slot_with_no_export_keeps_the_profiles_rows_and_names_the_missing_export() 
     let vram = &loaded.config.models.whisper_large_v3_turbo.vram;
     assert_eq!(vram.weights_mb.value(), Some(&1545));
 }
+
+/// The lite engine as it starts (the CPU image's environment from `docker-compose.yml`, the full
+/// model set provisioned): `config print --effective`, which loads exactly as `serve` does, accepts
+/// it and puts Whisper on the CPU. It used to exit 2, the CPU build sizing the export for a CUDA
+/// lane the 0 MB budget of the `cpu` profile could never hold, and the container crash-looped.
+#[test]
+fn the_lite_engine_loads_with_the_whisper_export_present() {
+    let scratch = tempfile::tempdir().unwrap();
+    let model = turbo();
+    let export = export(&model);
+    // Only the export's location: what the image's /models/engine volume holds once provisioned.
+    let file = scratch.path().join("engine.toml");
+    std::fs::write(
+        &file,
+        format!(
+            "[models.whisper-large-v3-turbo.native]\ndir = \"{}\"\n",
+            export.path().display()
+        ),
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_ot-engine"))
+        .args(["config", "print", "--effective", "--operator-file"])
+        .arg(&file)
+        .env_clear()
+        .env("OT_ENGINE__GPU__PROFILE", "cpu")
+        .env("OT_ENGINE__CPU__PROFILE", "server")
+        .env("OT_ENGINE__CATALOG__PROFILE", "self_hosted")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let effective: toml::Value = toml::from_str(&stdout).unwrap();
+    assert_eq!(
+        effective["models"]["whisper-large-v3-turbo"]["native"]["device"].as_str(),
+        Some("cpu"),
+        "{stdout}"
+    );
+}

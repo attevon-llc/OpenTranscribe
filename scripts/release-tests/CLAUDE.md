@@ -113,6 +113,14 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   `selftest-rollback-fault-injection.sh` already uses correctly — rather than trusting a bare
   non-zero exit to fail loudly; under this harness's default `set -e` it fails silently instead.
 
+- **Rollback branch per hop** (`lib/update-commands.sh`, owner decision 2026-12-10). `update
+  --version`/`--rollback` are images-only, so across a release that adds an app image (v0.7.0's
+  `opentranscribe-engine`; `rb_repos_the_to_adds` compares the FROM tag's compose files with the
+  TO's) the product refuses before stopping anything. For such a hop phase 14b asserts B-1..B-8 as
+  that refusal against the RUNNING TO stack (plain and `--force-downgrade`; containers, API, rows
+  and frontend unchanged) and phase 16's FROM-image checks are N/A. A same-topology hop keeps the
+  full phase 15-16 rollback. REPORT.md names the branch each hop took.
+
 - **Harness self-test** — `release-tests/selftest-cleanup.sh` (25 cases). Run it
   after ANY change to `lib/guardrails.sh`: it exercises the code that deletes
   volumes, and caught the live-data marker check deleting a volume it should have

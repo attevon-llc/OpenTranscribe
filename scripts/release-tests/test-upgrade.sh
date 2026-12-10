@@ -281,6 +281,8 @@ source "$LIB_DIR/test-secrets.sh"
 source "$LIB_DIR/model-cache.sh"
 # shellcheck source=lib/db-snapshot.sh
 source "$LIB_DIR/db-snapshot.sh"
+# shellcheck source=lib/update-commands.sh
+source "$LIB_DIR/update-commands.sh"
 # shellcheck source=lib/compose-chain.sh
 source "$LIB_DIR/compose-chain.sh"
 # shellcheck source=lib/feature-checks.sh
@@ -1350,41 +1352,6 @@ phase_07_swap_to_new() {
     gr_ok "after-stack .env left at OT_IMAGE_TAG=${FROM_VERSION} — phase 08's real 'update --version' does the rewrite"
 }
 
-# Defensive cleanup for the stale-network-endpoint daemon bug. If a previous
-# unclean shutdown (backend SIGKILL'd by a too-short healthcheck, crashed
-# docker engine, etc.) left the 'opentranscribe_default' bridge in a state
-# where the endpoint DB disagrees with the container list, 'compose down'
-# fails with "has active endpoints" and a daemon restart becomes the only
-# escape. Real users cannot restart dockerd, so we must prevent the bug from
-# reaching phase 08 at all — detect empty-but-stuck networks up front and
-# clear them before invoking the upgrade command.
-_clean_stale_opentranscribe_network() {
-    local net=opentranscribe_default
-    docker network inspect "$net" >/dev/null 2>&1 || return 0
-    local attached
-    attached=$(docker network inspect "$net" --format '{{len .Containers}}' 2>/dev/null || echo 0)
-    if [[ "$attached" != "0" ]]; then
-        return 0  # network is in use — not stale
-    fi
-    gr_log "removing stale empty '$net' network before upgrade"
-    if docker network rm "$net" >/dev/null 2>&1; then
-        gr_ok "stale network cleared"
-        return 0
-    fi
-    # "has active endpoints" on an empty network means the daemon's endpoint
-    # DB is out of sync. Try to force-disconnect any phantom endpoints via
-    # the raw API and retry. This is the non-destructive workaround that
-    # avoids a 'systemctl restart docker'.
-    gr_warn "network rm refused; attempting endpoint force-disconnect"
-    local phantom_ids
-    phantom_ids=$(docker network inspect "$net" --format '{{range $k,$v := .Containers}}{{$k}} {{end}}' 2>/dev/null)
-    for cid in $phantom_ids; do
-        docker network disconnect -f "$net" "$cid" >/dev/null 2>&1 || true
-    done
-    docker network rm "$net" >/dev/null 2>&1 || \
-        gr_warn "could not remove stale network — upgrade may fail; run 'docker network prune'"
-}
-
 # The report is opened by phase 08 (the first phase with assertions of its own) and
 # appended to by phase 10 and the rollback tail. Idempotent within a process so two
 # callers cannot stack two headers on one file, and so a resumed run that skips phase 08
@@ -2402,6 +2369,8 @@ phase_16_rollback_and_assert() {
         return 0
     fi
 
+    rb_cross_topology_tail_not_applicable && return 0  # phase 14b asserted the refusal instead
+
     local stage_rollback="$TEST_ROOT/rollback"
     pushd "$stage_rollback" >/dev/null
     gr_log "running './opentranscribe.sh update --rollback' (real user recovery path)"
@@ -2829,6 +2798,7 @@ if [[ "$ROLLBACK_REHEARSAL" == "1" ]]; then
     vu_rollback_not_offered
     phase 13 phase_13_stage_rollback_tree
     phase 14 phase_14_damage_database
+    phase 14b rb_phase_14b_cross_topology_rollback
     phase 15 phase_15_restore_and_assert
     phase 16 phase_16_rollback_and_assert
     phase 17 phase_17_roll_forward_again

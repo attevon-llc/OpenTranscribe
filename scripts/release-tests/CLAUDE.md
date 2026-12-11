@@ -121,7 +121,17 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   and frontend unchanged) and phase 16's FROM-image checks are N/A. A same-topology hop keeps the
   full phase 15-16 rollback. REPORT.md names the branch each hop took.
 
-- **Harness self-test** — `release-tests/selftest-cleanup.sh` (25 cases). Run it
+- **Stack ownership** (`lib/stack-ownership.sh`; 2026-12-10 a killed rehearsal left 20 containers
+  and 11 volumes that blocked every later run). `gr_preflight` writes
+  `$OT_TEST_RUNS_DIR/.stack-owners/<project>.owner` before the first `up` and holds an flock on
+  `<project>.lock`. Under `65-rehearse.sh` (`OT_RELEASE_TEST_TEARDOWN_ON_EXIT=1`) the EXIT check
+  tears the project down after the diagnostics capture, signals included; standalone runs leave it
+  up. Later preflights, `--cleanup` and `reap-abandoned-stacks.sh` reap a recorded project whose
+  lock is free (marker-probed, labelled only). No record or a live owner still refuses;
+  `otfresh-*`, `transcribe-app` and `*homepage*` are never reaped. Tests:
+  `unit/test_release_stack_ownership.py`, selftest case 11.
+
+- **Harness self-test** — `release-tests/selftest-cleanup.sh` (29 checks). Run it
   after ANY change to `lib/guardrails.sh`: it exercises the code that deletes
   volumes, and caught the live-data marker check deleting a volume it should have
   refused (the marker was read from the host, where the root-owned mountpoint made

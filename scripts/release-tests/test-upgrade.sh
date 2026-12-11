@@ -611,11 +611,11 @@ Stop them with: ./opentr.sh stop  (preserves all data)"
         gr_log "removing stopped opentranscribe-* containers from previous runs"
         docker rm $stopped >/dev/null 2>&1 || true
     fi
-    # Remove any leftover opentranscribe_* named volumes from previous test
-    # runs. (Production volumes are namespaced under transcribe-app_* and are
-    # never touched.)
+    # Leftover volumes of the stock `opentranscribe` compose project from previous test runs,
+    # by project LABEL, never a `^opentranscribe_` prefix (the homepage project's volumes match it).
     local stale_vols
-    stale_vols=$(docker volume ls --format '{{.Name}}' | grep "^opentranscribe_" || true)
+    stale_vols=$(docker volume ls --format '{{.Name}}' \
+        --filter 'label=com.docker.compose.project=opentranscribe' || true)
     if [[ -n "$stale_vols" ]]; then
         gr_log "removing stale opentranscribe_* volumes from previous runs:"
         echo "$stale_vols" | sed 's/^/  /' >&2

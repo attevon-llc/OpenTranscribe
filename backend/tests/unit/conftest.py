@@ -37,6 +37,17 @@ def _unit_tests_ignore_the_operators_stack_pointer(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _unit_tests_never_see_real_stack_ownership_records(monkeypatch, tmp_path_factory):
+    """Point lib/stack-ownership.sh at an empty directory for every unit test.
+
+    A test that sources guardrails.sh with a fake ``docker`` and runs ``gr_cleanup`` would
+    otherwise read the host's real records: the fake reports nothing left, so the teardown
+    deletes a killed rehearsal's only ownership record. A test of the records sets its own.
+    """
+    monkeypatch.setenv("GR_OWNERS_DIR", str(tmp_path_factory.mktemp("stack-owners")))
+
+
+@pytest.fixture(autouse=True)
 def _unit_tests_route_to_the_original_chunk_family(monkeypatch):
     """No tenant rows and no cluster: every tenant resolves to the original family (#978).
 

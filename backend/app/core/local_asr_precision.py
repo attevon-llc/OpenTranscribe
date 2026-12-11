@@ -8,7 +8,7 @@ that was measured against the same model at its default. A model and precision w
 not measured, and the UI says exactly that; it never shows a guessed number.
 
 Every row names the dataset, the date and the card it was measured on. Adding a row needs a run
-of the same protocol (``docs-site/docs/administration/local-model-precision.md``, "How the trade
+of the same protocol (``docs-site/docs/features/model-precision.md``, "How the trade
 is measured"); a row is replaced, never averaged with an older one.
 """
 

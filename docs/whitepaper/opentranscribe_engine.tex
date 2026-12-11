@@ -381,9 +381,12 @@ Playback on the GPU & invariant test passes for NVENC, NVDEC+NVENC, NVDEC+x264 p
 \end{center}
 
 \paragraph{B1: the full application end to end.} Source: the B1 run of 2026-12-09 on GPU 1 (RTX 3080 Ti,
-12 GB), through the application (upload, transcript, diarization, alignment and indexing) on a
-shared host. It is \textbf{not timing-grade}: other work ran on the host, there is one warm pass per
-condition, and the clock includes the upload and the polling interval. Files are AMI meetings
+12 GB), through the application (upload, transcription, diarization and indexing; CTC alignment is
+off by default and no alignment stage was recorded) on a shared host. It is \textbf{not timing-grade}:
+other work ran on the host, there is one pass per condition, and the clock includes the upload and
+the polling interval. The files of a condition were uploaded about a second apart and ran together
+(three for Parakeet, two for tiny.en), so each rate is per file under that load; the Parakeet rows
+are a warm repeat, the tiny.en rows include loading the model. Files are AMI meetings
 (CC BY 4.0). WER is Whisper-normalised against the AMI parity references.
 
 \begin{center}
@@ -403,7 +406,7 @@ tiny.en & IS1009a & 69.4 & 116.8 & 26.1 \\
 n/r: not recorded in the run log. TS3004c is 49.5 min long.\par}
 \end{center}
 
-A second run of the default condition gave a byte-identical transcript. With Whisper
+An earlier run of the same model on ES2004a and IS1009a gave the same words and word times. With Whisper
 large-v3-turbo, Parakeet v3, speakrs and the search embedder resident, the card's peak memory was
 10240\,MiB and the idle level 9372\,MiB. These figures are not used for any hypothesis.
 

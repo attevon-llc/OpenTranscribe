@@ -4,7 +4,7 @@ This page covers NVIDIA GPU setup and the GPU environment variables. Commands us
 
 ## Performance
 
-A GPU makes the engine tens of times faster than realtime; the CPU path runs at roughly realtime on 8 cores. A preliminary single-pass measurement on a 12 GB RTX 3080 Ti (Whisper `large-v3-turbo`, one file at a time, transcription plus speaker detection plus word assignment) ran at roughly 80 to 130 times realtime, so a one-hour recording takes under a minute of processing. Treat it as an order of magnitude: your figure depends on the card, the model, the file and what else uses the card, and the numbers will be replaced by timing-grade ones.
+A GPU makes the engine tens of times faster than realtime; the CPU path's speed is not measured yet. A preliminary single-pass measurement on a 12 GB RTX 3080 Ti (Whisper `large-v3-turbo`, three AMI and ICSI meetings one at a time, transcription plus speaker detection plus word assignment) ran at roughly 80 to 130 times realtime, so a one-hour recording takes under a minute of processing. Treat it as an order of magnitude: your figure depends on the card, the model, the file and what else uses the card, and the numbers will be replaced by timing-grade ones.
 
 ## Prerequisites
 

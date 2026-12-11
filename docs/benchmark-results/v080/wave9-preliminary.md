@@ -22,7 +22,11 @@ and they are not from the frozen system C.
 | P-7 | GPU playback pipelines | NVENC, NVDEC+NVENC, NVDEC+x264, GPU: invariant holds (correctness only, no timing) | `engine/crates/ot-engine-playback/tests/invariant.rs`, `OT_PLAYBACK_REQUIRE_GPU=1`, PASS 1/1 |
 | P-8 | Engine VRAM gauges on `/metrics` | non-zero; every `ot_engine_vram_overrun_total` 0 | GPUM re-check |
 
-Image sizes (amd64, `docker image ls`; v0.8.0 tag `w9`, v0.7.0 the published images):
+Image sizes (amd64, `docker image ls`; v0.8.0 tag `w9`, v0.7.0 the published images). **Superseded**
+by the release build's sizes of 2026-12-10 (backend 1.05 GB, engine 1.09 GB, backend-lite 754 MB,
+engine-lite 419 MB, against the published v0.6.1 images), quoted in `CHANGELOG.md` and
+`docs-site/docs/installation/deployment-variants.md`. "v0.7.0" in this table is the internal name of
+the Python line, not the public v0.7.0 release:
 
 | Image | v0.8.0 (`w9`) | v0.7.0 |
 |---|---|---|

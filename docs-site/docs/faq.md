@@ -207,7 +207,7 @@ No data leaves your infrastructure.
 
 ### How long does processing take?
 
-Roughly 40x realtime on a high-end NVIDIA GPU with the default model (measured; see [Hardware Requirements](./installation/hardware-requirements.md#performance-benchmarks)), and near or below realtime on a CPU. Real times depend on the model, speaker-detection choice, content and hardware.
+Roughly 80 to 130 times realtime on a 12 GB RTX 3080 Ti with Whisper `large-v3-turbo` and speaker detection, one file at a time (a preliminary measurement; see [GPU Setup](./installation/gpu-setup.md#performance)), so a one-hour recording takes under a minute. The CPU path is far slower and its speed is not measured yet. Real times depend on the model, speaker-detection choice, content and hardware.
 
 ### Can I process multiple files at once?
 

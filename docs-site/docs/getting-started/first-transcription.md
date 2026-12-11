@@ -123,7 +123,7 @@ the file and expand its **Processing** section. See
 ![Notifications panel showing transcription progress](/img/screenshots/workflow/notifications-multiple.png)
 
 :::info[Processing speed]
-With a GPU and the default `large-v3-turbo` model the full pipeline runs at about 40x realtime on a high-end card (a 1-hour file in roughly 1.5 minutes); on a CPU it is near or below realtime. Your times depend on the hardware, model and file; see [Hardware Requirements](../installation/hardware-requirements.md).
+With a GPU and Whisper `large-v3-turbo` the full pipeline ran at roughly 80 to 130 times realtime on a 12 GB RTX 3080 Ti in a preliminary measurement (a 1-hour file in under a minute); on a CPU it is far slower (not measured yet). Your times depend on the hardware, model and file; see [Hardware Requirements](../installation/hardware-requirements.md).
 :::
 
 ## Step 4: View Your Transcript

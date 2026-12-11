@@ -27,17 +27,17 @@ What you can still choose:
 WHISPER_BEAM_SIZE=1   # fastest, slightly less accurate
 ```
 
-**Low-VRAM cards.** There is no hybrid mode. On a 12 GB card the engine was measured with the budget lowered: 8 GB runs at full speed, about 6.2 to 6.6 GB runs with a smaller lane (10 to 30 percent slower for one job), and 6 GB or less refuses Whisper with the reason (speaker detection alone fits in about 4 GB). The figures and their conditions are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).
+**Low-VRAM cards.** There is no hybrid mode. On a 12 GB card the engine was measured with the budget lowered: 8 GB runs at full speed, about 6.6 GB runs with a lane of 4 groups (10 to 20 percent slower for one job), about 6.2 GB with 2 groups (about 1.5 to 1.7 times slower for one job), both slower again when jobs share the lane, and 6 GB or less refuses Whisper with the reason (speaker detection alone fits in about 4 GB). The figures and their conditions are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).
 
 **On the CPU** (a host without a card, or the `cpu` profile) the engine runs the same Whisper model graph on its own CPU threads. Two things keep that path fast, with no setting: the decoder's weights are packed once when the model loads, so each decoding step reads them in the layout the matrix kernel wants instead of repacking them on every call (this costs some extra RAM for the packed copy), and the voice-activity model runs on the engine's shared CPU pool rather than a single thread. Both give bit-identical results to the unpacked path on x86-64 with FMA (other CPU kernels are not yet checked). How much of the machine the engine takes is `cpu.profile`: `server` (the default) uses every core, `desktop` half of them at a lower priority (`OT_ENGINE__CPU__PROFILE=desktop`).
 
-**INT8 weights** are one switch, `models.whisper-large-v3-turbo.native.weights`: `"f16"` (the default) or `"i8"`, which serves an export whose encoder linear layers are INT8 (on a card only; the CPU path stays `f16`). It stays `f16`: INT8 was measured against FP16 on 2026-12-08 (RTX 3080 Ti, AMI dev, 18 meetings, 9.67 h, 94,430 reference words) and gives up accuracy for its speed. With `"i8"` set, `./scripts/download-models.sh` also writes the INT8 export.
+**INT8 weights** are chosen per installed Whisper model in **Settings → Transcription & Speakers → Model library** (see [Model precision](../features/model-precision.md)); for the main slot the operator switch is `models.whisper-large-v3-turbo.native.weights`: `"f16"` (the default) or `"i8"`, which serves an export whose encoder linear layers are INT8 (on a card only; the CPU path computes in FP32 from the FP16 export). It stays `f16`: INT8 was measured against FP16 on 2026-12-08 (RTX 3080 Ti, AMI dev, 18 meetings, 9.67 h, 94,430 reference words, speaker detection off, one engine job at a time) and gives up accuracy for its speed. With `"i8"` set, `./scripts/download-models.sh` also writes the INT8 export.
 
 | Whisper large-v3-turbo, AMI dev | FP16 (default) | INT8 | INT8 minus FP16 |
 |---|---|---|---|
 | Word error rate | 27.84 % | 28.03 % | +0.18 points (13 of 18 files worse, worst +0.64) |
 | Speed, whole job | 224x real time | 252x real time | +12 % |
-| Engine VRAM peak | 4612 MiB | 4164 MiB | about -450 MiB |
+| Engine process VRAM peak | 4612 MiB | 4164 MiB | about -450 MiB |
 | Word start, median error | 60 ms | 60 ms | 0 ms |
 
 The accuracy bound for switching the default was +0.1 points of pooled word error rate and of the worst file; INT8 is over it on both, and a repeat run gave the same figures to six digits, so the difference is not noise. INT8 stays an opt-in for cards short of memory.
@@ -384,7 +384,7 @@ For NFS/NAS model storage: the initial model load will be slower (~30s vs ~5s on
 
 ## Benchmark Reference (v0.6.x baseline)
 
-These figures are from the v0.6.x Python pipeline (faster-whisper and in-process pyannote), kept as the baseline the v0.7.0 engine is compared against. They are not the engine's numbers; the preliminary engine figures are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration). All use a 3.3-hour podcast (11,893s) on an NVIDIA RTX A6000 (49 GB).
+These figures are from the v0.4.0 to v0.6.x Python pipeline (faster-whisper with CTranslate2 `int8_float16`, and in-process pyannote), kept as history. They are not the engine's numbers and were measured on a different card (an NVIDIA RTX A6000, 49 GB); the one comparison of the two pipelines on the same card and the same files is in [Engine kernels](../developer-guide/engine-kernels.md#what-the-kernels-bought-measured), and the preliminary engine figures are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration). All use one 3.3-hour recording (11,893s).
 
 ### Pipeline Performance
 

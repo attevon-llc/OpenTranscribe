@@ -1008,7 +1008,9 @@ and shows a notice that the vocabulary was not applied.
 
 **Check this if...** you run a card short of memory.
 
-FP16 stays the default for every Whisper model. On **Settings > Transcription > Model library**
+FP16 is the default for every Whisper model on a card. 0.6.x chose CTranslate2's `int8_float16`
+automatically on Turing and newer cards, so after the upgrade a GPU install serves Whisper at a
+higher precision and with more GPU memory, unless you choose INT8. On **Settings > Transcription & Speakers > Model library**
 you can choose INT8 for an installed model after seeing its measured trade (Large V3 Turbo: about
 12 % faster and 450 MiB lighter, +0.18 points of word error rate on AMI dev; other models show
 "not measured"). `./opentranscribe.sh download-models --int8 <models>` or

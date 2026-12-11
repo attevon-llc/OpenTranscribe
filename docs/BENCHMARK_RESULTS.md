@@ -1,5 +1,11 @@
 # GPU Processing Benchmark Results
 
+> **History: the Python pipeline (v0.4.0 to v0.6.x).** Every number on this page is faster-whisper
+> (CTranslate2 `int8_float16`) plus PyAnnote. "Engine v1" and "Engine Optimization" below name the
+> Python orchestrator of that era (`backend/app/transcription/engine/`), not the Rust engine of the
+> v0.7.0 release. The Rust engine's measurements are under `docs/benchmark-results/v080/`; the one
+> comparison of the two on the same card and files is `docs/benchmark-results/v080/same-card-baseline.md`.
+
 > **v0.4.0 pipeline**: All results use the native transcription pipeline (faster-whisper `BatchedInferencePipeline` + PyAnnote v4 direct) with `large-v3-turbo`. This is the **full end-to-end pipeline** (transcription + diarization + speaker assignment) — not transcription-only. The WhisperX legacy pipeline and wav2vec2 alignment have been removed.
 
 ## System Configuration
@@ -500,7 +506,7 @@ preprocess becomes a mild feed bottleneck. Still a strong near-linear multi-GPU 
 The 3080 Ti is the **same GA102 (Ampere) silicon** as the A6000, differing mainly in VRAM
 (12 GB vs 49 GB). The quick run and full run agreed closely, so the full Ti sweep was
 skipped. Usable range is **conc 1–4** (conc 4 ≈ 11.8/12 GB — the VRAM ceiling); aggregate
-RTF ~33–36×. For 12 GB homelab cards, **conc 3–4** is the operating envelope.
+RTF ~33–36× (the quick run's raw data is not committed with the collated results). For 12 GB homelab cards, **conc 3–4** is the operating envelope.
 
 ### CPU preprocess threading (`FFMPEG_THREADS`) — opt-in knob added
 

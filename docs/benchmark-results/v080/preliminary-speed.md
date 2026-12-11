@@ -87,6 +87,24 @@ the RTX 3080 Ti and not on this set, so the ratio is indicative only:
 | Concurrent throughput | 45.93 (conc 4), best of the sweep | 140 (4 at once) |
 | Per-file RTF, median, solo | 39.3x | 79-131x (94x median of 4) |
 
+Three more differences make this table a direction, not a ratio (added 2026-12-10):
+
+- **Metric.** The baseline's per-file RTF is audio seconds over the file's GPU-stage seconds
+  (`docs/engine-benchmark-results/summary.md`, "Per-file RTF = audio_s / gpu_s"); the engine's is
+  audio over the client's upload-to-completed wall. The baseline's throughput rows are aggregate
+  over a 58 h corpus.
+- **Precision.** The baseline ran faster-whisper with CTranslate2 `int8_float16` (chosen
+  automatically on Turing and newer cards); the engine ran Whisper in FP16.
+- **A same-card comparison exists.** On this RTX 3080 Ti with the same two AMI meetings, the
+  baseline ran at 41x and 42x end to end and the engine at 106x and 88x:
+  `docs/benchmark-results/v080/same-card-baseline.md`.
+
+**Licensed files only** (AMI and ICSI, the only sets the published numbers may use; the fourth file
+of this set is a local development clip): Whisper one at a time 79.1x, 101.9x and 131.1x (median
+102x; 108.8x audio-h per wall-h over the three, 4156.4 s in 38.2 s); Parakeet one at a time in the
+addendum below 118x, 103x and 160x (median 118x; 131.9x over the three, 4156.4 s in 31.5 s). The
+"all 4 at once" rows cannot be split by file and are not quoted in public documents.
+
 ## Not measured, and why
 
 - **Live first-word latency and N concurrent live sessions:** no stack can run a live session in this

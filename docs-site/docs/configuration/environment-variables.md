@@ -509,8 +509,9 @@ models) and `docker-compose.embeddings.yml` (TEI) overlays.
 WHISPER_BEAM_SIZE=5
 ```
 
-Precision is chosen by the engine (Whisper runs in half precision on the GPU; an INT8 encoder
-export exists behind a setting and is not the default).
+Precision is chosen by the engine, not an environment variable: Whisper runs in FP16 on the GPU
+and FP32 on the CPU, and an administrator can switch an installed model to INT8 in Settings (see
+[Model precision](../features/model-precision.md)).
 
 ### Model Recommendations
 

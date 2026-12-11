@@ -19,7 +19,7 @@ For small-scale testing or low-volume transcription work with the full image run
 - **Docker**: Docker Engine with the Docker Compose v2 plugin (`docker compose`)
 
 **Performance**:
-- Transcription runs at roughly realtime on 8 shared CPU cores in a preliminary measurement (the engine's CPU Whisper, one 14-minute file), and a lot slower on fewer cores
+- The speed of the engine's CPU Whisper is not measured yet; expect it to be far slower than a GPU, and slower again on fewer cores
 - Suitable for: Testing, development, occasional use
 - Speaker detection on this server also runs on the CPU when a user's speaker-detection setting asks for it; choose Off in Settings to skip it
 
@@ -51,14 +51,15 @@ For regular use and production deployments:
 - **Network**: 100Mbps+ for YouTube downloads
 
 **Performance**:
-- A preliminary single-pass measurement on a 12 GB RTX 3080 Ti (Whisper `large-v3-turbo`, one file at a time, full pipeline with speaker detection) ran at roughly 80 to 130 times realtime; several files at once finished faster in total. It is not a guarantee: speed depends on the card, the model, the file and what else shares the card.
+- A preliminary single-pass measurement on a 12 GB RTX 3080 Ti (Whisper `large-v3-turbo`, three AMI and ICSI meetings one at a time, full pipeline with speaker detection) ran at roughly 80 to 130 times realtime; several files at once finished faster in total. On the same card, for two of those meetings in an earlier pass, the previous Python pipeline ran at 41 and 42 times realtime against the engine's 106 and 88 ([Engine kernels](../developer-guide/engine-kernels.md#what-the-kernels-bought-measured)). It is not a guarantee: speed depends on the card, the model, the file and what else shares the card.
 - Suitable for: Production use, high-volume transcription
 
 :::tip[GPU memory]
 The engine leases VRAM to each model from one budget, evicts idle models to make room and refuses a job that cannot fit, with the reason. Measured on a 12 GB card with the budget set to simulate smaller cards:
 
 - **8 GB**: the whole engine runs at full speed, with three jobs at once.
-- **About 6.2 to 6.6 GB**: runs with a smaller Whisper lane, 10 to 30 percent slower for one job and about 1.6 to 2.3 times slower when jobs share it.
+- **About 6.6 GB**: runs with a lane of 4 groups, 10 to 20 percent slower for one job.
+- **About 6.2 GB**: runs with a lane of 2 groups, about 1.5 to 1.7 times slower for one job. Both slow down further when jobs share the lane.
 - **6 GB or less**: no Whisper transcription; the engine refuses the job instead of running out of memory.
 - **4 GB**: speaker detection alone fits; transcription does not.
 

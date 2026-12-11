@@ -1429,9 +1429,8 @@ phase_08_start_new() {
     # start_period in docker-compose.yml is 600s and we mirror that budget.
     ac_wait_for_health 900
 
-    # Tail backend logs for "Alembic upgrade complete" or similar marker
-    docker logs "$(gr_service_container backend)" 2>&1 | grep -iE 'alembic|migration' | tail -20 \
-        > "$TEST_ROOT/migration-log.txt" || true
+    # The migrate one-shot's log, as the manager saved it before removing the container.
+    uc_capture_migration_log "$stage_after" "$TEST_ROOT/migration-log.txt" || true
 
     # The report is opened HERE now, not in phase 10, because this phase has assertions
     # of its own and as_record would otherwise write rows into a file phase 10 then
@@ -1439,6 +1438,7 @@ phase_08_start_new() {
     # header on a resumed run where this phase was skipped. The migration-log excerpt it
     # embeds is captured just above, which is why the call sits here and not earlier.
     _init_report
+    uc_assert_oneshot_tidy "$stage_after"
 
     # What did the TO release's selector choose for the upgraded stack? Asserted so that
     # "the upgrade exited 0" is no longer the whole verdict — a `get_compose_files()`

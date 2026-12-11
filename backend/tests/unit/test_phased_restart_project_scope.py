@@ -24,6 +24,7 @@ def _run(tmp_path: Path, *, healthy: bool, state: str, up_rc: int = 0) -> tuple[
     calls = tmp_path / "docker.calls"
     snippet = f"""
 RED=''; YELLOW=''; GREEN=''; BLUE=''; NC=''
+STACK_HEALTH_TIMEOUT=900
 read_env_value() {{ echo ""; }}
 curl() {{ case "$*" in *"/health"*) {"return 0" if healthy else "return 7"} ;; esac; return 7; }}
 sleep() {{ :; }}
@@ -32,7 +33,7 @@ docker() {{
   case "$*" in
     *" ps -a --format "*) echo "{state}" ;;
     *" logs --tail 40 backend") echo "FRESH_BACKEND_LOG" ;;
-    *" up -d") return {up_rc} ;;
+    *" up -d --wait --wait-timeout 900") return {up_rc} ;;
   esac
   return 0
 }}
@@ -70,7 +71,7 @@ def test_a_healthy_backend_starts_the_rest(tmp_path: Path):
     assert "RC:0" in out, out
     assert "Backend healthy after 0s" in out, out
     assert not [c for c in calls if " logs " in c], calls
-    assert f"compose {CHAIN} up -d" in calls
+    assert f"compose {CHAIN} up -d --wait --wait-timeout 900" in calls
 
 
 def test_a_failed_start_of_the_remaining_services_is_a_failure(tmp_path: Path):
@@ -79,6 +80,6 @@ def test_a_failed_start_of_the_remaining_services_is_a_failure(tmp_path: Path):
     with the frontend never created (rehearsal run 2, 2026-12-10)."""
     out, calls = _run(tmp_path, healthy=True, state="running:0", up_rc=1)
 
-    assert f"compose {CHAIN} up -d" in calls
+    assert f"compose {CHAIN} up -d --wait --wait-timeout 900" in calls
     assert "RC:1" in out, out
     assert "Could not start the remaining services" in out, out

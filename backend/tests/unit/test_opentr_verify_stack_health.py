@@ -36,6 +36,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
+COMMON = REPO_ROOT / "scripts" / "common.sh"
 
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists(), reason="opentr.sh not present in this checkout"
@@ -107,7 +108,7 @@ def _write_fake_docker(bin_dir: Path, containers: list[_FakeContainer]) -> None:
 def _run(tmp_path: Path, containers: list[_FakeContainer]) -> subprocess.CompletedProcess:
     bin_dir = tmp_path / "bin"
     _write_fake_docker(bin_dir, containers)
-    body = _function_body(OPENTR.read_text(encoding="utf-8"), "verify_stack_health")
+    body = _function_body(COMMON.read_text(encoding="utf-8"), "verify_stack_health")
     script = f'{body}\nverify_stack_health "-f fake-compose.yml"\n'
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}:{env['PATH']}"

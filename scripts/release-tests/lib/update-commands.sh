@@ -13,8 +13,35 @@
 # phase 16 (the FROM image serving the restored database) is not applicable. A same-topology hop
 # keeps the full phase 15-16 rollback.
 #
+# Also what a healthy update leaves behind: the one-shot tidy-up (uc_*).
+#
 # Needs REPO_ROOT, FROM_VERSION, LOCAL_IMAGE_TAG, TEST_ROOT, TEST_BACKEND_PORT,
-# TEST_FRONTEND_PORT, TEST_ADMIN_EMAIL/PASSWORD and the gr_/ac_/as_ libraries.
+# TEST_FRONTEND_PORT, TEST_ADMIN_EMAIL/PASSWORD, GR_SCENARIO_PROJECT and the gr_/ac_/as_ libraries.
+
+# uc_capture_migration_log INSTALL_DIR OUT
+#   The upgrade's migrate output for the report. Once the stack is healthy the manager saves a
+#   finished one-shot's log to INSTALL_DIR/logs/migrate.log and removes its container
+#   (common.sh's ot_remove_finished_oneshots), so the container is no source any more; nor is the
+#   backend, which never migrates (the one-shot does). Returns 1 when the manager saved nothing.
+uc_capture_migration_log() {
+    local saved="$1/logs/migrate.log"
+    [[ -s "$saved" ]] || return 1
+    tail -n 40 "$saved" >"$2"
+}
+
+# uc_assert_oneshot_tidy INSTALL_DIR
+#   Records whether the update left the one-shot tidy-up's two effects: migrate's log saved and its
+#   finished container gone from this scenario's compose project. Call after _init_report.
+uc_assert_oneshot_tidy() {
+    local saved="$1/logs/migrate.log" left
+    as_assert_file "update saved the migrate one-shot's log" "$saved"
+    if left=$(docker ps -aq --filter "label=com.docker.compose.project=${GR_SCENARIO_PROJECT:?}" \
+        --filter label=com.docker.compose.service=migrate); then
+        as_assert_eq "update removed the finished migrate container" "" "$left"
+    else
+        as_record FAIL "update removed the finished migrate container" "docker ps failed"
+    fi
+}
 
 # Defensive cleanup for the stale-network-endpoint daemon bug. If a previous
 # unclean shutdown (backend SIGKILL'd by a too-short healthcheck, crashed

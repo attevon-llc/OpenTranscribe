@@ -164,6 +164,7 @@ check_environment() {{ :; }}
 fix_model_cache_permissions() {{ :; }}
 get_compose_files() {{ echo ""; }}
 docker() {{ return 0; }}
+up_wait_and_tidy() {{ :; }}
 show_access_info() {{ :; }}
 {body}
 """

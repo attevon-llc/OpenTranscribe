@@ -345,6 +345,7 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 #### Changed
 
 - The download, redaction, cloud ASR, NLP and embedding workers wait only for `migrate`, not for a healthy backend.
+- `./opentranscribe.sh start`, `restart` and `update` wait for the whole stack to be healthy, then save the logs of the finished `migrate` and `minio-init` jobs to `logs/<service>.log` and remove their "Exited (0)" containers; a failed job is kept, and `OT_KEEP_ONESHOT_CONTAINERS=true` keeps them all. `./opentr.sh start` does the same. [Production deployment](https://docs.opentranscribe.app/docs/operations/production-deployment).
 - Cheaper image builds: pip and npm cache mounts, build metadata below the last layer, one shared backend image in dev, and frontend and docs images without duplicate layers.
 - `opentr.sh` commands exit with the status of what they ran and refuse arguments they ignore; `remove` and `purge` no longer act on the live stack when given `--fresh`.
 - The HTTPS proxy and frontend run `nginx:1.31.10`; optional upstreams (Flower, docs) resolve per request, so a missing service answers 502 on its path instead of stopping the site.

@@ -1,9 +1,10 @@
 """``compose_run_migrate`` (scripts/common.sh): the migrate step for paths that skip ``depends_on``.
 
-``docker compose start`` and ``up --no-deps`` never run the one-shot ``migrate`` service, and
-an API started with ``RUN_MIGRATIONS_ON_STARTUP=false`` over an un-migrated database answers
-503 forever. ``restore_database`` restarts the app with ``compose start``, so on a
-``--migrate-forward`` restore nothing would migrate. These drive the REAL shell function with
+``up --no-deps`` never runs the one-shot ``migrate`` service, and an API started with
+``RUN_MIGRATIONS_ON_STARTUP=false`` over an un-migrated database answers 503 forever.
+``restore_database`` restarts the app with ``up -d --no-deps`` (``compose start`` refuses once the
+finished ``migrate`` container has been removed), so on a ``--migrate-forward`` restore nothing
+else would migrate. These drive the REAL shell function with
 only ``docker`` replaced.
 """
 
@@ -73,8 +74,15 @@ def test_a_service_merely_named_like_migrate_does_not_count():
     assert "RAN:" not in out, out
 
 
-def _restore(tmp_path: Path, run_rc: int) -> str:
-    """A full ``--yes`` restore (matching head) through the real arm and restore_database."""
+def _restore(tmp_path: Path, run_rc: int, migrate_container: bool = True) -> str:
+    """A full ``--yes`` restore (matching head) through the real arm and restore_database.
+
+    ``docker compose start`` is modelled as Compose 5.8.1 behaves (measured 2026-12-11): it refuses
+    a service whose ``service_completed_successfully`` dependency has no container ("missing
+    dependency migrate"), which is the state after the managers' one-shot tidy-up removed the
+    finished ``migrate`` (``migrate_container=False``). ``up -d --no-deps`` starts the services
+    without looking at their dependencies.
+    """
     dump = tmp_path / "dump.sql"
     dump.write_text(_FAKE_DUMP)
     snippet = f"""
@@ -88,7 +96,15 @@ docker() {{
     case "${{a[$i]}}" in
       config) printf 'migrate\\nbackend\\n'; return 0 ;;
       run) echo "RAN_MIGRATE"; return {run_rc} ;;
-      start) echo "STARTED_APP"; return 0 ;;
+      start)
+        if [ "{"yes" if migrate_container else "no"}" = no ]; then
+          echo "condition service_completed_successfully of service migrate not met / missing dependency migrate" >&2
+          return 1
+        fi
+        echo "STARTED_APP"; return 0 ;;
+      up)
+        case " ${{a[*]}} " in *" --no-deps "*) echo "STARTED_APP"; return 0 ;; esac
+        echo "UP_WITH_DEPS"; return 0 ;;
     esac
   fi
   _restore_docker "$@"
@@ -108,6 +124,16 @@ def test_restore_migrates_before_restarting_the_app(tmp_path: Path):
     out = _restore(tmp_path, run_rc=0)
     assert "RAN_MIGRATE" in out and "STARTED_APP" in out, out
     assert out.index("RAN_MIGRATE") < out.index("STARTED_APP")
+
+
+def test_restore_restarts_the_app_after_the_one_shot_tidy_up_removed_migrate(tmp_path: Path):
+    """Must fire: `compose start` refused every service once the finished migrate container had
+    been removed, so a restore left the app stopped after a successful migration."""
+    out = _restore(tmp_path, run_rc=0, migrate_container=False)
+    assert "missing dependency migrate" not in out, out
+    assert "RAN_MIGRATE" in out and "STARTED_APP" in out, out
+    assert out.index("RAN_MIGRATE") < out.index("STARTED_APP")
+    assert "UP_WITH_DEPS" not in out, "migrate already ran as its own checked step"
 
 
 def test_restore_leaves_the_app_stopped_when_the_migration_fails(tmp_path: Path):

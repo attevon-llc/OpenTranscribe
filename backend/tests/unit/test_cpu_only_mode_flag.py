@@ -189,7 +189,7 @@ def _detect_hardware(tmp_path: Path, force_cpu: str) -> tuple[str, str]:
             ]
         )
         + "detect_hardware_acceleration\n"
-        + 'echo "RESULT $DETECTED_DEVICE $COMPUTE_TYPE $USE_GPU_RUNTIME"\n'
+        + 'echo "RESULT $DETECTED_DEVICE $USE_GPU_RUNTIME"\n'
     )
     proc = _bash(body, tmp_path, _env(path_prefix=stubs))
     recorded = calls.read_text(encoding="utf-8") if calls.exists() else ""
@@ -199,7 +199,7 @@ def _detect_hardware(tmp_path: Path, force_cpu: str) -> tuple[str, str]:
 def test_forced_cpu_hardware_detection_probes_nothing_gpu_related(tmp_path: Path):
     output, recorded = _detect_hardware(tmp_path, "true")
     assert recorded == "", f"forced CPU still probed: {recorded!r}"
-    assert "RESULT cpu int8 false" in output, output
+    assert "RESULT cpu false" in output, output
     assert re.search(r"Detected \d+ CPU cores", output), output
 
 

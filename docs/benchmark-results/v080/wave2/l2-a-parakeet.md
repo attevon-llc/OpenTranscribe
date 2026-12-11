@@ -15,15 +15,15 @@ the CPU and on the same card).** They show the order of magnitude; the quiet-win
 
 ## Accuracy (WER, pooled and per file; lower is better)
 
-| System | pooled | Karpathy | ES2004a | IS1009a |
+| System | pooled | local dev clip | ES2004a | IS1009a |
 |---|---|---|---|---|
 | v0.7.0 Whisper large-v3-turbo (app) | 10.28 % | **4.78 %** | 28.31 % | 27.39 % |
 | Parakeet v2, English (offset -40 ms) | **10.06 %** | 5.66 % | **21.42 %** | 27.74 % |
 | Parakeet v3, 25 languages (offset -40 ms) | 12.04 % | 9.25 % | 18.86 % | **23.77 %** |
 
-- **Parakeet writes fillers.** On Karpathy, v3 has 945 insertions of which `uh` 184, `um` 138,
-  `like` 79; the Karpathy reference is not verbatim and AMI's is. Dropping `uh`/`um`/`hmm`
-  from the hypothesis (a measurement, not shipped) gives Karpathy 6.69 %, pooled 10.53 %, and
+- **Parakeet writes fillers.** On local dev clip, v3 has 945 insertions of which `uh` 184, `um` 138,
+  `like` 79; the local dev clip reference is not verbatim and AMI's is. Dropping `uh`/`um`/`hmm`
+  from the hypothesis (a measurement, not shipped) gives local dev clip 6.69 %, pooled 10.53 %, and
   makes AMI worse (ES2004a 20.20 %). Whether Parakeet output is filtered of fillers is a product
   decision for L2-D/L2-K; the descriptor's `word_normaliser` is `none`.
 - v2 beats v3 on English (pooled 10.06 % against 12.04 %) on these three files; v3 is the
@@ -52,23 +52,23 @@ the CPU and on the same card).** They show the order of magnitude; the quiet-win
 
 | Run | audio | wall | RTF |
 |---|---|---|---|
-| v3, Silero VAD (CPU ORT) feeding the planner: ES2004a / IS1009a / Karpathy | 1049 / 839 / 3991 s | 3.8 / 3.2 / 15.3 s | 276 / 258 / 261 x |
+| v3, Silero VAD (CPU ORT) feeding the planner: ES2004a / IS1009a / local dev clip | 1049 / 839 / 3991 s | 3.8 / 3.2 / 15.3 s | 276 / 258 / 261 x |
 | v2, same | | 3.7 / 3.0 / 12.8 s | 287 / 277 / 312 x |
-| v3, energy VAD (GPU bound): Karpathy / ES2004a | 3991 / 1049 s | 6.3 / 3.5 s | 637 / 303 x |
-| v3, three Karpathy jobs at once (energy VAD, one model) | 3 x 3991 s | 10.2 to 11.5 s | about 1100 x aggregate |
+| v3, energy VAD (GPU bound): local dev clip / ES2004a | 3991 / 1049 s | 6.3 / 3.5 s | 637 / 303 x |
+| v3, three local dev clip jobs at once (energy VAD, one model) | 3 x 3991 s | 10.2 to 11.5 s | about 1100 x aggregate |
 
-- Silero on the CPU is the bottleneck of the first rows (Karpathy: 14.6 s of the 15.3 s); the
+- Silero on the CPU is the bottleneck of the first rows (local dev clip: 14.6 s of the 15.3 s); the
   planner and Parakeet run behind it as the scan advances. Every wall includes the first slice's
   model load (about 2.2 s: 2.5 GB read, FP16 conversion, CUDA context).
 - v0.7.0 reference: the whole GPU task (ASR, diarization, gender) took 76.5 / 20.9 / 16.7 s for
-  Karpathy / ES2004a / IS1009a (52 / 50 / 50 x); the v0.7.0 ASR-only RTF is not isolated in that
+  local dev clip / ES2004a / IS1009a (52 / 50 / 50 x); the v0.7.0 ASR-only RTF is not isolated in that
   run.
 - **VRAM:** the process peak above the card's idle level was 3774 MiB (4564 MiB used, 790 MiB
   before), with `cache_budget_mb = 1024` and `max_batch = 32`: the weights lease of 1200 MB
   plus 2580 MB of workspace in the profile. Three concurrent jobs peaked at 3662 MiB used in total
   (the card's other users differed between runs): not three copies of the 1.2 GB weights, so
   one model serves every job.
-- **Head-of-line latency under load.** A 10 s clip started 2.5 s after three Karpathy jobs
+- **Head-of-line latency under load.** A 10 s clip started 2.5 s after three local dev clip jobs
   took 1.7 to 2.1 s (alone: 24 ms), for `max_slices_in_flight` 1 to 4 alike. The bound is not
   the in-flight slices; it looks like scriptrs' oldest-first CPU feature workers on a loaded,
   `nice 19` host. Not a valid fairness ratio: M2 measures it in a quiet window

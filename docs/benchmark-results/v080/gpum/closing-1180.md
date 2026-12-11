@@ -1,9 +1,9 @@
 Measured on the v0.8.0 Rust engine (RTX 3080 Ti, GPU 1; full method and data in
 `docs/benchmark-results/v080/gpum/README.md`, branch `v080/gpum`). Three runs of ES2004a (1049 s),
-IS1009a (839 s) and karpathy_full (3991 s), alone, two together and three together, with the host
+IS1009a (839 s) and local dev recording (full) (3991 s), alone, two together and three together, with the host
 load average (45 to 69) recorded beside every cell.
 
-The "4 to 5 times ASR" does not hold on the engine. Diarization is 0.5 (karpathy_full) to 1.1
+The "4 to 5 times ASR" does not hold on the engine. Diarization is 0.5 (local dev recording (full)) to 1.1
 (ES2004a) times the ASR stage alone, and 0.6 to 2.3 times with two or three jobs; the v0.7.0 app on the
 same card alone was 0.8 to 0.9. The engine diarizes the three files in 3.8, 2.5 and 9.0 s alone (v0.7.0
 sidecar: 17.1, 13.3, 69.2 s), 340 to 390 times real time for a diarization-only job.

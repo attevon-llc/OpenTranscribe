@@ -136,7 +136,6 @@ echo ""
 PROJECT_DIR="opentranscribe"
 DETECTED_PLATFORM=""
 DETECTED_DEVICE=""
-COMPUTE_TYPE=""
 DOCKER_RUNTIME=""
 USE_GPU_RUNTIME="false"
 # Cross-function globals read by the summary/HTTPS sections. Pre-initialised so
@@ -227,7 +226,6 @@ detect_cpu_cores() {
 # Fall back to the CPU settings shared by every "no usable accelerator" path.
 use_cpu_defaults() {
     DETECTED_DEVICE="cpu"
-    COMPUTE_TYPE="int8"
 }
 
 # Check for an NVIDIA GPU (CUDA); sets the CUDA settings and ACCELERATOR_FOUND=true when
@@ -240,7 +238,6 @@ detect_nvidia_gpu() {
     echo "✓ NVIDIA GPU detected"
     nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader
     DETECTED_DEVICE="cuda"
-    COMPUTE_TYPE="float16"
     USE_GPU_RUNTIME="true"
 
     # Get count of available GPUs. Captured once and reused below, so the
@@ -274,7 +271,6 @@ detect_apple_silicon() {
 
     echo "✓ Apple Silicon detected (M1/M2)"
     DETECTED_DEVICE="mps"
-    COMPUTE_TYPE="float32"
 
     # Check macOS version for MPS support (requires macOS 12.3+)
     local macos_version
@@ -493,7 +489,6 @@ configure_docker_runtime() {
 
 fallback_to_cpu() {
     DETECTED_DEVICE="cpu"
-    COMPUTE_TYPE="int8"
     USE_GPU_RUNTIME="false"
     DOCKER_RUNTIME="default"
 }
@@ -2114,7 +2109,7 @@ offer_int8_whisper() {
     local model=whisper-large-v3-turbo
     echo -e "${YELLOW}Optional: a smaller, faster INT8 copy of the default Whisper model (Large V3 Turbo)${NC}"
     echo "  $(bash scripts/download-models.sh --describe-int8 "$model")"
-    echo "  FP16 stays the default; you choose INT8 later in Settings > Transcription > Local models."
+    echo "  FP16 stays the default; you choose INT8 later in Settings > Transcription & Speakers > Model library."
     read -p "Also prepare the INT8 copy? (y/N) " -n 1 -r </dev/tty
     echo
     if [[ $REPLY =~ ^[Yy]$ ]]; then
@@ -2304,14 +2299,13 @@ summary_load_values() {
     [[ -z "${LLM_PROVIDER:-}" ]]      && LLM_PROVIDER=$(summary_env_val LLM_PROVIDER)
     [[ -z "${NGINX_SERVER_NAME:-}" ]] && NGINX_SERVER_NAME=$(summary_env_val NGINX_SERVER_NAME | tr -d '"')
     [[ -z "${DETECTED_DEVICE:-}" ]]   && DETECTED_DEVICE=$(summary_env_val DETECTED_DEVICE)
-    [[ -z "${COMPUTE_TYPE:-}" ]]      && COMPUTE_TYPE=$(summary_env_val COMPUTE_TYPE)
     [[ -z "${VLLM_BASE_URL:-}" ]]     && VLLM_BASE_URL=$(summary_env_val VLLM_BASE_URL)
 
     # Guarantee every one is DEFINED from here on, so the echo blocks below
     # cannot re-trigger the unbound-variable half of the same abort.
     WHISPER_MODEL="${WHISPER_MODEL:-}"
     LLM_PROVIDER="${LLM_PROVIDER:-}"; NGINX_SERVER_NAME="${NGINX_SERVER_NAME:-}"
-    DETECTED_DEVICE="${DETECTED_DEVICE:-}"; COMPUTE_TYPE="${COMPUTE_TYPE:-}"
+    DETECTED_DEVICE="${DETECTED_DEVICE:-}"
     VLLM_BASE_URL="${VLLM_BASE_URL:-}"
 }
 

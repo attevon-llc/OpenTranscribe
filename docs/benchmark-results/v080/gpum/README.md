@@ -10,7 +10,7 @@ joined summary, `host.txt` host load and process memory at start); what each run
 with is in `configs.json`.
 
 Numbers computed on AMI audio carry the citation of `docs/benchmark-results/v080/wn/README.md`
-(AMI Meeting Corpus, Carletta et al., 2005, CC BY 4.0). The Karpathy recording is a fixture.
+(AMI Meeting Corpus, Carletta et al., 2005, CC BY 4.0). The local dev recording is not licensed data (local dev clip, not licensed data: not for publication); every row measured on it is development-only.
 
 ## How the runs were made
 
@@ -38,7 +38,7 @@ Numbers computed on AMI audio carry the citation of `docs/benchmark-results/v080
   load 30), so wall times in this directory are not comparable between runs. Every cell record carries the
   load before and after. Conclusions below rest on stage times that do not depend on the CPU
   (the GPU part of diarization, Whisper's decode) and on the pass or refuse outcome.
-- Files: ES2004a (1049 s), IS1009a (839 s), karpathy_full (3991 s). Cells: `warm` (first job, loads
+- Files: ES2004a (1049 s), IS1009a (839 s), local dev recording (full) (3991 s). Cells: `warm` (first job, loads
   Whisper), `s_<id>` (one job alone), `c2` (ES2004a with IS1009a), `c3` (all three together).
 
 ## #1180: where diarization time goes
@@ -53,12 +53,12 @@ budget changes nothing at these settings, see #511), range in brackets:
 |---|---|---|---|---|---|---|---|
 | alone | ES2004a | 1049 | 22.9 (17.2-40.7) | 3.5 (3.3-3.5) | 3.8 (3.3-5.4) | 1.1 (0.9-1.6) | 26.9 (21.2-45.0) |
 | alone | IS1009a | 839 | 11.5 (10.4-21.3) | 2.9 (2.8-3.0) | 2.5 (2.4-3.0) | 0.8 (0.8-1.1) | 14.8 (13.7-24.9) |
-| alone | karpathy_full | 3991 | 52.0 (39.5-129.2) | 21.5 (18.7-22.6) | 9.0 (8.9-9.7) | 0.5 (0.4-0.5) | 72.6 (64.7-153.2) |
+| alone | local dev recording (full) | 3991 | 52.0 (39.5-129.2) | 21.5 (18.7-22.6) | 9.0 (8.9-9.7) | 0.5 (0.4-0.5) | 72.6 (64.7-153.2) |
 | 2 together | ES2004a | 1049 | 35.6 (15.6-70.8) | 3.5 (3.2-3.5) | 7.3 (4.2-8.3) | 2.1 (1.3-2.4) | 40.3 (19.5-75.5) |
 | 2 together | IS1009a | 839 | 27.5 (13.0-61.2) | 3.1 (2.7-3.3) | 5.1 (3.1-5.7) | 1.8 (0.9-1.9) | 31.0 (16.8-65.3) |
 | 3 together | ES2004a | 1049 | 30.8 (11.2-85.5) | 3.7 (3.2-4.8) | 7.5 (6.4-8.8) | 2.3 (1.3-2.4) | 34.9 (16.5-90.3) |
 | 3 together | IS1009a | 839 | 26.4 (9.5-80.2) | 3.3 (2.7-4.2) | 4.4 (4.0-5.6) | 1.6 (0.9-1.7) | 29.8 (14.1-84.4) |
-| 3 together | karpathy_full | 3991 | 89.5 (43.3-158.3) | 19.9 (18.0-20.7) | 12.6 (9.8-14.1) | 0.6 (0.6-0.7) | 112.9 (63.0-181.2) |
+| 3 together | local dev recording (full) | 3991 | 89.5 (43.3-158.3) | 19.9 (18.0-20.7) | 12.6 (9.8-14.1) | 0.6 (0.6-0.7) | 112.9 (63.0-181.2) |
 
 Sub-stages of the diarization (speakrs, from the `speakrs::timing` trace and the engine's
 `ot_engine_model_*` metrics), summed over the cell's files, median of the same three runs:
@@ -67,7 +67,7 @@ Sub-stages of the diarization (speakrs, from the `speakrs::timing` trace and the
 |---|---|---|---|---|---|---|---|
 | ES2004a alone | 1.5 (1.3, 0.2) | 0.0 | 0.2 | 0.4 | 1.2 (0.7-2.5) | 1.5 (0.9-2.9) | 45-69 |
 | IS1009a alone | 1.2 (1.1, 0.1) | 0.0 | 0.1 | 0.0 | 0.6 (0.5-1.0) | 0.7 (0.6-1.2) | 47-60 |
-| karpathy_full alone | 6.0 (5.7, 0.1) | 0.0 | 1.0 | 0.1 | 1.1 (0.9-1.8) | 2.5 (2.2-3.1) | 46-55 |
+| local dev recording (full) alone | 6.0 (5.7, 0.1) | 0.0 | 1.0 | 0.1 | 1.1 (0.9-1.8) | 2.5 (2.2-3.1) | 46-55 |
 | ES2004a + IS1009a | 2.8 (2.3, 0.5) | 1.1 | 0.8 | 0.8 | 5.4 (0.6-6.8) | 6.5 (0.9-8.0) | 47-63 |
 | all three | 9.4 (7.0, 2.1) | 2.2 | 1.5 | 0.7 | 5.5 (1.1-8.2) | 7.6 (2.0-10.8) | 45-67 |
 
@@ -84,14 +84,14 @@ What this shows:
    to 45 s was fleet data from L4 and A10G cards on the v0.7.0 Python pipeline and cannot be re-measured
    here. The v0.7.0 app on this card, alone (`benchmark/results/v080/baseline3/v070-app`, load
    25 to 45): the diarization sidecar joined after 17.1 s (ES2004a), 13.3 s (IS1009a), 69.2 s
-   (karpathy_full) against a GPU task of 20.9, 16.7 and 76.5 s: 0.8 to 0.9 times, not 4 to 5. The
+   (local dev recording (full)) against a GPU task of 20.9, 16.7 and 76.5 s: 0.8 to 0.9 times, not 4 to 5. The
    engine diarizes the same files in 3.8, 2.5 and 9.0 s alone: 4.5 to 7.7 times faster than that
    sidecar (a different load, so indicative).
 2. **Diarization is not on the job's critical path.** It runs beside the VAD, which finishes later in
    every row above. The job wall is `vad + asr` (plus decode, 1 to 6 s), and the VAD is Silero on the
    CPU. At load 45 to 69 the VAD is 80 to 90 percent of a job's wall; at load 30 (`l2-b6200-full`,
    `l4-b6600-full`) it is 1 to 4 s for the AMI files. A diarization-only job (`external` family, no
-   Whisper) takes 3.1 s for ES2004a, 10.2 s for karpathy_full and 11.4 s for the three together:
+   Whisper) takes 3.1 s for ES2004a, 10.2 s for local dev recording (full) and 11.4 s for the three together:
    roughly 340 to 390 times real time.
 3. **Where the diarization time goes.** On the GPU, embedding takes 85 to 95 percent of the
    segmentation-plus-embedding wall (1.3 of 1.5 s for ES2004a); segmentation runs in a second worker and
@@ -148,7 +148,7 @@ with `lane.groups = 4`**, 6.2 GB with 2 groups; 6 GB and 4 GB cards run diarizat
 Throughput by lane size (ASR stage seconds; the host load differed, 45 to 67 for the first two and about
 30 for the others, the ASR stage is GPU work and is much less affected):
 
-| config | peak MiB | ES2004a alone | IS1009a alone | karpathy_full alone | in the 3-job cell (ES2004a / IS1009a / karpathy_full) |
+| config | peak MiB | ES2004a alone | IS1009a alone | local dev recording (full) alone | in the 3-job cell (ES2004a / IS1009a / local dev recording (full)) |
 |---|---|---|---|---|---|
 | 8 groups, 11908 | 6054 | 3.5, 3.5 | 3.0, 2.8 | 21.5, 18.7 | 3.7, 4.8 / 3.3, 4.2 / 19.9, 18.0 |
 | 8 groups, 7812 | 6054 | 3.3 | 2.9 | 22.6 | 3.2 / 2.7 / 20.7 |
@@ -207,7 +207,7 @@ engine process's `nvidia-smi` figure:
 | run | idle after start MiB | peak MiB | what it contains |
 |---|---|---|---|
 | `spk-pcm0-nogender`, ES2004a (1049 s) | 1116 | 2460 | CUDA context + speakrs |
-| `spk-pcm0-nogender`, karpathy_full (3991 s), and all three together | 1116 | 2592 | the same |
+| `spk-pcm0-nogender`, local dev recording (full) (3991 s), and all three together | 1116 | 2592 | the same |
 | `spk-pcm0` (gender classifier loaded) | 1532 | 3048 | + gender: 416 idle, 456 at peak |
 | `spk-ext` (profile pcm arena 512) | 1532 | 3048 | the arena is not allocated until Whisper uses it |
 
@@ -258,7 +258,7 @@ lease and are not re-measured here; add 780 MiB to the pinned total to read them
 # engine: see "How the runs were made"; then, per run (the scratch launcher is not committed):
 engine_concurrency_probe.py --grpc 127.0.0.1:18731 --http http://127.0.0.1:18730 \
   --secret-file S --gpu 1 --engine-pid PID --audio ES2004a=... --audio IS1009a=... \
-  --audio karpathy_full=... --group s_ES2004a=ES2004a --group c2=ES2004a,IS1009a --out probe.json
+  --audio local dev recording (full)=... --group s_ES2004a=ES2004a --group c2=ES2004a,IS1009a --out probe.json
 engine_probe_summary.py RUN_DIR      # RUN_DIR holds probe.json and engine.log (RUST_LOG=info,speakrs::timing=trace)
 ```
 

@@ -166,7 +166,7 @@ docker compose -f docker-compose.benchmark.yml run --rm --remove-orphans --entry
 
 # Synthetic parity tests (should match what's in this doc)
 docker run --rm --gpus '"device=0"' --entrypoint "" \
-  -v /mnt/nvm/repos/pyannote-audio-fork/src/pyannote/audio:/home/appuser/.local/lib/python3.13/site-packages/pyannote/audio:ro \
+  -v <pyannote-audio-fork checkout>/src/pyannote/audio:/home/appuser/.local/lib/python3.13/site-packages/pyannote/audio:ro \
   opentranscribe-backend:latest python -c "
 import numpy as np, os
 os.environ['PYANNOTE_GPU_AGGREGATE'] = '1'

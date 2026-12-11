@@ -264,7 +264,7 @@ Pre-conversion is **production-ready**: models are deterministic, cached, and ze
 ## Related Files
 
 - `preconvert-onnx-models.py` — Pre-conversion script
-- `/mnt/nvm/repos/pyannote-audio-fork/src/pyannote/audio/pipelines/speaker_diarization.py` — Updated `_setup_onnx_cpu()` (loads cached only)
+- `<pyannote-audio-fork checkout>/src/pyannote/audio/pipelines/speaker_diarization.py` — Updated `_setup_onnx_cpu()` (loads cached only)
 - `benchmark-pyannote-direct.py` — Benchmark script (uses cached models)
 - `docs/GPU_OPTIMIZATION_RESULTS.md` — Full optimization results
 

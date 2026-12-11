@@ -8,7 +8,7 @@ publishes the results.
 Method: for every dataset that `opentranscribe_engine.tex`, `preregistration.md`, `RUNBOOK.md`,
 the research benchmark design notes, `benchmark/` or `docs/benchmark-corpus/` uses or
 mentions, the licence was read on the **official** page of the dataset's publisher (links and access
-dates in "Sources" at the end); the local snapshots in `/mnt/nas/datasets/speech/tools/provenance/`
+dates in "Sources" at the end); the local snapshots in `<local media>`
 (saved 2026-09-28) were compared with the live pages. The legal repo's `research/` folder holds no
 dataset licence notes (its one file is about an unrelated product), so nothing there was reused.
 
@@ -23,7 +23,7 @@ confirmed by counsel is listed under "Open questions for the owner".
 | AMI Meeting Corpus (Edinburgh release): test split, 16 meetings | H2 accuracy family; T3/T8 timing files; live and load legs (W3, W4) | CC BY 4.0, [AMI licence page][ami-lic] | yes | yes, with attribution (we do not) | yes, with attribution and a change notice (we do not; only scores) | yes | yes: CC BY 4.0 has no non-commercial term | **USE WITH CONDITIONS** (attribution, change notice, no endorsement) |
 | ICSI Meeting Corpus (Edinburgh release): s8, 8 meetings | H2 accuracy family; T3/T8 timing files | CC BY 4.0, [ICSI licence page][icsi-lic] | yes | yes, with attribution (we do not) | yes, with attribution and a change notice (we do not) | yes | yes | **USE WITH CONDITIONS** (as AMI) |
 | ICSI via LDC (LDC2004S02) | none | [LDC User Agreement for Non-Members][ldc-icsi] (fee) | under the agreement | no | no | under the agreement | under the agreement | not used; never mix with the Edinburgh copy |
-| AMI via OpenSLR (SLR16) | none | older non-commercial licence (per `/mnt/nas/datasets/speech/README.md`) | non-commercial only | — | — | — | **no** | **DO NOT USE** |
+| AMI via OpenSLR (SLR16) | none | older non-commercial licence (per `<local media>`) | non-commercial only | — | — | — | **no** | **DO NOT USE** |
 | "Karpathy" recording (YouTube `kwSVtQ7dziU`, No Priors podcast, 66.5 min, 2 speakers), hand-labelled by the maintainer | was: acceptance row, word-timing anchor, one T8 timing file | no licence granted to us. The video page shows no Creative Commons licence; [YouTube Terms of Service][yt-tos] forbid downloading except as the Service expressly authorises or with YouTube's written permission, automated access other than search engines, and use other than "personal, non-commercial use" | no grant (the download through `yt-dlp` was outside the Terms) | **no** | **no** (the transcript is the rights holder's expression; the committed speaker-turn RTTM is discussed below) | not cleared | **no** | **DO NOT USE** (excluded appendix; replacement below) |
 | Earnings-21 (Rev, 44 calls, ~39 h) | was: optional leg A-E (O-5), never run, audio never fetched | transcripts and alignment text CC BY-SA 4.0, [earnings21/LICENSE.md][e21-lic]; **the audio has no stated licence** ([repository][rev-repo] states none; the LICENSE covers "the transcripts and associated text files" only) | transcripts yes; audio not cleared | no | transcripts yes, share-alike | transcripts only | transcripts yes; audio not cleared | **DO NOT USE** for audio legs (excluded appendix) |
 | Earnings-22 (Rev, 125 calls, ~119 h) | none (on the NAS beside Earnings-21) | as Earnings-21, [earnings22/LICENSE.md][e22-lic] | as Earnings-21 | no | share-alike | transcripts only | audio not cleared | **DO NOT USE** for audio legs |
@@ -65,7 +65,7 @@ Model weights are outside this audit.
   annotations are released under the Creative Commons Attribution 4.0 license agreement (also called
   CC BY 4.0)." Same conditions as AMI.
 - The same audio is sold by LDC as LDC2004S02 under the LDC User Agreement. The study uses only the
-  Edinburgh CC BY 4.0 release (`/mnt/nas/datasets/speech/icsi/`), and the paper names that release.
+  Edinburgh CC BY 4.0 release (`<local media>`), and the paper names that release.
 - Consent: Janin et al. (2003), section 4.2 "Participant Approval": every participant signed an
   approval form, could review transcripts and audio through a web interface, and material was removed
   on request.
@@ -171,7 +171,7 @@ it is kept with any copy (we make none).
 ## Sources (all accessed 2026-12-08 UTC unless noted)
 
 - AMI licence: https://groups.inf.ed.ac.uk/ami/corpus/license.shtml (snapshot 2026-09-28 in
-  `/mnt/nas/datasets/speech/tools/provenance/ami_license.shtml.html`)
+  `<local media>`)
 - AMI ethics and consent: https://groups.inf.ed.ac.uk/ami/corpus/ethicsandconsent.shtml
 - ICSI licence: https://groups.inf.ed.ac.uk/ami/icsi/license.shtml (snapshot
   `icsi_license.shtml.html`)

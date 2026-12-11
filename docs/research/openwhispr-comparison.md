@@ -1,7 +1,7 @@
 # OpenTranscribe vs. OpenWhispr — Competitive & Technical Comparison
 
 **Research date:** 2026-08-09
-**Sources:** `github.com/OpenWhispr/openwhispr` (cloned locally at `/mnt/nvm/repos/openwhispr`, MIT license), cross-referenced against `/mnt/nvm/repos/transcribe-app` (backend code, `docs/ARCHITECTURE.md`, `docs/combined-engine-design.md`, `docs/diarization-boundary-results/`, `CHANGELOG.md [0.4.0]`, `README.md`).
+**Sources:** `github.com/OpenWhispr/openwhispr` (cloned locally at `<openwhispr checkout>`, MIT license), cross-referenced against `<transcribe-app checkout>` (backend code, `docs/ARCHITECTURE.md`, `docs/combined-engine-design.md`, `docs/diarization-boundary-results/`, `CHANGELOG.md [0.4.0]`, `README.md`).
 **Scope:** Code-level research only. No code in either repo was modified as part of this document.
 
 ---

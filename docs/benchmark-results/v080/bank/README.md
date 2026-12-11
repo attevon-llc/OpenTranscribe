@@ -2,7 +2,7 @@
 
 Aggregate numbers only: no vectors, labels or per-speaker rows. The bank, its keys and its scorers
 are described in `scripts/speaker_bank/CLAUDE.md`. AMI and ICSI are CC BY 4.0 (University of
-Edinburgh); cite them as in `/mnt/nas/datasets/speech/README.md`.
+Edinburgh); cite them as in the local datasets README.
 
 | File | What it is |
 |---|---|
@@ -13,7 +13,7 @@ Edinburgh); cite them as in `/mnt/nas/datasets/speech/README.md`.
 
 ## Cross-file clustering at corpus scale (G-8, 2026-12-08)
 
-Set `meetings` (all 171 AMI and 75 ICSI recordings; Karpathy is acceptance-only and left out):
+Set `meetings` (all 171 AMI and 75 ICSI recordings; local dev clip is acceptance-only and left out):
 **1,166 speaker vectors of 248 participants**, 212 of whom appear in more than one recording.
 CPU only, nothing recomputed:
 
@@ -76,7 +76,7 @@ Reading:
 ```bash
 HOST_COORD_DIR=~/host-coord scripts/speaker_bank/run-bank.sh --gpu 1 --set meetings \
   --producers rust-speakrs \
-  --models-dir /mnt/nvm/repos/transcribe-app/models/engine/speakrs/67f963b6a1d94fcd4678948237b3cc8bd69bf1d8
+  --models-dir <engine models dir>/speakrs/<pinned revision>
 backend/venv/bin/python scripts/speaker_bank/space.py cluster --set meetings \
   --path <the new rust-speakrs key>:stored --rule complete --row G-8 \
   --thresholds 0.6,0.65,0.7,0.75,0.8,0.85 --out <dir>

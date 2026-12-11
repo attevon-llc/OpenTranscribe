@@ -13,15 +13,17 @@ for any pre-registered hypothesis (`docs/whitepaper/preregistration.md`).
 
 ## Files (fixed set)
 
-The T3 timing set (`docs/benchmark-corpus/paper_timing_t3.json`) plus the Karpathy 10-minute clip:
+The T3 timing set (`docs/benchmark-corpus/paper_timing_t3.json`) plus a local 10-minute development clip (not redistributable):
 
 | File | Source | Duration |
 |---|---|---|
-| `karpathy_10m.wav` | main checkout `benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/` | 600.0 s |
-| `IS1009a.Mix-Headset.wav` | `/mnt/nas/datasets/speech/ami/audio/` | 838.8 s |
-| `ES2004a.Mix-Headset.wav` | `/mnt/nas/datasets/speech/ami/audio/` | 1049.4 s |
-| `Bro011.interaction.wav` | `/mnt/nas/datasets/speech/icsi/audio/` | 2268.2 s |
+| local development clip (10 min, not redistributable) | `<local media>` | 600.0 s |
+| `IS1009a.Mix-Headset.wav` | `<local media>` | 838.8 s |
+| `ES2004a.Mix-Headset.wav` | `<local media>` | 1049.4 s |
+| `Bro011.interaction.wav` | `<local media>` | 2268.2 s |
 | total | | 4756.4 s (1.32 h) |
+
+Rows measured on the local development clip are "local dev clip, not licensed data: not for publication"; only the AMI and ICSI rows may be quoted.
 
 Re-uploads used `ffmpeg -c copy -metadata comment=...` copies (same audio, different bytes).
 
@@ -32,7 +34,7 @@ tree (see "Not measured"), so the batch rows below ran with the admin's `asr_fam
 
 | File | Wall | RTF (audio / wall) | ASR | Diarization | VAD | Decode | Segments | Speakers |
 |---|---|---|---|---|---|---|---|---|
-| karpathy_10m | 7.0 s | 85.7x | 3.09 s | 1.72 s | 0.92 s | 0.55 s | 36 | 2 |
+| local dev clip (10 min) | 7.0 s | 85.7x | 3.09 s | 1.72 s | 0.92 s | 0.55 s | 36 | 2 |
 | IS1009a | 10.6 s | 79.1x | 2.84 s | 2.07 s | 1.17 s | 0.72 s | 68 | 4 |
 | ES2004a | 10.3 s | 101.9x | 3.40 s | 2.59 s | 1.50 s | 0.90 s | 76 | 5 |
 | Bro011 | 17.3 s | 131.1x | 7.92 s | 4.86 s | 3.14 s | 1.60 s | 117 | 7 |
@@ -44,7 +46,7 @@ Sequential throughput: **319 files per hour** on this set (4 files / 45.2 s).
 
 | File | Wall | RTF | ASR | Diarization |
 |---|---|---|---|---|
-| karpathy_10m | 17.6 s | 34.1x | 10.87 s | 1.93 s |
+| local dev clip (10 min) | 17.6 s | 34.1x | 10.87 s | 1.93 s |
 | IS1009a | 16.8 s | 49.9x | 11.58 s | 3.44 s |
 | ES2004a | 19.0 s | 55.2x | 13.12 s | 3.03 s |
 | Bro011 | 27.2 s | 83.4x | 15.37 s | 4.99 s |
@@ -57,8 +59,8 @@ identical to the sequential pass for every file.
 
 | File | Wall | RTF | ASR | Diarization |
 |---|---|---|---|---|
-| karpathy_10m (first job after stack start) | 13.5 s | 44x | 7.10 s | 1.76 s |
-| karpathy_10m (warm) | 7.2 s | 83.3x | 1.45 s | 1.49 s |
+| local dev clip (10 min) (first job after stack start) | 13.5 s | 44x | 7.10 s | 1.76 s |
+| local dev clip (10 min) (warm) | 7.2 s | 83.3x | 1.45 s | 1.49 s |
 | IS1009a, ES2004a, Bro011 | FAILED | - | - | - |
 
 ## Alignment (CTC forced alignment, `forced_alignment_languages = ["en"]`, Whisper)
@@ -66,7 +68,7 @@ identical to the sequential pass for every file.
 | File | Align stage | Chunks aligned | Wall with / without alignment |
 |---|---|---|---|
 | ES2004a | 4.53 s | 97 of 99 (2 fallbacks) | 13.4 s / 10.3 s |
-| karpathy_10m | 1.43 s | 70 of 70 | 10.1 s / 7.0 s |
+| local dev clip (10 min) | 1.43 s | 70 of 70 | 10.1 s / 7.0 s |
 
 The alignment stage is recorded as stage `other` (device null) in `stage-timings`.
 
@@ -130,7 +132,7 @@ Same GPU (RTX 3080 Ti, GPU 1, profile `rtx3080ti-12g`), an isolated fresh stack.
 build and test jobs kept the load average at 30-50 on 48 cores during
 these runs; GPU 1 was idle apart from this stack.
 
-### Batch: Parakeet (the English default, `asr_family=auto` → `parakeet-tdt-0_6b-v3`), T3 + karpathy_10m
+### Batch: Parakeet (the English default, `asr_family=auto` → `parakeet-tdt-0_6b-v3`), T3 + local dev clip (10 min)
 
 The out-of-order window failure recorded above is fixed: every file below completed, and the engine log has no
 `arrived where` / `twice or outside` line.
@@ -140,7 +142,7 @@ The out-of-order window failure recorded above is fixed: every file below comple
 | IS1009a | 838.8 | 7.1 | 118x | 1.70 | 1.86 | 62 / 4 |
 | ES2004a | 1049.4 | 10.2 | 103x | 1.89 | 2.47 | 82 / 5 |
 | Bro011 | 2268.2 | 14.2 | 160x | 3.59 | 4.88 | 127 / 7 |
-| karpathy_10m | 600.0 | 6.9 | 87x | 1.38 | 1.45 | 38 / 2 |
+| local dev clip (10 min) | 600.0 | 6.9 | 87x | 1.38 | 1.45 | 38 / 2 |
 
 - One at a time: 4756.4 s of audio in 38.4 s of per-file wall = **124 audio-h per wall-h, 375 files/h** (88x / 267
   files/h counting the loop's upload and polling overhead, 54 s end to end).
@@ -155,12 +157,12 @@ The out-of-order window failure recorded above is fixed: every file below comple
 | mpeg4 AVI, 614 s, cold session, segment 0 (3 fresh uploads) | **15.3 / 18.0 / 18.3 s** (playlist 0.3 s; init.mp4 answers 503 once, then arrives) |
 | same files, cold seek to segment 34 | **14.9 / 15.8 / 20.4 s** |
 
-- `scripts/playback-load-test.py --sessions 2 --max-sessions 2` (with a karpathy_10m transcription): FAILED its gates
+- `scripts/playback-load-test.py --sessions 2 --max-sessions 2` (with a local dev clip (10 min) transcription): FAILED its gates
   — both viewers died on `503` for `init.mp4` (the tool does not honour `Retry-After` on init/segment the way a player
   retries), and the transcription slowed 26 % (5.04 → 6.37 s; limit 10 %) on the loaded host. Not a usable
   measurement; the start times above come from a small client that retries 503s by `Retry-After`; the load-test tool has since been changed to do the same.
 
-### Live (UI sessions in headless Chromium, fake mic = karpathy `clip30.wav` looped, English)
+### Live (UI sessions in headless Chromium, fake mic = a local 30 s development clip looped, English)
 
 Word lag = (arrival time − `ready`) − end time of the message's last word. First partial/final are after `ready`.
 

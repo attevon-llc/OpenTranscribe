@@ -49,7 +49,7 @@ ls -lh models/onnx/
 ### 2. Use GPU Optimization
 ```bash
 # Install optimized fork
-pip install -e /mnt/nvm/repos/pyannote-audio-fork
+pip install -e <pyannote-audio-fork checkout>
 
 # Test benchmark
 python benchmark-pyannote-direct.py --variant optimized --gpu-index 0
@@ -246,7 +246,7 @@ Results merge when both complete
 ## 📦 Files
 
 ### Code (Optimized Fork)
-- `/mnt/nvm/repos/pyannote-audio-fork/` — complete optimized fork
+- `<pyannote-audio-fork checkout>/` — complete optimized fork
   - `src/pyannote/audio/pipelines/speaker_diarization.py` — all GPU optimizations
   - `src/pyannote/audio/core/inference.py` — pinned memory for segmentation
 
@@ -317,7 +317,7 @@ Results merge when both complete
 **A**: No, speaker counts match exactly (±1 due to VBx). Segment counts within ±1.8% (normal clustering variation). Timing is identical.
 
 ### Q: Can I use it with older PyAnnote versions?
-**A**: No, this fork is based on PyAnnote v4. Use `/mnt/nvm/repos/pyannote-audio-fork/`.
+**A**: No, this fork is based on PyAnnote v4. Use `<pyannote-audio-fork checkout>/`.
 
 ### Q: What about queue split?
 **A**: Planned Phase 4.6. Enables concurrent GPU (ASR) + CPU (diarization) for ~2x throughput.
@@ -343,7 +343,7 @@ pip install onnx onnxruntime
 python preconvert-onnx-models.py
 
 # 2. Deploy
-pip install -e /mnt/nvm/repos/pyannote-audio-fork
+pip install -e <pyannote-audio-fork checkout>
 
 # 3. Verify
 python benchmark-pyannote-direct.py --variant optimized

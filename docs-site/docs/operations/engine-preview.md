@@ -51,8 +51,8 @@ mount for the Python clients. It is never an environment variable.
 The engine loads its models from a pinned set listed in `engine/models/manifest.toml`: repository,
 commit and the size and sha256 of every file. The `diar` set is `avencera/speakrs-models`,
 CC-BY-4.0, ungated; attribution is in `NOTICE`. The serving container touches the network only
-when a super admin installs a model set from the model library (Settings, Transcription, Local
-models): it then runs the same pinned pull, conversion and verification as `models pull` and
+when a super admin installs a model set from the model library (Settings, Transcription & Speakers, Model
+library): it then runs the same pinned pull, conversion and verification as `models pull` and
 `models verify` below, through `AdminService.InstallModelSet`.
 
 ```bash

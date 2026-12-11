@@ -14,7 +14,7 @@ Each collection can have its own default AI prompt. When a file in that collecti
 
 ## Current Configuration (A6000 49GB, gpt-oss-20b)
 
-File: `/mnt/nvm/repos/run_openwebui/docker-compose.yaml`
+File: `<run_openwebui checkout>/docker-compose.yaml`
 
 ```yaml
 # Current settings
@@ -59,7 +59,7 @@ so 6 requests with short prompts (5-30K tokens each) should fit. Start at 6, the
 ### Step 2: Restart and Monitor
 
 ```bash
-cd /mnt/nvm/repos/run_openwebui
+cd <run_openwebui checkout>
 docker compose down vllm-gptoss-20b
 docker compose up -d vllm-gptoss-20b
 

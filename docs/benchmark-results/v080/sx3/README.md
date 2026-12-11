@@ -1,6 +1,6 @@
 # SX-3 voiceprint space: step 0 on the speaker bank (2026-12-06)
 
-Set `b3` (Karpathy, ES2004a, IS1009a), v0.7.0 keys only, numpy over the pinned bank files; nothing
+Set `b3` (local dev clip, ES2004a, IS1009a), v0.7.0 keys only, numpy over the pinned bank files; nothing
 recomputed. Bars are `sx3.*` in `docs/benchmark-corpus/parity_thresholds.json`
 (`parity_gate.py --family voiceprint --key-prefix sx3.s2.`). Speakers of at least 30 s only; the
 speaker rows (participants, seconds) stay in the git-ignored `benchmark/results/v080/sx3/2026-12-06/`.

@@ -8,7 +8,7 @@ written to the bank. Our diarization for E-5 and E-6 is `36dbe535a96708b6` (v0.7
 IS1009a); our pipeline's words for E-6 are the v0.7.0 app run of baseline-3
 (`benchmark/results/v080/baseline3/v070-app/hyp`). Per-participant rows stay in the git-ignored
 `benchmark/results/v080/sx4/2026-12-06/`; the `*.score.json` here are aggregates. AMI is CC BY 4.0
-(`/mnt/nas/datasets/speech/README.md`). Bars are the `sx4.*` rules of `parity_thresholds.json`.
+(the local datasets README). Bars are the `sx4.*` rules of `parity_thresholds.json`.
 
 ## E-9: matching accuracy against seconds of speech
 

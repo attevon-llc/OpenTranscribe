@@ -82,15 +82,15 @@ in-process pyannote; the driver's `provenance-*` step still voids a B run whose 
 
 | Set | Manifest (`docs/benchmark-corpus/`) | Audio | References |
 |---|---|---|---|
-| AMI test, 16 meetings, 9.06 h | `parity_ami_test16.json` | `/mnt/nas/datasets/speech/ami/audio/<id>.Mix-Headset.wav` | rebuilt by `scripts/parity/build_word_refs.py --corpus ami` from `/mnt/nas/datasets/speech/MANIFEST.tsv`, verified against `parity_refs.sha256` |
+| AMI test, 16 meetings, 9.06 h | `parity_ami_test16.json` | `<local media>` | rebuilt by `scripts/parity/build_word_refs.py --corpus ami` from `<local media>`, verified against `parity_refs.sha256` |
 | AMI-8 (pre-registered subset), 4.23 h | `paper_tonight_ami8.json` | same | same |
-| ICSI s8, 8 meetings, 8.03 h | `parity_icsi_s8.json` | `/mnt/nas/datasets/speech/icsi/audio/<id>.interaction.wav` | `build_word_refs.py --corpus icsi`, same manifest |
+| ICSI s8, 8 meetings, 8.03 h | `parity_icsi_s8.json` | `<local media>` | `build_word_refs.py --corpus icsi`, same manifest |
 | ICSI-4 (pre-registered subset), 3.65 h | `paper_tonight_icsi4.json` | same | same |
 | T3 timing set, 1.15 h | `paper_timing_t3.json` | IS1009a, ES2004a (AMI), Bro011 (ICSI) | not scored in timing legs |
 | ~~Karpathy~~ (**excluded**, `datasets.md`) | `parity_karpathy.json` | not to be read by any paper leg | no licence: YouTube Terms; see `datasets.md` |
 
 Licences: the audit is `docs/whitepaper/datasets.md` (official sources, access dates, verdicts).
-AMI and ICSI (Edinburgh releases) are CC BY 4.0 (`/mnt/nas/datasets/speech/LICENSE-CCBY4.0.txt`); every
+AMI and ICSI (Edinburgh releases) are CC BY 4.0 (`<local media>`); every
 table built on them carries the attribution line of `datasets.md`. The Karpathy recording is
 **excluded** (no licence; the YouTube Terms forbid the download and non-personal use): no leg reads it,
 and the driver's defaults that still name it (`ACCURACY_SETS`, `A-Bfp16`, `paper_timing_t8.json`) are

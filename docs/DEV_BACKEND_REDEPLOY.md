@@ -258,9 +258,9 @@ DOWNLOAD_CONCURRENCY=5             # Concurrent media downloads
 NLP_CONCURRENCY=6                  # Concurrent NLP tasks
 
 # NAS/NVMe storage paths
-MINIO_NAS_PATH=/mnt/nas/opentranscribe-minio      # Media → NAS (high capacity)
-POSTGRES_DATA_PATH=/mnt/nvm/opentranscribe/pg      # Database → NVMe (fast I/O)
-OPENSEARCH_DATA_PATH=/mnt/nvm/opentranscribe/os    # Search index → NVMe (fast vectors)
+MINIO_NAS_PATH=<local media>      # Media → NAS (high capacity)
+POSTGRES_DATA_PATH=<nvme data dir>/pg      # Database → NVMe (fast I/O)
+OPENSEARCH_DATA_PATH=<nvme data dir>/os    # Search index → NVMe (fast vectors)
 
 # YouTube download throttling
 YOUTUBE_DOWNLOAD_RATE_LIMIT=30/h   # Celery task-level rate limit (enforced by worker)

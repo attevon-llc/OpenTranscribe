@@ -171,7 +171,7 @@ Every diagnostic in this memo can be reproduced with:
 # Export artifacts
 docker run --rm --gpus '"device=0"' --entrypoint "" \
   --env-file .env \
-  -v /mnt/nvm/repos/pyannote-audio-fork/src/pyannote/audio:/home/appuser/.local/lib/python3.13/site-packages/pyannote/audio:ro \
+  -v <pyannote-audio-fork checkout>/src/pyannote/audio:/home/appuser/.local/lib/python3.13/site-packages/pyannote/audio:ro \
   -v $(pwd)/models/onnx:/out \
   -e HF_HOME=/tmp/hfcache \
   opentranscribe-backend:latest \
@@ -180,17 +180,17 @@ docker run --rm --gpus '"device=0"' --entrypoint "" \
 # Benchmark providers (this memo's numbers)
 docker run --rm --gpus '"device=0"' --entrypoint "" \
   --env-file .env \
-  -v /mnt/nvm/repos/transcribe-app/scripts:/app/scripts:ro \
-  -v /mnt/nvm/repos/transcribe-app/models/onnx:/onnx:ro \
+  -v ./scripts:/app/scripts:ro \
+  -v ./models/onnx:/onnx:ro \
   opentranscribe-backend:latest \
   python /app/scripts/onnx_benchmark_providers.py --models-dir /onnx
 
 # Run unit tests (T1 + T2)
 docker run --rm --gpus '"device=0"' --entrypoint "" \
   --env-file .env \
-  -v /mnt/nvm/repos/pyannote-audio-fork/src/pyannote/audio:/home/appuser/.local/lib/python3.13/site-packages/pyannote/audio:ro \
-  -v /mnt/nvm/repos/transcribe-app/backend/tests/onnx:/tests/onnx:ro \
-  -v /mnt/nvm/repos/transcribe-app/models/onnx:/onnx \
+  -v <pyannote-audio-fork checkout>/src/pyannote/audio:/home/appuser/.local/lib/python3.13/site-packages/pyannote/audio:ro \
+  -v ./backend/tests/onnx:/tests/onnx:ro \
+  -v ./models/onnx:/onnx \
   -e PYANNOTE_ONNX_MODELS_DIR=/onnx \
   -e HF_HOME=/tmp/hfcache \
   opentranscribe-backend:latest \

@@ -76,7 +76,7 @@ Or by hand:
 ```bash
 # .env settings
 PKI_ENABLED=true
-PKI_CA_CERT_PATH=/mnt/nvm/repos/transcribe-app/scripts/pki/test-certs/ca/ca.crt
+PKI_CA_CERT_PATH=./scripts/pki/test-certs/ca/ca.crt
 PKI_VERIFY_REVOCATION=false
 PKI_CERT_HEADER=X-Client-Cert
 PKI_CERT_DN_HEADER=X-Client-Cert-DN

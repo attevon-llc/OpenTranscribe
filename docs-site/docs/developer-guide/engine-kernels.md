@@ -19,6 +19,32 @@ builder image, by a maintainer, and committed as their own commit
 `cargo xtask kernels check` would reject them, because every manifest records the toolchain.
 :::
 
+## What the kernels bought, measured
+
+Every figure here is **preliminary**: one or two passes on an RTX 3080 Ti (12 GB) on a host shared
+with other work, not a timing-grade benchmark. The timing-grade comparison of the two pipelines is
+still to run (the whitepaper's F3 slots). Recordings are AMI meetings (CC BY 4.0).
+
+| What | Before | After | Source |
+|---|---|---|---|
+| Whole pipeline, same card, same two AMI meetings, Whisper large-v3-turbo, upload to finished transcript | Python pipeline (faster-whisper in INT8, then speaker detection): 25.6 s and 20.1 s, 41x and 42x real time | Engine (native Whisper in FP16, speakrs): 9.9 s and 9.5 s, 106x and 88x; WER 28.00 % and 27.49 % against 28.31 % and 27.39 % | `docs/benchmark-results/v080/same-card-baseline.md` |
+| Speech recognition stage alone, same runs | GPU transcription task 20.9 s and 16.7 s | ASR stage 3.1 s and 3.0 s (decoding and the CPU voice-activity scan add 3.7 s and 1.5 s) | as above |
+| Decoder search kernels (`wsearch`): loads kept in flight, top-k merged per warp | `wsearch_logsoftmax_topk` 284.8 us per launch | 137.9 us; whole file 4.5 to 8 % faster; every word and token unchanged | `docs/benchmark-results/v080/f2/README.md` (b) |
+| INT8 encoder kernels (`wenc_q8_*`, opt-in) against FP16 | kernel time 2310 ms (IS1009a) | 1946 ms (-16 %); a whole engine job 12 % faster and about 450 MiB less GPU memory, at +0.18 points of WER on AMI dev | F2 (a); [Model precision](../features/model-precision.md) |
+| Live voiceprint match (`topk` plus cuBLASLt) against the host search, one query, synthetic 256-dim rows | 2.7 ms at 10,000 profiles, 27.8 ms at 100,000 (median) | 0.070 ms and 0.131 ms: 39 and 213 times faster (31 to 213 times over batches of 1 to 128 queries, from 10,000 profiles up) | M-1 T10 run, 2026-12-08; `[live.voiceprint] device_index_above_profiles` in `engine/config/defaults.toml` |
+
+How to read the first two rows: the gain is the whole engine (one process, audio decoded and log-mel
+computed on the card, CUDA graphs, these kernels, speakrs in process), not the kernels alone, and
+the Python pipeline ran Whisper in INT8 while the engine ran FP16, which works against the engine.
+The cost of batch invariance (contract BI-1) has not been isolated: no run has timed the engine
+with and without it.
+
+Not measured yet: a kernels-only comparison on identical inputs (native Whisper against
+faster-whisper's CTranslate2 kernels, the `wn.sweep.*` rows of
+`docs/benchmark-corpus/parity_thresholds.json`), and the run time of the kernels after the move to
+cuda-oxide v0.5.0 (registers and spills are in `docs/benchmark-results/v080/oxide-v0.5.0-kernels.md`;
+no kernel spills on either toolchain).
+
 ## Layout
 
 | Path | What it is |
@@ -226,7 +252,7 @@ The native Whisper runtime's kernels (the native Whisper design notes) are one c
 |---|---|---|---|
 | `wenc` | sm75 | `wenc_im2col1`, `wenc_im2col2` (tap-major), `wenc_add_pos`, `wenc_layernorm`, `wenc_add_layernorm`, `wenc_fill_bias`, `wenc_xkv_pack`; `wenc_q8_rows`, `wenc_q8_dequant` (the INT8 passes of the W8A8 encoder, `src/wenc/q8.rs`) | LN-B1, QZ-W |
 | `wgelu` | sm75 | `wgelu_erf`: PyTorch's FP32 expression with libdevice's `__nv_erff`, in its own area because a libdevice call changes how cuda-oxide links an area | LN-B1 |
-| `wattn` | sm75 (traps), sm80 | `wattn_enc_flash_f16`: fused encoder attention on `mma.sync` and `cp.async`; the host drops the trapping sm75 variant, so a Turing card fails to load it with a typed error | LN-B1 |
+| `wattn` | sm75 (traps), sm80 | `wattn_enc_flash_f16`: fused encoder attention on `mma.sync` and `cp.async`; the host drops the trapping sm75 variant (loading it is a typed error), and on a Turing card the encoder runs the unfused attention instead (`ot-whisper/src/cuda/unfused.rs`: cuBLAS score and value products) | LN-B1 |
 | `wdec`, `wsearch`, `walign`, `wmel` | sm75 | decoder step, search, alignment and log-mel kernels | LN-B2..B4 |
 
 Build and check them like the engine's, naming the project. Areas build one batch at a time;

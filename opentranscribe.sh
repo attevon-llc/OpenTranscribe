@@ -57,6 +57,11 @@ fi
 # backend/tests/unit/test_stop_grace_period_wiring.py.
 : "${OT_STOP_GRACE_GPU:=30}"
 
+# Seconds `start`, `restart` and `update` wait for the stack to become healthy: the backend's 600s
+# healthcheck start_period plus margin. One budget for both waits (perform_phased_restart's /health
+# poll and `up --wait`), so they cannot drift apart.
+STACK_HEALTH_TIMEOUT=900
+
 # Fallback definition: common.sh is sourced conditionally above (an install predating
 # release-manifest.txt:52 may not have it), and every command that tears the stack down
 # must keep working without it. Identical body to common.sh's ot_drain_gpu_workers();
@@ -1089,7 +1094,7 @@ perform_phased_restart() {
     # migration path.
     echo -e "${BLUE}⏳ Waiting for backend to become healthy (up to 15 minutes)...${NC}"
     waited=0
-    max_wait=900
+    max_wait=$STACK_HEALTH_TIMEOUT
     failure="failed to become healthy within ${max_wait}s"
     while [ $waited -lt $max_wait ]; do
         if curl -sf --connect-timeout 2 --max-time 4 \
@@ -1124,11 +1129,13 @@ perform_phased_restart() {
     # Phase 3: backend is healthy — safe to start everything else. Checked: this function runs as
     # an `if` condition, where `set -e` does not apply, so an unchecked failure here reported
     # "containers updated" with the frontend never created (rollback to v0.6.1, 2026-12-10).
+    # `--wait` makes "healthy" mean the whole stack, which is what the one-shot cleanup below needs.
     echo -e "${BLUE}▶ Starting remaining services (phase 2/2)...${NC}"
-    if ! docker compose "${compose_chain[@]}" up -d; then
-        echo -e "${RED}❌ Could not start the remaining services; see the compose error above.${NC}"
+    if ! docker compose "${compose_chain[@]}" up -d --wait --wait-timeout "$STACK_HEALTH_TIMEOUT"; then
+        echo -e "${RED}❌ Could not start the remaining services, or they did not become healthy within ${STACK_HEALTH_TIMEOUT}s; see the compose error above.${NC}"
         return 1
     fi
+    remove_finished_oneshots "$compose_files"
 
     # Report what actually came up, so an upgrade that silently ran the wrong
     # image is visible at the point of upgrade rather than weeks later.
@@ -1140,6 +1147,35 @@ perform_phased_restart() {
         echo -e "${GREEN}✓ Running version: ${running_version}${NC}"
     fi
 
+    return 0
+}
+
+# Start the whole chain and block until every service is running or healthy, then remove the
+# finished one-shots. `up --wait` also waits for a one-shot that another service depends on with
+# `service_completed_successfully` (both `migrate` and `minio-init` have one), so on success they have
+# exited. Shared by `start` and `restart`; `update` reaches the same state through
+# perform_phased_restart.
+up_wait_and_tidy() {
+    local compose_files="$1"
+    local -a compose_chain
+    read -r -a compose_chain <<< "$compose_files"
+    ensure_engine_secret
+    if ! docker compose "${compose_chain[@]}" up -d --wait --wait-timeout "$STACK_HEALTH_TIMEOUT"; then
+        echo -e "${RED}❌ The stack did not become healthy within ${STACK_HEALTH_TIMEOUT}s.${NC}"
+        docker compose "${compose_chain[@]}" ps -a 2>&1 || true
+        echo -e "${YELLOW}   Setup jobs (migrate, minio-init) were kept for diagnosis: ./opentranscribe.sh logs <service>${NC}"
+        return 1
+    fi
+    remove_finished_oneshots "$compose_files"
+}
+
+# Once the stack is healthy, save each finished one-shot's log to logs/<service>.log and remove its
+# container (common.sh's ot_remove_finished_oneshots). An install whose common.sh predates it keeps
+# the containers, exactly as before.
+remove_finished_oneshots() {
+    if declare -F ot_remove_finished_oneshots >/dev/null; then
+        ot_remove_finished_oneshots "$1" logs
+    fi
     return 0
 }
 
@@ -1265,9 +1301,8 @@ cmd_start() {
     apply_deployment_pins
     compose_files=$(get_compose_files)
     read -r -a compose_chain <<< "$compose_files"
-    ensure_engine_secret
     warn_engine_models_missing
-    docker compose "${compose_chain[@]}" up -d
+    up_wait_and_tidy "$compose_files" || exit 1
     echo -e "${GREEN}✅ OpenTranscribe started!${NC}"
     show_access_info
 }
@@ -1295,8 +1330,7 @@ cmd_restart() {
     read -r -a compose_chain <<< "$compose_files"
     ot_drain_gpu_workers "$compose_files"
     docker compose "${compose_chain[@]}" down
-    ensure_engine_secret
-    docker compose "${compose_chain[@]}" up -d
+    up_wait_and_tidy "$compose_files" || exit 1
     echo -e "${GREEN}✅ OpenTranscribe restarted!${NC}"
     show_access_info
 }

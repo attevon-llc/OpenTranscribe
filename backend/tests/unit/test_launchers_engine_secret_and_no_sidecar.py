@@ -43,7 +43,8 @@ SIDECAR_FILES = (
     "docker-compose.engine.yml",
 )
 ENSURE_CALL = re.compile(r"\bensure_engine_secret\b|\bot_engine_internal_secret\b")
-UP_LINE = re.compile(r"^\s*(?:docker compose|dc)\b[^#\n]*\bup\b")
+# Also a checked `if ! docker compose ... up` (the shape every health-gated bring-up uses).
+UP_LINE = re.compile(r"^\s*(?:(?:el)?if\s+!\s+)?(?:docker compose|dc)\b[^#\n]*\bup\b")
 FUNC_START = re.compile(r"^(?:function\s+)?([A-Za-z_]\w*)\s*(?:\(\s*\))?\s*\{\s*$")
 
 
@@ -81,6 +82,8 @@ def test_checker_fires_on_a_function_that_ups_without_the_secret() -> None:
     assert _up_functions_missing_secret(bad) == ["cmd_start"]
     assert _up_functions_missing_secret(late) == ["cmd_start"]
     assert _up_functions_missing_secret(good) == []
+    checked = "up_all() {\n    if ! docker compose -f a.yml up -d --wait; then\n        return 1\n    fi\n}\n"
+    assert _up_functions_missing_secret(checked) == ["up_all"]
 
 
 @pytest.mark.parametrize("rel", SHELL_LAUNCHERS)

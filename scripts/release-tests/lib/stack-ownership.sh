@@ -362,8 +362,15 @@ gr_cleanup_owned_stock_resources() {
                     is_pre=1; break
                 }
             done
+            # The name prefix is not the project: `opentranscribe_homepage_data` starts with
+            # `opentranscribe_` and belongs to the homepage project.
+            local vproj
+            vproj="$(docker volume inspect "$vol" \
+                --format '{{index .Labels "com.docker.compose.project"}}' 2>/dev/null)" || vproj=""
             if ((is_pre)); then
                 gr_log "leaving $vol alone — it existed before this run"
+            elif [[ -n "$vproj" && "$vproj" != "<no value>" && "$vproj" != "$proj" ]]; then
+                gr_log "leaving $vol alone — it belongs to compose project '$vproj'"
             else
                 candidates+=("$vol")
             fi

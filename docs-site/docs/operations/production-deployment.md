@@ -202,6 +202,14 @@ all services in order. From a git checkout the equivalent is `./opentr.sh start 
 `--build` to build the images from source instead of pulling them). To run a Docker Compose command
 against the same files, use `docker compose $(./opentranscribe.sh compose-files 2>/dev/null) <command>`.
 
+`start`, `restart` and `update` wait until every service is healthy (`docker compose up --wait`, up to
+900 seconds). After that they remove the containers of the one-shot setup jobs (`migrate`, `minio-init`)
+that finished with exit code 0, so `docker ps -a` lists no "Exited (0)" leftovers. Each job's log is
+first appended to `logs/<service>.log` beside `.env`, and the next start creates and runs the jobs
+again. A job that failed, or a start that never became healthy, keeps its container so
+`./opentranscribe.sh logs migrate` still shows the cause. To keep the finished containers too, set
+`OT_KEEP_ONESHOT_CONTAINERS=true` in `.env`.
+
 ### Restart Policies
 
 All long-running services in the base configuration use `restart: always` (the one-shot `migrate` service uses `restart: "no"` and exits when the schema is at head), which means containers restart automatically after crashes or host reboots. Docker's restart policy also applies after a system reboot if the Docker daemon is enabled as a systemd service:

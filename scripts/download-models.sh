@@ -12,7 +12,7 @@
 #   --int8 <models>          also write the INT8 copy of these Whisper models (engine ids, comma
 #                            list, or `all`) once their FP16 sets verify; same as
 #                            OT_ENGINE_INT8_MODELS. FP16 stays the default: choose INT8 for a model
-#                            in Settings > Transcription > Local models to serve it.
+#                            in Settings > Transcription & Speakers > Model library to serve it.
 #   --describe-int8 <model>  print the measured trade of a model's INT8 copy and exit
 #
 # What it provisions, and nothing else (the Rust engine is the only processing path; there is no
@@ -314,7 +314,7 @@ export_int8_whisper() {
             continue
         fi
         print_info "INT8 copy of $model: $(int8_disclosure "$model")"
-        print_info "  FP16 stays the default; choose INT8 for $model in Settings > Transcription > Local models"
+        print_info "  FP16 stays the default; choose INT8 for $model in Settings > Transcription & Speakers > Model library"
         if ! "$@" "$image" models export-whisper --model "$model" --dtype i8; then
             print_error "the INT8 copy of $model could not be written (re-run this script)"
             return 1

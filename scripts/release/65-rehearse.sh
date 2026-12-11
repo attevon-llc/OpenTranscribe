@@ -107,11 +107,15 @@ STACK_STOPPED_BY_US=false
 #: on this host once (issue #693). `docker stop`, never kill: same reason the stack stop uses
 #: opentr.sh.
 #:
-#: Volumes are deliberately NOT removed here. The scenarios' own guardrails re-check each one
-#: for the `.opentranscribe-live-data` marker before deleting, and that check is not worth
-#: reimplementing in a trap handler running under interrupt. Naming them is enough -- the
-#: next run's guardrail already refuses and prints the exact remedy.
+#: Volumes go through reap-abandoned-stacks.sh, not a raw `docker volume rm`: it removes only a
+#: project whose ownership record (lib/stack-ownership.sh, written before the scenario's first
+#: `up`) names a run that is no longer alive, and re-checks each volume for the
+#: `.opentranscribe-live-data` marker. Leaving them, as this handler used to, made the next
+#: rehearsal refuse every scenario (2026-12-10, after a logout killed run 5's predecessor).
+#: Signals are ignored while it runs: that logout's second signal cut this handler off after
+#: `docker stop` and before `docker rm`.
 teardown_scenario_stack_on_interrupt() {
+    ./scripts/release-tests/reap-abandoned-stacks.sh >&2 || true
     local stragglers
     stragglers="$(docker ps -q --filter "label=com.opentranscribe.release-test" 2>/dev/null || true)"
     [[ -n "$stragglers" ]] || return 0
@@ -127,7 +131,7 @@ teardown_scenario_stack_on_interrupt() {
     local leftover_vols
     leftover_vols="$(docker volume ls -q --filter "name=^opentranscribe_" 2>/dev/null || true)"
     if [[ -n "$leftover_vols" ]]; then
-        echo -e "${YELLOW}Scenario volumes remain; the next fresh-install run will refuse until they go:${NC}" >&2
+        echo -e "${YELLOW}Unrecorded scenario volumes remain; the next fresh-install run will refuse until they go:${NC}" >&2
         echo "$leftover_vols" | sed 's/^/           /' >&2
         echo -e "${YELLOW}  re-run with OT_RELEASE_TEST_RESET_VOLUMES=1 (it re-checks each for the live-data marker)${NC}" >&2
     fi
@@ -146,7 +150,9 @@ restore_live_stack() {
     purge_cold_cache
     # Runs before the dev-stack restart on purpose: the scenario stack binds the SAME stock
     # ports the dev stack wants, so starting dev first would race it.
+    trap '' INT TERM HUP
     teardown_scenario_stack_on_interrupt
+    trap - INT TERM HUP
 
     # Deferred restores (RELEASE_DEFER_STACK_RESTORE=1) leave the stack down for `smoke`; see
     # live-stack-lib.sh. A stack the operator stopped by hand is never started here.
@@ -161,6 +167,13 @@ restore_live_stack() {
 trap restore_live_stack EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# A logout is SIGHUP first: it must end the run through the same EXIT path.
+trap 'exit 129' HUP
+# Every scenario tears down the compose project it owns on every exit, pass, fail or signal
+# (lib/stack-ownership.sh); run standalone, a scenario leaves its stack up for inspection.
+export OT_RELEASE_TEST_TEARDOWN_ON_EXIT=1
+OT_REHEARSAL_RUN_ID="rehearse-${VERSION:-unknown}-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+export OT_REHEARSAL_RUN_ID
 
 # Scenario D (cold-cache model download). Its criteria are read from the evidence it writes
 # under COLD_CACHE_ROOT, via the same oracle the scenario uses, so this stage and the

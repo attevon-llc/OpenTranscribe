@@ -314,3 +314,22 @@ def test_a_live_runs_stack_is_not_touched_and_cannot_be_claimed(tmp_path: Path) 
     assert claim.returncode != 0 and "still alive" in claim.stderr
     calls = host.log.read_text(encoding="utf-8")
     assert "stop " not in calls and "volume rm" not in calls
+
+
+# ── wiring ──────────────────────────────────────────────────────────────────────────────────
+
+
+def test_the_rehearsal_tears_down_on_every_exit_and_reaps_on_its_own() -> None:
+    text = _REHEARSE.read_text(encoding="utf-8")
+    assert "export OT_RELEASE_TEST_TEARDOWN_ON_EXIT=1" in text
+    assert "trap 'exit 129' HUP" in text
+    handler = text[text.index("teardown_scenario_stack_on_interrupt() {") :]
+    handler = handler[: handler.index("\n}\n")]
+    assert "reap-abandoned-stacks.sh" in handler
+    restore = text[text.index("restore_live_stack() {") :]
+    restore = restore[: restore.index("\n}\n")]
+    ignore, call = (
+        restore.index("trap '' INT TERM HUP"),
+        restore.index("teardown_scenario_stack_on"),
+    )
+    assert ignore < call, "a second signal must not cut the interrupt teardown short"

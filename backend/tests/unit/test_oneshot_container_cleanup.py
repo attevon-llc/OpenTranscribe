@@ -6,7 +6,8 @@ listed as "Exited (0)" after every production start. ``scripts/common.sh``'s
 and then ``docker compose rm -f``s it; a failed or still-running one-shot is kept and reported, and
 ``OT_KEEP_ONESHOT_CONTAINERS=true`` keeps them all. ``opentranscribe.sh`` runs it only after
 ``up --wait`` (``start``/``restart``) or ``perform_phased_restart`` (``update``) reported the stack
-healthy; ``opentr.sh`` after ``verify_stack_health``.
+healthy; ``opentr.sh`` after ``verify_stack_health``. The upgrade rehearsal reads the saved log
+instead of the container.
 
 Every behavioural test drives the REAL function bodies against a fake ``docker`` first on ``PATH``
 that only records calls and prints canned state; nothing here can reach a Docker daemon.
@@ -32,6 +33,8 @@ from tests.unit._shell_extract import run_shell
 pytestmark = requires_install_scripts
 
 OPENTR = REPO_ROOT / "opentr.sh"
+UPGRADE = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
+UPDATE_LIB = REPO_ROOT / "scripts" / "release-tests" / "lib" / "update-commands.sh"
 CHAIN = "-f docker-compose.yml -f docker-compose.prod.yml"
 
 # `docker compose config` output: two explicit one-shots, a long-running service, and an overlay
@@ -261,6 +264,57 @@ COMPOSE_FILES="{CHAIN}"
 """
     run_shell(snippet, env=env, cwd=tmp_path)
     assert "LOG-OF-migrate" in (tmp_path / "logs" / "otfresh-x" / "migrate.log").read_text()
+
+
+def test_the_upgrade_rehearsal_reads_the_saved_migrate_log(tmp_path: Path):
+    install = tmp_path / "after"
+    (install / "logs").mkdir(parents=True)
+    (install / "logs" / "migrate.log").write_text("===== header\nINFO alembic upgrade a -> b\n")
+    out_file = tmp_path / "migration-log.txt"
+    snippet = f"""
+{extract_function(UPDATE_LIB, "uc_capture_migration_log")}
+uc_capture_migration_log "{install}" "{out_file}"; echo "RC:$?"
+uc_capture_migration_log "{tmp_path / "nowhere"}" "{tmp_path / "other.txt"}"; echo "RC:$?"
+"""
+    out = run_shell(snippet)
+    assert out.splitlines() == ["RC:0", "RC:1"], out
+    assert "alembic upgrade a -> b" in out_file.read_text()
+
+    phase = extract_function(UPGRADE, "phase_08_start_new")
+    capture = phase.index('uc_capture_migration_log "$stage_after" "$TEST_ROOT/migration-log.txt"')
+    assert "migration-log.txt" not in phase[:capture], "nothing else may write the excerpt"
+    assert phase.index("_init_report") < phase.index('uc_assert_oneshot_tidy "$stage_after"')
+
+
+@pytest.mark.parametrize(
+    ("saved", "ps_out", "ps_rc", "expected"),
+    [
+        (True, "", 0, ["PASS|update saved", "PASS|update removed"]),
+        (False, "", 0, ["FAIL|update saved", "PASS|update removed"]),
+        (True, "abc123", 0, ["PASS|update saved", "FAIL|update removed"]),
+        (True, "", 1, ["PASS|update saved", "FAIL|update removed"]),
+    ],
+)
+def test_the_upgrade_rehearsal_records_the_tidy_up(
+    tmp_path: Path, saved: bool, ps_out: str, ps_rc: int, expected: list[str]
+):
+    install = tmp_path / "after"
+    (install / "logs").mkdir(parents=True)
+    if saved:
+        (install / "logs" / "migrate.log").write_text("LOG\n")
+    snippet = f"""
+source "{UPGRADE.parent / "lib" / "assertions.sh"}"
+as_record() {{ echo "$1|$2"; }}
+docker() {{ echo "ARGS $*" >&2; [ -n "{ps_out}" ] && echo "{ps_out}"; return {ps_rc}; }}
+GR_SCENARIO_PROJECT=ot-reltest-x
+{extract_function(UPDATE_LIB, "uc_assert_oneshot_tidy")}
+uc_assert_oneshot_tidy "{install}"
+"""
+    out = run_shell(snippet)
+    rows = [line for line in out.splitlines() if "|" in line and not line.startswith("ARGS")]
+    assert [row[: len(want)] for row, want in zip(rows, expected, strict=True)] == expected, out
+    assert "label=com.docker.compose.project=ot-reltest-x" in out, out
+    assert "label=com.docker.compose.service=migrate" in out, out
 
 
 def test_the_opt_out_is_documented_in_env_example():

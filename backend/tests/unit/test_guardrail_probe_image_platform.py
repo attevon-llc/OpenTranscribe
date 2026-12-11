@@ -36,6 +36,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh"
+# Sourced by guardrails.sh; the ownership cleanups (and their probe call sites) live here.
+STACK_OWNERSHIP = REPO_ROOT / "scripts" / "release-tests" / "lib" / "stack-ownership.sh"
 SCRIPTS = REPO_ROOT / "scripts"
 
 pytestmark = pytest.mark.skipif(
@@ -237,7 +239,7 @@ def test_every_call_site_refuses_on_could_not_check_as_well_as_on_marker_present
     before ``$?`` can be read. So the presence of ``if`` is REQUIRED here, not forbidden —
     what distinguishes right from wrong is whether the status lands in a variable.
     """
-    source = GUARDRAILS.read_text(encoding="utf-8")
+    source = "\n".join(p.read_text(encoding="utf-8") for p in (GUARDRAILS, STACK_OWNERSHIP))
 
     call_lines = [
         line.strip()

@@ -144,9 +144,15 @@ GR_EXIT_CHECKS=()
 
 gr_run_exit_checks() {
     trap - EXIT
+    # A logout sends SIGHUP and then SIGTERM, and its terminal (so our `tee`) is gone: on
+    # 2026-12-10 the second signal cut this handler off mid-capture and left the stack behind.
+    # Ignored signals are inherited, so the docker calls below finish too. `|| true` keeps one
+    # check's failed write (EPIPE under set -e) from skipping the checks after it; a gr_die in a
+    # check still exits.
+    trap '' INT TERM HUP PIPE
     local check
     for check in "${GR_EXIT_CHECKS[@]}"; do
-        "$check"
+        "$check" || true
     done
 }
 
@@ -436,6 +442,10 @@ gr_cleanup() {
         fi
     fi
 
+    # 0. Any recorded project whose owner is gone, whatever scenario label it wears: a fresh-install
+    #    cleanup could not remove an interrupted upgrade's `release-test=upgrade` stack (2026-12-10).
+    gr_reap_abandoned_stacks || true
+
     # 1. Stop and remove containers matching our label OR our compose project.
     #
     # ⚠️ The label alone is not sufficient, and the gap is an ORDERING one that labelling
@@ -588,8 +598,9 @@ gr_cleanup() {
         gr_warn "cleanup did NOT remove these stock-named containers:"
         echo "$_leftover" >&2
         gr_die "cleanup incomplete — the next run's preflight will refuse to start.
-These carry names this scenario creates but belong to a compose project this run did not
-record owning, so removing them automatically is not safe. Remove them yourself with:
+These carry names this scenario creates, but no ownership record under $GR_OWNERS_DIR
+names a dead release-test run as their owner (or that run is still alive), so removing them
+automatically is not safe. If they are a rehearsal's leftovers, remove them yourself with:
 
     docker compose -p opentranscribe down --remove-orphans
 
@@ -718,23 +729,6 @@ gr_reclaim_aborted_run_holders() {
         docker rm "$c" >/dev/null 2>&1 || true
     done
 }
-
-# ─── Ownership stamp for stock-named resources (issue #408, part 2) ─────────
-#
-# Detecting a stale volume on the NEXT run is only half the fix; it still leaves
-# the residue behind. Cleanup has to remove it — but the volume carries a
-# production name, so "remove anything called opentranscribe_postgres_data" is
-# precisely the rule that must never exist here.
-#
-# The invariant that makes this safe: gr_check_stale_stock_volumes has already
-# run and either found NO stock volumes or removed them under an explicit
-# opt-in. So at the moment preflight completes, every stock volume is absent,
-# and any that exists afterwards was created BY THIS RUN. We record that fact
-# while it is still true, rather than inferring it later from a name.
-#
-# The stamp lives outside TEST_ROOT because gr_cleanup deletes TEST_ROOT, and a
-# standalone `--cleanup` invocation needs to read it after the fact.
-GR_OWNED_STAMP="${GR_OWNED_STAMP:-$OT_TEST_RUNS_DIR/.owned-stock-resources}"
 
 # Does this volume carry the live-data marker?
 #
@@ -905,44 +899,8 @@ gr_assert_image_is_the_code_under_test() {
 }
 
 source "$(dirname "${BASH_SOURCE[0]}")/scenario-targeting.sh"
-
-gr_stamp_owned_resources() {
-    local proj="${GR_STOCK_PROJECT:-opentranscribe}"
-    local dir
-    dir="$(dirname "$GR_OWNED_STAMP")"
-    mkdir -p "$dir" 2>/dev/null || { gr_warn "cannot write ownership stamp in $dir"; return 0; }
-
-    # Record the stock project's volumes that ALREADY EXIST, rather than a list
-    # of names the test expects to create.
-    #
-    # A hand-maintained name list is the failure mode this whole harness exists
-    # to avoid: GR_PROTECTED_VOLUMES covers the five data volumes, so
-    # `pipeline_scratch` and `transcription-temp` were created by every run and
-    # cleaned up by none — dangling residue that grows per release. Any volume
-    # the stack gains in future would join them silently.
-    #
-    # Inverting it makes the rule self-maintaining: cleanup removes any
-    # `${proj}_*` volume that was NOT here before the run. New volumes are
-    # covered automatically; anything pre-existing is somebody else's and is
-    # never touched.
-    {
-        echo "# Written by gr_stamp_owned_resources at preflight."
-        echo "# 'preexisting' volumes belong to whatever was here BEFORE this run"
-        echo "# and must never be removed. Any other ${proj}_* volume found at"
-        echo "# cleanup time was created by this test and may be removed."
-        echo "# Delete this file and cleanup will not touch stock-named resources."
-        echo "scenario=${TEST_SCENARIO:-unknown}"
-        echo "test_root=${TEST_ROOT:-unknown}"
-        echo "project=${proj}"
-        local vol
-        while IFS= read -r vol; do
-            [[ -n "$vol" ]] && echo "preexisting=$vol"
-        done < <(docker volume ls -q 2>/dev/null | grep "^${proj}_" || true)
-        echo "network=${proj}_default"
-    } > "$GR_OWNED_STAMP"
-
-    gr_ok "recorded test ownership of stock-named resources"
-}
+# shellcheck source=stack-ownership.sh
+source "$(dirname "${BASH_SOURCE[0]}")/stack-ownership.sh"
 
 # ─── The repo's own .env is never a test artifact ───────────────────────────
 #
@@ -989,121 +947,20 @@ gr_assert_repo_env_untouched() {
     gr_ok "repo .env unchanged"
 }
 
-# Remove ONLY resources this run is recorded as owning. Three independent
-# conditions must all hold for each removal, because the name alone proves
-# nothing:
-#   1. the ownership stamp lists it (verified absent at preflight),
-#   2. it carries no .opentranscribe-live-data marker,
-#   3. no container is currently using it.
-gr_cleanup_owned_stock_resources() {
-    if [[ ! -f "$GR_OWNED_STAMP" ]]; then
-        gr_log "no ownership stamp — leaving stock-named resources untouched"
-        return 0
-    fi
-
-    local vol net users proj="" line marker_rc
-    local preexisting=()
-
-    # Read the stamp ONCE, up front. It used to be opened twice — once here and
-    # again for the recorded-resource pass below — and on the 2026-09-13 rehearsal
-    # the second open failed with a bare
-    # `.owned-stock-resources: No such file or directory` from bash itself, after
-    # the first pass had already removed two volumes. That surfaced as "cleanup
-    # reported a problem" with no indication of what the problem was. Whatever
-    # unlinked it between the two opens (this function ends by rm -f'ing it), a
-    # single read cannot be raced by it.
-    local stamp_lines=()
-    mapfile -t stamp_lines < "$GR_OWNED_STAMP"
-
-    for line in ${stamp_lines[@]+"${stamp_lines[@]}"}; do
-        case "$line" in
-            project=*)     proj="${line#project=}" ;;
-            preexisting=*) preexisting+=("${line#preexisting=}") ;;
-        esac
-    done
-
-    # Everything under the stock project that was not here before the run.
-    if [[ -n "$proj" ]]; then
-        local candidates=()
-        while IFS= read -r vol; do
-            [[ -n "$vol" ]] || continue
-            local is_pre=0 p
-            for p in ${preexisting[@]+"${preexisting[@]}"}; do
-                [[ "$p" == "$vol" ]] && { is_pre=1; break; }
-            done
-            if (( is_pre )); then
-                gr_log "leaving $vol alone — it existed before this run"
-            else
-                candidates+=("$vol")
-            fi
-        done < <(docker volume ls -q 2>/dev/null | grep "^${proj}_" || true)
-
-        for vol in ${candidates[@]+"${candidates[@]}"}; do
-            if gr_volume_has_live_marker "$vol"; then marker_rc=0; else marker_rc=$?; fi
-            if [[ $marker_rc -ne 1 ]]; then
-                gr_warn "refusing to remove $vol — $(gr_live_marker_reason "$marker_rc")"
-                continue
-            fi
-            users=$(docker ps -a --filter "volume=$vol" --format '{{.Names}}' 2>/dev/null | tr '\n' ' ')
-            if [[ -n "${users// /}" ]]; then
-                gr_warn "refusing to remove $vol — still used by: ${users% }"
-                continue
-            fi
-            if docker volume rm "$vol" >/dev/null 2>&1; then
-                gr_ok "removed test-owned volume $vol"
-            fi
-        done
-    fi
-
-    for line in ${stamp_lines[@]+"${stamp_lines[@]}"}; do
-        case "$line" in
-            volume=*)
-                vol="${line#volume=}"
-                docker volume inspect "$vol" >/dev/null 2>&1 || continue
-
-                if gr_volume_has_live_marker "$vol"; then marker_rc=0; else marker_rc=$?; fi
-                if [[ $marker_rc -ne 1 ]]; then
-                    gr_warn "refusing to remove $vol — $(gr_live_marker_reason "$marker_rc")"
-                    continue
-                fi
-
-                users=$(docker ps -a --filter "volume=$vol" --format '{{.Names}}' 2>/dev/null | tr '\n' ' ')
-                if [[ -n "${users// /}" ]]; then
-                    gr_warn "refusing to remove $vol — still used by: ${users% }"
-                    continue
-                fi
-
-                if docker volume rm "$vol" >/dev/null 2>&1; then
-                    gr_ok "removed test-owned volume $vol"
-                fi
-                ;;
-            network=*)
-                net="${line#network=}"
-                docker network inspect "$net" >/dev/null 2>&1 || continue
-                users=$(docker network inspect "$net" --format '{{range .Containers}}{{.Name}} {{end}}' 2>/dev/null || echo "")
-                if [[ -n "${users// /}" ]]; then
-                    gr_warn "refusing to remove network $net — still has: ${users% }"
-                    continue
-                fi
-                if docker network rm "$net" >/dev/null 2>&1; then
-                    gr_ok "removed test-owned network $net"
-                fi
-                ;;
-        esac
-    done
-
-    rm -f "$GR_OWNED_STAMP"
-}
-
 gr_preflight() {
     gr_require_vars
     gr_check_project_name
     gr_check_test_root
+    # Before the checks that refuse a leftover stack: a stack whose recorded owner is dead is this
+    # harness's own residue (lib/stack-ownership.sh); one without a record is still refused below.
+    gr_reap_abandoned_stacks || true
     gr_check_volume_names
     gr_check_container_names
     gr_check_stale_stock_volumes
+    gr_claim_scenario_stack
     gr_stamp_owned_resources
     gr_register_exit_check gr_capture_stack_diagnostics
+    gr_register_exit_check gr_teardown_own_stack_on_exit
     gr_fingerprint_repo_env
     gr_check_ports_free
     gr_check_disk_space 80 10

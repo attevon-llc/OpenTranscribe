@@ -13,6 +13,8 @@
 # Everything here operates on the throwaway project name `otselftest`, so no
 # real volume is ever in scope even if the logic is wrong.
 #
+# Case 11 covers lib/stack-ownership.sh's reap of a dead run's recorded project.
+#
 # Cases 8-10 (issue #598) cover the three guardrails added for the rollback
 # tail: it runs `DROP DATABASE`, which none of the checks above needed to
 # guard against — the fresh-install and forward-upgrade scenarios never
@@ -35,6 +37,8 @@ export TEST_PORTS=""
 # The two knobs that keep this away from anything real.
 export GR_STOCK_PROJECT="otselftest"
 export GR_OWNED_STAMP="/tmp/ot-selftest-owned-stamp"
+# Case 11's ownership records (lib/stack-ownership.sh); never the host's real ones.
+export GR_OWNERS_DIR="/tmp/ot-selftest-owners"
 
 mkdir -p "$TEST_ROOT"
 
@@ -75,7 +79,11 @@ cleanup_all() {
     # but an aborted run left them (issue #1195), so the trap owns them too.
     docker volume rm "${GR_STOCK_PROJECT}_preexisting_data" >/dev/null 2>&1 || true
     docker volume rm "${GR_STOCK_PROJECT}_scratch_made_by_test" >/dev/null 2>&1 || true
+    docker volume rm "${GR_STOCK_PROJECT}_reaped_data" "${GR_STOCK_PROJECT}_reaped_live" \
+        "${GR_STOCK_PROJECT}_unrecorded_data" >/dev/null 2>&1 || true
     rm -f "$GR_OWNED_STAMP" /tmp/ot-selftest-backups-env /tmp/ot-selftest-env-probe || true
+    rm -f "$GR_OWNERS_DIR"/*.owner "$GR_OWNERS_DIR"/*.lock || true
+    rmdir "$GR_OWNERS_DIR" 2>/dev/null || true
     rm -rf /tmp/ot-selftest-backups-probe "$TEST_ROOT/opentr-stage-selftest" || true
     # TEST_ROOT is this self-test's own fixed scratch path (never a real rehearsal's).
     rm -rf "$TEST_ROOT" || true
@@ -333,6 +341,49 @@ else
     ok "a directory outside TEST_ROOT is refused even when not on the protected list"
 fi
 rm -rf "$TEST_ROOT/opentr-stage-selftest"
+
+# ── Case 11: a dead run's recorded project is reaped; marked and unrecorded volumes stay ──
+# The 2026-12-10 path: a killed rehearsal left labelled volumes under the stock project. The
+# owner's lock is free (nobody holds it), so gr_reap_abandoned_stacks may remove what the record
+# covers, through the real marker probe, and nothing else.
+echo "11. reaping a dead run's recorded project"
+proj_labels=(--label "com.docker.compose.project=${GR_STOCK_PROJECT}"
+    --label "com.opentranscribe.release-test=selftest")
+docker volume create "${proj_labels[@]}" "${GR_STOCK_PROJECT}_reaped_data" >/dev/null
+docker volume create "${proj_labels[@]}" "${GR_STOCK_PROJECT}_reaped_live" >/dev/null
+gr_run_in_probe_image "${GR_STOCK_PROJECT}_reaped_live:/probe" \
+    touch /probe/.opentranscribe-live-data >/dev/null 2>&1
+mkdir -p "$GR_OWNERS_DIR"
+printf 'project=%s\nrun=selftest-dead\nscenario=selftest\ntest_root=\npid=1\nstarted=x\n' \
+    "$GR_STOCK_PROJECT" >"$GR_OWNERS_DIR/${GR_STOCK_PROJECT}.owner"
+gr_reap_abandoned_stacks >/dev/null 2>&1 || true
+if vol_exists "${GR_STOCK_PROJECT}_reaped_data"; then
+    bad "a dead run's recorded, labelled, unmarked volume was left behind"
+else
+    ok "a dead run's recorded volume is reaped"
+fi
+if vol_exists "${GR_STOCK_PROJECT}_reaped_live"; then
+    ok "a volume carrying the live-data marker survives the reap"
+else
+    bad "the reap deleted a volume carrying the live-data marker"
+fi
+if [[ -f "$GR_OWNERS_DIR/${GR_STOCK_PROJECT}.owner" ]]; then
+    ok "the record is kept while something it covers stays"
+else
+    bad "the record was removed although a volume stayed"
+fi
+rm -f "$GR_OWNERS_DIR/${GR_STOCK_PROJECT}.owner"
+docker volume create "${proj_labels[@]}" "${GR_STOCK_PROJECT}_unrecorded_data" >/dev/null
+gr_reap_abandoned_stacks >/dev/null 2>&1 || true
+if vol_exists "${GR_STOCK_PROJECT}_unrecorded_data"; then
+    ok "with no ownership record nothing is reaped"
+else
+    bad "a volume was reaped with no ownership record"
+fi
+docker volume rm "${GR_STOCK_PROJECT}_unrecorded_data" >/dev/null 2>&1 || true
+gr_run_in_probe_image "${GR_STOCK_PROJECT}_reaped_live:/probe" \
+    rm -f /probe/.opentranscribe-live-data >/dev/null 2>&1
+docker volume rm "${GR_STOCK_PROJECT}_reaped_live" >/dev/null 2>&1 || true
 
 echo
 echo "── $PASS passed, $FAIL failed ──"

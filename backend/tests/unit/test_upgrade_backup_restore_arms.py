@@ -174,7 +174,7 @@ docker() {
   # inside a function terminates the WHOLE calling script, not just this call, which
   # would silently truncate restore_database mid-flight and look exactly like the
   # bug this file's set-e tests exist to catch. (Caught by running this fixture
-  # itself under `bash -x` and watching it die after the first failing `start` call.)
+  # itself under `bash -x` and watching it die after the first failing restart (`start`, now `up`) call.)
   if [ "$1" = "info" ]; then return 0; fi
   if [ "$1" != "compose" ]; then return 0; fi
   shift
@@ -188,14 +188,14 @@ docker() {
     # case here keeps every other test in this family — which only cares about reaching
     # a completed restore — from having to know about that unrelated failure mode.
     stop) return 0 ;;
-    # `start` (the restart_services array, invoked only after a successful replay)
-    # deliberately FAILS instead: it is still a bare, unchecked statement (written for
+    # `up` (the restart_services array, `up -d --no-deps ...`, invoked only after a
+    # successful replay) deliberately FAILS instead: it is still a bare, unchecked statement (written for
     # opentr.sh's non-`set -e` context — a failed restart is not itself a reason to
     # treat the restore as failed), so THIS is what test_restore_arm_survives_set_e's
     # positive/negative pair now exercises: with the adapter, the failure is silently
     # absorbed and "Database restored successfully" still prints; without it, bare
     # `set -e` aborts the script right here, before that line.
-    start) return 1 ;;
+    up) return 1 ;;
     ps) return 0 ;;
     exec)
       [ "$1" = "-T" ] && shift
@@ -313,7 +313,7 @@ def test_restore_arm_survives_set_e(tmp_path: Path):
     abort, verified empirically (`bash -c 'set -e; [ -n "" ] && echo hi; echo REACHED'`
     prints REACHED). The REAL risk this test proves is the unchecked docker-compose calls,
     not that specific idiom.) This drives the REAL restore_database (sourced from the real
-    common.sh), with only `docker` stubbed — and its `start` verb (used only by the
+    common.sh), with only `docker` stubbed — and its `up` verb (used only by the
     post-restore restart, invoked once the matching-head success path is reached)
     deliberately failing — through a full --yes restore of a real plain-SQL dump.
 
@@ -347,9 +347,9 @@ set -- restore --yes {dump}
 
 def test_restore_arm_survives_set_e_control_aborts_without_the_adapter(tmp_path: Path):
     """Must-fire control for the test above: the SAME snippet, SAME real restore_database,
-    same failing `docker compose ... start` (restart_services) call, with only the
+    same failing `docker compose ... up -d --no-deps` (restart_services) call, with only the
     `set +e`/`set -e` adapter lines stripped out of the arm — under the
-    opentranscribe.sh-realistic ambient `set -e`, this must die (on the unchecked `start`
+    opentranscribe.sh-realistic ambient `set -e`, this must die (on the unchecked restart
     call) before completing.
     """
     dump = tmp_path / "dump.sql"

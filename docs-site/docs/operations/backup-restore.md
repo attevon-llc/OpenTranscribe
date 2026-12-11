@@ -671,8 +671,10 @@ $DC exec -T postgres psql -U postgres -d postgres \
 $DC exec -T postgres pg_restore -U postgres -d opentranscribe -j 4 \
   --no-owner --no-privileges < backup.dump
 
-# Restart services
-$DC start backend celery-worker celery-download-worker \
+# Restart services. `up -d --no-deps`, not `start`: `start` refuses once the finished `migrate`
+# container has been removed after a healthy start. A backup from an older release needs
+# `$DC run --rm --no-deps migrate` before this line.
+$DC up -d --no-deps backend celery-worker celery-download-worker \
   celery-cpu-worker celery-redaction celery-cloud-asr-worker \
   celery-nlp-worker celery-embedding-worker celery-beat
 ```

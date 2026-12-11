@@ -737,7 +737,7 @@ pg_restore_restart_decision() {
 }
 
 # Run the one-shot `migrate` service when the chain defines it (docs/design/migrate_job_plan.md).
-# For paths that skip depends_on (`compose start`, `up --no-deps`): the prod API does not
+# For paths that skip depends_on (`up --no-deps`, `compose run --no-deps`): the prod API does not
 # migrate itself. No-op on pre-0.7.0 compose files, whose API still migrates on startup.
 # $1 = "-f a.yml -f b.yml"; returns the step's exit code (1 failed, 3 lock wait, 4 no database).
 compose_run_migrate() {
@@ -1558,8 +1558,12 @@ restore_database() {
 
   # Unquoted on purpose: $compose_files is a pre-split "-f a.yml -f b.yml" chain, the same
   # word-splitting idiom every other compose call site in this file relies on.
+  # `up -d --no-deps`, never `start`: `start` refuses a service whose depends_on one-shot has no
+  # container ("missing dependency migrate"), and the managers remove the finished `migrate` after
+  # every healthy start (ot_remove_finished_oneshots). The migration is its own checked step below
+  # (compose_run_migrate, `run --rm`), so nothing here creates a one-shot container to tidy.
   # shellcheck disable=SC2206
-  local restart_services=(docker compose $compose_files start backend celery-worker celery-download-worker celery-cpu-worker celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat)
+  local restart_services=(docker compose $compose_files up -d --no-deps backend celery-worker celery-download-worker celery-cpu-worker celery-redaction celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat)
 
   # Pre-restore safety dump — fail CLOSED: if we can't dump the current database, we
   # refuse to drop it. This is what makes the destructive step below reversible.
@@ -1718,7 +1722,7 @@ restore_database() {
     echo "     for data recovery, NOT for a version rollback):"
     echo "       $frontend_cmd start dev                      # or: docker compose up -d (runs the migrate step first)"
   else
-    # `compose start` skips depends_on; --migrate-forward needs the migrate step.
+    # `up --no-deps` skips depends_on, so the migrate step runs here (--migrate-forward needs it).
     compose_run_migrate "$compose_files" || { echo "⏸️  Database restored, but services were left STOPPED: the migration did not complete. Fix the cause above, then: $frontend_cmd start"; exit 1; }
     echo "🔄 Restarting services..."
     "${restart_services[@]}"

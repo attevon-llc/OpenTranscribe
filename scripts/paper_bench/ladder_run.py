@@ -20,7 +20,8 @@ from paper_bench.steps import Step
 from paper_bench.systems import ACCURACY_SETS, AccuracyLeg
 
 SCORE_KINDS = ('asr', 'diar_rttm', 'diar_words')
-ENGINE_STOP_GRACE_S = 60
+ENGINE_SERVICE = 'ot-engine'
+ENGINE_RESTART_TIMEOUT_S = 300
 CALL_TIMEOUT_S = 180
 
 
@@ -61,15 +62,18 @@ def _paper(*args: str) -> tuple[str, ...]:
     return (sys.executable, str(plan.SCRIPTS / 'paper_benchmark.py'), *args)
 
 
-def setup_steps(leg: LadderLeg) -> list[Step]:
-    """Steps after the stack is up that put the leg's precision in force and prove it."""
+def setup_steps(leg: LadderLeg, worktree: Path) -> list[Step]:
+    """Steps after the stack is up that put the leg's precision in force and prove it.
+
+    The engine restarts through ``opentr.sh`` (compose ``restart -t <CUDA stop grace>``, issue
+    #782) from the stack's own worktree, so the slot model is loaded at the new precision.
+    """
     if not leg.sets_precision:
         return []
     spec, model, precision = leg.spec, leg.model.catalog_id, leg.precision
     env = plan.stack_env(spec)
     flags = ('--model', model, '--precision', precision)
     return [
-        plan.engine_container_step(spec),
         Step(
             f'set-precision-{precision}',
             _paper('set-precision', *flags),
@@ -78,8 +82,16 @@ def setup_steps(leg: LadderLeg) -> list[Step]:
         ),
         Step(
             'engine-restart',
-            ('docker', 'restart', '--time', str(ENGINE_STOP_GRACE_S), '{engine_container}'),
-            timeout_s=ENGINE_STOP_GRACE_S + CALL_TIMEOUT_S,
+            (
+                './opentr.sh',
+                'restart-backend',
+                '--fresh',
+                spec.fresh_name,
+                '--only',
+                ENGINE_SERVICE,
+            ),
+            cwd=worktree,
+            timeout_s=ENGINE_RESTART_TIMEOUT_S,
         ),
         Step(
             'engine-healthy',
@@ -111,5 +123,10 @@ def run_leg(leg: LadderLeg, opts: run.Options, out: Callable[[str], None] = prin
         return 2
     accuracy = AccuracyLeg(leg.id, opts.sets or ACCURACY_SETS)
     return run.run_accuracy(
-        leg.id, accuracy, leg.spec, replace(opts, sets=accuracy.sets), out, setup_steps(leg)
+        leg.id,
+        accuracy,
+        leg.spec,
+        replace(opts, sets=accuracy.sets),
+        out,
+        lambda worktree: setup_steps(leg, worktree),
     )

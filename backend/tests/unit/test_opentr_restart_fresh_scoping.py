@@ -328,6 +328,18 @@ def test_only_accepts_the_engine_but_the_default_restart_leaves_it_alone(harness
     assert all("ot-engine" not in argv for argv in _restart_argvs(default)[1:]), default.stdout
 
 
+def test_a_fresh_engine_restart_goes_through_compose_with_the_cuda_stop_grace(
+    harness_prelude, tmp_path
+):
+    """The model ladder restarts its engine this way (issue #782: the CUDA context needs the grace)."""
+    proc = _run(harness_prelude, tmp_path, "restart_backend --fresh test1 --only ot-engine")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    argvs = _restart_argvs(proc)
+    assert len(argvs) == 1, proc.stdout
+    assert " restart -t 30 ot-engine" in argvs[0], argvs[0]
+    assert "PROJECT=otfresh-test1" in proc.stdout
+
+
 def test_only_accepts_a_comma_list_and_composes_with_fresh(harness_prelude, tmp_path):
     proc = _run(
         harness_prelude, tmp_path, "restart_backend --fresh test1 --only celery-beat,flower"

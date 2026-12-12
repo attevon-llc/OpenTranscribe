@@ -383,9 +383,9 @@ def run_accuracy(
     spec: SystemSpec,
     opts: Options,
     out: Callable[[str], None] = print,
-    setup: Sequence[Step] = (),
+    setup: Callable[[Path], Sequence[Step]] | None = None,
 ) -> int:
-    """Run ``leg`` on ``spec``: ``setup`` steps after the stack is up, then every set, scored.
+    """Run ``leg`` on ``spec``: ``setup(worktree)`` steps after the stack is up, then every set.
 
     ``accuracy_leg`` is the paper's registered legs; the model ladder calls this directly with a
     generated system and the steps that choose its precision.
@@ -421,7 +421,7 @@ def run_accuracy(
         preflight_step(opts, hostcheck.SHARED, shared),
         *plan.stack_up_steps(spec, worktree, opts.gpu),
         *identity_steps(spec, shared),
-        *setup,
+        *(setup(worktree) if setup else ()),
         *align_on,
     ]
     for group in groups:

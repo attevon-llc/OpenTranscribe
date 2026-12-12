@@ -84,13 +84,16 @@ def test_the_dry_run_of_a_whisper_leg_sets_the_precision_restarts_the_engine_and
     text = _dry_lines(_leg(fixture_models, "tiny-int8-cuda"))
     assert "--asr-family whisper --asr-runtime native --asr-model tiny" in text
     assert "set-precision --model tiny --precision int8" in text
-    assert "docker restart" in text and "check-precision --model tiny --precision int8" in text
+    assert "check-precision --model tiny --precision int8" in text
+    restart = "opentr.sh restart-backend --fresh ladder --only ot-engine"
+    assert restart in text
+    assert "docker restart" not in text and "docker stop" not in text
     order = [
         text.index(s)
         for s in (
             "opentr.sh start dev",
             "set-precision",
-            "docker restart",
+            restart,
             "check-precision",
             "benchmark_parallel.py",
         )
@@ -100,7 +103,7 @@ def test_the_dry_run_of_a_whisper_leg_sets_the_precision_restarts_the_engine_and
 
 def test_the_dry_run_of_a_parakeet_leg_has_no_precision_steps(fixture_models):
     text = _dry_lines(_leg(fixture_models, "parakeet-tdt-0-6b-v3-fp16-cuda"))
-    assert "set-precision" not in text and "docker restart" not in text
+    assert "set-precision" not in text and "restart-backend" not in text
     assert "--asr-family parakeet --asr-runtime scriptrs" in text
 
 

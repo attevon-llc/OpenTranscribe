@@ -10,10 +10,18 @@ function seg(i: number) {
   return { uuid: `s${i}`, start_time: i, end_time: i + 1, text: `t${i}` };
 }
 
+/** A page of segments [from, to); its cursor is `c<to>` while segments remain after it. */
 function page(from: number, to: number, total: number) {
   const segs = [];
   for (let i = from; i < to; i++) segs.push(seg(i));
-  return { data: { transcript_segments: segs, grouped_segments: [], total_segments: total } };
+  return {
+    data: {
+      transcript_segments: segs,
+      grouped_segments: [],
+      total_segments: total,
+      next_segment_cursor: to < total ? `c${to}` : null,
+    },
+  };
 }
 
 function harness(loaded: number, total: number, opts: { showOriginal?: boolean } = {}) {
@@ -37,7 +45,7 @@ function harness(loaded: number, total: number, opts: { showOriginal?: boolean }
     setTotalSegments: (t) => (state.total = t),
     isLoadingMore: () => state.loading,
     setLoadingMore: (l) => (state.loading = l),
-    hasMoreSegments: () => state.total > (state.file.transcript_segments?.length || 0),
+    hasMoreSegments: () => Boolean(state.file.next_segment_cursor),
     syncTranscriptStore: deps.sync,
     schedule: deps.schedule,
     notifyError: deps.notifyError,
@@ -59,14 +67,14 @@ describe('redactParams', () => {
 });
 
 describe('loadMore', () => {
-  it('fetches the next page from the loaded count, honouring show-original', async () => {
+  it('fetches the page after the loaded segments by cursor, honouring show-original', async () => {
     mockAxios.get.mockResolvedValue(page(2, 4, 6));
     const { state, pager, deps } = harness(2, 6, { showOriginal: true });
 
     await pager.loadMore();
 
     expect(mockAxios.get).toHaveBeenCalledWith('/files/f1/segments', {
-      params: { segment_limit: 2, segment_offset: 2, redact: false },
+      params: { segment_limit: 2, segment_cursor: 'c2', redact: false },
     });
     expect(uuids(state.file)).toEqual(['s0', 's1', 's2', 's3']);
     expect(state.loading).toBe(false);
@@ -100,7 +108,7 @@ describe('loadUpTo', () => {
 
     await pager.loadUpTo(5, 's5');
 
-    expect(mockAxios.get.mock.calls.map(([, o]) => o.params.segment_offset)).toEqual([2, 5]);
+    expect(mockAxios.get.mock.calls.map(([, o]) => o.params.segment_cursor)).toEqual(['c2', 'c5']);
     expect(mockAxios.get.mock.calls[0][1].params.segment_limit).toBe(5 - 2 + 50 + 1);
     expect(state.file.transcript_segments?.length).toBe(60);
     expect(deps.sync).toHaveBeenCalledTimes(1);
@@ -131,6 +139,16 @@ describe('loadUpTo', () => {
   });
 });
 
+describe('loadUpTo at the end of the transcript', () => {
+  it('stops once the server hands out no cursor, whatever the target', async () => {
+    mockAxios.get.mockResolvedValueOnce(page(2, 4, 4));
+    const { state, pager } = harness(2, 4);
+    await pager.loadUpTo(50, 'x');
+    expect(mockAxios.get).toHaveBeenCalledTimes(1);
+    expect(state.file.next_segment_cursor).toBeNull();
+  });
+});
+
 describe('refetchAfterMerge', () => {
   it('empties the transcript, then replays exactly as many segments as were loaded', async () => {
     mockAxios.get.mockResolvedValueOnce(page(0, 2, 10)).mockResolvedValueOnce(page(2, 3, 10));
@@ -140,8 +158,8 @@ describe('refetchAfterMerge', () => {
 
     expect(state.files[0].transcript_segments).toEqual([]);
     expect(mockAxios.get.mock.calls.map(([, o]) => o.params)).toEqual([
-      { segment_limit: 2, segment_offset: 0 },
-      { segment_limit: 1, segment_offset: 2 },
+      { segment_limit: 2 },
+      { segment_limit: 1, segment_cursor: 'c2' },
     ]);
     expect(uuids(state.file)).toEqual(['s0', 's1', 's2']);
     expect(deps.sync).toHaveBeenCalledTimes(1);

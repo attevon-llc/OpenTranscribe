@@ -5,6 +5,7 @@
   import Spinner from '$components/ui/Spinner.svelte';
   import MultiSelect from 'svelte-multiselect';
   import axiosInstance from '$lib/axios';
+  import { CollectionsApi } from '$lib/api/collections';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
@@ -82,8 +83,8 @@
   onMount(() => {
     void (async () => {
       try {
-        const [colRes, libraryTags] = await Promise.all([axiosInstance.get('/collections'), loadTagOptions()]);
-        availableCollections = colRes.data ?? [];
+        const [colRes, libraryTags] = await Promise.all([CollectionsApi.list('mine'), loadTagOptions()]);
+        availableCollections = colRes;
         colOptions = availableCollections.map((c) => ({ label: c.name, value: c.uuid }));
         tagNames = libraryTags.map((tag) => tag.name);
         mapEditingCollections();

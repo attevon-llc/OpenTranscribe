@@ -191,7 +191,7 @@
   let totalSpeakerSegments = 0;
   let segmentLimit = 500;
   let loadingMoreSegments = false;
-  $: hasMoreSegments = totalSegments > (file?.transcript_segments?.length || 0);
+  $: hasMoreSegments = Boolean(file?.next_segment_cursor);
 
   let aiTagSuggestions: TagSuggestion[] = [];
   let aiCollectionSuggestions: CollectionSuggestion[] = [];

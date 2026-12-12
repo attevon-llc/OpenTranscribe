@@ -6,12 +6,17 @@ HTTP status for a missing row.
 """
 
 from collections.abc import Collection
+from typing import Any
 
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models
+from app.db.keyset import Keyset
+from app.db.keyset import decode_id_cursor
+from app.db.keyset import next_id_cursor
+from app.db.keyset import split_page
 from app.models.chat import ROLE_ASSISTANT
 from app.models.chat import ROLE_USER
 from app.models.chat import STATUS_SUPERSEDED
@@ -80,6 +85,23 @@ def message_counts(db: Session, conversation_ids: list[int]) -> dict[int, int]:
     return {int(cid): int(count) for cid, count in rows}
 
 
+#: Most recently active first: a never-messaged thread sorts by its creation time, so a new
+#: chat stays on top. ``id`` makes the order total. The expression is the one
+#: ``ix_chat_conversation_user_recency`` indexes; NULLs (no message, no creation time) sort
+#: first, PostgreSQL's default for DESC, which a backward scan of that index serves.
+CONVERSATION_RECENCY = func.coalesce(
+    ChatConversation.last_message_at, ChatConversation.created_at
+).label("recency")
+CONVERSATION_KEYSET = Keyset(
+    [CONVERSATION_RECENCY, ChatConversation.id], ["desc", "desc"], ["first", None]
+)
+
+
+def _conversation_keys(row: ChatConversation) -> tuple[Any, int]:
+    """The keyset values of a conversation: Python's ``coalesce``, the same as the SQL one."""
+    return (row.last_message_at or row.created_at, row.id)
+
+
 def list_conversation_page(
     db: Session,
     *,
@@ -88,12 +110,16 @@ def list_conversation_page(
     archived: bool,
     title_filter: str | None,
     limit: int,
-    offset: int,
-) -> tuple[list[ChatConversation], int]:
-    """One page of the user's conversations in a tenant, most recently active first.
+    cursor: str | None,
+) -> tuple[list[ChatConversation], str | None]:
+    """One keyset page of the user's conversations in a tenant, most recently active first.
 
-    Returns ``(rows, total)`` where ``total`` ignores paging. A conversation that has never
-    been messaged sorts by ``created_at`` so a brand-new chat stays on page one.
+    Returns ``(rows, next_cursor)``; ``next_cursor`` is ``None`` on the last page. A
+    conversation messaged between two page requests moves to the top without shifting the
+    page after the cursor, which ``OFFSET`` did (a thread repeated or skipped).
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a conversation cursor (the API answers 422).
     """
     query = db.query(ChatConversation).filter(
         ChatConversation.user_id == user_id,
@@ -108,13 +134,11 @@ def list_conversation_page(
         query = query.filter(
             ChatConversation.title.ilike(f"%{escape_like(title_filter)}%", escape="\\")
         )
-
-    total = query.count()
-    recency = func.coalesce(ChatConversation.last_message_at, ChatConversation.created_at)
-    rows = (
-        query.order_by(recency.desc(), ChatConversation.id.desc()).offset(offset).limit(limit).all()
-    )
-    return rows, total
+    values = CONVERSATION_KEYSET.parse(cursor)
+    if values is not None:
+        query = query.filter(CONVERSATION_KEYSET.predicate(values))
+    rows = query.order_by(*CONVERSATION_KEYSET.order_by()).limit(limit + 1).all()
+    return split_page(rows, limit, CONVERSATION_KEYSET, values=_conversation_keys)
 
 
 def llm_config_uuid_for_id(db: Session, llm_config_id: int) -> str | None:
@@ -171,13 +195,23 @@ def recent_history(db: Session, conversation_id: int, max_turns: int) -> list[Ch
 
 
 def message_page(
-    db: Session, conversation_id: int, *, offset: int, limit: int
-) -> tuple[list[ChatMessage], int]:
-    """``(rows, total)`` for a conversation's messages, oldest first, superseded ones included."""
+    db: Session, conversation_id: int, *, cursor: str | None, limit: int
+) -> tuple[list[ChatMessage], str | None]:
+    """``(rows, next_cursor)`` for a conversation's messages, oldest first, superseded included.
+
+    Keyset on ``id`` (``ix_chat_message_conversation`` is ``(conversation_id, id)``), so a turn
+    appended while the client pages is read at the end, never as a repeat of an earlier row.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a message cursor (the API answers 422).
+    """
+    after_id = decode_id_cursor(cursor)
     query = db.query(ChatMessage).filter(ChatMessage.conversation_id == conversation_id)
-    total = query.count()
-    rows = query.order_by(ChatMessage.id.asc()).offset(offset).limit(limit).all()
-    return rows, total
+    if after_id is not None:
+        query = query.filter(ChatMessage.id > after_id)
+    rows = query.order_by(ChatMessage.id.asc()).limit(limit + 1).all()
+    page = rows[:limit]
+    return page, next_id_cursor([int(r.id) for r in page], limit) if len(rows) > limit else None
 
 
 def last_user_message(db: Session, conversation_id: int) -> ChatMessage | None:

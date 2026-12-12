@@ -38,6 +38,11 @@ function loadedCount(file: SegmentBearingFile | null): number {
   return file?.transcript_segments?.length || 0;
 }
 
+/** The cursor of the page after the loaded segments (`undefined` when there is none). */
+function nextCursor(file: SegmentBearingFile | null): string | undefined {
+  return file?.next_segment_cursor ?? undefined;
+}
+
 export function createSegmentPager(ctx: SegmentPagerContext) {
   function segmentsUrl(): string {
     return `/files/${ctx.getFileId()}/segments`;
@@ -52,7 +57,7 @@ export function createSegmentPager(ctx: SegmentPagerContext) {
       const response = await axiosInstance.get(segmentsUrl(), {
         params: {
           segment_limit: ctx.getSegmentLimit(),
-          segment_offset: loadedCount(ctx.getFile()),
+          segment_cursor: nextCursor(ctx.getFile()),
           ...redactParams(ctx.getShowOriginal()),
         },
       });
@@ -94,12 +99,13 @@ export function createSegmentPager(ctx: SegmentPagerContext) {
       // server stops making progress.
       for (let page = 0; page < 50; page++) {
         const loaded = loadedCount(ctx.getFile());
-        if (loaded > targetIndex) break;
+        const cursor = nextCursor(ctx.getFile());
+        if (loaded > targetIndex || cursor === undefined) break;
 
         const response = await axiosInstance.get(segmentsUrl(), {
           params: {
             segment_limit: Math.min(targetIndex - loaded + buffer + 1, MAX_SEGMENT_PAGE_SIZE),
-            segment_offset: loaded,
+            segment_cursor: cursor,
             ...redactParams(ctx.getShowOriginal()),
           },
         });
@@ -109,8 +115,6 @@ export function createSegmentPager(ctx: SegmentPagerContext) {
 
         ctx.setFile(appendSegmentPage(ctx.getFile() as SegmentBearingFile, response.data));
         ctx.setTotalSegments(response.data.total_segments || ctx.getTotalSegments());
-
-        if (loadedCount(ctx.getFile()) >= ctx.getTotalSegments()) break;
       }
 
       ctx.syncTranscriptStore();
@@ -143,16 +147,25 @@ export function createSegmentPager(ctx: SegmentPagerContext) {
     if (!ctx.getFileId() || !file) return;
 
     const targetCount = loadedCount(file);
-    ctx.setFile({ ...file, transcript_segments: [], grouped_segments: [] });
+    ctx.setFile({
+      ...file,
+      transcript_segments: [],
+      grouped_segments: [],
+      next_segment_cursor: null,
+    });
     if (targetCount === 0) return;
 
     const limit = ctx.getSegmentLimit();
     try {
-      for (let offset = 0; offset < targetCount; offset += limit) {
+      // Bounded like loadUpTo: a server that stops making progress cannot loop this forever.
+      for (let page = 0; page < 50; page++) {
+        const loaded = loadedCount(ctx.getFile());
+        const cursor = nextCursor(ctx.getFile());
+        if (loaded >= targetCount || (page > 0 && cursor === undefined)) break;
         const response = await axiosInstance.get(segmentsUrl(), {
           params: {
-            segment_limit: Math.min(limit, targetCount - offset),
-            segment_offset: offset,
+            segment_limit: Math.min(limit, targetCount - loaded),
+            ...(cursor ? { segment_cursor: cursor } : {}),
             ...redactParams(ctx.getShowOriginal()),
           },
         });

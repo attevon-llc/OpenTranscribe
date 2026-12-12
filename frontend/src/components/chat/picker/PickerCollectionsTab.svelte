@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
-  import axiosInstance from '$lib/axios';
+  import { CollectionsApi } from '$lib/api/collections';
   import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
 
@@ -34,10 +34,7 @@
 
   onMount(async () => {
     try {
-      const { data } = await axiosInstance.get('/collections', {
-        params: { ownership: 'all', limit: 200 },
-      });
-      collections = Array.isArray(data) ? data : (data?.items ?? []);
+      collections = await CollectionsApi.list('all');
     } catch {
       collections = [];
     } finally {

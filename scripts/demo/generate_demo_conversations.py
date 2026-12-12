@@ -121,13 +121,14 @@ def split_prompts(
 
 def _list_files(s: requests.Session, base: str) -> list[dict]:
     files: list[dict] = []
-    page = 1
+    cursor = None
     while True:
-        data = s.get(f'{base}/api/files', params={'page': page, 'page_size': 100}).json()
+        params = {'limit': 100, **({'cursor': cursor} if cursor else {})}
+        data = s.get(f'{base}/api/files', params=params).json()
         files += data['items']
-        if not data.get('has_more'):
+        cursor = data.get('next_cursor')
+        if not cursor:
             return files
-        page += 1
 
 
 def _ask(s: requests.Session, base: str, conv_uuid: str, question: str) -> None:

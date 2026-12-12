@@ -9,6 +9,7 @@
  * lazily per segment, once.
  */
 import axiosInstance from '$lib/axios';
+import { fetchAllPages } from '$lib/paging/fetchAllPages';
 import { buildWordIndex, type WordIndex, type WordTuple } from '$lib/transcriptCore/wordIndex';
 import { MAX_SEGMENT_PAGE_SIZE } from './segmentSync';
 import { redactParams } from './segmentPaging';
@@ -68,24 +69,25 @@ export interface FetchWordTimingsOptions {
   signal?: AbortSignal;
 }
 
+/** 200 pages of 2,000 segments: past the longest transcript the page holds, then a refusal. */
+const WORD_TIMING_MAX_PAGES = 200;
+
 /** Every page of the file's segments with their words, merged into one `WordTimings`. */
 export async function fetchWordTimings(options: FetchWordTimingsOptions): Promise<WordTimings> {
   const { fileId, showOriginal, signal } = options;
-  const collected: WordedSegment[] = [];
-  for (let offset = 0; ; offset = collected.length) {
+  const collected: WordedSegment[] = await fetchAllPages(async (cursor) => {
     const response = await axiosInstance.get(`/files/${fileId}/segments`, {
       params: {
         include: 'words',
         segment_limit: MAX_SEGMENT_PAGE_SIZE,
-        segment_offset: offset,
+        ...(cursor ? { segment_cursor: cursor } : {}),
         ...redactParams(showOriginal),
       },
       signal,
     });
-    const page: WordedSegment[] = response.data?.transcript_segments ?? [];
-    collected.push(...page);
-    const total: number = response.data?.total_segments ?? 0;
-    if (page.length === 0 || offset + page.length >= total) break;
-  }
+    const items: WordedSegment[] = response.data?.transcript_segments ?? [];
+    // An empty page ends the walk even if a cursor came back with it.
+    return { items, next_cursor: items.length ? response.data?.next_segment_cursor ?? null : null };
+  }, WORD_TIMING_MAX_PAGES);
   return createWordTimings(collected);
 }

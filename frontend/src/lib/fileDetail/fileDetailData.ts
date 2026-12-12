@@ -109,6 +109,8 @@ export function mergeTranscriptRefresh<T extends Record<string, unknown>>(
     ...file,
     transcript_segments: data.transcript_segments || [],
     grouped_segments: data.grouped_segments || [],
+    // The cursor continues the segments just replaced, so it is replaced with them.
+    next_segment_cursor: data.next_segment_cursor ?? null,
     speakers: data.speakers || [],
     waveform_data: data.waveform_data,
     duration: data.duration,

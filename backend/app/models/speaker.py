@@ -296,6 +296,16 @@ class Speaker(OwnerSinceMixin, Base):
             "media_file_id",
             postgresql_where=text("identity_source IN ('voiceprint', 'voiceprint_link')"),
         ),
+        # ``GET /speakers`` keyset order; built CONCURRENTLY by ``app/db/list_indexes.py``.
+        Index(
+            "ix_speaker_user_number",
+            "user_id",
+            text(
+                "(CASE WHEN name ~ '^SPEAKER_[0-9]{1,9}$' THEN CAST(substr(name, 9) AS INTEGER) "
+                "ELSE 999 END)"
+            ),
+            "id",
+        ),
     )
 
     # Relationships

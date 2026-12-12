@@ -13,7 +13,6 @@ same applies to the nested ``BackgroundTasks`` callables: they call the synchron
 """
 
 import logging
-import math
 from types import SimpleNamespace
 from typing import Any
 
@@ -32,6 +31,7 @@ from app.core.exceptions import DomainError
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.base import get_db
+from app.db.keyset import InvalidCursorError
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
@@ -239,13 +239,13 @@ def list_tasks(
     age_filter: str | None = None,  # Filter by age: "today", "week", "month", "older"
     date_from: str | None = None,  # Filter from date (YYYY-MM-DD)
     date_to: str | None = None,  # Filter to date (YYYY-MM-DD)
-    page: int = Query(1, ge=1),
-    page_size: int = Query(25, ge=1, le=100),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
+    limit: int = Query(25, ge=1, le=100),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> PaginatedTaskResponse:
     """
-    List tasks for the current user with server-side filtering and pagination.
+    List tasks for the current user with server-side filtering, one keyset page at a time.
 
     Scoped to the caller's own files in the ACTIVE tenant (an org's files never
     appear in personal scope, nor another org's in org context).
@@ -257,7 +257,7 @@ def list_tasks(
             visible_in_tenant(current_user, ctx.org_id, ctx.bypass),
             include_quarantined=unavailable_list_exempt(ctx.bypass),
         )
-        rows, total = list_task_page(
+        rows, next_cursor = list_task_page(
             db,
             base,
             filters=TaskListFilters(
@@ -267,10 +267,9 @@ def list_tasks(
                 date_from=date_from,
                 date_to=date_to,
             ),
-            page=page,
-            page_size=page_size,
+            cursor=cursor,
+            page_size=limit,
         )
-        total_pages = max(1, math.ceil(total / page_size))
 
         # Only the page's rows become dictionaries; the display fields are added to them.
         page_dicts = [
@@ -283,14 +282,12 @@ def list_tasks(
 
         return PaginatedTaskResponse(
             items=items,
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages,
-            has_more=page < total_pages,
+            limit=limit,
+            next_cursor=next_cursor,
+            has_more=next_cursor is not None,
         )
 
-    except (HTTPException, DomainError):
+    except (HTTPException, DomainError, InvalidCursorError):
         # A deliberate status raised below (or by a helper) must reach the client as
         # itself, not be relabelled 500 by the broad handler.
         raise

@@ -16,7 +16,7 @@ const summary = {
     has_problems: false,
   },
 };
-const emptyPage = { data: { items: [], total_pages: 1 } };
+const emptyPage = { data: { items: [], limit: 25, next_cursor: null, has_more: false } };
 
 describe('UserFileStatus filter changed while the first task load is in flight', () => {
   it('requests the tasks again with the new filter once the first load returns', async () => {

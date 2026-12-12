@@ -193,7 +193,7 @@ def test_gallery_list_reports_can_delete(as_owner, as_guest):
     shared = _file(as_owner.db, as_owner.user)
     add_collection_share(as_owner.db, as_owner.user, shared, as_guest.user, permission="editor")
 
-    response = as_guest.get("/api/files?ownership=all&page_size=100")
+    response = as_guest.get("/api/files?ownership=all&limit=100")
 
     assert response.status_code == 200
     by_uuid = {item["uuid"]: item for item in response.json()["items"]}

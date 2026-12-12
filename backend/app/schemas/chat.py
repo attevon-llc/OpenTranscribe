@@ -295,10 +295,11 @@ class ConversationDetail(ConversationSummary):
 
 
 class ConversationList(BaseModel):
+    """One keyset page of the sidebar; pass ``next_cursor`` back as ``cursor`` for the next."""
+
     conversations: list[ConversationSummary]
-    total: int
     limit: int
-    offset: int
+    next_cursor: str | None
 
 
 class ProjectCreate(BaseModel):
@@ -351,10 +352,11 @@ class ProjectList(BaseModel):
 
 
 class MessageList(BaseModel):
+    """One keyset page of a thread, oldest first; ``next_cursor`` continues it."""
+
     messages: list[ChatMessageOut]
-    total: int
     limit: int
-    offset: int
+    next_cursor: str | None
 
 
 class MessageCreate(BaseModel):

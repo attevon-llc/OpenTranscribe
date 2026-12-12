@@ -246,6 +246,8 @@ export interface MediaFileDetail extends MediaFile {
   transcript_segments?: TranscriptSegment[];
   grouped_segments?: GroupedTranscriptSegment[];
   total_segments?: number;
+  /** Cursor of the transcript page after the loaded segments; `null` once all are loaded. */
+  next_segment_cursor?: string | null;
   speakers?: unknown[];
   collections?: unknown[];
   analytics?: { overall_analytics?: OverallAnalytics } | null;

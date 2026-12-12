@@ -20,7 +20,9 @@ Predicate rules:
   B-tree index on ``(a, b)`` serves as an index qual (PostgreSQL 17 docs, functions-comparisons,
   row constructor comparison: "the row elements are compared left-to-right").
 * Mixed directions or a nullable key: the expanded form, ``a < x OR (a = x AND b > y)``, with an
-  explicit NULL branch per nullable key. A row comparison has one operator and yields NULL on a
+  explicit NULL branch per nullable key, AND-ed with the redundant range ``a <= x`` on the first
+  key whenever that range is exact (see :func:`_leading_bound`), so the index scan starts at the
+  cursor instead of filtering every row before it. A row comparison has one operator and yields NULL on a
   NULL element, so it cannot express either case. Declare a nullable key's position
   (``"first"``/``"last"``) and build the index with the same ``NULLS`` clause, or the planner
   cannot match the ORDER BY to it.
@@ -44,6 +46,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+from collections.abc import Callable
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -60,6 +63,7 @@ from sqlalchemy import bindparam
 from sqlalchemy import false
 from sqlalchemy import or_
 from sqlalchemy import tuple_
+from sqlalchemy.orm import QueryableAttribute
 
 Direction = Literal["asc", "desc"]
 NullsPosition = Literal["first", "last"]
@@ -147,7 +151,7 @@ class Keyset:
     Args:
         columns: The sort keys in order, the last one unique. Each needs a ``key`` (a mapped
             attribute, a ``Column`` or a labelled expression) because a row's values are read
-            back by that name.
+            back by that name; a mapped attribute is stored as its column expression.
         directions: ``"asc"`` or ``"desc"`` per key (default all ascending).
         nulls: per key ``None`` for a NOT NULL key, or ``"first"``/``"last"`` for a nullable one
             (default all ``None``).
@@ -160,7 +164,7 @@ class Keyset:
 
     def __init__(
         self,
-        columns: Sequence[ColumnElement[Any]],
+        columns: Sequence[ColumnElement[Any] | QueryableAttribute[Any]],
         directions: Sequence[Direction] | None = None,
         nulls: Sequence[NullsPosition | None] | None = None,
     ) -> None:
@@ -174,10 +178,15 @@ class Keyset:
             raise ValueError("a direction is 'asc' or 'desc'")
         if any(n not in (None, "first", "last") for n in null_positions):
             raise ValueError("nulls is None, 'first' or 'last'")
+        # The name is the mapped attribute's (what a loaded entity carries), read before a
+        # mapped attribute is reduced to the column expression it stands for.
         names = tuple(getattr(column, "key", None) for column in columns)
         if not all(isinstance(n, str) and n.isidentifier() for n in names):
             raise ValueError("every key column needs a name (label expressions)")
-        object.__setattr__(self, "columns", tuple(columns))
+        expressions = tuple(
+            c.expression if isinstance(c, QueryableAttribute) else c for c in columns
+        )
+        object.__setattr__(self, "columns", expressions)
         object.__setattr__(self, "directions", dirs)
         object.__setattr__(self, "nulls", null_positions)
         object.__setattr__(self, "names", names)
@@ -246,7 +255,11 @@ class Keyset:
             if strictly_after is not None:
                 alternatives.append(and_(*equal, strictly_after))
             equal.append(column.is_(None) if bind is None else column == bind)
-        return or_(*alternatives) if alternatives else false()
+        if not alternatives:
+            return false()
+        expanded = or_(*alternatives)
+        bound = _leading_bound(self.columns[0], self.directions[0], self.nulls[0], binds[0])
+        return expanded if bound is None or len(alternatives) < 2 else and_(bound, expanded)
 
 
 def _strictly_after(
@@ -260,6 +273,22 @@ def _strictly_after(
     return or_(beyond, column.is_(None)) if nulls == "last" else beyond
 
 
+def _leading_bound(
+    column: ColumnElement[Any], direction: Direction, nulls: NullsPosition | None, bind: Any
+) -> ColumnElement[bool] | None:
+    """A redundant, index-searchable range on the first key that the expanded form implies.
+
+    ``a < x OR (a = x AND b > y)`` is not an index condition, so without this the scan starts at
+    the beginning of the index range and filters every row before the cursor, as an ``OFFSET``
+    would. ``a <= x AND (...)`` selects the same rows and lets the B-tree start at ``x``. It
+    holds only when no NULL of the first key can follow a non-null cursor value (the key is NOT
+    NULL or its NULLs sort first); otherwise ``None``.
+    """
+    if bind is None or nulls == "last":
+        return None
+    return cast("ColumnElement[bool]", column >= bind if direction == "asc" else column <= bind)
+
+
 def after(stmt: Select[Any], keyset: Keyset, cursor: Sequence[Any] | None) -> Select[Any]:
     """``stmt`` restricted to the rows after ``cursor`` (typed values from :meth:`Keyset.parse`)."""
     return stmt if cursor is None else stmt.where(keyset.predicate(cursor))
@@ -270,6 +299,28 @@ def next_cursor(rows: Sequence[Any], limit: int, keyset: Keyset) -> str | None:
     if limit < 1:
         raise ValueError("limit must be at least 1")
     return encode_cursor(keyset.values_of(rows[-1])) if len(rows) >= limit else None
+
+
+def split_page(
+    rows: Sequence[Any],
+    limit: int,
+    keyset: Keyset,
+    *,
+    values: Callable[[Any], Sequence[Any]] | None = None,
+) -> tuple[list[Any], str | None]:
+    """A page read with ``LIMIT limit + 1``: its first ``limit`` rows, and the cursor after them.
+
+    The one extra row says whether another page exists, so a list whose length is a multiple of
+    ``limit`` never hands out a cursor to an empty page. ``None`` means this was the last page.
+    ``values`` reads a row's key values when a key is an expression the row does not carry as an
+    attribute (default :meth:`Keyset.values_of`); it must compute exactly what the SQL sorts on.
+    """
+    if limit < 1:
+        raise ValueError("limit must be at least 1")
+    page = list(rows[:limit])
+    if len(rows) <= limit:
+        return page, None
+    return page, encode_cursor((values or keyset.values_of)(page[-1]))
 
 
 def clamp_limit(

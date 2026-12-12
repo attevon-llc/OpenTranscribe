@@ -17,8 +17,8 @@ import {
 
 export interface ChatState {
   conversations: ConversationSummary[];
-  conversationsTotal: number;
-  conversationsOffset: number;
+  /** Cursor of the next sidebar page; `null` once the last page is loaded. */
+  conversationsCursor: string | null;
   conversationsQuery: string;
   conversationsLoading: boolean;
   /** Whether the sidebar is showing archived conversations. */
@@ -44,8 +44,7 @@ export interface ChatState {
 
 export const initialState: ChatState = {
   conversations: [],
-  conversationsTotal: 0,
-  conversationsOffset: 0,
+  conversationsCursor: null,
   conversationsQuery: '',
   conversationsLoading: false,
   showArchived: false,

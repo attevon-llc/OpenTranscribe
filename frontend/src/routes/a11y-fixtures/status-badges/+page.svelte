@@ -38,7 +38,6 @@
     taskFilter="all"
     taskTypeFilter="all"
     taskPage={1}
-    taskTotalPages={0}
   />
 </div>
 

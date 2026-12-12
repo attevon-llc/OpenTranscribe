@@ -371,7 +371,7 @@
         conversations={state.conversations}
         activeId={state.activeConversationId}
         loading={state.conversationsLoading}
-        hasMore={state.conversations.length < state.conversationsTotal}
+        hasMore={state.conversationsCursor !== null}
         showArchived={state.showArchived}
         on:select={handleSelectConversation}
         on:newChat={handleNewChat}

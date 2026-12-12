@@ -3272,7 +3272,6 @@
   "speakers.keyboard.hint": "キーボード：A 承認 · S/N スキップ · P 再生",
   "speakers.searchPlaceholder": "グループを検索...",
   "speakers.pagination.prev": "前へ",
-  "speakers.pagination.pageOf": "{{pages}} ページ中 {{page}} ページ",
   "speakers.reclusterComplete": "再グループ化が完了しました",
   "speakers.cluster.deleted": "グループが削除されました",
   "speakers.cluster.promoted": "グループがプロフィールに昇格されました",

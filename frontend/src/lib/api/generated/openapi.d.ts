@@ -5398,7 +5398,7 @@ export interface paths {
         };
         /**
          * Get Collection Media
-         * @description Get media files in a collection with filtering, sorting, and pagination.
+         * @description Get media files in a collection with filtering, sorting and keyset paging.
          */
         get: operations["get_collection_media_api_collections__collection_uuid__media_get"];
         put?: never;
@@ -5907,7 +5907,7 @@ export interface paths {
         };
         /**
          * List Media Files
-         * @description List media files for the current user with optional filters and pagination.
+         * @description List media files for the current user with optional filters, one keyset page at a time.
          *
          *     Use ownership param to control scope:
          *     - 'mine': Only files owned by current user (default, preserves existing behavior)
@@ -6489,8 +6489,8 @@ export interface paths {
          * Get Media File
          * @description Get a specific media file with transcript details.
          *
-         *     For large transcripts, use segment_limit and segment_offset for pagination.
-         *     Default returns first 500 segments. Use segment_limit=0 to get all segments.
+         *     Returns the first ``segment_limit`` segments (default 500, ``0`` for all) and
+         *     ``next_segment_cursor``; later pages come from ``GET /files/{uuid}/segments``.
          */
         get: operations["get_media_file_api_files__file_uuid__get"];
         /**
@@ -9653,7 +9653,7 @@ export interface paths {
          *     Args:
          *         db: Database session dependency
          *         current_user: Current authenticated user
-         *         skip: Number of prompts to skip for pagination (default: 0)
+         *         cursor: The previous page's ``next_cursor`` (keyset paging; omit for the first page)
          *         limit: Maximum number of prompts to return (default: 100, max: 1000)
          *         content_type: Optional filter by content type (any of
          *                      ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)
@@ -9661,7 +9661,7 @@ export interface paths {
          *         include_user: Whether to include user's custom prompts
          *
          *     Returns:
-         *         SummaryPromptList: Paginated list of prompts with metadata
+         *         SummaryPromptList: One keyset page of prompts and the cursor after it
          *
          *     Raises:
          *         HTTPException: If database query fails
@@ -9777,7 +9777,7 @@ export interface paths {
         };
         /**
          * Get Shared Prompt Library
-         * @description Browse shared prompts with filtering and pagination.
+         * @description Browse shared prompts with filtering, one keyset page at a time.
          */
         get: operations["get_shared_prompt_library_api_prompts_shared_library_get"];
         put?: never;
@@ -10829,7 +10829,7 @@ export interface paths {
         };
         /**
          * List Clusters
-         * @description List speaker clusters with pagination and filtering.
+         * @description List speaker clusters, one keyset page at a time, with filtering.
          */
         get: operations["list_clusters_api_speaker_clusters_get"];
         put?: never;
@@ -10946,7 +10946,7 @@ export interface paths {
         };
         /**
          * Get Unverified Inbox
-         * @description Get paginated list of unverified speakers for the inbox.
+         * @description One keyset page of the unverified speakers for the inbox.
          */
         get: operations["get_unverified_inbox_api_speaker_clusters_unverified_inbox_get"];
         put?: never;
@@ -12233,7 +12233,7 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description List tasks for the current user with server-side filtering and pagination.
+         * @description List tasks for the current user with server-side filtering, one keyset page at a time.
          *
          *     Scoped to the caller's own files in the ACTIVE tenant (an org's files never
          *     appear in personal scope, nor another org's in org context).
@@ -13969,7 +13969,7 @@ export interface paths {
         };
         /**
          * List Source Files
-         * @description Paginated per-file import history for one watch source (owner or admin).
+         * @description Keyset-paged per-file import history for one watch source (owner or admin).
          *
          *     Consumed by the settings page's history table and by scripts auditing what a
          *     source did or did not import. ``?status=`` filters on the raw tracking status
@@ -16206,6 +16206,20 @@ export interface components {
              */
             uuid: string;
         };
+        /**
+         * CollectionPage
+         * @description One keyset page of ``GET /collections``, in id order.
+         *
+         *     Pass ``next_cursor`` back as ``cursor`` for the next page; ``None`` means this was the last.
+         */
+        CollectionPage: {
+            /** Items */
+            items: components["schemas"]["CollectionWithCount"][];
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** CollectionResponse */
         CollectionResponse: {
             /**
@@ -16855,16 +16869,17 @@ export interface components {
             /** Uuid */
             uuid: string;
         };
-        /** ConversationList */
+        /**
+         * ConversationList
+         * @description One keyset page of the sidebar; pass ``next_cursor`` back as ``cursor`` for the next.
+         */
         ConversationList: {
             /** Conversations */
             conversations: components["schemas"]["ConversationSummary"][];
             /** Limit */
             limit: number;
-            /** Offset */
-            offset: number;
-            /** Total */
-            total: number;
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /**
          * ConversationSettings
@@ -20214,6 +20229,8 @@ export interface components {
             media_format?: string | null;
             /** My Permission */
             my_permission?: string | null;
+            /** Next Segment Cursor */
+            next_segment_cursor?: string | null;
             /** Preview Url */
             preview_url?: string | null;
             /**
@@ -20250,8 +20267,6 @@ export interface components {
             resolution_width?: number | null;
             /** Segment Limit */
             segment_limit?: number | null;
-            /** Segment Offset */
-            segment_offset?: number | null;
             /** Source Kind */
             source_kind?: string | null;
             /** Source Url */
@@ -20643,16 +20658,17 @@ export interface components {
             /** Content */
             content: string;
         };
-        /** MessageList */
+        /**
+         * MessageList
+         * @description One keyset page of a thread, oldest first; ``next_cursor`` continues it.
+         */
         MessageList: {
             /** Limit */
             limit: number;
             /** Messages */
             messages: components["schemas"]["ChatMessageOut"][];
-            /** Offset */
-            offset: number;
-            /** Total */
-            total: number;
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /**
          * MigrationStatus
@@ -21362,39 +21378,37 @@ export interface components {
         };
         /**
          * PaginatedMediaFileResponse
-         * @description Paginated response for media file listings.
+         * @description One keyset page of a media file listing (``GET /files``, ``GET /collections/{id}/media``).
+         *
+         *     Pass ``next_cursor`` back as ``cursor`` for the next page; ``None`` means this was the last.
+         *     ``total`` (files matching the filters) is counted on the first page only and is ``None`` on
+         *     every later page, so the gallery's "loaded / total" chip keeps the first page's figure.
          */
         PaginatedMediaFileResponse: {
             /** Has More */
             has_more: boolean;
             /** Items */
             items: components["schemas"]["MediaFile"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor: string | null;
             /** Total */
-            total: number;
-            /** Total Pages */
-            total_pages: number;
+            total: number | null;
         };
         /**
          * PaginatedTaskResponse
-         * @description Paginated response for task listings.
+         * @description One keyset page of the task list; pass ``next_cursor`` back as ``cursor`` for the next.
          */
         PaginatedTaskResponse: {
             /** Has More */
             has_more: boolean;
             /** Items */
             items: components["schemas"]["Task"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-            /** Total Pages */
-            total_pages: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /**
          * PartUrlRequest
@@ -24484,6 +24498,18 @@ export interface components {
              */
             target_uuid: string;
         };
+        /**
+         * SharePage
+         * @description One keyset page of a collection's shares, newest first; ``next_cursor`` continues it.
+         */
+        SharePage: {
+            /** Items */
+            items: components["schemas"]["Share"][];
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** ShareUpdate */
         ShareUpdate: {
             /** Permission */
@@ -24566,7 +24592,7 @@ export interface components {
         };
         /**
          * SharedPromptLibrary
-         * @description Response for the shared prompt browsing endpoint
+         * @description One keyset page of the shared prompt library; ``next_cursor`` continues it.
          */
         SharedPromptLibrary: {
             /**
@@ -24576,16 +24602,12 @@ export interface components {
             available_tags: string[];
             /** Has Next */
             has_next: boolean;
-            /** Has Prev */
-            has_prev: boolean;
-            /** Page */
-            page: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor: string | null;
             /** Prompts */
             prompts: components["schemas"]["SummaryPrompt"][];
-            /** Size */
-            size: number;
-            /** Total */
-            total: number;
         };
         /**
          * SourceType
@@ -25483,21 +25505,17 @@ export interface components {
         };
         /**
          * SummaryPromptList
-         * @description Schema for paginated summary prompt lists
+         * @description One keyset page of summary prompts; pass ``next_cursor`` back as ``cursor`` for the next.
          */
         SummaryPromptList: {
             /** Has Next */
             has_next: boolean;
-            /** Has Prev */
-            has_prev: boolean;
-            /** Page */
-            page: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor: string | null;
             /** Prompts */
             prompts: components["schemas"]["SummaryPromptWithCollections"][];
-            /** Size */
-            size: number;
-            /** Total */
-            total: number;
         };
         /**
          * SummaryPromptShare
@@ -26730,6 +26748,8 @@ export interface components {
          *         grouped_segments: Display grouping for this page, with **global**
          *             ``start_segment_index`` values.
          *         total_segments: Total segment count for the file, across all pages.
+         *         next_segment_cursor: Pass back as ``segment_cursor`` for the next page; ``None``
+         *             on the last page (keyset paging, never an offset).
          *         redaction_pending: True when the transcript is withheld because redaction
          *             detection has not finished.
          *         redaction_status: Redaction pipeline status, when withheld.
@@ -26740,6 +26760,8 @@ export interface components {
              * @default []
              */
             grouped_segments: components["schemas"]["GroupedTranscriptSegment"][];
+            /** Next Segment Cursor */
+            next_segment_cursor?: string | null;
             /**
              * Redaction Pending
              * @default false
@@ -27080,19 +27102,19 @@ export interface components {
         };
         /**
          * TrashPage
-         * @description A page of the caller's trash, newest deletion first.
+         * @description A keyset page of the caller's trash, newest deletion first.
+         *
+         *     Pass ``next_cursor`` back as ``cursor`` for the next page (``None``: this was the last).
          */
         TrashPage: {
             /** Items */
             items: components["schemas"]["TrashedFile"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor: string | null;
             /** Retention Days */
             retention_days: number;
-            /** Total */
-            total: number;
         };
         /**
          * TrashPurgeQueued
@@ -28240,7 +28262,10 @@ export interface components {
         };
         /**
          * WatchSourceFilesList
-         * @description Server-paginated list of tracked files for one source.
+         * @description One keyset page of a source's tracked files, newest first.
+         *
+         *     Pass ``next_cursor`` back as ``cursor`` for the next page (``None``: the last). The counts
+         *     by status are ``GET /watch-sources/{uuid}/files/stats``.
          */
         WatchSourceFilesList: {
             /**
@@ -28249,20 +28274,12 @@ export interface components {
              */
             files: components["schemas"]["WatchSourceFileResponse"][];
             /**
-             * Page
-             * @default 1
-             */
-            page: number;
-            /**
-             * Page Size
+             * Limit
              * @default 50
              */
-            page_size: number;
-            /**
-             * Total
-             * @default 0
-             */
-            total: number;
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * WatchSourceResponse
@@ -35350,7 +35367,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 /** @description Filter by title */
                 q?: string | null;
                 /** @description Return archived conversations instead */
@@ -35551,7 +35569,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path: {
@@ -35880,7 +35899,8 @@ export interface operations {
             query?: {
                 /** @description Filter: 'mine' (owned), 'shared' (shared with me), 'all' (both) */
                 ownership?: string;
-                skip?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 limit?: number;
             };
             header?: never;
@@ -35895,7 +35915,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CollectionWithCount"][];
+                    "application/json": components["schemas"]["CollectionPage"];
                 };
             };
             /** @description Validation Error */
@@ -36110,10 +36130,10 @@ export interface operations {
     get_collection_media_api_collections__collection_uuid__media_get: {
         parameters: {
             query?: {
-                /** @description Page number (1-indexed) */
-                page?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 /** @description Items per page */
-                page_size?: number;
+                limit?: number;
                 search?: string | null;
                 tag?: string[] | null;
                 speaker?: string[] | null;
@@ -36240,7 +36260,8 @@ export interface operations {
     list_collection_shares_api_collections__collection_uuid__shares_get: {
         parameters: {
             query?: {
-                skip?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 limit?: number;
             };
             header?: never;
@@ -36257,7 +36278,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Share"][];
+                    "application/json": components["schemas"]["SharePage"];
                 };
             };
             /** @description Validation Error */
@@ -37037,10 +37058,10 @@ export interface operations {
     list_media_files_api_files_get: {
         parameters: {
             query?: {
-                /** @description Page number (1-indexed) */
-                page?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 /** @description Items per page */
-                page_size?: number;
+                limit?: number;
                 /** @description Filter: 'mine' (owned), 'shared' (via shared collections), 'all' (both) */
                 ownership?: string;
                 /** @description Filter to specific owner UUID(s); repeatable */
@@ -37603,8 +37624,9 @@ export interface operations {
     list_trash_api_files_trash_get: {
         parameters: {
             query?: {
-                page?: number;
-                page_size?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -37732,8 +37754,6 @@ export interface operations {
             query?: {
                 /** @description Maximum number of transcript segments to return. Use 0 for all segments. */
                 segment_limit?: number | null;
-                /** @description Offset for transcript segment pagination */
-                segment_offset?: number;
                 /** @description Apply content redaction to transcript text. Set false to view the original (owner/admin only, for non-admin-forced categories; audited). */
                 redact?: boolean;
             };
@@ -38833,8 +38853,8 @@ export interface operations {
             query?: {
                 /** @description Number of segments to return */
                 segment_limit?: number;
-                /** @description Offset for pagination */
-                segment_offset?: number;
+                /** @description Opaque cursor from the previous page's next_segment_cursor */
+                segment_cursor?: string | null;
                 /** @description Apply content redaction (owner/admin may disable) */
                 redact?: boolean;
                 /** @description Optional extras per segment; `words` adds [start_s, end_s, char_start, char_end] per word, the offsets indexing the text as returned */
@@ -42739,7 +42759,8 @@ export interface operations {
     get_prompts_api_prompts_get: {
         parameters: {
             query?: {
-                skip?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 limit?: number;
                 /** @description Filter by content type */
                 content_type?: string | null;
@@ -42903,7 +42924,8 @@ export interface operations {
                 search?: string | null;
                 /** @description popular, newest, or name */
                 sort_by?: string;
-                skip?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 limit?: number;
             };
             header?: never;
@@ -44262,7 +44284,8 @@ export interface operations {
     list_clusters_api_speaker_clusters_get: {
         parameters: {
             query?: {
-                page?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 per_page?: number;
                 search?: string | null;
                 has_label?: boolean | null;
@@ -44423,7 +44446,8 @@ export interface operations {
     get_unverified_inbox_api_speaker_clusters_unverified_inbox_get: {
         parameters: {
             query?: {
-                page?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 per_page?: number;
             };
             header?: never;
@@ -45214,8 +45238,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Page size. for_filter: default 200. Full list without file_uuid: default 1000 (max 500 with for_filter, 5000 otherwise). A file_uuid listing is not paged. */
                 limit?: number | null;
-                /** @description Full list without file_uuid: rows to skip */
-                skip?: number;
+                /** @description Full list without file_uuid: the previous page's X-Next-Cursor response header (absent on the last page) */
+                cursor?: string | null;
                 /** @description for_filter only: profile UUID */
                 profile_id?: string | null;
                 /** @description for_filter only: restrict to profile-linked (true) or unlinked (false) */
@@ -45232,6 +45256,8 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description Full list only: pass back as `cursor` for the next page */
+                    "X-Next-Cursor"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -46539,8 +46565,9 @@ export interface operations {
                 age_filter?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
-                page?: number;
-                page_size?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -49141,8 +49168,9 @@ export interface operations {
     list_source_files_api_watch_sources__source_uuid__files_get: {
         parameters: {
             query?: {
-                page?: number;
-                page_size?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
+                limit?: number;
                 status?: string | null;
                 q?: string | null;
             };

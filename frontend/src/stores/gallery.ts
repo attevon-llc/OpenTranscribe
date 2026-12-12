@@ -18,13 +18,13 @@ function getPersistedViewMode(): 'grid' | 'list' {
   return 'grid';
 }
 
-// Pagination metadata interface
+// Pagination metadata (keyset): `total` null keeps the count the first page reported.
 interface PaginationMetadata {
   page: number;
   pageSize: number;
-  total: number;
-  totalPages: number;
+  total: number | null;
   hasMore: boolean;
+  nextCursor: string | null;
 }
 
 // Types for gallery state
@@ -40,7 +40,8 @@ export interface GalleryState {
   currentPage: number; // 0 = nothing loaded
   pageSize: number;
   totalFiles: number;
-  totalPages: number;
+  /** Cursor of the next page for infinite scroll; `null` when everything is loaded. */
+  nextCursor: string | null;
   hasMoreFiles: boolean;
   isLoadingMore: boolean;
   scrollTop: number; // For scroll position restoration on back navigation
@@ -140,7 +141,7 @@ const initialState: GalleryState = {
   currentPage: 0,
   pageSize: 100,
   totalFiles: 0,
-  totalPages: 0,
+  nextCursor: null,
   hasMoreFiles: false,
   isLoadingMore: false,
   scrollTop: 0,
@@ -171,8 +172,8 @@ function createPaginationActions(update: UpdateGallery) {
           files,
           currentPage: metadata.page,
           pageSize: metadata.pageSize,
-          totalFiles: metadata.total,
-          totalPages: metadata.totalPages,
+          totalFiles: metadata.total ?? state.totalFiles,
+          nextCursor: metadata.nextCursor,
           hasMoreFiles: metadata.hasMore,
         };
       });
@@ -185,8 +186,8 @@ function createPaginationActions(update: UpdateGallery) {
         ...state,
         currentPage: metadata.page,
         pageSize: metadata.pageSize,
-        totalFiles: metadata.total,
-        totalPages: metadata.totalPages,
+        totalFiles: metadata.total ?? state.totalFiles,
+        nextCursor: metadata.nextCursor,
         hasMoreFiles: metadata.hasMore,
       }));
     },
@@ -196,7 +197,7 @@ function createPaginationActions(update: UpdateGallery) {
         ...state,
         currentPage: 0,
         totalFiles: 0,
-        totalPages: 0,
+        nextCursor: null,
         hasMoreFiles: false,
         isLoadingMore: false,
       }));

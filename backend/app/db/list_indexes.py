@@ -1,0 +1,76 @@
+"""Indexes that serve the user-facing keyset-paged lists; the runner builds them concurrently.
+
+Each one is ``(scope key, sort key, id)``: the equality the list always filters on, then the
+sort, then the primary key that makes the order total. A B-tree is read in either direction, so
+an ascending index serves both ``ASC NULLS LAST`` and ``DESC NULLS FIRST`` (PostgreSQL 17 docs,
+"Indexes and ORDER BY"), which is the NULL placement every one of these lists keeps. No
+revision: they add no column or constraint, so there is nothing for the detection ladder to key
+on, and ``migrations._retry_concurrent_indexes`` builds them on every start until they exist
+(``CREATE INDEX CONCURRENTLY``, so a build never blocks writes).
+
+Docs: https://www.postgresql.org/docs/17/indexes-ordering.html,
+https://www.postgresql.org/docs/17/indexes-expressional.html
+"""
+
+from __future__ import annotations
+
+from app.db.concurrent_indexes import IndexSpec
+
+#: ``GET /files`` "mine" in its default sort, newest upload first.
+GALLERY_USER_UPLOAD = IndexSpec(
+    "ix_media_file_user_upload_time_id", "media_file", ("user_id", "upload_time", "id")
+)
+
+#: ``GET /files/trash`` for a member (their own trash) ...
+TRASH_USER = IndexSpec(
+    "ix_media_file_trash_user",
+    "media_file",
+    ("user_id", "deleted_at", "id"),
+    where="deleted_at IS NOT NULL",
+)
+#: ... and for an organization admin (the organization's whole trash). Partial, so both stay
+#: as small as the trash.
+TRASH_ORG = IndexSpec(
+    "ix_media_file_trash_org",
+    "media_file",
+    ("organization_id", "deleted_at", "id"),
+    where="deleted_at IS NOT NULL",
+)
+
+MEDIA_FILE_LIST_INDEXES = (GALLERY_USER_UPLOAD, TRASH_USER, TRASH_ORG)
+
+#: ``GET /chat/conversations``: most recently active first. The expression must be the one the
+#: query sorts on, ``coalesce(last_message_at, created_at)``, or the planner cannot match it.
+CHAT_CONVERSATION_RECENCY = IndexSpec(
+    "ix_chat_conversation_user_recency",
+    "chat_conversation",
+    ("user_id", "(COALESCE(last_message_at, created_at))", "id"),
+)
+
+#: ``GET /collections/{uuid}/shares``: newest share first.
+COLLECTION_SHARE_RECENT = IndexSpec(
+    "ix_collection_share_collection_created",
+    "collection_share",
+    ("collection_id", "created_at", "id"),
+)
+
+#: ``GET /watch-sources/{uuid}/files``: newest tracking row first.
+WATCH_SOURCE_FILE_RECENT = IndexSpec(
+    "ix_watch_source_file_source_created",
+    "watch_source_file",
+    ("watch_source_id", "created_at", "id"),
+)
+
+#: ``GET /speakers`` (the full list): ``SPEAKER_nn`` labels in number order, then everything else.
+#: The expression is ``speaker_list_queries.SPEAKER_NUMBER`` verbatim: at most nine digits, so
+#: the cast cannot overflow and an INSERT of any name can never fail on this index.
+SPEAKER_USER_NUMBER = IndexSpec(
+    "ix_speaker_user_number",
+    "speaker",
+    (
+        "user_id",
+        "(CASE WHEN name ~ '^SPEAKER_[0-9]{1,9}$' THEN CAST(substr(name, 9) AS INTEGER) "
+        "ELSE 999 END)",
+        "id",
+    ),
+)

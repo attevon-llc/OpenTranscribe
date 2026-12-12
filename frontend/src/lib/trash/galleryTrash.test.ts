@@ -26,11 +26,11 @@ beforeEach(() => {
 describe('trashConfirmMessage', () => {
   it('says the files are recoverable for the server window, read from the trash list', async () => {
     axiosMock.get.mockResolvedValue({
-      data: { items: [], total: 0, page: 1, page_size: 1, retention_days: 7 },
+      data: { items: [], limit: 1, next_cursor: null, retention_days: 7 },
     });
     const text = await trashConfirmMessage(t);
     expect(axiosMock.get).toHaveBeenCalledWith('/files/trash', {
-      params: { page: 1, page_size: 1 },
+      params: { cursor: undefined, limit: 1 },
     });
     expect(text).toBe(
       'The selected files move to the Trash. Recoverable for 7 days, then deleted forever.'
@@ -39,7 +39,7 @@ describe('trashConfirmMessage', () => {
 
   it('uses the singular for a one-day window', async () => {
     axiosMock.get.mockResolvedValue({
-      data: { items: [], total: 0, page: 1, page_size: 1, retention_days: 1 },
+      data: { items: [], limit: 1, next_cursor: null, retention_days: 1 },
     });
     expect(await trashConfirmMessage(t)).toContain('Recoverable for 1 day,');
   });

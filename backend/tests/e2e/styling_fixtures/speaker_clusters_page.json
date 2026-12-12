@@ -83,9 +83,8 @@
     }
   ],
   "total": 3,
-  "page": 1,
   "per_page": 20,
-  "pages": 1,
+  "next_cursor": null,
   "labeled_count": 1,
   "unlabeled_count": 2,
   "last_clustered_at": "2026-11-01T12:00:00"

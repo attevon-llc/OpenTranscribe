@@ -105,7 +105,7 @@ def _with_collections_and_authors(
 def get_prompts(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
-    skip: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     limit: int = Query(100, ge=1, le=1000),
     content_type: str | None = Query(None, description="Filter by content type"),
     include_system: bool = Query(True, description="Include system prompts"),
@@ -122,7 +122,7 @@ def get_prompts(
     Args:
         db: Database session dependency
         current_user: Current authenticated user
-        skip: Number of prompts to skip for pagination (default: 0)
+        cursor: The previous page's ``next_cursor`` (keyset paging; omit for the first page)
         limit: Maximum number of prompts to return (default: 100, max: 1000)
         content_type: Optional filter by content type (any of
                      ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)
@@ -130,7 +130,7 @@ def get_prompts(
         include_user: Whether to include user's custom prompts
 
     Returns:
-        SummaryPromptList: Paginated list of prompts with metadata
+        SummaryPromptList: One keyset page of prompts and the cursor after it
 
     Raises:
         HTTPException: If database query fails
@@ -162,18 +162,16 @@ def get_prompts(
     # Only active prompts
     conditions.append(models.SummaryPrompt.is_active.is_(True))
 
-    prompts, total = list_prompts_page(db, conditions, skip, limit)
+    prompts, next_cursor = list_prompts_page(db, conditions, cursor, limit)
 
     collection_map = _linked_collections_by_prompt(db, [p.id for p in prompts], current_user.id)
     prompt_list = _with_collections_and_authors(db, prompts, collection_map, current_user.id)
 
     return schemas.SummaryPromptList(
         prompts=prompt_list,
-        total=total,
-        page=skip // limit + 1 if limit > 0 else 1,
-        size=len(prompts),
-        has_next=(skip + limit) < total,
-        has_prev=skip > 0,
+        limit=limit,
+        next_cursor=next_cursor,
+        has_next=next_cursor is not None,
     )
 
 

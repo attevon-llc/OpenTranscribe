@@ -9,7 +9,8 @@ import type { HiddenMode } from '$lib/api/hiddenMedia';
 import type { DateRange, DurationRange } from '$lib/types/media';
 
 export interface GalleryQueryState {
-  page: number;
+  /** The previous page's `next_cursor`; `null` for the first page (keyset paging, never OFFSET). */
+  cursor: string | null;
   pageSize: number;
   sortBy: string;
   sortOrder: 'asc' | 'desc';
@@ -32,8 +33,8 @@ export interface GalleryQueryState {
 
 export function buildGalleryQuery(state: GalleryQueryState): URLSearchParams {
   const params = new URLSearchParams();
-  params.append('page', state.page.toString());
-  params.append('page_size', state.pageSize.toString());
+  if (state.cursor) params.append('cursor', state.cursor);
+  params.append('limit', state.pageSize.toString());
   params.append('sort_by', state.sortBy);
   params.append('sort_order', state.sortOrder);
   if (state.searchQuery) params.append('search', state.searchQuery);
@@ -62,7 +63,7 @@ export function buildGalleryQuery(state: GalleryQueryState): URLSearchParams {
  * "your library is empty" (§4.1 defect 3).
  */
 export function hasActiveFilters(
-  state: Omit<GalleryQueryState, 'page' | 'pageSize' | 'sortBy' | 'sortOrder' | 'selectedOwners'>
+  state: Omit<GalleryQueryState, 'cursor' | 'pageSize' | 'sortBy' | 'sortOrder' | 'selectedOwners'>
 ): boolean {
   return (
     state.searchQuery !== '' ||

@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import urllib3
 from minio.error import MinioException
 from sqlalchemy import func
 from sqlalchemy import text
+from sqlalchemy import tuple_
 from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
@@ -21,6 +23,8 @@ from sqlalchemy.orm import selectinload
 
 from app.core import redaction_defaults
 from app.core.tenancy import OrgScope
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.media import Analytics
 from app.models.media import Comment
 from app.models.media import FileStatus
@@ -261,37 +265,75 @@ def segment_stats(db: Session, file_id: int) -> tuple[int, float]:
     return stats[0], float(stats[1]) if stats[1] is not None else 0.0
 
 
+#: Reading order, made total by ``id`` (two segments may share both times). All three keys are
+#: NOT NULL, so "after the cursor" is one row comparison; ``uq_transcript_segment_content``
+#: ``(media_file_id, start_time, end_time, md5(text))`` serves it on its leading columns.
+SEGMENT_KEYSET = Keyset(
+    [TranscriptSegment.start_time, TranscriptSegment.end_time, TranscriptSegment.id]
+)
+
+
+@dataclass(frozen=True)
+class SegmentPage:
+    """One page of a file's transcript in reading order.
+
+    Attributes:
+        rows: The page's segments, speaker and profile loaded.
+        total: Every segment of the file, across all pages.
+        start_index: Position of ``rows[0]`` in the whole transcript (the rows before the
+            cursor), so the display grouping's ``start_segment_index`` stays global.
+        next_cursor: Token for the page after this one; ``None`` on the last page or when
+            the whole transcript was asked for.
+    """
+
+    rows: list[TranscriptSegment]
+    total: int
+    start_index: int
+    next_cursor: str | None
+
+
 def page_transcript_segments(
-    db: Session, file_id: int, segment_limit: int | None, segment_offset: int
-) -> tuple[list[TranscriptSegment], int]:
-    """One page of a file's segments in reading order plus the file's total segment count.
+    db: Session, file_id: int, segment_limit: int | None, cursor: str | None
+) -> SegmentPage:
+    """One keyset page of a file's segments in reading order, with the file's totals.
+
+    ``segment_limit`` ``None`` returns every segment (the detail view's ``segment_limit=0``).
+    A segment inserted or removed between two page requests (a split, a merge, a re-run)
+    never shifts the page after the cursor, which ``OFFSET`` did.
 
     Each segment's speaker AND that speaker's linked profile are loaded with
     ``selectinload`` so the caller's ``add_computed_status`` never lazy-SELECTs per
     speaker. Not ``joinedload``: a joined speaker repeats its wide row (three JSONB
     detail columns) for every segment, while ``selectinload`` fetches each distinct
     speaker once (SQLAlchemy 2.0, "Relationship Loading Techniques", #1337).
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a segment cursor (the API answers 422).
     """
-    total_segments = (
-        db.query(func.count(TranscriptSegment.id))
-        .filter(TranscriptSegment.media_file_id == file_id)
-        .scalar()
-    )
-    segment_query = (
+    values = SEGMENT_KEYSET.parse(cursor)
+    in_file = TranscriptSegment.media_file_id == file_id
+    total = db.query(func.count(TranscriptSegment.id)).filter(in_file).scalar() or 0
+    start_index = 0
+    if values is not None:
+        # The rows up to and including the cursor row: the same row comparison, reversed.
+        not_after = tuple_(*SEGMENT_KEYSET.columns) <= tuple_(*values)
+        start_index = (
+            db.query(func.count(TranscriptSegment.id)).filter(in_file, not_after).scalar() or 0
+        )
+    query = (
         db.query(TranscriptSegment)
         .options(selectinload(TranscriptSegment.speaker).selectinload(Speaker.profile))
-        .filter(TranscriptSegment.media_file_id == file_id)
-        .order_by(
-            TranscriptSegment.start_time,
-            TranscriptSegment.end_time,
-            TranscriptSegment.id,
-        )
+        .filter(in_file)
     )
-    if segment_offset > 0:
-        segment_query = segment_query.offset(segment_offset)
-    if segment_limit is not None:
-        segment_query = segment_query.limit(segment_limit)
-    return segment_query.all(), total_segments
+    if values is not None:
+        query = query.filter(SEGMENT_KEYSET.predicate(values))
+    query = query.order_by(*SEGMENT_KEYSET.order_by())
+    if segment_limit is None:
+        return SegmentPage(query.all(), int(total), int(start_index), None)
+    rows, next_cursor = split_page(
+        query.limit(segment_limit + 1).all(), segment_limit, SEGMENT_KEYSET
+    )
+    return SegmentPage(rows, int(total), int(start_index), next_cursor)
 
 
 def count_speaker_turns(db: Session, file_id: int) -> int:
@@ -356,6 +398,65 @@ def delete_file_topic_suggestions(db: Session, file_id: int) -> None:
         db.query(TopicSuggestion).filter(TopicSuggestion.media_file_id == file_id).all()
     ):
         db.delete(suggestion)
+
+
+#: The gallery's sortable columns and whether each may hold NULL in the database: ``filename``
+#: and ``file_size`` are NOT NULL since v010; ``upload_time`` only has a default.
+_GALLERY_SORTS: dict[str, tuple[Any, bool]] = {
+    "upload_time": (MediaFile.upload_time, True),
+    "completed_at": (MediaFile.completed_at, True),
+    "filename": (MediaFile.filename, False),
+    "duration": (MediaFile.duration, True),
+    "file_size": (MediaFile.file_size, False),
+}
+
+
+def gallery_keyset(sort_by: str, sort_order: str) -> Keyset:
+    """The gallery sort (``upload_time`` when ``sort_by`` is unknown), made total by ``id``.
+
+    A nullable key keeps PostgreSQL's default NULL placement (last ascending, first
+    descending), which a plain B-tree index serves in either scan direction.
+    """
+    column, nullable = _GALLERY_SORTS.get(sort_by, _GALLERY_SORTS["upload_time"])
+    direction: Any = "asc" if sort_order.lower() == "asc" else "desc"
+    nulls: Any = ("last" if direction == "asc" else "first") if nullable else None
+    return Keyset([column, MediaFile.id], [direction, direction], [nulls, None])
+
+
+def page_media_files(
+    query: Query[MediaFile], keyset: Keyset, cursor: str | None, limit: int
+) -> tuple[list[MediaFile], str | None]:
+    """One keyset page of a filtered ``MediaFile`` query and the cursor after it.
+
+    ``cursor`` is the token of the previous page (``None`` for the first); a token that is not
+    one of this sort's raises ``InvalidCursorError`` (422). Rows inserted or deleted between two
+    pages never shift a later page, which ``OFFSET`` paging did (a row repeated or skipped).
+    """
+    values = keyset.parse(cursor)
+    if values is not None:
+        query = query.filter(keyset.predicate(values))
+    rows = query.order_by(*keyset.order_by()).limit(limit + 1).all()
+    return split_page(rows, limit, keyset)
+
+
+def count_media_files(query: Query[MediaFile]) -> int:
+    """How many files a filtered gallery query matches: a flat ``count(media_file.id)``."""
+    return int(query.order_by(None).with_entities(func.count(MediaFile.id)).scalar() or 0)
+
+
+def gallery_page(
+    query: Query[MediaFile], *, sort_by: str, sort_order: str, cursor: str | None, limit: int
+) -> tuple[list[MediaFile], str | None, int | None]:
+    """``(rows, next_cursor, total)`` for one gallery or collection-media page.
+
+    ``total`` is counted on the first page only, and only when it is not already known from a
+    short page; a later page answers ``None`` and the client keeps the first page's figure.
+    """
+    rows, next_cursor = page_media_files(query, gallery_keyset(sort_by, sort_order), cursor, limit)
+    if cursor:
+        return rows, next_cursor, None
+    total = len(rows) if next_cursor is None else count_media_files(query)
+    return rows, next_cursor, total
 
 
 def gallery_base_query(

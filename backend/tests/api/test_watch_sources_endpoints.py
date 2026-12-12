@@ -355,19 +355,16 @@ def test_list_source_files_empty_envelope(client, user_token_headers, normal_use
     response = client.get(f"/api/watch-sources/{ws.uuid}/files", headers=user_token_headers)
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
-    assert body["total"] == 0
     assert body["files"] == []
-    assert body["page"] == 1
+    assert (body["limit"], body["next_cursor"]) == (50, None)
 
 
-def test_list_source_files_page_size_over_max_422(
-    client, user_token_headers, normal_user, db_session
-):
+def test_list_source_files_limit_over_max_422(client, user_token_headers, normal_user, db_session):
     ws = _make_source(db_session, normal_user)
     response = client.get(
         f"/api/watch-sources/{ws.uuid}/files",
         headers=user_token_headers,
-        params={"page_size": 9999},
+        params={"limit": 9999},
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 

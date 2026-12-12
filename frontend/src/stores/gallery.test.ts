@@ -147,14 +147,14 @@ describe('appendFiles', () => {
       page: 1,
       pageSize: 100,
       total: 1,
-      totalPages: 1,
+      nextCursor: null,
       hasMore: false,
     });
     galleryStore.appendFiles([file('b')], {
       page: 1,
       pageSize: 100,
       total: 1,
-      totalPages: 1,
+      nextCursor: null,
       hasMore: false,
     });
 
@@ -166,7 +166,7 @@ describe('appendFiles', () => {
       page: 1,
       pageSize: 2,
       total: 3,
-      totalPages: 2,
+      nextCursor: null,
       hasMore: true,
     });
     // 'b' reshuffled onto page 2 (e.g. its status changed and sort order moved it)
@@ -175,7 +175,7 @@ describe('appendFiles', () => {
       page: 2,
       pageSize: 2,
       total: 3,
-      totalPages: 2,
+      nextCursor: null,
       hasMore: false,
     });
 
@@ -190,7 +190,7 @@ describe('appendFiles', () => {
         page: 1,
         pageSize: 100,
         total: 0,
-        totalPages: 0,
+        nextCursor: null,
         hasMore: false,
       })
     ).not.toThrow();
@@ -198,8 +198,31 @@ describe('appendFiles', () => {
   });
 });
 
+describe('appendFiles total (keyset)', () => {
+  it('keeps the first page total when a later page reports none, and records the cursor', () => {
+    galleryStore.appendFiles([file('a')], {
+      page: 1,
+      pageSize: 1,
+      total: 5,
+      hasMore: true,
+      nextCursor: 'c2',
+    });
+    galleryStore.appendFiles([file('b')], {
+      page: 2,
+      pageSize: 1,
+      total: null,
+      hasMore: false,
+      nextCursor: null,
+    });
+    const state = get(galleryStore);
+    expect(state.totalFiles).toBe(5);
+    expect(state.nextCursor).toBeNull();
+    expect(state.files.map((f) => f.uuid)).toEqual(['a', 'b']);
+  });
+});
+
 describe('setTotals', () => {
-  const page1 = { page: 1, pageSize: 100, total: 2, totalPages: 1, hasMore: false };
+  const page1 = { page: 1, pageSize: 100, total: 2, hasMore: false, nextCursor: null };
 
   it('records the new counts and leaves the loaded list and the selection alone', () => {
     galleryStore.setFiles([file('a'), file('b')]);
@@ -239,7 +262,7 @@ describe('resetPagination', () => {
       page: 1,
       pageSize: 100,
       total: 5,
-      totalPages: 2,
+      nextCursor: null,
       hasMore: true,
     });
 

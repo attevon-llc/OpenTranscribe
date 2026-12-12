@@ -52,10 +52,10 @@ def get_shared_prompt_library(
     tags: str | None = Query(None, description="Comma-separated tags"),
     search: str | None = Query(None, description="Search name/description"),
     sort_by: str = Query("newest", description="popular, newest, or name"),
-    skip: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     limit: int = Query(50, ge=1, le=200),
 ) -> Any:
-    """Browse shared prompts with filtering and pagination."""
+    """Browse shared prompts with filtering, one keyset page at a time."""
     current_user = ctx.user
     # The library shows prompts shared within the caller's tenant, the caller's own
     # shared prompts included.
@@ -67,14 +67,14 @@ def get_shared_prompt_library(
             not_(models.SummaryPrompt.is_system_default),
         ),
     )
-    prompts, total = shared_library_page(
+    prompts, next_cursor = shared_library_page(
         db,
         shared_here,
         content_type=content_type,
         tags=tags,
         search=search,
         sort_by=sort_by,
-        skip=skip,
+        cursor=cursor,
         limit=limit,
     )
 
@@ -106,11 +106,9 @@ def get_shared_prompt_library(
 
     return schemas.SharedPromptLibrary(
         prompts=prompt_list,
-        total=total,
-        page=skip // limit + 1 if limit > 0 else 1,
-        size=len(prompt_list),
-        has_next=(skip + limit) < total,
-        has_prev=skip > 0,
+        limit=limit,
+        next_cursor=next_cursor,
+        has_next=next_cursor is not None,
         available_tags=available_tags,
     )
 

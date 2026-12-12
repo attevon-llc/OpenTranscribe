@@ -1,18 +1,21 @@
-"""Read side of clusters: the paginated list and the per-cluster detail."""
+"""Read side of clusters: the keyset-paged list, the inbox page and the per-cluster detail."""
 
 import logging
-import math
 from collections import defaultdict
 from typing import TYPE_CHECKING
 from typing import Any
 
 from sqlalchemy import case
+from sqlalchemy.orm import Session
+from sqlalchemy.orm import contains_eager
 from sqlalchemy.orm import joinedload
 from sqlalchemy.orm import subqueryload
 
 from app.core.exceptions import StorageError
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
@@ -20,6 +23,7 @@ from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.services.clustering.gender import compute_gender_composition
 from app.services.file_availability import available_pred
+from app.services.file_availability import exclude_unavailable
 from app.services.file_availability import is_unavailable
 from app.services.permission_service import org_scope_pred
 from app.services.privacy.redact_view import redact_speaker_rows
@@ -31,28 +35,67 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+#: Named or promoted clusters first, then the biggest, the best, the newest; ``id`` makes it
+#: total. Each key keeps the NULL placement the list always had (DESC NULLS FIRST unless
+#: said otherwise). The list is the caller's own clusters in one tenant (hundreds), read by
+#: ``idx_speaker_cluster_user_id`` and sorted in memory: no index can hold the label priority.
+_LABEL_PRIORITY = case(
+    (SpeakerCluster.label.isnot(None), 0),
+    (SpeakerCluster.promoted_to_profile_id.isnot(None), 0),
+    else_=1,
+).label("label_priority")
+CLUSTER_KEYSET = Keyset(
+    [
+        _LABEL_PRIORITY,
+        SpeakerCluster.member_count,
+        SpeakerCluster.quality_score,
+        SpeakerCluster.created_at,
+        SpeakerCluster.id,
+    ],
+    ["asc", "desc", "desc", "desc", "desc"],
+    [None, "first", "last", "first", None],
+)
+
+
+def _cluster_keys(cluster: SpeakerCluster) -> tuple[Any, ...]:
+    """A cluster's keyset values: the label priority computed as the SQL ``CASE`` does."""
+    named = cluster.label is not None or cluster.promoted_to_profile_id is not None
+    return (
+        0 if named else 1,
+        cluster.member_count,
+        cluster.quality_score,
+        cluster.created_at,
+        cluster.id,
+    )
+
+
 def list_clusters(
     self: "SpeakerClusteringService",
     user_id: int,
-    page: int = 1,
+    cursor: str | None = None,
     per_page: int = 20,
     has_label: bool | None = None,
     search: str | None = None,
     *,
     organization_id: OrgScope = UNSCOPED,
 ) -> dict[str, Any]:
-    """List the caller's clusters of one tenant with pagination and filtering.
+    """List the caller's clusters of one tenant, one keyset page at a time, with filtering.
 
     Args:
         user_id: Owner user ID.
-        page: Page number (1-based).
+        cursor: The previous page's ``next_cursor`` (``None`` for the first page).
         per_page: Items per page.
         has_label: Filter by whether cluster has a label.
         search: Search in cluster labels.
 
     Returns:
-        Dict with items, total, page, per_page, pages.
+        Dict with items, next_cursor, per_page, the section counts and, on the first page
+        only, ``total`` (the filtered count; ``None`` on later pages).
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a cluster cursor (the API answers 422).
     """
+    values = CLUSTER_KEYSET.parse(cursor)
     tenant_filters = [SpeakerCluster.user_id == user_id]
     tenant_pred = org_scope_pred(SpeakerCluster.organization_id, organization_id)
     if tenant_pred is not None:
@@ -89,19 +132,10 @@ def list_clusters(
     if search:
         query = query.filter(SpeakerCluster.label.ilike(f"%{escape_like(search)}%", escape="\\"))
 
-    label_priority = case(
-        (SpeakerCluster.label.isnot(None), 0),
-        (SpeakerCluster.promoted_to_profile_id.isnot(None), 0),
-        else_=1,
-    )
-    query = query.order_by(
-        label_priority,
-        SpeakerCluster.member_count.desc(),
-        SpeakerCluster.quality_score.desc().nullslast(),
-        SpeakerCluster.created_at.desc(),
-    )
-
-    total = query.count()
+    total = query.order_by(None).count() if values is None else None
+    if values is not None:
+        query = query.filter(CLUSTER_KEYSET.predicate(values))
+    query = query.order_by(*CLUSTER_KEYSET.order_by())
 
     # Counts for section headers (unfiltered by search/has_label) and the last clustering
     # time, in one statement over the tenant's clusters.
@@ -120,9 +154,9 @@ def list_clusters(
         .filter(*tenant_filters)
         .one()
     )
-    pages = max(1, math.ceil(total / per_page))
-    offset = (page - 1) * per_page
-    clusters = query.offset(offset).limit(per_page).all()
+    clusters, next_cursor = split_page(
+        query.limit(per_page + 1).all(), per_page, CLUSTER_KEYSET, values=_cluster_keys
+    )
 
     # Batch-query gender composition for this page's clusters. Inferred gender counts
     # only while the member's owner/organization allows it (#1280); a person-confirmed
@@ -217,13 +251,82 @@ def list_clusters(
     return {
         "items": items,
         "total": total,
-        "page": page,
         "per_page": per_page,
-        "pages": pages,
+        "next_cursor": next_cursor,
         "labeled_count": labeled_count,
         "unlabeled_count": unlabeled_count,
         "last_clustered_at": last_clustered_at,
     }
+
+
+#: The inbox order: the biggest cluster first (no cluster last), then the least confident
+#: suggestion, then the newest speaker; ``id`` makes it total. NULL placement is the list's own.
+INBOX_KEYSET = Keyset(
+    [SpeakerCluster.member_count, Speaker.confidence, Speaker.created_at, Speaker.id],
+    ["desc", "asc", "desc", "desc"],
+    ["last", "last", "first", None],
+)
+
+
+def _inbox_keys(speaker: Speaker) -> tuple[Any, ...]:
+    """A speaker's inbox keyset values, read before any privacy redaction touches the row."""
+    cluster = speaker.cluster
+    return (
+        cluster.member_count if cluster is not None else None,
+        speaker.confidence,
+        speaker.created_at,
+        speaker.id,
+    )
+
+
+def unverified_speakers_page(
+    db: Session,
+    *,
+    user_id: int,
+    cursor: str | None,
+    per_page: int,
+    include_quarantined: bool,
+    organization_id: OrgScope,
+) -> tuple[list[Speaker], str | None, int | None]:
+    """``(speakers, next_cursor, total)`` of the caller's unverified, unlinked speakers.
+
+    ``total`` is counted on the first page only (the inbox badge); later pages answer
+    ``None``. Speakers verified between two page requests leave the list without shifting
+    the next page, which ``OFFSET`` did (the next unreviewed speaker was skipped).
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not an inbox cursor (the API answers 422).
+    """
+    values = INBOX_KEYSET.parse(cursor)
+    query = (
+        db.query(Speaker)
+        # The query joins both tables to filter and sort, so those rows are the eager load:
+        # joinedload would join each of them a second time under an alias.
+        .options(
+            contains_eager(Speaker.media_file),
+            contains_eager(Speaker.cluster),
+        )
+        .filter(
+            Speaker.user_id == user_id,
+            Speaker.verified.is_(False),
+            Speaker.profile_id.is_(None),
+        )
+        .outerjoin(SpeakerCluster, Speaker.cluster_id == SpeakerCluster.id)
+        # `Speaker.media_file_id` is never NULL, so this inner join drops no legitimate row.
+        # Applied before the count: filtering the page alone would leak the true total and
+        # shorten pages instead of excluding the quarantined speaker from the inbox.
+        .join(MediaFile, Speaker.media_file_id == MediaFile.id)
+    )
+    query = exclude_unavailable(query, include_quarantined=include_quarantined)
+    tenant_pred = org_scope_pred(MediaFile.organization_id, organization_id)
+    if tenant_pred is not None:
+        query = query.filter(tenant_pred)
+    total = query.order_by(None).count() if values is None else None
+    if values is not None:
+        query = query.filter(INBOX_KEYSET.predicate(values))
+    rows = query.order_by(*INBOX_KEYSET.order_by()).limit(per_page + 1).all()
+    speakers, next_cursor = split_page(rows, per_page, INBOX_KEYSET, values=_inbox_keys)
+    return speakers, next_cursor, total
 
 
 def get_cluster_detail(

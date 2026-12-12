@@ -151,11 +151,13 @@ def test_segment_reads_scope_to_the_file_and_order_by_time(db_session, no_commit
 def test_page_transcript_segments_pages_and_reports_the_full_total(db_session, no_commit):
     media = _file(db_session, _user(db_session))
     ids = [_segment(db_session, media, float(i), i + 0.5).id for i in range(5)]
-    page, total = q.page_transcript_segments(db_session, media.id, 2, 1)
-    assert total == 5
-    assert [s.id for s in page] == ids[1:3]
-    whole, total = q.page_transcript_segments(db_session, media.id, None, 0)
-    assert (len(whole), total) == (5, 5)
+    first = q.page_transcript_segments(db_session, media.id, 1, None)
+    page = q.page_transcript_segments(db_session, media.id, 2, first.next_cursor)
+    assert (page.total, page.start_index) == (5, 1)
+    assert [s.id for s in page.rows] == ids[1:3]
+    assert page.next_cursor is not None
+    whole = q.page_transcript_segments(db_session, media.id, None, None)
+    assert (len(whole.rows), whole.total, whole.next_cursor) == (5, 5, None)
 
 
 def test_count_speaker_turns_merges_adjacent_same_speaker_segments(db_session, no_commit):

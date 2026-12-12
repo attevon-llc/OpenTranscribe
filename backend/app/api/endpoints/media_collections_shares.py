@@ -35,6 +35,7 @@ from app.models.sharing import CollectionShare
 from app.models.user import User
 from app.schemas.sharing import Share
 from app.schemas.sharing import ShareCreate
+from app.schemas.sharing import SharePage
 from app.schemas.sharing import ShareUpdate
 from app.schemas.user import UserBrief
 from app.services.collection_queries import collection_member_file_ids
@@ -142,10 +143,10 @@ def _require_collection_owner(db: Session, collection: Collection, user_id: int)
         )
 
 
-@router.get("/{collection_uuid}/shares", response_model=list[Share])
+@router.get("/{collection_uuid}/shares", response_model=SharePage)
 def list_collection_shares(
     collection_uuid: str,
-    skip: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
@@ -157,9 +158,13 @@ def list_collection_shares(
     )
     _require_collection_owner(db, collection, current_user.id)
 
-    shares = list_shares(db, collection.id, skip=skip, limit=limit)
+    shares, next_cursor = list_shares(db, collection.id, cursor=cursor, limit=limit)
 
-    return [_build_share_response(db, share) for share in shares]
+    return SharePage(
+        items=[_build_share_response(db, share) for share in shares],
+        limit=limit,
+        next_cursor=next_cursor,
+    )
 
 
 def _user_share_target_id(

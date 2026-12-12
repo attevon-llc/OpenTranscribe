@@ -6,6 +6,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
 
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
 from app.utils.sql_like import escape_like
@@ -36,20 +38,33 @@ def list_sources(
     return query.order_by(WatchSource.created_at.desc()).all()
 
 
+#: Newest tracking row first, ``id`` as the tie-break (a scan inserts many rows in one
+#: transaction, all with the same ``created_at``). ``created_at`` only has a default, so its
+#: NULLs sort first, PostgreSQL's default for DESC, served by a backward scan of
+#: ``ix_watch_source_file_source_created``.
+FILE_HISTORY_KEYSET = Keyset(
+    [WatchSourceFile.created_at, WatchSourceFile.id], ["desc", "desc"], ["first", None]
+)
+
+
 def list_file_history(
     db: Session,
     source_id: int,
     *,
     status: str | None,
     name_contains: str | None,
-    page: int,
-    page_size: int,
-) -> tuple[list[WatchSourceFile], int]:
-    """A page of the source's tracking rows, newest first, and the filtered total.
+    cursor: str | None,
+    limit: int,
+) -> tuple[list[WatchSourceFile], str | None]:
+    """A keyset page of the source's tracking rows, newest first, and the cursor after it.
 
     ``name_contains`` is a case-insensitive substring match with the wildcards escaped, so
     a filename containing ``%`` or ``_`` is searched for literally. The linked media file is
-    loaded eagerly because the caller reads it on every row (``page_size`` goes up to 200).
+    loaded eagerly because the caller reads it on every row (``limit`` goes up to 200). A scan
+    that tracks new files while someone pages never shifts the page after the cursor.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a file-history cursor (the API answers 422).
     """
     query = (
         db.query(WatchSourceFile)
@@ -61,14 +76,11 @@ def list_file_history(
     if name_contains and name_contains.strip():
         needle = escape_like(name_contains.strip())
         query = query.filter(WatchSourceFile.filename.ilike(f"%{needle}%", escape="\\"))
-    total = query.count()
-    rows = (
-        query.order_by(WatchSourceFile.created_at.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
-    return rows, total
+    values = FILE_HISTORY_KEYSET.parse(cursor)
+    if values is not None:
+        query = query.filter(FILE_HISTORY_KEYSET.predicate(values))
+    rows = query.order_by(*FILE_HISTORY_KEYSET.order_by()).limit(limit + 1).all()
+    return split_page(rows, limit, FILE_HISTORY_KEYSET)
 
 
 def file_status_counts(db: Session, source_id: int) -> dict[str, int]:

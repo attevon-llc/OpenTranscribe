@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import axiosInstance from '$lib/axios';
+  import { CollectionsApi } from '$lib/api/collections';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
 
   import { recordingStore, recordingManager, hasActiveRecording } from '$stores/recording';
@@ -165,10 +166,10 @@
     void (async () => {
       try {
         const [collectionsRes, tags] = await Promise.all([
-          axiosInstance.get('/collections'),
+          CollectionsApi.list('mine'),
           loadTags(),
         ]);
-        availableCollections = collectionsRes.data;
+        availableCollections = collectionsRes;
         availableTags = tags;
         loadPreviousValues();
       } catch {

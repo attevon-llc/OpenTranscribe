@@ -367,7 +367,7 @@ def test_the_viewer_drives_the_unfiltered_paged_speaker_list(run):
     paged = [c for c in run.client.calls if c.name == "speakers.list paged unfiltered"]
 
     assert paged
-    assert paged[0].params == {"skip": 0, "limit": 100}
+    assert paged[0].params == {"limit": 100}
 
 
 def test_the_listener_ending_its_own_run_is_not_a_dropped_socket(load, run):

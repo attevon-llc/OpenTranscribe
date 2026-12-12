@@ -78,10 +78,13 @@ def test_list_issues_no_writes_and_statements_do_not_grow(
 def test_list_is_paged_in_speaker_number_order(client, db_session, normal_user, user_token_headers):
     media = _file(db_session, normal_user)
     _speakers(db_session, normal_user, media, ["SPEAKER_10", "Zed", "SPEAKER_02", "SPEAKER_01"])
-    page1 = client.get("/api/speakers", params={"limit": 2}, headers=user_token_headers).json()
-    page2 = client.get(
-        "/api/speakers", params={"limit": 2, "skip": 2}, headers=user_token_headers
-    ).json()
+    first = client.get("/api/speakers", params={"limit": 2}, headers=user_token_headers)
+    cursor = first.headers["X-Next-Cursor"]
+    second = client.get(
+        "/api/speakers", params={"limit": 2, "cursor": cursor}, headers=user_token_headers
+    )
+    page1, page2 = first.json(), second.json()
     assert [s["name"] for s in page1 + page2] == ["SPEAKER_01", "SPEAKER_02", "SPEAKER_10", "Zed"]
+    assert "X-Next-Cursor" not in second.headers, "the last page hands out no cursor"
     default = client.get("/api/speakers", headers=user_token_headers).json()
     assert len(default) == 4

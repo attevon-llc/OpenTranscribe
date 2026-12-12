@@ -58,13 +58,13 @@ def test_speaker_is_not_joined_per_segment_and_statements_stay_constant(db_sessi
     big_id = _file_with_segments(db_session, normal_user, 30)
     db_session.expire_all()
     with count_statements(db_session.connection()) as small:
-        rows, total = page_transcript_segments(db_session, small_id, None, 0)
-        assert all(r.speaker is not None for r in rows) and total == 3
+        page = page_transcript_segments(db_session, small_id, None, None)
+        assert all(r.speaker is not None for r in page.rows) and page.total == 3
     db_session.expire_all()
     with count_statements(db_session.connection()) as big:
-        rows, total = page_transcript_segments(db_session, big_id, None, 0)
-        names = {r.speaker.name for r in rows if r.speaker is not None}
-        assert names == {"SPEAKER_00", "SPEAKER_01"} and total == 30
+        page = page_transcript_segments(db_session, big_id, None, None)
+        names = {r.speaker.name for r in page.rows if r.speaker is not None}
+        assert names == {"SPEAKER_00", "SPEAKER_01"} and page.total == 30
     assert big.count == small.count, big.describe()
     segment_selects = big.matching(r"FROM transcript_segment")
     assert segment_selects and not [s for s in segment_selects if "JOIN speaker" in s], (

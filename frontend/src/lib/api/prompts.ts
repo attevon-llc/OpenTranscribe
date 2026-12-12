@@ -3,6 +3,7 @@
  */
 
 import axiosInstance from '$lib/axios';
+import { fetchAllPages } from '$lib/paging/fetchAllPages';
 
 export interface SummaryPrompt {
   uuid: string; // UUID - primary identifier from backend
@@ -36,13 +37,12 @@ export interface SummaryPromptCreate {
   tags?: string[];
 }
 
+/** One keyset page of the shared library; `next_cursor` is `null` on the last page. */
 export interface SharedPromptLibrary {
   prompts: SummaryPrompt[];
-  total: number;
-  page: number;
-  size: number;
+  limit: number;
+  next_cursor: string | null;
   has_next: boolean;
-  has_prev: boolean;
   available_tags: string[];
 }
 
@@ -55,13 +55,12 @@ export interface SummaryPromptUpdate {
   tags?: string[];
 }
 
+/** One keyset page of prompts; `next_cursor` is `null` on the last page. */
 export interface SummaryPromptList {
   prompts: SummaryPrompt[];
-  total: number;
-  page: number;
-  size: number;
+  limit: number;
+  next_cursor: string | null;
   has_next: boolean;
-  has_prev: boolean;
 }
 
 export interface ActivePromptResponse {
@@ -85,9 +84,12 @@ export class PromptsApi {
       include_user?: boolean;
       limit?: number;
       content_type?: string;
+      /** The previous page's `next_cursor`; omit for the first page. */
+      cursor?: string;
     } = {}
   ): Promise<SummaryPromptList> {
     const queryParams = new URLSearchParams();
+    if (params.cursor) queryParams.append('cursor', params.cursor);
 
     if (params.include_system !== undefined) {
       queryParams.append('include_system', params.include_system.toString());
@@ -104,6 +106,16 @@ export class PromptsApi {
 
     const response = await axiosInstance.get(`${this.BASE_PATH}?${queryParams.toString()}`);
     return response.data;
+  }
+
+  /** Every prompt matching the filters, walking the keyset pages (`getPrompts` is one page). */
+  static async getAllPrompts(
+    params: { include_system?: boolean; include_user?: boolean; content_type?: string } = {}
+  ): Promise<SummaryPrompt[]> {
+    return fetchAllPages(async (cursor) => {
+      const page = await this.getPrompts({ ...params, limit: 1000, cursor: cursor ?? undefined });
+      return { items: page.prompts, next_cursor: page.next_cursor };
+    });
   }
 
   /**
@@ -160,7 +172,8 @@ export class PromptsApi {
     tags?: string;
     search?: string;
     sort_by?: string;
-    skip?: number;
+    /** The previous page's `next_cursor`; omit for the first page. */
+    cursor?: string;
     limit?: number;
   }): Promise<SharedPromptLibrary> {
     const queryParams = new URLSearchParams();
@@ -168,7 +181,7 @@ export class PromptsApi {
     if (params?.tags) queryParams.append('tags', params.tags);
     if (params?.search) queryParams.append('search', params.search);
     if (params?.sort_by) queryParams.append('sort_by', params.sort_by);
-    if (params?.skip !== undefined) queryParams.append('skip', params.skip.toString());
+    if (params?.cursor) queryParams.append('cursor', params.cursor);
     if (params?.limit !== undefined) queryParams.append('limit', params.limit.toString());
 
     const response = await axiosInstance.get(

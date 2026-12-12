@@ -3422,7 +3422,6 @@
   "speakers.audioClip.play": "Écouter l'échantillon vocal",
   "speakers.pagination.prev": "Précédent",
   "speakers.pagination.next": "Suivant",
-  "speakers.pagination.pageOf": "Page {{page}} sur {{pages}}",
   "speakers.cluster.identifiedSpeakers": "Locuteurs Identifiés",
   "speakers.cluster.unidentifiedClusters": "Groupes Sans Nom",
   "speakers.cluster.matchPercent": "{{score}}% correspondance",

@@ -191,7 +191,9 @@ describe('TranscriptViewModal — mode="search"', () => {
     await waitFor(() =>
       expect(axiosInstance.get).toHaveBeenCalledWith(
         '/files/file-2',
-        expect.objectContaining({ params: expect.objectContaining({ segment_offset: 0 }) })
+        expect.objectContaining({
+          params: expect.objectContaining({ segment_limit: expect.any(Number) }),
+        })
       )
     );
     await screen.findByText(/find the/i);

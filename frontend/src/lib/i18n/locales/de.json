@@ -3371,7 +3371,6 @@
   "speakers.audioClip.play": "Stimmprobe abspielen",
   "speakers.pagination.prev": "Zurück",
   "speakers.pagination.next": "Weiter",
-  "speakers.pagination.pageOf": "Seite {{page}} von {{pages}}",
   "speakers.cluster.identifiedSpeakers": "Identifizierte Sprecher",
   "speakers.cluster.unidentifiedClusters": "Unbenannte Gruppen",
   "speakers.cluster.matchPercent": "{{score}}% Übereinstimmung",

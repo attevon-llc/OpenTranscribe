@@ -1,22 +1,18 @@
 """The speaker Inbox: unverified speakers and batch verify/assign/name/skip."""
 
 import logging
-import math
 from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
-
-from sqlalchemy.orm import contains_eager
 
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerProfile
-from app.services.file_availability import exclude_unavailable
+from app.services.clustering.queries import unverified_speakers_page
 from app.services.hold_guard import hold_states
 from app.services.permission_service import org_scope_pred
 from app.services.privacy.redact_view import hides_voiceprint_suggestion
@@ -48,59 +44,37 @@ logger = logging.getLogger(__name__)
 def get_unverified_speakers(
     self: "SpeakerClusteringService",
     user_id: int,
-    page: int = 1,
+    cursor: str | None = None,
     per_page: int = 20,
     *,
     include_quarantined: bool = False,
     organization_id: OrgScope = UNSCOPED,
 ) -> dict[str, Any]:
-    """Get paginated list of unverified speakers across the files of one tenant.
+    """One keyset page of the unverified speakers across the files of one tenant.
 
-    Prioritized by: cluster size (larger first), then suggestion confidence.
+    Prioritized by: cluster size (larger first), then suggestion confidence
+    (``clustering.queries.INBOX_KEYSET``).
 
     Args:
         user_id: Owner user ID.
-        page: Page number (1-based).
+        cursor: The previous page's ``next_cursor`` (``None`` for the first page).
         per_page: Items per page.
         include_quarantined: Admin "see all" — skip the takedown exclusion below.
 
     Returns:
-        Dict with items, total, page, per_page, pages.
-    """
-    query = (
-        self.db.query(Speaker)
-        # The query joins both tables to filter and sort, so those rows are the eager load:
-        # joinedload would join each of them a second time under an alias.
-        .options(
-            contains_eager(Speaker.media_file),
-            contains_eager(Speaker.cluster),
-        )
-        .filter(
-            Speaker.user_id == user_id,
-            Speaker.verified.is_(False),
-            Speaker.profile_id.is_(None),
-        )
-        .outerjoin(SpeakerCluster, Speaker.cluster_id == SpeakerCluster.id)
-        .order_by(
-            SpeakerCluster.member_count.desc().nullslast(),
-            Speaker.confidence.asc().nullslast(),
-            Speaker.created_at.desc(),
-        )
-    )
-    # `Speaker.media_file_id` is never NULL, so this inner join drops no
-    # legitimate row. Applied BEFORE `.count()` — filtering `items` alone after
-    # pagination would leak the true total and silently shorten pages, rather
-    # than actually excluding the quarantined speaker from the inbox.
-    query = query.join(MediaFile, Speaker.media_file_id == MediaFile.id)
-    query = exclude_unavailable(query, include_quarantined=include_quarantined)
-    tenant_pred = org_scope_pred(MediaFile.organization_id, organization_id)
-    if tenant_pred is not None:
-        query = query.filter(tenant_pred)
+        Dict with items, next_cursor, per_page and, on the first page only, total.
 
-    total = query.order_by(None).count()
-    pages = max(1, math.ceil(total / per_page))
-    offset = (page - 1) * per_page
-    speakers = query.offset(offset).limit(per_page).all()
+    Raises:
+        InvalidCursorError: ``cursor`` is not an inbox cursor (the API answers 422).
+    """
+    speakers, next_cursor, total = unverified_speakers_page(
+        self.db,
+        user_id=user_id,
+        cursor=cursor,
+        per_page=per_page,
+        include_quarantined=include_quarantined,
+        organization_id=organization_id,
+    )
 
     # Privacy policy (#1280): withhold stored voice suggestions and inferred gender the
     # owner's switches forbid, and the cluster a file's speaker sits in while voiceprints
@@ -141,9 +115,8 @@ def get_unverified_speakers(
     return {
         "items": items,
         "total": total,
-        "page": page,
         "per_page": per_page,
-        "pages": pages,
+        "next_cursor": next_cursor,
     }
 
 

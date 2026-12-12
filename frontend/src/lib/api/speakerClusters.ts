@@ -28,13 +28,15 @@ export type ProfileDeleteAccepted = components['schemas']['ProfileDeleteAccepted
  */
 export const RENAME_PROPAGATION_TIMEOUT_MS = 20000;
 
+/** One keyset page of clusters; `cursor` is the previous page's `next_cursor` (`null`: first). */
 export async function listClusters(
-  page = 1,
+  cursor: string | null = null,
   perPage = 20,
   search?: string,
   hasLabel?: boolean
 ): Promise<PaginatedResponse<SpeakerCluster>> {
-  const params: Record<string, string | number | boolean> = { page, per_page: perPage };
+  const params: Record<string, string | number | boolean> = { per_page: perPage };
+  if (cursor) params.cursor = cursor;
   if (search) params.search = search;
   if (hasLabel !== undefined) params.has_label = hasLabel;
   const response = await axiosInstance.get('/speaker-clusters', { params });
@@ -96,12 +98,13 @@ export async function triggerRecluster(
   return response.data;
 }
 
+/** One keyset page of the inbox; `cursor` is the previous page's `next_cursor` (`null`: first). */
 export async function getUnverifiedSpeakers(
-  page = 1,
+  cursor: string | null = null,
   perPage = 20
 ): Promise<PaginatedResponse<SpeakerInboxItem>> {
   const response = await axiosInstance.get('/speaker-clusters/unverified/inbox', {
-    params: { page, per_page: perPage },
+    params: { per_page: perPage, ...(cursor ? { cursor } : {}) },
   });
   return response.data;
 }

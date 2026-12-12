@@ -102,7 +102,7 @@ def test_list_returns_the_diagnostic_fields_a_row_carries(
 
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
-    assert body["total"] == 2
+    assert len(body["files"]) == 2
     by_name = {f["filename"]: f for f in body["files"]}
     assert by_name["broken.mp4"]["error_message"] == "download produced no bytes"
     assert by_name["broken.mp4"]["retry_count"] == 2

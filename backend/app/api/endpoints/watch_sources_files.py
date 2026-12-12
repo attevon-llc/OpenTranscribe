@@ -41,15 +41,15 @@ router = APIRouter()
 @router.get("/{source_uuid}/files", response_model=WatchSourceFilesList)
 def list_source_files(
     source_uuid: str,
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=200),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
+    limit: int = Query(50, ge=1, le=200),
     status_filter: str | None = Query(None, alias="status"),
     q: str | None = Query(None, max_length=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict:
-    """Paginated per-file import history for one watch source (owner or admin).
+    """Keyset-paged per-file import history for one watch source (owner or admin).
 
     Consumed by the settings page's history table and by scripts auditing what a
     source did or did not import. ``?status=`` filters on the raw tracking status
@@ -63,8 +63,8 @@ def list_source_files(
     row. Newest first.
     """
     source = _get_source_or_404(db, source_uuid, ctx, need="read")
-    rows, total = list_file_history(
-        db, source.id, status=status_filter, name_contains=q, page=page, page_size=page_size
+    rows, next_cursor = list_file_history(
+        db, source.id, status=status_filter, name_contains=q, cursor=cursor, limit=limit
     )
     from app.services.file_availability import is_unavailable
 
@@ -95,7 +95,7 @@ def list_source_files(
                 "created_at": r.created_at,
             }
         )
-    return {"files": files, "total": total, "page": page, "page_size": page_size}
+    return {"files": files, "limit": limit, "next_cursor": next_cursor}
 
 
 @router.get("/{source_uuid}/files/stats", response_model=WatchSourceStats)

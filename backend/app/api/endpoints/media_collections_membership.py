@@ -14,7 +14,6 @@ from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
 from sqlalchemy import and_
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import defer
 from sqlalchemy.orm import joinedload
@@ -51,6 +50,7 @@ from app.services.file_availability import unavailable_list_exempt
 from app.services.file_list_filters import LIST_SPEAKER_COLUMNS
 from app.services.file_list_filters import apply_all_filters
 from app.services.file_list_filters import hidden_speaker_name_clause
+from app.services.file_route_queries import gallery_page
 from app.services.formatting_service import FormattingService
 from app.services.hidden_media_service import HIDDEN_MODE_PATTERN
 from app.services.hidden_media_service import apply_hidden_mode
@@ -275,9 +275,9 @@ def remove_media_from_collection(
 @router.get("/{collection_uuid}/media", response_model=PaginatedMediaFileResponse)
 def get_collection_media(
     collection_uuid: str,
-    # Pagination parameters
-    page: int = Query(1, ge=1, description="Page number (1-indexed)"),
-    page_size: int = Query(20, ge=1, le=100, description="Items per page"),
+    # Keyset paging (never OFFSET), the same contract as GET /files
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
+    limit: int = Query(20, ge=1, le=100, description="Items per page"),
     # Filters
     search: str | None = None,
     tag: list[str] | None = Query(None),
@@ -312,7 +312,7 @@ def get_collection_media(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """Get media files in a collection with filtering, sorting, and pagination."""
+    """Get media files in a collection with filtering, sorting and keyset paging."""
     # Verify collection exists and user has access (tenant-gated, #262d)
     collection = get_collection_by_uuid_with_permission(
         db, collection_uuid, current_user.id, organization_id=ctx.org_id
@@ -382,28 +382,11 @@ def get_collection_media(
     # Apply all filters
     filtered_query = apply_all_filters(base_query, filters)
 
-    # Sorting field mapping
-    sort_field_mapping = {
-        "upload_time": MediaFile.upload_time,
-        "completed_at": MediaFile.completed_at,
-        "filename": MediaFile.filename,
-        "duration": MediaFile.duration,
-        "file_size": MediaFile.file_size,
-    }
-    sort_field = sort_field_mapping.get(sort_by, MediaFile.upload_time)
-
-    # Get total count before sorting/pagination
-    total_count = (filtered_query.with_entities(func.count(MediaFile.id)).scalar()) or 0
-
-    # Apply sort order
-    if sort_order.lower() == "asc":
-        filtered_query = filtered_query.order_by(sort_field.asc())
-    else:
-        filtered_query = filtered_query.order_by(sort_field.desc())
-
-    # Apply pagination
-    offset = (page - 1) * page_size
-    result = filtered_query.offset(offset).limit(page_size).all()
+    # Same sort, total and cursor rules as GET /files; the old ORDER BY had no id tie-break, so
+    # files with equal sort keys could repeat or vanish between pages.
+    result, next_cursor, total_count = gallery_page(
+        filtered_query, sort_by=sort_by, sort_order=sort_order, cursor=cursor, limit=limit
+    )
 
     # One privacy view for the page (see the main list endpoint, #1280).
     privacy = PrivacyView(db)
@@ -419,15 +402,10 @@ def get_collection_media(
         formatted_file.hold = holds[file.id]
         formatted_files.append(formatted_file)
 
-    # Calculate pagination metadata
-    total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 0
-    has_more = page < total_pages
-
     return PaginatedMediaFileResponse(
         items=formatted_files,
         total=total_count,
-        page=page,
-        page_size=page_size,
-        total_pages=total_pages,
-        has_more=has_more,
+        limit=limit,
+        next_cursor=next_cursor,
+        has_more=next_cursor is not None,
     )

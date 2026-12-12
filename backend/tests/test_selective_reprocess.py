@@ -86,7 +86,7 @@ def _sweep_stale_fixture_uploads(headers) -> None:
         resp = requests.get(
             f"{BASE_URL}/files",
             headers=headers,
-            params={"search": _FIXTURE_PREFIX, "page_size": "100"},
+            params={"search": _FIXTURE_PREFIX, "limit": "100"},
             timeout=30,
         )
     except requests.RequestException:

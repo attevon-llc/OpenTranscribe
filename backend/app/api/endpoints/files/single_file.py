@@ -72,11 +72,6 @@ def get_media_file(
         description="Maximum number of transcript segments to return. Use 0 for all segments.",
         ge=0,
     ),
-    segment_offset: int = Query(
-        0,
-        description="Offset for transcript segment pagination",
-        ge=0,
-    ),
     redact: bool = Query(
         True,
         description=(
@@ -88,8 +83,8 @@ def get_media_file(
 ) -> Any:
     """Get a specific media file with transcript details.
 
-    For large transcripts, use segment_limit and segment_offset for pagination.
-    Default returns first 500 segments. Use segment_limit=0 to get all segments.
+    Returns the first ``segment_limit`` segments (default 500, ``0`` for all) and
+    ``next_segment_cursor``; later pages come from ``GET /files/{uuid}/segments``.
     """
     # segment_limit=0 means get all segments
     effective_limit = None if segment_limit == 0 else segment_limit
@@ -98,7 +93,6 @@ def get_media_file(
         str(file_uuid),
         ctx.user,
         effective_limit,
-        segment_offset,
         redact=redact,
         organization_id=ctx.org_id,
         bypass=ctx.bypass,

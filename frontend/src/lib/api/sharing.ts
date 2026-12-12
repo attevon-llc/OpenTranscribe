@@ -2,6 +2,7 @@
  * API service for collection sharing operations
  */
 import axiosInstance from '$lib/axios';
+import { fetchAllPages } from '$lib/paging/fetchAllPages';
 import type {
   Share,
   ShareCreateRequest,
@@ -10,9 +11,14 @@ import type {
 } from '$lib/types/groups';
 
 export class SharingApi {
+  /** Every share of the collection, newest first, walking the keyset pages. */
   static async fetchCollectionShares(collectionUuid: string): Promise<Share[]> {
-    const response = await axiosInstance.get(`/collections/${collectionUuid}/shares`);
-    return response.data;
+    return fetchAllPages(async (cursor) => {
+      const response = await axiosInstance.get(`/collections/${collectionUuid}/shares`, {
+        params: { cursor: cursor ?? undefined },
+      });
+      return response.data;
+    });
   }
 
   static async shareCollection(collectionUuid: string, data: ShareCreateRequest): Promise<Share> {

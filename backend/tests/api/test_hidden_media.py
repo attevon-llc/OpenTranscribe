@@ -52,7 +52,7 @@ def _shared_with(db_session, owner, viewer, *files: MediaFile) -> Collection:
 
 def _gallery(client, headers, **params) -> dict[str, dict]:
     response = client.get(
-        "/api/files", headers=headers, params={"page_size": 100, "ownership": "all", **params}
+        "/api/files", headers=headers, params={"limit": 100, "ownership": "all", **params}
     )
     assert response.status_code == status.HTTP_200_OK, response.text
     return {item["uuid"]: item for item in response.json()["items"]}

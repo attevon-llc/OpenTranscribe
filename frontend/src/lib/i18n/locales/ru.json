@@ -3458,7 +3458,6 @@
   "speakers.keyboard.hint": "Горячие клавиши: A принять · S/N пропустить · P воспроизвести",
   "speakers.searchPlaceholder": "Поиск кластеров...",
   "speakers.pagination.prev": "Назад",
-  "speakers.pagination.pageOf": "Страница {{page}} из {{pages}}",
   "speakers.reclusterComplete": "Перекластеризация завершена",
   "speakers.cluster.deleted": "Кластер удалён",
   "speakers.cluster.promoted": "Кластер преобразован в профиль",

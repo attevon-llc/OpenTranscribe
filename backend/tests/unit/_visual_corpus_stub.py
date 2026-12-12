@@ -4,9 +4,9 @@ Serves just the endpoints ``scripts/seed-fresh-deployment.sh`` and the capture w
 corpus assertion use, with the two behaviours of the real backend that made a naive
 implementation wrong:
 
-* ``GET /api/files`` is **paginated** (default 20 per page, capped at 100) and wrapped in
-  ``{items, total, page, page_size, total_pages, has_more}``. A client that reads page 1 sees
-  a window, not the library.
+* ``GET /api/files`` is **keyset-paged** (default 20 per page, capped at 100) and wrapped in
+  ``{items, total, limit, next_cursor, has_more}``. A client that reads one page sees a
+  window, not the library; it must follow ``next_cursor``.
 * ``POST /api/files`` stores ``filename`` **sanitized** by the real
   ``app.utils.filename.sanitize_filename`` while ``title`` keeps the original stem, and records
   the uploaded byte count as ``file_size``. Importing the real sanitizer (rather than copying
@@ -105,19 +105,20 @@ class StubBackend:
                     self._send({"detail": "stub: listing unavailable"}, 500)
                     return
                 query = parse_qs(parsed.query)
-                page = max(1, int(query.get("page", ["1"])[0]))
-                size = min(MAX_PAGE_SIZE, int(query.get("page_size", [str(DEFAULT_PAGE_SIZE)])[0]))
+                size = min(MAX_PAGE_SIZE, int(query.get("limit", [str(DEFAULT_PAGE_SIZE)])[0]))
+                # The real cursor is opaque; the stub's is the next row's position, which a
+                # client must also only echo back.
+                start = int(query.get("cursor", ["0"])[0])
+                end = start + size
                 total = len(stub.library)
-                start = (page - 1) * size
-                total_pages = (total + size - 1) // size if total else 0
+                more = end < total
                 self._send(
                     {
-                        "items": stub.library[start : start + size],
-                        "total": total,
-                        "page": page,
-                        "page_size": size,
-                        "total_pages": total_pages,
-                        "has_more": page < total_pages,
+                        "items": stub.library[start:end],
+                        "total": total if start == 0 else None,
+                        "limit": size,
+                        "next_cursor": str(end) if more else None,
+                        "has_more": more,
                     }
                 )
 

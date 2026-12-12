@@ -14,7 +14,6 @@ from fastapi import Depends
 from fastapi import Query
 from fastapi import Request
 from fastapi import Response
-from sqlalchemy.orm import Query as OrmQuery  # fastapi.Query is already imported
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
@@ -39,6 +38,7 @@ from app.services.file_list_filters import hidden_speaker_name_clause
 from app.services.file_list_filters import resolve_owner_user_ids
 from app.services.file_progress import attach_live_progress
 from app.services.file_route_queries import gallery_base_query
+from app.services.file_route_queries import gallery_page
 from app.services.formatting_service import FormattingService
 from app.services.hidden_media_service import HIDDEN_MODE_PATTERN
 from app.services.hidden_media_service import apply_hidden_mode
@@ -70,48 +70,6 @@ def _list_load_options() -> list:
         defer(MediaFile.waveform_data),
     ]
     return list_options
-
-
-def _sort_and_page(
-    filtered_query: OrmQuery, sort_by: str, sort_order: str, page: int, page_size: int
-) -> tuple[int, list[MediaFile]]:
-    """Total count of the filtered gallery query, then one sorted page of its rows."""
-    from sqlalchemy import func as sa_func
-
-    # Apply sorting
-    # Note: MediaFile has upload_time, completed_at, filename, duration, file_size
-    sort_field_mapping = {
-        "upload_time": MediaFile.upload_time,
-        "completed_at": MediaFile.completed_at,
-        "filename": MediaFile.filename,
-        "duration": MediaFile.duration,
-        "file_size": MediaFile.file_size,
-    }
-
-    # Get the sort field (default to upload_time if invalid)
-    sort_field = sort_field_mapping.get(sort_by, MediaFile.upload_time)
-
-    # Apply sort order. ``id`` is the tie-breaker: without it rows with equal sort keys
-    # (every file of one size, a NULL ``completed_at``) may come back in a different order for
-    # each page, so paging repeats or skips rows (#1337 G3).
-    if sort_order.lower() == "asc":
-        filtered_query = filtered_query.order_by(sort_field.asc(), MediaFile.id.asc())
-    else:
-        filtered_query = filtered_query.order_by(sort_field.desc(), MediaFile.id.desc())
-
-    offset = (page - 1) * page_size
-    result = filtered_query.offset(offset).limit(page_size).all()
-
-    # A page that came back short already tells the total: skip the second run of every filter
-    # and scope subquery (#1337 G2). Only a full page needs the count.
-    if len(result) < page_size and (result or page == 1):
-        return offset + len(result), result
-
-    # Flat SELECT count(media_file.id) ..., not the subquery wrapper that .count() generates.
-    total_count = (
-        filtered_query.order_by(None).with_entities(sa_func.count(MediaFile.id)).scalar()
-    ) or 0
-    return total_count, result
 
 
 def _format_list_page(db: Session, result: list[MediaFile], ctx: RequestContext) -> list:
@@ -148,9 +106,9 @@ def _format_list_page(db: Session, result: list[MediaFile], ctx: RequestContext)
 
 
 def list_media_files(
-    # Pagination parameters
-    page: int = Query(1, ge=1, description="Page number (1-indexed)"),
-    page_size: int = Query(20, ge=1, le=100, description="Items per page"),
+    # Keyset paging (never OFFSET): the previous page's next_cursor, and the page size
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
+    limit: int = Query(20, ge=1, le=100, description="Items per page"),
     # Ownership filter
     ownership: str = Query(
         "mine",
@@ -204,7 +162,7 @@ def list_media_files(
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> PaginatedMediaFileResponse:
-    """List media files for the current user with optional filters and pagination.
+    """List media files for the current user with optional filters, one keyset page at a time.
 
     Use ownership param to control scope:
     - 'mine': Only files owned by current user (default, preserves existing behavior)
@@ -263,21 +221,18 @@ def list_media_files(
     # Apply all filters
     filtered_query = apply_all_filters(base_query, filters)
 
-    total_count, result = _sort_and_page(filtered_query, sort_by, sort_order, page, page_size)
+    result, next_cursor, total_count = gallery_page(
+        filtered_query, sort_by=sort_by, sort_order=sort_order, cursor=cursor, limit=limit
+    )
 
     formatted_files = _format_list_page(db, result, ctx)
-
-    # Calculate pagination metadata
-    total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 0
-    has_more = page < total_pages
 
     return PaginatedMediaFileResponse(
         items=formatted_files,
         total=total_count,
-        page=page,
-        page_size=page_size,
-        total_pages=total_pages,
-        has_more=has_more,
+        limit=limit,
+        next_cursor=next_cursor,
+        has_more=next_cursor is not None,
     )
 
 

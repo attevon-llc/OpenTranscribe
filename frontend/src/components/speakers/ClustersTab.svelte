@@ -37,7 +37,9 @@
   export let unassignSelectedMembers: Set<string> = new Set();
   export let unassignBlacklist = true;
   export let clusterPage = 1;
-  export let clusterPages = 0;
+  /** Keyset paging: is there a page before / after this one (no page count exists). */
+  export let clusterHasPrevious = false;
+  export let clusterHasNext = false;
   export let reviewCount = 0;
 
   const dispatch = createEventDispatcher();
@@ -211,13 +213,13 @@
       {/if}
     </div>
 
-    {#if clusterPages > 1}
+    {#if clusterHasPrevious || clusterHasNext}
       <div class="pagination">
-        <button disabled={clusterPage <= 1} on:click={() => dispatch('prevPage')}>
+        <button disabled={!clusterHasPrevious} on:click={() => dispatch('prevPage')}>
           {$t('speakers.pagination.prev')}
         </button>
-        <span>{$t('speakers.pagination.pageOf', { page: clusterPage, pages: clusterPages })}</span>
-        <button disabled={clusterPage >= clusterPages} on:click={() => dispatch('nextPage')}>
+        <span>{$t('pagination.page', { page: clusterPage })}</span>
+        <button disabled={!clusterHasNext} on:click={() => dispatch('nextPage')}>
           {$t('speakers.pagination.next')}
         </button>
       </div>

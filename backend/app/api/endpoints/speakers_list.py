@@ -23,6 +23,7 @@ from app.api.endpoints.speakers_list_filters import _resolve_profile_filter_id
 from app.api.endpoints.speakers_list_filters import _sort_speakers
 from app.core.exceptions import DomainError
 from app.db.base import get_db
+from app.db.keyset import InvalidCursorError
 from app.models.speaker import Speaker
 from app.models.user import User
 from app.schemas.speaker import split_attribute_confidence
@@ -278,16 +279,23 @@ def _process_single_speaker_with_suggestions(
     )
 
 
-def _create_no_cache_response(content: list[dict[str, Any]]) -> JSONResponse:
-    """Create a JSONResponse with cache-busting headers."""
-    return JSONResponse(
-        content=content,
-        headers={
-            "Cache-Control": "no-cache, no-store, must-revalidate",
-            "Pragma": "no-cache",
-            "Expires": "0",
-        },
-    )
+#: Response header carrying the full list's next keyset cursor (the body stays a bare array, the
+#: shape the per-file and filter modes share).
+NEXT_CURSOR_HEADER = "X-Next-Cursor"
+
+
+def _create_no_cache_response(
+    content: list[dict[str, Any]], next_cursor: str | None = None
+) -> JSONResponse:
+    """Create a JSONResponse with cache-busting headers (and the next cursor, when paged)."""
+    headers = {
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0",
+    }
+    if next_cursor is not None:
+        headers[NEXT_CURSOR_HEADER] = next_cursor
+    return JSONResponse(content=content, headers=headers)
 
 
 def list_speakers(
@@ -304,7 +312,13 @@ def list_speakers(
             "1000 (max 500 with for_filter, 5000 otherwise). A file_uuid listing is not paged."
         ),
     ),
-    skip: int = Query(0, ge=0, description="Full list without file_uuid: rows to skip"),
+    cursor: str | None = Query(
+        None,
+        description=(
+            "Full list without file_uuid: the previous page's X-Next-Cursor response header "
+            "(absent on the last page)"
+        ),
+    ),
     profile_id: str | None = Query(None, description="for_filter only: profile UUID"),
     is_profile: bool | None = Query(
         None, description="for_filter only: restrict to profile-linked (true) or unlinked (false)"
@@ -392,12 +406,13 @@ def list_speakers(
                 file_is_available(Speaker.media_file_id),
             ]
         # Bounded by default: an owner's whole library is hundreds of thousands of rows.
-        speakers = list_speakers_page(
+        # The cursor comes from the database order, before the display re-sort below.
+        speakers, next_cursor = list_speakers_page(
             db,
             criteria,
             verified_only=verified_only,
             file_id=file_id,
-            skip=skip,
+            cursor=cursor,
             page_size=limit if limit is not None else SPEAKER_LIST_DEFAULT_LIMIT,
         )
         speakers = _sort_speakers(speakers)
@@ -452,9 +467,9 @@ def list_speakers(
             for speaker in speakers
         ]
 
-        return _create_no_cache_response(result)
+        return _create_no_cache_response(result, next_cursor)
 
-    except (HTTPException, DomainError):
+    except (HTTPException, DomainError, InvalidCursorError):
         # Re-raise deliberate HTTP responses unchanged. Without this, the broad handler
         # below swallowed the 403 that `_resolve_file_uuid_to_id` raises for a caller with
         # no permission on the requested file and reported it as a 500 — so an

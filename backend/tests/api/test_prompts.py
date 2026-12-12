@@ -62,9 +62,9 @@ def test_list_prompts_envelope(client, user_token_headers, normal_user, db_sessi
     response = client.get("/api/prompts", headers=user_token_headers)
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
-    for key in ("prompts", "total", "page", "size", "has_next", "has_prev"):
+    for key in ("prompts", "limit", "next_cursor", "has_next"):
         assert key in body, f"missing key {key!r}"
-    assert body["page"] == 1
+    assert (body["next_cursor"], body["has_next"]) == (None, False)
 
 
 def test_list_prompts_include_user_only(client, user_token_headers, normal_user, db_session):
@@ -121,8 +121,8 @@ def test_list_prompts_limit_over_max_422(client, user_token_headers):
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
-def test_list_prompts_negative_skip_422(client, user_token_headers):
-    response = client.get("/api/prompts", headers=user_token_headers, params={"skip": -1})
+def test_list_prompts_foreign_cursor_422(client, user_token_headers):
+    response = client.get("/api/prompts", headers=user_token_headers, params={"cursor": "zz"})
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 

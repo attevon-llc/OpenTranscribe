@@ -84,9 +84,7 @@ export function prefetchSpeakersData(): void {
     .getOrFetch(
       'speakers:clusters',
       () =>
-        axiosInstance
-          .get('/speaker-clusters', { params: { page: 1, per_page: 20 } })
-          .then((r) => r.data),
+        axiosInstance.get('/speaker-clusters', { params: { per_page: 20 } }).then((r) => r.data),
       CacheTTL.SPEAKERS
     )
     .catch(() => {});
@@ -104,7 +102,7 @@ export function prefetchSpeakersData(): void {
       'speakers:inbox',
       () =>
         axiosInstance
-          .get('/speaker-clusters/unverified/inbox', { params: { page: 1, per_page: 20 } })
+          .get('/speaker-clusters/unverified/inbox', { params: { per_page: 20 } })
           .then((r) => r.data),
       CacheTTL.SPEAKERS
     )

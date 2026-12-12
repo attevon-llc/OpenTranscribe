@@ -197,7 +197,7 @@ class TestFullUploadFlow:
             # Verify via API that the file was created.
             deadline = time.time() + 30
             while time.time() < deadline and file_uuid is None:
-                listing = api_helper.get("/api/files?page=1&page_size=20&sort_by=upload_time")
+                listing = api_helper.get("/api/files?limit=20&sort_by=upload_time")
                 for item in listing.get("items", []):
                     if item.get("filename") == filename:
                         file_uuid = item["uuid"]
@@ -221,7 +221,7 @@ class TestFullUploadFlow:
     def _find_uploaded_file(api_helper, filename: str) -> str | None:
         """Locate an upload by filename, tolerating a still-settling backend."""
         try:
-            listing = api_helper.get("/api/files?page=1&page_size=50&sort_by=upload_time")
+            listing = api_helper.get("/api/files?limit=50&sort_by=upload_time")
         except Exception:  # a lookup failure must not mask the test result
             return None
         for item in listing.get("items", []):

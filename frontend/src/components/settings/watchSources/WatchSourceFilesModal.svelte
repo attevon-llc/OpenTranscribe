@@ -20,7 +20,16 @@
   import { createConfirmDialog } from '$lib/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
-  import SearchPagination from '$components/search/SearchPagination.svelte';
+  import CursorPager from '$components/ui/CursorPager.svelte';
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages,
+  } from '$lib/paging/cursorPages';
   import WatchSourceFilesTable from './WatchSourceFilesTable.svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
@@ -44,8 +53,8 @@
   const dispatch = createEventDispatcher<{ close: void; changed: void }>();
 
   let files: WatchSourceFile[] = [];
-  let total = 0;
-  let page = 1;
+  let pages: CursorPages = firstPage();
+  let nextCursor: string | null = null;
   let statusFilter = '';
   let query = '';
   let loading = false;
@@ -62,12 +71,10 @@
   /** Set once the user has changed something, so the parent refreshes its counts. */
   let dirty = false;
   const debouncedSearch = createDebouncedHandler(() => {
-    page = 1;
+    pages = firstPage();
     void load();
   }, 300);
   let loadedFor: string | null = null;
-
-  $: totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   // Load when the modal opens for a source, and reset per-source state so a second
   // source never inherits the first's filters or selection.
@@ -76,7 +83,7 @@
       loadedFor = null;
     } else if (current && loadedFor !== current.uuid) {
       loadedFor = current.uuid;
-      page = 1;
+      pages = firstPage();
       statusFilter = '';
       query = '';
       selectedUuids = new Set();
@@ -92,13 +99,18 @@
     try {
       const data = await getWatchSourceFiles(
         source.uuid,
-        page,
+        currentCursor(pages),
         PAGE_SIZE,
         statusFilter || undefined,
         query.trim() || undefined
       );
+      // A later page emptied by a delete: step back rather than show an empty table.
+      if ((data.files ?? []).length === 0 && hasPrevious(pages)) {
+        pages = previousPage(pages);
+        return load();
+      }
       files = data.files ?? [];
-      total = data.total ?? 0;
+      nextCursor = data.next_cursor ?? null;
       // Drop selections for rows no longer on screen, so a bulk action can never
       // apply to something the user cannot see.
       const visible = new Set(files.map((f) => f.uuid));
@@ -130,7 +142,7 @@
   });
 
   function onFilterChange() {
-    page = 1;
+    pages = firstPage();
     void load();
   }
 
@@ -138,8 +150,8 @@
     debouncedSearch.trigger();
   }
 
-  function onPageChange(event: CustomEvent<number>) {
-    page = event.detail;
+  function goTo(next: CursorPages) {
+    pages = next;
     selectedUuids = new Set();
     void load();
   }
@@ -215,9 +227,8 @@
       await deleteWatchSourceFile(source.uuid, target.uuid);
       toastStore.success($t('settings.watchSources.files.recordDeleted'));
       dirty = true;
-      // Deleting the last row on a page would otherwise leave an empty table under a
-      // live pager, which reads as "the search broke".
-      if (files.length === 1 && page > 1) page -= 1;
+      // `load` steps back from a page the delete emptied (an empty table under a live
+      // pager reads as "the search broke").
       await load();
     } catch (err) {
       toastStore.error(getErrorMessage(err, $t('settings.watchSources.files.deleteFailed')));
@@ -236,7 +247,6 @@
       reportBatch(response, 'settings.watchSources.files.recordsDeleted');
       dirty = true;
       selectedUuids = new Set();
-      if (uuids.length >= files.length && page > 1) page -= 1;
       await load();
     } catch (err) {
       toastStore.error(getErrorMessage(err, $t('settings.watchSources.files.deleteFailed')));
@@ -326,9 +336,14 @@
         on:toggleSelect={toggleSelect}
         on:toggleSelectAll={toggleSelectAll}
       />
-      {#if totalPages > 1}
-        <SearchPagination {page} {totalPages} on:pageChange={onPageChange} />
-      {/if}
+      <CursorPager
+        page={pageNumber(pages)}
+        hasPrevious={hasPrevious(pages)}
+        hasNext={nextCursor !== null}
+        {loading}
+        onprevious={() => goTo(previousPage(pages))}
+        onnext={() => nextCursor && goTo(nextPage(pages, nextCursor))}
+      />
     {/if}
   </div>
 

@@ -5,7 +5,7 @@ vi.mock('$lib/axios', () => ({ default: { get: h.get } }));
 
 import { fetchFilesPage, pageMeta } from './filesPage';
 
-const params = new URLSearchParams('page=1');
+const params = new URLSearchParams('limit=20');
 const file = (uuid: string) => ({ uuid }) as never;
 beforeEach(() => vi.clearAllMocks());
 
@@ -14,10 +14,9 @@ describe('fetchFilesPage', () => {
     h.get.mockResolvedValue({
       data: {
         items: [file('a')],
-        page: 1,
-        page_size: 50,
         total: 9,
-        total_pages: 1,
+        limit: 50,
+        next_cursor: null,
         has_more: false,
       },
     });
@@ -40,35 +39,44 @@ describe('fetchFilesPage', () => {
 });
 
 describe('pageMeta', () => {
-  const fallback = { page: 1, pageSize: 2, total: 2, totalPages: 1, hasMore: false };
+  const fallback = { page: 2, pageSize: 2, total: 2, hasMore: false, nextCursor: null };
 
-  it('passes a /files page through untouched', () => {
+  it('records the server cursor, limit and total, keeping the client page counter', () => {
     const page = {
       items: [],
       source: 'files',
       empty: false,
-      raw: { page: 3, page_size: 10, total: 99, total_pages: 10, has_more: true },
+      raw: { limit: 10, total: 99, next_cursor: 'c3', has_more: true },
     } as never;
     expect(pageMeta(page, fallback)).toEqual({
-      page: 3,
+      page: 2,
       pageSize: 10,
       total: 99,
-      totalPages: 10,
       hasMore: true,
+      nextCursor: 'c3',
     });
   });
 
-  it('defaults the fields a collection page omits, and records nothing for a flat collection list', () => {
-    const paged = { items: [], source: 'collection', empty: false, raw: { items: [] } } as never;
-    expect(pageMeta(paged, fallback)).toEqual({ ...fallback, hasMore: false });
-    const flat = { items: [], source: 'collection', empty: false, raw: null } as never;
-    expect(pageMeta(flat, fallback)).toBeNull();
+  it('reads a later page (no total) the same way for both routes', () => {
+    const later = { limit: 10, total: null, next_cursor: null, has_more: false };
+    for (const source of ['files', 'collection']) {
+      const page = { items: [], source, empty: false, raw: later } as never;
+      expect(pageMeta(page, fallback)).toEqual({
+        page: 2,
+        pageSize: 10,
+        total: null,
+        hasMore: false,
+        nextCursor: null,
+      });
+    }
   });
 
-  it('treats a flat /files array as one whole page, unless appending', () => {
+  it('treats a flat /files array as one whole page unless appending, and a flat collection list as nothing', () => {
     const flat = { items: [], source: 'files', empty: false, raw: null } as never;
     expect(pageMeta(flat, fallback)).toEqual(fallback);
     expect(pageMeta(flat, fallback, false)).toBeNull();
+    const flatCollection = { items: [], source: 'collection', empty: false, raw: null } as never;
+    expect(pageMeta(flatCollection, fallback)).toBeNull();
   });
 
   it('records nothing for an empty body', () => {

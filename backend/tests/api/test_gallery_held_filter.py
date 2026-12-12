@@ -46,7 +46,7 @@ def _platform_hold(gov, media_file: MediaFile) -> None:
 
 
 def _list(client, path: str = FILES, **params) -> dict[str, dict]:
-    response = client.get(path, params={"page_size": 100, **params})
+    response = client.get(path, params={"limit": 100, **params})
     assert response.status_code == status.HTTP_200_OK, response.text
     return {item["uuid"]: item for item in response.json()["items"]}
 
@@ -246,7 +246,7 @@ def test_the_hold_summary_costs_one_query_per_page_whatever_the_page_size(client
 
     def _page(size: int) -> list[str]:
         def _call():
-            response = client.get(path, params={"page_size": size, "ownership": "mine"})
+            response = client.get(path, params={"limit": size, "ownership": "mine"})
             assert response.status_code == status.HTTP_200_OK, response.text
             assert len(response.json()["items"]) == size
 

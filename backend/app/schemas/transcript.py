@@ -137,6 +137,8 @@ class TranscriptSegmentsPage(BaseModel):
         grouped_segments: Display grouping for this page, with **global**
             ``start_segment_index`` values.
         total_segments: Total segment count for the file, across all pages.
+        next_segment_cursor: Pass back as ``segment_cursor`` for the next page; ``None``
+            on the last page (keyset paging, never an offset).
         redaction_pending: True when the transcript is withheld because redaction
             detection has not finished.
         redaction_status: Redaction pipeline status, when withheld.
@@ -145,5 +147,6 @@ class TranscriptSegmentsPage(BaseModel):
     transcript_segments: list[TranscriptSegmentWithWords] = []
     grouped_segments: list[GroupedTranscriptSegment] = []
     total_segments: int = 0
+    next_segment_cursor: str | None = None
     redaction_pending: bool = False
     redaction_status: str | None = None

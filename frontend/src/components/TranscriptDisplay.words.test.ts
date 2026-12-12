@@ -43,7 +43,8 @@ describe('TranscriptDisplay word timings', () => {
     await settle();
     const [url, config] = wordRequests()[0] ?? [];
     expect(url).toBe('/files/file-1/segments');
-    expect(config.params).toMatchObject({ include: 'words', segment_offset: 0 });
+    expect(config.params).toMatchObject({ include: 'words' });
+    expect(config.params).not.toHaveProperty('segment_offset');
     expect(wordRequests()).toHaveLength(1);
   });
 

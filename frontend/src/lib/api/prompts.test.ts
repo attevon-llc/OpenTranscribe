@@ -38,16 +38,32 @@ describe('getPrompts', () => {
     mockInstance.get.mockResolvedValue({
       data: {
         prompts: [{ uuid: 'p1' }],
-        total: 1,
-        page: 1,
-        size: 10,
+        limit: 10,
+        next_cursor: null,
         has_next: false,
-        has_prev: false,
       },
     });
     const result = await PromptsApi.getPrompts({ include_system: true, limit: 10 });
     expect(mockInstance.get).toHaveBeenCalledWith('/prompts?include_system=true&limit=10');
-    expect(result.total).toBe(1);
+    expect(result.next_cursor).toBeNull();
+  });
+});
+
+describe('getAllPrompts', () => {
+  it('walks every keyset page with the filters, and returns the prompts in order', async () => {
+    mockInstance.get
+      .mockResolvedValueOnce({
+        data: { prompts: [{ uuid: 'p1' }], limit: 1000, next_cursor: 'c2', has_next: true },
+      })
+      .mockResolvedValueOnce({
+        data: { prompts: [{ uuid: 'p2' }], limit: 1000, next_cursor: null, has_next: false },
+      });
+    const prompts = await PromptsApi.getAllPrompts({ include_system: true });
+    expect(prompts.map((p) => p.uuid)).toEqual(['p1', 'p2']);
+    expect(mockInstance.get.mock.calls.map(([url]) => url)).toEqual([
+      '/prompts?include_system=true&limit=1000',
+      '/prompts?cursor=c2&include_system=true&limit=1000',
+    ]);
   });
 });
 
@@ -56,11 +72,9 @@ describe('getSharedLibrary', () => {
     mockInstance.get.mockResolvedValue({
       data: {
         prompts: [],
-        total: 0,
-        page: 1,
-        size: 20,
+        limit: 20,
+        next_cursor: null,
         has_next: false,
-        has_prev: false,
         available_tags: ['ops'],
       },
     });
@@ -73,17 +87,19 @@ describe('getSharedLibrary', () => {
     mockInstance.get.mockResolvedValue({
       data: {
         prompts: [{ uuid: 'p2' }],
-        total: 1,
-        page: 1,
-        size: 10,
+        limit: 10,
+        next_cursor: null,
         has_next: false,
-        has_prev: false,
         available_tags: [],
       },
     });
-    const result = await PromptsApi.getSharedLibrary({ search: 'meeting', skip: 20, limit: 10 });
+    const result = await PromptsApi.getSharedLibrary({
+      search: 'meeting',
+      cursor: 'c2',
+      limit: 10,
+    });
     expect(mockInstance.get).toHaveBeenCalledWith(
-      '/prompts/shared/library?search=meeting&skip=20&limit=10'
+      '/prompts/shared/library?search=meeting&cursor=c2&limit=10'
     );
     expect(result.prompts).toEqual([{ uuid: 'p2' }]);
   });

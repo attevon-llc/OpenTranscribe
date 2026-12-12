@@ -3,7 +3,7 @@
   import { createEventDispatcher } from 'svelte';
   import type { SummaryData } from '$lib/types/summary';
   import type { SummaryPrompt } from '$lib/api/prompts';
-  import axiosInstance from '$lib/axios';
+  import { PromptsApi } from '$lib/api/prompts';
   import { t } from '$stores/locale';
   import { settingsModalStore } from '$stores/settingsModalStore';
   import Spinner from './ui/Spinner.svelte';
@@ -43,8 +43,7 @@
   async function fetchPrompts() {
     loadingPrompts = true;
     try {
-      const response = await axiosInstance.get('/prompts');
-      availablePrompts = response.data.prompts || [];
+      availablePrompts = await PromptsApi.getAllPrompts();
     } catch (err: unknown) {
       console.error('Error fetching prompts:', err);
     } finally {

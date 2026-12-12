@@ -5,6 +5,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { fade } from 'svelte/transition';
   import axiosInstance from '$lib/axios';
+  import { PromptsApi } from '$lib/api/prompts';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
@@ -152,8 +153,7 @@
     loading = true;
 
     try {
-      const response = await axiosInstance.get('/collections');
-      collections = response.data;
+      collections = await CollectionsApi.list('mine');
     } catch (err: unknown) {
       console.error('Error fetching collections:', err);
       toastStore.error($t('collectionsPanel.failedToLoad'));
@@ -170,8 +170,7 @@
   async function fetchPrompts() {
     loadingPrompts = true;
     try {
-      const response = await axiosInstance.get('/prompts');
-      availablePrompts = response.data.prompts || [];
+      availablePrompts = await PromptsApi.getAllPrompts();
       // Find the system default (Universal Content Analyzer) — used as
       // the pre-selected default when creating new collections.
       const systemDefault = availablePrompts.find((p) => p.is_system_default);

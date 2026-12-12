@@ -1,4 +1,13 @@
 <script lang="ts">
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages,
+  } from '$lib/paging/cursorPages';
   import { onMount, onDestroy } from 'svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
@@ -19,7 +28,6 @@
   import { createDebouncedHandler } from '$lib/utils/debounce';
   import { fetchClusterPage } from '$lib/speakers/loaders';
   import {
-    clampPageAfterRemoval,
     loadCollapseState,
     saveCollapseState,
     toggleMember
@@ -41,8 +49,8 @@
   export let onOpenReview: () => void = () => {};
 
   let clusters: SpeakerCluster[] = [];
-  let clusterPage = 1;
-  let clusterPages = 0;
+  let clusterPages: CursorPages = firstPage();
+  let clusterNextCursor: string | null = null;
   let clusterSearch = '';
   let expandedCluster: string | null = null;
   let clusterMembers: Record<string, SpeakerClusterMember[]> = {};
@@ -84,7 +92,7 @@
   let clusteringProgress: { step: number; total_steps: number; message: string; progress: number } | null = null;
 
   const debouncedClusterSearch = createDebouncedHandler(() => {
-    clusterPage = 1;
+    clusterPages = firstPage();
     refresh();
   }, 300);
 
@@ -146,10 +154,15 @@
   export async function load(silent = false) {
     loadingClusters = true;
     try {
-      const res = await fetchClusterPage(clusterPage, clusterSearch);
+      const res = await fetchClusterPage(currentCursor(clusterPages), clusterSearch);
+      // A later page emptied by a delete or merge: step back rather than show nothing.
+      if (res.items.length === 0 && hasPrevious(clusterPages)) {
+        clusterPages = previousPage(clusterPages);
+        return load(silent);
+      }
       clusters = res.items;
-      clusterTotal = res.total;
-      clusterPages = res.pages;
+      clusterTotal = res.total ?? clusterTotal;
+      clusterNextCursor = res.next_cursor;
       labeledCount = res.labeled_count ?? 0;
       unlabeledCount = res.unlabeled_count ?? 0;
       lastClusteredAt = res.last_clustered_at ?? null;
@@ -223,7 +236,7 @@
     try {
       await deleteCluster(deleteTargetUuid);
       toastStore.success($t('speakers.cluster.deleted'));
-      clusterPage = clampPageAfterRemoval(clusterPage, clusterTotal, 1);
+      clusterTotal = Math.max(0, clusterTotal - 1);
       await load();
     } catch {
       toastStore.error($t('speakers.error.delete'));
@@ -274,7 +287,7 @@
         mergeMode = false;
         mergeSourceUuid = null;
         // the source cluster is absorbed into the target
-        clusterPage = clampPageAfterRemoval(clusterPage, clusterTotal, 1);
+        clusterTotal = Math.max(0, clusterTotal - 1);
         await load();
       } catch {
         mergeMode = false;
@@ -422,16 +435,19 @@
     {unassignTargetUuid}
     {unassignSelectedMembers}
     {unassignBlacklist}
-    {clusterPage}
-    {clusterPages}
+    clusterPage={pageNumber(clusterPages)}
+    clusterHasPrevious={hasPrevious(clusterPages)}
+    clusterHasNext={clusterNextCursor !== null}
     {reviewCount}
     on:openReview={onOpenReview}
     on:search={() => debouncedClusterSearch.trigger()}
     on:recluster={handleRecluster}
     on:toggleSection={(e) => toggleSection(e.detail)}
     on:cancelMerge={cancelMerge}
-    on:prevPage={() => { clusterPage--; refresh(); }}
-    on:nextPage={() => { clusterPage++; refresh(); }}
+    on:prevPage={() => { clusterPages = previousPage(clusterPages); refresh(); }}
+    on:nextPage={() => {
+      if (clusterNextCursor) { clusterPages = nextPage(clusterPages, clusterNextCursor); refresh(); }
+    }}
     on:expand={handleClusterExpand}
     on:update={handleClusterUpdate}
     on:promote={handleClusterPromote}

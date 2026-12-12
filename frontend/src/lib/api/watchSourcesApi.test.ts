@@ -71,13 +71,13 @@ describe('createWatchSource / deleteWatchSource', () => {
 });
 
 describe('getWatchSourceFiles', () => {
-  it('defaults page/pageSize and omits an undefined status filter', async () => {
-    mockInstance.get.mockResolvedValue({ data: { files: [], total: 0, page: 1, page_size: 50 } });
+  it('asks for the first page (no cursor) and omits an undefined status filter', async () => {
+    mockInstance.get.mockResolvedValue({ data: { files: [], limit: 50, next_cursor: null } });
     const result = await getWatchSourceFiles('w1');
     expect(mockInstance.get).toHaveBeenCalledWith('/watch-sources/w1/files', {
-      params: { page: 1, page_size: 50, status: undefined, q: undefined },
+      params: { cursor: undefined, limit: 50, status: undefined, q: undefined },
     });
-    expect(result.total).toBe(0);
+    expect(result.next_cursor).toBeNull();
   });
 
   it('sends the status and search filters as params, not a hand-built query string', async () => {
@@ -89,20 +89,17 @@ describe('getWatchSourceFiles', () => {
         files: [
           { uuid: 'f1', filename: '2026-board-meeting.mp4', status: 'error', retry_count: 1 },
         ],
-        total: 1,
-        page: 2,
-        page_size: 50,
+        limit: 50,
+        next_cursor: 'c3',
       },
     });
-    const result = await getWatchSourceFiles('w1', 2, 50, 'error', 'board');
+    const result = await getWatchSourceFiles('w1', 'c2', 50, 'error', 'board');
     expect(mockInstance.get).toHaveBeenCalledWith('/watch-sources/w1/files', {
-      params: { page: 2, page_size: 50, status: 'error', q: 'board' },
+      params: { cursor: 'c2', limit: 50, status: 'error', q: 'board' },
     });
-    // The envelope is returned intact — the table pages off `total`/`page`, so a
-    // client that sent the right query and dropped the paging fields would still
-    // break it.
-    expect(result.total).toBe(1);
-    expect(result.page).toBe(2);
+    // The envelope is returned intact — the table pages off `next_cursor`, so a client
+    // that sent the right query and dropped the paging field would still break it.
+    expect(result.next_cursor).toBe('c3');
     expect(result.files[0].filename).toBe('2026-board-meeting.mp4');
   });
 });

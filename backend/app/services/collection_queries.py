@@ -17,6 +17,8 @@ from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.group import UserGroupMember
@@ -184,18 +186,19 @@ def page_matching_ids(
     collection_ids: list[int],
     tenant_pred: ColumnElement[bool],
     *,
-    skip: int,
+    after_id: int | None,
     limit: int,
 ) -> list[int]:
-    """One unordered page of ``collection_ids`` satisfying the request's tenant predicate."""
-    return [
-        row[0]
-        for row in db.query(Collection.id)
-        .filter(Collection.id.in_(collection_ids), tenant_pred)
-        .offset(skip)
-        .limit(limit)
-        .all()
-    ]
+    """Up to ``limit + 1`` of ``collection_ids`` satisfying the tenant predicate, by id.
+
+    Keyset on the primary key (``id > after_id``): the old page was unordered, so two
+    requests could return overlapping or disjoint slices of the same set. The extra row tells
+    the caller whether another page exists (:func:`app.db.keyset.next_id_cursor`).
+    """
+    query = db.query(Collection.id).filter(Collection.id.in_(collection_ids), tenant_pred)
+    if after_id is not None:
+        query = query.filter(Collection.id > after_id)
+    return [row[0] for row in query.order_by(Collection.id).limit(limit + 1).all()]
 
 
 def page_own_collection_ids(
@@ -205,23 +208,18 @@ def page_own_collection_ids(
     user_id: int,
     organization_id: int | None,
     tenant_pred: ColumnElement[bool],
-    skip: int,
+    after_id: int | None,
     limit: int,
 ) -> list[int]:
-    """One page, ordered by id, of the user's own-tenant collections among ``collection_ids``."""
-    return [
-        row[0]
-        for row in db.query(Collection.id)
-        .filter(
-            PermissionService.collection_tenant_pred(user_id, organization_id),
-            tenant_pred,
-            Collection.id.in_(collection_ids),
-        )
-        .order_by(Collection.id)
-        .offset(skip)
-        .limit(limit)
-        .all()
-    ]
+    """Up to ``limit + 1`` of the user's own-tenant collections among ``collection_ids``, by id."""
+    query = db.query(Collection.id).filter(
+        PermissionService.collection_tenant_pred(user_id, organization_id),
+        tenant_pred,
+        Collection.id.in_(collection_ids),
+    )
+    if after_id is not None:
+        query = query.filter(Collection.id > after_id)
+    return [row[0] for row in query.order_by(Collection.id).limit(limit + 1).all()]
 
 
 def collections_with_owners(db: Session, collection_ids: list[int]) -> list[Collection]:
@@ -401,9 +399,23 @@ def _is_org_member(user_col: Any, organization_id: int) -> Any:
     )
 
 
-def list_shares(db: Session, collection_id: int, *, skip: int, limit: int) -> list[CollectionShare]:
-    """A page of the collection's shares, newest first, with sharer and target loaded."""
-    return (
+#: Newest share first, ``id`` as the tie-break; ``created_at`` only has a default, so NULLs
+#: sort first (PostgreSQL's DESC default), served backward by
+#: ``ix_collection_share_collection_created``.
+SHARE_KEYSET = Keyset(
+    [CollectionShare.created_at, CollectionShare.id], ["desc", "desc"], ["first", None]
+)
+
+
+def list_shares(
+    db: Session, collection_id: int, *, cursor: str | None, limit: int
+) -> tuple[list[CollectionShare], str | None]:
+    """A keyset page of the collection's shares, newest first, with sharer and target loaded.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a share cursor (the API answers 422).
+    """
+    query = (
         db.query(CollectionShare)
         .options(
             joinedload(CollectionShare.shared_by),
@@ -411,11 +423,12 @@ def list_shares(db: Session, collection_id: int, *, skip: int, limit: int) -> li
             joinedload(CollectionShare.target_group),
         )
         .filter(CollectionShare.collection_id == collection_id)
-        .order_by(CollectionShare.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
     )
+    values = SHARE_KEYSET.parse(cursor)
+    if values is not None:
+        query = query.filter(SHARE_KEYSET.predicate(values))
+    rows = query.order_by(*SHARE_KEYSET.order_by()).limit(limit + 1).all()
+    return split_page(rows, limit, SHARE_KEYSET)
 
 
 def load_share(db: Session, share_id: int) -> CollectionShare | None:

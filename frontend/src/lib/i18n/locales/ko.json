@@ -3311,7 +3311,6 @@
   "speakers.keyboard.hint": "키보드 단축키: A 수락 · S/N 건너뛰기 · P 재생",
   "speakers.searchPlaceholder": "클러스터 검색...",
   "speakers.pagination.prev": "이전",
-  "speakers.pagination.pageOf": "{{pages}} 페이지 중 {{page}}",
   "speakers.reclusterComplete": "재클러스터링이 완료되었습니다",
   "speakers.cluster.deleted": "클러스터가 삭제되었습니다",
   "speakers.cluster.promoted": "클러스터가 프로필로 승격되었습니다",

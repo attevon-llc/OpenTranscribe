@@ -115,34 +115,34 @@ describe('file_created rows', () => {
 });
 
 describe('totals', () => {
-  const s = { currentPage: 1, pageSize: 50, totalFiles: 100, totalPages: 2, hasMoreFiles: true };
-  it('adds one on page 1 without changing the page count', () => {
+  const s = { currentPage: 1, pageSize: 50, totalFiles: 100, nextCursor: 'c2', hasMoreFiles: true };
+  it('adds one and leaves the cursor and has-more alone (a keyset page never shifts)', () => {
     expect(totalsAfterAdd(s)).toEqual({
       page: 1,
       pageSize: 50,
       total: 101,
-      totalPages: 2,
       hasMore: true,
+      nextCursor: 'c2',
     });
+    expect(totalsAfterAdd({ ...s, currentPage: 2, hasMoreFiles: false, nextCursor: null })).toEqual(
+      {
+        page: 2,
+        pageSize: 50,
+        total: 101,
+        hasMore: false,
+        nextCursor: null,
+      }
+    );
   });
-  it('off page 1 recomputes the page count and assumes there is more', () => {
-    expect(totalsAfterAdd({ ...s, currentPage: 2, totalFiles: 100 })).toEqual({
-      page: 2,
-      pageSize: 50,
-      total: 101,
-      totalPages: 3,
-      hasMore: true,
-    });
-  });
-  it('never goes below zero when removing', () => {
+  it('never goes below zero when removing, and keeps the cursor', () => {
     expect(totalsAfterRemove({ ...s, totalFiles: 1 }, 5)).toEqual({
       page: 1,
       pageSize: 50,
       total: 0,
-      totalPages: 0,
-      hasMore: false,
+      hasMore: true,
+      nextCursor: 'c2',
     });
-    expect(totalsAfterRemove(s, 10)).toMatchObject({ total: 90, totalPages: 2, hasMore: true });
+    expect(totalsAfterRemove(s, 10)).toMatchObject({ total: 90, hasMore: true });
   });
 });
 

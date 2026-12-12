@@ -8,9 +8,11 @@
  */
 
 import axiosInstance from '$lib/axios';
+import { fetchAllPages } from '$lib/paging/fetchAllPages';
 import type {
   AnswerBudget,
   ChatAdminSettings,
+  ChatMessage,
   ChatProjectDetail,
   ChatProjectList,
   ChatScope,
@@ -24,7 +26,8 @@ import type {
 
 export interface ListConversationsParams {
   limit?: number;
-  offset?: number;
+  /** The previous page's `next_cursor`; omit for the first page. */
+  cursor?: string;
   q?: string;
   archived?: boolean;
 }
@@ -84,13 +87,21 @@ export async function deleteConversation(uuid: string): Promise<void> {
 
 export async function listMessages(
   uuid: string,
-  params: { limit?: number; offset?: number } = {}
+  params: { limit?: number; cursor?: string } = {}
 ): Promise<MessageList> {
   const { data } = await axiosInstance.get<MessageList>(
     `/chat/conversations/${encodeURIComponent(uuid)}/messages`,
     { params }
   );
   return data;
+}
+
+/** The whole thread, oldest first: every keyset page (a long thread is never cut at one page). */
+export async function listAllMessages(uuid: string): Promise<ChatMessage[]> {
+  return fetchAllPages(async (cursor) => {
+    const page = await listMessages(uuid, { limit: 500, cursor: cursor ?? undefined });
+    return { items: page.messages, next_cursor: page.next_cursor };
+  });
 }
 
 /**

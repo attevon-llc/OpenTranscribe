@@ -286,7 +286,7 @@ def _build_media_file_response(
     total_segments: int,
     total_speaker_segments: int,
     segment_limit: int | None,
-    segment_offset: int,
+    next_segment_cursor: str | None,
     redaction_cfg: Any = None,
     reveal_categories: set | None = None,
 ) -> MediaFileDetail:
@@ -301,8 +301,8 @@ def _build_media_file_response(
         analytics: Analytics object or None
         transcript_segments: List of transcript segments
         total_segments: Total segment count for pagination
-        segment_limit: Segment pagination limit
-        segment_offset: Segment pagination offset
+        segment_limit: Segment page size (None = every segment)
+        next_segment_cursor: Cursor of the page after this first one, or None
 
     Returns:
         MediaFileDetail response object
@@ -363,15 +363,13 @@ def _build_media_file_response(
     response.transcript_segments = formatted_segments
 
     # Pre-grouped view (overlap groups kept together) for the frontend to render directly.
-    response.grouped_segments = _build_grouped_segments(
-        formatted_segments, index_offset=segment_offset
-    )
+    response.grouped_segments = _build_grouped_segments(formatted_segments, index_offset=0)
 
     # Add pagination metadata
     response.total_segments = total_segments
     response.total_speaker_segments = total_speaker_segments
     response.segment_limit = segment_limit
-    response.segment_offset = segment_offset
+    response.next_segment_cursor = next_segment_cursor
 
     return response
 
@@ -427,7 +425,6 @@ def get_media_file_detail(
     file_uuid: str,
     current_user: User,
     segment_limit: int | None = None,
-    segment_offset: int = 0,
     redact: bool = True,
     *,
     organization_id: OrgScope = UNSCOPED,
@@ -443,7 +440,6 @@ def get_media_file_detail(
         file_uuid: File UUID
         current_user: Current user
         segment_limit: Maximum number of transcript segments to return (None = all)
-        segment_offset: Offset for transcript segment pagination (default 0)
         bypass: The request's platform bypass (``ctx.bypass``).
         reveal_hold_uuids: Include the organization hold uuids in ``hold`` (the caller
             administers the file's organization). Who holds the file is shown to everyone.
@@ -487,9 +483,9 @@ def get_media_file_detail(
         speakers = _load_file_speakers(db, file_id)
 
         # Get transcript segments with pagination
-        transcript_segments, total_segments = page_transcript_segments(
-            db, file_id, segment_limit, segment_offset
-        )
+        first_page = page_transcript_segments(db, file_id, segment_limit, None)
+        transcript_segments, total_segments = first_page.rows, first_page.total
+        next_segment_cursor = first_page.next_cursor
 
         # Count merged speaker segments (adjacent same-speaker groups)
         total_speaker_segments = count_speaker_turns(db, file_id)
@@ -532,6 +528,7 @@ def get_media_file_detail(
             transcript_segments = []
             total_segments = 0
             total_speaker_segments = 0
+            next_segment_cursor = None
 
         # Last step before serialization: nothing below commits, so the redaction holds.
         _redact_and_decorate_speakers(
@@ -555,7 +552,7 @@ def get_media_file_detail(
             total_segments=total_segments,
             total_speaker_segments=total_speaker_segments,
             segment_limit=segment_limit,
-            segment_offset=segment_offset,
+            next_segment_cursor=next_segment_cursor,
             redaction_cfg=redaction_cfg,
             reveal_categories=reveal_categories,
         )

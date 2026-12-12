@@ -51,20 +51,20 @@ class CanaryMixin(SeededUser):
         """
         if self._readable is None:
             seen = set(self.file_uuids)
-            rows = _items(self._call('collections.list', label='readable-set setup'))
+            rows = _items(self._call('collections.list', label='readable-set setup'), 'items')
             rows += _items(self._call('collections.shared_with_me', label='readable-set setup'))
             for row in rows:
-                page, more = 1, True
+                cursor, more = None, True
                 while more and row.get('uuid'):
                     resp = self._call(
                         'collections.media',
                         fill={'collection_uuid': row['uuid']},
-                        params={'page': page, 'page_size': 100},
+                        params={'limit': 100, **({'cursor': cursor} if cursor else {})},
                         label='readable-set setup',
                     )
                     seen.update(f['uuid'] for f in _items(resp, 'items') if f.get('uuid'))
-                    more = resp.status_code == 200 and bool(resp.json().get('has_more'))
-                    page += 1
+                    cursor = resp.json().get('next_cursor') if resp.status_code == 200 else None
+                    more = bool(cursor)
             self._readable = seen
         return self._readable
 
@@ -157,7 +157,7 @@ class Researcher(CanaryMixin, ChatUser):
     def find_in_gallery(self) -> None:
         self._call(
             'files.list',
-            params={'page': 1, 'page_size': 20, 'search': self.book.term()},
+            params={'limit': 20, 'search': self.book.term()},
             label='phrase',
         )
 
@@ -187,7 +187,7 @@ class SpeakerCurator(CanaryMixin, SpeakerWork):
 
     @task(5)
     def inbox(self) -> None:
-        self._call('clusters.inbox', params={'page': 1, 'per_page': 20})
+        self._call('clusters.inbox', params={'per_page': 20})
         self._call('clusters.stats')
         self._call('clusters.list')
 
@@ -229,7 +229,7 @@ class TeamLead(CanaryMixin, SeededUser):
 
     @task(5)
     def dashboard(self) -> None:
-        self._remember_files(self._call('files.list', params={'page': 1, 'page_size': 20}))
+        self._remember_files(self._call('files.list', params={'limit': 20}))
         self._call('collections.list')
         self._call('collections.shared_with_me')
         self._call('tags.list')
@@ -241,7 +241,7 @@ class TeamLead(CanaryMixin, SeededUser):
         if self.collection_uuids:
             fill = {'collection_uuid': random.choice(self.collection_uuids)}
             self._call('collections.media', fill=fill, params={'page': 1, 'page_size': 20})
-            self._call('collections.shares', fill=fill, params={'skip': 0, 'limit': 50})
+            self._call('collections.shares', fill=fill, params={'limit': 50})
 
     @task(4)
     def read_summary(self) -> None:

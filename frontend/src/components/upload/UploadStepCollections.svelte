@@ -3,6 +3,7 @@
   import { t } from '$stores/locale';
   import { getErrorStatus } from '$lib/utils/apiError';
   import axiosInstance from '$lib/axios';
+  import { PromptsApi } from '$lib/api/prompts';
   import { toastStore } from '$stores/toast';
   import SearchableMultiSelect from '$components/SearchableMultiSelect.svelte';
   import CollectionFormModal, { type PromptOption } from '$components/collections/CollectionFormModal.svelte';
@@ -57,8 +58,7 @@
     if (availablePrompts.length > 0) return;
     loadingPrompts = true;
     try {
-      const response = await axiosInstance.get('/prompts');
-      availablePrompts = response.data.prompts || [];
+      availablePrompts = await PromptsApi.getAllPrompts();
       const systemDefault = availablePrompts.find((p) => p.is_system_default);
       if (systemDefault && newPromptId === null) newPromptId = systemDefault.uuid;
     } catch (err: unknown) {

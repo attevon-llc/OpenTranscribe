@@ -154,9 +154,9 @@ export interface WatchSourceFile {
 
 export interface WatchSourceFilesList {
   files: WatchSourceFile[];
-  total: number;
-  page: number;
-  page_size: number;
+  limit: number;
+  /** Cursor of the page after this one; `null` on the last page. */
+  next_cursor: string | null;
 }
 
 /**
@@ -415,15 +415,16 @@ export async function scanWatchSource(uuid: string): Promise<ScanResult> {
 }
 
 // ----- files -----
+/** One keyset page of a source's tracked files; `cursor` is the previous page's `next_cursor`. */
 export async function getWatchSourceFiles(
   uuid: string,
-  page = 1,
-  pageSize = 50,
+  cursor: string | null = null,
+  limit = 50,
   status?: string,
   q?: string
 ): Promise<WatchSourceFilesList> {
   const { data } = await axiosInstance.get(`${BASE}/${uuid}/files`, {
-    params: { page, page_size: pageSize, status, q },
+    params: { cursor: cursor ?? undefined, limit, status, q },
   });
   return data;
 }

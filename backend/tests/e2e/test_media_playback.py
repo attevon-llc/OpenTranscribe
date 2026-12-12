@@ -675,9 +675,8 @@ class TestPreviewPlayers:
                         }
                     ],
                     "total": 1,
-                    "page": 1,
                     "per_page": 20,
-                    "pages": 1,
+                    "next_cursor": None,
                 }
             )
 

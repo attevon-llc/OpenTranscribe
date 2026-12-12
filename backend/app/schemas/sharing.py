@@ -34,6 +34,14 @@ class Share(UUIDBaseSchema):
     created_at: datetime
 
 
+class SharePage(BaseModel):
+    """One keyset page of a collection's shares, newest first; ``next_cursor`` continues it."""
+
+    items: list[Share]
+    limit: int
+    next_cursor: str | None
+
+
 class SharedCollectionInfo(BaseModel):
     """Collection info from the perspective of someone it's shared with."""
 

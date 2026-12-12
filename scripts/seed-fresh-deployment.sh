@@ -202,20 +202,21 @@ fi
 # NOTE: the Python below sits inside bash single quotes, so it must contain none.
 list_existing() {
     OT_SEED_URL="$BACKEND_URL" OT_SEED_TOKEN="$TOKEN" python3 -I -c '
-import json, os, sys, urllib.request
+import json, os, sys, urllib.parse, urllib.request
 from pathlib import PurePosixPath
 
 base, token = os.environ["OT_SEED_URL"], os.environ["OT_SEED_TOKEN"]
-page, total_pages = 1, 1
-while page <= total_pages:
+cursor = None
+for _ in range(10000):
+    query = "limit=100" + (f"&cursor={urllib.parse.quote(cursor)}" if cursor else "")
     req = urllib.request.Request(
-        f"{base}/api/files?page={page}&page_size=100",
+        f"{base}/api/files?{query}",
         headers={"Authorization": f"Bearer {token}"},
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         body = json.load(resp)
     items = body["items"]
-    total_pages = int(body["total_pages"])
+    cursor = body["next_cursor"]
     for f in items:
         # Identity is extension + byte size. Neither the stored filename (sanitized) nor the title
         # (cleaned of trailing underscores, or replaced by the file embedded title tag) is the
@@ -223,7 +224,8 @@ while page <= total_pages:
         suffix = PurePosixPath(f["filename"]).suffix.lower()
         size = f.get("file_size")
         print(f"{suffix}\t{size}")
-    page += 1
+    if not cursor:
+        break
 '
 }
 

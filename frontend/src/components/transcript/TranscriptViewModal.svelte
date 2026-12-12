@@ -86,7 +86,9 @@
   let modalContentEl: HTMLElement | null = null;
   let currentOccurrenceIdx = 0;
 
-  $: searchHasMore = searchTotalSegments > searchSegments.length;
+  /** Keyset cursor of the next transcript page; `null` once everything is loaded. */
+  let searchNextCursor: string | null = null;
+  $: searchHasMore = searchNextCursor !== null;
 
   function syncSearchFetch(open: boolean, viewMode: string, uuid: string) {
     if (viewMode !== 'search') return;
@@ -99,6 +101,7 @@
       searchSegments = [];
       searchGroupedRaw = [];
       searchTotalSegments = 0;
+      searchNextCursor = null;
       searchShowOriginal = false;
       searchError = null;
     }
@@ -111,11 +114,12 @@
     searchError = null;
     try {
       const { data } = await axiosInstance.get(`/files/${fileUuid}`, {
-        params: { segment_limit: SEARCH_PAGE_SIZE, segment_offset: 0 },
+        params: { segment_limit: SEARCH_PAGE_SIZE },
       });
       searchSegments = data.transcript_segments || [];
       searchGroupedRaw = data.grouped_segments || [];
       searchTotalSegments = data.total_segments || 0;
+      searchNextCursor = data.next_segment_cursor ?? null;
       searchMyPermission = data.my_permission ?? null;
     } catch (e: unknown) {
       searchError = getErrorMessage(e, $t('searchTranscript.error'));
@@ -132,7 +136,7 @@
         await axiosInstance.get(`/files/${fileUuid}/segments`, {
           params: {
             segment_limit: SEARCH_PAGE_SIZE,
-            segment_offset: searchSegments.length,
+            ...(searchNextCursor ? { segment_cursor: searchNextCursor } : {}),
             ...(searchShowOriginal ? { redact: false } : {}),
           },
         })
@@ -151,6 +155,7 @@
       );
       searchSegments = (merged.transcript_segments || []) as unknown as TranscriptSegment[];
       searchGroupedRaw = (merged.grouped_segments || []) as GroupedTranscriptSegment[];
+      searchNextCursor = merged.next_segment_cursor ?? null;
     } catch (e: unknown) {
       toastStore.error(getErrorMessage(e, $t('fileDetail.failedToLoadMoreSegments')));
     } finally {
@@ -166,13 +171,13 @@
       const { data } = await axiosInstance.get(`/files/${fileUuid}`, {
         params: {
           segment_limit: Math.max(searchSegments.length, SEARCH_PAGE_SIZE),
-          segment_offset: 0,
           ...(next ? { redact: false } : {}),
         },
       });
       searchShowOriginal = next;
       searchSegments = data.transcript_segments || [];
       searchGroupedRaw = data.grouped_segments || [];
+      searchNextCursor = data.next_segment_cursor ?? null;
     } catch (e: unknown) {
       toastStore.error(getErrorMessage(e, $t('transcript.toggleRedactionFailed')));
     } finally {

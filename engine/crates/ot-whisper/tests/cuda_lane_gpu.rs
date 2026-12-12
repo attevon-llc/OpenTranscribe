@@ -16,6 +16,9 @@
 //!   and run to run.
 //! - Every copy of the lane goes through page-locked memory, one download per check and one per
 //!   finished window, and the results are those of the default run.
+//! - A lane that only aligns (`LaneShape::aligning`, no decode-capture rows) allocates no capture
+//!   buffer and passes no capture to its steps: it decodes bit for bit as the plain lane, and
+//!   the driver's memory it takes is what `LaneFootprint` leases for it.
 //!
 //! Why the decode path is not judged against `transformers`' tokens directly: the synthetic
 //! model's weights are wide (`init_std` 0.4), its cross-attention nearly one-hot, and its K/V
@@ -37,6 +40,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
 use ot_whisper::cuda::encoder::{CrossSlots, DeviceEncoder};
+use ot_whisper::cuda::footprint::LaneFootprint;
 use ot_whisper::cuda::model::ModelOptions;
 use ot_whisper::cuda::{CudaLane, DeviceModel, StepLaunch};
 use ot_whisper::input::WindowSource;
@@ -488,4 +492,92 @@ fn every_lane_copy_is_pinned_one_per_check_and_one_per_finished_window() -> Test
         inputs.len()
     );
     Ok(())
+}
+
+#[test]
+fn an_aligning_only_lane_decodes_as_the_plain_lane_inside_its_footprint() -> TestResult {
+    let Some(runtime) = gpu::runtime() else {
+        return Ok(());
+    };
+    let loaded = loaded()?;
+    let inputs = inputs()?;
+    let model = DeviceModel::new(&runtime, &loaded.weights)?;
+    let search = search(loaded, 5, 24)?;
+    let order: Vec<usize> = (0..inputs.len()).collect();
+    let (groups, width) = (3, 5);
+    let manifest = loaded.weights.manifest();
+    let heads = manifest.alignment_heads.clone();
+    let aligning = shape(loaded, groups, width).aligning(heads.len());
+    assert_eq!(
+        aligning.replay_rows, 0,
+        "an aligning lane has no capture rows"
+    );
+    let rules = LaneRules::of(&search.rules);
+    let before = pool_in_use(&runtime)?;
+    let lane = CudaLane::new(&model, aligning, &rules, StepLaunch::Graphs)?
+        .with_alignment(&heads, manifest.word_timing.post())?;
+    let used = pool_in_use(&runtime)?.saturating_sub(before);
+    let footprint = LaneFootprint::of(&model.dims(), &aligning, false)?;
+    eprintln!(
+        "aligning-only lane {groups} x {width}: driver pool in use {used} bytes, footprint {} \
+         (lane {}, encoder {}, replay {})",
+        footprint.total(),
+        footprint.lane,
+        footprint.encoder,
+        footprint.replay
+    );
+    // The bounds of `device_input_gpu`'s load-evict test: the footprint covers what the lane
+    // takes and does not overstate it wildly.
+    assert!(
+        used <= footprint.total() + (64 << 20),
+        "{used} allocated, {} leased",
+        footprint.total()
+    );
+    assert!(
+        footprint.total() <= 2 * used,
+        "{} leased for {used} allocated",
+        footprint.total()
+    );
+    let got = run(lane, &inputs, &search, &order)?;
+    let want = device(
+        &model,
+        (loaded, &inputs, &search),
+        &order,
+        (groups, width),
+        StepLaunch::Graphs,
+    )?;
+    assert_eq!(
+        got, want,
+        "alignment heads without capture rows changed a result"
+    );
+    Ok(())
+}
+
+/// Bytes the device's default memory pool holds for live allocations, once the stream is idle:
+/// the driver's own count of what the lane's stream-ordered allocations (`cuMemAllocAsync`, as
+/// cudarc allocates) take. Free memory (`cuMemGetInfo`) does not see them when the pool already
+/// reserved the room (measured: 0 bytes for a 43 MB lane), so it cannot judge a footprint.
+#[expect(
+    unsafe_code,
+    reason = "two driver queries the safe cudarc API does not wrap; the SAFETY notes state their contract"
+)]
+fn pool_in_use(runtime: &ot_whisper::kernels::WhisperRuntime) -> TestResult<u64> {
+    use cudakit::cudarc::driver::sys;
+    runtime.stream().synchronize()?;
+    let device = runtime.gpu().context().cu_device();
+    let mut pool: sys::CUmemoryPool = std::ptr::null_mut();
+    // SAFETY: `pool` is a valid out pointer and `device` the runtime's live device.
+    unsafe { sys::cuDeviceGetDefaultMemPool(&raw mut pool, device) }.result()?;
+    let mut used = 0u64;
+    // SAFETY: `CU_MEMPOOL_ATTR_USED_MEM_CURRENT` writes one `cuuint64_t` through the pointer;
+    // `pool` was just returned by the driver.
+    unsafe {
+        sys::cuMemPoolGetAttribute(
+            pool,
+            sys::CUmemPool_attribute::CU_MEMPOOL_ATTR_USED_MEM_CURRENT,
+            (&raw mut used).cast(),
+        )
+    }
+    .result()?;
+    Ok(used)
 }

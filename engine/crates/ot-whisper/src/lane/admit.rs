@@ -306,9 +306,9 @@ pub(super) fn check_capture(
             "a window either captures its decode or is aligned, not both".into(),
         ));
     }
-    if !shape.aligns() {
+    if !shape.captures_decode() {
         return Err(LaneError::Fit(
-            "the window asks for a capture and the lane captures no alignment heads".into(),
+            "the window asks for a capture and the lane has no decode-capture rows".into(),
         ));
     }
     Ok(())

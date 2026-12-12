@@ -131,7 +131,7 @@ pub(super) fn start(
             device: NativeDevice::Cuda {
                 graphs: slot.native.graphs,
             },
-            sizes: lane_sizes(slot)?,
+            sizes: lane_sizes(slot, cfg.decode_capture())?,
             batcher,
             budget,
             residence: NativeResidence::Registry {

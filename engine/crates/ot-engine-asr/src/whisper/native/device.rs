@@ -79,6 +79,9 @@ pub struct LaneSizes {
     pub width: usize,
     /// Decode steps per check.
     pub steps_per_check: usize,
+    /// Whether the lane keeps capture rows for decode capture, which live AlignAtt reads; batch
+    /// alignment runs in passes with their own buffers and needs none.
+    pub decode_capture: bool,
 }
 
 /// What the device thread builds the executor from, at every load.
@@ -341,9 +344,20 @@ fn shapes(setup: &Setup) -> (LaneShape, LaneShape) {
 
 fn shapes_of(dims: &Dims, aligning: usize, s: LaneSizes) -> (LaneShape, LaneShape) {
     (
-        LaneShape::of_model(dims, s.groups, s.width).aligning(aligning),
+        with_decode_capture(
+            LaneShape::of_model(dims, s.groups, s.width).aligning(aligning),
+            s.decode_capture,
+        ),
         LaneShape::of_model(dims, 1, 1),
     )
+}
+
+fn with_decode_capture(shape: LaneShape, decode_capture: bool) -> LaneShape {
+    if decode_capture {
+        shape.capturing_decode()
+    } else {
+        shape
+    }
 }
 
 /// What a Whisper export leases from the card, in bytes, before anything is loaded.

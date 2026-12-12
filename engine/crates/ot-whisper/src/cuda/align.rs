@@ -102,7 +102,8 @@ impl DeviceAligner {
         let runtime = model.runtime();
         let stream = runtime.stream();
         let (t, pitch) = (shape.positions, capture_pitch(shape.frames));
-        let align_len = element_count("align", &[shape.replay_rows, t, heads.len(), pitch])?;
+        // A lane without decode capture holds one element: the device allocator refuses zero bytes.
+        let align_len = element_count("align", &[shape.replay_rows, t, heads.len(), pitch])?.max(1);
         let pass = PassBuffers::new(stream, shape, heads.len(), pitch)?;
         // A pass's windows hold at most its rows of tokens, so its matrices at most that many
         // rows of every frame; one window per row at most.

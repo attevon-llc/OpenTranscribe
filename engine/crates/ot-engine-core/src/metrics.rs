@@ -153,7 +153,8 @@ pub struct EngineMetrics {
     /// model's load started (or before it was refused).
     pub registry_wait_seconds: HistFamily<ModelLabels>,
     /// `ot_engine_whisper_lane_group_steps_total{model,kind}`: group-steps a Whisper decode
-    /// lane's groups spent prompting, searching and replaying for alignment.
+    /// lane's groups spent prompting and searching (`kind="replay"`, the retired stepwise alignment,
+    /// stays at 0).
     pub whisper_lane_group_steps: Family<WhisperStepLabels, Counter>,
     /// `ot_engine_whisper_check_seconds{model,phase}`: a Whisper model's device-thread time
     /// around its lane checks, by phase.
@@ -467,7 +468,7 @@ impl EngineMetrics {
         );
         r.register(
             "whisper_lane_group_steps",
-            "Group-steps a Whisper decode lane spent, by kind (prompt, search, alignment replay)",
+            "Group-steps a Whisper decode lane spent, by kind (prompt, search; replay is retired and reads 0)",
             self.whisper_lane_group_steps.clone(),
         );
         r.register(

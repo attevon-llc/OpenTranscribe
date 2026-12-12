@@ -6,7 +6,7 @@
 //! |---|---|
 //! | `lane` | `LaneBuffers::new` (rows, history, KV cache, finished store), the decoder's scratch, the cross K/V slots |
 //! | `encoder` | `DeviceEncoder::new` for its batch class, and the device front end when it reads device PCM |
-//! | `replay` | `DeviceAligner::new`: the decoding rows' capture and the alignment passes' buffers |
+//! | `replay` | `DeviceAligner::new`: the alignment passes' buffers, and the decoding rows' capture only on a lane that captures its decode (AlignAtt) |
 //!
 //! A GPU test (`tests/cuda_lane_gpu.rs`) holds these figures to the memory the driver reports.
 
@@ -127,7 +127,8 @@ fn replay(dims: &Dims, s: &LaneShape) -> Result<u64, DeviceError> {
     let capture = count(
         "align",
         &[s.replay_rows, t, s.capture_heads, capture_pitch(s.frames)],
-    )?;
+    )?
+    .max(1);
     // A pass of `t` rows: the matrices of `t` rows of every frame, one item record per row.
     let out = count("align out", &[t, s.frames])?;
     let items = count("align items", &[t, ITEM_WORDS])?;
@@ -174,6 +175,29 @@ mod tests {
         };
         s.replay_rows = s.replay_rows_needed();
         s
+    }
+
+    fn model_lane(groups: usize, width: usize) -> LaneShape {
+        LaneShape::of_model(&turbo(), groups, width)
+    }
+
+    #[test]
+    fn an_aligning_lane_holds_no_decode_capture_rows() -> Result<(), DeviceError> {
+        let d = turbo();
+        let plain = LaneFootprint::of(&d, &model_lane(8, 5).aligning(6), false)?;
+        let capturing =
+            LaneFootprint::of(&d, &model_lane(8, 5).aligning(6).capturing_decode(), false)?;
+        // 36 capture rows (each group's first) of 448 positions x 6 heads x 1,504 pitch, FP16:
+        // only AlignAtt reads them. The lane keeps one element, as the allocator refuses none.
+        let rows = 36 * 448 * 6 * 1504 * 2;
+        assert_eq!(capturing.replay - plain.replay, rows - 2);
+        assert_eq!(capturing.lane, plain.lane);
+        assert!(plain.replay > 0, "the alignment passes keep their buffers");
+        assert_eq!(
+            capturing.replay,
+            LaneFootprint::of(&d, &shape(8, 5), false)?.replay
+        );
+        Ok(())
     }
 
     #[test]

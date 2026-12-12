@@ -40,8 +40,9 @@ mod real {
             &self,
             slot: &WhisperModelConfig,
             device_input: bool,
+            decode_capture: bool,
         ) -> Result<WhisperLease, String> {
-            let sizes = lane_sizes(slot)?;
+            let sizes = lane_sizes(slot, decode_capture)?;
             let lease = slot_lease(Path::new(&slot.native.dir), sizes, device_input)?;
             Ok(WhisperLease {
                 weights_mb: lease.weights.div_ceil(MIB),

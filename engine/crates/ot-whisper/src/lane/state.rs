@@ -131,11 +131,13 @@ pub struct LaneShape {
     pub layers: usize,
     /// Model width.
     pub d_model: usize,
-    /// Alignment heads captured per replay row.
+    /// Alignment heads: captured per decode-capture row, and read by the alignment passes.
     pub capture_heads: usize,
     /// Encoder positions (1,500).
     pub frames: usize,
-    /// Rows `A` with capture buffers: a group's first row captures its decode below it.
+    /// Rows `A` with decode-capture buffers (AlignAtt only: [`Self::capturing_decode`]); 0 for a
+    /// lane that only aligns, whose passes hold their own buffers. A group's first row captures
+    /// its decode below it.
     pub replay_rows: usize,
     /// Beam patience (CTranslate2's `patience`, at least 1).
     pub patience: f32,
@@ -159,11 +161,19 @@ impl LaneShape {
         }
     }
 
-    /// This lane with the capture buffers that align every group's windows: `heads` capture
-    /// heads and a replay row for each group's first row.
+    /// This lane aligning every group's windows on `heads` capture heads. The alignment passes
+    /// (`cuda::pass`) hold their own buffers, so the lane keeps no decode-capture rows:
+    /// [`Self::capturing_decode`] adds them.
     #[must_use]
     pub fn aligning(mut self, heads: usize) -> Self {
         self.capture_heads = heads;
+        self
+    }
+
+    /// This lane with a capture row for each group's first row, so a greedy window can capture
+    /// its decode (AlignAtt reads the decoder's attention while it decodes).
+    #[must_use]
+    pub fn capturing_decode(mut self) -> Self {
         self.replay_rows = self.replay_rows_needed();
         self
     }
@@ -207,11 +217,17 @@ impl LaneShape {
         self.groups.saturating_sub(1) * self.width + 1
     }
 
-    /// Whether a window of every group can be aligned: heads are captured and every group's
-    /// first row has a capture buffer.
+    /// Whether a window of every group can be aligned: alignment heads are set.
     #[must_use]
     pub fn aligns(&self) -> bool {
-        self.capture_heads > 0 && self.groups > 0 && self.replay_rows >= self.replay_rows_needed()
+        self.capture_heads > 0 && self.groups > 0
+    }
+
+    /// Whether a greedy window of every group can capture its decode: the lane aligns and every
+    /// group's first row has a capture buffer.
+    #[must_use]
+    pub fn captures_decode(&self) -> bool {
+        self.aligns() && self.replay_rows >= self.replay_rows_needed()
     }
 
     /// The span that covers groups `0..=last`: the next power of two, at most `G` (scriptrs'

@@ -139,6 +139,7 @@ impl Rig {
                     groups: 4,
                     width: 5,
                     steps_per_check: 8,
+                    decode_capture: false,
                 },
                 batcher: batcher(256),
                 budget: Budget::default(),

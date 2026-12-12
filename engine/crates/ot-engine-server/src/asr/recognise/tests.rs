@@ -4,11 +4,11 @@
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ot_engine_asr::testing::{FakeBackend, FakePcm, job_ctx, word_per_second};
 use ot_engine_asr::{
-    AsrError, Descriptors, LanguageIdentifier, LanguageScore, PcmSource, WindowSpec,
+    AsrError, Descriptors, LanguageIdentifier, LanguageScore, PcmSource, WindowResult, WindowSpec,
 };
 use ot_engine_core::JobCtx;
 use ot_engine_proto::v1 as pb;
@@ -643,7 +643,8 @@ async fn a_scan_started_with_the_decode_gives_the_serial_pipelines_transcript()
     let dir = tempfile::tempdir()?;
     let spool = SpoolDir::new(dir.path().to_path_buf(), 1 << 26, Duration::from_secs(5));
     let mut writer = spool.writer(PcmFormat::F32)?;
-    let (tap, early) = recogniser.early_scan(CancellationToken::new());
+    let accepted = recogniser.accept(&req)?;
+    let (tap, early) = recogniser.early_scan(CancellationToken::new(), &accepted);
     tap(Arc::new(writer.reader()));
     let task = early.started().ok_or("the tap started no scan")?;
     let blocks: Vec<&[i16]> = samples.chunks(48_000).collect();
@@ -651,7 +652,7 @@ async fn a_scan_started_with_the_decode_gives_the_serial_pipelines_transcript()
         writer.append(block).await?;
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
-    assert!(!task.is_finished(), "the scan waits for the decoder");
+    assert!(!task.task.is_finished(), "the scan waits for the decoder");
     for block in &blocks[blocks.len() / 2..] {
         writer.append(block).await?;
         tokio::time::sleep(Duration::from_millis(5)).await;
@@ -664,7 +665,7 @@ async fn a_scan_started_with_the_decode_gives_the_serial_pipelines_transcript()
         .run(
             &ctx,
             Arc::clone(&pcm),
-            recogniser.accept(&req)?.with_scan(Some(task)),
+            accepted.with_scan(Some(task)),
             Decoding::default(),
         )
         .await?;

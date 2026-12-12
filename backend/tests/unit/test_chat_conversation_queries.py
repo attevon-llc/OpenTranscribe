@@ -70,53 +70,61 @@ def test_list_conversation_page_filters_tenant_archive_and_title(db_session):
     wanted = _conversation(db_session, user, "Budget review")
     _conversation(db_session, user, "Other topic")
     _conversation(db_session, user, "Budget archived", is_archived=True)
-    rows, total = cq.list_conversation_page(
+    rows, cursor = cq.list_conversation_page(
         db_session,
         user_id=user.id,
         organization_id=None,
         archived=False,
         title_filter="budget",
         limit=10,
-        offset=0,
+        cursor=None,
     )
     assert [r.id for r in rows] == [wanted.id]
-    assert total == 1
-    rows, total = cq.list_conversation_page(
+    assert cursor is None
+    rows, cursor = cq.list_conversation_page(
         db_session,
         user_id=user.id,
         organization_id=987654,
         archived=False,
         title_filter=None,
         limit=10,
-        offset=0,
+        cursor=None,
     )
-    assert (rows, total) == ([], 0)
+    assert (rows, cursor) == ([], None)
 
 
-def test_list_conversation_page_pages_and_reports_unpaged_total(db_session):
+def test_list_conversation_page_walks_every_conversation_once_by_cursor(db_session):
     user = _user(db_session)
     made = [_conversation(db_session, user, f"c{i}") for i in range(3)]
-    rows, total = cq.list_conversation_page(
-        db_session,
-        user_id=user.id,
-        organization_id=None,
-        archived=False,
-        title_filter=None,
-        limit=2,
-        offset=0,
-    )
-    assert total == 3
-    assert len(rows) == 2
-    assert {r.id for r in rows} <= {c.id for c in made}
+
+    def page(cursor):
+        return cq.list_conversation_page(
+            db_session,
+            user_id=user.id,
+            organization_id=None,
+            archived=False,
+            title_filter=None,
+            limit=2,
+            cursor=cursor,
+        )
+
+    first, cursor = page(None)
+    assert len(first) == 2 and cursor is not None
+    rest, last_cursor = page(cursor)
+    assert last_cursor is None
+    assert sorted(r.id for r in first + rest) == sorted(c.id for c in made)
 
 
 def test_message_counts_and_page(db_session, thread):
     _, conversation, messages = thread
     assert cq.message_counts(db_session, []) == {}
     assert cq.message_counts(db_session, [conversation.id]) == {conversation.id: 3}
-    rows, total = cq.message_page(db_session, conversation.id, offset=1, limit=1)
-    assert total == 3
+    first, cursor = cq.message_page(db_session, conversation.id, cursor=None, limit=1)
+    assert [r.id for r in first] == [messages[0].id] and cursor is not None
+    rows, cursor = cq.message_page(db_session, conversation.id, cursor=cursor, limit=1)
     assert [r.id for r in rows] == [messages[1].id]
+    rest, cursor = cq.message_page(db_session, conversation.id, cursor=cursor, limit=5)
+    assert ([r.id for r in rest], cursor) == ([messages[2].id], None)
 
 
 def test_supersede_helpers_hide_messages_from_visible_and_history(db_session, thread):

@@ -32,6 +32,8 @@ CURSOR_ROUTES: list[tuple[str, str, str | None]] = [
     ("/api/files/trash", "cursor", "next_cursor"),
     ("/api/files/{file_uuid}/segments", "segment_cursor", "next_segment_cursor"),
     ("/api/collections/{collection_uuid}/media", "cursor", "next_cursor"),
+    ("/api/chat/conversations", "cursor", "next_cursor"),
+    ("/api/chat/conversations/{conversation_uuid}/messages", "cursor", "next_cursor"),
     ("/api/tasks", "cursor", "next_cursor"),
 ]
 

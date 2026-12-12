@@ -95,29 +95,28 @@ def create_conversation(
 @router.get("/conversations", response_model=ConversationList)
 def list_conversations(
     limit: int = Query(30, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     q: str | None = Query(None, max_length=200, description="Filter by title"),
     archived: bool = Query(False, description="Return archived conversations instead"),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> ConversationList:
     """List the caller's conversations, most recently active first."""
-    rows, total = list_conversation_page(
+    rows, next_cursor = list_conversation_page(
         db,
         user_id=ctx.user.id,
         organization_id=ctx.org_id,
         archived=archived,
         title_filter=q,
         limit=limit,
-        offset=offset,
+        cursor=cursor,
     )
 
     counts = message_counts(db, [row.id for row in rows])
     return ConversationList(
         conversations=[to_summary(row, counts.get(row.id, 0)) for row in rows],
-        total=total,
         limit=limit,
-        offset=offset,
+        next_cursor=next_cursor,
     )
 
 

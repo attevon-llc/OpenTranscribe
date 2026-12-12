@@ -18,22 +18,28 @@ export function createConversationActions({ store, session }: ChatStoreContext) 
     const state = get(store);
     if (state.conversationsLoading) return;
 
-    const offset = reset ? 0 : state.conversationsOffset;
+    const cursor = reset ? null : state.conversationsCursor;
+    // Past the last page: nothing more to ask for.
+    if (!reset && cursor === null && state.conversations.length > 0) return;
     update((s) => ({ ...s, conversationsLoading: true }));
     try {
       const page = await chatApi.listConversations({
         limit: CONVERSATIONS_PAGE_SIZE,
-        offset,
+        cursor: cursor ?? undefined,
         q: state.conversationsQuery || undefined,
         archived: state.showArchived,
       });
-      update((s) => ({
-        ...s,
-        conversations: reset ? page.conversations : [...s.conversations, ...page.conversations],
-        conversationsTotal: page.total,
-        conversationsOffset: offset + page.conversations.length,
-        conversationsLoading: false,
-      }));
+      update((s) => {
+        // A thread messaged since the last page moved to the top; never list it twice.
+        const kept = reset ? [] : s.conversations;
+        const known = new Set(kept.map((c) => c.uuid));
+        return {
+          ...s,
+          conversations: [...kept, ...page.conversations.filter((c) => !known.has(c.uuid))],
+          conversationsCursor: page.next_cursor,
+          conversationsLoading: false,
+        };
+      });
     } catch {
       update((s) => ({ ...s, conversationsLoading: false }));
     }
@@ -51,13 +57,13 @@ export function createConversationActions({ store, session }: ChatStoreContext) 
     try {
       const [conversation, history] = await Promise.all([
         chatApi.getConversation(uuid),
-        chatApi.listMessages(uuid, { limit: 200 }),
+        chatApi.listAllMessages(uuid),
       ]);
       update((s) => ({
         ...s,
         activeConversation: conversation,
         // Superseded turns are history bookkeeping, not part of the thread.
-        messages: history.messages.filter((m) => m.status !== 'superseded'),
+        messages: history.filter((m) => m.status !== 'superseded'),
         scope: conversation.scope,
         useContext: conversation.use_context,
         messagesLoading: false,
@@ -94,7 +100,7 @@ export function createConversationActions({ store, session }: ChatStoreContext) 
     newConversation,
 
     async searchConversations(query: string): Promise<void> {
-      update((s) => ({ ...s, conversationsQuery: query, conversationsOffset: 0 }));
+      update((s) => ({ ...s, conversationsQuery: query, conversationsCursor: null }));
       await loadConversations(true);
     },
 
@@ -126,7 +132,6 @@ export function createConversationActions({ store, session }: ChatStoreContext) 
       update((s) => ({
         ...s,
         conversations: s.conversations.filter((c) => c.uuid !== uuid),
-        conversationsTotal: Math.max(0, s.conversationsTotal - 1),
       }));
       if (wasActive) {
         newConversation();
@@ -146,13 +151,12 @@ export function createConversationActions({ store, session }: ChatStoreContext) 
       update((s) => ({
         ...s,
         conversations: s.conversations.filter((c) => c.uuid !== uuid),
-        conversationsTotal: Math.max(0, s.conversationsTotal - 1),
       }));
     },
 
     /** Switch the sidebar between active and archived conversations. */
     async toggleArchivedView(): Promise<void> {
-      update((s) => ({ ...s, showArchived: !s.showArchived, conversationsOffset: 0 }));
+      update((s) => ({ ...s, showArchived: !s.showArchived, conversationsCursor: null }));
       await loadConversations(true);
     },
 

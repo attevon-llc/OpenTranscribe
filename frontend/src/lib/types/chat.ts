@@ -308,18 +308,18 @@ export interface Conversation extends ConversationSummary {
   scope_files_available?: number;
 }
 
+/** One keyset page of the sidebar; `next_cursor` is `null` on the last page. */
 export interface ConversationList {
   conversations: ConversationSummary[];
-  total: number;
   limit: number;
-  offset: number;
+  next_cursor: string | null;
 }
 
+/** One keyset page of a thread, oldest first; `next_cursor` is `null` on the last page. */
 export interface MessageList {
   messages: ChatMessage[];
-  total: number;
   limit: number;
-  offset: number;
+  next_cursor: string | null;
 }
 
 export interface SendMessageRequest {

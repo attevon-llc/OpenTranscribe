@@ -163,14 +163,14 @@ def _history_for_prompt(db: Session, conversation_id: int, max_turns: int) -> li
 def list_messages(
     conversation_uuid: str,
     limit: int = Query(100, ge=1, le=500),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> MessageList:
     """Replay a conversation, oldest first, with citations inline."""
     conversation = get_owned_conversation(db, ctx, conversation_uuid)
 
-    rows, total = message_page(db, conversation.id, offset=offset, limit=limit)
+    rows, next_cursor = message_page(db, conversation.id, cursor=cursor, limit=limit)
 
     serialized = [_serialize_message(row) for row in rows]
     _drop_invalid_citations(serialized, conversation_uuid)
@@ -193,9 +193,8 @@ def list_messages(
 
     return MessageList(
         messages=serialized,
-        total=total,
         limit=limit,
-        offset=offset,
+        next_cursor=next_cursor,
     )
 
 

@@ -190,7 +190,8 @@ label_enum!(
         Prompt => "prompt",
         /// Choosing tokens.
         Search => "search",
-        /// The alignment replay of a decoded window.
+        /// Retired: the stepwise alignment of a decoded window, one token per step. The lane now aligns
+        /// in one pass of rows, so the series stays and reads 0.
         Replay => "replay",
     }
 );

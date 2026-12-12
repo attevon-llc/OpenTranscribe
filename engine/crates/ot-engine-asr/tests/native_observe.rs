@@ -54,6 +54,7 @@ fn backend(dir: &Path, observer: Arc<dyn ModelObserver>) -> Res<NativeWhisper> {
             groups: 3,
             width: 2,
             steps_per_check: 8,
+            decode_capture: false,
         },
         batcher: batcher(256),
         budget: Budget {

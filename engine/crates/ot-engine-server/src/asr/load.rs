@@ -144,7 +144,10 @@ mod real {
     }
 
     /// The decode lane of the Whisper slot, which its on-demand models share the shape of.
-    pub(crate) fn lane_sizes(m: &WhisperModelConfig) -> Result<LaneSizes, String> {
+    pub(crate) fn lane_sizes(
+        m: &WhisperModelConfig,
+        decode_capture: bool,
+    ) -> Result<LaneSizes, String> {
         let width = |k: &str, v: u32| {
             usize::try_from(v).map_err(|_| format!("native.{k} = {v} does not fit in memory"))
         };
@@ -152,6 +155,7 @@ mod real {
             groups: width("lane.groups", m.native.lane.groups)?,
             width: width("lane.width", m.native.lane.width)?,
             steps_per_check: width("steps_per_check", m.native.steps_per_check)?,
+            decode_capture,
         })
     }
 
@@ -230,7 +234,7 @@ mod real {
             cfg.admission.backfill_min_share,
         )
         .map_err(|e| e.to_string())?;
-        let sizes = lane_sizes(m)?;
+        let sizes = lane_sizes(m, cfg.decode_capture())?;
         let vad = vad(ctx)?;
         let (device, card) = device(ctx, card)?;
         let budget = Budget {

@@ -3,7 +3,7 @@
 //! A window that asks for alignment is aligned on its best hypothesis's teacher-forced
 //! sequence, CTranslate2's `align` input. The lane runs that sequence as **one pass** of rows,
 //! row `p` feeding position `p` and attending to positions `0..=p`, instead of one decode step
-//! per position ([`super::LaneDevice::align`]); the stepwise replay is the host reference
+//! per position ([`super::LaneDevice::align`]); the stepwise teacher-forced run is the host reference
 //! ([`crate::reference::replay`]).
 //!
 //! [`plan_passes`] and [`live_chunks`] are the CUDA lane's layout of a pass: each window takes a

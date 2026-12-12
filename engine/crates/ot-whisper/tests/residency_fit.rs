@@ -50,24 +50,40 @@ fn turbo() -> (Dims, usize) {
     (whisper(1280, (32, 4), 128), 6)
 }
 
+/// Whether the slot's lane keeps capture rows for decode capture: `true` is live AlignAtt, as
+/// shipped (`EngineConfig::decode_capture`); `false` is batch alignment alone, whose passes hold
+/// their own buffers.
+type Capture = bool;
+const ALIGNATT: Capture = true;
+const BATCH_ONLY: Capture = false;
+
 /// The slot's lanes (`native.lane`: eight groups of five, aligning) and the detection lane, as
 /// `native::device::shapes` builds them.
-fn lanes((dims, heads): &(Dims, usize)) -> (LaneShape, LaneShape) {
+fn lanes((dims, heads): &(Dims, usize), capture: Capture) -> (LaneShape, LaneShape) {
+    let decode = LaneShape::of_model(dims, 8, 5).aligning(*heads);
     (
-        LaneShape::of_model(dims, 8, 5).aligning(*heads),
+        if capture {
+            decode.capturing_decode()
+        } else {
+            decode
+        },
         LaneShape::of_model(dims, 1, 1),
     )
 }
 
 /// The on-demand model's resident bytes at `groups` (host features: no device front end).
-fn resident(model: &(Dims, usize), groups: usize) -> Result<u64, DeviceError> {
-    let (decode, detect) = lanes(model);
+fn resident(model: &(Dims, usize), groups: usize, capture: Capture) -> Result<u64, DeviceError> {
+    let (decode, detect) = lanes(model, capture);
     let decode = ot_whisper::residency::with_groups(&decode, groups);
     resident_bytes(&model.0, (&decode, &detect), false, HOST_FEATURES_BATCH)
 }
 
-fn fit(model: &(Dims, usize), room: u64) -> Result<Option<(LaneShape, u64)>, DeviceError> {
-    let (decode, detect) = lanes(model);
+fn fit(
+    model: &(Dims, usize),
+    room: u64,
+    capture: Capture,
+) -> Result<Option<(LaneShape, u64)>, DeviceError> {
+    let (decode, detect) = lanes(model, capture);
     fit_lane(
         &model.0,
         (&decode, &detect),
@@ -79,23 +95,24 @@ fn fit(model: &(Dims, usize), room: u64) -> Result<Option<(LaneShape, u64)>, Dev
 
 /// The groups `model` is loaded with in `room`, held to the rule: its lease fits, and one more
 /// group would not.
-fn fitted_groups(model: &(Dims, usize), room: u64) -> Result<usize, DeviceError> {
-    let (shape, bytes) = fit(model, room)?
+fn fitted_groups(model: &(Dims, usize), room: u64, capture: Capture) -> Result<usize, DeviceError> {
+    let (shape, bytes) = fit(model, room, capture)?
         .ok_or_else(|| DeviceError::Shape(format!("no lane fits in {room} bytes")))?;
     assert_eq!(
         bytes,
-        resident(model, shape.groups)?,
+        resident(model, shape.groups, capture)?,
         "the lease is the lane's own"
     );
     assert!(bytes <= room, "{bytes} bytes leased in {room}");
     assert_eq!(
-        shape.replay_rows,
-        shape.replay_rows_needed(),
-        "every group aligns"
+        shape.captures_decode(),
+        capture,
+        "only AlignAtt keeps capture rows"
     );
+    assert!(shape.aligns(), "every group aligns");
     if shape.groups < 8 {
         assert!(
-            resident(model, shape.groups + 1)? > room,
+            resident(model, shape.groups + 1, capture)? > room,
             "a larger lane fits"
         );
     }
@@ -110,30 +127,57 @@ fn the_measured_refusals_are_the_slot_lane_of_eight_groups() -> Result<(), Devic
     // and the one-pass alignment's buffers (plan W1, `cuda::pass`: a pass cache of 448 rows per
     // decoder layer, its capture and row state; the lane-wide `tprob` gone), 89.2 MB for
     // large-v3's 6 alignment heads and 106.7 MB for large-v2's 23.
-    assert_eq!(resident(&large_v3(), 8)?, 9_420_723_640);
-    assert_eq!(resident(&large_v2(), 8)?, 10_052_121_108);
+    assert_eq!(resident(&large_v3(), 8, ALIGNATT)?, 9_420_723_640);
+    assert_eq!(resident(&large_v2(), 8, ALIGNATT)?, 10_052_121_108);
     Ok(())
 }
 
 #[test]
 fn the_large_models_are_loaded_with_fewer_groups_on_a_12_gb_card() -> Result<(), DeviceError> {
-    assert_eq!(fitted_groups(&large_v3(), ROOM_3080TI)?, 4);
-    assert_eq!(fitted_groups(&large_v2(), ROOM_3080TI)?, 4);
-    assert_eq!(fitted_groups(&large_v1(), ROOM_3080TI)?, 4);
+    assert_eq!(fitted_groups(&large_v3(), ROOM_3080TI, ALIGNATT)?, 4);
+    assert_eq!(fitted_groups(&large_v2(), ROOM_3080TI, ALIGNATT)?, 4);
+    assert_eq!(fitted_groups(&large_v1(), ROOM_3080TI, ALIGNATT)?, 4);
     Ok(())
 }
 
 #[test]
 fn medium_and_turbo_keep_the_slot_lane_where_it_fits() -> Result<(), DeviceError> {
-    assert_eq!(fitted_groups(&medium(), ROOM_3080TI)?, 8);
-    assert_eq!(fitted_groups(&turbo(), ROOM_3080TI)?, 8);
+    assert_eq!(fitted_groups(&medium(), ROOM_3080TI, ALIGNATT)?, 8);
+    assert_eq!(fitted_groups(&turbo(), ROOM_3080TI, ALIGNATT)?, 8);
     Ok(())
 }
 
 #[test]
 fn a_lane_of_one_group_is_the_least_and_less_room_refuses() -> Result<(), DeviceError> {
-    let one = resident(&large_v3(), 1)?;
-    assert_eq!(fitted_groups(&large_v3(), one)?, 1);
-    assert!(fit(&large_v3(), one - 1)?.is_none());
+    let one = resident(&large_v3(), 1, ALIGNATT)?;
+    assert_eq!(fitted_groups(&large_v3(), one, ALIGNATT)?, 1);
+    assert!(fit(&large_v3(), one - 1, ALIGNATT)?.is_none());
+    Ok(())
+}
+
+/// The capture rows of a lane of eight groups of five, FP16: 36 rows (each group's first) of 448
+/// positions, `heads` heads and 1,504 pitch, less the one element a lane without them keeps.
+fn capture_rows_bytes(heads: usize) -> u64 {
+    (36 * 448 * heads * 1504 * 2 - 2) as u64
+}
+
+#[test]
+fn a_lane_without_alignatt_leases_less_by_exactly_its_capture_rows() -> Result<(), DeviceError> {
+    for model in [large_v3(), large_v2(), large_v1(), medium(), turbo()] {
+        assert_eq!(
+            resident(&model, 8, ALIGNATT)? - resident(&model, 8, BATCH_ONLY)?,
+            capture_rows_bytes(model.1),
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn the_fit_table_on_a_12_gb_card_without_alignatt() -> Result<(), DeviceError> {
+    assert_eq!(fitted_groups(&large_v3(), ROOM_3080TI, BATCH_ONLY)?, 4);
+    assert_eq!(fitted_groups(&large_v2(), ROOM_3080TI, BATCH_ONLY)?, 4);
+    assert_eq!(fitted_groups(&large_v1(), ROOM_3080TI, BATCH_ONLY)?, 4);
+    assert_eq!(fitted_groups(&medium(), ROOM_3080TI, BATCH_ONLY)?, 8);
+    assert_eq!(fitted_groups(&turbo(), ROOM_3080TI, BATCH_ONLY)?, 8);
     Ok(())
 }

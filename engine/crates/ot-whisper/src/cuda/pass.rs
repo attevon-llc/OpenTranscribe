@@ -16,8 +16,8 @@
 //!
 //! `walign_post` then reads the capture as `[windows][B][heads][pitch]`, its own item layout.
 //! Each layer writes every row's K and V before any row attends, so row `p` attends to exactly
-//! the keys and values the stepwise replay's step `p` saw, in the same order, and every row of
-//! every kernel is computed alone: the matrix and the probabilities are the stepwise replay's,
+//! the keys and values step `p` of a stepwise teacher-forced run saw, in the same order, and every row of
+//! every kernel is computed alone: the matrix and the probabilities are the stepwise run's,
 //! bit for bit, given BI-1's row-count invariance of the products ([`super::invariant`]).
 //!
 //! A pass runs in chunks of the decoder scratch's rows ([`live_chunks`]); a row's earlier

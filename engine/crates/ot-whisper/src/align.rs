@@ -1,6 +1,6 @@
 //! Word-timing alignment of a decoded window.
 //!
-//! The device replays a window's best hypothesis as a teacher-forced sequence, captures the
+//! The device runs a window's best hypothesis as a teacher-forced sequence in one pass, captures the
 //! alignment heads' cross-attention and post-processes it into one matrix per window
 //! ([`crate::reference::align::post`] is its host reference). The host then walks the matrix
 //! with [`dtw::negative_dtw`]. The result has the shape of CTranslate2's

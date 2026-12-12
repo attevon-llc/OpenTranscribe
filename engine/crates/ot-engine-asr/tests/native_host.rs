@@ -43,6 +43,7 @@ fn backend_queue(dir: &Path, max_queue_size: usize) -> Res<NativeWhisper> {
             groups: 3,
             width: 2,
             steps_per_check: 8,
+            decode_capture: false,
         },
         batcher: batcher(max_queue_size),
         budget: Budget::default(),

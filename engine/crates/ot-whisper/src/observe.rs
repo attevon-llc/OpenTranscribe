@@ -106,7 +106,8 @@ pub enum StepKind {
     Prompt,
     /// Choosing tokens: the step that feeds the last prompt token and every later one.
     Search,
-    /// The stepwise alignment replay, teacher-forced; zero since the one-pass alignment.
+    /// Retired: the stepwise teacher-forced alignment, one token per step; zero since the
+    /// one-pass alignment.
     Replay,
 }
 

@@ -54,7 +54,7 @@
 //!
 //! Alignment:
 //!
-//! - [`align`]: word-timing alignment, the teacher-forced replay's matrix and its host DTW, in
+//! - [`align`]: word-timing alignment, the teacher-forced pass's matrix and its host DTW, in
 //!   CTranslate2's `align` result shape.
 //!
 //! Streaming policy:

@@ -151,6 +151,7 @@ fn backend() -> Res<(NativeWhisper, tempfile::TempDir)> {
                 groups: 8,
                 width: 5,
                 steps_per_check: 8,
+                decode_capture: true,
             },
             batcher: batcher(256),
             budget: Budget::default(),

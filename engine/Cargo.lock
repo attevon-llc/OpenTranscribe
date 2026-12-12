@@ -2939,6 +2939,7 @@ dependencies = [
  "rayon",
  "rten-gemm",
  "rten-tensor",
+ "rustix",
  "thiserror 2.0.21",
 ]
 

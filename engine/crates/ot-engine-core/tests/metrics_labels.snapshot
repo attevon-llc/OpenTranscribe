@@ -66,6 +66,10 @@ ot_engine_sched_adjust_total direction
 ot_engine_sched_batch_cap model
 ot_engine_stage_inflight stage
 ot_engine_stage_seconds stage
+ot_engine_vad_busy_seconds
+ot_engine_vad_cpu_seconds
+ot_engine_vad_thread_cpus
+ot_engine_vad_thread_nice
 ot_engine_vram_bytes kind
 ot_engine_vram_lease_error_bytes model
 ot_engine_vram_overrun_total model

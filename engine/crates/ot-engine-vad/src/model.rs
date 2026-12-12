@@ -1,5 +1,7 @@
 //! [`VadModel`]: a speech classifier over 512-sample frames with recurrent state.
 
+use std::time::Duration;
+
 use crate::error::VadError;
 
 /// A frame classifier with state carried from one call to the next (Silero's LSTM state and
@@ -17,6 +19,12 @@ pub trait VadModel: Send {
 
     /// Forgets the state, ready for another recording.
     fn reset(&mut self);
+
+    /// CPU time the pushes used since the last call, every thread's that worked on them; zero for
+    /// a model that does not count it.
+    fn take_cpu_time(&mut self) -> Duration {
+        Duration::ZERO
+    }
 }
 
 impl<M: VadModel + ?Sized> VadModel for Box<M> {
@@ -26,5 +34,9 @@ impl<M: VadModel + ?Sized> VadModel for Box<M> {
 
     fn reset(&mut self) {
         (**self).reset();
+    }
+
+    fn take_cpu_time(&mut self) -> Duration {
+        (**self).take_cpu_time()
     }
 }

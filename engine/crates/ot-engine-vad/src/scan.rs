@@ -90,6 +90,11 @@ impl<M: VadModel> VadScan<M> {
         Ok(added)
     }
 
+    /// The model's CPU time since the last call ([`VadModel::take_cpu_time`]).
+    pub fn take_cpu_time(&mut self) -> std::time::Duration {
+        self.model.take_cpu_time()
+    }
+
     /// The finished frames and the model, ready for the next recording.
     pub fn into_parts(mut self) -> (VadFrames, M) {
         self.model.reset();

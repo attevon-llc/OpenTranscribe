@@ -14,9 +14,12 @@
 //! `WINDOWS_PER_PASS` (128) windows are encoded in parallel on the pool, and the calling thread runs
 //! the recurrence over each pass as soon as it and every earlier pass are ready
 //! (`ot_cpu::Compute::produce_in_order`): the sequential recurrence overlaps the encoding of the
-//! passes after it. The pool's threads run at the `[cpu]` profile's niceness, so the scan takes
-//! the profile's priority and shares the budget with the engine's other CPU models instead of
-//! competing with them from a thread of its own. A window's encoder output does not depend on
+//! passes after it. With a driver pool ([`SileroV6::driven_by`]) that sequential part runs on one
+//! of the driver's threads instead of the calling thread, so the whole scan takes the priority of
+//! the threads it was given, not of whichever thread asked for it (the engine gives the VAD its
+//! own small pools, created before the `[cpu]` budget lowers the process's priority). Each push
+//! counts the CPU time of every thread that worked on it ([`VadModel::take_cpu_time`]), so a
+//! scan that waited for a CPU shows as wall time far above CPU time. A window's encoder output does not depend on
 //! which windows share its products (`matrixmultiply`'s sgemm sums each element over the depth in
 //! blocks fixed by the depth alone, `ot_cpu::gemm`), so the probabilities are the same bits on
 //! any pool as on the calling thread.
@@ -46,6 +49,8 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use ndarray::linalg::general_mat_mul;
 use ndarray::{ArrayView2, ArrayViewMut2};
@@ -109,6 +114,11 @@ pub struct SileroV6 {
     probs: Vec<f32>,
     /// The pool the passes are encoded on; `None` encodes on the calling thread.
     compute: Option<Arc<Compute>>,
+    /// The pool whose thread runs each push's recurrence; `None` runs it on the calling thread.
+    driver: Option<Arc<Compute>>,
+    /// CPU time the pushes used since the last [`VadModel::take_cpu_time`], nanoseconds: the
+    /// recurrence's thread and every encoder pass.
+    cpu_ns: Arc<AtomicU64>,
 }
 
 struct Weights {
@@ -169,6 +179,8 @@ impl SileroV6 {
             windows: Vec::new(),
             probs: Vec::new(),
             compute: None,
+            driver: None,
+            cpu_ns: Arc::new(AtomicU64::new(0)),
         })
     }
 
@@ -177,6 +189,15 @@ impl SileroV6 {
     #[must_use]
     pub fn on_pool(mut self, compute: Arc<Compute>) -> Self {
         self.compute = Some(compute);
+        self
+    }
+
+    /// Runs each push's recurrence on a thread of `driver` (`Compute::run`) instead of the calling
+    /// thread, so the scan takes the driver threads' priority whatever thread asks for it; the
+    /// probabilities are unchanged. `driver` must not be the pool the passes are encoded on.
+    #[must_use]
+    pub fn driven_by(mut self, driver: Arc<Compute>) -> Self {
+        self.driver = Some(driver);
         self
     }
 }
@@ -271,6 +292,39 @@ impl VadModel for SileroV6 {
         if !pcm.len().is_multiple_of(FRAME) {
             return Err(VadError::PartialFrame(pcm.len()));
         }
+        match self.driver.clone() {
+            Some(driver) => driver.run(|| self.classify(pcm))?,
+            None => self.classify(pcm)?,
+        }
+        Ok(&self.probs)
+    }
+
+    fn reset(&mut self) {
+        self.h.fill(0.0);
+        self.c.fill(0.0);
+        self.context = [0.0; CONTEXT];
+    }
+
+    fn take_cpu_time(&mut self) -> Duration {
+        Duration::from_nanos(self.cpu_ns.swap(0, Ordering::Relaxed))
+    }
+}
+
+/// Adds the CPU time the calling thread used since `from` to `total`.
+fn charge(total: &AtomicU64, from: Duration) {
+    let used = ot_cpu::thread_cpu_time().saturating_sub(from);
+    total.fetch_add(
+        u64::try_from(used.as_nanos()).unwrap_or(u64::MAX),
+        Ordering::Relaxed,
+    );
+}
+
+impl SileroV6 {
+    /// One push's windows, encoder passes and recurrence, into `self.probs`.
+    fn classify(&mut self, pcm: &[f32]) -> Result<(), VadError> {
+        let started = ot_cpu::thread_cpu_time();
+        // A pass made on this thread (no pool, or a push of one pass) is in `started`'s count.
+        let here = std::thread::current().id();
         self.probs.clear();
         self.probs.reserve(pcm.len() / FRAME);
         self.windows.clear();
@@ -286,15 +340,20 @@ impl VadModel for SileroV6 {
             windows,
             probs,
             compute,
+            cpu_ns,
             ..
         } = self;
         let passes: Vec<&[f32]> = windows.chunks(WINDOWS_PER_PASS * INPUT).collect();
         let weights = &*weights;
         let encode = |i: usize| -> Result<Vec<f32>, VadError> {
+            let from = ot_cpu::thread_cpu_time();
             let pass = passes.get(i).copied().unwrap_or_default();
             let mut gates = vec![0.0; (pass.len() / INPUT) * GATES];
-            weights.input_gates(pass, &mut gates)?;
-            Ok(gates)
+            let encoded = weights.input_gates(pass, &mut gates);
+            if std::thread::current().id() != here {
+                charge(cpu_ns, from);
+            }
+            encoded.map(|()| gates)
         };
         let mut recurrence = Recurrence {
             weights,
@@ -306,22 +365,18 @@ impl VadModel for SileroV6 {
             recurrence.run(&mut gates?);
             Ok::<_, VadError>(())
         };
-        match compute {
-            Some(pool) => pool.produce_in_order(passes.len(), encode, recur)?,
-            None => (0..passes.len()).try_for_each(|i| recur(encode(i)))?,
-        }
+        let outcome = match compute {
+            Some(pool) => pool.produce_in_order(passes.len(), encode, recur),
+            None => (0..passes.len()).try_for_each(|i| recur(encode(i))),
+        };
+        charge(&self.cpu_ns, started);
+        outcome?;
         if self.probs.iter().any(|p| !p.is_finite()) {
             return Err(VadError::Runtime(
                 "the model produced a non-finite probability".to_owned(),
             ));
         }
-        Ok(&self.probs)
-    }
-
-    fn reset(&mut self) {
-        self.h.fill(0.0);
-        self.c.fill(0.0);
-        self.context = [0.0; CONTEXT];
+        Ok(())
     }
 }
 
@@ -385,6 +440,41 @@ mod tests {
                 "{threads} threads change {differing} probabilities"
             );
         }
+    }
+
+    #[test]
+    fn a_driver_pool_gives_the_calling_threads_probabilities_bit_for_bit() {
+        // The recurrence on a driver thread, the passes on another pool: same bits, and the CPU
+        // time of both is counted, then taken.
+        let pcm = signal(700);
+        let alone: Vec<u32> = model()
+            .push(&pcm)
+            .unwrap()
+            .iter()
+            .map(|p| p.to_bits())
+            .collect();
+        let mut driven = model()
+            .on_pool(Arc::new(Compute::new(2).unwrap()))
+            .driven_by(Arc::new(Compute::new(1).unwrap()));
+        let mut got = Vec::new();
+        for part in [&pcm[..FRAME], &pcm[FRAME..300 * FRAME], &pcm[300 * FRAME..]] {
+            got.extend(driven.push(part).unwrap().iter().map(|p| p.to_bits()));
+        }
+        assert_eq!(got, alone);
+        let cpu = driven.take_cpu_time();
+        assert!(cpu > Duration::ZERO, "no CPU time counted");
+        assert_eq!(
+            driven.take_cpu_time(),
+            Duration::ZERO,
+            "the count was not taken"
+        );
+    }
+
+    #[test]
+    fn the_cpu_time_counts_a_scan_on_the_calling_thread() {
+        let mut m = model();
+        m.push(&signal(300)).unwrap();
+        assert!(m.take_cpu_time() > Duration::ZERO);
     }
 
     #[test]

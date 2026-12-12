@@ -75,6 +75,15 @@ impl Compute {
         self.threads
     }
 
+    /// Runs `work` on one of the pool's threads and returns its result; the calling thread waits.
+    /// The work takes the pool threads' niceness, not the caller's (rayon's `install`). `work`
+    /// must not block on another call into this same pool.
+    ///
+    /// Docs: <https://docs.rs/rayon/1.12.0/rayon/struct.ThreadPool.html#method.install>
+    pub fn run<R: Send>(&self, work: impl FnOnce() -> R + Send) -> R {
+        self.pool.install(work)
+    }
+
     /// `x · wᵀ + bias` for `x: [rows][inputs]`, `w: [outputs][inputs]`, `bias: [outputs]`, in
     /// `f32`: the linear layer of every model, its rows (or, for few rows, its output columns)
     /// split across the pool.

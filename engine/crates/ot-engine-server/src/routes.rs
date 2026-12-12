@@ -36,6 +36,8 @@ pub struct RouteCtx<'a> {
     pub secret: &'a crate::secret::Secret,
     /// The engine's one CPU compute pool: every model that runs on the CPU computes on it.
     pub cpu_pool: &'a Arc<ot_cpu::Compute>,
+    /// The VAD's own pools, at the niceness the process started with (`crate::cpu`).
+    pub vad_threads: &'a crate::cpu::VadThreads,
 }
 
 /// What the registrations contribute.

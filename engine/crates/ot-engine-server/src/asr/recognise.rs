@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 use super::family::{self, Choice, First, Target, Want};
 use super::hot_list::HotList;
 use super::route::{self, Ask};
-use super::vad::{EarlyScan, ScanTask, Scanned, VadPool};
+use super::vad::{EarlyScan, ScanTask, VadPool};
 use crate::ingest::{JobPcm, PcmTap};
 
 mod on_demand;
@@ -458,17 +458,17 @@ impl Recogniser {
             None => {
                 let (vad, pcm, cancel) =
                     (Arc::clone(&self.vad), Arc::clone(pcm), ctx.cancel.clone());
-                blocking(move || {
-                    let started = Instant::now();
-                    let frames = vad.scan(&*pcm, &cancel)?;
-                    Ok(Scanned {
-                        frames,
-                        wall: started.elapsed(),
-                    })
-                })
-                .await?
+                blocking(move || vad.scan(&*pcm, &cancel)).await?
             }
         };
+        tracing::info!(
+            job = %ctx.id,
+            wall_s = scanned.wall.as_secs_f64(),
+            busy_s = scanned.busy.as_secs_f64(),
+            cpu_s = scanned.cpu.as_secs_f64(),
+            frames = scanned.frames.len(),
+            "vad scan"
+        );
         let planning = Instant::now();
         let (pcm, mut planner) = (Arc::clone(pcm), self.backend.planner(opts));
         let (frames, windows) = blocking(move || {

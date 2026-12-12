@@ -14,6 +14,8 @@
 //!
 //! - [`Compute::produce_in_order`]: items made on the pool, used in order on the calling thread
 //!   (a recurrence fed by a parallel encoder).
+//! - [`Compute::run`]: a closure run on one of the pool's threads, at their priority, while the
+//!   caller waits; [`thread_cpu_time`]: the CPU time the calling thread has used.
 //!
 //! The crate knows no model. `ot-encoder` builds the encoders on it, and the CPU Whisper path
 //! uses the same products.
@@ -25,7 +27,9 @@ mod error;
 pub mod gemm;
 mod ordered;
 mod packed;
+mod thread_time;
 
 pub use compute::{Compute, INLINE_MACS};
 pub use error::CpuError;
 pub use packed::PackedWeight;
+pub use thread_time::thread_cpu_time;

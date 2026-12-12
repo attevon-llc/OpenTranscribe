@@ -4,13 +4,17 @@
 # never disagree.
 #
 # OT_TEST_RUNS_DIR   root of all scenario roots and the shared model cache (absolute path).
-#                    Default: ${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-runs. Run data
-#                    and downloaded model weights are regenerable, which is what the XDG Base
-#                    Directory spec's $XDG_CACHE_HOME is for (state dir is for data worth
-#                    keeping); test media already defaults beside it.
+#                    Default: <main checkout>/.test-runs (git-ignored). It lives INSIDE the repo
+#                    folder, not at the top of a drive, and so on the same filesystem as the
+#                    checkout's `models/`: the shared model cache hard-links the pinned weights
+#                    from there (lib/model-cache.sh), which only works within one filesystem.
 # OT_SHARED_MODEL_CACHE  warm model cache shared between scenarios (default: under the root).
 
-OT_TEST_RUNS_DIR="${OT_TEST_RUNS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-runs}"
+if [[ -z "${OT_TEST_RUNS_DIR:-}" ]]; then
+    # shellcheck source=main-checkout.sh
+    source "$(dirname "${BASH_SOURCE[0]}")/main-checkout.sh"
+    OT_TEST_RUNS_DIR="$(ot_main_checkout_root "$(dirname "${BASH_SOURCE[0]}")")/.test-runs"
+fi
 OT_SHARED_MODEL_CACHE="${OT_SHARED_MODEL_CACHE:-$OT_TEST_RUNS_DIR/.shared-model-cache}"
 
 # The cleanup allowlist is this directory plus "/*": an empty, relative or root value would turn

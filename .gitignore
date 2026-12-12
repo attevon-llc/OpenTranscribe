@@ -34,6 +34,8 @@ scripts/release-tests/.env.test-secrets
 
 # Release-test sandbox runs (created by scripts/release-tests/*.sh)
 opentranscribe-test-runs/
+# Default release-test runs folder (scripts/release-tests/lib/test-runs-dir.sh)
+/.test-runs/
 
 # Docker bind-mount stubs (created by OCI runtime when host path doesn't exist)
 # Occurs because ./backend:/app and ./VERSION:/app/VERSION:ro overlap in dev compose

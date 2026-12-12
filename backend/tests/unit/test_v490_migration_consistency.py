@@ -1,8 +1,8 @@
 """v490 migration + detection-arm consistency (per-task LLM assignment, plan section 7.1).
 
 The first tests are static. The last runs the revision's real ``upgrade()`` / ``downgrade()`` in a
-PRIVATE scratch database (precedent: ``test_v480_migration_consistency.py``) and takes the suite
-DDL lock EXCLUSIVE; it needs Postgres.
+PRIVATE scratch database (precedent: ``test_v480_migration_consistency.py``) and need no lock, since
+their DDL runs only on the scratch database's own connections; it needs Postgres.
 """
 
 from __future__ import annotations
@@ -16,9 +16,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from app.core.enums import LLMTask
-from app.db.base import engine as shared_engine
 from app.models import llm_task_assignment as model
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import assert_foreign_keys_lead_an_index
@@ -90,34 +88,32 @@ def _assign(conn, *, user=1, task="summary", config=1) -> None:
 
 def test_the_check_the_unique_key_the_cascades_and_the_repeatable_downgrade():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v490") as conn:
-            conn.execute(text(_PREREQUISITES))
-            _apply(conn, module.upgrade)
-            _apply(conn, module.upgrade)  # idempotent
+    with scratch_connection("ot_v490") as conn:
+        conn.execute(text(_PREREQUISITES))
+        _apply(conn, module.upgrade)
+        _apply(conn, module.upgrade)  # idempotent
 
-            for task in LLMTask:
-                conn.execute(text("DELETE FROM llm_task_assignment"))
-                _assign(conn, task=task.value)
+        for task in LLMTask:
             conn.execute(text("DELETE FROM llm_task_assignment"))
+            _assign(conn, task=task.value)
+        conn.execute(text("DELETE FROM llm_task_assignment"))
 
-            _assign(conn)
-            _rejects(conn, _assign)  # one connection per (user, task)
-            _rejects(conn, _assign, task="made_up", user=2)
-            _rejects(conn, _assign, user=99)  # no such user
-            _rejects(conn, _assign, user=2, config=99)  # no such connection
-            _assign(conn, task="chat")  # another task of the same user
-            _assign(conn, user=2)  # the same task for another user
+        _assign(conn)
+        _rejects(conn, _assign)  # one connection per (user, task)
+        _rejects(conn, _assign, task="made_up", user=2)
+        _rejects(conn, _assign, user=99)  # no such user
+        _rejects(conn, _assign, user=2, config=99)  # no such connection
+        _assign(conn, task="chat")  # another task of the same user
+        _assign(conn, user=2)  # the same task for another user
 
-            count = "SELECT count(*) FROM llm_task_assignment"
-            conn.execute(text("DELETE FROM user_llm_settings WHERE id = 1"))
-            assert conn.execute(text(count)).scalar() == 0  # the task falls back to the default
+        count = "SELECT count(*) FROM llm_task_assignment"
+        conn.execute(text("DELETE FROM user_llm_settings WHERE id = 1"))
+        assert conn.execute(text(count)).scalar() == 0  # the task falls back to the default
 
-            _assign(conn, config=2)
-            conn.execute(text('DELETE FROM "user" WHERE id = 1'))
-            assert conn.execute(text(count)).scalar() == 0
+        _assign(conn, config=2)
+        conn.execute(text('DELETE FROM "user" WHERE id = 1'))
+        assert conn.execute(text(count)).scalar() == 0
 
-            _apply(conn, module.downgrade)
-            _apply(conn, module.downgrade)
-            assert "llm_task_assignment" not in set(inspect(conn).get_table_names())
+        _apply(conn, module.downgrade)
+        _apply(conn, module.downgrade)
+        assert "llm_task_assignment" not in set(inspect(conn).get_table_names())

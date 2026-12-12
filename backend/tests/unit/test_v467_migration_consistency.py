@@ -1,9 +1,9 @@
 """v467 migration + detection-arm consistency (who placed a content hold: organization or platform).
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
-(precedent: ``test_v465_migration_consistency.py``), on top of v447's real ``content_hold`` DDL,
-so no DDL touches the shared suite database; each takes the suite DDL lock EXCLUSIVE, which is
-what ``test_ddl_marker_discipline`` looks for in a test that runs DDL without ``db_session``.
+(precedent: ``test_v465_migration_consistency.py``), on top of v447's real ``content_hold`` DDL, so
+no DDL touches the shared suite database; it takes no lock, since its DDL runs only on the scratch
+database's own connections.
 """
 
 from __future__ import annotations
@@ -26,8 +26,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import InternalError
 
 from app.core.config import settings
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 
 REVISION = "v467_add_content_hold_authority"
 _VERSIONS = Path(__file__).resolve().parents[2] / "alembic" / "versions"
@@ -165,17 +163,15 @@ def test_the_orm_mirrors_the_columns_and_organization_is_optional(db_session):
 
 def test_existing_holds_become_organization_holds_and_the_upgrade_is_idempotent():
     module = _module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch, scratch.begin() as conn:
-            _v447_table(conn)
-            _hold(conn, org_id=1)
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            assert conn.execute(text("SELECT authority FROM content_hold")).scalars().all() == [
-                "organization"
-            ]
-            assert _org_id_nullable(conn)
+    with _scratch_database() as scratch, scratch.begin() as conn:
+        _v447_table(conn)
+        _hold(conn, org_id=1)
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        assert conn.execute(text("SELECT authority FROM content_hold")).scalars().all() == [
+            "organization"
+        ]
+        assert _org_id_nullable(conn)
 
 
 @pytest.mark.parametrize(
@@ -189,38 +185,34 @@ def test_existing_holds_become_organization_holds_and_the_upgrade_is_idempotent(
 )
 def test_an_authority_must_match_whether_an_organization_is_named(org_id, authority, constraint):
     module = _module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch, scratch.begin() as conn:
-            _v447_table(conn)
-            conn.execute(text(module.UPGRADE_SQL))
-            _hold(conn, org_id=None, authority="platform")  # the control: this one is legal
-            _hold(conn, org_id=1, authority="organization")
-            with pytest.raises(IntegrityError, match=constraint), conn.begin_nested():
-                _hold(conn, org_id=org_id, authority=authority)
+    with _scratch_database() as scratch, scratch.begin() as conn:
+        _v447_table(conn)
+        conn.execute(text(module.UPGRADE_SQL))
+        _hold(conn, org_id=None, authority="platform")  # the control: this one is legal
+        _hold(conn, org_id=1, authority="organization")
+        with pytest.raises(IntegrityError, match=constraint), conn.begin_nested():
+            _hold(conn, org_id=org_id, authority=authority)
 
 
 def test_the_downgrade_refuses_while_a_platform_hold_exists_and_restores_not_null_after():
     module = _module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch:
-            with scratch.begin() as conn:
-                _v447_table(conn)
-                conn.execute(text(module.UPGRADE_SQL))
-                _hold(conn, org_id=1, authority="organization")
-                _hold(conn, org_id=None, authority="platform")
-                _hold(conn, org_id=None, authority="platform")
-            with pytest.raises(InternalError, match="2 platform legal hold row"):
-                with scratch.begin() as conn:
-                    conn.execute(text(module.DOWNGRADE_SQL))
-            with scratch.begin() as conn:
-                assert "authority" in {c["name"] for c in inspect(conn).get_columns("content_hold")}
-                conn.execute(text("DELETE FROM content_hold WHERE authority = 'platform'"))
+    with _scratch_database() as scratch:
+        with scratch.begin() as conn:
+            _v447_table(conn)
+            conn.execute(text(module.UPGRADE_SQL))
+            _hold(conn, org_id=1, authority="organization")
+            _hold(conn, org_id=None, authority="platform")
+            _hold(conn, org_id=None, authority="platform")
+        with pytest.raises(InternalError, match="2 platform legal hold row"):
             with scratch.begin() as conn:
                 conn.execute(text(module.DOWNGRADE_SQL))
-                conn.execute(text(module.DOWNGRADE_SQL))
-                columns = {c["name"] for c in inspect(conn).get_columns("content_hold")}
-                assert "authority" not in columns
-                assert not _org_id_nullable(conn)
-                assert conn.execute(text("SELECT count(*) FROM content_hold")).scalar() == 1
+        with scratch.begin() as conn:
+            assert "authority" in {c["name"] for c in inspect(conn).get_columns("content_hold")}
+            conn.execute(text("DELETE FROM content_hold WHERE authority = 'platform'"))
+        with scratch.begin() as conn:
+            conn.execute(text(module.DOWNGRADE_SQL))
+            conn.execute(text(module.DOWNGRADE_SQL))
+            columns = {c["name"] for c in inspect(conn).get_columns("content_hold")}
+            assert "authority" not in columns
+            assert not _org_id_nullable(conn)
+            assert conn.execute(text("SELECT count(*) FROM content_hold")).scalar() == 1

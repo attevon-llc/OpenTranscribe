@@ -14,9 +14,8 @@ is compared with ``CONTRACT``, written out literally below. A private database r
 schema in the shared one because the revision's catalog probes do not filter by schema
 (D-8): the shared database's real ``user`` table would answer them.
 
-The scanner in ``test_ddl_marker_discipline.py`` cannot tell that the DDL targets a private
-database, so each test takes the suite's DDL lock EXCLUSIVE on the shared database for its
-duration (one drain per test) rather than widening that module's allowlist.
+The DDL runs only on the private database's own connections, which
+``test_ddl_marker_discipline.py`` recognises, so no test takes the suite DDL lock.
 """
 
 from __future__ import annotations
@@ -37,8 +36,6 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.engine import make_url
 
 from app.core.config import settings
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 
 REVISION = "v030_add_ldap_auth"
 _BACKEND = Path(__file__).resolve().parents[2]
@@ -206,65 +203,59 @@ class TestIdentity:
 class TestSchema:
     def test_a_pre_v030_table_gets_the_contract_and_downgrade_restores_it(self):
         module = _revision_module()
-        with shared_engine.connect() as lock_conn, lock_conn.begin():
-            acquire_ddl_lock_exclusive(lock_conn)
-            with _scratch_database(PRE_V030_TABLE) as scratch:
-                before = _snapshot(scratch)
+        with _scratch_database(PRE_V030_TABLE) as scratch:
+            before = _snapshot(scratch)
 
-                with _operations(scratch):
-                    module.upgrade()
-                assert _snapshot(scratch) == CONTRACT
+            with _operations(scratch):
+                module.upgrade()
+            assert _snapshot(scratch) == CONTRACT
 
-                with _operations(scratch):
-                    module.upgrade()
-                assert _snapshot(scratch) == CONTRACT, "a second upgrade must be a no-op"
+            with _operations(scratch):
+                module.upgrade()
+            assert _snapshot(scratch) == CONTRACT, "a second upgrade must be a no-op"
 
-                with _operations(scratch):
-                    module.downgrade()
-                assert _snapshot(scratch) == before
+            with _operations(scratch):
+                module.downgrade()
+            assert _snapshot(scratch) == before
 
-                with _operations(scratch):
-                    module.downgrade()
-                assert _snapshot(scratch) == before, "a second downgrade must be a no-op"
+            with _operations(scratch):
+                module.downgrade()
+            assert _snapshot(scratch) == before, "a second downgrade must be a no-op"
 
     def test_an_init_db_table_gets_the_index_and_no_second_unique_constraint(self):
         module = _revision_module()
-        with shared_engine.connect() as lock_conn, lock_conn.begin():
-            acquire_ddl_lock_exclusive(lock_conn)
-            with _scratch_database(INIT_DB_TABLE) as scratch:
-                before = _snapshot(scratch)
+        with _scratch_database(INIT_DB_TABLE) as scratch:
+            before = _snapshot(scratch)
 
-                with _operations(scratch):
-                    module.upgrade()
-                after = _snapshot(scratch)
+            with _operations(scratch):
+                module.upgrade()
+            after = _snapshot(scratch)
 
-                assert after["columns"] == before["columns"], "existing columns are left alone"
-                assert after["unique_constraints"] == [("user_ldap_uid_key", ["ldap_uid"])]
-                assert after["indexes"] == sorted([*before["indexes"], _LDAP_INDEX])
+            assert after["columns"] == before["columns"], "existing columns are left alone"
+            assert after["unique_constraints"] == [("user_ldap_uid_key", ["ldap_uid"])]
+            assert after["indexes"] == sorted([*before["indexes"], _LDAP_INDEX])
 
-                with _operations(scratch):
-                    module.downgrade()
-                assert _snapshot(scratch) == {
-                    "columns": [_ID, _EMAIL],
-                    "indexes": [_PKEY_INDEX],
-                    "unique_constraints": [],
-                }
+            with _operations(scratch):
+                module.downgrade()
+            assert _snapshot(scratch) == {
+                "columns": [_ID, _EMAIL],
+                "indexes": [_PKEY_INDEX],
+                "unique_constraints": [],
+            }
 
     def test_a_pre_existing_bare_column_gets_the_index_but_no_unique_constraint(self):
         """The unique constraint is created only when this revision created the column."""
         module = _revision_module()
-        with shared_engine.connect() as lock_conn, lock_conn.begin():
-            acquire_ddl_lock_exclusive(lock_conn)
-            with _scratch_database(BARE_COLUMN_TABLE) as scratch:
-                with _operations(scratch):
-                    module.upgrade()
-                after = _snapshot(scratch)
+        with _scratch_database(BARE_COLUMN_TABLE) as scratch:
+            with _operations(scratch):
+                module.upgrade()
+            after = _snapshot(scratch)
 
-                assert after["columns"] == [
-                    _ID,
-                    _EMAIL,
-                    ("ldap_uid", "character varying", 255, "YES", None),
-                    ("auth_type", "character varying", 10, "NO", "'local'::character varying"),
-                ]
-                assert after["unique_constraints"] == []
-                assert after["indexes"] == sorted([_PKEY_INDEX, _LDAP_INDEX])
+            assert after["columns"] == [
+                _ID,
+                _EMAIL,
+                ("ldap_uid", "character varying", 255, "YES", None),
+                ("auth_type", "character varying", 10, "NO", "'local'::character varying"),
+            ]
+            assert after["unique_constraints"] == []
+            assert after["indexes"] == sorted([_PKEY_INDEX, _LDAP_INDEX])

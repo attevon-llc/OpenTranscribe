@@ -18,7 +18,6 @@ import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
-import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
@@ -177,17 +176,16 @@ def test_detection_arm_returns_v420_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_marker(db_session):
+def test_detection_stamps_lower_without_the_marker(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX uq_tag_org_name"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None
     order = _chain_order()
@@ -203,8 +201,7 @@ def test_detection_stamps_lower_without_the_marker(db_session):
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.ddl_exclusive
-def test_backfill_splits_a_tag_used_in_several_tenants(db_session):
+def test_backfill_splits_a_tag_used_in_several_tenants(ddl_session):
     """One user's tag on a personal file and on files in two orgs → one row per tenant.
 
     The personal attachment keeps the original row (its id is unchanged); each
@@ -212,7 +209,7 @@ def test_backfill_splits_a_tag_used_in_several_tenants(db_session):
     its own tenant.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_org_name"))
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_user_name"))
@@ -238,13 +235,12 @@ def test_backfill_splits_a_tag_used_in_several_tenants(db_session):
         rows = conn.execute(text("SELECT count(*) FROM tag WHERE name = :n"), {"n": name}).scalar()
         assert rows == 3
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_backfill_moves_a_tag_used_only_inside_one_org(db_session):
+def test_backfill_moves_a_tag_used_only_inside_one_org(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_org_name"))
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_user_name"))
@@ -261,17 +257,16 @@ def test_backfill_moves_a_tag_used_only_inside_one_org(db_session):
         assert _tags_on(conn, f1) == [(tag, org, owner)]
         assert _tags_on(conn, f2) == [(tag, org, owner)]
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_backfill_merges_members_duplicates_within_an_org(db_session):
+def test_backfill_merges_members_duplicates_within_an_org(ddl_session):
     """Alice's and Bob's same-named tags in one org collapse onto one row.
 
     A file that carried both ends up carrying the survivor exactly once.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_org_name"))
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_user_name"))
@@ -299,14 +294,13 @@ def test_backfill_merges_members_duplicates_within_an_org(db_session):
         ).fetchall()
         assert rows == [(org,)]
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_backfill_split_folds_into_an_existing_org_row(db_session):
+def test_backfill_split_folds_into_an_existing_org_row(ddl_session):
     """A split copy is not minted when the org already holds that name."""
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_org_name"))
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_user_name"))
@@ -332,7 +326,7 @@ def test_backfill_split_folds_into_an_existing_org_row(db_session):
         ).scalar()
         assert count == 1
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_backfill_leaves_unattached_and_system_tags_alone(db_session):
@@ -357,10 +351,9 @@ def test_backfill_leaves_unattached_and_system_tags_alone(db_session):
         db_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_rerunning_the_upgrade_is_a_no_op(db_session):
+def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         before = conn.execute(text("SELECT count(*) FROM tag")).scalar()
         conn.execute(text(module.UPGRADE_SQL))
@@ -368,13 +361,12 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
         after = conn.execute(text("SELECT count(*) FROM tag")).scalar()
         assert before == after
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_removes_the_column_and_the_upgrade_restores_it(db_session):
+def test_the_downgrade_removes_the_column_and_the_upgrade_restores_it(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))
@@ -386,4 +378,4 @@ def test_the_downgrade_removes_the_column_and_the_upgrade_restores_it(db_session
             text("SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname = 'uq_tag_org_name')")
         ).scalar()
     finally:
-        db_session.rollback()
+        ddl_session.rollback()

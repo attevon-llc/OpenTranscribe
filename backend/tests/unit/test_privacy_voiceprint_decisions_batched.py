@@ -160,28 +160,27 @@ def test_batch_asks_consent_hooks_per_scope_and_matches_per_scope(db_session):
     assert batched[scopes[0]] == Decision(True)
 
 
-@pytest.mark.ddl_exclusive
-def test_an_unreadable_store_denies_exactly_the_scopes_a_single_read_denies(db_session):
+def test_an_unreadable_store_denies_exactly_the_scopes_a_single_read_denies(ddl_session):
     """A broken ``organization_policy`` fails every org scope closed, and only those.
 
     A personal scope never reads that table, so one at a time it still answers from its own
     layers; the batch must not widen the failure to it (nor narrow it for the org scopes).
     """
-    scopes, _ = _matrix(db_session)
-    db_session.execute(text("DROP TABLE organization_policy"))
+    scopes, _ = _matrix(ddl_session)
+    ddl_session.execute(text("DROP TABLE organization_policy"))
 
-    batched = policy.voiceprint_decisions(db_session, scopes)
-    gender = policy.gender_decisions(db_session, scopes)
+    batched = policy.voiceprint_decisions(ddl_session, scopes)
+    gender = policy.gender_decisions(ddl_session, scopes)
 
-    assert batched == _per_scope(db_session, scopes)
+    assert batched == _per_scope(ddl_session, scopes)
     assert gender == {
-        s: policy.gender_decision(db_session, user_id=s[0], organization_id=s[1]) for s in scopes
+        s: policy.gender_decision(ddl_session, user_id=s[0], organization_id=s[1]) for s in scopes
     }
     org_scopes = [s for s in scopes if s[1] is not None]
     assert {batched[s] for s in org_scopes} == {Decision(False, "instance")}  # fail closed
     assert batched[scopes[0]] == Decision(True)  # personal, on
     assert batched[scopes[1]] == Decision(False, "user")  # personal, its own layer
-    assert db_session.execute(text("SELECT 1")).scalar() == 1
+    assert ddl_session.execute(text("SELECT 1")).scalar() == 1
 
 
 def test_a_hook_refusing_one_file_still_hides_that_files_speakers(db_session):

@@ -29,13 +29,10 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-#: `ddl_exclusive` is applied PER TEST below, never to the module. An EXCLUSIVE advisory-lock
-#: acquisition drains every other xdist worker, so spending one on a read-only schema
-#: assertion turns that assertion into a full-suite barrier — that is what made this group
-#: 414 s of a 511 s wall clock. Only the tests that actually execute ALTER/DROP/CREATE carry
-#: it; the lock's EXCLUSIVE mode already serialises them against each other across workers,
-#: so `xdist_group` is not needed on top (issue #389, #431).
-#: Both directions are enforced by `tests/unit/test_ddl_marker_discipline.py`.
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 REVISION = "v381_approval_state"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -100,28 +97,26 @@ def test_detection_arm_returns_v381_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, tables, REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_needs_the_column(db_session):
+def test_detection_needs_the_column(ddl_session):
     """Without the column the ladder must stamp lower so the DDL still runs."""
     from app.db.migrations import _detect_schema_version
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(text('ALTER TABLE "user" DROP COLUMN IF EXISTS approval_status CASCADE'))
     tables = inspect(conn).get_table_names()
     assert _detect_schema_version(conn, tables) == "v380_oidc_identity_columns"
-    db_session.rollback()
+    ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_needs_the_check_constraint(db_session):
+def test_detection_needs_the_check_constraint(ddl_session):
     """The column alone is not the revision — see this module's docstring."""
     from app.db.migrations import _detect_schema_version
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(text('ALTER TABLE "user" DROP CONSTRAINT IF EXISTS ck_user_approval_status_valid'))
     tables = inspect(conn).get_table_names()
     assert _detect_schema_version(conn, tables) == "v380_oidc_identity_columns"
-    db_session.rollback()
+    ddl_session.rollback()
 
 
 def test_the_columns_exist_with_the_documented_shape(db_session):
@@ -143,8 +138,7 @@ def test_approved_by_is_a_self_fk_that_does_not_cascade_deletes(db_session):
     assert rule == "n", f"expected ON DELETE SET NULL ('n'), got {rule!r}"
 
 
-@pytest.mark.ddl_exclusive
-def test_existing_rows_are_approved_not_pending(db_session):
+def test_existing_rows_are_approved_not_pending(ddl_session):
     """The entire upgrade story: nobody is locked out by taking this revision.
 
     Recreates the pre-v381 shape (drop the column, let the revision add it back)
@@ -153,7 +147,7 @@ def test_existing_rows_are_approved_not_pending(db_session):
     about the migration, and made a shared test database a source of false
     failures. Same trap as v377's grandfathering test.
     """
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     email = f"v381_upgrade_{uuid_pkg.uuid4().hex[:8]}@example.com"
 
     conn.execute(
@@ -177,7 +171,7 @@ def test_existing_rows_are_approved_not_pending(db_session):
         "an account that predates v381 must land approved, or taking this revision "
         "locks out the entire deployment behind an empty approval queue"
     )
-    db_session.rollback()
+    ddl_session.rollback()
 
 
 def test_the_check_refuses_an_unknown_status(db_session):
@@ -220,8 +214,7 @@ def test_the_application_constant_matches_the_check():
     assert set(VALID_APPROVAL_STATUSES) == allowed
 
 
-@pytest.mark.ddl_exclusive
-def test_rerunning_the_upgrade_is_a_no_op(db_session):
+def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The startup runner stamps by fingerprint, so a revision re-runs routinely.
 
     ``UPGRADE_SQL`` and ``CONSTRAINT_SQL`` are ``ALTER TABLE "user" ADD COLUMN`` /
@@ -231,7 +224,7 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
     module (``module.UPGRADE_SQL``); it can now.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
 
     conn.execute(text(module.UPGRADE_SQL))
     conn.execute(text(module.CONSTRAINT_SQL))
@@ -246,7 +239,7 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
         ).scalar()
         == 1
     )
-    db_session.rollback()
+    ddl_session.rollback()
 
 
 def test_the_index_backs_the_pending_queue(db_session):

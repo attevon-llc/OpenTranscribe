@@ -25,13 +25,10 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-#: `ddl_exclusive` is applied PER TEST below, never to the module. An EXCLUSIVE advisory-lock
-#: acquisition drains every other xdist worker, so spending one on a read-only schema
-#: assertion turns that assertion into a full-suite barrier — that is what made this group
-#: 414 s of a 511 s wall clock. Only the tests that actually execute ALTER/DROP/CREATE carry
-#: it; the lock's EXCLUSIVE mode already serialises them against each other across workers,
-#: so `xdist_group` is not needed on top (issue #389, #431).
-#: Both directions are enforced by `tests/unit/test_ddl_marker_discipline.py`.
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 REVISION = "v377_harden_user_auth_invariants"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -110,8 +107,7 @@ def test_user_has_email_verification_columns(db_session):
     assert {"email_verified", "email_verified_at"} <= columns
 
 
-@pytest.mark.ddl_exclusive
-def test_existing_accounts_are_grandfathered_verified(db_session):
+def test_existing_accounts_are_grandfathered_verified(ddl_session):
     """Turning ``require_email_verification`` on must not lock out the deployment.
 
     The grandfather UPDATE lives INSIDE the ADD COLUMN guard, so replaying the
@@ -124,7 +120,7 @@ def test_existing_accounts_are_grandfathered_verified(db_session):
     so it went red the moment anybody registered — which proves nothing about the
     migration and turns a shared database into a source of false failures.
     """
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     email = f"v377_grandfather_{uuid_pkg.uuid4().hex[:8]}@example.com"
 
     conn.execute(
@@ -148,7 +144,7 @@ def test_existing_accounts_are_grandfathered_verified(db_session):
         "an account that predates v377 must be grandfathered verified, or enabling "
         "require_email_verification strands everyone who already had an account"
     )
-    db_session.rollback()
+    ddl_session.rollback()
 
 
 def test_invitation_auth_type_check_rejects_an_unknown_value(db_session):
@@ -245,15 +241,14 @@ def test_retired_pki_config_keys_are_deleted(db_session):
     assert remaining == 0
 
 
-@pytest.mark.ddl_exclusive
-def test_backfill_repairs_null_role_and_unknown_auth_type(db_session):
+def test_backfill_repairs_null_role_and_unknown_auth_type(ddl_session):
     """Replay the backfill against the exact shape the constraints could not catch.
 
     The row is inserted with raw SQL because the ORM model declares both columns
     NOT NULL — the whole point is that the *database* allowed what the model
     forbade.
     """
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     email = f"v377_{uuid_pkg.uuid4().hex[:8]}@example.com"
 
     # Drop the constraints for the duration so we can recreate the legacy shape,

@@ -60,7 +60,7 @@ is authoritative (`--strict-markers` makes an unregistered marker a collection e
 a new one before using it). The default `addopts` deselect `integration` and `gpu`.
 
 `slow`, `unit`, `pki`, `e2e`, `integration` (needs the running dev environment), `gpu`,
-`models` (needs ML weights), `ddl_exclusive` (schema DDL; put it on the test, never the module),
+`models` (needs ML weights), `ddl_exclusive` (schema DDL on the shared database; on the test, never the module),
 `multi_gpu` (needs a `--gpu-scale` worker topology),
 `opt_in_gate` (behind its own `RUN_*` variable).
 
@@ -208,7 +208,8 @@ pytestmark = pytest.mark.skipif(
 ```
 
 - Tests that share mutable global state need `pytest.mark.xdist_group("<name>")`; tests that run
-  schema DDL need `@pytest.mark.ddl_exclusive` on the test. See `CLAUDE.md`.
+  schema DDL take `ddl_session` (a per-module clone, no marker); only DDL that must hit the shared
+  database carries `@pytest.mark.ddl_exclusive`, on the test. See `CLAUDE.md`.
 - Never put an `__init__.py` in `tests/`.
 
 ## Troubleshooting

@@ -34,6 +34,8 @@ from __future__ import annotations
 import ast
 import functools
 import re
+from collections.abc import Callable
+from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -59,7 +61,7 @@ _TEMP_TABLE = re.compile(r"\bCREATE\s+(GLOBAL\s+|LOCAL\s+)?TEMP(ORARY)?\s+TABLE\
 
 #: A test that opens its own connection can still be protected — by taking the same lock
 #: explicitly. ``tests/db_locks.py`` exposes the helpers; naming one is the opt-in.
-_EXPLICIT_LOCK_HELPERS = frozenset({"acquire_ddl_lock_exclusive", "acquire_ddl_lock_exclusive_raw"})
+_EXPLICIT_LOCK_HELPERS = frozenset({"acquire_ddl_lock_exclusive"})
 
 #: Calling a revision's own entry point runs every statement in it. ``module.downgrade()``
 #: (``test_v386_migration_consistency.py``) and ``command.upgrade(config, "head")`` execute
@@ -87,8 +89,8 @@ def _iter_test_modules() -> list[Path]:
     return sorted(p for p in _TESTS_ROOT.rglob("*.py") if "e2e" not in p.parts)
 
 
-def _module_marker_names(tree: ast.Module) -> set[str]:
-    """Marker names applied to the whole module via ``pytestmark``."""
+def _module_marker_names(tree: ast.Module | ast.ClassDef) -> set[str]:
+    """Marker names applied to a whole module, or class body, via ``pytestmark``."""
     names: set[str] = set()
     for node in tree.body:
         if not isinstance(node, ast.Assign):
@@ -98,6 +100,14 @@ def _module_marker_names(tree: ast.Module) -> set[str]:
         for marker in ast.walk(node.value):
             if isinstance(marker, ast.Attribute):
                 names.add(marker.attr)
+    return names
+
+
+def _class_marker_names(cls: ast.ClassDef) -> set[str]:
+    """Marker names a class applies to every test in it: its decorators and its ``pytestmark``."""
+    names = _module_marker_names(cls)
+    for dec in cls.decorator_list:
+        names |= {n.attr for n in ast.walk(dec) if isinstance(n, ast.Attribute)}
     return names
 
 
@@ -252,16 +262,12 @@ def _ddl_attributes(tree: ast.Module) -> frozenset[str]:
 _CREATE_DATABASE = re.compile(r"^\s*CREATE\s+DATABASE\b", re.IGNORECASE)
 
 
-def _calls_on_a_private_database(fn: ast.AST) -> set[int]:
-    """``id()`` of the ``.execute`` calls ``fn`` runs on a Postgres database it created itself.
+#: The shared helper (``tests/unit/_migration_detection.py``) that creates a database of its own.
+_SHARED_PRIVATE_DATABASE_OPENERS = frozenset({"scratch_connection"})
 
-    A database the function makes (``CREATE DATABASE "{name}"``) is invisible to every other
-    worker until the function hands it out, so DDL on it takes no lock anybody else waits on,
-    for the same reason a ``CREATE TEMP TABLE`` does not. Only the narrow, provable shape
-    counts: an engine built with ``database=<that name>``, and an ``.execute`` on the
-    connection a ``with <engine>.begin()/.connect() as conn:`` binds, inside that ``with``.
-    Anything else on another connection (even one reusing the name ``conn``) is still DDL.
-    """
+
+def _created_database_names(fn: ast.AST) -> set[str]:
+    """Names ``fn`` interpolates into a ``CREATE DATABASE "{name}"`` f-string."""
     created: set[str] = set()
     for node in ast.walk(fn):
         if isinstance(node, ast.JoinedStr):
@@ -276,48 +282,155 @@ def _calls_on_a_private_database(fn: ast.AST) -> set[int]:
                     for v in node.values
                     if isinstance(v, ast.FormattedValue) and isinstance(v.value, ast.Name)
                 }
-    if not created:
-        return set()
-    engines: set[str] = set()
-    for node in ast.walk(fn):
-        if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)):
-            continue
-        if getattr(node.value.func, "id", getattr(node.value.func, "attr", "")) != "create_engine":
-            continue
-        if any(
-            isinstance(kw, ast.keyword)
-            and kw.arg == "database"
-            and isinstance(kw.value, ast.Name)
-            and kw.value.id in created
-            for kw in ast.walk(node.value)
-        ):
-            engines |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+    return created
+
+
+def _private_database_openers(tree: ast.Module) -> frozenset[str]:
+    """Names of helpers that hand a test a database they created: the shared ``scratch_connection``,
+    every module-level function that runs ``CREATE DATABASE`` on a name it makes up, and every
+    module-level function that opens one of those in a ``with`` and hands its connection on."""
+    functions = [
+        node for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+    ]
+    openers = set(_SHARED_PRIVATE_DATABASE_OPENERS) | {
+        fn.name for fn in functions if _created_database_names(fn)
+    }
+    grew = True
+    while grew:
+        grew = False
+        for fn in functions:
+            if fn.name in openers:
+                continue
+            if any(
+                isinstance(item.context_expr, ast.Call)
+                and isinstance(item.context_expr.func, ast.Name)
+                and item.context_expr.func.id in openers
+                for node in ast.walk(fn)
+                if isinstance(node, ast.With | ast.AsyncWith)
+                for item in node.items
+            ):
+                openers.add(fn.name)
+                grew = True
+    return frozenset(openers)
+
+
+def _bound_names(target: ast.AST | None) -> set[str]:
+    """Names an ``as`` target binds: ``as conn`` or ``as (engine, url)``."""
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, ast.Tuple | ast.List):
+        return {n for elt in target.elts for n in _bound_names(elt)}
+    return set()
+
+
+def _rooted_in(expr: ast.AST, private: set[str]) -> bool:
+    """True when ``expr`` is a private engine or connection, or is made from one.
+
+    ``scratch``; ``scratch.begin()``; ``scratch.connect().execution_options(...)``; and a helper
+    handed one, ``_autocommit(scratch)``. Anything else (a call on the shared engine, an
+    unrelated context manager) is not.
+    """
+    if isinstance(expr, ast.Name):
+        return expr.id in private
+    if not isinstance(expr, ast.Call):
+        return False
+    if isinstance(expr.func, ast.Attribute) and _rooted_in(expr.func.value, private):
+        return True
+    return any(_rooted_in(arg, private) for arg in expr.args)
+
+
+def _calls_on_a_private_database(fn: ast.AST, openers: frozenset[str] = frozenset()) -> set[int]:
+    """``id()`` of the calls ``fn`` runs on a Postgres database it created itself.
+
+    A database the function makes (``CREATE DATABASE "{name}"``) is invisible to every other
+    worker until the function hands it out, so DDL on it takes no lock anybody else waits on,
+    for the same reason a ``CREATE TEMP TABLE`` does not. Only the narrow, provable shape
+    counts: an engine built with ``database=<that name>``, and an ``.execute`` on a connection
+    taken from it by a ``with`` (``.begin()``, ``.connect()``, or a helper handed the engine),
+    inside that ``with``. Anything else on another connection (even one reusing the name
+    ``conn``) is still DDL.
+
+    ``openers`` names helpers that create such a database and hand it out
+    (``_private_database_openers``): inside ``with opener(...) as scratch:`` the bound names are
+    the helper's own engine or connection, so they count like an engine built here. A revision's
+    ``upgrade()`` / ``downgrade()`` called under a migration context configured on one of these
+    connections runs on it too.
+    """
+    created = _created_database_names(fn)
+    private_names: set[str] = set()
     private: set[int] = set()
+
+    def calls_in(body: list[ast.stmt], keep: Callable[[ast.Call], bool]) -> set[int]:
+        return {
+            id(call)
+            for stmt in body
+            for call in ast.walk(stmt)
+            if isinstance(call, ast.Call) and keep(call)
+        }
+
+    def executes_on(receivers: set[str]) -> Callable[[ast.Call], bool]:
+        return lambda call: (
+            isinstance(call.func, ast.Attribute)
+            and call.func.attr == "execute"
+            and isinstance(call.func.value, ast.Name)
+            and call.func.value.id in receivers
+        )
+
     for node in ast.walk(fn):
-        if not isinstance(node, ast.With | ast.AsyncWith):
-            continue
-        for item in node.items:
-            opened = item.context_expr
-            if not (
-                isinstance(opened, ast.Call)
-                and isinstance(opened.func, ast.Attribute)
-                and opened.func.attr in {"begin", "connect"}
-                and isinstance(opened.func.value, ast.Name)
-                and opened.func.value.id in engines
-                and isinstance(item.optional_vars, ast.Name)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+            if (
+                getattr(node.value.func, "id", getattr(node.value.func, "attr", ""))
+                != "create_engine"
             ):
                 continue
-            conn = item.optional_vars.id
-            private |= {
-                id(call)
-                for stmt in node.body
-                for call in ast.walk(stmt)
-                if isinstance(call, ast.Call)
-                and isinstance(call.func, ast.Attribute)
-                and call.func.attr == "execute"
-                and isinstance(call.func.value, ast.Name)
-                and call.func.value.id == conn
-            }
+            if any(
+                isinstance(kw, ast.keyword)
+                and kw.arg == "database"
+                and isinstance(kw.value, ast.Name)
+                and kw.value.id in created
+                for kw in ast.walk(node.value)
+            ):
+                private_names |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+    withs = [n for n in ast.walk(fn) if isinstance(n, ast.With | ast.AsyncWith)]
+    for _ in range(3):  # a name bound from a name bound earlier
+        for node in withs:
+            for item in node.items:
+                opened = item.context_expr
+                from_opener = (
+                    isinstance(opened, ast.Call)
+                    and isinstance(opened.func, ast.Name)
+                    and opened.func.id in openers
+                )
+                if not (from_opener or _rooted_in(opened, private_names)):
+                    continue
+                bound = _bound_names(item.optional_vars)
+                private_names |= bound
+                private |= calls_in(node.body, executes_on(bound))
+    # ``with scratch.begin() as conn, Operations.context(MigrationContext.configure(connection=conn))``
+    # and ``with _operations(scratch):``, a helper that installs that context on the engine.
+    for node in withs:
+        if any(
+            (
+                isinstance(kw, ast.keyword)
+                and kw.arg == "connection"
+                and isinstance(kw.value, ast.Name)
+                and kw.value.id in private_names
+            )
+            or (
+                isinstance(item.context_expr, ast.Call)
+                and isinstance(item.context_expr.func, ast.Name)
+                and _rooted_in(item.context_expr, private_names)
+            )
+            for item in node.items
+            for kw in ast.walk(item.context_expr)
+        ):
+            private |= calls_in(
+                node.body,
+                lambda call: (
+                    isinstance(call.func, ast.Attribute)
+                    and call.func.attr in _MIGRATION_ENTRYPOINTS
+                ),
+            )
     return private
 
 
@@ -355,6 +468,7 @@ def _executes_ddl(
     ddl_consts: set[str],
     ddl_attrs: frozenset[str],
     skip: frozenset[int] | set[int] = frozenset(),
+    openers: frozenset[str] = frozenset(),
 ) -> bool:
     """True when a DDL string is *passed to* ``.execute(...)``, or a revision is replayed.
 
@@ -365,9 +479,10 @@ def _executes_ddl(
     against. By the same token ``module.RENAME_SQL`` (v379) and
     ``module.RETIRED_AUTH_CONFIG_KEYS_SQL`` (v377) are UPDATE/DELETE, so resolving an
     attribute has to read the constant's *value* rather than assume ``_SQL`` means DDL.
-    ``skip`` holds the ``id()`` of calls known to run elsewhere (on a test's clone).
+    ``skip`` holds the ``id()`` of calls known to run elsewhere (on a test's clone);
+    ``openers`` names the module's helpers that hand out a private database.
     """
-    private = _calls_on_a_private_database(fn) | set(skip)
+    private = _calls_on_a_private_database(fn, openers) | set(skip)
     return any(
         isinstance(node, ast.Call)
         and id(node) not in private
@@ -422,7 +537,10 @@ def _calls_on_the_clone(fn: ast.AST) -> set[int]:
 
 
 def _ddl_targets(
-    fn: ast.FunctionDef | ast.AsyncFunctionDef, ddl_consts: set[str], ddl_attrs: frozenset[str]
+    fn: ast.FunctionDef | ast.AsyncFunctionDef,
+    ddl_consts: set[str],
+    ddl_attrs: frozenset[str],
+    openers: frozenset[str] = frozenset(),
 ) -> tuple[bool, bool]:
     """``(runs DDL on the shared database, runs DDL on its clone)`` for one test or fixture.
 
@@ -432,9 +550,9 @@ def _ddl_targets(
     """
     params = _params(fn)
     if not params & _CLONE_FIXTURES:
-        return _executes_ddl(fn, ddl_consts, ddl_attrs), False
+        return _executes_ddl(fn, ddl_consts, ddl_attrs, openers=openers), False
     if not params & _POSTGRES_FIXTURES:
-        return False, _executes_ddl(fn, ddl_consts, ddl_attrs)
+        return False, _executes_ddl(fn, ddl_consts, ddl_attrs, openers=openers)
     on_clone = _calls_on_the_clone(fn)
     clone = any(
         isinstance(node, ast.Call)
@@ -442,34 +560,61 @@ def _ddl_targets(
         and _is_ddl_call(node, ddl_consts, ddl_attrs)
         for node in ast.walk(fn)
     )
-    return _executes_ddl(fn, ddl_consts, ddl_attrs, skip=on_clone), clone
+    return _executes_ddl(fn, ddl_consts, ddl_attrs, skip=on_clone, openers=openers), clone
 
 
-def _fixture_defs(tree: ast.Module) -> list[ast.FunctionDef]:
+def _fixture_defs(scope: ast.Module | ast.ClassDef) -> list[ast.FunctionDef]:
+    """Fixtures defined directly in a module or class body (a class's are its tests' only)."""
     return [
         node
-        for node in tree.body
+        for node in scope.body
         if isinstance(node, ast.FunctionDef) and "fixture" in _decorator_names(node)
     ]
 
 
-def _ddl_fixtures(tree: ast.Module, ddl_consts: set[str], ddl_attrs: frozenset[str]) -> set[str]:
-    """Module-level fixtures whose body executes DDL on the shared database.
+def _autouse_fixtures(scope: ast.Module | ast.ClassDef) -> set[str]:
+    """Names of the fixtures in ``scope`` that run for every test below it without being asked."""
+    return {
+        node.name
+        for node in _fixture_defs(scope)
+        for dec in node.decorator_list
+        if isinstance(dec, ast.Call)
+        and any(
+            kw.arg == "autouse" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+            for kw in dec.keywords
+        )
+    }
+
+
+def _ddl_fixtures(
+    tree: ast.Module | ast.ClassDef,
+    ddl_consts: set[str],
+    ddl_attrs: frozenset[str],
+    openers: frozenset[str] = frozenset(),
+) -> set[str]:
+    """Fixtures of one scope whose body executes DDL on the shared database.
 
     A test that requests one runs that DDL on its own connection even though its body shows
     none (v456's ``bare`` dropped the three indexes, then the test replayed the revision).
     """
     return {
-        node.name for node in _fixture_defs(tree) if _ddl_targets(node, ddl_consts, ddl_attrs)[0]
+        node.name
+        for node in _fixture_defs(tree)
+        if _ddl_targets(node, ddl_consts, ddl_attrs, openers)[0]
     }
 
 
 def _clone_ddl_fixtures(
-    tree: ast.Module, ddl_consts: set[str], ddl_attrs: frozenset[str]
+    tree: ast.Module | ast.ClassDef,
+    ddl_consts: set[str],
+    ddl_attrs: frozenset[str],
+    openers: frozenset[str] = frozenset(),
 ) -> set[str]:
-    """Module-level fixtures whose body executes DDL on the test's clone (``ddl_session``)."""
+    """Fixtures of one scope whose body executes DDL on the test's clone (``ddl_session``)."""
     return {
-        node.name for node in _fixture_defs(tree) if _ddl_targets(node, ddl_consts, ddl_attrs)[1]
+        node.name
+        for node in _fixture_defs(tree)
+        if _ddl_targets(node, ddl_consts, ddl_attrs, openers)[1]
     }
 
 
@@ -539,26 +684,54 @@ class Findings(NamedTuple):
     marked_in_clone: list[str]
 
 
+def _tests_with_scopes(
+    node: ast.AST, chain: tuple[ast.Module | ast.ClassDef, ...] = ()
+) -> Iterator[tuple[ast.FunctionDef | ast.AsyncFunctionDef, tuple[ast.Module | ast.ClassDef, ...]]]:
+    """Every ``test_*`` function with the module and classes enclosing it, outermost first.
+
+    Descends through ``if``/``try``/``with`` blocks and into classes; a function body holds no
+    tests pytest would collect.
+    """
+    if isinstance(node, ast.Module | ast.ClassDef):
+        chain = (*chain, node)
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+            if child.name.startswith("test_"):
+                yield child, chain
+        else:
+            yield from _tests_with_scopes(child, chain)
+
+
 def _classify(tree: ast.Module, rel: str) -> Findings:
-    """The findings for one parsed test module (``rel`` prefixes each test id)."""
+    """The findings for one parsed test module (``rel`` prefixes each test id).
+
+    A test sees the markers of every class around it, and the fixtures of its module and of
+    those classes. An autouse fixture counts as requested by every test in its scope: its DDL
+    runs on that test's connection though the test names nothing.
+    """
     found = Findings([], [], [], [])
-    module_markers = _module_marker_names(tree)
     ddl_consts = _ddl_constants(tree)
     ddl_attrs = _ddl_attributes(tree)
-    shared_fixtures = _ddl_fixtures(tree, ddl_consts, ddl_attrs)
-    clone_fixtures = _clone_ddl_fixtures(tree, ddl_consts, ddl_attrs)
     private_sqlite = _only_private_sqlite(tree)
+    openers = _private_database_openers(tree)
 
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            continue
-        if not node.name.startswith("test_"):
-            continue
+    for node, chain in _tests_with_scopes(tree):
+        classes = [s for s in chain if isinstance(s, ast.ClassDef)]
+        markers = _module_marker_names(tree) | _decorator_names(node)
+        for cls in classes:
+            markers |= _class_marker_names(cls)
+        shared_fixtures: set[str] = set()
+        clone_fixtures: set[str] = set()
+        autouse: set[str] = set()
+        for scope in chain:
+            shared_fixtures |= _ddl_fixtures(scope, ddl_consts, ddl_attrs, openers)
+            clone_fixtures |= _clone_ddl_fixtures(scope, ddl_consts, ddl_attrs, openers)
+            autouse |= _autouse_fixtures(scope)
 
         ident = f"{rel}::{node.name}"
-        marked = "ddl_exclusive" in (module_markers | _decorator_names(node))
-        requested = _params(node)
-        on_shared, on_clone = _ddl_targets(node, ddl_consts, ddl_attrs)
+        marked = "ddl_exclusive" in markers
+        requested = _params(node) | autouse
+        on_shared, on_clone = _ddl_targets(node, ddl_consts, ddl_attrs, openers)
         runs_ddl = not private_sqlite and (on_shared or bool(requested & shared_fixtures))
         in_clone = on_clone or bool(requested & clone_fixtures)
 

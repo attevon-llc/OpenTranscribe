@@ -66,10 +66,9 @@ def test_the_live_schema_has_none_of_the_columns(db_session):
     assert not _SOURCE_COLUMNS & _columns(conn, "watch_source")
 
 
-@pytest.mark.ddl_exclusive
-def test_the_upgrade_drops_the_columns_and_the_saved_settings_and_is_idempotent(db_session):
+def test_the_upgrade_drops_the_columns_and_the_saved_settings_and_is_idempotent(ddl_session):
     module = load_revision_module(REVISION)
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         assert _columns(conn, "media_file") >= _FILE_COLUMNS
@@ -97,20 +96,19 @@ def test_the_upgrade_drops_the_columns_and_the_saved_settings_and_is_idempotent(
         assert _saved_keys(conn, user_id) == {_KEPT_KEY}
         assert conn.execute(text(module.DETECT_SQL)).scalar() is False
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_restores_empty_nullable_columns_twice(db_session):
+def test_the_downgrade_restores_empty_nullable_columns_twice(ddl_session):
     module = load_revision_module(REVISION)
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))
         live = {c["name"]: c["nullable"] for c in inspect(conn).get_columns("media_file")}
         assert all(live[name] for name in _FILE_COLUMNS)
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_detection_arm_returns_v483_or_later_on_current_schema(db_session):
@@ -118,14 +116,13 @@ def test_detection_arm_returns_v483_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
 @pytest.mark.parametrize("leftover", ["file_column", "source_column", "saved_row"])
-def test_detection_stamps_v482_while_any_input_is_left(db_session, leftover):
+def test_detection_stamps_v482_while_any_input_is_left(ddl_session, leftover):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
     module = load_revision_module(REVISION)
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         if leftover == "file_column":
             conn.execute(text("ALTER TABLE media_file ADD COLUMN requested_min_speakers INTEGER"))
@@ -141,7 +138,7 @@ def test_detection_stamps_v482_while_any_input_is_left(db_session, leftover):
             )
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected == DOWN_REVISION
     order = _chain_order()

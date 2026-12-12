@@ -30,8 +30,10 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-#: ``ddl_exclusive`` is applied PER TEST, never to the module: every EXCLUSIVE advisory
-#: lock drains all other xdist workers (issue #431).
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 REVISION = "v391_add_recorded_date_provenance"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -378,8 +380,7 @@ def test_detection_arm_returns_v390_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_provenance_check(db_session):
+def test_detection_stamps_lower_without_the_provenance_check(ddl_session):
     """Drop the marker and the ladder must stop matching v390.
 
     The arm keys on the CHECK rather than on the column deliberately: a database left with
@@ -393,7 +394,7 @@ def test_detection_stamps_lower_without_the_provenance_check(db_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(
             text("ALTER TABLE media_file DROP CONSTRAINT ck_media_file_recorded_date_provenance")
@@ -401,18 +402,17 @@ def test_detection_stamps_lower_without_the_provenance_check(db_session):
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
         # finally, not a trailing call: this mutates the SHARED dev schema.
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None, "the ladder matched no revision at all"
     order = _chain_order()
     assert order.index("v390_add_file_facts") <= order.index(detected) < order.index(REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_rerunning_the_upgrade_is_a_no_op(db_session):
+def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant the startup runner depends on, executed rather than asserted about."""
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))
         conn.execute(text(module.UPGRADE_SQL))
@@ -434,18 +434,17 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
             == 1
         )
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_checks_are_added_even_when_the_columns_already_exist(db_session):
+def test_the_checks_are_added_even_when_the_columns_already_exist(ddl_session):
     """``ADD COLUMN IF NOT EXISTS`` is a no-op, so an inline CHECK would be skipped forever.
 
     Simulates the real partial-run state: a database that got the columns from an earlier,
     interrupted run and is missing only the rules that make them trustworthy.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         for name in _CONSTRAINTS:
             conn.execute(text(f"ALTER TABLE media_file DROP CONSTRAINT {name}"))
@@ -455,18 +454,17 @@ def test_the_checks_are_added_even_when_the_columns_already_exist(db_session):
                 text("SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname = :n)"), {"n": name}
             ).scalar(), f"{name} was not restored by a re-run over existing columns"
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(db_session):
+def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(ddl_session):
     """The downgrade is executed here, not merely read.
 
     Before issue #431 no downgrade in this chain had ever been run by a test, so "downgrade
     mirrors upgrade" was a claim about source text.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))  # idempotent both ways
@@ -479,4 +477,4 @@ def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(db_sess
         restored = {c["name"] for c in inspect(conn).get_columns("media_file")}
         assert set(_COLUMNS) <= restored
     finally:
-        db_session.rollback()
+        ddl_session.rollback()

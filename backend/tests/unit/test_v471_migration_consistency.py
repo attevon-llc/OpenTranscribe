@@ -1,7 +1,8 @@
 """v471 migration + detection-arm consistency (``owner_since`` on every table a transfer re-owns).
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
-(precedent: ``test_v470_migration_consistency.py``); each takes the suite DDL lock EXCLUSIVE.
+(precedent: ``test_v470_migration_consistency.py``); it takes no lock, since its DDL runs only on
+the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -9,8 +10,6 @@ from __future__ import annotations
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
@@ -49,35 +48,31 @@ def test_every_model_the_transfer_re_owns_has_the_column_and_the_revision_adds_i
 
 def test_upgrade_is_idempotent_and_keeps_rows_null():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v471") as conn:
-            conn.execute(text(_base_sql(module.TABLES)))
-            conn.execute(text("INSERT INTO media_file DEFAULT VALUES"))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
+    with scratch_connection("ot_v471") as conn:
+        conn.execute(text(_base_sql(module.TABLES)))
+        conn.execute(text("INSERT INTO media_file DEFAULT VALUES"))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
 
-            for table in module.TABLES:
-                cols = {c["name"]: c for c in inspect(conn).get_columns(table)}
-                assert cols["owner_since"]["nullable"] is True, table
-            rows = conn.execute(text("SELECT owner_since FROM media_file")).all()
-            assert [tuple(r) for r in rows] == [(None,)]
+        for table in module.TABLES:
+            cols = {c["name"]: c for c in inspect(conn).get_columns(table)}
+            assert cols["owner_since"]["nullable"] is True, table
+        rows = conn.execute(text("SELECT owner_since FROM media_file")).all()
+        assert [tuple(r) for r in rows] == [(None,)]
 
 
 def test_the_downgrade_drops_every_column_and_is_repeatable():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v471") as conn:
-            conn.execute(text(_base_sql(module.TABLES)))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
+    with scratch_connection("ot_v471") as conn:
+        conn.execute(text(_base_sql(module.TABLES)))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
 
-            still_there = {
-                table
-                for table in module.TABLES
-                if "owner_since" in {c["name"] for c in inspect(conn).get_columns(table)}
-            }
-            assert len(module.TABLES) == 13
-            assert still_there == set()
+        still_there = {
+            table
+            for table in module.TABLES
+            if "owner_since" in {c["name"] for c in inspect(conn).get_columns(table)}
+        }
+        assert len(module.TABLES) == 13
+        assert still_there == set()

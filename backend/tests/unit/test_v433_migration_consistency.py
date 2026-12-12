@@ -15,7 +15,6 @@ import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
-import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
@@ -118,10 +117,9 @@ def test_the_orm_mirrors_the_columns(db_session):
         assert model.columns[name].nullable is True
 
 
-@pytest.mark.ddl_exclusive
-def test_the_old_default_pair_becomes_null_and_a_chosen_range_is_kept(db_session):
+def test_the_old_default_pair_becomes_null_and_a_chosen_range_is_kept(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         _restore_speaker_count_columns(conn)
         user_id = _new_user(conn)
@@ -138,13 +136,12 @@ def test_the_old_default_pair_becomes_null_and_a_chosen_range_is_kept(db_session
         assert _range_of(conn, chosen) == (3, 5)
         assert _range_of(conn, only_max) == (None, 8)
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(db_session):
+def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         _restore_speaker_count_columns(conn)
         conn.execute(text(module.DOWNGRADE_SQL))
@@ -154,7 +151,7 @@ def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(db_sess
         conn.execute(text(module.UPGRADE_SQL))
         assert set(_COLUMNS) <= {c["name"] for c in inspect(conn).get_columns("media_file")}
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_detection_arm_returns_v433_or_later_on_current_schema(db_session):
@@ -164,17 +161,16 @@ def test_detection_arm_returns_v433_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_marker_column(db_session):
+def test_detection_stamps_lower_without_the_marker_column(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("ALTER TABLE media_file DROP COLUMN requested_disable_diarization"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None
     order = _chain_order()

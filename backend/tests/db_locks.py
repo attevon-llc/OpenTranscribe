@@ -82,20 +82,6 @@ def acquire_ddl_lock_shared(connection: Connection) -> None:
     )
 
 
-def acquire_ddl_lock_exclusive_raw(cursor) -> None:  # psycopg2 cursor
-    """Same lock, for a test holding a raw DBAPI cursor instead of a SQLAlchemy connection.
-
-    ``tests/unit/test_uuid7_migration_guard.py`` needs this: it exercises the v368 migration
-    guard's raw ``DO $$`` block, which scans ``information_schema`` for ``public`` tables with
-    a non-native ``uuid`` column and runs ``ALTER TABLE`` on each match. That loop is empty on
-    a correctly migrated database, but "empty in practice" is a runtime accident, not
-    isolation — a match would ALTER a real table with no coordination at all.
-    """
-    release_test_hold()
-    cursor.execute(f"SET LOCAL lock_timeout = '{DDL_LOCK_TIMEOUT}'")
-    cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", DDL_ISOLATION_LOCK_KEY)
-
-
 #: Advisory-lock key serialising **writers of the ``auth_config`` table** across xdist workers.
 #: Separate from ``DDL_ISOLATION_LOCK_KEY`` (that one is shared by every test; this one is
 #: exclusive between the few that write ``auth_config``).

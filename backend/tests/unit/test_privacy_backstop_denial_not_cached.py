@@ -7,9 +7,9 @@ resolver would refuse every voiceprint write for that scope for the whole window
 hiccup is over.
 
 The guard is the ``if clean:`` around the cache write. The DDL-based test that dropped a table to
-provoke the storage failure is ``ddl_exclusive`` and cannot run beside the other suites; these two
-provoke the same two failure paths without touching the schema, so a plain run catches the guard
-being removed. Each has the control that makes it falsifiable: a denial from a switch that IS off
+provoke the storage failure runs in a clone (``test_privacy_policy.py``); these two provoke the
+same two failure paths without touching the schema, so a run with no database clone catches the
+guard being removed. Each has the control that makes it falsifiable: a denial from a switch that IS off
 is cached, so "never cache anything" cannot pass.
 """
 

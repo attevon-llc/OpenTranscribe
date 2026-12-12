@@ -38,7 +38,6 @@ two and still be a trap for the next writer.
 
 from __future__ import annotations
 
-import pytest
 from sqlalchemy import Column
 from sqlalchemy import Float
 from sqlalchemy import Index
@@ -289,17 +288,16 @@ def test_the_orm_side_reads_column_level_unique_declarations(db_session):
     assert ("analytics", ("uuid",), None) in rules, "unique=True + index=True was not read"
 
 
-@pytest.mark.ddl_exclusive
-def test_the_database_side_sees_a_constraint_created_after_import(db_session):
+def test_the_database_side_sees_a_constraint_created_after_import(ddl_session):
     """Prove the pg_catalog queries are live rather than a snapshot that happens to agree.
 
     A fresh table is used rather than an ALTER on a real one so nothing else in the schema
-    is touched, and the ``finally`` rollback is not optional: this runs against the SHARED
-    dev database, and a leaked probe table would show up as a permanent finding for every
-    later run. ``ddl_exclusive`` makes ``db_session`` take the advisory lock EXCLUSIVE, so
-    the CREATE cannot deadlock against another xdist worker's DML.
+    is touched, and the ``finally`` rollback is not optional: a
+    leaked probe table would show up as a permanent finding for every later test in the
+    module. ``ddl_session`` is the module's clone, so the CREATE locks nothing another xdist
+    worker uses.
     """
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(
             text(
@@ -316,7 +314,7 @@ def test_the_database_side_sees_a_constraint_created_after_import(db_session):
     finally:
         # finally, not a trailing call: an assertion above must not be able to leave DDL
         # behind in the shared dev schema.
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert uniques[("_orm_ddl_divergence_probe", ("a", "b"), None)] == [
         "uq_orm_ddl_divergence_probe"
@@ -325,7 +323,7 @@ def test_the_database_side_sees_a_constraint_created_after_import(db_session):
     # And the rollback is asserted, not trusted: a savepoint that failed to undo the CREATE
     # would leave a table nothing owns in the live dev database, whose only symptom would be
     # this suite reporting a permanent divergence for it.
-    assert "_orm_ddl_divergence_probe" not in derive.db_tables(db_session.connection())
+    assert "_orm_ddl_divergence_probe" not in derive.db_tables(ddl_session.connection())
 
 
 # --- predicate spelling: ``IN (...)`` against the ``= ANY (ARRAY[...])`` Postgres stores -------

@@ -172,4 +172,6 @@ def test_unparseable_file_fails_closed(tmp_path: Path) -> None:
 def test_real_repo_matches_committed_baseline() -> None:
     start = time.process_time()
     assert guard.main(["--root", str(_REPO)]) == 0
-    assert time.process_time() - start < 5
+    # Measured 2026-12-12 on a loaded host: 1.35-1.4 s CPU, was 4.1-5.1 s before the lazy re-export
+    # parse. 3 s leaves 2x headroom and still fails on a return to parsing every app module.
+    assert time.process_time() - start < 3

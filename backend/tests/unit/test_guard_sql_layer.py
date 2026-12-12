@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -197,6 +198,67 @@ def test_unparseable_file_fails_closed(tmp_path: Path) -> None:
     assert _run(root, tmp_path / "b.txt") == 2
 
 
+# One module per site kind the six rules look for; each must pass the text prefilter.
+PLANTED_SITES = {
+    "orm_query": "from sqlalchemy.orm import Session\n\n\ndef f(db: Session):\n    return db.query(1)\n",
+    "orm_get": (
+        "from sqlalchemy.orm import Session\nfrom app.models.file import MediaFile\n\n\ndef f(db):\n    return db.get(MediaFile, 1)\n"
+    ),
+    "builder": "from sqlalchemy import select\n\n\ndef f():\n    return select(1)\n",
+    "builder_alias": "from sqlalchemy import insert as ins\n\n\ndef f():\n    return ins(1)\n",
+    "module_builder": "import sqlalchemy as sa\n\n\ndef f():\n    return sa.delete(1)\n",
+    "text": TEXT,
+    "exec_driver_sql": "import sqlalchemy\n\n\ndef f(c):\n    return c.exec_driver_sql('x')\n",
+    "execute": "from app import db\n\n\ndef f(s):\n    return s.execute(1)\n",
+    "execute_relative": "from ..db import session\n\n\ndef f(s):\n    return s.scalars(1)\n",
+    "execute_stream": "import asyncpg\n\n\nasync def f(s):\n    return await s.stream(1)\n",
+    "scalar": "import psycopg\n\n\ndef f(s):\n    return s.scalar(1)\n",
+    "engine": "from sqlalchemy import create_engine\n\n\ndef f():\n    return create_engine('x')\n",
+    "async_engine": (
+        "from sqlalchemy.ext.asyncio import create_async_engine as mk\n\n\ndef f():\n    return mk('x')\n"
+    ),
+    "driver_connect": "import psycopg2\n\n\ndef f():\n    return psycopg2.connect('x')\n",
+    "pool": (
+        "from psycopg2 import pool\n\n\ndef f():\n    return pool.ThreadedConnectionPool(1, 2)\n"
+    ),
+    "asyncpg_pool": "import asyncpg\n\n\nasync def f():\n    return await asyncpg.create_pool('x')\n",
+    "driver_connection": "def f(c):\n    return c.driver_connection\n",
+    "offset_call": OFFSET_CALL,
+    "offset_string": "def f():\n    return 'SELECT 1 OFFSET 20'\n",
+}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("kind", sorted(PLANTED_SITES))
+def test_prefilter_keeps_every_planted_site_kind(kind: str) -> None:
+    source = PLANTED_SITES[kind]
+    assert _count(source, "backend/app/services/planted.py"), "the planted source must be a site"
+    assert guard.may_hold_site(source)
+
+
+@pytest.mark.unit
+def test_prefilter_drops_a_module_without_any_database_word() -> None:
+    assert not guard.may_hold_site("def f(d):\n    return d.get(1, 2)\n")
+
+
+@pytest.mark.unit
+def test_prefilter_never_hides_a_site_of_the_real_tree() -> None:
+    paths = sorted((_REPO / "backend" / "app").rglob("*.py"))
+    hidden = []
+    for path in paths:
+        source = path.read_text(encoding="utf-8")
+        rel = path.relative_to(_REPO).as_posix()
+        if not guard.may_hold_site(source) and _count(source, rel):
+            hidden.append(rel)
+    assert len(paths) > 100
+    assert hidden == []
+
+
 @pytest.mark.unit
 def test_real_repo_matches_committed_baseline() -> None:
+    start = time.process_time()
     assert guard.main(["--root", str(_REPO)]) == 0
+    # Measured 2026-12-12 on a loaded host (load 40-90): 8.4-9.5 s CPU, was 15.8-16.3 s before the
+    # prefilter and the single-pass walk. The budget sits between the two so a regression to a
+    # full parse fails it.
+    assert time.process_time() - start < 13

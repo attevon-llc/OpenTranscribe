@@ -17,8 +17,7 @@ test. Private helpers are reached through their public site. Naming a site is a 
 sufficient, proof of a good plan; the plan helper itself asserts the plan.
 
 Uncovered sites per module live in ``baselines/plan_coverage.txt``
-(``path<TAB>uncovered<TAB>reason``) and only shrink. The guard is self-contained on purpose: it
-shares only ``_baseline.py`` with the other guards.
+(``path<TAB>uncovered<TAB>reason``) and only shrink. It shares ``_baseline.py`` and ``_ast_scan.py`` with the other guards.
 
 Usage::
 
@@ -35,6 +34,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _ast_scan
 import _baseline as bl
 
 _HERE = Path(__file__).resolve().parent
@@ -73,77 +73,8 @@ def module_name(rel: str) -> str:
     return '.'.join(parts[:-1] if parts[-1] == '__init__' else parts)
 
 
-def _statements(tree: ast.AST) -> list[ast.AST]:
-    """Every statement at any nesting, without descending into expressions (imports are statements)."""
-    out: list[ast.AST] = []
-    pending: list[ast.AST] = [tree]
-    while pending:
-        node = pending.pop()
-        for field in ('body', 'orelse', 'finalbody', 'handlers'):
-            for child in getattr(node, field, ()):
-                out.append(child)
-                pending.append(child)
-    return out
-
-
-def _origins(tree: ast.AST, module: str, *, is_package: bool) -> dict[str, str]:
-    """Local name -> dotted origin of every import (also lazy and ``TYPE_CHECKING`` ones)."""
-    names: dict[str, str] = {}
-    package = module.split('.') if is_package else module.split('.')[:-1]
-    for node in _statements(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                key = alias.asname or alias.name.split('.')[0]
-                names[key] = alias.name if alias.asname else alias.name.split('.')[0]
-        elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                base = package[: len(package) - node.level + 1]
-                prefix = '.'.join([*base, *([node.module] if node.module else [])])
-            else:
-                prefix = node.module or ''
-            if prefix:
-                for alias in node.names:
-                    names[alias.asname or alias.name] = f'{prefix}.{alias.name}'
-    return names
-
-
-def _dotted(node: ast.expr, origins: dict[str, str]) -> str | None:
-    attrs: list[str] = []
-    while isinstance(node, ast.Attribute):
-        attrs.append(node.attr)
-        node = node.value
-    if not isinstance(node, ast.Name) or node.id not in origins:
-        return None
-    return '.'.join([origins[node.id], *reversed(attrs)])
-
-
-def _docstring_ids(tree: ast.AST) -> set[int]:
-    found: set[int] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
-            first = node.body[0] if node.body else None
-            if (
-                isinstance(first, ast.Expr)
-                and isinstance(first.value, ast.Constant)
-                and isinstance(first.value.value, str)
-            ):
-                found.add(id(first.value))
-    return found
-
-
-def _string_text(node: ast.AST) -> str | None:
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    if isinstance(node, ast.JoinedStr):
-        return ''.join(
-            p.value if isinstance(p, ast.Constant) and isinstance(p.value, str) else '{}'
-            for p in node.values
-        )
-    return None
-
-
 def _is_sql_call(call: ast.Call, origins: dict[str, str]) -> bool:
-    dotted = _dotted(call.func, origins)
+    dotted = _ast_scan.dotted(call.func, origins)
     if dotted and dotted.startswith('sqlalchemy') and dotted.rsplit('.', 1)[-1] in _BUILDERS:
         return True
     if not isinstance(call.func, ast.Attribute) or not (call.args or call.keywords):
@@ -164,7 +95,7 @@ def _is_sql_call(call: ast.Call, origins: dict[str, str]) -> bool:
 def _holds_sql(node: ast.AST, origins: dict[str, str], skip: set[int]) -> bool:
     for sub in ast.walk(node):
         if id(sub) not in skip and isinstance(sub, ast.Constant | ast.JoinedStr):
-            text = _string_text(sub)
+            text = _ast_scan.string_text(sub)
             if text and _SQL_VERB.search(text):
                 return True
         if isinstance(sub, ast.Call) and _is_sql_call(sub, origins):
@@ -172,12 +103,12 @@ def _holds_sql(node: ast.AST, origins: dict[str, str], skip: set[int]) -> bool:
     return False
 
 
-def sites_of(source: str, rel: str) -> list[str]:
+def sites_of(source: str, rel: str, tree: ast.Module | None = None) -> list[str]:
     """``module:name`` (``module:Class.method`` for methods) of every SQL site of one module."""
-    tree = ast.parse(source, filename=rel)
+    tree = tree or ast.parse(source, filename=rel)
     module = module_name(rel)
-    origins = _origins(tree, module, is_package=rel.endswith('/__init__.py'))
-    skip = _docstring_ids(tree)
+    origins = _ast_scan.import_origins(tree, module, is_package=rel.endswith('/__init__.py'))
+    skip = _ast_scan.docstring_ids(tree)
     found: list[str] = []
     for node in tree.body:
         if isinstance(node, ast.ClassDef) and not node.name.startswith('_'):
@@ -215,35 +146,60 @@ def _references(tree: ast.AST, origins: dict[str, str]) -> set[str]:
     refs = set(origins.values())
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
-            dotted = _dotted(node, origins)
+            dotted = _ast_scan.dotted(node, origins)
             if dotted:
                 refs.add(dotted)
     return refs
 
 
-def _resolve(ref: str, reexports: dict[str, dict[str, str]]) -> str:
+class _Reexports:
+    """Imports of an app module by dotted name, parsed on first lookup (``None``: not an app module).
+
+    Only the few modules a plan test reaches through are ever looked up, so the other ~1,700
+    app modules are never parsed for this.
+    """
+
+    def __init__(self, root: Path, files: dict[str, str]) -> None:
+        self._root = root
+        self._files = files
+        self._cache: dict[str, dict[str, str]] = {}
+
+    def of(self, module: str) -> dict[str, str]:
+        if module not in self._cache:
+            rel = self._files.get(module)
+            if rel is None:
+                self._cache[module] = {}
+            else:
+                self._cache[module] = _ast_scan.import_origins(
+                    _parse(_read(self._root, rel), rel),
+                    module,
+                    is_package=rel.endswith('/__init__.py'),
+                )
+        return self._cache[module]
+
+
+def _resolve(ref: str, reexports: _Reexports) -> str:
     for _ in range(_MAX_HOPS):
         module, _, name = ref.rpartition('.')
-        target = reexports.get(module, {}).get(name)
+        target = reexports.of(module).get(name)
         if target is None:
             break
         ref = target
     return ref
 
 
-def _python_files(root: Path, prefix: str) -> list[str]:
-    base = root / prefix
-    if not base.is_dir():
-        return []
-    return sorted(
-        str(p.relative_to(root)) for p in base.rglob('*.py') if '__pycache__' not in p.parts
-    )
-
-
-def _parse(root: Path, rel: str) -> ast.AST:
+def _read(root: Path, rel: str) -> str:
     try:
-        return ast.parse((root / rel).read_text(encoding='utf-8'), filename=rel)
-    except (SyntaxError, UnicodeDecodeError, OSError) as exc:
+        return (root / rel).read_text(encoding='utf-8')
+    except (UnicodeDecodeError, OSError) as exc:
+        msg = f'{rel} cannot be read, so its plan coverage is unchecked: {exc}'
+        raise bl.ScanError(msg) from exc
+
+
+def _parse(source: str, rel: str) -> ast.Module:
+    try:
+        return ast.parse(source, filename=rel)
+    except SyntaxError as exc:
         msg = f'{rel} cannot be parsed, so its plan coverage is unchecked: {exc}'
         raise bl.ScanError(msg) from exc
 
@@ -251,33 +207,23 @@ def _parse(root: Path, rel: str) -> ast.AST:
 def scan(root: Path) -> dict[str, int]:
     """``{path: uncovered public SQL sites}`` for every layer module with at least one."""
     sites: dict[str, list[str]] = {}
-    reexports: dict[str, dict[str, str]] = {}
     refs: set[str] = set()
-    app_files = _python_files(root, _APP)
-    # A module can only re-export a layer name when an import line (or a line of a parenthesised
-    # import list) names a layer module, so the rest are not parsed (the tree is ~1,700 files).
-    stem = '|'.join(sorted({Path(r).stem for r in app_files if is_layer(r)} - {'__init__'}))
-    imports_layer = re.compile(
-        rf'^[ \t]*(?:from|import)[^\n]*\b(?:{stem})\b|^[ \t]+(?:{stem})\b[ \t]*,?[ \t]*(?:#.*)?$',
-        re.MULTILINE,
-    )
+    app_files = _ast_scan.python_files(root, _APP)
     for rel in app_files:
-        source = (root / rel).read_text(encoding='utf-8')
-        layer = is_layer(rel)
-        if not (layer or rel.endswith('/__init__.py') or imports_layer.search(source)):
+        if is_layer(rel):
+            source = _read(root, rel)
+            sites[rel] = sites_of(source, rel, _parse(source, rel))
+    for rel in _ast_scan.python_files(root, _TESTS):
+        source = _read(root, rel)
+        if _PLAN_HELPER not in source:
             continue
-        tree = _parse(root, rel)
-        module = module_name(rel)
-        reexports[module] = _origins(tree, module, is_package=rel.endswith('/__init__.py'))
-        if layer:
-            sites[rel] = sites_of(source, rel)
-    for rel in _python_files(root, _TESTS):
-        if _PLAN_HELPER not in (root / rel).read_text(encoding='utf-8'):
-            continue
-        tree = _parse(root, rel)
-        origins = _origins(tree, module_name(rel), is_package=rel.endswith('/__init__.py'))
+        tree = _parse(source, rel)
+        origins = _ast_scan.import_origins(
+            tree, module_name(rel), is_package=rel.endswith('/__init__.py')
+        )
         if _is_plan_test(origins):
             refs |= _references(tree, origins)
+    reexports = _Reexports(root, {module_name(r): r for r in app_files})
     named = {_resolve(r, reexports) for r in refs}
     found: dict[str, int] = {}
     for rel, names in sites.items():

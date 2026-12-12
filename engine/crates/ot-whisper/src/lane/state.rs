@@ -30,7 +30,7 @@ pub mod flag {
     pub const CAPTURE: u32 = 1 << 2;
     /// Timestamp rules apply.
     pub const TIMESTAMPS: u32 = 1 << 3;
-    /// Tokens are forced (the alignment replay), not chosen.
+    /// Tokens are forced (an alignment pass's rows), not chosen.
     pub const FORCED: u32 = 1 << 4;
 }
 
@@ -135,7 +135,7 @@ pub struct LaneShape {
     pub capture_heads: usize,
     /// Encoder positions (1,500).
     pub frames: usize,
-    /// Replay rows `A` with capture buffers.
+    /// Rows `A` with capture buffers: a group's first row captures its decode below it.
     pub replay_rows: usize,
     /// Beam patience (CTranslate2's `patience`, at least 1).
     pub patience: f32,
@@ -200,8 +200,8 @@ impl LaneShape {
         spans
     }
 
-    /// Replay rows a lane needs to align every group: the alignment replay runs on each group's
-    /// first row, and only rows below `replay_rows` capture.
+    /// Capture rows a lane needs for every group: each group's first row, as only rows below
+    /// `replay_rows` capture.
     #[must_use]
     pub fn replay_rows_needed(&self) -> usize {
         self.groups.saturating_sub(1) * self.width + 1

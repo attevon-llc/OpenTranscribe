@@ -1,5 +1,5 @@
 //! What a lane reports at its checks, on a tiny model that captures one alignment head, so a
-//! window replays its best hypothesis after its search: the group-steps by kind
+//! window is aligned on its best hypothesis after its search: the group-steps by kind
 //! (`ModelObserver::group_steps`) and the phases of the device thread's time
 //! (`ModelObserver::check_phase`).
 
@@ -11,7 +11,6 @@ use super::*;
 use crate::align::{AlignMatrix, HeadAttention};
 use crate::input::WindowSource;
 use crate::observe::{CheckPhase, Direction, Memory, ModelObserver, StepKind, TransferKind};
-use crate::reference::align::AlignItem;
 use crate::reference::align::AlignPost;
 use crate::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
 use crate::vocab::SpecialTokens;
@@ -165,14 +164,9 @@ impl LaneDevice for Slow {
         std::thread::sleep(NAP);
         self.0.read_group(group, out)
     }
-    fn read_alignment(
-        &mut self,
-        group: usize,
-        item: AlignItem,
-        out: &mut AlignMatrix,
-    ) -> Result<(), LaneError> {
+    fn align(&mut self, windows: &[AlignWindow]) -> Result<Vec<AlignMatrix>, LaneError> {
         std::thread::sleep(NAP);
-        self.0.read_alignment(group, item, out)
+        self.0.align(windows)
     }
     fn read_capture(
         &mut self,
@@ -236,7 +230,7 @@ fn the_check_phases_cover_the_wall_time_of_every_advance() {
 }
 
 #[test]
-fn every_check_counts_the_prompt_search_and_replay_steps_a_window_took() {
+fn every_check_counts_the_prompt_and_search_steps_and_an_alignment_takes_none() {
     let config = LaneConfig {
         steps_per_check: 3,
         rules: LaneRules::of(&rules()),
@@ -266,7 +260,7 @@ fn every_check_counts_the_prompt_search_and_replay_steps_a_window_took() {
     let result = done.result.unwrap_or_else(|e| panic!("{e}"));
     assert!(
         done.alignment.is_some_and(|m| m.frames > 0),
-        "no replay ran"
+        "no alignment ran"
     );
     // The model never chooses `<|endoftext|>`: each decision added one token until the limit.
     let chosen = result.hypotheses[0].tokens.len();
@@ -276,12 +270,11 @@ fn every_check_counts_the_prompt_search_and_replay_steps_a_window_took() {
         .filter(|t| **t < 2)
         .count();
     assert!(text > 0);
-    // The replay feeds start sequence, <|notimestamps|>, the text and <|endoftext|>.
-    let replay = 1 + 1 + text + 1;
+    // The alignment is one pass, never a decode step: no replay group-step.
     let got = *steps.0.lock().unwrap_or_else(PoisonError::into_inner);
     assert_eq!(
         got,
-        [(prompt.len() - 1) as u64, chosen as u64, replay as u64],
+        [(prompt.len() - 1) as u64, chosen as u64, 0],
         "[prompt, search, replay] group-steps"
     );
 }

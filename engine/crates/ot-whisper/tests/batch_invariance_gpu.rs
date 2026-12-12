@@ -24,6 +24,8 @@
 //! - `bias_epilogue` (`tests/bias_epilogue/mod.rs`): the bias in the cuBLASLt epilogue
 //!   against the fill-and-accumulate form it replaced, the algorithm that carries over to it and
 //!   its launch count.
+//! - `one_pass` (`tests/one_pass/mod.rs`): the one-pass alignment against the stepwise replay
+//!   (a one-row lane) at 1, 8 and 32 groups, bit for bit, and no replay group-step.
 //! - `lanes`: windows decoded alone and together, in reversed and rotated orders and in a lane
 //!   that refills, in the decode lane (beam 5 and greedy, with word alignment) and in the
 //!   language-detection lane: tokens, scores and alignment matrices.
@@ -39,6 +41,7 @@
 mod bi_support;
 mod bias_epilogue;
 mod gpu;
+mod one_pass;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -62,6 +65,7 @@ use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, LaneWindow, OpenGate, W
 use ot_whisper::layout::{self, part};
 use ot_whisper::lid::{language_prompt, language_rules, language_search};
 use ot_whisper::mel::device::host_features;
+use ot_whisper::observe::ModelObserver;
 use ot_whisper::reference::attn::EncAttention;
 use ot_whisper::reference::search::{Arithmetic, WindowResult, WindowSearch};
 use ot_whisper::weights::ModelWeights;
@@ -779,6 +783,14 @@ impl<'m, 'r> Probe<'m, 'r> {
             search,
             prompt,
         })
+    }
+
+    /// The probe, its lane reporting to `observer`.
+    fn observed(self, observer: Arc<dyn ModelObserver>) -> Self {
+        Self {
+            lane: self.lane.with_observer(observer),
+            ..self
+        }
     }
 
     /// Decodes `order` of `inputs`, admitting as groups free up; results by input index.

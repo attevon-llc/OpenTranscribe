@@ -323,6 +323,7 @@ impl<'a> Case<'a> {
                 kc: &mut k,
                 vc: &mut v,
                 hist: &mut h,
+                rows: s.lane_rows,
             };
             self.step
                 .kv_write(self.stream, &call, &qkv_dev.as_view(), &mut cache)?;
@@ -357,6 +358,7 @@ impl<'a> Case<'a> {
             kc: &k,
             vc: &v,
             hist: &h,
+            rows: s.lane_rows,
         };
         self.step.self_attn(
             self.stream,

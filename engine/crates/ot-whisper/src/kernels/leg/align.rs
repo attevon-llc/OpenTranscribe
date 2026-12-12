@@ -20,7 +20,7 @@ use super::{LegError, LegRow, fp16_values, judge_f16, magnitudes};
 use crate::kernels::WhisperRuntime;
 use crate::kernels::search::align::{AlignBatch, AlignGeometry, encode_items, pack};
 use crate::kernels::search::{
-    AlignKernels, SearchGeometry, SearchKernels, SearchLane, SearchRules,
+    AlignKernels, ForcedGeometry, ForcedRows, SearchGeometry, SearchKernels,
 };
 use crate::lane::state::{ctl, flag, gstate};
 use crate::parity::{Scale, ToleranceFile};
@@ -192,28 +192,23 @@ fn token_prob_row(
     let mut dev = Device::upload(stream, &image)?;
     let logits_dev = stream.clone_htod(&logits)?;
     let mut tprob = stream.alloc_zeros::<f32>(rows * POSITIONS)?;
-    let empty = stream.alloc_zeros::<u32>(1)?;
-    let none = empty.slice(..0);
-    let lane = SearchLane {
-        geo,
-        rules: SearchRules {
-            suppress: &none,
-            suppress_begin: &none,
-            eot,
-            no_speech: 401,
-            no_timestamps: 402,
-            no_repeat_ngram_size: 0,
-            f16_scores: true,
-        },
+    let forced_geo = ForcedGeometry {
+        rows,
+        positions: POSITIONS,
+        vocab,
+        eot,
+        f16_scores: true,
     };
     for _ in 0..POSITIONS {
-        kernels.token_prob(
-            stream,
-            &logits_dev.as_view(),
-            &mut dev.buffers(),
-            &lane,
-            &mut tprob.as_view_mut(),
-        )?;
+        let bufs = dev.buffers();
+        let mut forced = ForcedRows {
+            tok: bufs.tok.as_view(),
+            pos: bufs.pos,
+            plen: bufs.plen.as_view(),
+            flags: bufs.flags,
+            tprob: tprob.as_view_mut(),
+        };
+        kernels.token_prob(stream, &logits_dev.as_view(), &mut forced, &forced_geo)?;
     }
     let got = stream.clone_dtoh(&tprob)?;
     let (mut device, mut want) = (Vec::new(), Vec::new());

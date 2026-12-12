@@ -11,6 +11,7 @@
 //! - [`dec_step`]: a whole decoder step on the lane state, composed from [`dec`] and [`ops`],
 //!   checked against `transformers` in `tests/dec_step.rs`.
 //! - [`scale`]: the per-element error scales the accumulating kernels are judged at (K-1).
+//! - [`replay`]: the stepwise alignment replay, the reference of the lane's one-pass alignment.
 
 pub mod align;
 pub mod attn;
@@ -20,5 +21,6 @@ pub mod enc;
 pub mod mel;
 pub mod model;
 pub mod ops;
+pub mod replay;
 pub mod scale;
 pub mod search;

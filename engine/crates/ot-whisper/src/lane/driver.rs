@@ -2,10 +2,11 @@
 //! checks, and retires finished groups so their rows take the next window.
 //!
 //! A window that asks for alignment ([`super::AlignRequest`]) does not retire when its search
-//! finishes: its group replays the best hypothesis, teacher-forced with capture on, while its
-//! K/V slot still holds the window's encoder output. The replay rides in the
-//! same step graphs as the other groups' decoding; at the check that finds its row done, the
-//! device post-processes the capture and the window leaves with its matrix.
+//! finishes: its group is cleared and holds the window while its K/V slot still has the
+//! window's encoder output, and right after the check the device aligns every such window in
+//! one pass of rows over its best hypothesis's teacher-forced sequence
+//! ([`LaneDevice::align`]); the window then leaves with its matrix. No decode step is spent on
+//! it, so the `replay` group-step count stays at zero.
 //!
 //! A window that asks to capture its decode ([`LaneWindow::capture`]) decodes with `CAPTURE` on
 //! its row from the first prompt token: the step kernels write the alignment heads'
@@ -19,18 +20,17 @@ use std::time::Instant;
 
 use super::LaneError;
 use super::admit::{AlignRequest, GroupCtl, LaneRules, LaneWindow, check_capture, check_fit};
+use super::align::{Plan, check_align, plan_of};
 use super::check::{group_result, soonest_finish, step_bound};
 use super::device::{
-    GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch, ReplayStart,
+    AlignWindow, GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch,
 };
 use super::gate::Gate;
-use super::replay::{Replay, check_align, replay_of};
 use super::state::{LaneShape, flag, gstate};
 use crate::align::{AlignMatrix, HeadAttention};
 use crate::encoder::BATCH_CLASSES;
 use crate::input::WindowSource;
 use crate::observe::{CheckPhase, ModelObserver, ModelOp, NoObserver, StepKind};
-use crate::reference::align::AlignItem;
 use crate::reference::search::{WindowResult, plan_window};
 
 /// How a lane runs.
@@ -110,22 +110,18 @@ struct Running<T> {
     fed: usize,
 }
 
-/// A decoded window replaying its best hypothesis on its group's first row.
-struct Replaying<T> {
+/// A decoded window waiting for its alignment pass; its group's rows are cleared.
+struct Aligning<T> {
     tag: T,
-    slot: usize,
     result: WindowResult,
-    item: AlignItem,
-    steps_run: usize,
-    /// Steps fed by the last check, as counted.
-    fed: usize,
+    window: AlignWindow,
 }
 
 enum Group<T> {
     Free,
     Waiting,
     Running(Running<T>),
-    Replaying(Replaying<T>),
+    Aligning(Aligning<T>),
 }
 
 struct Encoding {
@@ -259,8 +255,9 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
     }
 
     /// Encodes and starts admitted windows, launches step graphs until the soonest group can
-    /// have finished, then checks and retires finished groups. Every launch group asks `gate`
-    /// first; a refusal returns with `gated` set and the next call resumes there.
+    /// have finished, then checks and retires finished groups and aligns the decoded windows
+    /// that asked for it. Every launch group asks `gate` first; a refusal returns with `gated`
+    /// set and the next call resumes there.
     ///
     /// # Errors
     ///
@@ -278,15 +275,24 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             out.gated = true;
             return Ok(out);
         }
+        // Windows a refused gate left waiting for their alignment at the last check.
+        let leftover = Instant::now();
+        if !self.align_waiting(gate, &mut out)? {
+            out.gated = true;
+            return Ok(out);
+        }
+        if !out.finished.is_empty() {
+            self.observer
+                .check_phase(CheckPhase::ReadState, leftover.elapsed().as_secs_f64());
+        }
         let w = self.shape.width;
         let mut last = None;
         let mut soonest = usize::MAX;
         for (g, group) in self.groups.iter().enumerate() {
-            let fed = match group {
-                Group::Running(run) => run.prompt_len,
-                Group::Replaying(replay) => replay.item.tokens,
-                Group::Free | Group::Waiting => continue,
+            let Group::Running(run) = group else {
+                continue;
             };
+            let fed = run.prompt_len;
             last = Some(g);
             soonest = soonest.min(soonest_finish(self.mirror.pos[g * w], fed));
         }
@@ -313,15 +319,75 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             let active = self
                 .groups
                 .iter()
-                .filter(|g| matches!(g, Group::Running(_) | Group::Replaying(_)))
+                .filter(|g| matches!(g, Group::Running(_)))
                 .count();
             let seconds = started.elapsed().as_secs_f64();
             self.observer.exec(ModelOp::Decode, active, seconds);
             self.retire(out.launches * steps, &mut out)?;
+            let aligned = self.align_waiting(gate, &mut out)?;
             self.observer
                 .check_phase(CheckPhase::ReadState, reading.elapsed().as_secs_f64());
+            out.gated |= !aligned;
         }
         Ok(out)
+    }
+
+    /// Aligns every decoded window waiting for it in one [`LaneDevice::align`], asking `gate`
+    /// first, and retires them. Returns `false` when the gate refused; they wait for the next
+    /// call.
+    fn align_waiting(
+        &mut self,
+        gate: &mut impl Gate,
+        out: &mut Advance<T>,
+    ) -> Result<bool, LaneError> {
+        let tokens: usize = self
+            .groups
+            .iter()
+            .filter_map(|g| match g {
+                Group::Aligning(a) => Some(a.window.sequence.len()),
+                _ => None,
+            })
+            .sum();
+        let windows = self
+            .groups
+            .iter()
+            .filter(|g| matches!(g, Group::Aligning(_)))
+            .count();
+        if windows == 0 {
+            return Ok(true);
+        }
+        let launch = Launch::Align { windows, tokens };
+        if !gate.may_launch(launch, self.device.estimate_ms(launch)) {
+            return Ok(false);
+        }
+        let mut waiting = Vec::with_capacity(windows);
+        for group in &mut self.groups {
+            if matches!(group, Group::Aligning(_))
+                && let Group::Aligning(a) = std::mem::replace(group, Group::Free)
+            {
+                waiting.push(a);
+            }
+        }
+        let started = Instant::now();
+        let passes: Vec<AlignWindow> = waiting.iter().map(|a| a.window.clone()).collect();
+        let matrices = self.device.align(&passes)?;
+        self.observer
+            .exec(ModelOp::Align, windows, started.elapsed().as_secs_f64());
+        if matrices.len() != windows {
+            return Err(LaneError::Device(format!(
+                "{} matrices for {windows} windows",
+                matrices.len()
+            )));
+        }
+        for (a, matrix) in waiting.into_iter().zip(matrices) {
+            let ended = Ended {
+                result: Ok(a.result),
+                alignment: Some(matrix),
+                capture: None,
+            };
+            self.finish(a.window.slot, a.tag, ended, out);
+        }
+        Ok(true)
     }
 
     /// Runs the encoder segments of the waiting windows, then writes their groups. Returns
@@ -422,7 +488,6 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         for g in 0..self.groups.len() {
             match std::mem::replace(&mut self.groups[g], Group::Free) {
                 Group::Running(run) => self.retire_running(g, run, &mut check)?,
-                Group::Replaying(replay) => self.retire_replay(g, replay, &mut check)?,
                 other => self.groups[g] = other,
             }
         }
@@ -437,7 +502,7 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         Ok(())
     }
 
-    /// A decoding group at a check: still running, retired, or turned into its replay.
+    /// A decoding group at a check: still running, retired, or waiting for its alignment.
     fn retire_running(
         &mut self,
         g: usize,
@@ -472,30 +537,28 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
             check.writes.push(GroupWrite::Clear(g));
             Err(LaneError::StepBound(run.bound))
         };
-        let replay = match (&result, &run.align) {
-            (Ok(r), Some(request)) => replay_of(r, request, &self.config.rules, &self.shape),
+        let plan = match (&result, &run.align) {
+            (Ok(r), Some(request)) => plan_of(r, request, &self.config.rules, &self.shape),
             _ => None,
         };
-        match (result, replay) {
-            (Ok(result), Some(Replay::Run { sequence, item })) => {
-                check.writes.push(GroupWrite::Replay(ReplayStart {
-                    group: g,
-                    slot: run.slot,
-                    sequence,
-                }));
-                self.mirror_replay(g);
-                self.groups[g] = Group::Replaying(Replaying {
+        match (result, plan) {
+            (Ok(result), Some(Plan::Pass { sequence, item })) => {
+                check.writes.push(GroupWrite::Clear(g));
+                self.mirror_clear(g);
+                self.groups[g] = Group::Aligning(Aligning {
                     tag: run.tag,
-                    slot: run.slot,
                     result,
-                    item,
-                    steps_run: 0,
-                    fed: 0,
+                    window: AlignWindow {
+                        group: g,
+                        slot: run.slot,
+                        sequence,
+                        item,
+                    },
                 });
             }
-            (result, replay) => {
-                let alignment = match replay {
-                    Some(Replay::Empty(matrix)) => Some(matrix),
+            (result, plan) => {
+                let alignment = match plan {
+                    Some(Plan::Empty(matrix)) => Some(matrix),
                     _ => None,
                 };
                 let capture = match &result {
@@ -510,46 +573,6 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
                 self.finish(run.slot, run.tag, ended, check.out);
             }
         }
-        Ok(())
-    }
-
-    /// A replaying group at a check: still feeding, finished (its matrix read), or over its
-    /// bound.
-    fn retire_replay(
-        &mut self,
-        g: usize,
-        mut replay: Replaying<T>,
-        check: &mut Check<'_, T>,
-    ) -> Result<(), LaneError> {
-        replay.steps_run += check.steps;
-        let fed = self.fed_steps(g).max(replay.fed);
-        check.add(StepKind::Replay, fed - replay.fed);
-        replay.fed = fed;
-        let row0 = g * self.shape.width;
-        let done = self.mirror.flags[row0] & flag::DONE != 0;
-        // The replay feeds one token per step and ends at the step that feeds its last.
-        let bound = step_bound(replay.item.tokens, 1);
-        if !done && replay.steps_run < bound {
-            self.groups[g] = Group::Replaying(replay);
-            return Ok(());
-        }
-        let (result, alignment) = if done {
-            let mut matrix = AlignMatrix::default();
-            let started = Instant::now();
-            self.device.read_alignment(g, replay.item, &mut matrix)?;
-            let seconds = started.elapsed().as_secs_f64();
-            self.observer.exec(ModelOp::Align, 1, seconds);
-            (Ok(replay.result), Some(matrix))
-        } else {
-            check.writes.push(GroupWrite::Clear(g));
-            (Err(LaneError::StepBound(bound)), None)
-        };
-        let ended = Ended {
-            result,
-            alignment,
-            capture: None,
-        };
-        self.finish(replay.slot, replay.tag, ended, check.out);
         Ok(())
     }
 
@@ -592,14 +615,10 @@ impl<D: LaneDevice, T> WhisperLane<D, T> {
         });
     }
 
-    /// What the device holds after a replay write, without reading it back.
-    fn mirror_replay(&mut self, group: usize) {
+    /// What the device holds after a clear, without reading it back.
+    fn mirror_clear(&mut self, group: usize) {
         let w = self.shape.width;
-        for row in group * w..(group + 1) * w {
-            self.mirror.flags[row] = 0;
-            self.mirror.pos[row] = 0;
-        }
-        self.mirror.flags[group * w] = flag::ACTIVE | flag::FORCED | flag::CAPTURE;
+        self.mirror.flags[group * w..(group + 1) * w].fill(0);
         self.mirror.gstate[group] = [0; gstate::WORDS];
     }
 }

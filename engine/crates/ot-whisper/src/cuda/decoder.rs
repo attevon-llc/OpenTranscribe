@@ -1,5 +1,5 @@
-//! One decode step of the lane on the device: the decoder over the span's rows, then the search
-//! (5.0, 5.6 and 5.7).
+//! The decoder on the device, over the rows of one decode step of the lane (5.0, 5.6 and 5.7)
+//! or over one chunk of an alignment pass ([`super::align`]).
 //!
 //! The decoder is [`crate::reference::dec_step::LaneState::step`] on the device, in its order
 //! (mimizuku `Model::step`, `src/model.rs:650-737` at `0a0aced`): `wdec_embed`, then per layer
@@ -8,7 +8,16 @@
 //! `wdec_cross_*` kernels, the cross output projection, `wenc_add_layernorm` into the MLP norm,
 //! fc1, GELU, fc2 and `wenc_add_layernorm` into the next norm (the last is the decoder's final
 //! norm); the logits are the final norm times the tied embedding, in FP32 (the search rounds
-//! them to its arithmetic, `wsearch_rules`). [`SearchKernels::step`] then chooses.
+//! them to its arithmetic, `wsearch_rules`). A lane step then chooses
+//! ([`SearchKernels::step`]); an alignment chunk takes each forced token's probability
+//! (`wsearch_token_prob`).
+//!
+//! One body, `DeviceDecoder::decode`, runs both: a `Feed` names where each kernel family
+//! reads its rows and writes its caches. A lane step gives every family the lane's state; an
+//! alignment pass gives each the geometry that makes its rows one causal pass (see
+//! [`super::align`]). Every kernel computes each row alone and every product's algorithm is
+//! fixed for all row counts (BI-1, [`super::invariant`]), so a row's bits do not depend on which
+//! of the two runs it.
 //!
 //! `wdec_advance` is not launched: the search kernels move `pos` themselves, one position per
 //! step of a row that fed a token (`ot-whisper-kernels/src/wsearch.rs`), as the host reference
@@ -17,7 +26,7 @@
 //! Every value that changes between steps is read from [`LaneBuffers`] and every buffer
 //! here is allocated once, so [`DeviceDecoder::enqueue`] is what a step graph captures.
 
-use cudakit::cudarc::driver::{CudaSlice, CudaView};
+use cudakit::cudarc::driver::{CudaSlice, CudaView, CudaViewMut};
 use cudakit::element_count;
 
 use super::DeviceError;
@@ -32,7 +41,8 @@ use crate::kernels::dec::{
     StepShape,
 };
 use crate::kernels::search::{
-    MAX_CANDIDATES, SearchBuffers, SearchGeometry, SearchKernels, SearchLane, SearchRules,
+    ForcedGeometry, ForcedRows, MAX_CANDIDATES, SearchBuffers, SearchGeometry, SearchKernels,
+    SearchLane, SearchRules,
 };
 use crate::lane::admit::LaneRules;
 use crate::lane::state::{ctl, gstate};
@@ -49,6 +59,8 @@ struct Scratch {
     hidden: CudaSlice<u16>,
     logits: CudaSlice<f32>,
     cross: CrossScratch,
+    /// Rows every buffer here holds.
+    rows: usize,
 }
 
 /// The lane-wide search rules on the device.
@@ -62,15 +74,57 @@ struct Rules {
 }
 
 /// What one step reads and writes besides the decoder's own scratch: the lane state, the
-/// windows' cross K/V and, on a lane that aligns, the replay's capture buffers.
+/// windows' cross K/V and, on a lane that captures, the decoding rows' capture buffers.
 #[derive(Debug)]
 pub struct StepBuffers<'a> {
     /// The lane state.
     pub lane: &'a mut LaneBuffers,
     /// The windows' cross K/V slots.
     pub xkv: &'a CrossSlots,
-    /// The alignment replay's buffers, on a lane that aligns.
+    /// The capture buffers, on a lane that captures alignment heads.
     pub aligner: Option<&'a mut DeviceAligner>,
+}
+
+/// The self-attention caches one decode writes and reads.
+#[derive(Debug)]
+pub(super) struct Caches<'a> {
+    /// Keys, every row of every layer the attention may read.
+    pub kc: CudaViewMut<'a, u16>,
+    /// Values, the same.
+    pub vc: CudaViewMut<'a, u16>,
+    /// Rows of each layer's cache, as the attention reads it.
+    pub rows: usize,
+    /// Element where `wdec_kv_write`'s views of `kc` and `vc` start.
+    pub kv_first: usize,
+    /// Rows of each layer's cache, as `wdec_kv_write` writes it.
+    pub kv_rows: usize,
+    /// The history `wdec_kv_write` writes at layer 0.
+    pub kv_hist: CudaViewMut<'a, i32>,
+    /// The history the attention reads; `None` reads `kv_hist` (a lane step, whose rows hold
+    /// their own newest position).
+    pub attn_hist: Option<CudaView<'a, i32>>,
+}
+
+/// Where one decode of `rows` rows reads its row state and writes its caches: one call per
+/// kernel family, because an alignment pass runs each with its own geometry.
+#[derive(Debug)]
+pub(super) struct Feed<'a> {
+    /// Rows decoded: the activations' and the products' rows.
+    pub rows: usize,
+    /// `wdec_embed`'s rows; its `positions` rows of the learned positions are read.
+    pub embed: StepCall<'a>,
+    /// `wdec_kv_write`'s rows.
+    pub kv: StepCall<'a>,
+    /// `wdec_self_attn`'s rows.
+    pub attn: StepCall<'a>,
+    /// The cross-attention kernels' rows.
+    pub cross: StepCall<'a>,
+    /// The slot of each cross-attention group, `[cross rows / width]`.
+    pub xslot: &'a CudaView<'a, i32>,
+    /// The self-attention caches.
+    pub caches: Caches<'a>,
+    /// Where the alignment heads of rows with `CAPTURE` go.
+    pub capture: Option<Capture<'a, 'a>>,
 }
 
 /// The decoder and search kernels of a lane, their scratch and the lane's rules.
@@ -140,6 +194,7 @@ impl DeviceDecoder {
                 dims.decoder_attention_heads,
                 dims.max_source_positions,
             )?,
+            rows: r,
         };
         Ok(Self {
             dec: DecoderStep::load(runtime)?,
@@ -156,8 +211,7 @@ impl DeviceDecoder {
     }
 
     /// Queues one step over the first `span` groups: the decoder, then the search. With an
-    /// `aligner`, replay rows capture their alignment heads and `wsearch_token_prob` follows the
-    /// search, so one graph steps decoding and replaying groups alike.
+    /// `aligner`, rows flagged `CAPTURE` write their alignment heads.
     ///
     /// # Errors
     ///
@@ -174,82 +228,148 @@ impl DeviceDecoder {
                 step.lane.shape.groups
             )));
         }
-        self.decode(model, step, span)?;
-        let tprob = step.aligner.as_deref_mut().map(|a| &mut a.tprob);
-        self.choose(model, step.lane, span, tprob)
+        {
+            let b = &mut *step.lane;
+            let shape = b.shape;
+            let dims = model.dims();
+            let rows = span * shape.width;
+            let call_shape = StepShape {
+                rows,
+                width: shape.width,
+                lane_rows: shape.rows(),
+                positions: shape.positions,
+                d: dims.d_model,
+                layers: dims.decoder_layers,
+            };
+            let (tok, pos, flags) = (b.tok.as_view(), b.pos.as_view(), b.flags.as_view());
+            let call = StepCall {
+                rows: Rows {
+                    tok: &tok,
+                    pos: &pos,
+                    flags: &flags,
+                },
+                shape: call_shape,
+                layer: 0,
+            };
+            let xslot = b.xslot.as_view();
+            let mut capture_views = step.aligner.as_deref_mut().map(|a| {
+                let geometry = (a.replay_rows, a.heads, a.pitch);
+                (a.aslot.as_view(), a.align.as_view_mut(), geometry)
+            });
+            let capture =
+                capture_views
+                    .as_mut()
+                    .map(|(aslot, align, (replay_rows, heads, pitch))| Capture {
+                        aslot,
+                        replay_rows: *replay_rows,
+                        heads: *heads,
+                        pitch: *pitch,
+                        align,
+                    });
+            let mut feed = Feed {
+                rows,
+                embed: call,
+                kv: call,
+                attn: call,
+                cross: call,
+                xslot: &xslot,
+                caches: Caches {
+                    kc: b.kc.as_view_mut(),
+                    vc: b.vc.as_view_mut(),
+                    rows: shape.rows(),
+                    kv_first: 0,
+                    kv_rows: shape.rows(),
+                    kv_hist: b.hist.as_view_mut(),
+                    attn_hist: None,
+                },
+                capture,
+            };
+            self.decode(model, step.xkv, &mut feed)?;
+        }
+        self.choose(model, step.lane, span)
     }
 
-    /// The decoder over the span's rows, into the logits scratch.
+    /// Each forced row's token probability from the logits of the last decode, over
+    /// `geo.rows` rows: what an alignment chunk does where a lane step searches.
+    ///
+    /// # Errors
+    ///
+    /// [`DeviceError::Shape`] for more rows than the decoder's scratch; cudakit's error when the
+    /// launch fails.
+    pub(super) fn token_prob(
+        &mut self,
+        model: &DeviceModel<'_>,
+        forced: &mut ForcedRows<'_>,
+        geo: &ForcedGeometry,
+    ) -> Result<(), DeviceError> {
+        let rows = geo.rows;
+        if rows > self.scratch.rows {
+            return Err(DeviceError::Shape(format!(
+                "token probabilities of {rows} rows on a scratch of {}",
+                self.scratch.rows
+            )));
+        }
+        let vocab = model.dims().vocab_size;
+        let logits = self.scratch.logits.slice(..rows * vocab);
+        self.search
+            .token_prob(model.runtime().stream(), &logits, forced, geo)?;
+        Ok(())
+    }
+
+    /// Rows of the decoder's scratch: the most one decode runs.
+    pub(super) fn scratch_rows(&self) -> usize {
+        self.scratch.rows
+    }
+
+    /// The rules the lane's windows share.
+    pub(super) fn rules(&self) -> &LaneRules {
+        &self.rules.lane
+    }
+
+    /// The decoder over `feed`'s rows, into the logits scratch: a lane step's rows
+    /// ([`Self::enqueue`]) or an alignment chunk's ([`super::pass`]).
     #[expect(
         clippy::too_many_lines,
         reason = "one decoder layer's launches in the kernel order of the module docs, read top to bottom"
     )]
-    fn decode(
+    pub(super) fn decode(
         &mut self,
         model: &DeviceModel<'_>,
-        step: &mut StepBuffers<'_>,
-        span: usize,
+        xkv: &CrossSlots,
+        feed: &mut Feed<'_>,
     ) -> Result<(), DeviceError> {
-        let (b, xkv) = (&mut *step.lane, step.xkv);
         let stream = model.runtime().stream();
         let (glue, gelu, w) = (model.glue(), model.gelu(), model.weights());
         let dims = model.dims();
-        let shape = b.shape;
-        let (rows, d) = (span * shape.width, dims.d_model);
-        let step_shape = StepShape {
-            rows,
-            width: shape.width,
-            lane_rows: shape.rows(),
-            positions: shape.positions,
-            d,
-            layers: dims.decoder_layers,
-        };
+        let (rows, d) = (feed.rows, dims.d_model);
+        if rows > self.scratch.rows {
+            return Err(DeviceError::Shape(format!(
+                "a decode of {rows} rows on a scratch of {}",
+                self.scratch.rows
+            )));
+        }
         let s = &mut self.scratch;
-        let (tok, pos, flags) = (b.tok.as_view(), b.pos.as_view(), b.flags.as_view());
-        let mut call = StepCall {
-            rows: Rows {
-                tok: &tok,
-                pos: &pos,
-                flags: &flags,
-            },
-            shape: step_shape,
-            layer: 0,
-        };
         let mut x = s.x.slice_mut(..rows * d);
         let mut dx = s.dx.slice_mut(..rows * d);
         let mut qkv = s.qkv.slice_mut(..rows * 3 * d);
         let mut att = s.att.slice_mut(..rows * d);
         let mut hidden = s.hidden.slice_mut(..rows * dims.decoder_ffn_dim);
         let (embed, dec_pos) = (w.get(layout::DEC_EMBED)?, w.get(layout::DEC_POS)?);
+        let positions = dec_pos.slice(..feed.embed.shape.positions * d);
         let table = Embedding {
             tokens: &embed,
-            positions: &dec_pos,
+            positions: &positions,
         };
-        self.dec.embed(stream, &call, &table, &mut x)?;
+        self.dec.embed(stream, &feed.embed, &table, &mut x)?;
         let ln = dec_layer(model, 0, "attn_ln")?;
         glue.layernorm(stream, &x.as_view(), norm(&ln), &mut dx)?;
-        let (xkv_view, xslot) = (xkv.kv.as_view(), b.xslot.as_view());
+        let xkv_view = xkv.kv.as_view();
         let cross = Cross {
             xkv: &xkv_view,
             layout: xkv.layout,
-            xslot: &xslot,
+            xslot: feed.xslot,
         };
-        let mut capture_views = step.aligner.as_deref_mut().map(|a| {
-            let geometry = (a.replay_rows, a.heads, a.pitch);
-            (a.aslot.as_view(), a.align.as_view_mut(), geometry)
-        });
-        let mut capture =
-            capture_views
-                .as_mut()
-                .map(|(aslot, align, (replay_rows, heads, pitch))| Capture {
-                    aslot,
-                    replay_rows: *replay_rows,
-                    heads: *heads,
-                    pitch: *pitch,
-                    align,
-                });
         for layer in 0..dims.decoder_layers {
-            call.layer = layer;
             let qkv_w = dec_layer(model, layer, "qkv")?;
             model.linear(
                 (Site::Decoder, rows),
@@ -257,23 +377,37 @@ impl DeviceDecoder {
                 biased(&qkv_w),
                 &mut qkv,
             )?;
+            let c = &mut feed.caches;
             {
-                let (mut kc, mut vc, mut hist) =
-                    (b.kc.as_view_mut(), b.vc.as_view_mut(), b.hist.as_view_mut());
+                let first = c.kv_first;
+                let (mut kc, mut vc) = (c.kc.slice_mut(first..), c.vc.slice_mut(first..));
+                let mut hist = c.kv_hist.slice_mut(..);
                 let mut cache = CacheMut {
                     kc: &mut kc,
                     vc: &mut vc,
                     hist: &mut hist,
+                    rows: c.kv_rows,
                 };
+                let call = StepCall { layer, ..feed.kv };
                 self.dec
                     .kv_write(stream, &call, &qkv.as_view(), &mut cache)?;
             }
-            let (kc, vc, hist) = (b.kc.as_view(), b.vc.as_view(), b.hist.as_view());
+            let (kc, vc) = (c.kc.as_view(), c.vc.as_view());
+            let own_hist;
+            let hist = match &c.attn_hist {
+                Some(hist) => hist,
+                None => {
+                    own_hist = c.kv_hist.as_view();
+                    &own_hist
+                }
+            };
             let cache = Cache {
                 kc: &kc,
                 vc: &vc,
-                hist: &hist,
+                hist,
+                rows: c.rows,
             };
+            let call = StepCall { layer, ..feed.attn };
             self.dec
                 .self_attn(stream, &call, (&qkv.as_view(), &cache), &mut att)?;
             let out = dec_layer(model, layer, "out")?;
@@ -284,12 +418,16 @@ impl DeviceDecoder {
             let xq = dec_layer(model, layer, "xq")?;
             let mut q = qkv.slice_mut(..rows * d);
             model.linear((Site::Decoder, rows), &dx.as_view(), biased(&xq), &mut q)?;
+            let call = StepCall {
+                layer,
+                ..feed.cross
+            };
             self.dec.cross_attn(
                 stream,
                 &call,
                 (&q.as_view(), &cross),
                 &mut s.cross,
-                capture.as_mut(),
+                feed.capture.as_mut(),
                 &mut att,
             )?;
             let xout = dec_layer(model, layer, "xout")?;
@@ -329,14 +467,12 @@ impl DeviceDecoder {
         Ok(())
     }
 
-    /// The search over the span's groups, from the logits scratch; then, with `tprob`, the
-    /// forced rows' token probabilities.
+    /// The search over the span's groups, from the logits scratch.
     fn choose(
         &mut self,
         model: &DeviceModel<'_>,
         b: &mut LaneBuffers,
         span: usize,
-        tprob: Option<&mut CudaSlice<f32>>,
     ) -> Result<(), DeviceError> {
         let stream = model.runtime().stream();
         let shape = b.shape;
@@ -388,11 +524,6 @@ impl DeviceDecoder {
         };
         let mut logits = self.scratch.logits.slice_mut(..rows * vocab);
         self.search.step(stream, &mut logits, &mut bufs, &lane)?;
-        if let Some(tprob) = tprob {
-            let mut tprob = tprob.slice_mut(..rows * t);
-            self.search
-                .token_prob(stream, &logits.as_view(), &mut bufs, &lane, &mut tprob)?;
-        }
         Ok(())
     }
 }

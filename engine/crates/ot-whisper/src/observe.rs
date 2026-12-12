@@ -86,24 +86,27 @@ impl TransferKind {
 pub enum ModelOp {
     /// An encoder pass over a batch of windows, its device front end included.
     Encode,
-    /// One round of step graphs up to a check, over the windows decoding or replaying.
+    /// One round of step graphs up to a check, over the windows decoding.
     Decode,
-    /// One window's alignment matrix, post-processed and read back.
+    /// The alignment passes of the windows a check decoded, their matrices post-processed and
+    /// read back; `items` counts the windows.
     Align,
 }
 
 /// What a lane group spent a step on (the `kind` label of the group-step counter).
 ///
 /// A group feeds its prompt one token per step, then decides one token per step, then, for a
-/// window that asks for alignment, replays its best hypothesis one token per step. The share
-/// of replay steps is what a one-pass alignment would remove (plan GS-W1).
+/// window that asks for alignment, used to replay its best hypothesis one token per step. The
+/// lane now aligns in one pass of rows outside the step graphs (plan W1), so it reports no
+/// `Replay` group-step: the counter's `replay` series stays at zero, which is how a deployment
+/// sees that the one-pass alignment is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StepKind {
     /// Feeding the prompt but its last token.
     Prompt,
     /// Choosing tokens: the step that feeds the last prompt token and every later one.
     Search,
-    /// The alignment replay, teacher-forced.
+    /// The stepwise alignment replay, teacher-forced; zero since the one-pass alignment.
     Replay,
 }
 

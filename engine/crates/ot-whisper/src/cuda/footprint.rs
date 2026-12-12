@@ -6,7 +6,7 @@
 //! |---|---|
 //! | `lane` | `LaneBuffers::new` (rows, history, KV cache, finished store), the decoder's scratch, the cross K/V slots |
 //! | `encoder` | `DeviceEncoder::new` for its batch class, and the device front end when it reads device PCM |
-//! | `replay` | `DeviceAligner::new`: the alignment capture of the replay rows |
+//! | `replay` | `DeviceAligner::new`: the decoding rows' capture and the alignment passes' buffers |
 //!
 //! A GPU test (`tests/cuda_lane_gpu.rs`) holds these figures to the memory the driver reports.
 
@@ -16,6 +16,7 @@ use super::DeviceError;
 use super::align::capture_pitch;
 use super::encoder::scratch_lens;
 use super::input::DeviceInput;
+use super::pass::PassBuffers;
 use super::state::pack_words;
 use super::unfused::UnfusedAttention;
 use crate::encoder::BATCH_CLASSES;
@@ -33,7 +34,8 @@ pub struct LaneFootprint {
     pub lane: u64,
     /// The encoder's scratch for its batch class, and the device front end.
     pub encoder: u64,
-    /// The alignment capture of the replay rows; 0 on a lane that does not align.
+    /// The decoding rows' capture and the alignment passes' buffers; 0 on a lane that does
+    /// not align.
     pub replay: u64,
 }
 
@@ -126,13 +128,15 @@ fn replay(dims: &Dims, s: &LaneShape) -> Result<u64, DeviceError> {
         "align",
         &[s.replay_rows, t, s.capture_heads, capture_pitch(s.frames)],
     )?;
+    // A pass of `t` rows: the matrices of `t` rows of every frame, one item record per row.
     let out = count("align out", &[t, s.frames])?;
-    let tprob = count("tprob", &[s.rows(), t])?;
+    let items = count("align items", &[t, ITEM_WORDS])?;
     let aslot = count(
         "aslot",
         &[dims.decoder_layers, dims.decoder_attention_heads],
     )?;
-    Ok((capture + out) * 2 + (tprob + aslot + ITEM_WORDS as u64) * 4)
+    let pass = PassBuffers::bytes(s, s.capture_heads, capture_pitch(s.frames))?;
+    Ok((capture + out) * 2 + (aslot + items) * 4 + pass)
 }
 
 #[cfg(test)]

@@ -3,8 +3,8 @@
 //!
 //! - [`step`]: [`SearchKernels`], the search of one decode step over the lane's device state
 //!   (the lane captures [`SearchKernels::step`] after the decoder step in each span's graph) and the
-//!   token probabilities of the alignment replay.
-//! - [`align`]: [`AlignKernels`], the alignment matrix of each replayed window.
+//!   token probabilities of an alignment pass.
+//! - [`align`]: [`AlignKernels`], the alignment matrix of each aligned window.
 //!
 //! Host references: [`crate::reference::search`] for every `wsearch` kernel, whose
 //! decisions the kernels share as plain functions (`tests/wsearch_logic.rs`), and
@@ -24,7 +24,7 @@ use cudakit::{Error, check_len, element_count};
 use crate::lane::state::{ctl, gstate};
 
 pub use align::{AlignBatch, AlignGeometry, AlignKernels, PlacedItem};
-pub use step::SearchKernels;
+pub use step::{ForcedGeometry, ForcedRows, SearchKernels};
 
 /// The `wsearch` entry points the host looks up.
 pub const SEARCH_ENTRIES: &[&str] = step::ENTRIES;

@@ -4,7 +4,7 @@
 //!
 //! It reuses, rather than copies, everything around the arithmetic: the weights are the
 //! reference's `f32` tensors in the device layout, and decoding runs on the host decode lane
-//! ([`crate::lane::host::HostLane`]) with its search, refill, alignment replay and capture.
+//! ([`crate::lane::host::HostLane`]) with its search, refill, one-pass alignment and capture.
 //!
 //! - `ops`: `f32` GELU and softmax, the reference's layer norm on row blocks of the pool.
 //! - `attention`: per-head attention on `ot_cpu::gemm`'s two products.

@@ -178,6 +178,7 @@ def evaluate(
         'checks': checks,
         'hours': soak_stats.per_hour(data) if data['timing'] else [],
         'stages': soak_stats.stage_rtf(data),
+        'stage_table': data.get('stage_table', True),
     }
 
 
@@ -214,7 +215,12 @@ def render(label: str, result: dict[str, Any]) -> str:
                 f'| {_f(e["p50"])} / {_f(e["p95"])} / {_f(e["max"])} '
                 f'| {_f(p["p50"])} / {_f(p["p95"])} | {_f(i["p50"])} / {_f(i["p95"])} |'
             )
-    if result['stages']:
+    if not result['stage_table']:
+        lines += [
+            '',
+            'Stage real-time factor: not measured (this release has no pipeline_stage_record table).',
+        ]
+    elif result['stages']:
         lines += [
             '',
             '## Stage real-time factor (from pipeline_stage_record; audio s / stage s)',

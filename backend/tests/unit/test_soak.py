@@ -221,7 +221,8 @@ def test_docker_memory_units_are_converted_to_mib() -> None:
 class FakeDb:
     """Timing rows in the shape of ``file_pipeline_timing``; honours the keyset cursor."""
 
-    def __init__(self, n: int) -> None:
+    def __init__(self, n: int, stage_table: bool = True) -> None:
+        self.stage_table = stage_table
         self.rows = [
             [f"t{i:03d}", str(i), str(1000 + i), str(2000 + i), "", "5000", "9000", "600", "", "0",
              "1500", f"2026-12-09 10:00:{i:02d}+00"]
@@ -233,6 +234,8 @@ class FakeDb:
     def psql(self, target, sql, **v):
         self.sql.append(sql)
         self.vars.append(v)
+        if "to_regclass" in sql:
+            return [["t" if self.stage_table else "f"]]
         if "FROM file_pipeline_timing" in sql:
             rest = [
                 r
@@ -260,9 +263,10 @@ def test_the_window_is_read_in_keyset_pages_with_one_stage_query_per_page(
     data = soak_db.fetch_window(TARGET, 1000, 9_000_000, "src")
     assert [r["task_id"] for r in data["timing"]] == [f"t{i:03d}" for i in range(8)]
     assert len(data["stages"]) == 8
-    kinds = [s.split("FROM")[1].split()[0] for s in db.sql]
+    kinds = [s.split("FROM")[1].split()[0] for s in db.sql if "FROM" in s]
     assert kinds.count("file_pipeline_timing") == 3 and kinds.count("pipeline_stage_record") == 3
-    assert len(db.sql) == 3 + 3 + 3  # counts, failed files, import errors: no query per row
+    # one table probe, then pages, then counts, failed files, import errors: no query per row
+    assert len(db.sql) == 1 + 3 + 3 + 3
     assert not any("OFFSET" in s.upper() for s in db.sql)
     assert all(v.get("lo") in (None, "1000") for v in db.vars)
     row = data["timing"][0]
@@ -475,3 +479,17 @@ def test_the_parser_has_soak_monitor_and_soak_report() -> None:
         and rep.fresh == "gs"
         and isinstance(rep, argparse.Namespace)
     )
+
+
+def test_a_release_without_the_stage_table_reports_stage_rtf_as_not_measured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """v0.6.x has file_pipeline_timing but no pipeline_stage_record: no stage query, no crash."""
+    db = FakeDb(4, stage_table=False)
+    monkeypatch.setattr(client, "psql", db.psql)
+    data = soak_db.fetch_window(TARGET, 1000, 9_000_000, "src")
+    assert len(data["timing"]) == 4
+    assert data["stages"] == [] and data["stage_table"] is False
+    assert not any("FROM pipeline_stage_record" in s for s in db.sql)
+    text = soak_report.render("v061", soak_report.evaluate([], data, {}))
+    assert "Stage real-time factor: not measured" in text

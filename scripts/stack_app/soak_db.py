@@ -48,6 +48,8 @@ WHERE {_WINDOW.format(col='t.created_at')}
 ORDER BY t.created_at, t.task_id
 LIMIT {PAGE}
 """
+# pipeline_stage_record arrived after v0.6.x; an older release under test has only the timing table.
+STAGE_TABLE_SQL = "SELECT to_regclass('public.pipeline_stage_record') IS NOT NULL"
 STAGE_SQL = """
 SELECT task_id, stage, source, outcome, duration_ms, audio_seconds
 FROM pipeline_stage_record
@@ -87,7 +89,14 @@ def _stage_row(raw: list[str]) -> dict[str, Any]:
     return row
 
 
-def timing_pages(target: AppTarget, lo_ms: int, hi_ms: int) -> tuple[list[dict], list[dict]]:
+def has_stage_table(target: AppTarget) -> bool:
+    """Whether this release records per-stage timings (``pipeline_stage_record``)."""
+    return client.psql(target, STAGE_TABLE_SQL)[0][0] == 't'
+
+
+def timing_pages(
+    target: AppTarget, lo_ms: int, hi_ms: int, with_stages: bool = True
+) -> tuple[list[dict], list[dict]]:
     """Every timing row created in the window, with the stage records of those tasks."""
     timing: list[dict[str, Any]] = []
     stages: list[dict[str, Any]] = []
@@ -95,9 +104,10 @@ def timing_pages(target: AppTarget, lo_ms: int, hi_ms: int) -> tuple[list[dict],
     while len(timing) < MAX_ROWS:
         raw = client.psql(target, TIMING_SQL, lo=str(lo_ms), hi=str(hi_ms), ca=cursor, tid=tid)
         page = [_timing_row(r) for r in raw]
-        if page:
+        if page and with_stages:
             ids = ','.join(r['task_id'] for r in page)
             stages += [_stage_row(r) for r in client.psql(target, STAGE_SQL, ids=ids)]
+        if page:
             timing += page
             cursor, tid = page[-1]['cursor'], page[-1]['task_id']
         if len(page) < PAGE:
@@ -121,7 +131,8 @@ def _keyset(target: AppTarget, sql: str, **variables: str) -> list[list[str]]:
 
 def fetch_window(target: AppTarget, lo_ms: int, hi_ms: int, source: str) -> dict[str, Any]:
     """Timing rows, stage records, media counts by status and failure reasons for a window."""
-    timing, stages = timing_pages(target, lo_ms, hi_ms)
+    stage_table = has_stage_table(target)
+    timing, stages = timing_pages(target, lo_ms, hi_ms, with_stages=stage_table)
     counts = client.psql(target, COUNT_SQL, lo=str(lo_ms), hi=str(hi_ms))
     failed = _keyset(target, FAILED_SQL, lo=str(lo_ms), hi=str(hi_ms))
     imports = _keyset(target, IMPORT_ERROR_SQL, src=source)
@@ -129,6 +140,7 @@ def fetch_window(target: AppTarget, lo_ms: int, hi_ms: int, source: str) -> dict
         'window_ms': [lo_ms, hi_ms],
         'timing': timing,
         'stages': stages,
+        'stage_table': stage_table,
         'media_counts': {status: int(n) for status, n in counts},
         'failures': [
             {'path': r[1], 'status': r[2], 'reason': ' '.join(x for x in r[3:] if x)}

@@ -34,7 +34,8 @@ from app.core.exceptions import ConflictError
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import ResourceNotFoundError
 from app.models.speaker import Speaker
-from app.services import speaker_lookups
+from app.services import permission_queries
+from app.services import speaker_lookup_queries
 from app.services.privacy.redact_view import PrivacyView
 from app.services.speaker_cleanup import SpeakerImpact
 from app.services.speaker_cleanup import capture_speaker_impact
@@ -110,7 +111,7 @@ def _keep(db: Session, review: ReviewRow, speaker: Speaker, has_identity: bool, 
 def _accept(db: Session, review: ReviewRow, speaker: Speaker, user_id: int) -> SpeakerImpact:
     candidate = int(review.candidate_profile_id or 0)
     exists, org_id = display.profile_organization(db, candidate)
-    file_org = speaker_lookups.file_organization_id(db, speaker.media_file_id)
+    file_org = permission_queries.file_organization_id(db, speaker.media_file_id)
     if not exists or org_id != file_org:
         raise ConflictError(CANDIDATE_GONE)
     if speaker_blocked_from_profile(db, int(speaker.id), candidate):
@@ -145,7 +146,7 @@ def _unlink(db: Session, review: ReviewRow, speaker: Speaker, user_id: int) -> S
     impact.profile_ids.add(old)
     _close(db, review, ReviewResolution.UNLINKED, user_id)
     tracker = SpeakerRenameTracker()
-    for cluster in speaker_lookups.clusters_promoted_to_holding(db, old, int(speaker.id)):
+    for cluster in speaker_lookup_queries.clusters_promoted_to_holding(db, old, int(speaker.id)):
         impact |= detach_from_cluster(
             db, cluster, [speaker], blacklist=True, tracker=tracker, user_id=user_id
         )

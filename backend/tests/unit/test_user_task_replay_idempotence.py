@@ -426,7 +426,7 @@ def test_a_replayed_matching_pass_does_not_relabel_a_speaker_it_already_labeled(
         verified=False,
     )
     side_effects: list[str] = []
-    monkeypatch.setattr(su.speaker_lookups, "speakers_by_id", lambda _db, _ids: {5: speaker})
+    monkeypatch.setattr(su.speaker_lookup_queries, "speakers_by_id", lambda _db, _ids: {5: speaker})
     monkeypatch.setattr(su, "store_speaker_match", lambda *_a: side_effects.append("match"))
     monkeypatch.setattr(su, "touch_profile_interaction", lambda *_a: side_effects.append("touch"))
     monkeypatch.setattr(

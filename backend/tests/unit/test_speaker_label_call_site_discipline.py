@@ -235,7 +235,7 @@ QUERY_ALLOWED: dict[str, str] = {
         "a voiceprint stage (called only after trigger_retroactive_matching passed the privacy gate), and the name is "
         "only compared against the trigger's, never printed"
     ),
-    "services/speaker_lookups.py::speaker_labels_for_profile": (
+    "services/speaker_lookup_queries.py::speaker_labels_for_profile": (
         "feeds the speaker-document sync (voiceprint index), whose documents the purge deletes "
         "and whose reads are closed while voiceprints are off"
     ),

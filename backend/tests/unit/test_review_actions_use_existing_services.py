@@ -67,8 +67,8 @@ def calls(monkeypatch) -> dict[str, list]:
 
     monkeypatch.setattr(ra.display, "speaker_for_review", lambda db, sid: speaker)
     monkeypatch.setattr(ra.display, "profile_organization", lambda db, pid: (True, None))
-    monkeypatch.setattr(ra.speaker_lookups, "file_organization_id", lambda db, fid: None)
-    monkeypatch.setattr(ra.speaker_lookups, "clusters_promoted_to_holding", lambda *a: [])
+    monkeypatch.setattr(ra.permission_queries, "file_organization_id", lambda db, fid: None)
+    monkeypatch.setattr(ra.speaker_lookup_queries, "clusters_promoted_to_holding", lambda *a: [])
     monkeypatch.setattr(
         ra,
         "PrivacyView",

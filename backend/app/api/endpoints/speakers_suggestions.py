@@ -24,7 +24,8 @@ from app.db.base import get_db
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services import speaker_lookups
+from app.services import permission_queries
+from app.services import speaker_lookup_queries
 from app.services.request_context import RequestContext
 from app.services.speaker_cleanup import SpeakerCleanupIncompleteError
 from app.services.speaker_cleanup import capture_speaker_impact
@@ -196,7 +197,7 @@ def _accept_speaker_profile_match(
     ``profile_id`` was resolved by ``_resolve_profile_uuid_to_id``, which already
     checked the caller may use it in this tenant and that it is the speaker's tenant.
     """
-    profile = speaker_lookups.profile_by_id(db, profile_id)
+    profile = speaker_lookup_queries.profile_by_id(db, profile_id)
 
     if not profile:
         raise HTTPException(status_code=404, detail="Speaker profile not found")
@@ -233,8 +234,8 @@ def _rejected_profile_ids(db: Session, speaker: Speaker, linked_profile_id: int 
     """
     rejected = {linked_profile_id} if linked_profile_id is not None else set()
     if speaker.suggested_name and str(speaker.suggested_name).strip():
-        org_id = speaker_lookups.file_organization_id(db, speaker.media_file_id)
-        named = speaker_lookups.profile_id_by_lowercased_name(
+        org_id = permission_queries.file_organization_id(db, speaker.media_file_id)
+        named = speaker_lookup_queries.profile_id_by_lowercased_name(
             db, speaker.user_id, str(speaker.suggested_name).strip().lower(), org_id
         )
         if named is not None:
@@ -292,7 +293,7 @@ def _reject_speaker_suggestion(
     # named is recorded too, so no automatic path (retroactive matching above all)
     # applies either identity again.
     if old_profile_id is not None:
-        for cluster in speaker_lookups.clusters_promoted_to_holding(
+        for cluster in speaker_lookup_queries.clusters_promoted_to_holding(
             db, old_profile_id, int(speaker_id)
         ):
             impact |= detach_from_cluster(
@@ -353,7 +354,7 @@ def _create_new_speaker_profile(
 ) -> dict[str, Any]:
     """Handle creation of a new speaker profile."""
     # Names are unique per user per tenant (v430); the profile joins the file's tenant.
-    existing_profile = speaker_lookups.profile_by_exact_name(
+    existing_profile = speaker_lookup_queries.profile_by_exact_name(
         db, current_user.id, profile_name, speaker.media_file.organization_id
     )
 

@@ -166,7 +166,7 @@ def test_the_profile_step_leaves_reporting_to_the_task(monkeypatch, caplog):
     def _gone(db, media_file_id):
         raise StaleDataError("UPDATE on table 'speaker' expected to update 1 row(s); 0 matched")
 
-    monkeypatch.setattr(spk.speaker_lookups, "file_organization_id", _gone)
+    monkeypatch.setattr(spk.permission_queries, "file_organization_id", _gone)
     speaker = cast(Speaker, SimpleNamespace(id=7, media_file_id=42, user_id=1, profile_id=None))
 
     with caplog.at_level("DEBUG", logger=spk.logger.name), pytest.raises(StaleDataError):

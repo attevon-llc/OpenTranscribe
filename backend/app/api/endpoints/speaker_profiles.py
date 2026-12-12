@@ -28,7 +28,7 @@ from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.schemas.profile_privacy import ProfileDeleteAccepted
-from app.services import speaker_lookups
+from app.services import speaker_lookup_queries
 from app.services.file_availability import unavailable_list_exempt
 from app.services.permission_service import PermissionService
 from app.services.permission_service import org_scope_pred
@@ -244,7 +244,9 @@ def create_speaker_profile(
     """Create a new speaker profile (org-stamped from the request context, #262e)."""
     try:
         # Names are unique per user per tenant (v430).
-        existing = speaker_lookups.profile_by_exact_name(db, current_user.id, name, ctx.org_id)
+        existing = speaker_lookup_queries.profile_by_exact_name(
+            db, current_user.id, name, ctx.org_id
+        )
 
         if existing:
             raise HTTPException(
@@ -351,7 +353,7 @@ def update_speaker_profile(
 
         if name:
             # Check for name conflicts
-            existing = speaker_lookups.profile_by_exact_name(
+            existing = speaker_lookup_queries.profile_by_exact_name(
                 db,
                 current_user.id,
                 name,

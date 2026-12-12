@@ -1,7 +1,8 @@
 """Row lookups the speaker endpoints share: one speaker, profile, file or match at a time.
 
-Functions take a ``Session`` and plain arguments and never commit; the caller owns the
-transaction. Lookups that are tenant-scoped take the file's ``organization_id`` (``None`` =
+A file's tenant is ``permission_queries.file_organization_id`` and a file row is
+``file_route_queries.get_file_by_id``; they are not repeated here. Functions take a ``Session``
+and plain arguments and never commit; the caller owns the transaction. Lookups that are tenant-scoped take the file's ``organization_id`` (``None`` =
 personal) and apply ``org_stamp_is``, so a profile of another tenant is never found.
 """
 
@@ -24,6 +25,7 @@ from app.utils.db_helpers import org_stamp_is
 
 
 def speaker_by_id(db: Session, speaker_id: int) -> Speaker | None:
+    """One speaker by primary key, or None."""
     return db.query(Speaker).filter(Speaker.id == speaker_id).first()
 
 
@@ -47,33 +49,27 @@ def speaker_labels_for_profile(db: Session, profile_id: int) -> list[tuple[Any, 
     return [(row[0], row[1]) for row in rows]
 
 
-def file_by_id(db: Session, media_file_id: int) -> MediaFile | None:
-    return db.query(MediaFile).filter(MediaFile.id == media_file_id).first()
-
-
-def file_organization_id(db: Session, media_file_id: int) -> int | None:
-    """The tenant of a file: its ``organization_id`` (``None`` = personal)."""
-    value = db.query(MediaFile.organization_id).filter(MediaFile.id == media_file_id).scalar()
-    return None if value is None else int(value)
-
-
 def file_filename(db: Session, media_file_id: int) -> str | None:
+    """A file's ``filename``, or None when the file does not exist."""
     row = db.query(MediaFile.filename).filter(MediaFile.id == media_file_id).first()
     return None if row is None else str(row[0])
 
 
 def file_uuid(db: Session, media_file_id: int) -> str | None:
+    """A file's public uuid, or None when the file does not exist."""
     row = db.query(MediaFile.uuid).filter(MediaFile.id == media_file_id).first()
     return None if row is None else str(row[0])
 
 
 def profile_by_id(db: Session, profile_id: int) -> SpeakerProfile | None:
+    """One speaker profile by primary key, or None."""
     return db.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).first()
 
 
 def profile_uuid(db: Session, profile_id: int) -> str | None:
-    profile = profile_by_id(db, profile_id)
-    return str(profile.uuid) if profile else None
+    """A profile's public uuid, or None when the profile does not exist."""
+    found = db.query(SpeakerProfile.uuid).filter(SpeakerProfile.id == profile_id).scalar()
+    return None if found is None else str(found)
 
 
 def owned_profile_in_scope(

@@ -187,6 +187,8 @@ change to drop it is a kernel change with its own parity run. Upstream reference
 | 16 | ptxas does not contract an explicit `_rn` libdevice op into an FMA | The INT8 passes use `__fmul_rn`, `__fadd_rn`, `__fdiv_rn`, `__float2int_rn` and `__int2float_rn` for bit-exact agreement with the host mirror | `42571def4` | Still applies |
 | 17 | Rustdoc intra-doc links to a `#[kernel]` function do not resolve | Code spans instead of links | `c1e8dc200` | Still applies |
 | 18 | `f16` needs `#![feature(f16)]`; FP16 tensors travel as `u16` bits | The feature gate in both crates | `30a64145e`, `8efecd3ac` | Still applies. On the stable 1.99.1 toolchain the gate works because `cargo oxide build` sets `RUSTC_BOOTSTRAP=1`; a plain `cargo clippy` of a kernel crate needs it set by hand (step 3 of "Adding an area") |
+| 19 | A 16-byte load needs a 16-byte aligned element type: four adjacent words of a `&[u32]` stay four 32-bit loads | View the slice with `cuda_device::vector::as_vectors::<U32x4>` (it checks alignment and length once) and read whole `U32x4` quads; each is one `LDG.E.128`. The host refuses a view the kernel cannot read that way (`ot_whisper::kernels::launch::check_quads`) | W2 step 1 (`wdec/cross.rs`) | New in this repository at v0.5.0 |
+| 20 | An `Option` (or any enum) whose payload is 16-byte aligned, such as `Option<[U32x4; 4]>`, fails PTX generation: "Enum Option uses a 128-bit discriminant" (cuda-oxide issue #306) | Keep the payload unconditional and carry the condition beside it (a row count of 0 stages nothing) | W2 step 1 (`wdec/cross.rs`) | Still applies at v0.5.0 |
 
 ### Build and toolchain
 

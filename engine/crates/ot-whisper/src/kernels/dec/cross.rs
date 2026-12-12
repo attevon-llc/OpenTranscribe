@@ -5,12 +5,12 @@
 use std::sync::Arc;
 
 use cudakit::cudarc::driver::{
-    CudaSlice, CudaStream, CudaView, CudaViewMut, LaunchConfig, PushKernelArg,
+    CudaSlice, CudaStream, CudaView, CudaViewMut, DevicePtr, LaunchConfig, PushKernelArg,
 };
 use cudakit::{Error, check_len, element_count};
 
 use super::{ATTN_THREADS, DecoderStep, HEAD_DIM, StepCall, StepShape, check_layer, check_rows};
-use crate::kernels::launch::{u32_of, words};
+use crate::kernels::launch::{check_quads, u32_of, words};
 use crate::xkv::XkvLayout;
 
 pub(super) const SCORES: &str = "wdec_cross_scores";
@@ -180,7 +180,8 @@ impl DecoderStep {
     /// # Errors
     ///
     /// [`Error::BufferLength`] or [`Error::DimensionOverflow`] for a buffer or a scratch that
-    /// does not match `shape`; a launch error.
+    /// does not match `shape`; [`Error::Unsupported`] for slots the kernels cannot read as
+    /// 16-byte quads (a view at an offset that is not 16-byte aligned); a launch error.
     #[expect(
         clippy::too_many_arguments,
         reason = "the three kernels' inputs, scratch, capture and output; another struct would only rename them"
@@ -233,6 +234,11 @@ impl DecoderStep {
             });
         }
         let chunks = check_cross(cross, shape)?;
+        check_quads(
+            "wdec xkv, read as 16-byte quads",
+            cross.xkv.device_ptr(stream).0,
+            cross.xkv.len() * 2,
+        )?;
         let (heads, frames) = (shape.heads(), cross.layout.frames);
         let activations = element_count("wdec cross", &[shape.rows, shape.d])?;
         check_len("wdec cross q", activations, q.len())?;
@@ -306,7 +312,8 @@ impl DecoderStep {
         // layers, layer, positions: u32)`, each slice as pointer and u64 length (`xkv` in words);
         // the slots match the step's model and the scratch holds the stepped rows; grid
         // (chunks, heads, groups) of 128 threads with `width <= 8` rows per group, each block
-        // writing its own chunk of its group's rows.
+        // writing its own chunk of its group's rows; `xkv` was checked to be 16-byte aligned and
+        // whole quads, as the kernel reads it.
         unsafe { launch.launch(grid) }?;
         after(SCORES)?;
 

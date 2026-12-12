@@ -420,6 +420,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(backend/app/.*\.py|scripts/guards/.*)$
+      - id: plan-coverage
+        name: every repository-layer SQL site is named by a plan test (baselined)
+        entry: python3 scripts/guards/check_plan_coverage.py
+        language: system
+        pass_filenames: false
+        files: ^(backend/app/.*\.py|backend/tests/.*\.py|scripts/guards/(check_plan_coverage|_baseline|_ast_scan)\.py|scripts/guards/baselines/plan_coverage\.txt)$
       - id: guard-raw-env
         name: environment reads go through the settings module (baselined)
         entry: python3 scripts/guards/check_raw_env.py

@@ -40,6 +40,7 @@ HOOK_GUARDS=(
     "nuia=guard-nuia"
     "api-boundary=guard-api-boundary"
     "raw-env=guard-raw-env"
+    "plan-coverage=plan-coverage"
     "ruff-ratchet=guard-ruff-ratchet"
     "docstrings=guard-docstrings"
     "check-i18n=i18n-parity"

@@ -99,6 +99,21 @@ impl CrossScratch {
         Ok(lens.iter().map(|n| *n as u64 * 4).sum())
     }
 
+    /// The scores, chunk statistics and chunk outputs, copied to the host: the byte comparison
+    /// of a kernel change against the build before it (`tests/cross_bw_gpu.rs`).
+    ///
+    /// # Errors
+    ///
+    /// The driver's copy error.
+    #[doc(hidden)]
+    pub fn to_host(&self, stream: &Arc<CudaStream>) -> Result<[Vec<f32>; 3], Error> {
+        Ok([
+            stream.clone_dtoh(&self.scores)?,
+            stream.clone_dtoh(&self.stat)?,
+            stream.clone_dtoh(&self.part)?,
+        ])
+    }
+
     fn lens(rows: usize, heads: usize, frames: usize, chunks: usize) -> Result<[usize; 3], Error> {
         Ok([
             element_count("wdec scores", &[rows, heads, frames])?,
@@ -170,11 +185,35 @@ impl DecoderStep {
         clippy::too_many_arguments,
         reason = "the three kernels' inputs, scratch, capture and output; another struct would only rename them"
     )]
+    pub fn cross_attn(
+        &self,
+        stream: &CudaStream,
+        call: &StepCall<'_>,
+        inputs: (&CudaView<'_, u16>, &Cross<'_>),
+        scratch: &mut CrossScratch,
+        capture: Option<&mut Capture<'_, '_>>,
+        out: &mut CudaViewMut<'_, u16>,
+    ) -> Result<(), Error> {
+        self.cross_attn_observed(stream, call, inputs, scratch, capture, out, &mut |_| Ok(()))
+    }
+
+    /// [`Self::cross_attn`], calling `after(kernel)` once each launch is queued with the
+    /// kernel's entry name, so a caller can record an event between the three kernels: the
+    /// per-kernel bandwidth harness of `tests/cross_bw_gpu.rs`. Not a runtime option.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::cross_attn`], and `after`'s error.
+    #[doc(hidden)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the three kernels' inputs, scratch, capture and output; another struct would only rename them"
+    )]
     #[expect(
         clippy::too_many_lines,
         reason = "three launches whose argument lists mirror their kernels"
     )]
-    pub fn cross_attn(
+    pub fn cross_attn_observed(
         &self,
         stream: &CudaStream,
         call: &StepCall<'_>,
@@ -182,6 +221,7 @@ impl DecoderStep {
         scratch: &mut CrossScratch,
         capture: Option<&mut Capture<'_, '_>>,
         out: &mut CudaViewMut<'_, u16>,
+        after: &mut dyn FnMut(&'static str) -> Result<(), Error>,
     ) -> Result<(), Error> {
         let (rows, shape, layer) = (&call.rows, &call.shape, call.layer);
         check_rows(rows, shape)?;
@@ -268,6 +308,7 @@ impl DecoderStep {
         // (chunks, heads, groups) of 128 threads with `width <= 8` rows per group, each block
         // writing its own chunk of its group's rows.
         unsafe { launch.launch(grid) }?;
+        after(SCORES)?;
 
         let (null, empty) = (0u64, 0u64);
         let (capture_rows, capture_heads, pitch, aslot_len, align_len) = match &capture {
@@ -324,6 +365,7 @@ impl DecoderStep {
         // they were checked against the step. The scores and statistics were written by the
         // launch before on the same stream.
         unsafe { launch.launch(grid) }?;
+        after(PV)?;
 
         let chunks32 = u32_of("chunks", chunks)?;
         let (rows_state, out_len) = (
@@ -353,6 +395,6 @@ impl DecoderStep {
         // DisjointSlice<u16>, d, chunks, positions: u32)`, each slice as pointer and u64 length;
         // `out` holds the stepped rows; grid (heads, rows) of 64 threads, one per column.
         unsafe { launch.launch(grid) }?;
-        Ok(())
+        after(COMBINE)
     }
 }

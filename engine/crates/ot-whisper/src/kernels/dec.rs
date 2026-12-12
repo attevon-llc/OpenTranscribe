@@ -14,8 +14,10 @@ mod attn;
 mod cross;
 mod gemv;
 
+use std::sync::Arc;
+
 use cudakit::cudarc::driver::{
-    CudaFunction, CudaStream, CudaView, CudaViewMut, LaunchConfig, PushKernelArg,
+    CudaFunction, CudaModule, CudaStream, CudaView, CudaViewMut, LaunchConfig, PushKernelArg,
 };
 use cudakit::{Error, check_len, element_count};
 
@@ -200,6 +202,23 @@ impl DecoderStep {
                 kernels.function(gemv::ENTRIES[2])?,
                 kernels.function(gemv::ENTRIES[3])?,
             ],
+        })
+    }
+
+    /// This step with its three cross-attention kernels taken from `module`, another build of
+    /// the `wdec` area loaded into the same context: the byte comparison of a kernel change
+    /// against the build before it (`tests/cross_bw_gpu.rs`). Not a runtime option.
+    ///
+    /// # Errors
+    ///
+    /// The driver's error when `module` lacks one of the kernels.
+    #[doc(hidden)]
+    pub fn with_cross_from(self, module: &Arc<CudaModule>) -> Result<Self, Error> {
+        Ok(Self {
+            scores: module.load_function(cross::SCORES)?,
+            pv: module.load_function(cross::PV)?,
+            combine: module.load_function(cross::COMBINE)?,
+            ..self
         })
     }
 

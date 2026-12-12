@@ -9,21 +9,59 @@
 //! of the group reads them from there, instead of each row reading the window's K and V from
 //! memory, which is the dominant traffic of a decode step. Staged rows are
 //! padded to 33 words, so the threads reading one column of 32 rows hit 32 banks.
+//!
+//! # Loads in flight
+//!
+//! Each kernel is bound by how many bytes of K or V the card has in flight, not by arithmetic.
+//! A thread loads its whole share of the chunk, four 16-byte quads, before it stores the first
+//! one into shared memory ([`fetch`], [`deposit`]), and the loads that do not depend on the chunk
+//! (the queries; every chunk's statistics and this chunk's scores) are issued while those quads
+//! are on the way. A warp's quads are 512 contiguous bytes, so each load is fully coalesced
+//! (CUDA C++ Programming Guide, "Device Memory Accesses"; Best Practices Guide, "Coalesced Access
+//! to Global Memory"), and a 16-byte aligned [`U32x4`] lowers to one `LDG.E.128`
+//! (cuda-device `vector`). Only the order of loads changed: every value staged and every sum,
+//! maximum and rounding is the one the one-word-at-a-time loop made, in the same order, so the
+//! outputs keep their bits. `cp.async` would also overlap the copy, but cuda-oxide emits it for
+//! `sm_80` and up only, and this area is `sm_75`; registers do the same job here.
 
+use cuda_device::vector::{U32x4, as_vectors};
 use cuda_device::{DisjointSlice, thread, warp};
 use seq_macro::seq;
 
-use super::{CHUNK, HEAD_DIM, MAX_WIDTH, flag};
+use super::staging::{
+    self, QUADS_PER_THREAD, ROW_PITCH, in_chunk, quad_index, quad_offset, staged_word,
+};
+use super::{ATTN_THREADS, CHUNK, HEAD_DIM, MAX_WIDTH, flag};
 use crate::common::{f16_of, f32_of, pair_of, round_f16};
 
-/// Words of one staged row of 64 FP16 values, padded by one word against bank conflicts.
-const ROW_PITCH: usize = HEAD_DIM / 2 + 1;
+const _: () = assert!(
+    staging::ROW_HALVES == HEAD_DIM
+        && staging::CHUNK_ROWS == CHUNK
+        && staging::THREADS == ATTN_THREADS,
+    "the staging arithmetic is written for this area's head width, chunk and block"
+);
 
 /// Words of the staged key chunk.
 pub(super) const KEY_WORDS: usize = CHUNK * ROW_PITCH;
 
 /// Words of the staged value chunk.
 pub(super) const VALUE_WORDS: usize = CHUNK * ROW_PITCH;
+
+/// `(row, head)` entries of a group's chunk each thread covers in [`pv`]'s probability pass:
+/// the `seq!` range there is this number.
+const PROBS_PER_THREAD: usize = MAX_WIDTH * CHUNK / ATTN_THREADS;
+const _: () = assert!(
+    PROBS_PER_THREAD == 4 && PROBS_PER_THREAD * ATTN_THREADS == MAX_WIDTH * CHUNK,
+    "the `seq!` range of the probability pass is literal"
+);
+
+/// Chunks whose statistics a thread loads before it combines the first; the `seq!` ranges of
+/// [`pv`] are this number.
+const STATS_AHEAD: usize = 8;
+const _: () = assert!(
+    STATS_AHEAD == 8,
+    "the `seq!` ranges of the statistics are literal"
+);
 
 /// Frame groups of the `P · V` loop: each takes every 16th frame of the chunk.
 const FRAME_GROUPS: usize = 16;
@@ -113,26 +151,59 @@ impl Call {
         Some((head_block + self.chunk * CHUNK * HEAD_DIM) / 2)
     }
 
+    /// [`Self::block`] in 16-byte quads. Every head block starts at a multiple of 64 FP16 values
+    /// (`frames · 64`) and every chunk at `CHUNK · 64`, so the word offset is a multiple of 32
+    /// and always converts.
+    fn block_quads(&self, half: usize) -> Option<usize> {
+        self.block(half).and_then(quad_offset)
+    }
+
     /// Index of `(row, head)`'s first entry in a `[rows][heads][n]` buffer.
     fn row_head(&self, row: usize, n: usize) -> usize {
         (row * self.heads() + self.head) * n
     }
 }
 
-/// Copies `n` rows of 32 words from `src[first..]` into the staged chunk, padded rows.
+/// This thread's quads of a chunk of `n` rows starting at quad `first` of `src`: chunk quad
+/// [`quad_index`]`(tid, K)` in entry `K`, all loaded before any is used; entries past the chunk
+/// stay zero and [`deposit`] skips them.
+///
+/// Bounds-checked indexing, as the word loop it replaces: an index past `src` traps.
+#[inline(always)]
+pub(super) fn fetch(src: &[U32x4], first: usize, n: usize) -> [U32x4; QUADS_PER_THREAD] {
+    let tid = thread::threadIdx_x() as usize;
+    let mut quads = [U32x4::splat(0); QUADS_PER_THREAD];
+    seq!(K in 0..4 {
+        let i = quad_index(tid, K);
+        if in_chunk(i, n) {
+            quads[K] = src[first + i];
+        }
+    });
+    quads
+}
+
+/// Stores [`fetch`]'s quads into the staged chunk at [`staged_word`]: quad `i` is words
+/// `4 · (i % 8) ..` of row `i / 8`, rows padded to [`ROW_PITCH`] words.
+///
+/// A warp stores rows `4w .. 4w + 4` whole, one word of each quad per store, so its 32 lanes
+/// hit banks `(row + 4 · quad + word) mod 32`, all distinct.
 ///
 /// # Safety
 ///
-/// `dst` holds `n` padded rows; `src` holds `first + 32 · n` words.
+/// `dst` holds `n` padded rows; `quads` came from [`fetch`] with the same `n`.
 #[inline(always)]
-unsafe fn stage(dst: *mut u32, src: &[u32], first: usize, n: usize) {
-    let mut i = thread::threadIdx_x() as usize;
-    while i < n * (HEAD_DIM / 2) {
-        let (row, word) = (i / (HEAD_DIM / 2), i % (HEAD_DIM / 2));
-        // SAFETY: `row < n`, inside the staged chunk (caller's contract).
-        unsafe { *dst.add(row * ROW_PITCH + word) = src[first + i] };
-        i += thread::blockDim_x() as usize;
-    }
+pub(super) unsafe fn deposit(dst: *mut u32, quads: &[U32x4; QUADS_PER_THREAD], n: usize) {
+    let tid = thread::threadIdx_x() as usize;
+    seq!(K in 0..4 {
+        let i = quad_index(tid, K);
+        if in_chunk(i, n) {
+            let words = quads[K].to_array();
+            seq!(L in 0..4 {
+                // SAFETY: row `i / 8 < n` and word `4 · (i % 8) + L < 32`, inside the staged chunk.
+                unsafe { *dst.add(staged_word(i, L)) = words[L] };
+            });
+        }
+    });
 }
 
 /// `value` combined over the warp with `combine`, returned to every lane.
@@ -180,11 +251,13 @@ pub(super) unsafe fn scores(
         thread::blockDim_x() as usize,
     );
     let (j0, n) = call.frames_here();
-    let keys = call.block(0);
-    if let Some(first) = keys {
-        // SAFETY: the chunk's `n` rows of the window's K block, inside `xkv`.
-        unsafe { stage(shared.keys, xkv, first, n) };
-    }
+    let quads = as_vectors::<U32x4>(xkv);
+    let keys = call.block_quads(0).zip(quads);
+    // No `Option` of the quads: cuda-oxide cannot lower the 128-bit discriminant a 16-byte
+    // aligned payload gives it (cuda-oxide issue #306). A block with no K block stages no rows.
+    let (first, src) = keys.unwrap_or((0, &[]));
+    let staged_rows = if keys.is_some() { n } else { 0 };
+    let staged = fetch(src, first, staged_rows);
     let mut i = tid;
     while i < call.width * HEAD_DIM {
         let (k, c) = (i / HEAD_DIM, i % HEAD_DIM);
@@ -195,6 +268,8 @@ pub(super) unsafe fn scores(
         }
         i += threads;
     }
+    // SAFETY: the chunk's `staged_rows <= n` rows, fetched from the window's K block above.
+    unsafe { deposit(shared.keys, &staged, staged_rows) };
     thread::sync_threads();
 
     // One (row, frame) pair per thread and pass: a warp takes 32 frames of one row, so the
@@ -301,7 +376,7 @@ pub(super) struct PvShared {
 #[expect(
     clippy::erasing_op,
     clippy::identity_op,
-    reason = "`seq!` unrolls the column loop with literal indices, so `2 * 0` reads as constant arithmetic"
+    reason = "`seq!` unrolls the column, quad and statistics loops with literal indices, so `2 * 0` reads as constant arithmetic"
 )]
 pub(super) unsafe fn pv(
     scores: &[f32],
@@ -320,24 +395,58 @@ pub(super) unsafe fn pv(
     );
     let (j0, n) = call.frames_here();
     let chunks = call.chunks();
-    let values = call.block(1);
-    if let Some(first) = values {
-        // SAFETY: the chunk's `n` rows of the window's V block, inside `xkv`.
-        unsafe { stage(shared.values, xkv, first, n) };
-    }
+    let quads = as_vectors::<U32x4>(xkv);
+    let values = call.block_quads(1).zip(quads);
+    // No `Option` of the quads: cuda-oxide cannot lower the 128-bit discriminant a 16-byte
+    // aligned payload gives it (cuda-oxide issue #306). A block with no V block stages no rows.
+    let (first, src) = values.unwrap_or((0, &[]));
+    let staged_rows = if values.is_some() { n } else { 0 };
+    let staged = fetch(src, first, staged_rows);
+    // This thread's scores of the probability pass, loaded while the values are on the way:
+    // entry `K` is `(k, jj) = divmod(quad_index(tid, K), CHUNK)`, used where it is live.
+    let mut own = [0.0f32; PROBS_PER_THREAD];
+    seq!(K in 0..4 {
+        let i = quad_index(tid, K);
+        let (k, jj) = (i / CHUNK, i % CHUNK);
+        if i < call.width * CHUNK && call.is_live(k) && jj < n {
+            own[K] = scores[call.row_head(call.row(k), call.frames) + j0 + jj];
+        }
+    });
     if tid < call.width && call.is_live(tid) {
         let stats = call.row_head(call.row(tid), chunks) * 2;
+        // Both folds run over the chunks in order, as one value at a time did; only the loads
+        // of `STATS_AHEAD` chunks go out before the first of them is used.
         let mut m = f32::NEG_INFINITY;
         let mut c = 0;
         while c < chunks {
-            m = m.max(stat[stats + 2 * c]);
-            c += 1;
+            let mut ahead = [0.0f32; STATS_AHEAD];
+            seq!(U in 0..8 {
+                if c + U < chunks {
+                    ahead[U] = stat[stats + 2 * (c + U)];
+                }
+            });
+            seq!(U in 0..8 {
+                if c + U < chunks {
+                    m = m.max(ahead[U]);
+                }
+            });
+            c += STATS_AHEAD;
         }
         let mut sum = 0.0f32;
         let mut c = 0;
         while c < chunks {
-            sum += stat[stats + 2 * c + 1] * (stat[stats + 2 * c] - m).exp();
-            c += 1;
+            let mut ahead = [(0.0f32, 0.0f32); STATS_AHEAD];
+            seq!(U in 0..8 {
+                if c + U < chunks {
+                    ahead[U] = (stat[stats + 2 * (c + U)], stat[stats + 2 * (c + U) + 1]);
+                }
+            });
+            seq!(U in 0..8 {
+                if c + U < chunks {
+                    sum += ahead[U].1 * (ahead[U].0 - m).exp();
+                }
+            });
+            c += STATS_AHEAD;
         }
         // SAFETY: `tid < width <= MAX_WIDTH`.
         unsafe {
@@ -345,20 +454,20 @@ pub(super) unsafe fn pv(
             *shared.stats.add(2 * tid + 1) = sum;
         }
     }
+    // SAFETY: the chunk's `staged_rows <= n` rows, fetched from the window's V block above.
+    unsafe { deposit(shared.values, &staged, staged_rows) };
     thread::sync_threads();
-    let mut i = tid;
-    while i < call.width * CHUNK {
+    seq!(K in 0..4 {
+        let i = quad_index(tid, K);
         let (k, jj) = (i / CHUNK, i % CHUNK);
-        if call.is_live(k) && jj < n {
-            let s = scores[call.row_head(call.row(k), call.frames) + j0 + jj];
+        if i < call.width * CHUNK && call.is_live(k) && jj < n {
             // SAFETY: `i < width · CHUNK`; row `k`'s statistics were written before the barrier.
             unsafe {
                 let (m, sum) = (*shared.stats.add(2 * k), *shared.stats.add(2 * k + 1));
-                *shared.probs.add(i) = round_f16((s - m).exp() / sum);
+                *shared.probs.add(i) = round_f16((own[K] - m).exp() / sum);
             }
         }
-        i += threads;
-    }
+    });
     thread::sync_threads();
 
     let (group, sub) = (tid / 8, tid % 8);

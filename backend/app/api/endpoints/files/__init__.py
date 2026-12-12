@@ -49,7 +49,7 @@ from app.schemas.processing_request import ReprocessRequest
 from app.schemas.transcript import TranscriptSegment
 from app.schemas.transcript import TranscriptSegmentUpdate
 from app.services.file_list_filters import apply_all_filters
-from app.services.file_list_filters import get_metadata_filters
+from app.services.gallery_queries import get_metadata_filters
 from app.services.local_models.model_choice import require_servable_whisper_model
 from app.services.request_context import RequestContext
 from app.services.storage_versions import StorageDeleteIncompleteError

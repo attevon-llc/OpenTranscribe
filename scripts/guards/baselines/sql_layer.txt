@@ -145,8 +145,6 @@ backend/app/services/file_cleanup_service.py (core_builder)	3	pre-existing SQL o
 backend/app/services/file_cleanup_service.py (execute)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_cleanup_service.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_cleanup_service.py (text)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/file_list_filters.py (core_builder)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/file_list_filters.py (orm_query)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_provenance.py (execute)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_provenance.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_provenance.py (text)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes

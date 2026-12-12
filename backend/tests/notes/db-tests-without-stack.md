@@ -37,6 +37,16 @@ worktree-specific script. What it does:
 - exit codes: 2 misuse, 3 precondition (no docker, no venv, stock port, not ready), 4 migration
   failed, otherwise pytest's.
 
+- starts the server with test-only speed settings (`TPG_SERVER_SETTINGS` in the lib), all for a
+  database that is tmpfs and discarded, never the dev stack's or a `--fresh` stack someone browses:
+  `fsync=off`, `full_page_writes=off` (skip flushes and full-page images that only matter after a
+  crash; PG 17 "Non-Durable Settings"), `wal_level=minimal` with `max_wal_senders=0` (minimal WAL;
+  the server refuses to start with senders enabled), `scram_iterations=1` (the default 4096 rounds
+  are paid on every new connection; 16 workers open many), `maintenance_work_mem=512MB` (index
+  builds, VACUUM ANALYZE). `synchronous_commit` stays on: a VACUUM after a load must see the load
+  committed. The CI `backend-tests` service container cannot take them: GitHub `services:` accept
+  only `docker create` options, not arguments to `postgres`, and the image has no env for them;
+
 Only postgres is provisioned: redis is already a per-worker fixture, and S3/OpenSearch tests are
 skipped (`SKIP_S3`/`SKIP_OPENSEARCH` forced); they need a `./opentr.sh start dev --fresh <name>`
 stack. Inspect leftovers with `docker ps -a --filter label=org.opentranscribe.purpose=throwaway-test-db`.
@@ -53,3 +63,18 @@ Why it exports what it does:
 - **`SKIP_S3=True`** — conftest TCP-probes `localhost:5178` and enables S3-backed tests if
   *anything* answers. An unrelated service on that port produces `SignatureDoesNotMatch`
   failures that look like real bugs.
+
+## Tiers and test order
+
+- **Commit/dev tier:** `scripts/run-backend-tests.sh --affected` (pytest-testmon), plus `-n0` and
+  `--throwaway-db` for one file. The commit hooks run no pytest. Never evidence.
+- **Full tier:** the gate (`scripts/run-integration-tests.sh`); no second runner.
+- **Order:** `tests/fixtures/heaviest_first.py` (a `pytest_plugins` entry in `tests/conftest.py`)
+  stable-sorts the collection by file, heaviest first, from the per-file sums of
+  `backend/.test_durations` (the pytest-split file CI shards from; a file with no timing gets the
+  median; order inside a file and `xdist_group` members stay together; no file, no change). It works
+  because `--dist loadgroup` (`LoadGroupScheduling` over `LoadScopeScheduling.schedule`, xdist
+  3.8.0) fills its work queue in collection order and pops from the front, with no reorder unless
+  `--loadscopereorder` is given. Every worker computes the same permutation from the same file,
+  as xdist requires. Refresh the durations with pytest-split's `--store-durations`.
+  Tested by `unit/test_heaviest_first_order.py`.

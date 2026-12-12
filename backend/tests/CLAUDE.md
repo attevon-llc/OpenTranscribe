@@ -375,3 +375,5 @@ Harness layout, corpora, qrels, metrics and `runinfo.json`: `backend/tests/eval/
 Chat suites (issue #52), the mock LLM provider (`--with-mock-llm`, scenario models `mock-gpt`/`mock-echo`/`mock-empty`/`mock-error`/`mock-slow`/`mock-reasoning`, plus the JSON-shaped `mock-summary-json`/`mock-topics-json`/`mock-speakers-json`), the mock cloud ASR provider (`--with-mock-asr`) and the document export fixtures (#1278): `backend/tests/fixtures/CLAUDE.md`.
 
 **Dev-loop speed aids (never evidence):** `run-backend-tests.sh --affected` (testmon), `scripts/rerun-failed.sh`, `-n0`; never in a gate (refused, `-p no:testmon`): `backend/tests/notes/dev-loop-speed.md`.
+
+**DB test tiers:** commit/dev tier = `run-backend-tests.sh --affected` (testmon), full tier = the gate; no other runner. The collection is ordered heaviest file first from `backend/.test_durations` (`tests/fixtures/heaviest_first.py`), and the `--throwaway-db` server runs fsync-off speed settings (throwaway only): `backend/tests/notes/db-tests-without-stack.md`.

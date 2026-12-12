@@ -564,6 +564,9 @@ pytest_plugins = [
     # `as_owner` / `as_guest`: the two test users bundled with the client, session and auth
     # headers, so a request reads `as_guest.post(url)`. Opt-in; nothing autouse.
     "fixtures.api_actor",
+    # Collection order: heaviest files first (from .test_durations), so the xdist work queue starts
+    # the long files at t=0. A no-op without the durations file. Contributes no fixtures.
+    "fixtures.heaviest_first",
     # pytest's own bundled plugin, enabling the `pytester` fixture — used by
     # unit/test_e2e_base_url_precedence.py to run a real, isolated pytest subprocess
     # against a copy of tests/e2e/pytest.ini (issue #965). It contributes no fixtures

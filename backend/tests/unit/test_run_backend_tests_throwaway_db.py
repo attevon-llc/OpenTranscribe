@@ -210,6 +210,29 @@ def test_container_is_named_labelled_isolated_and_on_tmpfs(fake_repo: Path) -> N
     assert "-p 127.0.0.1:" in run
 
 
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "fsync=off",
+        "full_page_writes=off",
+        "wal_level=minimal",
+        "max_wal_senders=0",
+        "scram_iterations=1",
+        "maintenance_work_mem=512MB",
+    ],
+)
+def test_server_runs_with_the_throwaway_only_speed_settings(fake_repo: Path, setting: str) -> None:
+    rc, out = _run(fake_repo, "--throwaway-db", "tests/x.py")
+    assert rc == 0, out
+    assert f" -c {setting}" in _run_call(fake_repo)
+
+
+def test_server_keeps_synchronous_commit_on(fake_repo: Path) -> None:
+    rc, out = _run(fake_repo, "--throwaway-db", "tests/x.py")
+    assert rc == 0, out
+    assert "synchronous_commit" not in _run_call(fake_repo)
+
+
 def test_name_and_password_are_random_per_run(fake_repo: Path) -> None:
     seen: set[tuple[str, str]] = set()
     for _ in range(2):

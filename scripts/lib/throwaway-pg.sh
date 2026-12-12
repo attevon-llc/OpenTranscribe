@@ -31,6 +31,21 @@ TPG_TMPFS_SIZE="${OT_TEST_PG_TMPFS_SIZE:-2g}"
 # test that briefly opens a third on each of a few workers fails unrelated tests with "too many
 # clients already". docker-compose.yml sizes the live database the same way (PG_MAX_CONNECTIONS).
 TPG_MAX_CONNECTIONS="${OT_TEST_PG_MAX_CONNECTIONS:-300}"
+# Server settings for a database the tests own and discard (never the dev stack's, never a --fresh
+# stack someone browses): trade crash-safety for speed. postgresql.org/docs/17/non-durability.html:
+# fsync=off and full_page_writes=off skip flushes and full-page images that only matter after a crash;
+# runtime-config-wal.html: wal_level=minimal needs max_wal_senders=0 and logs the least;
+# runtime-config-connection.html: scram_iterations=1 makes each of the many short connections' SCRAM
+# login cheap (default 4096); maintenance_work_mem speeds the index builds and VACUUM ANALYZE of
+# migrations and seeds. synchronous_commit stays on: a VACUUM after a load must see it committed.
+TPG_SERVER_SETTINGS=(
+    -c fsync=off
+    -c full_page_writes=off
+    -c wal_level=minimal
+    -c max_wal_senders=0
+    -c scram_iterations=1
+    -c maintenance_work_mem=512MB
+)
 TPG_READY_TIMEOUT="${OT_TEST_PG_READY_TIMEOUT:-120}"
 # Bound on retries after losing the probe-then-bind race to a concurrent run.
 TPG_RUN_ATTEMPTS=5
@@ -135,7 +150,8 @@ tpg_start() {
             -e POSTGRES_USER="$TPG_USER" -e POSTGRES_PASSWORD="$TPG_PASSWORD" -e POSTGRES_DB="$TPG_DB" \
             -p "127.0.0.1:${TPG_PORT}:5432" \
             --tmpfs "/var/lib/postgresql/data:rw,size=${TPG_TMPFS_SIZE}" \
-            "$TPG_IMAGE" postgres -c "max_connections=${TPG_MAX_CONNECTIONS}" 2>&1)"; then
+            "$TPG_IMAGE" postgres -c "max_connections=${TPG_MAX_CONNECTIONS}" \
+            "${TPG_SERVER_SETTINGS[@]}" 2>&1)"; then
             TPG_NAME="$candidate"
             return 0
         fi

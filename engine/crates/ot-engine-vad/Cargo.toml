@@ -24,6 +24,9 @@ ot-cpu.workspace = true
 # The LSTM's recurrent product, vectorised for the CPU's widest ISA at run time (src/silero.rs).
 # Docs: https://docs.rs/rten-simd/0.28.0/rten_simd/trait.SimdOp.html
 rten-simd.workspace = true
+# The STFT as a Hann-windowed real FFT (src/silero.rs, "STFT"); the model's DFT basis is checked
+# to be that transform at load. Docs: https://docs.rs/realfft/3.5.1/realfft/trait.RealToComplex.html
+realfft.workspace = true
 prost.workspace = true
 sha2.workspace = true
 

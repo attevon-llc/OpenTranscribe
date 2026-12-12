@@ -14,6 +14,9 @@ from datetime import datetime
 from typing import Any
 
 import pytest
+from app_plan import assert_index_used
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 from sqlalchemy import select
 
 from app.models.media import MediaFile
@@ -29,7 +32,6 @@ from app.services.privacy.purge import PurgeScope
 from app.services.privacy.purge_voiceprints import matches_touching
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_user
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -100,16 +102,16 @@ _NAMES = [
 def test_no_sequential_scan(db_session, world, name):
     calls = _calls(db_session, world)
     assert set(calls) == set(_NAMES)
-    plan = plan_of(db_session, calls[name])
-    for table in _TABLES:
-        assert f"Seq Scan on {table}" not in plan, plan
+    plan = explain_last(db_session, calls[name], forced=True)
+    assert_no_seq_scan(plan, _TABLES)
 
 
 def test_the_export_target_query_reads_the_exports_by_user(db_session, world):
-    plan = plan_of(
+    plan = explain_last(
         db_session,
         lambda: db_session.execute(
             select(PrivacyExport.object_key).where(PrivacyExport.user_id == world["user"].id)
         ).all(),
+        forced=True,
     )
-    assert "ix_privacy_export_user_id" in plan, plan
+    assert_index_used(plan, "ix_privacy_export_user_id")

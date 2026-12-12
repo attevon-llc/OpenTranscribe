@@ -1,7 +1,7 @@
 """The live session queries use their indexes (issue #69). Needs Postgres.
 
 Each repository call is captured, then EXPLAINed with ``enable_seqscan = off``
-(``tests/query_plan.py``): a plan that still reads ``live_session`` sequentially has no usable
+(``tests/app_plan.py``): a plan that still reads ``live_session`` sequentially has no usable
 index for that query. The table is seeded so the planner has more than one page to weigh.
 """
 
@@ -10,6 +10,10 @@ from __future__ import annotations
 import uuid as uuid_pkg
 
 import pytest
+from app_plan import assert_index_used
+from app_plan import assert_no_seq_scan
+from app_plan import assert_no_sort
+from app_plan import explain_last
 from sqlalchemy import text
 
 from app.models.user import User
@@ -17,7 +21,6 @@ from app.services.live import assembly_queries as aq
 from app.services.live import checkpoint_queries as cq
 from app.services.live import session_queries as q
 from app.services.live import sweeper_queries as sq
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -114,31 +117,36 @@ def test_seeding_leaves_a_live_session_the_database_already_holds_alone(
 
 
 def test_the_per_user_cap_uses_the_user_state_index(db_session, seeded):
-    plan = plan_of(db_session, lambda: q.count_unfinished_sessions(db_session, seeded.id))
+    plan = explain_last(
+        db_session, lambda: q.count_unfinished_sessions(db_session, seeded.id), forced=True
+    )
 
-    assert "ix_live_session_user_state" in plan, plan
-    assert "Seq Scan on live_session" not in plan, plan
+    assert_index_used(plan, "ix_live_session_user_state")
+    assert_no_seq_scan(plan, "live_session")
 
 
 def test_a_session_by_its_public_id_uses_the_unique_index(db_session, seeded):
     some = db_session.execute(text("SELECT uuid FROM live_session LIMIT 1")).scalar_one()
 
-    plan = plan_of(
+    plan = explain_last(
         db_session,
         lambda: q.get_session_by_uuid_in_states(db_session, some, ("minted", "open", "ending")),
+        forced=True,
     )
 
-    assert "live_session_uuid_key" in plan, plan
-    assert "Seq Scan on live_session" not in plan, plan
+    assert_index_used(plan, "live_session_uuid_key")
+    assert_no_seq_scan(plan, "live_session")
 
 
 def test_the_owners_status_read_is_two_primary_lookups(db_session, seeded):
     some = db_session.execute(text("SELECT uuid FROM live_session LIMIT 1")).scalar_one()
 
-    plan = plan_of(db_session, lambda: q.get_status_row(db_session, seeded.id, some))
+    plan = explain_last(
+        db_session, lambda: q.get_status_row(db_session, seeded.id, some), forced=True
+    )
 
-    assert "live_session_uuid_key" in plan, plan
-    assert "Seq Scan" not in plan, plan
+    assert_index_used(plan, "live_session_uuid_key")
+    assert_no_seq_scan(plan)
 
 
 def test_the_sweeper_page_reads_one_state_in_heartbeat_order_from_the_index(db_session, seeded):
@@ -163,8 +171,8 @@ def test_the_sweeper_page_reads_one_state_in_heartbeat_order_from_the_index(db_s
         )
     )
 
-    assert "ix_live_session_state_heartbeat" in plan, plan
-    assert "Sort" not in plan, "the index already yields (last_heartbeat_at, id) order\n" + plan
+    assert_index_used(plan, "ix_live_session_state_heartbeat")
+    assert_no_sort(plan)
 
 
 def test_a_session_uuid_is_a_uuid_and_never_an_integer_key(db_session, seeded):
@@ -191,10 +199,13 @@ def test_the_next_page_of_checkpoints_reads_the_unique_index_in_seq_order(db_ses
     # scan and a small sort; priced out, the plan names the index only if it yields seq order.
     db_session.execute(text("SET LOCAL enable_bitmapscan = off"))
     db_session.execute(text("SET LOCAL enable_sort = off"))
-    plan = plan_of(db_session, lambda: cq.checkpoints_after(db_session, checkpointed, 5, 10))
+    plan = explain_last(
+        db_session, lambda: cq.checkpoints_after(db_session, checkpointed, 5, 10), forced=True
+    )
 
-    assert "uq_live_session_checkpoint_seq" in plan, plan
-    assert "Seq Scan" not in plan and "Sort" not in plan, plan
+    assert_index_used(plan, "uq_live_session_checkpoint_seq")
+    assert_no_seq_scan(plan)
+    assert_no_sort(plan)
 
 
 def test_the_sweepers_page_is_read_from_the_state_heartbeat_index_without_a_sort(
@@ -210,19 +221,22 @@ def test_the_sweepers_page_is_read_from_the_state_heartbeat_index_without_a_sort
     db_session.execute(text("SET LOCAL enable_bitmapscan = off"))
     db_session.execute(text("SET LOCAL enable_sort = off"))
 
-    plan = plan_of(db_session, lambda: sq.stale_page(db_session, "open", cutoff, after, 25))
+    plan = explain_last(
+        db_session, lambda: sq.stale_page(db_session, "open", cutoff, after, 25), forced=True
+    )
 
-    assert "ix_live_session_state_heartbeat" in plan, plan
-    assert "Seq Scan" not in plan and "Sort" not in plan, plan
+    assert_index_used(plan, "ix_live_session_state_heartbeat")
+    assert_no_seq_scan(plan)
+    assert_no_sort(plan)
 
 
 def test_the_assembly_target_is_read_through_the_unique_session_uuid_index(db_session, seeded):
     some = db_session.execute(text("SELECT uuid FROM live_session LIMIT 1")).scalar_one()
 
-    plan = plan_of(db_session, lambda: aq.assembly_target(db_session, some))
+    plan = explain_last(db_session, lambda: aq.assembly_target(db_session, some), forced=True)
 
-    assert "live_session_uuid_key" in plan, plan
-    assert "Seq Scan on live_session" not in plan, plan
+    assert_index_used(plan, "live_session_uuid_key")
+    assert_no_seq_scan(plan, "live_session")
 
 
 def test_the_kept_parts_check_reads_the_media_file_uuid_index_and_the_session_unique_index(
@@ -230,19 +244,21 @@ def test_the_kept_parts_check_reads_the_media_file_uuid_index_and_the_session_un
 ):
     asked = [r[0] for r in db_session.execute(text("SELECT uuid FROM media_file LIMIT 50")).all()]
 
-    plan = plan_of(db_session, lambda: sq.kept_parts_file_uuids(db_session, asked))
+    plan = explain_last(
+        db_session, lambda: sq.kept_parts_file_uuids(db_session, asked), forced=True
+    )
 
-    assert "Seq Scan on media_file" not in plan, plan
-    assert "Seq Scan on live_session" not in plan, plan
+    assert_no_seq_scan(plan, "media_file")
+    assert_no_seq_scan(plan, "live_session")
 
 
 def test_the_pending_assembly_lookup_reads_the_unique_uuid_and_session_indexes(db_session, seeded):
     asked = [r[0] for r in db_session.execute(text("SELECT uuid FROM media_file LIMIT 50")).all()]
 
-    plan = plan_of(db_session, lambda: aq.pending_assemblies(db_session, asked))
+    plan = explain_last(db_session, lambda: aq.pending_assemblies(db_session, asked), forced=True)
 
-    assert "Seq Scan on media_file" not in plan, plan
-    assert "Seq Scan on live_session" not in plan, plan
+    assert_no_seq_scan(plan, "media_file")
+    assert_no_seq_scan(plan, "live_session")
 
 
 def test_a_files_own_session_is_read_through_the_unique_media_file_index(db_session, seeded):
@@ -250,6 +266,8 @@ def test_a_files_own_session_is_read_through_the_unique_media_file_index(db_sess
         text("SELECT media_file_id FROM live_session LIMIT 1")
     ).scalar_one()
 
-    plan = plan_of(db_session, lambda: q.get_owned_session_of_file(db_session, seeded.id, file_id))
+    plan = explain_last(
+        db_session, lambda: q.get_owned_session_of_file(db_session, seeded.id, file_id), forced=True
+    )
 
-    assert "Seq Scan on live_session" not in plan, plan
+    assert_no_seq_scan(plan, "live_session")

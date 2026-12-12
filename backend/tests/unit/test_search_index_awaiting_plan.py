@@ -18,7 +18,10 @@ from datetime import datetime
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import event
+from app_plan import app_explain
+from app_plan import capture
+from app_plan import render
+from app_plan import subplans
 from sqlalchemy import exists
 from sqlalchemy import func
 from sqlalchemy import or_
@@ -160,24 +163,11 @@ def test_answers_equal_the_correlated_formulation(db_session, normal_user):
     ]
 
 
-def _plans(db, call) -> list[str]:
-    seen: list[tuple[str, object]] = []
-
-    def record(conn, cursor, statement, parameters, context, executemany):
-        if statement.lstrip().upper().startswith("SELECT"):
-            seen.append((statement, parameters))
-
-    conn = db.connection()
-    event.listen(conn, "before_cursor_execute", record)
-    try:
-        call()
-    finally:
-        event.remove(conn, "before_cursor_execute", record)
-    assert seen, "the call ran no SELECT"
-    return [
-        "\n".join(r[0] for r in conn.exec_driver_sql("EXPLAIN " + sql, params).all())
-        for sql, params in seen
-    ]
+def _plans(db, call) -> list[dict]:
+    """The plan of every SELECT ``call`` issues."""
+    selects = [c for c in capture(db, call) if c.statement.lstrip().upper().startswith("SELECT")]
+    assert selects, "the call ran no SELECT"
+    return [app_explain(db, c) for c in selects]
 
 
 @pytest.mark.parametrize(
@@ -194,5 +184,5 @@ def test_the_plan_has_no_per_file_subplan(db_session, normal_user, call):
     plans = _plans(db_session, lambda: call(db_session))
     control = _plans(db_session, lambda: _old_count(db_session))
 
-    assert all("SubPlan" not in plan for plan in plans), "\n\n".join(plans)
-    assert any("SubPlan" in plan for plan in control)  # control: the detector can fire
+    assert not [subplans(plan) for plan in plans if subplans(plan)], [render(p) for p in plans]
+    assert any(subplans(plan) for plan in control)  # control: the detector can fire

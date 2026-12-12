@@ -9,11 +9,13 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from app_plan import assert_index_used
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 from sqlalchemy import text
 
 from app.services.playback import queries
 from tests.fixtures.tag_world import make_user
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -49,34 +51,44 @@ def seeded_library(db_session):
 
 
 def test_the_per_request_access_check_is_one_index_scan_on_the_uuid(db_session, seeded_library):
-    plan = plan_of(db_session, lambda: queries.access_row(db_session, uuid.uuid4()))
+    plan = explain_last(
+        db_session, lambda: queries.access_row(db_session, uuid.uuid4()), forced=True
+    )
 
-    assert "Seq Scan on media_file" not in plan, plan
-    assert "Index Scan using idx_media_file_uuid on media_file" in plan, plan
+    assert_no_seq_scan(plan, "media_file")
+    assert_index_used(plan, "idx_media_file_uuid")
 
 
 def test_the_legacy_rendition_page_is_served_by_an_index(db_session):
-    plan = plan_of(db_session, lambda: queries.legacy_rendition_page(db_session, 0, 100))
+    plan = explain_last(
+        db_session, lambda: queries.legacy_rendition_page(db_session, 0, 100), forced=True
+    )
 
-    assert "Seq Scan on media_file" not in plan, plan
+    assert_no_seq_scan(plan, "media_file")
 
 
 def test_the_profileless_page_walks_the_primary_key(db_session, seeded_library):
-    plan = plan_of(db_session, lambda: queries.profileless_page(db_session, 0, 100))
+    plan = explain_last(
+        db_session, lambda: queries.profileless_page(db_session, 0, 100), forced=True
+    )
 
-    assert "Seq Scan on media_file" not in plan, plan
-    assert "media_file_pkey" in plan, plan
+    assert_no_seq_scan(plan, "media_file")
+    assert_index_used(plan, "media_file_pkey")
 
 
 def test_the_pre_render_lookup_is_one_index_scan_on_the_uuid(db_session, seeded_library):
-    plan = plan_of(db_session, lambda: queries.pre_render_row(db_session, uuid.uuid4()))
+    plan = explain_last(
+        db_session, lambda: queries.pre_render_row(db_session, uuid.uuid4()), forced=True
+    )
 
-    assert "Seq Scan on media_file" not in plan, plan
-    assert "Index Scan using idx_media_file_uuid on media_file" in plan, plan
+    assert_no_seq_scan(plan, "media_file")
+    assert_index_used(plan, "idx_media_file_uuid")
 
 
 def test_the_pre_render_page_walks_the_primary_key(db_session, seeded_library):
-    plan = plan_of(db_session, lambda: queries.pre_render_page(db_session, 0, 100))
+    plan = explain_last(
+        db_session, lambda: queries.pre_render_page(db_session, 0, 100), forced=True
+    )
 
-    assert "Seq Scan on media_file" not in plan, plan
-    assert "media_file_pkey" in plan, plan
+    assert_no_seq_scan(plan, "media_file")
+    assert_index_used(plan, "media_file_pkey")

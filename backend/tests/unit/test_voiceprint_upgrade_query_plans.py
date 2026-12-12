@@ -1,7 +1,7 @@
 """The voiceprint upgrade's queries use their indexes, at 20,000 items and 2,000 reviews.
 
 Each repository call is captured WITH its parameters, then EXPLAINed under
-``enable_seqscan = off`` (precedent: ``tests/query_plan.py``): a plan that still reads one of the
+``enable_seqscan = off`` (``tests/app_plan.py``): a plan that still reads one of the
 three tables sequentially has no usable index for that query. Needs Postgres
 (``scripts/run-backend-tests.sh --throwaway-db``).
 """
@@ -14,13 +14,20 @@ from datetime import datetime
 from typing import Any
 
 import pytest
-from sqlalchemy import event
+from app_plan import app_explain
+from app_plan import assert_index_used
+from app_plan import assert_no_seq_scan
+from app_plan import assert_no_sort
+from app_plan import capture
+from app_plan import index_scans
+from app_plan import render
 from sqlalchemy import text
 
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.repository import worker_reads as reads
 from app.services.voiceprint_upgrade.vocab import CsvKind
 from app.services.voiceprint_upgrade.vocab import LegacyKind
+from tests.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 
@@ -29,40 +36,18 @@ _SPEAKERS_PER_FILE = 10
 _TABLES = ("voiceprint_upgrade_item", "speaker_identity_review", "voiceprint_upgrade_run")
 
 
-def _plans(db, call: Callable[[], Any]) -> list[tuple[str, str]]:
-    """``[(sql, plan)]`` for every statement ``call`` issues through ``db.execute``."""
-    captured: list[tuple[Any, Any]] = []
-    real = db.execute
-
-    def spy(stmt, params=None, *a, **k):
-        captured.append((stmt, params))
-        return real(stmt, params, *a, **k)
-
-    db.execute = spy
-    try:
-        call()
-    finally:
-        del db.execute
+def _plans(db, call: Callable[[], Any]) -> list[tuple[str, dict[str, Any]]]:
+    """``[(sql, plan)]`` for every statement ``call`` issues, under ``enable_seqscan = off``."""
+    captured = capture(db, call)
     assert captured, "the repository function issued no statement"
-    db.execute(text("SET LOCAL enable_seqscan = off"))
-    out = []
-    for stmt, params in captured:
-        sql = str(stmt)
-        plan = "\n".join(r[0] for r in db.execute(text("EXPLAIN " + sql), params))
-        out.append((sql, plan))
-    return out
+    return [(c.statement, app_explain(db, c, forced=True)) for c in captured]
 
 
-def _plan_of(db, call: Callable[[], Any], contains: str) -> str:
+def _plan_of(db, call: Callable[[], Any], contains: str) -> dict[str, Any]:
     """The plan of the one statement of ``call`` whose SQL contains ``contains``."""
     hits = [plan for sql, plan in _plans(db, call) if contains in sql]
     assert len(hits) == 1, f"expected one statement containing {contains!r}, got {len(hits)}"
     return hits[0]
-
-
-def _no_seq_scan(plan: str) -> None:
-    for table in _TABLES:
-        assert f"Seq Scan on {table}" not in plan, plan
 
 
 @pytest.fixture
@@ -139,17 +124,17 @@ def test_claim_next_file_walks_the_cursor_index(db_session, seeded):
     )
     assert len(plans) == 2, "the claim wrapped around: the cursor was past the last file"
     first, second = plans[0][1], plans[1][1]
-    assert "ix_voiceprint_upgrade_item_cursor" in first, first
-    assert "Sort" not in first, "the index yields (file_order, speaker_id) order\n" + first
-    _no_seq_scan(first)
-    assert "ix_voiceprint_upgrade_item_media_file" in second, second
-    _no_seq_scan(second)
+    assert_index_used(first, "ix_voiceprint_upgrade_item_cursor")
+    assert_no_sort(first)  # the index yields (file_order, speaker_id) order
+    assert_no_seq_scan(first, _TABLES)
+    assert_index_used(second, "ix_voiceprint_upgrade_item_media_file")
+    assert_no_seq_scan(second, _TABLES)
 
 
 def test_the_first_claim_of_a_phase_uses_the_same_index(db_session, seeded):
     plans = _plans(db_session, lambda: repo.claim_next_file(db_session, seeded["run"].id, 2))
-    assert "ix_voiceprint_upgrade_item_cursor" in plans[0][1], plans[0][1]
-    _no_seq_scan(plans[0][1])
+    assert_index_used(plans[0][1], "ix_voiceprint_upgrade_item_cursor")
+    assert_no_seq_scan(plans[0][1], _TABLES)
 
 
 def test_claim_returns_a_whole_file_newest_first(db_session, seeded):
@@ -174,17 +159,17 @@ def test_list_reviews_owner_scope_uses_the_owner_index(db_session, seeded):
     plan = _plan_of(
         db_session, lambda: repo.list_reviews(db_session, scope, cursor, 50), "r.owner_user_id"
     )
-    assert "ix_speaker_identity_review_owner_open" in plan, plan
-    assert "Sort" not in plan, plan
-    _no_seq_scan(plan)
+    assert_index_used(plan, "ix_speaker_identity_review_owner_open")
+    assert_no_sort(plan)
+    assert_no_seq_scan(plan, _TABLES)
 
 
 def test_list_reviews_org_scope_uses_the_org_index(db_session, seeded):
     scope = repo.ReviewScope(organization_ids=(seeded["org"],))
     plan = _plan_of(db_session, lambda: repo.list_reviews(db_session, scope), "r.organization_id")
-    assert "ix_speaker_identity_review_org_open" in plan, plan
-    assert "Sort" not in plan, plan
-    _no_seq_scan(plan)
+    assert_index_used(plan, "ix_speaker_identity_review_org_open")
+    assert_no_sort(plan)
+    assert_no_seq_scan(plan, _TABLES)
 
 
 def test_list_reviews_pages_without_overlap(db_session, seeded):
@@ -218,8 +203,8 @@ def test_the_csv_page_is_an_index_keyset_scan(db_session, seeded, kind, marker):
     plan = _plan_of(
         db_session, lambda: repo.review_csv_page(db_session, seeded["run"].id, kind, 0, 100), marker
     )
-    assert "Sort" not in plan, plan
-    _no_seq_scan(plan)
+    assert_no_sort(plan)
+    assert_no_seq_scan(plan, _TABLES)
 
 
 def test_the_csv_pages_walk_the_whole_set_once(db_session, seeded):
@@ -240,13 +225,13 @@ def test_profiles_and_clusters_to_rebuild_are_keyset_probes(db_session, seeded):
         lambda: repo.profiles_to_rebuild(db_session, seeded["run"].id, 2, 0, 50),
         "speaker_profile p",
     )
-    assert "Seq Scan on voiceprint_upgrade_item" not in plan, plan
+    assert_no_seq_scan(plan, "voiceprint_upgrade_item")
     plan = _plan_of(
         db_session,
         lambda: repo.clusters_to_rebuild(db_session, seeded["run"].id, 0, 50),
         "speaker_cluster c",
     )
-    assert "Seq Scan on voiceprint_upgrade_item" not in plan, plan
+    assert_no_seq_scan(plan, "voiceprint_upgrade_item")
 
 
 @pytest.mark.parametrize("which", ["machine", "human"])
@@ -257,10 +242,12 @@ def test_the_rematch_scans_probe_the_items_by_index(db_session, seeded, which):
     )
     # Driven from ``speaker`` here (the seed names no identity, so the planner expects one such
     # speaker) and probing the item by index; never a scan of the items.
-    assert "Index Scan using ix_voiceprint_upgrade_item_" in plan or (
-        "Index Scan using uq_voiceprint_upgrade_item_run_speaker" in plan
-    ), plan
-    _no_seq_scan(plan)
+    assert any(
+        name.startswith("ix_voiceprint_upgrade_item_")
+        or name == "uq_voiceprint_upgrade_item_run_speaker"
+        for name, _ in index_scans(plan)
+    ), render(plan)
+    assert_no_seq_scan(plan, _TABLES)
 
 
 def test_done_since_uses_the_partial_index(db_session, seeded):
@@ -269,7 +256,7 @@ def test_done_since_uses_the_partial_index(db_session, seeded):
         lambda: repo.done_since(db_session, seeded["run"].id, datetime(2000, 1, 1, tzinfo=UTC)),
         "status = 'done'",
     )
-    assert "ix_voiceprint_upgrade_item_done_recent" in plan, plan
+    assert_index_used(plan, "ix_voiceprint_upgrade_item_done_recent")
 
 
 def test_a_speaker_delete_does_not_scan_the_items(db_session, seeded):
@@ -291,17 +278,9 @@ def test_a_speaker_delete_does_not_scan_the_items(db_session, seeded):
 
 
 def _page_inserts(db, run_id: int, ids: list[int]) -> int:
-    statements: list[str] = []
-
-    def count(conn, cursor, statement, params, context, executemany):
-        statements.append(statement)
-
-    event.listen(db.get_bind(), "before_cursor_execute", count)
-    try:
+    with count_statements(db.connection(), include_app_engine=False) as log:
         repo.insert_items_page(db, run_id, ids)
-    finally:
-        event.remove(db.get_bind(), "before_cursor_execute", count)
-    return sum("INSERT INTO voiceprint_upgrade_item" in s for s in statements)
+    return len(log.matching("INSERT INTO voiceprint_upgrade_item"))
 
 
 def test_insert_items_page_is_one_statement_whatever_the_page_size(db_session, seeded):
@@ -339,11 +318,10 @@ _WORKER_TABLES = (
 )
 
 
-def _worker_indexed(db, call) -> list[str]:
+def _worker_indexed(db, call) -> list[dict[str, Any]]:
     plans = [plan for _, plan in _plans(db, call)]
     for plan in plans:
-        for table in _WORKER_TABLES:
-            assert f"Seq Scan on {table}" not in plan, plan
+        assert_no_seq_scan(plan, _WORKER_TABLES)
     return plans
 
 
@@ -366,45 +344,23 @@ def test_the_file_step_reads_are_index_lookups(db_session, seeded):
     }
     plans = {name: _worker_indexed(db_session, call) for name, call in calls.items()}
     assert all(len(p) == 1 for p in plans.values()), "each read is ONE statement"
-    assert all("Index" in p[0] for p in plans.values()), plans
+    assert all(index_scans(p[0]) for p in plans.values()), {
+        n: render(p[0]) for n, p in plans.items()
+    }
 
 
 def test_the_keyset_walks_are_index_scans(db_session, seeded):
     (plan,) = _worker_indexed(
         db_session, lambda: reads.done_speakers(db_session, seeded["run"].id, 0, 500)
     )
-    assert "Index Scan using" in plan and "on voiceprint_upgrade_item" in plan, plan
+    assert any(table == "voiceprint_upgrade_item" for _, table in index_scans(plan)), render(plan)
     (plan,) = _worker_indexed(db_session, lambda: reads.profiles_page(db_session, 0, 500))
-    assert "Index Scan" in plan, plan
+    assert_index_used(plan)
 
 
 def test_the_profile_uuid_lookup_uses_the_primary_key(db_session, seeded):
     (profiles,) = _worker_indexed(db_session, lambda: reads.profile_uuids(db_session, [1, 2, 3]))
     assert "Index" in profiles, profiles
-
-
-def _core_plans(db, call) -> list[str]:
-    """Plans of the SQLAlchemy Core statements ``call`` issues (binds rendered as literals)."""
-    from sqlalchemy.dialects import postgresql
-
-    captured: list = []
-    real = db.execute
-
-    def spy(stmt, *a, **k):
-        captured.append(stmt)
-        return real(stmt, *a, **k)
-
-    db.execute = spy
-    try:
-        call()
-    finally:
-        del db.execute
-    db.execute(text("SET LOCAL enable_seqscan = off"))
-    sqls = [
-        str(s.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
-        for s in captured
-    ]
-    return ["\n".join(r[0] for r in db.execute(text("EXPLAIN " + sql))) for sql in sqls]
 
 
 def test_the_held_voice_scans_use_indexes(db_session, seeded):
@@ -421,18 +377,19 @@ def test_the_held_voice_scans_use_indexes(db_session, seeded):
         "profile_ids": lambda: holds.held_profile_ids(db_session, [1, 2, 3]),
         "clusters": lambda: holds.held_clusters_page(db_session, 0, 500),
     }
-    plans = {name: _core_plans(db_session, call) for name, call in calls.items()}
+    plans = {name: [p for _, p in _plans(db_session, call)] for name, call in calls.items()}
     assert all(len(p) == 1 for p in plans.values()), plans
     for (plan,) in plans.values():
-        for table in (
-            "voiceprint_upgrade_item",
-            "speaker",
-            "speaker_profile",
-            "speaker_cluster",
-            "speaker_cluster_member",
-        ):
-            assert f"Seq Scan on {table}\n" not in plan + "\n", plan
-            assert f"Seq Scan on {table} " not in plan, plan
+        assert_no_seq_scan(
+            plan,
+            (
+                "voiceprint_upgrade_item",
+                "speaker",
+                "speaker_profile",
+                "speaker_cluster",
+                "speaker_cluster_member",
+            ),
+        )
 
 
 def test_the_catchup_selection_walks_the_speaker_key(db_session, seeded):
@@ -440,7 +397,8 @@ def test_the_catchup_selection_walks_the_speaker_key(db_session, seeded):
 
     since = datetime(2000, 1, 1, tzinfo=UTC)
     assert catchup_speakers(db_session, since, 0, 10), "control: the seed has untouched speakers"
-    (plan,) = _core_plans(db_session, lambda: catchup_speakers(db_session, since, 0, 200))
-    assert "Index Scan using speaker_pkey on speaker" in plan, plan
-    for table in ("speaker", "media_file", "speaker_identity_event", "speaker_profile_blacklist"):
-        assert f"Seq Scan on {table} " not in plan, plan
+    ((_, plan),) = _plans(db_session, lambda: catchup_speakers(db_session, since, 0, 200))
+    assert ("speaker_pkey", "speaker") in index_scans(plan), render(plan)
+    assert_no_seq_scan(
+        plan, ("speaker", "media_file", "speaker_identity_event", "speaker_profile_blacklist")
+    )

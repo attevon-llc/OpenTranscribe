@@ -1,7 +1,7 @@
 """The "my imported transcripts" filter uses the v494 partial index (plan 14, 16.5).
 
 The filter is captured as the gallery builds it, then EXPLAINed with ``enable_seqscan = off``
-(``tests/query_plan.py``): a plan that still reads ``media_file`` sequentially has no usable
+(``tests/app_plan.py``): a plan that still reads ``media_file`` sequentially has no usable
 index. The index is built CONCURRENTLY by the runner after the upgrade; here the same definition
 is created inside the test's transaction (rolled back). Needs the migrated Postgres.
 """
@@ -11,6 +11,9 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from app_plan import assert_index_used
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 from sqlalchemy import text
 
 from app.core.media_origin import SOURCE_KIND_IMPORT
@@ -18,7 +21,6 @@ from app.db.source_kind_indexes import USER_SOURCE_KIND
 from app.models.media import MediaFile
 from app.services.file_list_filters import apply_imported_filter
 from tests.fixtures.tag_world import make_user
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -51,10 +53,10 @@ def test_the_imported_filter_uses_the_partial_user_source_kind_index(db_session,
         query = db_session.query(MediaFile.id).filter(MediaFile.user_id == world.id)
         return [row[0] for row in apply_imported_filter(query, True).all()]
 
-    plan = plan_of(db_session, run)
+    plan = explain_last(db_session, run, forced=True)
 
-    assert USER_SOURCE_KIND.name in plan, plan
-    assert "Seq Scan on media_file" not in plan, plan
+    assert_index_used(plan, USER_SOURCE_KIND.name)
+    assert_no_seq_scan(plan, "media_file")
     assert len(run()) == 30, "control: the filter returns exactly the imported rows"
 
 

@@ -14,6 +14,9 @@ from datetime import datetime
 from datetime import timedelta
 
 import pytest
+from app_plan import assert_index_used
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 from sqlalchemy import select
 from sqlalchemy import text
 
@@ -24,7 +27,6 @@ from app.models.media import exclude_open_live_files
 from app.services.live import session_queries as q
 from app.services.task_detection_service import TaskDetectionService
 from app.utils.stuck_file_recovery import check_for_stuck_files
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -113,10 +115,11 @@ def test_an_ordinary_processing_file_is_still_picked(db_session, normal_user, li
 
 
 def test_the_predicate_looks_a_candidates_session_up_by_its_unique_key(db_session, live_file):
-    plan = plan_of(
+    plan = explain_last(
         db_session,
         lambda: db_session.execute(select(MediaFile.id).where(exclude_open_live_files())).all(),
+        forced=True,
     )
 
-    assert "live_session_media_file_id_key" in plan, plan
-    assert "Seq Scan on live_session" not in plan, plan
+    assert_index_used(plan, "live_session_media_file_id_key")
+    assert_no_seq_scan(plan, "live_session")

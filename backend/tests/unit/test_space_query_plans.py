@@ -14,13 +14,14 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 from sqlalchemy.exc import IntegrityError
 
 from app.models.organization import Organization
 from app.models.search_embedding_space import SearchTenantSpace
 from app.services.search import space_overview_queries as overview_q
 from app.services.search import space_queries as q
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -76,9 +77,8 @@ def test_every_read_and_update_uses_an_index(world):
     }
     tables = ("search_tenant_space", "search_embedding_space", "media_file", "system_settings")
     for name, call in calls.items():
-        plan = plan_of(db, call)
-        for table in tables:
-            assert f"Seq Scan on {table}" not in plan, f"{name}:\n{plan}"
+        plan = explain_last(db, call, forced=True)
+        assert_no_seq_scan(plan, tables)
 
 
 def test_an_organization_without_a_row_uses_the_personal_space_until_it_has_its_own(db_session):

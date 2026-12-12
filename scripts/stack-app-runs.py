@@ -20,16 +20,31 @@ backend venv's interpreter. Dev admin credentials come from E2E_ADMIN_EMAIL / E2
     stack-app-runs.py t15 --fresh gs --speech-root DIR --out OUT --mode LB --tag static \
         --sim-bin PATH/ot-live-sim --corpus ami_dev4.json
     stack-app-runs.py batch-timing --fresh gs --tag static     # throughput of a tagged batch
+    # soak: the app imports a materialised folder through a local watch source; this only watches
+    stack-app-runs.py soak-monitor --fresh gs --out OUT --label l3 --source WATCH_SOURCE_UUID \
+        --seconds 21600 --sample-every 15
+    stack-app-runs.py soak-report OUT/runs/l3 [--explained FILE]    # writes report.md next to it
 
 `upload` writes `run.json` (per job: status, models, queue wait, upload-to-done, RTFx, ASR RTFx,
 stage times, hypothesis word counts), `hyp/<id>.json` (`ot-parity-hyp/v1`, score them with
 `scripts/score_asr_parity.py`), `vram.tsv` (card MiB every 0.5 s), `*-resident.jsonl` (resident
-models and VRAM kinds on every change) and the engine `/healthz` before and after. `t15` writes
+models and VRAM kinds on every change) and the engine `/healthz` before and after.
+`soak-monitor` starts and uploads nothing: a local watch source (made from a folder that
+`scripts/soak_corpus_manifest.py --materialize` filled; recipe in `scripts/notes/soak-watch-source.md`)
+does the importing, and every `--sample-every` s it writes to `samples.jsonl` the card MiB, memory and
+RestartCount of the compose project's own containers only, engine /healthz and a progress count. It
+times no file itself. `soak-report RUN_DIR --fresh NAME` reads the run's window from the app's own
+tables (`file_pipeline_timing`, `pipeline_stage_record`; needs ENABLE_BENCHMARK_TIMING=true, and a
+window with no timing rows FAILS) and writes `report.md` and `db-window.json`: per-hour files, audio
+hours, end-to-end / perceived / indexed latency, stage RTF, failures with reasons, and the pass
+criteria. Exit 0 pass, 1 fail, 2 not enough duration (under 2 h) for the trend checks;
+`--explained FILE` lists `file name<TAB>reason` of failed files the input explains. `t15` writes
 `<mode>-<tag>.jsonl` (the simulator's events), `.lat.json` (`scripts/score_live_latency.py`),
 metrics scrapes (`.prom`) and card snapshots (`.vram`) around the live part. `--speech-root` is
 the dataset root holding `MANIFEST.tsv` and the audio (env OT_SPEECH_ROOT); `--gpu` is the
 nvidia-smi index of the stack's card (default 1: GPU 0 and 2 are never sampled by default).
-Exit codes: 0 done, 1 a job did not complete or the simulator failed, 2 usage.
+Exit codes: 0 done, 1 a job did not complete or the simulator failed (`soak-report`: 1 failed
+criteria), 2 usage (`soak-report`: 2 insufficient duration).
 """
 
 from __future__ import annotations
@@ -42,7 +57,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from stack_app import metrics, runs, t15
+from stack_app import metrics, runs, soak_db, soak_monitor, soak_report, t15
 from stack_app.target import add_target_args, resolve_target
 
 DEADLINE_S = 3000
@@ -128,6 +143,44 @@ def cmd_batch_timing(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_soak_monitor(a: argparse.Namespace) -> int:
+    """Sample a stack while its watch source imports a soak folder; starts nothing."""
+    seconds = a.seconds if a.seconds is not None else float('inf')
+    until_done = a.until_done or a.seconds is None
+    summary = soak_monitor.monitor_run(
+        resolve_target(a),
+        a.out,
+        a.label,
+        a.source,
+        seconds,
+        a.gpu,
+        a.sample_every,
+        until_done,
+    )
+    print(json.dumps(summary, default=str))
+    return 0
+
+
+def cmd_soak_report(a: argparse.Namespace) -> int:
+    """Judge a soak run against the pass criteria, with its numbers read from the app's database."""
+    saved = a.run_dir / 'db-window.json'
+    if a.fresh or a.project or a.api_url:
+        meta = json.loads((a.run_dir / 'monitor.json').read_text())
+        data = soak_db.fetch_window(
+            resolve_target(a), meta['start_epoch_ms'], meta['end_epoch_ms'], meta['source']
+        )
+        saved.write_text(json.dumps(data))
+    elif saved.exists():
+        data = json.loads(saved.read_text())
+    else:
+        raise SystemExit(
+            'name the stack (--fresh/--project) to read its database, or give a run dir with db-window.json'
+        )
+    code = soak_report.report(a.run_dir, data, a.explained)
+    print(f'{a.run_dir / "report.md"}: exit {code}')
+    return code
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The subcommands."""
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
@@ -167,6 +220,23 @@ def build_parser() -> argparse.ArgumentParser:
     common(hz)
     hz.add_argument('--name', required=True)
     hz.set_defaults(func=cmd_healthz)
+
+    sm = sub.add_parser('soak-monitor', help='sample a stack while a watch source imports')
+    common(sm)
+    sm.add_argument('--label', required=True)
+    sm.add_argument('--source', required=True, help='uuid of the local watch source')
+    sm.add_argument('--seconds', type=float, help='sample for this long (default: until done)')
+    sm.add_argument('--until-done', action='store_true', help='stop once the import has ended')
+    sm.add_argument('--sample-every', type=float, default=15)
+    sm.set_defaults(func=cmd_soak_monitor)
+
+    sr = sub.add_parser(
+        'soak-report', help='pass criteria of a soak run, numbers from the database'
+    )
+    add_target_args(sr)
+    sr.add_argument('run_dir', type=Path)
+    sr.add_argument('--explained', type=Path, help='file name<TAB>reason of explained failed files')
+    sr.set_defaults(func=cmd_soak_report)
 
     t = sub.add_parser('t15', help='live sessions beside a batch background')
     common(t, root=True)

@@ -7,12 +7,25 @@ Names are resolved through a module's imports, so ``PIL.ImageDraw.text`` is neve
 from __future__ import annotations
 
 import ast
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
+
+def python_files(root: Path, prefix: str) -> list[str]:
+    """Sorted repo-relative paths of every ``*.py`` under ``root/prefix`` (``__pycache__`` pruned)."""
+    base = root / prefix
+    found: list[str] = []
+    for here, dirs, files in os.walk(base):
+        dirs[:] = [d for d in dirs if d != '__pycache__']
+        found.extend(Path(here, f).relative_to(root).as_posix() for f in files if f.endswith('.py'))
+    return sorted(found)
 
 
 def docstring_ids(tree: ast.AST) -> set[int]:
     """``id()`` of every docstring constant in the module."""
     found: set[int] = set()
-    for node in ast.walk(tree):
+    for node in [tree, *statements(tree)]:
         if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
             body = node.body
             if (
@@ -37,14 +50,48 @@ def string_text(node: ast.expr) -> str | None:
     return None
 
 
-def import_origins(tree: ast.AST, module: str = '') -> dict[str, str]:
+def walk(tree: ast.AST) -> Iterator[ast.AST]:
+    """Every node of ``tree``, parents before children (``ast.walk`` minus its deque/generator cost).
+
+    Context markers (``Load``/``Store``/operators) carry no children and are skipped.
+    """
+    stack: list[ast.AST] = [tree]
+    pop, push = stack.pop, stack.append
+    while stack:
+        node = pop()
+        yield node
+        for name in node._fields:
+            child = getattr(node, name, None)
+            if isinstance(child, list):
+                for item in child:
+                    if isinstance(item, ast.AST) and item._fields:
+                        push(item)
+            elif isinstance(child, ast.AST) and child._fields:
+                push(child)
+
+
+def statements(tree: ast.AST) -> list[ast.stmt]:
+    """Every statement at any nesting, without descending into expressions (imports are statements)."""
+    out: list[ast.stmt] = []
+    pending: list[ast.AST] = [tree]
+    while pending:
+        node = pending.pop()
+        for field in ('body', 'orelse', 'finalbody', 'handlers', 'cases'):
+            for child in getattr(node, field, ()):
+                out.append(child)
+                pending.append(child)
+    return out
+
+
+def import_origins(tree: ast.AST, module: str = '', *, is_package: bool = False) -> dict[str, str]:
     """Local name -> dotted origin from the module's imports (also those under ``TYPE_CHECKING``).
 
-    ``module`` is the dotted name of the file itself, to resolve relative imports.
+    ``module`` is the dotted name of the file itself, to resolve relative imports; for a package
+    ``__init__`` (``is_package``) the name is the package itself.
     """
     names: dict[str, str] = {}
-    package = module.split('.')[:-1] if module else []
-    for node in ast.walk(tree):
+    package = module.split('.') if is_package else module.split('.')[:-1] if module else []
+    for node in statements(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 names[alias.asname or alias.name.split('.')[0]] = (

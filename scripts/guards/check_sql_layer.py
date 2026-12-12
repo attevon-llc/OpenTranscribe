@@ -87,6 +87,29 @@ _OFFSET = re.compile(r'\bOFFSET\s+(?:(?!0\b)\d+|[:$%{])', re.IGNORECASE)
 _SQL_CONTEXT = re.compile(r'\b(?:select|from|where|limit|order\s+by|returning)\b', re.IGNORECASE)
 
 
+# Text prefilter: a module that does not match is never walked. A site needs either ``offset`` (rule 6,
+# in a string or a ``.offset(`` call) or ``driver_connection``, or both of
+#   * a database origin: ``sqlalchemy`` / a driver / ``app.db`` (an import names it; a relative one
+#     ends in ``db``), and
+#   * a call of one of the names the rules look at, or an ``import ... as`` alias of one.
+# ``test_guard_sql_layer.py`` plants every site kind and checks the whole tree agrees.
+_OFFSET_OR_DRIVER = re.compile(r'offset|driver_connection', re.IGNORECASE)
+_DB_ORIGIN = re.compile(r'sqlalchemy|psycopg|asyncpg|\bdb\b', re.IGNORECASE)
+_SITE_CALL = re.compile(
+    r'\b(?:query|get|execute|scalars|scalar|stream|select|insert|update|delete|text'
+    r'|exec_driver_sql|create_engine|create_async_engine|connect|SimpleConnectionPool'
+    r'|ThreadedConnectionPool|create_pool)\b\s*(?:\(|as\b)',
+    re.IGNORECASE,
+)
+
+
+def may_hold_site(source: str) -> bool:
+    """Cheap text prefilter; ``count_rules`` of a module it rejects is always empty."""
+    return _OFFSET_OR_DRIVER.search(source) is not None or (
+        _DB_ORIGIN.search(source) is not None and _SITE_CALL.search(source) is not None
+    )
+
+
 def in_repository_layer(rel: str) -> bool:
     """True for ``app/db`` and for query/repository modules (rules 1-4 do not apply there)."""
     if rel.startswith(DB_LAYER):
@@ -149,9 +172,9 @@ class _Context:
     touches_db: bool
 
 
-def count_rules(source: str, rel: str) -> dict[str, int]:
+def count_rules(source: str, rel: str, tree: ast.Module | None = None) -> dict[str, int]:
     """``{rule: sites}`` of one module's source; only the rules that apply to ``rel``."""
-    tree = ast.parse(source, filename=rel)
+    tree = tree or ast.parse(source, filename=rel)
     origins = _ast_scan.import_origins(tree, _module_name(rel))
     layer = in_repository_layer(rel)
     ctx = _Context(
@@ -164,11 +187,12 @@ def count_rules(source: str, rel: str) -> dict[str, int]:
         ),
     )
     skip = _ast_scan.docstring_ids(tree)
-    inside_joined = {
-        id(p) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for p in n.values
-    }
+    inside_joined: set[int] = set()
     found = dict.fromkeys(RULES, 0)
-    for node in ast.walk(tree):
+    for node in _ast_scan.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            # ``walk`` yields parents first: the parts are visited after the f-string that holds them.
+            inside_joined.update(id(p) for p in node.values)
         if isinstance(node, ast.Constant | ast.JoinedStr):
             text = _ast_scan.string_text(node)
             if text and id(node) not in skip and id(node) not in inside_joined:
@@ -228,10 +252,13 @@ def scan(root: Path) -> dict[str, int]:
         msg = f'{app} is not a directory'
         raise _baseline.ScanError(msg)
     findings: dict[str, int] = {}
-    for path in sorted(app.rglob('*.py')):
-        rel = path.relative_to(root).as_posix()
+    for rel in _ast_scan.python_files(root, APP_DIR):
         try:
-            counts = count_rules(path.read_text(encoding='utf-8'), rel)
+            source = (root / rel).read_text(encoding='utf-8')
+            # Every module is parsed (an unparseable one must fail the scan); only those that can
+            # hold a site are walked.
+            tree = ast.parse(source, filename=rel)
+            counts = count_rules(source, rel, tree) if may_hold_site(source) else {}
         except (SyntaxError, ValueError, UnicodeDecodeError) as exc:
             msg = f'cannot parse {rel}: {exc}'
             raise _baseline.ScanError(msg) from exc

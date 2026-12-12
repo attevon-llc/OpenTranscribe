@@ -23,6 +23,7 @@
 
 #![feature(f16)]
 
+pub mod blocked;
 pub mod common;
 
 #[cfg(feature = "nattn")]

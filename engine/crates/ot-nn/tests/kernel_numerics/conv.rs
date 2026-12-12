@@ -2,11 +2,12 @@
 //! im2col's stride off by one, the group norm's statistics taken over channels (a layer norm)
 //! instead of over time.
 
-use ot_nn::reference::conv::{ChannelNorm, Conv1d, groupnorm_time, im2col1d};
+use ot_nn::reference::conv::{ChannelNorm, Conv1d, channel_stats, groupnorm_time, im2col1d};
 use ot_nn::reference::scale;
 use ot_whisper::parity::Scale;
 use ot_whisper::reference::enc::round_f16;
 
+use crate::blocked::BlockedSum;
 use crate::{compare_halves, fails_by_margin, passes, values};
 
 /// The kernel's im2col: one output element per thread, the source index from the stride.
@@ -65,9 +66,36 @@ enum Axis {
     Channels,
 }
 
-/// The kernel's group norm: FP32 sums (lane partials over a warp's stride of frames, added in
-/// warp order), mean then biased variance, `1 / sqrt` (the device's `rsqrtf` is within 2 ulp),
-/// output rounded once. With [`Axis::Channels`] the statistics run over each frame's channels.
+/// Warps a `nconv_groupnorm_time` block strides over time with (`NORM_THREADS / 32`).
+const WARPS: usize = 8;
+
+/// One pass of the kernel's sum: warp `w`'s thread adds terms `w, w + 8, ...` in the device's
+/// order ([`BlockedSum`]), and the eight partials meet in warp order.
+fn warp_sums(terms: impl Iterator<Item = f32> + Clone) -> f32 {
+    (0..WARPS)
+        .map(|w| {
+            let mut sum = BlockedSum::new();
+            terms
+                .clone()
+                .skip(w)
+                .step_by(WARPS)
+                .for_each(|v| sum.add(v));
+            sum.finish()
+        })
+        .fold(0.0f32, |total, partial| total + partial)
+}
+
+/// The kernel's statistics of one channel: the mean, then the biased variance about it (the
+/// device's `rsqrtf` is within 2 ulp of `1 / sqrt`). The host rounds each square before adding it
+/// where the device contracts `v * v + sum` to an FMA; that is below the reference's own gap.
+fn emulate_stats(values: &[f32], eps: f32) -> (f32, f32) {
+    let mean = warp_sums(values.iter().copied()) / values.len() as f32;
+    let var = warp_sums(values.iter().map(|v| (v - mean) * (v - mean))) / values.len() as f32;
+    (mean, 1.0 / (var + eps).sqrt())
+}
+
+/// The kernel's group norm: FP32 sums ([`emulate_stats`]), output rounded once. With
+/// [`Axis::Channels`] the statistics run over each frame's channels.
 fn emulate_groupnorm(x: &[f32], w: &[f32], b: &[f32], shape: ChannelNorm, axis: Axis) -> Vec<f32> {
     let ChannelNorm {
         batch,
@@ -75,21 +103,8 @@ fn emulate_groupnorm(x: &[f32], w: &[f32], b: &[f32], shape: ChannelNorm, axis: 
         frames,
         eps,
     } = shape;
-    const WARPS: usize = 8;
     let at = |g: usize, t: usize, c: usize| (g * frames + t) * channels + c;
-    let stats = |values: &[f32]| {
-        let mut partial = [0.0f32; WARPS];
-        for (i, v) in values.iter().enumerate() {
-            partial[i % WARPS] += v;
-        }
-        let mean = partial.iter().sum::<f32>() / values.len() as f32;
-        let mut partial = [0.0f32; WARPS];
-        for (i, v) in values.iter().enumerate() {
-            partial[i % WARPS] += (v - mean) * (v - mean);
-        }
-        let var = partial.iter().sum::<f32>() / values.len() as f32;
-        (mean, 1.0 / (var + eps).sqrt())
-    };
+    let stats = |values: &[f32]| emulate_stats(values, eps);
     let mut out = vec![0.0f32; x.len()];
     for g in 0..batch {
         match axis {
@@ -145,5 +160,82 @@ fn group_norm_over_time_passes_and_over_channels_fails() {
         "nconv_groupnorm_time",
         &judged(&emulate_groupnorm(&x, &w, &b, shape, Axis::Channels)),
         "statistics over channels instead of time",
+    );
+}
+
+/// Frames of the first feature layer's output for a 20 s clip: `(320,000 - 10) / 5 + 1`.
+const FRAMES_20S: usize = 63_999;
+
+/// FP16 frames holding `32768` (2^15) `big` times, then ones: 2^24 once `big` is 512, past which
+/// an FP32 sum started at 2^24 rounds every `+ 1` back.
+fn big_then_ones(big: usize, ones: usize) -> Vec<f32> {
+    std::iter::repeat_n(32768.0, big)
+        .chain(std::iter::repeat_n(1.0, ones))
+        .collect()
+}
+
+#[test]
+fn a_channel_of_two_to_the_24_then_ones_keeps_its_ones() {
+    // Each warp's thread sees 512 values of 2^15 then 1,000 ones: its partial is 2^24 + 1,000.
+    // An FP32 sum in frame order stops at 2^24 (every `+ 1` rounds back, 8,000 ones lost over
+    // the eight warps); in blocks the ones of later blocks add up and the sum is exact.
+    let column = big_then_ones(512 * WARPS, 1_000 * WARPS);
+    let exact = column.iter().map(|v| f64::from(*v)).sum::<f64>() / column.len() as f64;
+    assert_eq!(exact, (f64::from(1u32 << 27) + 8_000.0) / 12_096.0);
+    let (mean, _) = emulate_stats(&column, 1e-5);
+    let ulps = (f64::from(mean) - exact).abs() / f64::from(f32::EPSILON) / exact;
+    assert!(
+        ulps <= 1.0,
+        "mean {mean} is {ulps:.0} ulp from the exact {exact}: the ones after 2^24 were lost"
+    );
+}
+
+/// Worst relative error over `channels` channels of the kernel's mean and of its standard
+/// deviation (the variance's square root), against [`channel_stats`] in `f64`.
+fn stats_error(x: &[f32], shape: ChannelNorm, emulate: impl Fn(&[f32]) -> (f32, f32)) -> f64 {
+    let ChannelNorm {
+        channels, frames, ..
+    } = shape;
+    (0..channels)
+        .map(|c| {
+            let column: Vec<f32> = (0..frames).map(|t| x[t * channels + c]).collect();
+            let (mean, rstd) = channel_stats(x, shape, 0, c);
+            let (got_mean, got_rstd) = emulate(&column);
+            let mean_error = (f64::from(got_mean) - mean).abs() / mean.abs();
+            let sd_error = (1.0 / f64::from(got_rstd) / (1.0 / rstd) - 1.0).abs();
+            mean_error.max(sd_error)
+        })
+        .fold(0.0, f64::max)
+}
+
+#[test]
+fn the_first_conv_group_norm_at_20_seconds_is_closer_to_float64_than_a_sequential_sum() {
+    let shape = ChannelNorm {
+        batch: 1,
+        channels: 8,
+        frames: FRAMES_20S,
+        eps: 1e-5,
+    };
+    // Values of one sign about 1: the same-sign sums are the ones whose error grows with the
+    // number of terms.
+    let x = values(shape.frames * shape.channels, 21, 0.5, 1.0);
+    let blocked = stats_error(&x, shape, |column| emulate_stats(column, shape.eps));
+    let sequential = stats_error(&x, shape, |column| {
+        let eps = shape.eps;
+        let sum = |terms: &mut dyn Iterator<Item = f32>| {
+            let mut partial = [0.0f32; WARPS];
+            terms.enumerate().for_each(|(i, v)| partial[i % WARPS] += v);
+            partial.iter().fold(0.0f32, |total, p| total + p)
+        };
+        let mean = sum(&mut column.iter().copied()) / column.len() as f32;
+        let var = sum(&mut column.iter().map(|v| (v - mean) * (v - mean))) / column.len() as f32;
+        (mean, 1.0 / (var + eps).sqrt())
+    });
+    eprintln!(
+        "first-conv group norm, 63,999 frames: blocked {blocked:.2e}, sequential {sequential:.2e} (worst relative error of mean and standard deviation against f64)"
+    );
+    assert!(
+        blocked * 2.0 <= sequential,
+        "blocked {blocked:.2e} is not under half of the sequential sum's {sequential:.2e}"
     );
 }

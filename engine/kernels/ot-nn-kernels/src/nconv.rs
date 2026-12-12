@@ -13,6 +13,7 @@
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
 use seq_macro::seq;
 
+use crate::blocked::BlockedSum;
 use crate::common::{f16_of, f32_of, rsqrt};
 
 /// A convolution's GEMM operand for any kernel width, stride and padding, tap-major:
@@ -66,8 +67,10 @@ pub const NORM_MAX_WARPS: usize = 32;
 ///
 /// `x` and `out` are `[batch · frames, channels]`. Grid `(ceil(channels / 32), batch)`; lane `l`
 /// of every warp owns channel `32 · blockIdx.x + l`, and the warps stride over time, so each warp
-/// reads 32 adjacent channels of one frame. Per-warp partial sums meet in shared memory and are
-/// added in warp order, the same for every thread.
+/// reads 32 adjacent channels of one frame. Each thread adds its frames in blocks ([`BlockedSum`]:
+/// a 20 s clip's first layer gives it about 8,000 terms, past what a sequential FP32 sum keeps
+/// exact), and the per-warp partial sums meet in shared memory and are added in warp order, the
+/// same for every thread.
 #[kernel]
 #[expect(
     clippy::too_many_arguments,
@@ -116,21 +119,21 @@ pub fn nconv_groupnorm_time(
         }};
     }
 
-    let mut sum = 0.0f32;
+    let mut sum = BlockedSum::new();
     let mut t = warp;
     while live && t < frames {
-        sum += f32_of(x[at(t)]);
+        sum.add(f32_of(x[at(t)]));
         t += warps;
     }
-    let mean = combine!(sum) / frames as f32;
-    let mut var = 0.0f32;
+    let mean = combine!(sum.finish()) / frames as f32;
+    let mut var = BlockedSum::new();
     let mut t = warp;
     while live && t < frames {
         let v = f32_of(x[at(t)]) - mean;
-        var += v * v;
+        var.add(v * v);
         t += warps;
     }
-    let rstd = rsqrt(combine!(var) / frames as f32 + eps);
+    let rstd = rsqrt(combine!(var.finish()) / frames as f32 + eps);
     if !live {
         return;
     }

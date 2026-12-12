@@ -47,6 +47,7 @@
 
 mod attn;
 mod cross;
+mod staging;
 pub mod gemv;
 pub mod xattn;
 

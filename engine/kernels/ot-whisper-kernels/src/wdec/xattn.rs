@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The cross-attention kernels of a decoder step (kernel inventory rows 14-16): scores and
 //! chunk statistics, probabilities times values per chunk, and the sum of the chunks. One block
-//! per 64-frame chunk, head and group reads the chunk's K or V once for the group's rows;
-//! the bodies are in `super::cross`.
+//! per 64-frame chunk, head and group reads the chunk's K or V once for the group's rows, as
+//! 16-byte loads all in flight before the first is used; the bodies are in `super::cross`.
 
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
 
@@ -17,7 +17,8 @@ use crate::common::f16_of;
 /// `q` `[rows][d]` FP16; `xslot` `[groups]`; `xkv` `[slots][layers][2][heads][frames][64]` as
 /// words; `scores` `[rows][heads][frames]` and `stat` `[rows][heads][chunks][2]` FP32. Grid
 /// `(chunks, d / 64, rows / width)`, [`super::ATTN_THREADS`] threads. A slot outside `0..slots` gives
-/// NaN scores. M `cross_scores` (`whisper.cu:368`), widened to a group.
+/// NaN scores, and so does an `xkv` that is not 16-byte aligned or a whole number of 16-byte
+/// quads, which the launcher refuses. M `cross_scores` (`whisper.cu:368`), widened to a group.
 #[kernel]
 #[expect(
     clippy::too_many_arguments,

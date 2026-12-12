@@ -156,9 +156,9 @@ fn a_lane_of_one_group_is_the_least_and_less_room_refuses() -> Result<(), Device
 }
 
 /// The capture rows of a lane of eight groups of five, FP16: 36 rows (each group's first) of 448
-/// positions, `heads` heads and 1,504 pitch, less the one element a lane without them keeps.
+/// positions, `heads` heads and 1,504 pitch; a lane without them allocates no capture buffer.
 fn capture_rows_bytes(heads: usize) -> u64 {
-    (36 * 448 * heads * 1504 * 2 - 2) as u64
+    (36 * 448 * heads * 1504 * 2) as u64
 }
 
 #[test]

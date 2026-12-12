@@ -13,7 +13,7 @@
 use cudakit::element_count;
 
 use super::DeviceError;
-use super::align::capture_pitch;
+use super::align::{capture_pitch, decode_capture_len};
 use super::encoder::scratch_lens;
 use super::input::DeviceInput;
 use super::pass::PassBuffers;
@@ -124,11 +124,7 @@ fn replay(dims: &Dims, s: &LaneShape) -> Result<u64, DeviceError> {
         return Ok(0);
     }
     let t = s.positions;
-    let capture = count(
-        "align",
-        &[s.replay_rows, t, s.capture_heads, capture_pitch(s.frames)],
-    )?
-    .max(1);
+    let capture = decode_capture_len(s)?.unwrap_or(0) as u64;
     // A pass of `t` rows: the matrices of `t` rows of every frame, one item record per row.
     let out = count("align out", &[t, s.frames])?;
     let items = count("align items", &[t, ITEM_WORDS])?;
@@ -188,9 +184,9 @@ mod tests {
         let capturing =
             LaneFootprint::of(&d, &model_lane(8, 5).aligning(6).capturing_decode(), false)?;
         // 36 capture rows (each group's first) of 448 positions x 6 heads x 1,504 pitch, FP16:
-        // only AlignAtt reads them. The lane keeps one element, as the allocator refuses none.
+        // only AlignAtt reads them. A lane without them allocates no capture buffer.
         let rows = 36 * 448 * 6 * 1504 * 2;
-        assert_eq!(capturing.replay - plain.replay, rows - 2);
+        assert_eq!(capturing.replay - plain.replay, rows);
         assert_eq!(capturing.lane, plain.lane);
         assert!(plain.replay > 0, "the alignment passes keep their buffers");
         assert_eq!(

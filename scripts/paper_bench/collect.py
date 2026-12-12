@@ -52,7 +52,7 @@ def _leg_of(path: Path, docs_root: Path) -> str:
     return path.relative_to(docs_root).parts[0]
 
 
-def _dataset_of(path: Path) -> tuple[str, str, str, str]:
+def dataset_of(path: Path) -> tuple[str, str, str, str]:
     """``scores_<system>_<set>_<dataset>_<kind>.json`` to ``(system, set, dataset, kind)``."""
     stem = path.stem.removeprefix('scores_')
     for kind in sorted(METRICS, key=len, reverse=True):
@@ -72,7 +72,7 @@ def load_scores(docs_root: Path) -> dict[tuple[str, str, str], dict[str, tuple[f
     for path in sorted(docs_root.rglob('scores_*.json')):
         if _leg_of(path, docs_root) not in STATS_LEGS:
             continue
-        system, _, dataset, kind = _dataset_of(path)
+        system, _, dataset, kind = dataset_of(path)
         doc = json.loads(path.read_text(encoding='utf-8'))
         for rid, metrics in doc['recordings'].items():
             for name, cell in metrics.items():

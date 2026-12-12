@@ -348,17 +348,38 @@ def test_who_lost_sight_of_a_restricted_collection_reads_three_bounded_sets(
 # --- the organization-collection file route ---------------------------------------------
 
 
-def test_opening_a_colleagues_file_is_a_point_read(seed_session, seed_handle):
-    """A member opening an organization file they do not own (``get_file_permission``)."""
+def _a_point_read_through_the_files_membership(db, call, led_by_file: set[str]) -> None:
+    plan = _plan(db, call)
+    _reads_one_of(plan, led_by_file)
+    assert_no_seq_scan(plan, "collection_member")
+    assert scanned(plan) < POINT, render(plan)
+
+
+@pytest.mark.parametrize("dropped", [False, True], ids=["indexed", "index-dropped"])
+def test_opening_a_colleagues_file_is_a_point_read(seed_session, seed_handle, dropped):
+    """A member opening an organization file they do not own (``get_file_permission``).
+
+    The negative case drops the membership's ``media_file_id`` indexes inside the test's
+    transaction (rolled back): the same assertions must then fail.
+    """
     db, h = seed_session, seed_handle
     member, file_id = h["small_member_a"], h["org_file_a"]
 
     assert pq.file_readable_via_org_collection(db, file_id, member) is True
     assert pq.file_readable_via_org_collection(db, file_id, h["small_member_b"]) is False
-    plan = _plan(db, lambda: pq.file_readable_via_org_collection(db, file_id, member))
-    _reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
-    assert_no_seq_scan(plan, "collection_member")
-    assert scanned(plan) < POINT, render(plan)
+
+    def call() -> bool:
+        return pq.file_readable_via_org_collection(db, file_id, member)
+
+    # Resolved before any drop, so the negative case fails on the plan, not on the lookup.
+    led_by_file = indexes_led_by(db, "collection_member", "media_file_id")
+    if not dropped:
+        _a_point_read_through_the_files_membership(db, call, led_by_file)
+        return
+    for index in sorted(led_by_file):
+        db.execute(text(f'DROP INDEX "{index}"'))
+    with pytest.raises(AssertionError, match="none of|sequential scan"):
+        _a_point_read_through_the_files_membership(db, call, led_by_file)
 
 
 def test_the_org_route_statement_spans_only_the_callers_organizations(seed_session, seed_handle):

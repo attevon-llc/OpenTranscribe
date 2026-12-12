@@ -69,8 +69,23 @@ def test_a_single_key_is_a_plain_comparison():
 
 def test_mixed_directions_use_the_expanded_form():
     sql = _where(Keyset([A, B], ["desc", "asc"]), (1, 2))
-    assert sql == "t.a < %(ks_a_1)s OR t.a = %(ks_a_1)s AND t.b > %(ks_b_1)s"
+    assert sql == (
+        "t.a <= %(ks_a_1)s AND (t.a < %(ks_a_1)s OR t.a = %(ks_a_1)s AND t.b > %(ks_b_1)s)"
+    )
     assert "(t.a, t.b)" not in sql
+
+
+def test_the_expanded_form_carries_a_searchable_range_on_the_first_key_only_when_it_is_exact():
+    # NOT NULL first key, or NULLs sorted first: no NULL can follow a non-null cursor value.
+    assert _where(Keyset([A, B], ["asc", "desc"]), (1, 2)).startswith("t.a >= %(ks_a_1)s AND (")
+    nulls_first = Keyset([AT, A], ["desc", "desc"], ["first", None])
+    assert _where(nulls_first, (datetime(2026, 1, 1, tzinfo=UTC), 5)).startswith(
+        "t.at <= %(ks_at_1)s AND ("
+    )
+    # NULLs sorted last do follow a non-null value, and after a NULL there is no range.
+    nulls_last = Keyset([AT, A], ["desc", "desc"], ["last", None])
+    assert " AND (" not in _where(nulls_last, (datetime(2026, 1, 1, tzinfo=UTC), 5))
+    assert "<=" not in _where(nulls_first, (None, 5))
 
 
 def test_a_nullable_desc_nulls_last_key_has_an_is_null_branch():
@@ -93,7 +108,9 @@ def test_after_a_null_in_a_nulls_first_key_every_non_null_row_follows():
 def test_a_non_null_value_in_a_nulls_first_key_has_no_null_branch():
     keyset = Keyset([AT, A], ["asc", "asc"], ["first", None])
     sql = _where(keyset, (datetime(2026, 1, 1, tzinfo=UTC), 5))
-    assert sql == "t.at > %(ks_at_1)s OR t.at = %(ks_at_1)s AND t.a > %(ks_a_1)s"
+    assert sql == (
+        "t.at >= %(ks_at_1)s AND (t.at > %(ks_at_1)s OR t.at = %(ks_at_1)s AND t.a > %(ks_a_1)s)"
+    )
 
 
 def test_no_cursor_leaves_the_statement_alone():
@@ -238,3 +255,22 @@ def test_next_id_cursor_continues_after_the_last_row_of_a_full_page_only():
     assert ks.next_id_cursor([9, 8, 7], 3) == ks.encode_cursor((7,))
     assert ks.next_id_cursor([9, 8], 3) is None
     assert ks.next_id_cursor([], 3) is None
+
+
+def test_split_page_hands_out_a_cursor_only_when_the_extra_row_exists():
+    keyset = Keyset([A])
+    rows = [type("R", (), {"a": i})() for i in range(1, 5)]
+    page, cursor = ks.split_page(rows, 3, keyset)
+    assert [r.a for r in page] == [1, 2, 3]
+    assert cursor is not None and keyset.parse(cursor) == (3,)
+    assert ks.split_page(rows[:3], 3, keyset) == (rows[:3], None)
+    assert ks.split_page([], 3, keyset) == ([], None)
+    with pytest.raises(ValueError):
+        ks.split_page(rows, 0, keyset)
+
+
+def test_split_page_reads_expression_keys_through_the_values_callable():
+    keyset = Keyset([A.label("rank"), B])
+    rows = [type("R", (), {"b": i, "score": 10 - i})() for i in range(1, 4)]
+    _, cursor = ks.split_page(rows, 2, keyset, values=lambda r: (r.score, r.b))
+    assert cursor is not None and ks.decode_cursor(cursor) == (8, 2)

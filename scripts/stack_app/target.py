@@ -15,12 +15,13 @@ ENGINE_HTTP_PORT = 8710
 
 @dataclass(frozen=True)
 class AppTarget:
-    """The addresses of one stack: backend API, UI (the live WebSocket proxy), two containers."""
+    """One stack: backend API, UI (the live WebSocket proxy), two containers, compose project if known."""
 
     api_url: str
     ui_url: str
     engine_container: str
     postgres_container: str
+    project: str = ''
 
 
 def add_target_args(ap: argparse.ArgumentParser) -> None:
@@ -61,7 +62,7 @@ def resolve_target(args: argparse.Namespace) -> AppTarget:
     """The explicit overrides when all four are given, else the stack `--fresh`/`--project` names."""
     explicit = (args.api_url, args.ui_url, args.engine_container, args.postgres_container)
     if all(explicit):
-        return AppTarget(*explicit)
+        return AppTarget(*explicit, project=args.project or '')
     if not (args.fresh or args.project):
         raise SystemExit('name the stack: --fresh NAME or --project P (or give all four overrides)')
     sys.path.insert(0, str(HERE / 'lib'))
@@ -79,4 +80,5 @@ def resolve_target(args: argparse.Namespace) -> AppTarget:
         args.ui_url or found.ui_url,
         args.engine_container or found.engine_container,
         args.postgres_container or found.postgres_container,
+        stack.project,
     )

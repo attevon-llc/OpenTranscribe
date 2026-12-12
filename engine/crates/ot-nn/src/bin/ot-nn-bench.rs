@@ -11,6 +11,13 @@
 //! `lstm` times one bidirectional LSTM layer (`ot_nn::kernels::lstm::BiLstm`) at a given shape,
 //! by default gliner-pii-base's (input 768, hidden 384): the projection plan, the two
 //! recurrences, and the whole layer, each the median wall time of synchronised calls.
+//!
+//! `lstm-head` times one launch of `nlstm_recurrence_head` (`ot_nn::kernels::lstm::HeadRecurrence`)
+//! for one item, by default Silero VAD's width (128) over ES2004a's 32,793 windows: the GPU VAD
+//! plan's probe P2 (`docs/design/v080_gpu_silero_vad_plan.md`, section 6):
+//!
+//!   CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
+//!     cargo run --release -p ot-nn --features kernels --bin ot-nn-bench -- lstm-head --steps 32793
 
 #![forbid(unsafe_code)]
 
@@ -20,8 +27,10 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand, ValueEnum};
 use ot_nn::kernels::NnRuntime;
 use ot_nn::kernels::leg::{self, Area, LegTolerances};
-use ot_nn::kernels::lstm::{BiLstm, BiLstmInputs, BiLstmWeights};
-use ot_nn::reference::lstm::{Direction, LstmShape, OwnedWeights};
+use ot_nn::kernels::lstm::{
+    BiLstm, BiLstmInputs, BiLstmWeights, HeadRecurrence, HeadRun, HeadWeights,
+};
+use ot_nn::reference::lstm::{Direction, GATES, LstmShape, OwnedWeights, synthetic};
 use ot_whisper::kernels::leg::{LegError, LegRow};
 use serde_json::json;
 
@@ -68,6 +77,18 @@ enum Command {
         ragged: bool,
         /// Timed calls per measurement, after three warm-up calls
         #[arg(long, default_value_t = 50)]
+        iters: usize,
+    },
+    /// Times one speech-head recurrence launch of one item (same device rules as `kernels`)
+    LstmHead {
+        /// Steps (Silero windows of 32 ms); 32,793 is ES2004a
+        #[arg(long, default_value_t = 32_793)]
+        steps: usize,
+        /// Hidden width
+        #[arg(long, default_value_t = 128)]
+        hidden: usize,
+        /// Timed calls, after three warm-up calls
+        #[arg(long, default_value_t = 10)]
         iters: usize,
     },
 }
@@ -265,6 +286,50 @@ fn lstm(shape: LstmShape, ragged: bool, iters: usize) -> Result<bool, BenchError
     Ok(true)
 }
 
+/// Times one speech-head launch of `steps` steps at `hidden`; prints one JSON line.
+fn lstm_head(steps: usize, hidden: usize, iters: usize) -> Result<bool, BenchError> {
+    check_devices()?;
+    let runtime = NnRuntime::open(0, cudakit::Options::default())?;
+    let stream = runtime.stream();
+    let mut kernel = HeadRecurrence::load(&runtime, hidden)?;
+    let w_hh = synthetic(GATES * hidden * hidden, 11, 2.0 / (hidden as f64).sqrt());
+    let weights = HeadWeights::upload(stream, hidden, &w_hh, &synthetic(hidden, 12, 1.0), 0.0)?;
+    let gates = stream
+        .clone_htod(&synthetic(steps * GATES * hidden, 13, 2.0))
+        .map_err(cudakit::Error::from)?;
+    let start = stream
+        .alloc_zeros::<f32>(2 * hidden)
+        .map_err(cudakit::Error::from)?;
+    let mut end = stream
+        .alloc_zeros::<f32>(2 * hidden)
+        .map_err(cudakit::Error::from)?;
+    let mut probs = stream
+        .alloc_zeros::<f32>(steps)
+        .map_err(cudakit::Error::from)?;
+    let ms = median_ms(&runtime, iters, || {
+        kernel.run(
+            stream,
+            &weights,
+            HeadRun {
+                gates: &gates.slice(..),
+                steps,
+                state_in: &start.slice(..),
+                state_out: &mut end.slice_mut(..),
+                probs: &mut probs.slice_mut(..),
+            },
+        )
+    })?;
+    println!(
+        "{}",
+        json!({
+            "device": runtime.compute_capability().to_string(),
+            "steps": steps, "hidden": hidden, "launch_ms": ms,
+            "us_per_step": ms * 1e3 / steps as f64, "iters": iters,
+        })
+    );
+    Ok(true)
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
@@ -293,6 +358,11 @@ fn main() -> ExitCode {
             ragged,
             iters,
         ),
+        Command::LstmHead {
+            steps,
+            hidden,
+            iters,
+        } => lstm_head(steps, hidden, iters),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,

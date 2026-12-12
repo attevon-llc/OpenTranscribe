@@ -6,6 +6,10 @@
 //!   vad_parity run --model silero-vad --inputs <work>/inputs --out <dir>
 //! ```
 //!
+//! `OT_VAD_DEVICE=cuda` scans on the card the process sees as ordinal 0, as `[vad] device =
+//! "cuda"` does (`SileroCuda`; build the example with `--features kernels`); unset or `cpu` is
+//! the CPU port.
+//!
 //! `<inputs>/b3/<name>.json` names each recording's WAV (`audio`); `<out>/outputs.json` holds, per
 //! recording, one probability per 512-sample frame and the speech regions under the app's
 //! defaults (`DEFAULT_VAD_*` of `backend/app/core/constants.py`), exactly as
@@ -17,9 +21,9 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use ot_engine_audio::spool::{PcmError, PcmRead, check_range};
-use ot_engine_vad::silero::{SILERO_V6_FILE, SileroV6};
+use ot_engine_vad::silero::{SILERO_V6_FILE, SileroCuda, SileroV6};
 use ot_engine_vad::{
-    DEFAULT_BLOCK_FRAMES, FRAME_SAMPLES, RegionParams, VadFrames, VadScan, regions,
+    DEFAULT_BLOCK_FRAMES, FRAME_SAMPLES, RegionParams, VadFrames, VadModel, VadScan, regions,
 };
 use serde_json::json;
 
@@ -81,9 +85,19 @@ fn flag(args: &[String], name: &str) -> Result<PathBuf, Box<dyn Error>> {
     ))
 }
 
+/// The model `OT_VAD_DEVICE` names.
+fn model(models: &Path) -> Result<Box<dyn VadModel>, Box<dyn Error>> {
+    let file = models.join(SILERO_V6_FILE);
+    match std::env::var("OT_VAD_DEVICE").as_deref() {
+        Ok("cuda") => Ok(Box::new(SileroCuda::open(&file, 0)?.model())),
+        Ok("cpu") | Err(_) => Ok(Box::new(SileroV6::load(&file)?)),
+        Ok(other) => Err(format!("OT_VAD_DEVICE={other}: expected cpu or cuda").into()),
+    }
+}
+
 fn scan(audio: Vec<f32>, models: &Path) -> Result<serde_json::Value, Box<dyn Error>> {
     let samples = audio.len() as u64;
-    let model = SileroV6::load(&models.join(SILERO_V6_FILE))?;
+    let model = model(models)?;
     let mut scan = VadScan::new(model, DEFAULT_BLOCK_FRAMES);
     let started = Instant::now();
     scan.advance(&Whole(audio))?;

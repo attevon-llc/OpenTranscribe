@@ -35,7 +35,8 @@ pub use recognise::{
     Accepted, Decoding, LidSettings, ParakeetModel, Recogniser, Served, Transcript, WhisperModel,
 };
 pub use vad::{
-    EarlyScan, PlanFeed, Planned, PlannedScan, ScanTask, Scanned, SileroFile, VadPool, VadSource,
+    EarlyScan, PlanFeed, Planned, PlannedScan, ScanTask, Scanned, SileroDevice, SileroFile,
+    VadPool, VadSource,
 };
 
 use crate::align::{ALIGN_FEATURE, Alignment};

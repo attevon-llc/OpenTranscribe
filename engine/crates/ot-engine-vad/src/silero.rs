@@ -46,6 +46,12 @@
 //! the weights. The other published v6 exports (`silero-vad` 6.2.x, which scriptrs' and the
 //! `avencera/silero-vad-v6-safetensors` weights are, and which differ in every layer) would change
 //! the probabilities, and with them the speech regions, against v0.7.0.
+//!
+//! **On a card.** [`SileroCuda`] (`[vad] device = "cuda"`) keeps the windowing and this STFT on
+//! the CPU and runs the convolutions as dense per-window cuBLASLt products, the input gates and
+//! the recurrence with its speech head (`nlstm_recurrence_head`) on the device, all in FP32 (the
+//! `device` module). The CPU port here stays the reference and the path for every host without
+//! a card.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -63,11 +69,20 @@ use crate::error::VadError;
 use crate::frames::FRAME_SAMPLES;
 use crate::model::VadModel;
 
+mod dense;
+mod device;
+#[cfg(test)]
+mod host_parity;
+#[cfg(test)]
+#[cfg(feature = "kernels")]
+mod probe;
 mod recurrence;
 mod stft;
 #[cfg(test)]
 mod synthetic;
 mod weights;
+
+pub use device::{CHUNK_ROWS, DEVICE_LEASE_BYTES, SileroCuda, SileroGpu};
 
 /// sha256 of `faster_whisper/assets/silero_vad_v6.onnx` in faster-whisper 1.2.1
 /// (<https://github.com/SYSTRAN/faster-whisper/tree/v1.2.1/faster_whisper/assets>).
@@ -152,27 +167,20 @@ impl SileroV6 {
     /// [`VadError::ModelFile`] when the file cannot be read, its hash differs or an initializer is
     /// missing or shaped differently.
     pub fn load(model: &Path) -> Result<Self, VadError> {
-        let file_err = |reason: String| VadError::ModelFile {
-            path: model.to_owned(),
-            reason,
-        };
-        let bytes = std::fs::read(model).map_err(|e| file_err(e.to_string()))?;
-        let hex: String = Sha256::digest(&bytes)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        if hex != SILERO_V6_SHA256 {
-            return Err(file_err(format!(
-                "sha256 {hex} is not the pinned faster-whisper 1.2.1 file {SILERO_V6_SHA256}"
-            )));
-        }
-        Self::from_onnx(&bytes).map_err(file_err)
+        Ok(Self::with_weights(read_pinned(model)?))
     }
 
     /// Builds the model from ONNX bytes, without the pin check.
+    #[cfg(test)]
     fn from_onnx(bytes: &[u8]) -> Result<Self, String> {
-        Ok(Self {
-            weights: Weights::read(&weights::initializers(bytes)?)?,
+        Ok(Self::with_weights(Weights::read(&weights::initializers(
+            bytes,
+        )?)?))
+    }
+
+    fn with_weights(weights: Weights) -> Self {
+        Self {
+            weights,
             h: vec![0.0; HIDDEN],
             c: vec![0.0; HIDDEN],
             context: [0.0; CONTEXT],
@@ -181,7 +189,7 @@ impl SileroV6 {
             compute: None,
             driver: None,
             cpu_ns: Arc::new(AtomicU64::new(0)),
-        })
+        }
     }
 
     /// Encodes each push's passes on `compute`'s pool (the engine's one CPU pool) while the
@@ -199,6 +207,39 @@ impl SileroV6 {
     pub fn driven_by(mut self, driver: Arc<Compute>) -> Self {
         self.driver = Some(driver);
         self
+    }
+}
+
+/// The weights of the model file at `model`, checked against [`SILERO_V6_SHA256`].
+fn read_pinned(model: &Path) -> Result<Weights, VadError> {
+    let file_err = |reason: String| VadError::ModelFile {
+        path: model.to_owned(),
+        reason,
+    };
+    let bytes = std::fs::read(model).map_err(|e| file_err(e.to_string()))?;
+    let hex: String = Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    if hex != SILERO_V6_SHA256 {
+        return Err(file_err(format!(
+            "sha256 {hex} is not the pinned faster-whisper 1.2.1 file {SILERO_V6_SHA256}"
+        )));
+    }
+    weights::initializers(&bytes)
+        .and_then(|init| Weights::read(&init))
+        .map_err(file_err)
+}
+
+/// Replaces `windows` with one window per frame of `pcm` (the 64 samples before it, then its 512),
+/// carrying the last 64 samples in `context` to the next push.
+fn fill_windows(context: &mut [f32; CONTEXT], pcm: &[f32], windows: &mut Vec<f32>) {
+    windows.clear();
+    windows.reserve(pcm.len() / FRAME * INPUT);
+    for frame in pcm.chunks_exact(FRAME) {
+        windows.extend_from_slice(context);
+        windows.extend_from_slice(frame);
+        context.copy_from_slice(&frame[FRAME - CONTEXT..]);
     }
 }
 
@@ -327,12 +368,7 @@ impl SileroV6 {
         let here = std::thread::current().id();
         self.probs.clear();
         self.probs.reserve(pcm.len() / FRAME);
-        self.windows.clear();
-        for frame in pcm.chunks_exact(FRAME) {
-            self.windows.extend_from_slice(&self.context);
-            self.windows.extend_from_slice(frame);
-            self.context.copy_from_slice(&frame[FRAME - CONTEXT..]);
-        }
+        fill_windows(&mut self.context, pcm, &mut self.windows);
         let Self {
             weights,
             h,

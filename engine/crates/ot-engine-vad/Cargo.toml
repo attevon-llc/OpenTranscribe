@@ -1,6 +1,6 @@
 [package]
 name = "ot-engine-vad"
-description = "Silero voice activity scan over PCM blocks: speech probabilities and regions, on the CPU."
+description = "Silero voice activity scan over PCM blocks: speech probabilities and regions, on the CPU or a CUDA card."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -29,6 +29,13 @@ rten-simd.workspace = true
 realfft.workspace = true
 prost.workspace = true
 sha2.workspace = true
+# The GPU scan (`[vad] device = "cuda"`, src/silero/device.rs): the CUDA driver and cuBLASLt
+# through cudakit, loaded at run time, so the crate builds and its CPU tests run without a toolkit
+# or GPU; `ot-nn`'s `nlstm_recurrence_head` launcher and host references. Docs:
+# https://docs.rs/cudakit/0.3.0/cudakit/struct.Matmul.html (`linear`, `with_epilogue`),
+# https://docs.rs/cudakit/0.3.0/cudakit/struct.Gpu.html#method.matmul_bias
+cudakit = { workspace = true, features = ["libraries"] }
+ot-nn.workspace = true
 
 [dev-dependencies]
 # Turns the scripted models on for this crate's own tests.
@@ -37,7 +44,17 @@ serde = { workspace = true }
 serde_json.workspace = true
 hound.workspace = true
 tempfile.workspace = true
+# The host check of the GPU path rounds the hidden vector to FP16 as `nlstm_recurrence` stores it
+# (src/silero/host_parity.rs, src/silero/probe.rs).
+half.workspace = true
 
 [features]
 # Scripted VAD models for the tests of this crate and of the crates above it.
 test-fakes = []
+# Embeds the nn kernels (`nlstm_recurrence_head`) the GPU scan launches; without it
+# `SileroCuda::open` fails with a typed error. Off by default, as ot-nn's.
+kernels = ["ot-nn/kernels"]
+
+[[test]]
+name = "silero_gpu"
+required-features = ["kernels"]

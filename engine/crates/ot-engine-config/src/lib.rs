@@ -20,6 +20,7 @@ mod lease;
 mod live_schema;
 mod load;
 mod mirror_schema;
+mod models_schema;
 mod pending;
 mod profile;
 mod resolvable;

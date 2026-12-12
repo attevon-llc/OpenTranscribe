@@ -14,8 +14,13 @@
 //!
 //! The kernel's work split, hidden-state exchange and numerics are documented on the device code
 //! (`engine/kernels/ot-nn-kernels/src/nlstm.rs`).
+//!
+//! [`HeadRecurrence`] launches the area's second entry, `nlstm_recurrence_head`: one item's
+//! forward recurrence with Silero VAD's speech head fused in, FP32 probabilities out, the state
+//! carried in and out, for the GPU voice activity scan (`ot-engine-vad`).
 
 mod bilstm;
+mod head;
 mod schedule;
 
 use cudakit::cudarc::driver::sys::CUfunction_attribute_enum;
@@ -27,10 +32,11 @@ use super::{NnKernels, NnRuntime};
 use crate::reference::lstm::{Direction, GATES, LstmShape};
 
 pub use bilstm::{BiLstm, BiLstmInputs, BiLstmScratch, BiLstmWeights};
+pub use head::{HeadRecurrence, HeadRun, HeadWeights, head_shared_bytes};
 pub use schedule::{Schedule, TILE_HEIGHTS, WeightsIn, shared_bytes};
 
 /// The `nlstm` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[RECURRENCE];
+pub const ENTRIES: &[&str] = &[RECURRENCE, head::RECURRENCE_HEAD];
 
 const RECURRENCE: &str = "nlstm_recurrence";
 

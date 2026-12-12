@@ -21,6 +21,9 @@ pub enum VadError {
         /// What is wrong with it.
         reason: String,
     },
+    /// The CUDA card, its kernels or a device call failed (`[vad] device = "cuda"`).
+    #[error("VAD device: {0}")]
+    Device(String),
     /// The model produced something unusable (a non-finite probability, a matrix shape mismatch).
     #[error("VAD runtime: {0}")]
     Runtime(String),

@@ -13,7 +13,7 @@
 //! | [`LaneDevice::wait`] | the stream synchronised | — |
 //! | [`LaneDevice::read_state`] | one pinned download: `flags`, `pos`, `gstate` packed on the device | — |
 //! | [`LaneDevice::read_group`] | one pinned download: a finished group's rows and `fin_*` packed on the device | — |
-//! | [`LaneDevice::read_alignment`] | the replay's matrix, then pinned downloads of it and of the probabilities | `walign_*` |
+//! | [`LaneDevice::align`] | one pass of rows over the windows' sequences, then the matrices and the probabilities home | `wdec_*`, `wsearch_token_prob`, `walign_*` |
 //! | [`LaneDevice::read_capture`] | one pinned download of a decoding row's captured heads | — |
 
 use super::LaneError;
@@ -40,18 +40,18 @@ pub struct GroupStart {
     pub ctl: [u32; ctl::WORDS],
 }
 
-/// A finished window's alignment replay in its own group: the group's first
-/// row feeds `sequence` one token per step, flags `ACTIVE | FORCED | CAPTURE`, while the window's
-/// encoder output is still in `slot`; the search kernels skip it and `wsearch_token_prob` moves
-/// it on.
+/// A decoded window's alignment: its best hypothesis's teacher-forced sequence, run as one pass
+/// of rows ([`LaneDevice::align`]) while the window's encoder output is still in `slot`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplayStart {
-    /// The group.
+pub struct AlignWindow {
+    /// The window's group; its rows are cleared and decode nothing until it leaves.
     pub group: usize,
     /// The K/V slot that still holds the window's encoder output.
     pub slot: usize,
     /// Start sequence, `<|notimestamps|>`, the text tokens, `<|endoftext|>`.
     pub sequence: Vec<u32>,
+    /// How the capture is post-processed.
+    pub item: AlignItem,
 }
 
 /// One write of admission.
@@ -59,8 +59,6 @@ pub struct ReplayStart {
 pub enum GroupWrite {
     /// Start a window: reset the group's rows and counters and write its prompt and `ctl`.
     Start(GroupStart),
-    /// Replay a finished window's best hypothesis with capture on.
-    Replay(ReplayStart),
     /// Stop a group: clear its rows' flags so no step touches them.
     Clear(usize),
 }
@@ -83,6 +81,13 @@ pub enum Launch {
         span: usize,
         /// Steps in the graph.
         steps: usize,
+    },
+    /// The alignment passes of decoded windows.
+    Align {
+        /// Windows aligned.
+        windows: usize,
+        /// Their sequences' tokens, summed.
+        tokens: usize,
     },
 }
 
@@ -197,18 +202,16 @@ pub trait LaneDevice {
     /// [`LaneError::Device`] on failure.
     fn read_group(&mut self, group: usize, out: &mut GroupReadback) -> Result<(), LaneError>;
 
-    /// Post-processes the capture of `group`'s finished replay into `out`: the `[rows][frames]`
-    /// matrix of `item` and the probability of each text token.
+    /// Aligns `windows`: each sequence runs as one pass of rows, row `p` feeding position `p`
+    /// and attending to positions `0..=p`, with the alignment heads captured; returns each
+    /// window's `[rows][frames]` matrix of its item and the probability of each text token, in
+    /// order, bit for bit what the stepwise replay gives ([`crate::reference::replay`]).
     ///
     /// # Errors
     ///
-    /// [`LaneError::Fit`] when the lane does not capture, [`LaneError::Device`] on failure.
-    fn read_alignment(
-        &mut self,
-        group: usize,
-        item: AlignItem,
-        out: &mut AlignMatrix,
-    ) -> Result<(), LaneError>;
+    /// [`LaneError::Fit`] when the lane does not capture or a sequence does not fit,
+    /// [`LaneError::Device`] on failure; the lane's state is then unknown.
+    fn align(&mut self, windows: &[AlignWindow]) -> Result<Vec<AlignMatrix>, LaneError>;
 
     /// Reads what the first row of `group` captured while it decoded: the alignment heads at
     /// its first `positions` fed positions, over every frame of the lane.

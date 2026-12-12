@@ -29,19 +29,18 @@ pub struct LaneWindow<T> {
     pub align: Option<AlignRequest>,
     /// Capture the alignment heads' cross-attention at every position the row feeds while it
     /// decodes, and return it with the result ([`crate::align::HeadAttention`]). Only a greedy
-    /// window without an alignment replay takes it (the replay writes the same buffer); a
-    /// window without it costs the lane nothing.
+    /// window without an alignment takes it; a window without it costs the lane nothing.
     pub capture: bool,
     /// The caller's tag, returned with the result.
     pub tag: T,
 }
 
-/// What the alignment replay of a window needs: `sot_sequence` and `num_frames` of
+/// What the alignment of a window needs: `sot_sequence` and `num_frames` of
 /// faster-whisper's `find_alignment` call (`faster_whisper/transcribe.py:1709-1715` at v1.2.1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlignRequest {
-    /// The start sequence, `<|startoftranscript|>` and the language and task tokens; the replay
-    /// feeds it, `<|notimestamps|>`, the text tokens and `<|endoftext|>`.
+    /// The start sequence, `<|startoftranscript|>` and the language and task tokens; the
+    /// alignment feeds it, `<|notimestamps|>`, the text tokens and `<|endoftext|>`.
     pub start_sequence: Vec<u32>,
     /// Mel frames of the window's audio, `ceil(duration) × 100` in the batched pipeline; the
     /// matrix covers `num_frames / 2` encoder frames, at most the model's.
@@ -290,7 +289,7 @@ pub fn check_fit(
 
 /// Why a window that asks to capture its decode ([`LaneWindow::capture`]) does not fit: only one
 /// greedy row is captured (a group's first row is the one with a capture buffer, and beams move
-/// between rows), never beside an alignment replay, and only in a lane that captures.
+/// between rows), never beside an alignment, and only in a lane that captures.
 pub(super) fn check_capture(
     plan: &WindowPlan,
     align: bool,
@@ -304,7 +303,7 @@ pub(super) fn check_capture(
     }
     if align {
         return Err(LaneError::Fit(
-            "a window either captures its decode or replays for alignment, not both".into(),
+            "a window either captures its decode or is aligned, not both".into(),
         ));
     }
     if !shape.aligns() {

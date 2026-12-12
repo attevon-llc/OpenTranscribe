@@ -22,7 +22,8 @@
 //! reduction), which is why [`super::invariant::ProductKey`] carries the epilogue and a
 //! product's pinned algorithm carries over from its entry without one when cuBLASLt accepts it
 //! with the epilogue. Whether the bytes are equal is a device question, answered by
-//! `tests/fusion_gpu.rs` (`bias_epilogue_matches_fill_and_accumulate`).
+//! `bias_epilogue_matches_fill_and_accumulate` in `tests/bias_epilogue/`, run by
+//! `tests/batch_invariance_gpu.rs`.
 
 use cudakit::cudarc::driver::{CudaView, CudaViewMut};
 use cudakit::{Epilogue, Matmul, Operands, Output, Scale};

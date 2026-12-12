@@ -106,9 +106,12 @@ fn fitted_groups(model: &(Dims, usize), room: u64) -> Result<usize, DeviceError>
 fn the_measured_refusals_are_the_slot_lane_of_eight_groups() -> Result<(), DeviceError> {
     // M4's logged refusals (9,304,453,120 and 9,918,331,996 bytes), plus what the lanes gained
     // since: the packed-record scratch (GS-W2) and the unfused attention's one-head scratch
-    // (GS-W6, 13.5 MB per encoder, counted on every card), in the decode and detection lanes.
-    assert_eq!(resident(&large_v3(), 8)?, 9_331_492_680);
-    assert_eq!(resident(&large_v2(), 8)?, 9_945_371_556);
+    // (GS-W6, 13.5 MB per encoder, counted on every card), in the decode and detection lanes;
+    // and the one-pass alignment's buffers (plan W1, `cuda::pass`: a pass cache of 448 rows per
+    // decoder layer, its capture and row state; the lane-wide `tprob` gone), 89.2 MB for
+    // large-v3's 6 alignment heads and 106.7 MB for large-v2's 23.
+    assert_eq!(resident(&large_v3(), 8)?, 9_420_723_640);
+    assert_eq!(resident(&large_v2(), 8)?, 10_052_121_108);
     Ok(())
 }
 

@@ -34,7 +34,7 @@ pub enum LeasePart {
     Lane,
     /// The encoder's scratch for its batch class, and the device front end.
     Encoder,
-    /// The alignment capture of a lane's replay rows.
+    /// A lane's alignment buffers: its decoding rows' capture and its alignment passes'.
     Replay,
 }
 

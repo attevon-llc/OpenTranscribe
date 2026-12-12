@@ -31,7 +31,7 @@
 //!    reads (`compute_alignments`).
 //!
 //! Token probabilities are a softmax over the ids below `<|endoftext|>`, gathered at the next
-//! token, 0 for an id at or past it (`:494-502`). The alignment replay runs DTW on [`post`]'s matrix.
+//! token, 0 for an id at or past it (`:494-502`). The alignment's DTW runs on [`post`]'s matrix.
 
 use super::search::Arithmetic;
 

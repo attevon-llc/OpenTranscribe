@@ -8,12 +8,12 @@
 //! | `write_groups` | the host image's admission (`LaneArrays::start`), then that group's rows uploaded |
 //! | `launch` | the span's graph replayed |
 //! | `read_state`, `read_group` | downloads of the check's buffers |
-//! | `read_alignment` | [`DeviceAligner::read`]: `walign_*` over the replay row, one download |
+//! | `align` | [`DeviceAligner::align`]: the windows' sequences as passes of rows, `walign_*`, the matrices and probabilities home |
 //! | `read_capture` | [`DeviceAligner::read_capture`]: a decoding row's capture, one download |
 //!
-//! A lane built [`CudaLane::with_alignment`] captures the alignment heads of replay rows and
-//! launches `wsearch_token_prob` in every step, so a window's alignment replay
-//! rides in the same graphs as the other groups' decoding.
+//! A lane built [`CudaLane::with_alignment`] aligns decoded windows in passes of rows outside
+//! the step graphs (plan W1, [`super::pass`]), and captures the alignment heads of decoding rows
+//! that ask for it inside them.
 //!
 //! The graphs follow scriptrs' `DecodeLane` (`src/cuda/decoder.rs:895-1266` at `fdc42fd`): a
 //! step reads every per-row value from the lane buffers, so one graph per span replays any
@@ -33,12 +33,12 @@ use crate::align::{AlignMatrix, HeadAttention};
 use crate::encoder::{BATCH_CLASSES, attention_flops, gemms};
 use crate::input::WindowSource;
 use crate::kernels::search::align::ITEM_WORDS;
-use crate::lane::device::{GroupReadback, GroupWrite, LaneDevice, LaneMirror, Launch};
+use crate::lane::device::{AlignWindow, GroupReadback, GroupWrite, LaneDevice, LaneMirror, Launch};
 use crate::lane::host::LaneArrays;
 use crate::lane::state::LaneShape;
 use crate::lane::{LaneError, LaneRules};
 use crate::observe::{Direction, Memory, TransferKind};
-use crate::reference::align::{AlignItem, AlignPost};
+use crate::reference::align::AlignPost;
 use crate::xkv::XkvLayout;
 
 /// Planning throughputs of the gate's estimates: FP16 tensor-core TFLOP/s on
@@ -124,9 +124,9 @@ impl<'m, 'r> CudaLane<'m, 'r> {
         Ok(lane)
     }
 
-    /// The lane with alignment replays: it captures `heads`, the manifest's `(layer, head)`
-    /// alignment heads, on replay rows and post-processes them as `post` says. Call before the
-    /// lane's graphs are prepared.
+    /// The lane with alignment: it captures `heads`, the manifest's `(layer, head)` alignment
+    /// heads, in its alignment passes and on decoding rows that ask, and post-processes an
+    /// alignment's as `post` says. Call before the lane's graphs are prepared.
     ///
     /// # Errors
     ///
@@ -272,15 +272,6 @@ impl LaneDevice for CudaLane<'_, '_> {
                     self.image.start(s)?;
                     s.group
                 }
-                GroupWrite::Replay(s) => {
-                    if self.aligner.is_none() {
-                        return Err(LaneError::Fit(
-                            "the lane captures no alignment heads".into(),
-                        ));
-                    }
-                    self.image.replay(s)?;
-                    s.group
-                }
                 GroupWrite::Clear(g) => {
                     self.image.clear(*g);
                     *g
@@ -351,32 +342,26 @@ impl LaneDevice for CudaLane<'_, '_> {
         Ok(())
     }
 
-    fn read_alignment(
-        &mut self,
-        group: usize,
-        item: AlignItem,
-        out: &mut AlignMatrix,
-    ) -> Result<(), LaneError> {
-        let stream = self.model.runtime().stream();
-        let row = group * self.buffers.shape.width;
+    fn align(&mut self, windows: &[AlignWindow]) -> Result<Vec<AlignMatrix>, LaneError> {
         let aligner = self
             .aligner
             .as_mut()
             .ok_or_else(|| LaneError::Fit("the lane captures no alignment heads".into()))?;
-        aligner.read(stream, row, item, out)?;
+        let matrices = aligner.align(self.model, &mut self.decoder, &self.xkv, windows)?;
         let observer = self.model.observer();
         observer.transfer(
             Direction::H2d,
             TransferKind::Control,
-            (ITEM_WORDS * 4) as u64,
+            (windows.len() * ITEM_WORDS * 4) as u64,
             Memory::Pinned,
         );
-        // The matrix and the token probabilities: two copies.
-        let probs = out.text_token_probs.len() * 4;
+        // The matrices and the token probabilities of each pass: two copies.
+        let probs: usize = matrices.iter().map(|m| m.text_token_probs.len() * 4).sum();
+        let all: usize = matrices.iter().map(AlignMatrix::d2h_bytes).sum();
         observer.transfer(
             Direction::D2h,
             TransferKind::Alignment,
-            (out.d2h_bytes() - probs) as u64,
+            (all - probs) as u64,
             Memory::Pinned,
         );
         observer.transfer(
@@ -385,7 +370,7 @@ impl LaneDevice for CudaLane<'_, '_> {
             probs as u64,
             Memory::Pinned,
         );
-        Ok(())
+        Ok(matrices)
     }
 
     fn read_capture(
@@ -421,6 +406,11 @@ impl LaneDevice for CudaLane<'_, '_> {
                 flops as f64 / (ENCODE_TFLOPS * 1e9) / segments.max(1) as f64
             }
             Launch::Step { span, steps } => self.step_ms(span) * steps as f64,
+            Launch::Align { tokens, .. } => {
+                // One decode per chunk of the decoder scratch's rows over every pass row.
+                let rows = self.buffers.shape.rows();
+                self.step_ms(self.buffers.shape.groups) * tokens.div_ceil(rows.max(1)) as f64
+            }
         }
     }
 }

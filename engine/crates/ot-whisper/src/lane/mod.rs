@@ -16,21 +16,21 @@
 //! - [`gate`]: the scheduler gate asked before every launch group.
 //! - [`driver`]: [`WhisperLane`], which admits, launches and checks.
 //! - [`history`]: token walks through the history table.
-//! - `replay`: the alignment replay a decoded window takes.
+//! - [`align`]: the alignment pass a decoded window takes, and how a device lays passes out.
 
 pub mod admit;
+pub mod align;
 pub mod check;
 pub mod device;
 pub mod driver;
 pub mod gate;
 pub mod history;
 pub mod host;
-mod replay;
 pub mod state;
 
 pub use admit::{AlignRequest, GroupCtl, LaneRules, LaneWindow};
 pub use device::{
-    GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch, ReplayStart,
+    AlignWindow, GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch,
 };
 pub use driver::{Advance, Done, LaneConfig, Rejected, WhisperLane};
 pub use gate::{Gate, OpenGate};

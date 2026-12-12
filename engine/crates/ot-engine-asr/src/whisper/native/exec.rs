@@ -398,7 +398,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
             prompt: job.prompt.tokens.clone(),
             search: job.search.clone(),
             // An AlignAtt update times its words by the attention it captured while decoding; a
-            // batch window replays its best hypothesis for the word alignment.
+            // batch window is aligned on its best hypothesis in one pass of rows.
             align: job.alignatt.is_none().then(|| AlignRequest {
                 start_sequence: job.prompt.start_sequence.clone(),
                 num_frames: (duration.ceil() * 100.0) as usize,

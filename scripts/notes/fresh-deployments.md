@@ -69,7 +69,7 @@ so nothing here re-implements a competing global timeout.
 name. Keycloak and Authentik declare no `container_name` in their compose files (the compose
 project namespaces them automatically), so neither needs a `_SERVICES` entry — only ports and the
 aux-file record. `--with-mock-llm` / `--with-mock-asr` / `--with-llm-test` / `--with-embeddings` / `--with-pki` /
-`--with-engine-sweep` are isolated the same way (`FRESH_{MOCK_LLM,MOCK_ASR,LLM_TEST,PKI}_PORT_VARS`,
+`--with-engine-sweep` / `--with-fast-diarization` are isolated the same way (`FRESH_{MOCK_LLM,MOCK_ASR,LLM_TEST,PKI}_PORT_VARS`,
 `FRESH_{MOCK_LLM,MOCK_ASR,LLM_TEST}_SERVICES`); the engine itself is in every stack, so a `--fresh` stack gets its own `ot-engine` container, spool volume, secret file, models directory and image tag under `.fresh/<name>/engine/`. The models directory holds only what the engine writes (`tune/`, `cuda-cache/`, the `models verify` marker, the licence record, the last two seeded from the main cache); the hash-pinned model sets are symlinks into a read-only mount of the main cache (`ENGINE_SHARED_MODELS_DIR`, default `${MODEL_CACHE_DIR}/engine`, at `/models/engine-shared`), so nothing is copied and nothing writes back. If the main cache has no verified set, `start` prints the command to run (`./scripts/download-models.sh`); `--with-watch` / `--with-backup` are the
 exemptions (below).
 

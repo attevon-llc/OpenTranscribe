@@ -128,6 +128,7 @@ require_env_file_or_die() {
 # common.sh tested it bare, so `./opentr.sh start dev` died "unbound variable" on a checkout without a .env.
 : "${NGINX_SERVER_NAME:=}"
 : "${WITH_ENGINE_SWEEP_FLAG:=}"
+: "${WITH_FAST_DIARIZATION_FLAG:=}"
 : "${MINIO_NAS_PATH:=}"
 : "${POSTGRES_DATA_PATH:=}"
 : "${OPENSEARCH_DATA_PATH:=}"
@@ -1723,6 +1724,7 @@ parse_stack_options() {
   WITH_LLM_TEST_FLAG=""
   WITH_EMBEDDINGS_FLAG=""
   WITH_ENGINE_SWEEP_FLAG=""
+  WITH_FAST_DIARIZATION_FLAG=""
   WITH_KEYCLOAK_TEST_FLAG=""
   WITH_AUTHENTIK_TEST_FLAG=""
   WITH_WATCH_FLAG=""
@@ -1856,14 +1858,9 @@ parse_stack_options() {
         shift
         ;;
       --with-engine-sweep) WITH_ENGINE_SWEEP_FLAG="--with-engine-sweep"; shift ;;
-      --with-keycloak-test)
-        WITH_KEYCLOAK_TEST_FLAG="--with-keycloak-test"
-        shift
-        ;;
-      --with-authentik-test)
-        WITH_AUTHENTIK_TEST_FLAG="--with-authentik-test"
-        shift
-        ;;
+      --with-fast-diarization) WITH_FAST_DIARIZATION_FLAG="--with-fast-diarization"; shift ;;
+      --with-keycloak-test) WITH_KEYCLOAK_TEST_FLAG="--with-keycloak-test"; shift ;;
+      --with-authentik-test) WITH_AUTHENTIK_TEST_FLAG="--with-authentik-test"; shift ;;
       --with-watch)
         WITH_WATCH_FLAG="--with-watch"
         shift
@@ -1993,6 +1990,9 @@ start_app() {
     engine_fresh_pin "$FRESH_NAME"
     if [ -n "$WITH_ENGINE_SWEEP_FLAG" ]; then
       _aux_files+=("docker-compose.engine-sweep.yml")
+    fi
+    if [ -n "$WITH_FAST_DIARIZATION_FLAG" ]; then
+      _aux_files+=("docker-compose.engine-fast-diarization.yml")
     fi
     if [ -n "$WITH_PKI_FLAG" ]; then
       if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch

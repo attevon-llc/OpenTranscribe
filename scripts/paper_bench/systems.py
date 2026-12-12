@@ -12,6 +12,7 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 CORPUS_DIR = REPO / 'docs' / 'benchmark-corpus'
@@ -55,6 +56,9 @@ class SystemSpec:
     diarization_provider: str | None = None
     #: Compose services whose cgroup CPU and peak memory are recorded per file.
     cpu_services: tuple[str, ...] = ('backend', 'celery-worker')
+    #: ``models`` and ``precision`` entries written into the ``system`` block of every run file, so
+    #: a result says which model and precision produced it (the model ladder sets them).
+    run_facts: dict[str, Any] = field(default_factory=dict)
 
     @property
     def project(self) -> str:

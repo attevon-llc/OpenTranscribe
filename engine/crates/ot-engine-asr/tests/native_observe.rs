@@ -83,8 +83,17 @@ fn a_job_reports_its_lane_steps_and_every_check_phase() -> Res {
         .steps
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
+    // The alignment runs as one pass of rows, so the retired replay kind stays at zero.
     for kind in StepKind::ALL {
-        assert!(steps[kind as usize] > 0, "no {kind:?} steps: {steps:?}");
+        let count = steps[kind as usize];
+        if kind == StepKind::Replay {
+            assert_eq!(
+                count, 0,
+                "replay steps after the one-pass alignment: {steps:?}"
+            );
+        } else {
+            assert!(count > 0, "no {kind:?} steps: {steps:?}");
+        }
     }
     let phases = *recorder
         .phases
@@ -97,7 +106,7 @@ fn a_job_reports_its_lane_steps_and_every_check_phase() -> Res {
     Ok(())
 }
 
-/// Windows aligned so far: one `ModelOp::Align` per finished replay.
+/// Windows aligned so far: one `ModelOp::Align` per aligned window.
 #[derive(Debug, Default)]
 struct Aligned(AtomicUsize);
 

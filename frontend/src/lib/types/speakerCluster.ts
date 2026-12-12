@@ -74,12 +74,13 @@ export interface SpeakerInboxItem {
   created_at: string | null;
 }
 
+/** One keyset page; `total` is counted on the first page only (`null` on later ones). */
 export interface PaginatedResponse<T> {
   items: T[];
-  total: number;
-  page: number;
+  total: number | null;
   per_page: number;
-  pages: number;
+  /** Cursor of the page after this one; `null` on the last page. */
+  next_cursor: string | null;
   labeled_count?: number;
   unlabeled_count?: number;
   last_clustered_at?: string | null;

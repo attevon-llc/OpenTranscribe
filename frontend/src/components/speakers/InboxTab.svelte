@@ -15,7 +15,9 @@
   export let profiles: SpeakerProfile[] = [];
   export let inboxActionInProgress: Set<string> = new Set();
   export let inboxPage = 1;
-  export let inboxPages = 0;
+  /** Keyset paging: is there a page before / after this one (no page count exists). */
+  export let inboxHasPrevious = false;
+  export let inboxHasNext = false;
 
   const dispatch = createEventDispatcher();
   let voiceReviewCount = 0;
@@ -50,13 +52,13 @@
       {/each}
     </div>
 
-    {#if inboxPages > 1}
+    {#if inboxHasPrevious || inboxHasNext}
       <div class="pagination">
-        <button disabled={inboxPage <= 1} on:click={() => dispatch('prevPage')}>
+        <button disabled={!inboxHasPrevious} on:click={() => dispatch('prevPage')}>
           {$t('speakers.pagination.prev')}
         </button>
-        <span>{$t('speakers.pagination.pageOf', { page: inboxPage, pages: inboxPages })}</span>
-        <button disabled={inboxPage >= inboxPages} on:click={() => dispatch('nextPage')}>
+        <span>{$t('pagination.page', { page: inboxPage })}</span>
+        <button disabled={!inboxHasNext} on:click={() => dispatch('nextPage')}>
           {$t('speakers.pagination.next')}
         </button>
       </div>

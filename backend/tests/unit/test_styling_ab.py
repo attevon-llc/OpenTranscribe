@@ -444,7 +444,7 @@ def test_speaker_fixtures_have_exactly_the_keys_their_serializers_send() -> None
         (gender, [c["gender_composition"] for c in [*page["items"], detail]]),
         (
             _serializer_keys(
-                "services/clustering/verification.py", "get_unverified_speakers", "pages"
+                "services/clustering/verification.py", "get_unverified_speakers", "next_cursor"
             ),
             [inbox],
         ),

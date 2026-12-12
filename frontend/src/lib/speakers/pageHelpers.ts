@@ -6,23 +6,6 @@ const COLLAPSE_STORAGE_KEY = 'speakers-cluster-sections-collapse';
 const AVATAR_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
-/**
- * Clamp the current page for a list that just lost `removed` entries.
- *
- * Do this BEFORE reloading: clamping afterwards meant deleting the last item on the last
- * page fetched that page, discovered it was now out of range, and fetched again.
- */
-export function clampPageAfterRemoval(
-  page: number,
-  total: number,
-  removed: number,
-  pageSize: number = CLUSTER_PAGE_SIZE
-): number {
-  const remaining = Math.max(0, total - removed);
-  const pages = Math.max(1, Math.ceil(remaining / pageSize));
-  return page > pages ? pages : page;
-}
-
 /** A copy of `set` with `uuid` added, or removed if it was present. */
 export function toggleMember(set: Set<string>, uuid: string): Set<string> {
   const next = new Set(set);

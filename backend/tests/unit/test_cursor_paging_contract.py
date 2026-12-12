@@ -36,6 +36,9 @@ CURSOR_ROUTES: list[tuple[str, str, str | None]] = [
     ("/api/collections/{collection_uuid}/shares", "cursor", "next_cursor"),
     ("/api/chat/conversations", "cursor", "next_cursor"),
     ("/api/chat/conversations/{conversation_uuid}/messages", "cursor", "next_cursor"),
+    ("/api/speakers", "cursor", None),
+    ("/api/speaker-clusters", "cursor", None),
+    ("/api/speaker-clusters/unverified/inbox", "cursor", None),
     ("/api/tasks", "cursor", "next_cursor"),
     ("/api/prompts", "cursor", "next_cursor"),
     ("/api/prompts/shared/library", "cursor", "next_cursor"),
@@ -77,6 +80,11 @@ def test_the_file_detail_hands_out_the_next_segment_cursor_and_takes_no_offset(s
     params = {p["name"] for p in operation.get("parameters", [])}
     assert "segment_offset" not in params
     assert "next_segment_cursor" in _response_fields(spec, operation)
+
+
+def test_the_full_speaker_list_documents_its_cursor_header(spec):
+    headers = _get(spec, "/api/speakers")["responses"]["200"].get("headers", {})
+    assert "X-Next-Cursor" in headers
 
 
 def test_a_cursor_the_server_did_not_mint_is_a_422_with_a_stable_code():

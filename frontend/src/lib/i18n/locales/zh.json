@@ -3280,7 +3280,6 @@
   "speakers.keyboard.hint": "快捷键：A 接受 · S/N 跳过 · P 播放",
   "speakers.searchPlaceholder": "搜索聚类...",
   "speakers.pagination.prev": "上一页",
-  "speakers.pagination.pageOf": "第 {{page}} 页，共 {{pages}} 页",
   "speakers.reclusterComplete": "重新聚类完成",
   "speakers.cluster.deleted": "聚类已删除",
   "speakers.cluster.promoted": "聚类已提升为档案",

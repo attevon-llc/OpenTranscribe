@@ -87,9 +87,9 @@ def test_list_clusters_envelope(client, user_token_headers):
     resp = client.get(PREFIX, headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
     body = resp.json()
-    for key in ("items", "total", "page", "per_page", "pages"):
+    for key in ("items", "total", "per_page", "next_cursor"):
         assert key in body, f"missing key {key!r}"
-    assert body["page"] == 1
+    assert body["next_cursor"] is None
     assert body["per_page"] == 20
     assert isinstance(body["items"], list)
 
@@ -118,8 +118,8 @@ def test_list_clusters_per_page_over_max_422(client, user_token_headers):
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
-def test_list_clusters_page_zero_422(client, user_token_headers):
-    resp = client.get(PREFIX, headers=user_token_headers, params={"page": 0})
+def test_list_clusters_foreign_cursor_422(client, user_token_headers):
+    resp = client.get(PREFIX, headers=user_token_headers, params={"cursor": "zz"})
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
@@ -141,7 +141,7 @@ def test_inbox_envelope(client, user_token_headers):
     resp = client.get(f"{PREFIX}/unverified/inbox", headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK
     body = resp.json()
-    for key in ("items", "total", "page", "per_page", "pages"):
+    for key in ("items", "total", "per_page", "next_cursor"):
         assert key in body
     assert isinstance(body["items"], list)
 

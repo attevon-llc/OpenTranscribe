@@ -169,7 +169,7 @@ class TestGenderChipsOnClusterCards:
 
         SpeakerClusterCard.svelte renders ``.gender-chip`` iff
         ``cluster.gender_composition.total_with_gender > 0``. Cross-checks the DOM
-        against the same ``/api/speaker-clusters?page=1&per_page=20`` listing the page
+        against the same ``/api/speaker-clusters?per_page=20`` listing the page
         itself fetches on initial load (routes/speakers/+page.svelte): the number of
         rendered ``.gender-chip`` elements must equal the number of clusters the API
         reports with a nonzero gender composition — a chip on a cluster the backend says
@@ -183,7 +183,7 @@ class TestGenderChipsOnClusterCards:
             pytest.skip("No clusters found")
 
         resp = api_session.get(
-            f"{backend_url}/api/speaker-clusters", params={"page": 1, "per_page": 20}, timeout=10
+            f"{backend_url}/api/speaker-clusters", params={"per_page": 20}, timeout=10
         )
         assert resp.status_code == 200, f"Could not list clusters: {resp.text[:300]}"
         items = resp.json().get("items", [])

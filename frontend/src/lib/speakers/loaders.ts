@@ -11,12 +11,12 @@ function takePrefetched<T>(key: string, eligible: boolean): T | null {
 }
 
 /** One page of clusters; the default first page may come from the route prefetch. */
-export async function fetchClusterPage(page: number, search: string) {
+export async function fetchClusterPage(cursor: string | null, search: string) {
   const cached = takePrefetched<Awaited<ReturnType<typeof listClusters>>>(
     'speakers:clusters',
-    page === 1 && !search
+    cursor === null && !search
   );
-  return cached ?? (await listClusters(page, CLUSTER_PAGE_SIZE, search || undefined));
+  return cached ?? (await listClusters(cursor, CLUSTER_PAGE_SIZE, search || undefined));
 }
 
 export async function fetchProfiles(): Promise<SpeakerProfile[]> {
@@ -24,10 +24,10 @@ export async function fetchProfiles(): Promise<SpeakerProfile[]> {
   return cached ?? (await listProfiles());
 }
 
-export async function fetchInboxPage(page: number) {
+export async function fetchInboxPage(cursor: string | null) {
   const cached = takePrefetched<Awaited<ReturnType<typeof getUnverifiedSpeakers>>>(
     'speakers:inbox',
-    page === 1
+    cursor === null
   );
-  return cached ?? (await getUnverifiedSpeakers(page, 20));
+  return cached ?? (await getUnverifiedSpeakers(cursor, 20));
 }

@@ -36,19 +36,21 @@ beforeEach(() => {
 
 describe('listClusters', () => {
   it('omits search/has_label params when not given, and returns the page unchanged', async () => {
-    mockInstance.get.mockResolvedValue({ data: { items: [], total: 0, page: 1 } });
+    mockInstance.get.mockResolvedValue({ data: { items: [], total: 0, next_cursor: null } });
     const result = await listClusters();
     expect(mockInstance.get).toHaveBeenCalledWith('/speaker-clusters', {
-      params: { page: 1, per_page: 20 },
+      params: { per_page: 20 },
     });
-    expect(result).toEqual({ items: [], total: 0, page: 1 });
+    expect(result).toEqual({ items: [], total: 0, next_cursor: null });
   });
 
   it('includes search and has_label when provided, including has_label: false', async () => {
-    mockInstance.get.mockResolvedValue({ data: { items: [{ uuid: 'c1' }], total: 1, page: 2 } });
-    const result = await listClusters(2, 10, 'alice', false);
+    mockInstance.get.mockResolvedValue({
+      data: { items: [{ uuid: 'c1' }], total: null, next_cursor: null },
+    });
+    const result = await listClusters('c2', 10, 'alice', false);
     expect(mockInstance.get).toHaveBeenCalledWith('/speaker-clusters', {
-      params: { page: 2, per_page: 10, search: 'alice', has_label: false },
+      params: { per_page: 10, cursor: 'c2', search: 'alice', has_label: false },
     });
     expect(result.items).toEqual([{ uuid: 'c1' }]);
   });

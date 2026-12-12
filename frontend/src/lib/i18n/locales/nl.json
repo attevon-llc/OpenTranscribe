@@ -3360,7 +3360,6 @@
   "speakers.keyboard.hint": "Sneltoetsen: A Accepteren · S/N Overslaan · P Afspelen",
   "speakers.searchPlaceholder": "Clusters zoeken...",
   "speakers.pagination.prev": "Vorige",
-  "speakers.pagination.pageOf": "Pagina {{page}} van {{pages}}",
   "speakers.reclusterComplete": "Opnieuw clusteren voltooid",
   "speakers.cluster.deleted": "Cluster verwijderd",
   "speakers.cluster.promoted": "Cluster gepromoveerd naar profiel",

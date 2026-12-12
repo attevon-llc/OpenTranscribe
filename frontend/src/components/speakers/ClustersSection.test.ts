@@ -46,10 +46,10 @@ beforeEach(() => {
 
 describe('ClustersSection', () => {
   it('loads the first page with the page size and no search', async () => {
-    api.listClusters.mockResolvedValue({ items: [], total: 7, pages: 1 });
+    api.listClusters.mockResolvedValue({ items: [], total: 7, next_cursor: null });
     const { component } = render(ClustersSection, { props: { active: true } });
     await (component as unknown as { load: () => Promise<void> }).load();
-    expect(api.listClusters).toHaveBeenCalledWith(1, 20, undefined);
+    expect(api.listClusters).toHaveBeenCalledWith(null, 20, undefined);
   });
 
   it('toasts a failed load unless silent, and always rethrows', async () => {

@@ -1,24 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   avatarFileError,
-  clampPageAfterRemoval,
   loadCollapseState,
   resolveInboxShortcut,
   saveCollapseState,
   toggleMember,
 } from './pageHelpers';
-
-describe('clampPageAfterRemoval', () => {
-  it('pulls the page back when the last item of the last page goes', () => {
-    expect(clampPageAfterRemoval(2, 21, 1)).toBe(1);
-  });
-  it('leaves the page alone while it is still in range', () => {
-    expect(clampPageAfterRemoval(1, 41, 1)).toBe(1);
-  });
-  it('never goes below page 1 when the list empties', () => {
-    expect(clampPageAfterRemoval(3, 1, 1)).toBe(1);
-  });
-});
 
 describe('toggleMember', () => {
   it('adds, removes, and does not mutate the input', () => {

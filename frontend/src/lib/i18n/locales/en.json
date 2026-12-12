@@ -3360,7 +3360,6 @@
   "speakers.keyboard.hint": "Keyboard shortcuts: A Accept · S/N Skip · P Play",
   "speakers.searchPlaceholder": "Search clusters...",
   "speakers.pagination.prev": "Prev",
-  "speakers.pagination.pageOf": "Page {{page}} of {{pages}}",
   "speakers.reclusterComplete": "Re-clustering complete",
   "speakers.cluster.deleted": "Cluster deleted",
   "speakers.cluster.promoted": "Cluster promoted to profile",

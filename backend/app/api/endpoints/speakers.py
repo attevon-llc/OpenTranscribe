@@ -119,7 +119,20 @@ def create_speaker(
 
 # Registered here rather than on a sub-router: an empty path cannot be included with an
 # empty prefix.
-router.get("", response_model=None)(list_speakers)
+router.get(
+    "",
+    response_model=None,
+    responses={
+        200: {
+            "headers": {
+                "X-Next-Cursor": {
+                    "description": "Full list only: pass back as `cursor` for the next page",
+                    "schema": {"type": "string"},
+                }
+            }
+        }
+    },
+)(list_speakers)
 
 
 # =============================================================================

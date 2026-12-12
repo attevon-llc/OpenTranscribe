@@ -3378,7 +3378,6 @@
   "speakers.keyboard.hint": "Teclado: A Aceitar · S/N Pular · P Reproduzir",
   "speakers.searchPlaceholder": "Pesquisar grupos...",
   "speakers.pagination.prev": "Anterior",
-  "speakers.pagination.pageOf": "Página {{page}} de {{pages}}",
   "speakers.reclusterComplete": "Reagrupamento concluído",
   "speakers.cluster.deleted": "Grupo excluído",
   "speakers.cluster.promoted": "Grupo promovido a perfil",

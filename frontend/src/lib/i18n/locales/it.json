@@ -3409,7 +3409,6 @@
   "speakers.keyboard.hint": "Scorciatoie da tastiera: A Accetta · S/N Salta · P Riproduci",
   "speakers.searchPlaceholder": "Cerca cluster...",
   "speakers.pagination.prev": "Prec",
-  "speakers.pagination.pageOf": "Pagina {{page}} di {{pages}}",
   "speakers.reclusterComplete": "Ri-raggruppamento completato",
   "speakers.cluster.deleted": "Cluster eliminato",
   "speakers.cluster.promoted": "Cluster promosso a profilo",

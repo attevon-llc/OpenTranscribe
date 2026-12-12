@@ -3556,7 +3556,6 @@
   "speakers.keyboard.hint": "اختصارات لوحة المفاتيح: A قبول · S/N تخطي · P تشغيل",
   "speakers.searchPlaceholder": "ابحث في المجموعات الصوتية...",
   "speakers.pagination.prev": "السابق",
-  "speakers.pagination.pageOf": "الصفحة {{page}} من {{pages}}",
   "speakers.reclusterComplete": "اكتملت إعادة التجميع",
   "speakers.cluster.deleted": "تم حذف المجموعة الصوتية",
   "speakers.cluster.promoted": "تمت ترقية المجموعة الصوتية إلى ملف شخصي",

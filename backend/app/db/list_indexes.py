@@ -60,3 +60,17 @@ WATCH_SOURCE_FILE_RECENT = IndexSpec(
     "watch_source_file",
     ("watch_source_id", "created_at", "id"),
 )
+
+#: ``GET /speakers`` (the full list): ``SPEAKER_nn`` labels in number order, then everything else.
+#: The expression is ``speaker_list_queries.SPEAKER_NUMBER`` verbatim: at most nine digits, so
+#: the cast cannot overflow and an INSERT of any name can never fail on this index.
+SPEAKER_USER_NUMBER = IndexSpec(
+    "ix_speaker_user_number",
+    "speaker",
+    (
+        "user_id",
+        "(CASE WHEN name ~ '^SPEAKER_[0-9]{1,9}$' THEN CAST(substr(name, 9) AS INTEGER) "
+        "ELSE 999 END)",
+        "id",
+    ),
+)

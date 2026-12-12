@@ -1,4 +1,13 @@
 <script lang="ts">
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages,
+  } from '$lib/paging/cursorPages';
   import { resolve } from '$app/paths';
   import { onMount, onDestroy } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
@@ -44,8 +53,8 @@
   // Inbox state
   let inboxItems: InboxItem[] = [];
   let inboxTotal = 0;
-  let inboxPage = 1;
-  let inboxPages = 0;
+  let inboxPages: CursorPages = firstPage();
+  let inboxNextCursor: string | null = null;
   let loadingInbox = false;
   let inboxActionInProgress: Set<string> = new SvelteSet();
 
@@ -134,10 +143,15 @@
   async function loadInbox(silent = false) {
     loadingInbox = true;
     try {
-      const res = await fetchInboxPage(inboxPage);
+      const res = await fetchInboxPage(currentCursor(inboxPages));
+      // A later page emptied by the last review: step back rather than show nothing.
+      if (res.items.length === 0 && hasPrevious(inboxPages)) {
+        inboxPages = previousPage(inboxPages);
+        return loadInbox(silent);
+      }
       inboxItems = res.items;
-      inboxTotal = res.total;
-      inboxPages = res.pages;
+      inboxTotal = res.total ?? inboxTotal;
+      inboxNextCursor = res.next_cursor;
     } catch (err) {
       if (!silent) toastStore.error($t('speakers.error.loadInbox'));
       throw err;
@@ -323,13 +337,16 @@
       {inboxItems}
       {profiles}
       {inboxActionInProgress}
-      {inboxPage}
-      {inboxPages}
+      inboxPage={pageNumber(inboxPages)}
+      inboxHasPrevious={hasPrevious(inboxPages)}
+      inboxHasNext={inboxNextCursor !== null}
       on:action={handleInboxAction}
       on:preview={(e) => openSpeakerPreview(e.detail.speaker_uuid)}
       on:prefetch={(e) => previewCache.prefetch(e.detail.speaker_uuid)}
-      on:prevPage={() => { inboxPage--; refreshInbox(); }}
-      on:nextPage={() => { inboxPage++; refreshInbox(); }}
+      on:prevPage={() => { inboxPages = previousPage(inboxPages); refreshInbox(); }}
+      on:nextPage={() => {
+        if (inboxNextCursor) { inboxPages = nextPage(inboxPages, inboxNextCursor); refreshInbox(); }
+      }}
     />
   {/if}
 </div>

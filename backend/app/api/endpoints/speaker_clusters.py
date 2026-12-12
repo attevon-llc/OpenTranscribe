@@ -19,6 +19,7 @@ from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
 from app.core.media_origin import has_media
 from app.db.base import get_db
+from app.db.keyset import InvalidCursorError
 from app.engine_client.playback import PlaybackBusyError
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
@@ -79,7 +80,7 @@ def _require_uuid(value: str, *, not_found_detail: str) -> None:
 
 @router.get("", response_model=dict[str, Any])
 def list_clusters(
-    page: int = Query(1, ge=1),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     per_page: int = Query(20, ge=1, le=100),
     search: str | None = Query(None),
     has_label: bool | None = Query(None),
@@ -87,18 +88,18 @@ def list_clusters(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """List speaker clusters with pagination and filtering."""
+    """List speaker clusters, one keyset page at a time, with filtering."""
     try:
         service = SpeakerClusteringService(db)
         return service.list_clusters(
             user_id=current_user.id,
-            page=page,
+            cursor=cursor,
             per_page=per_page,
             has_label=has_label,
             search=search,
             organization_id=ctx.org_id,
         )
-    except (HTTPException, DomainError):
+    except (HTTPException, DomainError, InvalidCursorError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
         # anything it catches into a 500, which would report a deliberate 401/403/404/422
         # raised inside this block as an internal server error (issue #431).
@@ -169,17 +170,17 @@ def trigger_recluster(
 
 @router.get("/unverified/inbox", response_model=dict[str, Any])
 def get_unverified_inbox(
-    page: int = Query(1, ge=1),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     per_page: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """Get paginated list of unverified speakers for the inbox."""
+    """One keyset page of the unverified speakers for the inbox."""
     service = SpeakerClusteringService(db)
     return service.get_unverified_speakers(
         user_id=current_user.id,
-        page=page,
+        cursor=cursor,
         per_page=per_page,
         include_quarantined=unavailable_list_exempt(ctx.bypass),
         organization_id=ctx.org_id,

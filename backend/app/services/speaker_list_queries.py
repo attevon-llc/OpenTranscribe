@@ -5,6 +5,7 @@ owner/bypass choice) and hand the result in as SQL criteria; this module runs th
 Functions take a ``Session`` and plain arguments and never commit.
 """
 
+import re
 from collections.abc import Collection
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ from sqlalchemy.orm import load_only
 from sqlalchemy.orm import selectinload
 
 from app.core.tenancy import OrgScope
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
@@ -46,13 +49,25 @@ class PickerGroup:
     profile_uuid: str | None
 
 
-def speaker_number_order() -> list[Any]:
-    """SQL ordering: ``SPEAKER_nn`` first by number, others after; ``id`` makes it total."""
-    number = case(
-        (Speaker.name.op("~")(r"^SPEAKER_\d+$"), cast(func.substr(Speaker.name, 9), Integer)),
-        else_=999,
-    )
-    return [number, Speaker.id]
+#: ``SPEAKER_nn`` labels in number order, every other name after them (999). At most nine
+#: digits, so the cast can never overflow ``integer`` (a ``SPEAKER_99999999999`` name used to
+#: make the whole list fail); ``[0-9]``, not a digit class, so SQL and :func:`speaker_number`
+#: agree on every character. ``ix_speaker_user_number`` indexes exactly this expression.
+SPEAKER_NUMBER_PATTERN = r"^SPEAKER_[0-9]{1,9}$"
+SPEAKER_NUMBER = case(
+    (
+        Speaker.name.op("~")(SPEAKER_NUMBER_PATTERN),
+        cast(func.substr(Speaker.name, 9), Integer),
+    ),
+    else_=999,
+).label("speaker_number")
+SPEAKER_LIST_KEYSET = Keyset([SPEAKER_NUMBER, Speaker.id])
+_NUMBERED = re.compile(SPEAKER_NUMBER_PATTERN)
+
+
+def speaker_number(name: str | None) -> int:
+    """The SQL ``SPEAKER_NUMBER`` of one name, computed in Python (for the cursor)."""
+    return int(name[8:]) if name is not None and _NUMBERED.match(name) else 999
 
 
 def list_speakers_page(
@@ -61,13 +76,17 @@ def list_speakers_page(
     *,
     verified_only: bool,
     file_id: int | None,
-    skip: int,
+    cursor: str | None,
     page_size: int,
-) -> list[Speaker]:
-    """Speakers matching ``criteria``, with profile and file loaded.
+) -> tuple[list[Speaker], str | None]:
+    """Speakers matching ``criteria``, with profile and file loaded, and the next cursor.
 
-    One file's speakers come back whole; otherwise the page is cut in the database
-    (``skip``/``page_size`` over ``speaker_number_order``).
+    One file's speakers come back whole (``next_cursor`` ``None``); otherwise one keyset page
+    over ``SPEAKER_LIST_KEYSET``, so a speaker added between two requests (a file finishing
+    diarization) never shifts the next page, which ``OFFSET`` did.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a speaker-list cursor (the API answers 422).
     """
     query = (
         db.query(Speaker)
@@ -77,10 +96,14 @@ def list_speakers_page(
     if verified_only:
         query = query.filter(Speaker.verified.is_(True))
     if file_id is not None:
-        query = query.filter(Speaker.media_file_id == file_id)
-    else:
-        query = query.order_by(*speaker_number_order()).offset(skip).limit(page_size)
-    return query.all()
+        return query.filter(Speaker.media_file_id == file_id).all(), None
+    values = SPEAKER_LIST_KEYSET.parse(cursor)
+    if values is not None:
+        query = query.filter(SPEAKER_LIST_KEYSET.predicate(values))
+    rows = query.order_by(*SPEAKER_LIST_KEYSET.order_by()).limit(page_size + 1).all()
+    return split_page(
+        rows, page_size, SPEAKER_LIST_KEYSET, values=lambda r: (speaker_number(r.name), r.id)
+    )
 
 
 def profile_id_for_uuid(

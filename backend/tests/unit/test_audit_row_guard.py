@@ -32,11 +32,10 @@ def test_owner_update_of_immutable_column_is_refused(db_session, normal_user):
         )
 
 
-@pytest.mark.ddl_exclusive
 @pytest.mark.parametrize("table", GENERIC)
-def test_owner_delete_and_truncate_are_refused(db_session, normal_user, table):
-    conn = db_session.connection()
-    ids = seed_audit_rows(conn, normal_user.id)
+def test_owner_delete_and_truncate_are_refused(ddl_session, ddl_normal_user, table):
+    conn = ddl_session.connection()
+    ids = seed_audit_rows(conn, ddl_normal_user.id)
     with assert_refused(conn):
         conn.execute(text(f"DELETE FROM {table} WHERE id = :i"), {"i": ids[table]})
     with assert_refused(conn):

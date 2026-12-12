@@ -39,13 +39,12 @@ def _app_role(conn) -> str:
     return role
 
 
-@pytest.mark.ddl_exclusive
 def test_app_role_cannot_update_delete_truncate_protected_tables_even_without_the_trigger(
-    db_session, normal_user
+    ddl_session, ddl_normal_user
 ):
     """The grants alone hold: the triggers are dropped inside the transaction."""
-    conn = db_session.connection()
-    ids = seed_audit_rows(conn, normal_user.id)
+    conn = ddl_session.connection()
+    ids = seed_audit_rows(conn, ddl_normal_user.id)
     role = _app_role(conn)
     for table in all_protected_tables():
         if not table.own_guard:

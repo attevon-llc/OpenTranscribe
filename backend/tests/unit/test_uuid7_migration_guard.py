@@ -2,15 +2,13 @@
 
 Exercises the exact DO-block convert SQL shipped in
 ``alembic/versions/v368_uuid_native_type_guard.py`` against a real PostgreSQL
-instance — the same one the rest of the suite talks to (``settings.POSTGRES_*``,
-which conftest pins from the environment / ``.env`` before test modules import;
-CI's service container provides its own values). The test works inside a
+instance: the module's clone of the migrated template database (``ddl_engine``,
+``tests/fixtures/db_template.py``), so the guard's ``ALTER TABLE`` locks nothing any other
+worker uses. The test works inside a
 transaction that is always rolled back, so it never mutates the schema — it
 creates a throwaway table with a legacy ``varchar(36)`` ``uuid`` column, runs
 the guard, and asserts the column becomes native ``uuid`` with the value
 preserved and that a second run is a no-op.
-
-Skips cleanly when no PostgreSQL is reachable (mirrors conftest's TCP probe).
 
 Manual proof of the same behaviour (recorded for environments without a live DB)::
 
@@ -21,13 +19,6 @@ Manual proof of the same behaviour (recorded for environments without a live DB)
 """
 
 from __future__ import annotations
-
-import socket
-
-import pytest
-
-from app.core.config import settings
-from tests.db_locks import acquire_ddl_lock_exclusive_raw
 
 # The exact convert block from v368's upgrade().
 _GUARD_SQL = """
@@ -51,47 +42,12 @@ END
 $$;
 """
 
-# Connect exactly where the rest of the suite connects: settings.POSTGRES_* is
-# the canonical config (conftest pins the env from .env / CI before any test
-# module imports, and builds its engine from the same settings). No credentials
-# are hardcoded here — dev stack and CI service container both flow through env.
-_HOST = settings.POSTGRES_HOST
-_PORT = int(settings.POSTGRES_PORT)
-_USER = settings.POSTGRES_USER
-_PASSWORD = settings.POSTGRES_PASSWORD
-_DBNAME = settings.POSTGRES_DB
 
-
-def _pg_reachable() -> bool:
-    try:
-        with socket.create_connection((_HOST, _PORT), timeout=1):
-            return True
-    except OSError:
-        return False
-
-
-@pytest.mark.skipif(not _pg_reachable(), reason=f"PostgreSQL not reachable on {_HOST}:{_PORT}")
-def test_v368_guard_converts_legacy_varchar_uuid_and_is_idempotent():
-    psycopg2 = pytest.importorskip("psycopg2")
-
-    conn = psycopg2.connect(
-        host=_HOST,
-        port=_PORT,
-        user=_USER,
-        password=_PASSWORD,
-        dbname=_DBNAME,
-    )
+def test_v368_guard_converts_legacy_varchar_uuid_and_is_idempotent(ddl_engine):
+    conn = ddl_engine.raw_connection()
     try:
         cur = conn.cursor()
-        # `_GUARD_SQL` below scans the PUBLIC schema and runs `ALTER TABLE` on every match,
-        # so it needs the same cross-worker exclusion `db_session` gives DDL tests. This
-        # connection is opened by hand (the point is to exercise the raw guard block), so
-        # the `ddl_exclusive` marker cannot reach it — take the lock explicitly instead.
-        # The loop is empty on a correctly migrated database, but that is a runtime
-        # accident, not isolation: a match would ALTER a real table uncoordinated.
-        acquire_ddl_lock_exclusive_raw(cur)
-
-        # Everything happens inside a transaction we roll back — dev data untouched.
+        # Everything happens inside a transaction we roll back, in this module's clone.
         cur.execute("CREATE TEMP TABLE _uuid7_probe (id serial PRIMARY KEY, uuid varchar(36))")
         cur.execute(
             "INSERT INTO _uuid7_probe (uuid) VALUES ('0190f8e0-1234-7abc-8def-0123456789ab')"

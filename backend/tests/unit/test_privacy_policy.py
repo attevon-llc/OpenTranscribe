@@ -322,19 +322,20 @@ def test_reset_restores_the_community_resolver(db_session, normal_user):
 # --- fail closed on a storage error --------------------------------------------------------
 
 
-@pytest.mark.ddl_exclusive
-def test_an_unreadable_policy_store_denies_and_leaves_the_session_usable(db_session, normal_user):
-    org = _org(db_session)
-    db_session.execute(text("DROP TABLE organization_policy"))
+def test_an_unreadable_policy_store_denies_and_leaves_the_session_usable(
+    ddl_session, ddl_normal_user
+):
+    org = _org(ddl_session)
+    ddl_session.execute(text("DROP TABLE organization_policy"))
 
     resolved = policy.resolve_privacy_policy(
-        db_session, user_id=normal_user.id, organization_id=org.id
+        ddl_session, user_id=ddl_normal_user.id, organization_id=org.id
     )
 
     assert resolved.voiceprints == policy.Decision(False, "instance")
     assert resolved.gender == policy.Decision(False, "instance")
     # The failed read was isolated in a savepoint: the caller's transaction still works.
-    assert db_session.execute(text("SELECT 1")).scalar() == 1
+    assert ddl_session.execute(text("SELECT 1")).scalar() == 1
 
 
 # --- consent -------------------------------------------------------------------------------
@@ -606,13 +607,21 @@ def test_unknown_and_duplicate_profile_ids_and_empty_input(db_session, normal_us
 # --- the write backstop --------------------------------------------------------------------
 
 
+def _backstop_on(db):
+    policy.clear_write_backstop_cache()
+    yield lambda user_id, org_id: policy.assert_voiceprint_write_allowed(user_id, org_id, db=db)
+    policy.clear_write_backstop_cache()
+
+
 @pytest.fixture
 def backstop(db_session):
-    policy.clear_write_backstop_cache()
-    yield lambda user_id, org_id: policy.assert_voiceprint_write_allowed(
-        user_id, org_id, db=db_session
-    )
-    policy.clear_write_backstop_cache()
+    yield from _backstop_on(db_session)
+
+
+@pytest.fixture
+def ddl_backstop(ddl_session):
+    """``backstop`` on the module's clone, for the test that drops a table."""
+    yield from _backstop_on(ddl_session)
 
 
 def test_the_backstop_allows_an_enabled_scope_and_refuses_a_disabled_one(
@@ -692,9 +701,8 @@ def test_the_backstop_cache_is_per_scope(db_session, normal_user, other_user, ba
     assert backstop(normal_user.id, None) is False
 
 
-@pytest.mark.ddl_exclusive
 def test_a_backstop_that_cannot_decide_denies_and_does_not_cache_the_denial(
-    db_session, normal_user, backstop
+    ddl_session, ddl_normal_user, ddl_backstop
 ):
     import importlib.util
     from pathlib import Path
@@ -710,12 +718,12 @@ def test_a_backstop_that_cannot_decide_denies_and_does_not_cache_the_denial(
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
 
-    org = _org(db_session)
-    db_session.execute(text("DROP TABLE organization_policy"))
-    assert backstop(normal_user.id, org.id) is False
+    org = _org(ddl_session)
+    ddl_session.execute(text("DROP TABLE organization_policy"))
+    assert ddl_backstop(ddl_normal_user.id, org.id) is False
 
-    db_session.execute(text(migration.UPGRADE_SQL))
-    assert backstop(normal_user.id, org.id) is True
+    ddl_session.execute(text(migration.UPGRADE_SQL))
+    assert ddl_backstop(ddl_normal_user.id, org.id) is True
 
 
 def test_the_backstop_opens_its_own_session_when_none_is_given(monkeypatch, normal_user):

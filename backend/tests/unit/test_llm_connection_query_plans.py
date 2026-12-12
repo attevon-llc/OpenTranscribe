@@ -32,8 +32,7 @@ pytestmark = pytest.mark.unit
 _TASKS = [t.value for t in LLMTask]
 
 
-@pytest.fixture
-def world(db_session):
+def _seed_world(db_session):
     """One user with five connections, an assignment per task, and a populated ``usage_event``."""
     user = make_user(db_session, "plans")
     configs = []
@@ -65,6 +64,17 @@ def world(db_session):
     )
     db_session.execute(text("ANALYZE usage_event"))
     return user, configs
+
+
+@pytest.fixture
+def world(db_session):
+    return _seed_world(db_session)
+
+
+@pytest.fixture
+def ddl_world(ddl_session):
+    """``world`` in the module's clone, for the test that creates an index."""
+    return _seed_world(ddl_session)
 
 
 def test_resolving_a_task_uses_the_unique_user_task_index(db_session, world):
@@ -126,20 +136,19 @@ def test_a_health_stamp_is_a_primary_key_update(db_session, world, stamp):
     assert_no_seq_scan(plan, "user_llm_settings")
 
 
-@pytest.mark.ddl_exclusive
-def test_the_thirty_day_usage_sum_uses_the_partial_connection_time_index(db_session, world):
+def test_the_thirty_day_usage_sum_uses_the_partial_connection_time_index(ddl_session, ddl_world):
     """The runner builds the index CONCURRENTLY after the upgrade; here the same definition is
     created inside the test's transaction (rolled back) so the plan is the one it would give."""
-    user, configs = world
-    db_session.execute(
+    user, configs = ddl_world
+    ddl_session.execute(
         text(LLM_CONFIG_TIME.create_sql().replace("INDEX CONCURRENTLY", "INDEX IF NOT EXISTS"))
     )
-    db_session.execute(text("ANALYZE usage_event"))
+    ddl_session.execute(text("ANALYZE usage_event"))
     since = datetime.now(UTC) - timedelta(days=30)
     plan = explain_last(
-        db_session,
+        ddl_session,
         lambda: usage_queries.usage_groups_by_config(
-            db_session, [c.id for c in configs], user.id, since
+            ddl_session, [c.id for c in configs], user.id, since
         ),
         forced=True,
     )

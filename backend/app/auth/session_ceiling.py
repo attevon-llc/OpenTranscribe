@@ -81,7 +81,7 @@ def enforce_session_ceiling(
     conservation law once the count already sits at or above the cap (evict
     exactly one, mint exactly one nets to zero change), and that has no gap lock,
     so two concurrent logins can each see room for one more and both mint,
-    netting +1. A single ``UPDATE ... WHERE id IN (SELECT ... OFFSET :limit)``
+    netting +1. A single ``UPDATE ... WHERE id IN (SELECT ... rank > :limit)``
     has neither problem: any concurrent evaluation of it drives the active count
     to at most ``limit``, and it does the eviction and the accounting in one
     round trip with no Python-side row loading.
@@ -110,7 +110,7 @@ def enforce_session_ceiling(
     Returns:
         The JTIs of the sessions this call revoked (empty if none were over the
         limit). A negative ``limit`` is clamped to zero before it reaches
-        ``OFFSET`` (which raises on a negative value), so it means "keep none".
+        the rank filter, so it means "keep none".
     """
     # One static query, always parameterized — never build SQL by interpolating a
     # clause string (that pattern trips S608 even when, as here, the interpolated
@@ -126,12 +126,16 @@ def enforce_session_ceiling(
          WHERE revoked_at IS NULL
            AND id IN (
                SELECT id
-                 FROM refresh_token
-                WHERE user_id = :user_id
-                  AND revoked_at IS NULL
-                  AND expires_at > now()
-                ORDER BY created_at DESC, id DESC
-               OFFSET :limit
+                 FROM (
+                       SELECT id,
+                              row_number() OVER (ORDER BY created_at DESC, id DESC) AS newest_rank
+                         FROM refresh_token
+                        WHERE user_id = :user_id
+                          AND revoked_at IS NULL
+                          AND expires_at > now()
+                      ) AS ranked
+                WHERE newest_rank > :limit
+                ORDER BY newest_rank
                 LIMIT :batch_limit
            )
         RETURNING jti

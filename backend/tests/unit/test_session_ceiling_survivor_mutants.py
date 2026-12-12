@@ -4,8 +4,8 @@ Written from the mutants of ``auth/session_ceiling.py`` that survived the whole 
 set at HEAD (before the split moved the code here); each test below was watched failing
 against its mutant. The evidence is kept outside the repository.
 
-* ``"limit": max(limit, 0)`` -> ``limit``: a negative limit reached ``OFFSET`` and Postgres
-  raised, so a caller computing ``max_concurrent_sessions - 1`` from a cap of 0 would take
+* ``"limit": max(limit, 0)`` -> ``limit``: a negative limit reached ``OFFSET`` (the statement's
+  first form) and Postgres raised, so a caller computing ``max_concurrent_sessions - 1`` from a cap of 0 would take
   the login down instead of keeping no sessions.
 * ``AND expires_at > now()`` dropped: an expired-but-unrevoked row counted toward the cap,
   so a user with stale rows lost a LIVE session to make room for a dead one.
